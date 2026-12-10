@@ -28,6 +28,7 @@ export const statsSurface: SettingsSearchSurface = {
   files: [{ path: 'src/renderer/components/PacketDistributionPanel.tsx', sweepAllKeys: true }],
   exempt: {
     'packetDistribution.overallDistribution': 'option of the indexed view toggle',
+    'packetDistribution.*Aria': 'aria-label for an indexed select control',
     'packetDistribution.rfOnly': 'option of the indexed source filter',
     'packetDistribution.mqttOnly': 'option of the indexed source filter',
     'packetDistribution.last24Hours': 'option of the indexed time range',

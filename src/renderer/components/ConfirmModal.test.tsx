@@ -236,4 +236,47 @@ describe('ConfirmModal', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('uses high-contrast bg-brand-green text-app-bg on non-danger confirm and passes axe', async () => {
+    const { container } = render(
+      <ConfirmModal
+        title="MeshCom amateur radio"
+        message="Licensed operators only."
+        confirmLabel="I understand"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const confirmBtn = screen.getByRole('button', { name: 'I understand' });
+    expect(confirmBtn).toHaveClass('bg-brand-green', 'text-app-bg');
+    expect(confirmBtn).not.toHaveClass('bg-orange-600');
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('stops Escape propagation so an underlying parent modal listener does not also fire', async () => {
+    const user = userEvent.setup();
+    const parentEscape = vi.fn();
+    const onCancel = vi.fn();
+    const onParentKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') parentEscape();
+    };
+    document.addEventListener('keydown', onParentKey);
+    try {
+      render(
+        <ConfirmModal
+          title="Nested confirm"
+          message="Confirm nested action."
+          confirmLabel="Continue"
+          onConfirm={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
+      await user.keyboard('{Escape}');
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(parentEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onParentKey);
+    }
+  });
 });

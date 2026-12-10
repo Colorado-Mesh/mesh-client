@@ -182,4 +182,25 @@ describe('SectionHeader', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('wraps tablist onto a full-width scrollable strip on narrow viewports and scrolls active tab into view', () => {
+    const monitor = sectionById('monitor');
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <SectionHeader
+        section={monitor}
+        sectionLabel="Monitor"
+        activeTabIndex={monitor.tabs[4]?.tabIndex ?? -1}
+        badgeCounts={{}}
+        onTabSelect={vi.fn()}
+      />,
+    );
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('flex-wrap');
+    const tablist = screen.getByRole('tablist', { name: 'Monitor panels' });
+    expect(tablist.className).toContain('overflow-x-auto');
+    expect(tablist.className).toContain('w-full');
+    expect(scrollIntoView).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' });
+  });
 });

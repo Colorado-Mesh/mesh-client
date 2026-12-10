@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
-import { Z_POPOVER_MENU } from '@/renderer/lib/modalZIndex';
+import { getTopmostAriaModal, Z_POPOVER_MENU } from '@/renderer/lib/modalZIndex';
 
 import { Button, type ButtonVariant, IconButton } from './Button';
 
@@ -166,10 +166,40 @@ export function Menu({
       if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       followAnchor();
     };
+    const focusAnchorIfSafe = () => {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      const topModal = getTopmostAriaModal();
+      if (topModal && !topModal.contains(anchor)) return;
+      anchor.focus();
+    };
+    // Capture Escape before underlying modal keydown listeners so closing a menu inside a modal
+    // never dismisses the parent dialog underneath. If an external modal opened above this menu
+    // owns focus, close the background menu quietly without swallowing Escape or stealing focus.
+    const onKeyDownCapture = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const menuEl = menuRef.current;
+      const activeEl = document.activeElement instanceof Node ? document.activeElement : null;
+      const focusInMenu = Boolean(menuEl && activeEl && menuEl.contains(activeEl));
+      const topModal = getTopmostAriaModal();
+      const modalOutsideMenu = Boolean(
+        topModal && (!anchorRef.current || !topModal.contains(anchorRef.current)),
+      );
+      if (modalOutsideMenu && !focusInMenu) {
+        onClose();
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onClose();
+      focusAnchorIfSafe();
+    };
+    document.addEventListener('keydown', onKeyDownCapture, true);
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('resize', onDismiss);
     window.addEventListener('scroll', onScroll, true);
     return () => {
+      document.removeEventListener('keydown', onKeyDownCapture, true);
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('resize', onDismiss);
       window.removeEventListener('scroll', onScroll, true);
@@ -180,7 +210,11 @@ export function Menu({
 
   const closeAndRefocus = () => {
     onClose();
-    anchorRef.current?.focus();
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    const topModal = getTopmostAriaModal();
+    if (topModal && !topModal.contains(anchor)) return;
+    anchor.focus();
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -192,8 +226,10 @@ export function Menu({
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = buttons.length - 1;
     else if (e.key === 'Escape') {
+      if (e.defaultPrevented) return;
       e.preventDefault();
       e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
       closeAndRefocus();
       return;
     } else if (e.key === 'Tab') {
@@ -250,6 +286,7 @@ export function Menu({
       ref={menuRef}
       id={id}
       role="menu"
+      data-popup-menu-open=""
       aria-label={ariaLabel}
       tabIndex={-1}
       onKeyDown={handleKeyDown}

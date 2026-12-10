@@ -23,7 +23,6 @@
     "mqttError": "Ошибка MQTT",
     "mqttDisconnected": "MQTT отключен",
     "footerSlogan": "Для всех и везде. Присоединяйтесь к нам:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} сообщений",
     "deviceStatus": {
       "disconnected": "Отключено",
       "connecting": "Подключение",
@@ -63,7 +62,11 @@
     "credentialIdentity": "Идентификатор MeshCore",
     "credentialProfiles": "Пароли сохранённых профилей MQTT",
     "credentialRoom": "Комната MeshCore {{node}}",
-    "credentialRepeater": "Ретранслятор MeshCore {{node}}"
+    "credentialRepeater": "Ретранслятор MeshCore {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} сообщение",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} сообщений",
+    "footerStats_few": "{{nodeCount}} {{nodeLabel}} | {{count}} сообщения",
+    "footerStats_many": "{{nodeCount}} {{nodeLabel}} | {{count}} сообщений"
   },
   "appPanel": {
     "failedSaveRetention": "Не удалось сохранить настройки хранения сообщений.",
@@ -4801,7 +4804,9 @@
     "other": "Другой",
     "noSenderId": "В необработанном кадре нет идентификатора отправителя",
     "packets_few": "{{count}} пакета",
-    "packets_many": "{{count}} пакетов"
+    "packets_many": "{{count}} пакетов",
+    "sourceFilterAria": "Пакеты фильтра по источникам",
+    "packetTypeFilterAria": "Пакеты фильтра по типам"
   },
   "peerDetailModal": {
     "networkSection": "Сеть",

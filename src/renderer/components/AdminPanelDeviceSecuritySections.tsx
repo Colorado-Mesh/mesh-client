@@ -30,6 +30,7 @@ import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 import { INPUT_BOX_SM_CLASS } from './ui/formClasses';
 import { SettingsCollapsible } from './ui/SettingsSection';
+import { Switch } from './ui/Switch';
 
 const MAX_ADMIN_KEYS = 3;
 
@@ -69,29 +70,14 @@ function ConfigToggle({
   anchorId?: string;
 }) {
   return (
-    <div data-setting-anchor={anchorId} className="space-y-1">
-      <div className="flex items-center justify-between">
-        <span className="text-ink-300 text-sm">{label}</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          onClick={() => {
-            onChange(!checked);
-          }}
-          disabled={disabled}
-          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${
-            checked ? 'bg-brand-green' : 'bg-ink-600'
-          }`}
-        >
-          <span
-            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-              checked ? 'translate-x-4.5' : 'translate-x-0.75'
-            }`}
-          />
-        </button>
-      </div>
-      {description && <p className="text-muted text-xs">{description}</p>}
+    <div data-setting-anchor={anchorId}>
+      <Switch
+        checked={checked}
+        onChange={onChange}
+        label={label}
+        description={description}
+        disabled={disabled}
+      />
     </div>
   );
 }

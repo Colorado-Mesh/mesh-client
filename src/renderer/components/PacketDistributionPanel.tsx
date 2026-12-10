@@ -245,7 +245,7 @@ function DonutChart({ title, slices }: DonutProps) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2">
         <p className="text-ink-400 text-sm font-medium">{title}</p>
-        <p className="text-ink-600 text-xs">{t('packetDistribution.noData')}</p>
+        <p className="text-muted text-xs">{t('packetDistribution.noData')}</p>
       </div>
     );
   }
@@ -403,6 +403,7 @@ export default function PacketDistributionPanel({
         {variant === 'meshtastic' && (
           <select
             data-setting-anchor="stats.packets.sourceFilter"
+            aria-label={t('packetDistribution.sourceFilterAria')}
             value={sourceFilter}
             onChange={(e) => {
               setSourceFilter(e.target.value as SourceFilter);
@@ -450,6 +451,7 @@ export default function PacketDistributionPanel({
         {/* Type picker — by-type view only */}
         {mainView === 'by-type' && (
           <select
+            aria-label={t('packetDistribution.packetTypeFilterAria')}
             value={effectiveType}
             onChange={(e) => {
               setSelectedType(e.target.value);
@@ -537,7 +539,7 @@ export default function PacketDistributionPanel({
                 </div>
               </>
             ) : (
-              <p className="text-ink-600 text-sm">{t('packetDistribution.noPacketsYet')}</p>
+              <p className="text-muted text-sm">{t('packetDistribution.noPacketsYet')}</p>
             )}
           </div>
         )}

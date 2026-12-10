@@ -79,13 +79,19 @@ export function ProtocolSwitcher({
   const activeTheme = PROTOCOL_THEME[effectiveProtocol];
 
   return (
-    <div className="flex shrink-0 flex-col items-center gap-1.5">
+    <div
+      className={
+        vertical
+          ? 'flex shrink-0 flex-col items-center gap-1.5'
+          : 'flex w-full max-w-full shrink-0 flex-col items-center gap-1.5'
+      }
+    >
       <div
         role="radiogroup"
         aria-label={t('aria.protocolSwitcher')}
         aria-orientation={orientation}
-        className={`bg-app-bg border-ink-800 flex shrink-0 items-center gap-1 rounded-xl border p-1 ${
-          vertical ? 'flex-col' : 'flex-row'
+        className={`bg-app-bg border-ink-800 flex items-center gap-1 rounded-xl border p-1 ${
+          vertical ? 'shrink-0 flex-col' : 'max-w-full flex-wrap justify-center'
         }`}
       >
         {protocols.map((proto, index) => {
@@ -129,12 +135,16 @@ export function ProtocolSwitcher({
               onKeyDown={(e) => {
                 handleKeyDown(e, index);
               }}
-              className={`text-body relative flex h-10 shrink-0 items-center justify-center rounded-[10px] font-medium transition-colors ${
-                vertical ? 'w-10 font-mono' : 'px-3.5'
+              className={`text-body relative flex items-center justify-center rounded-[10px] font-medium transition-colors ${
+                vertical
+                  ? 'h-10 w-10 shrink-0 font-mono'
+                  : 'min-h-9 max-w-full min-w-0 flex-initial px-2.5 py-1.5 sm:px-3.5'
               } ${isActive ? theme.railActiveClass : RAIL_PROTOCOL_INACTIVE_CLASS}`}
               {...(showAttention || showFirmware ? { [PARENT_HOVER_ATTR]: '' } : {})}
             >
-              <span aria-hidden="true">{vertical ? theme.monogram : theme.displayName}</span>
+              <span aria-hidden="true" className={vertical ? undefined : 'truncate'}>
+                {vertical ? theme.monogram : theme.displayName}
+              </span>
               {showAttention ? (
                 <span
                   aria-hidden="true"

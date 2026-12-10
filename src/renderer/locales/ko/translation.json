@@ -23,7 +23,6 @@
     "mqttError": "MQTT 오류",
     "mqttDisconnected": "MQTT 연결이 끊어졌습니다.",
     "footerSlogan": "모든 사람을 위해, 어디서나. 우리와 함께하세요:",
-    "footerStats": "{{nodeCount}} {{nodeLabel}} | {{messageCount}} 메시지",
     "deviceStatus": {
       "disconnected": "연결이 끊김",
       "connecting": "연결 중",
@@ -63,7 +62,9 @@
     "credentialIdentity": "MeshCore ID",
     "credentialProfiles": "저장된 MQTT 프로필 비밀번호",
     "credentialRoom": "MeshCore 방 {{node}}",
-    "credentialRepeater": "MeshCore 중계기 {{node}}"
+    "credentialRepeater": "MeshCore 중계기 {{node}}",
+    "footerStats_one": "{{nodeCount}} {{nodeLabel}} | {{count}} 메시지",
+    "footerStats_other": "{{nodeCount}} {{nodeLabel}} | {{count}} 메시지"
   },
   "appPanel": {
     "failedSaveRetention": "메시지 보관 설정을 저장하지 못했습니다.",
@@ -4713,7 +4714,9 @@
     "packets_one": "{{count}} 패킷",
     "packets_other": "{{count}} 패킷",
     "other": "다른",
-    "noSenderId": "원시 프레임에 보낸 사람 ID가 없습니다."
+    "noSenderId": "원시 프레임에 보낸 사람 ID가 없습니다.",
+    "sourceFilterAria": "소스별 패킷 필터링",
+    "packetTypeFilterAria": "유형별 패킷 필터링"
   },
   "peerDetailModal": {
     "networkSection": "네트워크",

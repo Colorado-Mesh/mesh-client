@@ -76,7 +76,7 @@ const diagnosticsEntries: readonly SettingSearchEntry[] = [
     labelKey: 'diagnosticsPanel.autoTraceroute',
     sectionKey: DISPLAY,
     keywords: ['traceroute', 'discovery', 'automatic', 'route'],
-    visible: hasLoRaDiagnostics,
+    visible: (ctx) => hasLoRaDiagnostics(ctx) && ctx.capabilities.hasTraceRoute,
   },
   {
     id: 'diagnostics.display.environmentProfile',

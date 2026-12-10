@@ -2277,4 +2277,47 @@ describe('RadioPanel MeshCore channel edit form placement', () => {
       expect(scrollIntoView).toHaveBeenCalled();
     });
   });
+
+  it('renders RadioPanel ConfigToggle switches with role="switch", accessible labels, high-contrast thumbs, and zero axe violations', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          capabilities={MESHTASTIC_CAPABILITIES}
+          deviceOwner={{ longName: 'Base', shortName: 'BASE', isLicensed: true }}
+        />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByText('Device User / Identity'));
+    const licensedSwitch = screen.getByRole('switch', { name: /Licensed \(Ham Radio Operator\)/i });
+    expect(licensedSwitch).toHaveAttribute('aria-checked', 'true');
+    expect(licensedSwitch).toHaveClass('bg-brand-green');
+    const thumb = licensedSwitch.querySelector('span[aria-hidden="true"]');
+    expect(thumb).toHaveClass('bg-app-bg');
+    expect(thumb).not.toHaveClass('bg-white');
+
+    const userSection = container.querySelector('[data-setting-anchor="radio.user.section"]');
+    expect(userSection).not.toBeNull();
+    hydrateAxeThemeColors(userSection as HTMLElement);
+    expect(await axe(userSection as HTMLElement)).toHaveNoViolations();
+  });
+
+  it('wraps the MeshCom callsign input inside its data-setting-anchor so focus jump reaches it', () => {
+    const { container } = render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          capabilities={MESHCOM_CAPABILITIES}
+          deviceOwner={{ longName: 'OE1ABC-1', shortName: 'Alex', isLicensed: true }}
+        />
+      </ToastProvider>,
+    );
+    const anchor = container.querySelector('[data-setting-anchor="radio.user.meshcomCallsign"]');
+    expect(anchor).not.toBeNull();
+    expect(anchor?.querySelector('input#radio-long-name')).not.toBeNull();
+  });
 });

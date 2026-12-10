@@ -10,6 +10,7 @@ export interface MeshcomDbIpcFallbackDeps {
 /** Channels registered by {@link registerMeshcomDbIpcHandlers} (preload must stay in sync). */
 const MESHCOM_DB_IPC_CHANNELS = [
   'db:getMeshcomMessages',
+  'db:searchMeshcomMessages',
   'db:saveMeshcomMessage',
   'db:updateMeshcomMessageStatus',
   'db:pruneMeshcomMessagesByCount',
@@ -47,6 +48,7 @@ export function registerMeshcomDbIpcFallbackHandlers(deps: MeshcomDbIpcFallbackD
       }
       if (
         channel === 'db:getMeshcomMessages' ||
+        channel === 'db:searchMeshcomMessages' ||
         channel === 'db:getMeshcomMessageChannels' ||
         channel === 'db:getMeshcomContacts'
       ) {

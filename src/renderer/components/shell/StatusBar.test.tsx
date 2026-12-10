@@ -76,4 +76,21 @@ describe('StatusBar', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('allows status bar buttons to shrink and truncate instead of clipping mid-word', () => {
+    render(
+      <StatusBar liveStatus="" stats="" update="Up to date">
+        <StatusBarButton icon={null} ariaLabel="MQTT disconnected">
+          MQTT disconnected
+        </StatusBarButton>
+        <StatusBarButton icon={null} ariaLabel="TAK server stopped">
+          TAK stopped
+        </StatusBarButton>
+      </StatusBar>,
+    );
+    const mqtt = screen.getByRole('button', { name: 'MQTT disconnected' });
+    expect(mqtt.className).toContain('min-w-0');
+    expect(mqtt.className).toContain('shrink');
+    expect(mqtt.className).not.toContain('shrink-0');
+  });
 });

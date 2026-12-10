@@ -12,7 +12,7 @@ import {
   type LauncherMatches,
   type LauncherSettingItem,
 } from '@/renderer/lib/launcherDestinations';
-import { Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
+import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
 import {
   formatBadgeCount,
   NAV_BADGE_FILL_CLASS,
@@ -78,7 +78,29 @@ interface LauncherGroup {
 }
 
 const ENTRY_SELECTOR = '[data-launcher-entry]';
-const FOCUSABLE_SELECTOR = 'input:not([disabled]), button:not([disabled])';
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Extra launcher search synonyms so Map/RF tools are discoverable by feature name. */
+const SLOT_SEARCH_KEYWORDS: Partial<Record<TabSlotId, readonly string[]>> = {
+  Map: [
+    'overlay',
+    'overlays',
+    'kml',
+    'kmz',
+    'geojson',
+    'wardrive',
+    'elevation',
+    'terrain',
+    'los',
+    'site planner',
+    'offline maps',
+    'custom map',
+    'measured rf',
+    'live traffic',
+    'alert sector',
+  ],
+  RF: ['elevation', 'terrain', 'link budget', 'reach check', 'site planner'],
+};
 /** Keyboard focus ring, distinct from the active-row fill (`bg-sidebar-active-bg`). */
 const LAUNCHER_ROW_FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-green';
@@ -156,13 +178,20 @@ export function PanelLauncher({
   // Escape closes; Tab stays inside the dialog while it is open.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
+      // Only defer to an open popup menu when that popup actually owns focus (e.g. a menu opened
+      // inside the launcher); a stale background menu must not disable the launcher's Tab trap.
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl?.closest('[data-popup-menu-open]')) return;
+      const dialog = dialogRef.current;
+      if (!isTopmostAriaModal(dialog)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onClose();
         return;
       }
       if (e.key !== 'Tab') return;
-      const dialog = dialogRef.current;
       if (!dialog) return;
       const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
       const first = focusables[0];
@@ -171,15 +200,17 @@ export function PanelLauncher({
       const active = document.activeElement;
       if (e.shiftKey && (active === first || !dialog.contains(active))) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         last.focus();
       } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         first.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [onClose]);
 
@@ -197,13 +228,22 @@ export function PanelLauncher({
     return groups;
   }, [sections, t]);
 
-  const groups = useMemo(
-    () =>
-      allGroups
-        .map((group) => ({ ...group, entries: filterLauncherEntries(group.entries, query) }))
-        .filter((group) => group.entries.length > 0),
-    [allGroups, query],
-  );
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allGroups
+      .map((group) => {
+        const direct = filterLauncherEntries(group.entries, query);
+        if (!q) return { ...group, entries: direct };
+        const matchedSet = new Set(direct.map((entry) => entry.panelIndex));
+        const extra = group.entries.filter(
+          (entry) =>
+            !matchedSet.has(entry.panelIndex) &&
+            (SLOT_SEARCH_KEYWORDS[entry.slot]?.some((kw) => kw.includes(q)) ?? false),
+        );
+        return { ...group, entries: [...direct, ...extra] };
+      })
+      .filter((group) => group.entries.length > 0);
+  }, [allGroups, query]);
   const panelCount = allGroups.reduce((sum, group) => sum + group.entries.length, 0);
   const channelMatches: LauncherMatches<LauncherChannelItem> = useMemo(
     () => (channels && onOpenChannel ? findLauncherDestinations(channels, query) : NO_MATCHES),

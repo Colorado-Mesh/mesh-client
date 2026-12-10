@@ -332,7 +332,7 @@ export default function PeerGraphPanel({
             ref={setSvgRef}
             className="h-full w-full cursor-grab active:cursor-grabbing"
             aria-label={t('peerGraph.ariaLabel')}
-            role="img"
+            role="group"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -378,6 +378,12 @@ export default function PeerGraphPanel({
                       transform={`translate(${node.x},${node.y})`}
                       onPointerDown={stopPanZoomPointer}
                       onClick={() => onNodeClick?.(node.nodeId)}
+                      onKeyDown={(e) => {
+                        if (onNodeClick && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onNodeClick(node.nodeId);
+                        }
+                      }}
                       style={{ cursor: onNodeClick ? 'pointer' : undefined }}
                       role={onNodeClick ? 'button' : undefined}
                       tabIndex={onNodeClick ? 0 : undefined}
@@ -429,9 +435,15 @@ export default function PeerGraphPanel({
                       transform={`translate(${node.x},${node.y})`}
                       onPointerDown={stopPanZoomPointer}
                       onClick={() => onNodeClick?.(node.nodeId)}
+                      onKeyDown={(e) => {
+                        if (onNodeClick && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onNodeClick(node.nodeId);
+                        }
+                      }}
                       style={{ cursor: onNodeClick ? 'pointer' : undefined }}
                       role={onNodeClick ? 'button' : undefined}
-                      tabIndex={0}
+                      tabIndex={onNodeClick ? 0 : undefined}
                       aria-label={node.label}
                     >
                       <rect
@@ -466,9 +478,15 @@ export default function PeerGraphPanel({
                     transform={`translate(${node.x},${node.y})`}
                     onPointerDown={stopPanZoomPointer}
                     onClick={() => onNodeClick?.(node.nodeId)}
+                    onKeyDown={(e) => {
+                      if (onNodeClick && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        onNodeClick(node.nodeId);
+                      }
+                    }}
                     style={{ cursor: onNodeClick ? 'pointer' : undefined }}
                     role={onNodeClick ? 'button' : undefined}
-                    tabIndex={0}
+                    tabIndex={onNodeClick ? 0 : undefined}
                     aria-label={node.label}
                   >
                     <circle

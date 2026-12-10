@@ -52,29 +52,36 @@ fi
 
 cd "$APP_ROOT"
 
-retry_log="${TMPDIR}/mesh-client-sandbox.log"
-
 # Explicit opt-in: single attempt with --no-sandbox (outer bubblewrap sandbox still active).
 if [ "${MESH_CLIENT_NO_SANDBOX:-}" = "1" ]; then
   # shellcheck disable=SC2086
   exec zypak-wrapper "$ELECTRON" $gpu_args $electron_args --no-sandbox . "$@"
 fi
 
+retry_log="$(mktemp "${TMPDIR}/mesh-client-sandbox.XXXXXX")"
+trap 'rm -f "$retry_log"' EXIT
+
 # First attempt keeps the zypak/Chromium sandbox. On hosts blocking unprivileged user
 # namespaces (Ubuntu 23.10+ AppArmor, etc.) Chromium fatals with "No usable sandbox!";
 # retry once with --no-sandbox (same as scripts/start-electron.mjs fallback).
+# Capture exit code inside the else branch (in POSIX /bin/sh, $? after `fi` is always 0).
 # shellcheck disable=SC2086
 if zypak-wrapper "$ELECTRON" $gpu_args $electron_args . "$@" 2> "$retry_log"; then
   if [ -s "$retry_log" ]; then
     cat "$retry_log" >&2
   fi
   exit 0
+else
+  retry_code=$?
 fi
-retry_code=$?
 if grep -q 'No usable sandbox!' "$retry_log"; then
   echo "mesh-client: host blocks user namespaces; retrying with --no-sandbox (outer Flatpak sandbox still active)" >&2
+  rm -f "$retry_log"
+  trap - EXIT
   # shellcheck disable=SC2086
   exec zypak-wrapper "$ELECTRON" $gpu_args $electron_args --no-sandbox . "$@"
 fi
-cat "$retry_log" >&2
-exit $retry_code
+if [ -s "$retry_log" ]; then
+  cat "$retry_log" >&2
+fi
+exit "$retry_code"

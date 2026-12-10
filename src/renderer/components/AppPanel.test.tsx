@@ -2204,3 +2204,76 @@ describe('AppPanel MeshCom danger zone', () => {
     expect(clearNodes).not.toHaveBeenCalled();
   });
 });
+
+describe('AppPanel Danger Zone capability gating across protocols', () => {
+  const baseProps = {
+    nodeCount: 4,
+    messageCount: 2,
+    channels: [],
+    myNodeNum: 1,
+    onLocationFilterChange: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.mocked(window.electronAPI.appSettings.getAll).mockResolvedValue({});
+    vi.mocked(window.electronAPI.db.clearNodes).mockClear();
+    vi.mocked(window.electronAPI.db.clearNodes).mockResolvedValue(undefined);
+    vi.mocked(window.electronAPI.db.clearMeshcoreContacts).mockClear();
+    vi.mocked(window.electronAPI.db.clearMeshcoreContacts).mockResolvedValue(undefined);
+    vi.mocked(window.electronAPI.db.clearMeshcomContacts).mockClear();
+    vi.mocked(window.electronAPI.db.clearMeshcomContacts).mockResolvedValue({ changes: 0 });
+  });
+
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
+    'gates Meshtastic-only node pruning controls cleanly on %s',
+    (protocol) => {
+      render(
+        <ToastProvider>
+          <AppPanel {...baseProps} protocol={protocol} isActive />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByText('Destructive actions'));
+
+      const hasMeshtasticPruners = protocol === 'meshtastic';
+      expect(screen.queryByRole('button', { name: 'Clear GPS Data' }) != null).toBe(
+        hasMeshtasticPruners,
+      );
+      expect(screen.queryByRole('button', { name: 'Delete Old Nodes' }) != null).toBe(
+        hasMeshtasticPruners,
+      );
+      expect(screen.queryByRole('button', { name: /Prune MQTT-only nodes/i }) != null).toBe(
+        hasMeshtasticPruners,
+      );
+      expect(screen.queryByRole('button', { name: /Clear All Nodes \(4\)/i }) != null).toBe(
+        protocol !== 'reticulum',
+      );
+    },
+  );
+
+  it('clears MeshCore contacts instead of Meshtastic nodes on MeshCore Clear All Nodes', async () => {
+    vi.spyOn(identityByProtocol, 'getIdentityIdForProtocol').mockReturnValue(
+      OFFLINE_MESHCORE_IDENTITY_ID,
+    );
+    try {
+      render(
+        <ToastProvider>
+          <AppPanel {...baseProps} protocol="meshcore" isActive />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByText('Destructive actions'));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear All Nodes (4)' }));
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear 4 Nodes' }),
+      );
+
+      await waitFor(() => {
+        expect(window.electronAPI.db.clearMeshcoreContacts).toHaveBeenCalledWith(
+          OFFLINE_MESHCORE_IDENTITY_ID,
+        );
+      });
+      expect(window.electronAPI.db.clearNodes).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});

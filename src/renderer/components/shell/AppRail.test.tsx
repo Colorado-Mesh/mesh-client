@@ -53,7 +53,9 @@ describe('AppRail', () => {
     const scroll = nav.querySelector('[data-rail-scroll]');
     const footer = nav.querySelector('[data-rail-footer]');
     expect(scroll?.className).toContain('overflow-y-auto');
+    expect(scroll?.className).toContain('[scrollbar-width:thin]');
     expect(footer?.className).toContain('shrink-0');
+    expect(footer?.className).toContain('bg-deep-black');
     expect(footer?.className).not.toContain('overflow');
     const footerTitles = Array.from(footer?.querySelectorAll('button') ?? []).map((b) =>
       b.getAttribute('title'),
