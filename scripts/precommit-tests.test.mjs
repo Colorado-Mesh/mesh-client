@@ -40,6 +40,7 @@ describe('precommit-tests force-full', () => {
     expect(isForceFullSuitePath('package.json')).toBe(true);
     expect(isForceFullSuitePath('pnpm-lock.yaml')).toBe(true);
     expect(isForceFullSuitePath('src/renderer/vitest.setup.ts')).toBe(true);
+    expect(isForceFullSuitePath('scripts/lib/test-path-readers.mjs')).toBe(true);
     expect(isForceFullSuitePath('src/shared/appTagline.ts')).toBe(false);
     expect(isForceFullSuitePath('src/preload/index.ts')).toBe(false);
   });
@@ -47,6 +48,10 @@ describe('precommit-tests force-full', () => {
   it('plans full suite when lockfile staged', () => {
     const plan = planPrecommitTests(['pnpm-lock.yaml', 'README.md']);
     expect(plan.mode).toBe('full');
+  });
+
+  it('plans full suite when the test-path reader helper changes', () => {
+    expect(planPrecommitTests(['scripts/lib/test-path-readers.mjs']).mode).toBe('full');
   });
 });
 

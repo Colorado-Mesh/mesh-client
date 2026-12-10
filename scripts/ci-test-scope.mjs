@@ -30,6 +30,7 @@ const CI_FORCE_FULL_PATTERNS = [
   /^\.github\/workflows\/bundle-size\.yaml$/,
   /^scripts\/ci-(?:run-vitest|test-scope)(?:\.test)?\.mjs$/,
   /^scripts\/precommit-tests(?:\.test)?\.mjs$/,
+  /^scripts\/lib\/test-path-readers\.mjs$/,
   /^\.npmrc$/,
   /^pnpm-workspace\.yaml$/,
   /^patches\//,

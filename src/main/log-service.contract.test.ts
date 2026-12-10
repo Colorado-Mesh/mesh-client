@@ -5,6 +5,44 @@ import { describe, expect, it } from 'vitest';
 
 const LOG_SERVICE_SOURCE = readFileSync(join(__dirname, 'log-service.ts'), 'utf-8');
 
+const DISK_WRITE_SINK_RE =
+  /fs\.(?:promises\.)?(?:appendFile|appendFileSync|writeFileSync)\s*\(|\.appendFile(?:Sync)?\s*\(/g;
+
+/** Slice one call from its sink start through the matching close paren. */
+function extractCall(source: string, matchIndex: number): string {
+  const open = source.indexOf('(', matchIndex);
+  if (open < 0) return source.slice(matchIndex);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return source.slice(matchIndex, i + 1);
+    }
+  }
+  return source.slice(matchIndex);
+}
+
+/** `writeFileSync(path, '')` truncates the active log and carries no payload. */
+function isTruncationOnlyCall(call: string): boolean {
+  return /writeFileSync\(\s*[^,]+,\s*''/.test(call);
+}
+
+/** Every payload-carrying disk write call that does not sanitize first. */
+function unsanitizedDiskWriteCalls(source: string): string[] {
+  const calls: string[] = [];
+  let match: RegExpExecArray | null;
+  DISK_WRITE_SINK_RE.lastIndex = 0;
+  while ((match = DISK_WRITE_SINK_RE.exec(source)) !== null) {
+    const call = extractCall(source, match.index);
+    if (!isTruncationOnlyCall(call) && !call.includes('sanitizeLogPayloadForDisk')) {
+      calls.push(call);
+    }
+  }
+  return calls;
+}
+
 describe('log-service disk writes (sanitization contract)', () => {
   it('passes every appendFile / appendFileSync log payload through sanitizeLogPayloadForDisk', () => {
     expect(LOG_SERVICE_SOURCE).toContain('sanitizeLogPayloadForDisk');
@@ -21,23 +59,21 @@ describe('log-service disk writes (sanitization contract)', () => {
 
   // Guards the contract without pinning the number of sinks: a refactor may
   // switch appendFile → appendFileSync (or add a sink) as long as every write
-  // that carries a payload still sanitizes first. The single bare
-  // `writeFileSync(path, '')` truncates the active log and has no payload.
+  // that carries a payload still sanitizes first. Calls are inspected one at a
+  // time, so one sanitized sink cannot hide an unsanitized addition.
   it('never adds a disk write sink that skips sanitizeLogPayloadForDisk', () => {
-    const sink =
-      /fs\.(?:promises\.)?(?:appendFile|appendFileSync|writeFileSync)\s*\(|\.appendFile(?:Sync)?\s*\(/g;
-    const calls: string[] = [];
-    let match: RegExpExecArray | null;
-    while ((match = sink.exec(LOG_SERVICE_SOURCE)) !== null) {
-      const end = LOG_SERVICE_SOURCE.indexOf(');', match.index);
-      calls.push(LOG_SERVICE_SOURCE.slice(match.index, end < 0 ? undefined : end + 2));
-    }
-    expect(calls.length).toBeGreaterThanOrEqual(3);
-    for (const call of calls) {
-      const truncates = /writeFileSync\(\s*[^,]+,\s*''/.test(call);
-      if (truncates) continue;
-      expect(call).toContain('sanitizeLogPayloadForDisk');
-    }
+    expect(unsanitizedDiskWriteCalls(LOG_SERVICE_SOURCE)).toEqual([]);
+  });
+
+  it('flags only the unsanitized call in a mixed source', () => {
+    const source = [
+      "await fs.promises.appendFile(path, sanitizeLogPayloadForDisk(line), 'utf8');",
+      "await fs.promises.appendFile(path, nextLine, 'utf8');",
+      "fs.writeFileSync(path, '', { encoding: 'utf8' });",
+    ].join('\n');
+    const flagged = unsanitizedDiskWriteCalls(source);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0]).toContain('nextLine');
   });
 });
 

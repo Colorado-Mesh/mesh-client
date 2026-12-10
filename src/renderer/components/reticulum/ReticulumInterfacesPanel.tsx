@@ -1233,6 +1233,7 @@ const UI_TYPE_MATCHERS: readonly [RegExp, ReticulumIfaceUiType][] = [
   [/^ble_peer$|blepeer/, 'ble_peer'],
   [/^local$|localinterface/, 'local'],
   [/^serial$|serialinterface/, 'serial'],
+  [/^backbone$|backboneinterface/, 'backbone'],
   [/tcp/, 'tcp'],
   [/rnode/, 'rnode'],
 ];
@@ -1317,6 +1318,21 @@ function seedCatalogFieldValues(
   return values;
 }
 
+/** Catalog fields own their keys; hide them from the raw extra_config editor so
+ *  the two editors cannot silently overwrite each other. */
+function extraConfigWithoutCatalogKeys(
+  extra: Record<string, string> | null | undefined,
+  fields: readonly ReticulumCatalogField[],
+): Record<string, string> | undefined {
+  if (!extra) return undefined;
+  const catalogKeys = new Set(fields.map((field) => field.key));
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(extra)) {
+    if (!catalogKeys.has(key)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function buildInterfaceEditPatch(draft: {
   name: string;
   type: ReticulumIfaceUiType;
@@ -1380,9 +1396,12 @@ function buildInterfaceEditPatch(draft: {
   body.network_name = draft.networkName.trim();
   body.passphrase = draft.passphrase.trim();
   // Catalog-declared keys win over the raw extra_config editor for the same key,
-  // otherwise editing e.g. `ssid` in the form would be silently reverted.
+  // otherwise editing e.g. `ssid` in the form would be silently reverted. Keys
+  // are removed from the raw map first, so clearing an optional catalog field
+  // (e.g. `client_limit`) cannot restore its previous value.
+  const rawExtra = extraConfigWithoutCatalogKeys(draft.extraConfig, catalogFields);
   body.extra_config = {
-    ...draft.extraConfig,
+    ...(rawExtra ?? {}),
     ...(body.extra_config ?? {}),
   };
   const trimmedMode = draft.mode.trim();
@@ -1700,10 +1719,12 @@ function InterfaceEditPanel({
   // RF-only TX ready-gate; default on when the stored row omits the key.
   const [flowControl, setFlowControl] = useState<boolean>(() => iface.flow_control ?? true);
   const [bootstrapOnly, setBootstrapOnly] = useState<boolean>(() => iface.bootstrap_only === true);
-  const [advancedText, setAdvancedText] = useState(() =>
-    formatInterfaceExtraConfig(iface.extra_config ?? undefined),
-  );
   const editCatalogFields = reticulumCatalogFields(uiType);
+  const [advancedText, setAdvancedText] = useState(() =>
+    formatInterfaceExtraConfig(
+      extraConfigWithoutCatalogKeys(iface.extra_config, editCatalogFields),
+    ),
+  );
   // Seed the generic field set from the stored row: bound fields from their
   // typed slot, unbound ones from extra_config.
   const [catalogFieldValues, setCatalogFieldValues] = useState<Record<string, string>>(() =>

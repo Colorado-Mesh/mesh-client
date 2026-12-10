@@ -26,6 +26,7 @@ const FIELD_REPLY_QUOTE: u8 = 0x31;
 const REPLY_QUOTE_MAX_CHARS: usize = 50;
 /// lxmf-core per-field unpack limit — audio above this cannot be received by peers.
 const MAX_LXMF_AUDIO_FIELD_BYTES: usize = 256 * 1024;
+use lxmf_core::peer::LxmPeer;
 use lxmf_core::peer::OutboundOfferPolicy;
 use lxmf_core::router::LxmRouter;
 use nomad_core::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PAGE_BYTES, NOMAD_NODE_ASPECT};
@@ -417,6 +418,23 @@ impl LiveBridge {
     }
 }
 
+/// Select persisted host peers for router restore: a peer saved as static is
+/// dropped when it is no longer configured static, while dynamic peers always
+/// restore. Every restored peer gets its current static flag.
+fn merge_restored_host_peers(static_peers: &[[u8; 16]], persisted: Vec<LxmPeer>) -> Vec<LxmPeer> {
+    persisted
+        .into_iter()
+        .filter_map(|mut peer| {
+            let now_static = static_peers.contains(&peer.destination_hash);
+            if peer.is_static && !now_static {
+                return None;
+            }
+            peer.is_static = now_static;
+            Some(peer)
+        })
+        .collect()
+}
+
 impl LiveBridge {
     pub async fn spawn(
         config_dir: PathBuf,
@@ -764,10 +782,6 @@ impl LiveBridge {
             instance_mode,
             shared_instance_conflict,
         };
-
-        // Restore hosted-PN peer state (handled lists, sync backoff) from peers.db
-        // before any serve/sync path can rewrite it.
-        bridge.restore_propagation_peer_state().await;
 
         // Mode Off keeps Preferred on disk but must not arm an outbound PN at stack start.
         let propagation_mode_off = inner.read().await.propagation_mode.is_off();
@@ -4048,10 +4062,11 @@ impl LiveBridge {
     }
 
     /// Live transport table sizes (paths / announces / links / reverse / hashlist)
-    /// for Diagnostics. `None` while the transport query is unavailable.
+    /// for Diagnostics. Uses a shorter best-effort budget than the general query
+    /// timeout so `/api/v1/diagnostics` stays inside the 10-second proxy deadline.
     pub async fn transport_table_sizes(&self) -> Option<serde_json::Value> {
         let Some(TransportQueryResponse::TableSizes(sizes)) = self
-            .query_control_timed(TransportQuery::GetTableSizes)
+            .query_control_timed_for(TransportQuery::GetTableSizes, Duration::from_secs(2))
             .await
         else {
             return None;
@@ -4930,8 +4945,8 @@ impl LiveBridge {
     /// pre-1.5.2 per-peer files through `PropagationNode::load_peer_state()`;
     /// `with_storage_unloaded` only locks the store, so without this the hosted
     /// PN forgets handled-message lists on every restart and the one-time
-    /// migration never runs.
-    async fn restore_propagation_peer_state(&self) {
+    /// migration never runs. Callers run this after the messagestore loads.
+    pub(crate) async fn restore_propagation_peer_state(&self) {
         let node = self.propagation.local_node();
         let loaded = tokio::task::spawn_blocking(move || {
             node.lock()
@@ -4962,17 +4977,18 @@ impl LiveBridge {
             return;
         }
         let mut router = self.router.lock().await;
-        let count = peers.len();
-        for mut peer in peers {
-            // Config/UI static peers win; loaded state keeps their handled lists.
-            peer.is_static = router.static_peers.contains(&peer.destination_hash);
+        let restored = merge_restored_host_peers(&router.static_peers, peers);
+        let count = restored.len();
+        for peer in restored {
             router.peers.insert(peer.destination_hash, peer);
         }
-        tracing::info!(
-            target: "propagation-sync",
-            count,
-            "restored persisted host peer state"
-        );
+        if count > 0 {
+            tracing::info!(
+                target: "propagation-sync",
+                count,
+                "restored persisted host peer state"
+            );
+        }
     }
 
     pub async fn apply_pn_hosting_policy(&self, policy: &PnHostingPolicy) -> Result<(), String> {
@@ -10015,5 +10031,36 @@ mod live_tx_queue_fields_tests {
             live_interface_runtime_mode_if_online(true, "AccessPoint").as_deref(),
             Some("access_point")
         );
+    }
+}
+
+#[cfg(test)]
+mod propagation_peer_restore_tests {
+    use super::merge_restored_host_peers;
+    use lxmf_core::peer::LxmPeer;
+
+    #[test]
+    fn drops_removed_static_peers_and_keeps_dynamic_ones() {
+        let keep_static = [1u8; 16];
+        let removed_static = [2u8; 16];
+        let dynamic = [3u8; 16];
+        let mut kept = LxmPeer::new(keep_static);
+        kept.is_static = true;
+        let mut removed = LxmPeer::new(removed_static);
+        removed.is_static = true;
+        let restored =
+            merge_restored_host_peers(&[keep_static], vec![kept, removed, LxmPeer::new(dynamic)]);
+        let hashes: Vec<[u8; 16]> = restored.iter().map(|peer| peer.destination_hash).collect();
+        assert_eq!(hashes, vec![keep_static, dynamic]);
+        assert!(restored[0].is_static);
+        assert!(!restored[1].is_static);
+    }
+
+    #[test]
+    fn marks_previously_dynamic_configured_peer_static() {
+        let peer = [4u8; 16];
+        let restored = merge_restored_host_peers(&[peer], vec![LxmPeer::new(peer)]);
+        assert_eq!(restored.len(), 1);
+        assert!(restored[0].is_static);
     }
 }

@@ -247,7 +247,7 @@
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "fake-indexeddb": "^6.2.9",
-    "fallow": "^3.55.0",
+    "fallow": "^3.56.0",
     "fallow-type-aware": "^3.56.0",
     "github-actionlint": "^1.7.12",
     "js-yaml": "^5.5.1",

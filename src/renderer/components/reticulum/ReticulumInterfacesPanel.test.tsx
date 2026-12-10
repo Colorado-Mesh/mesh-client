@@ -1251,6 +1251,54 @@ describe('ReticulumInterfacesPanel', () => {
     expect(document.getElementById('edit-advanced-ttp-tcp')).toHaveValue('forward_interval = 300');
   });
 
+  it('clears a catalog-only extra_config key instead of restoring the stored value', async () => {
+    const user = userEvent.setup();
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI.reticulum.proxyPut = proxyPut;
+
+    render(
+      <ReticulumInterfacesPanel
+        {...defaultProps}
+        interfaces={[
+          {
+            id: 'backbone-1',
+            name: 'Listener',
+            type: 'backbone',
+            enabled: true,
+            status: 'up',
+            port: 4242,
+            mode: 'gateway',
+            extra_config: { listen_on: '0.0.0.0', client_limit: '250' },
+          },
+        ]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.edit' }),
+    );
+    // The Advanced editor no longer duplicates catalog-owned keys.
+    expect(document.getElementById('edit-advanced-backbone-1')).toHaveValue('');
+    const clientLimit = document.getElementById(
+      'edit-iface-backbone-1-client_limit',
+    ) as HTMLInputElement | null;
+    expect(clientLimit).toBeTruthy();
+    await user.clear(clientLimit!);
+    await user.click(
+      screen.getByRole('button', { name: 'connectionPanel.reticulumInterfaces.saveEdit' }),
+    );
+
+    await waitFor(() => {
+      expect(proxyPut).toHaveBeenCalledWith(
+        '/api/v1/interfaces/backbone-1',
+        expect.objectContaining({
+          port: 4242,
+          extra_config: { listen_on: '0.0.0.0' },
+        }),
+      );
+    });
+  });
+
   it('includes IFAC and extra_config in edit save patch', async () => {
     const user = userEvent.setup();
     const proxyPut = vi.fn().mockResolvedValue({ ok: true });

@@ -45,6 +45,10 @@ const RECONNECT_MAX_MS: u64 = 30_000;
 /// Soft cap on simultaneous hub sessions. Reconnecting an already-tracked hub
 /// never counts as a new session, so it is exempt from this cap.
 const MAX_HUB_SESSIONS: usize = 8;
+/// Re-JOIN attempts after retryable send backpressure (queue full) before the
+/// room is treated as parted.
+const REJOIN_RETRY_MAX_ATTEMPTS: u8 = 3;
+const REJOIN_RETRY_BASE_MS: u64 = 750;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RrcSessionStatus {
@@ -73,6 +77,15 @@ pub struct RrcRoomState {
     pub members: Vec<(String, Option<String>)>,
 }
 
+/// One deferred re-JOIN after retryable link send backpressure.
+#[derive(Debug, Clone)]
+struct RejoinRetry {
+    room: String,
+    key: Option<String>,
+    attempts: u8,
+    due: Instant,
+}
+
 /// Per-hub session state, mutated by that hub's task and read directly by the
 /// manager for snapshots (`Arc<Mutex<_>>` shared between the two).
 struct RrcSessionInner {
@@ -85,6 +98,8 @@ struct RrcSessionInner {
     desired_rooms: HashMap<String, Option<String>>,
     /// Wire room + join key queued after involuntary hub PARTED while still desired.
     pending_rejoins: Vec<(String, Option<String>)>,
+    /// Re-JOIN backoff for retryable send backpressure (normalized room → job).
+    rejoin_retries: HashMap<String, RejoinRetry>,
     last_error: Option<String>,
     identity_hash: [u8; 16],
     capabilities: RrcWelcomeCapabilities,
@@ -105,6 +120,7 @@ impl RrcSessionInner {
             rooms: HashMap::new(),
             desired_rooms: HashMap::new(),
             pending_rejoins: Vec::new(),
+            rejoin_retries: HashMap::new(),
             last_error: None,
             identity_hash,
             capabilities: RrcWelcomeCapabilities::default(),
@@ -143,6 +159,41 @@ impl RrcSessionInner {
             self.pending_rejoins.push((room, join_key));
         }
     }
+
+    /// Schedule a bounded re-JOIN after retryable queue backpressure.
+    /// Returns the attempt number, or `None` when the attempts are exhausted.
+    fn schedule_rejoin_retry(&mut self, room: &str, join_key: Option<String>) -> Option<u8> {
+        let norm = normalize_room(room);
+        if norm.is_empty() || !self.desired_rooms.contains_key(&norm) {
+            return None;
+        }
+        let now = Instant::now();
+        let entry = self
+            .rejoin_retries
+            .entry(norm)
+            .or_insert_with(|| RejoinRetry {
+                room: room.trim().to_string(),
+                key: join_key.clone(),
+                attempts: 0,
+                due: now,
+            });
+        entry.attempts = entry.attempts.saturating_add(1);
+        if entry.attempts > REJOIN_RETRY_MAX_ATTEMPTS {
+            return None;
+        }
+        // Keep a newer join key if one was learned while the retry was queued.
+        if join_key.is_some() {
+            entry.key = join_key;
+        }
+        entry.due = now + Duration::from_millis(REJOIN_RETRY_BASE_MS * u64::from(entry.attempts));
+        Some(entry.attempts)
+    }
+}
+
+/// Local Link queue backpressure is transient; a hub or protocol rejection is not.
+fn rejoin_error_is_retryable(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("queue full") || lower.contains("channel closed or full")
 }
 
 fn reset_hub_metadata(g: &mut RrcSessionInner) {
@@ -663,6 +714,12 @@ async fn session_loop(
     let mut terminate = false;
 
     loop {
+        // Recompute the next deferred re-JOIN deadline each iteration; `None`
+        // parks the branch until a retry is scheduled.
+        let next_rejoin_retry = {
+            let g = inner.lock().await;
+            g.rejoin_retries.values().map(|retry| retry.due).min()
+        };
         tokio::select! {
             cmd = cmd_rx.recv() => {
                 let Some(cmd) = cmd else {
@@ -693,6 +750,7 @@ async fn session_loop(
                             g.rooms.clear();
                             g.desired_rooms.clear();
                             g.pending_rejoins.clear();
+                            g.rejoin_retries.clear();
                             g.last_error = None;
                             reset_hub_metadata(&mut g);
                         }
@@ -731,6 +789,7 @@ async fn session_loop(
                             g.rooms.clear();
                             g.desired_rooms.clear();
                             g.pending_rejoins.clear();
+                            g.rejoin_retries.clear();
                             reset_hub_metadata(&mut g);
                         }
                         emit(
@@ -1033,6 +1092,7 @@ async fn session_loop(
                             } else if connect_job.is_none() {
                                 g.status = RrcSessionStatus::Disconnected;
                                 g.rooms.clear();
+                                g.rejoin_retries.clear();
                             }
                             g.last_error = Some(reason.clone());
                         }
@@ -1093,6 +1153,7 @@ async fn session_loop(
                             } else if connect_job.is_none() {
                                 g.status = RrcSessionStatus::Disconnected;
                                 g.rooms.clear();
+                                g.rejoin_retries.clear();
                             }
                             g.last_error = Some(reason.clone());
                         }
@@ -1140,6 +1201,16 @@ async fn session_loop(
                             }
                     }
                 }
+            }
+            () = async {
+                match next_rejoin_retry {
+                    Some(due) => {
+                        tokio::time::sleep_until(tokio::time::Instant::from_std(due)).await;
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                retry_due_rejoins(&mut link, &inner, &event_tx, &hex).await;
             }
         }
 
@@ -1297,7 +1368,8 @@ async fn establish_session(
 }
 
 /// Shared JOIN-failure cleanup for reconnect rejoin and pending_rejoins.
-/// Removes the room from desired + live maps and notifies the renderer.
+/// Queue backpressure keeps the room desired and schedules a bounded retry;
+/// other failures remove the room from desired + live maps and notify the renderer.
 async fn handle_rejoin_failure(
     inner: &Arc<Mutex<RrcSessionInner>>,
     event_tx: &broadcast::Sender<String>,
@@ -1305,12 +1377,33 @@ async fn handle_rejoin_failure(
     room: &str,
     err: &str,
 ) {
+    let key = normalize_room(room);
+    if rejoin_error_is_retryable(err) {
+        let mut g = inner.lock().await;
+        let join_key = g.desired_rooms.get(&key).cloned().flatten();
+        if let Some(attempt) = g.schedule_rejoin_retry(room, join_key) {
+            drop(g);
+            warn!(
+                "rrc rejoin {room} deferred after link backpressure \
+                 (attempt {attempt}/{REJOIN_RETRY_MAX_ATTEMPTS}): {err}"
+            );
+            emit(
+                event_tx,
+                "rrc.error",
+                json!({
+                    "hub_dest_hash": hub_hex,
+                    "message": format!("rejoin {room} delayed: {err}"),
+                }),
+            );
+            return;
+        }
+    }
     warn!("rrc rejoin {room} failed: {err}");
     {
         let mut g = inner.lock().await;
-        let key = normalize_room(room);
         g.desired_rooms.remove(&key);
         g.rooms.remove(&key);
+        g.rejoin_retries.remove(&key);
     }
     emit(
         event_tx,
@@ -1325,6 +1418,57 @@ async fn handle_rejoin_failure(
             "message": format!("rejoin {room} failed: {err}"),
         }),
     );
+}
+
+/// Re-send any due deferred re-JOINs; failures re-enter `handle_rejoin_failure`
+/// (which either schedules the next attempt or parts the room).
+async fn retry_due_rejoins(
+    link: &mut Option<RrcLinkHandle>,
+    inner: &Arc<Mutex<RrcSessionInner>>,
+    event_tx: &broadcast::Sender<String>,
+    hub_hex: &str,
+) {
+    let due: Vec<RejoinRetry> = {
+        let mut g = inner.lock().await;
+        let now = Instant::now();
+        let due = g
+            .rejoin_retries
+            .values()
+            .filter(|retry| retry.due <= now)
+            .cloned()
+            .collect();
+        g.rejoin_retries.retain(|_, retry| retry.due > now);
+        due
+    };
+    for retry in due {
+        // The room may have been parted/deselected while the retry waited.
+        if !inner
+            .lock()
+            .await
+            .desired_rooms
+            .contains_key(&normalize_room(&retry.room))
+        {
+            continue;
+        }
+        let result = send_room_control(
+            link,
+            inner,
+            Some(retry.room.clone()),
+            msg_type::JOIN,
+            retry.key,
+        )
+        .await;
+        match result {
+            Ok(()) => {
+                inner
+                    .lock()
+                    .await
+                    .rejoin_retries
+                    .remove(&normalize_room(&retry.room));
+            }
+            Err(e) => handle_rejoin_failure(inner, event_tx, hub_hex, &retry.room, &e).await,
+        }
+    }
 }
 
 async fn send_room_control(
@@ -1880,6 +2024,58 @@ mod tests {
     #[test]
     fn normalize_room_trims_and_lowercases() {
         assert_eq!(normalize_room("  #General "), "#general");
+    }
+
+    #[test]
+    fn rejoin_retry_scheduler_only_retries_retryable_errors() {
+        assert!(rejoin_error_is_retryable(
+            "link send not accepted (queue full)"
+        ));
+        assert!(rejoin_error_is_retryable(
+            "transport channel closed or full"
+        ));
+        assert!(!rejoin_error_is_retryable("hub denied the join"));
+
+        let mut inner = RrcSessionInner::new([0u8; 16]);
+        inner.remember_desired_room("#Lobby", Some("key".into()));
+        assert_eq!(inner.schedule_rejoin_retry("#lobby", None), Some(1));
+        assert!(inner.desired_rooms.contains_key("#lobby"));
+        assert_eq!(inner.schedule_rejoin_retry("#lobby", None), Some(2));
+        assert_eq!(inner.schedule_rejoin_retry("#lobby", None), Some(3));
+        assert_eq!(inner.schedule_rejoin_retry("#lobby", None), None);
+        // An undesired room never schedules.
+        assert_eq!(inner.schedule_rejoin_retry("#other", None), None);
+    }
+
+    #[tokio::test]
+    async fn rejoin_backpressure_defers_instead_of_parting_the_room() {
+        let inner = Arc::new(Mutex::new(RrcSessionInner::new([0u8; 16])));
+        inner.lock().await.remember_desired_room("lobby", None);
+        let (event_tx, mut event_rx) = broadcast::channel(8);
+
+        handle_rejoin_failure(
+            &inner,
+            &event_tx,
+            "hubhash",
+            "lobby",
+            "link send not accepted (queue full)",
+        )
+        .await;
+        assert!(inner.lock().await.desired_rooms.contains_key("lobby"));
+        let frame = event_rx.try_recv().expect("visible send rejection");
+        assert!(frame.contains("rrc.error"), "{frame}");
+        assert!(!frame.contains("rrc.room.parted"), "{frame}");
+
+        handle_rejoin_failure(&inner, &event_tx, "hubhash", "lobby", "hub denied").await;
+        assert!(!inner.lock().await.desired_rooms.contains_key("lobby"));
+        let mut frames = Vec::new();
+        while let Ok(frame) = event_rx.try_recv() {
+            frames.push(frame);
+        }
+        assert!(
+            frames.iter().any(|f| f.contains("rrc.room.parted")),
+            "{frames:?}"
+        );
     }
 
     /// Feed one envelope through `handle_inbound` and return the emitted `rrc.message` payload.

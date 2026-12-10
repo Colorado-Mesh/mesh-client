@@ -42,6 +42,13 @@ describe('ci-test-scope planning', () => {
     expect(plan.relatedPaths).toContain('src/architecture/sidecarRouteDocs.test.ts');
   });
 
+  it('fails closed to the full suite when the test-path reader helper changes', () => {
+    expect(planCiTests('pull_request', ['scripts/lib/test-path-readers.mjs'])).toMatchObject({
+      mode: 'full',
+      projects: ALL_VITEST_PROJECTS,
+    });
+  });
+
   it.each(['push', 'merge_group', 'workflow_dispatch'])(
     'runs the full suite for protected %s events',
     (eventName) => {

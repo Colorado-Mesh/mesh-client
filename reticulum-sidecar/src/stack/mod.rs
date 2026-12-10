@@ -528,43 +528,36 @@ impl StackHandle {
                     }
                 }
                 if self.live_opt().is_some() {
-                    // Restore local PN serving only after messagestore load so peers do not
-                    // sync against an empty store while the background scan runs.
+                    // Peers.db restoration and local PN serving both wait for the messagestore
+                    // scan, so peers never sync against an empty store and restored handled
+                    // state is in place before serving starts.
                     {
                         let live = Arc::clone(&bridge);
                         let inner = self.inner.clone();
-                        let local_prop_enabled = {
-                            let state = inner.read().await;
-                            state
-                                .propagation
-                                .iter()
-                                .find(|p| p.id == "local-prop")
-                                .map(|p| p.enabled)
-                                .unwrap_or(false)
-                        };
-                        if local_prop_enabled {
-                            bridge.spawn_background(async move {
-                                if let Err(e) = live.wait_propagation_messagestore_loaded().await {
-                                    tracing::warn!(
-                                        error = %e,
-                                        "skipping local-prop serve restore: messagestore load failed"
-                                    );
-                                    return;
-                                }
-                                let still_enabled = {
-                                    let state = inner.read().await;
-                                    state
-                                        .propagation
-                                        .iter()
-                                        .find(|p| p.id == "local-prop")
-                                        .map(|p| p.enabled)
-                                        .unwrap_or(false)
-                                };
-                                if still_enabled {
-                                    live.set_local_propagation_serving(true).await;
-                                }
-                            });
-                        }
+                        bridge.spawn_background(async move {
+                            if let Err(e) = live.wait_propagation_messagestore_loaded().await {
+                                tracing::warn!(
+                                    error = %e,
+                                    "skipping local-prop restore: messagestore load failed"
+                                );
+                                return;
+                            }
+                            // Restore after the messagestore is usable and before serving/sync
+                            // can write over peers.db.
+                            live.restore_propagation_peer_state().await;
+                            let still_enabled = {
+                                let state = inner.read().await;
+                                state
+                                    .propagation
+                                    .iter()
+                                    .find(|p| p.id == "local-prop")
+                                    .map(|p| p.enabled)
+                                    .unwrap_or(false)
+                            };
+                            if still_enabled {
+                                live.set_local_propagation_serving(true).await;
+                            }
+                        });
                     }
                     // BLE Peer bring-up is slow (adapter/scan); keep it off the HTTP-ready path.
                     #[cfg(feature = "rns-ble")]

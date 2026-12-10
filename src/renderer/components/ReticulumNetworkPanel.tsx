@@ -227,6 +227,7 @@ export function ReticulumNetworkPanel({
     packet_hashlist: number;
     packet_hashlist_max: number;
   } | null>(null);
+  const transportTablesInFlightRef = useRef(false);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
   const stackSettingsBaselineRef = useRef<typeof stackSettings | null>(null);
   const [stackSettingsBaselineReady, setStackSettingsBaselineReady] = useState(false);
@@ -265,22 +266,37 @@ export function ReticulumNetworkPanel({
       setDiscoverySourcesError(null);
       const pref = await fetchPathMediumPreference();
       if (pref.ok) setPathMediumPreferenceState(pref.preference);
-      try {
-        const diagnostics = (await window.electronAPI.reticulum.proxyGet(
-          '/api/v1/diagnostics',
-        )) as Record<string, unknown>;
-        const tables = diagnostics?.tables;
-        setTransportTables(
-          tables && typeof tables === 'object'
-            ? (tables as NonNullable<typeof transportTables>)
-            : null,
-        );
-      } catch (e) {
-        console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
-        setTransportTables(null);
-      }
     } catch (e) {
       console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
+    }
+  }, [sidecarApiReady]);
+
+  /**
+   * Diagnostics-only refresh for the transport table counters. Never touches
+   * `stackSettings`, so a stats_update cannot overwrite unsaved edits.
+   */
+  const refreshTransportTables = useCallback(async () => {
+    if (!sidecarApiReady) {
+      setTransportTables(null);
+      return;
+    }
+    if (transportTablesInFlightRef.current) return;
+    transportTablesInFlightRef.current = true;
+    try {
+      const diagnostics = (await window.electronAPI.reticulum.proxyGet(
+        '/api/v1/diagnostics',
+      )) as Record<string, unknown>;
+      const tables = diagnostics?.tables;
+      setTransportTables(
+        tables && typeof tables === 'object'
+          ? (tables as NonNullable<typeof transportTables>)
+          : null,
+      );
+    } catch (e) {
+      console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
+      setTransportTables(null);
+    } finally {
+      transportTablesInFlightRef.current = false;
     }
   }, [sidecarApiReady]);
 
@@ -288,7 +304,12 @@ export function ReticulumNetworkPanel({
     if (sidecarApiReady) return;
     stackSettingsBaselineRef.current = null;
     setStackSettingsBaselineReady(false);
+    setTransportTables(null);
   }, [sidecarApiReady]);
+
+  useEffect(() => {
+    if (!sidecarUiRunning) setTransportTables(null);
+  }, [sidecarUiRunning]);
 
   const savePathMediumPreference = async (preference: PathMediumPreference) => {
     setPathMediumBusy(true);
@@ -322,18 +343,23 @@ export function ReticulumNetworkPanel({
       if (evt.type === 'interface.state' || evt.type === 'stats_update') {
         invalidateReticulumInterfacesCache();
       }
+      // Diagnostics counters are read-only; refresh them without touching edits.
+      if (evt.type === 'stats_update') {
+        void refreshTransportTables();
+      }
       // Match runtime policy: do not path-table reload peers on stats_update.
       if (reticulumSidecarEventRefreshActions(evt.type).peers) {
         void refreshPeers();
       }
     };
-  }, [refreshPeers]);
+  }, [refreshPeers, refreshTransportTables]);
 
   useEffect(() => {
     if (!sidecarApiReady) return;
     void refreshStackSettings();
     void refreshPeers();
-  }, [sidecarApiReady, refreshStackSettings, refreshPeers]);
+    void refreshTransportTables();
+  }, [sidecarApiReady, refreshStackSettings, refreshPeers, refreshTransportTables]);
 
   const clearExportPins = () => {
     setExportPassphrase('');

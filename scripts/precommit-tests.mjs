@@ -105,6 +105,7 @@ const FORCE_FULL_PATTERNS = [
   /^vitest\.harness(\.|$)/,
   /^src\/renderer\/vitest\.setup/,
   /^src\/renderer\/vitest\.electronApiMock/,
+  /^scripts\/lib\/test-path-readers\.mjs$/,
   /^package\.json$/,
   /^pnpm-lock\.yaml$/,
   // Vendored Electron/pnpm pins: only reachable in CI, where the manifest-only skip is off.

@@ -32,6 +32,17 @@ describe('pre-commit local-only Semgrep gate', () => {
     expect(gate).toContain('\\.semgrep\\.yml');
   });
 
+  it('gates Semgrep rule inputs on the deletion-aware staged list', () => {
+    // Deleting .semgrep.yml must still run the rule fixtures, but the
+    // formatting/lint lists intentionally exclude deletions.
+    expect(hook).toMatch(/git diff --cached --name-only --diff-filter=ACMRD/);
+    expect(hook).toMatch(/staged_all_match\(\)\s*\{\s*grep -qE "\$1" "\$STAGED_ALL_LIST"/);
+    const gateIdx = hook.indexOf('SEMGREP_RULES_CHANGED=0');
+    const gate = hook.slice(gateIdx, hook.indexOf('pnpm run check:semgrep-rules'));
+    expect(gate).toMatch(/staged_all_match '.*\\\.semgrep\\\.yml/);
+    expect(gate).not.toContain('if staged_match');
+  });
+
   it('keeps the license automation commit docs-only', () => {
     const addPaths = /add-paths: \|\r?\n([\s\S]*?)\r?\n\r?\n/.exec(licensesWorkflow);
     expect(addPaths).not.toBeNull();
