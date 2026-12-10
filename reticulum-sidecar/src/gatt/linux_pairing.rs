@@ -9,7 +9,9 @@
 //! `request_pin_code` and `request_passkey` are set; `bluer` derives the capability from which
 //! callbacks exist). Numeric comparison / authorization / service callbacks are left unset, so
 //! BlueZ rejects them instead of auto-accepting. Agent callbacks only answer for the device
-//! being paired. The PIN is never logged.
+//! being paired. The agent stays a per-connection agent (not BlueZ's default agent): `Device1.Pair`
+//! sends its requests to the agent registered by the calling D-Bus connection. The PIN is never
+//! logged.
 //!
 //! Only compiled with `gatt-ble` on Linux: the stub sidecar build has no `libdbus-1-dev`.
 
@@ -22,7 +24,10 @@ use std::time::Duration;
 use bluer::agent::{
     Agent, ReqError, ReqResult, RequestPasskey, RequestPasskeyFn, RequestPinCode, RequestPinCodeFn,
 };
-use bluer::{Adapter, AdapterEvent, Address, ErrorKind, InternalErrorKind, Session};
+use bluer::{
+    Adapter, AdapterEvent, Address, Device, DiscoveryFilter, DiscoveryTransport, ErrorKind,
+    InternalErrorKind, Session,
+};
 use futures_util::StreamExt;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
@@ -31,8 +36,20 @@ use super::windows_pairing::{PairState, ble_address_u64, require_address, valida
 
 /// Budget for `Device1.Pair` once the radio is known to BlueZ.
 const PAIR_TIMEOUT: Duration = Duration::from_secs(45);
-/// How long a cold pair waits for the radio to show up in discovery.
+/// How long one cold-pair discovery attempt waits for the radio to show up.
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
+/// A radio can resume advertising slowly after a disconnect; give it a second discovery window.
+const DISCOVERY_ATTEMPTS: u32 = 2;
+/// Settle time before reopening discovery.
+const DISCOVERY_RETRY_DELAY: Duration = Duration::from_millis(500);
+/// Quiet retry when BlueZ reports the peer unreachable (HCI Page Timeout) before the bond starts.
+const PAIR_RETRY_DELAY: Duration = Duration::from_millis(1_500);
+/// Minimum flow budget left after `PAIR_RETRY_DELAY` for a pair retry to be worthwhile.
+const PAIR_RETRY_MIN_BUDGET: Duration = Duration::from_secs(5);
+/// Whole pair flow (permit wait + adapter open + discovery + pair attempts). Kept below the
+/// Electron proxy's pair HTTP budget (`GATT_HTTP_PAIR_TIMEOUT_MS` in `gatt-sidecar-proxy.ts`) so
+/// the sidecar always answers before the proxy gives up.
+const PAIR_FLOW_TIMEOUT: Duration = Duration::from_secs(60);
 /// Budget for quick calls (pair-state, unpair).
 const STATE_TIMEOUT: Duration = Duration::from_secs(10);
 const DISCOVERY_POLL: Duration = Duration::from_millis(250);
@@ -90,6 +107,11 @@ async fn within<T>(
     })
 }
 
+/// A step's own cap, clipped to what is left of the whole pair flow.
+fn remaining(deadline: tokio::time::Instant, cap: Duration) -> Duration {
+    cap.min(deadline.saturating_duration_since(tokio::time::Instant::now()))
+}
+
 fn is_dbus_unavailable(e: &bluer::Error) -> bool {
     let text = e.to_string();
     matches!(
@@ -106,6 +128,22 @@ fn is_missing(e: &bluer::Error) -> bool {
     matches!(e.kind, ErrorKind::NotFound | ErrorKind::DoesNotExist)
 }
 
+/// True when BlueZ could not reach the peer (HCI Page Timeout / host down) rather than rejecting
+/// the PIN or finding no bond. BlueZ 5.72 reports this as `ConnectionAttemptFailed` with the
+/// message "Page Timeout"; older paths surface `Failed` with a strerror-style message.
+fn is_unreachable_error(e: &bluer::Error) -> bool {
+    if matches!(e.kind, ErrorKind::ConnectionAttemptFailed) {
+        return true;
+    }
+    if !matches!(e.kind, ErrorKind::Failed) {
+        return false;
+    }
+    let message = e.message.to_ascii_lowercase();
+    ["page timeout", "host is down", "connection attempt failed"]
+        .iter()
+        .any(|needle| message.contains(needle))
+}
+
 /// Map a BlueZ failure to the GATT error taxonomy. Auth kinds become `AuthenticationFailed`
 /// so the UI can say the PIN was rejected; D-Bus outages keep the `BlueZ D-Bus unavailable`
 /// phrase the renderer's error humanizer keys on.
@@ -116,13 +154,27 @@ fn map_error(op: &'static str, e: &bluer::Error) -> GattError {
             format!("BlueZ D-Bus unavailable: {e} (is bluetoothd running?)"),
         );
     }
+    // An unreachable radio is a timeout, not a missing bond: `pairing_required` would tell the
+    // user to re-pair when the radio simply was not advertising yet.
+    if is_unreachable_error(e) {
+        return GattError::new(
+            GattErrorCode::ConnectTimeout,
+            format!("BlueZ could not reach the radio ({op}: {e})"),
+        );
+    }
     match e.kind {
-        ErrorKind::AuthenticationFailed
-        | ErrorKind::AuthenticationRejected
-        | ErrorKind::AuthenticationCanceled
-        | ErrorKind::AuthenticationTimeout => GattError::new(
+        ErrorKind::AuthenticationFailed | ErrorKind::AuthenticationRejected => GattError::new(
             GattErrorCode::AuthenticationFailed,
             format!("BlueZ rejected the pairing PIN ({op}: {})", e.kind),
+        ),
+        // A cancelled or timed-out ceremony is not a rejected PIN: report a retryable timeout so
+        // the UI does not say the PIN was wrong when the link or ceremony went away.
+        ErrorKind::AuthenticationCanceled | ErrorKind::AuthenticationTimeout => GattError::new(
+            GattErrorCode::ConnectTimeout,
+            format!(
+                "BlueZ pairing was cancelled or timed out ({op}: {})",
+                e.kind
+            ),
         ),
         ErrorKind::NotFound | ErrorKind::DoesNotExist => GattError::new(
             GattErrorCode::AdapterMissing,
@@ -247,8 +299,26 @@ fn passkey_handler(target: Address, pin: String) -> RequestPasskeyFn {
     })
 }
 
+/// Ask BlueZ for an LE-only scan. On combo adapters the default `auto` transport runs a BR/EDR
+/// inquiry alongside the LE scan, which delays the first advertising report and contributes to
+/// the cold-pair Page Timeout.
+async fn use_le_only_discovery(adapter: &Adapter) {
+    let filter = DiscoveryFilter {
+        transport: DiscoveryTransport::Le,
+        ..Default::default()
+    };
+    if let Err(e) = adapter.set_discovery_filter(filter).await {
+        tracing::debug!(
+            target: "gatt",
+            error = %e,
+            "gatt: linux LE-only discovery filter unavailable"
+        );
+    }
+}
+
 /// Resolves once BlueZ reports `addr`; the caller bounds it with `DISCOVERY_TIMEOUT`.
 async fn wait_for_device(adapter: &Adapter, addr: Address) -> Result<(), GattError> {
+    use_le_only_discovery(adapter).await;
     match adapter.discover_devices().await {
         Ok(stream) => {
             futures_util::pin_mut!(stream);
@@ -278,58 +348,149 @@ async fn wait_for_device(adapter: &Adapter, addr: Address) -> Result<(), GattErr
 }
 
 /// Wait for BlueZ to know `addr` (a cold pair after `remove_device` needs discovery first).
-async fn ensure_device_known(adapter: &Adapter, addr: Address) -> Result<(), GattError> {
-    let known = adapter
-        .device_addresses()
-        .await
-        .map_err(|e| map_error("device list", &e))?;
-    if known.contains(&addr) {
-        return Ok(());
+async fn ensure_device_known(
+    adapter: &Adapter,
+    addr: Address,
+    deadline: tokio::time::Instant,
+) -> Result<(), GattError> {
+    for attempt in 1..=DISCOVERY_ATTEMPTS {
+        let budget = remaining(deadline, DISCOVERY_TIMEOUT);
+        if budget.is_zero() {
+            break;
+        }
+        match ensure_device_known_once(adapter, addr, budget).await {
+            Ok(()) => return Ok(()),
+            Err(e) if attempt < DISCOVERY_ATTEMPTS && e.code == GattErrorCode::ConnectTimeout => {
+                tracing::info!(
+                    target: "gatt",
+                    attempt,
+                    "gatt: linux radio not seen yet; rescanning once"
+                );
+                let delay = remaining(deadline, DISCOVERY_RETRY_DELAY);
+                if delay.is_zero() {
+                    return Err(e);
+                }
+                tokio::time::sleep(delay).await;
+            }
+            Err(e) => {
+                tracing::warn!(
+                    target: "gatt",
+                    code = e.code.as_str(),
+                    "gatt: linux radio not seen"
+                );
+                return Err(e);
+            }
+        }
     }
+    let err = GattError::new(GattErrorCode::ConnectTimeout, "linux pair timed out");
+    tracing::warn!(
+        target: "gatt",
+        code = err.code.as_str(),
+        "gatt: linux radio not seen"
+    );
+    Err(err)
+}
 
-    let wait = wait_for_device(adapter, addr);
-    // Dropping the discovery stream (on match or timeout) stops this app's discovery session.
-    tokio::time::timeout(DISCOVERY_TIMEOUT, wait)
-        .await
-        .unwrap_or_else(|_| {
-            Err(GattError::new(
-                GattErrorCode::ConnectTimeout,
-                "BlueZ did not see the radio; make sure it is powered on, advertising, and not \
-                 connected to a phone",
-            ))
-        })
+async fn ensure_device_known_once(
+    adapter: &Adapter,
+    addr: Address,
+    budget: Duration,
+) -> Result<(), GattError> {
+    // Bound the cache lookup and discovery together: either BlueZ call can hang.
+    let result = tokio::time::timeout(budget, async {
+        let known = adapter
+            .device_addresses()
+            .await
+            .map_err(|e| map_error("device list", &e))?;
+        if known.contains(&addr) {
+            return Ok(());
+        }
+        // Dropping the discovery stream stops this app's discovery session.
+        wait_for_device(adapter, addr).await
+    })
+    .await;
+    match result {
+        Ok(result) => result,
+        Err(_) => Err(GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "BlueZ did not see the radio; make sure it is powered on, advertising, and not \
+             connected to a phone",
+        )),
+    }
 }
 
 pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
     let addr = require_address(address)?;
+    // One budget for the permit wait plus the BlueZ calls; the proxy allows 12 s.
+    let deadline = tokio::time::Instant::now() + STATE_TIMEOUT;
     let _permit = acquire(addr, "pair-state", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
-    within("pair-state", STATE_TIMEOUT, async move {
-        let session = open_session().await?;
-        let scan = adapters_holding(&session, target).await?;
-        if !scan.complete {
-            return Err(incomplete_scan());
-        }
-        // Not cached on any adapter means never paired on this host.
-        if scan.adapters.is_empty() {
-            return Ok(PairState { paired: false });
-        }
-        let mut paired = false;
-        for adapter in scan.adapters {
-            let device = adapter
-                .device(target)
-                .map_err(|e| map_error("device", &e))?;
-            match device.is_paired().await {
-                Ok(true) => paired = true,
-                Ok(false) => {}
-                Err(e) if is_missing(&e) => {}
-                Err(e) => return Err(map_error("is-paired", &e)),
+    within(
+        "pair-state",
+        remaining(deadline, STATE_TIMEOUT),
+        async move {
+            let session = open_session().await?;
+            let scan = adapters_holding(&session, target).await?;
+            if !scan.complete {
+                return Err(incomplete_scan());
             }
-        }
-        tracing::info!(target: "gatt", paired, "gatt: linux pair state");
-        Ok(PairState { paired })
-    })
+            // Not cached on any adapter means never paired on this host.
+            if scan.adapters.is_empty() {
+                return Ok(PairState { paired: false });
+            }
+            let mut paired = false;
+            for adapter in scan.adapters {
+                let device = adapter
+                    .device(target)
+                    .map_err(|e| map_error("device", &e))?;
+                match device.is_paired().await {
+                    Ok(true) => paired = true,
+                    Ok(false) => {}
+                    Err(e) if is_missing(&e) => {}
+                    Err(e) => return Err(map_error("is-paired", &e)),
+                }
+            }
+            tracing::info!(target: "gatt", paired, "gatt: linux pair state");
+            Ok(PairState { paired })
+        },
+    )
     .await
+}
+
+/// A single `Device1.Pair` attempt. Dropping the future (timeout) makes `bluer` send
+/// `CancelPairing` to BlueZ.
+async fn pair_once(device: &Device, budget: Duration) -> Result<(), GattError> {
+    if budget.is_zero() {
+        return Err(GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "linux pair timed out",
+        ));
+    }
+    match tokio::time::timeout(budget, device.pair()).await {
+        Ok(Ok(())) => Ok(()),
+        // BlueZ reports an existing bond as AlreadyExists; the radio is paired, which is the goal.
+        Ok(Err(e)) if matches!(e.kind, ErrorKind::AlreadyExists) => Ok(()),
+        Ok(Err(e)) => Err(map_error("pair", &e)),
+        Err(_) => Err(GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "linux pair timed out",
+        )),
+    }
+}
+
+/// Best-effort trust so BlueZ can reconnect the bonded radio later. A slow or failed
+/// `set_trusted` must never turn an established pairing into a failure or outlive the flow.
+async fn trust_best_effort(device: &Device, deadline: tokio::time::Instant) {
+    let budget = remaining(deadline, STATE_TIMEOUT);
+    if budget.is_zero() {
+        return;
+    }
+    let _ = tokio::time::timeout(budget, device.set_trusted(true)).await;
+}
+
+/// Only an unreachable radio is retried: a rejected PIN must not burn a second attempt.
+fn is_retryable_pair_error(e: &GattError) -> bool {
+    e.code == GattErrorCode::ConnectTimeout
 }
 
 /// `hold` is dropped when pairing finishes or is cancelled (timeout / caller drop).
@@ -341,51 +502,84 @@ pub async fn pair_with_pin<H: Send + 'static>(
     let addr = require_address(address)?;
     let pin = validate_pin(pin)?;
     let _hold = hold;
-    let _permit = acquire(addr, "pair", PAIR_TIMEOUT + DISCOVERY_TIMEOUT).await?;
+    // Includes waiting for an earlier pairing call, so the proxy's HTTP budget always outlives us.
+    let deadline = tokio::time::Instant::now() + PAIR_FLOW_TIMEOUT;
+    let _permit = acquire(addr, "pair", PAIR_FLOW_TIMEOUT).await?;
     let target = bluer_address(addr);
 
-    let (session, adapter) = within("pair", STATE_TIMEOUT, open_adapter_for(target)).await?;
-    ensure_device_known(&adapter, target).await?;
+    let (session, adapter) = within(
+        "pair",
+        remaining(deadline, STATE_TIMEOUT),
+        open_adapter_for(target),
+    )
+    .await?;
+    ensure_device_known(&adapter, target, deadline).await?;
     let device = adapter
         .device(target)
         .map_err(|e| map_error("device", &e))?;
 
-    if device.is_paired().await.unwrap_or(false) {
+    let already_paired = within("is-paired", remaining(deadline, STATE_TIMEOUT), async {
+        device
+            .is_paired()
+            .await
+            .map_err(|e| map_error("is-paired", &e))
+    })
+    .await
+    .unwrap_or(false);
+    if already_paired {
         tracing::info!(target: "gatt", "gatt: linux pair skipped (already paired)");
-        // Best effort: trust lets BlueZ reconnect the bonded radio later.
-        let _ = device.set_trusted(true).await;
+        trust_best_effort(&device, deadline).await;
         return Ok(());
     }
 
     // KeyboardOnly: only the PIN / passkey callbacks are set; everything else is rejected.
+    // `Device1.Pair` routes its requests to the agent registered by the calling D-Bus connection,
+    // so requesting BlueZ's default agent would only displace the desktop's agent (and its adapter
+    // IO capability) for the duration of the pairing.
     let agent = Agent {
-        request_default: true,
+        request_default: false,
         request_pin_code: Some(pin_code_handler(target, pin.clone())),
         request_passkey: Some(passkey_handler(target, pin)),
         ..Default::default()
     };
-    let agent_handle = session
-        .register_agent(agent)
-        .await
-        .map_err(|e| map_error("register agent", &e))?;
+    let agent_handle = within(
+        "register agent",
+        remaining(deadline, STATE_TIMEOUT),
+        async {
+            session
+                .register_agent(agent)
+                .await
+                .map_err(|e| map_error("register agent", &e))
+        },
+    )
+    .await?;
 
-    // Dropping the pair future (timeout) makes `bluer` send `CancelPairing` to BlueZ.
-    let result = match tokio::time::timeout(PAIR_TIMEOUT, device.pair()).await {
-        Ok(Ok(())) => Ok(()),
-        // BlueZ reports an existing bond as AlreadyExists; the radio is paired, which is the goal.
-        Ok(Err(e)) if matches!(e.kind, ErrorKind::AlreadyExists) => Ok(()),
-        Ok(Err(e)) => Err(map_error("pair", &e)),
-        Err(_) => Err(GattError::new(
-            GattErrorCode::ConnectTimeout,
-            "linux pair timed out",
-        )),
+    let result = match pair_once(&device, remaining(deadline, PAIR_TIMEOUT)).await {
+        // A radio that just disconnected can miss the first page (BlueZ reports "Page Timeout").
+        // One quiet retry usually succeeds once it resumes advertising.
+        Err(e) if is_retryable_pair_error(&e) => {
+            let delay = remaining(deadline, PAIR_RETRY_DELAY);
+            let retry_budget = remaining(deadline, PAIR_TIMEOUT);
+            if delay.is_zero() || retry_budget <= delay + PAIR_RETRY_MIN_BUDGET {
+                Err(e)
+            } else {
+                tracing::info!(
+                    target: "gatt",
+                    code = e.code.as_str(),
+                    "gatt: linux pair unreachable; retrying once"
+                );
+                tokio::time::sleep(delay).await;
+                pair_once(&device, remaining(deadline, PAIR_TIMEOUT)).await
+            }
+        }
+        other => other,
     };
     drop(agent_handle);
 
     match &result {
         Ok(()) => {
             tracing::info!(target: "gatt", "gatt: linux pairing ok");
-            let _ = device.set_trusted(true).await;
+            trust_best_effort(&device, deadline).await;
         }
         Err(e) => {
             tracing::warn!(target: "gatt", code = e.code.as_str(), "gatt: linux pairing failed");
@@ -398,9 +592,11 @@ pub async fn pair_with_pin<H: Send + 'static>(
 pub async fn unpair<H: Send + 'static>(address: &str, hold: H) -> Result<(), GattError> {
     let addr = require_address(address)?;
     let _hold = hold;
+    // One budget for the permit wait plus the BlueZ calls; the proxy allows 12 s.
+    let deadline = tokio::time::Instant::now() + STATE_TIMEOUT;
     let _permit = acquire(addr, "unpair", STATE_TIMEOUT).await?;
     let target = bluer_address(addr);
-    within("unpair", STATE_TIMEOUT, async move {
+    within("unpair", remaining(deadline, STATE_TIMEOUT), async move {
         let session = open_session().await?;
         let scan = adapters_holding(&session, target).await?;
         // A discovery-cache adapter can list the MAC without holding the bond.
@@ -472,12 +668,10 @@ mod tests {
     }
 
     #[test]
-    fn maps_auth_kinds_to_authentication_failed() {
+    fn maps_rejected_auth_kinds_to_authentication_failed() {
         for kind in [
             ErrorKind::AuthenticationFailed,
             ErrorKind::AuthenticationRejected,
-            ErrorKind::AuthenticationCanceled,
-            ErrorKind::AuthenticationTimeout,
         ] {
             let err = map_error(
                 "pair",
@@ -487,6 +681,70 @@ mod tests {
                 },
             );
             assert_eq!(err.code, GattErrorCode::AuthenticationFailed);
+        }
+    }
+
+    #[test]
+    fn maps_cancelled_or_timed_out_auth_to_connect_timeout() {
+        for kind in [
+            ErrorKind::AuthenticationCanceled,
+            ErrorKind::AuthenticationTimeout,
+        ] {
+            let err = map_error(
+                "pair",
+                &bluer::Error {
+                    kind: kind.clone(),
+                    message: String::new(),
+                },
+            );
+            assert_eq!(err.code, GattErrorCode::ConnectTimeout, "{kind:?}");
+            assert!(err.message.contains("cancelled or timed out"));
+        }
+    }
+
+    #[test]
+    fn maps_unreachable_radio_to_connect_timeout() {
+        let connection_failed = map_error(
+            "pair",
+            &bluer::Error {
+                kind: ErrorKind::ConnectionAttemptFailed,
+                message: "Page Timeout".into(),
+            },
+        );
+        assert_eq!(connection_failed.code, GattErrorCode::ConnectTimeout);
+        assert!(
+            connection_failed
+                .message
+                .contains("could not reach the radio")
+        );
+
+        for message in ["Page Timeout", "Host is down", "connection attempt failed"] {
+            let failed = map_error(
+                "pair",
+                &bluer::Error {
+                    kind: ErrorKind::Failed,
+                    message: message.into(),
+                },
+            );
+            assert_eq!(failed.code, GattErrorCode::ConnectTimeout, "{message}");
+        }
+    }
+
+    #[test]
+    fn retries_only_unreachable_pair_failures() {
+        assert!(is_retryable_pair_error(&GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "Page Timeout",
+        )));
+        for code in [
+            GattErrorCode::AuthenticationFailed,
+            GattErrorCode::PairingRequired,
+            GattErrorCode::AdapterMissing,
+        ] {
+            assert!(
+                !is_retryable_pair_error(&GattError::new(code, "no")),
+                "{code:?}"
+            );
         }
     }
 

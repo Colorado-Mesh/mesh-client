@@ -37,7 +37,10 @@ rns-serial = ["rns-runtime/serial"]
 rns-ble = ["rns-runtime/ble", "dep:rns-interface", "rns-interface/ble", "gatt-ble"]
 rns-rnode-tcp = ["rns-runtime/rnode-tcp"]
 # App-wide Meshtastic/MeshCore GATT via btleplug (also pulled in by rns-ble).
-gatt-ble = ["dep:btleplug", "dep:btleplug_win", "dep:bluer"]
+gatt-ble = ["dep:btleplug", "dep:btleplug_win", "gatt-bluez"]
+# Compile-only feature for the Linux BlueZ pairing module. Used by the cross-target pre-commit
+# check so `linux_pairing.rs` type-checks on non-Linux hosts without btleplug's libdbus dependency.
+gatt-bluez = ["dep:bluer"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }

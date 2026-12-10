@@ -1599,6 +1599,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1597: 'src/renderer/runtime/useMeshcoreRuntime.ts:loginRoomRestoreContact',
   mcL1598: 'src/renderer/lib/meshcore/meshcorePubKeyRegistry.ts:storePubKey',
   mcL1599: 'src/renderer/components/ChatComposer.tsx:sarnegEncode',
+  mcL1600: 'src/main/gatt-sidecar-proxy.ts:pair',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

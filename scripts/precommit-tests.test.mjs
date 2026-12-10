@@ -68,6 +68,11 @@ describe('precommit-tests source-reading contract guards', () => {
     expect(plan.relatedPaths).toContain('src/main/index.window-lifecycle.test.ts');
   });
 
+  it('appends the Linux pairing deadline guard when linux_pairing.rs is staged', () => {
+    const plan = planPrecommitTests(['reticulum-sidecar/src/gatt/linux_pairing.rs']);
+    expect(plan.relatedPaths).toContain('src/architecture/linuxPairingDeadlines.test.ts');
+  });
+
   it('leaves unrelated staged paths alone', () => {
     expect(
       appendSourceReaderContractTestsIfNeeded(['src/main/other.ts'], ['src/main/other.ts']),

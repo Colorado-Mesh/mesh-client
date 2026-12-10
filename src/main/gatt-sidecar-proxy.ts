@@ -76,8 +76,9 @@ const GATT_RSSI_POLL_MS = 4_000;
 const GATT_HTTP_TIMEOUT_MS = 3_000;
 /** Connect / scan may include an unfiltered discovery sleep (~8s) plus GATT open. */
 const GATT_HTTP_LONG_TIMEOUT_MS = 45_000;
-/** Sidecar bounds WinRT pairing at 60s (user may still be reading the PIN off the radio). */
-const GATT_HTTP_PAIR_TIMEOUT_MS = 65_000;
+/** Sidecar bounds the whole pair flow at 60s (Windows WinRT and Linux BlueZ). Keep headroom
+ *  above that so the sidecar answers (e.g. `connect_timeout`) before the proxy aborts. */
+const GATT_HTTP_PAIR_TIMEOUT_MS = 70_000;
 /** Sidecar bounds WinRT pair-state / unpair at 10s. */
 const GATT_HTTP_PAIR_STATE_TIMEOUT_MS = 12_000;
 /** Hard ceiling for quit-time disconnectAll. */
@@ -613,13 +614,23 @@ export class GattSidecarProxy extends EventEmitter {
 
   /** Windows in-app pairing with a user-entered PIN. The PIN is never logged. */
   async pair(address: string, pin: string): Promise<GattPairResult> {
-    const { status, body } = await this.jsonFetch(
-      '/api/v1/gatt/pair',
-      { method: 'POST', body: JSON.stringify({ address, pin }) },
-      { timeoutMs: GATT_HTTP_PAIR_TIMEOUT_MS },
-    );
-    if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
-    return this.pairFailure(body, 'pairing failed');
+    try {
+      const { status, body } = await this.jsonFetch(
+        '/api/v1/gatt/pair',
+        { method: 'POST', body: JSON.stringify({ address, pin }) },
+        { timeoutMs: GATT_HTTP_PAIR_TIMEOUT_MS },
+      );
+      if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
+      return this.pairFailure(body, 'pairing failed');
+    } catch (err) {
+      // The sidecar bounds the whole pair flow below this HTTP budget; a timeout here means the
+      // sidecar is wedged, which is a reachability failure, not a rejected PIN.
+      if (isHttpTimeoutError(err)) {
+        console.warn('mcL1600 [GATT] pairing timed out');
+        return { ok: false, code: 'connect_timeout', error: 'pairing timed out' };
+      }
+      throw err;
+    }
   }
 
   async unpair(address: string): Promise<GattPairResult> {

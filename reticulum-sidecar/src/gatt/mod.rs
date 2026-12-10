@@ -20,7 +20,8 @@ mod btleplug_backend;
 mod isolated;
 #[cfg(feature = "gatt-ble")]
 mod lazy_backend;
-#[cfg(all(feature = "gatt-ble", target_os = "linux"))]
+#[cfg(all(target_os = "linux", any(feature = "gatt-ble", feature = "gatt-bluez")))]
+#[cfg_attr(not(feature = "gatt-ble"), allow(dead_code))]
 pub(crate) mod linux_pairing;
 #[cfg(all(feature = "gatt-ble", target_os = "windows"))]
 mod windows_gatt_session;

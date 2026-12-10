@@ -176,7 +176,18 @@ describe('GattSidecarProxy', () => {
           body: JSON.stringify({ address: 'ef:4f:4f:1c:23:73', pin: '123456' }),
         }),
       );
-      expect(timeoutSpy).toHaveBeenCalledWith(65_000);
+      expect(timeoutSpy).toHaveBeenCalledWith(70_000);
+    });
+
+    it('pair maps the HTTP timeout to connect_timeout', async () => {
+      fetchMock.mockRejectedValue(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+      );
+      await expect(proxy.pair('ef:4f:4f:1c:23:73', '123456')).resolves.toEqual({
+        ok: false,
+        code: 'connect_timeout',
+        error: 'pairing timed out',
+      });
     });
 
     it('pair maps authentication_failed', async () => {
