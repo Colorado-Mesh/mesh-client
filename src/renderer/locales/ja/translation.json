@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "まだエンコードするものは何もありません — SARNEGは数字を文字と交換するだけです",
     "sarnegEncodeFailed": "SARNEGでエンコードできなかったので、コードワードを確認して再挑戦してみてください",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま"
+    "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま",
+    "sarnegMissingWord": "「コードワードが欠落」—デコードできません"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -10393,7 +10394,9 @@
       "burnDateClear": "明確な火傷日",
       "burnDateSave": "サバーン日を保存",
       "burnDatePast": "その焼傷の日付は、本日のUTC以前に予定されています。今すぐ言葉を消去するには、忘れてください。",
-      "utcToday": "今日のUTCは{{date}}です"
+      "utcToday": "今日のUTCは{{date}}です",
+      "decodeUnmarked": "マークされていないSARNEGメッセージ(ヒューリスティック)をデコード",
+      "decodeUnmarkedHint": "[SARNEG]タグなしで、コードワードに一致する大文字から推測できるメッセージの復号化も提供しています。通常の頭字語は数字として誤って読み間違えられるため、デフォルトではオフです。"
     },
     "sardot": {
       "title": "SARDOTのリファレンスポイント",

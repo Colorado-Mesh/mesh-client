@@ -4,6 +4,7 @@ import {
   decodeSarneg,
   encodeSarneg,
   encodeSarnegPreview,
+  hasSarnegMarker,
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
   SARNEG_TAG,
@@ -145,6 +146,33 @@ describe('sarneg codec golden vectors', () => {
     expect(looksLikeUnmarkedSarneg('LRs KSAC', WORD)).toBe(true);
     expect(looksLikeUnmarkedSarneg('hello world', WORD)).toBe(false);
     expect(looksLikeUnmarkedSarneg('L x', WORD)).toBe(false);
+  });
+
+  it('looksLikeUnmarkedSarneg rejects cleartext capitals outside the word', () => {
+    // G is not in BLACKHORSE; the old streak check matched the "SE" by itself.
+    expect(looksLikeUnmarkedSarneg('Good morning from SE Aurora', WORD)).toBe(false);
+    // R and H are in the word, but C/W/F/V/P in the weather text are not.
+    expect(
+      looksLikeUnmarkedSarneg('Highlands Ra Tonight: Clear 29°F SW@9 59%RH Vis:10mi', WORD),
+    ).toBe(false);
+  });
+
+  it('looksLikeUnmarkedSarneg rejects bodies that still contain digits', () => {
+    expect(looksLikeUnmarkedSarneg('meet at 1830', WORD)).toBe(false);
+    expect(looksLikeUnmarkedSarneg('LRs KSAC 4823', WORD)).toBe(false);
+  });
+
+  it('looksLikeUnmarkedSarneg allows a kept leading MGRS zone', () => {
+    expect(looksLikeUnmarkedSarneg('17s KSAC', WORD)).toBe(true);
+    expect(looksLikeUnmarkedSarneg('17s KSAC 4823', WORD)).toBe(false);
+  });
+
+  it('hasSarnegMarker flags the marker only at the start of a line', () => {
+    expect(hasSarnegMarker(`${SARNEG_TAG} LRs KSAC`)).toBe(true);
+    expect(hasSarnegMarker(`  ${SARNEG_TAG} LRs KSAC`)).toBe(true);
+    expect(hasSarnegMarker(`on my way\n${SARNEG_TAG} LRs KSAC`)).toBe(true);
+    expect(hasSarnegMarker(`please decode as ${SARNEG_TAG} later`)).toBe(false);
+    expect(hasSarnegMarker('LRs KSAC')).toBe(false);
   });
 
   it('resolveWordForTimestamp prefers dated UTC word', () => {

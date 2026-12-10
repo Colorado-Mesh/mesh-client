@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Belum ada yang bisa dikodekan - SARNEG hanya menukar digit untuk huruf",
     "sarnegEncodeFailed": "Tidak bisa berkode dengan SARNEG – periksa kata kode dan coba lagi",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} digit dikodekan - kata tetap dapat dibaca"
+    "sarnegEncodedSummary": "{{count}} digit dikodekan - kata tetap dapat dibaca",
+    "sarnegMissingWord": "Kode kata hilang - tidak dapat memecahkan kode"
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -10400,7 +10401,9 @@
       "burnDateClear": "Tanggal pembakaran yang jelas",
       "burnDateSave": "Simpan tanggal pembakaran",
       "burnDatePast": "Tanggal pembakaran itu sebelum UTC hari ini. Gunakan lupa untuk menghapus kata-kata sekarang.",
-      "utcToday": "UTC hari ini adalah {{date}}"
+      "utcToday": "UTC hari ini adalah {{date}}",
+      "decodeUnmarked": "Decode pesan SARNEG tanpa tanda (heuristik)",
+      "decodeUnmarkedHint": "Juga menawarkan decoding untuk pesan tanpa tag [SARNEG], ditebak dari huruf kapital yang cocok dengan kata kode Anda. Off secara default karena akronim biasa dapat salah dibaca sebagai digit."
     },
     "sardot": {
       "title": "Titik referensi SARDOT",

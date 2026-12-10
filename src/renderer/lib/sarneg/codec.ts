@@ -165,6 +165,23 @@ export function stripSarnegTag(text: string): { tagged: boolean; body: string } 
   return { tagged: true, body: extractMixedTaggedBody(text, idx) };
 }
 
+/**
+ * The marker flags a message only when it starts the text or a line. A mid-sentence
+ * `[SARNEG]` mention is ordinary chat text, not a coded message.
+ */
+export function hasSarnegMarker(text: string): boolean {
+  if (!text.includes(SARNEG_TAG)) return false;
+  let lineStart = 0;
+  for (let i = 0; i <= text.length; i += 1) {
+    if (i !== text.length && text[i] !== '\n') continue;
+    let j = lineStart;
+    while (j < i && (text[j] === ' ' || text[j] === '\t')) j += 1;
+    if (text.startsWith(SARNEG_TAG, j)) return true;
+    lineStart = i + 1;
+  }
+  return false;
+}
+
 export interface SarnegPreview {
   /** Full wire text, including the `[SARNEG] ` tag unless `includeTag` is false. */
   wire: string;
@@ -211,9 +228,17 @@ export function decodeSarneg(wire: string, word: string): string {
   return out;
 }
 
+/** Kept MGRS zone at the start of a body (`17s …`), only when that option is on. */
+const CLEAR_MGRS_ZONE_PREFIX_RE = /^\s*\d{1,2}[A-Za-z](?=\s|[a-z])/;
+
 /**
  * Unmarked heuristic: two or more consecutive A–Z that are all letters of that day's word.
  * Mention labels are skipped: their capitals are names, not coded digits.
+ *
+ * Wire-format shape is enforced so ordinary traffic stays out:
+ * - cleartext is lowercase, so any other capital means this is plain text;
+ * - digits are encoded to letters, so only an optional leading clear MGRS zone may
+ *   keep digits.
  */
 export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   const validated = validateSarnegWord(word);
@@ -221,19 +246,27 @@ export function looksLikeUnmarkedSarneg(body: string, word: string): boolean {
   // Encoded digits are the only uppercase letters in a SARNEG body; bail out cheaply.
   if (!/[A-Z]/.test(body)) return false;
   const letters = new Set(validated.word.split(''));
+  let sawCodeRun = false;
+  let leadingRun = true;
   for (const run of splitMentionRuns(body)) {
     if (run.mention) continue;
+    let text = run.text;
+    if (leadingRun) text = text.replace(CLEAR_MGRS_ZONE_PREFIX_RE, '');
+    leadingRun = false;
+    if (/\d/.test(text)) return false;
     let streak = 0;
-    for (const ch of run.text) {
-      if (/^[A-Z]$/.test(ch) && letters.has(ch)) {
-        streak += 1;
-        if (streak >= 2) return true;
-      } else {
+    for (const ch of text) {
+      if (!/^[A-Z]$/.test(ch)) {
         streak = 0;
+        continue;
       }
+      // Any capital outside the word is cleartext (wire format lowercases it).
+      if (!letters.has(ch)) return false;
+      streak += 1;
+      if (streak >= 2) sawCodeRun = true;
     }
   }
-  return false;
+  return sawCodeRun;
 }
 
 /**

@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "目前还没有任何编码内容——SANEG 仅用数字交换字母",
     "sarnegEncodeFailed": "无法使用 SARNEG 进行编码——检查代码词并重试",
     "sarnegDecodedBadge": "萨内格",
-    "sarnegEncodedSummary": "{{count}} 编码——单词保持可读性"
+    "sarnegEncodedSummary": "{{count}} 编码——单词保持可读性",
+    "sarnegMissingWord": "代码字缺失——无法解码"
   },
   "chatPayload": {
     "mention": "提及{{label}}",
@@ -10395,7 +10396,9 @@
       "burnDateClear": "明确的烧伤日期",
       "burnDateSave": "保存烧伤日期",
       "burnDatePast": "该烧伤日期为今日UTC之前。立即使用忘记擦拭文字。",
-      "utcToday": "今天的UTC是{{date}}"
+      "utcToday": "今天的UTC是{{date}}",
+      "decodeUnmarked": "解密无标记的SANEG消息(启发式)",
+      "decodeUnmarkedHint": "还提供无[SARNEG]标签的消息解码,该标签由与您的代码字相匹配的大写字母进行猜测。默认关闭,因为普通的缩写可能会误读为数字。"
     },
     "sardot": {
       "title": "SARDOT 参考点",

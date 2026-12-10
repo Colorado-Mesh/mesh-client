@@ -1111,7 +1111,8 @@
     "sarnegNothingToEncode": "Zatím není co kódovat — SARNEG pouze vyměňuje číslice za písmena",
     "sarnegEncodeFailed": "Nelze kódovat pomocí SARNEGu - zkontrolujte kód slovo a zkuste to znovu",
     "sarnegDecodedBadge": "SARNEGOVÁ",
-    "sarnegEncodedSummary": "{{count}} číslice kódované — slova zůstávají čitelná"
+    "sarnegEncodedSummary": "{{count}} číslice kódované — slova zůstávají čitelná",
+    "sarnegMissingWord": "Kódové slovo chybí – nelze dekódovat"
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -10485,7 +10486,9 @@
       "burnDateClear": "Jasnější datum popálení",
       "burnDateSave": "Uložit datum vypalování",
       "burnDatePast": "To datum popálení je dnes před UTC. Použijte Zapomeňte na vymazání slov.",
-      "utcToday": "UTC je dnes {{date}}"
+      "utcToday": "UTC je dnes {{date}}",
+      "decodeUnmarked": "Dekódovat neoznačené zprávy SARNEG (heuristické)",
+      "decodeUnmarkedHint": "Také nabízejí dekódování pro zprávy bez značky [SARNEG], odhadované z velkých písmen, které odpovídají vašemu kódovému slovu. Ve výchozím nastavení vypnuto, protože běžné zkratky lze špatně vyčíst jako číslice."
     },
     "sardot": {
       "title": "SARDOT referenční bod",

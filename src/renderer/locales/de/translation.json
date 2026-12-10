@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Noch nichts zu kodieren — SARNEG tauscht nur Ziffern gegen Buchstaben",
     "sarnegEncodeFailed": "Konnte nicht mit SARNEG kodieren - überprüfen Sie das Codewort und versuchen Sie es erneut",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} Ziffern kodiert — Wörter bleiben lesbar"
+    "sarnegEncodedSummary": "{{count}} Ziffern kodiert — Wörter bleiben lesbar",
+    "sarnegMissingWord": "Code-Wort fehlt — kann nicht entschlüsseln"
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -10394,7 +10395,9 @@
       "burnDateClear": "Klarer Brenntermin",
       "burnDateSave": "Burn Datum speichern",
       "burnDatePast": "Dieses Brenndatum liegt heute vor UTC. Verwenden Sie Forget, um die Wörter jetzt zu löschen.",
-      "utcToday": "UTC heute ist {{date}}"
+      "utcToday": "UTC heute ist {{date}}",
+      "decodeUnmarked": "Unmarkierte SARNEG-Nachrichten entschlüsseln (heuristisch)",
+      "decodeUnmarkedHint": "Bieten Sie auch Dekodierung für Nachrichten ohne das [SARNEG]-Tag an, die aus Großbuchstaben erraten werden, die zu Ihrem Codewort passen. Standardmäßig deaktiviert, weil gewöhnliche Akronyme als Ziffern falsch gelesen werden können."
     },
     "sardot": {
       "title": "SARDOT Referenzpunkt",

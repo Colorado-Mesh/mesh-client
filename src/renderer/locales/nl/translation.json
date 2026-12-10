@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Nog niets te coderen — SARNEG verwisselt alleen cijfers voor letters",
     "sarnegEncodeFailed": "Kon niet coderen met SARNEG — controleer het codewoord en probeer het opnieuw",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar"
+    "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar",
+    "sarnegMissingWord": "Codewoord ontbreekt — kan niet decoderen"
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -10393,7 +10394,9 @@
       "burnDateClear": "Duidelijk branddatum",
       "burnDateSave": "Branddatum opslaan",
       "burnDatePast": "Die branddatum ligt vandaag voor UTC. Gebruik vergeet om de woorden nu af te vegen.",
-      "utcToday": "UTC vandaag is {{date}}"
+      "utcToday": "UTC vandaag is {{date}}",
+      "decodeUnmarked": "Decodeer ongemarkeerde SARNEG-berichten (heuristisch)",
+      "decodeUnmarkedHint": "Bied ook decodering voor berichten zonder de [SARNEG] tag, geraden uit hoofdletters die overeenkomen met uw codewoord. Standaard uitgeschakeld omdat gewone acroniemen verkeerd kunnen worden gelezen als cijfers."
     },
     "sardot": {
       "title": "SARDOT referentiepunt",

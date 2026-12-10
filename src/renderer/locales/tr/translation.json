@@ -1087,7 +1087,8 @@
     "sarnegNothingToEncode": "Henüz kodayacak bir şey yok — SARNEG sadece harfler için rakamları değiştirir",
     "sarnegEncodeFailed": "SARNEG ile kod alayı değil - kod kelimesini kontrol edin ve tekrar deneyin",
     "sarnegDecodedBadge": "SARNEG",
-    "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir"
+    "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir",
+    "sarnegMissingWord": "Kod kelimesi eksik - çözemez"
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",
@@ -10395,7 +10396,9 @@
       "burnDateClear": "Berrak yanığı tarihi",
       "burnDateSave": "Yan yanır tarihini kaydedin",
       "burnDatePast": "O yanık tarihi bugün UTC'den önce. Şimdi kelimeleri silmek için unutun.",
-      "utcToday": "UTC bugün {{date}}"
+      "utcToday": "UTC bugün {{date}}",
+      "decodeUnmarked": "İşaretsiz SARNEG mesajları kod çöz (heuristik)",
+      "decodeUnmarkedHint": "Ayrıca, kod kelimenizle eşleşen sermaye harflerinden tahmin edilin, [SARNEG] etiketi olmadan mesajlar için kod çözmeyi teklif edin. Varsayılan olarak kapalı, çünkü sıradan kısaltmalar rakamlar olarak yanlış okunabilir."
     },
     "sardot": {
       "title": "SARDOT referans noktası",
