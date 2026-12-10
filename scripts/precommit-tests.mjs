@@ -226,6 +226,10 @@ export function appendSourcePolicyTestIfNeeded(relatedPaths) {
 export const SOURCE_READER_CONTRACT_TESTS = new Map([
   ['src/main/log-service.ts', ['src/main/log-service.contract.test.ts']],
   ['src/main/index.ts', ['src/main/index.window-lifecycle.test.ts']],
+  [
+    'reticulum-sidecar/src/gatt/linux_pairing.rs',
+    ['src/architecture/linuxPairingDeadlines.test.ts'],
+  ],
 ]);
 
 /**

@@ -369,25 +369,27 @@ async fn ensure_device_known_once(
     addr: Address,
     budget: Duration,
 ) -> Result<(), GattError> {
-    let known = adapter
-        .device_addresses()
-        .await
-        .map_err(|e| map_error("device list", &e))?;
-    if known.contains(&addr) {
-        return Ok(());
+    // Bound the cache lookup and discovery together: either BlueZ call can hang.
+    let result = tokio::time::timeout(budget, async {
+        let known = adapter
+            .device_addresses()
+            .await
+            .map_err(|e| map_error("device list", &e))?;
+        if known.contains(&addr) {
+            return Ok(());
+        }
+        // Dropping the discovery stream stops this app's discovery session.
+        wait_for_device(adapter, addr).await
+    })
+    .await;
+    match result {
+        Ok(result) => result,
+        Err(_) => Err(GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "BlueZ did not see the radio; make sure it is powered on, advertising, and not \
+             connected to a phone",
+        )),
     }
-
-    let wait = wait_for_device(adapter, addr);
-    // Dropping the discovery stream (on match or timeout) stops this app's discovery session.
-    tokio::time::timeout(budget, wait)
-        .await
-        .unwrap_or_else(|_| {
-            Err(GattError::new(
-                GattErrorCode::ConnectTimeout,
-                "BlueZ did not see the radio; make sure it is powered on, advertising, and not \
-                 connected to a phone",
-            ))
-        })
 }
 
 pub async fn pair_state(address: &str) -> Result<PairState, GattError> {
@@ -443,6 +445,16 @@ async fn pair_once(device: &Device, budget: Duration) -> Result<(), GattError> {
     }
 }
 
+/// Best-effort trust so BlueZ can reconnect the bonded radio later. A slow or failed
+/// `set_trusted` must never turn an established pairing into a failure or outlive the flow.
+async fn trust_best_effort(device: &Device, deadline: tokio::time::Instant) {
+    let budget = remaining(deadline, STATE_TIMEOUT);
+    if budget.is_zero() {
+        return;
+    }
+    let _ = tokio::time::timeout(budget, device.set_trusted(true)).await;
+}
+
 /// Only an unreachable radio is retried: a rejected PIN must not burn a second attempt.
 fn is_retryable_pair_error(e: &GattError) -> bool {
     e.code == GattErrorCode::ConnectTimeout
@@ -473,10 +485,17 @@ pub async fn pair_with_pin<H: Send + 'static>(
         .device(target)
         .map_err(|e| map_error("device", &e))?;
 
-    if device.is_paired().await.unwrap_or(false) {
+    let already_paired = within("is-paired", remaining(deadline, STATE_TIMEOUT), async {
+        device
+            .is_paired()
+            .await
+            .map_err(|e| map_error("is-paired", &e))
+    })
+    .await
+    .unwrap_or(false);
+    if already_paired {
         tracing::info!(target: "gatt", "gatt: linux pair skipped (already paired)");
-        // Best effort: trust lets BlueZ reconnect the bonded radio later.
-        let _ = device.set_trusted(true).await;
+        trust_best_effort(&device, deadline).await;
         return Ok(());
     }
 
@@ -490,10 +509,17 @@ pub async fn pair_with_pin<H: Send + 'static>(
         request_passkey: Some(passkey_handler(target, pin)),
         ..Default::default()
     };
-    let agent_handle = session
-        .register_agent(agent)
-        .await
-        .map_err(|e| map_error("register agent", &e))?;
+    let agent_handle = within(
+        "register agent",
+        remaining(deadline, STATE_TIMEOUT),
+        async {
+            session
+                .register_agent(agent)
+                .await
+                .map_err(|e| map_error("register agent", &e))
+        },
+    )
+    .await?;
 
     let result = match pair_once(&device, remaining(deadline, PAIR_TIMEOUT)).await {
         // A radio that just disconnected can miss the first page (BlueZ reports "Page Timeout").
@@ -520,7 +546,7 @@ pub async fn pair_with_pin<H: Send + 'static>(
     match &result {
         Ok(()) => {
             tracing::info!(target: "gatt", "gatt: linux pairing ok");
-            let _ = device.set_trusted(true).await;
+            trust_best_effort(&device, deadline).await;
         }
         Err(e) => {
             tracing::warn!(target: "gatt", code = e.code.as_str(), "gatt: linux pairing failed");
