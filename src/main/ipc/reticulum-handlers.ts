@@ -22,6 +22,10 @@ import {
   type ReticulumProxyIpcErrorEnvelope,
   reticulumProxyIpcErrorEnvelope,
 } from '../../shared/reticulumProxyIpcError';
+import {
+  isReticulumStartAbortError,
+  reticulumStartAbortReason,
+} from '../../shared/reticulumStartAbort';
 import { MS_PER_MINUTE } from '../../shared/timeConstants';
 import { parseVoiceAudioRequest, VOICE_AUDIO_API_PATH } from '../../shared/voice-types';
 import { createIpcRateLimiter } from '../ipcRateLimit';
@@ -208,6 +212,13 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
       const m = ensureManager();
       return await m.start(parseReticulumStartOptions(opts));
     } catch (err) {
+      // A quit aborts an in-flight start by design. Resolve with the idle status so the
+      // renderer does not report a connect failure and Electron does not log an unhandled
+      // handler error while the app is shutting down.
+      if (isReticulumStartAbortError(err) && reticulumStartAbortReason(err) === 'quit') {
+        console.debug('[ReticulumIPC] start skipped (app quitting)');
+        return idleStatus;
+      }
       console.error(
         'mcL0175 [ReticulumIPC] start failed:',
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),

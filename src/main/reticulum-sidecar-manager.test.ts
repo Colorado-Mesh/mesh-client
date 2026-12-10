@@ -1444,6 +1444,94 @@ describe('ReticulumSidecarManager', () => {
     mkdirSpy.mockRestore();
   });
 
+  it.each([{ forQuit: false }, { forQuit: true }])(
+    'treats the requested SIGTERM exit as expected (forQuit=%s)',
+    async ({ forQuit }) => {
+      const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+      const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+      const proc = mockSidecarProc();
+      spawnMock.mockReturnValue(proc);
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            status: 'ok',
+            version: '0.1.0',
+            rns_ready: false,
+            lxmf_ready: false,
+          }),
+        text: () => Promise.resolve('{"ok":true}'),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const manager = new ReticulumSidecarManager();
+      await manager.start();
+      // Unrelated delivery noise from earlier must not be attached to the stop exit.
+      proc.stderr.emit(
+        'data',
+        Buffer.from('INFO lxmf-outbound: LXMF outbound delivery failed dest=abc\n'),
+      );
+      warnSpy.mockClear();
+
+      await manager.stop({ forQuit });
+
+      const exitWarnings = warnSpy.mock.calls.filter(
+        ([label]) => label === 'mcL0281 [ReticulumSidecar]',
+      );
+      expect(exitWarnings).toEqual([]);
+      expect(manager.getStatus().lastError).toBeUndefined();
+      expect(debugSpy).toHaveBeenCalledWith(
+        '[ReticulumSidecar] exited code=0 signal=SIGTERM (stop requested)',
+      );
+
+      warnSpy.mockRestore();
+      debugSpy.mockRestore();
+      existsSpy.mockRestore();
+      mkdirSpy.mockRestore();
+    },
+  );
+
+  it('still reports a spontaneous SIGTERM as a crash with the output tail', async () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const proc = mockSidecarProc();
+    spawnMock.mockReturnValue(proc);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            status: 'ok',
+            version: '0.1.0',
+            rns_ready: false,
+            lxmf_ready: false,
+          }),
+        text: () => Promise.resolve('{"ok":true}'),
+      }),
+    );
+
+    const manager = new ReticulumSidecarManager();
+    await manager.start();
+    proc.stderr.emit('data', Buffer.from('WARN link closed\n'));
+    warnSpy.mockClear();
+
+    emitProcExit(proc, null, 'SIGTERM');
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      'mcL0281 [ReticulumSidecar]',
+      expect.stringMatching(/exited code=null signal=SIGTERM.*WARN link closed/),
+    );
+    expect(manager.getStatus().lastError).toMatch(/signal SIGTERM/);
+
+    warnSpy.mockRestore();
+    existsSpy.mockRestore();
+    mkdirSpy.mockRestore();
+  });
+
   it.each([0, 3500])('quit waits for a %ims state flush before SIGTERM', async (flushDelayMs) => {
     const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
     const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
