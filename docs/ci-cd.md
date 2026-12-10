@@ -18,7 +18,7 @@ Mesh-Client uses GitHub Actions for continuous integration and deployment.
 | `e2e-panels.yaml`             | Path-filtered PR to `main` + manual `workflow_dispatch`        | Per-protocol panel matrix Electron E2E (Linux); not required                                   |
 | `build.yaml`                  | Manual `workflow_dispatch`                                     | Native 3-OS packaging smoke build (+ schema compare vs last official)                          |
 | `reticulum-sidecar.yaml`      | Path-filtered push/PR to `main`                                | Sidecar fmt + Clippy (ubuntu); multi-OS matrix build/test                                      |
-| `release.yaml`                | Version tags (`v*`)                                            | Build & publish releases (AppImage/deb/rpm)                                                    |
+| `release.yaml`                | Version tags (`v*`)                                            | Build & publish macOS, Windows, and Linux release artifacts                                    |
 | `flatpak.yaml`                | Version tags (`v*`), manual                                    | Build Flatpak (+ schema compare vs last official); publish to release on tags                  |
 | `cut-release.yaml`            | Manual `workflow_dispatch` on `main`                           | **Primary** release cut via protected `release-cut` / `RELEASE_CUT_TOKEN`                      |
 | `docs.yml`                    | Push to `main`                                                 | Deploy MkDocs to GitHub Pages                                                                  |
