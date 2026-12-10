@@ -693,7 +693,7 @@ mod tests {
             let err = map_error(
                 "pair",
                 &bluer::Error {
-                    kind,
+                    kind: kind.clone(),
                     message: String::new(),
                 },
             );
