@@ -423,6 +423,33 @@ function checkWrapperLaunchPaths() {
     });
   }
 
+  // Root-run containers (CI's flatpak-builder image, homelab hosts): Chromium fatals with
+  // "Running as root without --no-sandbox is not supported" and no zypak helper can avoid it.
+  if (!/(?:^|\n)\s*if \[ "\$\(id -u\)" = "0" \]; then/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper must detect a root launch (id -u = 0) and pass --no-sandbox before the first attempt',
+    });
+  }
+
+  if (!/Running as root without --no-sandbox/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper retry must also match Electron "Running as root without --no-sandbox" (root-run containers)',
+    });
+  }
+
+  // POSIX sh: `$?` after `fi` is always 0, so the failure code must be captured in the
+  // else branch or the wrapper reports success after a crash.
+  if (!/else\s*\n\s*retry_code=\$\?/.test(sh)) {
+    violations.push({
+      file: rel,
+      message: 'wrapper must capture the first-attempt exit code inside the else branch',
+    });
+  }
+
   if (!/exec zypak-wrapper[^\n]*--no-sandbox[^\n]* \. "\$@"/.test(sh)) {
     violations.push({
       file: rel,
@@ -869,6 +896,80 @@ export function flatpakWorkflowTestBuildContractViolations(doc, fileLabel) {
 }
 
 /**
+ * The in-sandbox launch smoke must fail closed on a crash and keep its pass/fail rule in
+ * one unit-tested place. An inline rule previously fell through to `exit 0` for any exit
+ * code other than 1-with-tiny-output, which recorded an Electron
+ * "Running as root without --no-sandbox" fatal (exit 133, SIGTRAP) as a pass for weeks.
+ *
+ * @param {unknown} doc
+ * @param {string} fileLabel
+ * @returns {{ file: string, message: string }[]}
+ */
+export function flatpakWorkflowSmokeVerdictContractViolations(doc, fileLabel) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+    return [{ file: fileLabel, message: 'flatpak.yaml must parse to a mapping' }];
+  }
+  const jobs = doc.jobs;
+  if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs)) {
+    return [{ file: fileLabel, message: 'flatpak.yaml must define jobs' }];
+  }
+  const flatpakJob = jobs.flatpak;
+  const steps =
+    flatpakJob && typeof flatpakJob === 'object' && Array.isArray(flatpakJob.steps)
+      ? flatpakJob.steps
+      : [];
+  const smokeStep = steps.find(
+    (step) =>
+      step &&
+      typeof step === 'object' &&
+      !Array.isArray(step) &&
+      step.name === 'Smoke test Flatpak install',
+  );
+  if (!smokeStep) {
+    return [
+      { file: fileLabel, message: 'flatpak job must define a "Smoke test Flatpak install" step' },
+    ];
+  }
+
+  const run = stripRunCommentLines(typeof smokeStep.run === 'string' ? smokeStep.run : '');
+  const violations = [];
+  if (!/node\s+scripts\/flatpak-smoke-verdict\.mjs/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must delegate its pass/fail rule to scripts/flatpak-smoke-verdict.mjs (unit-tested) instead of inline greps',
+    });
+  }
+  if (!/--exit-code\b/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message: 'Flatpak smoke must pass the captured exit code via --exit-code',
+    });
+  }
+  if (!/\bcode=\$\?/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message: 'Flatpak smoke must capture the timeout exit code before deciding',
+    });
+  }
+  if (/-lt\s+200/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must not size-sniff output (-lt 200); exit code plus output verdict decides',
+    });
+  }
+  if (/(?:^|\n)\s*exit\s+0\b/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must not exit 0 inline; every early exit must fail closed through the verdict module',
+    });
+  }
+  return violations;
+}
+
+/**
  * Drop shell comment-only lines from a workflow `run:` block before evidence matching.
  * YAML block scalars preserve `# ...` lines, so a commented-out command must not satisfy
  * a contract gate (review finding on the Flatpak sidecar smoke).
@@ -1295,6 +1396,7 @@ function checkFlatpakWorkflowTestBuildContracts() {
   }
   return [
     ...flatpakWorkflowTestBuildContractViolations(doc, rel),
+    ...flatpakWorkflowSmokeVerdictContractViolations(doc, rel),
     ...flatpakWorkflowSidecarExecutableContractViolations(doc, rel),
     ...flatpakWorkflowBuilderProvenanceViolations(doc, rel),
   ];

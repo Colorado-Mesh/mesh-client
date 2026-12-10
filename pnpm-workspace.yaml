@@ -43,10 +43,14 @@ allowBuilds:
   esbuild: true
   usb: true
 
-peerDependencyRules:
-  allowedVersions:
-    eslint: '10'
 overrides:
+  # These three plugins still declare an eslint peer range that stops below 10
+  # (eslint-plugin-import ^…||^9, eslint-plugin-jsx-a11y ^…||^9, eslint-plugin-react ^…||^9.7),
+  # while the repo runs eslint 10. Replace only their declared peer range; this is the
+  # pnpm 12 replacement for peerDependencyRules.allowedVersions (`pnpm 13` drops it).
+  'eslint-plugin-import>eslint:peer': '10'
+  'eslint-plugin-jsx-a11y>eslint:peer': '10'
+  'eslint-plugin-react>eslint:peer': '10'
   '@babel/core@<7.29.6': ^7.29.6
   '@electron/asar': ^4.0.1
   '@meshtastic/core': npm:@jsr/meshtastic__core@^2.6.6
@@ -137,8 +141,8 @@ patchedDependencies:
   mqtt-packet@10.0.0: patches/mqtt-packet@10.0.0.patch
   mqtt-packet@9.0.2: patches/mqtt-packet@9.0.2.patch
   readable-stream@4.8.0: patches/readable-stream@4.8.0.patch
-auditConfig:
-  ignoreGhsas:
+audit:
+  ignore:
     # tar GHSA-25mm-r35j-6hgm (>=7.5.22 <8.0.0, UnpackSync sync-stream hang). Dev/build
     # tooling only (app-builder-lib, node-gyp, github-actionlint); none uses
     # new UnpackSync() / tar.x({sync:true}), so the affected API is unreachable here.

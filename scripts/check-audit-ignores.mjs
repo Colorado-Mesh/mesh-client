@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Warn when an advisory listed in `pnpm-workspace.yaml` → `auditConfig.ignoreGhsas`
+ * Warn when an advisory listed in `pnpm-workspace.yaml` → `audit.ignore`
  * gets a patched release (or is withdrawn), so the audit exception can be backed out
  * instead of silently outliving the fix. Each ignore is documented inline in the YAML
  * with why it is unreachable and "remove once a patched release lands". An ignore is
@@ -26,7 +26,7 @@ const GHSA_ID = /\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/i;
 export const REMOVABLE_EXIT_CODE = 10;
 
 /**
- * GHSA ids under `auditConfig:` → `ignoreGhsas:`. Line-scoped on purpose so the check
+ * GHSA ids under `audit:` → `ignore:`. Line-scoped on purpose so the check
  * needs no YAML dependency (same approach as check-pinned-majors.mjs).
  *
  * @param {string} yamlText
@@ -34,20 +34,20 @@ export const REMOVABLE_EXIT_CODE = 10;
  */
 export function parseIgnoredGhsas(yamlText) {
   const ids = [];
-  let inAuditConfig = false;
+  let inAuditSection = false;
   let inIgnoreList = false;
 
   for (const rawLine of yamlText.split('\n')) {
-    if (/^auditConfig:\s*$/.test(rawLine)) {
-      inAuditConfig = true;
+    if (/^audit:\s*$/.test(rawLine)) {
+      inAuditSection = true;
       continue;
     }
-    if (!inAuditConfig) continue;
+    if (!inAuditSection) continue;
 
     const line = rawLine.trim();
     if (line === '' || line.startsWith('#')) continue;
     if (/^\S/.test(rawLine)) break;
-    if (/^ignoreGhsas:\s*$/.test(line)) {
+    if (/^ignore:\s*$/.test(line)) {
       inIgnoreList = true;
       continue;
     }
@@ -227,7 +227,7 @@ async function fetchAdvisory(ghsaId) {
 
 async function main() {
   console.log('');
-  console.log('Checking pnpm audit ignores (auditConfig.ignoreGhsas) for patched releases...');
+  console.log('Checking pnpm audit ignores (audit.ignore) for patched releases...');
 
   if (!fs.existsSync(WORKSPACE_YAML)) {
     console.log('  pnpm-workspace.yaml missing — skip.');
@@ -258,12 +258,12 @@ async function main() {
       if (r.reason === 'no locked version is in the vulnerable range') {
         console.log('    No locked version falls in the advisory range.');
         console.log('    Confirm `pnpm audit` is clean, then remove the entry (and its comment)');
-        console.log('    from auditConfig.ignoreGhsas.');
+        console.log('    from audit.ignore.');
       } else {
         console.log(
           '    Bump the package past the patched version, confirm `pnpm audit` is clean,',
         );
-        console.log('    then remove the entry (and its comment) from auditConfig.ignoreGhsas.');
+        console.log('    then remove the entry (and its comment) from audit.ignore.');
       }
     } else if (r.status === 'unpatched') {
       console.log(`  ${r.ghsaId}: ${r.reason}${pkgs} — keep ignore`);

@@ -15,32 +15,38 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const FIXTURE_YAML = `overrides:
   widget: ^3.1.0
-auditConfig:
-  ignoreGhsas:
+audit:
+  level: high
+  ignore:
     # comment explaining the first ignore
     - GHSA-86w9-cpqp-85rv
 # column-zero comment inside the block
     - 'GHSA-aaaa-bbbb-cccc'
     - GHSA-86w9-cpqp-85rv
-  ignoreCves:
-    - CVE-2026-0001
+  ignorePrune: false
 patchedDependencies:
   debug@4.4.3: patches/debug@4.4.3.patch
 `;
 
 describe('parseIgnoredGhsas', () => {
-  it('reads the ignoreGhsas list only, deduped, and stops at the next top-level key', () => {
+  it('reads the audit.ignore list only, deduped, and stops at the next top-level key', () => {
     expect(parseIgnoredGhsas(FIXTURE_YAML)).toEqual(['GHSA-86w9-cpqp-85rv', 'GHSA-aaaa-bbbb-cccc']);
   });
 
-  it('returns nothing without an auditConfig block', () => {
+  it('returns nothing without an audit block', () => {
     expect(parseIgnoredGhsas('overrides:\n  widget: ^1.0.0\n')).toEqual([]);
+  });
+
+  it('ignores the deprecated auditConfig.ignoreGhsas spelling', () => {
+    expect(parseIgnoredGhsas('auditConfig:\n  ignoreGhsas:\n    - GHSA-86w9-cpqp-85rv\n')).toEqual(
+      [],
+    );
   });
 
   it('parses the real pnpm-workspace.yaml', () => {
     const yaml = fs.readFileSync(path.join(ROOT, 'pnpm-workspace.yaml'), 'utf8');
     const ids = parseIgnoredGhsas(yaml);
-    if (/^\s+ignoreGhsas:\s*$/m.test(yaml)) {
+    if (/^\s+ignore:\s*$/m.test(yaml)) {
       expect(ids.length).toBeGreaterThan(0);
     }
     for (const id of ids) {

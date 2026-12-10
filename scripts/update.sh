@@ -275,7 +275,7 @@ if [ "${UPDATE_SH_TEST_HOOK:-}" = 'pinned-majors-only' ]; then
   exit 0
 fi
 
-# Warn when an advisory in pnpm-workspace.yaml auditConfig.ignoreGhsas has a patched
+# Warn when an advisory in pnpm-workspace.yaml audit.ignore has a patched
 # release (or was withdrawn) so the audit exception can be backed out. Warn-only:
 # exit 10 means removable, anything else (including offline) is treated as clean.
 # See scripts/check-audit-ignores.mjs.
