@@ -11,6 +11,11 @@ const setSecureSecret = vi.fn<
 >(() => Promise.resolve({ persistent: true }));
 const removeSecureSecret = vi.fn<(key: string) => Promise<void>>(() => Promise.resolve());
 const getCachedSecureSecret = vi.fn<(key: string) => string | null>(() => null);
+const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }));
+
+vi.mock('@/renderer/components/Toast', () => ({
+  useToast: () => ({ addToast }),
+}));
 
 vi.mock('@/renderer/lib/secureSecretStorage', () => ({
   setSecureSecret: (...args: [string, string]) => setSecureSecret(...args),
@@ -40,9 +45,11 @@ function renderSection() {
 describe('SarnegSettingsSection heuristic decoding', () => {
   beforeEach(() => {
     setSecureSecret.mockClear();
+    setSecureSecret.mockImplementation(() => Promise.resolve({ persistent: true }));
     removeSecureSecret.mockClear();
     getCachedSecureSecret.mockReset();
     getCachedSecureSecret.mockReturnValue(null);
+    addToast.mockClear();
     __resetSarnegStoreForTests();
   });
 
@@ -64,5 +71,28 @@ describe('SarnegSettingsSection heuristic decoding', () => {
       'sarneg:bundle',
       expect.stringContaining('"decodeUnmarked":true'),
     );
+  });
+
+  it('reports a failed save and leaves the toggle retryable', async () => {
+    setSecureSecret.mockRejectedValueOnce(new Error('disk full'));
+    const user = userEvent.setup();
+    renderSection();
+    const toggle = screen.getByRole('checkbox', { name: 'sarneg.options.decodeUnmarked' });
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(addToast).toHaveBeenCalledWith('sarneg.storageFailed', 'error');
+    });
+    expect(toggle).not.toBeDisabled();
+  });
+
+  it('warns when the preference is kept for this session only', async () => {
+    setSecureSecret.mockResolvedValueOnce({ persistent: false });
+    const user = userEvent.setup();
+    renderSection();
+    await user.click(screen.getByRole('checkbox', { name: 'sarneg.options.decodeUnmarked' }));
+    await waitFor(() => {
+      expect(addToast).toHaveBeenCalledWith('sarneg.share.importSessionOnly', 'warning');
+    });
+    expect(useSarnegStore.getState().decodeUnmarked).toBe(true);
   });
 });

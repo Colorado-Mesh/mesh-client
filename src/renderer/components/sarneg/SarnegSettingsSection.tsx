@@ -254,7 +254,19 @@ export function SarnegSettingsSection({
               aria-label={t('sarneg.options.decodeUnmarked')}
               className="accent-brand-green h-4 w-4 rounded"
               onChange={(e) => {
-                void setOptions({ decodeUnmarked: e.target.checked });
+                const enabled = e.target.checked;
+                void setOptions({ decodeUnmarked: enabled })
+                  .then((saved) => {
+                    if (saved && !saved.persistent) {
+                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                    }
+                  })
+                  .catch((err: unknown) => {
+                    console.debug(
+                      '[SarnegSettingsSection] setOptions catch: ' + errLikeToLogString(err),
+                    );
+                    addToast(t('sarneg.storageFailed'), 'error');
+                  });
               }}
             />
             <label

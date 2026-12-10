@@ -44,6 +44,20 @@ describe('shouldShowSarnegDecode', () => {
     );
     expect(shouldShowSarnegDecode('see [SARNEG] later', 'BLACKHORSE', false).show).toBe(false);
   });
+
+  it('detects multi-part chunks yet keeps mid-sentence mentions out', () => {
+    expect(shouldShowSarnegDecode('[1/2] [SARNEG] LRs KSAC', 'BLACKHORSE', false)).toEqual({
+      show: true,
+      maybe: false,
+      missingWord: false,
+    });
+    expect(shouldShowSarnegDecode('[2/3] LRs KSAC', 'BLACKHORSE', true)).toEqual({
+      show: true,
+      maybe: true,
+      missingWord: false,
+    });
+    expect(shouldShowSarnegDecode('meet [1/2] LRs KSAC', 'BLACKHORSE', true).show).toBe(false);
+  });
 });
 
 describe('SarnegDecodeControl', () => {
@@ -54,6 +68,15 @@ describe('SarnegDecodeControl', () => {
   it('decodes on tap', async () => {
     const user = userEvent.setup();
     render(<SarnegDecodeControl payload="[SARNEG] LRs KSAC" messageTimestampMs={Date.now()} />);
+    await user.click(screen.getByRole('button', { name: 'chatPanel.sarnegTapToDecode' }));
+    expect(screen.getByText('17s 4823')).toBeInTheDocument();
+  });
+
+  it('decodes a tagged multi-part chunk', async () => {
+    const user = userEvent.setup();
+    render(
+      <SarnegDecodeControl payload="[1/2] [SARNEG] LRs KSAC" messageTimestampMs={Date.now()} />,
+    );
     await user.click(screen.getByRole('button', { name: 'chatPanel.sarnegTapToDecode' }));
     expect(screen.getByText('17s 4823')).toBeInTheDocument();
   });

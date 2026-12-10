@@ -228,8 +228,16 @@ export function decodeSarneg(wire: string, word: string): string {
   return out;
 }
 
-/** Kept MGRS zone at the start of a body (`17s …`), only when that option is on. */
-const CLEAR_MGRS_ZONE_PREFIX_RE = /^\s*\d{1,2}[A-Za-z](?=\s|[a-z])/;
+/** Kept MGRS zone at the start of a body (`17s …` / `17sKSAC`), only when that option is on. */
+const CLEAR_MGRS_ZONE_PREFIX_RE = /^\s*\d{1,2}[A-Za-z](?=\s|[A-Za-z])/;
+
+/** MeshCore/MeshCom composer multi-part prefix, e.g. `[1/2] `. */
+const MULTIPART_PREFIX_RE = /^\s*\[\d{1,2}\/\d{1,2}\]\s*/;
+
+/** Strip a leading `[n/m] ` multi-part prefix so SARNEG checks see the real body. */
+export function stripMultipartPrefix(text: string): string {
+  return text.replace(MULTIPART_PREFIX_RE, '');
+}
 
 /**
  * Unmarked heuristic: two or more consecutive A–Z that are all letters of that day's word.

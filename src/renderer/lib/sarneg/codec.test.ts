@@ -8,6 +8,7 @@ import {
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
   SARNEG_TAG,
+  stripMultipartPrefix,
   stripSarnegTag,
   utcDateString,
 } from './codec';
@@ -164,7 +165,16 @@ describe('sarneg codec golden vectors', () => {
 
   it('looksLikeUnmarkedSarneg allows a kept leading MGRS zone', () => {
     expect(looksLikeUnmarkedSarneg('17s KSAC', WORD)).toBe(true);
+    expect(looksLikeUnmarkedSarneg('17sKSAC', WORD)).toBe(true);
     expect(looksLikeUnmarkedSarneg('17s KSAC 4823', WORD)).toBe(false);
+    expect(looksLikeUnmarkedSarneg('17sKSAC 4823', WORD)).toBe(false);
+  });
+
+  it('strips a leading multi-part prefix for detection', () => {
+    expect(stripMultipartPrefix('[1/2] LRs KSAC')).toBe('LRs KSAC');
+    expect(stripMultipartPrefix('[1/2] @[WORM] LRs KSAC')).toBe('@[WORM] LRs KSAC');
+    expect(stripMultipartPrefix('meet [1/2] LRs KSAC')).toBe('meet [1/2] LRs KSAC');
+    expect(stripMultipartPrefix('LRs KSAC')).toBe('LRs KSAC');
   });
 
   it('hasSarnegMarker flags the marker only at the start of a line', () => {

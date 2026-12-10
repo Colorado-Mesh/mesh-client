@@ -9,6 +9,7 @@ import {
   hasSarnegMarker,
   looksLikeUnmarkedSarneg,
   resolveWordForTimestamp,
+  stripMultipartPrefix,
 } from '@/renderer/lib/sarneg/codec';
 import { useSarnegStore } from '@/renderer/stores/sarnegStore';
 
@@ -37,10 +38,13 @@ export function shouldShowSarnegDecode(
   word: string | null,
   decodeUnmarked: boolean,
 ): SarnegDecodeVisibility {
-  if (hasSarnegMarker(payload)) {
+  // Multi-part chunks carry a leading `[n/m] `; strip it so the marker/heuristic still
+  // see the coded body, while mid-sentence `[SARNEG]` mentions stay unflagged.
+  const body = stripMultipartPrefix(payload);
+  if (hasSarnegMarker(body)) {
     return { show: true, maybe: false, missingWord: word == null };
   }
-  if (decodeUnmarked && word && looksLikeUnmarkedSarneg(payload, word)) {
+  if (decodeUnmarked && word && looksLikeUnmarkedSarneg(body, word)) {
     return { show: true, maybe: true, missingWord: false };
   }
   return { show: false, maybe: false, missingWord: false };
