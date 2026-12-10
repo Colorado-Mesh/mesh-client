@@ -12,10 +12,11 @@ import {
   flatpakStepRunCopiesImageRuntimes,
   flatpakWorkflowBuilderProvenanceViolations,
   flatpakWorkflowSidecarExecutableContractViolations,
-  flatpakWorkflowSmokeVerdictContractViolations,
+  flatpakWorkflowSmokeContractViolations,
   flatpakWorkflowTestBuildContractViolations,
   manifestCiBuildInfoExportViolations,
   stripRunCommentLines,
+  wrapperLaunchContractViolations,
 } from './check-flatpak.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -499,9 +500,9 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
       expect(retry.status).toBe(7);
       expect(retry.stderr).toContain('retried-no-sandbox');
 
-      // Root-run container fatal (SIGTRAP 133) must also take the --no-sandbox retry
-      // instead of propagating the crash (Flatpak CI smoke test regression).
-      const rootRetry = spawnSync('/bin/sh', [testWrapper], {
+      // Root-run fatal (SIGTRAP 133) must NOT be retried with --no-sandbox: a root launch
+      // has to opt in explicitly (security review), so the crash is propagated as-is.
+      const rootCrash = spawnSync('/bin/sh', [testWrapper], {
         env: {
           ...baseEnv,
           STUB_EXIT: '133',
@@ -511,8 +512,8 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
         },
         encoding: 'utf8',
       });
-      expect(rootRetry.status).toBe(0);
-      expect(rootRetry.stderr).toContain('retried-no-sandbox');
+      expect(rootCrash.status).toBe(133);
+      expect(rootCrash.stderr).not.toContain('retried-no-sandbox');
 
       // No leftover sandbox log temp files under $TMPDIR.
       const appTmpDir = path.join(xdgRuntime, 'app', 'org.coloradomesh.MeshClient');
@@ -523,18 +524,58 @@ describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () =>
     }
   });
 
+  it('refuses to let the wrapper silently drop the root sandbox', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'flatpak', 'mesh-client-wrapper.sh'), 'utf8');
+    expect(wrapperLaunchContractViolations(src, 'wrapper.sh')).toEqual([]);
+
+    const autoSandbox = src.replace(
+      'electron_args=--disable-setuid-sandbox',
+      'electron_args=--disable-setuid-sandbox\nif [ "$(id -u)" = "0" ]; then\n  electron_args="${electron_args} --no-sandbox"\nfi',
+    );
+    expect(
+      wrapperLaunchContractViolations(autoSandbox, 'wrapper.sh')
+        .map((v) => v.message)
+        .join('\n'),
+    ).toMatch(/must not auto-add --no-sandbox/);
+
+    const autoRetry = src.replace(
+      "grep -q 'No usable sandbox!'",
+      "grep -Eq 'No usable sandbox!|Running as root without --no-sandbox'",
+    );
+    expect(
+      wrapperLaunchContractViolations(autoRetry, 'wrapper.sh')
+        .map((v) => v.message)
+        .join('\n'),
+    ).toMatch(/must not auto-retry a root launch/);
+  });
+
   it('delegates the smoke verdict to the tested module and never exits 0 inline', () => {
     const doc = yaml.load(
       fs.readFileSync(path.join(ROOT, '.github/workflows/flatpak.yaml'), 'utf8'),
     );
-    expect(flatpakWorkflowSmokeVerdictContractViolations(doc, 'flatpak.yaml')).toEqual([]);
+    expect(flatpakWorkflowSmokeContractViolations(doc, 'flatpak.yaml')).toEqual([]);
 
     const smokeStep = doc.jobs.flatpak.steps.find(
       (step) => step.name === 'Smoke test Flatpak install',
     );
     expect(smokeStep?.run).toContain('node scripts/flatpak-smoke-verdict.mjs');
     expect(smokeStep?.run).toContain('--exit-code');
+    expect(smokeStep?.run).toContain('--env=MESH_CLIENT_NO_SANDBOX=1');
     expect(smokeStep?.run).not.toContain('-lt 200');
+  });
+
+  it('rejects a smoke that launches the root container without the explicit sandbox opt-in', () => {
+    const doc = yaml.load(
+      fs.readFileSync(path.join(ROOT, '.github/workflows/flatpak.yaml'), 'utf8'),
+    );
+    const smokeStep = doc.jobs.flatpak.steps.find(
+      (step) => step.name === 'Smoke test Flatpak install',
+    );
+    smokeStep.run = smokeStep.run.replace('--env=MESH_CLIENT_NO_SANDBOX=1', '');
+    const messages = flatpakWorkflowSmokeContractViolations(doc, 'flatpak.yaml').map(
+      (v) => v.message,
+    );
+    expect(messages.join('\n')).toMatch(/--env=MESH_CLIENT_NO_SANDBOX=1/);
   });
 
   it('rejects an inline fail-open smoke rule', () => {
@@ -559,9 +600,7 @@ fi`,
         },
       },
     };
-    const messages = flatpakWorkflowSmokeVerdictContractViolations(doc, 'fake.yaml').map(
-      (v) => v.message,
-    );
+    const messages = flatpakWorkflowSmokeContractViolations(doc, 'fake.yaml').map((v) => v.message);
     expect(messages.join('\n')).toMatch(/flatpak-smoke-verdict\.mjs/);
     expect(messages.join('\n')).toMatch(/--exit-code/);
     expect(messages.join('\n')).toMatch(/-lt 200/);

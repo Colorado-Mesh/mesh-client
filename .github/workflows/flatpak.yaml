@@ -293,8 +293,12 @@ jobs:
           smoke_log="$(mktemp "${RUNNER_TEMP:-/tmp}/flatpak-smoke.XXXXXX")"
           trap 'rm -f "$smoke_log"' EXIT
           set +e
+          # The flathub-infra builder container runs as uid 0, and the wrapper refuses a
+          # root launch instead of silently dropping Chromium's sandbox. This smoke is the
+          # one place that opts in explicitly (same switch users have in troubleshooting).
           dbus-run-session xvfb-run -a timeout 20s \
-            flatpak run --branch=stable org.coloradomesh.MeshClient >"$smoke_log" 2>&1
+            flatpak run --env=MESH_CLIENT_NO_SANDBOX=1 --branch=stable \
+            org.coloradomesh.MeshClient >"$smoke_log" 2>&1
           code=$?
           set -e
           cat "$smoke_log"

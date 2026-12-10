@@ -50,12 +50,16 @@ if [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
   electron_args="${electron_args} --ozone-platform-hint=wayland"
 fi
 
-# Containers and some homelab hosts run the app as uid 0. Chromium fatals with
-# "Running as root without --no-sandbox is not supported" there, and no zypak helper
-# can avoid it; drop only the Chromium sandbox and keep the outer Flatpak sandbox.
-if [ "$(id -u)" = "0" ]; then
-  electron_args="${electron_args} --no-sandbox"
-  echo "mesh-client: running as root; launching with --no-sandbox (outer Flatpak sandbox still active)" >&2
+# Containers and some homelab hosts run the app as uid 0. Chromium cannot create its
+# sandbox there and Electron fatals ("Running as root without --no-sandbox"). Do NOT
+# silently drop the renderer sandbox for that: the renderer fetches peer-controlled
+# content (Nomad media), and the outer Flatpak sandbox still grants home, device,
+# network, and BlueZ access. Refuse, and require the documented explicit opt-in.
+if [ "$(id -u)" = "0" ] && [ "${MESH_CLIENT_NO_SANDBOX:-}" != "1" ]; then
+  echo "mesh-client: running as root — Chromium cannot create its sandbox." >&2
+  echo "mesh-client: launch as a non-root user, or set MESH_CLIENT_NO_SANDBOX=1 to run" >&2
+  echo "mesh-client: with the outer Flatpak sandbox only (renderer sandbox disabled)." >&2
+  exit 1
 fi
 
 cd "$APP_ROOT"
@@ -71,8 +75,8 @@ trap 'rm -f "$retry_log"' EXIT
 
 # First attempt keeps the zypak/Chromium sandbox. On hosts blocking unprivileged user
 # namespaces (Ubuntu 23.10+ AppArmor, etc.) Chromium fatals with "No usable sandbox!";
-# root-run containers and hosts hit "Running as root without --no-sandbox". Either way
-# retry once with --no-sandbox (same as scripts/start-electron.mjs fallback).
+# retry once with --no-sandbox (same as scripts/start-electron.mjs fallback). The root
+# fatal above is deliberately NOT retried — a root run must opt in explicitly.
 # Capture exit code inside the else branch (in POSIX /bin/sh, $? after `fi` is always 0).
 # shellcheck disable=SC2086
 if zypak-wrapper "$ELECTRON" $gpu_args $electron_args . "$@" 2> "$retry_log"; then
@@ -83,7 +87,7 @@ if zypak-wrapper "$ELECTRON" $gpu_args $electron_args . "$@" 2> "$retry_log"; th
 else
   retry_code=$?
 fi
-if grep -Eq 'No usable sandbox!|Running as root without --no-sandbox' "$retry_log"; then
+if grep -q 'No usable sandbox!' "$retry_log"; then
   echo "mesh-client: host blocks user namespaces; retrying with --no-sandbox (outer Flatpak sandbox still active)" >&2
   rm -f "$retry_log"
   trap - EXIT

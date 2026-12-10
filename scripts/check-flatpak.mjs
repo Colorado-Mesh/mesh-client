@@ -370,8 +370,22 @@ function checkWrapperLaunchPaths() {
     return violations;
   }
 
-  const sh = fs.readFileSync(WRAPPER, 'utf8');
-  const rel = path.relative(ROOT, WRAPPER);
+  return wrapperLaunchContractViolations(
+    fs.readFileSync(WRAPPER, 'utf8'),
+    path.relative(ROOT, WRAPPER),
+  );
+}
+
+/**
+ * Launch-path contract for `flatpak/mesh-client-wrapper.sh`. Exported so a test can mutate
+ * the real script and prove each rule fails.
+ *
+ * @param {string} sh
+ * @param {string} rel
+ * @returns {{ file: string, message: string }[]}
+ */
+export function wrapperLaunchContractViolations(sh, rel) {
+  const violations = [];
 
   if (!sh.includes(EXPECTED_MAIN)) {
     violations.push({
@@ -423,21 +437,37 @@ function checkWrapperLaunchPaths() {
     });
   }
 
-  // Root-run containers (CI's flatpak-builder image, homelab hosts): Chromium fatals with
-  // "Running as root without --no-sandbox is not supported" and no zypak helper can avoid it.
-  if (!/(?:^|\n)\s*if \[ "\$\(id -u\)" = "0" \]; then/.test(sh)) {
+  // Root-run containers (CI's flatpak-builder image, homelab hosts): Chromium cannot create
+  // a sandbox there. Do not silently drop it — the renderer fetches peer-controlled content
+  // (Nomad media) and the outer Flatpak sandbox still grants home/device/network/BlueZ.
+  if (!/(?:^|\n)\s*if \[ "\$\(id -u\)" = "0" \]/.test(sh)) {
     violations.push({
       file: rel,
       message:
-        'wrapper must detect a root launch (id -u = 0) and pass --no-sandbox before the first attempt',
+        'wrapper must detect a root launch (id -u = 0) and refuse it instead of running unsandboxed',
     });
   }
 
-  if (!/Running as root without --no-sandbox/.test(sh)) {
+  if (/electron_args="\$\{electron_args\} --no-sandbox"/.test(sh)) {
     violations.push({
       file: rel,
       message:
-        'wrapper retry must also match Electron "Running as root without --no-sandbox" (root-run containers)',
+        'wrapper must not auto-add --no-sandbox to electron_args; a root launch must opt in via MESH_CLIENT_NO_SANDBOX=1',
+    });
+  }
+
+  if (!/MESH_CLIENT_NO_SANDBOX/.test(sh)) {
+    violations.push({
+      file: rel,
+      message: 'wrapper must keep the explicit MESH_CLIENT_NO_SANDBOX=1 escape hatch',
+    });
+  }
+
+  if (/grep\s+-[A-Za-z]*[^\n]*Running as root without --no-sandbox/.test(sh)) {
+    violations.push({
+      file: rel,
+      message:
+        'wrapper must not auto-retry a root launch with --no-sandbox; require the explicit opt-in',
     });
   }
 
@@ -896,16 +926,17 @@ export function flatpakWorkflowTestBuildContractViolations(doc, fileLabel) {
 }
 
 /**
- * The in-sandbox launch smoke must fail closed on a crash and keep its pass/fail rule in
- * one unit-tested place. An inline rule previously fell through to `exit 0` for any exit
- * code other than 1-with-tiny-output, which recorded an Electron
- * "Running as root without --no-sandbox" fatal (exit 133, SIGTRAP) as a pass for weeks.
+ * The in-sandbox launch smoke must fail closed on a crash, keep its pass/fail rule in one
+ * unit-tested place, and opt in explicitly to the root-container launch. An inline rule
+ * previously fell through to `exit 0` for any exit code other than 1-with-tiny-output,
+ * which recorded an Electron "Running as root without --no-sandbox" fatal (exit 133,
+ * SIGTRAP) as a pass for weeks.
  *
  * @param {unknown} doc
  * @param {string} fileLabel
  * @returns {{ file: string, message: string }[]}
  */
-export function flatpakWorkflowSmokeVerdictContractViolations(doc, fileLabel) {
+export function flatpakWorkflowSmokeContractViolations(doc, fileLabel) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     return [{ file: fileLabel, message: 'flatpak.yaml must parse to a mapping' }];
   }
@@ -964,6 +995,15 @@ export function flatpakWorkflowSmokeVerdictContractViolations(doc, fileLabel) {
       file: fileLabel,
       message:
         'Flatpak smoke must not exit 0 inline; every early exit must fail closed through the verdict module',
+    });
+  }
+  // The builder container is uid 0. Root launches are refused by the wrapper (no silent
+  // sandbox drop), so this smoke is the one explicit opt-in — and it must stay explicit.
+  if (!/--env=MESH_CLIENT_NO_SANDBOX=1/.test(run)) {
+    violations.push({
+      file: fileLabel,
+      message:
+        'Flatpak smoke must launch with --env=MESH_CLIENT_NO_SANDBOX=1 (explicit root-container opt-in)',
     });
   }
   return violations;
@@ -1396,7 +1436,7 @@ function checkFlatpakWorkflowTestBuildContracts() {
   }
   return [
     ...flatpakWorkflowTestBuildContractViolations(doc, rel),
-    ...flatpakWorkflowSmokeVerdictContractViolations(doc, rel),
+    ...flatpakWorkflowSmokeContractViolations(doc, rel),
     ...flatpakWorkflowSidecarExecutableContractViolations(doc, rel),
     ...flatpakWorkflowBuilderProvenanceViolations(doc, rel),
   ];
