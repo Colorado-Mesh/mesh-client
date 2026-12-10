@@ -16,6 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { findPathReaderTests, readVitestTestSources } from './lib/test-path-readers.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
@@ -582,7 +584,20 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
   const log = opts.log ?? ((msg) => console.error(msg));
   const plan = planPrecommitTests(stagedPaths);
 
-  if (plan.mode === 'skip') {
+  if (plan.mode === 'full') {
+    log('precommit-tests: full suite (vitest infra or dependency manifests staged)');
+    return runVitestArgv(['run', '--bail', '1'], opts);
+  }
+
+  // Source-reading contract tests import neither their target nor a sibling test,
+  // so `vitest related` misses them. Resolve tests that read a staged file by
+  // relative path (e.g. `join(__dirname, '../../main/tak-server-manager.ts')`).
+  // Docs/config-only commits keep the existing skip (no source to contract-check).
+  const relatedPaths =
+    plan.mode === 'related'
+      ? appendDiscoveredPathReaderTests(stagedPaths, plan.relatedPaths, log)
+      : [];
+  if (relatedPaths.length === 0) {
     log(
       isManifestOnlyCommit(stagedPaths)
         ? 'precommit-tests: skip Vitest (manifest-only commit; PR CI runs the full suite)'
@@ -591,20 +606,35 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
     return 0;
   }
 
-  if (plan.mode === 'full') {
-    log('precommit-tests: full suite (vitest infra or dependency manifests staged)');
-    return runVitestArgv(['run', '--bail', '1'], opts);
-  }
-
-  const projectArgs = plan.projects.flatMap((p) => ['--project', p]);
+  const projects = pickProjects(relatedPaths);
+  const projectArgs = projects.flatMap((p) => ['--project', p]);
   log(
-    `precommit-tests: related (${plan.relatedPaths.length} file(s); projects: ${plan.projects.join(', ')})`,
+    `precommit-tests: related (${relatedPaths.length} file(s); projects: ${projects.join(', ')})`,
   );
   // Positional related files must NOT follow `--` (Vitest treats them as filters that way).
   return runVitestArgv(
-    ['related', '--run', '--bail', '1', '--passWithNoTests', ...projectArgs, ...plan.relatedPaths],
+    ['related', '--run', '--bail', '1', '--passWithNoTests', ...projectArgs, ...relatedPaths],
     opts,
   );
+}
+
+/**
+ * Add tests that read a staged file by relative path. Best effort: a failed test
+ * listing keeps the existing plan (PR CI still fails closed to the full suite).
+ * @param {string[]} stagedPaths
+ * @param {string[]} relatedPaths
+ * @param {(msg: string) => void} log
+ * @returns {string[]}
+ */
+export function appendDiscoveredPathReaderTests(stagedPaths, relatedPaths, log) {
+  const sources = readVitestTestSources({ root: ROOT });
+  if (!sources) {
+    log('precommit-tests: warning: could not read test sources for path-reader discovery');
+    return relatedPaths;
+  }
+  const readers = findPathReaderTests(stagedPaths, sources);
+  if (readers.length === 0) return relatedPaths;
+  return [...new Set([...relatedPaths, ...readers])].sort();
 }
 
 /**

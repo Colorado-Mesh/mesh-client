@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   appendCodeqlWorkflowTestIfNeeded,
+  appendDiscoveredPathReaderTests,
   appendFlakeStackPinsTestIfNeeded,
   appendFlatpakWorkflowTestsIfNeeded,
   appendServiceAnnouncementFeedTestIfNeeded,
@@ -77,6 +78,24 @@ describe('precommit-tests source-reading contract guards', () => {
     expect(
       appendSourceReaderContractTestsIfNeeded(['src/main/other.ts'], ['src/main/other.ts']),
     ).toEqual(['src/main/other.ts']);
+  });
+});
+
+describe('precommit-tests relative path reader discovery', () => {
+  it('finds contract tests that read a staged source by relative path', () => {
+    expect(
+      appendDiscoveredPathReaderTests(['src/main/tak-server-manager.ts'], [], () => {}),
+    ).toContain('src/renderer/runtime/auditHardening.contract.test.ts');
+  });
+
+  it('keeps the planned tests when discovery finds no additional readers', () => {
+    expect(
+      appendDiscoveredPathReaderTests(
+        ['src/main/database.ts'],
+        ['src/main/database.test.ts'],
+        () => {},
+      ),
+    ).toContain('src/main/database.test.ts');
   });
 });
 

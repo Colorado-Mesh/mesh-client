@@ -300,10 +300,16 @@ if [ "$manifest_only" -eq 0 ]; then
   pnpm run check:console-log || fail 'pnpm run check:console-log'
   pnpm run check:silent-catches || fail 'pnpm run check:silent-catches'
   pnpm run check:log-ids || fail 'pnpm run check:log-ids'
-  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
-  pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
+  # Semgrep is a local-only tool by policy (CI and release never install it, see
+  # scripts/requirements-semgrep.txt). Rule-fixture validation and the staged scan
+  # only matter when code or Semgrep inputs are staged, so docs-only automation
+  # commits (e.g. `docs: update third-party licenses` from a workflow) never need it.
+  SEMGREP_RULES_CHANGED=0
+  if staged_match '^(\.semgrep\.yml$|scripts/semgrep-tests/|scripts/check-semgrep|scripts/lib/semgrep)'; then
+    SEMGREP_RULES_CHANGED=1
+  fi
   # Semgrep: scan only staged JS/TS/JSX/MJS/CJS/TSX/CTS/MTS files.
-  # Falls back to no-op when no code is staged, so manifest-only commits keep their green.
+  # Falls back to no-op when no code is staged, so docs-only commits keep their green.
   SEMGREP_LIST=$(mktemp)
   trap 'rm -f "$STAGED_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$SEMGREP_LIST"' EXIT
   : > "$SEMGREP_LIST"
@@ -316,6 +322,12 @@ if [ "$manifest_only" -eq 0 ]; then
           ;;
       esac
     done < "$STAGED_LIST"
+  fi
+  # Validate .semgrep.yml against its annotated fixtures (local-only, like check:semgrep).
+  if [ -s "$SEMGREP_LIST" ] || [ "$SEMGREP_RULES_CHANGED" -eq 1 ]; then
+    pnpm run check:semgrep-rules || fail 'pnpm run check:semgrep-rules'
+  else
+    printf 'pre-commit: skip check:semgrep-rules (no staged code or Semgrep rule changes)\n' >&2
   fi
   if [ -s "$SEMGREP_LIST" ]; then
     (
