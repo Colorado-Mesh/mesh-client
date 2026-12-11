@@ -1905,9 +1905,17 @@ impl StackHandle {
                 // A large local store can hold the node for minutes while it loads; answer
                 // now (the drain is queued for when the load ends) instead of making the
                 // caller wait out the scan past its request timeout.
-                if live.sync_local_propagation_inbox().await == live::LocalPropagationSync::Loading
-                {
-                    return Err("PROPAGATION_LOCAL_STORE_LOADING".into());
+                match live.sync_local_propagation_inbox().await {
+                    live::LocalPropagationSync::Loading => {
+                        return Err("PROPAGATION_LOCAL_STORE_LOADING".into());
+                    }
+                    // A stop closed the drain set before this Sync's drain ran: no mail moved,
+                    // so report the stack as not live (Auto defers and retries) instead of
+                    // completing.
+                    live::LocalPropagationSync::Unavailable => {
+                        return Err("PROPAGATION_STACK_NOT_LIVE".into());
+                    }
+                    live::LocalPropagationSync::Drained(_) => {}
                 }
             }
             self.emit_event(
