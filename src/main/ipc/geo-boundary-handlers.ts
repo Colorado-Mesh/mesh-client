@@ -118,10 +118,12 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
       const filePath = result.filePaths[0];
       if (result.canceled || !filePath) return { ok: false, code: 'cancelled' };
       try {
+        const sha256Before = await sha256BoundaryPackFile(filePath);
         const inspection: BoundaryPackInspection = await inspectBoundaryPack(boundaryDir, filePath);
+        const sha256 = await sha256BoundaryPackFile(filePath);
+        if (sha256 !== sha256Before) throw new Error('Selected pack changed during preview');
         const identity = await fileIdentity(filePath);
         if (!identity) throw new Error('Selected pack is unavailable');
-        const sha256 = await sha256BoundaryPackFile(filePath);
         prune();
         const inspectId = randomUUID();
         pending.set(inspectId, {
