@@ -152,17 +152,25 @@ impl PropagationBridge {
         )?));
         let mut sync_task =
             PropagationSyncTask::with_shared_node(transport_tx.clone(), local_node.clone());
+        // Stamp peer `/offer` link requests at the node's announced link cost (lxmd parity):
+        // Reticulum 1.6.2 nodes refuse unstamped requests to destinations with a link cost.
+        sync_task.set_link_request_stamper(rns_runtime::link_stamp::blocking_stamper(
+            transport_tx.clone(),
+        ));
         let signing_key = identity
             .get_signing_key()
             .ok_or_else(|| "propagation sync: identity has no signing key".to_string())?;
         sync_task.set_identity(identity.get_public_key(), signing_key);
         // Client `/get` pull uses the same identity to identify on the PN link
         // and to decrypt downloaded blobs addressed to our `lxmf.delivery` hash.
+        let client_stamper = rns_runtime::link_stamp::blocking_stamper(transport_tx.clone());
         let mut client = PropagationClient::new(
             transport_tx,
             Some(identity.get_public_key()),
             identity.get_signing_key(),
         );
+        // Same stamping for the client `/get` link as for `/offer` above.
+        client.set_link_request_stamper(client_stamper);
         // Seed have-ids before any remote `/get` so Auto cascading across PNs
         // reports haves instead of re-downloading the same transient IDs.
         let seeded = load_client_have_ids(&client_have_path);
@@ -1720,6 +1728,114 @@ mod tests {
             "mail addressed to another identity must not drain into our inbox"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Stand in for Transport as seen from a node that announced `link_cost` (`None`: no
+    /// cost): answer every query and pass on the bytes of each link request sent.
+    fn link_cost_transport(
+        mut rx: mpsc::Receiver<TransportMessage>,
+        link_cost: Option<f64>,
+    ) -> std::sync::mpsc::Receiver<Vec<u8>> {
+        use rns_transport::messages::{TransportQuery, TransportQueryResponse};
+        let (requests_tx, requests_rx) = std::sync::mpsc::channel();
+        tokio::spawn(async move {
+            while let Some(message) = rx.recv().await {
+                match message {
+                    TransportMessage::Rpc { query, response_tx } => {
+                        let _ = response_tx.send(match query {
+                            TransportQuery::RecallLinkCost { .. } => {
+                                TransportQueryResponse::FloatResult(link_cost)
+                            }
+                            TransportQuery::GetNextHopHardwareMtu { .. } => {
+                                TransportQueryResponse::IntResult(-1)
+                            }
+                            _ => TransportQueryResponse::BoolResult(true),
+                        });
+                    }
+                    TransportMessage::SendLinkRequest { request, .. } => {
+                        let _ = requests_tx.send(request.raw.to_vec());
+                    }
+                    _ => {}
+                }
+            }
+        });
+        requests_rx
+    }
+
+    /// Bridge wired to [`link_cost_transport`]; must run on a multi-thread runtime, where
+    /// the link stamper may block in place while it recalls the node's cost.
+    fn stamp_test_bridge(
+        tag: &str,
+        link_cost: Option<f64>,
+    ) -> (
+        PropagationBridge,
+        std::path::PathBuf,
+        std::sync::mpsc::Receiver<Vec<u8>>,
+    ) {
+        let dir =
+            std::env::temp_dir().join(format!("mesh-prop-link-stamp-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, rx) = mpsc::channel(64);
+        let bridge = PropagationBridge::new(
+            tx,
+            [0x51; 16],
+            dir.join("store"),
+            &Identity::new(),
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        let requests = link_cost_transport(rx, link_cost);
+        (bridge, dir, requests)
+    }
+
+    /// Run `step` until the first link request arrives; return its link request data.
+    async fn first_link_request(
+        requests: &std::sync::mpsc::Receiver<Vec<u8>>,
+        mut step: impl FnMut(),
+    ) -> Vec<u8> {
+        for _ in 0..150 {
+            step();
+            if let Ok(raw) = requests.try_recv() {
+                return raw[rns_wire::constants::HEADER_MINSIZE..].to_vec();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("no link request was sent");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn client_get_link_request_is_stamped_at_the_announced_link_cost() {
+        let (bridge, dir, requests) = stamp_test_bridge("get-cost", Some(12.0));
+        let pn = [0x5A; 16];
+        assert!(bridge.start_client_download(pn, 1));
+        let data = first_link_request(&requests, || {
+            let _ = bridge.poll_client_download(&HashMap::new());
+        })
+        .await;
+        assert!(
+            rns_link::stamp::link_request_stamp_valid(&pn, &data, 12.0),
+            "the /get link request carries no stamp for the node's announced link cost"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn peer_offer_link_request_is_stamped_at_the_announced_link_cost() {
+        let (bridge, dir, requests) = stamp_test_bridge("offer-cost", Some(12.0));
+        let peer = [0x6B; 16];
+        assert!(bridge.start_sync(peer, None));
+        let data = first_link_request(&requests, || {
+            if let Ok(mut task) = bridge.sync_task.lock() {
+                task.tick();
+            }
+        })
+        .await;
+        assert!(
+            rns_link::stamp::link_request_stamp_valid(&peer, &data, 12.0),
+            "the peer /offer link request carries no stamp for the node's announced link cost"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

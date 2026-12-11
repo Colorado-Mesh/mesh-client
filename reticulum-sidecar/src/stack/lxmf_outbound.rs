@@ -316,6 +316,14 @@ impl LxmfOutboundDriver {
                 crate::stack::pn_hosting_policy::DEFAULT_PROPAGATION_LIMIT_KB.saturating_mul(1024),
             resumable_store: None,
         };
+        // Stamp Direct delivery and PN deposit link requests at the destination's announced
+        // link cost (lxmd parity): Reticulum 1.6.2 peers refuse unstamped requests to
+        // destinations with a link cost, which LXMF sets on delivery and propagation.
+        driver
+            .link_delivery
+            .set_link_request_stamper(rns_runtime::link_stamp::blocking_stamper(
+                driver.transport_tx.clone(),
+            ));
         driver.register_identity_key(self_lxmf_hash, identity.get_public_key());
         driver
     }
@@ -2503,6 +2511,69 @@ mod tests {
 
     fn dest(byte: u8) -> [u8; 16] {
         [byte; 16]
+    }
+
+    /// Direct deliveries and PN deposits both open their link in
+    /// `LinkDeliveryManager::start_delivery_inner`, so one request covers both paths.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn delivery_link_request_is_stamped_at_the_announced_link_cost() {
+        use lxmf_core::constants::DeliveryMethod;
+        use rns_transport::messages::{TransportQuery, TransportQueryResponse};
+
+        let (tx, mut rx) = mpsc::channel(64);
+        let (requests_tx, requests_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        // Transport as seen from a peer whose delivery destination announced link cost 12.
+        tokio::spawn(async move {
+            while let Some(message) = rx.recv().await {
+                match message {
+                    TransportMessage::Rpc { query, response_tx } => {
+                        let _ = response_tx.send(match query {
+                            TransportQuery::RecallLinkCost { .. } => {
+                                TransportQueryResponse::FloatResult(Some(12.0))
+                            }
+                            TransportQuery::GetNextHopHardwareMtu { .. } => {
+                                TransportQueryResponse::IntResult(-1)
+                            }
+                            _ => TransportQueryResponse::BoolResult(true),
+                        });
+                    }
+                    TransportMessage::SendLinkRequest { request, .. } => {
+                        let _ = requests_tx.send(request.raw.to_vec());
+                    }
+                    _ => {}
+                }
+            }
+        });
+        let identity = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let peer = dest(0x7C);
+        let msg = lxmf_compose::test_support::finalize_default(lxmf_compose::test_support::draft(
+            peer,
+            [1u8; 16],
+            "",
+            "hi",
+            DeliveryMethod::Direct,
+        ));
+        assert!(driver.link_delivery.start_delivery(msg, peer, 1).is_ok());
+
+        let mut raw = None;
+        for _ in 0..150 {
+            if let Ok(request) = requests_rx.try_recv() {
+                raw = Some(request);
+                break;
+            }
+            let _ = driver.link_delivery.tick();
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let raw = raw.expect("no link request was sent");
+        assert!(
+            rns_link::stamp::link_request_stamp_valid(
+                &peer,
+                &raw[rns_wire::constants::HEADER_MINSIZE..],
+                12.0,
+            ),
+            "the delivery link request carries no stamp for the peer's announced link cost"
+        );
     }
 
     #[test]
