@@ -275,6 +275,13 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Require the bbox index prefix to lead with minx/maxx/miny/maxy; an index that merely contains those names later is not usable by the query',
   },
   {
+    id: 'boundary-pack-lazy-wkb-fetch',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /length\(s\.wkb\) AS wkb_bytes[\s\S]*candidateBytes \+ bytes/,
+    message:
+      'Fetch candidate ids/lengths first and materialize WKB blobs only while the aggregate byte budget remains',
+  },
+  {
     id: 'boundary-pack-schema-ddl-budget',
     include: ['src/main/geo/boundary-service.ts'],
     require: /MAX_SCHEMA_SQL_CHARS[\s\S]*length\(COALESCE\(sql/,

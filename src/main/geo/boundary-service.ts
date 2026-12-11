@@ -536,12 +536,13 @@ function getPack(packPath: string): NodeSqliteDB | null {
 }
 
 interface CandidateRow {
+  row_id?: unknown;
+  wkb_bytes?: unknown;
   kind?: unknown;
   name?: unknown;
   admin1?: unknown;
   admin2?: unknown;
   country?: unknown;
-  wkb?: unknown;
 }
 
 interface PackHit {
@@ -563,11 +564,15 @@ function locateInPack(
   const db = getPack(record.path);
   if (!db) return null;
   let rows: CandidateRow[];
+  let wkbStatement: ReturnType<NodeSqliteDB['prepare']>;
   try {
+    // Fetch ids and lengths first; Blobs are materialized one at a time only while the aggregate
+    // budget remains, so a 64-row x 16 MiB result cannot allocate ~1 GiB before the cap runs.
     rows = db
       .prepare(
-        `SELECT p.kind AS kind, p.name AS name, p.admin1 AS admin1, p.admin2 AS admin2,
-                p.country AS country, s.wkb AS wkb
+        `SELECT s.rowid AS row_id, length(s.wkb) AS wkb_bytes,
+                p.kind AS kind, p.name AS name, p.admin1 AS admin1, p.admin2 AS admin2,
+                p.country AS country
            FROM shapes s JOIN places p ON p.id = s.place_id
           WHERE s.minx <= ? AND s.maxx >= ? AND s.miny <= ? AND s.maxy >= ?
             AND length(s.wkb) <= ?
@@ -590,6 +595,7 @@ function locateInPack(
         MAX_PLACE_TEXT_CHARS,
         MAX_PLACE_TEXT_CHARS,
       ) as CandidateRow[];
+    wkbStatement = db.prepare('SELECT wkb FROM shapes WHERE rowid = ? AND length(wkb) <= ?');
   } catch (error: unknown) {
     console.warn(
       'mcL1606 [geo] boundary query failed:',
@@ -600,10 +606,15 @@ function locateInPack(
   let fallback: PackHit | null = null;
   let candidateBytes = 0;
   for (const row of rows) {
-    if (!(row.wkb instanceof Uint8Array) || row.wkb.byteLength > MAX_WKB_BYTES) continue;
-    candidateBytes += row.wkb.byteLength;
-    if (candidateBytes > MAX_CANDIDATE_WKB_TOTAL_BYTES) break;
-    const geometry = parseWkb(row.wkb);
+    const rowId = Number(row.row_id);
+    const bytes = Number(row.wkb_bytes);
+    if (!Number.isSafeInteger(rowId) || !Number.isSafeInteger(bytes) || bytes <= 0) continue;
+    if (bytes > MAX_WKB_BYTES) continue;
+    if (candidateBytes + bytes > MAX_CANDIDATE_WKB_TOTAL_BYTES) break;
+    const wkbRow = wkbStatement.get(rowId, MAX_WKB_BYTES) as { wkb?: unknown } | undefined;
+    if (!(wkbRow?.wkb instanceof Uint8Array) || wkbRow.wkb.byteLength > MAX_WKB_BYTES) continue;
+    candidateBytes += wkbRow.wkb.byteLength;
+    const geometry = parseWkb(wkbRow.wkb);
     if (!geometry || !pointInGeometry(lon, lat, geometry)) continue;
     const kind = typeof row.kind === 'string' ? row.kind : 'place';
     const name = typeof row.name === 'string' ? row.name : '';
