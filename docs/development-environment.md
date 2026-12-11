@@ -455,7 +455,7 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 
 | Script                    | Description                                                                                         |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
-| `typecheck`               | TypeScript check: renderer + main process                                                           |
+| `typecheck`               | TypeScript check: renderer + main + e2e in parallel (`scripts/run-typecheck.mjs`)                   |
 | `typecheck:strict-shared` | Strict TypeScript (`noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`) for `src/shared`      |
 | `check:pr`                | Comprehensive local gate: lint + typecheck + strict-shared + full `test:run` (+ path-aware sidecar) |
 
@@ -636,7 +636,7 @@ Not installed by pnpm (install separately when needed):
 
 Worker counts are derived in [`vitest.harness.mts`](../vitest.harness.mts) via `computeVitestMaxWorkers(cpuCount, ratio)`: jsdom workers use `RENDERER_UI_CPU_RATIO` because they are memory-heavy; node workers use `NODE_WORKER_CPU_RATIO`. Both pools floor at `MIN_VITEST_WORKERS` (currently 2) and cap effective CPU count at `MAX_VITEST_CPU_COUNT` (32). When tuning worker allocation, change those constants in the harness (not this doc). Shared Vite dependency inline lists (`VITEST_CORE_DEPS`, `VITEST_SERVER_INLINE_DEPS`) also live there — add new deps to the harness when tests need them inlined.
 
-By default all three Vitest projects run in **parallel** (`groupOrder: 0`). On memory-constrained hosts, set `VITEST_SEQUENTIAL_PROJECTS=1` to run `renderer-ui` first, then `renderer-logic` + `main` together (legacy behavior).
+By default all three Vitest projects run in **parallel** (`groupOrder: 0`), which forces every project to the jsdom worker count (Vitest requires equal `maxWorkers` inside one `groupOrder`). On memory-constrained hosts, set `VITEST_SEQUENTIAL_PROJECTS=1` to run `renderer-ui` first, then `renderer-logic` + `main` together at the higher node ratio. Pre-commit `vitest related` passes an explicit `--maxWorkers` from the node ratio when the selected projects exclude `renderer-ui`.
 
 Pull-request CI selects merge-base-related tests across these project jobs. Merge-queue, `main`, manual, and unsafe-to-scope changes run all three with coverage and merge blob reports via `pnpm run test:coverage:merge` (see [`.github/workflows/tests.yaml`](../.github/workflows/tests.yaml)).
 
@@ -764,13 +764,13 @@ Hook order (authoritative source: [`.githooks/pre-commit`](../.githooks/pre-comm
 3. markdownlint-cli2 on staged `.md` files only (not full `pnpm run lint:md` unless you run it manually)
 4. When `package.json` or `pnpm-lock.yaml` is staged: `pnpm dedupe`, re-stage `pnpm-lock.yaml`, then re-stage the originally staged paths
 5. When `src/renderer/locales/en/translation.json` is staged: `pnpm run i18n:auto-translate` (incremental vs `HEAD` English, not `--all`) and re-stage `src/renderer/locales/` — see [Internationalization](#9-internationalization-i18n)
-6. ESLint on **staged** JS/TS with `--cache` (skip when none staged); **oxlint** on staged JS/TS (`correctness` + `suspicious` + `perf` as errors via `.oxlintrc.json`; skip when none staged)
-7. `pnpm run typecheck` (full tree); path-gated `typecheck:strict-shared` when `src/shared/` or `tsconfig.strict.json` staged
-8. Always-on: `check:electron-security`, `check:log-injection`, `check:log-service-sinks`, `check:codeql-extensions`, `check:insecure-temp-files`, `check:console-log`, `check:silent-catches`, `check:log-ids`, `check:url-hostname-sanitization`, `check:xss-patterns`, `check:protocol-string-gates`, `check:log-panel-filter`, `check:licenses`, `fallow audit --type-aware --staged`; `check:i18n` when English locale staged else `check:i18n:branch`
-   - Local-only Semgrep: `check:semgrep-rules` + `check:semgrep` (`p/typescript`, `p/javascript`, `p/nodejs`, `p/security-audit`, `.semgrep.yml`) run when JS/TS or Semgrep rule inputs are staged. Findings may be wrong — research before dismissing, then update `.semgrep.yml` / narrow `nosemgrep` if truly incorrect. Docs-only automation commits (e.g. the third-party licenses workflow) never need the local install.
+6. ESLint on **staged** JS/TS in one process with `--cache --concurrency 2` and an 8 GB heap (skip when none staged); **oxlint** on staged JS/TS in one process (`correctness` + `suspicious` + `perf` as errors via `.oxlintrc.json`; skip when none staged)
+7. `pnpm run typecheck` (full tree: renderer + main + e2e `tsc --noEmit` **in parallel** via `scripts/run-typecheck.mjs`; each project owns a distinct `.cache/*.tsbuildinfo`); path-gated `typecheck:strict-shared` when `src/shared/` or `tsconfig.strict.json` staged
+8. Always-on independent scanners via `scripts/run-precommit-checks.mjs` (bounded parallel wave after typecheck, not overlapped with ESLint/fallow): `check:electron-security`, `check:log-injection`, `check:log-service-sinks`, `check:codeql-extensions`, `check:insecure-temp-files`, `check:console-log`, `check:silent-catches`, `check:log-ids`, `check:url-hostname-sanitization`, `check:xss-patterns`, `check:protocol-string-gates`, `check:log-panel-filter`, `check:licenses`. Manifest-only commits skip the wave but still run `check:licenses`.
 9. Path-gated: `check:flatpak`, `check:db-migrations`, `check:main-bundle` (when `src/main/` or esbuild main-build scripts staged), `check:ipc-contract`, `check:reticulum-interface-modes`, `check:reticulum-decommissioned-hubs`, `check:reticulum-sidecar` (when `cargo` on `PATH` and sidecar paths staged), `check:linux-pairing-rust` (cross-target type-check when `linux_pairing.rs` or `reticulum-sidecar/Cargo.toml` staged)
-10. `pnpm audit --audit-level=high` only when dependency manifests staged; `pnpm exec github-actionlint` when `.github/workflows/*` staged; `yamllint` when any `*.yaml` / `*.yml` staged
-11. `pnpm run test:staged` (`scripts/precommit-tests.mjs`: staged-only `vitest related`, plus source-reading contract tests that name a staged file by relative path; full suite when vitest config/setup mocks or dependency manifests change; skip when no source/test staged)
+10. Local-only Semgrep (one pass over the full staged JS/TS list; two internal rule packs stay in `check-semgrep.mjs`): `check:semgrep-rules` + `check:semgrep` when JS/TS or Semgrep rule inputs are staged; then `ast-grep scan`; path-gated `check:connection-parity`; `check:i18n` when English locale staged else `check:i18n:branch`; `fallow audit --type-aware --staged`
+11. `pnpm audit --audit-level=high` only when dependency manifests staged; `pnpm exec github-actionlint` when `.github/workflows/*` staged; `yamllint` when any `*.yaml` / `*.yml` staged
+12. `pnpm run test:staged` (`scripts/precommit-tests.mjs`: staged-only `vitest related`, plus source-reading contract tests that name a staged file by relative path; full suite when vitest config/setup mocks or dependency manifests change; skip when no source/test staged; node-only related runs pass a higher `--maxWorkers`)
 
 #### Pre-push (branch gate) and why it repeats some checks
 

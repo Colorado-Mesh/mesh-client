@@ -51,9 +51,11 @@ describe('check:log-ids gate', () => {
     expect(pkg.scripts['check:log-ids']).toBe('node scripts/check-log-ids.mjs --require-all');
   });
 
-  it('pre-commit runs check:log-ids', () => {
+  it('pre-commit runs check:log-ids via the always-on scanner wave', async () => {
     const hook = fs.readFileSync(path.join(ROOT, '.githooks/pre-commit'), 'utf8');
-    expect(hook).toContain('pnpm run check:log-ids');
+    expect(hook).toContain('node "$REPO_ROOT/scripts/run-precommit-checks.mjs"');
+    const { PRECOMMIT_ALWAYS_ON_CHECKS } = await import('./run-precommit-checks.mjs');
+    expect(PRECOMMIT_ALWAYS_ON_CHECKS).toContain('check:log-ids');
   });
 
   it('release.sh runs check:log-ids', () => {

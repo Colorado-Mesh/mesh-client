@@ -6,6 +6,8 @@
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsconfig.e2e.tsbuildinfo",
     "outDir": "dist-e2e-ts"
   },
   "include": ["e2e/**/*.ts", "playwright.config.ts"],
