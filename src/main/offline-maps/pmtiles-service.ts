@@ -123,9 +123,36 @@ async function decompressPmtilesWithLimit(
   }
 }
 
-/** Directories and metadata stay at the larger archive budget. */
-function decompressPmtiles(buffer: ArrayBuffer, compression: Compression): Promise<ArrayBuffer> {
-  return decompressPmtilesWithLimit(buffer, compression, PMTILES_DECOMPRESS_MAX_BYTES);
+/**
+ * Directories and metadata stay at the larger archive budget, but share a small semaphore so
+ * several distinct leaf-directory bombs cannot inflate 64 MiB each at the same time.
+ */
+const MAX_CONCURRENT_LARGE_INFLATIONS = 2;
+let activeLargeInflations = 0;
+const largeInflateWaiters: (() => void)[] = [];
+
+async function withLargeInflateSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeLargeInflations >= MAX_CONCURRENT_LARGE_INFLATIONS) {
+    await new Promise<void>((resolve) => {
+      largeInflateWaiters.push(resolve);
+    });
+  }
+  activeLargeInflations += 1;
+  try {
+    return await work();
+  } finally {
+    activeLargeInflations -= 1;
+    largeInflateWaiters.shift()?.();
+  }
+}
+
+function decompressPmtilesLarge(
+  buffer: ArrayBuffer,
+  compression: Compression,
+): Promise<ArrayBuffer> {
+  return withLargeInflateSlot(() =>
+    decompressPmtilesWithLimit(buffer, compression, PMTILES_DECOMPRESS_MAX_BYTES),
+  );
 }
 
 /**
@@ -310,7 +337,7 @@ class BoundedDirectoryCache implements Cache {
 let sharedDirectoryCache: BoundedDirectoryCache | null = null;
 
 function getDirectoryCache(): BoundedDirectoryCache {
-  sharedDirectoryCache ??= new BoundedDirectoryCache(decompressPmtiles);
+  sharedDirectoryCache ??= new BoundedDirectoryCache(decompressPmtilesLarge);
   return sharedDirectoryCache;
 }
 
@@ -404,7 +431,7 @@ async function openArchive(filePath: string): Promise<OpenArchive> {
     );
     const cache = getDirectoryCache();
     const archive = new PmtilesArchive(source, cache, decompressPmtilesTile);
-    const metadataArchive = new PmtilesArchive(source, cache, decompressPmtiles);
+    const metadataArchive = new PmtilesArchive(source, cache, decompressPmtilesLarge);
     return {
       handle,
       source,

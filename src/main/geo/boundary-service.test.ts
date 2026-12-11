@@ -205,6 +205,19 @@ describe('boundary packs', () => {
     await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
   });
 
+  it('caps oversized metadata and place text before materialization', async () => {
+    const source = path.join(root, 'huge.sqlite');
+    createPack(source);
+    const db = new NodeSqliteDB(source);
+    db.prepare('UPDATE metadata SET value = ? WHERE key = ?').run('x'.repeat(20 * 1024), 'name');
+    db.prepare('UPDATE places SET name = ? WHERE id = 1').run('y'.repeat(2 * 1024));
+    db.close();
+
+    const inspection = await inspectBoundaryPack(source);
+    expect(inspection.name).toBe('huge');
+    expect(await locatePoint(0, 0)).toBeNull();
+  });
+
   it('keeps the priority declared by the pack regardless of import order', async () => {
     const high = path.join(root, 'high.sqlite');
     const low = path.join(root, 'low.sqlite');

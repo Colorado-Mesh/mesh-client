@@ -14,6 +14,9 @@ const PACK_MAX_COUNT = 32;
 const MAX_CANDIDATES = 64;
 const MAX_WKB_BYTES = 16 * 1024 * 1024;
 const MAX_CANDIDATE_WKB_TOTAL_BYTES = 32 * 1024 * 1024;
+/** Per-metadata/place string cap, enforced in SQL before SQLite materializes the value. */
+const MAX_META_VALUE_CHARS = 16 * 1024;
+const MAX_PLACE_TEXT_CHARS = 1024;
 const MAX_RINGS = 4096;
 const MAX_POINTS_PER_RING = 100_000;
 const MAX_TOTAL_POINTS = 1_000_000;
@@ -127,9 +130,12 @@ function withMutationLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 function metaValue(db: NodeSqliteDB, key: string): string | null {
-  const row = db.prepare('SELECT value FROM metadata WHERE key = ?').get(key) as
-    { value?: unknown } | undefined;
-  return typeof row?.value === 'string' && row.value.trim() ? row.value.trim() : null;
+  const row = db
+    .prepare('SELECT value FROM metadata WHERE key = ? AND length(value) <= ?')
+    .get(key, MAX_META_VALUE_CHARS) as { value?: unknown } | undefined;
+  return typeof row?.value === 'string' && row.value.trim()
+    ? row.value.slice(0, MAX_META_VALUE_CHARS).trim()
+    : null;
 }
 
 function metaNumber(db: NodeSqliteDB, key: string): number | undefined {
@@ -158,8 +164,9 @@ function validatePack(
   if (metaValue(db, 'format') !== FORMAT_VERSION) {
     throw new BoundaryPackError('invalid', 'Unsupported boundary pack format');
   }
-  const sample = db.prepare('SELECT wkb FROM shapes LIMIT 1').get() as
-    { wkb?: unknown } | undefined;
+  const sample = db
+    .prepare('SELECT wkb FROM shapes WHERE length(wkb) <= ? LIMIT 1')
+    .get(MAX_WKB_BYTES) as { wkb?: unknown } | undefined;
   if (!(sample?.wkb instanceof Uint8Array) || !parseWkb(sample.wkb)) {
     throw new BoundaryPackError('invalid', 'Unreadable boundary geometry');
   }
@@ -537,9 +544,25 @@ function locateInPack(
            FROM shapes s JOIN places p ON p.id = s.place_id
           WHERE s.minx <= ? AND s.maxx >= ? AND s.miny <= ? AND s.maxy >= ?
             AND length(s.wkb) <= ?
+            AND length(p.name) <= ?
+            AND length(COALESCE(p.kind, '')) <= ?
+            AND length(COALESCE(p.admin1, '')) <= ?
+            AND length(COALESCE(p.admin2, '')) <= ?
+            AND length(COALESCE(p.country, '')) <= ?
           LIMIT ${MAX_CANDIDATES}`,
       )
-      .all(lon, lon, lat, lat, MAX_WKB_BYTES) as CandidateRow[];
+      .all(
+        lon,
+        lon,
+        lat,
+        lat,
+        MAX_WKB_BYTES,
+        MAX_PLACE_TEXT_CHARS,
+        MAX_PLACE_TEXT_CHARS,
+        MAX_PLACE_TEXT_CHARS,
+        MAX_PLACE_TEXT_CHARS,
+        MAX_PLACE_TEXT_CHARS,
+      ) as CandidateRow[];
   } catch (error: unknown) {
     console.warn(
       'mcL1606 [geo] boundary query failed:',
