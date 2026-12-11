@@ -128,6 +128,8 @@ async function decompressPmtilesWithLimit(
  * several distinct leaf-directory bombs cannot inflate 64 MiB each at the same time.
  */
 const MAX_CONCURRENT_LARGE_INFLATIONS = 2;
+/** Metadata is a small JSON object; keep JSON.parse far below the 64 MiB directory budget. */
+const PMTILES_METADATA_MAX_BYTES = 1024 * 1024;
 let activeLargeInflations = 0;
 const largeInflateWaiters: (() => void)[] = [];
 
@@ -152,6 +154,15 @@ function decompressPmtilesLarge(
 ): Promise<ArrayBuffer> {
   return withLargeInflateSlot(() =>
     decompressPmtilesWithLimit(buffer, compression, PMTILES_DECOMPRESS_MAX_BYTES),
+  );
+}
+
+function decompressPmtilesMetadata(
+  buffer: ArrayBuffer,
+  compression: Compression,
+): Promise<ArrayBuffer> {
+  return withLargeInflateSlot(() =>
+    decompressPmtilesWithLimit(buffer, compression, PMTILES_METADATA_MAX_BYTES),
   );
 }
 
@@ -431,7 +442,7 @@ async function openArchive(filePath: string): Promise<OpenArchive> {
     );
     const cache = getDirectoryCache();
     const archive = new PmtilesArchive(source, cache, decompressPmtilesTile);
-    const metadataArchive = new PmtilesArchive(source, cache, decompressPmtilesLarge);
+    const metadataArchive = new PmtilesArchive(source, cache, decompressPmtilesMetadata);
     return {
       handle,
       source,

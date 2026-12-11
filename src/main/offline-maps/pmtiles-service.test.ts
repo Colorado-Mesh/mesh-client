@@ -207,6 +207,12 @@ describe('PMTiles inspection', () => {
     await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({ code: 'pmtiles_invalid' });
   });
 
+  it('rejects metadata larger than the JSON budget', async () => {
+    const metadata = Buffer.from(JSON.stringify({ name: 'x'.repeat(1.5 * 1024 * 1024) }));
+    const filePath = await tempFile('huge-metadata.pmtiles', buildFixture({ metadata }));
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({ code: 'pmtiles_invalid' });
+  });
+
   it('rejects a missing file', async () => {
     await expect(inspectPmtilesFile('/definitely/missing/archive.pmtiles')).rejects.toMatchObject({
       code: 'io',
