@@ -238,6 +238,18 @@ describe('boundary packs', () => {
     await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
   });
 
+  it('bounds catalog DDL before validating the spatial index', async () => {
+    const source = path.join(root, 'huge-ddl.sqlite');
+    createPack(source);
+    const db = new NodeSqliteDB(source);
+    db.execScript('DROP INDEX shapes_bbox');
+    db.execScript(
+      `CREATE INDEX shapes_bbox ON shapes (minx, maxx, miny, maxy) /* ${'x'.repeat(20 * 1024)} */`,
+    );
+    db.close();
+    await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
+  });
+
   it('keeps the priority declared by the pack regardless of import order', async () => {
     const high = path.join(root, 'high.sqlite');
     const low = path.join(root, 'low.sqlite');

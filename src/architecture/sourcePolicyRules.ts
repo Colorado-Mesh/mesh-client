@@ -275,6 +275,13 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Require the bbox index prefix to lead with minx/maxx/miny/maxy; an index that merely contains those names later is not usable by the query',
   },
   {
+    id: 'boundary-pack-schema-ddl-budget',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /MAX_SCHEMA_SQL_CHARS[\s\S]*length\(COALESCE\(sql/,
+    message:
+      'Bound sqlite_master DDL with length() before regex/materialization; attacker comments can make index SQL arbitrarily large',
+  },
+  {
     id: 'pmtiles-read-and-inflate-budget',
     include: ['src/main/offline-maps/pmtiles-service.ts'],
     require:

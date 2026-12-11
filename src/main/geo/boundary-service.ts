@@ -17,6 +17,8 @@ const MAX_CANDIDATE_WKB_TOTAL_BYTES = 32 * 1024 * 1024;
 /** Per-metadata/place string cap, enforced in SQL before SQLite materializes the value. */
 const MAX_META_VALUE_CHARS = 16 * 1024;
 const MAX_PLACE_TEXT_CHARS = 1024;
+/** Bound sqlite_master DDL before regex validation; comments make it attacker-sized. */
+const MAX_SCHEMA_SQL_CHARS = 16 * 1024;
 const MAX_RINGS = 4096;
 const MAX_POINTS_PER_RING = 100_000;
 const MAX_TOTAL_POINTS = 1_000_000;
@@ -153,17 +155,21 @@ function validatePack(
 ): BoundaryPackInspection {
   const tables = new Set(
     (
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
-        name: string;
-      }[]
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('metadata','places','shapes')",
+        )
+        .all() as { name: string }[]
     ).map((row) => row.name),
   );
   if (!tables.has('metadata') || !tables.has('places') || !tables.has('shapes')) {
     throw new BoundaryPackError('invalid', 'Missing boundary pack tables');
   }
   const shapeIndexes = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shapes'")
-    .all() as { sql?: unknown }[];
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shapes' AND length(COALESCE(sql, '')) <= ?",
+    )
+    .all(MAX_SCHEMA_SQL_CHARS) as { sql?: unknown }[];
   const hasBboxIndex = shapeIndexes.some((row) => {
     if (typeof row.sql !== 'string' || /\bwhere\b/i.test(row.sql)) return false;
     const match = /\bon\s+"?shapes"?\s*\(([^)]*)\)/i.exec(row.sql);
