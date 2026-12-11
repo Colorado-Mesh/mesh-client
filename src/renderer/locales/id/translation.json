@@ -562,7 +562,12 @@
       "insufficient-disk": "Ruang disk kosong tidak cukup untuk snapshot heap.",
       "capture-failed": "Snapshot heap gagal. Periksa log untuk detailnya.",
       "unavailable": "Snapshot heap tidak tersedia saat ini."
-    }
+    },
+    "meshcoreReactionWireLabel": "Format reaksi yang kami kirim",
+    "meshcoreReactionWireOfficial": "Teman resmi (@[Nama] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Buka (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Satu (emoji + hash)",
+    "meshcoreReactionWireHint": "Reaksi yang masuk selalu diterjemahkan dalam setiap format. Klien yang tidak memahami format outbound yang dipilih menunjukkan muatan mentah."
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -1187,6 +1192,16 @@
     "healthCheck": {
       "label": "MeshCore Kode Pemeriksaan Kesehatan",
       "tooltip": "Kode tes untuk MeshCore Pemeriksaan Kesehatan. Pengamat pada laporan mesh pengirim yang mana dari mereka yang menerimanya."
+    },
+    "contactCard": {
+      "add": "Tambahkan",
+      "added": "Ditambahkan",
+      "addAria": "Tambahkan kontak {{name}}",
+      "typeCompanion": "Pendamun",
+      "typeRepeater": "Pengulang Berulang",
+      "typeRoom": "Ruang",
+      "typeSensor": "Sensor",
+      "failed": "Gagal"
     }
   },
   "common": {
@@ -3054,7 +3069,11 @@
         "scheme": "Hanya URL https:// yang diizinkan.",
         "too_long": "URL terlalu panjang.",
         "unknown_inspect": "Berkas yang dipilih kedaluwarsa. Pilih lagi.",
-        "zoom": "Zoom harus bilangan bulat 0–22."
+        "zoom": "Zoom harus bilangan bulat 0–22.",
+        "pmtiles_invalid": "File itu bukan arsip PMTiles v3 yang valid.",
+        "pmtiles_vector": "Vector atau AVIF PMTiles tidak didukung; menggunakan ubin PNG, JPEG atau WebP.",
+        "pmtiles_unsupported_compression": "Arsip PMTiles menggunakan metode kompresi yang tidak didukung.",
+        "pmtiles_too_large": "Arsip PMTiles itu terlalu besar (batas 64 GB)."
       },
       "heading": "Penyimpanan & sumber kustom",
       "importConfirm": "Impor",
@@ -3072,7 +3091,13 @@
       "storageAria": "Penyimpanan peta per sumber",
       "urlLabel": "URL tile (https, dengan {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache dibatasi {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache dibatasi {{cap}}",
+      "importPmtiles": "Arsip referensi PMTiles...",
+      "importPmtilesAria": "Referensi arsip PMTiles untuk penggunaan offline",
+      "pmtilesInPlaceNote": "Arsip direferensikan di tempat dan tidak pernah disalin atau dimodifikasi.",
+      "confirmPmtiles": "Saya mengkonfirmasi bahwa saya diizinkan untuk menggunakan data peta ini dan atribusi di atas benar.",
+      "confirmPmtilesAria": "Konfirmasi izin untuk menggunakan arsip PMTiles ini",
+      "unavailable": "Arsip tidak ditemukan di lokasi yang disimpan"
     },
     "terrainProfile": {
       "button": "Profil LOS",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "Sorot node dengan pemanfaatan saluran tinggi atau sinyal kemacetan",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Batas-batas tempat offline",
+      "listAria": "Paket batas tempat yang diimpor",
+      "import": "Paket batas impor ...",
+      "importConfirm": "Impor",
+      "cancel": "Batalkan",
+      "remove": "Hapus",
+      "removeAria": "Hapus paket batas {{name}}",
+      "imported": "Impor {{name}}.",
+      "invalid": "File itu bukan paket batas yang valid.",
+      "features": "{{count}} fitur",
+      "note": "Batas-batas kota di seluruh dunia disediakan pengguna. Paket membawa lisensi dan atribusi mereka sendiri; tidak ada data batas yang dibundel dengan aplikasi."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Mengapa Anda melihat lalu lintas duplikat",
@@ -7200,7 +7238,8 @@
     "pasteTargetAria": "Target tempel QR — tekan Ctrl atau Cmd+V untuk menempelkan gambar atau tautan",
     "gameSessionOpened": "Sesi permainan dibuka dari QR",
     "meshcoreChannelPending": "QR saluran berstatus tunggu — buka Radio untuk meninjau dan menyimpan",
-    "meshcoreChannelAlreadyPending": "Impor saluran masih menunggu — selesaikan dulu di tab Radio"
+    "meshcoreChannelAlreadyPending": "Impor saluran masih menunggu — selesaikan dulu di tab Radio",
+    "meshcoreContactKeyCollision": "ID kontak itu sudah ada dengan kunci publik yang berbeda. Hapus kontak yang ada sebelum menambahkan yang satu ini."
   },
   "reticulumRemote": {
     "navAria": "Bagian terpencil",
@@ -8426,8 +8465,6 @@
     "localRadio": "Radio lokal",
     "packetColorHint": "Paket yang sama ditampilkan dengan satu warna di semua jalur yang dilaporkan. Laporan berulang dikelompokkan.",
     "aboutMap": "Tentang peta lalu lintas ini",
-    "zoomIn": "Perbesar",
-    "zoomOut": "Perkecil",
     "reports_other": "{{count}} laporan",
     "reports_one": "{{count}} laporan",
     "additionalLinks_other": "{{count}} tautan tambahan",
@@ -10451,5 +10488,41 @@
       "label": "Perintah Insiden: auto-decode menerima SARNEG",
       "hint": "Memperluas teks yang diterjemahkan secara otomatis untuk pesan tagged dan kemungkinan SARNEG alih-alih menunggu keran. Berguna di pos komando insiden; posisi yang diterjemahkan tetap terlihat sampai Anda menyembunyikannya."
     }
+  },
+  "placeLine": {
+    "in": "Dalam {{place}}",
+    "near": "Dekat {{place}} · {{distance}} km"
+  },
+  "meshRadar": {
+    "title": "Radar jala",
+    "range": "Rentang",
+    "auto": "Otomatis",
+    "km": "{{count}} km",
+    "noPosition": "Atur posisi Anda sendiri untuk merencanakan jala di sekitar Anda.",
+    "aria": "Radar mesh: node yang didengar dengan bantalan dan jarak",
+    "listItem": "{{distance}} km pada {{bearing}} derajat, {{kind}}",
+    "selfUnknown": "Own node belum ada dalam daftar node.",
+    "hops": "{{count}} melompat",
+    "lastHeardMinutes": "{{count}} min lalu",
+    "lastHeardHours": "{{count}} yang lalu",
+    "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
+    "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi",
+    "openNode": "Buka {{name}} rincian"
+  },
+  "topTalkers": {
+    "title": "Pembicara utama",
+    "show": "Tampilkan",
+    "hide": "Bersembunyi",
+    "window": "Jendela",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF hanya",
+    "empty": "Namun, lalu lintas yang tidak cukup.",
+    "node": "Node",
+    "packets": "Paket",
+    "share": "Bagikan",
+    "repeats": "Ulangi",
+    "hint": "Heuristik saja: muatan saham dan berulang dapat menjadi retries yang sah, acks, atau node sibuk.",
+    "lastHeard": "Terakhir terdengar",
+    "minutesAgo": "{{count}}m"
   }
 }

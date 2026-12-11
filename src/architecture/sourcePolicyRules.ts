@@ -232,6 +232,114 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Use closeElectronApplication / closeApp / teardownApp so hung Electron cannot burn the Playwright test/worker timeout (macOS E2E flake)',
   },
   {
+    id: 'meshcore-parent-send-carries-timestamp',
+    include: ['src/renderer/lib/protocols/MeshCoreProtocol.ts'],
+    require: /timestampSec/,
+    forbid: /\bconn\.send(?:TextMessage|ChannelTextMessage)\s*\(/,
+    message:
+      'MeshCore chat parents must use the low-level send commands with the stored timestamp, not the SDK methods that stamp Date.now()',
+  },
+  {
+    id: 'meshcore-card-import-create-only',
+    include: ['src/renderer/lib/meshcore/meshcoreQrIngest.ts'],
+    require: /create_only:\s*true/,
+    message:
+      'Contact-card/QR imports must ask the main process for create-only semantics so a folded-ID collision cannot replace a persisted key',
+  },
+  {
+    id: 'top-talkers-reticulum-no-recipient-sender',
+    include: ['src/renderer/lib/traffic/topTalkers.ts'],
+    forbid: /destinationHash/,
+    message:
+      'Reticulum wire rows do not carry verified sender identity; do not rank recipient/destination totals as talkers',
+  },
+  {
+    id: 'boundary-pack-text-sql-budget',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /length\(value\)\s*<=\s*\?[\s\S]*length\(p\.name\)\s*<=\s*\?/,
+    message:
+      'Boundary metadata and place text must be length-filtered in SQL before SQLite materializes attacker-controlled strings',
+  },
+  {
+    id: 'boundary-pack-spatial-index-validation',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /missing its spatial index/,
+    message:
+      'Imported boundary packs must prove they have a non-partial shapes bbox index before lookups run on the main thread',
+  },
+  {
+    id: 'boundary-pack-spatial-index-prefix',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /columns\[index\]\s*===\s*column/,
+    message:
+      'Require the bbox index prefix to lead with minx/maxx/miny/maxy; an index that merely contains those names later is not usable by the query',
+  },
+  {
+    id: 'boundary-pack-lazy-wkb-fetch',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /length\(s\.wkb\) AS wkb_bytes[\s\S]*candidateBytes \+ bytes/,
+    message:
+      'Fetch candidate ids/lengths first and materialize WKB blobs only while the aggregate byte budget remains',
+  },
+  {
+    id: 'boundary-pack-schema-ddl-budget',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /MAX_SCHEMA_SQL_CHARS[\s\S]*length\(COALESCE\(sql/,
+    message:
+      'Bound sqlite_master DDL with length() before regex/materialization; attacker comments can make index SQL arbitrarily large',
+  },
+  {
+    id: 'pmtiles-directory-read-inflate-budget',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require: /MAX_PENDING_DIRECTORIES[\s\S]*withDirectoryBudgetSlot\(async/,
+    message:
+      'Hold one bounded directory slot across read, inflate, and parse, and cap distinct pending leaf directories',
+  },
+  {
+    id: 'pmtiles-read-and-inflate-budget',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require:
+      /MAX_CONCURRENT_PMTILES_READS[\s\S]*withPmtilesReadSlot[\s\S]*tile entry exceeds size limit/,
+    message:
+      'Acquire a bounded PMTiles read slot before Buffer.alloc, and reject oversized tile directory entries during inspection',
+  },
+  {
+    id: 'pmtiles-read-slot-wraps-buffer-alloc',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require: /withPmtilesReadSlot\(async \(\) => \{[\s\S]{0,300}?Buffer\.alloc\(toRead\)/,
+    message:
+      'Allocate PMTiles range buffers inside the bounded read slot so queued run entries cannot retain many declared ranges',
+  },
+  {
+    id: 'no-direct-zlib-decompress-outside-bounded-readers',
+    include: ['src/main/**/*.ts'],
+    exclude: ['src/main/**/*.test.ts', 'src/main/offline-maps/pmtiles-service.ts'],
+    forbid: /zlib\.(?:gunzip|brotliDecompress|zstdDecompress)/,
+    message:
+      'Use a bounded decompression helper with an output/semaphore budget instead of calling zlib decompressors directly',
+  },
+  {
+    id: 'boundary-pack-candidate-query-limit',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /LIMIT \$\{MAX_CANDIDATES\}/,
+    message:
+      'The untrusted boundary-pack candidate query must keep its SQL LIMIT so a miss cannot scan the whole pack on the main thread',
+  },
+  {
+    id: 'mbtiles-sample-tile-budget',
+    include: ['src/main/offline-maps/mbtiles.ts'],
+    require: /length\(tile_data\)\s*<=\s*\?[\s\S]{0,100}?LIMIT 1/,
+    message:
+      'Filter the MBTiles sample row by length in SQL before SQLite materializes an attacker-controlled tile blob',
+  },
+  {
+    id: 'pmtiles-metadata-and-directory-inflate-budget',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require: /PMTILES_METADATA_MAX_BYTES[\s\S]*MAX_CONCURRENT_LARGE_INFLATIONS/,
+    message:
+      'PMTiles metadata needs its own small JSON budget, and directory/metadata inflation must share the bounded large-inflate semaphore',
+  },
+  {
     id: 'main-executeJavaScript-browser-safe',
     include: ['src/main/**/*.ts'],
     exclude: ['src/main/**/*.test.ts'],

@@ -58,7 +58,15 @@ import type {
   EnvironmentTelemetrySource,
 } from '../shared/environmentTelemetry';
 import type { FirmwareBackupSaveResult } from '../shared/firmwareBackup';
-import type { GeoResolvedPlace, GeoResolvePlaceRequest } from '../shared/geoPlace';
+import type {
+  BoundaryPackInfo,
+  BoundaryPackPickResult,
+  GeoLocatedPlace,
+  GeoLocatePointRequest,
+  GeoResolvedPlace,
+  GeoResolvePlaceRequest,
+  ImportBoundaryPackRequest,
+} from '../shared/geoPlace';
 import type { HeapSnapshotResult } from '../shared/heapSnapshot';
 import type { LocalApiStatus } from '../shared/hobbyistGapsContracts';
 import type { IncidentSnapshot } from '../shared/incidentTypes';
@@ -81,6 +89,7 @@ import type { MapSourceId, OfflineMapBasemapId } from '../shared/offlineMaps/bas
 import type {
   AddXyzSourceRequest,
   ImportMbtilesRequest,
+  ImportPmtilesRequest,
 } from '../shared/offlineMaps/customMapSources';
 import type {
   ReachCheckResult,
@@ -603,6 +612,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       sender_id?: number | null;
       sender_name?: string | null;
       payload: string;
+      meshcore_wire_text?: string | null;
       channel_idx?: number;
       timestamp: number;
       status?: string;
@@ -739,6 +749,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       identity_id: string;
       node_id: number;
       public_key: string;
+      /** Card import: reject a different persisted key for the same folded node id. */
+      create_only?: boolean;
       adv_name?: string | null;
       contact_type?: number;
       last_advert?: number | null;
@@ -1516,6 +1528,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
       pickMbtiles: () => ipcRenderer.invoke('offline-maps:custom-pick-mbtiles'),
       importMbtiles: (req: ImportMbtilesRequest) =>
         ipcRenderer.invoke('offline-maps:custom-import-mbtiles', req),
+      pickPmtiles: () => ipcRenderer.invoke('offline-maps:custom-pick-pmtiles'),
+      importPmtiles: (req: ImportPmtilesRequest) =>
+        ipcRenderer.invoke('offline-maps:custom-import-pmtiles', req),
     },
     onProgress: (
       cb: (info: {
@@ -2193,6 +2208,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   geo: {
     resolvePlace: (request: GeoResolvePlaceRequest) =>
       ipcRenderer.invoke('geo:resolvePlace', request) as Promise<GeoResolvedPlace | null>,
+    locatePoint: (request: GeoLocatePointRequest) =>
+      ipcRenderer.invoke('geo:locatePoint', request) as Promise<GeoLocatedPlace | null>,
+    boundaryPacks: {
+      list: () => ipcRenderer.invoke('geo:boundary-pack-list') as Promise<BoundaryPackInfo[]>,
+      pick: () => ipcRenderer.invoke('geo:boundary-pack-pick') as Promise<BoundaryPackPickResult>,
+      import: (request: ImportBoundaryPackRequest) =>
+        ipcRenderer.invoke('geo:boundary-pack-import', request) as Promise<BoundaryPackInfo>,
+      remove: (id: string) =>
+        ipcRenderer.invoke('geo:boundary-pack-remove', id) as Promise<{ ok: boolean }>,
+    },
   },
 
   weather: {

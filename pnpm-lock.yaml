@@ -107,6 +107,9 @@ importers:
       node-forge:
         specifier: ^1.4.3
         version: 1.4.4
+      pmtiles:
+        specifier: ^4.5.0
+        version: 4.5.0
       qr:
         specifier: ^0.7.2
         version: 0.7.2
@@ -3778,6 +3781,9 @@ packages:
   plist@3.1.0:
     resolution: {integrity: sha512-uysumyrvkUX0rX/dEVqt8gC3sTBzd4zoWfLeS29nb53imdaXVvLINYXTI2GNqzaMuvacNx4uJQ8+b3zXR0pkgQ==}
     engines: {node: '>=10.4.0'}
+
+  pmtiles@4.5.0:
+    resolution: {integrity: sha512-CBeD4SoUluFziGdy/8k7FOjQxQy486n+929W/tWophauvMICpkZ26vGBWhDt/6b1FZQWNaf4jFdT/5+q0Wii5w==}
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -8381,6 +8387,10 @@ snapshots:
       '@xmldom/xmldom': 0.8.15
       base64-js: 1.5.1
       xmlbuilder: 15.1.1
+
+  pmtiles@4.5.0:
+    dependencies:
+      fflate: 0.8.4
 
   possible-typed-array-names@1.1.0: {}
 

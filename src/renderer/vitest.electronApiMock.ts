@@ -535,6 +535,8 @@ export function createElectronAPIMock(): ElectronAPI {
         remove: vi.fn().mockResolvedValue({ ok: true }),
         pickMbtiles: vi.fn().mockResolvedValue({ ok: false, code: 'cancelled' }),
         importMbtiles: vi.fn().mockResolvedValue({ ok: false, code: 'io' }),
+        pickPmtiles: vi.fn().mockResolvedValue({ ok: false, code: 'cancelled' }),
+        importPmtiles: vi.fn().mockResolvedValue({ ok: false, code: 'io' }),
       },
       onProgress: vi.fn().mockReturnValue(() => {}),
       onDone: vi.fn().mockReturnValue(() => {}),
@@ -987,6 +989,13 @@ export function createElectronAPIMock(): ElectronAPI {
     },
     geo: {
       resolvePlace: vi.fn().mockResolvedValue(null),
+      locatePoint: vi.fn().mockResolvedValue(null),
+      boundaryPacks: {
+        list: vi.fn().mockResolvedValue([]),
+        pick: vi.fn().mockResolvedValue({ ok: false, code: 'cancelled' }),
+        import: vi.fn().mockResolvedValue({}),
+        remove: vi.fn().mockResolvedValue({ ok: true }),
+      },
     },
     weather: {
       pointForecast: vi.fn().mockResolvedValue({

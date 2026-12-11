@@ -528,6 +528,12 @@ export interface SendMessageOptions {
   channelIndex?: number;
   emoji?: boolean;
   replyTo?: string;
+  /**
+   * MeshCore wire sender timestamp (Unix seconds). When set, the send uses this instead of the
+   * SDK's `Date.now()`, so resends keep the original packet identity and reaction hashes match
+   * the timestamp receivers store. Ignored by other protocols.
+   */
+  timestampSec?: number;
 }
 
 export interface SendPositionOptions {

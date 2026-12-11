@@ -7,6 +7,7 @@ import {
   USGS_TOPO_MAX_NATIVE_ZOOM,
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
+  CUSTOM_MAP_UI_MAX_ZOOM,
   customAttributionToHtml,
   type CustomMapSourceId,
   type CustomMapSourceInfo,
@@ -26,6 +27,10 @@ export interface MapBasemapConfig {
   tileClassName?: string;
   /** Highest zoom the tile source serves; Leaflet overzooms above it. */
   maxNativeZoom?: number;
+  /** Lowest zoom the package actually holds; clamps map zoom-out for package sources. */
+  minZoom?: number;
+  /** Package bounds used to fit the map when the source is selected. */
+  bounds?: { north: number; south: number; east: number; west: number };
 }
 
 export const MAP_BASEMAPS: Record<OfflineMapBasemapId, MapBasemapConfig> = {
@@ -83,7 +88,7 @@ export const DEFAULT_MAP_BASEMAP_ID: OfflineMapBasemapId = 'osm';
  * which the map used to inherit from its tile layer; with no tile layer the map would report
  * Infinity and marker clustering throws "Map has no maxZoom specified".
  */
-export const MAP_MAX_ZOOM = 18;
+export const MAP_MAX_ZOOM = CUSTOM_MAP_UI_MAX_ZOOM;
 
 /**
  * Whether `mesh-tiles:` tiles can load. The main process serves that scheme, so on the plain-browser
@@ -104,6 +109,8 @@ function buildCustomBasemapConfig(info: CustomMapSourceInfo): MapBasemapConfig {
     attribution: customAttributionToHtml(info.attribution),
     isDark: false,
     ...(info.maxNativeZoom != null ? { maxNativeZoom: info.maxNativeZoom } : {}),
+    ...(info.minZoom != null ? { minZoom: info.minZoom } : {}),
+    ...(info.bounds ? { bounds: info.bounds } : {}),
   };
 }
 

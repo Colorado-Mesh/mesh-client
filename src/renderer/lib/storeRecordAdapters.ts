@@ -186,6 +186,7 @@ export function messageRecordToChatMessage(record: MessageRecord): ChatMessage {
     ...(record.channelKey ? { channelKey: record.channelKey } : {}),
     ...(record.radioNodeId != null ? { radioNodeId: record.radioNodeId } : {}),
     ...(record.meshcoreDedupeKey ? { meshcoreDedupeKey: record.meshcoreDedupeKey } : {}),
+    ...(record.meshcoreWireText ? { meshcoreWireText: record.meshcoreWireText } : {}),
     ...(record.reticulumDeliveryMethod
       ? { reticulumDeliveryMethod: record.reticulumDeliveryMethod }
       : {}),

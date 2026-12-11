@@ -141,7 +141,12 @@ import {
   useMeshtasticExtraConfigFields,
 } from '../hooks/useMeshtasticExtraConfigFields';
 import { useSyncFormFromConfig } from '../hooks/useSyncFormFromConfig';
-import { getAppSettingsRaw, mergeAppSetting } from '../lib/appSettingsStorage';
+import {
+  getAppSettingsRaw,
+  getMeshcoreReactionWire,
+  hasExplicitMeshcoreReactionWire,
+  mergeAppSetting,
+} from '../lib/appSettingsStorage';
 import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
@@ -1561,9 +1566,17 @@ export default function RadioPanel({
   const [meshcoreOpenWireCompatEnabled, setMeshcoreOpenWireCompatEnabled] = useState(
     () => loadMeshcoreRadioExperimentalSettings().meshcoreOpenWireCompatEnabled,
   );
+  const [meshcoreReactionWire, setMeshcoreReactionWire] = useState(() => getMeshcoreReactionWire());
   const [meshcorePathHashMode, setMeshcorePathHashMode] = useState<MeshcorePathHashMode>(
     () => loadMeshcoreRadioExperimentalSettings().meshcorePathHashMode,
   );
+
+  // Older settings only have the Open-wire checkbox; keep the visible reaction-format select in
+  // sync with that fallback until the user chooses an explicit format.
+  useEffect(() => {
+    if (hasExplicitMeshcoreReactionWire()) return;
+    setMeshcoreReactionWire(meshcoreOpenWireCompatEnabled ? 'meshcore-open' : 'official');
+  }, [meshcoreOpenWireCompatEnabled]);
 
   useEffect(() => {
     if (!isMeshcorePathHashMode(deviceReportedPathHashMode)) return;
@@ -3902,6 +3915,40 @@ export default function RadioPanel({
               <p className="text-xs leading-relaxed text-orange-300/90">
                 {t('appPanel.meshcoreOpenWireCompatHint')}
               </p>
+              <div data-setting-anchor="radio.experimental.reactionWire" className="space-y-1">
+                <label htmlFor="meshcoreReactionWire" className="block text-xs text-orange-100">
+                  {t('appPanel.meshcoreReactionWireLabel')}
+                </label>
+                <select
+                  id="meshcoreReactionWire"
+                  className={SELECT_BOX_CLASS}
+                  value={meshcoreReactionWire}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (
+                      next !== 'official' &&
+                      next !== 'meshcore-open' &&
+                      next !== 'meshcore-one'
+                    ) {
+                      return;
+                    }
+                    setMeshcoreReactionWire(next);
+                    mergeAppSetting(
+                      'meshcoreReactionWire',
+                      next,
+                      'RadioPanel meshcoreReactionWire',
+                    );
+                  }}
+                  aria-label={t('appPanel.meshcoreReactionWireLabel')}
+                >
+                  <option value="official">{t('appPanel.meshcoreReactionWireOfficial')}</option>
+                  <option value="meshcore-open">{t('appPanel.meshcoreReactionWireOpen')}</option>
+                  <option value="meshcore-one">{t('appPanel.meshcoreReactionWireOne')}</option>
+                </select>
+                <p className="text-xs leading-relaxed text-orange-300/90">
+                  {t('appPanel.meshcoreReactionWireHint')}
+                </p>
+              </div>
             </div>
           </div>
           <div className="space-y-2">

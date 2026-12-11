@@ -23,32 +23,38 @@ const sendTextMessageMock = vi.fn().mockResolvedValue({
   expectedAckCrc: MOCK_ACK_CRC,
   estTimeout: 30_000,
 });
+const sendCommandSendTxtMsgMock = vi.fn();
 const getContactsMock = vi.fn().mockResolvedValue([]);
 const getSelfInfoMock = vi.fn();
 
 vi.mock('@liamcottle/meshcore.js', () => {
   class MockWebSerialConnection {
+    private readonly listeners = new Map<string | number, Set<(...args: unknown[]) => void>>();
     constructor(port: unknown) {
       touch(port);
     }
     on(event: string | number, cb: (...args: unknown[]) => void) {
       touch(event);
       touch(cb);
+      const set = this.listeners.get(event) ?? new Set();
+      set.add(cb);
+      this.listeners.set(event, set);
       return undefined;
     }
     off(event: string | number, cb: (...args: unknown[]) => void) {
       touch(event);
       touch(cb);
+      this.listeners.get(event)?.delete(cb);
       return undefined;
     }
     once(event: string | number, cb: (...args: unknown[]) => void) {
-      touch(event);
-      touch(cb);
+      this.on(event, cb);
       return undefined;
     }
     emit(event: string | number, ...args: unknown[]) {
       touch(event);
       touch(args);
+      for (const cb of [...(this.listeners.get(event) ?? [])]) cb(...args);
       return undefined;
     }
     close = vi.fn().mockResolvedValue(undefined);
@@ -65,6 +71,14 @@ vi.mock('@liamcottle/meshcore.js', () => {
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendTextMessage = sendTextMessageMock;
+    sendCommandSendTxtMsg = sendCommandSendTxtMsgMock.mockImplementation(() => {
+      this.emit(6, { expectedAckCrc: MOCK_ACK_CRC, estTimeout: 30_000 });
+      return Promise.resolve();
+    });
+    sendCommandSendChannelTxtMsg = vi.fn(() => {
+      this.emit(0);
+      return Promise.resolve();
+    });
     sendToRadioFrame = vi
       .fn()
       .mockRejectedValue(new Error('Radio did not report a supported channel capacity'));
@@ -181,6 +195,7 @@ describe('useMeshcoreRuntime DB pubkey backfill for DM send', () => {
     resetMeshcoreRuntimeElectronMocks();
     getContactsMock.mockClear();
     sendTextMessageMock.mockClear();
+    sendCommandSendTxtMsgMock.mockClear();
     getSelfInfoMock.mockClear();
     getContactsMock.mockResolvedValue([]);
     sendTextMessageMock.mockResolvedValue({ expectedAckCrc: MOCK_ACK_CRC, estTimeout: 30_000 });
@@ -234,11 +249,12 @@ describe('useMeshcoreRuntime DB pubkey backfill for DM send', () => {
       await result.current.sendMessage('hello-dm', 0, PEER_NODE_ID);
     });
 
-    expect(sendTextMessageMock).toHaveBeenCalledTimes(1);
-    const call0 = sendTextMessageMock.mock.calls[0];
+    expect(sendCommandSendTxtMsgMock).toHaveBeenCalledTimes(1);
+    const call0 = sendCommandSendTxtMsgMock.mock.calls[0];
     expect(call0).toBeDefined();
-    expect(call0?.[1]).toBe('hello-dm');
-    expect(call0?.[0]).toEqual(pubKeyBytesFromHex(PEER_PUBKEY_HEX));
+    expect(call0?.[4]).toBe('hello-dm');
+    expect(call0?.[3]).toEqual(pubKeyBytesFromHex(PEER_PUBKEY_HEX));
+    expect(call0?.[2]).toEqual(expect.any(Number));
 
     await waitFor(() => {
       expect(window.electronAPI.db.saveMeshcoreMessage).toHaveBeenCalled();
@@ -272,6 +288,7 @@ describe('useMeshcoreRuntime DB pubkey backfill for DM send', () => {
     });
 
     sendTextMessageMock.mockClear();
+    sendCommandSendTxtMsgMock.mockClear();
     vi.mocked(window.electronAPI.db.markAllMeshcoreContactsOffRadio).mockClear();
 
     await act(async () => {
@@ -290,8 +307,10 @@ describe('useMeshcoreRuntime DB pubkey backfill for DM send', () => {
       await result.current.sendMessage('after-refresh-dm', 0, PEER_NODE_ID);
     });
 
-    expect(sendTextMessageMock).toHaveBeenCalledTimes(1);
-    expect(sendTextMessageMock.mock.calls[0]?.[0]).toEqual(pubKeyBytesFromHex(PEER_PUBKEY_HEX));
+    expect(sendCommandSendTxtMsgMock).toHaveBeenCalledTimes(1);
+    expect(sendCommandSendTxtMsgMock.mock.calls[0]?.[3]).toEqual(
+      pubKeyBytesFromHex(PEER_PUBKEY_HEX),
+    );
   });
 });
 
@@ -329,6 +348,7 @@ describe('useMeshcoreRuntime DM reply (wire + persistence)', () => {
     resetMeshcoreRuntimeElectronMocks();
     getContactsMock.mockClear();
     sendTextMessageMock.mockClear();
+    sendCommandSendTxtMsgMock.mockClear();
     getSelfInfoMock.mockClear();
     getContactsMock.mockResolvedValue([]);
     sendTextMessageMock.mockResolvedValue({ expectedAckCrc: MOCK_ACK_CRC, estTimeout: 30_000 });
@@ -377,7 +397,10 @@ describe('useMeshcoreRuntime DM reply (wire + persistence)', () => {
       await result.current.sendMessage('hi', 0, PEER_NODE_ID, 77_777);
     });
 
-    expect(sendTextMessageMock).toHaveBeenCalledWith(
+    expect(sendCommandSendTxtMsgMock).toHaveBeenCalledWith(
+      0,
+      0,
+      expect.any(Number),
       pubKeyBytesFromHex(PEER_PUBKEY_HEX),
       '@[Alice] hi',
     );
@@ -425,7 +448,13 @@ describe('useMeshcoreRuntime DM reply (wire + persistence)', () => {
       await result.current.sendMessage('hi', 0, PEER_NODE_ID, 99_999);
     });
 
-    expect(sendTextMessageMock).toHaveBeenCalledWith(pubKeyBytesFromHex(PEER_PUBKEY_HEX), 'hi');
+    expect(sendCommandSendTxtMsgMock).toHaveBeenCalledWith(
+      0,
+      0,
+      expect.any(Number),
+      pubKeyBytesFromHex(PEER_PUBKEY_HEX),
+      'hi',
+    );
 
     await waitFor(() => {
       expect(

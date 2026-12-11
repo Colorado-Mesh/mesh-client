@@ -562,7 +562,12 @@
       "insufficient-disk": "ヒープ スナップショットに十分な空きディスク容量がありません。",
       "capture-failed": "ヒープのスナップショットが失敗しました。詳細についてはログを確認してください。",
       "unavailable": "現在、ヒープ スナップショットは利用できません。"
-    }
+    },
+    "meshcoreReactionWireLabel": "反応形式を送信します",
+    "meshcoreReactionWireOfficial": "公式パートナー(@[Name] 絵文字)",
+    "meshcoreReactionWireOpen": "MeshCore オープン(r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore 1(絵文字+ハッシュ)",
+    "meshcoreReactionWireHint": "着信反応は常にすべての形式でデコードされます。選択した送信形式を理解していないクライアントは、未処理のペイロードを表示しています。"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -1187,6 +1192,15 @@
     "healthCheck": {
       "label": "MeshCoreヘルスチェックコード",
       "tooltip": "MeshCoreヘルスチェックのテストコード。送信者のメッシュの観察者は、どちらがそれを受け取ったかを報告します。"
+    },
+    "contactCard": {
+      "add": "追加",
+      "added": "を追加しました",
+      "addAria": "連絡先を{{name}}に追加",
+      "typeCompanion": "コンパニオン",
+      "typeRepeater": "Repeater",
+      "typeSensor": "センサー",
+      "failed": "失敗"
     }
   },
   "common": {
@@ -3054,7 +3068,11 @@
         "scheme": "https:// URL のみ許可。",
         "too_long": "URL が長すぎます。",
         "unknown_inspect": "選択したファイルの期限切れ。再度選択。",
-        "zoom": "ズームは 0〜22 の整数。"
+        "zoom": "ズームは 0〜22 の整数。",
+        "pmtiles_invalid": "そのファイルは有効なPMTiles v3アーカイブではありません。",
+        "pmtiles_vector": "ベクターまたはAVIFのPMタイルはサポートされていません。PNG、JPEG、またはWebPタイルを使用してください。",
+        "pmtiles_unsupported_compression": "そのPMTilesアーカイブは、サポートされていない圧縮方式を使用しています。",
+        "pmtiles_too_large": "そのPMTilesアーカイブは大きすぎます(64GBの制限)。"
       },
       "heading": "ストレージとカスタムソース",
       "importConfirm": "インポート",
@@ -3072,7 +3090,14 @@
       "storageAria": "ソース別の地図ストレージ",
       "urlLabel": "タイル URL（https、{z} {x} {y}）",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · キャッシュ上限 {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · キャッシュ上限 {{cap}}",
+      "importPmtiles": "PMIタイルの参照アーカイブ...",
+      "importPmtilesAria": "PPMTilesアーカイブをオフラインで使用するための参考資料",
+      "pmtilesSummary": "{{format}} タイル、ズーム {{minZoom}} – {{maxZoom}}、{{size}}。アーカイブはそのまま残ります。移動または削除すると、ソースが利用できなくなります。",
+      "pmtilesInPlaceNote": "アーカイブはその場所に参照されており、コピーまたは変更されることはありません。",
+      "confirmPmtiles": "この地図データの使用が許可されており、上記の帰属は正しいと確認しています。",
+      "confirmPmtilesAria": "このPMTilesアーカイブの使用許可を確認してください",
+      "unavailable": "その保存された場所にはアーカイブが見つからない"
     },
     "terrainProfile": {
       "button": "LOSプロフィール",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "高チャネル利用または混雑信号を持つノードを強調表示",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} ・ SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} ・ {{packetCount}} PKTS ・ RSSI {{rssi}} ・ SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "オフライン位置境界",
+      "listAria": "インポートされた場所境界パック",
+      "import": "境界線パックをインポート...",
+      "importConfirm": "Import",
+      "cancel": "カセ",
+      "remove": "削除",
+      "removeAria": "境界パックを取り外してください {{name}}",
+      "imported": "インポートされた{{name}}。",
+      "invalid": "そのファイルは有効な境界パックではありません。",
+      "features": "{{count}} 機能",
+      "note": "世界中の地方自治体の境界線はユーザーによって供給されています。パックには独自のライセンスと帰属情報が付属しており、境界データはアプリに同梱されていません。"
+    }
   },
   "meshCongestion": {
     "blockTitle": "重複したトラフィックが表示される理由",
@@ -7199,7 +7237,8 @@
     "pasteTargetAria": "QR貼り付けターゲット — CtrlまたはCmd+Vを押して画像またはリンクを貼り付けます",
     "gameSessionOpened": "QRからゲームセッションを開きました",
     "meshcoreChannelPending": "チャンネルのQRコードが保留中です — ラジオを開いて確認し、保存してください",
-    "meshcoreChannelAlreadyPending": "チャンネルのインポートが保留中です — 先にラジオタブで完了してください"
+    "meshcoreChannelAlreadyPending": "チャンネルのインポートが保留中です — 先にラジオタブで完了してください",
+    "meshcoreContactKeyCollision": "その連絡先IDは、すでに別の公開鍵で存在しています。既存の連絡先を削除してから、この連絡先を追加してください。"
   },
   "reticulumRemote": {
     "navAria": "リモートセクション",
@@ -8425,8 +8464,6 @@
     "closeSource": "フィード設定を閉じる",
     "packetColorHint": "同じパケットは、報告されたすべての経路で同じ色を使います。重複する報告はまとめて表示します。",
     "aboutMap": "このトラフィックマップについて",
-    "zoomIn": "拡大",
-    "zoomOut": "縮小",
     "reports_one": "{{count}} 件の報告",
     "reports_other": "{{count}} 件の報告",
     "observedLinks": "観測されたリンク",
@@ -10444,5 +10481,39 @@
       "label": "インシデントコマンド:自動コードがSARNEGを受信",
       "hint": "タグ付きの、およびおそらくSARNEGのメッセージをタップするのを待つのではなく、自動的にデコードされたテキストを展開します。インシデントのコマンドポストで便利な。デコードされた位置は、非表示になるまでそのまま表示されます。"
     }
+  },
+  "placeLine": {
+    "in": "{{place}} で"
+  },
+  "meshRadar": {
+    "title": "Meshレーダー",
+    "range": "Ran場",
+    "auto": "自動車",
+    "km": "{{count}} キロメートル",
+    "noPosition": "自分の位置を設定して、周囲にメッシュをプロットしてください。",
+    "aria": "Meshレーダー:ベアリングと距離による音節",
+    "listItem": "{{bearing}} 度で {{distance}} km、{{kind}}",
+    "selfUnknown": "独自のノードはまだノードリストにありません。",
+    "lastHeardMinutes": "{{count}} 分前",
+    "lastHeardHours": "{{count}} 昔",
+    "lastHeardUnknown": "最後に不明で聞いた",
+    "footer": "{{plotted}} プロット · {{noPosition}} 位置なし",
+    "openNode": "{{name}} の詳細を開く"
+  },
+  "topTalkers": {
+    "title": "トップトーク",
+    "show": "Show",
+    "hide": "隠れ",
+    "window": "Windows",
+    "minutes": "{{count}} 分",
+    "rfOnly": "RFのみ",
+    "empty": "まだ十分なトラフィックがありません。",
+    "node": "ノード",
+    "packets": "パケット",
+    "share": "Share",
+    "repeats": "Repeats",
+    "hint": "ハリスティックのみ:共有および繰り返しペイロードは、正当な再トリー、アク、または繁忙ノードである可能性があります。",
+    "lastHeard": "最後に聞いた",
+    "minutesAgo": "{{count}}m"
   }
 }

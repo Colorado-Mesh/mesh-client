@@ -1,14 +1,19 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { invalidatePlaceLookupCache, usePlaceAt } from '@/renderer/hooks/usePlaceAt';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
+import type { GeoLocatedPlace } from '@/shared/geoPlace';
 
-import { MeshMapShell, type MeshMapShellProps } from './MeshMapShell';
+import { BasemapZoomLimits, MeshMapShell, type MeshMapShellProps } from './MeshMapShell';
 
 const { mapInstance, flyMapToBoundsMock } = vi.hoisted(() => ({
   mapInstance: {
     setView: vi.fn(),
     flyTo: vi.fn(),
+    setMinZoom: vi.fn(),
+    setMaxZoom: vi.fn(),
+    fitBounds: vi.fn(),
   },
   flyMapToBoundsMock: vi.fn(),
 }));
@@ -97,6 +102,9 @@ function renderShell(overrides: Partial<MeshMapShellProps> = {}) {
 describe('MeshMapShell', () => {
   beforeEach(() => {
     mapInstance.setView.mockClear();
+    mapInstance.setMinZoom.mockClear();
+    mapInstance.setMaxZoom.mockClear();
+    mapInstance.fitBounds.mockClear();
     flyMapToBoundsMock.mockClear();
     useMapLayerStore.setState({
       basemapId: 'osm',
@@ -212,5 +220,134 @@ describe('MeshMapShell', () => {
     renderShell({ fit: { mode: 'bounds', points: [[1, 1]], shouldFitOnMount: false } });
     expect(flyMapToBoundsMock).not.toHaveBeenCalled();
     expect(mapInstance.setView).not.toHaveBeenCalled();
+  });
+
+  it('keeps the map max zoom at or above the source minimum', () => {
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" minZoom={12} />);
+    expect(mapInstance.setMinZoom).toHaveBeenLastCalledWith(12);
+    expect(mapInstance.setMaxZoom).toHaveBeenLastCalledWith(18);
+
+    rerender(<BasemapZoomLimits basemapKey="b" minZoom={19} />);
+    expect(mapInstance.setMaxZoom).toHaveBeenLastCalledWith(19);
+  });
+
+  it('skips the initial archive fit for a restored viewport but fits on a source change', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(
+      <BasemapZoomLimits basemapKey="a" bounds={bounds} skipInitialFit />,
+    );
+    expect(mapInstance.fitBounds).not.toHaveBeenCalled();
+
+    rerender(<BasemapZoomLimits basemapKey="b" bounds={bounds} skipInitialFit />);
+    expect(mapInstance.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fit when bounds arrive for a restored initial source', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="a" bounds={bounds} skipInitialFit />);
+    expect(mapInstance.fitBounds).not.toHaveBeenCalled();
+  });
+
+  it('fits when bounds arrive for a different selected source', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="b" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="b" bounds={bounds} skipInitialFit />);
+    expect(mapInstance.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks unbounded transitions so returning to a bounded source fits again', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" />);
+    expect(mapInstance.fitBounds).not.toHaveBeenCalled();
+
+    rerender(<BasemapZoomLimits basemapKey="b" bounds={bounds} />);
+    expect(mapInstance.fitBounds).toHaveBeenCalledTimes(1);
+
+    rerender(<BasemapZoomLimits basemapKey="c" />);
+    rerender(<BasemapZoomLimits basemapKey="d" bounds={bounds} />);
+    expect(mapInstance.fitBounds).toHaveBeenCalledTimes(2);
+  });
+});
+
+function placeFor(lat: number, lon: number): GeoLocatedPlace {
+  return {
+    label: `${lat},${lon}`,
+    name: `${lat},${lon}`,
+    kind: 'place',
+    source: 'boundaries',
+  };
+}
+
+describe('usePlaceAt', () => {
+  const locate = vi.mocked(window.electronAPI.geo.locatePoint);
+
+  beforeEach(() => {
+    invalidatePlaceLookupCache();
+    locate.mockReset();
+    locate.mockImplementation(({ lat, lon }) => Promise.resolve(placeFor(lat, lon)));
+  });
+
+  it('does not share a result between coordinates inside the same rounded cell', async () => {
+    const { result, rerender } = renderHook(
+      ({ lat, lon }: { lat: number; lon: number }) => usePlaceAt(lat, lon),
+      { initialProps: { lat: 38.7501, lon: -121.2801 } },
+    );
+    await waitFor(() => {
+      expect(result.current?.label).toBe('38.7501,-121.2801');
+    });
+
+    rerender({ lat: 38.7549, lon: -121.2801 });
+    await waitFor(() => {
+      expect(result.current?.label).toBe('38.7549,-121.2801');
+    });
+
+    expect(locate).toHaveBeenCalledWith({ lat: 38.7501, lon: -121.2801 });
+    expect(locate).toHaveBeenCalledWith({ lat: 38.7549, lon: -121.2801 });
+  });
+
+  it('refetches mounted lookups after a boundary-pack change', async () => {
+    const { result } = renderHook(() => usePlaceAt(39.3, -104.7));
+    await waitFor(() => {
+      expect(result.current?.label).toBe('39.3,-104.7');
+    });
+    expect(locate).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      invalidatePlaceLookupCache();
+    });
+
+    await waitFor(() => {
+      expect(locate).toHaveBeenCalledTimes(2);
+      expect(result.current?.label).toBe('39.3,-104.7');
+    });
+  });
+
+  it('returns null while the current coordinates have no result yet', async () => {
+    let resolveSecond: (value: GeoLocatedPlace | null) => void = () => {};
+    locate.mockResolvedValueOnce(placeFor(1, 2)).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(
+      ({ lat, lon }: { lat: number; lon: number }) => usePlaceAt(lat, lon),
+      { initialProps: { lat: 1, lon: 2 } },
+    );
+    await waitFor(() => {
+      expect(result.current?.label).toBe('1,2');
+    });
+
+    rerender({ lat: 3, lon: 4 });
+    expect(result.current).toBeNull();
+
+    act(() => {
+      resolveSecond(placeFor(3, 4));
+    });
+    await waitFor(() => {
+      expect(result.current?.label).toBe('3,4');
+    });
   });
 });

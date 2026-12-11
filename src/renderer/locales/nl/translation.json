@@ -562,7 +562,12 @@
       "insufficient-disk": "Niet genoeg vrije schijfruimte voor een heap-snapshot.",
       "capture-failed": "De heap-momentopname is mislukt. Controleer het logboek voor details.",
       "unavailable": "Heap-snapshots zijn momenteel niet beschikbaar."
-    }
+    },
+    "meshcoreReactionWireLabel": "Reactieformaat dat we verzenden",
+    "meshcoreReactionWireOfficial": "Officiële metgezel (@[Naam] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Open (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Een (emoji + hash)",
+    "meshcoreReactionWireHint": "Inkomende reacties worden altijd gedecodeerd in elk formaat. Klanten die het geselecteerde uitgaande formaat niet begrijpen, tonen de ruwe payload."
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",
@@ -1187,6 +1192,15 @@
     "healthCheck": {
       "label": "MeshCore Health Check-code",
       "tooltip": "Testcode voor MeshCore Health Check. Waarnemers op het mesh van de afzender melden wie van hen het heeft ontvangen."
+    },
+    "contactCard": {
+      "add": "Toevoegen",
+      "added": "Toegevoegd",
+      "addAria": "Contact toevoegen {{name}}",
+      "typeCompanion": "Metgezel",
+      "typeRepeater": "Repeater",
+      "typeSensor": "Sensor",
+      "failed": "Mislukt"
     }
   },
   "common": {
@@ -3054,7 +3068,11 @@
         "scheme": "Alleen https://-URL’s toegestaan.",
         "too_long": "URL te lang.",
         "unknown_inspect": "Geselecteerd bestand verlopen. Opnieuw kiezen.",
-        "zoom": "Zoom moet geheel getal 0–22 zijn."
+        "zoom": "Zoom moet geheel getal 0–22 zijn.",
+        "pmtiles_invalid": "Dat bestand is geen geldig PMTiles v3 archief.",
+        "pmtiles_vector": "Vector of AVIF PMTiles worden niet ondersteund; gebruik PNG, JPEG of WebP tegels.",
+        "pmtiles_unsupported_compression": "Dat PMTiles-archief maakt gebruik van een niet-ondersteunden compressiemethode.",
+        "pmtiles_too_large": "Dat PMTiles archief is te groot (64 GB limiet)."
       },
       "heading": "Opslag & aangepaste bronnen",
       "importConfirm": "Importeren",
@@ -3072,7 +3090,14 @@
       "storageAria": "Kaartopslag per bron",
       "urlLabel": "Tile-URL (https, met {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache max. {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache max. {{cap}}",
+      "importPmtiles": "Referentie PMTiles archief...",
+      "importPmtilesAria": "Referentie van een PMTiles-archief voor offline gebruik",
+      "pmtilesSummary": "{{format}} tegels, zoom {{minZoom}}–{{maxZoom}}, {{size}}. Het archief blijft waar het is; het verplaatsen of verwijderen ervan maakt de bron niet beschikbaar.",
+      "pmtilesInPlaceNote": "Het archief wordt op zijn plaats verwezen en wordt nooit gekopieerd of gewijzigd.",
+      "confirmPmtiles": "Ik bevestig dat ik deze kaartgegevens mag gebruiken en de attributie hierboven klopt.",
+      "confirmPmtilesAria": "Bevestig de toestemming om dit PMTiles-archief te gebruiken",
+      "unavailable": "Archief niet gevonden op de opgeslagen locatie"
     },
     "terrainProfile": {
       "button": "LOS PROFIEL",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "Markeer knooppunten met hoge kanaalbenutting of congestiesignalen",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Offline plaatsgrenzen",
+      "listAria": "Ingevoerde plaats grenspakketten",
+      "import": "Import grenspakket...",
+      "importConfirm": "Import",
+      "cancel": "Annul",
+      "remove": "Verwijder",
+      "removeAria": "Boerspakket verwijderen {{name}}",
+      "imported": "{{name}}.",
+      "invalid": "Dat bestand is geen geldig grenspakket.",
+      "features": "{{count}} functies",
+      "note": "Wereldwijde gemeentegrenzen zijn door de gebruiker geleverd. Pakketten hebben een eigen licentie en naamsvermelding; er worden geen grensgegevens gebundeld met de app."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Waarom u dubbel verkeer ziet",
@@ -7199,7 +7237,8 @@
     "pasteTargetAria": "Doel voor plakken van QR — druk op Ctrl of Cmd+V om een afbeelding of link te plakken",
     "gameSessionOpened": "Gamesessie geopend via QR",
     "meshcoreChannelPending": "QR-code van kanaal in behandeling — open Radio om te bekijken en op te slaan",
-    "meshcoreChannelAlreadyPending": "Er wacht al een kanaalimport — rond die eerst af op het tabblad Radio"
+    "meshcoreChannelAlreadyPending": "Er wacht al een kanaalimport — rond die eerst af op het tabblad Radio",
+    "meshcoreContactKeyCollision": "Dat contact-ID bestaat al met een andere publieke sleutel. Verwijder het bestaande contact voordat u deze toevoegt."
   },
   "reticulumRemote": {
     "navAria": "Secties op afstand",
@@ -8425,8 +8464,6 @@
     "packetColorHint": "Een pakket behoudt dezelfde kleur op alle gemelde paden. Herhaalde meldingen worden gegroepeerd.",
     "aboutMap": "Over deze pakketverkeerskaart",
     "closeSource": "Feedinstellingen sluiten",
-    "zoomIn": "Inzoomen",
-    "zoomOut": "Uitzoomen",
     "reports_one": "{{count}} melding",
     "observedLinks": "Waargenomen verbindingen",
     "reports_other": "{{count}} meldingen",
@@ -10444,5 +10481,40 @@
       "label": "Incident Command: auto-decode ontvangen SARNEG",
       "hint": "Vouwt gedecodeerde tekst automatisch uit voor getagde en waarschijnlijke SARNEG-berichten in plaats van te wachten op een tik. Handig bij een commandopost voor incidenten; gedecodeerde posities blijven zichtbaar totdat u ze verbergt."
     }
+  },
+  "placeLine": {
+    "in": "In {{place}}",
+    "near": "In de buurt van {{place}} · {{distance}} km"
+  },
+  "meshRadar": {
+    "title": "Mesh radar",
+    "range": "Bes",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "aria": "Mesh radar: gehoorde knooppunten door lager en afstand",
+    "listItem": "{{distance}} km bij {{bearing}} graden, {{kind}}",
+    "selfUnknown": "Eigen knooppunt staat nog niet in de knooppuntenlijst.",
+    "hops": "{{count}} hop",
+    "lastHeardMinutes": "{{count}} min geleden",
+    "lastHeardHours": "{{count}} h geleden",
+    "lastHeardUnknown": "Laatst gehoord onbekend",
+    "footer": "{{plotted}} uitgezet · {{noPosition}} zonder positie",
+    "openNode": "Open {{name}} details"
+  },
+  "topTalkers": {
+    "title": "Toppraters",
+    "show": "Show",
+    "hide": "Verbergen",
+    "window": "Venster",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF alleen",
+    "empty": "Nog niet genoeg verkeer.",
+    "node": "Knoppunt",
+    "packets": "Pakketten",
+    "share": "Delen",
+    "repeats": "Herhaalt",
+    "hint": "Alleen heuristisch: deel en herhaalde payloads kunnen legitieme herhalingen, acks of een druk knooppunt zijn.",
+    "lastHeard": "Laatst gehoord",
+    "minutesAgo": "{{count}}m"
   }
 }

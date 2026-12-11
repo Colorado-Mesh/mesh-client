@@ -14,6 +14,7 @@ import { OFFLINE_MAP_MAX_ZOOM } from '@/shared/offlineMaps/tileMath';
 
 import { CustomMapSourcesSection, formatBytes } from './CustomMapSourcesSection';
 import { ElevationOfflineSection } from './ElevationOfflineSection';
+import { OfflinePlaceBoundariesSection } from './OfflinePlaceBoundariesSection';
 
 export { boundsFromViewport };
 
@@ -346,6 +347,7 @@ export function OfflineMapsSection() {
       </button>
       {statusLine ? <p className="text-2xs text-ink-400">{statusLine}</p> : null}
       <ElevationOfflineSection />
+      <OfflinePlaceBoundariesSection />
       <CustomMapSourcesSection />
     </div>
   );

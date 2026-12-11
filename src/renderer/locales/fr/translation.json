@@ -562,7 +562,12 @@
       "insufficient-disk": "Pas assez d’espace disque libre pour un instantané de tas.",
       "capture-failed": "L'instantané du tas a échoué. Consultez le journal pour plus de détails.",
       "unavailable": "Les instantanés de tas ne sont pas disponibles pour le moment."
-    }
+    },
+    "meshcoreReactionWireLabel": "Format de réaction que nous envoyons",
+    "meshcoreReactionWireOfficial": "Compagnon officiel (@[Nom] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Ouvert (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Un (emoji + hash)",
+    "meshcoreReactionWireHint": "Les réactions entrantes sont toujours décodées dans tous les formats. Les clients qui ne comprennent pas le format sortant sélectionné montrent la charge utile brute."
   },
   "aria": {
     "closeDialog": "Fermer la boîte de dialogue",
@@ -1187,6 +1192,15 @@
     "healthCheck": {
       "label": "MeshCore Code du bilan de santé",
       "tooltip": "Code de test pour MeshCore Bilan de santé. Les observateurs sur le maillage de l'expéditeur signalent lequel d'entre eux l'a reçu."
+    },
+    "contactCard": {
+      "add": "Ajouter",
+      "added": "Ajouté",
+      "addAria": "Ajouter contact {{name}}",
+      "typeCompanion": "Compagnon",
+      "typeRepeater": "Répéteur",
+      "typeSensor": "Capteur",
+      "failed": "Échoué"
     }
   },
   "common": {
@@ -3054,7 +3068,11 @@
         "scheme": "Seules les URL https:// sont autorisées.",
         "too_long": "URL trop longue.",
         "unknown_inspect": "Le fichier sélectionné a expiré. Choisissez-le à nouveau.",
-        "zoom": "Le zoom doit être un entier de 0 à 22."
+        "zoom": "Le zoom doit être un entier de 0 à 22.",
+        "pmtiles_invalid": "Ce fichier n'est pas une archive valide de PMTiles v3.",
+        "pmtiles_vector": "Les PMI Vector ou AVIF ne sont pas pris en charge; utilisez les tuiles PNG, JPEG ou WebP.",
+        "pmtiles_unsupported_compression": "Cette archive PMTiles utilise une méthode de compression non supportée.",
+        "pmtiles_too_large": "Cette archive PMTiles est trop grande (64 Go de limite)."
       },
       "heading": "Stockage et sources personnalisées",
       "importConfirm": "Importer",
@@ -3072,7 +3090,14 @@
       "storageAria": "Stockage cartographique par source",
       "urlLabel": "URL de tuiles (https, avec {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · cache plafonné à {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · cache plafonné à {{cap}}",
+      "importPmtiles": "Référence PMTiles archive...",
+      "importPmtilesAria": "Référence une archive PMTiles pour une utilisation hors ligne",
+      "pmtilesSummary": "{{format}} tuiles, zoom {{minZoom}}–{{maxZoom}}, {{size}}. L'archive reste là où elle se trouve; le déplacement ou la suppression rend la source indisponible.",
+      "pmtilesInPlaceNote": "L'archive est référencée en place et n'est jamais copiée ou modifiée.",
+      "confirmPmtiles": "Je confirme que je suis autorisé à utiliser ces données cartographiques et que l'attribution ci-dessus est correcte.",
+      "confirmPmtilesAria": "Confirmer l'autorisation d'utiliser cette archive PMTiles",
+      "unavailable": "Archive introuvant à son emplacement sauvegardé"
     },
     "terrainProfile": {
       "button": "Profil LOS",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "Mettre en évidence les nœuds avec une utilisation élevée des canaux ou des signaux de congestion",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · RNS {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Limites de lieux hors ligne",
+      "listAria": "Packs de limites de place importés",
+      "import": "Importer un pack de limites...",
+      "importConfirm": "Import",
+      "cancel": "Annuler",
+      "remove": "Supprimer",
+      "removeAria": "Supprimer le pack de limites {{name}}",
+      "imported": "Importé {{name}}.",
+      "invalid": "Ce fichier n'est pas un pack de limites valide.",
+      "features": "{{count}} caractéristiques",
+      "note": "Les limites municipales mondiales sont fournies par les utilisateurs. Les packs portent leur propre licence et attribution; aucune donnée de limite n'est regroupée avec l'application."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Pourquoi voyez-vous du trafic en double ?",
@@ -7200,7 +7238,8 @@
     "pasteTargetAria": "Cible de collage QR : appuyez sur Ctrl ou Cmd+V pour coller une image ou un lien",
     "gameSessionOpened": "Session de jeu ouverte à partir du QR code",
     "meshcoreChannelPending": "QR du canal en attente : ouvrez Radio pour le vérifier et l’enregistrer",
-    "meshcoreChannelAlreadyPending": "Une importation de canal est déjà en attente — terminez-la d’abord dans l’onglet Radio"
+    "meshcoreChannelAlreadyPending": "Une importation de canal est déjà en attente — terminez-la d’abord dans l’onglet Radio",
+    "meshcoreContactKeyCollision": "Cet identifiant de contact existe déjà avec une clé publique différente. Supprime le contact existant avant d'ajouter celui-ci."
   },
   "reticulumRemote": {
     "navAria": "Sections distantes",
@@ -10445,5 +10484,41 @@
       "label": "Commande d'incident: auto-décode reçu SARNEG",
       "hint": "Développe automatiquement le texte décodé pour les messages SARNEG marqués et probables au lieu d'attendre un robinet. Utiles à un poste de commande d'incident; les positions décodées restent visibles jusqu'à ce que vous les cachiez."
     }
+  },
+  "placeLine": {
+    "in": "En {{place}}",
+    "near": "Près de {{place}} · {{distance}} km"
+  },
+  "meshRadar": {
+    "title": "Radar de maille",
+    "range": "Gammée",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Réglez votre propre position pour tracer le maillage autour de vous.",
+    "aria": "Radar en mesh: nœuds entendus par roulement et distance",
+    "listItem": "{{distance}} km à {{bearing}} degrés, {{kind}}",
+    "selfUnknown": "Le propre nœud n'est pas encore dans la liste des nœuds.",
+    "hops": "{{count}} hops",
+    "lastHeardMinutes": "{{count}} il y a min",
+    "lastHeardHours": "{{count}} il y a",
+    "lastHeardUnknown": "Dernière entendu inconnu",
+    "footer": "{{plotted}} tracé · {{noPosition}} sans position",
+    "openNode": "Ouvrir {{name}} détails"
+  },
+  "topTalkers": {
+    "title": "Top parleurs",
+    "show": "Spectacle",
+    "hide": "Cache",
+    "window": "Fenêtre",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF uniquement",
+    "empty": "Pas encore assez de trafic.",
+    "node": "Node",
+    "packets": "Paquets",
+    "share": "Partager",
+    "repeats": "Répètes",
+    "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé.",
+    "lastHeard": "Dernière entendu",
+    "minutesAgo": "{{count}}m"
   }
 }

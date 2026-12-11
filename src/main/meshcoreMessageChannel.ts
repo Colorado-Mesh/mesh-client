@@ -49,6 +49,8 @@ export interface MeshcoreMessageRowParams {
   sender_id: number | null;
   sender_name: string | null;
   payload: string;
+  /** Exact MeshCore payload sent on air (reply prefix included); null for incoming/legacy rows. */
+  meshcore_wire_text?: string | null;
   channel_idx: number;
   timestamp: number;
   local_order: number | null;
@@ -82,6 +84,7 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
     offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
     channel_key: params.channel_key ?? null,
     received_at: params.received_at ?? null,
+    meshcore_wire_text: params.meshcore_wire_text ?? null,
     rx_path_hash_bytes: hashBytes === 1 || hashBytes === 2 || hashBytes === 3 ? hashBytes : null,
   };
   // idx_mc_msg_dedup is a partial UNIQUE index (sender_id IS NOT NULL); SQLite cannot
@@ -115,6 +118,7 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
           'rx_path_hash_bytes = COALESCE(@rx_path_hash_bytes, rx_path_hash_bytes), ' +
           'room_server_id = COALESCE(@room_server_id, room_server_id), ' +
           'channel_key = COALESCE(channel_key, @channel_key), ' +
+          'meshcore_wire_text = COALESCE(@meshcore_wire_text, meshcore_wire_text), ' +
           'received_at = COALESCE(received_at, @received_at) ' +
           // A missing recipient may be repaired only on that same DM observation.
           `WHERE ${mtMcIdentityMatchSql()} AND (sender_id = @sender_id OR (@sender_id IS NULL AND sender_id IS NULL AND ${sameObservationSql})) ` +
@@ -133,8 +137,8 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
   return db
     .prepareOnce(
       'INSERT OR IGNORE INTO meshcore_messages ' +
-        '(identity_id, sender_id, sender_name, payload, channel_idx, timestamp, local_order, status, packet_id, emoji, reply_id, to_node, received_via, rx_packet_fingerprint, reply_preview_text, reply_preview_sender, rx_hops, rx_path_hash_bytes, room_server_id, radio_node_id, channel_key, received_at) ' +
-        'VALUES (@identity_id, @sender_id, @sender_name, @payload, @channel_idx, @timestamp, @local_order, @status, @packet_id, @emoji, @reply_id, @to_node, @received_via, @rx_packet_fingerprint, @reply_preview_text, @reply_preview_sender, @rx_hops, @rx_path_hash_bytes, @room_server_id, @radio_node_id, @channel_key, @received_at)',
+        '(identity_id, sender_id, sender_name, payload, meshcore_wire_text, channel_idx, timestamp, local_order, status, packet_id, emoji, reply_id, to_node, received_via, rx_packet_fingerprint, reply_preview_text, reply_preview_sender, rx_hops, rx_path_hash_bytes, room_server_id, radio_node_id, channel_key, received_at) ' +
+        'VALUES (@identity_id, @sender_id, @sender_name, @payload, @meshcore_wire_text, @channel_idx, @timestamp, @local_order, @status, @packet_id, @emoji, @reply_id, @to_node, @received_via, @rx_packet_fingerprint, @reply_preview_text, @reply_preview_sender, @rx_hops, @rx_path_hash_bytes, @room_server_id, @radio_node_id, @channel_key, @received_at)',
     )
     .run({ ...rowParams, radio_node_id: radioNodeId });
 }

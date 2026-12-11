@@ -562,7 +562,12 @@
       "insufficient-disk": "Yığın anlık görüntüsü için yeterli boş disk alanı yok.",
       "capture-failed": "Yığın anlık görüntüsü başarısız oldu. Ayrıntılar için günlüğü kontrol edin.",
       "unavailable": "Yığın anlık görüntüleri şu anda kullanılamıyor."
-    }
+    },
+    "meshcoreReactionWireLabel": "Gönderdiğimiz tepki formatı",
+    "meshcoreReactionWireOfficial": "Resmi arkadaş (@[Nas] emoji)",
+    "meshcoreReactionWireOpen": "MeshCore Açık (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Bir (emoji + Hash)",
+    "meshcoreReactionWireHint": "Gelen tepkiler her formatta her zaman çözüle. Seçilen giden formatı anlamayan müşteriler ham yükü gösterir."
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -1187,6 +1192,16 @@
     "healthCheck": {
       "label": "MeshCore Sağlık Kontrolü kodu",
       "tooltip": "MeshCore Sağlamlık Denetimi için test kodu. Gönderenin mesh'indeki gözlemciler, hangisinin aldığını bildirir."
+    },
+    "contactCard": {
+      "add": "Ekleyin",
+      "added": "Eklendi",
+      "addAria": "İletişimi ekleyin {{name}}",
+      "typeCompanion": "Bir karşılaştırma",
+      "typeRepeater": "Tekrar eden",
+      "typeRoom": "Oda",
+      "typeSensor": "Sensör",
+      "failed": "Başarısız"
     }
   },
   "common": {
@@ -3054,7 +3069,11 @@
         "scheme": "Yalnızca https:// URL’leri.",
         "too_long": "URL çok uzun.",
         "unknown_inspect": "Seçilen dosyanın süresi doldu. Yeniden seçin.",
-        "zoom": "Zoom 0–22 arası tam sayı olmalı."
+        "zoom": "Zoom 0–22 arası tam sayı olmalı.",
+        "pmtiles_invalid": "Bu dosya geçerli bir PMTiles v3 arşivi değildir.",
+        "pmtiles_vector": "Vector veya AVIF PMTiles desteklenmedi; PNG, JPEG veya WebP karolarını kullanın.",
+        "pmtiles_unsupported_compression": "Bu PMTiles arşivi desteklenmeyen bir sıkıştırma yöntemi kullanır.",
+        "pmtiles_too_large": "Bu PMTiles arşivi çok büyük (64 GB sınırı)."
       },
       "heading": "Depolama ve özel kaynaklar",
       "importConfirm": "İçe aktar",
@@ -3072,7 +3091,13 @@
       "storageAria": "Kaynağa göre harita depolaması",
       "urlLabel": "Döşeme URL (https, {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · önbellek üst sınırı {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · önbellek üst sınırı {{cap}}",
+      "importPmtiles": "Referans PMTiles arşivi...",
+      "importPmtilesAria": "çevrimdışı kullanım için bir PMTiles arşivi referans",
+      "pmtilesInPlaceNote": "Arşiv yerinde referans ve asla kopya veya değiştirilmemiş.",
+      "confirmPmtiles": "Bu harita verilerini kullanma iznim olduğunu ve yukarıdaki atıfe doğru olduğunu onaylıyorum.",
+      "confirmPmtilesAria": "Bu PMTiles arşivi kullanma izninin onayn",
+      "unavailable": "Arşiv, kayıtlı bulunduğu yerde bulunamıyor"
     },
     "terrainProfile": {
       "button": "LOS PROFİLİ",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "Yüksek kanal kullanımı veya tıkınış sinyalleri ile düğümleri vurgula",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}}",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Çevrimdışı yer sınırları",
+      "listAria": "İthal yer sınır paketleri",
+      "import": "İthalat sınır paketi...",
+      "importConfirm": "İthalat",
+      "cancel": "İptal",
+      "remove": "Çıkarın",
+      "removeAria": "Sınır paketi {{name}}",
+      "imported": "İthal {{name}}.",
+      "invalid": "Bu dosya geçerli bir sınır paketi değildir.",
+      "features": "{{count}} özellikleri",
+      "note": "Dünya çapında belediye sınırları kullanıcı tarafından tedarik edilir. Paketler kendi lisanslarını ve atıfele taşır; hiçbir sınır verisi uygulama ile birlikte değildir."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Neden yinelenen trafik görüyorsunuz?",
@@ -7201,7 +7239,8 @@
     "pasteTargetAria": "QR yapıştırma hedefi — Bir görsel veya bağlantı yapıştırmak için Ctrl veya Cmd+V tuşlarına basın",
     "gameSessionOpened": "QR'den oyun oturumu açıldı",
     "meshcoreChannelPending": "Kanal QR kodu beklemede - İncelemek ve kaydetmek için Radyo'yu açın",
-    "meshcoreChannelAlreadyPending": "Bir kanal içe aktarma işlemi zaten bekliyor — önce Radyo sekmesinde tamamlayın"
+    "meshcoreChannelAlreadyPending": "Bir kanal içe aktarma işlemi zaten bekliyor — önce Radyo sekmesinde tamamlayın",
+    "meshcoreContactKeyCollision": "Bu temas kimliği zaten farklı bir halk anahtarı ile var. Bunu eklemeden önce mevcut teması çıkarın."
   },
   "reticulumRemote": {
     "navAria": "Uzak bölümler",
@@ -8427,8 +8466,6 @@
     "packetColorHint": "Bir paket, bildirilen tüm yollarında aynı renkte gösterilir. Tekrarlanan raporlar gruplandırılır.",
     "closeSource": "Akış ayarlarını kapat",
     "aboutMap": "Bu trafik haritası hakkında",
-    "zoomIn": "Yakınlaştır",
-    "zoomOut": "Uzaklaştır",
     "reports_one": "{{count}} rapor",
     "observedLinks": "Gözlemlenen bağlantılar",
     "reports_other": "{{count}} rapor",
@@ -10446,5 +10483,41 @@
       "label": "Olay Komutanlığı: otomatik kodlu SARNEG alındı",
       "hint": "Tagged ve muhtemelen bir musluk beklemek yerine etiketlenmiş sARNEG mesajları için kod kodlu metni otomatik olarak genişletin. Bir olay komuta yazıda yararlı; çözültilmiş pozisyonlar, onları gizleyene kadar görünür kalır."
     }
+  },
+  "placeLine": {
+    "in": "{{place}}",
+    "near": "Yakın {{place}} · {{distance}} km"
+  },
+  "meshRadar": {
+    "title": "Mesh radar",
+    "range": "Menzil",
+    "auto": "Otomatik",
+    "km": "{{count}} km",
+    "noPosition": "Etrafınızdaki örgüyi çizmek için kendi pozisyonunuzu belirleyin.",
+    "aria": "Mesh radar: Rulman ve mesafe ile duyularak düğümler",
+    "selfUnknown": "Kendi düğüm henüz düğüm listesinde değil.",
+    "hops": "{{count}} şerbetçiotları",
+    "lastHeardMinutes": "{{count}} min önce",
+    "lastHeardHours": "{{count}} h önce",
+    "lastHeardUnknown": "Son duyulan bilinmeyen",
+    "footer": "{{plotted}} çiz · {{noPosition}} konumsuz",
+    "openNode": "Açık {{name}} Detaylar"
+  },
+  "topTalkers": {
+    "title": "En iyi konuşmacılar",
+    "show": "Gösteri",
+    "hide": "Sakla",
+    "window": "Pencere",
+    "minutes": "{{count}} min",
+    "rfOnly": "Sadece RF",
+    "empty": "Henüz yeterli trafik yok.",
+    "node": "Node",
+    "packets": "Paketler",
+    "share": "Paylaş",
+    "repeats": "Tekrarlar",
+    "flooding": "Su basıyor mu?",
+    "hint": "Sadece heruristik: hisse ve tekrarlanan yükler meşru yeniden numaralar, acks veya yoğun bir düğüm olabilir.",
+    "lastHeard": "Son duyduğum",
+    "minutesAgo": "{{count}}m"
   }
 }

@@ -288,6 +288,39 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          fs.mkdirSync(path.join(fixture, 'src/main/offline-maps'), { recursive: true });
+          fs.mkdirSync(path.join(fixture, 'src/main/geo'), { recursive: true });
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/offline-maps/pmtiles-service.ts'),
+            [
+              'export async function inspectPmtilesFile() { return null; }',
+              'export async function readPmtilesTile() { return null; }',
+              'export async function closePmtilesFile() {}',
+              'export async function disposePmtilesReader() {}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/geo/boundary-service.ts'),
+            [
+              'export function configureBoundaryPacks() {}',
+              'export async function inspectBoundaryPack() { return null; }',
+              'export async function installBoundaryPack() { return null; }',
+              'export async function listBoundaryPacks() { return []; }',
+              'export async function removeBoundaryPack() { return false; }',
+              'export async function locatePoint() { return null; }',
+              'export function disposeBoundaryPacks() {}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/geo-boundary-handlers.ts'),
+            ['export function registerGeoBoundaryIpcHandlers() {}', ''].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/geo-handlers.ts'),
+            ['export function registerGeoIpcHandlers() {}', ''].join('\n'),
+          );
           const reachCheckPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/reach-check-handlers.ts'),

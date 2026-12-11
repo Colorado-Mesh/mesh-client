@@ -222,7 +222,7 @@ import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
 import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
-import { registerGeoIpcHandlers } from './ipc/geo-handlers';
+import { registerGeoIpcHandlers } from './ipc/geo-ipc-loader';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
 import { registerLiveMapWindows } from './ipc/live-map-handlers';
@@ -1120,6 +1120,10 @@ function validateSaveMeshcoreMessage(msg: unknown): asserts msg is SaveMeshcoreM
       'db:saveMeshcoreMessage: status too long',
     ],
     [
+      isOptionalStringWithin(m.meshcore_wire_text, MAX_PAYLOAD_LENGTH),
+      'db:saveMeshcoreMessage: meshcore_wire_text too long',
+    ],
+    [
       m.received_via == null || (typeof m.received_via === 'string' && m.received_via.length <= 8),
       'db:saveMeshcoreMessage: received_via invalid',
     ],
@@ -1207,6 +1211,10 @@ function validateSaveMeshcoreContact(contact: unknown): asserts contact is Recor
     [
       isMeshcoreLastSyncedFromRadioValue(c.last_synced_from_radio),
       'db:saveMeshcoreContact: last_synced_from_radio must be a string <= 128',
+    ],
+    [
+      c.create_only == null || typeof c.create_only === 'boolean',
+      'db:saveMeshcoreContact: create_only must be a boolean',
     ],
   ]);
 }
@@ -1311,6 +1319,7 @@ function buildMeshcoreMessageIdentity(
   | 'sender_id'
   | 'sender_name'
   | 'payload'
+  | 'meshcore_wire_text'
   | 'channel_idx'
   | 'local_order'
   | 'packet_id'
@@ -1329,6 +1338,10 @@ function buildMeshcoreMessageIdentity(
     sender_id: m.sender_id != null ? Number(m.sender_id) >>> 0 : null,
     sender_name: typeof m.sender_name === 'string' ? m.sender_name : null,
     payload: m.payload,
+    meshcore_wire_text:
+      typeof m.meshcore_wire_text === 'string'
+        ? m.meshcore_wire_text.slice(0, MAX_PAYLOAD_LENGTH)
+        : null,
     channel_idx: meshcoreMessageChannelIndex(
       m.channel_idx != null ? Math.trunc(Number(m.channel_idx)) : 0,
       m.to_node != null ? Number(m.to_node) >>> 0 : null,
@@ -2809,10 +2822,10 @@ function createWindow() {
     customMapSources = new CustomMapSourcesService(
       new CustomMapSourceStore(path.join(app.getPath('userData'), 'offline-maps')),
       () => offlineTileCache,
-      async () => {
+      async (kind: 'mbtiles' | 'pmtiles') => {
         const opts: Electron.OpenDialogOptions = {
           properties: ['openFile'],
-          filters: [{ name: 'MBTiles', extensions: ['mbtiles'] }],
+          filters: [{ name: kind === 'pmtiles' ? 'PMTiles' : 'MBTiles', extensions: [kind] }],
         };
         const result = mainWindow
           ? await dialog.showOpenDialog(mainWindow, opts)
@@ -6741,6 +6754,17 @@ ipcMain.handle('db:saveMeshcoreContact', (event, contact) => {
     validateSaveMeshcoreContact(contact);
     // The renderer names the mesh profile: a contact without one would land in Home.
     const identity = resolvePersistedMtMcIdentityId(contact.identity_id, 'db:saveMeshcoreContact');
+    if (contact.create_only === true) {
+      const existing = getMeshcoreContactByIdOn(getDatabase(), identity, contact.node_id);
+      const incomingKey = contact.public_key.toLowerCase();
+      if (
+        existing?.public_key &&
+        /^[0-9a-f]{64}$/i.test(existing.public_key) &&
+        existing.public_key.toLowerCase() !== incomingKey
+      ) {
+        throw new Error('db:saveMeshcoreContact: folded node id already has a different key');
+      }
+    }
     return saveMeshcoreContactsBatch(
       [meshcoreContactInputToUpsertParams(contact)],
       undefined,

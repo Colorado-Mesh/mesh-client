@@ -292,7 +292,10 @@ export function extractLxmfOutboundLogSlice(...logChunks: Buffer[]): Buffer {
 async function readFileTailOrEmpty(filePath: string, maxBytes: number): Promise<Buffer> {
   try {
     // Open first, then fstat/read via the same handle (avoids CodeQL js/file-system-race TOCTOU).
-    const fh = await fs.promises.open(filePath, 'r');
+    const fh = await fs.promises.open(
+      filePath,
+      fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0),
+    );
     try {
       const st = await fh.stat();
       if (st.size <= maxBytes) {

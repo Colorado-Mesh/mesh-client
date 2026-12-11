@@ -33,7 +33,15 @@ import type {
   GamesSessionDetailResponse,
   GamesStatusResponse,
 } from './games-types';
-import type { GeoResolvedPlace, GeoResolvePlaceRequest } from './geoPlace';
+import type {
+  BoundaryPackInfo,
+  BoundaryPackPickResult,
+  GeoLocatedPlace,
+  GeoLocatePointRequest,
+  GeoResolvedPlace,
+  GeoResolvePlaceRequest,
+  ImportBoundaryPackRequest,
+} from './geoPlace';
 import type { HeapSnapshotResult } from './heapSnapshot';
 import type {
   LocalApiCredentialsInput,
@@ -58,7 +66,9 @@ import type {
   CustomMapSourceInfo,
   CustomMapSourceResult,
   ImportMbtilesRequest,
+  ImportPmtilesRequest,
   MbtilesPickResult,
+  PmtilesPickResult,
 } from './offlineMaps/customMapSources';
 import type { ReachCheckApi } from './reachCheck';
 import type {
@@ -1008,6 +1018,7 @@ export interface ElectronAPI {
       sender_id?: number | null;
       sender_name?: string | null;
       payload: string;
+      meshcore_wire_text?: string | null;
       channel_idx?: number;
       local_order?: number | null;
       timestamp: number;
@@ -1035,6 +1046,7 @@ export interface ElectronAPI {
         sender_id?: number | null;
         sender_name?: string | null;
         payload: string;
+        meshcore_wire_text?: string | null;
         channel_idx?: number;
         local_order?: number | null;
         timestamp: number;
@@ -1073,6 +1085,8 @@ export interface ElectronAPI {
       identity_id: string;
       node_id: number;
       public_key: string;
+      /** Card import: reject a different persisted key for the same folded node id. */
+      create_only?: boolean;
       adv_name?: string | null;
       contact_type?: number;
       last_advert?: number | null;
@@ -1669,6 +1683,9 @@ export interface ElectronAPI {
       /** Opens the OS file dialog in main; the renderer never supplies a path. */
       pickMbtiles: () => Promise<MbtilesPickResult>;
       importMbtiles: (req: ImportMbtilesRequest) => Promise<CustomMapSourceResult>;
+      /** PMTiles: the archive is referenced in place, never copied. */
+      pickPmtiles: () => Promise<PmtilesPickResult>;
+      importPmtiles: (req: ImportPmtilesRequest) => Promise<CustomMapSourceResult>;
     };
     onProgress: (
       cb: (info: {
@@ -1889,6 +1906,13 @@ export interface ElectronAPI {
   // ─── Place lookup (weather forecast map layer) ──────────────────────────────
   geo: {
     resolvePlace: (request: GeoResolvePlaceRequest) => Promise<GeoResolvedPlace | null>;
+    locatePoint: (request: GeoLocatePointRequest) => Promise<GeoLocatedPlace | null>;
+    boundaryPacks: {
+      list: () => Promise<BoundaryPackInfo[]>;
+      pick: () => Promise<BoundaryPackPickResult>;
+      import: (request: ImportBoundaryPackRequest) => Promise<BoundaryPackInfo>;
+      remove: (id: string) => Promise<{ ok: boolean }>;
+    };
   };
 
   // ─── Internet weather (map overlays; main-side fetches) ─────────────────────

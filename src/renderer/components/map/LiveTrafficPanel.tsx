@@ -110,6 +110,7 @@ import {
   liveTrafficPacketColors,
 } from './LiveTrafficCanvas';
 import { MapBasemapControl } from './MapBasemapControl';
+import { BasemapZoomLimits } from './MeshMapShell';
 
 const MAX_FEED_EVENTS = 25;
 const MAX_MAP_MARKERS = 400;
@@ -1114,6 +1115,12 @@ export default function LiveTrafficPanel({
                 />
               )}
               <MapResizeInvalidator active />
+              <BasemapZoomLimits
+                basemapKey={`${basemap.id}:${basemap.minZoom ?? 0}:${basemap.bounds ? 'b' : ''}`}
+                minZoom={basemap.minZoom}
+                bounds={basemap.bounds}
+                skipInitialFit={savedViewport != null}
+              />
               <TrafficZoomControls
                 onFit={() => {
                   setFocusRevision((value) => value + 1);

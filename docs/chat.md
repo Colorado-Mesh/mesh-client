@@ -332,3 +332,9 @@ Pin, archive, mute, star, search, the unified inbox, macros, and scheduled send 
 ## Word filter & formatting
 
 Chat can hide messages that match a user word list (Settings / Chat word filter). Emergency MECP lines are never hidden. Composer formatting toolbar inserts a small markdown subset; bubbles render it without allowing HTML.
+
+## Reaction and contact-card interoperability
+
+Incoming MeshCore reactions are decoded in every known format: MeshCore Open v3 (`r:hash:index`), old MeshCore Open v1, MeshCore One (emoji + hash line), and the official keyless tapback. Decoding needs no setting. The **Reaction format we send** dropdown (Radio → experimental) selects official companion, MeshCore Open, or MeshCore One; clients that do not understand the chosen format see the raw payload.
+
+MeshCore messages containing `<64-hex-public-key>:<type 1-4>:<name>` render as contact cards with an Add action. The tuple is removed from the displayed text only; the stored/copied message keeps it. The other protocols leave such text untouched.

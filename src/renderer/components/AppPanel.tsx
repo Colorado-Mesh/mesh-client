@@ -40,7 +40,7 @@ import {
   setMeshcoreReachCheckServerUrl,
 } from '../lib/appSettingsStorage';
 import { formatCoordPair } from '../lib/coordUtils';
-import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
+import { DEFAULT_APP_SETTINGS_SHARED, type MeshcoreReactionWire } from '../lib/defaultAppSettings';
 import { enabledProtocolsFrom, sanitizeHiddenProtocols } from '../lib/enabledProtocols';
 import {
   applyFontScale,
@@ -256,6 +256,7 @@ interface AppSettings {
   /** App → Window: keep the computer awake while connected. */
   preventSleepWhileConnected: 'off' | 'rf' | 'always';
   meshcoreOpenWireCompatEnabled: boolean;
+  meshcoreReactionWire: MeshcoreReactionWire;
   meshcoreReachCheckServerUrl: string;
   meshcorePathHashMode: 0 | 1 | 2;
   rrcUnreadAllRoomMessages: boolean;

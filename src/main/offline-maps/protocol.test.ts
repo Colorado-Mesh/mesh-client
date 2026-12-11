@@ -172,6 +172,7 @@ describe('mesh-tiles protocol', () => {
               r?.id === id ? r : null,
             ),
           readMbtilesTile,
+          readPmtilesTile: vi.fn(() => Promise.resolve(null)),
         },
       });
       return { handler, cache, fetchImpl, resolveHost, readMbtilesTile };

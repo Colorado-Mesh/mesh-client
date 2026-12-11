@@ -61,3 +61,19 @@ Forecast circles are a separate map layer (`WeatherForecastLayer`), drawn on eve
 ## Update footer (related)
 
 Quiet offline update checks live in `src/main/updater.ts` + App subscriptions. Network-class failures use `isNetworkClassFailure` (walks nested `cause` / `code`). UI keeps **ready** (update already downloaded) when going offline; otherwise shows muted offline. Main `update:offline` while `navigator.onLine` still schedules the 60s online-recovery check.
+
+## PMTiles reader
+
+`src/main/offline-maps/pmtiles-service.ts` is a **sibling main entry** (`pmtiles-service.js`) because `index.js` has almost no bundle headroom. It uses the `pmtiles` package (BSD-3) with a Node file `Source` and zlib decompression (gzip/brotli/zstd when available). Archives are referenced in place; the store keeps the absolute path in the main process only. Reads are bounded (16 MiB per range, 64 MiB decompressed, 2 MiB per tile); removal never deletes the user's archive.
+
+## Place-boundary packs (world-wide)
+
+`src/main/geo/boundary-service.ts` is the sibling `geo-boundary-service.js` (SQLite + WKB + point-in-polygon). Pack schema:
+
+- `metadata(key, value)`: `format=1`, `name`, `country`, `region`, `admin2_label`, `admin_level`, `dataset`, `dataset_year`, `license`, `attribution`, `feature_count`, `priority`
+- `places(id, kind, name, admin1, admin2, country)` with `kind` in `place|cdp|admin2|admin1`
+- `shapes(place_id, minx, miny, maxx, maxy, wkb)` with a bbox index
+
+Lookup prefers `place`/`cdp` over admin2 and resolves overlapping packs by priority. `geo:locatePoint` returns a boundary hit or falls back to the bundled GeoNames nearest-place lookup. The generic builder is `scripts/build/make_place_boundaries.py`; OSM packs (Geofabrik extract → `osmium tags-filter boundary=administrative` → GeoJSON → builder) are ODbL derivative databases: attribute “© OpenStreetMap contributors”, keep them out of the GPL source tree/installer, and do not merge them with public-domain sources. National recipes (TIGER, StatCan, ONS, GISCO LAU, LINZ, state portals) stay separate so their licences remain clear.
+
+**Dateline limit:** the builder does not split polygons that cross the antimeridian. Split source extracts at 180° before building (or use a source that already does); a shape whose longitude span exceeds 180° is not a reliable boundary and should be avoided.

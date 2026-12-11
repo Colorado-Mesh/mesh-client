@@ -19,6 +19,18 @@
 - [W0RMT](https://github.com/RobertMTalbot)
 - [cappuccinocosmico](https://github.com/cappuccinocosmico/) - NixOS and Nix Flake Packaging
 
+## Boundary pack data
+
+Boundary packs are user-imported and are not bundled. The builder supports these sources; packs carry their own licence and attribution:
+
+- U.S. Census Bureau TIGER/Line (public domain)
+- Statistics Canada census subdivisions (Statistics Canada Open Licence)
+- Québec MRNF administrative boundaries (CC-BY 4.0) and Ontario municipal boundaries (Open Government Licence – Ontario)
+- Office for National Statistics / OS Boundary-Line (Open Government Licence v3)
+- Eurostat GISCO LAU (free reuse with attribution; verify redistribution terms)
+- Land Information New Zealand (CC BY 4.0)
+- OpenStreetMap administrative boundaries (ODbL 1.0, © OpenStreetMap contributors) — ODbL packs stay separate from the GPL application and from other sources
+
 ## Colorado Mesh
 
 Thanks to the [Colorado Mesh](https://coloradomesh.org) community for fostering open-source Meshtastic, MeshCore, and Reticulum development in Colorado.
@@ -45,6 +57,7 @@ We were inspired by features from these projects:
 - [Meshpoint](https://github.com/KMX415/meshpoint): LoRa concentrator gateway dashboard; inspired Topology Links / weak-link styling, measured RSSI hearability circles, and unplotted-node map chrome
 - [MESHTop](https://github.com/HamRadioDude/MESHTop): MeshCore desk map/messenger; inspired watched-node glance, day/night basemap, live rate chrome, who-can-hear-me overlay, Live traffic watch-from-hop, and regional Chatter feed
 - [NOTORYX / MeshMayhem SARNEG](https://meshmayhem.org/sarneg/): Field digit code (SARNEG) and SARDOT bearing/distance overlay for mesh chat; inspired NOTORYX-compatible `[SARNEG]` / `SARNEG1:` wire format and chat encode/decode UX
+- [wadamesh](https://github.com/ALLFATHER-BV/wadamesh): Touch-UI MeshCore firmware for ESP32 handhelds; inspired PMTiles offline-map archives, cross-client MeshCore reaction interop, offline place naming, the mesh radar (constellation) view, per-node traffic reporting, and contact-card chat messages
 
 ### Bundled binaries
 

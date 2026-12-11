@@ -174,6 +174,7 @@ import { getLiveChannelKey } from '@/renderer/stores/liveChannelKeyStore';
 import { CHAT_DOCS_URL } from '@/shared/docsSite';
 import type { ChatExportMessage } from '@/shared/electron-api.types';
 import { formatIsoDate, formatIsoDateTime } from '@/shared/formatIsoDate';
+import { contactTupleImportUri } from '@/shared/meshcoreContactTuple';
 import { formatMeshtasticNodeId, isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 import { CHAT_COMPACT_CONTINUATION_TIME_GAP_MS } from '@/shared/timeConstants';
 import { touch } from '@/shared/touch';
@@ -5739,6 +5740,17 @@ function ChatPanel({
                                   rncpControlEnabled={capabilities.hasRncpTransfer}
                                   senderIsBot={botSenders.has(msg.sender_id)}
                                   healthCheckPrefixes={reachCheckCodePrefixes}
+                                  contactTuplesEnabled={capabilities.hasContactTupleCards}
+                                  onAddContactCard={
+                                    capabilities.hasContactTupleCards && onImportContactFromQr
+                                      ? async (tuple) =>
+                                          (
+                                            await onImportContactFromQr(
+                                              contactTupleImportUri(tuple),
+                                            )
+                                          ).ok
+                                      : undefined
+                                  }
                                   onContentResize={() => {
                                     scheduleMessageRowRemeasure(i);
                                   }}

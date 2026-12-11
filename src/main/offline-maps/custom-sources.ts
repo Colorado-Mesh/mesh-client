@@ -1,9 +1,13 @@
+import path from 'node:path';
+
 import { randomBytes } from 'crypto';
 import fs from 'fs/promises';
 
 import {
   type AddXyzSourceRequest,
   CUSTOM_MAP_SOURCES_MAX,
+  type CustomMapSourceBounds,
+  type CustomMapSourceCenter,
   type CustomMapSourceErrorCode,
   type CustomMapSourceId,
   type CustomMapSourceInfo,
@@ -19,11 +23,13 @@ import { joinUnderRoot } from '@/shared/pathUnderRoot';
 
 import { sanitizeLogMessage } from '../log-service';
 
-/** Persisted allowlist entry. `urlTemplate` stays in the main process (may embed an API key). */
+/** Persisted allowlist entry. `urlTemplate` / `filePath` stay in the main process (may be private). */
 export interface CustomMapSourceRecord extends CustomMapSourceInfo {
   /** Epoch ms of the user's explicit confirmation. */
   confirmedAt: number;
   urlTemplate?: string;
+  /** PMTiles only: absolute path to the referenced archive (never exposed to the renderer). */
+  filePath?: string;
 }
 
 interface CustomSourcesFile {
@@ -34,7 +40,7 @@ interface CustomSourcesFile {
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; code: CustomMapSourceErrorCode };
 
 export function toPublicInfo(record: CustomMapSourceRecord): CustomMapSourceInfo {
-  // Explicit pick: never leak `urlTemplate` (may contain an API key) or future private fields.
+  // Explicit pick: never leak `urlTemplate` (may contain an API key) or `filePath`.
   return {
     id: record.id,
     kind: record.kind,
@@ -45,11 +51,47 @@ export function toPublicInfo(record: CustomMapSourceRecord): CustomMapSourceInfo
     ...(record.maxNativeZoom != null ? { maxNativeZoom: record.maxNativeZoom } : {}),
     ...(record.minZoom != null ? { minZoom: record.minZoom } : {}),
     ...(record.fileBytes != null ? { fileBytes: record.fileBytes } : {}),
+    ...(record.bounds != null ? { bounds: record.bounds } : {}),
+    ...(record.center != null ? { center: record.center } : {}),
+    ...(record.unavailable === true ? { unavailable: true } : {}),
   };
 }
 
 function newSourceId(kind: CustomMapSourceKind): CustomMapSourceId {
   return `${kind}-${randomBytes(6).toString('hex')}`;
+}
+
+function finiteInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+function validBounds(value: unknown): CustomMapSourceBounds | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const b = value as Record<string, unknown>;
+  if (
+    !finiteInRange(b.north, -90, 90) ||
+    !finiteInRange(b.south, -90, 90) ||
+    !finiteInRange(b.east, -180, 180) ||
+    !finiteInRange(b.west, -180, 180) ||
+    b.north <= b.south ||
+    b.east <= b.west
+  ) {
+    return undefined;
+  }
+  return { north: b.north, south: b.south, east: b.east, west: b.west };
+}
+
+function validCenter(value: unknown): CustomMapSourceCenter | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const c = value as Record<string, unknown>;
+  if (
+    !finiteInRange(c.lat, -90, 90) ||
+    !finiteInRange(c.lon, -180, 180) ||
+    !isValidCustomMaxNativeZoom(c.zoom)
+  ) {
+    return undefined;
+  }
+  return { lat: c.lat, lon: c.lon, zoom: c.zoom };
 }
 
 /**
@@ -156,6 +198,20 @@ export class CustomMapSourceStore {
         host: v.host,
         urlTemplate: v.template,
         ...(isValidCustomMaxNativeZoom(c.maxNativeZoom) ? { maxNativeZoom: c.maxNativeZoom } : {}),
+      };
+    }
+    if (kind === 'pmtiles') {
+      if (typeof c.filePath !== 'string' || !path.isAbsolute(c.filePath)) return null;
+      const bounds = validBounds(c.bounds);
+      const center = validCenter(c.center);
+      return {
+        ...base,
+        filePath: c.filePath,
+        ...(isValidCustomMaxNativeZoom(c.maxNativeZoom) ? { maxNativeZoom: c.maxNativeZoom } : {}),
+        ...(isValidCustomMaxNativeZoom(c.minZoom) ? { minZoom: c.minZoom } : {}),
+        ...(typeof c.fileBytes === 'number' && c.fileBytes >= 0 ? { fileBytes: c.fileBytes } : {}),
+        ...(bounds ? { bounds } : {}),
+        ...(center ? { center } : {}),
       };
     }
     return {
@@ -278,6 +334,46 @@ export class CustomMapSourceStore {
 
   async count(): Promise<number> {
     return (await this.ensureLoaded()).length;
+  }
+
+  newPmtilesId(): CustomMapSourceId {
+    return newSourceId('pmtiles');
+  }
+
+  async addPmtiles(
+    id: CustomMapSourceId,
+    meta: {
+      name: string;
+      attribution: string;
+      minZoom: number;
+      maxZoom: number;
+      fileBytes: number;
+      filePath: string;
+      bounds?: CustomMapSourceBounds;
+      center?: CustomMapSourceCenter;
+    },
+  ): Promise<StoreResult<CustomMapSourceRecord>> {
+    const now = Date.now();
+    return this.mutate<StoreResult<CustomMapSourceRecord>>((current) => {
+      if (current.length >= CUSTOM_MAP_SOURCES_MAX) {
+        return { next: current, result: { ok: false as const, code: 'limit' as const } };
+      }
+      const record: CustomMapSourceRecord = {
+        id,
+        kind: 'pmtiles',
+        name: meta.name,
+        attribution: meta.attribution,
+        addedAt: now,
+        confirmedAt: now,
+        minZoom: meta.minZoom,
+        maxNativeZoom: meta.maxZoom,
+        fileBytes: meta.fileBytes,
+        filePath: meta.filePath,
+        ...(meta.bounds ? { bounds: meta.bounds } : {}),
+        ...(meta.center ? { center: meta.center } : {}),
+      };
+      return { next: [...current, record], result: { ok: true as const, value: record } };
+    });
   }
 
   /** Remove the record (persisted first). Caller removes cache dir / package file afterward. */

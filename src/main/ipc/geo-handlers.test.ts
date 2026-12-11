@@ -28,7 +28,7 @@ async function getHandler() {
   const { ipcMain } = await import('electron');
   const handle = vi.mocked(ipcMain.handle);
   handle.mockClear();
-  registerGeoIpcHandlers();
+  registerGeoIpcHandlers({ assertIpcSender: vi.mocked(assertIpcSender) });
   expect(handle).toHaveBeenCalledWith('geo:resolvePlace', expect.any(Function));
   return handle.mock.calls[0][1] as (event: unknown, raw: unknown) => Promise<unknown>;
 }

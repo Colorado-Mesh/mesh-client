@@ -418,6 +418,12 @@ describe('MeshCore DB IPC (source contract)', () => {
     expect(DATABASE_SOURCE).toContain("'last_advert = NULL'");
   });
 
+  it('saveMeshcoreContact create-only card imports reject a different persisted key', () => {
+    expect(INDEX_SOURCE).toContain('contact.create_only === true');
+    expect(INDEX_SOURCE).toContain('folded node id already has a different key');
+    expect(INDEX_SOURCE).toContain('getMeshcoreContactByIdOn(');
+  });
+
   it('saveMeshcoreContact uses UPSERT that preserves favorited on conflict', () => {
     const DATABASE_SOURCE = readFileSync(join(__dirname, '../main/database.ts'), 'utf-8');
     expect(INDEX_SOURCE).toContain("'db:saveMeshcoreContact'");
@@ -1125,6 +1131,9 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     // window opens, with the shared sender check passed in (its data-reset fence lives in index.js).
     expect(INDEX_SOURCE).toContain('beacon-handlers.js');
     expect(INDEX_SOURCE).not.toContain("from './ipc/beacon-handlers'");
+    // PMTiles and world-wide boundary packs are lazy sibling entries, never static index imports.
+    expect(INDEX_SOURCE).not.toContain("from './offline-maps/pmtiles-service'");
+    expect(INDEX_SOURCE).not.toContain("from './geo/boundary-service'");
     expect(INDEX_SOURCE).toContain("'mcL1549 [main] beacon IPC registration failed:'");
     expect(INDEX_SOURCE).toMatch(
       /registerBeaconIpcHandlers\(\{\s*ipcMain,\s*assertIpcSender\s*\}\)/,

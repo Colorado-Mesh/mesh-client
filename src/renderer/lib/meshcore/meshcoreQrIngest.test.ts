@@ -190,6 +190,25 @@ describe('importMeshcoreQr', () => {
     expect(saveContact).not.toHaveBeenCalled();
   });
 
+  it('uses create-only IPC when no saveContact dependency is supplied', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('window', { electronAPI: { db: { saveMeshcoreContact: save } } });
+    try {
+      const uri = buildMeshcoreContactAddUri({
+        name: 'Bob',
+        publicKeyHex: PUBKEY,
+        type: 2,
+      });
+      const result = await importMeshcoreQr(uri, { identityId: 'id-mc' });
+      expect(result.ok).toBe(true);
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ public_key: PUBKEY, create_only: true }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('imports contact into store and DB and preserves on_radio', async () => {
     const uri = buildMeshcoreContactAddUri({
       name: 'Bob',
@@ -229,6 +248,45 @@ describe('importMeshcoreQr', () => {
       }),
     );
     expect(syncNodesMapToIdentityStore).toHaveBeenCalled();
+  });
+
+  it('blocks a contact whose folded node id already has a different public key', async () => {
+    const uri = buildMeshcoreContactAddUri({
+      name: 'Mallory',
+      publicKeyHex: PUBKEY,
+      type: 1,
+    });
+    const probe = await importMeshcoreQr(uri, {
+      identityId: 'id-mc',
+      saveContact: vi.fn().mockResolvedValue(true),
+    });
+    const nodeId = probe.nodeId!;
+    vi.mocked(getIdentityNodeMap).mockReturnValue(
+      new Map([
+        [
+          nodeId,
+          baseNode({
+            node_id: nodeId,
+            public_key_hex: 'ff'.repeat(32),
+          }),
+        ],
+      ]),
+    );
+    vi.mocked(syncNodesMapToIdentityStore).mockClear();
+    const saveContact = vi.fn().mockResolvedValue(true);
+
+    const result = await importMeshcoreQr(uri, {
+      identityId: 'id-mc',
+      saveContact,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      kind: 'contact',
+      toastKey: 'qrIngest.meshcoreContactKeyCollision',
+    });
+    expect(saveContact).not.toHaveBeenCalled();
+    expect(syncNodesMapToIdentityStore).not.toHaveBeenCalled();
   });
 
   it('rolls back store when save returns false and removes new contact via removeNode', async () => {

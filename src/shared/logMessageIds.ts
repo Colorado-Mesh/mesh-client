@@ -1600,6 +1600,16 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1598: 'src/renderer/lib/meshcore/meshcorePubKeyRegistry.ts:storePubKey',
   mcL1599: 'src/renderer/components/ChatComposer.tsx:sarnegEncode',
   mcL1600: 'src/main/gatt-sidecar-proxy.ts:pair',
+  mcL1601: 'src/main/offline-maps/custom-sources-service.ts:pickPmtiles',
+  mcL1602: 'src/main/offline-maps/custom-sources-service.ts:importPmtiles',
+  mcL1603: 'src/main/offline-maps/protocol.ts:pmtilesRead',
+  mcL1604: 'src/main/geo/boundary-service.ts:registryRead',
+  mcL1605: 'src/main/geo/boundary-service.ts:packOpen',
+  mcL1606: 'src/main/geo/boundary-service.ts:query',
+  mcL1607: 'src/main/ipc/geo-handlers.ts:locatePoint',
+  mcL1608: 'src/main/ipc/geo-boundary-handlers.ts:boundaryPackInspect',
+  mcL1609: 'src/main/ipc/geo-handlers.ts:boundaryIpcRegistration',
+  mcL1610: 'src/main/ipc/geo-ipc-loader.ts:registration',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

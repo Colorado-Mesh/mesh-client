@@ -5,6 +5,7 @@ import { isMapSourceId, isOfflineMapBasemapId } from '@/shared/offlineMaps/basem
 import type {
   AddXyzSourceRequest,
   ImportMbtilesRequest,
+  ImportPmtilesRequest,
 } from '@/shared/offlineMaps/customMapSources';
 import type { LatLonBounds } from '@/shared/offlineMaps/tileMath';
 
@@ -78,7 +79,7 @@ function parseAddXyzArgs(raw: unknown): AddXyzSourceRequest | null {
   };
 }
 
-function parseImportMbtilesArgs(raw: unknown): ImportMbtilesRequest | null {
+function parseImportPackageArgs(raw: unknown): ImportMbtilesRequest | ImportPmtilesRequest | null {
   const o = asRecord(raw);
   if (!o) return null;
   if (typeof o.inspectId !== 'string' || typeof o.name !== 'string') return null;
@@ -214,8 +215,20 @@ export function registerOfflineMapsIpcHandlers(
 
   ipcMain.handle('offline-maps:custom-import-mbtiles', (event, raw: unknown) => {
     assertIpcSender(event, 'offline-maps:custom-import-mbtiles');
-    const args = parseImportMbtilesArgs(raw);
+    const args = parseImportPackageArgs(raw);
     if (!args) throw new Error('Invalid MBTiles import request');
     return requireCustom().importMbtiles(args);
+  });
+
+  ipcMain.handle('offline-maps:custom-pick-pmtiles', (event) => {
+    assertIpcSender(event, 'offline-maps:custom-pick-pmtiles');
+    return requireCustom().pickPmtiles();
+  });
+
+  ipcMain.handle('offline-maps:custom-import-pmtiles', (event, raw: unknown) => {
+    assertIpcSender(event, 'offline-maps:custom-import-pmtiles');
+    const args = parseImportPackageArgs(raw);
+    if (!args) throw new Error('Invalid PMTiles import request');
+    return requireCustom().importPmtiles(args);
   });
 }

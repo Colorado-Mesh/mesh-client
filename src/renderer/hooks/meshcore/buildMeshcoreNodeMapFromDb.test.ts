@@ -57,6 +57,7 @@ describe('buildMeshcoreNodeMapFromDb', () => {
     };
     const map = buildMeshcoreNodeMapFromDb([contact], [], []);
     expect(map.get(REMOTE_NODE_ID)?.hops_away).toBe(4);
+    expect(map.get(REMOTE_NODE_ID)?.public_key_hex).toBe(REMOTE_PUBKEY_HEX);
   });
 
   it('merges hops from nodes table when contact exists without hops_away', () => {

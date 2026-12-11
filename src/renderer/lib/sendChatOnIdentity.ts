@@ -426,6 +426,7 @@ export function sendChatOnIdentity(
     ...(isMeshcom && meshcomSenderName ? { senderName: meshcomSenderName } : {}),
     to: destination ?? 0xffffffff,
     payload: resolvedOutbound.displayPayload,
+    ...(isMeshcore ? { meshcoreWireText: resolvedOutbound.wireText } : {}),
     channelIndex: isMeshcoreDm || isMeshcomDm ? -1 : channelIndex,
     ...(isMeshcoreDm ? { localOrder: nextMeshcoreMessageLocalOrder() } : {}),
     timestamp: Date.now(),
@@ -436,6 +437,7 @@ export function sendChatOnIdentity(
     replyTo,
   };
   addMessage(identityId, record);
+  const meshcoreSendTimestampSec = isMeshcore ? Math.floor(record.timestamp / 1000) : undefined;
 
   // MeshCore channel floods: Chat sends via this hook (not useMeshcoreRuntime).
   // Open the heard-repeat listen window on the provisional bubble id (renameMessageId
@@ -502,6 +504,7 @@ export function sendChatOnIdentity(
       destination,
       destinationPubKey: key,
       replyTo,
+      ...(meshcoreSendTimestampSec != null ? { timestampSec: meshcoreSendTimestampSec } : {}),
     };
     try {
       return await identity.protocol.sendMessage(sendHandle, opts);
@@ -584,6 +587,9 @@ export function sendChatOnIdentity(
                     destination,
                     destinationPubKey: dmKey,
                     replyTo,
+                    ...(meshcoreSendTimestampSec != null
+                      ? { timestampSec: meshcoreSendTimestampSec }
+                      : {}),
                   });
             trackMeshcoreTcpUserTxSend(sendPromise);
             applyOpenHopSendResult(await sendPromise);
@@ -603,6 +609,9 @@ export function sendChatOnIdentity(
               destination,
               destinationPubKey: dmKey,
               replyTo,
+              ...(meshcoreSendTimestampSec != null
+                ? { timestampSec: meshcoreSendTimestampSec }
+                : {}),
             });
           });
           // Only after OpenHop retry loop resolves — not inside the parked op (latch-retry
@@ -643,6 +652,7 @@ export function sendChatOnIdentity(
             destination,
             destinationPubKey: dmKey ?? destinationPubKey,
             replyTo,
+            ...(meshcoreSendTimestampSec != null ? { timestampSec: meshcoreSendTimestampSec } : {}),
           });
     void sendPromise.then(
       (res) => {

@@ -76,6 +76,7 @@ async function readBoundedResponseBody(
 export interface CustomTileSources {
   get: (id: string) => Promise<CustomMapSourceRecord | null>;
   readMbtilesTile: (id: string, z: number, x: number, y: number) => Promise<Buffer | null>;
+  readPmtilesTile: (id: string, z: number, x: number, y: number) => Promise<Buffer | null>;
 }
 
 export interface MeshTilesProtocolDeps {
@@ -95,6 +96,16 @@ export interface MeshTilesProtocolDeps {
 async function defaultResolveHost(host: string): Promise<string[]> {
   const records = await lookup(host, { all: true });
   return records.map((r) => r.address);
+}
+
+const lastPmtilesWarnAt = new Map<string, number>();
+
+function warnPmtilesReadRateLimited(id: string, message: string): void {
+  const now = Date.now();
+  const last = lastPmtilesWarnAt.get(id) ?? 0;
+  if (now - last < 60_000) return;
+  lastPmtilesWarnAt.set(id, now);
+  console.warn('mcL1603 [mesh-tiles] pmtiles read failed:', sanitizeLogMessage(message));
 }
 
 function pngResponse(body: Buffer | Uint8Array, status = 200, contentType = 'image/png'): Response {
@@ -209,6 +220,18 @@ export function createMeshTilesProtocolHandler(
           'mcL0270 [mesh-tiles] mbtiles read failed:',
           sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
         );
+        return emptyResponse(404);
+      }
+    }
+
+    if (customMapSourceKind(record.id) === 'pmtiles') {
+      try {
+        const tile = await sources.readPmtilesTile(id, coords.z, coords.x, coords.y);
+        const mime = tile ? sniffRasterTileMime(tile) : null;
+        return tile && mime ? pngResponse(tile, 200, mime) : emptyResponse(404);
+      } catch (e: unknown) {
+        // catch-no-log-ok rate-limited warn is emitted by warnPmtilesReadRateLimited
+        warnPmtilesReadRateLimited(id, e instanceof Error ? e.message : String(e));
         return emptyResponse(404);
       }
     }

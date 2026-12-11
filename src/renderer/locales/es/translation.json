@@ -562,7 +562,12 @@
       "insufficient-disk": "No hay suficiente espacio libre en disco para una instantánea del montón.",
       "capture-failed": "La instantánea del montón falló. Consulte el registro para obtener más detalles.",
       "unavailable": "Las instantáneas del montón no están disponibles en este momento."
-    }
+    },
+    "meshcoreReactionWireLabel": "Formato de reacción que enviamos",
+    "meshcoreReactionWireOfficial": "Emoji acompañante oficial (@[Nombre])",
+    "meshcoreReactionWireOpen": "MeshCore Abierto (r:hash:index)",
+    "meshcoreReactionWireOne": "MeshCore Uno (emoji + hachís)",
+    "meshcoreReactionWireHint": "Las reacciones entrantes siempre se decodifican en todos los formatos. Los clientes que no entienden el formato de salida seleccionado muestran la carga de pago en bruto."
   },
   "aria": {
     "closeDialog": "Cerrar cuadro de diálogo",
@@ -1187,6 +1192,15 @@
     "healthCheck": {
       "label": "MeshCore Código de comprobación de estado",
       "tooltip": "Código de prueba para MeshCore Comprobación de estado. Los observadores en la malla del remitente informan cuál de ellos lo recibió."
+    },
+    "contactCard": {
+      "add": "Añadir",
+      "added": "Añadido",
+      "addAria": "Añadir contacto {{name}}",
+      "typeCompanion": "Compañero",
+      "typeRepeater": "Repetición",
+      "typeSensor": "Sensor",
+      "failed": "Falló"
     }
   },
   "common": {
@@ -3054,7 +3068,11 @@
         "scheme": "Solo se permiten URL https://.",
         "too_long": "La URL es demasiado larga.",
         "unknown_inspect": "El archivo seleccionado expiró. Elígelo de nuevo.",
-        "zoom": "El zoom debe ser entero de 0 a 22."
+        "zoom": "El zoom debe ser entero de 0 a 22.",
+        "pmtiles_invalid": "Ese archivo no es un archivo V3 de PMTiles válido.",
+        "pmtiles_vector": "Vector o AVIF PMTiles no son compatibles; utilice los mosaicos PNG, JPEG o WebP.",
+        "pmtiles_unsupported_compression": "Ese archivo PMTillas utiliza un método de compresión no compatible.",
+        "pmtiles_too_large": "Ese archivo de PMTiles es demasiado grande (límite de 64 GB)."
       },
       "heading": "Almacenamiento y fuentes personalizadas",
       "importConfirm": "Importar",
@@ -3072,7 +3090,14 @@
       "storageAria": "Almacenamiento de mapa por fuente",
       "urlLabel": "URL de teselas (https, con {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
-      "xyzMeta": "XYZ · {{host}} · caché limitada a {{cap}}"
+      "xyzMeta": "XYZ · {{host}} · caché limitada a {{cap}}",
+      "importPmtiles": "Referencia PMTiles archivo...",
+      "importPmtilesAria": "Referencia de un archivo PMTiles para uso sin conexión",
+      "pmtilesSummary": "{{format}} azulejos, zoom {{minZoom}}–{{maxZoom}}, {{size}}. El archivo permanece donde está; moverlo o eliminarlo hace que la fuente no esté disponible.",
+      "pmtilesInPlaceNote": "El archivo se hace referencia en su lugar y nunca se copia o modifica.",
+      "confirmPmtiles": "Confirmo que se me permite utilizar estos datos de mapa y la atribución anterior es correcta.",
+      "confirmPmtilesAria": "Confirmar el permiso para usar este archivo PMTiles",
+      "unavailable": "Archivo no encontrado en su ubicación guardado"
     },
     "terrainProfile": {
       "button": "Perfil los",
@@ -3246,7 +3271,20 @@
     "layerCongestionHalosHint": "Resalte los nodos con alta utilización del canal o señales de congestión",
     "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} · {{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
-    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB"
+    "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
+    "placeBoundaries": {
+      "heading": "Los límites de lugar fuera de línea",
+      "listAria": "Paquetes de límites de lugar importado",
+      "import": "Importar paquete de límites...",
+      "importConfirm": "Importación",
+      "cancel": "Cancel",
+      "remove": "Quitar",
+      "removeAria": "Quitar el paquete de límites {{name}}",
+      "imported": "Importado {{name}}.",
+      "invalid": "Ese archivo no es un paquete de límites válido.",
+      "features": "{{count}} características",
+      "note": "Los límites municipales en todo el mundo se suministran a los usuarios. Los paquetes llevan su propia licencia y atribución; no se incluyen datos de límite con la aplicación."
+    }
   },
   "meshCongestion": {
     "blockTitle": "Por qué ves tráfico duplicado",
@@ -7199,7 +7237,8 @@
     "pasteTargetAria": "Destino para pegar el código QR: pulsa Ctrl o Cmd+V para pegar una imagen o un enlace",
     "gameSessionOpened": "Sesión de juego abierta desde el código QR",
     "meshcoreChannelPending": "Código QR del canal pendiente: abre Radio para revisarlo y guardarlo",
-    "meshcoreChannelAlreadyPending": "Ya hay una importación de canal pendiente; termínala primero en la pestaña Radio"
+    "meshcoreChannelAlreadyPending": "Ya hay una importación de canal pendiente; termínala primero en la pestaña Radio",
+    "meshcoreContactKeyCollision": "Esa identificación de contacto ya existe con una clave pública diferente. Retira el contacto existente antes de añadir este."
   },
   "reticulumRemote": {
     "navAria": "Secciones remotas",
@@ -10444,5 +10483,41 @@
       "label": "Comando de Incidente: decodificar automáticamente SARNEG recibido",
       "hint": "Expande el texto decodificado automáticamente para los mensajes etiquetados y probables de SARNEG en lugar de esperar un toque. Útil en un puesto de comando de incidente; las posiciones decodificadas permanecen visibles hasta que las oculta."
     }
+  },
+  "placeLine": {
+    "in": "En {{place}}",
+    "near": "Cerca de {{place}} · {{distance}} km"
+  },
+  "meshRadar": {
+    "title": "Radar de malla",
+    "range": "Randa",
+    "auto": "Auto",
+    "km": "{{count}} km",
+    "noPosition": "Establezca su propia posición para trazar la malla a su alrededor.",
+    "aria": "Radar de malla: nodos escuchados por rodamiento y distancia",
+    "listItem": "{{distance}} km a {{bearing}} grados, {{kind}}",
+    "selfUnknown": "El nodo propio no está en la lista de nodos todavía.",
+    "lastHeardMinutes": "{{count}} hace min",
+    "lastHeardHours": "{{count}} h hace",
+    "lastHeardUnknown": "Última vez que se escuchó",
+    "footer": "{{plotted}} trazado · {{noPosition}} sin posición",
+    "openNode": "Abrir {{name}} Detalles"
+  },
+  "topTalkers": {
+    "title": "Los mejores habladores",
+    "show": "Show",
+    "hide": "¡Hos de",
+    "window": "Ventana",
+    "minutes": "{{count}} min",
+    "rfOnly": "RF solamente",
+    "empty": "Aún no hay suficiente tráfico.",
+    "node": "Nodo",
+    "packets": "Paquetes",
+    "share": "Compartir",
+    "repeats": "Repetición",
+    "flooding": "¿�¿ðPorro",
+    "hint": "Solo heurística: compartir y repetir cargas útiles puede ser reintentos legítimos, acks o un nodo ocupado.",
+    "lastHeard": "Última vez que",
+    "minutesAgo": "{{count}}m"
   }
 }

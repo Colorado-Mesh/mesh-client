@@ -29,6 +29,7 @@ import {
   sanitizeMeshcoreWireName,
 } from './meshcoreChannelText';
 import { MESHCORE_LAST_SELF_NODE_LS_KEY } from './meshcoreLastSelfNodeId';
+import { meshcoreOneHash } from './meshcoreOneReaction';
 import { computeMeshcoreOpenReactionHash } from './meshcoreOpenReaction';
 import {
   MESHCORE_UNKNOWN_SENDER_STUB_ID,
@@ -400,6 +401,21 @@ describe('buildMeshcoreChannelIncomingMessage', () => {
     expect(msg.emoji).toBe(0x1f44d);
     expect(msg.replyId).toBe(99);
     expect(msg.payload).toBe(String.fromCodePoint(0x1f44d));
+  });
+
+  it('builds a MeshCore One channel reaction before bracket-reply parsing', () => {
+    const hash = meshcoreOneHash(Math.floor(baseTime / 1000), 'parent text');
+    const msg = buildMeshcoreChannelIncomingMessage(parents, {
+      rawText: `Someone: @[Target]${String.fromCodePoint(0x1f44d)}\n${hash}`,
+      senderId: 20,
+      displayName: 'Someone',
+      channel: 0,
+      timestamp: baseTime + 1500,
+      receivedVia: 'rf',
+    });
+    expect(msg.payload).toBe(String.fromCodePoint(0x1f44d));
+    expect(msg.emoji).toBe(0x1f44d);
+    expect(msg.replyId).toBe(99);
   });
 
   it('builds reaction message when keyed bracket tapback matches explicit wire reply key', () => {

@@ -61,6 +61,7 @@ import { ListInsightsToggle } from './charts/ListInsightsToggle';
 import { ListWithInsights } from './charts/ListWithInsights';
 import { PacketLogInsights } from './charts/PacketLogInsights';
 import { RawPacketPathChain } from './RawPacketPathChain';
+import { TopTalkersCard } from './TopTalkersCard';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import { INPUT_BOX_SM_CLASS } from './ui/formClasses';
 
@@ -1155,6 +1156,18 @@ export default function RawPacketLogPanel(props: Props) {
             <p className="text-muted text-2xs border-ink-700 shrink-0 border-b px-3 py-1.5 leading-snug">
               {t('rawPacketLog.meshtasticLegendHint')}
             </p>
+          )}
+          {variant === 'reticulum' ? null : (
+            <TopTalkersCard
+              variant={variant}
+              packets={packets}
+              getNodeLabel={(key) => {
+                const numeric = Number(key);
+                return Number.isFinite(numeric) && String(numeric) === key
+                  ? getNodeLabel(numeric)
+                  : key;
+              }}
+            />
           )}
           <div className="border-ink-700 flex shrink-0 items-center gap-2 border-b px-3 py-2">
             <input

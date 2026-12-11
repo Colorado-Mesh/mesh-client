@@ -1,6 +1,6 @@
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
-import { DEFAULT_APP_SETTINGS_SHARED } from './defaultAppSettings';
+import { DEFAULT_APP_SETTINGS_SHARED, type MeshcoreReactionWire } from './defaultAppSettings';
 import { parseStoredJson } from './parseStoredJson';
 
 /** Current localStorage key for merged app + diagnostics preference JSON. */
@@ -55,6 +55,31 @@ export function isMeshcoreOpenWireCompatEnabled(): boolean {
     parsed?.meshcoreOpenWireCompatEnabled ??
     DEFAULT_APP_SETTINGS_SHARED.meshcoreOpenWireCompatEnabled
   );
+}
+
+/** Outbound MeshCore reaction format; decoding recognises every format regardless. */
+export function getMeshcoreReactionWire(): MeshcoreReactionWire {
+  const parsed = parseStoredJson<{
+    meshcoreReactionWire?: unknown;
+    meshcoreOpenWireCompatEnabled?: unknown;
+  }>(getAppSettingsRaw(), 'getMeshcoreReactionWire');
+  const value = parsed?.meshcoreReactionWire;
+  if (value === 'official' || value === 'meshcore-open' || value === 'meshcore-one') {
+    return value;
+  }
+  // Migration: the old experimental toggle meant MeshCore Open reactions.
+  if (parsed?.meshcoreOpenWireCompatEnabled === true) return 'meshcore-open';
+  return DEFAULT_APP_SETTINGS_SHARED.meshcoreReactionWire;
+}
+
+/** True once the user (or a migration) stored an explicit reaction-wire choice. */
+export function hasExplicitMeshcoreReactionWire(): boolean {
+  const parsed = parseStoredJson<{ meshcoreReactionWire?: unknown }>(
+    getAppSettingsRaw(),
+    'hasExplicitMeshcoreReactionWire',
+  );
+  const value = parsed?.meshcoreReactionWire;
+  return value === 'official' || value === 'meshcore-open' || value === 'meshcore-one';
 }
 
 /** Saved MeshCore reach check server origin, or `''` when none is set. */

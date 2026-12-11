@@ -19,6 +19,29 @@ import { MAIN_ESBUILD_EXTERNALS } from './esbuild-main-externals.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 
+// pmtiles is bundled into pmtiles-service.js; BSD-3-Clause requires shipping this notice.
+// Keep the upstream text verbatim (https://github.com/protomaps/PMTiles/blob/main/LICENSE).
+const PMTILES_LICENSE = `The below license (BSD-3) applies to the reference implementations in this repository.
+
+The PMTiles specification itself is public domain, or CC0 where applicable.
+
+Sample tilesets available in this repository are subject to their own license terms.
+
+---
+
+Copyright 2021 Protomaps LLC
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+`;
+
 /**
  * @param {string[]} argv
  * @returns {{ minify: boolean, metafilePath: string | null }}
@@ -254,6 +277,58 @@ export async function buildMainProcess(opts = {}) {
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'beacon-handlers.js'),
     // Same externals as index.js (ws loads from node_modules, as before the move).
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // PMTiles offline-map reader — keep the library and range reader out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/offline-maps/pmtiles-service.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'pmtiles-service.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Offline place-boundary packs — SQLite + WKB + point-in-polygon, out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/geo/boundary-service.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-boundary-service.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Boundary-pack IPC (dialog/pending/import) — also outside the measured main bundle.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/geo-boundary-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-boundary-handlers.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Place lookup + boundary IPC entry — lazy-loaded by geo-ipc-loader.ts.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/geo-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'geo-handlers.js'),
     external: [...MAIN_ESBUILD_EXTERNALS],
     minify,
     logLevel: 'info',
@@ -528,6 +603,19 @@ export async function buildMainProcess(opts = {}) {
       path.join(aiNoticeDirectory, notice),
     );
   }
+
+  // pmtiles is bundled into pmtiles-service.js; BSD-3-Clause requires shipping its notice.
+  const pmtilesNoticeDirectory = path.resolve(
+    absWorkingDir,
+    path.dirname(outfile),
+    'pmtiles-licenses',
+  );
+  fs.mkdirSync(pmtilesNoticeDirectory, { recursive: true });
+  fs.writeFileSync(
+    path.join(pmtilesNoticeDirectory, 'LICENSE-pmtiles.txt'),
+    PMTILES_LICENSE,
+    'utf8',
+  );
 
   if (metafilePath && result.metafile) {
     const outPath = path.resolve(absWorkingDir, metafilePath);

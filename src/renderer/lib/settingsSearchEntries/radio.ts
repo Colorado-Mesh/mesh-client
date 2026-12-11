@@ -1231,6 +1231,14 @@ const radioEntries: readonly SettingSearchEntry[] = [
     visible: isCompanion,
   },
   {
+    id: 'radio.experimental.reactionWire',
+    slot: 'Radio',
+    labelKey: 'appPanel.meshcoreReactionWireLabel',
+    sectionKey: 'appPanel.meshcoreOpenWireExperimentalTitle',
+    keywords: ['reaction', 'emoji', 'tapback', 'wire', 'meshcore'],
+    visible: isCompanion,
+  },
+  {
     id: 'radio.experimental.pathHashMode',
     slot: 'Radio',
     labelKey: 'appPanel.meshcorePathHashModeLabel',
@@ -1361,6 +1369,8 @@ export const radioSurface: SettingsSearchSurface = {
     'radioPanel.lockdown.lockNow': 'action button inside the indexed Lockdown card',
     'radioPanel.lockdown.disable': 'action button inside the indexed Lockdown card',
     'appPanel.meshcoreOpenWireCompatHint': 'help text for the indexed open-wire toggle',
+    'appPanel.meshcoreReactionWireHint': 'help text for the indexed reaction-wire select',
+    'appPanel.meshcoreReactionWire*': 'option labels of the indexed reaction-wire select',
     'appPanel.meshcorePathHashModeHint': 'help text for the indexed path hash mode',
     'appPanel.meshcorePathHashApplyFailed': 'error toast, not a control',
     'appPanel.meshcorePathHashMode*Byte': 'option values of the indexed path hash mode',

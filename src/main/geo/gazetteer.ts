@@ -160,3 +160,23 @@ export function searchGazetteer(
 export function gazetteerLabel(place: GazetteerPlace): string {
   return [place.name, place.admin1Name, place.country].filter(Boolean).join(', ');
 }
+
+/** Nearest populated place to a coordinate, worldwide (GeoNames table). */
+export function nearestGazetteerPlace(
+  index: GazetteerIndex,
+  lat: number,
+  lon: number,
+): { place: GazetteerPlace; distanceKm: number } | null {
+  let best: GazetteerPlace | null = null;
+  let bestKm = Number.POSITIVE_INFINITY;
+  for (const places of index.byName.values()) {
+    for (const place of places) {
+      const km = haversineKm(lat, lon, place.lat, place.lon);
+      if (km < bestKm) {
+        best = place;
+        bestKm = km;
+      }
+    }
+  }
+  return best ? { place: best, distanceKm: bestKm } : null;
+}

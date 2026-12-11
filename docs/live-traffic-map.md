@@ -82,3 +82,9 @@ Changing the source or explicitly disconnecting ends the regional session. Closi
 - If a custom server will not connect, verify its URL, provider, and public API availability with the operator. A partial-directory notice means the node directory reached the client's limit, so some locations may be absent.
 
 For offline basemaps, see [Map tab without internet](troubleshooting.md#map-tab-without-internet-offline--no-wan). Regional internet feeds still need connectivity. Implementation details are in the [developer reference](development/live-packet-map.md).
+
+## Mesh radar
+
+The Map tab has a third mode, **Mesh radar**: your own position at the centre, heard nodes by true bearing and distance, with recency fading and a range selector (Auto / 5 / 20 / 50 km). It plots local RF nodes that have positions; nodes without a position are counted but never invented. Clicking a node opens the usual node detail. Reduced motion disables the packet pulses. The view requires a configured own position; otherwise it shows a Set-location hint.
+
+**Radar v1:** pulses show the newest packet per update; route-leg highlighting and a high-rate pulse queue are not part of this view yet. Zoom uses the range ladder (buttons, wheel, +/- keys) and is remembered.

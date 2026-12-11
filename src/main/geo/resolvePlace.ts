@@ -5,6 +5,7 @@ import { sanitizeLogMessage } from '../log-service';
 import {
   type GazetteerIndex,
   gazetteerLabel,
+  nearestGazetteerPlace,
   normalizePlaceToken,
   parseGazetteerTsv,
   searchGazetteer,
@@ -54,6 +55,27 @@ export class PlaceResolver {
       this.index = { byName: new Map(), size: 0 };
     }
     return this.index;
+  }
+
+  nearest(
+    lat: number,
+    lon: number,
+  ): {
+    label: string;
+    name: string;
+    lat: number;
+    lon: number;
+    distanceKm: number;
+  } | null {
+    const found = nearestGazetteerPlace(this.gazetteer(), lat, lon);
+    if (!found) return null;
+    return {
+      label: gazetteerLabel(found.place),
+      name: found.place.name,
+      lat: found.place.lat,
+      lon: found.place.lon,
+      distanceKm: found.distanceKm,
+    };
   }
 
   async resolve(request: GeoResolvePlaceRequest): Promise<GeoResolvedPlace | null> {
