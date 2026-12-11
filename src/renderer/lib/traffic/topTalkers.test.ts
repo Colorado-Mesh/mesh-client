@@ -52,6 +52,65 @@ describe('buildTopTalkers', () => {
     expect(rows).toEqual([]);
   });
 
+  it('keeps remote RF packets (isLocal=false) but drops local telemetry in RF-only mode', () => {
+    const remote = { ...meshtastic(1, now - 1000, 1), isLocal: false };
+    const local = { ...meshtastic(2, now - 1000, 2), isLocal: true };
+    const rows = buildTopTalkers('meshtastic', [remote, local], {
+      windowMin: 15,
+      rfOnly: true,
+      labelFor: label,
+    });
+    expect(rows.map((row) => row.key)).toEqual(['1']);
+  });
+
+  it('uses nowMs for window and rate calculations', () => {
+    const packet = meshtastic(1, 1_000_000, 1);
+    const inside = buildTopTalkers('meshtastic', [packet], {
+      windowMin: 5,
+      rfOnly: true,
+      labelFor: label,
+      nowMs: 1_000_000 + 60_000,
+    });
+    expect(inside).toHaveLength(1);
+    expect(inside[0]?.txPerMin).toBeCloseTo(1 / 5);
+    const outside = buildTopTalkers('meshtastic', [packet], {
+      windowMin: 5,
+      rfOnly: true,
+      labelFor: label,
+      nowMs: 1_000_000 + 6 * 60_000,
+    });
+    expect(outside).toEqual([]);
+  });
+
+  it('counts identical Reticulum frames captured at different times as repeats', () => {
+    const raw = new Uint8Array([1, 2, 3, 4]);
+    const rows = buildTopTalkers(
+      'reticulum',
+      [
+        {
+          ts: now - 1000,
+          direction: 'rx',
+          interfaceId: 1,
+          interfaceName: 'RNode',
+          raw,
+          destinationHash: 'abcd',
+        },
+        {
+          ts: now - 500,
+          direction: 'rx',
+          interfaceId: 1,
+          interfaceName: 'RNode',
+          raw,
+          destinationHash: 'abcd',
+        },
+      ],
+      { windowMin: 15, rfOnly: true, labelFor: label },
+    );
+    expect(rows[0]?.packets).toBe(2);
+    expect(rows[0]?.distinct).toBe(1);
+    expect(rows[0]?.repeats).toBe(1);
+  });
+
   it('normalizes MeshCore, MeshCom and Reticulum sender keys', () => {
     const meshcore = buildTopTalkers(
       'meshcore',

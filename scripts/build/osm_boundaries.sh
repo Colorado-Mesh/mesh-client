@@ -34,6 +34,7 @@ python3 "$(dirname "$0")/make_place_boundaries.py" "$WORK/boundaries.geojson" "$
   --country "$COUNTRY" \
   --region "$REGION" \
   --admin-level "$ADMIN_LEVEL" \
+  --admin-level-field admin_level \
   --kind place \
   --dataset "OpenStreetMap administrative boundaries" \
   --year "$(date +%Y)" \

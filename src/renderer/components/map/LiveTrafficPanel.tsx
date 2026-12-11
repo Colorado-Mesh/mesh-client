@@ -1119,6 +1119,7 @@ export default function LiveTrafficPanel({
                 basemapKey={`${basemap.id}:${basemap.minZoom ?? 0}:${basemap.bounds ? 'b' : ''}`}
                 minZoom={basemap.minZoom}
                 bounds={basemap.bounds}
+                skipInitialFit={savedViewport != null}
               />
               <TrafficZoomControls
                 onFit={() => {

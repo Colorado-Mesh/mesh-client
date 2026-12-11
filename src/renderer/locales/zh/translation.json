@@ -7238,7 +7238,8 @@
     "pasteTargetAria": "二维码粘贴目标 — 按 Ctrl 或 Cmd+V 粘贴图像或链接",
     "gameSessionOpened": "通过二维码打开的游戏会话",
     "meshcoreChannelPending": "频道二维码待处理 — 打开“无线电”以查看并保存",
-    "meshcoreChannelAlreadyPending": "已有频道导入待处理 — 请先在“无线电”选项卡中完成"
+    "meshcoreChannelAlreadyPending": "已有频道导入待处理 — 请先在“无线电”选项卡中完成",
+    "meshcoreContactKeyCollision": "该联系人ID已存在,并带有不同的公钥。在添加此联系人之前,请先移除。"
   },
   "reticulumRemote": {
     "navAria": "远程部分",
@@ -10483,9 +10484,7 @@
     }
   },
   "placeLine": {
-    "in": "在 {{place}} 中",
-    "outside": "市外限制 · {{place}}",
-    "municipality": "市镇"
+    "in": "在 {{place}} 中"
   },
   "meshRadar": {
     "title": "网状雷达",
@@ -10496,7 +10495,8 @@
     "listItem": "{{distance}}公里,在 {{bearing}} 学位,{{kind}}",
     "selfUnknown": "自身节点尚未在节点列表中。",
     "lastHeardMinutes": "{{count}} 分钟前",
-    "lastHeardUnknown": "最后一次听到未知"
+    "lastHeardUnknown": "最后一次听到未知",
+    "openNode": "打开{{name}}详情"
   },
   "topTalkers": {
     "title": "顶尖谈话者",

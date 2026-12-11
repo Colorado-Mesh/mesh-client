@@ -24,8 +24,9 @@ Examples:
 
 For OSM: filter boundary=administrative with osmium, export GeoJSON, then pass
 --name-field name --admin-level <level> --dataset OSM --license ODbL-1.0
---attribution "© OpenStreetMap contributors". OSM-derived packs are ODbL databases;
-keep them separate from other sources and do not bundle them with the app.
+--attribution "© OpenStreetMap contributors". Features that declare a different
+admin_level are dropped; OSM-derived packs are ODbL databases, so keep them separate
+from other sources and do not bundle them with the app.
 """
 
 from __future__ import annotations
@@ -45,6 +46,37 @@ except ImportError as exc:  # pragma: no cover - build-time only
 
 
 FEATURE_KINDS = {"place", "cdp", "admin2", "admin1"}
+
+
+def simplify_metres(geometry, metres: float):
+    """Simplify in a local metric projection so the tolerance really is metres."""
+    if metres <= 0:
+        return geometry
+    try:
+        from pyproj import Transformer
+        from shapely.ops import transform
+    except ImportError:  # pragma: no cover - build-time only
+        sys.exit(
+            "Simplification needs pyproj (pip install pyproj), or pass --simplify-m 0 "
+            "to keep source coordinates unchanged."
+        )
+    centroid = geometry.centroid
+    zone = min(60, max(1, int((centroid.x + 180) // 6) + 1))
+    epsg = (32600 if centroid.y >= 0 else 32700) + zone
+    to_metric = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
+    to_degrees = Transformer.from_crs(f"EPSG:{epsg}", "EPSG:4326", always_xy=True)
+    projected = transform(to_metric.transform, geometry)
+    simplified = projected.simplify(metres, preserve_topology=True)
+    return transform(to_degrees.transform, simplified)
+
+
+def matches_admin_level(props, field: str, level: int) -> bool:
+    """Keep only features that declare the requested `boundary=administrative` level."""
+    raw = props.get(field)
+    if raw is None:
+        return True
+    values = str(raw).replace(";", ",").split(",")
+    return any(text(value) == str(level) for value in values)
 
 
 def load_features(path: Path):
@@ -79,12 +111,22 @@ def main() -> None:
     parser.add_argument("--region")
     parser.add_argument("--admin2-label", default="County")
     parser.add_argument("--admin-level", type=int, default=8)
+    parser.add_argument(
+        "--admin-level-field",
+        default="admin_level",
+        help="Property holding OSM admin_level; features without it are kept",
+    )
     parser.add_argument("--kind", default="place", choices=sorted(FEATURE_KINDS))
     parser.add_argument("--dataset", default="User-supplied boundaries")
     parser.add_argument("--year", type=int)
     parser.add_argument("--license", dest="license_name")
     parser.add_argument("--attribution")
-    parser.add_argument("--simplify-m", type=float, default=5.0)
+    parser.add_argument(
+        "--simplify-m",
+        type=float,
+        default=0.0,
+        help="Simplify in metres (0 keeps source vertices; needs pyproj when > 0)",
+    )
     parser.add_argument("--priority", type=int, default=0)
     args = parser.parse_args()
 
@@ -121,11 +163,14 @@ def main() -> None:
         if not name:
             skipped += 1
             continue
+        if not matches_admin_level(props, args.admin_level_field, args.admin_level):
+            skipped += 1
+            continue
         if geometry is None or geometry.is_empty:
             skipped += 1
             continue
         if args.simplify_m > 0:
-            geometry = geometry.simplify(args.simplify_m, preserve_topology=True)
+            geometry = simplify_metres(geometry, args.simplify_m)
         geometry = make_valid(geometry)
         if geometry.is_empty or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
             skipped += 1

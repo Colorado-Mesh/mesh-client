@@ -7240,7 +7240,8 @@
     "pasteTargetAria": "Destinazione per l'incollamento tramite codice QR — Premi Ctrl o Cmd+V per incollare un'immagine o un link",
     "gameSessionOpened": "Sessione di gioco aperta dal QR",
     "meshcoreChannelPending": "QR del canale in sospeso: apri Radio per controllarlo e salvarlo",
-    "meshcoreChannelAlreadyPending": "È già in sospeso un’importazione canale: completala prima nella scheda Radio"
+    "meshcoreChannelAlreadyPending": "È già in sospeso un’importazione canale: completala prima nella scheda Radio",
+    "meshcoreContactKeyCollision": "Tale ID di contatto esiste già con una chiave pubblica diversa. Rimuovere il contatto esistente prima di aggiungere questo."
   },
   "reticulumRemote": {
     "navAria": "Sezioni remote",
@@ -10486,9 +10487,7 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "outside": "Al di fuori dei limiti urbani · {{place}}",
-    "near": "Vicino a {{place}} · {{distance}} km",
-    "municipality": "Comune"
+    "near": "Vicino a {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "radar a rete",
@@ -10502,7 +10501,8 @@
     "lastHeardMinutes": "{{count}} min ago",
     "lastHeardHours": "{{count}} h fa",
     "lastHeardUnknown": "Ultimo sentito sconosciuto",
-    "footer": "{{plotted}} tracciato · {{noPosition}} senza posizione"
+    "footer": "{{plotted}} tracciato · {{noPosition}} senza posizione",
+    "openNode": "Apri {{name}} dettagli"
   },
   "topTalkers": {
     "title": "Top talkers",

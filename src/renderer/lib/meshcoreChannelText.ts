@@ -366,7 +366,9 @@ function latestMeshcoreMessageBefore(
   for (const m of messages) {
     if (!matchesThread(m)) continue;
     if (m.emoji != null && m.replyId != null) continue;
-    if (m.timestamp >= beforeTimestamp) continue;
+    // Equal timestamps are allowed: channel/DM decoders round sender seconds to ms, so a parent
+    // and its reply often share a second. Callers pass only rows received before this one.
+    if (m.timestamp > beforeTimestamp) continue;
     if (!meshcoreBracketDisplayNamesMatch(targetName, m.sender_name)) continue;
     if (!best || m.timestamp > best.timestamp) best = m;
   }

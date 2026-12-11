@@ -7304,7 +7304,8 @@
     "pasteTargetAria": "Cíl pro vložení QR kódu – stisknutím kláves Ctrl nebo Cmd + V vložíte obrázek nebo odkaz",
     "gameSessionOpened": "Otevřená herní relace z QR kódu",
     "meshcoreChannelPending": "QR kód kanálu čeká na vyřízení – otevři Rádio, zkontroluj ho a ulož",
-    "meshcoreChannelAlreadyPending": "Import kanálu už čeká na dokončení – nejdřív ho dokonči na záložce Rádio"
+    "meshcoreChannelAlreadyPending": "Import kanálu už čeká na dokončení – nejdřív ho dokonči na záložce Rádio",
+    "meshcoreContactKeyCollision": "Toto kontaktní ID již existuje s jiným veřejným klíčem. Před přidáním tohoto kontaktu oberte stávající kontakt."
   },
   "reticulumRemote": {
     "navAria": "Vzdálené úseky",
@@ -10576,9 +10577,7 @@
   },
   "placeLine": {
     "in": "V {{place}}",
-    "outside": "Mimo komunální limity · {{place}}",
-    "near": "V blízkosti {{place}} · {{distance}} km",
-    "municipality": "obec"
+    "near": "V blízkosti {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Síťový radar",
@@ -10592,7 +10591,8 @@
     "lastHeardMinutes": "{{count}} min před",
     "lastHeardHours": "{{count}} h před",
     "lastHeardUnknown": "Naposledy slyšel neznámý",
-    "footer": "{{plotted}} plotováno · {{noPosition}} bez pozice"
+    "footer": "{{plotted}} plotováno · {{noPosition}} bez pozice",
+    "openNode": "Otevřete {{name}} podrobnosti"
   },
   "topTalkers": {
     "title": "Špicí řečníci",

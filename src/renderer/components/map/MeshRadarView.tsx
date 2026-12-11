@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useNowMs } from '@/renderer/hooks/useNowMs';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
 import {
   autoRangeKm,
@@ -12,7 +13,7 @@ import {
   type RadarNode,
   radarPoint,
 } from '@/renderer/lib/meshRadar/geometry';
-import { readReduceMotion } from '@/renderer/lib/reduceMotionPreference';
+import { readReduceMotion, subscribeReduceMotion } from '@/renderer/lib/reduceMotionPreference';
 import type { MeshNode } from '@/renderer/lib/types';
 
 import { IconButton } from '../ui/Button';
@@ -63,17 +64,28 @@ export function MeshRadarView({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState<RadarNode | null>(null);
   const [pulse, setPulse] = useState<{ id: number; startedAt: number } | null>(null);
-  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
-  const reduceMotion = useMemo(() => readReduceMotion(), []);
+  const nowMs = useNowMs(true, 60_000);
+  const nowSec = Math.floor(nowMs / 1000);
+  const [reduceMotion, setReduceMotion] = useState(() => readReduceMotion());
   const lastPacketTs = useRef(0);
+  const hasPosition = ourPosition != null;
+
+  useEffect(
+    () =>
+      subscribeReduceMotion(() => {
+        setReduceMotion(readReduceMotion());
+      }),
+    [],
+  );
 
   const allNodes = useMemo(
     () =>
       buildRadarNodes(nodes.values(), ourPosition ?? { lat: 0, lon: 0 }, {
         rangeKm: 500,
         maxNodes: MAX_NODES,
+        nowMs,
       }),
-    [nodes, ourPosition],
+    [nodes, ourPosition, nowMs],
   );
 
   const effectiveRange = rangeKm === 'auto' ? autoRangeKm(allNodes, 20) : Math.max(0.1, rangeKm);
@@ -98,9 +110,10 @@ export function MeshRadarView({
         ? buildRadarNodes(nodes.values(), ourPosition, {
             rangeKm: effectiveRange,
             maxNodes: MAX_NODES,
+            nowMs,
           })
         : [],
-    [nodes, ourPosition, effectiveRange],
+    [nodes, ourPosition, effectiveRange, nowMs],
   );
 
   const selfNode = nodes.get(myNodeNum);
@@ -136,7 +149,7 @@ export function MeshRadarView({
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [hasPosition]);
 
   useEffect(() => {
     if (!packets || packets.length === 0 || reduceMotion) return;
@@ -383,16 +396,30 @@ export function MeshRadarView({
         </div>
       ) : null}
       <ul className="sr-only">
-        {plotted.map((node) => (
-          <li key={node.id}>
-            {node.name}:{' '}
-            {t('meshRadar.listItem', {
-              distance: node.distanceKm.toFixed(1),
-              bearing: Math.round(node.bearing),
-              kind: node.kind,
-            })}
-          </li>
-        ))}
+        {plotted.map((node) => {
+          const label = `${node.name}: ${t('meshRadar.listItem', {
+            distance: node.distanceKm.toFixed(1),
+            bearing: Math.round(node.bearing),
+            kind: node.kind,
+          })}`;
+          return (
+            <li key={node.id}>
+              {onNodeClick ? (
+                <button
+                  type="button"
+                  aria-label={t('meshRadar.openNode', { name: node.name })}
+                  onClick={() => {
+                    onNodeClick(node.id);
+                  }}
+                >
+                  {label}
+                </button>
+              ) : (
+                label
+              )}
+            </li>
+          );
+        })}
       </ul>
       {selfNode ? null : <span className="sr-only">{t('meshRadar.selfUnknown')}</span>}
       <div className="text-ink-400 text-2xs pointer-events-none absolute bottom-2 left-2">

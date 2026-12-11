@@ -30,6 +30,16 @@ describe('ContactTupleCard', () => {
     expect(await screen.findByText('Failed')).toBeInTheDocument();
   });
 
+  it('allows another Add attempt after a failure', async () => {
+    const onAdd = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<ContactTupleCard tuple={TUPLE} onAdd={onAdd} />);
+    await userEvent.click(screen.getByRole('button', { name: /add contact Roseville/i }));
+    expect(await screen.findByText('Failed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /add contact Roseville/i }));
+    expect(await screen.findByText('Added')).toBeInTheDocument();
+    expect(onAdd).toHaveBeenCalledTimes(2);
+  });
+
   it('has no axe violations', async () => {
     const { container } = render(<ContactTupleCard tuple={TUPLE} onAdd={() => true} />);
     hydrateAxeThemeColors(container);

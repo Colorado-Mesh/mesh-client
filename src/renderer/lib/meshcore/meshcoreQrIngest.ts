@@ -253,6 +253,10 @@ export async function importMeshcoreQr(
     });
 
     previous = storeId != null ? getIdentityNodeMap(storeId).get(nodeId) : undefined;
+    const incomingKey = decoded.publicKeyHex.toLowerCase();
+    if (previous?.public_key_hex && previous.public_key_hex.toLowerCase() !== incomingKey) {
+      return { ok: false, kind: 'contact', toastKey: 'qrIngest.meshcoreContactKeyCollision' };
+    }
     const node = mergeMeshcoreQrContactNode(previous, imported);
     // New contacts default false; existing without a known flag omit so DB on_radio is retained.
     const onRadio = node.on_radio;

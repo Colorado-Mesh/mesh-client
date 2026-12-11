@@ -1435,9 +1435,7 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "outside": "Outside municipal limits · {{place}}",
-    "near": "Near {{place}} · {{distance}} km",
-    "municipality": "municipality"
+    "near": "Near {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Mesh radar",
@@ -1447,6 +1445,7 @@
     "noPosition": "Set your own position to plot the mesh around you.",
     "aria": "Mesh radar: heard nodes by bearing and distance",
     "listItem": "{{distance}} km at {{bearing}} degrees, {{kind}}",
+    "openNode": "Open {{name}} details",
     "selfUnknown": "Own node is not in the node list yet.",
     "hops": "{{count}} hops",
     "lastHeardMinutes": "{{count}} min ago",
@@ -6061,6 +6060,7 @@
     "confirmMeshcoreChannelImportAction": "Import channel",
     "lxmaRegisterFailed": "Could not register contact public key (is the Reticulum stack running?)",
     "meshcoreContactImported": "MeshCore contact added from QR",
+    "meshcoreContactKeyCollision": "That contact ID already exists with a different public key. Remove the existing contact before adding this one.",
     "meshcoreContactImportFailed": "Could not import MeshCore contact from QR",
     "meshcoreChannelImported": "MeshCore channel link received — review on the Radio tab",
     "meshcoreChannelPending": "Channel QR pending — open Radio to review and save",

@@ -7238,7 +7238,8 @@
     "pasteTargetAria": "Ziel zum Einfügen per QR-Code – Drücken Sie Strg oder Cmd+V, um ein Bild oder einen Link einzufügen",
     "gameSessionOpened": "Spielsitzung über QR-Code geöffnet",
     "meshcoreChannelPending": "QR-Code des Kanals ausstehend – Radio öffnen, um ihn zu überprüfen und zu speichern",
-    "meshcoreChannelAlreadyPending": "Ein Kanalimport steht bereits aus – schließe ihn zuerst auf dem Radio-Tab ab"
+    "meshcoreChannelAlreadyPending": "Ein Kanalimport steht bereits aus – schließe ihn zuerst auf dem Radio-Tab ab",
+    "meshcoreContactKeyCollision": "Diese Kontakt-ID existiert bereits mit einem anderen öffentlichen Schlüssel. Entfernen Sie den vorhandenen Kontakt, bevor Sie diesen hinzufügen."
   },
   "reticulumRemote": {
     "navAria": "Entfernte Abschnitte",
@@ -10484,9 +10485,7 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "outside": "Außerhalb der kommunalen Grenzen · {{place}}",
-    "near": "In der Nähe {{place}} · {{distance}} km",
-    "municipality": "Gemeinde"
+    "near": "In der Nähe {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Mesh-Radar",
@@ -10501,7 +10500,8 @@
     "lastHeardMinutes": "{{count}} vor min",
     "lastHeardHours": "{{count}} h ago",
     "lastHeardUnknown": "Zuletzt gehört unbekannt",
-    "footer": "{{plotted}} plottiert · {{noPosition}} ohne Position"
+    "footer": "{{plotted}} plottiert · {{noPosition}} ohne Position",
+    "openNode": "Öffnen Sie {{name}} Details"
   },
   "topTalkers": {
     "title": "Top-Talker",

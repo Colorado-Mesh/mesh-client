@@ -7237,7 +7237,8 @@
     "pasteTargetAria": "Doel voor plakken van QR — druk op Ctrl of Cmd+V om een afbeelding of link te plakken",
     "gameSessionOpened": "Gamesessie geopend via QR",
     "meshcoreChannelPending": "QR-code van kanaal in behandeling — open Radio om te bekijken en op te slaan",
-    "meshcoreChannelAlreadyPending": "Er wacht al een kanaalimport — rond die eerst af op het tabblad Radio"
+    "meshcoreChannelAlreadyPending": "Er wacht al een kanaalimport — rond die eerst af op het tabblad Radio",
+    "meshcoreContactKeyCollision": "Dat contact-ID bestaat al met een andere publieke sleutel. Verwijder het bestaande contact voordat u deze toevoegt."
   },
   "reticulumRemote": {
     "navAria": "Secties op afstand",
@@ -10483,9 +10484,7 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "outside": "Buiten gemeentegrenzen · {{place}}",
-    "near": "In de buurt van {{place}} · {{distance}} km",
-    "municipality": "gemeente"
+    "near": "In de buurt van {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Mesh radar",
@@ -10499,7 +10498,8 @@
     "lastHeardMinutes": "{{count}} min geleden",
     "lastHeardHours": "{{count}} h geleden",
     "lastHeardUnknown": "Laatst gehoord onbekend",
-    "footer": "{{plotted}} uitgezet · {{noPosition}} zonder positie"
+    "footer": "{{plotted}} uitgezet · {{noPosition}} zonder positie",
+    "openNode": "Open {{name}} details"
   },
   "topTalkers": {
     "title": "Toppraters",

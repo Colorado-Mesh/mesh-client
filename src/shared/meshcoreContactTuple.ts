@@ -89,18 +89,20 @@ function isSpace(char: string | undefined): boolean {
 
 /**
  * Remove contact tuples from display text, collapsing the whitespace left behind.
- * The stored payload is never rewritten.
+ * Only the tuples represented as cards are removed so a message with more than the card limit
+ * keeps the overflow visible. The stored payload is never rewritten.
  */
-export function stripContactTuples(text: string): string {
+export function stripContactTuples(text: string, limit = MESHCORE_CONTACT_TUPLE_MAX): string {
   let out = '';
   let index = 0;
+  let stripped = 0;
   while (index < text.length) {
     const at = text.indexOf('<', index);
     if (at < 0) {
       out += text.slice(index);
       break;
     }
-    const parsed = parseAt(text, at);
+    const parsed = stripped < limit ? parseAt(text, at) : null;
     if (!parsed) {
       out += text.slice(index, at + 1);
       index = at + 1;
@@ -111,6 +113,7 @@ export function stripContactTuples(text: string): string {
     let cursor = parsed.end;
     if (out.endsWith(' ') && isSpace(text[cursor])) cursor += 1;
     index = cursor;
+    stripped += 1;
   }
   return out.replace(/[ \t]+/g, ' ').trim();
 }

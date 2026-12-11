@@ -97,9 +97,57 @@ describe('PMTiles inspection', () => {
     });
   });
 
-  it('rejects an empty file', async () => {
+  it('rejects an empty file as invalid, not too large', async () => {
     const filePath = await tempFile('empty.pmtiles', Buffer.alloc(0));
-    await expect(inspectPmtilesFile(filePath)).rejects.toBeInstanceOf(PmtilesError);
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({
+      code: 'pmtiles_invalid',
+    });
+  });
+
+  it('rejects a malformed signature byte after the first two', async () => {
+    const bytes = buildFixture();
+    bytes.write('X', 6, 'latin1');
+    const filePath = await tempFile('magic.pmtiles', bytes);
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({
+      code: 'pmtiles_invalid',
+    });
+  });
+
+  it('rejects an unusable zoom range before confirmation', async () => {
+    const bytes = buildFixture();
+    bytes.writeUInt8(19, 100);
+    bytes.writeUInt8(20, 101);
+    const filePath = await tempFile('zooms.pmtiles', bytes);
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({
+      code: 'pmtiles_invalid',
+    });
+  });
+
+  it('rejects an unsupported tile compression code', async () => {
+    const bytes = buildFixture();
+    bytes.writeUInt8(99, 98);
+    const filePath = await tempFile('compression.pmtiles', bytes);
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({
+      code: 'pmtiles_unsupported_compression',
+    });
+  });
+
+  it('stops serving tiles after the archive is moved', async () => {
+    const filePath = await tempFile('moved.pmtiles', buildFixture());
+    await disposePmtilesReader();
+    expect((await readPmtilesTile(filePath, 0, 0, 0))?.equals(PNG_1X1)).toBe(true);
+    await fs.rename(filePath, `${filePath}.moved`);
+    await expect(readPmtilesTile(filePath, 0, 0, 0)).rejects.toMatchObject({ code: 'io' });
+    await disposePmtilesReader();
+  });
+
+  it('rejects a truncated tile range instead of returning partial bytes', async () => {
+    const bytes = buildFixture();
+    // Remove bytes from the tile body while the directory still claims the full length.
+    const truncated = bytes.subarray(0, bytes.length - 5);
+    const filePath = await tempFile('truncated.pmtiles', truncated);
+    await expect(readPmtilesTile(filePath, 0, 0, 0)).rejects.toBeInstanceOf(PmtilesError);
+    await disposePmtilesReader();
   });
 
   it('rejects a missing file', async () => {

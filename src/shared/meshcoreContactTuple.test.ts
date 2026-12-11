@@ -40,6 +40,15 @@ describe('meshcoreContactTuple', () => {
     expect(findContactTuples(text)).toHaveLength(4);
   });
 
+  it('keeps tuples beyond the card limit visible when stripping', () => {
+    const text = [KEY, OTHER, KEY, OTHER, KEY]
+      .map((key, index) => `<${key}:1:Place ${index}>`)
+      .join(' ');
+    const stripped = stripContactTuples(text);
+    expect(stripped).toContain(`<${KEY}:1:Place 4>`);
+    expect(stripped).not.toContain('Place 0');
+  });
+
   it('builds the existing contact-add deep link', () => {
     const uri = contactTupleImportUri({ publicKeyHex: KEY, type: 2, name: 'Repeater' });
     expect(uri).toContain('meshcore://contact/add?');

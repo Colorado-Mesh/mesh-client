@@ -7350,7 +7350,8 @@
     "pasteTargetAria": "Область для вставки QR-кода — нажмите Ctrl или Cmd+V, чтобы вставить изображение или ссылку",
     "gameSessionOpened": "Игровая сессия открыта по QR-коду",
     "meshcoreChannelPending": "QR-код канала ожидает подтверждения — откройте «Радио», чтобы проверить и сохранить его",
-    "meshcoreChannelAlreadyPending": "Импорт канала уже ожидает завершения — сначала завершите его на вкладке «Радио»"
+    "meshcoreChannelAlreadyPending": "Импорт канала уже ожидает завершения — сначала завершите его на вкладке «Радио»",
+    "meshcoreContactKeyCollision": "Этот контактный идентификатор уже существует с другим публичными ключами. Удалите существующий контакт, прежде чем добавлять этот."
   },
   "reticulumRemote": {
     "navAria": "Удаленные секции",
@@ -10640,9 +10641,7 @@
   },
   "placeLine": {
     "in": "В {{place}}",
-    "outside": "Вне муниципальные лимиты · {{place}}",
-    "near": "Рядом {{place}} · {{distance}} км",
-    "municipality": "Муниципалитета"
+    "near": "Рядом {{place}} · {{distance}} км"
   },
   "meshRadar": {
     "title": "РЛ РЛ РЛШ",
@@ -10656,7 +10655,8 @@
     "lastHeardMinutes": "{{count}} мин назад",
     "lastHeardHours": "{{count}} h назад",
     "lastHeardUnknown": "Последнее неизвестное",
-    "footer": "{{plotted}} задминировано · {{noPosition}} без позиции"
+    "footer": "{{plotted}} задминировано · {{noPosition}} без позиции",
+    "openNode": "Открыть {{name}} детали"
   },
   "topTalkers": {
     "title": "Лучшие ораторы",

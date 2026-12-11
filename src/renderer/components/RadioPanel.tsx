@@ -144,6 +144,7 @@ import { useSyncFormFromConfig } from '../hooks/useSyncFormFromConfig';
 import {
   getAppSettingsRaw,
   getMeshcoreReactionWire,
+  hasExplicitMeshcoreReactionWire,
   mergeAppSetting,
 } from '../lib/appSettingsStorage';
 import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
@@ -1569,6 +1570,13 @@ export default function RadioPanel({
   const [meshcorePathHashMode, setMeshcorePathHashMode] = useState<MeshcorePathHashMode>(
     () => loadMeshcoreRadioExperimentalSettings().meshcorePathHashMode,
   );
+
+  // Older settings only have the Open-wire checkbox; keep the visible reaction-format select in
+  // sync with that fallback until the user chooses an explicit format.
+  useEffect(() => {
+    if (hasExplicitMeshcoreReactionWire()) return;
+    setMeshcoreReactionWire(meshcoreOpenWireCompatEnabled ? 'meshcore-open' : 'official');
+  }, [meshcoreOpenWireCompatEnabled]);
 
   useEffect(() => {
     if (!isMeshcorePathHashMode(deviceReportedPathHashMode)) return;

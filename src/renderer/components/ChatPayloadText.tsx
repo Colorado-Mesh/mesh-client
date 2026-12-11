@@ -343,6 +343,7 @@ export function ChatPayloadText({
     return (
       <div>
         <MeshcoreGifEmbed gifId={gifId} query={query} onContentResize={onContentResize} />
+        {contactCards}
       </div>
     );
   }
@@ -353,6 +354,7 @@ export function ChatPayloadText({
       return (
         <div>
           <DroneReportCard report={droneReport} onContentResize={onContentResize} />
+          {contactCards}
         </div>
       );
     }
@@ -367,6 +369,7 @@ export function ChatPayloadText({
             query={query}
             onContentResize={onContentResize}
           />
+          {contactCards}
         </div>
       );
     }

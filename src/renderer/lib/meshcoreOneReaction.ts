@@ -6,6 +6,20 @@ import {
 } from './meshcoreOpenReaction';
 import type { ChatMessage } from './types';
 
+/**
+ * Payload a peer hashed for a reaction: the wire text, not the display-normalized payload.
+ * Received rows keep the raw line in `meshcoreDedupeKey`; strip only the sender prefix.
+ * Sent rows store the sanitized payload there, so it is already the transmitted body.
+ */
+function meshcoreReactionHashPayload(
+  message: Pick<ChatMessage, 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+): string {
+  const wire = message.meshcoreDedupeKey;
+  if (wire == null) return message.payload;
+  const prefix = `${message.sender_name}: `;
+  return wire.startsWith(prefix) ? wire.slice(prefix.length) : wire;
+}
+
 /** MeshCore One reaction wire (see wadamesh ReactionCodec and Avi0n/MeshCoreOne docs). */
 const MESHCORE_ONE_HASH_CHARS = 8;
 const CROCKFORD = [
@@ -213,7 +227,7 @@ export function parseMeshcoreReactionPayload(
 /** MeshCore One target matching: hash covers text + timestamp; channels also require sender. */
 export function meshcoreOneReactionMatches(
   reaction: ParsedMeshcoreReaction,
-  message: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name'>,
+  message: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
   isDm: boolean,
 ): boolean {
   if (reaction.format !== 'mc1' || !reaction.hash) return false;
@@ -221,7 +235,7 @@ export function meshcoreOneReactionMatches(
     if ((reaction.targetSender ?? '') !== message.sender_name) return false;
   }
   const timestampSeconds = Math.floor(message.timestamp / 1000);
-  return meshcoreOneHash(timestampSeconds, message.payload) === reaction.hash;
+  return meshcoreOneHash(timestampSeconds, meshcoreReactionHashPayload(message)) === reaction.hash;
 }
 
 /** Resolve the parent of an MC1 reaction in the current thread (newest match wins). */
@@ -233,7 +247,7 @@ export function findMeshcoreOneReactionParent(
   if (reaction.format !== 'mc1') return undefined;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (message.timestamp >= opts.beforeTimestamp) continue;
+    if (message.timestamp > opts.beforeTimestamp) continue;
     if (opts.isDm) {
       if (message.channel !== -1) continue;
     } else if (message.channel !== opts.channel || message.to != null) {
@@ -247,12 +261,12 @@ export function findMeshcoreOneReactionParent(
 
 /** Build the MeshCore One outbound wire for a target message. */
 export function buildMeshcoreOneReactionWire(
-  target: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name'>,
+  target: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
   emoji: string,
   opts: { isDm: boolean },
 ): string {
   const timestampSeconds = Math.floor(target.timestamp / 1000);
-  const hash = meshcoreOneHash(timestampSeconds, target.payload);
+  const hash = meshcoreOneHash(timestampSeconds, meshcoreReactionHashPayload(target));
   if (opts.isDm) return `${emoji}\n${hash}`;
   return `@[${target.sender_name || 'Unknown'}]${emoji}\n${hash}`;
 }

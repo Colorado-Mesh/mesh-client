@@ -138,6 +138,8 @@ export const CUSTOM_SOURCE_NAME_MAX = 60;
 export const CUSTOM_SOURCE_ATTRIBUTION_MAX = 200;
 const CUSTOM_XYZ_TEMPLATE_MAX = 2048;
 export const CUSTOM_MAP_MAX_ZOOM = 22;
+/** Highest zoom the map itself renders; a package with a higher minZoom cannot be used. */
+export const CUSTOM_MAP_UI_MAX_ZOOM = 18;
 /** Per XYZ source view-cache cap (oldest tiles evicted first); the global cache cap still applies. */
 export const CUSTOM_SOURCE_CACHE_MAX_BYTES = 256 * 1024 * 1024;
 /** Largest single tile accepted from a custom XYZ server. */

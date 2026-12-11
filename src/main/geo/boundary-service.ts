@@ -11,6 +11,10 @@ const FORMAT_VERSION = '1';
 const PACK_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const PACK_MAX_COUNT = 32;
 const MAX_CANDIDATES = 64;
+const MAX_WKB_BYTES = 16 * 1024 * 1024;
+const MAX_RINGS = 4096;
+const MAX_POINTS_PER_RING = 100_000;
+const MAX_TOTAL_POINTS = 1_000_000;
 const SQLITE_MAGIC = Buffer.from('SQLite format 3\u0000', 'latin1');
 
 interface BoundaryPackRecord extends BoundaryPackInfo {
@@ -57,10 +61,24 @@ function newPackId(): string {
 }
 
 async function readRegistry(): Promise<BoundaryPackRecord[]> {
+  let raw: string;
   try {
-    const raw = await fs.readFile(registryPath(), 'utf8');
+    raw = await fs.readFile(registryPath(), 'utf8');
+  } catch (error: unknown) {
+    // A missing registry is a legitimate first run; every other failure must not be treated as
+    // "no packs", or a later install/remove would overwrite registrations we could not read.
+    if ((error as { code?: unknown }).code === 'ENOENT') return [];
+    console.warn(
+      'mcL1604 [geo] boundary registry unreadable:',
+      sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+    );
+    throw new BoundaryPackError('io', 'Boundary pack registry unreadable');
+  }
+  try {
     const parsed = JSON.parse(raw) as Partial<RegistryFile>;
-    if (parsed.version !== 1 || !Array.isArray(parsed.packs)) return [];
+    if (parsed.version !== 1 || !Array.isArray(parsed.packs)) {
+      throw new Error('Unexpected boundary registry shape');
+    }
     return parsed.packs.filter(
       (p): p is BoundaryPackRecord =>
         typeof p?.id === 'string' &&
@@ -69,14 +87,11 @@ async function readRegistry(): Promise<BoundaryPackRecord[]> {
         typeof p?.featureCount === 'number',
     );
   } catch (error: unknown) {
-    const code = (error as { code?: unknown }).code;
-    if (code !== 'ENOENT') {
-      console.warn(
-        'mcL1604 [geo] boundary registry unreadable:',
-        sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
-      );
-    }
-    return [];
+    console.warn(
+      'mcL1604 [geo] boundary registry unreadable:',
+      sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+    );
+    throw new BoundaryPackError('io', 'Boundary pack registry unreadable');
   }
 }
 
@@ -92,6 +107,21 @@ async function writeRegistry(packs: BoundaryPackRecord[]): Promise<void> {
     await fs.unlink(tmp).catch(() => {});
     throw error;
   }
+}
+
+/**
+ * Serialize every read-modify-write of the registry (and its pack files). Two overlapping
+ * removals must not each write a snapshot taken before the other one finished.
+ */
+let mutationChain: Promise<unknown> = Promise.resolve();
+
+function withMutationLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = mutationChain.then(fn, fn);
+  mutationChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 function metaValue(db: NodeSqliteDB, key: string): string | null {
@@ -111,10 +141,11 @@ function validatePack(
   db: NodeSqliteDB,
   fileBytes: number,
   filePath: string,
+  fallbackName?: string,
 ): BoundaryPackInspection {
   const tables = new Set(
     (
-      db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all() as {
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
         name: string;
       }[]
     ).map((row) => row.name),
@@ -135,9 +166,14 @@ function validatePack(
     (db.prepare('SELECT COUNT(*) AS count FROM places').get() as { count?: number }).count ??
     0;
   if (!featureCount) throw new BoundaryPackError('invalid', 'Empty boundary pack');
-  const fallbackName = path.basename(filePath).replace(/\.sqlite$/i, '');
+  const fallback = fallbackName ?? path.basename(filePath).replace(/\.sqlite$/i, '');
+  const declaredPriority = metaNumber(db, 'priority');
+  const priority =
+    declaredPriority != null && declaredPriority >= 0 && declaredPriority <= 1000
+      ? declaredPriority
+      : undefined;
   return {
-    name: metaValue(db, 'name') ?? fallbackName,
+    name: metaValue(db, 'name') ?? fallback,
     country: metaValue(db, 'country') ?? undefined,
     region: metaValue(db, 'region') ?? undefined,
     datasetYear: metaNumber(db, 'dataset_year'),
@@ -146,19 +182,26 @@ function validatePack(
     fileBytes,
     license: metaValue(db, 'license') ?? undefined,
     attribution: metaValue(db, 'attribution') ?? undefined,
+    ...(priority != null ? { priority } : {}),
   };
 }
 
 /** Validate a pack without trusting it: SQLite header, size, schema and one real geometry. */
-export async function inspectBoundaryPack(filePath: string): Promise<BoundaryPackInspection> {
-  const handle = await fs.open(filePath, 'r').catch(() => null);
+export async function inspectBoundaryPack(
+  filePath: string,
+  fallbackName?: string,
+): Promise<BoundaryPackInspection> {
+  const handle = await fs
+    .open(filePath, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0))
+    .catch(() => null);
   if (!handle) throw new BoundaryPackError('io', 'Cannot open boundary pack');
   let fileBytes: number;
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new BoundaryPackError('invalid', 'Not a file');
     fileBytes = stat.size;
-    if (fileBytes <= 0 || fileBytes > PACK_MAX_BYTES) {
+    if (fileBytes <= 0) throw new BoundaryPackError('invalid', 'Empty boundary pack');
+    if (fileBytes > PACK_MAX_BYTES) {
       throw new BoundaryPackError('too_large', 'Boundary pack exceeds size limit');
     }
     const head = Buffer.alloc(SQLITE_MAGIC.length);
@@ -172,7 +215,7 @@ export async function inspectBoundaryPack(filePath: string): Promise<BoundaryPac
   let db: NodeSqliteDB | null = null;
   try {
     db = new NodeSqliteDB(filePath, { readonly: true });
-    return validatePack(db, fileBytes, filePath);
+    return validatePack(db, fileBytes, filePath, fallbackName);
   } catch (error: unknown) {
     if (error instanceof BoundaryPackError) throw error;
     throw new BoundaryPackError('invalid', 'Unreadable boundary pack');
@@ -203,54 +246,61 @@ export async function listBoundaryPacks(): Promise<BoundaryPackInfo[]> {
 
 /** Copy an inspected pack into app storage and register it (copy, unlike PMTiles). */
 export async function installBoundaryPack(sourcePath: string): Promise<BoundaryPackInfo> {
-  const existing = await readRegistry();
-  if (existing.length >= PACK_MAX_COUNT) {
-    throw new BoundaryPackError('limit', 'Too many boundary packs');
-  }
-  const inspection = await inspectBoundaryPack(sourcePath);
-  const id = newPackId();
-  const dest = packPath(id);
-  const tmp = `${dest}.tmp`;
-  await fs.mkdir(requireDir(), { recursive: true });
-  try {
-    await fs.copyFile(sourcePath, tmp);
-    await inspectBoundaryPack(tmp);
-    await fs.rename(tmp, dest);
-  } catch (error: unknown) {
-    await fs.unlink(tmp).catch(() => {});
-    throw error;
-  }
-  const record: BoundaryPackRecord = {
-    id,
-    name: inspection.name,
-    country: inspection.country,
-    region: inspection.region,
-    datasetYear: inspection.datasetYear,
-    adminLevel: inspection.adminLevel,
-    featureCount: inspection.featureCount,
-    fileBytes: inspection.fileBytes,
-    license: inspection.license,
-    attribution: inspection.attribution,
-    priority: existing.length,
-    path: dest,
-  };
-  try {
-    await writeRegistry([...existing, record]);
-  } catch (error: unknown) {
-    await fs.unlink(dest).catch(() => {});
-    throw error;
-  }
-  return toInfo(record);
+  return withMutationLock(async () => {
+    const existing = await readRegistry();
+    if (existing.length >= PACK_MAX_COUNT) {
+      throw new BoundaryPackError('limit', 'Too many boundary packs');
+    }
+    const inspection = await inspectBoundaryPack(sourcePath);
+    const id = newPackId();
+    const dest = packPath(id);
+    const tmp = `${dest}.tmp`;
+    await fs.mkdir(requireDir(), { recursive: true });
+    let installed: BoundaryPackInspection;
+    try {
+      await fs.copyFile(sourcePath, tmp);
+      // Register metadata from the copied bytes, never from a source that may have been replaced
+      // between the copy and the second inspection.
+      installed = await inspectBoundaryPack(tmp, inspection.name);
+      await fs.rename(tmp, dest);
+    } catch (error: unknown) {
+      await fs.unlink(tmp).catch(() => {});
+      throw error;
+    }
+    const record: BoundaryPackRecord = {
+      id,
+      name: installed.name,
+      country: installed.country,
+      region: installed.region,
+      datasetYear: installed.datasetYear,
+      adminLevel: installed.adminLevel,
+      featureCount: installed.featureCount,
+      fileBytes: installed.fileBytes,
+      license: installed.license,
+      attribution: installed.attribution,
+      priority: installed.priority ?? existing.length,
+      path: dest,
+    };
+    try {
+      await writeRegistry([...existing, record]);
+    } catch (error: unknown) {
+      await fs.unlink(dest).catch(() => {});
+      throw error;
+    }
+    return toInfo(record);
+  });
 }
 
 export async function removeBoundaryPack(id: string): Promise<boolean> {
-  const packs = await readRegistry();
-  const found = packs.find((pack) => pack.id === id);
-  if (!found) return false;
-  closePack(found.path);
-  await writeRegistry(packs.filter((pack) => pack.id !== id));
-  await fs.unlink(found.path).catch(() => {});
-  return true;
+  return withMutationLock(async () => {
+    const packs = await readRegistry();
+    const found = packs.find((pack) => pack.id === id);
+    if (!found) return false;
+    closePack(found.path);
+    await writeRegistry(packs.filter((pack) => pack.id !== id));
+    await fs.unlink(found.path).catch(() => {});
+    return true;
+  });
 }
 
 // ── Geometry ────────────────────────────────────────────────────────────────
@@ -271,8 +321,11 @@ type BoundaryGeometry = PolygonGeometry | MultiPolygonGeometry;
 
 class WkbReader {
   private offset = 0;
+  private totalPoints = 0;
 
-  constructor(private readonly bytes: Uint8Array) {}
+  constructor(private readonly bytes: Uint8Array) {
+    if (bytes.length > MAX_WKB_BYTES) throw new Error('WKB exceeds size cap');
+  }
 
   private u8(): number {
     if (this.offset >= this.bytes.length) throw new Error('WKB truncated');
@@ -293,23 +346,32 @@ class WkbReader {
     return view.getFloat64(0, !bigEndian);
   }
 
-  read(): BoundaryGeometry {
+  /** Read the byte order and type word; rejects Z/M/SRID variants we do not decode. */
+  private readTypeWord(): { bigEndian: boolean; type: number } {
     const bigEndian = this.u8() === 0;
-    let type = this.u32(bigEndian);
-    // EWKB flags: strip SRID / Z / M markers; we only accept 2D x/y.
-    if (type & 0x20000000) this.u32(bigEndian);
-    type &= 0x0fffffff;
+    const raw = this.u32(bigEndian);
+    // EWKB dimension flags (0x80000000 Z, 0x40000000 M). Clearing the flags alone would leave
+    // the extra ordinates in the stream and misread them as x/y pairs.
+    if (raw & 0x80000000) throw new Error('WKB Z geometry unsupported');
+    if (raw & 0x40000000) throw new Error('WKB M geometry unsupported');
+    if (raw & 0x20000000) this.u32(bigEndian); // SRID
+    const type = raw & 0x0fffffff;
+    // ISO WKB encodes dimensions by adding 1000 (Z), 2000 (M) or 3000 (ZM).
+    if (Math.floor(type / 1000) !== 0) throw new Error('WKB dimensional geometry unsupported');
+    return { bigEndian, type };
+  }
+
+  read(): BoundaryGeometry {
+    const { bigEndian, type } = this.readTypeWord();
     if (type === 3) return { rings: this.readRings(bigEndian) };
     if (type === 6) {
       const count = this.u32(bigEndian);
+      if (count > MAX_RINGS) throw new Error('WKB polygon count exceeds cap');
       const polygons: PolygonGeometry[] = [];
       for (let i = 0; i < count; i += 1) {
-        const innerBigEndian = this.u8() === 0;
-        let innerType = this.u32(innerBigEndian);
-        if (innerType & 0x20000000) this.u32(innerBigEndian);
-        innerType &= 0x0fffffff;
-        if (innerType !== 3) throw new Error('Unsupported WKB multi-part');
-        polygons.push({ rings: this.readRings(innerBigEndian) });
+        const inner = this.readTypeWord();
+        if (inner.type !== 3) throw new Error('Unsupported WKB multi-part');
+        polygons.push({ rings: this.readRings(inner.bigEndian) });
       }
       return { polygons };
     }
@@ -318,9 +380,13 @@ class WkbReader {
 
   private readRings(bigEndian: boolean): Ring[] {
     const ringCount = this.u32(bigEndian);
+    if (ringCount > MAX_RINGS) throw new Error('WKB ring count exceeds cap');
     const rings: Ring[] = [];
     for (let ring = 0; ring < ringCount; ring += 1) {
       const pointCount = this.u32(bigEndian);
+      if (pointCount > MAX_POINTS_PER_RING) throw new Error('WKB ring point count exceeds cap');
+      this.totalPoints += pointCount;
+      if (this.totalPoints > MAX_TOTAL_POINTS) throw new Error('WKB point budget exceeded');
       const points: [number, number][] = [];
       for (let point = 0; point < pointCount; point += 1) {
         points.push([this.f64(bigEndian), this.f64(bigEndian)]);
@@ -453,7 +519,7 @@ function locateInPack(
   }
   let fallback: PackHit | null = null;
   for (const row of rows) {
-    if (!(row.wkb instanceof Uint8Array)) continue;
+    if (!(row.wkb instanceof Uint8Array) || row.wkb.byteLength > MAX_WKB_BYTES) continue;
     const geometry = parseWkb(row.wkb);
     if (!geometry || !pointInGeometry(lon, lat, geometry)) continue;
     const kind = typeof row.kind === 'string' ? row.kind : 'place';

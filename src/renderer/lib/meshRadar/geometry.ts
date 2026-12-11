@@ -1,3 +1,4 @@
+import { normalizeLastHeardMs } from '@/renderer/lib/nodeStatus';
 import type { MeshNode } from '@/renderer/lib/types';
 
 const EARTH_RADIUS_KM = 6371.0088;
@@ -55,13 +56,21 @@ function kindFor(node: MeshNode): RadarNodeKind {
   if (model.includes('repeater')) return 'repeater';
   if (model.includes('room')) return 'room';
   if (model.includes('sensor')) return 'sensor';
+  // Meshtastic stores hardware and role separately; role 2 is a repeater regardless of model.
+  if (node.role === 2) return 'repeater';
   return 'companion';
 }
 
+/** MeshCore stores epoch seconds while Meshtastic stores milliseconds; normalize to seconds. */
+function lastHeardSeconds(lastHeard: number): number {
+  const ms = normalizeLastHeardMs(lastHeard);
+  return ms > 0 ? Math.floor(ms / 1000) : 0;
+}
+
 /** Recency band: 3 = <10 min, 2 = <1 h, 1 = <6 h, 0 = older/unknown. */
-function levelFor(lastHeard: number, nowSec: number): 0 | 1 | 2 | 3 {
-  if (!Number.isFinite(lastHeard) || lastHeard <= 0) return 0;
-  const age = Math.max(0, nowSec - lastHeard);
+function levelFor(lastHeardSec: number, nowSec: number): 0 | 1 | 2 | 3 {
+  if (!Number.isFinite(lastHeardSec) || lastHeardSec <= 0) return 0;
+  const age = Math.max(0, nowSec - lastHeardSec);
   if (age < 600) return 3;
   if (age < 3600) return 2;
   if (age < 6 * 3600) return 1;
@@ -81,6 +90,7 @@ export function buildRadarNodes(
     if (node.latitude === 0 && node.longitude === 0) continue;
     const km = distanceKm(center.lat, center.lon, node.latitude, node.longitude);
     const clamped = km > range;
+    const lastHeardSec = lastHeardSeconds(node.last_heard);
     out.push({
       id: node.node_id,
       name: node.long_name || node.short_name || `!${node.node_id.toString(16)}`,
@@ -89,10 +99,10 @@ export function buildRadarNodes(
       distanceKm: km,
       radius: Math.min(0.98, km / range),
       clamped,
-      level: levelFor(node.last_heard, nowSec),
+      level: levelFor(lastHeardSec, nowSec),
       ...(typeof node.hops_away === 'number' ? { hops: node.hops_away } : {}),
       ...(typeof node.snr === 'number' ? { snr: node.snr } : {}),
-      ...(typeof node.last_heard === 'number' ? { lastHeard: node.last_heard } : {}),
+      ...(lastHeardSec > 0 ? { lastHeard: lastHeardSec } : {}),
     });
   }
   out.sort((a, b) => a.distanceKm - b.distanceKm);

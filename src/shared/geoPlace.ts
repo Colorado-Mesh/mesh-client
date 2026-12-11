@@ -73,6 +73,8 @@ export interface BoundaryPackInspection {
   fileBytes: number;
   license?: string;
   attribution?: string;
+  /** Pack-declared ordering weight; higher wins when several packs cover one point. */
+  priority?: number;
 }
 
 export type BoundaryPackPickResult =

@@ -7350,7 +7350,8 @@
     "pasteTargetAria": "Місце для вставлення QR-коду – натисніть Ctrl або Cmd+V, щоб вставити зображення або посилання",
     "gameSessionOpened": "Відкрито ігрову сесію за допомогою QR-коду",
     "meshcoreChannelPending": "QR-код каналу очікує на підтвердження – відкрийте \"Радіо\", щоб переглянути та зберегти",
-    "meshcoreChannelAlreadyPending": "Імпорт каналу вже очікує завершення — спочатку завершіть його на вкладці «Радіо»"
+    "meshcoreChannelAlreadyPending": "Імпорт каналу вже очікує завершення — спочатку завершіть його на вкладці «Радіо»",
+    "meshcoreContactKeyCollision": "Цей ідентифікатор контакту вже існує з іншим ключем від громадськості. Видаліть наявний контакт перед додаванням цього."
   },
   "reticulumRemote": {
     "navAria": "Віддалені ділянки",
@@ -10640,9 +10641,7 @@
   },
   "placeLine": {
     "in": "В {{place}}",
-    "outside": "За межами муніципальних обмежень · {{place}}",
-    "near": "Біля {{place}} · {{distance}} км",
-    "municipality": "муніципалітет"
+    "near": "Біля {{place}} · {{distance}} км"
   },
   "meshRadar": {
     "title": "РЛ",
@@ -10657,7 +10656,8 @@
     "lastHeardMinutes": "{{count}} хв. тому",
     "lastHeardHours": "{{count}} г назад",
     "lastHeardUnknown": "Востаннє чули невідомо",
-    "footer": "{{plotted}} побудовано · {{noPosition}} без позиції"
+    "footer": "{{plotted}} побудовано · {{noPosition}} без позиції",
+    "openNode": "Відкриті {{name}} деталі"
   },
   "topTalkers": {
     "title": "Кращі балічники",

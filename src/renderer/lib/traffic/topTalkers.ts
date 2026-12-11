@@ -57,10 +57,10 @@ function bucket(
   if (ts > acc.lastTs) acc.lastTs = ts;
 }
 
-function finish(map: Map<string, Accumulator>, since: number): TopTalkerRow[] {
+function finish(map: Map<string, Accumulator>, since: number, now: number): TopTalkerRow[] {
   const rows = [...map.values()];
   const total = rows.reduce((sum, row) => sum + row.packets, 0);
-  const minutes = Math.max(1, (Date.now() - since) * MINUTES_PER_MS);
+  const minutes = Math.max(1, (now - since) * MINUTES_PER_MS);
   return rows
     .map((row) => {
       const distinct = row.identities.size;
@@ -85,6 +85,17 @@ function finish(map: Map<string, Accumulator>, since: number): TopTalkerRow[] {
     .slice(0, MAX_ROWS);
 }
 
+function bytesIdentity(bytes: Uint8Array): string {
+  // FNV-1a over the wire bytes: identical captures share an identity even at different times,
+  // while different frames stay distinct. Capture time must not be part of packet identity.
+  let hash = 2166136261;
+  for (const byte of bytes) {
+    hash ^= byte;
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
 export function buildTopTalkers(
   variant: TopTalkerVariant,
   packets:
@@ -92,16 +103,22 @@ export function buildTopTalkers(
     | readonly RxPacketEntry[]
     | readonly MeshcomRawPacketEntry[]
     | readonly ReticulumRawPacketEntry[],
-  opts: { windowMin: TopTalkerWindowMin; rfOnly: boolean; labelFor: (key: string) => string },
+  opts: {
+    windowMin: TopTalkerWindowMin;
+    rfOnly: boolean;
+    labelFor: (key: string) => string;
+    nowMs?: number;
+  },
 ): TopTalkerRow[] {
-  const since = Date.now() - opts.windowMin * 60_000;
+  const now = opts.nowMs ?? Date.now();
+  const since = now - opts.windowMin * 60_000;
   const map = new Map<string, Accumulator>();
   const label = (key: string) => opts.labelFor(key) || key;
 
   if (variant === 'meshtastic') {
     for (const p of packets as readonly MeshtasticRawPacketEntry[]) {
       if (p.ts < since) continue;
-      if (opts.rfOnly && (p.viaMqtt || p.isLocal === false)) continue;
+      if (opts.rfOnly && (p.viaMqtt || p.isLocal)) continue;
       const key = p.fromNodeId != null ? String(p.fromNodeId) : 'unknown';
       bucket(map, key, label(key), p.ts, p.raw.length, String(p.packetId ?? p.ts));
     }
@@ -123,8 +140,15 @@ export function buildTopTalkers(
     for (const p of packets as readonly ReticulumRawPacketEntry[]) {
       if (p.ts < since) continue;
       const key = p.destinationHash ?? p.interfaceName;
-      bucket(map, key, label(key), p.ts, p.raw.length, `${p.destinationHash ?? ''}:${p.ts}`);
+      bucket(
+        map,
+        key,
+        label(key),
+        p.ts,
+        p.raw.length,
+        `${p.destinationHash ?? ''}:${bytesIdentity(p.raw)}`,
+      );
     }
   }
-  return finish(map, since);
+  return finish(map, since, now);
 }

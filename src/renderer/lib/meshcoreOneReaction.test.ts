@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildMeshcoreOneReactionWire,
+  findMeshcoreOneReactionParent,
   looksLikeEmoji,
   meshcoreOneHash,
   meshcoreOneReactionMatches,
@@ -68,5 +69,31 @@ describe('meshcoreOneReaction', () => {
     expect(parsed?.format).toBe('mco-v1');
     expect(parsed?.emoji).toBe('👍');
     expect(parsed?.hash).toBeUndefined();
+  });
+
+  it('hashes the preserved wire payload, not the display-normalized payload', () => {
+    const raw = message({
+      payload: 'hello',
+      meshcoreDedupeKey: 'Alice:  hello ',
+    });
+    const hash = meshcoreOneHash(Math.floor(raw.timestamp / 1000), ' hello ');
+    const reaction = {
+      format: 'mc1' as const,
+      emoji: '👍',
+      hash,
+      targetSender: 'Alice',
+    };
+    expect(meshcoreOneReactionMatches(reaction, raw, false)).toBe(true);
+  });
+
+  it('matches a parent that shares the reaction wire timestamp', () => {
+    const parent = message();
+    const hash = meshcoreOneHash(Math.floor(parent.timestamp / 1000), parent.payload);
+    const found = findMeshcoreOneReactionParent(
+      [parent],
+      { format: 'mc1', emoji: '👍', hash, targetSender: 'Alice' },
+      { channel: 0, beforeTimestamp: parent.timestamp, isDm: false },
+    );
+    expect(found).toBe(parent);
   });
 });

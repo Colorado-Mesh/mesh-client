@@ -72,6 +72,26 @@ describe('mesh radar geometry', () => {
     expect(nodes[2]?.level).toBe(1);
   });
 
+  it('normalizes Meshtastic millisecond last_heard before banding', () => {
+    const now = Date.now();
+    const [node1] = buildRadarNodes(
+      [node({ last_heard: now - 2 * 3_600_000, latitude: 0.01 })],
+      { lat: 0, lon: 0 },
+      { rangeKm: 20, maxNodes: 10, nowMs: now },
+    );
+    expect(node1.level).toBe(1);
+    expect(node1.lastHeard).toBe(Math.floor(now / 1000) - 7200);
+  });
+
+  it('classifies a Meshtastic role repeater regardless of hardware model', () => {
+    const [repeater] = buildRadarNodes(
+      [node({ hw_model: 'RAK4631', role: 2, latitude: 0.01 })],
+      { lat: 0, lon: 0 },
+      { rangeKm: 20, maxNodes: 10 },
+    );
+    expect(repeater.kind).toBe('repeater');
+  });
+
   it('steps the zoom ladder in and out', () => {
     expect(nextRadarRange(20, 1)).toBe(10);
     expect(nextRadarRange(20, -1)).toBe(50);

@@ -7239,7 +7239,8 @@
     "pasteTargetAria": "QR yapıştırma hedefi — Bir görsel veya bağlantı yapıştırmak için Ctrl veya Cmd+V tuşlarına basın",
     "gameSessionOpened": "QR'den oyun oturumu açıldı",
     "meshcoreChannelPending": "Kanal QR kodu beklemede - İncelemek ve kaydetmek için Radyo'yu açın",
-    "meshcoreChannelAlreadyPending": "Bir kanal içe aktarma işlemi zaten bekliyor — önce Radyo sekmesinde tamamlayın"
+    "meshcoreChannelAlreadyPending": "Bir kanal içe aktarma işlemi zaten bekliyor — önce Radyo sekmesinde tamamlayın",
+    "meshcoreContactKeyCollision": "Bu temas kimliği zaten farklı bir halk anahtarı ile var. Bunu eklemeden önce mevcut teması çıkarın."
   },
   "reticulumRemote": {
     "navAria": "Uzak bölümler",
@@ -10485,9 +10486,7 @@
   },
   "placeLine": {
     "in": "{{place}}",
-    "outside": "Dış belediye sınırları · {{place}}",
-    "near": "Yakın {{place}} · {{distance}} km",
-    "municipality": "belediye"
+    "near": "Yakın {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Mesh radar",
@@ -10501,7 +10500,8 @@
     "lastHeardMinutes": "{{count}} min önce",
     "lastHeardHours": "{{count}} h önce",
     "lastHeardUnknown": "Son duyulan bilinmeyen",
-    "footer": "{{plotted}} çiz · {{noPosition}} konumsuz"
+    "footer": "{{plotted}} çiz · {{noPosition}} konumsuz",
+    "openNode": "Açık {{name}} Detaylar"
   },
   "topTalkers": {
     "title": "En iyi konuşmacılar",

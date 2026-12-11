@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
 
 import type { IpcMain } from 'electron';
 import { dialog } from 'electron';
@@ -31,13 +32,41 @@ export interface GeoBoundaryHandlerDeps {
   nearest: (lat: number, lon: number) => GeoLocatedPlace | null;
 }
 
+interface PendingPack {
+  filePath: string;
+  createdAt: number;
+  /** Identity of the file the preview described; confirmation must see the same file. */
+  identity: { dev: number; ino: number; size: number; mtimeMs: number };
+  installing: boolean;
+}
+
+async function fileIdentity(filePath: string): Promise<PendingPack['identity'] | null> {
+  try {
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile()) return null;
+    return { dev: stat.dev, ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs };
+  } catch {
+    // catch-no-log-ok missing/replaced selection is reported to the renderer
+    return null;
+  }
+}
+
+function sameFile(left: PendingPack['identity'], right: PendingPack['identity']): boolean {
+  return (
+    left.dev === right.dev &&
+    left.ino === right.ino &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs
+  );
+}
+
 /**
  * Boundary-pack IPC ships as the sibling `geo-boundary-handlers.js` so its parsing and SQLite
  * orchestration stay outside the measured main `index.js` budget.
  */
 export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): void {
   const { ipcMain, assertIpcSender, boundaryDir, nearest } = deps;
-  const pending = new Map<string, { filePath: string; createdAt: number }>();
+  const pending = new Map<string, PendingPack>();
 
   const prune = () => {
     const now = Date.now();
@@ -87,9 +116,16 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
       if (result.canceled || !filePath) return { ok: false, code: 'cancelled' };
       try {
         const inspection: BoundaryPackInspection = await inspectBoundaryPack(boundaryDir, filePath);
+        const identity = await fileIdentity(filePath);
+        if (!identity) throw new Error('Selected pack is unavailable');
         prune();
         const inspectId = randomUUID();
-        pending.set(inspectId, { filePath, createdAt: Date.now() });
+        pending.set(inspectId, {
+          filePath,
+          createdAt: Date.now(),
+          identity,
+          installing: false,
+        });
         return { ok: true, inspectId, ...inspection };
       } catch (error: unknown) {
         const code = (error as { code?: unknown })?.code;
@@ -111,8 +147,22 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
       pending.delete(request.inspectId);
       throw new Error('Boundary pack selection expired');
     }
-    pending.delete(request.inspectId);
-    return installBoundaryPack(boundaryDir, entry.filePath);
+    if (entry.installing) throw new Error('Boundary pack installation already in progress');
+    entry.installing = true;
+    try {
+      // The preview described one file; refuse to install a replacement under the same path.
+      const identity = await fileIdentity(entry.filePath);
+      if (!identity || !sameFile(identity, entry.identity)) {
+        throw new Error('Boundary pack changed since preview; select it again');
+      }
+      const installed = await installBoundaryPack(boundaryDir, entry.filePath);
+      pending.delete(request.inspectId);
+      return installed;
+    } catch (error: unknown) {
+      // Keep the selection retryable after a failed install.
+      entry.installing = false;
+      throw error;
+    }
   });
 
   ipcMain.handle('geo:boundary-pack-remove', async (event, id: unknown) => {

@@ -7,6 +7,16 @@ import { normalizeReactionEmoji } from './reactions';
 import { truncateReplyPreviewText } from './replyPreview';
 import type { ChatMessage } from './types';
 
+/** Wire payload a peer hashed (not the display-normalized payload). */
+function meshcoreReactionHashPayload(
+  message: Pick<ChatMessage, 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+): string {
+  const wire = message.meshcoreDedupeKey;
+  if (wire == null) return message.payload;
+  const prefix = `${message.sender_name}: `;
+  return wire.startsWith(prefix) ? wire.slice(prefix.length) : wire;
+}
+
 /** Stable emoji table — order must match MeshCore Open `ReactionHelper.reactionEmojis`. */
 export const MESHCORE_OPEN_REACTION_EMOJIS: readonly string[] = [
   '👍',
@@ -285,7 +295,11 @@ export function buildMeshcoreOpenReactionWire(
   if (emojiIndex == null) return null;
   const timestampSecs = Math.floor(targetMessage.timestamp / 1000);
   const senderName = opts.isDm ? null : targetMessage.sender_name;
-  const hash = computeMeshcoreOpenReactionHash(timestampSecs, senderName, targetMessage.payload);
+  const hash = computeMeshcoreOpenReactionHash(
+    timestampSecs,
+    senderName,
+    meshcoreReactionHashPayload(targetMessage),
+  );
   return formatMeshcoreOpenReactionWire(hash, emojiIndex);
 }
 
@@ -304,7 +318,7 @@ export function findMeshcoreOpenReactionParent(
   const wantHash = targetHash.toLowerCase();
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (m.timestamp >= opts.beforeTimestamp) continue;
+    if (m.timestamp > opts.beforeTimestamp) continue;
     if (opts.isDm) {
       if (m.channel !== -1) continue;
     } else if (m.channel !== opts.channel || m.to != null) {

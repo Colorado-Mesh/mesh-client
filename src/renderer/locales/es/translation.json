@@ -7237,7 +7237,8 @@
     "pasteTargetAria": "Destino para pegar el código QR: pulsa Ctrl o Cmd+V para pegar una imagen o un enlace",
     "gameSessionOpened": "Sesión de juego abierta desde el código QR",
     "meshcoreChannelPending": "Código QR del canal pendiente: abre Radio para revisarlo y guardarlo",
-    "meshcoreChannelAlreadyPending": "Ya hay una importación de canal pendiente; termínala primero en la pestaña Radio"
+    "meshcoreChannelAlreadyPending": "Ya hay una importación de canal pendiente; termínala primero en la pestaña Radio",
+    "meshcoreContactKeyCollision": "Esa identificación de contacto ya existe con una clave pública diferente. Retira el contacto existente antes de añadir este."
   },
   "reticulumRemote": {
     "navAria": "Secciones remotas",
@@ -10485,9 +10486,7 @@
   },
   "placeLine": {
     "in": "En {{place}}",
-    "outside": "Límites municipales exteriores · {{place}}",
-    "near": "Cerca de {{place}} · {{distance}} km",
-    "municipality": "Municipio"
+    "near": "Cerca de {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Radar de malla",
@@ -10501,7 +10500,8 @@
     "lastHeardMinutes": "{{count}} hace min",
     "lastHeardHours": "{{count}} h hace",
     "lastHeardUnknown": "Última vez que se escuchó",
-    "footer": "{{plotted}} trazado · {{noPosition}} sin posición"
+    "footer": "{{plotted}} trazado · {{noPosition}} sin posición",
+    "openNode": "Abrir {{name}} Detalles"
   },
   "topTalkers": {
     "title": "Los mejores habladores",

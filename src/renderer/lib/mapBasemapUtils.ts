@@ -7,6 +7,7 @@ import {
   USGS_TOPO_MAX_NATIVE_ZOOM,
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
+  CUSTOM_MAP_UI_MAX_ZOOM,
   customAttributionToHtml,
   type CustomMapSourceId,
   type CustomMapSourceInfo,
@@ -87,7 +88,7 @@ export const DEFAULT_MAP_BASEMAP_ID: OfflineMapBasemapId = 'osm';
  * which the map used to inherit from its tile layer; with no tile layer the map would report
  * Infinity and marker clustering throws "Map has no maxZoom specified".
  */
-export const MAP_MAX_ZOOM = 18;
+export const MAP_MAX_ZOOM = CUSTOM_MAP_UI_MAX_ZOOM;
 
 /**
  * Whether `mesh-tiles:` tiles can load. The main process serves that scheme, so on the plain-browser

@@ -84,22 +84,33 @@ export function BasemapZoomLimits({
   basemapKey,
   minZoom,
   bounds,
+  skipInitialFit = false,
 }: {
   basemapKey: string;
   minZoom?: number;
   bounds?: { north: number; south: number; east: number; west: number };
+  /** A restored viewport is already in place: do not replace it with the initial archive fit. */
+  skipInitialFit?: boolean;
 }) {
   const map = useMap();
   const fittedKey = useRef<string | null>(null);
+  const initial = useRef(true);
 
   useEffect(() => {
     if (typeof map.setMinZoom === 'function') map.setMinZoom(minZoom ?? 0);
-    if (typeof map.setMaxZoom === 'function') map.setMaxZoom(MAP_MAX_ZOOM);
+    // Never set max below min: Leaflet clamps every zoom request when min > max.
+    if (typeof map.setMaxZoom === 'function') {
+      map.setMaxZoom(Math.max(MAP_MAX_ZOOM, minZoom ?? 0));
+    }
   }, [map, minZoom]);
 
   useEffect(() => {
-    if (!bounds || fittedKey.current === basemapKey) return;
+    if (fittedKey.current === basemapKey) return;
+    const isInitial = initial.current;
+    initial.current = false;
+    // Track unbounded sources too, so switching back to a bounded one fits again.
     fittedKey.current = basemapKey;
+    if (!bounds || (isInitial && skipInitialFit)) return;
     if (typeof map.fitBounds !== 'function') return;
     map.fitBounds(
       [
@@ -108,7 +119,7 @@ export function BasemapZoomLimits({
       ],
       { padding: [24, 24] },
     );
-  }, [basemapKey, bounds, map]);
+  }, [basemapKey, bounds, map, skipInitialFit]);
 
   return null;
 }
@@ -245,6 +256,7 @@ export function MeshMapShell({
           basemapKey={`${basemap.id}:${basemap.minZoom ?? 0}:${basemap.bounds ? 'b' : ''}`}
           minZoom={basemap.minZoom}
           bounds={basemap.bounds}
+          skipInitialFit={!fit.shouldFitOnMount}
         />
         {beforeTiles}
         <WeatherPanes />

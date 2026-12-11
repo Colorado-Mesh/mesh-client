@@ -7237,7 +7237,8 @@
     "pasteTargetAria": "QR貼り付けターゲット — CtrlまたはCmd+Vを押して画像またはリンクを貼り付けます",
     "gameSessionOpened": "QRからゲームセッションを開きました",
     "meshcoreChannelPending": "チャンネルのQRコードが保留中です — ラジオを開いて確認し、保存してください",
-    "meshcoreChannelAlreadyPending": "チャンネルのインポートが保留中です — 先にラジオタブで完了してください"
+    "meshcoreChannelAlreadyPending": "チャンネルのインポートが保留中です — 先にラジオタブで完了してください",
+    "meshcoreContactKeyCollision": "その連絡先IDは、すでに別の公開鍵で存在しています。既存の連絡先を削除してから、この連絡先を追加してください。"
   },
   "reticulumRemote": {
     "navAria": "リモートセクション",
@@ -10482,8 +10483,7 @@
     }
   },
   "placeLine": {
-    "in": "{{place}} で",
-    "municipality": "自治体"
+    "in": "{{place}} で"
   },
   "meshRadar": {
     "title": "Meshレーダー",
@@ -10497,7 +10497,8 @@
     "lastHeardMinutes": "{{count}} 分前",
     "lastHeardHours": "{{count}} 昔",
     "lastHeardUnknown": "最後に不明で聞いた",
-    "footer": "{{plotted}} プロット · {{noPosition}} 位置なし"
+    "footer": "{{plotted}} プロット · {{noPosition}} 位置なし",
+    "openNode": "{{name}} の詳細を開く"
   },
   "topTalkers": {
     "title": "トップトーク",

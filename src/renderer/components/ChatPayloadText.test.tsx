@@ -37,6 +37,20 @@ describe('ChatPayloadText', () => {
     );
   });
 
+  it('renders contact cards alongside a structured GIF message', () => {
+    const key = 'a'.repeat(64);
+    render(
+      <ChatPayloadText
+        text={`g:a5viI92PAF89q <${key}:1:Roseville>`}
+        query=""
+        contactTuplesEnabled
+        onAddContactCard={() => true}
+      />,
+    );
+    expect(screen.getByTestId('chat-contact-card')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'GIF' })).toBeInTheDocument();
+  });
+
   it('automatically loads a replacement Giphy resource', () => {
     const { rerender } = render(<ChatPayloadText text="g:a5viI92PAF89q" query="" />);
     expect(screen.getByRole('img', { name: 'GIF' })).toHaveAttribute(

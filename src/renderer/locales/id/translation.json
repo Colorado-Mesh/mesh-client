@@ -7238,7 +7238,8 @@
     "pasteTargetAria": "Target tempel QR — tekan Ctrl atau Cmd+V untuk menempelkan gambar atau tautan",
     "gameSessionOpened": "Sesi permainan dibuka dari QR",
     "meshcoreChannelPending": "QR saluran berstatus tunggu — buka Radio untuk meninjau dan menyimpan",
-    "meshcoreChannelAlreadyPending": "Impor saluran masih menunggu — selesaikan dulu di tab Radio"
+    "meshcoreChannelAlreadyPending": "Impor saluran masih menunggu — selesaikan dulu di tab Radio",
+    "meshcoreContactKeyCollision": "ID kontak itu sudah ada dengan kunci publik yang berbeda. Hapus kontak yang ada sebelum menambahkan yang satu ini."
   },
   "reticulumRemote": {
     "navAria": "Bagian terpencil",
@@ -10490,9 +10491,7 @@
   },
   "placeLine": {
     "in": "Dalam {{place}}",
-    "outside": "Batas kota luar · {{place}}",
-    "near": "Dekat {{place}} · {{distance}} km",
-    "municipality": "kotamadya"
+    "near": "Dekat {{place}} · {{distance}} km"
   },
   "meshRadar": {
     "title": "Radar jala",
@@ -10507,7 +10506,8 @@
     "lastHeardMinutes": "{{count}} min lalu",
     "lastHeardHours": "{{count}} yang lalu",
     "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
-    "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi"
+    "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi",
+    "openNode": "Buka {{name}} rincian"
   },
   "topTalkers": {
     "title": "Pembicara utama",

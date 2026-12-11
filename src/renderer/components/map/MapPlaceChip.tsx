@@ -12,7 +12,12 @@ export function MapPlaceChip({ position }: { position: OurPosition | null }) {
   const seen = useRef(false);
 
   useEffect(() => {
-    if (!position) return;
+    if (!position) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear a retained fix when GPS drops out
+      setStable(null);
+      seen.current = false;
+      return;
+    }
     if (!seen.current) {
       seen.current = true;
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { invalidatePlaceLookupCache } from '@/renderer/hooks/usePlaceAt';
 import type { BoundaryPackInfo, BoundaryPackPickResult } from '@/shared/geoPlace';
 
 import { formatBytes } from './CustomMapSourcesSection';
@@ -59,6 +60,7 @@ export function OfflinePlaceBoundariesSection() {
         inspectId: preview.inspectId,
         confirmed: true,
       });
+      invalidatePlaceLookupCache();
       await refresh();
       setMessage(t('mapPanel.placeBoundaries.imported', { name: pack.name }));
       setPreview(null);
@@ -73,6 +75,7 @@ export function OfflinePlaceBoundariesSection() {
   const remove = async (id: string) => {
     try {
       await window.electronAPI.geo.boundaryPacks.remove(id);
+      invalidatePlaceLookupCache();
       await refresh();
     } catch (e: unknown) {
       console.debug('[OfflinePlaceBoundaries] remove failed:', e);

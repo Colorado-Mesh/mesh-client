@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
@@ -32,6 +32,10 @@ const packets = [
 ];
 
 describe('TopTalkersCard', () => {
+  beforeEach(() => {
+    localStorage.removeItem('mesh-client:topTalkers:open');
+  });
+
   it('expands to a ranking and flags nothing for ordinary traffic', async () => {
     render(
       <TopTalkersCard
@@ -49,8 +53,9 @@ describe('TopTalkersCard', () => {
     const { container } = render(
       <TopTalkersCard variant="meshtastic" packets={packets} getNodeLabel={(key) => key} />,
     );
-    hydrateAxeThemeColors(container);
     await userEvent.click(screen.getByRole('button', { name: /top talkers/i }));
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

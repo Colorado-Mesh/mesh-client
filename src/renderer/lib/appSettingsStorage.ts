@@ -72,6 +72,16 @@ export function getMeshcoreReactionWire(): MeshcoreReactionWire {
   return DEFAULT_APP_SETTINGS_SHARED.meshcoreReactionWire;
 }
 
+/** True once the user (or a migration) stored an explicit reaction-wire choice. */
+export function hasExplicitMeshcoreReactionWire(): boolean {
+  const parsed = parseStoredJson<{ meshcoreReactionWire?: unknown }>(
+    getAppSettingsRaw(),
+    'hasExplicitMeshcoreReactionWire',
+  );
+  const value = parsed?.meshcoreReactionWire;
+  return value === 'official' || value === 'meshcore-open' || value === 'meshcore-one';
+}
+
 /** Saved MeshCore reach check server origin, or `''` when none is set. */
 export function getMeshcoreReachCheckServerUrl(): string {
   const parsed = parseStoredJson<{ meshcoreReachCheckServerUrl?: unknown }>(

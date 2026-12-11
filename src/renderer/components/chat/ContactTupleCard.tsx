@@ -25,8 +25,10 @@ export function ContactTupleCard({ tuple, onAdd }: ContactTupleCardProps) {
   const { t } = useTranslation();
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
 
+  const canAdd = state === 'idle' || state === 'failed';
+
   const add = async () => {
-    if (state !== 'idle') return;
+    if (!canAdd) return;
     setState('busy');
     try {
       setState((await onAdd(tuple)) ? 'done' : 'failed');
@@ -57,7 +59,7 @@ export function ContactTupleCard({ tuple, onAdd }: ContactTupleCardProps) {
         type="button"
         className="border-ink-600 bg-ink-800 text-ink-100 hover:border-ink-500 text-2xs flex shrink-0 items-center gap-1 rounded border px-2 py-1 disabled:opacity-60"
         aria-label={t('chatPayload.contactCard.addAria', { name: tuple.name })}
-        disabled={state !== 'idle'}
+        disabled={!canAdd}
         onClick={() => {
           void add();
         }}

@@ -10,15 +10,10 @@ function distanceText(km: number): string {
 
 function placeLineText(place: GeoLocatedPlace | null, t: TFunction): string | null {
   if (!place) return null;
-  if (place.source === 'boundaries' && place.kind === 'place') {
-    return t('placeLine.in', { place: place.label });
-  }
   if (place.source === 'boundaries') {
-    const admin2 = place.admin2 ?? place.label;
-    return t('placeLine.outside', {
-      place: admin2,
-      kind: place.admin2Label ?? t('placeLine.municipality'),
-    });
+    // A pack may contain admin1/admin2 features only. That hit proves the point is inside an
+    // administrative area, not that it is outside municipal limits.
+    return t('placeLine.in', { place: place.label });
   }
   return t('placeLine.near', {
     place: place.label,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useNowMs } from '@/renderer/hooks/useNowMs';
 import {
   buildTopTalkers,
   TOP_TALKER_WINDOWS_MIN,
@@ -27,7 +28,7 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
       return false;
     }
   });
-  const [now] = useState(() => Date.now());
+  const now = useNowMs(open, 30_000);
   const [windowMin, setWindowMin] = useState<TopTalkerWindowMin>(15);
   const [rfOnly, setRfOnly] = useState(true);
 
@@ -40,8 +41,14 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
   }, [open]);
 
   const rows = useMemo(
-    () => buildTopTalkers(variant, packets, { windowMin, rfOnly, labelFor: getNodeLabel }),
-    [variant, packets, windowMin, rfOnly, getNodeLabel],
+    () =>
+      buildTopTalkers(variant, packets, {
+        windowMin,
+        rfOnly,
+        labelFor: getNodeLabel,
+        nowMs: now,
+      }),
+    [variant, packets, windowMin, rfOnly, getNodeLabel, now],
   );
 
   return (
