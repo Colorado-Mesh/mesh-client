@@ -89,6 +89,7 @@ function createPack(
     CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE places (id INTEGER PRIMARY KEY, kind TEXT, name TEXT, admin1 TEXT, admin2 TEXT, country TEXT);
     CREATE TABLE shapes (place_id INTEGER, minx REAL, miny REAL, maxx REAL, maxy REAL, wkb BLOB);
+    CREATE INDEX shapes_bbox ON shapes (minx, maxx, miny, maxy);
   `);
   const meta = db.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)');
   meta.run('format', '1');
@@ -216,6 +217,15 @@ describe('boundary packs', () => {
     const inspection = await inspectBoundaryPack(source);
     expect(inspection.name).toBe('huge');
     expect(await locatePoint(0, 0)).toBeNull();
+  });
+
+  it('requires the bounding-box index on shapes', async () => {
+    const source = path.join(root, 'unindexed.sqlite');
+    createPack(source);
+    const db = new NodeSqliteDB(source);
+    db.execScript('DROP INDEX shapes_bbox');
+    db.close();
+    await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
   });
 
   it('keeps the priority declared by the pack regardless of import order', async () => {

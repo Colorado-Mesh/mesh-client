@@ -199,6 +199,25 @@ function decompressPmtilesTile(
   );
 }
 
+const MAX_CONCURRENT_PMTILES_READS = 4;
+let activePmtilesReads = 0;
+const pmtilesReadWaiters: (() => void)[] = [];
+
+async function withPmtilesReadSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activePmtilesReads >= MAX_CONCURRENT_PMTILES_READS) {
+    await new Promise<void>((resolve) => {
+      pmtilesReadWaiters.push(resolve);
+    });
+  }
+  activePmtilesReads += 1;
+  try {
+    return await work();
+  } finally {
+    activePmtilesReads -= 1;
+    pmtilesReadWaiters.shift()?.();
+  }
+}
+
 const MAX_DIRECTORY_ENTRIES = 250_000;
 const MAX_RETAINED_DIRECTORY_ENTRIES = 1_000_000;
 const DIRECTORY_CACHE_MAX = 64;
@@ -227,6 +246,9 @@ function parseDirectory(buffer: ArrayBuffer): Entry[] {
       rawOffset === 0 && i > 0
         ? (entries[i - 1].offset ?? 0) + (entries[i - 1].length ?? 0)
         : rawOffset - 1;
+    if (entry.runLength > 0 && entry.length > CUSTOM_TILE_MAX_BYTES) {
+      throw new PmtilesError('pmtiles_invalid', 'PMTiles tile entry exceeds size limit');
+    }
   }
   return entries;
 }
@@ -378,14 +400,17 @@ class NodeFileSource implements Source {
     }
     // PMTiles probes the header with a 16 KiB read that legitimately returns less for a small
     // archive. Every other read must be complete or the tile/directory would be silently truncated.
-    const isHeaderProbe = offset === 0 && length >= 16_384;
+    const isHeaderProbe = offset === 0 && length === 16_384;
     const available = Math.max(0, this.size - offset);
     if (!isHeaderProbe && available < length) {
       throw new PmtilesError('pmtiles_invalid', 'Unexpected end of PMTiles archive');
     }
     const toRead = Math.min(length, available);
-    const buffer = Buffer.alloc(toRead);
-    if (toRead > 0) {
+    if (toRead === 0) return { data: new ArrayBuffer(0) };
+    // Hold a read slot before Buffer.alloc so a run bomb cannot retain many 16 MiB ranges while
+    // it waits for the tile-inflation semaphore.
+    return withPmtilesReadSlot(async () => {
+      const buffer = Buffer.alloc(toRead);
       const { bytesRead } = await this.handle.read(buffer, 0, toRead, offset);
       if (bytesRead === 0) {
         throw new PmtilesError('pmtiles_invalid', 'Unexpected end of PMTiles archive');
@@ -396,8 +421,7 @@ class NodeFileSource implements Source {
       return {
         data: buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + bytesRead),
       };
-    }
-    return { data: new ArrayBuffer(0) };
+    });
   }
 }
 

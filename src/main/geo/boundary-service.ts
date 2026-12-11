@@ -161,6 +161,24 @@ function validatePack(
   if (!tables.has('metadata') || !tables.has('places') || !tables.has('shapes')) {
     throw new BoundaryPackError('invalid', 'Missing boundary pack tables');
   }
+  const shapeIndexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shapes'")
+    .all() as { sql?: unknown }[];
+  const hasBboxIndex = shapeIndexes.some((row) => {
+    if (typeof row.sql !== 'string' || /\bwhere\b/i.test(row.sql)) return false;
+    const match = /\bon\s+"?shapes"?\s*\(([^)]*)\)/i.exec(row.sql);
+    if (!match?.[1]) return false;
+    const columns = match[1].split(',').map((column) =>
+      column
+        .trim()
+        .replace(/^["'`]|["'`]$/g, '')
+        .toLowerCase(),
+    );
+    return ['minx', 'maxx', 'miny', 'maxy'].every((column) => columns.includes(column));
+  });
+  if (!hasBboxIndex) {
+    throw new BoundaryPackError('invalid', 'Boundary pack is missing its spatial index');
+  }
   if (metaValue(db, 'format') !== FORMAT_VERSION) {
     throw new BoundaryPackError('invalid', 'Unsupported boundary pack format');
   }

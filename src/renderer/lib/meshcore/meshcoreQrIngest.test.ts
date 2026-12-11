@@ -190,6 +190,25 @@ describe('importMeshcoreQr', () => {
     expect(saveContact).not.toHaveBeenCalled();
   });
 
+  it('uses create-only IPC when no saveContact dependency is supplied', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('window', { electronAPI: { db: { saveMeshcoreContact: save } } });
+    try {
+      const uri = buildMeshcoreContactAddUri({
+        name: 'Bob',
+        publicKeyHex: PUBKEY,
+        type: 2,
+      });
+      const result = await importMeshcoreQr(uri, { identityId: 'id-mc' });
+      expect(result.ok).toBe(true);
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ public_key: PUBKEY, create_only: true }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('imports contact into store and DB and preserves on_radio', async () => {
     const uri = buildMeshcoreContactAddUri({
       name: 'Bob',
