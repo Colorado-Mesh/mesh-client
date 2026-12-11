@@ -329,28 +329,18 @@ impl PropagationBridge {
         LocalInboxSync::Loading { queue_drain: first }
     }
 
-    /// Wait for the background messagestore load, then drain our own mail once.
-    /// Returns `None` when the load failed; the mail then stays in the store.
-    pub(crate) async fn drain_local_inbox_after_load(
-        self: Arc<Self>,
-    ) -> Option<(Vec<LxMessage>, usize)> {
-        if let Err(error) = self.wait_messagestore_loaded().await {
-            tracing::warn!(
-                target: "propagation-retrieve",
-                error = %error,
-                "local-prop inbox drain skipped: messagestore load failed"
-            );
-            return None;
-        }
-        match tokio::task::spawn_blocking(move || self.drain_local_inbox()).await {
-            Ok(drained) => Some(drained),
+    /// Wait for the background messagestore load before a queued `local-prop` drain.
+    /// False when the load failed; our mail then stays in the store.
+    pub(crate) async fn local_inbox_ready_after_load(&self) -> bool {
+        match self.wait_messagestore_loaded().await {
+            Ok(()) => true,
             Err(error) => {
-                tracing::error!(
+                tracing::warn!(
                     target: "propagation-retrieve",
                     error = %error,
-                    "local-prop inbox drain after load join failed"
+                    "local-prop inbox drain skipped: messagestore load failed"
                 );
-                None
+                false
             }
         }
     }
@@ -366,6 +356,35 @@ impl PropagationBridge {
         if finished {
             self.messagestore_notify.notify_waiters();
         }
+    }
+
+    /// Test hook: put one message addressed to this identity into the local store.
+    #[cfg(test)]
+    pub(crate) fn deposit_own_mail_for_test(&self, text: &str) {
+        let blob = super::propagation_download::build_client_download_blob(
+            &Identity::new(),
+            &self.identity,
+            text,
+        );
+        let mut node = self.local_node.lock().expect("node lock");
+        assert!(super::propagation_download::deposit_client_blob_for_test(
+            &mut node, &blob
+        ));
+    }
+
+    /// Test hook: how many of our messages the local store still lists, as the drain's
+    /// first phase sees them (`None` while another holder has the node).
+    #[cfg(test)]
+    pub(crate) fn own_mail_listed_for_test(&self) -> Option<usize> {
+        use rmpv::Value;
+        let our_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&self.identity.hash));
+        let list_req = Self::encode_value(&Value::Array(vec![Value::Nil, Value::Nil]));
+        let action = {
+            let mut node = self.local_node.try_lock().ok()?;
+            node.handle_get_request(&list_req, &our_delivery)
+        };
+        Some(Self::decode_binary_array(&action.into_response()).len())
     }
 
     pub fn peering_key_job_inflight(&self, peer_hash: &[u8; 16]) -> bool {
@@ -1859,21 +1878,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_inbox_drain_after_load_delivers_our_mail_once_the_load_finishes() {
+    async fn local_inbox_ready_after_load_waits_for_the_load_then_our_mail_drains() {
         let (bridge, dir) = loading_bridge_with_our_mail("after", "held during the load");
         let waiting = tokio::spawn({
             let bridge = Arc::clone(&bridge);
-            async move { bridge.drain_local_inbox_after_load().await }
+            async move { bridge.local_inbox_ready_after_load().await }
         });
         tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(!waiting.is_finished(), "drained before the load finished");
+        assert!(!waiting.is_finished(), "ready before the load finished");
 
         bridge.set_messagestore_load_result_for_test(Some(Ok(())));
-        let (messages, listed) = tokio::time::timeout(Duration::from_secs(5), waiting)
-            .await
-            .expect("drain after the load")
-            .expect("drain task")
-            .expect("load succeeded");
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), waiting)
+                .await
+                .expect("answer after the load")
+                .expect("wait task"),
+            "not ready after a successful load"
+        );
+        let (messages, listed) = bridge.drain_local_inbox();
         assert_eq!(listed, 1);
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].content_text(), "held during the load");
@@ -1881,16 +1903,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_inbox_drain_after_a_failed_load_leaves_the_mail_in_the_store() {
+    async fn local_inbox_after_a_failed_load_is_not_ready_and_keeps_the_mail() {
         let (bridge, dir) = loading_bridge_with_our_mail("failed", "kept after a failed load");
         bridge.set_messagestore_load_result_for_test(Some(Err("scan failed".into())));
-        let drained = tokio::time::timeout(
+        let ready = tokio::time::timeout(
             Duration::from_secs(5),
-            Arc::clone(&bridge).drain_local_inbox_after_load(),
+            bridge.local_inbox_ready_after_load(),
         )
         .await
         .expect("answer after a failed load");
-        assert!(drained.is_none(), "drained after a failed load");
+        assert!(!ready, "ready after a failed load");
         let (messages, listed) = bridge.drain_local_inbox();
         assert_eq!(
             (messages.len(), listed),
