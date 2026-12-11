@@ -289,6 +289,13 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Bound sqlite_master DDL with length() before regex/materialization; attacker comments can make index SQL arbitrarily large',
   },
   {
+    id: 'pmtiles-directory-read-inflate-budget',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require: /MAX_PENDING_DIRECTORIES[\s\S]*withDirectoryBudgetSlot\(async/,
+    message:
+      'Hold one bounded directory slot across read, inflate, and parse, and cap distinct pending leaf directories',
+  },
+  {
     id: 'pmtiles-read-and-inflate-budget',
     include: ['src/main/offline-maps/pmtiles-service.ts'],
     require:

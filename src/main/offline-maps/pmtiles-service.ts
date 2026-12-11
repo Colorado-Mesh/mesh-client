@@ -218,6 +218,26 @@ async function withPmtilesReadSlot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+const MAX_CONCURRENT_DIRECTORY_JOBS = 2;
+const MAX_PENDING_DIRECTORIES = 64;
+let activeDirectoryJobs = 0;
+const directoryJobWaiters: (() => void)[] = [];
+
+async function withDirectoryBudgetSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeDirectoryJobs >= MAX_CONCURRENT_DIRECTORY_JOBS) {
+    await new Promise<void>((resolve) => {
+      directoryJobWaiters.push(resolve);
+    });
+  }
+  activeDirectoryJobs += 1;
+  try {
+    return await work();
+  } finally {
+    activeDirectoryJobs -= 1;
+    directoryJobWaiters.shift()?.();
+  }
+}
+
 const MAX_DIRECTORY_ENTRIES = 250_000;
 const MAX_RETAINED_DIRECTORY_ENTRIES = 1_000_000;
 const DIRECTORY_CACHE_MAX = 64;
@@ -322,8 +342,13 @@ class BoundedDirectoryCache implements Cache {
     }
     const pending = this.pendingDirectories.get(key);
     if (pending) return pending;
+    if (this.pendingDirectories.size >= MAX_PENDING_DIRECTORIES) {
+      throw new PmtilesError('pmtiles_invalid', 'Too many pending PMTiles directories');
+    }
     const holder: { fill: Promise<Entry[]> | null } = { fill: null };
-    const fill = (async () => {
+    const fill = withDirectoryBudgetSlot(async () => {
+      // One aggregate slot covers read, decompress, and parse, so queued distinct leaves cannot
+      // retain their range buffers while waiting for the two-slot inflater.
       const response = await source.getBytes(offset, length, signal, header.etag);
       const raw = await this.decompress(response.data, header.internalCompression);
       const entries = parseDirectory(raw);
@@ -340,7 +365,7 @@ class BoundedDirectoryCache implements Cache {
       }
       this.prune();
       return entries;
-    })();
+    });
     holder.fill = fill;
     this.pendingDirectories.set(key, fill);
     try {
