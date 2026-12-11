@@ -11,6 +11,7 @@ import {
   isPropagationSyncSoftDeferError,
   isPropagationSyncStillEstablishing,
   mapPropagationSyncError,
+  PROPAGATION_LOCAL_STORE_LOADING,
   RETICULUM_PROPAGATION_SYNC_CEILING_MS,
   RETICULUM_PROPAGATION_SYNC_IDLE,
   RETICULUM_PROPAGATION_SYNC_STALL_MS,
@@ -451,6 +452,15 @@ export const useReticulumPropagationStore = create<ReticulumPropagationStoreStat
             sync: { ...RETICULUM_PROPAGATION_SYNC_IDLE },
             lastSyncError: null,
             activePropagationSyncAttemptAt: null,
+            // The sidecar knows the local messagestore is still loading before the next
+            // list refresh does; show it now so the cascade reports loading, not busy.
+            ...(res.error === PROPAGATION_LOCAL_STORE_LOADING
+              ? {
+                  nodes: get().nodes.map((n) =>
+                    n.id === 'local-prop' ? { ...n, status: 'loading' } : n,
+                  ),
+                }
+              : {}),
           });
           return 'deferred';
         }
