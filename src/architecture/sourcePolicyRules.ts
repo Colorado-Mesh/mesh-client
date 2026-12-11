@@ -268,12 +268,48 @@ export const SOURCE_POLICY_RULES: SourcePolicyRule[] = [
       'Imported boundary packs must prove they have a non-partial shapes bbox index before lookups run on the main thread',
   },
   {
+    id: 'boundary-pack-spatial-index-prefix',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /columns\[index\]\s*===\s*column/,
+    message:
+      'Require the bbox index prefix to lead with minx/maxx/miny/maxy; an index that merely contains those names later is not usable by the query',
+  },
+  {
     id: 'pmtiles-read-and-inflate-budget',
     include: ['src/main/offline-maps/pmtiles-service.ts'],
     require:
       /MAX_CONCURRENT_PMTILES_READS[\s\S]*withPmtilesReadSlot[\s\S]*tile entry exceeds size limit/,
     message:
       'Acquire a bounded PMTiles read slot before Buffer.alloc, and reject oversized tile directory entries during inspection',
+  },
+  {
+    id: 'pmtiles-read-slot-wraps-buffer-alloc',
+    include: ['src/main/offline-maps/pmtiles-service.ts'],
+    require: /withPmtilesReadSlot\(async \(\) => \{[\s\S]{0,300}?Buffer\.alloc\(toRead\)/,
+    message:
+      'Allocate PMTiles range buffers inside the bounded read slot so queued run entries cannot retain many declared ranges',
+  },
+  {
+    id: 'no-direct-zlib-decompress-outside-bounded-readers',
+    include: ['src/main/**/*.ts'],
+    exclude: ['src/main/**/*.test.ts', 'src/main/offline-maps/pmtiles-service.ts'],
+    forbid: /zlib\.(?:gunzip|brotliDecompress|zstdDecompress)/,
+    message:
+      'Use a bounded decompression helper with an output/semaphore budget instead of calling zlib decompressors directly',
+  },
+  {
+    id: 'boundary-pack-candidate-query-limit',
+    include: ['src/main/geo/boundary-service.ts'],
+    require: /LIMIT \$\{MAX_CANDIDATES\}/,
+    message:
+      'The untrusted boundary-pack candidate query must keep its SQL LIMIT so a miss cannot scan the whole pack on the main thread',
+  },
+  {
+    id: 'mbtiles-sample-tile-budget',
+    include: ['src/main/offline-maps/mbtiles.ts'],
+    require: /length\(tile_data\)\s*<=\s*\?[\s\S]{0,100}?LIMIT 1/,
+    message:
+      'Filter the MBTiles sample row by length in SQL before SQLite materializes an attacker-controlled tile blob',
   },
   {
     id: 'pmtiles-metadata-and-directory-inflate-budget',

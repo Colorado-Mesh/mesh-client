@@ -174,7 +174,10 @@ function validatePack(
         .replace(/^["'`]|["'`]$/g, '')
         .toLowerCase(),
     );
-    return ['minx', 'maxx', 'miny', 'maxy'].every((column) => columns.includes(column));
+    // The production query filters on minx first. An index that merely contains these names
+    // later (e.g. `(foo,minx,...)`) is not usable and would leave SQLite scanning the table.
+    const prefix = ['minx', 'maxx', 'miny', 'maxy'];
+    return prefix.every((column, index) => columns[index] === column);
   });
   if (!hasBboxIndex) {
     throw new BoundaryPackError('invalid', 'Boundary pack is missing its spatial index');

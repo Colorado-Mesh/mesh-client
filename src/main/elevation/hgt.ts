@@ -158,7 +158,7 @@ export function createHgtElevationReader(cacheDir: string): HgtElevationReader {
       let entry = handles.get(file);
       if (!entry) {
         try {
-          const fh = await fs.open(file, 'r');
+          const fh = await fs.open(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
           const st = await fh.stat();
           if (st.size < HGT_TILE_BYTES) {
             await fh.close().catch((e: unknown) => {

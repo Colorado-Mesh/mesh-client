@@ -228,6 +228,16 @@ describe('boundary packs', () => {
     await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
   });
 
+  it('rejects a bbox index whose leading column cannot serve the query', async () => {
+    const source = path.join(root, 'wrong-prefix.sqlite');
+    createPack(source);
+    const db = new NodeSqliteDB(source);
+    db.execScript('DROP INDEX shapes_bbox');
+    db.execScript('CREATE INDEX shapes_bbox ON shapes (place_id, minx, maxx, miny, maxy)');
+    db.close();
+    await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
+  });
+
   it('keeps the priority declared by the pack regardless of import order', async () => {
     const high = path.join(root, 'high.sqlite');
     const low = path.join(root, 'low.sqlite');

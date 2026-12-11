@@ -232,6 +232,26 @@ rules:
   # file can change between the check and the operation. Plain reads are not
   # flagged (a missing file already throws and the read is not destructive).
   # Call the operation directly and handle ENOENT, or open the path once.
+  # User-selected files can be swapped for a FIFO; O_RDONLY alone blocks on open.
+  - id: mesh-client-fs-open-nonblocking
+    message: >
+      Open user-selected or imported files with O_NONBLOCK (or equivalent) and
+      fstat the handle before reading; a plain 'r' open blocks on a FIFO swapped
+      in after the picker preview.
+    languages: [typescript, javascript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: 'CWE-367'
+      likelihood: LOW
+      impact: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: fs.open($P, "r")
+          - pattern: fs.open($P, 'r')
+          - pattern: fs.promises.open($P, "r")
+          - pattern: fs.promises.open($P, 'r')
+
   - id: mesh-client-fs-check-then-use
     message: >
       `existsSync()` guarding a write/rename/delete of the same path is a

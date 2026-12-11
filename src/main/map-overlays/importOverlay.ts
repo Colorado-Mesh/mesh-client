@@ -41,7 +41,7 @@ export async function importMapOverlayFromPath(filePath: string): Promise<MapOve
   // Open once and fstat+read from the same handle to avoid TOCTOU between stat and read.
   let fh;
   try {
-    fh = await fs.open(filePath, 'r');
+    fh = await fs.open(filePath, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
   } catch (e: unknown) {
     console.warn(
       'mcL0226 [map-overlays] open failed ' +

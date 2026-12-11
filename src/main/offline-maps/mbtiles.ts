@@ -11,6 +11,7 @@ import { NodeSqliteDB } from '../db-compat';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 const SQLITE_MAGIC = Buffer.from('SQLite format 3\u0000', 'latin1');
+const MAX_MBTILES_META_CHARS = 16 * 1024;
 
 export type MbtilesErrorCode = 'mbtiles_invalid' | 'mbtiles_vector' | 'mbtiles_too_large' | 'io';
 
@@ -41,9 +42,12 @@ export interface MbtilesInspection {
 }
 
 function metaValue(db: NodeSqliteDB, key: string): string | null {
-  const row = db.prepare('SELECT value FROM metadata WHERE name = ?').get(key) as
-    { value?: unknown } | undefined;
-  return typeof row?.value === 'string' && row.value.trim() ? row.value.trim() : null;
+  const row = db
+    .prepare('SELECT value FROM metadata WHERE name = ? AND length(value) <= ?')
+    .get(key, MAX_MBTILES_META_CHARS) as { value?: unknown } | undefined;
+  return typeof row?.value === 'string' && row.value.trim()
+    ? row.value.slice(0, MAX_MBTILES_META_CHARS).trim()
+    : null;
 }
 
 function parseZoom(raw: string | null): number | null {
@@ -72,13 +76,16 @@ function formatFromMime(mime: string): 'png' | 'jpg' | 'webp' {
  */
 export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspection> {
   // Open first, then fstat the handle — avoids a TOCTOU race between a separate stat() and open().
-  const handle = await fs.open(filePath, 'r').catch(() => null);
+  const handle = await fs
+    .open(filePath, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0))
+    .catch(() => null);
   if (!handle) throw new MbtilesError('io', 'Cannot open file');
   let fileBytes: number;
   try {
     const st = await handle.stat();
     if (!st.isFile()) throw new MbtilesError('mbtiles_invalid', 'Not a file');
     fileBytes = st.size;
+    if (fileBytes <= 0) throw new MbtilesError('mbtiles_invalid', 'Empty file');
     if (fileBytes > MBTILES_MAX_BYTES) {
       throw new MbtilesError('mbtiles_too_large', 'File exceeds MBTiles import limit');
     }
@@ -99,7 +106,7 @@ export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspe
     db = new NodeSqliteDB(filePath, { readonly: true });
     const tables = new Set(
       (
-        db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all() as {
+        db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
           name: string;
         }[]
       ).map((r) => r.name),
@@ -111,8 +118,9 @@ export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspe
     if (declared === 'pbf' || declared === 'mvt') {
       throw new MbtilesError('mbtiles_vector', 'Vector MBTiles are not supported');
     }
-    const sample = db.prepare('SELECT tile_data FROM tiles LIMIT 1').get() as
-      { tile_data?: unknown } | undefined;
+    const sample = db
+      .prepare('SELECT tile_data FROM tiles WHERE length(tile_data) <= ? LIMIT 1')
+      .get(CUSTOM_TILE_MAX_BYTES) as { tile_data?: unknown } | undefined;
     if (!(sample?.tile_data instanceof Uint8Array)) {
       throw new MbtilesError('mbtiles_invalid', 'No tiles');
     }

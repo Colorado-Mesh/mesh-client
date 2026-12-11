@@ -1,0 +1,26 @@
+// Regression fixture for mesh-client-fs-open-nonblocking. Never imported or built.
+import fs from 'node:fs/promises';
+
+/** @param {string} p */
+export async function previewOpen(p) {
+  // ruleid: mesh-client-fs-open-nonblocking
+  return fs.open(p, 'r');
+}
+
+/** @param {string} p */
+export async function previewOpenDoubleQuoted(p) {
+  // ruleid: mesh-client-fs-open-nonblocking
+  return fs.open(p, "r");
+}
+
+/** @param {string} p */
+export async function previewPromisesOpen(p) {
+  // ruleid: mesh-client-fs-open-nonblocking
+  return fs.promises.open(p, 'r');
+}
+
+/** @param {string} p */
+export async function safeOpen(p) {
+  // ok: mesh-client-fs-open-nonblocking
+  return fs.open(p, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+}
