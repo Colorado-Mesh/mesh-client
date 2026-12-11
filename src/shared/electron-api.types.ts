@@ -1085,6 +1085,8 @@ export interface ElectronAPI {
       identity_id: string;
       node_id: number;
       public_key: string;
+      /** Card import: reject a different persisted key for the same folded node id. */
+      create_only?: boolean;
       adv_name?: string | null;
       contact_type?: number;
       last_advert?: number | null;

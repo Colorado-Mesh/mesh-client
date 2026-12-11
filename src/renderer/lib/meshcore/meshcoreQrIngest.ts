@@ -106,6 +106,7 @@ async function defaultSaveMeshcoreContact(opts: {
       identity_id: meshcoreDbIdentityId(opts.identityId),
       node_id: opts.nodeId,
       public_key: opts.publicKeyHex.toLowerCase(),
+      create_only: true,
       adv_name: opts.name,
       contact_type: opts.contactType,
       // Omit when unknown so UPSERT does not overwrite a live on_radio with 0/null.

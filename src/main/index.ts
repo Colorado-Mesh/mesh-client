@@ -1212,6 +1212,10 @@ function validateSaveMeshcoreContact(contact: unknown): asserts contact is Recor
       isMeshcoreLastSyncedFromRadioValue(c.last_synced_from_radio),
       'db:saveMeshcoreContact: last_synced_from_radio must be a string <= 128',
     ],
+    [
+      c.create_only == null || typeof c.create_only === 'boolean',
+      'db:saveMeshcoreContact: create_only must be a boolean',
+    ],
   ]);
 }
 
@@ -6750,6 +6754,17 @@ ipcMain.handle('db:saveMeshcoreContact', (event, contact) => {
     validateSaveMeshcoreContact(contact);
     // The renderer names the mesh profile: a contact without one would land in Home.
     const identity = resolvePersistedMtMcIdentityId(contact.identity_id, 'db:saveMeshcoreContact');
+    if (contact.create_only === true) {
+      const existing = getMeshcoreContactByIdOn(getDatabase(), identity, contact.node_id);
+      const incomingKey = contact.public_key.toLowerCase();
+      if (
+        existing?.public_key &&
+        /^[0-9a-f]{64}$/i.test(existing.public_key) &&
+        existing.public_key.toLowerCase() !== incomingKey
+      ) {
+        throw new Error('db:saveMeshcoreContact: folded node id already has a different key');
+      }
+    }
     return saveMeshcoreContactsBatch(
       [meshcoreContactInputToUpsertParams(contact)],
       undefined,

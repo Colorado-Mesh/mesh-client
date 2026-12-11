@@ -859,6 +859,10 @@ export function buildMeshcoreNodeMapFromDb(
       hops_away: row.hops_away ?? undefined,
       // Preserve DB radio membership so QR re-import does not force on_radio:0.
       ...(row.on_radio === 1 ? { on_radio: true } : row.on_radio === 0 ? { on_radio: false } : {}),
+      ...(/^[0-9a-fA-F]{64}$/.test(row.public_key) &&
+      !meshcoreIsSyntheticPlaceholderPubKeyHex(row.public_key)
+        ? { public_key_hex: row.public_key.toLowerCase() }
+        : {}),
     };
     initial.set(row.node_id, node);
   }

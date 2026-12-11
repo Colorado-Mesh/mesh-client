@@ -418,6 +418,12 @@ describe('MeshCore DB IPC (source contract)', () => {
     expect(DATABASE_SOURCE).toContain("'last_advert = NULL'");
   });
 
+  it('saveMeshcoreContact create-only card imports reject a different persisted key', () => {
+    expect(INDEX_SOURCE).toContain('contact.create_only === true');
+    expect(INDEX_SOURCE).toContain('folded node id already has a different key');
+    expect(INDEX_SOURCE).toContain('getMeshcoreContactByIdOn(');
+  });
+
   it('saveMeshcoreContact uses UPSERT that preserves favorited on conflict', () => {
     const DATABASE_SOURCE = readFileSync(join(__dirname, '../main/database.ts'), 'utf-8');
     expect(INDEX_SOURCE).toContain("'db:saveMeshcoreContact'");
