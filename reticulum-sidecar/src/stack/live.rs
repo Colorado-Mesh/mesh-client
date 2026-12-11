@@ -95,7 +95,7 @@ use super::persistence::PersistedState;
 use super::pn_hosting_apply::{apply_pn_hosting_policy_to_node, apply_pn_hosting_policy_to_router};
 use super::pn_hosting_policy::PnHostingPolicy;
 use super::propagation_announce::PropagationAnnounceLoop;
-use super::propagation_bridge::PropagationBridge;
+use super::propagation_bridge::{FailoverRestart, PropagationBridge};
 use super::propagation_download::ClientDownloadPoll;
 use super::propagation_serve::PropagationServeHandle;
 use super::rncp_staging::RncpStaging;
@@ -7831,6 +7831,18 @@ fn deliver_client_download_messages(
     }
 }
 
+/// Outcome of one establish failover for a client `/get` driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DownloadFailover {
+    /// Restarted on a new route; keep polling.
+    Restarted,
+    /// No failover left, or the idle client refused to restart: fail this run.
+    Exhausted,
+    /// The client was cancelled, superseded or taken over during the path wait.
+    /// It is no longer this run's, so the driver must not touch it.
+    Abandoned,
+}
+
 /// After establish failure, suppress dead iface/via and retry client `/get` on another hub.
 #[allow(clippy::too_many_arguments)] // mirrors Nomad path failover state threaded through driver loop
 async fn propagation_download_attempt_failover(
@@ -7848,11 +7860,13 @@ async fn propagation_download_attempt_failover(
     current_via: &mut Option<String>,
     path_hops: &mut u8,
     active_link_hops: &mut u8,
-) -> bool {
+) -> DownloadFailover {
     if live.is_none() || !should_attempt_propagation_via_failover(*failover_round) {
-        return false;
+        return DownloadFailover::Exhausted;
     }
-    let pending = bridge.cancel_client_download();
+    // Every await below can span a user Cancel or a newer Sync; the epoch from this
+    // abort lets the restart see that and leave the client alone.
+    let (pending, epoch) = bridge.abort_client_download_for_failover();
     if !pending.is_empty() {
         let router = router.lock().await;
         deliver_client_download_messages(&router, &pending);
@@ -7866,7 +7880,7 @@ async fn propagation_download_attempt_failover(
         current_via.as_deref(),
     );
     let Some(live_ref) = live else {
-        return false;
+        return DownloadFailover::Exhausted;
     };
     if let Some(found) = live_ref
         .suppress_via_and_rediscover(pn_hex, blocked_ifaces, blocked_vias, live_ifaces)
@@ -7879,6 +7893,16 @@ async fn propagation_download_attempt_failover(
     let (link_hops, egress, proof_budget_secs) =
         resolve_propagation_link_hops(current_iface.as_deref(), *path_hops);
     *active_link_hops = link_hops;
+    let restart = bridge.restart_client_download_if_unclaimed(pn_hash, link_hops, epoch);
+    if restart == FailoverRestart::Refused {
+        tracing::info!(
+            target: "propagation-sync",
+            pn_hash = %pn_hex,
+            failover_round = *failover_round,
+            "propagation client /get failover skipped: client cancelled or taken over during path rediscovery"
+        );
+        return DownloadFailover::Abandoned;
+    }
     tracing::info!(
         target: "propagation-sync",
         pn_hash = %pn_hex,
@@ -7893,7 +7917,11 @@ async fn propagation_download_attempt_failover(
         tried_interfaces = ?tried_interfaces,
         "propagation client /get establish failover"
     );
-    bridge.start_client_download(pn_hash, link_hops)
+    if restart == FailoverRestart::Restarted {
+        DownloadFailover::Restarted
+    } else {
+        DownloadFailover::Exhausted
+    }
 }
 
 /// Shared client `/get` driver used by user Sync (`emit_ui: true`) and post-peer
@@ -8038,6 +8066,8 @@ fn spawn_client_download_driver_task(
             }
             PropagationBridge::is_current_sync_run(active_run_id.load(Ordering::SeqCst), run_id)
         };
+        // Cancelled or superseded: an abandoned failover then stops without a terminal.
+        let run_ended = || cancel.load(Ordering::SeqCst) || !still_current();
         let run_guarded = |f: &dyn Fn()| {
             if emit_ui {
                 bridge.run_if_current(&active_run_id, run_id, f);
@@ -8110,7 +8140,7 @@ fn spawn_client_download_driver_task(
                         establish_error = ?bridge.last_establish_error(),
                         "client /get stalled while establishing"
                     );
-                    if propagation_download_attempt_failover(
+                    let failover = propagation_download_attempt_failover(
                         live.as_ref(),
                         &bridge,
                         &router,
@@ -8126,9 +8156,12 @@ fn spawn_client_download_driver_task(
                         &mut path_hops,
                         &mut active_link_hops,
                     )
-                    .await
-                    {
+                    .await;
+                    if failover == DownloadFailover::Restarted {
                         continue 'attempt;
+                    }
+                    if failover == DownloadFailover::Abandoned && run_ended() {
+                        break 'attempt;
                     }
                     record_path_failover_attempt(
                         &mut tried_interfaces,
@@ -8151,7 +8184,7 @@ fn spawn_client_download_driver_task(
                         download_watchdog_secs = download_watchdog.as_secs(),
                         "client /get download watchdog timeout"
                     );
-                    if propagation_download_attempt_failover(
+                    let failover = propagation_download_attempt_failover(
                         live.as_ref(),
                         &bridge,
                         &router,
@@ -8167,9 +8200,12 @@ fn spawn_client_download_driver_task(
                         &mut path_hops,
                         &mut active_link_hops,
                     )
-                    .await
-                    {
+                    .await;
+                    if failover == DownloadFailover::Restarted {
                         continue 'attempt;
+                    }
+                    if failover == DownloadFailover::Abandoned && run_ended() {
+                        break 'attempt;
                     }
                     record_path_failover_attempt(
                         &mut tried_interfaces,
@@ -8211,8 +8247,8 @@ fn spawn_client_download_driver_task(
                             establish_error = ?bridge.last_establish_error(),
                             "client /get download failed"
                         );
-                        if progress <= 10.0
-                            && propagation_download_attempt_failover(
+                        let failover = if progress <= 10.0 {
+                            propagation_download_attempt_failover(
                                 live.as_ref(),
                                 &bridge,
                                 &router,
@@ -8229,8 +8265,14 @@ fn spawn_client_download_driver_task(
                                 &mut active_link_hops,
                             )
                             .await
-                        {
+                        } else {
+                            DownloadFailover::Exhausted
+                        };
+                        if failover == DownloadFailover::Restarted {
                             continue 'attempt;
+                        }
+                        if failover == DownloadFailover::Abandoned && run_ended() {
+                            break 'attempt;
                         }
                         record_path_failover_attempt(
                             &mut tried_interfaces,
@@ -8245,10 +8287,14 @@ fn spawn_client_download_driver_task(
                             failover_round,
                             &tried_interfaces,
                         );
-                        let pending = bridge.cancel_client_download();
-                        if !pending.is_empty() {
-                            let router = router.lock().await;
-                            deliver_client_download_messages(&router, &pending);
+                        // An abandoned failover no longer owns the client; aborting it
+                        // here would end the newer download that took it over.
+                        if failover != DownloadFailover::Abandoned {
+                            let pending = bridge.cancel_client_download();
+                            if !pending.is_empty() {
+                                let router = router.lock().await;
+                                deliver_client_download_messages(&router, &pending);
+                            }
                         }
                         run_guarded(&|| {
                             emit_progress(false, 0.0, Some(&message));
