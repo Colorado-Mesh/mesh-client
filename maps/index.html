@@ -1153,6 +1153,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pmtiles-offline-archives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PMTiles offline archives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#world-wide-offline-place-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        World-wide offline place boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3708,6 +3730,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pmtiles-offline-archives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PMTiles offline archives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#world-wide-offline-place-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        World-wide offline place boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4015,6 +4059,11 @@
 <li><strong>Waypoints (Meshtastic):</strong> Map → Create waypoint opens an editor (name ≤ 29, description, icon, lock, expiry). Edit unlocked owned pins; delete-for-everyone still uses <code>expire: 1</code> via <code>onDeleteWaypoint</code> / <code>deleteWaypoint</code>.</li>
 <li><strong>Traceroute on map:</strong> Node Detail → Show traceroute on map stores hop ids in <code>mapTraceRouteStore</code> and switches to Map. <code>MapPanel</code> draws hop markers + polyline via <code>buildTraceRouteOverlay</code>; empty state when hop positions are missing.</li>
 </ul>
+<h2 id="pmtiles-offline-archives">PMTiles offline archives<a class="headerlink" href="#pmtiles-offline-archives" title="Permanent link">&para;</a></h2>
+<p>Offline maps → <strong>Reference PMTiles archive…</strong> registers a <code>.pmtiles</code> file <strong>in place</strong> (no copy). The archive stays where you selected it; moving or deleting it makes the source unavailable until you re-add it. Only PNG, JPEG and WebP raster archives are accepted (not vector or AVIF). Remove unregisters the source and never deletes your file. This is the practical format for very large packs (tens of GB); MBTiles remains available and is still copied into app storage.</p>
+<h2 id="world-wide-offline-place-boundaries">World-wide offline place boundaries<a class="headerlink" href="#world-wide-offline-place-boundaries" title="Permanent link">&para;</a></h2>
+<p>Offline maps → <strong>Offline place boundaries</strong> imports a user-built SQLite boundary pack. With a pack, a positioned node reads <strong>"In Roseville"</strong> or <strong>"Outside municipal limits · Douglas County"</strong> (the admin2 label comes from the pack, e.g. County, Regional district, Borough). Without coverage, the existing worldwide nearest-place fallback shows <strong>"Near Aurora · 8 km"</strong>.</p>
+<p>No boundary data is bundled. Build packs with <code>scripts/build/make_place_boundaries.py</code> from any Shapefile/GeoJSON (TIGER, Statistics Canada CSD, ONS, GISCO LAU, LINZ, state open data, or OSM extracts). Build-time dependencies are in <code>scripts/build/requirements-boundaries.txt</code>. Packs carry their own licence and attribution; OSM-derived packs are ODbL databases and must be kept separate from the GPL application and other sources. See <code>docs/development/offline-maps.md</code> for the schema and OSM recipe.</p>
 
 
 
@@ -4035,7 +4084,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 19:05:25 UTC">December 8, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 15:33:08 UTC">December 11, 2026</span>
   </span>
 
     

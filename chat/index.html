@@ -1317,6 +1317,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#reaction-and-contact-card-interoperability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaction and contact-card interoperability
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4204,6 +4215,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#reaction-and-contact-card-interoperability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaction and contact-card interoperability
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4655,6 +4677,9 @@
 </ul>
 <h2 id="word-filter--formatting">Word filter &amp; formatting<a class="headerlink" href="#word-filter--formatting" title="Permanent link">&para;</a></h2>
 <p>Chat can hide messages that match a user word list (Settings / Chat word filter). Emergency MECP lines are never hidden. Composer formatting toolbar inserts a small markdown subset; bubbles render it without allowing HTML.</p>
+<h2 id="reaction-and-contact-card-interoperability">Reaction and contact-card interoperability<a class="headerlink" href="#reaction-and-contact-card-interoperability" title="Permanent link">&para;</a></h2>
+<p>Incoming MeshCore reactions are decoded in every known format: MeshCore Open v3 (<code>r:hash:index</code>), old MeshCore Open v1, MeshCore One (emoji + hash line), and the official keyless tapback. Decoding needs no setting. The <strong>Reaction format we send</strong> dropdown (Radio → experimental) selects official companion, MeshCore Open, or MeshCore One; clients that do not understand the chosen format see the raw payload.</p>
+<p>MeshCore messages containing <code>&lt;64-hex-public-key&gt;:&lt;type 1-4&gt;:&lt;name&gt;</code> render as contact cards with an Add action. The tuple is removed from the displayed text only; the stored/copied message keeps it. The other protocols leave such text untouched.</p>
 
 
 
@@ -4675,7 +4700,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 15:33:08 UTC">December 11, 2026</span>
   </span>
 
     

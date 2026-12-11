@@ -3128,6 +3128,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pmtiles-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PMTiles reader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#place-boundary-packs-world-wide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Place-boundary packs (world-wide)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3479,6 +3501,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pmtiles-reader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PMTiles reader
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#place-boundary-packs-world-wide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Place-boundary packs (world-wide)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3619,6 +3663,17 @@
 <p>Forecast circles are a separate map layer (<code>WeatherForecastLayer</code>), drawn on every map. They are not part of the tile cache. Marked Meshtastic and MeshCore weather bots are parsed in the renderer; place names are resolved with the bundled gazetteer and, when that misses, Open-Meteo. Each forecast stays for 12 hours from local receive time (<code>WEATHER_FORECAST_MAX_AGE_MS</code>), then drops off.</p>
 <h2 id="update-footer-related">Update footer (related)<a class="headerlink" href="#update-footer-related" title="Permanent link">&para;</a></h2>
 <p>Quiet offline update checks live in <code>src/main/updater.ts</code> + App subscriptions. Network-class failures use <code>isNetworkClassFailure</code> (walks nested <code>cause</code> / <code>code</code>). UI keeps <strong>ready</strong> (update already downloaded) when going offline; otherwise shows muted offline. Main <code>update:offline</code> while <code>navigator.onLine</code> still schedules the 60s online-recovery check.</p>
+<h2 id="pmtiles-reader">PMTiles reader<a class="headerlink" href="#pmtiles-reader" title="Permanent link">&para;</a></h2>
+<p><code>src/main/offline-maps/pmtiles-service.ts</code> is a <strong>sibling main entry</strong> (<code>pmtiles-service.js</code>) because <code>index.js</code> has almost no bundle headroom. It uses the <code>pmtiles</code> package (BSD-3) with a Node file <code>Source</code> and zlib decompression (gzip/brotli/zstd when available). Archives are referenced in place; the store keeps the absolute path in the main process only. Reads are bounded (16 MiB per range, 64 MiB decompressed, 2 MiB per tile); removal never deletes the user's archive.</p>
+<h2 id="place-boundary-packs-world-wide">Place-boundary packs (world-wide)<a class="headerlink" href="#place-boundary-packs-world-wide" title="Permanent link">&para;</a></h2>
+<p><code>src/main/geo/boundary-service.ts</code> is the sibling <code>geo-boundary-service.js</code> (SQLite + WKB + point-in-polygon). Pack schema:</p>
+<ul>
+<li><code>metadata(key, value)</code>: <code>format=1</code>, <code>name</code>, <code>country</code>, <code>region</code>, <code>admin2_label</code>, <code>admin_level</code>, <code>dataset</code>, <code>dataset_year</code>, <code>license</code>, <code>attribution</code>, <code>feature_count</code>, <code>priority</code></li>
+<li><code>places(id, kind, name, admin1, admin2, country)</code> with <code>kind</code> in <code>place|cdp|admin2|admin1</code></li>
+<li><code>shapes(place_id, minx, miny, maxx, maxy, wkb)</code> with a bbox index</li>
+</ul>
+<p>Lookup prefers <code>place</code>/<code>cdp</code> over admin2 and resolves overlapping packs by priority. <code>geo:locatePoint</code> returns a boundary hit or falls back to the bundled GeoNames nearest-place lookup. The generic builder is <code>scripts/build/make_place_boundaries.py</code>; OSM packs (Geofabrik extract → <code>osmium tags-filter boundary=administrative</code> → GeoJSON → builder) are ODbL derivative databases: attribute “© OpenStreetMap contributors”, keep them out of the GPL source tree/installer, and do not merge them with public-domain sources. National recipes (TIGER, StatCan, ONS, GISCO LAU, LINZ, state portals) stay separate so their licences remain clear.</p>
+<p><strong>Dateline limit:</strong> the builder does not split polygons that cross the antimeridian. Split source extracts at 180° before building (or use a source that already does); a shape whose longitude span exceeds 180° is not a reliable boundary and should be avoided.</p>
 
 
 
@@ -3639,7 +3694,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 18, 2026 19:24:08 UTC">November 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 15:33:08 UTC">December 11, 2026</span>
   </span>
 
     
