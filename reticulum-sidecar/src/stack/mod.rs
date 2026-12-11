@@ -1,6 +1,7 @@
 //! Persistent stack state + optional live RNS/LXMF bridge.
 
 mod announce_ws_coalesce;
+mod auto_bind_busy;
 mod auto_path_policy;
 mod ble;
 pub mod config;
@@ -675,7 +676,21 @@ impl StackHandle {
             inner.lxmf_ready = false;
             let _ = inner.save(&self.config_dir, &self.storage_dir);
         }
-        self.attach_live_locked().await?;
+        // Windows (and some Unix stacks) can briefly hold Auto's exclusive UDP data
+        // port after Teardown drops the sockets; settle before re-bind.
+        tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+        match self.attach_live_locked().await {
+            Ok(()) => {}
+            Err(error) if auto_bind_busy::is_auto_data_bind_busy_error(&error) => {
+                tracing::warn!(
+                    error = %error,
+                    "soft_restart: Auto data bind busy after settle; retrying once"
+                );
+                tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+                self.attach_live_locked().await?;
+            }
+            Err(error) => return Err(error),
+        }
         self.emit_event(
             "stack_restarted",
             serde_json::json!({ "ok": true, "soft": true }),
@@ -3582,6 +3597,18 @@ impl StackHandle {
         let settings = config::get_stack_settings(&self.config_dir)?;
         let live = self.list_interfaces().await;
         let (_, shared_instance_conflict) = self.instance_status();
+        let startup_failures: Vec<(String, String)> = {
+            #[cfg(feature = "rns-stack")]
+            {
+                self.live_opt()
+                    .map(|live| live.startup_interface_failures().to_vec())
+                    .unwrap_or_default()
+            }
+            #[cfg(not(feature = "rns-stack"))]
+            {
+                Vec::new()
+            }
+        };
         let inner = self.inner.read().await;
         let stack_running = inner.rns_ready;
         config_audit::audit_config(
@@ -3590,6 +3617,7 @@ impl StackHandle {
             &settings,
             stack_running,
             shared_instance_conflict.as_deref(),
+            &startup_failures,
         )
     }
 

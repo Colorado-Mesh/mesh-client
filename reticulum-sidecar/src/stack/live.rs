@@ -268,6 +268,9 @@ pub struct LiveBridge {
     instance_mode: &'static str,
     /// Shared endpoint owned by another Reticulum app when Share was requested.
     shared_instance_conflict: Option<String>,
+    /// Interfaces that failed to start while the rest of the stack continued
+    /// (`keep_starting_after_interface_failure`).
+    startup_interface_failures: Vec<(String, String)>,
 }
 
 /// Cached Nomad initiator Link for one remote `nomadnetwork.node` dest.
@@ -293,6 +296,11 @@ impl LiveBridge {
 
     pub fn shared_instance_conflict(&self) -> Option<&str> {
         self.shared_instance_conflict.as_deref()
+    }
+
+    /// `(interface_name, error)` pairs recorded when init continued past a failed iface.
+    pub fn startup_interface_failures(&self) -> &[(String, String)] {
+        &self.startup_interface_failures
     }
 
     /// Settings other Reticulum apps need to attach to this process as clients.
@@ -474,6 +482,32 @@ impl LiveBridge {
         let handle = startup.handle;
         let shared_instance_conflict = startup.shared_instance_conflict;
         let instance_mode = super::instance_policy::instance_mode_label(handle.instance_mode);
+        let startup_interface_failures: Vec<(String, String)> = handle
+            .startup_interface_failures()
+            .iter()
+            .map(|(name, error)| (name.clone(), error.clone()))
+            .collect();
+        for (name, error) in &startup_interface_failures {
+            tracing::warn!(
+                interface = %name,
+                error = %error,
+                "RNS interface failed at startup; continuing (keep_starting_after_interface_failure)"
+            );
+        }
+        if !startup_interface_failures.is_empty() {
+            let _ = event_tx.send(
+                serde_json::json!({
+                    "type": "startup_interface_failures",
+                    "payload": {
+                        "failures": startup_interface_failures
+                            .iter()
+                            .map(|(name, error)| serde_json::json!({ "name": name, "error": error }))
+                            .collect::<Vec<_>>(),
+                    },
+                })
+                .to_string(),
+            );
+        }
 
         handle
             .enable_on_network_discovery(Arc::new(
@@ -781,6 +815,7 @@ impl LiveBridge {
             })),
             instance_mode,
             shared_instance_conflict,
+            startup_interface_failures,
         };
 
         // Mode Off keeps Preferred on disk but must not arm an outbound PN at stack start.

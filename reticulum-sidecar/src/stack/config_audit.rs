@@ -35,6 +35,7 @@ pub fn audit_config(
     stack_settings: &StackSettings,
     stack_running: bool,
     shared_instance_conflict: Option<&str>,
+    startup_interface_failures: &[(String, String)],
 ) -> Result<Vec<ConfigAuditIssue>, String> {
     let mut issues = Vec::new();
     let config_rows = config::interfaces_from_config_dir(config_dir).unwrap_or_default();
@@ -150,6 +151,29 @@ pub fn audit_config(
             Some(auto.id.clone()),
             Some(auto.name.clone()),
             format!("AutoInterface \"{}\" is enabled but down", auto.name),
+            Some("restart_stack"),
+        ));
+    }
+
+    for (name, error) in startup_interface_failures {
+        let kind = if super::auto_bind_busy::is_auto_data_bind_busy_error(error) {
+            "auto_data_bind_busy"
+        } else {
+            "startup_interface_failure"
+        };
+        let message = if kind == "auto_data_bind_busy" {
+            format!(
+                "AutoInterface \"{name}\" failed to bind its data port (often Windows address-in-use after Restart stack). Quit other Reticulum apps using Auto, wait a moment, then Restart stack again"
+            )
+        } else {
+            format!("Interface \"{name}\" failed to start: {error}")
+        };
+        issues.push(issue(
+            kind,
+            "warning",
+            Some(config::interface_id_from_name(name)),
+            Some(name.clone()),
+            message,
             Some("restart_stack"),
         ));
     }
@@ -512,7 +536,7 @@ pub fn repair_config(
 pub fn validate_config_offline(config_dir: &Path) -> Result<Vec<ConfigAuditIssue>, String> {
     config::parse_config_dir(config_dir)?;
     let settings = config::get_stack_settings(config_dir)?;
-    audit_config(config_dir, &[], &settings, false, None)
+    audit_config(config_dir, &[], &settings, false, None, &[])
 }
 
 #[cfg(test)]
@@ -557,7 +581,7 @@ discoverable = Yes
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_missing_coordinates"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -582,7 +606,7 @@ longitude = -105.0
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_no_tcp_hub"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -607,7 +631,7 @@ longitude = -105.0
             enable_transport: false,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_transport_disabled"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -632,7 +656,7 @@ longitude = 2.3522
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_i2p_not_connectable"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -659,7 +683,7 @@ longitude = -105.0
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_missing_reachable_on"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -680,7 +704,8 @@ enabled = Yes
             share_instance: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, true, Some("127.0.0.1:37428")).unwrap();
+        let issues =
+            audit_config(&dir, &rows, &settings, true, Some("127.0.0.1:37428"), &[]).unwrap();
         let conflict = issues
             .iter()
             .find(|i| i.kind == "shared_instance_conflict")
@@ -711,13 +736,64 @@ enabled = Yes
             share_instance: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, true, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, true, None, &[]).unwrap();
         assert!(
             issues
                 .iter()
                 .all(|i| !i.kind.starts_with("shared_instance")
                     && i.kind != "missing_shared_instance")
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn startup_auto_data_bind_busy_emits_dedicated_issue() {
+        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        write_sample_config(
+            &dir,
+            r#"[[Default Interface]]
+type = AutoInterface
+enabled = Yes
+"#,
+        );
+        let rows = config::interfaces_from_config_dir(&dir).unwrap();
+        let settings = StackSettings::default();
+        let failures = [(
+            "Default Interface".into(),
+            "Auto: I/O error: data socket bind (fe80::1%Ethernet:42671): Only one usage of each socket address (protocol/network address/port) is normally permitted. (os error 10048)".into(),
+        )];
+        let issues = audit_config(&dir, &rows, &settings, true, None, &failures).unwrap();
+        let row = issues
+            .iter()
+            .find(|i| i.kind == "auto_data_bind_busy")
+            .expect("auto_data_bind_busy issue");
+        assert_eq!(row.repair_kind.as_deref(), Some("restart_stack"));
+        assert!(row.message.contains("data port"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn startup_generic_interface_failure_emits_issue() {
+        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        write_sample_config(
+            &dir,
+            r#"[[Default Interface]]
+type = AutoInterface
+enabled = Yes
+"#,
+        );
+        let rows = config::interfaces_from_config_dir(&dir).unwrap();
+        let settings = StackSettings::default();
+        let failures = [("Hub".into(), "TCP: connection refused".into())];
+        let issues = audit_config(&dir, &rows, &settings, true, None, &failures).unwrap();
+        let row = issues
+            .iter()
+            .find(|i| i.kind == "startup_interface_failure")
+            .expect("startup_interface_failure issue");
+        assert!(row.message.contains("Hub"));
+        assert!(row.message.contains("connection refused"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -783,7 +859,7 @@ enabled = Yes
             share_instance: false,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, true, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, true, None, &[]).unwrap();
         assert!(
             issues
                 .iter()
@@ -869,7 +945,7 @@ target_port = 4242
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(!issues.iter().any(|i| i.kind.starts_with("rmap_")));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -902,7 +978,7 @@ target_port = 4242
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(issues.iter().any(|i| i.kind == "rmap_mode_autocorrect"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -936,7 +1012,7 @@ target_port = 4242
             enable_transport: true,
             ..Default::default()
         };
-        let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+        let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
         assert!(!issues.iter().any(|i| i.kind == "rmap_mode_autocorrect"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -972,7 +1048,7 @@ target_port = 4242
                 enable_transport: true,
                 ..Default::default()
             };
-            let issues = audit_config(&dir, &rows, &settings, false, None).unwrap();
+            let issues = audit_config(&dir, &rows, &settings, false, None, &[]).unwrap();
             if mode == "roaming" {
                 assert!(
                     issues.iter().any(|i| i.kind == "rmap_mode_autocorrect"),

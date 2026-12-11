@@ -1782,7 +1782,8 @@
       "rfBitrate": "Bitsnelheid ≈ {{rate}}",
       "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)",
-      "advancedCatalogKeyReserved": "De sleutel \"{{key}}\" wordt geregeld door het veld {{field}} - verwijder het van Geavanceerd."
+      "advancedCatalogKeyReserved": "De sleutel \"{{key}}\" wordt geregeld door het veld {{field}} - verwijder het van Geavanceerd.",
+      "restartStackAutoBindBusy": "Stack herstart hit een AutoInterface data-port conflict (adres al in gebruik). Stop met andere Reticulum apps met Auto, wacht even en start opnieuw op. TCP hubs moeten nog steeds op de huidige builds komen."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "I2P-interface \"{{name}}\" is detecteerbaar, maar aansluitbaar is niet ja.",
         "rmap_mode_autocorrect": "Interface \"{{name}}\" is detecteerbaar met een niet-AP/Gateway-modus — Reticulum zal het als toegangspunt uitvoeren, tenzij ignore_config_warnings is ingesteld. Bewerk de interface of start de stack opnieuw, zodat de mesh-client de opt-out kan afstempelen.",
         "rmap_missing_reachable_on": "Backbone-interface \"{{name}}\" is detecteerbaar, maar reachable_on ontbreekt.",
-        "shared_instance_conflict": "Een andere Reticulum-app is eigenaar van de gedeelde instantie: mesh-client draait standalone zonder te delen. Sluit de andere app en start deze opnieuw, of schakel de Share-instantie uit."
+        "shared_instance_conflict": "Een andere Reticulum-app is eigenaar van de gedeelde instantie: mesh-client draait standalone zonder te delen. Sluit de andere app en start deze opnieuw, of schakel de Share-instantie uit.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" kon zijn gegevenspoort niet binden (vaak Windows adres-in-gebruik na Restart stack). Stop met andere Reticulum apps met behulp van Auto, wacht even en start opnieuw op.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "RNS-stack is niet gereed",

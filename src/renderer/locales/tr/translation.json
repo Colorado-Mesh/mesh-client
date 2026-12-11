@@ -1784,7 +1784,8 @@
       "rfBitrate": "Bit hızı ≈ {{rate}}",
       "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)",
-      "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın."
+      "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın.",
+      "restartStackAutoBindBusy": "İstifçi yeniden başlatma, AutoInterface veri-port çatışmaya (yakamızda kullanımda olan adres) çarptı. Auto kullanarak diğer Reticulum) uygulamaları bırakın, bir dakika bekleyin, sonra tekrar yeniden başlatın. TCP/değişleri hala mevcut yapılarda gündeme gelmeli."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2469,7 +2470,9 @@
         "rmap_i2p_not_connectable": "\"{{name}}\" I2P arayüzü keşfedilebilir ancak bağlanılabilir evet değildir.",
         "rmap_mode_autocorrect": "\"{{name}}\" arayüzü, AP/Ağ Geçidi olmayan bir modda bulunabilir — Reticulum, ignore_config_warnings ayarlanmadığı sürece bunu Erişim Noktası olarak çalıştıracaktır. Arayüzü düzenleyin veya yığını yeniden başlatın, böylece mesh istemcisi devre dışı bırakma işlemini damgalayabilir (mesh-client).",
         "rmap_missing_reachable_on": "\"{{name}}\" omurga arayüzü keşfedilebilir ancak REACHABLE_ON eksik.",
-        "shared_instance_conflict": "Paylaşılan örneğin başka bir Reticulum uygulaması var — mesh-client, paylaşım olmadan bağımsız olarak çalışıyor. Diğer uygulamadan çıkın ve yeniden başlatın veya Örneği paylaş'ı kapatın."
+        "shared_instance_conflict": "Paylaşılan örneğin başka bir Reticulum uygulaması var — mesh-client, paylaşım olmadan bağımsız olarak çalışıyor. Diğer uygulamadan çıkın ve yeniden başlatın veya Örneği paylaş'ı kapatın.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" veri bağlantısını bağlamayı başaramadi (genellikle Windows yeniden başlatma yığınından sonra adres-in-use). Auto kullanarak diğer Reticulum\"dan ayırın, bir dakika bekleyin, sonra tekrar istifle.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "RNS yığını hazır değil",

@@ -1828,7 +1828,8 @@
       "rfBitrate": "Szybkość transmisji ≈ {{rate}}",
       "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)",
-      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced."
+      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced.",
+      "restartStackAutoBindBusy": "Restart stosu trafił w konflikt autoInterface data-port (adres już w użyciu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom stos ponownie. Huby TCP powinny jeszcze pojawić się na obecnych kompilacjach."
     },
     "reticulumPeers": {
       "hops": "Skoki",
@@ -2517,7 +2518,9 @@
         "rmap_i2p_not_connectable": "Interfejs I2P „{{name}}” można wykryć, ale nie można go podłączyć.",
         "rmap_mode_autocorrect": "Interfejs „{{name}}” można wykryć w trybie innym niż AP/Gateway — Reticulum uruchomi go jako punkt dostępu, chyba że ustawiono ignore_config_warnings. Edytuj interfejs lub uruchom ponownie stos, aby klient-siatka mógł stemplować opt-out (mesh-client).",
         "rmap_missing_reachable_on": "Interfejs szkieletowy „{{name}}” jest wykrywalny, ale brakuje funkcji reachable_on.",
-        "shared_instance_conflict": "Inna aplikacja Reticulum jest właścicielem instancji udostępnionej — mesh-client działa samodzielnie, bez udostępniania. Zamknij inną aplikację i uruchom ponownie lub wyłącz instancję Udostępnij."
+        "shared_instance_conflict": "Inna aplikacja Reticulum jest właścicielem instancji udostępnionej — mesh-client działa samodzielnie, bez udostępniania. Zamknij inną aplikację i uruchom ponownie lub wyłącz instancję Udostępnij.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" nie wiązał portu danych (często Windows adres w użyciu po ponownym uruchomieniu stosu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom ponownie stos.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Stos RNS nie jest gotowy",

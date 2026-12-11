@@ -1782,7 +1782,8 @@
       "rfBitrate": "Débit binaire ≈ {{rate}}",
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
-      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced."
+      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced.",
+      "restartStackAutoBindBusy": "Le redémarrage de la pile a touché un conflit de port de données AutoInterface (adresse déjà utilisée). Quittez d'autres applications Reticulum en utilisant Auto, attendez un instant, puis redémarrez à nouveau la pile. TCP Les hubs devraient toujours monter sur les builds actuels."
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "L'interface I2P « {{name}} » est détectable mais connectable n'est pas oui.",
         "rmap_mode_autocorrect": "L'interface \"{{name}}\" est détectable avec un mode non-AP/Gateway — Reticulum l'exécutera en tant que point d'accès sauf si ignore_config_warnings est défini. Modifiez l'interface ou redémarrez la pile afin que mesh-client puisse estampiller l'opt-out.",
         "rmap_missing_reachable_on": "L'interface principale « {{name}} » est détectable mais accessible_sur est manquante.",
-        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage."
+        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" n'a pas lié son port de données (souvent Windows adresse en utilisation après la pile de redémarrage). Quittez d'autres applications Reticulum en utilisant Auto, attendez un moment, puis Redémarrez à nouveau la pile.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "La pile RNS n'est pas prête",

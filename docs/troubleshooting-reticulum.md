@@ -139,6 +139,19 @@ Quit mesh-client fully, reopen, and click **Start stack** again.
 
 Log path: `~/Library/Application Support/mesh-client/mesh-client.log` (macOS).
 
+## Reticulum Restart stack fails with Auto data socket bind (Windows 10048)
+
+**Symptoms**: **Restart stack** (or soft-restart after an interface change) fails with `RNS init failed: interface error: Auto: I/O error: data socket bind (fe80::…%Ethernet:42671): … (os error 10048)`. Diagnostics may show **RNS stack is not ready**, **LXMF router is not ready**, and **Propagation node sync failed**. TCP hubs appear disconnected until the stack is live again. **Device → Network → clear path table** plus a later successful sync can restore routing once RNS is up, but does not fix the bind itself.
+
+**Cause**: AutoInterface binds an exclusive UDP **data** socket on fixed port **42671** per NIC link-local address (`reuse=false`). Soft-restart tears the old sockets down and immediately re-inits; on Windows the previous exclusive bind can still be held briefly (or another Reticulum app / second AutoInterface is already using 42671), so re-bind returns `WSAEADDRINUSE`. Older builds treated that Auto failure as fatal for the whole live attach, so hubs never came back.
+
+**Fix** (current mesh-client):
+
+1. Live attach uses rsReticulum `keep_starting_after_interface_failure` so TCP hubs and other interfaces still start when Auto fails; Diagnostics / config audit surfaces **Auto data-port busy** instead of leaving only generic not-ready rows.
+2. Soft-restart waits briefly after detach and retries once on Auto bind busy so the exclusive port can clear.
+3. Quit other Reticulum apps (Sideband, Nomad Network, another mesh-client) that also enable AutoInterface on the same machine, wait a few seconds, then **Restart stack** again.
+4. If hubs are up but paths still prefer a dead Auto neighbor, use **Device → Network → clear path table**, then **Announce now** and retry PN sync.
+
 ## Reticulum local DMs hang with AutoInterface + private TCP hub
 
 **Symptoms**: LXMF Direct to a LAN peer stalls on **Sending** (or takes minutes) while **AutoInterface** is enabled and a **private** TCP/UDP hub is also up (e.g. local transport at `192.168.x.x`). Disabling Auto and restarting the stack makes the same DMs work over the hub (`received_via` / path interface shows TCP). Announce flood is not required to reproduce.

@@ -1781,7 +1781,8 @@
       "rfBitrate": "Bitrate ≈ {{rate}}",
       "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)",
-      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced."
+      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced.",
+      "restartStackAutoBindBusy": "Der Stack-Neustart hat einen AutoInterface-Datenport-Konflikt (Adresse, die bereits verwendet wird) getroffen. Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut. TCP Hubs sollten immer noch auf aktuelle Builds auftauchen."
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "Die I2P-Schnittstelle \"{{name}}\" ist auffindbar, aber anschließbar ist nicht ja.",
         "rmap_mode_autocorrect": "Die Schnittstelle „{{name}}“ ist mit einem Nicht-AP-/Gateway-Modus auffindbar — Reticulum führt sie als Access Point aus, es sei denn, ignore_config_warnings ist festgelegt. Bearbeiten Sie die Schnittstelle oder starten Sie den Stack neu, damit der mesh-client das Opt-Out stempeln kann.",
         "rmap_missing_reachable_on": "Die Backbone-Schnittstelle \"{{name}}\" ist auffindbar, aber reachable_on fehlt.",
-        "shared_instance_conflict": "Eine andere Reticulum-App besitzt die freigegebene Instanz – mesh-client wird eigenständig ohne Freigabe ausgeführt. Beenden Sie die andere App und starten Sie sie neu oder deaktivieren Sie die Option „Instanz teilen“."
+        "shared_instance_conflict": "Eine andere Reticulum-App besitzt die freigegebene Instanz – mesh-client wird eigenständig ohne Freigabe ausgeführt. Beenden Sie die andere App und starten Sie sie neu oder deaktivieren Sie die Option „Instanz teilen“.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" konnte seinen Datenport nicht binden (oft Windows address-in-use nach dem Start-Stack). Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Der RNS-Stack ist nicht bereit",

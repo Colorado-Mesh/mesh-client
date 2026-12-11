@@ -73,8 +73,12 @@ pub fn instance_mode_label(mode: InstanceMode) -> &'static str {
     }
 }
 
-fn init_options_from_stack_settings(config_dir: &str) -> InitOptions {
+pub(crate) fn init_options_from_stack_settings(config_dir: &str) -> InitOptions {
     let mut options = InitOptions::default();
+    // Soft-restart / Windows Auto data-port races must not abort the whole live
+    // attach: TCP hubs and other interfaces should still come up while Auto is
+    // recorded in startup_interface_failures.
+    options.keep_starting_after_interface_failure = true;
     let path = std::path::Path::new(config_dir);
     match crate::stack::config::get_stack_settings(path) {
         Ok(settings) => {
@@ -315,5 +319,64 @@ mod tests {
         assert_eq!(instance_mode_label(InstanceMode::Shared), "shared");
         assert_eq!(instance_mode_label(InstanceMode::Standalone), "standalone");
         assert_eq!(instance_mode_label(InstanceMode::Client), "client");
+    }
+
+    #[test]
+    fn init_options_always_keep_starting_after_interface_failure() {
+        let dir = std::env::temp_dir().join(format!(
+            "mesh_instance_policy_opts_{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config"),
+            "[reticulum]\nenable_transport = No\nshare_instance = No\n\n[logging]\nloglevel = 2\n\n[interfaces]\n",
+        )
+        .unwrap();
+        let options = init_options_from_stack_settings(dir.to_str().unwrap());
+        assert!(
+            options.keep_starting_after_interface_failure,
+            "Auto bind races must not abort live attach"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two TCP servers on the same listen port: the second StartFailed. With
+    /// keep_starting_after_interface_failure the stack still owns an instance and
+    /// records the failure instead of aborting RNS init (same embedder path Auto
+    /// data-port 10048 uses on Windows soft-restart).
+    #[tokio::test]
+    async fn duplicate_tcp_server_bind_keeps_starting_and_records_failure() {
+        let dir =
+            std::env::temp_dir().join(format!("mesh_instance_policy_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shared_port = free_port().await;
+        let mut control = free_port().await;
+        while control == shared_port {
+            control = free_port().await;
+        }
+        let listen = free_port().await;
+        std::fs::write(
+            dir.join("config"),
+            format!(
+                "[reticulum]\nenable_transport = No\nshare_instance = No\nshared_instance_type = tcp\nshared_instance_port = {shared_port}\ninstance_control_port = {control}\n\n[logging]\nloglevel = 2\n\n[interfaces]\n\n  [[Server One]]\n    type = TCPServerInterface\n    enabled = Yes\n    listen_ip = 127.0.0.1\n    listen_port = {listen}\n\n  [[Server Two]]\n    type = TCPServerInterface\n    enabled = Yes\n    listen_ip = 127.0.0.1\n    listen_port = {listen}\n"
+            ),
+        )
+        .unwrap();
+
+        let startup = Box::pin(init_owned_or_standalone(
+            dir.to_str().unwrap(),
+            false,
+            Arc::new(AtomicBool::new(true)),
+        ))
+        .await
+        .expect("keep_starting must not abort on second TCPServer bind");
+        let failures = startup.handle.startup_interface_failures();
+        assert!(
+            !failures.is_empty(),
+            "expected at least one TCPServer start failure, got {failures:?}"
+        );
+        startup.shutdown.trigger();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
