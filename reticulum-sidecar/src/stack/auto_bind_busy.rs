@@ -13,12 +13,15 @@ fn is_address_in_use_indication(lower: &str) -> bool {
 }
 
 /// True when an interface startup failure is Auto data-port AddrInUse (not permission/other bind errors).
-pub(crate) fn is_auto_interface_bind_busy_failure(name: &str, error: &str) -> bool {
+pub(crate) fn is_auto_interface_bind_busy_failure(
+    iface_type: Option<&str>,
+    interface_name: &str,
+    error: &str,
+) -> bool {
     if !is_address_in_use_indication(&error.to_ascii_lowercase()) {
         return false;
     }
-    let name_l = name.to_ascii_lowercase();
-    name_l.contains("auto") || name == "Default Interface"
+    iface_type == Some("auto") || interface_name == "Default Interface"
 }
 
 /// True when an RNS init / soft-restart error looks like Auto data socket AddrInUse.
@@ -27,7 +30,7 @@ pub(crate) fn is_auto_data_bind_busy_error(message: &str) -> bool {
     if !is_address_in_use_indication(&lower) {
         return false;
     }
-    lower.contains("auto") || lower.contains("interface error") || lower.contains("rns init")
+    lower.contains("auto") || lower.contains("interface error")
 }
 
 #[cfg(test)]
@@ -54,12 +57,37 @@ mod tests {
     fn rejects_auto_bind_permission_denied() {
         let msg = "Auto: I/O error: data socket bind (fe80::1%Ethernet:42671): Permission denied (os error 13)";
         assert!(!is_auto_data_bind_busy_error(msg));
-        assert!(!is_auto_interface_bind_busy_failure("Auto", msg));
+        assert!(!is_auto_interface_bind_busy_failure(
+            Some("auto"),
+            "Auto",
+            msg
+        ));
     }
 
     #[test]
-    fn matches_auto_interface_failure_by_name() {
+    fn matches_auto_interface_failure_by_type() {
         let err = "I/O error: data socket bind (…): address already in use (os error 48)";
-        assert!(is_auto_interface_bind_busy_failure("Auto", err));
+        assert!(is_auto_interface_bind_busy_failure(
+            Some("auto"),
+            "Default Interface",
+            err
+        ));
+    }
+
+    #[test]
+    fn rejects_addr_in_use_for_non_auto_interface_type() {
+        let err = "address already in use (os error 10048)";
+        assert!(!is_auto_interface_bind_busy_failure(
+            Some("tcp"),
+            "Auto hub",
+            err
+        ));
+    }
+
+    #[test]
+    fn rejects_addr_in_use_without_auto_context_in_message() {
+        assert!(!is_auto_data_bind_busy_error(
+            "RNS init failed: shared instance bind failed: address already in use (os error 10048)"
+        ));
     }
 }

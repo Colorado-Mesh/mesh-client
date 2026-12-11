@@ -155,9 +155,13 @@ pub fn audit_config(
         ));
     }
 
+    let config_by_name: HashMap<String, &InterfaceRow> =
+        config_rows.iter().map(|r| (r.name.clone(), r)).collect();
+
     for (name, error) in startup_interface_failures {
+        let iface_type = config_by_name.get(name).map(|r| r.iface_type.as_str());
         let kind = if super::auto_bind_busy::is_auto_data_bind_busy_error(error)
-            || super::auto_bind_busy::is_auto_interface_bind_busy_failure(name, error)
+            || super::auto_bind_busy::is_auto_interface_bind_busy_failure(iface_type, name, error)
         {
             "auto_data_bind_busy"
         } else {

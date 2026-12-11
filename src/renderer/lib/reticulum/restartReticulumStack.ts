@@ -21,7 +21,7 @@ function isAddressInUseIndication(lower: string): boolean {
 export function isReticulumAutoDataBindBusyError(message: string): boolean {
   const lower = message.toLowerCase();
   if (!isAddressInUseIndication(lower)) return false;
-  return lower.includes('auto') || lower.includes('interface error') || lower.includes('rns init');
+  return lower.includes('auto') || lower.includes('interface error');
 }
 
 /** User-facing toast/copy for stack restart failures (hides raw WSAEADDRINUSE noise). */

@@ -661,11 +661,28 @@ impl StackHandle {
     }
 
     #[cfg(feature = "rns-stack")]
+    fn iface_type_for_startup_failure_name(&self, name: &str) -> Option<String> {
+        config::interfaces_from_config_dir(&self.config_dir)
+            .ok()
+            .and_then(|ifaces| {
+                ifaces
+                    .into_iter()
+                    .find(|row| row.name == name)
+                    .map(|row| row.iface_type)
+            })
+    }
+
+    #[cfg(feature = "rns-stack")]
     fn live_auto_bind_busy_failure_message(&self) -> Option<String> {
         let live = self.live_opt()?;
         for (name, error) in live.startup_interface_failures() {
+            let iface_type = self.iface_type_for_startup_failure_name(name);
             if auto_bind_busy::is_auto_data_bind_busy_error(error)
-                || auto_bind_busy::is_auto_interface_bind_busy_failure(name, error)
+                || auto_bind_busy::is_auto_interface_bind_busy_failure(
+                    iface_type.as_deref(),
+                    name,
+                    error,
+                )
             {
                 return Some(format!("{name}: {error}"));
             }

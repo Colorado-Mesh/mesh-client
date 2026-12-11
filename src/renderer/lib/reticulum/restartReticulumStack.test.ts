@@ -57,6 +57,14 @@ describe('isReticulumAutoDataBindBusyError', () => {
     expect(isReticulumAutoDataBindBusyError('identity not configured')).toBe(false);
   });
 
+  it('rejects address-in-use without Auto or interface-error context', () => {
+    expect(
+      isReticulumAutoDataBindBusyError(
+        'RNS init failed: shared instance bind failed: address already in use (os error 10048)',
+      ),
+    ).toBe(false);
+  });
+
   it('rejects Auto data socket bind with a non-address-in-use OS error', () => {
     expect(
       isReticulumAutoDataBindBusyError(
