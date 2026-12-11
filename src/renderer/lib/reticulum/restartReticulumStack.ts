@@ -8,15 +8,19 @@ export type RestartReticulumStackResult =
   | { ok: true; restarted: false; unavailable: true }
   | { ok: false; message: string };
 
+function isAddressInUseIndication(lower: string): boolean {
+  return (
+    lower.includes('10048') ||
+    lower.includes('address already in use') ||
+    lower.includes('os error 48') ||
+    lower.includes('eaddrinuse')
+  );
+}
+
 /** True when a soft-restart / RNS init error is Auto data-port AddrInUse (Windows 10048). */
 export function isReticulumAutoDataBindBusyError(message: string): boolean {
   const lower = message.toLowerCase();
-  const busy =
-    lower.includes('data socket bind') ||
-    lower.includes('10048') ||
-    lower.includes('address already in use') ||
-    lower.includes('os error 48');
-  if (!busy) return false;
+  if (!isAddressInUseIndication(lower)) return false;
   return lower.includes('auto') || lower.includes('interface error') || lower.includes('rns init');
 }
 

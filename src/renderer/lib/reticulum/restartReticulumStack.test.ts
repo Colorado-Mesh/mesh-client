@@ -56,6 +56,14 @@ describe('isReticulumAutoDataBindBusyError', () => {
   it('rejects unrelated restart errors', () => {
     expect(isReticulumAutoDataBindBusyError('identity not configured')).toBe(false);
   });
+
+  it('rejects Auto data socket bind with a non-address-in-use OS error', () => {
+    expect(
+      isReticulumAutoDataBindBusyError(
+        'RNS init failed: interface error: Auto: I/O error: data socket bind (fe80::1%Ethernet:42671): Permission denied (os error 13)',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('humanizeReticulumStackRestartError', () => {

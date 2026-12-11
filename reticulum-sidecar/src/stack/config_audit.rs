@@ -156,7 +156,9 @@ pub fn audit_config(
     }
 
     for (name, error) in startup_interface_failures {
-        let kind = if super::auto_bind_busy::is_auto_data_bind_busy_error(error) {
+        let kind = if super::auto_bind_busy::is_auto_data_bind_busy_error(error)
+            || super::auto_bind_busy::is_auto_interface_bind_busy_failure(name, error)
+        {
             "auto_data_bind_busy"
         } else {
             "startup_interface_failure"

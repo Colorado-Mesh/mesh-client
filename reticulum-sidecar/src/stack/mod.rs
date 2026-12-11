@@ -660,6 +660,49 @@ impl StackHandle {
         Ok(())
     }
 
+    #[cfg(feature = "rns-stack")]
+    fn live_auto_bind_busy_failure_message(&self) -> Option<String> {
+        let live = self.live_opt()?;
+        for (name, error) in live.startup_interface_failures() {
+            if auto_bind_busy::is_auto_data_bind_busy_error(error)
+                || auto_bind_busy::is_auto_interface_bind_busy_failure(name, error)
+            {
+                return Some(format!("{name}: {error}"));
+            }
+        }
+        None
+    }
+
+    /// Attach live RNS after soft-detach, retrying when Auto data-port bind is still busy.
+    #[cfg(feature = "rns-stack")]
+    async fn soft_restart_attach_live_with_auto_bind_retry(self: &Arc<Self>) -> Result<(), String> {
+        match self.attach_live_locked().await {
+            Ok(()) => {}
+            Err(error) if auto_bind_busy::is_auto_data_bind_busy_error(&error) => {
+                tracing::warn!(
+                    error = %error,
+                    "soft_restart: Auto data bind busy after settle; retrying once"
+                );
+                tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+                self.attach_live_locked().await?;
+            }
+            Err(error) => return Err(error),
+        }
+        if let Some(failure) = self.live_auto_bind_busy_failure_message() {
+            tracing::warn!(
+                error = %failure,
+                "soft_restart: Auto data bind failed with keep_starting; detach and retry once"
+            );
+            self.detach_live_locked().await?;
+            tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+            self.attach_live_locked().await?;
+            if let Some(failure) = self.live_auto_bind_busy_failure_message() {
+                return Err(format!("RNS init failed: interface error: {failure}"));
+            }
+        }
+        Ok(())
+    }
+
     /// Soft-restart live RNS: detach + re-attach while keeping HTTP and LoRa GATT.
     #[cfg(feature = "rns-stack")]
     pub async fn soft_restart(self: &Arc<Self>) -> Result<(), String> {
@@ -679,18 +722,7 @@ impl StackHandle {
         // Windows (and some Unix stacks) can briefly hold Auto's exclusive UDP data
         // port after Teardown drops the sockets; settle before re-bind.
         tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
-        match self.attach_live_locked().await {
-            Ok(()) => {}
-            Err(error) if auto_bind_busy::is_auto_data_bind_busy_error(&error) => {
-                tracing::warn!(
-                    error = %error,
-                    "soft_restart: Auto data bind busy after settle; retrying once"
-                );
-                tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
-                self.attach_live_locked().await?;
-            }
-            Err(error) => return Err(error),
-        }
+        self.soft_restart_attach_live_with_auto_bind_retry().await?;
         self.emit_event(
             "stack_restarted",
             serde_json::json!({ "ok": true, "soft": true }),
