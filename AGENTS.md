@@ -160,11 +160,12 @@ Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`).
 
 When the user confirms the PR/branch is merged (or asks to clean up after merge):
 
-1. Remove **only** that branch’s worktree (`git worktree remove <path>`), never other agents’ worktree paths.
-2. Delete the merged local branch (`git branch -d <branch>`; `-D` only if the user confirms it is fully merged / disposable).
-3. In the **primary** repository checkout only: `git switch main` (or `git checkout main`) and `git pull` on `main`.
-4. Do **not** `git switch` / remove / reset any other linked worktree. Leave siblings listed by `git worktree list` untouched.
-5. Do not prune remote-tracking branches globally unless the user asks; optional `git fetch --prune` is fine when cleaning the merged branch’s remote ref.
+1. If the merged branch lived in a **linked worktree** (not the primary checkout): remove **only** that path with `git worktree remove <path>`. Never remove other agents’ worktree paths.
+2. If the merged branch is still checked out in the **primary** repository checkout, `git switch main` (or `git checkout main`) **before** deleting the branch — Git cannot delete a branch that is currently checked out.
+3. Delete the merged local branch (`git branch -d <branch>`; `-D` only if the user confirms it is fully merged / disposable).
+4. In the **primary** checkout: `git pull` on `main`.
+5. Do **not** `git switch` / remove / reset any other linked worktree. Leave siblings listed by `git worktree list` untouched.
+6. Do not prune remote-tracking branches globally unless the user asks; optional `git fetch --prune` is fine when cleaning the merged branch’s remote ref.
 
 ## 8. Subsystem Quick Reference
 

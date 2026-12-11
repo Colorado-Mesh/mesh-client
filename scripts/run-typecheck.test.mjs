@@ -101,4 +101,47 @@ describe('run-typecheck', () => {
     expect(code).toBe(2);
     expect(spawnFn).toHaveBeenCalledTimes(3);
   });
+
+  it('labels every compiler line streamed before resolve', async () => {
+    const lineBlock = Array.from({ length: 40 }, (_, i) => `error TS${i}: probe\n`).join('');
+    const writes = [];
+    const stderrWrite = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    const spawnFn = vi.fn(() => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.killed = false;
+      child.exitCode = null;
+      child.signalCode = null;
+      child.kill = vi.fn();
+      queueMicrotask(() => {
+        child.stderr.emit('data', lineBlock);
+        child.stderr.emit('end');
+        child.stdout.emit('end');
+        child.exitCode = 1;
+        child.emit('exit', 1, null);
+      });
+      return child;
+    });
+
+    const code = await runTypecheck({
+      spawnFn,
+      projects: [{ id: 'main', args: ['exec', 'tsc', '--noEmit'] }],
+      cwd: ROOT,
+    });
+    expect(code).toBe(1);
+    const combined = writes.join('');
+    expect(combined).toContain('[main] error TS0:');
+    expect(combined).toContain('[main] error TS39:');
+    stderrWrite.mockRestore();
+  });
+
+  it('CLI entry sets process.exitCode instead of calling process.exit', () => {
+    const source = fs.readFileSync(path.join(REPO_ROOT, 'scripts/run-typecheck.mjs'), 'utf8');
+    expect(source).toMatch(/process\.exitCode = code/);
+    expect(source).not.toMatch(/process\.exit\(code\)/);
+  });
 });
