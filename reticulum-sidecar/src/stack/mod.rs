@@ -1863,6 +1863,29 @@ impl StackHandle {
         Ok(())
     }
 
+    /// The app confirms inbound LXMF it has handled, by hex `message_hash`, so `local-prop` mail
+    /// held for it can leave the local store. Returns how many hashes were accepted.
+    pub fn acknowledge_inbound_lxmf(&self, message_hashes: &[String]) -> Result<usize, String> {
+        #[cfg(feature = "rns-stack")]
+        {
+            let ids = live::parse_inbound_ack_hashes(message_hashes)?;
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            let Some(live) = self.live_opt() else {
+                return Err("PROPAGATION_STACK_NOT_LIVE".into());
+            };
+            let accepted = ids.len();
+            live.acknowledge_inbound_lxmf(ids);
+            Ok(accepted)
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            let _ = message_hashes;
+            Err("PROPAGATION_STACK_NOT_LIVE".into())
+        }
+    }
+
     pub async fn start_propagation_sync(&self, propagation_id: &str) -> Result<(), String> {
         let prop_hash = {
             let inner = self.inner.read().await;

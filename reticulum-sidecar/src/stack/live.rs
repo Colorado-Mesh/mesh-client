@@ -3421,6 +3421,8 @@ impl LiveBridge {
         let discovered_propagation = self.discovered_propagation.clone();
         let persisted = self.persisted.clone();
         let pn_hosting_policy = self.pn_hosting_policy.clone();
+        let local_drain_tasks = Arc::clone(&self.local_drain_tasks);
+        let inbound_lxmf = Arc::clone(&self.inbound_lxmf);
         self.background_tasks.spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(2));
             let mut known_path_hashes: HashSet<String> = HashSet::new();
@@ -3838,42 +3840,17 @@ impl LiveBridge {
                 if !pending_destination_retains.is_empty() {
                     apply_destination_retains(&handle, pending_destination_retains).await;
                 }
-                // Peer Resource accept → drain our lxmf.delivery mail into Chat.
+                // Peer Resource accept → drain our lxmf.delivery mail into Chat (same unit as
+                // Sync: the mail stays in the store until the app confirms it).
                 if need_inbox_drain && propagation.is_local_serving() {
-                    let bridge = Arc::clone(&propagation);
-                    let router_for_drain = Arc::clone(&router);
-                    tokio::spawn(async move {
-                        let (messages, listed) =
-                            match tokio::task::spawn_blocking(move || bridge.drain_local_inbox())
-                                .await
-                            {
-                                Ok(result) => result,
-                                Err(error) => {
-                                    tracing::error!(
-                                        target: "propagation-retrieve",
-                                        error = %error,
-                                        "local-prop inbox auto-drain join failed"
-                                    );
-                                    (Vec::new(), 0)
-                                }
-                            };
-                        let delivered = messages.len();
-                        if delivered > 0 {
-                            let router = router_for_drain.lock().await;
-                            if let Some(ref cb) = router.delivery_callback {
-                                for msg in &messages {
-                                    cb(msg);
-                                }
-                            }
-                        }
-                        tracing::info!(
-                            target: "propagation-retrieve",
-                            listed,
-                            delivered,
-                            retrieve_mode = "local",
-                            "local-prop inbox auto-drain Completes"
-                        );
-                    });
+                    spawn_local_inbox_drain(
+                        &local_drain_tasks,
+                        Arc::clone(&propagation),
+                        Arc::clone(&router),
+                        Arc::clone(&inbound_lxmf),
+                        "local_auto",
+                        None,
+                    );
                 }
                 if let Some((peer_hash, retrieve_mode)) = start_silent_get {
                     let pn_hex = hex::encode(peer_hash);
@@ -5426,12 +5403,36 @@ impl LiveBridge {
             &self.local_drain_tasks,
             Arc::clone(&self.propagation),
             Arc::clone(&self.router),
+            Arc::clone(&self.inbound_lxmf),
             "local",
             Some(done),
         );
         // A caller dropped here (an HTTP timeout) leaves the drain running to delivery.
         // No answer means the stack was already stopping and nothing was drained.
         delivered.await.ok()
+    }
+
+    /// The app has these inbound messages (stored, or dropped on purpose). Retire any pending
+    /// `local-prop` copies from the local store ([`PropagationBridge::take_local_inbox`]). The
+    /// work runs on the drain task set, so a stop waits for the store; this returns at once.
+    pub fn acknowledge_inbound_lxmf(&self, message_ids: Vec<[u8; 32]>) {
+        if message_ids.is_empty() {
+            return;
+        }
+        let propagation = Arc::clone(&self.propagation);
+        self.local_drain_tasks.spawn(async move {
+            let confirmed = tokio::task::spawn_blocking(move || {
+                propagation.acknowledge_local_inbox(&message_ids)
+            })
+            .await;
+            if let Err(error) = confirmed {
+                tracing::error!(
+                    target: "propagation-retrieve",
+                    error = %error,
+                    "local-prop inbox confirmation failed"
+                );
+            }
+        });
     }
 
     /// `local-prop` Sync. While the messagestore load still holds the node, answer
@@ -5448,6 +5449,7 @@ impl LiveBridge {
                     let propagation = Arc::clone(&self.propagation);
                     let router = Arc::clone(&self.router);
                     let drains = Arc::clone(&self.local_drain_tasks);
+                    let inbound = Arc::clone(&self.inbound_lxmf);
                     // Only the wait is a background task: a stop or restart cancels it before
                     // any mail is touched, instead of keeping this generation's store and
                     // router alive until the scan ends. The drain is handed to
@@ -5458,6 +5460,7 @@ impl LiveBridge {
                                 &drains,
                                 propagation,
                                 router,
+                                inbound,
                                 "local_after_load",
                                 None,
                             );
@@ -7877,6 +7880,25 @@ fn deliver_client_download_messages(
     }
 }
 
+/// Most message hashes one inbound confirmation may carry (the app batches up to this many).
+pub(crate) const MAX_INBOUND_ACK_HASHES: usize = 256;
+
+/// Parse the hex `message_hash`es the app confirms: 32 bytes each, at most
+/// [`MAX_INBOUND_ACK_HASHES`].
+pub(crate) fn parse_inbound_ack_hashes(hashes: &[String]) -> Result<Vec<[u8; 32]>, String> {
+    if hashes.len() > MAX_INBOUND_ACK_HASHES {
+        return Err("TOO_MANY_MESSAGE_HASHES".into());
+    }
+    hashes
+        .iter()
+        .map(|hash| {
+            let mut id = [0u8; 32];
+            hex::decode_to_slice(hash, &mut id).map_err(|_| "INVALID_MESSAGE_HASH".to_string())?;
+            Ok(id)
+        })
+        .collect()
+}
+
 /// How long a stop waits for a started `local-prop` drain to finish with the store (the next
 /// generation opens it again). The drain's delivery to Chat is not waited for.
 const LOCAL_DRAIN_STOP_BUDGET: Duration = Duration::from_secs(10);
@@ -7891,21 +7913,39 @@ const LOCAL_DRAIN_STOP_BUDGET: Duration = Duration::from_secs(10);
 /// mid-drain loses what the drain took. The closure answers `done` itself; when `tasks` is
 /// already stopped nothing runs, `done` is dropped and the mail stays in the store.
 fn spawn_local_inbox_drain(
-    tasks: &LiveTasks,
+    tasks: &Arc<LiveTasks>,
     propagation: Arc<PropagationBridge>,
     router: Arc<tokio::sync::Mutex<LxmRouter>>,
+    inbound: Arc<super::lxmf_inbound_log::LxmfInboundBuffer>,
     retrieve_mode: &'static str,
     done: Option<tokio::sync::oneshot::Sender<usize>>,
 ) {
+    let confirm_tasks = Arc::clone(tasks);
     tasks.spawn(async move {
         let (store_released, store_released_rx) = tokio::sync::oneshot::channel::<()>();
         // Blocking file I/O and per-message decryption: keep it off the async workers.
         let drain = tokio::task::spawn_blocking(move || {
-            let (messages, listed) = propagation.drain_local_inbox();
+            let (messages, listed) = propagation.take_local_inbox();
             // A restart opens this store again; do not hold it while the router is busy.
+            let store = Arc::downgrade(&propagation);
             drop(propagation);
             let _ = store_released.send(());
-            let delivered = deliver_local_inbox_drain(&router, &messages, listed, retrieve_mode);
+            let (delivered, consumed) =
+                deliver_local_inbox_drain(&router, &inbound, &messages, listed, retrieve_mode);
+            // Mail the sidecar consumed itself (a game move, mail that is not incoming) never
+            // reaches the inbound ring, so the app can never confirm it: confirm it here. Mail
+            // in the ring waits for the app. A generation that stopped meanwhile skips this
+            // and the mail stays in the store.
+            if !consumed.is_empty()
+                && let Some(store) = store.upgrade()
+            {
+                confirm_tasks.spawn(async move {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        store.acknowledge_local_inbox(&consumed)
+                    })
+                    .await;
+                });
+            }
             if let Some(done) = done {
                 let _ = done.send(delivered);
             }
@@ -7926,14 +7966,29 @@ fn spawn_local_inbox_drain(
 
 /// Deliver mail drained from the local (`local-prop`) store into Chat and log the drain.
 /// Runs on the drain's blocking thread, so it waits for the router with `blocking_lock`.
+/// Returns how many messages it handed out and the ids the sidecar consumed itself (those
+/// the delivery callback did not put in the inbound ring for the app).
 fn deliver_local_inbox_drain(
     router: &tokio::sync::Mutex<LxmRouter>,
+    inbound: &super::lxmf_inbound_log::LxmfInboundBuffer,
     messages: &[lxmf_core::message::LxMessage],
     listed: usize,
     retrieve_mode: &'static str,
-) -> usize {
+) -> (usize, Vec<[u8; 32]>) {
+    let mut consumed = Vec::new();
     if !messages.is_empty() {
-        deliver_client_download_messages(&router.blocking_lock(), messages);
+        let router = router.blocking_lock();
+        if let Some(ref cb) = router.delivery_callback {
+            for msg in messages {
+                cb(msg);
+                // Ask right after this message's own delivery: by the end of a drain longer
+                // than the ring, the earliest messages have left it although the app has them.
+                let id = msg.message_id();
+                if !inbound.contains(&hex::encode(id)) {
+                    consumed.push(id);
+                }
+            }
+        }
     }
     tracing::info!(
         target: "propagation-retrieve",
@@ -7942,7 +7997,7 @@ fn deliver_local_inbox_drain(
         retrieve_mode,
         "local-prop inbox drain Completes"
     );
-    messages.len()
+    (messages.len(), consumed)
 }
 
 /// After establish failure, suppress dead iface/via and retry client `/get` on another hub.
@@ -8592,6 +8647,13 @@ mod lifecycle_tests {
 
     /// Attached stack with no interfaces, its first messagestore load already finished.
     async fn isolated_live_stack(dir: &std::path::Path) -> Arc<StackHandle> {
+        isolated_live_stack_with_events(dir).await.0
+    }
+
+    /// [`isolated_live_stack`] that keeps the event stream, so a test reads what the app gets.
+    async fn isolated_live_stack_with_events(
+        dir: &std::path::Path,
+    ) -> (Arc<StackHandle>, broadcast::Receiver<String>) {
         let config_dir = dir.join("config");
         let storage_dir = dir.join("storage");
         std::fs::create_dir_all(&config_dir).expect("config directory");
@@ -8600,7 +8662,7 @@ mod lifecycle_tests {
             "[reticulum]\n  share_instance = No\n  enable_transport = No\n[interfaces]\n",
         )
         .expect("isolated config");
-        let (events, _) = broadcast::channel(256);
+        let (events, events_rx) = broadcast::channel(256);
         let stack =
             Arc::new(Box::pin(StackHandle::bootstrap(config_dir, storage_dir, events)).await);
         stack
@@ -8614,7 +8676,40 @@ mod lifecycle_tests {
             .wait_propagation_messagestore_loaded()
             .await
             .expect("first messagestore load");
-        stack
+        (stack, events_rx)
+    }
+
+    /// `(text, message_hash)` of the next `lxmf_message` frame the app would receive, polled.
+    async fn next_app_message(
+        events: &mut broadcast::Receiver<String>,
+    ) -> Option<(String, String)> {
+        use tokio::sync::broadcast::error::TryRecvError;
+        for _ in 0..100 {
+            loop {
+                match events.try_recv() {
+                    Ok(frame) => {
+                        let Ok(frame) = serde_json::from_str::<serde_json::Value>(&frame) else {
+                            continue;
+                        };
+                        if frame["type"] == "lxmf_message" {
+                            let payload = &frame["payload"];
+                            return Some((
+                                payload["text"].as_str().unwrap_or_default().to_string(),
+                                payload["message_hash"]
+                                    .as_str()
+                                    .unwrap_or_default()
+                                    .to_string(),
+                            ));
+                        }
+                    }
+                    Err(TryRecvError::Lagged(_)) => {}
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Closed) => return None,
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        None
     }
 
     #[tokio::test]
@@ -8713,8 +8808,19 @@ mod lifecycle_tests {
         None
     }
 
-    /// True once the drain has taken our mail out of the local store.
+    /// True once a drain has taken our mail for Chat (it waits in the store for the app).
     async fn wait_until_own_mail_taken(propagation: &PropagationBridge) -> bool {
+        for _ in 0..150 {
+            if propagation.local_inbox_pending_for_test() > 0 {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+
+    /// True once none of our mail is left in the local store.
+    async fn wait_until_store_holds_none_of_our_mail(propagation: &PropagationBridge) -> bool {
         for _ in 0..150 {
             if propagation.own_mail_listed_for_test() == Some(0) {
                 return true;
@@ -8889,9 +8995,213 @@ mod lifecycle_tests {
             deliveries.try_recv().is_err(),
             "the Sync delivered the mail twice"
         );
-        assert_eq!(own_mail_listed(&live.propagation).await, Some(0));
+        // This callback never buffers the message for the app, so the drain retires it itself.
+        assert!(wait_until_store_holds_none_of_our_mail(&live.propagation).await);
         drop(live);
         stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn local_prop_sync_hands_our_mail_to_the_app_and_keeps_it_in_the_store() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let (stack, mut events) = isolated_live_stack_with_events(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        live.propagation
+            .deposit_own_mail_for_test("held until the app confirms it");
+
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        let (text, _) = next_app_message(&mut events)
+            .await
+            .expect("the app received our mail");
+        assert_eq!(text, "held until the app confirms it");
+        assert_eq!(
+            own_mail_listed(&live.propagation).await,
+            Some(1),
+            "the Sync deleted our mail before the app confirmed it"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn a_drain_larger_than_the_inbound_ring_keeps_all_of_it_for_the_app() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let count = crate::stack::lxmf_inbound_log::MAX_LXMF_INBOUND_LOG + 1;
+        for n in 0..count {
+            live.propagation
+                .deposit_own_mail_for_test(&format!("message {n} of a long backlog"));
+        }
+
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        // Let every drain task finish, the confirmation of consumed mail included.
+        live.local_drain_tasks.finish(Duration::from_secs(30)).await;
+        assert_eq!(
+            own_mail_listed(&live.propagation).await,
+            Some(count),
+            "mail the app never confirmed left the store"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn a_second_sync_in_the_same_process_keeps_unconfirmed_mail_without_sending_it_again() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let (stack, mut events) = isolated_live_stack_with_events(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        live.propagation
+            .deposit_own_mail_for_test("the app has not confirmed this yet");
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        let (_, first_hash) = next_app_message(&mut events).await.expect("first delivery");
+
+        // The inbound ring still holds the message, so a second take in this process does not
+        // send it again; the app can still read it from the ring (`GET /api/v1/lxmf/recent`).
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        assert_eq!(next_app_message(&mut events).await, None);
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(std::slice::from_ref(&first_hash)),
+            Ok(1)
+        );
+        assert!(wait_until_store_holds_none_of_our_mail(&live.propagation).await);
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn mail_the_app_never_confirmed_survives_a_restart_and_reaches_the_app_again() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let (stack, mut events) = isolated_live_stack_with_events(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        live.propagation
+            .deposit_own_mail_for_test("sent while the app was quitting");
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        let (_, first_hash) = next_app_message(&mut events).await.expect("first delivery");
+        drop(live);
+
+        // No confirmation came (the app quit and the process ended); the next process opens
+        // the same folders with a fresh event stream and inbound ring.
+        stack.detach_live().await.expect("stop the first process");
+        drop(stack);
+        let (stack, mut events) = reopen_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached again");
+        assert_eq!(
+            own_mail_listed(&live.propagation).await,
+            Some(1),
+            "mail the app never confirmed was lost"
+        );
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        let (text, hash) = next_app_message(&mut events)
+            .await
+            .expect("the mail reaches the app again");
+        assert_eq!(
+            (text.as_str(), hash),
+            ("sent while the app was quitting", first_hash)
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    /// A new stack over the folders an earlier one used, as the next process opens them (the
+    /// identity generated before is loaded, not replaced).
+    async fn reopen_live_stack(
+        dir: &std::path::Path,
+    ) -> (Arc<StackHandle>, broadcast::Receiver<String>) {
+        let (events, events_rx) = broadcast::channel(256);
+        let stack = Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                dir.join("config"),
+                dir.join("storage"),
+                events,
+            ))
+            .await,
+        );
+        stack.attach_live().await.expect("live stack");
+        stack
+            .live_opt()
+            .expect("attached")
+            .wait_propagation_messagestore_loaded()
+            .await
+            .expect("messagestore load");
+        (stack, events_rx)
+    }
+
+    #[tokio::test]
+    async fn mail_the_sidecar_consumes_itself_leaves_the_store_without_the_app() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        // A callback that never buffers the message stands for the sidecar consuming it (a game
+        // move, or mail that is not incoming): the app never gets it, so it never confirms it.
+        let deliveries = capture_deliveries(&live.router).await;
+        live.propagation.deposit_own_mail_for_test("a game move");
+
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        assert_eq!(
+            next_delivery(&deliveries).await.as_deref(),
+            Some("a game move")
+        );
+        assert!(
+            wait_until_store_holds_none_of_our_mail(&live.propagation).await,
+            "mail no one will confirm stayed in the store"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn mail_the_app_confirms_leaves_the_store() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let (stack, mut events) = isolated_live_stack_with_events(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let id = live
+            .propagation
+            .deposit_own_mail_for_test("confirmed by the app");
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        let (_, hash) = next_app_message(&mut events)
+            .await
+            .expect("the app received our mail");
+        assert_eq!(hash, hex::encode(id));
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(&[hash.to_uppercase()]),
+            Ok(1)
+        );
+        assert!(
+            wait_until_store_holds_none_of_our_mail(&live.propagation).await,
+            "confirmed mail stayed in the store"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn inbound_confirmation_refuses_bad_input_and_a_stack_that_is_not_live() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(&["zz".repeat(32)]),
+            Err("INVALID_MESSAGE_HASH".to_string())
+        );
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(&["ab".repeat(31)]),
+            Err("INVALID_MESSAGE_HASH".to_string())
+        );
+        let too_many = vec!["ab".repeat(32); MAX_INBOUND_ACK_HASHES + 1];
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(&too_many),
+            Err("TOO_MANY_MESSAGE_HASHES".to_string())
+        );
+        assert_eq!(stack.acknowledge_inbound_lxmf(&[]), Ok(0));
+        stack.detach_live().await.expect("detach");
+        assert_eq!(
+            stack.acknowledge_inbound_lxmf(&["ab".repeat(32)]),
+            Err("PROPAGATION_STACK_NOT_LIVE".to_string())
+        );
     }
 }
 

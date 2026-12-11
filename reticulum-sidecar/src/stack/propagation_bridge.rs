@@ -110,6 +110,12 @@ pub struct PropagationBridge {
     messagestore_notify: Notify,
     /// Set once a `local-prop` Sync during the load has queued the post-load drain.
     local_drain_after_load_queued: AtomicBool,
+    /// `local-prop` mail handed to Chat but not yet confirmed by the app: message id to the
+    /// transient ids it is stored under. It stays in the store until
+    /// [`Self::acknowledge_local_inbox`], so a process that dies first loses nothing.
+    local_inbox_pending: Mutex<HashMap<[u8; 32], HashSet<PropagationTransientId>>>,
+    /// Message ids the app confirmed recently, so a copy taken later is retired at once.
+    local_inbox_confirmed: Mutex<RecentMessageIds>,
     /// Serializes sync-run generation changes with emitter cancel / pin / event side effects.
     sync_lifecycle: Mutex<()>,
     /// Sticky offer failure label (rsLXMF tip keeps terminal state on the task, not these fields).
@@ -202,6 +208,8 @@ impl PropagationBridge {
             messagestore_result: Mutex::new(None),
             messagestore_notify: Notify::new(),
             local_drain_after_load_queued: AtomicBool::new(false),
+            local_inbox_pending: Mutex::new(HashMap::new()),
+            local_inbox_confirmed: Mutex::new(RecentMessageIds::default()),
             sync_lifecycle: Mutex::new(()),
             last_offer_error: Mutex::new(None),
             last_establish_error: Mutex::new(None),
@@ -360,16 +368,36 @@ impl PropagationBridge {
 
     /// Test hook: put one message addressed to this identity into the local store.
     #[cfg(test)]
-    pub(crate) fn deposit_own_mail_for_test(&self, text: &str) {
+    pub(crate) fn deposit_own_mail_for_test(&self, text: &str) -> [u8; 32] {
         let blob = super::propagation_download::build_client_download_blob(
             &Identity::new(),
             &self.identity,
             text,
         );
+        let message_id =
+            super::propagation_download::decode_downloaded_propagated_blob(&self.identity, &blob)
+                .expect("our own mail decodes")
+                .message_id();
         let mut node = self.local_node.lock().expect("node lock");
         assert!(super::propagation_download::deposit_client_blob_for_test(
             &mut node, &blob
         ));
+        message_id
+    }
+
+    /// Test hook: how many taken messages wait for the app's confirmation.
+    #[cfg(test)]
+    pub(crate) fn local_inbox_pending_for_test(&self) -> usize {
+        self.local_inbox_pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
+    }
+
+    /// Test hook: how many transient ids are recorded as retrieved on disk.
+    #[cfg(test)]
+    pub(crate) fn client_have_ids_for_test(&self) -> usize {
+        load_client_have_ids(&self.client_have_path).len()
     }
 
     /// Test hook: how many of our messages the local store still lists, as the drain's
@@ -869,31 +897,23 @@ impl PropagationBridge {
         admitted
     }
 
-    /// Drain our own store-and-forward mail out of the **local** PN store into
-    /// inbound [`LxMessage`]s for Chat, without a network link.
+    /// Take our own store-and-forward mail out of the **local** PN store as inbound
+    /// [`LxMessage`]s for Chat, without a network link and **without** retiring it.
     ///
-    /// `local-prop` Sync hosts our inbox in-process, so there is no remote
-    /// `/get` to run. We replay the node's own `/get` list → serve → purge
-    /// against our `lxmf.delivery` hash (identical ownership gate + stamp strip
-    /// the server applies to remote clients), decode each blob with the local
-    /// identity, and hand them back for delivery. Returns `(messages, listed)`.
-    pub(crate) fn drain_local_inbox(&self) -> (Vec<LxMessage>, usize) {
+    /// `local-prop` Sync hosts our inbox in-process, so there is no remote `/get` to run. We
+    /// replay the node's own `/get` list and serve against our `lxmf.delivery` hash (identical
+    /// ownership gate + stamp strip the server applies to remote clients) and decode each blob
+    /// with the local identity. Unlike lxmd, which retires mail once it is downloaded, each taken
+    /// message stays in the store, registered as pending, until the app confirms it
+    /// ([`Self::acknowledge_local_inbox`]): the app may never receive a delivery (it quits and
+    /// its socket is closed first), and a later take returns the message again. A message
+    /// the app has confirmed already is retired here instead. Returns `(messages, listed)`.
+    pub(crate) fn take_local_inbox(&self) -> (Vec<LxMessage>, usize) {
         use rmpv::Value;
-
-        let our_delivery =
-            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&self.identity.hash));
-
-        // LXMF 1.4: `handle_get_request` only *plans* (listing answers inline; wants/haves/purge
-        // return a deferred file-work plan). Plan under the node lock, then resolve the plan
-        // (blocking file I/O: durable retirements + verified reads) with the lock released.
-        let plan_get = |request: &[u8]| -> Option<GetRequestAction> {
-            let mut node = self.local_node.lock().ok()?;
-            Some(node.handle_get_request(request, &our_delivery))
-        };
 
         // Phase 1: list our available transient IDs.
         let list_req = Self::encode_value(&Value::Array(vec![Value::Nil, Value::Nil]));
-        let Some(list_action) = plan_get(&list_req) else {
+        let Some(list_action) = self.plan_local_get(&list_req) else {
             return (Vec::new(), 0);
         };
         let tids = Self::decode_binary_array(&list_action.into_response());
@@ -907,7 +927,7 @@ impl PropagationBridge {
             Value::Array(wants),
             Value::Array(Vec::new()),
         ]));
-        let Some(get_action) = plan_get(&get_req) else {
+        let Some(get_action) = self.plan_local_get(&get_req) else {
             return (Vec::new(), 0);
         };
         let blobs = Self::decode_binary_array(&get_action.into_response());
@@ -932,29 +952,93 @@ impl PropagationBridge {
             );
         }
 
-        // Phase 3: purge only what we successfully decoded, keyed by the exact
-        // transient id of each blob. Undecodable blobs stay in the store for a later retry.
-        let tids: Vec<PropagationTransientId> = decoded.iter().map(|(_, tid)| *tid).collect();
-        let purge_ids: Vec<Value> = tids.iter().map(|tid| Value::Binary(tid.to_vec())).collect();
-        if !purge_ids.is_empty() {
-            let purge_req =
-                Self::encode_value(&Value::Array(vec![Value::Nil, Value::Array(purge_ids)]));
-            if let Some(purge_action) = plan_get(&purge_req) {
-                // Resolving the plan performs the durable retirement; it must not be dropped.
-                let _ = purge_action.into_response();
+        // A message the app has confirmed already is retired now; the rest wait for the app.
+        let mut retire_now = Vec::new();
+        let mut messages = Vec::with_capacity(decoded.len());
+        {
+            let confirmed = self
+                .local_inbox_confirmed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let mut pending = self
+                .local_inbox_pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            for (msg, tid) in decoded {
+                let id = msg.message_id();
+                if confirmed.contains(&id) {
+                    retire_now.push(tid);
+                    continue;
+                }
+                // Past the cap the message is still delivered; it stays in the store until a
+                // later take finds it confirmed.
+                if pending.contains_key(&id) || pending.len() < MAX_LOCAL_INBOX_PENDING {
+                    pending.entry(id).or_default().insert(tid);
+                }
+                messages.push(msg);
             }
-            // Mirror remote `/get` have tracking so later remote Sync does not
-            // re-pull the same mail from peered PNs that still hold copies.
-            if let Ok(mut client) = self.client.lock() {
-                for tid in &tids {
-                    client.add_local_message(*tid);
+        }
+        self.retire_local_inbox(&retire_now);
+        (messages, listed)
+    }
+
+    /// The app has these messages (stored, or dropped on purpose): retire their pending copies
+    /// from the local store and remember the ids, so a copy taken later is retired at once.
+    /// Blocking file I/O. Returns how many of the ids had pending copies.
+    pub(crate) fn acknowledge_local_inbox(&self, message_ids: &[[u8; 32]]) -> usize {
+        let mut tids = Vec::new();
+        let mut matched = 0;
+        {
+            let mut confirmed = self
+                .local_inbox_confirmed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let mut pending = self
+                .local_inbox_pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            for id in message_ids {
+                confirmed.insert(*id);
+                if let Some(copies) = pending.remove(id) {
+                    matched += 1;
+                    tids.extend(copies);
                 }
             }
-            merge_persist_client_have_ids(&self.client_have_lock, &self.client_have_path, &tids);
         }
-        let messages = decoded.into_iter().map(|(msg, _)| msg).collect::<Vec<_>>();
+        self.retire_local_inbox(&tids);
+        matched
+    }
 
-        (messages, listed)
+    /// Purge these transient ids from the local store and record them as retrieved, as a
+    /// remote `/get` does, so a later remote Sync does not pull the same mail again.
+    fn retire_local_inbox(&self, tids: &[PropagationTransientId]) {
+        use rmpv::Value;
+
+        if tids.is_empty() {
+            return;
+        }
+        let purge_ids: Vec<Value> = tids.iter().map(|tid| Value::Binary(tid.to_vec())).collect();
+        let purge_req =
+            Self::encode_value(&Value::Array(vec![Value::Nil, Value::Array(purge_ids)]));
+        if let Some(purge_action) = self.plan_local_get(&purge_req) {
+            // Resolving the plan performs the durable retirement; it must not be dropped.
+            let _ = purge_action.into_response();
+        }
+        if let Ok(mut client) = self.client.lock() {
+            for tid in tids {
+                client.add_local_message(*tid);
+            }
+        }
+        merge_persist_client_have_ids(&self.client_have_lock, &self.client_have_path, tids);
+    }
+
+    /// Plan a `/get` request against our own `lxmf.delivery` hash under the node lock. LXMF 1.4
+    /// only plans here; the caller resolves the plan (blocking file I/O) with the lock released.
+    fn plan_local_get(&self, request: &[u8]) -> Option<GetRequestAction> {
+        let our_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&self.identity.hash));
+        let mut node = self.local_node.lock().ok()?;
+        Some(node.handle_get_request(request, &our_delivery))
     }
 
     /// Encode an rmpv value to msgpack bytes (the `/get` request wire form).
@@ -1148,6 +1232,37 @@ fn open_propagation_node(
 }
 
 /// Load persisted client `/get` have-ids (32-byte transient IDs as hex).
+/// Most pending `local-prop` messages tracked for the app's confirmation. Past this, mail is
+/// still delivered and stays in the store until a later take finds it confirmed.
+const MAX_LOCAL_INBOX_PENDING: usize = 4096;
+/// Most recently confirmed message ids remembered.
+const MAX_LOCAL_INBOX_CONFIRMED: usize = 4096;
+
+/// Bounded set of recently confirmed message ids; the oldest is dropped first.
+#[derive(Default)]
+struct RecentMessageIds {
+    order: std::collections::VecDeque<[u8; 32]>,
+    ids: HashSet<[u8; 32]>,
+}
+
+impl RecentMessageIds {
+    fn insert(&mut self, id: [u8; 32]) {
+        if !self.ids.insert(id) {
+            return;
+        }
+        self.order.push_back(id);
+        if self.order.len() > MAX_LOCAL_INBOX_CONFIRMED
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.ids.remove(&oldest);
+        }
+    }
+
+    fn contains(&self, id: &[u8; 32]) -> bool {
+        self.ids.contains(id)
+    }
+}
+
 fn load_client_have_ids(path: &Path) -> Vec<PropagationTransientId> {
     let Ok(bytes) = std::fs::read(path) else {
         return Vec::new();
@@ -1500,7 +1615,7 @@ mod tests {
     /// is covered by `local_prop_outbound_deposit_round_trip_stored_locally_then_drain`
     /// in `lxmf_outbound.rs`.
     #[test]
-    fn drain_local_inbox_delivers_then_purges_own_mail() {
+    fn take_local_inbox_hands_out_own_mail_until_the_app_confirms_it() {
         let dir =
             std::env::temp_dir().join(format!("mesh-prop-drain-loopback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1531,16 +1646,25 @@ mod tests {
             );
         }
 
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert_eq!(listed, 1, "one message listed for our delivery hash");
         assert_eq!(messages.len(), 1, "one message decoded");
         assert_eq!(messages[0].content_text(), "loopback mail");
         assert!(messages[0].incoming, "delivered mail is inbound");
         assert_eq!(messages[0].method, DeliveryMethod::Propagated);
 
-        // Phase-3 purge must have removed the entry: a second drain is empty.
-        let (again, listed_again) = bridge.drain_local_inbox();
-        assert!(again.is_empty(), "purged mail is not re-delivered");
+        // Until the app confirms it the mail stays; once confirmed, a second take is empty.
+        assert_eq!(
+            bridge.take_local_inbox().0.len(),
+            1,
+            "unconfirmed mail stays"
+        );
+        assert_eq!(
+            bridge.acknowledge_local_inbox(&[messages[0].message_id()]),
+            1
+        );
+        let (again, listed_again) = bridge.take_local_inbox();
+        assert!(again.is_empty(), "confirmed mail is not handed out again");
         assert_eq!(listed_again, 0);
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -1592,12 +1716,16 @@ mod tests {
         bridge.request_inbox_drain();
         assert!(bridge.take_inbox_drain_request());
 
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert_eq!(listed, 1);
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].content_text(), "peer ingress mail");
 
-        let (again, listed_again) = bridge.drain_local_inbox();
+        assert_eq!(
+            bridge.acknowledge_local_inbox(&[messages[0].message_id()]),
+            1
+        );
+        let (again, listed_again) = bridge.take_local_inbox();
         assert!(again.is_empty());
         assert_eq!(listed_again, 0);
 
@@ -1632,7 +1760,7 @@ mod tests {
         }
         bridge.request_inbox_drain();
         assert!(bridge.take_inbox_drain_request());
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert!(messages.is_empty());
         assert_eq!(listed, 0);
         assert_eq!(
@@ -1730,7 +1858,7 @@ mod tests {
                 &stamp_data
             ));
             node_a.mark_peer_handled(&hash_b, tid);
-            // Chat path uses the same stamped accept + drain_local_inbox seam.
+            // Chat path uses the same stamped accept + take_local_inbox seam.
             assert!(super::super::propagation_download::accept_stamped_for_test(
                 &mut bridge_b.local_node.lock().expect("lock"),
                 lxmf_data,
@@ -1740,7 +1868,7 @@ mod tests {
         node_a.complete_sync(&hash_b);
         assert_eq!(node_b.message_count(), 1);
 
-        let (messages, listed) = bridge_b.drain_local_inbox();
+        let (messages, listed) = bridge_b.take_local_inbox();
         assert_eq!(listed, 1);
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].content_text(), "pn to pn handoff");
@@ -1797,7 +1925,7 @@ mod tests {
             );
         }
 
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert!(
             messages.is_empty() && listed == 0,
             "mail addressed to another identity must not drain into our inbox"
@@ -1837,6 +1965,100 @@ mod tests {
         }
         assert!(bridge.messagestore_load_pending());
         (bridge, dir)
+    }
+
+    /// Bridge holding one message addressed to us per text, with the stored messages' ids.
+    fn bridge_with_our_mail(
+        tag: &str,
+        texts: &[&str],
+    ) -> (Arc<PropagationBridge>, std::path::PathBuf, Vec<[u8; 32]>) {
+        let dir = std::env::temp_dir().join(format!(
+            "mesh-prop-local-receipt-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let bridge = Arc::new(
+            PropagationBridge::new(
+                tx,
+                [0xa9; 16],
+                dir.join("store"),
+                &Identity::new(),
+                &zero_cost_policy(),
+            )
+            .expect("bridge"),
+        );
+        let ids = texts
+            .iter()
+            .map(|text| bridge.deposit_own_mail_for_test(text))
+            .collect();
+        (bridge, dir, ids)
+    }
+
+    #[test]
+    fn local_inbox_acknowledged_by_the_app_leaves_the_store() {
+        let (bridge, dir, ids) = bridge_with_our_mail("ack", &["first", "second"]);
+        let (messages, _) = bridge.take_local_inbox();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(
+            bridge.client_have_ids_for_test(),
+            0,
+            "an unconfirmed message was recorded as retrieved"
+        );
+
+        assert_eq!(bridge.acknowledge_local_inbox(&[ids[0]]), 1);
+        assert_eq!(
+            bridge.own_mail_listed_for_test(),
+            Some(1),
+            "only the confirmed message leaves the store"
+        );
+        assert_eq!(bridge.client_have_ids_for_test(), 1);
+        let (again, _) = bridge.take_local_inbox();
+        assert_eq!(
+            again.iter().map(|m| m.content_text()).collect::<Vec<_>>(),
+            vec!["second"],
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_inbox_confirmed_before_the_take_is_retired_at_the_take() {
+        let (bridge, dir, ids) = bridge_with_our_mail("early", &["already in the app"]);
+        // The app confirmed it already (it arrived on another path first).
+        assert_eq!(bridge.acknowledge_local_inbox(&ids), 0);
+
+        let (messages, listed) = bridge.take_local_inbox();
+        assert_eq!(
+            (messages.len(), listed),
+            (0, 1),
+            "a confirmed message was handed out again"
+        );
+        assert_eq!(bridge.own_mail_listed_for_test(), Some(0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_inbox_acknowledging_an_unknown_message_retires_nothing() {
+        let (bridge, dir, _) = bridge_with_our_mail("unknown", &["ours"]);
+        let (messages, _) = bridge.take_local_inbox();
+        assert_eq!(messages.len(), 1);
+        assert_eq!(bridge.acknowledge_local_inbox(&[[0x5A; 32]]), 0);
+        assert_eq!(bridge.own_mail_listed_for_test(), Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_inbox_take_keeps_our_mail_in_the_store_until_the_app_confirms_it() {
+        let (bridge, dir, _) = bridge_with_our_mail("take", &["kept until the app has it"]);
+        let (messages, listed) = bridge.take_local_inbox();
+        assert_eq!((messages.len(), listed), (1, 1));
+        assert_eq!(
+            bridge.own_mail_listed_for_test(),
+            Some(1),
+            "the drain deleted our mail before the app confirmed it"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1895,7 +2117,7 @@ mod tests {
                 .expect("wait task"),
             "not ready after a successful load"
         );
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert_eq!(listed, 1);
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].content_text(), "held during the load");
@@ -1913,7 +2135,7 @@ mod tests {
         .await
         .expect("answer after a failed load");
         assert!(!ready, "ready after a failed load");
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert_eq!(
             (messages.len(), listed),
             (1, 1),
@@ -2584,7 +2806,7 @@ mod tests {
         assert!(
             live.contains("request_inbox_drain")
                 && live.contains("take_inbox_drain_request")
-                && live.contains("local-prop inbox auto-drain Completes"),
+                && live.contains("\"local_auto\""),
             "inbound peer accept must auto-drain store into Chat"
         );
         let serve = include_str!("propagation_serve.rs");
@@ -2747,9 +2969,16 @@ mod tests {
         );
         assert!(
             live.contains("take_inbox_drain_request")
-                && live.contains("drain_local_inbox")
-                && live.contains("local-prop inbox auto-drain Completes"),
-            "maintenance drain when requested"
+                && live.contains(
+                    "spawn_local_inbox_drain(\n                        &local_drain_tasks,"
+                )
+                && live.contains("\"local_auto\""),
+            "maintenance drain when requested, through the shared drain unit"
+        );
+        assert!(
+            !live.contains("bridge.take_local_inbox()"),
+            "every local inbox drain goes through spawn_local_inbox_drain, which keeps mail until \
+             the app confirms it"
         );
         assert!(
             live.contains("queue_post_peer_get")

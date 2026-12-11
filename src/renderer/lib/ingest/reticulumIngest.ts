@@ -14,6 +14,7 @@ import {
   parseReticulumIconAppearanceFromPayload,
   type ReticulumIconAppearanceWire,
 } from '@/renderer/lib/reticulum/reticulumIconAppearance';
+import { queueReticulumInboundAck } from '@/renderer/lib/reticulum/reticulumInboundAck';
 import {
   mergeReticulumIngestRecord,
   type ReticulumIngestMergeContext,
@@ -243,14 +244,30 @@ export function ingestReticulumLxmfPayload(
   return true;
 }
 
+/** Rows a `db:saveReticulumMessage` call wrote; 0 when the database was closed. */
+function storedRowCount(result: unknown): number {
+  if (result == null || typeof result !== 'object') return 0;
+  const changes = (result as { changes?: unknown }).changes;
+  return typeof changes === 'number' ? changes : 0;
+}
+
+/**
+ * Tell the sidecar the app has handled an inbound message (stored it, or dropped it on purpose),
+ * so `local-prop` mail it holds for the app can leave its local store.
+ */
+function confirmInboundToSidecar(p: ReticulumLxmfPayload): void {
+  if (p.direction === 'inbound' && p.message_hash) queueReticulumInboundAck(p.message_hash);
+}
+
+/** Save an ingested message; true only when the database wrote its row. */
 async function persistReticulumMessageToDb(
   identityId: IdentityId,
   p: ReticulumLxmfPayload,
   attachmentPath?: string | null,
   replacesMessageHash?: string | null,
   attachmentsJson?: string | null,
-): Promise<void> {
-  if (!p.text || !p.sender_hash) return;
+): Promise<boolean> {
+  if (!p.text || !p.sender_hash) return false;
   const timestamp = p.timestamp ?? Date.now();
   const messageHash =
     p.message_hash ?? computeReticulumMessageHash(p.sender_hash, timestamp, p.text);
@@ -258,7 +275,7 @@ async function persistReticulumMessageToDb(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Identity bucket may be absent at runtime.
   const receivedAt = useMessageStore.getState().messages[identityId]?.[messageHash]?.receivedAt;
   try {
-    await window.electronAPI.db.saveReticulumMessage({
+    const result: unknown = await window.electronAPI.db.saveReticulumMessage({
       identity_id: identityId,
       sender_id: p.sender_hash,
       sender_name: p.sender_name ?? p.sender_hash.slice(0, 12),
@@ -276,8 +293,10 @@ async function persistReticulumMessageToDb(
       ...(attachmentsJson ? { attachments_json: attachmentsJson } : {}),
       ...(p.audio?.mode != null ? { audio_mode: p.audio.mode } : {}),
     });
+    return storedRowCount(result) > 0;
   } catch (e) {
     console.warn('mcL0852 [reticulumIngest] save message ' + errLikeToLogString(e));
+    return false;
   }
 }
 
@@ -392,19 +411,30 @@ export function ingestReticulumLxmfPayloadWithSideEffects(
 ): boolean {
   // The sidecar always sends `timestamp`. A payload without one gets a single time here, so the
   // stored row and the saved row share one hash and the store's receipt.
-  // A blocked sender leaves no trace: no peer icon, DB row, or history stamp.
-  if (isReticulumLxmfSenderBlocked(payload.sender_hash)) return false;
+  // A blocked sender leaves no trace: no peer icon, DB row, or history stamp. The drop is on
+  // purpose, so the sidecar may stop holding the message.
+  if (isReticulumLxmfSenderBlocked(payload.sender_hash)) {
+    confirmInboundToSidecar(payload);
+    return false;
+  }
   const p = payload.timestamp == null ? { ...payload, timestamp: Date.now() } : payload;
   void persistReticulumIconFromPayload(p);
   const ingested = ingestReticulumLxmfPayload(identityId, p, ctx);
-  if (!ingested) return false;
+  if (!ingested) {
+    // Nothing the app can store (no text or sender); the sidecar need not hold it either.
+    confirmInboundToSidecar(p);
+    return false;
+  }
+  // Confirmed only once its row is written: a failed save leaves the sidecar's copy for later.
   void persistReticulumMessageToDb(
     identityId,
     p,
     ctx.attachmentPath,
     ctx.replacesMessageHash,
     ctx.attachments?.length ? JSON.stringify(ctx.attachments) : null,
-  );
+  ).then((stored) => {
+    if (stored) confirmInboundToSidecar(p);
+  });
   // History stamp only — Contacts require explicit Save as contact.
   void persistReticulumHistoryFromPayload(p, identityId);
   return true;

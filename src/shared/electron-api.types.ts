@@ -924,7 +924,7 @@ export interface ElectronAPI {
       audio_duration_sec?: number | null;
       /** First local receipt in ms; stored when the row is first inserted only. */
       received_at?: number | null;
-    }) => Promise<void>;
+    }) => Promise<{ changes: number }>;
     markStaleReticulumOutbound: (
       identityId: string,
       staleAfterMs?: number,
