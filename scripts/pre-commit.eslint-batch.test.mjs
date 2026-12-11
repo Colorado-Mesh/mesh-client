@@ -17,7 +17,7 @@ function isEslintInvocation(line) {
 }
 
 /** Options that consume the following argument as their value. */
-const OPTIONS_TAKING_VALUE = new Set(['--max-warnings']);
+const OPTIONS_TAKING_VALUE = new Set(['--max-warnings', '--concurrency']);
 
 /**
  * Safe form: `pnpm exec eslint <options> -- "$@"` (+ optional `|| exit 1`), where every
@@ -33,30 +33,35 @@ function isSafeEslintInvocation(line) {
 
   const args = trimmed.slice(PREFIX.length, -SUFFIX.length).split(' ').filter(Boolean);
   let sawMaxWarnings = false;
+  let sawConcurrency = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (!arg.startsWith('-')) return false;
     if (arg === '--max-warnings' || arg.startsWith('--max-warnings=')) sawMaxWarnings = true;
+    if (arg === '--concurrency' || arg.startsWith('--concurrency=')) sawConcurrency = true;
     if (OPTIONS_TAKING_VALUE.has(arg)) {
       // A value-taking option with no following token is a malformed invocation.
       if (i + 1 >= args.length) return false;
       i += 1;
     }
   }
-  return sawMaxWarnings;
+  return sawMaxWarnings && sawConcurrency;
 }
 
-describe('pre-commit eslint batching', () => {
+describe('pre-commit eslint single-pass', () => {
   const hook = fs.readFileSync(PRE_COMMIT, 'utf8');
 
-  it('batches eslint with -- so spaced/option-like paths stay literal', () => {
+  it('runs one eslint with --concurrency 2 and -- so paths stay literal', () => {
     const lines = hook.split(/\r?\n/);
     const invocations = lines.filter(isEslintInvocation);
-    expect(invocations.length).toBeGreaterThan(0);
+    expect(invocations.length).toBe(1);
 
     for (const line of invocations) {
       expect(isSafeEslintInvocation(line), `unsafe eslint invocation: ${line}`).toBe(true);
     }
+
+    expect(hook).toMatch(/NODE_OPTIONS=.*max-old-space-size=8192/);
+    expect(hook).not.toMatch(/\$# -eq 50/);
 
     for (const line of lines) {
       const hasXargs = line.includes('xargs');

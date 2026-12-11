@@ -171,7 +171,7 @@
     "test:ui": "vitest run --project renderer-ui",
     "test:verbose": "vitest run --reporter=verbose",
     "trace-deprecation": "pnpm run build && NODE_OPTIONS='--trace-deprecation' node scripts/start-electron.mjs",
-    "typecheck": "pnpm exec tsc --noEmit && pnpm exec tsc --noEmit -p tsconfig.main.json && pnpm exec tsc --noEmit -p tsconfig.e2e.json",
+    "typecheck": "node scripts/run-typecheck.mjs",
     "typecheck:strict-shared": "pnpm exec tsc --noEmit -p tsconfig.strict.json",
     "update": "bash scripts/update.sh"
   },

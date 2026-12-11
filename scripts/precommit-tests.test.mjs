@@ -22,6 +22,7 @@ import {
   isManifestOnlyCommit,
   pickProjects,
   planPrecommitTests,
+  resolveNodeOnlyMaxWorkers,
   runPrecommitTests,
   runVitestArgv,
   SERVICE_ANNOUNCEMENT_FEED_TEST_PATH,
@@ -512,10 +513,32 @@ process.exit(result.status ?? 1);
     expect(args).toContain('--project');
     expect(args).toContain('main');
     expect(args).toContain('src/shared/appTagline.ts');
+    expect(args).toContain('--maxWorkers');
+    expect(args).toContain(String(resolveNodeOnlyMaxWorkers()));
     expect(opts.shell).toBe(false);
     // Should not use `--` before related paths (breaks Vitest related).
     const relatedIdx = args.indexOf('src/shared/appTagline.ts');
     expect(args[relatedIdx - 1]).not.toBe('--');
+  });
+
+  it('does not pass --maxWorkers when renderer-ui is selected', () => {
+    const spawnSyncFn = vi.fn(() => ({ status: 0 }));
+    const code = runPrecommitTests(['src/renderer/components/ChatPanel.tsx'], {
+      spawnSyncFn,
+      log: () => {},
+      readTestSources: () => [],
+    });
+    expect(code).toBe(0);
+    const [, args] = spawnSyncFn.mock.calls[0];
+    expect(args).toContain('renderer-ui');
+    expect(args).not.toContain('--maxWorkers');
+  });
+
+  it('resolveNodeOnlyMaxWorkers matches vitest.harness node ratio', async () => {
+    const { computeVitestMaxWorkers, NODE_WORKER_CPU_RATIO } =
+      await import('../vitest.harness.mts');
+    expect(resolveNodeOnlyMaxWorkers(8)).toBe(computeVitestMaxWorkers(8, NODE_WORKER_CPU_RATIO));
+    expect(resolveNodeOnlyMaxWorkers(1)).toBe(computeVitestMaxWorkers(1, NODE_WORKER_CPU_RATIO));
   });
 
   it('passes spaced/metacharacter paths as literal argv without a shell', () => {

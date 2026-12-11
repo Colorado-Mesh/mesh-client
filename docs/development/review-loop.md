@@ -76,6 +76,9 @@ No linter sees these reliably. Check each against the diff before pushing
    `auto_review.drafts: false`, so draft PRs are **not** reviewed automatically —
    if you work in a draft, trigger `@coderabbitai review` yourself.
 6. Split diffs above ~2,000 lines; large PRs are where the loop starts.
+7. When fixing a bot/CodeQL/Semgrep finding on a PR, also land the earliest
+   fitting local gate for that class (Semgrep, ast-grep, and/or tests) — see
+   `AGENTS.md` §11. Prefer gates that fail in pre-commit before the next PR.
 
 ## Measuring
 

@@ -13,6 +13,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +23,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
 /** @typedef {'renderer-ui' | 'renderer-logic' | 'main'} VitestProject */
+
+/**
+ * Keep in sync with vitest.harness.mts NODE_WORKER_CPU_RATIO / MIN / MAX.
+ * Used only when pre-commit selects node-only projects (no renderer-ui).
+ */
+const PRECOMMIT_NODE_WORKER_CPU_RATIO = 0.75;
+const PRECOMMIT_MIN_VITEST_WORKERS = 2;
+const PRECOMMIT_MAX_VITEST_CPU_COUNT = 32;
+
+/**
+ * @param {number} [cpuCount]
+ * @returns {number}
+ */
+export function resolveNodeOnlyMaxWorkers(cpuCount = os.cpus().length) {
+  if (!Number.isFinite(cpuCount) || cpuCount <= 0) return PRECOMMIT_MIN_VITEST_WORKERS;
+  const boundedCpuCount = Math.min(cpuCount, PRECOMMIT_MAX_VITEST_CPU_COUNT);
+  return Math.max(
+    PRECOMMIT_MIN_VITEST_WORKERS,
+    Math.floor(boundedCpuCount * PRECOMMIT_NODE_WORKER_CPU_RATIO),
+  );
+}
 
 const SOURCE_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
 const TEST_SIBLING_RE = /\.test\.(?:[cm]?[jt]sx?)$/i;
@@ -614,12 +636,29 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
 
   const projects = pickProjects(relatedPaths);
   const projectArgs = projects.flatMap((p) => ['--project', p]);
+  // Node-only related runs are otherwise capped at the jsdom worker ratio because
+  // all projects share groupOrder 0 in vitest.config.mts. Raise workers when UI
+  // is not selected (memory-safe; same tests).
+  const workerArgs = projects.includes('renderer-ui')
+    ? []
+    : ['--maxWorkers', String(resolveNodeOnlyMaxWorkers())];
   log(
-    `precommit-tests: related (${relatedPaths.length} file(s); projects: ${projects.join(', ')})`,
+    `precommit-tests: related (${relatedPaths.length} file(s); projects: ${projects.join(', ')}${
+      workerArgs.length > 0 ? `; maxWorkers ${workerArgs[1]}` : ''
+    })`,
   );
   // Positional related files must NOT follow `--` (Vitest treats them as filters that way).
   return runVitestArgv(
-    ['related', '--run', '--bail', '1', '--passWithNoTests', ...projectArgs, ...relatedPaths],
+    [
+      'related',
+      '--run',
+      '--bail',
+      '1',
+      '--passWithNoTests',
+      ...workerArgs,
+      ...projectArgs,
+      ...relatedPaths,
+    ],
     opts,
   );
 }
