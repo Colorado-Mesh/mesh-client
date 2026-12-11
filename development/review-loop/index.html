@@ -3643,6 +3643,9 @@ checks did not, so alerts landed after push with no local counterpart.</p>
    <code>auto_review.drafts: false</code>, so draft PRs are <strong>not</strong> reviewed automatically —
    if you work in a draft, trigger <code>@coderabbitai review</code> yourself.</li>
 <li>Split diffs above ~2,000 lines; large PRs are where the loop starts.</li>
+<li>When fixing a bot/CodeQL/Semgrep finding on a PR, also land the earliest
+   fitting local gate for that class (Semgrep, ast-grep, and/or tests) — see
+   <code>AGENTS.md</code> §11. Prefer gates that fail in pre-commit before the next PR.</li>
 </ol>
 <h2 id="measuring">Measuring<a class="headerlink" href="#measuring" title="Permanent link">&para;</a></h2>
 <p>Bot findings per PR can be pulled with <code>gh</code> to confirm a class is trending to
@@ -3673,7 +3676,7 @@ zero:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 9, 2026 19:12:33 UTC">December 9, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 17:15:59 UTC">December 11, 2026</span>
   </span>
 
     
