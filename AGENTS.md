@@ -147,6 +147,25 @@ Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`).
 - On someone else's / contributor PR branch: **merge** the PR base (`git merge origin/main`); do **not** rebase, squash-rewrite, or force-push their commits.
 - Prefer merge over rebase when unsure. Rebase a contributor's branch only if they explicitly ask for their **own** branch.
 
+### Agent worktree / checkout isolation
+
+- Prefer the workspace/worktree the user already opened. Do not create a new branch unless the user asks, or a parallel write-capable agent needs isolation.
+- When a new branch _is_ required, create it with `git worktree add -b <branch> <path> <start-point>` and do all subsequent edits, builds, and commits in that worktree path. Do **not** use `git checkout -b` / `git switch -c` (or otherwise switch the shared checkout to a new branch) to start that work.
+- Base `<start-point>` on the user’s current branch or an explicit base they named — not silently `main`, unless they asked for main.
+- Never `git switch` / `git checkout <branch>` in a shared dirty checkout to move the user’s branch out from under them.
+- Read-only sub-agents may share the current workspace. Parallel agents that edit, build, or commit must not share one dirty working directory.
+- A new worktree does not install deps for you; run setup in that tree before typecheck/tests.
+
+### After a branch is merged
+
+When the user confirms the PR/branch is merged (or asks to clean up after merge):
+
+1. Remove **only** that branch’s worktree (`git worktree remove <path>`), never other agents’ worktree paths.
+2. Delete the merged local branch (`git branch -d <branch>`; `-D` only if the user confirms it is fully merged / disposable).
+3. In the **primary** repository checkout only: `git switch main` (or `git checkout main`) and `git pull` on `main`.
+4. Do **not** `git switch` / remove / reset any other linked worktree. Leave siblings listed by `git worktree list` untouched.
+5. Do not prune remote-tracking branches globally unless the user asks; optional `git fetch --prune` is fine when cleaning the merged branch’s remote ref.
+
 ## 8. Subsystem Quick Reference
 
 Deep subsystem notes load **on demand** — do not expect them in always-on context. Open [`docs/development/index.md`](docs/development/index.md) (and the linked guide) when a task touches that area.
@@ -200,6 +219,8 @@ Review bots (CodeRabbit, Codex, CodeQL) re-report the same classes when a findin
 6. **Filesystem TOCTOU.** `existsSync()` then read/write is a race; handle `ENOENT` from the operation instead.
 7. **Secret storage.** A failed delete or rotate must be reported, never treated as success.
 8. **Cross-protocol parity.** Meshtastic / MeshCore / Reticulum / MeshCom: capability-gate instead of comparing a protocol id.
+
+**When fixing a PR quality/security finding** (CodeQL, CodeRabbit, Codex, Semgrep, or the same class found locally after push): do not stop at the one-line fix. Also add the earliest appropriate local gate for that **class** — Semgrep (`.semgrep.yml` + fixture under `scripts/semgrep-tests/`), ast-grep (`rules/<id>.yml` + `rule-tests/<id>-test.yml`, then `pnpm ast:test` → `pnpm ast:scan`), and/or Vitest / source-contract / `check:*` tests. Prefer a gate that runs in pre-commit / `check:changed`. Some findings are **test-only** (behavioral, stateful, protocol/session-scoped); do not force a weak static rule. Some are **rule-only** with a tiny fixture. Many need **both**. Prefer a real fix over suppressions; keep scope tied to the finding class.
 
 **Process:** `.coderabbit.yaml` sets `auto_review.drafts: false`, so draft PRs are not reviewed automatically — open ready, or trigger `@coderabbitai review` on a draft. Split diffs above ~2,000 lines — large PRs are where the push → findings → fix loop starts.
 
