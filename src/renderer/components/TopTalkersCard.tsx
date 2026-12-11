@@ -31,6 +31,8 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
   const now = useNowMs(open, 30_000);
   const [windowMin, setWindowMin] = useState<TopTalkerWindowMin>(15);
   const [rfOnly, setRfOnly] = useState(true);
+  const supportsRfOnly = variant !== 'reticulum';
+  const effectiveRfOnly = supportsRfOnly ? rfOnly : false;
 
   useEffect(() => {
     try {
@@ -44,11 +46,11 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
     () =>
       buildTopTalkers(variant, packets, {
         windowMin,
-        rfOnly,
+        rfOnly: effectiveRfOnly,
         labelFor: getNodeLabel,
         nowMs: now,
       }),
-    [variant, packets, windowMin, rfOnly, getNodeLabel, now],
+    [variant, packets, windowMin, effectiveRfOnly, getNodeLabel, now],
   );
 
   return (
@@ -85,17 +87,19 @@ export function TopTalkersCard({ variant, packets, getNodeLabel }: TopTalkersCar
                 ))}
               </select>
             </label>
-            <label className="text-ink-400 flex items-center gap-1">
-              <input
-                type="checkbox"
-                className="accent-brand-green"
-                checked={rfOnly}
-                onChange={(e) => {
-                  setRfOnly(e.target.checked);
-                }}
-              />
-              {t('topTalkers.rfOnly')}
-            </label>
+            {supportsRfOnly ? (
+              <label className="text-ink-400 flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  className="accent-brand-green"
+                  checked={rfOnly}
+                  onChange={(e) => {
+                    setRfOnly(e.target.checked);
+                  }}
+                />
+                {t('topTalkers.rfOnly')}
+              </label>
+            ) : null}
           </div>
           {rows.length === 0 ? (
             <p className="text-ink-400 text-2xs">{t('topTalkers.empty')}</p>

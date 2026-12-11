@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { invalidatePlaceLookupCache } from '@/renderer/hooks/usePlaceAt';
@@ -18,10 +18,13 @@ export function OfflinePlaceBoundariesSection() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const refreshSeq = useRef(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeq.current;
     try {
-      setPacks(await window.electronAPI.geo.boundaryPacks.list());
+      const next = await window.electronAPI.geo.boundaryPacks.list();
+      if (seq === refreshSeq.current) setPacks(next);
     } catch (e: unknown) {
       console.debug('[OfflinePlaceBoundaries] list failed:', e);
     }

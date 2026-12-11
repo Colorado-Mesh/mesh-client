@@ -24,6 +24,7 @@ describe('meshcoreContactTuple', () => {
   it('rejects malformed tuples', () => {
     expect(findContactTuples(`<${KEY}:5:Bad>`)).toEqual([]);
     expect(findContactTuples(`<${KEY}:1:>`)).toEqual([]);
+    expect(findContactTuples(`<${KEY}:1:   >`)).toEqual([]);
     expect(findContactTuples(`<${KEY.slice(1)}:1:Short>`)).toEqual([]);
     expect(findContactTuples(`<${KEY}:1:a<b>`)).toEqual([]);
   });

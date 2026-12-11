@@ -19,6 +19,7 @@ import {
   listBoundaryPacks,
   locatePoint,
   removeBoundaryPack,
+  sha256BoundaryPackFile,
 } from '../geo/boundary-runtime';
 import { sanitizeLogMessage } from '../log-service';
 
@@ -37,6 +38,7 @@ interface PendingPack {
   createdAt: number;
   /** Identity of the file the preview described; confirmation must see the same file. */
   identity: { dev: number; ino: number; size: number; mtimeMs: number };
+  sha256: string;
   installing: boolean;
 }
 
@@ -93,7 +95,8 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
         'mcL1607 [geo] locatePoint failed:',
         sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
       );
-      return null;
+      // Boundary packs are an enhancement; a broken registry must not hide the gazetteer fallback.
+      return nearest(request.lat, request.lon);
     }
   });
 
@@ -118,12 +121,14 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
         const inspection: BoundaryPackInspection = await inspectBoundaryPack(boundaryDir, filePath);
         const identity = await fileIdentity(filePath);
         if (!identity) throw new Error('Selected pack is unavailable');
+        const sha256 = await sha256BoundaryPackFile(filePath);
         prune();
         const inspectId = randomUUID();
         pending.set(inspectId, {
           filePath,
           createdAt: Date.now(),
           identity,
+          sha256,
           installing: false,
         });
         return { ok: true, inspectId, ...inspection };
@@ -155,7 +160,11 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
       if (!identity || !sameFile(identity, entry.identity)) {
         throw new Error('Boundary pack changed since preview; select it again');
       }
-      const installed = await installBoundaryPack(boundaryDir, entry.filePath);
+      const currentSha = await sha256BoundaryPackFile(entry.filePath);
+      if (currentSha !== entry.sha256) {
+        throw new Error('Boundary pack changed since preview; select it again');
+      }
+      const installed = await installBoundaryPack(boundaryDir, entry.filePath, entry.sha256);
       pending.delete(request.inspectId);
       return installed;
     } catch (error: unknown) {

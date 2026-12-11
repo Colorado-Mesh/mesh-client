@@ -1,4 +1,5 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -12,6 +13,7 @@ const PACK_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const PACK_MAX_COUNT = 32;
 const MAX_CANDIDATES = 64;
 const MAX_WKB_BYTES = 16 * 1024 * 1024;
+const MAX_CANDIDATE_WKB_TOTAL_BYTES = 32 * 1024 * 1024;
 const MAX_RINGS = 4096;
 const MAX_POINTS_PER_RING = 100_000;
 const MAX_TOTAL_POINTS = 1_000_000;
@@ -244,8 +246,23 @@ export async function listBoundaryPacks(): Promise<BoundaryPackInfo[]> {
   return (await readRegistry()).map(toInfo);
 }
 
+/** Stream a pack's SHA-256 without loading a multi-GiB file into the main-process heap. */
+export async function sha256File(filePath: string): Promise<string> {
+  const hash = createHash('sha256');
+  await new Promise<void>((resolve, reject) => {
+    const stream = createReadStream(filePath);
+    stream.on('data', (chunk: Buffer) => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', resolve);
+  });
+  return hash.digest('hex');
+}
+
 /** Copy an inspected pack into app storage and register it (copy, unlike PMTiles). */
-export async function installBoundaryPack(sourcePath: string): Promise<BoundaryPackInfo> {
+export async function installBoundaryPack(
+  sourcePath: string,
+  expectedSha256?: string,
+): Promise<BoundaryPackInfo> {
   return withMutationLock(async () => {
     const existing = await readRegistry();
     if (existing.length >= PACK_MAX_COUNT) {
@@ -259,6 +276,12 @@ export async function installBoundaryPack(sourcePath: string): Promise<BoundaryP
     let installed: BoundaryPackInspection;
     try {
       await fs.copyFile(sourcePath, tmp);
+      if (expectedSha256 != null) {
+        const copiedSha = await sha256File(tmp);
+        if (copiedSha !== expectedSha256) {
+          throw new BoundaryPackError('invalid', 'Boundary pack changed since preview');
+        }
+      }
       // Register metadata from the copied bytes, never from a source that may have been replaced
       // between the copy and the second inspection.
       installed = await inspectBoundaryPack(tmp, inspection.name);
@@ -297,8 +320,14 @@ export async function removeBoundaryPack(id: string): Promise<boolean> {
     const found = packs.find((pack) => pack.id === id);
     if (!found) return false;
     closePack(found.path);
+    try {
+      await fs.unlink(found.path);
+    } catch (error: unknown) {
+      if ((error as { code?: unknown }).code !== 'ENOENT') {
+        throw new BoundaryPackError('io', 'Cannot delete boundary pack');
+      }
+    }
     await writeRegistry(packs.filter((pack) => pack.id !== id));
-    await fs.unlink(found.path).catch(() => {});
     return true;
   });
 }
@@ -507,9 +536,10 @@ function locateInPack(
                 p.country AS country, s.wkb AS wkb
            FROM shapes s JOIN places p ON p.id = s.place_id
           WHERE s.minx <= ? AND s.maxx >= ? AND s.miny <= ? AND s.maxy >= ?
+            AND length(s.wkb) <= ?
           LIMIT ${MAX_CANDIDATES}`,
       )
-      .all(lon, lon, lat, lat) as CandidateRow[];
+      .all(lon, lon, lat, lat, MAX_WKB_BYTES) as CandidateRow[];
   } catch (error: unknown) {
     console.warn(
       'mcL1606 [geo] boundary query failed:',
@@ -518,8 +548,11 @@ function locateInPack(
     return null;
   }
   let fallback: PackHit | null = null;
+  let candidateBytes = 0;
   for (const row of rows) {
     if (!(row.wkb instanceof Uint8Array) || row.wkb.byteLength > MAX_WKB_BYTES) continue;
+    candidateBytes += row.wkb.byteLength;
+    if (candidateBytes > MAX_CANDIDATE_WKB_TOTAL_BYTES) break;
     const geometry = parseWkb(row.wkb);
     if (!geometry || !pointInGeometry(lon, lat, geometry)) continue;
     const kind = typeof row.kind === 'string' ? row.kind : 'place';

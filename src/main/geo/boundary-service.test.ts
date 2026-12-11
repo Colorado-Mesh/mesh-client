@@ -190,12 +190,17 @@ describe('boundary packs', () => {
 
   it('rejects packs whose required objects are views', async () => {
     const source = path.join(root, 'view.sqlite');
+    const wkbHex = polygonWkb(-1, -1, 1, 1).toString('hex');
     const db = new NodeSqliteDB(source);
     db.execScript(`
       CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE places (id INTEGER PRIMARY KEY, kind TEXT, name TEXT, admin1 TEXT, admin2 TEXT, country TEXT);
-      CREATE VIEW shapes AS SELECT 1 AS place_id, -1 AS minx, -1 AS miny, 1 AS maxx, 1 AS maxy, x'0103000000' AS wkb;
+      CREATE VIEW shapes AS SELECT 1 AS place_id, -1 AS minx, -1 AS miny, 1 AS maxx, 1 AS maxy, x'${wkbHex}' AS wkb;
     `);
+    const meta = db.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)');
+    meta.run('format', '1');
+    meta.run('name', 'View pack');
+    meta.run('feature_count', '1');
     db.close();
     await expect(inspectBoundaryPack(source)).rejects.toBeInstanceOf(BoundaryPackError);
   });
@@ -211,6 +216,15 @@ describe('boundary packs', () => {
     const hit = await locatePoint(0, 0);
     expect(hit?.packId).toBe(highInfo.id);
     expect(hit?.label).toBe('Québec Testville, Test Region, XX');
+  });
+
+  it('binds installation to the previewed file digest', async () => {
+    const source = path.join(root, 'digest.sqlite');
+    createPack(source);
+    await expect(installBoundaryPack(source, '00'.repeat(32))).rejects.toBeInstanceOf(
+      BoundaryPackError,
+    );
+    expect(await listBoundaryPacks()).toEqual([]);
   });
 
   it('serializes overlapping removals so neither registration is resurrected', async () => {

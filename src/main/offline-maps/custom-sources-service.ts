@@ -268,16 +268,16 @@ export class CustomMapSourcesService implements CustomTileSources {
     if ((await this.store.count()) >= CUSTOM_MAP_SOURCES_MAX) return { ok: false, code: 'limit' };
 
     try {
-      // Re-inspect at import time: the file may have changed since the picker preview.
-      const info = await inspectPmtilesFile(pending.filePath);
-      // A previously viewed archive at this path may still be open; retire it before the new
-      // record starts serving so tiles cannot come from the replaced file.
+      // A previously viewed archive at this path may still be open; retire it before reading the
+      // header so confirmation and the published source both describe the current file.
       await closePmtilesFile(pending.filePath).catch((error: unknown) => {
         console.debug(
           '[main/offline-maps/custom-sources-service] pmtiles reader close failed:',
           sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
         );
       });
+      // Re-inspect at import time: the file may have changed since the picker preview.
+      const info = await inspectPmtilesFile(pending.filePath);
       const added = await this.store.addPmtiles(this.store.newPmtilesId(), {
         name,
         attribution,

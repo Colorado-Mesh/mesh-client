@@ -242,6 +242,21 @@ describe('MeshMapShell', () => {
     expect(mapInstance.fitBounds).toHaveBeenCalledTimes(1);
   });
 
+  it('does not fit when bounds arrive for a restored initial source', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="a" bounds={bounds} skipInitialFit />);
+    expect(mapInstance.fitBounds).not.toHaveBeenCalled();
+  });
+
+  it('fits when bounds arrive for a different selected source', () => {
+    const bounds = { north: 1, south: 0, east: 1, west: 0 };
+    const { rerender } = render(<BasemapZoomLimits basemapKey="a" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="b" skipInitialFit />);
+    rerender(<BasemapZoomLimits basemapKey="b" bounds={bounds} skipInitialFit />);
+    expect(mapInstance.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
   it('tracks unbounded transitions so returning to a bounded source fits again', () => {
     const bounds = { north: 1, south: 0, east: 1, west: 0 };
     const { rerender } = render(<BasemapZoomLimits basemapKey="a" />);
@@ -305,8 +320,8 @@ describe('usePlaceAt', () => {
 
     await waitFor(() => {
       expect(locate).toHaveBeenCalledTimes(2);
+      expect(result.current?.label).toBe('39.3,-104.7');
     });
-    expect(result.current?.label).toBe('39.3,-104.7');
   });
 
   it('returns null while the current coordinates have no result yet', async () => {

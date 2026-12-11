@@ -1437,6 +1437,7 @@ function OverviewMapPanel({
           shouldFitOnMount,
         }}
         hasAnyPositions={positions.length > 0 || !!ourPosition}
+        hasRestoredViewport={savedViewport != null}
         wardriveIdentityId={mapIdentityId}
         monitoredNodeIds={monitoredNodeIds}
         plottedNodePositions={plottedNodePositions}

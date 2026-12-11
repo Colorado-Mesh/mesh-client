@@ -1120,6 +1120,10 @@ function validateSaveMeshcoreMessage(msg: unknown): asserts msg is SaveMeshcoreM
       'db:saveMeshcoreMessage: status too long',
     ],
     [
+      isOptionalStringWithin(m.meshcore_wire_text, MAX_PAYLOAD_LENGTH),
+      'db:saveMeshcoreMessage: meshcore_wire_text too long',
+    ],
+    [
       m.received_via == null || (typeof m.received_via === 'string' && m.received_via.length <= 8),
       'db:saveMeshcoreMessage: received_via invalid',
     ],
@@ -1311,6 +1315,7 @@ function buildMeshcoreMessageIdentity(
   | 'sender_id'
   | 'sender_name'
   | 'payload'
+  | 'meshcore_wire_text'
   | 'channel_idx'
   | 'local_order'
   | 'packet_id'
@@ -1329,6 +1334,10 @@ function buildMeshcoreMessageIdentity(
     sender_id: m.sender_id != null ? Number(m.sender_id) >>> 0 : null,
     sender_name: typeof m.sender_name === 'string' ? m.sender_name : null,
     payload: m.payload,
+    meshcore_wire_text:
+      typeof m.meshcore_wire_text === 'string'
+        ? m.meshcore_wire_text.slice(0, MAX_PAYLOAD_LENGTH)
+        : null,
     channel_idx: meshcoreMessageChannelIndex(
       m.channel_idx != null ? Math.trunc(Number(m.channel_idx)) : 0,
       m.to_node != null ? Number(m.to_node) >>> 0 : null,

@@ -1157,16 +1157,18 @@ export default function RawPacketLogPanel(props: Props) {
               {t('rawPacketLog.meshtasticLegendHint')}
             </p>
           )}
-          <TopTalkersCard
-            variant={variant}
-            packets={packets}
-            getNodeLabel={(key) => {
-              const numeric = Number(key);
-              return Number.isFinite(numeric) && String(numeric) === key
-                ? getNodeLabel(numeric)
-                : key;
-            }}
-          />
+          {variant === 'reticulum' ? null : (
+            <TopTalkersCard
+              variant={variant}
+              packets={packets}
+              getNodeLabel={(key) => {
+                const numeric = Number(key);
+                return Number.isFinite(numeric) && String(numeric) === key
+                  ? getNodeLabel(numeric)
+                  : key;
+              }}
+            />
+          )}
           <div className="border-ink-700 flex shrink-0 items-center gap-2 border-b px-3 py-2">
             <input
               type="search"

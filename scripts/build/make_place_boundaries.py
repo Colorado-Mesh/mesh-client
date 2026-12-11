@@ -39,7 +39,7 @@ from pathlib import Path
 
 try:
     import shapefile  # pyshp
-    from shapely import make_valid
+    from shapely import make_valid, to_wkb
     from shapely.geometry import shape
 except ImportError as exc:  # pragma: no cover - build-time only
     sys.exit(f"Missing build dependencies (pip install pyshp shapely): {exc}")
@@ -191,7 +191,7 @@ def main() -> None:
         place_id = insert_place.lastrowid
         insert_place.execute(
             "INSERT INTO shapes (place_id, minx, miny, maxx, maxy, wkb) VALUES (?, ?, ?, ?, ?, ?)",
-            (place_id, minx, miny, maxx, maxy, geometry.wkb),
+            (place_id, minx, miny, maxx, maxy, to_wkb(geometry, output_dimension=2)),
         )
         count += 1
 

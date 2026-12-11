@@ -699,9 +699,18 @@ function buildParsedReactionIncomingMessage(
   reaction: ParsedMeshcoreReaction,
   opts: { channel: number; beforeTimestamp: number; isDm: boolean },
 ): ChatMessage {
+  const candidateMessages =
+    opts.isDm && base.to != null
+      ? messages.filter(
+          (m) =>
+            m.channel === -1 &&
+            ((m.sender_id === base.sender_id && m.to === base.to) ||
+              (m.sender_id === base.to && m.to === base.sender_id)),
+        )
+      : messages;
   if (reaction.format === 'mco-v3' && reaction.hash) {
     return buildMeshcoreOpenReactionIncomingMessage(
-      messages,
+      candidateMessages,
       base,
       { targetHash: reaction.hash, emoji: reaction.emoji },
       opts,
@@ -709,7 +718,9 @@ function buildParsedReactionIncomingMessage(
   }
   const emojiScalar = normalizeReactionEmoji(undefined, reaction.emoji);
   const parent =
-    reaction.format === 'mc1' ? findMeshcoreOneReactionParent(messages, reaction, opts) : undefined;
+    reaction.format === 'mc1'
+      ? findMeshcoreOneReactionParent(candidateMessages, reaction, opts)
+      : undefined;
   const replyId = parent ? (parent.packetId ?? parent.timestamp) : undefined;
   return {
     ...base,

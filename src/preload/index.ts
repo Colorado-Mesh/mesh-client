@@ -612,6 +612,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       sender_id?: number | null;
       sender_name?: string | null;
       payload: string;
+      meshcore_wire_text?: string | null;
       channel_idx?: number;
       timestamp: number;
       status?: string;

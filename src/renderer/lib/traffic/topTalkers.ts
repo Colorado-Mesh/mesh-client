@@ -85,17 +85,6 @@ function finish(map: Map<string, Accumulator>, since: number, now: number): TopT
     .slice(0, MAX_ROWS);
 }
 
-function bytesIdentity(bytes: Uint8Array): string {
-  // FNV-1a over the wire bytes: identical captures share an identity even at different times,
-  // while different frames stay distinct. Capture time must not be part of packet identity.
-  let hash = 2166136261;
-  for (const byte of bytes) {
-    hash ^= byte;
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16);
-}
-
 export function buildTopTalkers(
   variant: TopTalkerVariant,
   packets:
@@ -115,6 +104,13 @@ export function buildTopTalkers(
   const map = new Map<string, Accumulator>();
   const label = (key: string) => opts.labelFor(key) || key;
 
+  if (variant === 'reticulum') {
+    // Reticulum wire rows carry only the destination hash, not a verified sender identity.
+    // Ranking by destination would present recipient totals as talkers, so gate it until the
+    // sidecar records sender provenance.
+    return [];
+  }
+
   if (variant === 'meshtastic') {
     for (const p of packets as readonly MeshtasticRawPacketEntry[]) {
       if (p.ts < since) continue;
@@ -129,25 +125,12 @@ export function buildTopTalkers(
       const key = p.fromNodeId != null ? String(p.fromNodeId) : (p.advertName ?? 'unknown');
       bucket(map, key, label(key), p.ts, p.raw.length, p.messageFingerprintHex ?? String(p.ts));
     }
-  } else if (variant === 'meshcom') {
+  } else {
     for (const p of packets as readonly MeshcomRawPacketEntry[]) {
       if (p.ts < since) continue;
       if (opts.rfOnly && p.viaServer) continue;
       const key = p.originCallsign || 'unknown';
       bucket(map, key, label(key), p.ts, p.raw.length, String(p.msgId ?? p.ts));
-    }
-  } else {
-    for (const p of packets as readonly ReticulumRawPacketEntry[]) {
-      if (p.ts < since) continue;
-      const key = p.destinationHash ?? p.interfaceName;
-      bucket(
-        map,
-        key,
-        label(key),
-        p.ts,
-        p.raw.length,
-        `${p.destinationHash ?? ''}:${bytesIdentity(p.raw)}`,
-      );
     }
   }
   return finish(map, since, now);

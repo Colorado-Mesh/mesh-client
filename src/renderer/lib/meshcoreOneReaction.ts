@@ -12,10 +12,16 @@ import type { ChatMessage } from './types';
  * Sent rows store the sanitized payload there, so it is already the transmitted body.
  */
 function meshcoreReactionHashPayload(
-  message: Pick<ChatMessage, 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+  message: Pick<
+    ChatMessage,
+    'payload' | 'sender_name' | 'meshcoreDedupeKey' | 'meshcoreWireText' | 'channel'
+  >,
 ): string {
+  if (message.meshcoreWireText != null) return message.meshcoreWireText;
   const wire = message.meshcoreDedupeKey;
   if (wire == null) return message.payload;
+  // DM dedupe keys are the complete body; only received channel lines carry a sender envelope.
+  if (message.channel === -1) return wire;
   const prefix = `${message.sender_name}: `;
   return wire.startsWith(prefix) ? wire.slice(prefix.length) : wire;
 }
@@ -227,7 +233,10 @@ export function parseMeshcoreReactionPayload(
 /** MeshCore One target matching: hash covers text + timestamp; channels also require sender. */
 export function meshcoreOneReactionMatches(
   reaction: ParsedMeshcoreReaction,
-  message: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+  message: Pick<
+    ChatMessage,
+    'timestamp' | 'payload' | 'sender_name' | 'channel' | 'meshcoreDedupeKey' | 'meshcoreWireText'
+  >,
   isDm: boolean,
 ): boolean {
   if (reaction.format !== 'mc1' || !reaction.hash) return false;
@@ -261,7 +270,10 @@ export function findMeshcoreOneReactionParent(
 
 /** Build the MeshCore One outbound wire for a target message. */
 export function buildMeshcoreOneReactionWire(
-  target: Pick<ChatMessage, 'timestamp' | 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+  target: Pick<
+    ChatMessage,
+    'timestamp' | 'payload' | 'sender_name' | 'channel' | 'meshcoreDedupeKey' | 'meshcoreWireText'
+  >,
   emoji: string,
   opts: { isDm: boolean },
 ): string {

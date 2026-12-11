@@ -86,6 +86,7 @@ export function BasemapZoomLimits({
   bounds,
   skipInitialFit = false,
 }: {
+  /** Logically selected source id (not its mutable metadata/bounds). */
   basemapKey: string;
   minZoom?: number;
   bounds?: { north: number; south: number; east: number; west: number };
@@ -93,8 +94,9 @@ export function BasemapZoomLimits({
   skipInitialFit?: boolean;
 }) {
   const map = useMap();
-  const fittedKey = useRef<string | null>(null);
-  const initial = useRef(true);
+  const initialSource = useRef<string | null>(null);
+  const lastSource = useRef<string | null>(null);
+  const fittedSource = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof map.setMinZoom === 'function') map.setMinZoom(minZoom ?? 0);
@@ -105,12 +107,16 @@ export function BasemapZoomLimits({
   }, [map, minZoom]);
 
   useEffect(() => {
-    if (fittedKey.current === basemapKey) return;
-    const isInitial = initial.current;
-    initial.current = false;
-    // Track unbounded sources too, so switching back to a bounded one fits again.
-    fittedKey.current = basemapKey;
-    if (!bounds || (isInitial && skipInitialFit)) return;
+    initialSource.current ??= basemapKey;
+    const sourceChanged = lastSource.current !== basemapKey;
+    lastSource.current = basemapKey;
+    // Bounds load asynchronously for a selected source. Never consume the initial guard until
+    // there is something to fit, and never treat metadata arriving for the same source as a change.
+    if (!bounds) return;
+    if (!sourceChanged && fittedSource.current === basemapKey) return;
+    const isInitial = basemapKey === initialSource.current;
+    if (isInitial && skipInitialFit) return;
+    fittedSource.current = basemapKey;
     if (typeof map.fitBounds !== 'function') return;
     map.fitBounds(
       [
@@ -153,6 +159,8 @@ export interface MeshMapShellProps {
   defaultZoom: number;
   fit: MeshMapFit;
   hasAnyPositions: boolean;
+  /** A saved viewport was restored, so the initial basemap bounds fit must not override it. */
+  hasRestoredViewport?: boolean;
   onLocateMe?: () => Promise<{ lat: number; lon: number } | null>;
   /** Top-right controls rendered above the layers button (status chip). */
   controlsBefore?: ReactNode;
@@ -193,6 +201,7 @@ export function MeshMapShell({
   defaultZoom,
   fit,
   hasAnyPositions,
+  hasRestoredViewport = false,
   onLocateMe,
   controlsBefore,
   controlsAfter,
@@ -253,10 +262,10 @@ export function MeshMapShell({
       >
         <MapResizeInvalidator active />
         <BasemapZoomLimits
-          basemapKey={`${basemap.id}:${basemap.minZoom ?? 0}:${basemap.bounds ? 'b' : ''}`}
+          basemapKey={basemap.id}
           minZoom={basemap.minZoom}
           bounds={basemap.bounds}
-          skipInitialFit={!fit.shouldFitOnMount}
+          skipInitialFit={hasRestoredViewport}
         />
         {beforeTiles}
         <WeatherPanes />

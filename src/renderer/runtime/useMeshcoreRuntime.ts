@@ -193,7 +193,10 @@ import {
   armMeshcoreDmAckPending,
   syncMeshcoreDmAckToMessageStore,
 } from '../lib/meshcore/meshcoreDmAckRuntime';
-import { meshcoreSendTextMessageWithNotFoundRestore } from '../lib/meshcore/meshcoreDmSend';
+import {
+  meshcoreSendChannelTextMessageWithTimestamp,
+  meshcoreSendTextMessageWithNotFoundRestore,
+} from '../lib/meshcore/meshcoreDmSend';
 import type {
   CayenneLppEntry,
   DeviceLogEntry,
@@ -5865,6 +5868,7 @@ export function useMeshcoreRuntime() {
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
         payload: displayPayload,
+        meshcoreWireText: textToSend,
         channel: -1,
         timestamp: sentAt,
         status: 'sending',
@@ -5905,6 +5909,7 @@ export function useMeshcoreRuntime() {
               destNodeId,
             );
           },
+          Math.floor(sentAt / 1000),
         );
         markMeshcoreCompanionTx();
         void fetchAndUpdateLocalStats().catch((e: unknown) => {
@@ -6040,7 +6045,12 @@ export function useMeshcoreRuntime() {
         await runMeshcoreUserTxWithLiveTcp(async () => {
           const liveConn = connRef.current;
           if (!liveConn) throw new Error('Not connected to radio');
-          const work = liveConn.sendChannelTextMessage(channelIdx, textToSend);
+          const work = meshcoreSendChannelTextMessageWithTimestamp(
+            liveConn as unknown as Connection,
+            channelIdx,
+            textToSend,
+            Math.floor(sentAt / 1000),
+          );
           if (
             isMeshcoreTcpOpenHopDeadAccepted() ||
             meshcoreOpenHopUserTxReopenInFlightRef.current
@@ -6117,6 +6127,7 @@ export function useMeshcoreRuntime() {
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
         payload: displayPayload,
+        meshcoreWireText: textToSend,
         channel: channelIdx,
         timestamp: sentAt,
         status: 'acked',
@@ -10355,6 +10366,7 @@ export function useMeshcoreRuntime() {
         sender_id: myNodeNumRef.current,
         sender_name: selfInfo?.name ?? 'Me',
         payload: sanitizedText,
+        meshcoreWireText: sanitizedText,
         meshcoreDedupeKey: sanitizedText,
         channel: MESHCORE_ROOM_MESSAGE_CHANNEL,
         timestamp: sentAt,

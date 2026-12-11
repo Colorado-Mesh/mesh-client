@@ -3,8 +3,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESHCORE_RADIO_ERR_NOT_FOUND, MeshcoreRadioRejectedError } from '../meshcoreRadioErr';
 import {
   MESHCORE_SEND_PRIOR_IN_FLIGHT,
+  meshcoreSendChannelTextMessageWithTimestamp,
   meshcoreSendTextMessageWithErrCode,
 } from './meshcoreDmSend';
+
+const RESPONSE_CODE_OK = 0;
+const RESPONSE_CODE_ERR = 1;
+const RESPONSE_CODE_SENT = 6;
+
+type Listener = (...args: unknown[]) => void;
+
+function listenerMap() {
+  const listeners = new Map<number | string, Set<Listener>>();
+  return {
+    listeners,
+    once(event: number | string, cb: Listener) {
+      const set = listeners.get(event) ?? new Set();
+      set.add(cb);
+      listeners.set(event, set);
+    },
+    off(event: number | string, cb: Listener) {
+      listeners.get(event)?.delete(cb);
+    },
+    emit(event: number | string, payload?: unknown) {
+      for (const cb of [...(listeners.get(event) ?? [])]) cb(payload);
+    },
+  };
+}
 
 describe('meshcoreSendTextMessageWithErrCode', () => {
   beforeEach(() => {
@@ -12,22 +37,11 @@ describe('meshcoreSendTextMessageWithErrCode', () => {
   });
 
   it('maps bare reject + Err event errCode to MeshcoreRadioRejectedError', async () => {
-    const listeners = new Map<number | string, Set<(...args: unknown[]) => void>>();
+    const events = listenerMap();
     const conn = {
-      once(event: number | string, cb: (...args: unknown[]) => void) {
-        const set = listeners.get(event) ?? new Set();
-        set.add(cb);
-        listeners.set(event, set);
-      },
-      off(event: number | string, cb: (...args: unknown[]) => void) {
-        listeners.get(event)?.delete(cb);
-      },
-      sendTextMessage: vi.fn(async () => {
-        for (const cb of listeners.get(1) ?? []) {
-          // Use TABLE_FULL (≠ NOT_FOUND fallback) so we assert the emitted code is preserved.
-          cb({ errCode: 3 });
-        }
-        // meshcore.js sendTextMessage uses bare reject() on ResponseCodes.Err
+      ...events,
+      sendCommandSendTxtMsg: vi.fn(() => {
+        events.emit(RESPONSE_CODE_ERR, { errCode: 3 });
         // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- simulate bare reject()
         return Promise.reject();
       }),
@@ -52,12 +66,12 @@ describe('meshcoreSendTextMessageWithErrCode', () => {
       const firstGate = new Promise<void>((resolve) => {
         releaseFirst = resolve;
       });
+      const events = listenerMap();
       const conn = {
-        once: vi.fn(),
-        off: vi.fn(),
-        sendTextMessage: vi.fn(async () => {
+        ...events,
+        sendCommandSendTxtMsg: vi.fn(async () => {
           await firstGate;
-          return { expectedAckCrc: 1 };
+          events.emit(RESPONSE_CODE_SENT, { expectedAckCrc: 1 });
         }),
       };
 
@@ -81,25 +95,61 @@ describe('meshcoreSendTextMessageWithErrCode', () => {
       );
       await Promise.resolve();
       await vi.advanceTimersByTimeAsync(0);
-      expect(conn.sendTextMessage).toHaveBeenCalledTimes(1);
+      expect(conn.sendCommandSendTxtMsg).toHaveBeenCalledTimes(1);
       releaseFirst();
       await vi.runAllTimersAsync();
       await expect(first).resolves.toEqual({ expectedAckCrc: 1 });
       await expect(third).resolves.toEqual({ expectedAckCrc: 1 });
-      expect(conn.sendTextMessage).toHaveBeenCalledTimes(2);
+      expect(conn.sendCommandSendTxtMsg).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('returns Sent payload on success', async () => {
+  it('returns Sent payload on success and uses the supplied timestamp', async () => {
+    const events = listenerMap();
     const conn = {
-      once: vi.fn(),
-      off: vi.fn(),
-      sendTextMessage: vi.fn().mockResolvedValue({ expectedAckCrc: 42, estTimeout: 12_000 }),
+      ...events,
+      sendCommandSendTxtMsg: vi.fn(() => {
+        events.emit(RESPONSE_CODE_SENT, { expectedAckCrc: 42, estTimeout: 12_000 });
+        return Promise.resolve();
+      }),
+    };
+    const key = new Uint8Array(32).fill(2);
+    await expect(
+      meshcoreSendTextMessageWithErrCode(conn as never, key, 'hi', 1_700_000_123),
+    ).resolves.toEqual({ expectedAckCrc: 42, estTimeout: 12_000 });
+    expect(conn.sendCommandSendTxtMsg).toHaveBeenCalledWith(0, 0, 1_700_000_123, key, 'hi');
+  });
+});
+
+describe('meshcoreSendChannelTextMessageWithTimestamp', () => {
+  it('waits for Ok and passes the stored timestamp', async () => {
+    const events = listenerMap();
+    const conn = {
+      ...events,
+      sendCommandSendChannelTxtMsg: vi.fn(() => {
+        events.emit(RESPONSE_CODE_OK);
+        return Promise.resolve();
+      }),
     };
     await expect(
-      meshcoreSendTextMessageWithErrCode(conn as never, new Uint8Array(32).fill(2), 'hi'),
-    ).resolves.toEqual({ expectedAckCrc: 42, estTimeout: 12_000 });
+      meshcoreSendChannelTextMessageWithTimestamp(conn as never, 2, 'hello', 1_700_000_456),
+    ).resolves.toBeUndefined();
+    expect(conn.sendCommandSendChannelTxtMsg).toHaveBeenCalledWith(0, 2, 1_700_000_456, 'hello');
+  });
+
+  it('rejects with the Err payload', async () => {
+    const events = listenerMap();
+    const conn = {
+      ...events,
+      sendCommandSendChannelTxtMsg: vi.fn(() => {
+        events.emit(RESPONSE_CODE_ERR, { errCode: 5 });
+        return Promise.resolve();
+      }),
+    };
+    await expect(
+      meshcoreSendChannelTextMessageWithTimestamp(conn as never, 0, 'hello', 1_700_000_789),
+    ).rejects.toEqual({ errCode: 5 });
   });
 });

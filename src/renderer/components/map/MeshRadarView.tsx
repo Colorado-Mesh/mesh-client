@@ -395,7 +395,7 @@ export function MeshRadarView({
           <div className="text-ink-400">{lastHeardLabel(hovered)}</div>
         </div>
       ) : null}
-      <ul className="sr-only">
+      <ul className="focus-within:border-ink-700 focus-within:bg-deep-black/95 sr-only focus-within:not-sr-only focus-within:absolute focus-within:right-2 focus-within:bottom-2 focus-within:z-[600] focus-within:max-h-48 focus-within:overflow-auto focus-within:rounded focus-within:border focus-within:p-2 focus-within:text-xs">
         {plotted.map((node) => {
           const label = `${node.name}: ${t('meshRadar.listItem', {
             distance: node.distanceKm.toFixed(1),
@@ -407,6 +407,7 @@ export function MeshRadarView({
               {onNodeClick ? (
                 <button
                   type="button"
+                  className="focus-visible:outline-brand-green text-left focus-visible:outline-2"
                   aria-label={t('meshRadar.openNode', { name: node.name })}
                   onClick={() => {
                     onNodeClick(node.id);

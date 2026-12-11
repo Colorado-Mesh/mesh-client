@@ -49,6 +49,12 @@ describe('TopTalkersCard', () => {
     expect(screen.queryByText('flooding?')).not.toBeInTheDocument();
   });
 
+  it('hides the ineffective RF-only filter for Reticulum', async () => {
+    render(<TopTalkersCard variant="reticulum" packets={[]} getNodeLabel={(key) => key} />);
+    await userEvent.click(screen.getByRole('button', { name: /top talkers/i }));
+    expect(screen.queryByRole('checkbox', { name: /RF only/i })).not.toBeInTheDocument();
+  });
+
   it('has no axe violations', async () => {
     const { container } = render(
       <TopTalkersCard variant="meshtastic" packets={packets} getNodeLabel={(key) => key} />,

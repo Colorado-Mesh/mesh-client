@@ -76,9 +76,13 @@ type ZlibRun = (
   cb: (error: Error | null, result: Uint8Array) => void,
 ) => void;
 
-function inflateWith(operation: ZlibRun, input: Buffer): Promise<ArrayBuffer> {
+function inflateWith(
+  operation: ZlibRun,
+  input: Buffer,
+  maxOutputLength: number,
+): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
-    operation(input, { maxOutputLength: PMTILES_DECOMPRESS_MAX_BYTES }, (error, result) => {
+    operation(input, { maxOutputLength }, (error, result) => {
       if (error) {
         reject(error);
         return;
@@ -88,27 +92,73 @@ function inflateWith(operation: ZlibRun, input: Buffer): Promise<ArrayBuffer> {
   });
 }
 
-/** PMTiles decompressor backed by Node zlib; directories and tiles share the same code path. */
-async function decompressPmtiles(
+async function decompressPmtilesWithLimit(
+  buffer: ArrayBuffer,
+  compression: Compression,
+  maxOutputLength: number,
+): Promise<ArrayBuffer> {
+  const input = Buffer.from(new Uint8Array(buffer));
+  try {
+    if (compression === Compression.None || compression === Compression.Unknown) {
+      if (input.byteLength > maxOutputLength) {
+        throw new PmtilesError('pmtiles_invalid', 'PMTiles body exceeds size limit');
+      }
+      return toArrayBuffer(input);
+    }
+    if (compression === Compression.Gzip) {
+      return await inflateWith(zlib.gunzip, input, maxOutputLength);
+    }
+    if (compression === Compression.Brotli) {
+      return await inflateWith(zlib.brotliDecompress, input, maxOutputLength);
+    }
+    if (compression === Compression.Zstd) {
+      const zstd = (zlib as unknown as { zstdDecompress?: ZlibRun }).zstdDecompress;
+      if (typeof zstd === 'function') return await inflateWith(zstd, input, maxOutputLength);
+      throw unsupportedCompression(compression);
+    }
+    throw unsupportedCompression(compression);
+  } catch (error: unknown) {
+    if (error instanceof PmtilesError) throw error;
+    throw new PmtilesError('pmtiles_invalid', 'Unreadable or oversized PMTiles body');
+  }
+}
+
+/** Directories and metadata stay at the larger archive budget. */
+function decompressPmtiles(buffer: ArrayBuffer, compression: Compression): Promise<ArrayBuffer> {
+  return decompressPmtilesWithLimit(buffer, compression, PMTILES_DECOMPRESS_MAX_BYTES);
+}
+
+/**
+ * Tiles get a 2 MiB pre-return budget (the same cap `getTile` enforces) and at most four
+ * concurrent inflations, so one small compressed body cannot expand hundreds of MiB across
+ * simultaneous visible-tile requests before the post-decompress check.
+ */
+const MAX_CONCURRENT_TILE_INFLATIONS = 4;
+let activeTileInflations = 0;
+const tileInflateWaiters: (() => void)[] = [];
+
+async function withTileInflateSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeTileInflations >= MAX_CONCURRENT_TILE_INFLATIONS) {
+    await new Promise<void>((resolve) => {
+      tileInflateWaiters.push(resolve);
+    });
+  }
+  activeTileInflations += 1;
+  try {
+    return await work();
+  } finally {
+    activeTileInflations -= 1;
+    tileInflateWaiters.shift()?.();
+  }
+}
+
+function decompressPmtilesTile(
   buffer: ArrayBuffer,
   compression: Compression,
 ): Promise<ArrayBuffer> {
-  const input = Buffer.from(new Uint8Array(buffer));
-  if (compression === Compression.None || compression === Compression.Unknown) {
-    return toArrayBuffer(input);
-  }
-  if (compression === Compression.Gzip) {
-    return inflateWith(zlib.gunzip, input);
-  }
-  if (compression === Compression.Brotli) {
-    return inflateWith(zlib.brotliDecompress, input);
-  }
-  if (compression === Compression.Zstd) {
-    const zstd = (zlib as unknown as { zstdDecompress?: ZlibRun }).zstdDecompress;
-    if (typeof zstd === 'function') return inflateWith(zstd, input);
-    throw unsupportedCompression(compression);
-  }
-  throw unsupportedCompression(compression);
+  return withTileInflateSlot(() =>
+    decompressPmtilesWithLimit(buffer, compression, CUSTOM_TILE_MAX_BYTES),
+  );
 }
 
 const MAX_DIRECTORY_ENTRIES = 250_000;
@@ -150,6 +200,7 @@ function parseDirectory(buffer: ArrayBuffer): Entry[] {
 class BoundedDirectoryCache implements Cache {
   private readonly headers = new Map<string, { lastUsed: number; data: Header }>();
   private readonly directories = new Map<string, { lastUsed: number; entries: Entry[] }>();
+  private readonly pendingDirectories = new Map<string, Promise<Entry[]>>();
   private counter = 1;
   private retainedEntries = 0;
 
@@ -209,21 +260,42 @@ class BoundedDirectoryCache implements Cache {
       cached.lastUsed = this.counter++;
       return cached.entries;
     }
-    const response = await source.getBytes(offset, length, signal, header.etag);
-    const raw = await this.decompress(response.data, header.internalCompression);
-    const entries = parseDirectory(raw);
-    this.directories.set(key, { lastUsed: this.counter++, entries });
-    this.retainedEntries += entries.length;
-    while (this.retainedEntries > MAX_RETAINED_DIRECTORY_ENTRIES) {
-      if (!this.evictOldestDirectory()) break;
+    const pending = this.pendingDirectories.get(key);
+    if (pending) return pending;
+    const holder: { fill: Promise<Entry[]> | null } = { fill: null };
+    const fill = (async () => {
+      const response = await source.getBytes(offset, length, signal, header.etag);
+      const raw = await this.decompress(response.data, header.internalCompression);
+      const entries = parseDirectory(raw);
+      // An invalidate() during the awaits retires this generation; do not resurrect its entry.
+      if (this.pendingDirectories.get(key) !== holder.fill) return entries;
+      const replaced = this.directories.get(key);
+      if (replaced) {
+        this.retainedEntries -= replaced.entries.length;
+      }
+      this.directories.set(key, { lastUsed: this.counter++, entries });
+      this.retainedEntries += entries.length;
+      while (this.retainedEntries > MAX_RETAINED_DIRECTORY_ENTRIES) {
+        if (!this.evictOldestDirectory()) break;
+      }
+      this.prune();
+      return entries;
+    })();
+    holder.fill = fill;
+    this.pendingDirectories.set(key, fill);
+    try {
+      return await fill;
+    } finally {
+      if (this.pendingDirectories.get(key) === fill) this.pendingDirectories.delete(key);
     }
-    this.prune();
-    return entries;
   }
 
   invalidate(source: Source): Promise<void> {
     this.headers.delete(source.getKey());
     const prefix = `${source.getKey()}|`;
+    for (const key of [...this.pendingDirectories.keys()]) {
+      if (key.startsWith(prefix)) this.pendingDirectories.delete(key);
+    }
     for (const key of [...this.directories.keys()]) {
       if (key.startsWith(prefix)) {
         this.retainedEntries -= this.directories.get(key)?.entries.length ?? 0;
@@ -291,9 +363,13 @@ class NodeFileSource implements Source {
   }
 }
 
+let pmtilesSourceGeneration = 0;
+
 interface OpenArchive {
   handle: FileHandle;
+  source: NodeFileSource;
   archive: PMTiles;
+  metadataArchive: PMTiles;
   size: number;
   dev: number;
   ino: number;
@@ -321,9 +397,23 @@ async function openArchive(filePath: string): Promise<OpenArchive> {
     if (stat.size > PMTILES_MAX_BYTES) {
       throw new PmtilesError('pmtiles_too_large', 'Archive exceeds PMTiles import limit');
     }
-    const source = new NodeFileSource(handle, realPath, stat.size);
-    const archive = new PmtilesArchive(source, getDirectoryCache(), decompressPmtiles);
-    return { handle, archive, size: stat.size, dev: stat.dev, ino: stat.ino };
+    const source = new NodeFileSource(
+      handle,
+      `${realPath}#gen-${++pmtilesSourceGeneration}`,
+      stat.size,
+    );
+    const cache = getDirectoryCache();
+    const archive = new PmtilesArchive(source, cache, decompressPmtilesTile);
+    const metadataArchive = new PmtilesArchive(source, cache, decompressPmtiles);
+    return {
+      handle,
+      source,
+      archive,
+      metadataArchive,
+      size: stat.size,
+      dev: stat.dev,
+      ino: stat.ino,
+    };
   } catch (error: unknown) {
     await handle.close().catch(() => {});
     throw error;
@@ -517,7 +607,7 @@ function assertSupportedZoomRange(minZoom: number, maxZoom: number): void {
 export async function inspectPmtilesFile(filePath: string): Promise<PmtilesInspection> {
   const opened = await openArchive(filePath);
   try {
-    const header = await opened.archive.getHeader();
+    const header = await opened.metadataArchive.getHeader();
     if (header.specVersion !== 3) {
       throw new PmtilesError('pmtiles_invalid', 'Unsupported PMTiles spec version');
     }
@@ -531,6 +621,19 @@ export async function inspectPmtilesFile(filePath: string): Promise<PmtilesInspe
     assertSupportedZoomRange(header.minZoom, header.maxZoom);
     assertSupportedCompression(header.internalCompression, 'directory');
     assertSupportedCompression(header.tileCompression, 'tile');
+    // Parse the root directory now so corrupt gzip data is rejected at confirmation, not on the
+    // first tile request. The cache enforces its own entry/decompression bounds.
+    try {
+      await getDirectoryCache().getDirectory(
+        opened.source,
+        header.rootDirectoryOffset,
+        header.rootDirectoryLength,
+        header,
+      );
+    } catch (error: unknown) {
+      if (error instanceof PmtilesError) throw error;
+      throw new PmtilesError('pmtiles_invalid', 'Unreadable PMTiles root directory');
+    }
     const bounds = boundsFromHeader(header);
     const center = centerFromHeader(header);
     let format = formatFromTileType(header.tileType);
@@ -541,7 +644,7 @@ export async function inspectPmtilesFile(filePath: string): Promise<PmtilesInspe
       throw new PmtilesError('pmtiles_invalid', 'No PNG/JPEG/WebP tile found in archive');
     }
     // Unreadable metadata is not an empty name: fail the inspection instead of confirming it.
-    const metadata = await opened.archive.getMetadata();
+    const metadata = await opened.metadataArchive.getMetadata();
     return {
       name: readMetadataString(metadata, 'name'),
       attribution:
@@ -560,6 +663,9 @@ export async function inspectPmtilesFile(filePath: string): Promise<PmtilesInspe
       error instanceof Error ? error.message : 'Unreadable PMTiles archive',
     );
   } finally {
+    await getDirectoryCache()
+      .invalidate(opened.source)
+      .catch(() => {});
     await opened.handle.close().catch(() => {});
   }
 }
@@ -584,7 +690,12 @@ export class PmtilesReaderPool {
     // Only evict the reader this request used; a newer reader may already own the path entry.
     if (this.archives.get(filePath) !== pending) return;
     this.archives.delete(filePath);
-    void pending.then((entry) => entry.handle.close().catch(() => {}));
+    void pending.then(async (entry) => {
+      await getDirectoryCache()
+        .invalidate(entry.source)
+        .catch(() => {});
+      await entry.handle.close().catch(() => {});
+    });
   }
 
   async getTile(filePath: string, z: number, x: number, y: number): Promise<Buffer | null> {
@@ -615,6 +726,9 @@ export class PmtilesReaderPool {
     if (!pending) return;
     try {
       const opened = await pending;
+      await getDirectoryCache()
+        .invalidate(opened.source)
+        .catch(() => {});
       await opened.handle.close();
     } catch {
       // catch-no-log-ok close of an already-failed/closed handle

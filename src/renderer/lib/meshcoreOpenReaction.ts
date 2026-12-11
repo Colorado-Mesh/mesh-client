@@ -9,10 +9,16 @@ import type { ChatMessage } from './types';
 
 /** Wire payload a peer hashed (not the display-normalized payload). */
 function meshcoreReactionHashPayload(
-  message: Pick<ChatMessage, 'payload' | 'sender_name' | 'meshcoreDedupeKey'>,
+  message: Pick<
+    ChatMessage,
+    'payload' | 'sender_name' | 'meshcoreDedupeKey' | 'meshcoreWireText' | 'channel'
+  >,
 ): string {
+  if (message.meshcoreWireText != null) return message.meshcoreWireText;
   const wire = message.meshcoreDedupeKey;
   if (wire == null) return message.payload;
+  // DM dedupe keys are the complete body; only received channel lines carry a sender envelope.
+  if (message.channel === -1) return wire;
   const prefix = `${message.sender_name}: `;
   return wire.startsWith(prefix) ? wire.slice(prefix.length) : wire;
 }

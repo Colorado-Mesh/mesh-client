@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -38,10 +40,19 @@ function varint(value: number): Buffer {
 }
 
 /** Minimal PMTiles v3 archive: one PNG tile at z0/x0/y0, uncompressed directories. */
-function buildFixture(): Buffer {
-  const tile = PNG_1X1;
-  const root = Buffer.concat([varint(1), varint(0), varint(1), varint(tile.length), varint(1)]);
-  const metadata = Buffer.from('{}');
+function buildFixture(
+  opts: {
+    tile?: Buffer;
+    tileCompression?: number;
+    root?: Buffer;
+    metadata?: Buffer;
+    internalCompression?: number;
+  } = {},
+): Buffer {
+  const tile = opts.tile ?? PNG_1X1;
+  const root =
+    opts.root ?? Buffer.concat([varint(1), varint(0), varint(1), varint(tile.length), varint(1)]);
+  const metadata = opts.metadata ?? Buffer.from('{}');
   const header = Buffer.alloc(127);
   Buffer.from('PMTiles', 'latin1').copy(header, 0);
   header.writeUInt8(3, 7);
@@ -57,8 +68,8 @@ function buildFixture(): Buffer {
   u64(1).copy(header, 80);
   u64(1).copy(header, 88);
   header.writeUInt8(1, 96);
-  header.writeUInt8(1, 97);
-  header.writeUInt8(1, 98);
+  header.writeUInt8(opts.internalCompression ?? 1, 97);
+  header.writeUInt8(opts.tileCompression ?? 1, 98);
   header.writeUInt8(2, 99);
   header.writeUInt8(0, 100);
   header.writeUInt8(0, 101);
@@ -148,6 +159,52 @@ describe('PMTiles inspection', () => {
     const filePath = await tempFile('truncated.pmtiles', truncated);
     await expect(readPmtilesTile(filePath, 0, 0, 0)).rejects.toBeInstanceOf(PmtilesError);
     await disposePmtilesReader();
+  });
+
+  it('rejects a tile that inflates past the 2 MiB tile budget', async () => {
+    const big = Buffer.alloc(2.5 * 1024 * 1024, 1);
+    const gz = zlib.gzipSync(big);
+    const filePath = await tempFile(
+      'big-tile.pmtiles',
+      buildFixture({ tile: gz, tileCompression: 2 }),
+    );
+    await expect(readPmtilesTile(filePath, 0, 0, 0)).rejects.toBeInstanceOf(PmtilesError);
+    await disposePmtilesReader();
+  });
+
+  it('rejects a directory whose entry count exceeds the budget', async () => {
+    const filePath = await tempFile('huge-dir.pmtiles', buildFixture({ root: varint(250_001) }));
+    await expect(readPmtilesTile(filePath, 0, 0, 0)).rejects.toMatchObject({
+      code: 'pmtiles_invalid',
+    });
+    await disposePmtilesReader();
+  });
+
+  it.skipIf(process.platform === 'win32')('rejects a FIFO without blocking', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mesh-pmtiles-fifo-'));
+    roots.push(dir);
+    const fifo = path.join(dir, 'archive.pmtiles');
+    execFileSync('mkfifo', [fifo]);
+    await expect(inspectPmtilesFile(fifo)).rejects.toMatchObject({ code: 'pmtiles_invalid' });
+  });
+
+  it('reads the current header after a replacement at the same path', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'mesh-pmtiles-replace-'));
+    roots.push(root);
+    const filePath = path.join(root, 'replace.pmtiles');
+    await fs.writeFile(filePath, buildFixture());
+    expect((await inspectPmtilesFile(filePath)).name).toBeNull();
+    await fs.writeFile(
+      filePath,
+      buildFixture({ metadata: Buffer.from(JSON.stringify({ name: 'Replacement' })) }),
+    );
+    expect((await inspectPmtilesFile(filePath)).name).toBe('Replacement');
+    await disposePmtilesReader();
+  });
+
+  it('rejects corrupt root-directory compression during inspection', async () => {
+    const filePath = await tempFile('bad-root.pmtiles', buildFixture({ internalCompression: 2 }));
+    await expect(inspectPmtilesFile(filePath)).rejects.toMatchObject({ code: 'pmtiles_invalid' });
   });
 
   it('rejects a missing file', async () => {

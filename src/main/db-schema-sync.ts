@@ -29,7 +29,7 @@ import { ensureMessageFtsTables } from './messageFts';
 import { backfillV56MtMcOfflineIdentityIds } from './mtMcIdentityDb';
 
 /** Bumped when ensureSchema behavior changes in a non-idempotent way (rare). */
-export const CURRENT_SCHEMA_VERSION = 57;
+export const CURRENT_SCHEMA_VERSION = 58;
 
 /** Thrown when on-disk `user_version` exceeds this build's {@link CURRENT_SCHEMA_VERSION}. */
 export class DatabaseSchemaTooNewError extends Error {
@@ -136,6 +136,7 @@ export const CANONICAL_TABLES_DDL = `
         sender_id   INTEGER,
         sender_name TEXT,
         payload     TEXT NOT NULL,
+        meshcore_wire_text TEXT,
         channel_idx INTEGER DEFAULT 0,
         timestamp   INTEGER NOT NULL,
         local_order INTEGER,
@@ -634,6 +635,7 @@ export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
     sender_id: 'INTEGER',
     sender_name: 'TEXT',
     payload: 'TEXT NOT NULL',
+    meshcore_wire_text: 'TEXT',
     channel_idx: 'INTEGER DEFAULT 0',
     timestamp: 'INTEGER NOT NULL',
     status: "TEXT DEFAULT 'acked'",

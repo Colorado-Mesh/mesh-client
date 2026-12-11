@@ -417,6 +417,8 @@ Reticulum message rows include `attachment_path` and `attachments_json`, which a
 | `sender_id`             | integer \| null |                                           |
 | `sender_name`           | string \| null  |                                           |
 | `payload`               | string          | Message text.                             |
+| `payload`               | string          | Message text.                             |
+| `meshcore_wire_text`    | string \| null  | Exact MeshCore on-air body.               |
 | `channel_idx`           | integer         | Channel index; room posts use `-2`.       |
 | `timestamp`             | integer         | Message stamp in epoch milliseconds.      |
 | `local_order`           | integer \| null | Local insert ordering.                    |

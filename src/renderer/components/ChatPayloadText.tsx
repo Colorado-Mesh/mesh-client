@@ -324,7 +324,11 @@ export function ChatPayloadText({
   onAddContactCard,
 }: ChatPayloadTextProps) {
   const { t } = useTranslation();
-  const contactTuples = contactTuplesEnabled ? findContactTuples(text) : [];
+  const allContactTuples = contactTuplesEnabled
+    ? findContactTuples(text, Number.MAX_SAFE_INTEGER)
+    : [];
+  const contactTuples = allContactTuples.slice(0, 4);
+  const hasContactTupleOverflow = allContactTuples.length > contactTuples.length;
   const contentText = contactTuples.length > 0 ? stripContactTuples(text) : text;
   const contactCards =
     contactTuples.length > 0 && onAddContactCard ? (
@@ -338,7 +342,7 @@ export function ChatPayloadText({
         ))}
       </div>
     ) : null;
-  const gifId = parseMeshcoreGifId(contentText);
+  const gifId = hasContactTupleOverflow ? null : parseMeshcoreGifId(contentText);
   if (gifId) {
     return (
       <div>
@@ -349,7 +353,7 @@ export function ChatPayloadText({
   }
   const rncpKind = rncpControlEnabled ? classifyRncpControlBody(contentText) : null;
   if (!rncpKind) {
-    const droneReport = parseDroneReport(contentText);
+    const droneReport = hasContactTupleOverflow ? null : parseDroneReport(contentText);
     if (droneReport) {
       return (
         <div>
@@ -358,7 +362,7 @@ export function ChatPayloadText({
         </div>
       );
     }
-    const location = parseLocationMessage(contentText);
+    const location = hasContactTupleOverflow ? null : parseLocationMessage(contentText);
     if (location) {
       return (
         <div>

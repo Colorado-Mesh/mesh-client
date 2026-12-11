@@ -622,4 +622,37 @@ describe('selectMeshcoreMessagesForHydration', () => {
       db.close();
     }
   });
+
+  it('persists and hydrates the MeshCore wire text for reaction hashing', () => {
+    const db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    try {
+      persistMeshcoreMessage(db, {
+        identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
+        sender_id: 1,
+        sender_name: 'Me',
+        payload: 'hello',
+        meshcore_wire_text: '@[Bob] hello',
+        channel_idx: 0,
+        timestamp: 1_700_000_000_000,
+        local_order: null,
+        status: 'acked',
+        packet_id: null,
+        emoji: null,
+        reply_id: null,
+        to_node: null,
+        received_via: null,
+        rx_packet_fingerprint: null,
+        reply_preview_text: null,
+        reply_preview_sender: null,
+        rx_hops: null,
+        rx_path_hash_bytes: null,
+        room_server_id: null,
+      });
+      const [row] = selectMeshcoreMessagesForHydration(db, OFFLINE_MESHCORE_IDENTITY_ID);
+      expect(row?.meshcore_wire_text).toBe('@[Bob] hello');
+    } finally {
+      db.close();
+    }
+  });
 });

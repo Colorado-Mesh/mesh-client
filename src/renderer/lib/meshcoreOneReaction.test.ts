@@ -86,6 +86,33 @@ describe('meshcoreOneReaction', () => {
     expect(meshcoreOneReactionMatches(reaction, raw, false)).toBe(true);
   });
 
+  it('hashes the persisted wire text instead of the display payload', () => {
+    const parent = message({
+      payload: 'hello',
+      meshcoreWireText: '@[Bob] hello',
+    });
+    const wire = buildMeshcoreOneReactionWire(parent, '👍', { isDm: false });
+    const parsed = parseMeshcoreReactionPayload(wire, { channel: true });
+    expect(parsed?.format).toBe('mc1');
+    expect(parsed && meshcoreOneReactionMatches(parsed, parent, false)).toBe(true);
+  });
+
+  it('keeps the complete DM body when the dedupe key has no sender envelope', () => {
+    const parent = message({
+      channel: -1,
+      payload: 'bye',
+      meshcoreDedupeKey: ' bye ',
+      to: 2,
+    });
+    const hash = meshcoreOneHash(Math.floor(parent.timestamp / 1000), ' bye ');
+    const reaction = {
+      format: 'mc1' as const,
+      emoji: '👍',
+      hash,
+    };
+    expect(meshcoreOneReactionMatches(reaction, parent, true)).toBe(true);
+  });
+
   it('matches a parent that shares the reaction wire timestamp', () => {
     const parent = message();
     const hash = meshcoreOneHash(Math.floor(parent.timestamp / 1000), parent.payload);

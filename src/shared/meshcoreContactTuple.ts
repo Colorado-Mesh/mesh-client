@@ -41,10 +41,12 @@ function parseAt(text: string, start: number): (MeshcoreContactTuple & { end: nu
     nameEnd += 1;
   }
   if (nameEnd >= text.length || nameEnd === nameStart) return null;
+  const name = text.slice(nameStart, nameEnd);
+  if (!/\S/.test(name)) return null;
   return {
     publicKeyHex: key.toLowerCase(),
     type: Number(typeChar) as MeshcoreContactType,
-    name: text.slice(nameStart, nameEnd),
+    name,
     end: nameEnd + 1,
   };
 }
@@ -71,10 +73,13 @@ function findContactTuple(
   return null;
 }
 
-export function findContactTuples(text: string): MeshcoreContactTuple[] {
+export function findContactTuples(
+  text: string,
+  limit = MESHCORE_CONTACT_TUPLE_MAX,
+): MeshcoreContactTuple[] {
   const out: MeshcoreContactTuple[] = [];
   let from = 0;
-  while (out.length < MESHCORE_CONTACT_TUPLE_MAX) {
+  while (out.length < limit) {
     const found = findContactTuple(text, from);
     if (!found) break;
     out.push(found.tuple);

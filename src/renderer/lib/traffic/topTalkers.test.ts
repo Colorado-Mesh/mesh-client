@@ -82,35 +82,6 @@ describe('buildTopTalkers', () => {
     expect(outside).toEqual([]);
   });
 
-  it('counts identical Reticulum frames captured at different times as repeats', () => {
-    const raw = new Uint8Array([1, 2, 3, 4]);
-    const rows = buildTopTalkers(
-      'reticulum',
-      [
-        {
-          ts: now - 1000,
-          direction: 'rx',
-          interfaceId: 1,
-          interfaceName: 'RNode',
-          raw,
-          destinationHash: 'abcd',
-        },
-        {
-          ts: now - 500,
-          direction: 'rx',
-          interfaceId: 1,
-          interfaceName: 'RNode',
-          raw,
-          destinationHash: 'abcd',
-        },
-      ],
-      { windowMin: 15, rfOnly: true, labelFor: label },
-    );
-    expect(rows[0]?.packets).toBe(2);
-    expect(rows[0]?.distinct).toBe(1);
-    expect(rows[0]?.repeats).toBe(1);
-  });
-
   it('normalizes MeshCore, MeshCom and Reticulum sender keys', () => {
     const meshcore = buildTopTalkers(
       'meshcore',
@@ -160,6 +131,7 @@ describe('buildTopTalkers', () => {
     );
     expect(meshcom[0]?.key).toBe('N0CALL');
 
+    // Reticulum wire rows carry only a destination hash, not verified sender provenance.
     const reticulum = buildTopTalkers(
       'reticulum',
       [
@@ -174,6 +146,6 @@ describe('buildTopTalkers', () => {
       ],
       { windowMin: 15, rfOnly: true, labelFor: label },
     );
-    expect(reticulum[0]?.key).toBe('abcd');
+    expect(reticulum).toEqual([]);
   });
 });

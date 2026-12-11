@@ -406,8 +406,8 @@ describe('MeshCoreProtocol.subscribe', () => {
 describe('MeshCoreProtocol capability-gated operations', () => {
   it('rejects null or empty outbound text before calling the connection', async () => {
     const conn = {
-      sendTextMessage: vi.fn(),
-      sendChannelTextMessage: vi.fn(),
+      sendCommandSendTxtMsg: vi.fn(),
+      sendCommandSendChannelTxtMsg: vi.fn(),
     } as unknown as Connection;
 
     await expect(
@@ -420,13 +420,13 @@ describe('MeshCoreProtocol capability-gated operations', () => {
       /contain text/,
     );
     expect(
-      (conn as unknown as { sendChannelTextMessage: ReturnType<typeof vi.fn> })
-        .sendChannelTextMessage,
+      (conn as unknown as { sendCommandSendChannelTxtMsg: ReturnType<typeof vi.fn> })
+        .sendCommandSendChannelTxtMsg,
     ).not.toHaveBeenCalled();
   });
 
   it('rejects an empty direct-message public key', async () => {
-    const conn = { sendTextMessage: vi.fn() } as unknown as Connection;
+    const conn = { sendCommandSendTxtMsg: vi.fn() } as unknown as Connection;
 
     await expect(
       meshcoreProtocol.sendMessage(conn, {
@@ -436,8 +436,73 @@ describe('MeshCoreProtocol capability-gated operations', () => {
       }),
     ).rejects.toThrow(/destinationPubKey/);
     expect(
-      (conn as unknown as { sendTextMessage: ReturnType<typeof vi.fn> }).sendTextMessage,
+      (conn as unknown as { sendCommandSendTxtMsg: ReturnType<typeof vi.fn> })
+        .sendCommandSendTxtMsg,
     ).not.toHaveBeenCalled();
+  });
+
+  it('sends channel messages with the stored wire timestamp', async () => {
+    const listeners = new Map<number, Set<(...args: unknown[]) => void>>();
+    const emit = (event: number, payload?: unknown) => {
+      for (const cb of [...(listeners.get(event) ?? [])]) cb(payload);
+    };
+    const conn = {
+      once(event: number, cb: (...args: unknown[]) => void) {
+        const set = listeners.get(event) ?? new Set();
+        set.add(cb);
+        listeners.set(event, set);
+      },
+      off(event: number, cb: (...args: unknown[]) => void) {
+        listeners.get(event)?.delete(cb);
+      },
+      sendCommandSendChannelTxtMsg: vi.fn(() => {
+        emit(0);
+        return Promise.resolve();
+      }),
+    } as unknown as Connection;
+
+    await meshcoreProtocol.sendMessage(conn, {
+      text: 'hello',
+      channelIndex: 2,
+      timestampSec: 1_700_000_123,
+    });
+    expect(
+      (conn as unknown as { sendCommandSendChannelTxtMsg: ReturnType<typeof vi.fn> })
+        .sendCommandSendChannelTxtMsg,
+    ).toHaveBeenCalledWith(0, 2, 1_700_000_123, 'hello');
+  });
+
+  it('sends direct messages with the stored wire timestamp', async () => {
+    const listeners = new Map<number, Set<(...args: unknown[]) => void>>();
+    const emit = (event: number, payload?: unknown) => {
+      for (const cb of [...(listeners.get(event) ?? [])]) cb(payload);
+    };
+    const conn = {
+      once(event: number, cb: (...args: unknown[]) => void) {
+        const set = listeners.get(event) ?? new Set();
+        set.add(cb);
+        listeners.set(event, set);
+      },
+      off(event: number, cb: (...args: unknown[]) => void) {
+        listeners.get(event)?.delete(cb);
+      },
+      sendCommandSendTxtMsg: vi.fn(() => {
+        emit(6, { expectedAckCrc: 7, estTimeout: 9_000 });
+        return Promise.resolve();
+      }),
+    } as unknown as Connection;
+    const key = new Uint8Array(32).fill(4);
+
+    await meshcoreProtocol.sendMessage(conn, {
+      text: 'hello',
+      destination: 1,
+      destinationPubKey: key,
+      timestampSec: 1_700_000_456,
+    });
+    expect(
+      (conn as unknown as { sendCommandSendTxtMsg: ReturnType<typeof vi.fn> })
+        .sendCommandSendTxtMsg,
+    ).toHaveBeenCalledWith(0, 0, 1_700_000_456, key, 'hello');
   });
 
   it('setConfig remains on legacy companion until Protocol JSON config lands', async () => {

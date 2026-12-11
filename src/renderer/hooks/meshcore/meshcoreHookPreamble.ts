@@ -171,6 +171,7 @@ export function messageToDbRow(
     sender_id,
     sender_name: msg.sender_name ?? null,
     payload: msg.payload,
+    meshcore_wire_text: msg.meshcoreWireText ?? null,
     channel_idx,
     local_order: msg.localOrder ?? null,
     received_at: msg.receivedAt ?? null,
@@ -894,6 +895,8 @@ export interface MeshcoreMessageDbRow {
   sender_id: number | null;
   sender_name: string | null;
   payload: string;
+  /** Exact MeshCore payload sent on air; null for incoming/legacy rows. */
+  meshcore_wire_text?: string | null;
   channel_idx: number;
   timestamp: number;
   status: string;
@@ -1191,6 +1194,7 @@ export function mapMeshcoreDbRowsToChatMessages(rows: MeshcoreMessageDbRow[]): C
       replyPreviewText: typeof r.reply_preview_text === 'string' ? r.reply_preview_text : undefined,
       replyPreviewSender:
         typeof r.reply_preview_sender === 'string' ? r.reply_preview_sender : undefined,
+      meshcoreWireText: typeof r.meshcore_wire_text === 'string' ? r.meshcore_wire_text : undefined,
       rxHops: coerceOptionalDbInt(r.rx_hops),
       ...(() => {
         const bytes = coerceOptionalDbInt(r.rx_path_hash_bytes);

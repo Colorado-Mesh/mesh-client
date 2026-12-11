@@ -386,6 +386,7 @@ function ReticulumMapPanel({
           protocol="reticulum"
           fit={{ mode: 'bounds', points: fitPoints, shouldFitOnMount }}
           hasAnyPositions={hasMapPositions}
+          hasRestoredViewport={savedViewport != null}
           onLocateMe={locateMe}
           controlsBefore={
             <div className={MAP_CHIP_CLASS}>

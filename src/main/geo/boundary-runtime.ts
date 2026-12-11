@@ -43,8 +43,15 @@ export async function inspectBoundaryPack(
 export async function installBoundaryPack(
   dir: string,
   sourcePath: string,
+  expectedSha256?: string,
 ): Promise<BoundaryPackInfo> {
-  return (await service(dir)).installBoundaryPack(sourcePath);
+  return (await service(dir)).installBoundaryPack(sourcePath, expectedSha256);
+}
+
+/** SHA-256 of the previewed file, used to bind confirmation to those bytes. */
+export async function sha256BoundaryPackFile(filePath: string): Promise<string> {
+  const mod = await loadService();
+  return mod.sha256File(filePath);
 }
 
 export async function listBoundaryPacks(dir: string): Promise<BoundaryPackInfo[]> {

@@ -471,6 +471,8 @@ export interface ChatMessage {
   isHistory?: boolean;
   /** Full raw line from device/MQTT for dedupe only (not persisted); avoids collapsing same-second identical payloads. */
   meshcoreDedupeKey?: string;
+  /** Exact MeshCore payload sent on air (reply prefix included); persisted for reaction hashes. */
+  meshcoreWireText?: string;
   /** CRC-32 RF packet fingerprint (8 hex), when persisted from capture metadata */
   rxPacketFingerprintHex?: string;
   /** Truncated text of the replied-to message (max 50 chars; persisted for reload) */

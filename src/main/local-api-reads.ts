@@ -99,6 +99,7 @@ export const LOCAL_API_COLUMNS = {
     'sender_id',
     'sender_name',
     'payload',
+    'meshcore_wire_text',
     'channel_idx',
     'timestamp',
     'local_order',

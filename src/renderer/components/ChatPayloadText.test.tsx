@@ -37,6 +37,21 @@ describe('ChatPayloadText', () => {
     );
   });
 
+  it('keeps overflow contact tuples visible instead of consuming a location card', () => {
+    const key = 'a'.repeat(64);
+    const tuples = Array.from({ length: 5 }, (_, index) => `<${key}:1:Place ${index}>`).join(' ');
+    render(
+      <ChatPayloadText
+        text={`📍 Shared location: 39.7392, -104.9903\n${tuples}`}
+        query=""
+        contactTuplesEnabled
+        onAddContactCard={() => true}
+      />,
+    );
+    expect(screen.queryByRole('img', { name: 'Shared location map tile' })).toBeNull();
+    expect(screen.getByText(/Place 4/)).toBeInTheDocument();
+  });
+
   it('renders contact cards alongside a structured GIF message', () => {
     const key = 'a'.repeat(64);
     render(

@@ -119,6 +119,8 @@ export interface MessageRecord {
    * Distinct from display `payload`, which may strip brackets / name prefixes.
    */
   meshcoreDedupeKey?: string;
+  /** Exact MeshCore payload sent on air (reply prefix included); persisted for reaction hashes. */
+  meshcoreWireText?: string;
 }
 
 interface MessageStoreState {

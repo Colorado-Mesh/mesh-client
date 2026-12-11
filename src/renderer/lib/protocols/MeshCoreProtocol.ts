@@ -4,7 +4,10 @@ import type { Connection } from '@liamcottle/meshcore.js';
 import { meshcoreDmAckKeyU32 } from '../../hooks/meshcore/meshcoreHookPreamble';
 import { closeSerialPortIfOpen } from '../connection';
 import { rememberMeshcoreDiscoverSelf } from '../meshcore/meshcoreDiscoverSelfCache';
-import { meshcoreSendTextMessageWithErrCode } from '../meshcore/meshcoreDmSend';
+import {
+  meshcoreSendChannelTextMessageWithTimestamp,
+  meshcoreSendTextMessageWithErrCode,
+} from '../meshcore/meshcoreDmSend';
 import type { MeshCoreContactRaw } from '../meshcore/meshcoreHookTypes';
 import { seedMeshcorePrefixLookupMaps } from '../meshcore/meshcorePubKeyRegistry';
 import { getSerialPortFromMeshcoreConnection } from '../meshcore/meshcoreSerialTransportLoss';
@@ -256,6 +259,7 @@ class MeshCoreProtocol implements Protocol {
         conn,
         opts.destinationPubKey,
         opts.text,
+        opts.timestampSec,
       );
       const ackCrc = result.expectedAckCrc;
       if (ackCrc == null) return {};
@@ -268,7 +272,12 @@ class MeshCoreProtocol implements Protocol {
         ...(estTimeout != null ? { estTimeoutMs: estTimeout } : {}),
       };
     }
-    await conn.sendChannelTextMessage(opts.channelIndex ?? 0, opts.text);
+    await meshcoreSendChannelTextMessageWithTimestamp(
+      conn,
+      opts.channelIndex ?? 0,
+      opts.text,
+      opts.timestampSec,
+    );
     return {};
   }
 
