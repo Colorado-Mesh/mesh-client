@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildLauncherMapModeItems,
   filterLauncherMapModes,
   findLauncherDestinations,
   type LauncherContactItem,
@@ -58,6 +59,32 @@ describe('findLauncherDestinations', () => {
     }
     // Four full keystrokes, including two full scans with no hits, well under a frame each.
     expect(performance.now() - start).toBeLessThan(250);
+  });
+});
+
+describe('buildLauncherMapModeItems', () => {
+  it('returns no rows for Reticulum discovery maps', () => {
+    expect(
+      buildLauncherMapModeItems({
+        hasMapTab: true,
+        hasReticulumDiscoveryMap: true,
+        hasMeshRadar: false,
+        trafficLabel: 'Live traffic',
+        radarLabel: 'Mesh radar',
+      }),
+    ).toEqual([]);
+  });
+
+  it('includes traffic and optional radar for MapPanel protocols', () => {
+    expect(
+      buildLauncherMapModeItems({
+        hasMapTab: true,
+        hasReticulumDiscoveryMap: false,
+        hasMeshRadar: true,
+        trafficLabel: 'Live traffic',
+        radarLabel: 'Mesh radar',
+      }).map((m) => m.mode),
+    ).toEqual(['traffic', 'radar']);
   });
 });
 

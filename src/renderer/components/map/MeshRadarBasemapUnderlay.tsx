@@ -77,6 +77,7 @@ export function MeshRadarBasemapUnderlay({
           zoom={zoom}
           maxZoom={MAP_MAX_ZOOM}
           minZoom={basemap.minZoom}
+          zoomSnap={0}
           className="absolute inset-0 h-full w-full"
           preferCanvas
           zoomControl={false}

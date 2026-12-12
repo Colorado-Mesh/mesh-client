@@ -140,6 +140,8 @@ export function useMeshcoreRepeaterRemoteAuth() {
           } catch (e: unknown) {
             console.debug('[renderer/hooks/useMeshcoreRepeaterRemoteAuth] catch:', e);
             addToast(t('repeatersPanel.rememberPasswordSaveFailed'), 'error');
+            // Unlike admin auth, read-only has no ephemeral fallback — do not continue without a stored password.
+            return;
           }
         }
         resolverRef.current?.({ ok: true, saved });

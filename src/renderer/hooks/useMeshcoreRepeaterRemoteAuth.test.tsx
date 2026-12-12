@@ -119,6 +119,44 @@ describe('useMeshcoreRepeaterRemoteAuth', () => {
     expect(screen.queryByText('repeatersPanel.remoteAuthTitle')).not.toBeInTheDocument();
   });
 
+  it('keeps the read-only modal open when persisting the password fails', async () => {
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('ipc down'));
+
+    function ReadOnlyProbe() {
+      const { ensureReadOnlyPassword, RemoteAuthModal } = useMeshcoreRepeaterRemoteAuth();
+      const [result, setResult] = useState<{ ok: boolean; saved?: boolean } | null>(null);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureReadOnlyPassword(0x501, 'Repeater RO').then(setResult);
+            }}
+          >
+            request-readonly
+          </button>
+          {result != null && <output data-testid="auth-result">{JSON.stringify(result)}</output>}
+          {RemoteAuthModal}
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<ReadOnlyProbe />);
+    await user.click(screen.getByText('request-readonly'));
+    await user.type(screen.getByLabelText('repeatersPanel.remoteAuthLabel'), 'readonly-secret');
+    await user.click(screen.getByText('repeatersPanel.remoteAuthContinue'));
+
+    await waitFor(() => {
+      expect(addToastMock).toHaveBeenCalledWith(
+        'repeatersPanel.rememberPasswordSaveFailed',
+        'error',
+      );
+    });
+    expect(screen.getByText('repeatersPanel.readOnlyAuthTitle')).toBeInTheDocument();
+    expect(screen.queryByTestId('auth-result')).not.toBeInTheDocument();
+  });
+
   it('continues the awaiting action after Continue even when Remember persist fails', async () => {
     const onAuthed = vi.fn();
     vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('ipc down'));

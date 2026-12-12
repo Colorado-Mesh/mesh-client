@@ -45,6 +45,37 @@ export interface LauncherMapModeItem {
   search: string;
 }
 
+export interface BuildLauncherMapModeItemsInput {
+  hasMapTab: boolean;
+  /** Reticulum RMAP discovery map — not MapPanel live traffic / mesh radar modes. */
+  hasReticulumDiscoveryMap: boolean;
+  hasMeshRadar: boolean;
+  trafficLabel: string;
+  radarLabel: string;
+}
+
+/** Map sub-modes for the launcher; empty when the active protocol map cannot consume them. */
+export function buildLauncherMapModeItems(
+  input: BuildLauncherMapModeItemsInput,
+): LauncherMapModeItem[] {
+  if (!input.hasMapTab || input.hasReticulumDiscoveryMap) return [];
+  const items: LauncherMapModeItem[] = [
+    {
+      mode: 'traffic',
+      label: input.trafficLabel,
+      search: `${input.trafficLabel.toLowerCase()} live traffic packet traffic`,
+    },
+  ];
+  if (input.hasMeshRadar) {
+    items.push({
+      mode: 'radar',
+      label: input.radarLabel,
+      search: `${input.radarLabel.toLowerCase()} radar mesh radar constellation`,
+    });
+  }
+  return items;
+}
+
 const LAUNCHER_DESTINATION_LIMIT = 8;
 
 /** Always list when the query is empty; otherwise substring-match on `search`. */

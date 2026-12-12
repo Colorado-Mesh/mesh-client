@@ -437,11 +437,12 @@ import {
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './lib/globalMessageSearchTypes';
 import { latchHiddenProtocolStop, releaseHiddenProtocolStop } from './lib/hiddenProtocolStop';
 import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnectionStorage';
-import type {
-  LauncherChannelItem,
-  LauncherContactItem,
-  LauncherMapModeItem,
-  LauncherSettingItem,
+import {
+  buildLauncherMapModeItems,
+  type LauncherChannelItem,
+  type LauncherContactItem,
+  type LauncherMapModeItem,
+  type LauncherSettingItem,
 } from './lib/launcherDestinations';
 import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
 import { hydrateLoraBlocklists } from './lib/loraBlocklist';
@@ -3239,26 +3240,17 @@ function AppContent() {
     [activeTabMappings],
   );
 
-  const launcherMapModes = useMemo((): LauncherMapModeItem[] => {
-    if (!tabSlotIds.includes('Map')) return [];
-    const trafficLabel = t('liveTraffic.title');
-    const items: LauncherMapModeItem[] = [
-      {
-        mode: 'traffic',
-        label: trafficLabel,
-        search: `${trafficLabel.toLowerCase()} live traffic packet traffic`,
-      },
-    ];
-    if (capabilities.hasMeshRadar) {
-      const radarLabel = t('meshRadar.title');
-      items.push({
-        mode: 'radar',
-        label: radarLabel,
-        search: `${radarLabel.toLowerCase()} radar mesh radar constellation`,
-      });
-    }
-    return items;
-  }, [tabSlotIds, capabilities.hasMeshRadar, t]);
+  const launcherMapModes = useMemo(
+    (): LauncherMapModeItem[] =>
+      buildLauncherMapModeItems({
+        hasMapTab: tabSlotIds.includes('Map'),
+        hasReticulumDiscoveryMap: capabilities.hasReticulumDiscoveryMap,
+        hasMeshRadar: capabilities.hasMeshRadar,
+        trafficLabel: t('liveTraffic.title'),
+        radarLabel: t('meshRadar.title'),
+      }),
+    [tabSlotIds, capabilities.hasReticulumDiscoveryMap, capabilities.hasMeshRadar, t],
+  );
 
   const openMapModeFromLauncher = useCallback(
     (mode: LauncherMapModeItem['mode']) => {

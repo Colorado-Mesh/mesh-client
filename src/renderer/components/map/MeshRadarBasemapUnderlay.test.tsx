@@ -18,8 +18,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="map-container">{children}</div>
+  MapContainer: ({ children, zoomSnap }: { children: React.ReactNode; zoomSnap?: number }) => (
+    <div data-testid="map-container" data-zoom-snap={zoomSnap == null ? '' : String(zoomSnap)}>
+      {children}
+    </div>
   ),
   TileLayer: ({
     url,
@@ -57,6 +59,7 @@ describe('MeshRadarBasemapUnderlay', () => {
     expect(screen.getByTestId('mesh-radar-basemap-underlay')).toBeInTheDocument();
     expect(screen.getByTestId('basemap-tiles')).toHaveAttribute('data-opacity', '0.4');
     expect(screen.getByTestId('mesh-radar-basemap-attribution')).toBeInTheDocument();
+    expect(screen.getByTestId('map-container')).toHaveAttribute('data-zoom-snap', '0');
   });
 
   it('skips rendering when the frame has no size', () => {
