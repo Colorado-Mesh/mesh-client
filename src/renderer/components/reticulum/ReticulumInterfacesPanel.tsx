@@ -2132,7 +2132,8 @@ function InterfaceEditPanel({
             }
             const eirpErrorKey = rnodeRfEirpValidationErrorKey(preset, rfFields, {
               fallbackConductedTxpowerDbm: iface.txpower,
-              presetChangeForcesPresetTxpower: preset !== (iface.preset ?? ''),
+              presetChangeForcesPresetTxpower:
+                uiType === 'rnode' && preset !== (iface.preset ?? ''),
             });
             if (eirpErrorKey) {
               const maxEirp = reticulumRnodePresetMaxEirpDbm(preset) ?? 14;
