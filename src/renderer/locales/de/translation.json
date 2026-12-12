@@ -10345,7 +10345,8 @@
       "startCaptureAria": "Beginnen Sie vor dem Export mit der 10-minütigen Verbindungs-Debug-Erfassung",
       "exportAnyway": "Exportieren Sie trotzdem",
       "exportAnywayAria": "Exportieren Sie das Support-Paket ohne eine Verbindungs-Debug-Erfassung"
-    }
+    },
+    "cardTitle": "Verbindungs-Troubleshooter"
   },
   "charts": {
     "empty": "Noch keine Daten in der Grafik",

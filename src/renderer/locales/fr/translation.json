@@ -10348,7 +10348,8 @@
       "startCaptureAria": "Démarrez la capture de débogage de connexion pendant 10 minutes avant d'exporter",
       "exportAnyway": "Exporter quand même",
       "exportAnywayAria": "Exporter le bundle de support sans capture de débogage de connexion"
-    }
+    },
+    "cardTitle": "Dépanneur de connexion"
   },
   "charts": {
     "empty": "Pas encore de données à tracer",

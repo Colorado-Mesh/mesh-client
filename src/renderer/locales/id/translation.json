@@ -10352,7 +10352,8 @@
       "startCaptureAria": "Mulai pengambilan debug koneksi 10 menit sebelum mengekspor",
       "exportAnyway": "Tetap ekspor",
       "exportAnywayAria": "Ekspor paket dukungan tanpa pengambilan debug koneksi"
-    }
+    },
+    "cardTitle": "Koneksi Pemecah Masalah"
   },
   "charts": {
     "empty": "Belum ada data untuk chart",

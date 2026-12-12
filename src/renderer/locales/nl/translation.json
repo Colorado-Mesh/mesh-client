@@ -10345,7 +10345,8 @@
       "startCaptureAria": "Start het vastleggen van verbindingsfoutopsporing gedurende 10 minuten voordat u exporteert",
       "exportAnyway": "Toch exporteren",
       "exportAnywayAria": "Exporteer de ondersteuningsbundel zonder vastlegging van verbindingsfoutopsporing"
-    }
+    },
+    "cardTitle": "Verbinding Problemenoplosser"
   },
   "charts": {
     "empty": "Nog geen gegevens om in kaart te brengen",

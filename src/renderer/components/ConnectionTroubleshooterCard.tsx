@@ -15,7 +15,6 @@ import {
   findingTitleParams,
 } from '../lib/connectionTroubleshooter';
 import { registerConnectionTroubleshooterModalClose } from '../lib/connectionTroubleshooterModalClose';
-import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
@@ -38,8 +37,8 @@ export interface ConnectionTroubleshooterCardProps {
 /**
  * Inline root-cause card for the connection panel. Shows the most severe likely cause from the
  * in-memory trace, reconnect state, and host facts, with a one-click fix when the app can do it.
- * While connected with no cause only the compact "Troubleshoot" entry shows, so healthy
- * connections stay quiet. "Troubleshoot" opens the on-demand modal with host checks.
+ * Always uses the same bordered card chrome as the rest of Connection; when connected with no
+ * cause the title is "Connection Troubleshooter" and Open launches the host-checks modal.
  */
 export function ConnectionTroubleshooterCard({
   protocol,
@@ -116,71 +115,57 @@ export function ConnectionTroubleshooterCard({
   }, [top, protocol, actions]);
 
   const headingId = `connection-troubleshooter-card-${protocol}`;
-  const openButton = (
-    <div className="flex flex-wrap justify-end gap-2">
-      <button
-        type="button"
-        className={buttonClassName('ghost')}
-        onClick={() => {
-          requestOpenTroubleshoot({ tab: 'now', protocol });
-        }}
-        aria-label={t('help.openInTroubleshoot')}
-      >
-        {t('help.openInTroubleshoot')}
-      </button>
-      <button
-        type="button"
-        className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
-        onClick={() => {
-          setOpen(true);
-        }}
-        aria-label={t('connectionTroubleshooter.openAria')}
-      >
-        {t('connectionTroubleshooter.open')}
-      </button>
-    </div>
-  );
+  const title = top
+    ? t(top.titleKey, findingTitleParams(top))
+    : connected
+      ? t('connectionTroubleshooter.cardTitle')
+      : t('connectionTroubleshooter.idleTitle');
 
   return (
     <>
-      {!connected || top ? (
-        <section
-          aria-labelledby={headingId}
-          className="border-ink-700 rounded-card flex flex-wrap items-start justify-between gap-3 border p-3"
-        >
-          <div className="min-w-0 space-y-1">
-            <h3 id={headingId} className="text-ink-200 text-sm font-semibold">
-              {top
-                ? t(top.titleKey, findingTitleParams(top))
-                : t('connectionTroubleshooter.idleTitle')}
-            </h3>
-            <p className="text-ink-400 text-sm">
-              {top ? t(top.fixKey) : t('connectionTroubleshooter.idleBody')}
+      <section
+        aria-labelledby={headingId}
+        className="border-ink-700 rounded-card flex flex-wrap items-start justify-between gap-3 border p-3"
+      >
+        <div className="min-w-0 space-y-1">
+          <h3 id={headingId} className="text-ink-200 text-sm font-semibold">
+            {title}
+          </h3>
+          <p className="text-ink-400 text-sm">
+            {top ? t(top.fixKey) : t('connectionTroubleshooter.idleBody')}
+          </p>
+          {reconnectLine ? (
+            <p role="status" className="text-ink-300 text-sm">
+              {reconnectLine}
             </p>
-            {reconnectLine ? (
-              <p role="status" className="text-ink-300 text-sm">
-                {reconnectLine}
-              </p>
-            ) : null}
-            {top ? (
-              <ConnectionFindingAction
-                finding={top}
-                protocol={protocol}
-                actions={actions}
-                onRun={() => void runTopAction()}
-              />
-            ) : null}
-            {actionFailed ? (
-              <p role="alert" className="text-ink-400 text-sm">
-                {t('connectionTroubleshooter.actionFailed')}
-              </p>
-            ) : null}
-          </div>
-          {openButton}
-        </section>
-      ) : (
-        <div className="flex justify-end">{openButton}</div>
-      )}
+          ) : null}
+          {top ? (
+            <ConnectionFindingAction
+              finding={top}
+              protocol={protocol}
+              actions={actions}
+              onRun={() => void runTopAction()}
+            />
+          ) : null}
+          {actionFailed ? (
+            <p role="alert" className="text-ink-400 text-sm">
+              {t('connectionTroubleshooter.actionFailed')}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            className={buttonClassName('secondary')}
+            onClick={() => {
+              setOpen(true);
+            }}
+            aria-label={t('connectionTroubleshooter.openAria')}
+          >
+            {t('connectionTroubleshooter.open')}
+          </button>
+        </div>
+      </section>
       {open ? (
         <ConnectionTroubleshooterModal
           protocol={protocol}

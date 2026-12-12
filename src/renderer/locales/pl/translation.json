@@ -10499,7 +10499,8 @@
       "startCaptureAria": "Rozpocznij 10-minutowe przechwytywanie debugowania połączenia przed eksportem",
       "exportAnyway": "Eksportuj mimo to",
       "exportAnywayAria": "Wyeksportuj pakiet pomocy technicznej bez przechwytywania debugowania połączenia"
-    }
+    },
+    "cardTitle": "Rozwiązywanie problemów z połączeniem"
   },
   "charts": {
     "empty": "Nie ma jeszcze danych do wykreu",

@@ -10435,7 +10435,8 @@
       "startCaptureAria": "Před exportem spusťte 10minutové zachycení ladění připojení",
       "exportAnyway": "Každopádně exportovat",
       "exportAnywayAria": "Exportujte balíček podpory bez zachycení ladění připojení"
-    }
+    },
+    "cardTitle": "Řešení potíží s připojením"
   },
   "charts": {
     "empty": "Zatím žádná data k grafu",

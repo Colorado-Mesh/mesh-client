@@ -10344,7 +10344,8 @@
       "startCaptureAria": "エクスポートする前に 10 分間の接続デバッグ キャプチャを開始します",
       "exportAnyway": "とにかくエクスポートする",
       "exportAnywayAria": "接続デバッグ キャプチャを使用せずにサポート バンドルをエクスポートする"
-    }
+    },
+    "cardTitle": "Connection Troubleshooter"
   },
   "charts": {
     "empty": "まだデータをグラフに記録することはない",

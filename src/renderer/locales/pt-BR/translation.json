@@ -10346,7 +10346,8 @@
       "startCaptureAria": "Inicie a captura de depuração de conexão de 10 minutos antes de exportar",
       "exportAnyway": "Exportar mesmo assim",
       "exportAnywayAria": "Exporte o pacote de suporte sem uma captura de depuração de conexão"
-    }
+    },
+    "cardTitle": "Solução de problemas de conexão"
   },
   "charts": {
     "empty": "Nenhum dado para o gráfico ainda",
