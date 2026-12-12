@@ -3451,33 +3451,33 @@ function AppContent() {
     }) => {
       const timing = beginProtocolSwitchTiming();
       const id = beginProtocolSwitch();
-      // Rail updates immediately. Visit flags, the tab, and setProtocol wait
-      // until this commit is still the latest one. Storage and diagnostics
-      // follow the committed protocol, not this transition id.
+      // Rail + shell chrome (protocol / tab) update synchronously so a starved
+      // useTransition cannot leave the body on the previous protocol until resize.
+      // Visit-flag remounts stay transitional; storage/diagnostics follow committed protocol.
       setPendingProtocolSelection(input.pending);
       timing.markUrgent();
+      timing.markCommit(() => {
+        setActiveTab(input.nextTab);
+        if (input.nextProtocol !== 'reticulum') {
+          setLastLoraProtocol(input.nextProtocol);
+        }
+        setProtocol(input.nextProtocol);
+      });
       startProtocolTransition(() => {
         if (!isCurrentProtocolSwitch(id)) return;
-        timing.markCommit(() => {
-          const flags = visitFlagsForProtocolCommit(
-            visitFlagsRef.current,
-            input.destinationPanel,
-            input.protocolChanged,
-            input.enablePeers,
-          );
-          setRoomsTabVisited(flags.rooms);
-          setGamesTabVisited(flags.games);
-          setRrcTabVisited(flags.rrc);
-          setRemoteTabVisited(flags.remote);
-          setNomadTabVisited(flags.nomad);
-          setPeersTabVisited(flags.peers);
-          setAppTabVisited(flags.app);
-          setActiveTab(input.nextTab);
-          if (input.nextProtocol !== 'reticulum') {
-            setLastLoraProtocol(input.nextProtocol);
-          }
-          setProtocol(input.nextProtocol);
-        });
+        const flags = visitFlagsForProtocolCommit(
+          visitFlagsRef.current,
+          input.destinationPanel,
+          input.protocolChanged,
+          input.enablePeers,
+        );
+        setRoomsTabVisited(flags.rooms);
+        setGamesTabVisited(flags.games);
+        setRrcTabVisited(flags.rrc);
+        setRemoteTabVisited(flags.remote);
+        setNomadTabVisited(flags.nomad);
+        setPeersTabVisited(flags.peers);
+        setAppTabVisited(flags.app);
       });
     },
     [startProtocolTransition],
@@ -3519,12 +3519,9 @@ function AppContent() {
       lastTabByProtocol.current.set(protocol, activeTab);
       lastPanelByProtocol.current.set(protocol, activePanelIndex);
 
-      // Protocol switches remount per-protocol panels and can take hundreds
-      // of ms of render work after time away (large peer/message stores).
-      // As a transition, React keeps the current UI interactive and renders
-      // the incoming protocol's tree interruptibly instead of freezing input
-      // on one blocking commit. Optimistic pending selection updates the rail
-      // immediately so the click is not silent for that whole window.
+      // Protocol + tab commit synchronously (see scheduleProtocolCommit) so the
+      // shell cannot stay on the previous protocol until a resize. Visit-flag
+      // remounts stay in useTransition for interruptible heavy keep-alive work.
       scheduleProtocolCommit({
         pending: newProtocol,
         nextProtocol: newProtocol,
@@ -4985,7 +4982,7 @@ function AppContent() {
   );
 
   // Dual-mode: each protocol manages its own MQTT connection independently.
-  // Meshtastic MQTT disconnects when switching to MeshCore without an RF radio.
+  // Keep Meshtastic MQTT sockets across tabs; live ingest is gated separately.
 
   const hasMeshtasticRfDevice =
     meshtasticConnectionView.state.connectionType != null &&

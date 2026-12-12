@@ -5693,7 +5693,9 @@
       "unknown": "unbekannter Fehler"
     },
     "frequencyRangeError": "Geben Sie eine Frequenz zwischen {{min}} und {{max}} MHz ein.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identität gespeichert. Kanal- und Kontaktlisten benötigen ein angeschlossenes Funkgerät: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanal- und Kontaktlisten benötigen ein angeschlossenes Funkgerät: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filterpakete",

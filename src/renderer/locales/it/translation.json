@@ -5694,7 +5694,9 @@
       "unknown": "errore sconosciuto"
     },
     "frequencyRangeError": "Inserisci una frequenza compresa tra {{min}} e {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identità salvata. Channel e gli elenchi di contatti necessitano di una radio connessa: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Channel e gli elenchi di contatti necessitano di una radio connessa: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtra i pacchetti",

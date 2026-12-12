@@ -5692,7 +5692,9 @@
       "unknown": "error desconocido"
     },
     "frequencyRangeError": "Introduzca una frecuencia entre {{min}} y {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identidad salva. Las listas de canales y de contacto necesitan una radio conectada: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Las listas de canales y de contacto necesitan una radio conectada: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar paquetes",

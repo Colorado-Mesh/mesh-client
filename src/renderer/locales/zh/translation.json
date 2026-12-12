@@ -5691,7 +5691,9 @@
       "unknown": "未知错误"
     },
     "frequencyRangeError": "请输入介于{{min}}和{{max}} MHz之间的频率。",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "身份被保存。频道和联系人列表需要联网的无线电:{{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "频道和联系人列表需要联网的无线电:{{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "过滤数据包",

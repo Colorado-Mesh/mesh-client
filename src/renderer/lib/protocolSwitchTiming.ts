@@ -10,13 +10,15 @@ export interface ProtocolSwitchTimingHandle {
   /** Call when the urgent (sync) portion of the click handler returns. */
   markUrgent(): void;
   /**
-   * Call when the transition body runs (after generation check).
-   * Records click→commit, then wraps `work` in `perfSpanSync('protocol-switch')`.
+   * Call when chrome / transition body runs (after generation check when deferred).
+   * Records click→commit, then wraps `work` in `perfSpanSync('protocol-switch')`,
+   * then schedules paint. Paint is never scheduled from {@link markUrgent} alone so
+   * Support timings do not report a short paint before the shell commits.
    */
   markCommit(work: () => void): void;
 }
 
-/** Begin a switch span; schedules a double-rAF paint sample from click time. */
+/** Begin a switch span; schedules a double-rAF paint sample after commit. */
 export function beginProtocolSwitchTiming(): ProtocolSwitchTimingHandle {
   const clickAt = performance.now();
   let paintScheduled = false;
@@ -34,7 +36,6 @@ export function beginProtocolSwitchTiming(): ProtocolSwitchTimingHandle {
   return {
     markUrgent() {
       recordRendererTiming('protocolSwitch:urgent', Math.round(performance.now() - clickAt));
-      schedulePaint();
     },
     markCommit(work) {
       recordRendererTiming('protocolSwitch:commit', Math.round(performance.now() - clickAt));

@@ -5693,7 +5693,9 @@
       "unknown": "알 수 없는 오류"
     },
     "frequencyRangeError": "{{min}}~{{max}}MHz 사이의 주파수를 입력하세요.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "신원이 저장되어 있습니다. 채널 및 연락처 목록에는 연결된 라디오가 필요합니다. {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "채널 및 연락처 목록에는 연결된 라디오가 필요합니다. {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "패킷 필터링",

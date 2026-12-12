@@ -5692,7 +5692,9 @@
       "unknown": "不明なエラー"
     },
     "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "身元が保存されました。チャンネルおよび連絡先リストには接続されたラジオが必要です:{{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "チャンネルおよび連絡先リストには接続されたラジオが必要です:{{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "パケットをフィルタリングする",

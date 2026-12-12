@@ -5743,7 +5743,9 @@
       "unknown": "neznámá chyba"
     },
     "frequencyRangeError": "Zadejte frekvenci mezi {{min}} a {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identita zachráněna. Seznamy kanálů a kontaktů potřebují připojené rádio: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Seznamy kanálů a kontaktů potřebují připojené rádio: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrační balíčky",
