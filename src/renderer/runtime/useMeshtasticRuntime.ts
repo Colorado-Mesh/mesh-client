@@ -3262,6 +3262,9 @@ export function useMeshtasticRuntime() {
         bleConnectInProgressRef.current = true;
         meshtasticDeferredReconnectRef.current = false;
       }
+      // Drop prior-radio metadata so firmware-gated sends (e.g. set_fixed_position) use the
+      // unknown-firmware fallback until this device's metadata arrives.
+      firmwareVersionRef.current = undefined;
       setState((s) => ({
         ...s,
         status: 'connecting',
@@ -3270,6 +3273,7 @@ export function useMeshtasticRuntime() {
         serialNeedsReselect: false,
         batteryPercent: undefined,
         batteryCharging: undefined,
+        firmwareVersion: undefined,
       }));
       return attemptGeneration;
     },
