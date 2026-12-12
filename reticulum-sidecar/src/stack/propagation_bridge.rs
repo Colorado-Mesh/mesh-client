@@ -21,6 +21,7 @@ use lxmf_core::router::LxmRouter;
 use lxmf_core::types::PropagationTransientId;
 use rns_identity::destination::Destination;
 use rns_identity::identity::Identity;
+use rns_link::stamp::LinkRequestStamper;
 use rns_transport::messages::TransportMessage;
 use tokio::sync::{Notify, mpsc};
 
@@ -38,6 +39,51 @@ const MAX_PEERING_KEY_JOBS: usize = 8;
 /// Cap persisted client `/get` have-ids (transient IDs already retrieved).
 /// Bound growth on long-lived stacks while covering multi-PN re-sync.
 const CLIENT_HAVE_ID_CAP: usize = 8192;
+
+/// Most announced link cost the sidecar grinds a link request stamp for. Link owners open
+/// links with their locks held (the outbound driver with the router lock too), and a grind
+/// doubles in time with each unit of cost, on every CPU from cost 10, until
+/// `lr_stamp_timeout` (15 s by default); a node may announce up to 40. LXMF announces 3.25,
+/// and 12.5 is the default `lr_cost`, what the sidecar already grinds for a node that
+/// announced none. A node announcing more gets an unstamped request, which Reticulum 1.6.2
+/// refuses, instead of holding those locks and the CPUs.
+pub(crate) const MAX_GROUND_LINK_COST: f64 = 12.5;
+
+/// `rns_runtime::link_stamp::blocking_stamper` for the sidecar's LXMF link owners, except
+/// that an announced cost above [`MAX_GROUND_LINK_COST`] (or not a number) leaves the
+/// request unstamped instead of being ground.
+pub(crate) fn link_request_stamper(
+    transport_tx: mpsc::Sender<TransportMessage>,
+) -> LinkRequestStamper {
+    let mut stamper = LinkRequestStamper::new(
+        rns_runtime::link_stamp::link_stamp_policy(),
+        Arc::new(move |destination_hash: &[u8; 16]| {
+            let handle = tokio::runtime::Handle::try_current().ok()?;
+            if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+                return None;
+            }
+            let destination_hash = *destination_hash;
+            let cost = tokio::task::block_in_place(|| {
+                handle.block_on(rns_runtime::link_stamp::recall_link_cost(
+                    &transport_tx,
+                    destination_hash,
+                ))
+            })?;
+            if cost.is_nan() || cost > MAX_GROUND_LINK_COST {
+                tracing::info!(
+                    destination = %hex::encode(destination_hash),
+                    cost,
+                    "link request left unstamped: announced link cost above what the sidecar grinds"
+                );
+                // A zero cost leaves the request unstamped (`LinkStampPolicy::request_cost`).
+                return Some(0.0);
+            }
+            Some(cost)
+        }),
+    );
+    stamper.link_mtu_discovery = rns_runtime::link_stamp::link_mtu_discovery();
+    stamper
+}
 
 /// On-disk filename under the propagation storage dir for client have-ids.
 const CLIENT_RETRIEVED_IDS_FILE: &str = "client_retrieved_transient_ids.json";
@@ -154,16 +200,14 @@ impl PropagationBridge {
             PropagationSyncTask::with_shared_node(transport_tx.clone(), local_node.clone());
         // Stamp peer `/offer` link requests at the node's announced link cost (lxmd parity):
         // Reticulum 1.6.2 nodes refuse unstamped requests to destinations with a link cost.
-        sync_task.set_link_request_stamper(rns_runtime::link_stamp::blocking_stamper(
-            transport_tx.clone(),
-        ));
+        sync_task.set_link_request_stamper(link_request_stamper(transport_tx.clone()));
         let signing_key = identity
             .get_signing_key()
             .ok_or_else(|| "propagation sync: identity has no signing key".to_string())?;
         sync_task.set_identity(identity.get_public_key(), signing_key);
         // Client `/get` pull uses the same identity to identify on the PN link
         // and to decrypt downloaded blobs addressed to our `lxmf.delivery` hash.
-        let client_stamper = rns_runtime::link_stamp::blocking_stamper(transport_tx.clone());
+        let client_stamper = link_request_stamper(transport_tx.clone());
         let mut client = PropagationClient::new(
             transport_tx,
             Some(identity.get_public_key()),
@@ -1837,6 +1881,72 @@ mod tests {
             "the peer /offer link request carries no stamp for the node's announced link cost"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Link requests are made while the client's lock is held, so a node announcing a cost
+    /// above what the sidecar grinds gets an unstamped request at once instead of a grind
+    /// that holds the lock for up to `lr_stamp_timeout`.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn client_get_link_request_to_an_expensive_node_goes_out_unstamped_at_once() {
+        let (bridge, dir, requests) = stamp_test_bridge("get-expensive", Some(24.0));
+        let pn = [0x5B; 16];
+        assert!(bridge.start_client_download(pn, 1));
+        let started = std::time::Instant::now();
+        let data = first_link_request(&requests, || {
+            let _ = bridge.poll_client_download(&HashMap::new());
+        })
+        .await;
+        let waited = started.elapsed();
+        assert!(
+            waited < Duration::from_secs(2),
+            "the /get link request waited {waited:?} for a stamp"
+        );
+        assert!(!rns_link::stamp::link_request_stamp_valid(&pn, &data, 24.0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn peer_offer_link_request_to_an_expensive_node_goes_out_unstamped_at_once() {
+        let (bridge, dir, requests) = stamp_test_bridge("offer-expensive", Some(24.0));
+        let peer = [0x6C; 16];
+        assert!(bridge.start_sync(peer, None));
+        let started = std::time::Instant::now();
+        let data = first_link_request(&requests, || {
+            if let Ok(mut task) = bridge.sync_task.lock() {
+                task.tick();
+            }
+        })
+        .await;
+        let waited = started.elapsed();
+        assert!(
+            waited < Duration::from_secs(2),
+            "the /offer link request waited {waited:?} for a stamp"
+        );
+        assert!(!rns_link::stamp::link_request_stamp_valid(
+            &peer, &data, 24.0
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn link_request_stamper_grinds_up_to_the_cap_and_no_further() {
+        for (announced, expected) in [
+            (3.25, Some(3.25)),
+            (MAX_GROUND_LINK_COST, Some(MAX_GROUND_LINK_COST)),
+            (12.75, None),
+            (40.0, None),
+            (100.0, None),
+            (f64::NAN, None),
+        ] {
+            let (tx, rx) = mpsc::channel(8);
+            let _requests = link_cost_transport(rx, Some(announced));
+            let stamper = link_request_stamper(tx);
+            assert_eq!(
+                stamper.request_cost(&[0x3D; 16]),
+                expected,
+                "announced link cost {announced}"
+            );
+        }
     }
 
     #[test]
