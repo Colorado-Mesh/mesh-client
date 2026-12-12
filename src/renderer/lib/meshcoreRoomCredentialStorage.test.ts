@@ -41,6 +41,16 @@ describe('meshcoreRoomCredentialStorage', () => {
     expect(meshcoreRoomCredentialMatchesPubKey(cred, new Uint8Array(32))).toBe(false);
   });
 
+  it('treats unbound legacy credentials as not matching any room key', async () => {
+    await setMeshcoreRoomCredential(0x3003, { guestPassword: 'hello' });
+    expect(
+      meshcoreRoomCredentialMatchesPubKey(
+        getMeshcoreRoomCredential(0x3003),
+        new Uint8Array(32).fill(0xab),
+      ),
+    ).toBe(false);
+  });
+
   it('drops a malformed public key binding instead of trusting it', async () => {
     await setSecureSecret(
       meshcoreRoomSecretKey(0x3002),
