@@ -18,6 +18,7 @@ import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBa
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
 import {
+  meshcorePublicKeyBytesFromUnknown,
   tryPersistMeshcoreIdentityFromRadioExport,
   tryPersistMeshcorePublicKeyFromRadio,
 } from '@/renderer/lib/letsMeshJwt';
@@ -1841,13 +1842,12 @@ export default function RadioPanel({
           let identitySaved = false;
           if (cfg.public_key || cfg.private_key) {
             try {
-              const publicKeyNumbers = numericArray(cfg.public_key);
               const privateKeyNumbers = numericArray(cfg.private_key);
-              const pubArr = publicKeyNumbers ? Uint8Array.from(publicKeyNumbers) : null;
+              const pubArr = meshcorePublicKeyBytesFromUnknown(cfg.public_key);
               const privArr = privateKeyNumbers ? Uint8Array.from(privateKeyNumbers) : null;
-              if (pubArr?.length === 32 && privArr && privArr.length >= 32) {
+              if (pubArr && privArr && privArr.length >= 32) {
                 identitySaved = await tryPersistMeshcoreIdentityFromRadioExport(pubArr, privArr);
-              } else if (pubArr?.length === 32) {
+              } else if (pubArr) {
                 identitySaved = await tryPersistMeshcorePublicKeyFromRadio(pubArr);
               }
             } catch (e: unknown) {

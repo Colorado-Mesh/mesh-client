@@ -114,10 +114,30 @@ export async function syncMeshcoreActiveIdentityFromBackup(
 }
 
 /**
+ * Decode a MeshCore public key from number[] / 64-hex / base64 into 32 raw bytes.
+ * Returns null when the value is missing or not a supported encoding.
+ */
+export function meshcorePublicKeyBytesFromUnknown(value: unknown): Uint8Array | null {
+  if (value == null) return null;
+  if (Array.isArray(value) || typeof value === 'string') {
+    const hex = normalizePublicKeyHex(value as string | number[]);
+    if (!hex) return null;
+    const out = new Uint8Array(MESHCORE_PUBLIC_KEY_LENGTH);
+    for (let i = 0; i < MESHCORE_PUBLIC_KEY_LENGTH; i++) {
+      out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+  return null;
+}
+
+/**
  * After getSelfInfo, persist public key only so MQTT username (`v1_<pubkey>`) can populate before
  * exportPrivateKey completes (native BLE key export can be slow).
  *
- * If the pubkey changed vs stored identity, clears any stale private key material.
+ * Writes public metadata first. If that fails, private material is left untouched. When the
+ * pubkey changed and metadata succeeds, retires stale private / legacy ciphertext; if retirement
+ * fails, restores the previous public metadata (same rollback spirit as the full-pair helper).
  *
  * @returns true if storage was updated or already held this pubkey.
  */
@@ -129,6 +149,12 @@ export async function tryPersistMeshcorePublicKeyFromRadio(
   if (meshcoreIsSyntheticPlaceholderPubKeyHex(pubHex)) return false;
 
   return runIdentityMutation(async () => {
+    let previousMetadata: string | null = null;
+    try {
+      previousMetadata = localStorage.getItem(MESHCORE_IDENTITY_STORAGE_KEY);
+    } catch (e: unknown) {
+      console.debug('[renderer/lib/letsMeshJwt] catch:', e);
+    }
     try {
       const existing = readMeshcoreIdentity();
       const existingPub = normalizePublicKeyHex(existing?.public_key);
@@ -139,15 +165,36 @@ export async function tryPersistMeshcorePublicKeyFromRadio(
         return true;
       }
 
-      if (pubkeyChanged) {
-        await removeSecureSecret(MESHCORE_IDENTITY_SECRET_KEY);
-        localStorage.removeItem(MESHCORE_ENC_PK_KEY);
-      }
-
       localStorage.setItem(
         MESHCORE_IDENTITY_STORAGE_KEY,
         JSON.stringify({ public_key: Array.from(publicKey) }),
       );
+
+      if (pubkeyChanged) {
+        try {
+          await removeSecureSecret(MESHCORE_IDENTITY_SECRET_KEY);
+          try {
+            localStorage.removeItem(MESHCORE_ENC_PK_KEY);
+          } catch (legacyCleanupError) {
+            console.warn(
+              'mcL0859 [letsMeshJwt] legacy identity cleanup failed ' +
+                errLikeToLogString(legacyCleanupError),
+            );
+          }
+        } catch (retireError) {
+          try {
+            if (previousMetadata == null) localStorage.removeItem(MESHCORE_IDENTITY_STORAGE_KEY);
+            else localStorage.setItem(MESHCORE_IDENTITY_STORAGE_KEY, previousMetadata);
+          } catch (metadataRestoreError) {
+            console.warn(
+              'mcL0858 [letsMeshJwt] tryPersistMeshcorePublicKeyFromRadio failed ' +
+                errLikeToLogString(metadataRestoreError),
+            );
+          }
+          throw retireError;
+        }
+      }
+
       window.dispatchEvent(new Event('meshclient:meshcoreIdentityUpdated'));
       return true;
     } catch (err) {

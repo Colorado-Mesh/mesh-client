@@ -18,6 +18,7 @@ import {
   MESHCORE_PUBLIC_KEY_LENGTH,
   meshcoreClientKeyHexFromIdentity,
   meshcoreIdentityHasPrivateKey,
+  meshcorePublicKeyBytesFromUnknown,
   MESHMAPPER_HOST,
   MESHMAPPER_HOST_LEGACY_CC,
   migrateMeshmapperServerHost,
@@ -311,10 +312,55 @@ describe('letsMeshJwt', () => {
     localStorage.removeItem(MESHCORE_ENC_PK_KEY);
   });
 
+  it('tryPersistMeshcorePublicKeyFromRadio leaves private key intact when metadata write fails', async () => {
+    const pubA = Uint8Array.from(
+      sampleKeyPair.publicKey.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)),
+    );
+    const priv = Uint8Array.from(
+      sampleKeyPair.privateKey.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)),
+    );
+    expect(await tryPersistMeshcoreIdentityFromRadioExport(pubA, priv)).toBe(true);
+    const previousSecret = getCachedSecureSecret(MESHCORE_IDENTITY_SECRET_KEY);
+    const previousMetadata = localStorage.getItem(MESHCORE_IDENTITY_STORAGE_KEY);
+    const pubB = Uint8Array.from(pubA);
+    pubB[0] = (pubB[0] + 1) & 0xff;
+    const originalSet = localStorage.setItem.bind(localStorage);
+    let failMetadata = true;
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === MESHCORE_IDENTITY_STORAGE_KEY && failMetadata) {
+        failMetadata = false;
+        throw new Error('metadata write failed');
+      }
+      originalSet(key, value);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await tryPersistMeshcorePublicKeyFromRadio(pubB)).toBe(false);
+
+    expect(failMetadata).toBe(false);
+    setItem.mockRestore();
+    warn.mockRestore();
+    // Metadata is written before private retirement, so a failed write never touches the secret.
+    expect(getCachedSecureSecret(MESHCORE_IDENTITY_SECRET_KEY)).toBe(previousSecret);
+    expect(localStorage.getItem(MESHCORE_IDENTITY_STORAGE_KEY)).toBe(previousMetadata);
+    expect(meshcoreIdentityHasPrivateKey()).toBe(true);
+  });
+
   it('tryPersistMeshcorePublicKeyFromRadio rejects synthetic placeholder pubkey', async () => {
     const hex = meshcoreSyntheticPlaceholderPubKeyHex(0xabc);
     const pub = Uint8Array.from(hex.match(/.{2}/g)!.map((b) => parseInt(b, 16)));
     expect(await tryPersistMeshcorePublicKeyFromRadio(pub)).toBe(false);
     expect(localStorage.getItem(MESHCORE_IDENTITY_STORAGE_KEY)).toBeNull();
+  });
+
+  it('meshcorePublicKeyBytesFromUnknown accepts number[], 64-hex, and base64', () => {
+    const fromHex = meshcorePublicKeyBytesFromUnknown(sampleKeyPair.publicKey);
+    expect(fromHex).not.toBeNull();
+    expect(fromHex!.length).toBe(MESHCORE_PUBLIC_KEY_LENGTH);
+    const asNumbers = Array.from(fromHex!);
+    expect(meshcorePublicKeyBytesFromUnknown(asNumbers)).toEqual(fromHex);
+    const b64 = btoa(String.fromCharCode(...asNumbers));
+    expect(meshcorePublicKeyBytesFromUnknown(b64)).toEqual(fromHex);
+    expect(meshcorePublicKeyBytesFromUnknown('not-a-key')).toBeNull();
   });
 });

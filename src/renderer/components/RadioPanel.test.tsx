@@ -393,6 +393,51 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       persistPubSpy.mockRestore();
     }
   });
+
+  it('decodes a 64-hex public_key string before public-key persist', async () => {
+    const user = userEvent.setup();
+    const persistPubSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcorePublicKeyFromRadio')
+      .mockResolvedValue(true);
+    const hex = '4852b69364572b52efa1b6bb3e6d0abed4f389a1cbfbb60a9bba2cce649caf0e';
+    const expected = Uint8Array.from(hex.match(/.{2}/g)!.map((b) => Number.parseInt(b, 16)));
+    const raw = JSON.stringify({
+      name: 'HexPub',
+      public_key: hex,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel {...defaultProps} isConnected={false} capabilities={MESHCORE_CAPABILITIES} />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistPubSpy).toHaveBeenCalledWith(expected);
+      });
+    } finally {
+      createSpy.mockRestore();
+      persistPubSpy.mockRestore();
+    }
+  });
 });
 
 describe('RadioPanel MeshCom identity and device commands', () => {

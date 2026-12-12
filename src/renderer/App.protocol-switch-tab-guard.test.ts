@@ -48,17 +48,16 @@ describe('App protocol-switch tab guard (regression)', () => {
       SOURCE.indexOf('const handleProtocolChange'),
     );
     // Chrome (protocol/tab) is sync inside markCommit; visit flags stay transitional.
+    // Tab/protocol sync-before-transition behavior is covered by ProtocolSwitcher.pending-commit.
     expect(helper).toContain('timing.markCommit(() => {');
     expect(helper).toContain('setProtocol(input.nextProtocol)');
     expect(helper).toContain('setActiveTab(input.nextTab)');
     const transitionIdx = helper.indexOf('startProtocolTransition(() => {');
     expect(transitionIdx).toBeGreaterThan(-1);
     expect(helper.indexOf('setProtocol(input.nextProtocol)')).toBeLessThan(transitionIdx);
-    expect(helper.indexOf('setActiveTab(input.nextTab)')).toBeLessThan(transitionIdx);
     expect(helper.slice(transitionIdx)).toContain('if (!isCurrentProtocolSwitch(id)) return;');
     expect(helper.slice(transitionIdx)).toContain('visitFlagsForProtocolCommit');
     expect(helper.slice(transitionIdx)).not.toContain('setProtocol(');
-    expect(helper.slice(transitionIdx)).not.toContain('setActiveTab(');
     expect(helper).not.toContain('setChatTabVisited');
     expect(helper).not.toContain('clearDiagnostics(');
     expect(helper).not.toContain('localStorage.setItem');
