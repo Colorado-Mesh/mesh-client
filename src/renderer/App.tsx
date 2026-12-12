@@ -277,7 +277,13 @@ import { useTakServer } from './hooks/useTakServer';
 import { useUnseenEmergencyAlerts } from './hooks/useUnseenEmergencyAlerts';
 import { useWardriveIngest } from './hooks/useWardriveIngest';
 import { useWeatherForecastIngest } from './hooks/useWeatherForecastIngest';
-import { ChatSurface, ConnectionPanel, LogPanel, NodeListPanel } from './lazyAppPanels';
+import {
+  ChatSurface,
+  ConnectionPanel,
+  LogPanel,
+  NodeListPanel,
+  TroubleshootOverlay,
+} from './lazyAppPanels';
 import { ContactGroupsModal, NodeDetailModal, ReticulumPeerDetailModal } from './lazyModals';
 import {
   loadAppAboutSection,
@@ -490,6 +496,7 @@ import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
 import { OPEN_RRC_HUB_EVENT } from './lib/openRrcHubFromLink';
 import { requestOpenSetting, subscribeOpenSettingRequests } from './lib/openSettingRequest';
+import { subscribeOpenTroubleshootRequests } from './lib/openTroubleshootRequest';
 import {
   formatShortcut,
   readLauncherPins,
@@ -585,6 +592,7 @@ import {
 import { useReticulumVoiceMemoStore } from './stores/reticulumVoiceMemoStore';
 import { useRncpTransferStore } from './stores/rncpTransferStore';
 import { useRrcSessionStore } from './stores/rrcSessionStore';
+import { useTroubleshootStore } from './stores/troubleshootStore';
 import { useWeatherFilterStore } from './stores/weatherFilterStore';
 import { useWordFilterStore } from './stores/wordFilterStore';
 
@@ -3234,6 +3242,17 @@ function AppContent() {
   );
 
   useEffect(() => subscribeOpenSettingRequests(openSettingFromLauncher), [openSettingFromLauncher]);
+
+  useEffect(
+    () =>
+      subscribeOpenTroubleshootRequests((request) => {
+        useTroubleshootStore.getState().openTroubleshoot({
+          ...request,
+          protocol: request.protocol ?? protocol,
+        });
+      }),
+    [protocol],
+  );
 
   const handleToggleLauncherPin = useCallback(
     (slot: TabSlotId) => {
@@ -9228,6 +9247,10 @@ function AppContent() {
           )}
         </RetryableLazy>
       )}
+
+      <Suspense fallback={null}>
+        <TroubleshootOverlay />
+      </Suspense>
 
       {logPanelVisible && (
         <Suspense

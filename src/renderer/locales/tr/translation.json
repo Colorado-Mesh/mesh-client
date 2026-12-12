@@ -10522,5 +10522,24 @@
     "hint": "Sadece heruristik: hisse ve tekrarlanan yükler meşru yeniden numaralar, acks veya yoğun bir düğüm olabilir.",
     "lastHeard": "Son duyduğum",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Bili bilen çözüm, ves ves",
+    "openInTroubleshoot": "Sorunlu çekimde açık",
+    "toastTroubleshoot": "Sorun Giderler",
+    "panelTitle": "Sorun Giderler",
+    "panelCloseAria": "Yakın Sorun Giderler",
+    "tabNow": "Şimdi",
+    "tabBrowse": "Alaştırma",
+    "tabAi": "AI ile analiz",
+    "browseSearchPlaceholder": "Bil bilinen çözümleri arayın",
+    "browseEmpty": "Konu uym.",
+    "nowEmpty": "Mevcut bağlantı veya günlük bulguları yok.",
+    "supportOpen": "Açık sorun gider",
+    "supportOpenAria": "Sorunlu çekim panelde açın",
+    "aiEnableNudge": "Dahili kontroller ve docs bağlantıları çevrimdışı çalışır. Daha güçlü, dokslar topraklı sorun giderme önerileri için AI'ya Yakalayın.",
+    "aiEnableCta": "Enable Up AI",
+    "aiEnableLearnMore": "Yakalayın Hakkında",
+    "aiEnableNudgeAria": "Daha iyi sorun giderme için AI'ları Yakalayın"
   }
 }

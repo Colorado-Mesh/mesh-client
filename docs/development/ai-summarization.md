@@ -107,12 +107,15 @@ inference, so troubleshooting pages alone cannot invent issues. That path uses t
 `ai:summarize` IPC with `surface: 'log'` (single-pass; no follow-ups or multi-pass). Main
 allowlist-fetches troubleshooting markdown from
 `raw.githubusercontent.com/Colorado-Mesh/mesh-client/main/docs/` (same pages as the published
-MkDocs site), selects heading sections that match finding tokens under the engine prompt budget,
-and builds the prompt via sibling `ai-summarize-prompt-prepare.js`
-(`src/main/ai/summarizePromptPrepare.ts`, using `src/shared/aiLogAnalysisPrompt.ts`). A docs fetch failure, or an offline state detected by the main process after a
-request starts, produces `docsUnavailable`. Separately, the Log panel disables the
-AI action when the renderer is already offline or there are no findings. The built-in analyzer remains
-available either way. See [Log analysis](../log-analysis.md).
+MkDocs site), selects heading sections under the engine prompt budget — **help-topic anchors
+from mapped findings first**, then token overlap — and builds the prompt via sibling
+`ai-summarize-prompt-prepare.js` (`src/main/ai/summarizePromptPrepare.ts`, using
+`src/shared/aiLogAnalysisPrompt.ts`). Mapped topics come from `<!-- help-topics: … -->` markers
+(see [Help-topic markers](../troubleshooting.md#help-topic-markers-maintainers)). A docs fetch
+failure, or an offline state detected by the main process after a request starts, produces
+`docsUnavailable`. Separately, the Log panel disables the AI action when the renderer is already
+offline or there are no findings. The built-in analyzer remains available either way. See [Log
+analysis](../log-analysis.md).
 
 ## Data and runtime boundaries
 

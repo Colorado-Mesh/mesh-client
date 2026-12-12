@@ -11,6 +11,7 @@ import {
 } from '@/renderer/lib/logAnalysisAiMessages';
 import { buildLogAnalysisReport } from '@/renderer/lib/logAnalysisReport';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
+import { requestOpenTroubleshoot } from '@/renderer/lib/openTroubleshootRequest';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import {
   aiReady,
@@ -21,6 +22,7 @@ import {
 } from '@/renderer/stores/aiSummaryStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { troubleshootingDocsUrl } from '@/shared/docsSite';
+import { helpTopicIdFromLogCategory } from '@/shared/helpTopics';
 
 import {
   analyzeLogs,
@@ -33,6 +35,8 @@ import {
   resolveLogAnalyzerRecommendationKey,
 } from '../lib/logAnalyzerI18n';
 import type { MeshProtocol } from '../lib/types';
+import { HelpAiEnableNudge } from './HelpAiEnableNudge';
+import { HelpTopicDocsLink } from './HelpTopicDocsLink';
 import { Button } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 
@@ -303,6 +307,15 @@ export default function LogAnalyzeModal({
                 </Button>
               )
             ) : null}
+            <Button
+              size="sm"
+              aria-label={t('help.openInTroubleshoot')}
+              onClick={() => {
+                requestOpenTroubleshoot({ tab: 'now', protocol });
+              }}
+            >
+              {t('help.openInTroubleshoot')}
+            </Button>
             <DocsSiteLink
               href={docsUrl}
               labelKey="logAnalyzeModal.troubleshootingDocs"
@@ -319,6 +332,7 @@ export default function LogAnalyzeModal({
               </span>
             )}
           </div>
+          {!aiEnabled ? <HelpAiEnableNudge variant="inline" /> : null}
           <p className="text-muted mt-1 text-xs">{t('logAnalyzeModal.copyHint')}</p>
           {aiEnabled && canAiSummarize && !online ? (
             <p className="text-muted mt-1 text-xs">{t('logAnalyzeModal.aiNeedsNetwork')}</p>
@@ -347,6 +361,7 @@ export default function LogAnalyzeModal({
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
+                      <HelpTopicDocsLink topicId={helpTopicIdFromLogCategory(cat.id)} />
                       <span className="text-ink-300 font-mono text-sm">{cat.count}</span>
                       <span className="text-muted text-xs">{formatLogTimeAgo(cat.lastTs, t)}</span>
                     </div>

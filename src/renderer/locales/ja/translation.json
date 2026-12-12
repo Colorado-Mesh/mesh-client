@@ -10518,5 +10518,24 @@
     "hint": "ハリスティックのみ:共有および繰り返しペイロードは、正当な再トリー、アク、または繁忙ノードである可能性があります。",
     "lastHeard": "最後に聞いた",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "既知のソリューション ↗",
+    "openInTroubleshoot": "Troubleshootで開く",
+    "toastTroubleshoot": "Troubleshoot",
+    "panelTitle": "Troubleshoot",
+    "panelCloseAria": "Close Troubleshoot",
+    "tabNow": "今、",
+    "tabBrowse": "を参照",
+    "tabAi": "AIで分析",
+    "browseSearchPlaceholder": "既知のソリューションを検索",
+    "browseEmpty": "トピックにマッチはありません。",
+    "nowEmpty": "現在の接続やログの所見はありません。",
+    "supportOpen": "Open Troubleshoot",
+    "supportOpenAria": "トラブルシューティングパネルを開く",
+    "aiEnableNudge": "組み込みのチェックとドキュメントリンクはオフラインで機能して機能して作業してください。より強力でドキュメントを活用したトラブルシューティングの提案に対して、AIをキャッチアップする機能を有効にしてください。",
+    "aiEnableCta": "AIをキャッチアップする機能を有効にする",
+    "aiEnableLearnMore": "キャッチアップについて ↗",
+    "aiEnableNudgeAria": "より優れたトラブルシューティングのために、AIをキャッチアップする機能を有効にして"
   }
 }

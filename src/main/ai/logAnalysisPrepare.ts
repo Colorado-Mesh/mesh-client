@@ -3,6 +3,7 @@ import {
   buildAiLogAnalysisPrompt,
   isEmptyLogAnalysisFindings,
 } from '../../shared/aiLogAnalysisPrompt';
+import { preferredDocsAnchorsFromFindingSenders } from '../../shared/helpTopics';
 import { redactMeshcomSecretsInText } from '../../shared/meshcomCommandSecrets';
 import { redactMeshcoreCliSecretsInText } from '../../shared/meshcoreCliSecrets';
 import { logCaughtDebug } from '../caughtDebugLog';
@@ -43,10 +44,16 @@ export async function prepareLogAnalysisPrompt(
     message.sender,
     message.body,
   ]);
+  const preferred = preferredDocsAnchorsFromFindingSenders(messages.map((m) => m.sender));
   try {
-    const docs = await fetchLogDocsForAnalysis(request.protocol, findingHints, docsBudget, {
-      isOnline,
-    });
+    const docs = await fetchLogDocsForAnalysis(
+      request.protocol,
+      findingHints,
+      docsBudget,
+      { isOnline },
+      preferred.map((p) => ({ anchor: p.anchor })),
+      preferred.map((p) => p.docsUrl),
+    );
     return {
       ok: true,
       prompt: buildAiLogAnalysisPrompt({
@@ -57,7 +64,8 @@ export async function prepareLogAnalysisPrompt(
         maxChars: budget.maxChars,
         maxPromptBytes: budget.maxPromptBytes,
         docsText: docs.docsText,
-        docsUrl: docs.docsUrl,
+        docsUrl: docs.primaryDocsUrl,
+        docsUrls: preferred.map((p) => p.docsUrl),
       }),
     };
   } catch (error: unknown) {

@@ -103,6 +103,7 @@ export function main() {
     ['pnpm', ['run', 'lint']],
     ['pnpm', ['run', 'typecheck']],
     ['pnpm', ['run', 'typecheck:strict-shared']],
+    ['pnpm', ['run', 'check:help-topics']],
     ['pnpm', ['run', 'test:run']],
   ];
 

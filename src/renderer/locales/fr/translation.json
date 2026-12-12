@@ -10523,5 +10523,24 @@
     "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé.",
     "lastHeard": "Dernière entendu",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solution connue ↗",
+    "openInTroubleshoot": "Ouvrir dans Dépannage",
+    "toastTroubleshoot": "Dépannage",
+    "panelTitle": "Dépannage",
+    "panelCloseAria": "Fermer Le Dépannage",
+    "tabNow": "Maintenant",
+    "tabBrowse": "Parcourir",
+    "tabAi": "Analyser avec l'IA",
+    "browseSearchPlaceholder": "Recherche de solutions connues",
+    "browseEmpty": "Aucun sujet ne correspond.",
+    "nowEmpty": "Aucune connexion actuelle ou de résultats de journal.",
+    "supportOpen": "Ouvrir Dépannage",
+    "supportOpenAria": "Ouvrez le panneau Dépannage",
+    "aiEnableNudge": "Les vérifications intégrées et les liens docs fonctionnent hors ligne. Activez Rattrapez l'IA pour des suggestions de dépannage plus fortes et fondées sur des documents.",
+    "aiEnableCta": "Activer l'IA de rattrapage",
+    "aiEnableLearnMore": "À propos de Catch up ↗",
+    "aiEnableNudgeAria": "Activer l'IA de rattrapage pour un meilleur dépannage"
   }
 }

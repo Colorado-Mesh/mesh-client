@@ -10677,5 +10677,24 @@
     "hint": "Tylko heurystyczne: współdzielenie i powtarzające się ładunki mogą być uzasadnionymi ponownymi wypłatami, ack lub zajętym węzłem.",
     "lastHeard": "Ostatnio słyszały",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Znane rozwiązanie ↗",
+    "openInTroubleshoot": "Otwórz w Rozwiązywanie problemów",
+    "toastTroubleshoot": "Rozwiązywanie problemów",
+    "panelTitle": "Rozwiązywanie problemów",
+    "panelCloseAria": "Close Rozwiązywanie problemów",
+    "tabNow": "Teraz",
+    "tabBrowse": "Przegląd",
+    "tabAi": "Przeanalizuj z AI",
+    "browseSearchPlaceholder": "Szukaj znanych rozwiązań",
+    "browseEmpty": "Żadne tematy nie pasują.",
+    "nowEmpty": "Brak bieżących ustaleń połączenia lub dziennika.",
+    "supportOpen": "Otwarta Rozwiązywanie Problemów",
+    "supportOpenAria": "Otwórz panel Rozwiązywanie problemów",
+    "aiEnableNudge": "Wbudowane linki sprawdzające i docs działają w trybie offline. Włącz Catch up AI, aby uzyskać silniejsze, oparte na dokumencie sugestie dotyczące rozwiązywania problemów.",
+    "aiEnableCta": "Włącz nałap AI",
+    "aiEnableLearnMore": "Informacje o Catch up ↗",
+    "aiEnableNudgeAria": "Włącz Catch up AI, aby uzyskać lepsze rozwiązywanie problemów"
   }
 }

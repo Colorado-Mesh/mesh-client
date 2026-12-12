@@ -10522,5 +10522,24 @@
     "hint": "Solo heurística: compartir y repetir cargas útiles puede ser reintentos legítimos, acks o un nodo ocupado.",
     "lastHeard": "Última vez que",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solución conocida ↗",
+    "openInTroubleshoot": "Abrir en Solución de Problemas",
+    "toastTroubleshoot": "Solución de problemas",
+    "panelTitle": "Solución de problemas",
+    "panelCloseAria": "Cerrar Solución de problemas",
+    "tabNow": "Ahora",
+    "tabBrowse": "Navega",
+    "tabAi": "Analizar con IA",
+    "browseSearchPlaceholder": "Buscar soluciones conocidas",
+    "browseEmpty": "No hay temas coinciden.",
+    "nowEmpty": "No hay conexiones actuales ni hallazgos de registro.",
+    "supportOpen": "Abrir Solución de problemas",
+    "supportOpenAria": "Abra el panel Solución de problemas",
+    "aiEnableNudge": "Las comprobaciones y los enlaces de documentos incorporados funcionan sin conexión. Habilitar la inteligencia artificial de captura para sugerencias de resolución de problemas más sólidas y basadas en documentos.",
+    "aiEnableCta": "Habilitar la captura de IA",
+    "aiEnableLearnMore": "Acerca de Catch up ↗",
+    "aiEnableNudgeAria": "Habilitar la IA de captura para una mejor solución de problemas"
   }
 }

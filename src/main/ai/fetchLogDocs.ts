@@ -1,6 +1,6 @@
 import { net } from 'electron';
 
-import { selectDocsExcerpts } from '../../shared/aiLogDocsSelect';
+import { type PreferredDocsAnchor, selectDocsExcerpts } from '../../shared/aiLogDocsSelect';
 import {
   LOG_ANALYSIS_MARKDOWN_RAW_URL,
   troubleshootingMarkdownRawUrl,
@@ -91,6 +91,8 @@ async function fetchRawMarkdown(
 export interface FetchLogDocsResult {
   docsText: string;
   docsUrl: string;
+  /** Deep link for the first preferred topic when present; otherwise the protocol page root. */
+  primaryDocsUrl: string;
   truncated: boolean;
 }
 
@@ -108,6 +110,8 @@ export async function fetchLogDocsForAnalysis(
   findingHints: string[],
   maxDocsBytes: number,
   deps: FetchLogDocsDeps = {},
+  preferredAnchors: readonly PreferredDocsAnchor[] = [],
+  preferredDocsUrls: readonly string[] = [],
 ): Promise<FetchLogDocsResult> {
   const fetchImpl =
     deps.fetch ??
@@ -132,11 +136,12 @@ export async function fetchLogDocsForAnalysis(
     }
   }
 
-  const selected = selectDocsExcerpts(combined, findingHints, maxDocsBytes);
+  const selected = selectDocsExcerpts(combined, findingHints, maxDocsBytes, preferredAnchors);
   if (!selected.text.trim()) throw new LogDocsUnavailableError();
   return {
     docsText: selected.text,
     docsUrl: publishedUrl,
+    primaryDocsUrl: preferredDocsUrls[0] ?? publishedUrl,
     truncated: selected.truncated,
   };
 }

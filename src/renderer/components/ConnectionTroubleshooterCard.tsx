@@ -14,6 +14,7 @@ import {
   diagnoseConnection,
   findingTitleParams,
 } from '../lib/connectionTroubleshooter';
+import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
@@ -108,16 +109,28 @@ export function ConnectionTroubleshooterCard({
 
   const headingId = `connection-troubleshooter-card-${protocol}`;
   const openButton = (
-    <button
-      type="button"
-      className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
-      onClick={() => {
-        setOpen(true);
-      }}
-      aria-label={t('connectionTroubleshooter.openAria')}
-    >
-      {t('connectionTroubleshooter.open')}
-    </button>
+    <div className="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        className={buttonClassName('ghost')}
+        onClick={() => {
+          requestOpenTroubleshoot({ tab: 'now', protocol });
+        }}
+        aria-label={t('help.openInTroubleshoot')}
+      >
+        {t('help.openInTroubleshoot')}
+      </button>
+      <button
+        type="button"
+        className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
+        onClick={() => {
+          setOpen(true);
+        }}
+        aria-label={t('connectionTroubleshooter.openAria')}
+      >
+        {t('connectionTroubleshooter.open')}
+      </button>
+    </div>
   );
 
   return (

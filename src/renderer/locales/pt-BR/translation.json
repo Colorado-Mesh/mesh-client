@@ -10521,5 +10521,24 @@
     "hint": "Apenas heurística: cargas úteis compartilhadas e repetidas podem ser novatos legítimos, acks ou um nó ocupado.",
     "lastHeard": "Última vez ouvido",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solução conhecida ↗",
+    "openInTroubleshoot": "Abrir em Solução de Problemas",
+    "toastTroubleshoot": "Solução de problemas",
+    "panelTitle": "Solução de problemas",
+    "panelCloseAria": "Fechar Solução de problemas",
+    "tabNow": "Agora",
+    "tabBrowse": "Navegar",
+    "tabAi": "Analise com a IA",
+    "browseSearchPlaceholder": "Pesquisar soluções conhecidas",
+    "browseEmpty": "Nenhum tópico corresponde.",
+    "nowEmpty": "Nenhuma conexão atual ou achados de log.",
+    "supportOpen": "Abrir Solução de Problemas",
+    "supportOpenAria": "Abra o painel Solução de problemas",
+    "aiEnableNudge": "Verificações internas e links de docs funcionam offline. Ative a captura de IA para sugestões de solução de problemas mais fortes e aterradas por docs.",
+    "aiEnableCta": "Ativar a captura de IA",
+    "aiEnableLearnMore": "Sobre o Catch up ↗",
+    "aiEnableNudgeAria": "Ative o Catch up AI para melhor solução de problemas"
   }
 }

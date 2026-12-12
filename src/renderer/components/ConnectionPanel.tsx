@@ -23,6 +23,7 @@ import { meshcoreTargetsSharedMeshtasticBlePeripheral } from '@/renderer/lib/mes
 import { markMqttUserDisconnect } from '@/renderer/lib/mqttDisconnectIntent';
 import { parseTcpAddress } from '@/renderer/lib/parseTcpAddress';
 import { cancelProtocolRfAutoConnect } from '@/renderer/lib/protocolRfAutoConnectGate';
+import { pushHelpAwareErrorToast } from '@/renderer/lib/pushHelpAwareErrorToast';
 import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { removeRendererStorageItem, setRendererStorageItem } from '@/renderer/lib/rendererStorage';
 import type { RfConnectAutomaticFn, RfConnectFn } from '@/renderer/lib/rfConnectionTypes';
@@ -40,6 +41,7 @@ import {
   troubleshootingDocsUrl,
 } from '@/shared/docsSite';
 import type { GattBleDevice } from '@/shared/electron-api.types';
+import { helpTopicIdFromMqttErrorMessage } from '@/shared/helpTopics';
 import {
   MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS,
   MAX_MESHCORE_MQTT_PUBLISH_FEEDS,
@@ -70,7 +72,10 @@ import {
   loadProtocolMqttSettings,
   persistMqttSettingsIfChanged,
 } from '../hooks/useProtocolMqttSettings';
-import { shouldClearMeshcoreBleSelectionForError } from '../lib/bleConnectErrors';
+import {
+  extractGattBleErrorCode,
+  shouldClearMeshcoreBleSelectionForError,
+} from '../lib/bleConnectErrors';
 import {
   cacheBleDeviceMac,
   getBleDeviceMac,
@@ -98,6 +103,7 @@ import {
   humanizeSerialError,
   inAppSerialHoldHint,
 } from '../lib/connectionPanelErrorHumanize';
+import { helpTopicFromConnectionErrorInput } from '../lib/connectionPanelHelpTopic';
 import {
   connectionPanelConnectionTypeLabel,
   connectionPanelRadioStatusLabel,
@@ -259,6 +265,7 @@ import {
 } from './connection/ConnectionStatusTiles';
 import { SavedDeviceLiveBadge } from './connection/SavedDeviceLiveBadge';
 import ConnectionBatteryGauge from './ConnectionBatteryGauge';
+import { ConnectionErrorHelpBar } from './ConnectionErrorHelpBar';
 import ConnectionLinkMeter from './ConnectionLinkMeter';
 import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
 import type { ConnectionPreflightTarget } from './ConnectionTroubleshooterModal';
@@ -665,6 +672,10 @@ function LoraConnectionPanelImpl({
   });
   const tcpPort = parseTcpPortFromString(tcpPortStr, protocol === 'meshcom' ? 8001 : 5000);
   const [error, setError] = useState<string | null>(null);
+  const [errorHelpTopicId, setErrorHelpTopicId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!error) setErrorHelpTopicId(null);
+  }, [error]);
   const [connecting, setConnecting] = useState(false);
   const [connectionStage, setConnectionStage] = useState('');
   const activeConnectStage = connectStageIdFromKey(connectionStage);
@@ -708,6 +719,10 @@ function LoraConnectionPanelImpl({
     setMeshcomNodePassword(getMeshcomNodePasswd(authTransport, httpAddress));
   }, [protocol, connectionType, httpAddress]);
   const [mqttError, setMqttError] = useState<string | null>(null);
+  const [mqttHelpTopicId, setMqttHelpTopicId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mqttError) setMqttHelpTopicId(null);
+  }, [mqttError]);
   const [mqttWarning, setMqttWarning] = useState<string | null>(null);
   const [channelPskWarn, setChannelPskWarn] = useState<string | null>(null);
   const [channelPskDraft, setChannelPskDraft] = useState(() =>
@@ -2122,7 +2137,12 @@ function LoraConnectionPanelImpl({
         );
         clearMeshcoreBleSelectionOnMissingServices(err);
         const bleErrMsg = humanizeBleError(err, t);
-        if (bleErrMsg) setError(bleErrMsg);
+        if (bleErrMsg) {
+          setError(bleErrMsg);
+          setErrorHelpTopicId(
+            helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+          );
+        }
         if (
           (isLinux &&
             (shouldShowLinuxRePairFromBleError(err, bleErrMsg) || shouldOfferWindowsRePair(err))) ||
@@ -2384,7 +2404,12 @@ function LoraConnectionPanelImpl({
           'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
         );
         const bleErrMsg = humanizeBleError(err, t);
-        if (bleErrMsg) setError(bleErrMsg);
+        if (bleErrMsg) {
+          setError(bleErrMsg);
+          setErrorHelpTopicId(
+            helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+          );
+        }
         setConnecting(false);
         setConnectionStage('');
         setShowBlePicker(false);
@@ -2772,7 +2797,12 @@ function LoraConnectionPanelImpl({
             clearMeshcoreBleSelectionOnMissingServices(err, target);
             setPendingBleReconnect(null);
             const bleErrMsg = humanizeBleError(err, t);
-            if (bleErrMsg) setError(bleErrMsg);
+            if (bleErrMsg) {
+              setError(bleErrMsg);
+              setErrorHelpTopicId(
+                helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+              );
+            }
             const isPairingRelatedError = isWindows
               ? shouldOfferWindowsRePair(err)
               : shouldShowLinuxRePairFromBleError(err, bleErrMsg) || shouldOfferWindowsRePair(err);
@@ -3295,6 +3325,7 @@ function LoraConnectionPanelImpl({
         {error && (
           <div role="alert" className={`w-full ${NOTICE_CLASS.error}`}>
             {error}
+            <ConnectionErrorHelpBar helpTopicId={errorHelpTopicId} protocol={protocol} />
           </div>
         )}
 
@@ -3367,7 +3398,10 @@ function LoraConnectionPanelImpl({
     };
     window.electronAPI.mqtt.connect(settings).catch((err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err);
+      const topicId = helpTopicIdFromMqttErrorMessage(msg);
       setMqttError(msg);
+      setMqttHelpTopicId(topicId);
+      pushHelpAwareErrorToast(msg, topicId);
       console.warn('mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err));
     });
   };
@@ -3459,7 +3493,11 @@ function LoraConnectionPanelImpl({
         }
       } catch (err: unknown) {
         markMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-        setMqttError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        const topicId = helpTopicIdFromMqttErrorMessage(msg);
+        setMqttError(msg);
+        setMqttHelpTopicId(topicId);
+        pushHelpAwareErrorToast(msg, topicId);
         console.warn('mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err));
       }
     })();
@@ -4300,6 +4338,7 @@ function LoraConnectionPanelImpl({
       {mqttError && (
         <div role="alert" className={NOTICE_CLASS.error}>
           {mqttError}
+          <ConnectionErrorHelpBar helpTopicId={mqttHelpTopicId} protocol={protocol} />
         </div>
       )}
       {mqttWarning && <div className={NOTICE_CLASS.warn}>{mqttWarning}</div>}
@@ -5185,6 +5224,7 @@ function LoraConnectionPanelImpl({
             {error && (
               <div role="alert" className={NOTICE_CLASS.error}>
                 {error}
+                <ConnectionErrorHelpBar helpTopicId={errorHelpTopicId} protocol={protocol} />
               </div>
             )}
 

@@ -399,6 +399,26 @@ export function runCheckChanged(opts = {}) {
   code = runAstGrepOnChangedFiles(files, { cwd, spawnSyncFn });
   if (code !== 0) return code;
 
+  const helpTopicTouched = files.some((rel) =>
+    /^(docs\/troubleshooting|docs\/log-analysis\.md|src\/shared\/helpTopics|scripts\/generate-help-topics)/.test(
+      rel.replace(/\\/g, '/'),
+    ),
+  );
+  if (helpTopicTouched) {
+    const helpTopics = spawnSyncFn('pnpm', ['run', 'check:help-topics'], {
+      cwd,
+      env: process.env,
+      stdio: 'inherit',
+      shell: false,
+    });
+    code = spawnExitCode(helpTopics.status, helpTopics.signal);
+    if (code !== 0) return code;
+  } else {
+    console.error(
+      'check:changed: skip check:help-topics (no help-topic or troubleshooting docs paths)',
+    );
+  }
+
   const typecheck = spawnSyncFn('pnpm', ['run', 'typecheck'], {
     cwd,
     env: {

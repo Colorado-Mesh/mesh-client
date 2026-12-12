@@ -10519,5 +10519,24 @@
     "hint": "Alleen heuristisch: deel en herhaalde payloads kunnen legitieme herhalingen, acks of een druk knooppunt zijn.",
     "lastHeard": "Laatst gehoord",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Bekende oplossing ↗",
+    "openInTroubleshoot": "Open in Problemen oplossen",
+    "toastTroubleshoot": "Problemen oplossen",
+    "panelTitle": "Problemen oplossen",
+    "panelCloseAria": "Problemen oplossen",
+    "tabNow": "Nu",
+    "tabBrowse": "Bladeren",
+    "tabAi": "Analyseren met AI",
+    "browseSearchPlaceholder": "Zoek bekende oplossingen",
+    "browseEmpty": "Geen onderwerpen overeenkomen.",
+    "nowEmpty": "Geen huidige verbinding of logboekbevindingen.",
+    "supportOpen": "Problemen oplossen",
+    "supportOpenAria": "Open het deelvenster Problemen oplossen",
+    "aiEnableNudge": "Ingebouwde controles en docs-koppelingen werken offline. Schakel AI in voor sterkere, docs-gefundeerde suggesties voor probleemoplossing.",
+    "aiEnableCta": "Schakel AI in",
+    "aiEnableLearnMore": "Over Inhalen ↗",
+    "aiEnableNudgeAria": "Inschakelen Inhalen AI voor betere probleemoplossing"
   }
 }

@@ -54,4 +54,13 @@ describe('aiLogDocsSelect', () => {
     expect(result.text.length).toBeGreaterThan(0);
     expect(result.truncated).toBe(true);
   });
+
+  it('includes preferred anchors before lower-scoring token matches', () => {
+    // Budget fits one short section only — preferred Unrelated must win the slot over
+    // the higher token-scoring Bluetooth section (selection priority, then doc order).
+    const result = selectDocsExcerpts(SAMPLE, ['bluetooth'], 80, [{ anchor: 'unrelated-topic' }]);
+    expect(result.text).toContain('Unrelated topic');
+    expect(result.text).not.toContain('Bluetooth connection');
+    expect(result.sectionCount).toBe(1);
+  });
 });

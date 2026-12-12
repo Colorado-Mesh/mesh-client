@@ -1,3 +1,5 @@
+import { githubHeadingSlug } from './docLinks';
+
 const utf8Bytes = (value: string): number => new TextEncoder().encode(value).byteLength;
 
 export interface MarkdownSection {
@@ -6,6 +8,11 @@ export interface MarkdownSection {
   /** Full section including the heading line. */
   body: string;
   level: number;
+}
+
+export interface PreferredDocsAnchor {
+  /** Heading slug */
+  anchor: string;
 }
 
 /** Split markdown into ## / ### sections (level 2–3). Leading preamble is dropped. */
@@ -60,13 +67,14 @@ function sectionScore(section: MarkdownSection, tokens: Set<string>): number {
 }
 
 /**
- * Prefer heading sections that match finding tokens; fill remaining budget with
- * highest-scoring leftovers. Returns empty string when nothing fits.
+ * Prefer explicitly requested heading anchors first, then token-scored sections.
+ * Returns empty string when nothing fits.
  */
 export function selectDocsExcerpts(
   markdown: string,
   findingHints: string[],
   maxBytes: number,
+  preferredAnchors: readonly PreferredDocsAnchor[] = [],
 ): { text: string; truncated: boolean; sectionCount: number } {
   if (maxBytes <= 0) return { text: '', truncated: true, sectionCount: 0 };
   const sections = splitMarkdownSections(markdown);
@@ -78,38 +86,63 @@ export function selectDocsExcerpts(
       sectionCount: clipped.text ? 1 : 0,
     };
   }
+
+  const preferredSet = new Set(
+    preferredAnchors.map((entry) => entry.anchor).filter((anchor) => anchor.length > 0),
+  );
+  const chosen: MarkdownSection[] = [];
+  let used = 0;
+
+  const addSection = (section: MarkdownSection): 'ok' | 'skip' | 'full' | 'clip' => {
+    if (chosen.includes(section)) return 'skip';
+    const piece = section.body.trim();
+    if (!piece) return 'skip';
+    const bytes = utf8Bytes(piece) + (chosen.length ? 2 : 0);
+    if (used + bytes > maxBytes) {
+      return chosen.length === 0 ? 'clip' : 'full';
+    }
+    chosen.push(section);
+    used += bytes;
+    return 'ok';
+  };
+
+  const clipFirst = (
+    section: MarkdownSection,
+  ): { text: string; truncated: boolean; sectionCount: number } => {
+    const clipped = clipUtf8(section.body.trim(), maxBytes);
+    return { text: clipped.text, truncated: true, sectionCount: clipped.text ? 1 : 0 };
+  };
+
+  if (preferredSet.size > 0) {
+    for (const section of sections) {
+      if (!preferredSet.has(githubHeadingSlug(section.title))) continue;
+      const result = addSection(section);
+      if (result === 'clip') return clipFirst(section);
+      if (result === 'full') break;
+    }
+  }
+
   const tokens = tokensFromFindings(findingHints);
   const ranked = sections
     .map((section, index) => ({ section, index, score: sectionScore(section, tokens) }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
 
-  const chosen: MarkdownSection[] = [];
-  let used = 0;
-  let truncated = false;
   for (const row of ranked) {
     if (row.score === 0 && chosen.length > 0) break;
-    const piece = row.section.body.trim();
-    if (!piece) continue;
-    const bytes = utf8Bytes(piece) + (chosen.length ? 2 : 0);
-    if (used + bytes > maxBytes) {
-      truncated = true;
-      if (chosen.length === 0) {
-        const clipped = clipUtf8(piece, maxBytes);
-        if (clipped.text) {
-          return { text: clipped.text, truncated: true, sectionCount: 1 };
-        }
-      }
-      continue;
-    }
-    chosen.push(row.section);
-    used += bytes;
+    const result = addSection(row.section);
+    if (result === 'clip') return clipFirst(row.section);
+    if (result === 'full') break;
   }
 
   // Preserve document order for readability.
   chosen.sort((a, b) => sections.indexOf(a) - sections.indexOf(b));
   const text = chosen.map((s) => s.body.trim()).join('\n\n');
-  truncated = truncated || chosen.length < sections.length;
-  return { text, truncated, sectionCount: chosen.length };
+  // Budget 'full' / score-0 stop both leave some sections out; clip paths return earlier.
+  return {
+    text,
+    truncated: chosen.length < sections.length,
+    sectionCount: chosen.length,
+  };
 }
 
 function clipUtf8(value: string, maxBytes: number): { text: string; truncated: boolean } {
