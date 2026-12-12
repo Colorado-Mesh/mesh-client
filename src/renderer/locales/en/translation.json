@@ -3801,8 +3801,8 @@
       "clear": "Clear tile cache",
       "clearAria": "Clear offline map tile cache",
       "cleared": "Tile cache cleared.",
-      "viewCacheOnly": "No OpenStreetMap account is needed. Tiles you view are cached automatically. For a bulk offline region, switch the basemap to USGS Topo (US only) and use Download current view; for packaged offline maps, import an MBTiles file below. openstreetmap.org Export is unrelated.",
-      "viewCacheOnlyCustom": "Custom sources are cached only for tiles you view; bulk region download is not available. Import an MBTiles package for offline use."
+      "viewCacheOnlyWorldwide": "Built-in region download is USGS Topo only (United States). Tiles you view are still cached automatically. For offline maps anywhere in the world, import an MBTiles or PMTiles package below, or add a custom XYZ source and confirm you may cache its tiles offline.",
+      "viewCacheOnlyCustom": "This custom source caches tiles you view. To enable bulk region download, confirm offline cache permission on the source below, or import an MBTiles / PMTiles package for packaged offline use."
     },
     "placeBoundaries": {
       "heading": "Offline place boundaries",
@@ -3833,7 +3833,7 @@
       "importMbtilesAria": "Import an MBTiles package for offline use",
       "importPmtiles": "Reference PMTiles archive…",
       "importPmtilesAria": "Reference a PMTiles archive for offline use",
-      "policyNote": "Custom servers are only contacted for tiles you view. Tiles are never bulk downloaded from them.",
+      "policyNote": "Custom servers are contacted for tiles you view. Bulk region download stays off unless you confirm you have permission to cache those tiles offline.",
       "nameLabel": "Name",
       "urlLabel": "Tile URL (https, with {z} {x} {y})",
       "urlPlaceholder": "https://tiles.example.org/{z}/{x}/{y}.png",
@@ -3842,6 +3842,10 @@
       "confirmXyz": "I confirm I am allowed to use this tile server and the attribution above is correct.",
       "confirmXyzHost": "I confirm I am allowed to use tiles from {{host}} and the attribution above is correct. Tiles will be fetched from that host when viewed.",
       "confirmXyzAria": "Confirm permission to use this tile server",
+      "confirmOfflineDownload": "I confirm I have permission to cache these tiles for offline / region download.",
+      "confirmOfflineDownloadAria": "Confirm permission to cache tiles offline for region download",
+      "allowOfflineDownload": "Allow offline region download (I have permission to cache these tiles)",
+      "allowOfflineDownloadAria": "Allow offline region download for {{name}}",
       "addConfirm": "Add source",
       "addConfirmAria": "Add custom XYZ source",
       "mbtilesSummary": "{{format}} tiles, zoom {{minZoom}}–{{maxZoom}}, {{size}}. The file is copied into app storage.",

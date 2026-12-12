@@ -54,6 +54,9 @@ export function toPublicInfo(record: CustomMapSourceRecord): CustomMapSourceInfo
     ...(record.bounds != null ? { bounds: record.bounds } : {}),
     ...(record.center != null ? { center: record.center } : {}),
     ...(record.unavailable === true ? { unavailable: true } : {}),
+    ...(record.kind === 'xyz' && record.allowOfflineDownload === true
+      ? { allowOfflineDownload: true }
+      : {}),
   };
 }
 
@@ -198,6 +201,7 @@ export class CustomMapSourceStore {
         host: v.host,
         urlTemplate: v.template,
         ...(isValidCustomMaxNativeZoom(c.maxNativeZoom) ? { maxNativeZoom: c.maxNativeZoom } : {}),
+        ...(c.allowOfflineDownload === true ? { allowOfflineDownload: true } : {}),
       };
     }
     if (kind === 'pmtiles') {
@@ -292,8 +296,41 @@ export class CustomMapSourceStore {
         host: v.host,
         urlTemplate: v.template,
         ...(req.maxNativeZoom != null ? { maxNativeZoom: req.maxNativeZoom } : {}),
+        ...(req.allowOfflineDownload === true ? { allowOfflineDownload: true } : {}),
       };
       return { next: [...current, record], result: { ok: true as const, value: record } };
+    });
+  }
+
+  /**
+   * Enable or disable region-download attestation for an existing XYZ source.
+   * Enabling requires `confirmed: true` (explicit UI attestation). Disabling does not.
+   */
+  async setAllowOfflineDownload(
+    id: string,
+    allowOfflineDownload: boolean,
+    confirmed: boolean,
+  ): Promise<StoreResult<CustomMapSourceRecord>> {
+    if (!isCustomMapSourceId(id) || customMapSourceKind(id) !== 'xyz') {
+      return { ok: false, code: 'invalid' };
+    }
+    if (allowOfflineDownload && !confirmed) return { ok: false, code: 'not_confirmed' };
+    return this.mutate<StoreResult<CustomMapSourceRecord>>((current) => {
+      const idx = current.findIndex((r) => r.id === id);
+      if (idx < 0) return { next: current, result: { ok: false as const, code: 'invalid' } };
+      const prev = current[idx];
+      if (prev?.kind !== 'xyz') {
+        return { next: current, result: { ok: false as const, code: 'invalid' } };
+      }
+      const nextRecord: CustomMapSourceRecord = { ...prev };
+      if (allowOfflineDownload) {
+        nextRecord.allowOfflineDownload = true;
+      } else {
+        delete nextRecord.allowOfflineDownload;
+      }
+      const next = [...current];
+      next[idx] = nextRecord;
+      return { next, result: { ok: true as const, value: nextRecord } };
     });
   }
 

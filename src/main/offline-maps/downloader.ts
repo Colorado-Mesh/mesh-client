@@ -3,11 +3,17 @@ import { net } from 'electron';
 
 import {
   buildRemoteTileUrl,
+  isOfflineMapBasemapId,
+  type MapSourceId,
   meshTilesUserAgent,
-  type OfflineMapBasemapId,
   OSM_TILE_HTTP_REFERRER,
   supportsOfflineMapDownload,
 } from '@/shared/offlineMaps/basemapRegistry';
+import {
+  buildCustomRemoteTileUrl,
+  isCustomMapSourceId,
+  validateXyzTemplate,
+} from '@/shared/offlineMaps/customMapSources';
 import {
   enumerateRegionTiles,
   estimateRegionBytes,
@@ -31,7 +37,7 @@ export interface OfflineMapsEstimateRequest {
   bounds: LatLonBounds;
   minZoom: number;
   maxZoom: number;
-  basemapId: OfflineMapBasemapId;
+  basemapId: MapSourceId;
   /** Legacy flag; current basemap sources do not serve retina variants. */
   retina?: boolean;
 }
@@ -46,12 +52,19 @@ export type OfflineMapsDownloadRequest = OfflineMapsEstimateRequest;
 
 export interface OfflineMapsProgress {
   jobId: string;
-  source: OfflineMapBasemapId;
+  source: MapSourceId;
   completed: number;
   total: number;
   failed: number;
   bytes: number;
   paused: boolean;
+}
+
+/** Main-process lookup for attested custom XYZ templates (never accepts a renderer-supplied host). */
+export interface CustomXyzDownloadSource {
+  kind: 'xyz';
+  allowOfflineDownload: boolean;
+  urlTemplate: string;
 }
 
 export interface OfflineMapsJobResult {
@@ -88,6 +101,8 @@ export interface OfflineMapsDownloaderDeps {
   concurrency?: number;
   onlineDebounceMs?: number;
   offlinePollMs?: number;
+  /** Resolve persisted custom XYZ metadata by id; omit or return null to reject custom downloads. */
+  getCustomXyzSource?: (id: string) => Promise<CustomXyzDownloadSource | null>;
   onProgress: ProgressCb;
   onDone: DoneCb;
   onError: ErrorCb;
@@ -127,8 +142,13 @@ export class OfflineMapsDownloader {
     };
   }
 
-  start(req: OfflineMapsDownloadRequest): string {
-    if (!supportsOfflineMapDownload(req.basemapId)) {
+  async start(req: OfflineMapsDownloadRequest): Promise<string> {
+    if (isCustomMapSourceId(req.basemapId)) {
+      const probe = await this.resolveRemoteTileUrl(req.basemapId, 0, 0, 0);
+      if (!probe) {
+        throw new Error('This basemap permits viewport caching only, not region downloads');
+      }
+    } else if (!supportsOfflineMapDownload(req.basemapId)) {
       throw new Error('This basemap permits viewport caching only, not region downloads');
     }
     const estimate = this.estimate(req);
@@ -191,6 +211,30 @@ export class OfflineMapsDownloader {
       bytes: job.bytes,
       paused: job.paused,
     });
+  }
+
+  private async resolveRemoteTileUrl(
+    basemapId: MapSourceId,
+    z: number,
+    x: number,
+    y: number,
+  ): Promise<string | null> {
+    if (isOfflineMapBasemapId(basemapId)) {
+      return buildRemoteTileUrl(basemapId, z, x, y);
+    }
+    if (!isCustomMapSourceId(basemapId) || !this.deps.getCustomXyzSource) return null;
+    const source = await this.deps.getCustomXyzSource(basemapId);
+    if (
+      source?.kind !== 'xyz' ||
+      !source.allowOfflineDownload ||
+      !supportsOfflineMapDownload(basemapId, source)
+    ) {
+      return null;
+    }
+    // Re-validate the persisted template (defense in depth; never trust a hand-edited store).
+    const v = validateXyzTemplate(source.urlTemplate);
+    if (!v.ok) return null;
+    return buildCustomRemoteTileUrl(v.template, z, x, y);
   }
 
   private async runJob(job: ActiveJob): Promise<void> {
@@ -311,13 +355,21 @@ export class OfflineMapsDownloader {
       return;
     }
 
-    const url = buildRemoteTileUrl(job.request.basemapId, tile.z, tile.x, tile.y);
+    const url = await this.resolveRemoteTileUrl(job.request.basemapId, tile.z, tile.x, tile.y);
+    if (!url) {
+      job.failed += 1;
+      return;
+    }
     try {
       const res = await this.fetchImpl(url, {
         headers: {
           'User-Agent': meshTilesUserAgent(this.deps.getAppVersion()),
-          Referer: OSM_TILE_HTTP_REFERRER,
+          ...(isOfflineMapBasemapId(job.request.basemapId)
+            ? { Referer: OSM_TILE_HTTP_REFERRER }
+            : {}),
         },
+        // Custom hosts must answer directly (same policy as mesh-tiles: custom XYZ).
+        ...(isCustomMapSourceId(job.request.basemapId) ? { redirect: 'error' as const } : {}),
         signal: AbortSignal.any([
           job.abort.signal,
           AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),

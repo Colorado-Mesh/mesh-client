@@ -46,6 +46,11 @@ export interface CustomMapSourceInfo {
   center?: CustomMapSourceCenter;
   /** Package sources only: the registered file could not be opened on the last check. */
   unavailable?: boolean;
+  /**
+   * XYZ only: user attested they have permission to cache tiles for offline / region download.
+   * Never inferred — set only after an explicit confirm control.
+   */
+  allowOfflineDownload?: boolean;
 }
 
 export interface CustomMapSourceBounds {
@@ -116,6 +121,23 @@ export interface AddXyzSourceRequest {
   attribution: string;
   maxNativeZoom?: number;
   /** Must be `true`: the user confirmed they may use this server and attribution is accurate. */
+  confirmed: boolean;
+  /**
+   * When `true` with `confirmed`, enables USGS-style region download / auto-cache for this source.
+   * Requires a separate UI attestation that the user may cache these tiles offline.
+   */
+  allowOfflineDownload?: boolean;
+}
+
+/** Toggle offline region-download attestation for an existing XYZ source. */
+export interface SetAllowOfflineDownloadRequest {
+  id: string;
+  /** Must be `true` when enabling; disabling may pass `false` without re-confirm. */
+  allowOfflineDownload: boolean;
+  /**
+   * Required when enabling (`allowOfflineDownload: true`): user confirmed they may cache tiles
+   * offline. Ignored when disabling.
+   */
   confirmed: boolean;
 }
 

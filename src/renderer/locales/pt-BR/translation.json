@@ -3020,8 +3020,8 @@
       "clear": "Limpar cache de blocos",
       "clearAria": "Limpar cache de mosaico de mapa offline",
       "cleared": "Cache apagado.",
-      "viewCacheOnly": "Os blocos de mapa visualizados são armazenados em cache automaticamente. É possível baixar regiões com USGS Topo; o OpenStreetMap não permite o download antecipado.",
-      "viewCacheOnlyCustom": "Fontes personalizadas só em cache tiles vistos; sem download regional. Importe MBTiles para offline."
+      "viewCacheOnlyCustom": "Fontes personalizadas só em cache tiles vistos; sem download regional. Importe MBTiles para offline.",
+      "viewCacheOnlyWorldwide": "O download integrado da região é apenas para USGS Topo (Estados Unidos). Os azulejos que você visualiza ainda são armazenados em cache automaticamente. Para mapas off-line em qualquer lugar do mundo, importe um pacote MBTiles ou PMTiles abaixo ou adicione uma fonte XYZ personalizada e confirme que você pode armazenar em cache suas telhas offline."
     },
     "basemapUsgsTopo": "USGS topo (apenas EUA)",
     "layerIncidents": "Incidentes de emergência",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "O arquivo é referenciado no lugar e nunca é copiado ou modificado.",
       "confirmPmtiles": "Confirmo que estou autorizado a usar esses dados de mapa e a atribuição acima está correta.",
       "confirmPmtilesAria": "Confirme a permissão para usar este arquivo PMTiles",
-      "unavailable": "Arquivo não encontrado em sua localização salva"
+      "unavailable": "Arquivo não encontrado em sua localização salva",
+      "confirmOfflineDownload": "Confirmo que tenho permissão para armazenar em cache essas peças para download offline / region.",
+      "confirmOfflineDownloadAria": "Confirmar permissão para armazenar blocos de cache offline para download de região",
+      "allowOfflineDownload": "Permitir o download da região offline (eu tenho permissão para armazenar em cache essas peças)",
+      "allowOfflineDownloadAria": "Permitir download de região offline para {{name}}"
     },
     "terrainProfile": {
       "button": "Perfil LOS",

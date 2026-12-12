@@ -27,7 +27,10 @@ describe('OfflineMapsDownloader', () => {
     vi.restoreAllMocks();
   });
 
-  function makeDownloader(fetchImpl: typeof fetch) {
+  function makeDownloader(
+    fetchImpl: typeof fetch,
+    extras?: Partial<ConstructorParameters<typeof OfflineMapsDownloader>[0]>,
+  ) {
     const root = mkdtempSync(path.join(tmpdir(), 'mesh-dl-'));
     roots.push(root);
     const cache = createTileCache(root);
@@ -45,6 +48,7 @@ describe('OfflineMapsDownloader', () => {
       onProgress,
       onDone,
       onError,
+      ...extras,
     });
     return { downloader, cache, onProgress, onDone, onError };
   }
@@ -53,17 +57,17 @@ describe('OfflineMapsDownloader', () => {
 
   it.each(['osm', 'dark'] as const)(
     'rejects %s prefetch before starting a job or fetching',
-    (basemapId) => {
+    async (basemapId) => {
       const fetchImpl = vi.fn();
       const { downloader } = makeDownloader(fetchImpl);
-      expect(() =>
+      await expect(
         downloader.start({
           bounds: tinyBounds,
           minZoom: 14,
           maxZoom: 14,
           basemapId,
         }),
-      ).toThrow('viewport caching only');
+      ).rejects.toThrow('viewport caching only');
       expect(downloader.listActive()).toEqual([]);
       expect(fetchImpl).not.toHaveBeenCalled();
     },
@@ -81,7 +85,7 @@ describe('OfflineMapsDownloader', () => {
     });
     expect(est.withinCaps).toBe(true);
     expect(est.tileCount).toBeGreaterThan(0);
-    const jobId = downloader.start({
+    const jobId = await downloader.start({
       bounds: tinyBounds,
       minZoom: 14,
       maxZoom: 14,
@@ -104,7 +108,7 @@ describe('OfflineMapsDownloader', () => {
         }),
     );
     const { downloader, onDone } = makeDownloader(fetchImpl);
-    const jobId = downloader.start({
+    const jobId = await downloader.start({
       bounds: tinyBounds,
       minZoom: 10,
       maxZoom: 12,
@@ -121,7 +125,7 @@ describe('OfflineMapsDownloader', () => {
     online = false;
     const fetchImpl = vi.fn(() => Promise.resolve(new Response(Buffer.from([9]), { status: 200 })));
     const { downloader, onProgress, onDone } = makeDownloader(fetchImpl);
-    downloader.start({
+    void downloader.start({
       bounds: tinyBounds,
       minZoom: 14,
       maxZoom: 14,
@@ -141,7 +145,7 @@ describe('OfflineMapsDownloader', () => {
     online = false;
     const fetchImpl = vi.fn(() => Promise.resolve(new Response(Buffer.from([1]), { status: 200 })));
     const { downloader, onProgress, onDone } = makeDownloader(fetchImpl);
-    const jobId = downloader.start({
+    const jobId = await downloader.start({
       bounds: tinyBounds,
       minZoom: 14,
       maxZoom: 14,
@@ -156,5 +160,59 @@ describe('OfflineMapsDownloader', () => {
     });
     expect(onDone.mock.calls[0][0]).toMatchObject({ jobId, cancelled: true });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('downloads attested custom XYZ via main-side template only', async () => {
+    const png = Buffer.from([1, 2, 3, 4]);
+    const fetchImpl = vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      expect(url).toMatch(/^https:\/\/tiles\.example\.org\/\d+\/\d+\/\d+\.png$/);
+      return Promise.resolve(new Response(png, { status: 200 }));
+    });
+    const { downloader, onDone } = makeDownloader(fetchImpl, {
+      getCustomXyzSource: (id) =>
+        Promise.resolve(
+          id === 'xyz-0123456789ab'
+            ? {
+                kind: 'xyz' as const,
+                allowOfflineDownload: true,
+                urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+              }
+            : null,
+        ),
+    });
+    await downloader.start({
+      bounds: tinyBounds,
+      minZoom: 14,
+      maxZoom: 14,
+      basemapId: 'xyz-0123456789ab',
+    });
+    await vi.waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(fetchImpl).toHaveBeenCalled();
+    expect(onDone.mock.calls[0][0].completed).toBeGreaterThan(0);
+  });
+
+  it('rejects custom XYZ without offline attestation before fetching', async () => {
+    const fetchImpl = vi.fn();
+    const { downloader } = makeDownloader(fetchImpl, {
+      getCustomXyzSource: () =>
+        Promise.resolve({
+          kind: 'xyz' as const,
+          allowOfflineDownload: false,
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        }),
+    });
+    await expect(
+      downloader.start({
+        bounds: tinyBounds,
+        minZoom: 14,
+        maxZoom: 14,
+        basemapId: 'xyz-0123456789ab',
+      }),
+    ).rejects.toThrow('viewport caching only');
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(downloader.listActive()).toEqual([]);
   });
 });

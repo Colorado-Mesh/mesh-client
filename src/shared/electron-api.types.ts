@@ -60,7 +60,7 @@ import type { MeshProtocol } from './meshProtocol';
 import type { MeshtasticWaypointInput } from './meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from './mqttLinkStats';
 import type { NotificationSoundsApi } from './notificationSounds';
-import type { MapSourceId, OfflineMapBasemapId } from './offlineMaps/basemapRegistry';
+import type { MapSourceId } from './offlineMaps/basemapRegistry';
 import type {
   AddXyzSourceRequest,
   CustomMapSourceInfo,
@@ -69,6 +69,7 @@ import type {
   ImportPmtilesRequest,
   MbtilesPickResult,
   PmtilesPickResult,
+  SetAllowOfflineDownloadRequest,
 } from './offlineMaps/customMapSources';
 import type { ReachCheckApi } from './reachCheck';
 import type {
@@ -1639,7 +1640,7 @@ export interface ElectronAPI {
       bounds: { north: number; south: number; east: number; west: number };
       minZoom: number;
       maxZoom: number;
-      basemapId: OfflineMapBasemapId;
+      basemapId: MapSourceId;
       /** Legacy flag; current basemap sources do not serve retina variants. */
       retina?: boolean;
     }) => Promise<{ tileCount: number; sizeEstimateBytes: number; withinCaps: boolean }>;
@@ -1647,7 +1648,7 @@ export interface ElectronAPI {
       bounds: { north: number; south: number; east: number; west: number };
       minZoom: number;
       maxZoom: number;
-      basemapId: OfflineMapBasemapId;
+      basemapId: MapSourceId;
       /** Legacy flag; current basemap sources do not serve retina variants. */
       retina?: boolean;
     }) => Promise<{ jobId: string }>;
@@ -1655,7 +1656,7 @@ export interface ElectronAPI {
     status: () => Promise<{
       activeJobs: {
         jobId: string;
-        source: OfflineMapBasemapId;
+        source: MapSourceId;
         completed: number;
         total: number;
         failed: number;
@@ -1665,7 +1666,7 @@ export interface ElectronAPI {
       stats: { tileCount: number; diskBytes: number };
       regions: {
         id: string;
-        basemapId: OfflineMapBasemapId;
+        basemapId: MapSourceId;
         bounds: { north: number; south: number; east: number; west: number };
         minZoom: number;
         maxZoom: number;
@@ -1679,6 +1680,9 @@ export interface ElectronAPI {
     custom: {
       list: () => Promise<CustomMapSourceInfo[]>;
       addXyz: (req: AddXyzSourceRequest) => Promise<CustomMapSourceResult>;
+      setAllowOfflineDownload: (
+        req: SetAllowOfflineDownloadRequest,
+      ) => Promise<CustomMapSourceResult>;
       remove: (id: string) => Promise<{ ok: boolean }>;
       /** Opens the OS file dialog in main; the renderer never supplies a path. */
       pickMbtiles: () => Promise<MbtilesPickResult>;
@@ -1690,7 +1694,7 @@ export interface ElectronAPI {
     onProgress: (
       cb: (info: {
         jobId: string;
-        source: OfflineMapBasemapId;
+        source: MapSourceId;
         completed: number;
         total: number;
         failed: number;

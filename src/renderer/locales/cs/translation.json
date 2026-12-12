@@ -3055,8 +3055,8 @@
       "clear": "Vymazat mezipaměť dlaždic",
       "clearAria": "Vymazat offline mezipaměť mapových dlaždic",
       "cleared": "Mezipaměť vymazána.",
-      "viewCacheOnly": "Zobrazené mapové dlaždice se automaticky ukládají do mezipaměti. Stahování oblastí je dostupné s USGS Topo; OpenStreetMap předběžné stahování nepovoluje.",
-      "viewCacheOnlyCustom": "Vlastní zdroje se ukládají jen pro zobrazené dlaždice; hromadné stažení regionu není k dispozici. Pro offline použijte import MBTiles."
+      "viewCacheOnlyCustom": "Vlastní zdroje se ukládají jen pro zobrazené dlaždice; hromadné stažení regionu není k dispozici. Pro offline použijte import MBTiles.",
+      "viewCacheOnlyWorldwide": "Vestavěný region ke stažení je USGS Topo pouze (USA). Dlaždice, které si prohlížíte, jsou stále automaticky ukládány do mezipaměti. Pro offline mapy kdekoli na světě importujte balíček MBTiles nebo PMTiles níže nebo přidejte vlastní zdroj XYZ a potvrďte, že můžete uložit jeho dlaždice offline."
     },
     "basemapUsgsTopo": "USGS Topo (pouze USA)",
     "layerIncidents": "Nouzové události",
@@ -3135,7 +3135,11 @@
       "pmtilesInPlaceNote": "Archiv je odkazován na místě a není nikdy kopírován ani upraven.",
       "confirmPmtiles": "Potvruji, že mám povoleno používat tyto mapové údaje a výše uvedená atribuce je správná.",
       "confirmPmtilesAria": "Potvrďte oprávnění k použití tohoto archivu PMTiles",
-      "unavailable": "Archiv nebyl nalezen na jeho uloženém místě"
+      "unavailable": "Archiv nebyl nalezen na jeho uloženém místě",
+      "confirmOfflineDownload": "Potvruji, že mám oprávnění k ukládání těchto dlaždic do mezipaměti pro offline / region ke stažení.",
+      "confirmOfflineDownloadAria": "Potvrzení oprávnění k ukládání dlaždic do mezipaměti offline pro stahování regionů",
+      "allowOfflineDownload": "Povolit offline regionální stahování (majím oprávnění k mezipaměti těchto dlaždic)",
+      "allowOfflineDownloadAria": "Povolit offline region ke stažení pro {{name}}"
     },
     "terrainProfile": {
       "button": "LOS PROFIL",

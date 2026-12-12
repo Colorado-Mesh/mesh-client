@@ -1,11 +1,12 @@
 import { app, type BrowserWindow, ipcMain, net } from 'electron';
 
-import type { OfflineMapBasemapId } from '@/shared/offlineMaps/basemapRegistry';
-import { isMapSourceId, isOfflineMapBasemapId } from '@/shared/offlineMaps/basemapRegistry';
+import type { MapSourceId } from '@/shared/offlineMaps/basemapRegistry';
+import { isMapSourceId } from '@/shared/offlineMaps/basemapRegistry';
 import type {
   AddXyzSourceRequest,
   ImportMbtilesRequest,
   ImportPmtilesRequest,
+  SetAllowOfflineDownloadRequest,
 } from '@/shared/offlineMaps/customMapSources';
 import type { LatLonBounds } from '@/shared/offlineMaps/tileMath';
 
@@ -41,13 +42,15 @@ function parseDownloadArgs(raw: unknown): {
   bounds: LatLonBounds;
   minZoom: number;
   maxZoom: number;
-  basemapId: OfflineMapBasemapId;
+  basemapId: MapSourceId;
   retina?: boolean;
 } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const o = raw as Record<string, unknown>;
   if (!isLatLonBounds(o.bounds)) return null;
-  if (!isOfflineMapBasemapId(o.basemapId)) return null;
+  // Accept built-in or custom source ids; eligibility (USGS / attested XYZ) is enforced in the
+  // downloader. Renderer never supplies a host — only a source id resolved in main.
+  if (!isMapSourceId(o.basemapId)) return null;
   if (!isFiniteNumber(o.minZoom) || !isFiniteNumber(o.maxZoom)) return null;
   const retina = o.retina === true && o.basemapId === 'dark' ? true : undefined;
   return {
@@ -70,12 +73,26 @@ function parseAddXyzArgs(raw: unknown): AddXyzSourceRequest | null {
   if (typeof o.name !== 'string' || typeof o.urlTemplate !== 'string') return null;
   if (typeof o.attribution !== 'string' || typeof o.confirmed !== 'boolean') return null;
   if (o.maxNativeZoom != null && typeof o.maxNativeZoom !== 'number') return null;
+  if (o.allowOfflineDownload != null && typeof o.allowOfflineDownload !== 'boolean') return null;
   return {
     name: o.name,
     urlTemplate: o.urlTemplate,
     attribution: o.attribution,
     confirmed: o.confirmed,
     ...(typeof o.maxNativeZoom === 'number' ? { maxNativeZoom: o.maxNativeZoom } : {}),
+    ...(o.allowOfflineDownload === true ? { allowOfflineDownload: true } : {}),
+  };
+}
+
+function parseSetAllowOfflineDownloadArgs(raw: unknown): SetAllowOfflineDownloadRequest | null {
+  const o = asRecord(raw);
+  if (!o) return null;
+  if (typeof o.id !== 'string') return null;
+  if (typeof o.allowOfflineDownload !== 'boolean' || typeof o.confirmed !== 'boolean') return null;
+  return {
+    id: o.id,
+    allowOfflineDownload: o.allowOfflineDownload,
+    confirmed: o.confirmed,
   };
 }
 
@@ -115,6 +132,23 @@ export function registerOfflineMapsIpcHandlers(
       cache,
       getAppVersion: () => app.getVersion(),
       isOnline: () => net.isOnline(),
+      getCustomXyzSource: async (id) => {
+        const svc = getCustomSources();
+        if (!svc) return null;
+        const record = await svc.get(id);
+        if (
+          record?.kind !== 'xyz' ||
+          record.allowOfflineDownload !== true ||
+          typeof record.urlTemplate !== 'string'
+        ) {
+          return null;
+        }
+        return {
+          kind: 'xyz',
+          allowOfflineDownload: true,
+          urlTemplate: record.urlTemplate,
+        };
+      },
       onProgress: (p) => {
         send('offline-maps:progress', p);
       },
@@ -135,7 +169,7 @@ export function registerOfflineMapsIpcHandlers(
     return ensureDownloader().estimate(args);
   });
 
-  ipcMain.handle('offline-maps:download', (event, raw: unknown) => {
+  ipcMain.handle('offline-maps:download', async (event, raw: unknown) => {
     assertIpcSender(event, 'offline-maps:download');
     const args = parseDownloadArgs(raw);
     if (!args) throw new Error('Invalid download request');
@@ -143,7 +177,7 @@ export function registerOfflineMapsIpcHandlers(
       throw new Error('Offline — cannot start map download');
     }
     try {
-      const jobId = ensureDownloader().start(args);
+      const jobId = await ensureDownloader().start(args);
       return { jobId };
     } catch (e: unknown) {
       const message = sanitizeLogMessage(e instanceof Error ? e.message : String(e));
@@ -200,6 +234,17 @@ export function registerOfflineMapsIpcHandlers(
     const args = parseAddXyzArgs(raw);
     if (!args) throw new Error('Invalid custom source request');
     return requireCustom().addXyz(args);
+  });
+
+  ipcMain.handle('offline-maps:custom-set-allow-offline-download', (event, raw: unknown) => {
+    assertIpcSender(event, 'offline-maps:custom-set-allow-offline-download');
+    const args = parseSetAllowOfflineDownloadArgs(raw);
+    if (!args) throw new Error('Invalid offline-download attestation request');
+    return requireCustom().setAllowOfflineDownload(
+      args.id,
+      args.allowOfflineDownload,
+      args.confirmed,
+    );
   });
 
   ipcMain.handle('offline-maps:custom-remove', (event, id: unknown) => {

@@ -96,7 +96,7 @@ Rules enforced before save:
 - OpenStreetMap hosts are rejected — use the built-in basemap instead.
 - Tile requests use only a source id (`mesh-tiles:`). Public source metadata may include the confirmed host, but never the raw URL template (so credentials cannot leak to the renderer).
 
-Custom XYZ sources cache **only tiles you view**. Bulk region download and **Auto-cache** are not available for them — import an MBTiles package when you need a large offline area from a custom map.
+Custom XYZ sources cache tiles you view by default. Bulk region download and **Auto-cache** stay off until you confirm **Allow offline region download** (you must have permission to cache those tiles). Built-in region download remains **USGS Topo only** (United States). For offline maps anywhere in the world without a custom server, import an **MBTiles** or **PMTiles** package.
 
 ### Import MBTiles package…
 
@@ -112,12 +112,13 @@ Vector MBTiles are rejected. Remove a source or **Clear cache** per source from 
 
 Viewed tiles for built-in and custom sources are written under the app **userData** `tile-cache/` directory (about **1 GiB** LRU across sources). Without internet, uncached areas look blank; cached tiles and overlays still render.
 
-| Control                   | When it applies                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| **Download current view** | **USGS Topo** only — estimate → confirm tile count/size → download                        |
-| **Auto-cache when idle**  | **USGS Topo** only                                                                        |
-| **Clear tile cache**      | Frees the shared disk cache                                                               |
-| View-cache only           | OSM light/dark, OpenTopoMap, HOT, CyclOSM, ÖPNVKarte, and custom XYZ (no region prefetch) |
+| Control                   | When it applies                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| **Download current view** | **USGS Topo** or attested custom XYZ — estimate → confirm tile count/size → download       |
+| **Auto-cache when idle**  | Same sources as download                                                                   |
+| **Clear tile cache**      | Frees the shared disk cache                                                                |
+| View-cache only           | OSM light/dark, OpenTopoMap, HOT, CyclOSM, ÖPNVKarte; custom XYZ until offline attestation |
+| Packaged offline          | MBTiles / PMTiles imports — worldwide                                                      |
 
 USGS downloads pause when the network drops and resume after about 60 seconds of stable online. A single job is capped so a finished region is not immediately evicted by the LRU. Cancel stops the job. Outside the United States, USGS Topo is blank by design.
 

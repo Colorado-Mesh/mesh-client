@@ -3081,8 +3081,8 @@
       "clear": "Wyczyść pamięć podręczną kafli",
       "clearAria": "Wyczyść pamięć podręczną offline",
       "cleared": "Pamieć podręczna opróżniona",
-      "viewCacheOnly": "Wyświetlone kafelki mapy są automatycznie zapisywane w pamięci podręcznej. Pobieranie regionów jest dostępne dla USGS Topo; OpenStreetMap nie zezwala na pobieranie z wyprzedzeniem.",
-      "viewCacheOnlyCustom": "Niestandardowe źródła cache tylko oglądane kafelki; brak pobierania regionu. Importuj MBTiles offline."
+      "viewCacheOnlyCustom": "Niestandardowe źródła cache tylko oglądane kafelki; brak pobierania regionu. Importuj MBTiles offline.",
+      "viewCacheOnlyWorldwide": "Wbudowany region do pobrania jest tylko USGS Topo (Stany Zjednoczone). Wyglądane przez Ciebie płytki są nadal buforowane automatycznie. W przypadku map offline w dowolnym miejscu na świecie zaimportuj pakiet MBTiles lub PMTiles poniżej lub dodaj niestandardowe źródło XYZ i potwierdź, że możesz buforować jego płytki w trybie offline."
     },
     "basemapUsgsTopo": "USGS Topo (tylko USA)",
     "layerIncidents": "Zdarzenia awaryjne",
@@ -3161,7 +3161,11 @@
       "pmtilesInPlaceNote": "Archiwum jest wymienione w miejscu i nigdy nie jest kopiowane ani modyfikowane.",
       "confirmPmtiles": "Potwierdzam, że mogę korzystać z tych danych mapy, a powyższa abrytucja jest poprawnia.",
       "confirmPmtilesAria": "Potwierdź zgodę na korzystanie z tego archiwum PMTiles",
-      "unavailable": "Archiwum nie znalezione w jego zapisane miejsce"
+      "unavailable": "Archiwum nie znalezione w jego zapisane miejsce",
+      "confirmOfflineDownload": "Potwierdzam, że mam pozwolenie na buforowanie tych płytek do pobrania offline / region.",
+      "confirmOfflineDownloadAria": "Potwierdź uprawnienia do pamięci podręcznej płytek offline dla pobierania regionu",
+      "allowOfflineDownload": "Zezwalać na pobieranie z obszaru offline (mam uprawnienia do buforowanie tych płytek)",
+      "allowOfflineDownloadAria": "Zezwalaj na pobieranie z obszaru offline dla {{name}}"
     },
     "terrainProfile": {
       "button": "Profil LOS",

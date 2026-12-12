@@ -3021,8 +3021,8 @@
       "clear": "Döşeme önbelleğini temizle",
       "clearAria": "Çevrimdışı harita döşeme önbelleğini temizle",
       "cleared": "Ön bellek temizlendi.",
-      "viewCacheOnly": "Görüntülenen harita karoları otomatik olarak önbelleğe alınır. Bölge indirme USGS Topo ile kullanılabilir; OpenStreetMap önceden indirmeye izin vermez.",
-      "viewCacheOnlyCustom": "Özel kaynaklar yalnızca görüntülenen döşemeleri önbelleğe alır; toplu bölge indirme yok. Çevrimdışı için MBTiles içe aktarın."
+      "viewCacheOnlyCustom": "Özel kaynaklar yalnızca görüntülenen döşemeleri önbelleğe alır; toplu bölge indirme yok. Çevrimdışı için MBTiles içe aktarın.",
+      "viewCacheOnlyWorldwide": "Dahili bölge indirmesi USGS Topo sadece (Amerika Birleşik Devletleri). Görüştebileceğiniz fayanslar hala otomatik olarak önbelleğe alınmıştır. Dünyanın herhangi bir yerinde çevrimdışı haritalar için, aşağıdaki bir MBTiles veya PMTiles paketini içe aktarın veya özel bir XYZ kaynağı ekleyin ve karolarını çevrimdışı önbelleğe çıkarabileceğinizi onaylar."
     },
     "basemapUsgsTopo": "USGS Topo (yalnızca ABD)",
     "layerIncidents": "Acil durum olayları",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "Arşiv yerinde referans ve asla kopya veya değiştirilmemiş.",
       "confirmPmtiles": "Bu harita verilerini kullanma iznim olduğunu ve yukarıdaki atıfe doğru olduğunu onaylıyorum.",
       "confirmPmtilesAria": "Bu PMTiles arşivi kullanma izninin onayn",
-      "unavailable": "Arşiv, kayıtlı bulunduğu yerde bulunamıyor"
+      "unavailable": "Arşiv, kayıtlı bulunduğu yerde bulunamıyor",
+      "confirmOfflineDownload": "Bu fayansları çevrimdışı / bölge indirme için önbelleğe almak için iznim var.",
+      "confirmOfflineDownloadAria": "Bölge indirme için fayansları çevrimdışı önbelleğe almak için izni onayn",
+      "allowOfflineDownload": "Çizimli bölge indirmeye izin verin (Bu karoları önbelleğe almak için iznime sahip)",
+      "allowOfflineDownloadAria": "{{name}} için çevrimdışı bölge indirme işlemidir"
     },
     "terrainProfile": {
       "button": "LOS PROFİLİ",

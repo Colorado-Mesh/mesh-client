@@ -86,10 +86,22 @@ describe('custom source ids and text', () => {
     expect(isMapSourceId('esri')).toBe(false);
   });
 
-  it('never allows bulk region download for custom sources', () => {
+  it('allows bulk region download only for attested custom XYZ sources', () => {
     expect(supportsOfflineMapDownload('xyz-0123456789ab')).toBe(false);
     expect(supportsOfflineMapDownload('mbtiles-0123456789ab')).toBe(false);
     expect(supportsOfflineMapDownload('osm')).toBe(false);
+    expect(
+      supportsOfflineMapDownload('xyz-0123456789ab', {
+        kind: 'xyz',
+        allowOfflineDownload: true,
+      }),
+    ).toBe(true);
+    expect(
+      supportsOfflineMapDownload('xyz-0123456789ab', {
+        kind: 'xyz',
+        allowOfflineDownload: false,
+      }),
+    ).toBe(false);
   });
 
   it('sanitizes labels and escapes attribution for HTML', () => {

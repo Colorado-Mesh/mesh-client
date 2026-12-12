@@ -3020,8 +3020,8 @@
       "clear": "清除磁贴缓存",
       "clearAria": "清除离线地图图块缓存",
       "cleared": "缓存已清除。",
-      "viewCacheOnly": "已查看的地图瓦片会自动缓存。USGS Topo 支持下载区域地图；OpenStreetMap 不允许预先下载。",
-      "viewCacheOnlyCustom": "自定义源仅缓存您查看的瓦片；无法批量下载区域。离线请导入 MBTiles 包。"
+      "viewCacheOnlyCustom": "自定义源仅缓存您查看的瓦片；无法批量下载区域。离线请导入 MBTiles 包。",
+      "viewCacheOnlyWorldwide": "内置区域下载仅由美国 USGS Topo 下载。您查看的文件仍会自动缓存。对于全球任何位置的离线地图,请在下方导入 MBTiles 或 PMTiles 软件包,或添加自定义的 XYZ 源,确认其磁贴可离线缓存。"
     },
     "basemapUsgsTopo": "USGS Topo （仅限美国）",
     "layerIncidents": "紧急事件",
@@ -3099,7 +3099,11 @@
       "pmtilesInPlaceNote": "存档被引用到位,且从未被复制或修改。",
       "confirmPmtiles": "我确认允许使用此地图数据,上述属性正确。",
       "confirmPmtilesAria": "确认使用此PMTiles存档的权限",
-      "unavailable": "未在其保存位置找到的存档"
+      "unavailable": "未在其保存位置找到的存档",
+      "confirmOfflineDownload": "我确认已获得缓存这些磁贴的权限,以便离线/区域下载。",
+      "confirmOfflineDownloadAria": "确认离线缓存磁贴的权限,以便区域下载",
+      "allowOfflineDownload": "允许离线区域下载(我有权缓存这些磁贴)",
+      "allowOfflineDownloadAria": "允许离线区域下载 {{name}}"
     },
     "terrainProfile": {
       "button": "洛杉矶个人资料",
