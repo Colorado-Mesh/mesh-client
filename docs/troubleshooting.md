@@ -34,7 +34,7 @@ Open the **Log** panel (right rail), enable **debug** if needed, reproduce the p
 
 ### Connection troubleshooter (Connection panel)
 
-When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. It also starts a 10-minute connection-only debug capture that turns itself off, so you do not need to enable global debug first.
+When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. In the troubleshooter modal, press **Start connection capture** (10-minute connection-only debug capture that turns itself off) **before** you reproduce the failure so the trace includes connection debug lines—you do not need global debug logging enabled first.
 
 **Troubleshoot → Now** also runs Log **Analyze** on recent buffered lines and lists matching categories with suggested next steps and **Known solution** docs links when mapped. When the connection modal sees recent log errors or warnings, use **Open Troubleshoot findings** (or open **Log → Analyze**) before posting to Discord. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
 
@@ -292,6 +292,10 @@ After running `xattr`, check Privacy & Security again (scroll to the bottom); th
 **Right-click → Open** on first launch can also help in some cases. Background and discussion: [jeffvli/feishin#104 (comment)](https://github.com/jeffvli/feishin/issues/104#issuecomment-1553914730).
 
 ### App crashes on launch (macOS distributable)
+
+<!-- help-topics: log:native-module -->
+
+**Codes:** Analyze `log:native-module`. Quote any `mcL####` codes from the Log when reporting.
 
 - **macOS 26 (Tahoe) + EXC_BREAKPOINT at launch**: ad-hoc or partial signing can crash during ElectronMain/V8 init before any app code runs. Official notarized releases use hardened runtime + Developer ID signing; retest on macOS 26 with a current release build. Local unsigned builds may still need **Right-click → Open** or clearing quarantine ([macOS: File is damaged…](#macos-file-is-damaged-and-cannot-be-opened) above). See [electron#49522](https://github.com/electron/electron/issues/49522) and [electron-builder#9396](https://github.com/electron-userland/electron-builder/issues/9396).
 - This may also be a native module signing issue; try rebuilding: `pnpm run dist:mac`
@@ -1379,15 +1383,39 @@ With **Wi‑Fi off** or **airplane mode** on, using a **packaged** build if poss
 - Or set coordinates manually via the **Radio** tab → Fixed Position.
 - Note: The IP-geolocation fallback (ipwho.is) provides city-level accuracy only; not suitable for position broadcasting. If the service is unreachable, "Location unavailable" is shown.
 
+### Uncaught errors or renderer crash
+
+<!-- help-topics: log:internal-error -->
+
+**Codes:** Analyze `log:internal-error`. Quote any `mcL####` codes from the Log when reporting.
+
+**Cause**: Main-process uncaught exceptions, unhandled promise rejections, a renderer process exit (`Renderer process gone`), or a failed load. This is **not** always SQLite corruption.
+
+**Fix**:
+
+- While the UI still responds: export the log or **Export for Developer**, note app version and OS, then restart.
+- If the app vanishes entirely, save platform crash artifacts before relaunching (see crash reporting under [Long-running sessions](#long-running-sessions-multi-day-uptime)).
+- Use **Clear Database** or manual SQLite deletion only when you also see the React blank screen below **or** repeated database persistence errors—and **back up** the profile folder first.
+
+### Path rejected (escapes allowed directory)
+
+<!-- help-topics: log:path-containment -->
+
+**Codes:** Analyze `log:path-containment`.
+
+**Cause**: A path was blocked because it would escape the allowed directory (containment check).
+
+**Fix**: Avoid symlink tricks or paths outside the app profile; stay on a current release. If this appears during normal use, export the log and file an issue with steps.
+
 ### "Something went wrong" blank screen
 
-<!-- help-topics: log:internal-error, log:caught-serious-error, log:native-module, log:path-containment -->
+<!-- help-topics: log:caught-serious-error -->
 
-**Codes:** Analyze `log:internal-error`, `log:caught-serious-error`, `log:native-module`, `log:path-containment`. Quote any `mcL####` codes from the Log when reporting.
+**Codes:** Analyze `log:caught-serious-error`. Quote any `mcL####` codes from the Log when reporting.
 
-**Cause**: An unhandled React render error, usually from a corrupt or unexpected database value.
+**Cause**: An unhandled React render error, often from a corrupt or unexpected database value (consent-gated serious errors may also surface here).
 
-**Fix**: Open the **App** tab → **Clear Database**, then restart. If the window never loads at all, delete the SQLite file manually:
+**Fix**: Back up your profile folder, then open the **App** tab → **Clear Database**, and restart. If the window never loads at all, delete the SQLite file manually:
 
 - **Mac**: `~/Library/Application Support/mesh-client/`
 - **Windows**: `%APPDATA%\mesh-client\`

@@ -150,7 +150,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   'log:internal-error': {
     id: 'log:internal-error',
     docsPage: 'troubleshooting',
-    docsAnchor: 'something-went-wrong-blank-screen',
+    docsAnchor: 'uncaught-errors-or-renderer-crash',
   },
   'log:live-map': {
     id: 'log:live-map',
@@ -195,7 +195,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   'log:native-module': {
     id: 'log:native-module',
     docsPage: 'troubleshooting',
-    docsAnchor: 'something-went-wrong-blank-screen',
+    docsAnchor: 'app-crashes-on-launch-macos-distributable',
   },
   'log:offline-maps': {
     id: 'log:offline-maps',
@@ -205,7 +205,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   'log:path-containment': {
     id: 'log:path-containment',
     docsPage: 'troubleshooting',
-    docsAnchor: 'something-went-wrong-blank-screen',
+    docsAnchor: 'path-rejected-escapes-allowed-directory',
   },
   'log:power-save-blocker': {
     id: 'log:power-save-blocker',

@@ -21,6 +21,17 @@ export const LOG_MESSAGE_IDS = {
     });
   });
 
+  it('parses double-quoted registry notes from backfill output', () => {
+    const ids = parseLogMessageIdsRegistry(`
+export const LOG_MESSAGE_IDS = {
+  mcL0003: "src/main/index.ts:417",
+  mcL0004: "note with \\"quotes\\" and pipe |",
+};
+`);
+    expect(ids.mcL0003).toBe('src/main/index.ts:417');
+    expect(ids.mcL0004).toBe('note with "quotes" and pipe |');
+  });
+
   it('parses help map overlays', () => {
     const map = parseLogMessageHelpMap(`
 export const LOG_MESSAGE_HELP_MAP = {

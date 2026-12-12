@@ -8,9 +8,17 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const PRETTIER_CLI = path.join(
+  path.dirname(require.resolve('prettier/package.json')),
+  'bin',
+  'prettier.cjs',
+);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LOG_MESSAGE_IDS_PATH = path.join(ROOT, 'src', 'shared', 'logMessageIds.ts');
@@ -27,7 +35,7 @@ export function formatLogMessageCodesWithPrettier(markdown) {
   const tmpFile = path.join(tmpDir, 'log-message-codes.md');
   try {
     fs.writeFileSync(tmpFile, markdown, 'utf8');
-    const result = spawnSync('pnpm', ['exec', 'prettier', '--write', tmpFile], {
+    const result = spawnSync(process.execPath, [PRETTIER_CLI, '--write', tmpFile], {
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -46,13 +54,33 @@ export function formatLogMessageCodesWithPrettier(markdown) {
  * @param {string} source
  * @returns {Record<string, string>}
  */
+/**
+ * @param {string} literal
+ * @returns {string | null}
+ */
+export function decodeLogMessageIdsRegistryLiteral(literal) {
+  const trimmed = literal.trim();
+  if (trimmed.startsWith('"')) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1).replace(/\\'/g, "'").replace(/\\\\/g, '\\');
+  }
+  return null;
+}
+
 export function parseLogMessageIdsRegistry(source) {
   /** @type {Record<string, string>} */
   const out = {};
-  const re = /^\s*(mcL\d{4,}):\s*'([^']*)'/gm;
+  const re = /^\s*(mcL\d{4,}):\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"),?/gm;
   let m;
   while ((m = re.exec(source)) !== null) {
-    out[m[1]] = m[2];
+    const decoded = decodeLogMessageIdsRegistryLiteral(m[2]);
+    if (decoded !== null) out[m[1]] = decoded;
   }
   return out;
 }
