@@ -1,7 +1,21 @@
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
 import { DEFAULT_APP_SETTINGS_SHARED, type MeshcoreReactionWire } from './defaultAppSettings';
+import {
+  type DisplayUnits,
+  type DisplayUnitsSetting,
+  isDistanceUnit,
+  isPrecipUnit,
+  isWindUnit,
+  parseDisplayUnitsSetting,
+  regionFromLocales,
+  resolveDisplayUnits,
+  unitsForRegion,
+} from './displayUnits';
 import { parseStoredJson } from './parseStoredJson';
+
+/** Legacy key historically used by App / Telemetry for °F preference (migration only). */
+const USE_FAHRENHEIT_STORAGE_KEY = 'mesh-client:useFahrenheit';
 
 /** Current localStorage key for merged app + diagnostics preference JSON. */
 export const APP_SETTINGS_STORAGE_KEY = 'mesh-client:appSettings';
@@ -117,13 +131,68 @@ export function getStoreForwardHistoryProfile(): StoreForwardHistoryProfile {
   return DEFAULT_APP_SETTINGS_SHARED.storeForwardHistoryProfile;
 }
 
+/**
+ * Unified display-units preference (system + per-field values).
+ * Migrates legacy distanceUnit / useFahrenheit / map weather unit keys when needed.
+ */
+export function getDisplayUnitsSetting(): DisplayUnitsSetting {
+  const storageAvailable = typeof window !== 'undefined';
+  const region = regionFromLocales();
+  const regionUnits = unitsForRegion(region);
+
+  if (!storageAvailable) {
+    return { system: 'auto', ...regionUnits };
+  }
+
+  const raw = parseStoredJson<Record<string, unknown>>(
+    getAppSettingsRaw(),
+    'getDisplayUnitsSetting',
+  );
+  const parsed = parseDisplayUnitsSetting(raw?.displayUnits);
+  if (parsed) return parsed;
+
+  const hasLegacyDistance = isDistanceUnit(raw?.distanceUnit);
+  let legacyFahrenheit: boolean | undefined;
+  try {
+    const stored = localStorage.getItem(USE_FAHRENHEIT_STORAGE_KEY);
+    if (stored === 'true') legacyFahrenheit = true;
+    else if (stored === 'false') legacyFahrenheit = false;
+  } catch (e: unknown) {
+    console.debug('[renderer/lib/appSettingsStorage] catch:', e);
+  }
+  const hasLegacyWind = isWindUnit(raw?.mapWeatherWindUnit);
+  const hasLegacyPrecip = isPrecipUnit(raw?.mapWeatherPrecipUnit);
+  const hasLegacy =
+    hasLegacyDistance || legacyFahrenheit !== undefined || hasLegacyWind || hasLegacyPrecip;
+
+  if (hasLegacy) {
+    return {
+      system: 'custom',
+      distance: isDistanceUnit(raw?.distanceUnit) ? raw.distanceUnit : regionUnits.distance,
+      temperature:
+        legacyFahrenheit === true
+          ? 'f'
+          : legacyFahrenheit === false
+            ? 'c'
+            : regionUnits.temperature,
+      wind: isWindUnit(raw?.mapWeatherWindUnit) ? raw.mapWeatherWindUnit : regionUnits.wind,
+      precip: isPrecipUnit(raw?.mapWeatherPrecipUnit)
+        ? raw.mapWeatherPrecipUnit
+        : regionUnits.precip,
+    };
+  }
+
+  return { system: 'auto', ...regionUnits };
+}
+
+/** Resolved display units for the current locale / preference. */
+export function getDisplayUnits(): DisplayUnits {
+  return resolveDisplayUnits(getDisplayUnitsSetting(), regionFromLocales());
+}
+
 /** App → distance unit (miles or km). */
 export function getDistanceUnit(): 'miles' | 'km' {
-  const parsed = parseStoredJson<{ distanceUnit?: unknown }>(
-    getAppSettingsRaw(),
-    'getDistanceUnit',
-  );
-  return parsed?.distanceUnit === 'km' ? 'km' : DEFAULT_APP_SETTINGS_SHARED.distanceUnit;
+  return getDisplayUnits().distance;
 }
 
 /** Persisted app choice; absence stays distinct when preserving native configuration. */
@@ -258,26 +327,14 @@ export function setInternetWeatherEnabled(enabled: boolean): void {
   mergeAppSetting('internetWeatherEnabled', enabled, 'setInternetWeatherEnabled');
 }
 
+/** @deprecated Prefer getDisplayUnits(); kept as a thin wrapper during migration. */
+// fallow-ignore-next-line unused-export -- temporary migration shim for callers not yet moved
 export function getWeatherUnits(): {
   wind: 'kmh' | 'mph' | 'ms' | 'kn';
   precip: 'mm' | 'in';
 } {
-  const parsed = parseStoredJson<{
-    mapWeatherWindUnit?: unknown;
-    mapWeatherPrecipUnit?: unknown;
-  }>(getAppSettingsRaw(), 'getWeatherUnits');
-  const wind =
-    parsed?.mapWeatherWindUnit === 'kmh' ||
-    parsed?.mapWeatherWindUnit === 'mph' ||
-    parsed?.mapWeatherWindUnit === 'ms' ||
-    parsed?.mapWeatherWindUnit === 'kn'
-      ? parsed.mapWeatherWindUnit
-      : DEFAULT_APP_SETTINGS_SHARED.mapWeatherWindUnit;
-  const precip =
-    parsed?.mapWeatherPrecipUnit === 'mm' || parsed?.mapWeatherPrecipUnit === 'in'
-      ? parsed.mapWeatherPrecipUnit
-      : DEFAULT_APP_SETTINGS_SHARED.mapWeatherPrecipUnit;
-  return { wind, precip };
+  const units = getDisplayUnits();
+  return { wind: units.wind, precip: units.precip };
 }
 
 export function getRadarPreferences(): {

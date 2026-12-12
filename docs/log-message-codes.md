@@ -1601,3 +1601,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1609` | src/main/ipc/geo-handlers.ts:boundaryIpcRegistration                                |
 | `mcL1610` | src/main/ipc/geo-ipc-loader.ts:registration                                         |
 | `mcL1611` | src/renderer/components/RadioPanel.tsx:companionListImportSkipped                   |
+| `mcL1612` | src/renderer/stores/displayUnitsStore.ts:persist                                    |
+| `mcL1613` | src/renderer/main.tsx:wasCreatedThisLaunch                                          |
+| `mcL1614` | src/renderer/main.tsx:persistLocale                                                 |

@@ -140,6 +140,7 @@ const objects = new Set([
   'notificationSounds',
   'meshtasticOwnNodeNumsByPublicKey',
   'meshtasticRemoteAdminKeyByNode',
+  'displayUnits',
 ]);
 const sqlitePreferences = new Set([
   'autoUpdateDownloadEnabled',

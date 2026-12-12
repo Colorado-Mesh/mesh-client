@@ -376,6 +376,8 @@ describe('renderer preference recovery', () => {
       reticulumRmapHeightMeters: '0',
       notificationSounds: '{"test":false}',
       meshtasticOwnNodeNumsByPublicKey: '{"key":7}',
+      displayUnits:
+        '{"system":"metric","distance":"km","temperature":"c","wind":"kmh","precip":"mm"}',
       meshcoreLastSelfNodeId: '222',
       reticulumLastSelfLxmfHash: 'new',
       'meshcoreRoomSync:7': '{"enabled":true}',
@@ -390,6 +392,13 @@ describe('renderer preference recovery', () => {
       reticulumRmapHeightMeters: 0,
       notificationSounds: { test: false },
       meshtasticOwnNodeNumsByPublicKey: { key: 7 },
+      displayUnits: {
+        system: 'metric',
+        distance: 'km',
+        temperature: 'c',
+        wind: 'kmh',
+        precip: 'mm',
+      },
       'meshcoreRoomSync:7': '{"enabled":true}',
     });
     expect(localStorage.getItem('mesh-client:meshcoreLastSelfNodeId')).toBe('111');

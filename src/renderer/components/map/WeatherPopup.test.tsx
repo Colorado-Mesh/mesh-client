@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
-import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
 
 import { WeatherPopup } from './WeatherPopup';
 
@@ -40,7 +40,11 @@ describe('WeatherPopup', () => {
     useInternetWeatherStore.getState().clear();
     useInternetWeatherStore.setState({ enabled: true });
     useMapToolStore.setState({ measureActive: false, profileActive: false });
-    useTemperatureUnitStore.setState({ useFahrenheit: false });
+    useDisplayUnitsStore.setState({
+      system: 'custom',
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+    });
     Object.defineProperty(navigator, 'onLine', {
       configurable: true,
       get: () => true,
@@ -176,7 +180,11 @@ describe('WeatherPopup', () => {
   });
 
   it('shows Fahrenheit when the App temperature preference is °F', async () => {
-    useTemperatureUnitStore.setState({ useFahrenheit: true });
+    useDisplayUnitsStore.setState({
+      system: 'custom',
+      units: { distance: 'miles', temperature: 'f', wind: 'mph', precip: 'in' },
+      explicit: { distance: 'miles', temperature: 'f', wind: 'mph', precip: 'in' },
+    });
     vi.mocked(window.electronAPI.weather.pointForecast).mockResolvedValue({
       ok: true,
       data: {

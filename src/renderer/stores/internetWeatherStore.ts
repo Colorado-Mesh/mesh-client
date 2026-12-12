@@ -5,13 +5,10 @@ import type {
   RadarProviderId,
   WeatherErrorCode,
   WeatherGrid,
-  WeatherPrecipUnit,
-  WeatherWindUnit,
 } from '@/shared/weather/types';
 
 import {
   getRadarPreferences,
-  getWeatherUnits,
   isInternetWeatherEnabled,
   mergeAppSetting,
   setInternetWeatherEnabled,
@@ -24,8 +21,6 @@ export interface InternetWeatherState {
   radarProvider: 'auto' | RadarProviderId;
   radarOpacity: number;
   showCoverage: boolean;
-  windUnit: WeatherWindUnit;
-  precipUnit: WeatherPrecipUnit;
   radarFrames: RadarFrames | null;
   radarFrameIndex: number;
   radarPlaying: boolean;
@@ -39,8 +34,6 @@ export interface InternetWeatherState {
   setRadarProvider: (provider: 'auto' | RadarProviderId) => void;
   setRadarOpacity: (opacity: number) => void;
   setShowCoverage: (show: boolean) => void;
-  setWindUnit: (unit: WeatherWindUnit) => void;
-  setPrecipUnit: (unit: WeatherPrecipUnit) => void;
   setRadarFrames: (frames: RadarFrames | null) => void;
   setRadarFrameIndex: (index: number) => void;
   setRadarPlaying: (playing: boolean) => void;
@@ -52,16 +45,20 @@ export interface InternetWeatherState {
   clear: () => void;
 }
 
-const prefs = getRadarPreferences();
-const units = getWeatherUnits();
+const prefs =
+  typeof window !== 'undefined'
+    ? getRadarPreferences()
+    : {
+        provider: 'auto' as const,
+        opacity: 0.65,
+        showCoverage: false,
+      };
 
 export const useInternetWeatherStore = create<InternetWeatherState>((set, get) => ({
-  enabled: isInternetWeatherEnabled(),
+  enabled: typeof window !== 'undefined' ? isInternetWeatherEnabled() : false,
   radarProvider: prefs.provider,
   radarOpacity: prefs.opacity,
   showCoverage: prefs.showCoverage,
-  windUnit: units.wind,
-  precipUnit: units.precip,
   radarFrames: null,
   radarFrameIndex: 0,
   radarPlaying: false,
@@ -88,14 +85,6 @@ export const useInternetWeatherStore = create<InternetWeatherState>((set, get) =
   setShowCoverage: (showCoverage) => {
     mergeAppSetting('mapWeatherRadarCoverage', showCoverage, 'internetWeather setShowCoverage');
     set({ showCoverage });
-  },
-  setWindUnit: (windUnit) => {
-    mergeAppSetting('mapWeatherWindUnit', windUnit, 'internetWeather setWindUnit');
-    set({ windUnit });
-  },
-  setPrecipUnit: (precipUnit) => {
-    mergeAppSetting('mapWeatherPrecipUnit', precipUnit, 'internetWeather setPrecipUnit');
-    set({ precipUnit });
   },
   setRadarFrames: (radarFrames) => {
     const max = radarFrames ? Math.max(0, radarFrames.frames.length - 1) : 0;

@@ -9,12 +9,12 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayDateTime, formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { isMapChromeClick } from '@/renderer/lib/map/isMapChromeClick';
 import type { Translate } from '@/renderer/lib/translateTypes';
+import {
+  useDisplayUnitsStore,
+  weatherTempUnitFromStore,
+} from '@/renderer/stores/displayUnitsStore';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapToolStore } from '@/renderer/stores/mapToolStore';
-import {
-  useTemperatureUnitStore,
-  weatherTempUnitFromStore,
-} from '@/renderer/stores/temperatureUnitStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { type WeatherPointForecast, WMO_WEATHER_CODES } from '@/shared/weather/types';
 import {
@@ -34,10 +34,10 @@ type LoadState =
 export function WeatherPopup(): React.JSX.Element | null {
   const { t } = useTranslation();
   const enabled = useInternetWeatherStore((s) => s.enabled);
-  const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
-  const tempUnit = weatherTempUnitFromStore(useFahrenheit);
-  const windUnit = useInternetWeatherStore((s) => s.windUnit);
-  const precipUnit = useInternetWeatherStore((s) => s.precipUnit);
+  const temperature = useDisplayUnitsStore((s) => s.units.temperature);
+  const tempUnit = weatherTempUnitFromStore(temperature);
+  const windUnit = useDisplayUnitsStore((s) => s.units.wind);
+  const precipUnit = useDisplayUnitsStore((s) => s.units.precip);
   const measureActive = useMapToolStore((s) => s.measureActive);
   const profileActive = useMapToolStore((s) => s.profileActive);
   const sitePlannerActive = useMapToolStore((s) => s.sitePlannerActive);

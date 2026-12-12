@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
+import {
+  useDisplayUnitsStore,
+  weatherTempUnitFromStore,
+} from '@/renderer/stores/displayUnitsStore';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
-import {
-  useTemperatureUnitStore,
-  weatherTempUnitFromStore,
-} from '@/renderer/stores/temperatureUnitStore';
 import { tempUnitLabel } from '@/shared/weather/units';
 
 import { MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
@@ -13,8 +13,8 @@ import { MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 export function WeatherLegend(): React.JSX.Element | null {
   const { t } = useTranslation();
   const enabled = useInternetWeatherStore((s) => s.enabled);
-  const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
-  const tempUnit = weatherTempUnitFromStore(useFahrenheit);
+  const temperature = useDisplayUnitsStore((s) => s.units.temperature);
+  const tempUnit = weatherTempUnitFromStore(temperature);
   const showTemp = useMapLayerStore((s) => s.showWeatherTemperature);
   const showWind = useMapLayerStore((s) => s.showWeatherWind);
   const showRadar = useMapLayerStore((s) => s.showRadar);
