@@ -795,6 +795,7 @@ describe('Persistent app settings IPC (source contract)', () => {
     expect(INDEX_SOURCE).toContain("'autoUpdateDownloadEnabled'");
     expect(INDEX_SOURCE).toContain("'reticulumLastSelfLxmfHash'");
     expect(INDEX_SOURCE).toContain("'use24HourTime'");
+    expect(INDEX_SOURCE).toContain("'displayUnits'");
     expect(INDEX_SOURCE).toContain("'meshcomCallsignWatchlist'");
     expect(INDEX_SOURCE).toContain('VERBOSE_LOGGING_SETTING_KEY');
     expect(INDEX_SOURCE).toContain('MESHCOM_CALLSIGN_WATCHLIST_MAX_VALUE_LENGTH');
@@ -854,6 +855,7 @@ describe('Persistent app settings IPC (source contract)', () => {
         'notificationSounds',
         'reduceMotion',
         'use24HourTime',
+        'displayUnits',
         'storeForwardAutoFetchHistory',
         'reticulumAutostart',
         'reticulumAutoResendOnAnnounce',

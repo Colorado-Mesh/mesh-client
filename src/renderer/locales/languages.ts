@@ -27,12 +27,54 @@ export function isSupportedLocale(value: unknown): value is SupportedLocale {
 }
 
 /**
- * Resolve a persisted locale to a selectable app locale.
- * Unknown, malformed, or region-only tags fall back to English; the app does
- * not auto-detect OS/browser language.
+ * Map a BCP-47 tag onto a shipped bundle code, or null when no bundle matches.
+ * Exact codes win; otherwise base-language fallbacks apply (pt → pt-BR, zh-* → zh).
  */
-export function resolveAppLocale(value: unknown): SupportedLocale {
-  return isSupportedLocale(value) ? value : 'en';
+export function normalizeLocaleTag(tag: unknown): SupportedLocale | null {
+  if (typeof tag !== 'string' || !tag.trim()) return null;
+  const normalized = tag.trim().replace(/_/g, '-');
+  if (isSupportedLocale(normalized)) return normalized;
+
+  const base = normalized.split('-')[0]?.toLowerCase() ?? '';
+  if (base === 'pt') return 'pt-BR';
+  if (base === 'zh') return 'zh';
+  if (base === 'en') return 'en';
+
+  const baseMatch = SUPPORTED_LANGUAGES.find((language) => language.code === base);
+  if (baseMatch) return baseMatch.code;
+
+  return null;
+}
+
+/**
+ * First normalizable tag from `languages`, else English.
+ * Defaults to `navigator.languages` when available.
+ */
+export function detectAppLocale(
+  languages: readonly string[] = typeof navigator !== 'undefined'
+    ? navigator.languages?.length
+      ? [...navigator.languages]
+      : navigator.language
+        ? [navigator.language]
+        : []
+    : [],
+): SupportedLocale {
+  for (const tag of languages) {
+    const normalized = normalizeLocaleTag(tag);
+    if (normalized) return normalized;
+  }
+  return 'en';
+}
+
+/**
+ * Resolve a persisted locale to a selectable app locale.
+ * Unknown tags fall through to OS/browser detection when `languages` is supplied
+ * (or navigator when omitted); otherwise English.
+ */
+export function resolveAppLocale(value: unknown, languages?: readonly string[]): SupportedLocale {
+  const normalized = normalizeLocaleTag(value);
+  if (normalized) return normalized;
+  return detectAppLocale(languages);
 }
 
 /**

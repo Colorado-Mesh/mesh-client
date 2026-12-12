@@ -1,3 +1,4 @@
+import { hydrateDisplayUnits } from '@/renderer/stores/displayUnitsStore';
 import { hydrateMecpBlockedSenders } from '@/renderer/stores/mecpBlockStore';
 import { hydrateReticulumDismissedContacts } from '@/renderer/stores/reticulumPeerStore';
 import { hydrateTakRelayPrefs } from '@/renderer/stores/takRelayPrefsStore';
@@ -34,6 +35,7 @@ async function hydrateFromDatabase(): Promise<void> {
   // defaults over an unread database; another explicit hydration or next launch can retry.
   if (settings === undefined) throw new Error('Saved settings database unavailable');
   await hydrateRendererPreferences(settings);
+  hydrateDisplayUnits();
   hydrateWeatherFilterPreferences();
   hydrateWordFilterPreferences();
   hydrateReticulumDismissedContacts();

@@ -6,13 +6,13 @@ import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import { useMapBasemap } from '@/renderer/hooks/useMapBasemap';
 import { MAP_MAX_ZOOM, meshTilesAvailable } from '@/renderer/lib/mapBasemapUtils';
 import { getRadioCapabilities } from '@/renderer/lib/radio/providerFactory';
+import {
+  useDisplayUnitsStore,
+  weatherTempUnitFromStore,
+} from '@/renderer/stores/displayUnitsStore';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapViewportStore } from '@/renderer/stores/mapViewportStore';
-import {
-  useTemperatureUnitStore,
-  weatherTempUnitFromStore,
-} from '@/renderer/stores/temperatureUnitStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { AlertSectorControls } from './AlertSectorControls';
@@ -229,9 +229,9 @@ export function MeshMapShell({
   const internetWeatherEnabled = useInternetWeatherStore((s) => s.enabled);
   const radarFrames = useInternetWeatherStore((s) => s.radarFrames);
   const weatherGrid = useInternetWeatherStore((s) => s.grid);
-  const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
-  const tempUnit = weatherTempUnitFromStore(useFahrenheit);
-  const windUnit = useInternetWeatherStore((s) => s.windUnit);
+  const temperature = useDisplayUnitsStore((s) => s.units.temperature);
+  const tempUnit = weatherTempUnitFromStore(temperature);
+  const windUnit = useDisplayUnitsStore((s) => s.units.wind);
   const basemap = useMapBasemap(basemapId);
   const alertSectorsSupported = !getRadioCapabilities(protocol).hasReticulumDiscoveryMap;
 

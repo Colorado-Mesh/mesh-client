@@ -7,10 +7,11 @@ import { I18nextProvider } from 'react-i18next';
 
 import ErrorBoundary from './components/ErrorBoundary';
 import { SecureSecretsStartup } from './components/SecureSecretsStartup';
-import { getAppSettingsRaw } from './lib/appSettingsStorage';
+import { getAppSettingsRaw, mergeAppSetting } from './lib/appSettingsStorage';
 import { installBundledEmojiData } from './lib/bundledEmojiData';
 import { convertSavedReadMarksOnce, observeSavedReadMarks } from './lib/chatPanelProtocolStorage';
 import { installDevElectronApiStubIfNeeded } from './lib/devElectronApiStub';
+import { errLikeToLogString } from './lib/errLikeToLogString';
 import { hydrateDurableRendererSettings } from './lib/hydrateDurableRendererSettings';
 import i18n from './lib/i18n';
 import { IconMotionProvider } from './lib/icons/iconMotionContext';
@@ -27,7 +28,7 @@ import {
   installRendererPreferencePersistence,
 } from './lib/rendererPreferences';
 import { installRendererUnhandledRejectionLogger } from './lib/rendererUnhandledRejection';
-import { resolveAppLocale } from './locales/languages';
+import { detectAppLocale, normalizeLocaleTag, resolveAppLocale } from './locales/languages';
 import { hydrateIncidentStore } from './stores/incidentStore';
 import { hydrateReticulumDismissedContacts } from './stores/reticulumPeerStore';
 import { hydrateScheduledBroadcastsStore } from './stores/scheduledBroadcastsStore';
@@ -76,9 +77,23 @@ async function finishRendererStorage(): Promise<void> {
   void loadAppModule().catch(() => undefined);
   hydrateWeatherFilterPreferences();
   hydrateReticulumDismissedContacts();
-  const language = resolveAppLocale(
-    parseStoredJson<{ locale?: unknown }>(getAppSettingsRaw(), 'restored locale')?.locale,
-  );
+  const storedLocale = parseStoredJson<{ locale?: unknown }>(
+    getAppSettingsRaw(),
+    'restored locale',
+  )?.locale;
+  const normalizedStored = normalizeLocaleTag(storedLocale);
+  let language = resolveAppLocale(storedLocale);
+  if (!normalizedStored) {
+    const freshDb = await window.electronAPI.db.wasCreatedThisLaunch().catch((e: unknown) => {
+      console.warn('mcL1613 [main] wasCreatedThisLaunch failed ' + errLikeToLogString(e));
+      return false;
+    });
+    language = freshDb ? detectAppLocale() : 'en';
+    mergeAppSetting('locale', language, 'main locale bootstrap');
+    void window.electronAPI.appSettings.set('locale', language).catch((e: unknown) => {
+      console.warn('mcL1614 [main] persist locale failed ' + errLikeToLogString(e));
+    });
+  }
   if (language !== i18n.language) {
     if (await ensureLocaleLoaded(i18n, language)) {
       await i18n.changeLanguage(language);
