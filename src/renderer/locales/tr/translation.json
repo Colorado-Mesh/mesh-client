@@ -5694,7 +5694,8 @@
     },
     "frequencyRangeError": "{{min}} ile {{max}} MHz arasında bir frekans girin.",
     "contactsFullAlarmDontRemind": "Don't remind me",
-    "configCompanionListsApplyFailed": "Kimlik kurtarılı. Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}"
+    "configCompanionListsApplyFailed": "Kimlik kurtarılı. Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Paketleri filtrele",

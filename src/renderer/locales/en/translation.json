@@ -6123,6 +6123,7 @@
     "configImportedPartialNoApplied": "Config imported. Not supported by this device: {{notSupported}}.",
     "configParseFailed": "Failed to parse config: {{message}}",
     "configCompanionListsApplyFailed": "Identity saved. Channel and contact lists need a connected radio: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Channel and contact lists need a connected radio: {{message}}",
     "contactManagementUpdated": "Contact management updated.",
     "contactMgmtFailed": "Failed to update contact management.",
     "invalidCoordinates": "Invalid coordinates — enter valid lat/lon values.",

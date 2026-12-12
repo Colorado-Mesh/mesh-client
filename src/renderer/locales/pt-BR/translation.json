@@ -5694,7 +5694,8 @@
     },
     "frequencyRangeError": "Insira uma frequência entre {{min}} e {{max}} MHz.",
     "contactsFullAlarmDontRemind": "Don't remind me",
-    "configCompanionListsApplyFailed": "Identidade salva. As listas de canais e contatos precisam de uma rádio conectada: {{message}}"
+    "configCompanionListsApplyFailed": "Identidade salva. As listas de canais e contatos precisam de uma rádio conectada: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "As listas de canais e contatos precisam de uma rádio conectada: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar pacotes",

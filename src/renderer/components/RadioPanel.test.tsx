@@ -330,6 +330,69 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       persistSpy.mockRestore();
     }
   });
+
+  it('uses public-key helper for public-only import and does not claim identity when persist fails', async () => {
+    const user = userEvent.setup();
+    const persistFullSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcoreIdentityFromRadioExport')
+      .mockResolvedValue(false);
+    const persistPubSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcorePublicKeyFromRadio')
+      .mockResolvedValue(false);
+    const onImportMeshcoreDeviceBackup = vi
+      .fn()
+      .mockRejectedValue(new Error('Not connected to radio'));
+    const publicKey = Array.from({ length: 32 }, (_, i) => i + 1);
+    const raw = JSON.stringify({
+      name: 'PubOnly',
+      public_key: publicKey,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected={false}
+            capabilities={MESHCORE_CAPABILITIES}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistPubSpy).toHaveBeenCalledWith(Uint8Array.from(publicKey));
+      });
+      expect(persistFullSpy).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(
+          /Channel and contact lists need a connected radio: Not connected to radio/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Identity saved/)).not.toBeInTheDocument();
+    } finally {
+      createSpy.mockRestore();
+      persistFullSpy.mockRestore();
+      persistPubSpy.mockRestore();
+    }
+  });
 });
 
 describe('RadioPanel MeshCom identity and device commands', () => {

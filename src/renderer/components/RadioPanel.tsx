@@ -17,7 +17,10 @@ import {
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
-import { tryPersistMeshcoreIdentityFromRadioExport } from '@/renderer/lib/letsMeshJwt';
+import {
+  tryPersistMeshcoreIdentityFromRadioExport,
+  tryPersistMeshcorePublicKeyFromRadio,
+} from '@/renderer/lib/letsMeshJwt';
 import { applyMeshcoreContactAdd } from '@/renderer/lib/meshClientDeepLinkApply';
 import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrIngest';
 import { classifyMeshcoreQr } from '@/renderer/lib/meshcore/meshcoreQrIngest';
@@ -1819,8 +1822,8 @@ export default function RadioPanel({
       void (async () => {
         try {
           const raw = await file.text();
-          // Parse + persist MQTT identity before any live-radio companion merge so offline
-          // imports still cache keys for MeshCore MQTT (device-signing JWT).
+          // Reject unrecognized / unsupported backup shapes before touching identity storage.
+          const backupParsed = parseDeviceBackupJson(raw);
           const parsed: unknown = JSON.parse(raw);
           if (!isStringKeyedRecord(parsed)) throw new Error('Invalid config JSON');
           const cfg = parsed;
@@ -1833,6 +1836,9 @@ export default function RadioPanel({
             `[RadioPanel] current device state before import: radioFreqHz=${radioFreqHz} bandwidth=${bandwidth}`,
           );
 
+          // Persist MQTT identity before any live-radio companion merge so offline imports
+          // still cache keys for MeshCore MQTT (device-signing JWT).
+          let identitySaved = false;
           if (cfg.public_key || cfg.private_key) {
             try {
               const publicKeyNumbers = numericArray(cfg.public_key);
@@ -1840,23 +1846,15 @@ export default function RadioPanel({
               const pubArr = publicKeyNumbers ? Uint8Array.from(publicKeyNumbers) : null;
               const privArr = privateKeyNumbers ? Uint8Array.from(privateKeyNumbers) : null;
               if (pubArr?.length === 32 && privArr && privArr.length >= 32) {
-                void tryPersistMeshcoreIdentityFromRadioExport(pubArr, privArr);
-              } else {
-                const publicKeyJson = publicKeyNumbers ?? cfg.public_key;
-                if (publicKeyJson != null) {
-                  localStorage.setItem(
-                    'mesh-client:meshcoreIdentity',
-                    JSON.stringify({ public_key: publicKeyJson }),
-                  );
-                }
-                window.dispatchEvent(new Event('meshclient:meshcoreIdentityUpdated'));
+                identitySaved = await tryPersistMeshcoreIdentityFromRadioExport(pubArr, privArr);
+              } else if (pubArr?.length === 32) {
+                identitySaved = await tryPersistMeshcorePublicKeyFromRadio(pubArr);
               }
             } catch (e: unknown) {
               console.debug('[renderer/components/RadioPanel] catch:', e);
             }
           }
 
-          const backupParsed = parseDeviceBackupJson(raw);
           const hasCompanionLists =
             backupParsed.companion != null &&
             ((Array.isArray(backupParsed.companion.channels) &&
@@ -1865,7 +1863,7 @@ export default function RadioPanel({
                 backupParsed.companion.contacts.length > 0));
           // Merge adds the file's channels and contacts but keeps the radio's name and radio
           // settings, so the name and radio settings below are still applied from this file.
-          // Soft-fail when disconnected — identity was already persisted above.
+          // Soft-fail when disconnected — identity persist above is independent of this merge.
           let listsImported = false;
           let listsApplyFailed = false;
           if (hasCompanionLists && onImportMeshcoreDeviceBackup) {
@@ -1879,9 +1877,14 @@ export default function RadioPanel({
                   errLikeToLogString(listErr),
               );
               addToast(
-                t('radioPanel.configCompanionListsApplyFailed', {
-                  message: listErr instanceof Error ? listErr.message : t('common.unknown'),
-                }),
+                t(
+                  identitySaved
+                    ? 'radioPanel.configCompanionListsApplyFailed'
+                    : 'radioPanel.configCompanionListsApplyFailedNoIdentity',
+                  {
+                    message: listErr instanceof Error ? listErr.message : t('common.unknown'),
+                  },
+                ),
                 'warning',
               );
             }
@@ -2003,8 +2006,10 @@ export default function RadioPanel({
                   }),
               'warning',
             );
-          } else if (applied.length > 0 || listsImported) {
-            addToast(t('radioPanel.configImported'), 'success');
+          } else if (applied.length > 0 || listsImported || identitySaved) {
+            if (!listsApplyFailed) {
+              addToast(t('radioPanel.configImported'), 'success');
+            }
           } else if (!listsApplyFailed) {
             addToast(t('radioPanel.configImportedNoChanges'), 'success');
           }

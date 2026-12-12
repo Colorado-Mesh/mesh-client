@@ -5785,7 +5785,8 @@
     },
     "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz.",
     "contactsFullAlarmDontRemind": "Don't remind me",
-    "configCompanionListsApplyFailed": "Tożsamość zbawiona. Kanał i listy kontaktów potrzebują podłączonego radia: {{message}}"
+    "configCompanionListsApplyFailed": "Tożsamość zbawiona. Kanał i listy kontaktów potrzebują podłączonego radia: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanał i listy kontaktów potrzebują podłączonego radia: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtruj pakiety",

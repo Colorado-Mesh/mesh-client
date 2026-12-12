@@ -5785,7 +5785,8 @@
     },
     "frequencyRangeError": "Введите частоту от {{min}} до {{max}} МГц.",
     "contactsFullAlarmDontRemind": "Don't remind me",
-    "configCompanionListsApplyFailed": "Идентичность спасена. Канал и списки контактов нуждаются в подключенном радио: {{message}}"
+    "configCompanionListsApplyFailed": "Идентичность спасена. Канал и списки контактов нуждаются в подключенном радио: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Канал и списки контактов нуждаются в подключенном радио: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Фильтровать пакеты",
