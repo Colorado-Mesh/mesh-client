@@ -163,7 +163,7 @@ describe('OfflineMapsDownloader', () => {
   });
 
   it('downloads attested custom XYZ via main-side template only', async () => {
-    const png = Buffer.from([1, 2, 3, 4]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
     const fetchImpl = vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       expect(url).toMatch(/^https:\/\/tiles\.example\.org\/\d+\/\d+\/\d+\.png$/);
@@ -192,6 +192,37 @@ describe('OfflineMapsDownloader', () => {
     });
     expect(fetchImpl).toHaveBeenCalled();
     expect(onDone.mock.calls[0][0].completed).toBeGreaterThan(0);
+  });
+
+  it('rejects oversized custom XYZ tile bodies during region download', async () => {
+    const huge = new Uint8Array(3 * 1024 * 1024);
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(
+        new Response(huge, {
+          status: 200,
+          headers: { 'Content-Length': String(huge.byteLength) },
+        }),
+      ),
+    );
+    const { downloader, onDone } = makeDownloader(fetchImpl, {
+      getCustomXyzSource: () =>
+        Promise.resolve({
+          kind: 'xyz' as const,
+          allowOfflineDownload: true,
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        }),
+    });
+    await downloader.start({
+      bounds: tinyBounds,
+      minZoom: 14,
+      maxZoom: 14,
+      basemapId: 'xyz-0123456789ab',
+    });
+    await vi.waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(onDone.mock.calls[0][0].failed).toBeGreaterThan(0);
+    expect(onDone.mock.calls[0][0].completed).toBe(0);
   });
 
   it('rejects custom XYZ without offline attestation before fetching', async () => {

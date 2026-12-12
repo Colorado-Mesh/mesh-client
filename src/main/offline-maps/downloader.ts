@@ -11,7 +11,9 @@ import {
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   buildCustomRemoteTileUrl,
+  CUSTOM_TILE_MAX_BYTES,
   isCustomMapSourceId,
+  sniffRasterTileMime,
   validateXyzTemplate,
 } from '@/shared/offlineMaps/customMapSources';
 import {
@@ -28,6 +30,7 @@ import {
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
 import { sanitizeLogMessage } from '../log-service';
+import { readBoundedResponseBody } from './boundedResponseBody';
 import type { TileCache } from './tile-cache';
 
 /** Match renderer online-recovery debounce (60s). */
@@ -380,7 +383,22 @@ export class OfflineMapsDownloader {
         job.failed += 1;
         return;
       }
-      const buf = Buffer.from(await res.arrayBuffer());
+      let buf: Buffer;
+      if (isCustomMapSourceId(job.request.basemapId)) {
+        const declared = Number(res.headers.get('content-length') ?? '0');
+        if (declared > CUSTOM_TILE_MAX_BYTES) {
+          job.failed += 1;
+          return;
+        }
+        const bounded = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+        if (!bounded || !sniffRasterTileMime(bounded)) {
+          job.failed += 1;
+          return;
+        }
+        buf = bounded;
+      } else {
+        buf = Buffer.from(await res.arrayBuffer());
+      }
       await this.deps.cache.putCachedTile(coords, buf);
       job.completed += 1;
       job.bytes += buf.byteLength;
