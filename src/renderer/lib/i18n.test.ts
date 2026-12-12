@@ -63,9 +63,17 @@ describe('i18n', () => {
     expect(freshI18n.language).toBe('en');
   });
 
-  it('falls back to English for an unsupported stored locale', async () => {
+  it('normalizes a region-tagged stored locale onto a shipped bundle', async () => {
     vi.resetModules();
     vi.mocked(getAppSettingsRaw).mockReturnValue(JSON.stringify({ locale: 'ko-KR' }));
+    const { default: freshI18n } = await import('./i18n');
+    expect(freshI18n.language).toBe('ko');
+  });
+
+  it('falls back to English for an unsupported stored locale', async () => {
+    vi.resetModules();
+    vi.stubGlobal('navigator', { language: 'xx-YY', languages: ['xx-YY'] });
+    vi.mocked(getAppSettingsRaw).mockReturnValue(JSON.stringify({ locale: 'xx-YY' }));
     const { default: freshI18n } = await import('./i18n');
     expect(freshI18n.language).toBe('en');
   });

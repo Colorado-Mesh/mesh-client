@@ -39,7 +39,7 @@ import {
 import { validateMeshtasticSerialModuleApply } from '@/renderer/lib/meshtastic/meshtasticSerialModuleApply';
 import { MESHTASTIC_LIAM_1883 } from '@/renderer/lib/meshtasticMqttFeedPresets';
 import type { ConfigTargetContext } from '@/renderer/lib/types';
-import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import { MESHTASTIC_MODULES_DOCS_URL } from '@/shared/docsSite';
 
 import { ConfigApplyNotice } from './ConfigApplyNotice';
@@ -1461,7 +1461,7 @@ export default function ModulePanel({
             checked={telEnvFahrenheit}
             onChange={(v) => {
               setTelEnvFahrenheit(v);
-              useTemperatureUnitStore.getState().setUseFahrenheit(v);
+              useDisplayUnitsStore.getState().setTemperature(v ? 'f' : 'c');
             }}
             disabled={disabled || !telEnvEnabled}
             description={t('modulePanel.fields.telEnvFahrenheitDesc')}

@@ -178,12 +178,12 @@ import { rrcRoomsMatch } from '@/renderer/lib/rrcRoomName';
 import { runUpdateAction } from '@/renderer/lib/runUpdateAction';
 import { createUpdateMenuNotifyController } from '@/renderer/lib/updateMenuNotifyController';
 import { disposeAiSummaries, initializeAi } from '@/renderer/stores/aiSummaryStore';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import {
   type EmergencyIncident,
   incidentTabBadgeCount,
   useIncidentStore,
 } from '@/renderer/stores/incidentStore';
-import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
 import type { UpdateCheckingPayload } from '@/shared/electron-api.types';
 import {
   meshtasticDeviceRoleFromConfigSlice,
@@ -335,6 +335,7 @@ import {
 import { protocolRecord, selectByProtocol } from './lib/appProtocolSelect';
 import {
   getAppSettingsRaw,
+  getDisplayUnits,
   isRrcUnreadAllRoomMessagesEnabled,
   mergeAppSetting,
 } from './lib/appSettingsStorage';
@@ -908,7 +909,7 @@ function AppContent() {
       [selectedNodeId],
     ),
   );
-  const [locationFilter, setLocationFilter] = useState<LocationFilter>(() => {
+  const [locationFilterBase, setLocationFilter] = useState<LocationFilter>(() => {
     const s =
       parseStoredJson<Record<string, unknown>>(
         getAppSettingsRaw(),
@@ -917,7 +918,7 @@ function AppContent() {
     return {
       enabled: Boolean(s.distanceFilterEnabled),
       maxDistance: Number(s.distanceFilterMax) || 500,
-      unit: s.distanceUnit === 'km' ? 'km' : 'miles',
+      unit: getDisplayUnits().distance,
       hideMqttOnly: Boolean(s.filterMqttOnly),
     };
   });
@@ -1037,8 +1038,19 @@ function AppContent() {
     });
   }, []);
   const [telemetryNoticeDismissed, setTelemetryNoticeDismissed] = useState(false);
-  const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
-  const toggleFahrenheit = useTemperatureUnitStore((s) => s.toggleUseFahrenheit);
+  const useFahrenheit = useDisplayUnitsStore((s) => s.units.temperature === 'f');
+  const setTemperature = useDisplayUnitsStore((s) => s.setTemperature);
+  const toggleFahrenheit = useCallback(() => {
+    setTemperature(useFahrenheit ? 'c' : 'f');
+  }, [setTemperature, useFahrenheit]);
+  const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
+  const locationFilter = useMemo(
+    () =>
+      locationFilterBase.unit === distanceUnit
+        ? locationFilterBase
+        : { ...locationFilterBase, unit: distanceUnit },
+    [locationFilterBase, distanceUnit],
+  );
 
   const MESHCORE_CONTACTS_SHOW_KEYS_KEY = 'mesh-client:meshcoreContactsShowPublicKeys';
   const MESHCORE_CONTACTS_SHOW_REFRESH_KEY = 'mesh-client:meshcoreContactsShowRefreshControl';

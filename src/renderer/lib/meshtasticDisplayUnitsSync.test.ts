@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import {
   MESHTASTIC_DISPLAY_UNITS_IMPERIAL,
-  USE_FAHRENHEIT_STORAGE_KEY,
-  useTemperatureUnitStore,
-} from '@/renderer/stores/temperatureUnitStore';
+  useDisplayUnitsStore,
+} from '@/renderer/stores/displayUnitsStore';
 
 import {
   displayUnitsFromMeshtasticConfigSlice,
@@ -15,9 +13,16 @@ import {
 
 describe('meshtasticDisplayUnitsSync', () => {
   beforeEach(() => {
-    localStorage.removeItem(USE_FAHRENHEIT_STORAGE_KEY);
-    useTemperatureUnitStore.setState({ useFahrenheit: false });
-    useInternetWeatherStore.setState({ windUnit: 'kmh', precipUnit: 'mm' });
+    localStorage.clear();
+    vi.stubGlobal('navigator', {
+      language: 'de-DE',
+      languages: ['de-DE'],
+    });
+    useDisplayUnitsStore.setState({
+      system: 'auto',
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+    });
   });
 
   it('reads units from a display config slice', () => {
@@ -27,21 +32,21 @@ describe('meshtasticDisplayUnitsSync', () => {
     ).toBe(MESHTASTIC_DISPLAY_UNITS_IMPERIAL);
   });
 
-  it('maps Imperial to °F, mph, and inches when the user changes Display Units', () => {
+  it('maps Imperial to °F, mph, and inches when auto and radio disagrees with region', () => {
     syncAppUnitsFromMeshtasticDisplayUnits(MESHTASTIC_DISPLAY_UNITS_IMPERIAL);
-    expect(useTemperatureUnitStore.getState().useFahrenheit).toBe(true);
-    expect(localStorage.getItem(USE_FAHRENHEIT_STORAGE_KEY)).toBe('true');
-    expect(useInternetWeatherStore.getState().windUnit).toBe('mph');
-    expect(useInternetWeatherStore.getState().precipUnit).toBe('in');
+    const state = useDisplayUnitsStore.getState();
+    expect(state.system).toBe('custom');
+    expect(state.units.temperature).toBe('f');
+    expect(state.units.wind).toBe('mph');
+    expect(state.units.precip).toBe('in');
   });
 
-  it('maps Metric to °C, km/h, and mm', () => {
-    useTemperatureUnitStore.getState().setUseFahrenheit(true);
-    useInternetWeatherStore.setState({ windUnit: 'mph', precipUnit: 'in' });
+  it('maps Metric with no-op when already matching region auto defaults', () => {
     syncAppUnitsFromMeshtasticDisplayUnits(0);
-    expect(useTemperatureUnitStore.getState().useFahrenheit).toBe(false);
-    expect(localStorage.getItem(USE_FAHRENHEIT_STORAGE_KEY)).toBe('false');
-    expect(useInternetWeatherStore.getState().windUnit).toBe('kmh');
-    expect(useInternetWeatherStore.getState().precipUnit).toBe('mm');
+    const state = useDisplayUnitsStore.getState();
+    expect(state.system).toBe('auto');
+    expect(state.units.temperature).toBe('c');
+    expect(state.units.wind).toBe('kmh');
+    expect(state.units.precip).toBe('mm');
   });
 });

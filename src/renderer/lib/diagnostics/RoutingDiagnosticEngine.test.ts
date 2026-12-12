@@ -114,6 +114,8 @@ describe('detectImpossibleHop', () => {
     expect(a).not.toBeNull();
     expect(a!.type).toBe('impossible_hop');
     expect(a!.severity).toBe('error');
+    expect(a!.descriptionI18n?.key).toBe('diagnosticsPanel.routingDesc.impossibleHopMi');
+    expect(a!.descriptionI18n?.keyKm).toBe('diagnosticsPanel.routingDesc.impossibleHopKm');
   });
 });
 
@@ -145,6 +147,8 @@ describe('detectBadRoute', () => {
     expect(w).not.toBeNull();
     expect(w!.severity).toBe('warning');
     expect(w!.description).toContain('hops');
+    expect(w!.descriptionI18n?.key).toBe('diagnosticsPanel.routingDesc.badRouteSuboptimalMi');
+    expect(w!.descriptionI18n?.keyKm).toBe('diagnosticsPanel.routingDesc.badRouteSuboptimalKm');
     // hopsThreshold 4 => maxHopsCloseIn 6 => 5 hops does not trigger same branch
     const w2 = detectBadRoute(node, undefined, home, false, 1, 0, 4);
     expect(w2).toBeNull();

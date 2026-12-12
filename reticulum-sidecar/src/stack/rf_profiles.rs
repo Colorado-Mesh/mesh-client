@@ -13,6 +13,8 @@ pub struct RfProfile {
     pub spreading_factor: u8,
     pub coding_rate: u8,
     #[serde(default)]
+    pub txpower: Option<i32>,
+    #[serde(default)]
     pub notes: Option<String>,
     #[serde(default)]
     pub canonical_id: Option<String>,
@@ -32,6 +34,12 @@ fn load_profiles() -> Vec<RfProfile> {
 
 pub fn rf_profile_by_id(id: &str) -> Option<RfProfile> {
     load_profiles().into_iter().find(|p| p.id == id)
+}
+
+const DEFAULT_RNODE_PRESET_TXPOWER: i32 = 17;
+
+fn preset_default_txpower(profile: &RfProfile) -> i32 {
+    profile.txpower.unwrap_or(DEFAULT_RNODE_PRESET_TXPOWER)
 }
 
 pub fn known_preset_ids() -> Vec<String> {
@@ -87,7 +95,7 @@ pub fn apply_profile_defaults_to_row(row: &mut crate::stack::types::InterfaceRow
     row.bandwidth.get_or_insert(profile.bandwidth);
     row.spreading_factor.get_or_insert(profile.spreading_factor);
     row.coding_rate.get_or_insert(profile.coding_rate);
-    row.txpower.get_or_insert(17);
+    row.txpower.get_or_insert(preset_default_txpower(&profile));
 }
 
 /// Overwrite RF fields from the row's preset profile (config repair when params deviate).
@@ -105,7 +113,7 @@ pub fn force_apply_profile_defaults_to_row(row: &mut crate::stack::types::Interf
     row.bandwidth = Some(profile.bandwidth);
     row.spreading_factor = Some(profile.spreading_factor);
     row.coding_rate = Some(profile.coding_rate);
-    row.txpower = Some(17);
+    row.txpower = Some(preset_default_txpower(&profile));
 }
 
 pub fn row_params_match_preset(row: &crate::stack::types::InterfaceRow) -> bool {
@@ -135,6 +143,28 @@ pub fn params_match_profile(
         && bandwidth == Some(profile.bandwidth)
         && spreading_factor == Some(profile.spreading_factor)
         && coding_rate.unwrap_or(5) == profile.coding_rate
+}
+
+/// Prefer the row's explicit preset when its RF params match; otherwise infer from params only.
+pub fn profile_for_rnode_row(row: &crate::stack::types::InterfaceRow) -> Option<RfProfile> {
+    if let Some(preset_id) = row.preset.as_deref()
+        && let Some(profile) = rf_profile_by_id(preset_id)
+        && params_match_profile(
+            row.frequency,
+            row.bandwidth,
+            row.spreading_factor,
+            row.coding_rate,
+            &profile,
+        )
+    {
+        return Some(profile);
+    }
+    match_params_to_profile(
+        row.frequency,
+        row.bandwidth,
+        row.spreading_factor,
+        row.coding_rate,
+    )
 }
 
 pub fn match_params_to_profile(
@@ -174,6 +204,65 @@ mod tests {
     fn eu868_fallback_is_867_2_mhz() {
         let eu = rf_profile_by_id("rnode_eu868").expect("rnode_eu868");
         assert_eq!(eu.frequency, 867_200_000);
+    }
+
+    #[test]
+    fn kr_preset_txpower_is_capped_at_14_dbm() {
+        let kr = rf_profile_by_id("rnode_kr").expect("rnode_kr");
+        assert_eq!(preset_default_txpower(&kr), 14);
+    }
+
+    #[test]
+    fn profile_for_row_prefers_explicit_preset_over_param_collision() {
+        let kr = rf_profile_by_id("rnode_kr").expect("rnode_kr");
+        let row = crate::stack::types::InterfaceRow {
+            id: "nv0kr".into(),
+            name: "NV0KR".into(),
+            iface_type: "rnode".into(),
+            enabled: true,
+            status: "up".into(),
+            host: None,
+            port: None,
+            preset: Some("rnode_kr".into()),
+            serial_port: None,
+            frequency: Some(kr.frequency),
+            bandwidth: Some(kr.bandwidth),
+            txpower: None,
+            spreading_factor: Some(kr.spreading_factor),
+            coding_rate: Some(kr.coding_rate),
+            callsign: None,
+            id_interval: None,
+            mode: None,
+            runtime_mode: None,
+            seed_addresses: Vec::new(),
+            discoverable: None,
+            latitude: None,
+            longitude: None,
+            height: None,
+            discovery_name: None,
+            announce_interval_min: None,
+            connectable: None,
+            reachable_on: None,
+            discovery_lxmf_address: None,
+            discovery_stamp_value: None,
+            discovery_encrypt: None,
+            publish_ifac: None,
+            network_name: None,
+            passphrase: None,
+            flow_control: None,
+            ignore_config_warnings: None,
+            bootstrap_only: None,
+            tx_queue_used: None,
+            tx_queue_max: None,
+            protocol_violations: None,
+            ifac_violations: None,
+            packet_filter_hits: None,
+            tx_dropped_bytes: None,
+            host_rssi: None,
+            extra_config: std::collections::HashMap::new(),
+        };
+        let matched = profile_for_rnode_row(&row).expect("profile");
+        assert_eq!(matched.id, "rnode_kr");
     }
 
     #[test]

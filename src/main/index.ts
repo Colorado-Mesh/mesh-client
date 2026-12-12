@@ -4486,6 +4486,7 @@ const APP_SETTINGS_ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'storeForwardHistoryProfile',
   'reduceMotion',
   'use24HourTime',
+  'displayUnits',
   'notificationSounds',
   'alwaysShowMessageActions',
   'reticulumAutostart',

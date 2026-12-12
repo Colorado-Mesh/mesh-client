@@ -567,7 +567,30 @@
     "meshcoreReactionWireOfficial": "Resmi arkadaş (@[Nas] emoji)",
     "meshcoreReactionWireOpen": "MeshCore Açık (r:hash:index)",
     "meshcoreReactionWireOne": "MeshCore Bir (emoji + Hash)",
-    "meshcoreReactionWireHint": "Gelen tepkiler her formatta her zaman çözüle. Seçilen giden formatı anlamayan müşteriler ham yükü gösterir."
+    "meshcoreReactionWireHint": "Gelen tepkiler her formatta her zaman çözüle. Seçilen giden formatı anlamayan müşteriler ham yükü gösterir.",
+    "unitsSection": "Birimler",
+    "unitsSystem": "Birim sistemi",
+    "unitsSystemAuto": "Otomatik (sistemimi maç)",
+    "unitsSystemMetric": "Metrik",
+    "unitsSystemImperial": "İmparatorluk",
+    "unitsSystemCustom": "Özel",
+    "unitsDetected": "Sisteminizi takip etmek: {{system}}",
+    "unitsDistance": "Mesafe",
+    "unitsTemperature": "Sıcaklık",
+    "unitsWind": "Rüzgar",
+    "unitsPrecip": "Yağı yağış",
+    "unitMiles": "Mil",
+    "unitKm": "Kilometreler",
+    "unitCelsius": "Celsius (°C)",
+    "unitFahrenheit": "Fahrenheit (°F)",
+    "unitKmh": "km/h",
+    "unitMph": "mph",
+    "unitMs": "m/s",
+    "unitKnots": "Knotlar",
+    "unitMillimeters": "Millimetreler",
+    "unitInches": "inç",
+    "unitsResetToSystem": "Sistemimle eşleşin",
+    "unitsAutoHint": "Herhangi bir birimi değiştirmek sistemi Custom'a değiştirir."
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -2301,7 +2324,9 @@
       "routeFlapping": "Atlama sayısı son 10 dakikada {{changes}} kez değişti — kararsız rota",
       "noisyNode": "{{ports}} üzerinde {{ratePerHour}}/saat gönderiliyor — aşırı trafik",
       "pathInstability": "Güzergâh son 10 dakika içinde {{changes}} kez değiştirildi — yol kararsız",
-      "weakLink": "Atlama noktasında zayıf bağlantı {{hop}} (SNR {{snr}} dB) — izlenen yolda düşük sinyal rölesi"
+      "weakLink": "Atlama noktasında zayıf bağlantı {{hop}} (SNR {{snr}} dB) — izlenen yolda düşük sinyal rölesi",
+      "impossibleHopKm": "0 şerbetli olarak bildirilen ama {{distanceKm}} km uzak — GPS veya yönlendirme veri şüphelisi",
+      "badRouteSuboptimalKm": "Sadece {{distanceKm}} km uzakta ama {{hops}} atlama alıyor — olası suboptimal rota"
     },
     "rfCondition": {
       "utilizationVsTx": "Kullanım ve TX",
@@ -2359,7 +2384,12 @@
       "duplicateInterferenceTitle": "Yerleşimi Kontrol Edin: Elektroniklerden/gürültüden uzaklaşın",
       "duplicateInterferenceDescription": "{{percent}}% paket çoğaltması 5 mil içinde — yerel RF girişiminden şüpheleniliyor.",
       "weakLinkTitle": "Zayıf atlamada bir röle ekleyin veya yeniden konumlandırın",
-      "weakLinkDescription": "İzlenen yol, -5 dB'nin altında SNR'ye sahip bir atlama noktası içerir — orta noktaya bir röle yerleştirmek rotayı stabilize edebilir."
+      "weakLinkDescription": "İzlenen yol, -5 dB'nin altında SNR'ye sahip bir atlama noktası içerir — orta noktaya bir röle yerleştirmek rotayı stabilize edebilir.",
+      "antennaPolarizationKm": "Node <1.6 km uzaklıktadır, ancak SNR {{snr}} dB - muhtemelen anteni null veya polarizasyon uyumsuzluk.",
+      "mqttGhostKm": "Node 0 şerbetçiot olarak görünür, ancak {{distanceKm}} km'dir - muhtemelen RF ile değil MQTT",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} 16 km içinde şerbetçiotları - node muhtemelen çok yüksek atlar sınırına sahiptir.",
+      "mqttRfOverlapKm": "8 km içinde {{percent}}% paket çoğaltma - ağ geçidim downlink veya köprü yolları RF yankılayabilir; Etkilenen düğümler için görmezden gelme MQTT",
+      "duplicateInterferenceKm": "{{percent}}% paket çoğaltma 8 km içinde — yerel RF parazit şüphesi."
     },
     "remedyRf": {
       "utilizationVsTx": {

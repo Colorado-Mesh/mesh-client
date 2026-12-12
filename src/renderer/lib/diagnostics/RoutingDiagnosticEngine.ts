@@ -1,3 +1,4 @@
+import { KM_PER_MILE, kmToMiles } from '@/shared/distanceUnits';
 import { MS_PER_MINUTE } from '@/shared/timeConstants';
 
 import { haversineDistanceKm } from '../nodeStatus';
@@ -119,11 +120,11 @@ export function detectBadRoute(
       node.latitude,
       node.longitude,
     );
-    const distMiles = distKm * 0.621371;
-    const distanceOffsetMiles = distanceOffsetKm * 0.621371;
+    const distMiles = kmToMiles(distKm);
     const maxHopsCloseIn = hopsThreshold + 2; // standard 4, city 5, canyon 6
+    // Former 5 mi close-in threshold, expressed in km (unit-independent).
     if (
-      distMiles < 5 * distanceMultiplier + distanceOffsetMiles &&
+      distKm < 5 * distanceMultiplier * KM_PER_MILE + distanceOffsetKm &&
       (node.hops_away ?? 0) > maxHopsCloseIn
     ) {
       return {
@@ -133,7 +134,12 @@ export function detectBadRoute(
         description: `Only ${distMiles.toFixed(1)} mi away but taking ${node.hops_away ?? '?'} hops — possible suboptimal route`,
         descriptionI18n: {
           key: 'diagnosticsPanel.routingDesc.badRouteSuboptimalMi',
-          params: { distanceMi: distMiles.toFixed(1), hops: node.hops_away ?? '?' },
+          keyKm: 'diagnosticsPanel.routingDesc.badRouteSuboptimalKm',
+          params: {
+            distanceMi: distMiles.toFixed(1),
+            distanceKm: distKm.toFixed(1),
+            hops: node.hops_away ?? '?',
+          },
         },
         detectedAt: Date.now(),
         snr: node.snr,
@@ -155,8 +161,9 @@ export function detectImpossibleHop(node: MeshNode, homeNode: MeshNode | null): 
     node.latitude,
     node.longitude,
   );
-  const distMiles = distKm * 0.621371;
-  if (distMiles > 100) {
+  const distMiles = kmToMiles(distKm);
+  // Former 100 mi threshold (160.9344 km).
+  if (distKm > 100 * KM_PER_MILE) {
     return {
       nodeId: node.node_id,
       type: 'impossible_hop',
@@ -164,7 +171,8 @@ export function detectImpossibleHop(node: MeshNode, homeNode: MeshNode | null): 
       description: `Reported as 0 hops away but ${Math.round(distMiles)} miles distant — GPS or routing data suspect`,
       descriptionI18n: {
         key: 'diagnosticsPanel.routingDesc.impossibleHopMi',
-        params: { miles: Math.round(distMiles) },
+        keyKm: 'diagnosticsPanel.routingDesc.impossibleHopKm',
+        params: { miles: Math.round(distMiles), distanceKm: Math.round(distKm) },
       },
       detectedAt: Date.now(),
       snr: node.snr,

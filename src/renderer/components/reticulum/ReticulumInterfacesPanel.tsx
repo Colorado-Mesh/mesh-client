@@ -117,6 +117,7 @@ import {
   isValidConnectHost,
   stripConnectHostBrackets,
 } from '@/shared/connectHost';
+import { regionFromLocales } from '@/shared/localeRegion';
 import {
   isDecommissionedReticulumTcpInterfaceRow,
   RETICULUM_BACKBONE_DIRECTORY_URL,
@@ -125,7 +126,13 @@ import {
   countEnabledLocallyConnectedSerialInterfaces,
   isReticulumLocallyConnectedSerialInterface,
 } from '@/shared/reticulumLocalRnodePrimary';
-import { forceApplyReticulumRnodePresetDefaults } from '@/shared/reticulumRnodeRfProfiles';
+import {
+  defaultReticulumRnodePresetForRegion,
+  forceApplyReticulumRnodePresetDefaults,
+} from '@/shared/reticulumRnodeRfProfiles';
+
+const DEFAULT_RNODE_PRESET_FOR_LOCALE =
+  defaultReticulumRnodePresetForRegion(regionFromLocales()) || 'rnode_us';
 import { clampTcpPort } from '@/shared/tcpPort';
 
 import { ConfirmModal } from '../ConfirmModal';
@@ -241,7 +248,7 @@ export function ReticulumInterfacesPanel({
     fallback: [],
     legacy: [],
   });
-  const [selectedPreset, setSelectedPreset] = useState('rnode_us');
+  const [selectedPreset, setSelectedPreset] = useState(DEFAULT_RNODE_PRESET_FOR_LOCALE);
   const [addRfFields, setAddRfFields] = useState<RnodeRfFieldValues>(defaultAddRnodeRfFields);
   // RF interfaces default flow control on (TX ready-gate). BLE releases the
   // permit after a short READY wait so FC paces without freezing.
@@ -504,7 +511,10 @@ export function ReticulumInterfacesPanel({
           return;
         }
         const presetId =
-          selectedPreset || (ifaceType === 'rnode' && rnodeTransport === 'ble' ? 'rnode_us' : '');
+          selectedPreset ||
+          (ifaceType === 'rnode' && rnodeTransport === 'ble'
+            ? DEFAULT_RNODE_PRESET_FOR_LOCALE
+            : '');
         if (!presetId) {
           setInterfaceError(t('connectionPanel.reticulumInterfaces.rnodePresetRequired'));
           return;
@@ -1267,7 +1277,7 @@ function appendRnodeRfFieldsToBody(
 }
 
 function defaultAddRnodeRfFields(): RnodeRfFieldValues {
-  const defaults = forceApplyReticulumRnodePresetDefaults('rnode_us');
+  const defaults = forceApplyReticulumRnodePresetDefaults(DEFAULT_RNODE_PRESET_FOR_LOCALE);
   if (!defaults) {
     return {
       frequencyMhz: '',

@@ -278,7 +278,7 @@ When multiple enabled local RNode interfaces are connected, the interface list s
 - Unreachable TCP hubs
 - RNode RF preset mismatches
 
-**Repair config** normalizes TCP blocks and legacy preset ids; **Apply preset** writes coordinated defaults. Preset data: [`src/shared/reticulumRnodeRfProfiles.json`](../src/shared/reticulumRnodeRfProfiles.json) (coordinated regional, global fallback, legacy aliases such as `rnode_us915` → `rnode_us`).
+**Repair config** normalizes TCP blocks and legacy preset ids; **Apply preset** writes coordinated defaults. Preset data: [`src/shared/reticulumRnodeRfProfiles.json`](../src/shared/reticulumRnodeRfProfiles.json) (coordinated regional hubs, cited regulatory fallbacks for Americas 915 / India / Japan / Korea / NZ, EU and 2.4 GHz fallbacks, legacy aliases such as `rnode_us915` → `rnode_us`). New RNode rows default from the OS region via `defaultReticulumRnodePresetForRegion` (unknown regions leave the blank “choose a preset” option). Unlisted countries should use **Custom frequency** only after checking the national regulator.
 
 ---
 

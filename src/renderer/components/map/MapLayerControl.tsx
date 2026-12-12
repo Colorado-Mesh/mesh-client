@@ -2,10 +2,10 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import { useInternetWeatherStore } from '@/renderer/stores/internetWeatherStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapOverlayStore } from '@/renderer/stores/mapOverlayStore';
-import { useTemperatureUnitStore } from '@/renderer/stores/temperatureUnitStore';
 
 import { HelpTooltip } from '../HelpTooltip';
 import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
@@ -83,12 +83,12 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
   const setWeatherEnabled = useInternetWeatherStore((s) => s.setEnabled);
   const radarProvider = useInternetWeatherStore((s) => s.radarProvider);
   const setRadarProvider = useInternetWeatherStore((s) => s.setRadarProvider);
-  const useFahrenheit = useTemperatureUnitStore((s) => s.useFahrenheit);
-  const setUseFahrenheit = useTemperatureUnitStore((s) => s.setUseFahrenheit);
-  const windUnit = useInternetWeatherStore((s) => s.windUnit);
-  const setWindUnit = useInternetWeatherStore((s) => s.setWindUnit);
-  const precipUnit = useInternetWeatherStore((s) => s.precipUnit);
-  const setPrecipUnit = useInternetWeatherStore((s) => s.setPrecipUnit);
+  const temperature = useDisplayUnitsStore((s) => s.units.temperature);
+  const setTemperature = useDisplayUnitsStore((s) => s.setTemperature);
+  const windUnit = useDisplayUnitsStore((s) => s.units.wind);
+  const setWindUnit = useDisplayUnitsStore((s) => s.setWind);
+  const precipUnit = useDisplayUnitsStore((s) => s.units.precip);
+  const setPrecipUnit = useDisplayUnitsStore((s) => s.setPrecip);
   const lastError = useInternetWeatherStore((s) => s.lastError);
 
   const overlayLayers = useMapOverlayStore((s) => s.layers);
@@ -185,10 +185,10 @@ export function MapLayerControl({ extraRows }: { extraRows?: ReactNode }) {
                 <select
                   aria-label={t('internetWeather.unitsTemp')}
                   className={`${SELECT_BOX_SM_CLASS} w-full`}
-                  value={useFahrenheit ? 'f' : 'c'}
+                  value={temperature}
                   onChange={(e) => {
                     if (e.target.value === 'c' || e.target.value === 'f') {
-                      setUseFahrenheit(e.target.value === 'f');
+                      setTemperature(e.target.value);
                     }
                   }}
                 >

@@ -27,7 +27,22 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   reticulumDestinationCapCount: 50000,
   distanceFilterEnabled: false,
   distanceFilterMax: 500,
+  /**
+   * Legacy distance unit; read only for migration into `displayUnits`.
+   * New writes go to `displayUnits` — do not write this key.
+   */
   distanceUnit: 'miles' as const,
+  /**
+   * Unified display units (system + distance/temperature/wind/precip).
+   * `system: 'auto'` resolves from the OS region via CLDR.
+   */
+  displayUnits: {
+    system: 'auto' as const,
+    distance: 'km' as const,
+    temperature: 'c' as const,
+    wind: 'kmh' as const,
+    precip: 'mm' as const,
+  },
   coordinateFormat: 'decimal' as const,
   autoFloodAdvertIntervalHours: 12,
   /** MeshCore auto-flood schedule: `flood` (multi-hop) or `zeroHop` (direct neighbors). */
@@ -182,7 +197,9 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   mapWeatherRadarProvider: 'auto' as 'auto' | 'rainviewer' | 'iem-nexrad',
   mapWeatherRadarOpacity: 0.65,
   mapWeatherRadarCoverage: false,
+  /** Legacy map weather wind unit; migration input only — do not write. */
   mapWeatherWindUnit: 'kmh' as 'kmh' | 'mph' | 'ms' | 'kn',
+  /** Legacy map weather precip unit; migration input only — do not write. */
   mapWeatherPrecipUnit: 'mm' as 'mm' | 'in',
   /** Optional Support override for adaptive memory profile (`default` | `constrained`). */
   memoryProfileOverride: null as null | 'default' | 'constrained',

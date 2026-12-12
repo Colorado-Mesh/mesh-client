@@ -16,6 +16,7 @@ import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
+import { milesToKm } from '@/shared/distanceUnits';
 import {
   CHAT_REACH_CHECK_DOCS_URL,
   LOCAL_API_DOCS_URL,
@@ -122,6 +123,7 @@ import { type MeshNode, type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '../
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
+import { useDisplayUnitsStore } from '../stores/displayUnitsStore';
 import { useEnvironmentTelemetryStore } from '../stores/environmentTelemetryStore';
 import { getLiveChannelKey } from '../stores/liveChannelKeyStore';
 import { useNodeStore } from '../stores/nodeStore';
@@ -132,6 +134,7 @@ import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { AppAiSection } from './AppAiSection';
 import { AppSupportSection } from './AppSupportSection';
 import { AppTranslationSection } from './AppTranslationSection';
+import { AppUnitsSection } from './AppUnitsSection';
 import { ChatNotificationPolicySettings } from './ChatNotificationPolicySettings';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
@@ -232,7 +235,6 @@ interface AppSettings {
   reticulumDestinationCapCount: number;
   distanceFilterEnabled: boolean;
   distanceFilterMax: number;
-  distanceUnit: 'miles' | 'km';
   coordinateFormat: 'decimal' | 'mgrs';
   filterMqttOnly: boolean;
   messageLimitEnabled: boolean;
@@ -626,6 +628,7 @@ function AppPanel({
 
   // ─── Node retention settings ────────────────────────────────
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
   /** Last auto-download value SQLite confirmed; a missing row means the updater default (on). */
   const autoUpdateDownloadConfirmedRef = useRef<boolean>(
     DEFAULT_APP_SETTINGS_SHARED.autoUpdateDownloadEnabled,
@@ -791,13 +794,13 @@ function AppPanel({
     onLocationFilterChange({
       enabled: settings.distanceFilterEnabled,
       maxDistance: settings.distanceFilterMax,
-      unit: settings.distanceUnit,
+      unit: distanceUnit,
       hideMqttOnly: settings.filterMqttOnly,
     });
   }, [
     settings.distanceFilterEnabled,
     settings.distanceFilterMax,
-    settings.distanceUnit,
+    distanceUnit,
     settings.filterMqttOnly,
     onLocationFilterChange,
   ]);
@@ -1211,6 +1214,7 @@ function AppPanel({
       </div>
 
       <AppAiSection />
+      <AppUnitsSection />
       <SettingsCollapsible
         title={t('appPanel.appearanceSection')}
         docsHref={SETTINGS_APP_TAB_DOCS_URL}
@@ -1783,27 +1787,20 @@ function AppPanel({
               aria-label={t('appPanel.maxDistanceAria', { value: settings.distanceFilterMax })}
               className={`${INPUT_BOX_CLASS} w-24 text-right`}
             />
-            <label htmlFor="apppanel-distance-unit" className="text-ink-300 text-sm">
-              {t('appPanel.unitLabel')}
-            </label>
-            <select
-              id="apppanel-distance-unit"
-              value={settings.distanceUnit}
-              onChange={(e) => {
-                updateSetting('distanceUnit', e.target.value as 'miles' | 'km');
-              }}
-              disabled={!settings.distanceFilterEnabled}
+            <span
+              className="text-ink-300 text-sm"
               aria-label={t('appPanel.unitAria', {
                 unit:
-                  settings.distanceUnit === 'km'
+                  distanceUnit === 'km'
                     ? t('appPanel.distanceUnitKm')
                     : t('appPanel.distanceUnitMiles'),
               })}
-              className={SELECT_BOX_CLASS}
             >
-              <option value="miles">{t('appPanel.distanceUnitMiles')}</option>
-              <option value="km">{t('appPanel.distanceUnitKm')}</option>
-            </select>
+              {t('appPanel.unitLabel')}{' '}
+              {distanceUnit === 'km'
+                ? t('appPanel.distanceUnitKm')
+                : t('appPanel.distanceUnitMiles')}
+            </span>
           </div>
           {settings.distanceFilterEnabled &&
             (() => {
@@ -3397,8 +3394,8 @@ function AppPanel({
                       return;
                     }
                     const maxKm =
-                      settings.distanceUnit === 'miles'
-                        ? settings.distanceFilterMax * 1.60934
+                      distanceUnit === 'miles'
+                        ? milesToKm(settings.distanceFilterMax)
                         : settings.distanceFilterMax;
                     const distantNodes = Array.from(nodes.values()).filter((n) => {
                       if (n.node_id === myNodeNum) return false;
@@ -3416,7 +3413,7 @@ function AppPanel({
                       message: t('appPanel.pruneDistantNodesConfirm', {
                         count: distantNodes.length,
                         distance: settings.distanceFilterMax,
-                        unit: settings.distanceUnit,
+                        unit: distanceUnit,
                       }),
                       confirmLabel: t('appPanel.pruneDistantDeleteConfirm', {
                         count: distantNodes.length,

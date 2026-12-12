@@ -566,7 +566,30 @@
     "meshcoreReactionWireLabel": "我们发送的反应格式",
     "meshcoreReactionWireOfficial": "官方伴侣(@[姓名]表情符号)",
     "meshcoreReactionWireOpen": "MeshCore 打开 (r:hash:index)",
-    "meshcoreReactionWireHint": "传入的反应始终以每种格式进行解码。不了解所选出站格式的客户端会显示原始有效载荷。"
+    "meshcoreReactionWireHint": "传入的反应始终以每种格式进行解码。不了解所选出站格式的客户端会显示原始有效载荷。",
+    "unitsSection": "单位",
+    "unitsSystem": "单元系统",
+    "unitsSystemAuto": "自动(与我的系统匹配)",
+    "unitsSystemMetric": "指标",
+    "unitsSystemImperial": "帝国",
+    "unitsSystemCustom": "自定义",
+    "unitsDetected": "遵循您的系统:{{system}}",
+    "unitsDistance": "距离",
+    "unitsTemperature": "温度",
+    "unitsWind": "风",
+    "unitsPrecip": "降水",
+    "unitMiles": "迈尔斯",
+    "unitKm": "公里",
+    "unitCelsius": "摄氏度(°C)",
+    "unitFahrenheit": "华氏度(°F)",
+    "unitKmh": "公里/小时",
+    "unitMph": "每小时",
+    "unitMs": "m/s",
+    "unitKnots": "结",
+    "unitMillimeters": "毫米",
+    "unitInches": "英寸",
+    "unitsResetToSystem": "匹配我的系统",
+    "unitsAutoHint": "将任何设备将系统切换到自定义。"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -2300,7 +2323,8 @@
       "routeFlapping": "在过去10分钟内，跳数已更改{{changes}}次—路线不稳定",
       "noisyNode": "在{{ports}}发送{{ratePerHour}}/小时—超额流量",
       "pathInstability": "路线在过去10分钟内更改了{{changes}}次 — 路径不稳定",
-      "weakLink": "跳数{{hop}}处的弱链路（SNR {{snr}} dB）— 追踪路径上的低信号中继"
+      "weakLink": "跳数{{hop}}处的弱链路（SNR {{snr}} dB）— 追踪路径上的低信号中继",
+      "impossibleHopKm": "据报道,距离远0客场,但距离{{distanceKm}}公里——GPS或路由数据嫌疑"
     },
     "rfCondition": {
       "utilizationVsTx": "利用率与 TX",
@@ -2358,7 +2382,10 @@
       "duplicateInterferenceTitle": "检查放置位置：远离电子设备/噪音",
       "duplicateInterferenceDescription": "5英里内有{{percent}} %的数据包重复—怀疑存在本地射频干扰。",
       "weakLinkTitle": "在弱跳上添加或重新定位继电器",
-      "weakLinkDescription": "跟踪路径包含信噪比低于-5 dB的跳跃—在中点放置中继可以稳定路由。"
+      "weakLinkDescription": "跟踪路径包含信噪比低于-5 dB的跳跃—在中点放置中继可以稳定路由。",
+      "antennaPolarizationKm": "Node 距离 <1.6 公里,但 SNR {{snr}}dB—— 可能是天线空错或偏振不匹配。",
+      "mqttGhostKm": "节点显示为0个跳点,但距离{{distanceKm}}公里——很可能通过MQTT连接,而不是射频。",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} 跳高到16公里以内——节点的跳限值可能设置过高。"
     },
     "remedyRf": {
       "utilizationVsTx": {

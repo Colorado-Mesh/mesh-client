@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
 
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
+
 import type {
   AnomalyType,
   DiagnosticRemedy,
@@ -116,7 +118,9 @@ export function translateRFDiagnosisCause(
 
 export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnosticRow): string {
   if (row.descriptionI18n) {
-    const { key, params } = row.descriptionI18n;
+    const { key, keyKm, params } = row.descriptionI18n;
+    const distanceUnit = useDisplayUnitsStore.getState().units.distance;
+    const resolvedKey = distanceUnit === 'km' && keyKm ? keyKm : key;
     if (
       key === 'diagnosticsPanel.routingDesc.noisyNode' &&
       params &&
@@ -129,9 +133,9 @@ export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnos
           .map((p) => Number.parseInt(p, 10))
           .filter((n) => !Number.isNaN(n)),
       );
-      return t(key, { ratePerHour: params.ratePerHour, ports });
+      return t(resolvedKey, { ratePerHour: params.ratePerHour, ports });
     }
-    return t(key, params ?? {});
+    return t(resolvedKey, params ?? {});
   }
   return row.description;
 }
@@ -142,8 +146,13 @@ export function translateRemedyTitle(t: TFunction, remedy: DiagnosticRemedy): st
 }
 
 export function translateRemedyDescription(t: TFunction, remedy: DiagnosticRemedy): string {
-  if (remedy.descriptionKey) {
-    return t(remedy.descriptionKey, remedy.descriptionParams ?? {});
+  const distanceUnit = useDisplayUnitsStore.getState().units.distance;
+  const key =
+    distanceUnit === 'km' && remedy.descriptionKeyKm
+      ? remedy.descriptionKeyKm
+      : remedy.descriptionKey;
+  if (key) {
+    return t(key, remedy.descriptionParams ?? {});
   }
   return remedy.description;
 }

@@ -567,7 +567,30 @@
     "meshcoreReactionWireOfficial": "Acompanhante oficial (@[Nome] emoji)",
     "meshcoreReactionWireOpen": "MeshCore Aberto (r:hash:index)",
     "meshcoreReactionWireOne": "MeshCore Um (emoji + hash)",
-    "meshcoreReactionWireHint": "As reações recebidas são sempre decodificadas em todos os formatos. Clientes que não entendem o formato de saída selecionado mostram a carga útil bruta."
+    "meshcoreReactionWireHint": "As reações recebidas são sempre decodificadas em todos os formatos. Clientes que não entendem o formato de saída selecionado mostram a carga útil bruta.",
+    "unitsSection": "Unidades",
+    "unitsSystem": "Sistema da unidade",
+    "unitsSystemAuto": "Auto (combinar meu sistema)",
+    "unitsSystemMetric": "Métrica",
+    "unitsSystemImperial": "Imperial",
+    "unitsSystemCustom": "Personalizado",
+    "unitsDetected": "Seguindo o seu sistema: {{system}}",
+    "unitsDistance": "Distância",
+    "unitsTemperature": "Temperatura",
+    "unitsWind": "vento",
+    "unitsPrecip": "Precipitação",
+    "unitMiles": "Quilômetros",
+    "unitKm": "Quilômetros",
+    "unitCelsius": "Celsius (°C)",
+    "unitFahrenheit": "Fahrenheit (°F)",
+    "unitKmh": "km/h",
+    "unitMph": "mph",
+    "unitMs": "m/s",
+    "unitKnots": "Nós",
+    "unitMillimeters": "Milímetros",
+    "unitInches": "Polegadas",
+    "unitsResetToSystem": "Combine o meu sistema",
+    "unitsAutoHint": "A alteração de qualquer unidade muda o sistema para Personalizado."
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -2300,7 +2323,9 @@
       "routeFlapping": "Contagem de saltos alterada {{changes}} vezes nos últimos 10 minutos — rota instável",
       "noisyNode": "Enviando {{ratePerHour}}/hr em {{ports}} — tráfego excessivo",
       "pathInstability": "Rota alterada {{changes}} vezes nos últimos 10 minutos — o caminho está instável",
-      "weakLink": "Link fraco no hop {{hop}} (SNR {{snr}} dB) — relé de baixo sinal no caminho traçado"
+      "weakLink": "Link fraco no hop {{hop}} (SNR {{snr}} dB) — relé de baixo sinal no caminho traçado",
+      "badRouteSuboptimalKm": "Apenas {{distanceKm}} km de distância, mas tomando {{hops}} hops — possível rota sub-ótima",
+      "impossibleHopKm": "Relatado como 0 saltos de distância, mas {{distanceKm}} km distante — GPS ou suspeito de dados de roteamento"
     },
     "rfCondition": {
       "utilizationVsTx": "Utilização vs. TX",
@@ -2358,7 +2383,12 @@
       "duplicateInterferenceTitle": "Colocação de verificação: Afaste-se da eletrônica/ruído",
       "duplicateInterferenceDescription": "{{percent}}% de duplicação de pacotes dentro de 5 mi — suspeita de interferência de RF local.",
       "weakLinkTitle": "Adicionar ou reposicionar um relé no salto fraco",
-      "weakLinkDescription": "O caminho traçado contém um salto com SNR abaixo de -5 dB — colocar um relé no ponto médio pode estabilizar a rota."
+      "weakLinkDescription": "O caminho traçado contém um salto com SNR abaixo de -5 dB — colocar um relé no ponto médio pode estabilizar a rota.",
+      "antennaPolarizationKm": "O nó está a <1,6 km, mas SNR {{snr}} dB — provável descompasso de antena nula ou polarização.",
+      "mqttGhostKm": "O nó aparece como 0 hops, mas está {{distanceKm}} km de distância — provavelmente ponteado via MQTT, não RF.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} saltos dentro de 16 km — nó provavelmente tem limite de salto definido muito alto.",
+      "mqttRfOverlapKm": "{{percent}}% duplicação de pacotes dentro de 8 km — gateway downlink ou caminhos ponteados podem ecoar RF; tente Ignorar MQTT para nós afetados.",
+      "duplicateInterferenceKm": "{{percent}}% duplicação de pacotes dentro de 8 km — interferência de RF local suspeita."
     },
     "remedyRf": {
       "utilizationVsTx": {

@@ -10,6 +10,7 @@
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/Colorado-Mesh/mesh-client)
 [![Publish Docs](https://github.com/Colorado-Mesh/mesh-client/actions/workflows/docs.yml/badge.svg)](https://github.com/Colorado-Mesh/mesh-client/actions/workflows/docs.yml)
 ![Discord](https://img.shields.io/discord/1436156966648152271?label=chat&logo=discord)
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/colorado-mesh/mesh-client?utm_source=readme&utm_medium=badge)
 
 > [!NOTE]
 > **Mesh-Client is a 100% volunteer-run project.** It is designed, coded, tested, translated, documented, and supported entirely by unpaid volunteers in their spare time. There is no company or paid staff behind it. Response times on issues and pull requests depend on volunteer availability, and every contribution helps: bug reports, testing on real radios, translations, docs, and code. See [CONTRIBUTING.md](CONTRIBUTING.md) or say hello in [Discord](https://discord.com/invite/McChKR5NpS).
