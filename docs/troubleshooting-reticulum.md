@@ -45,6 +45,8 @@ AGPL Rust sidecar (`mesh-client-reticulum`), interfaces, LXMF, RRC, and RNode Wi
 
 ## Reticulum sidecar won't start or health poll times out
 
+<!-- help-topics: log:reticulum-sidecar -->
+
 **Symptoms**: Connection tab **Start stack** fails; logs show `[ReticulumSidecar]` health poll timeout; `reticulum:getStatus` reports `lastError`. Identity **Generate** / **Import** errors with `Reticulum sidecar is not running`.
 
 **Health vs live ready:** Electron health only requires `GET /api/v1/status` → `status: "ok"` (HTTP listening). That is **not** the same as `rns_ready` / `lxmf_ready` (true only after live RNS/LXMF attach). A green/configured Connection after Start means the API is up + identity known; Chat LXMF and RRC may still need a few seconds for live attach. Diagnostics may show `reticulum/rns-not-ready` / `reticulum/lxmf-not-ready` briefly — see [requires live right after start](#reticulum-rrclxmf-requires-live-rns-stack-right-after-start).
@@ -138,6 +140,19 @@ Quit mesh-client fully, reopen, and click **Start stack** again.
 5. **Local DMs hang with Auto + LAN TCP hub** — see [Reticulum local DMs hang with AutoInterface + private TCP hub](#reticulum-local-dms-hang-with-autointerface--private-tcp-hub).
 
 Log path: `~/Library/Application Support/mesh-client/mesh-client.log` (macOS).
+
+## Reticulum Restart stack fails with Auto data socket bind (Windows 10048)
+
+**Symptoms**: **Restart stack** (or soft-restart after an interface change) fails with `RNS init failed: interface error: Auto: I/O error: data socket bind (fe80::…%Ethernet:42671): … (os error 10048)`. Diagnostics may show **RNS stack is not ready**, **LXMF router is not ready**, and **Propagation node sync failed**. TCP hubs appear disconnected until the stack is live again. **Device → Network → clear path table** plus a later successful sync can restore routing once RNS is up, but does not fix the bind itself.
+
+**Cause**: AutoInterface binds an exclusive UDP **data** socket on fixed port **42671** per NIC link-local address (`reuse=false`). Soft-restart tears the old sockets down and immediately re-inits; on Windows the previous exclusive bind can still be held briefly (or another Reticulum app / second AutoInterface is already using 42671), so re-bind returns `WSAEADDRINUSE`. Older builds treated that Auto failure as fatal for the whole live attach, so hubs never came back.
+
+**Fix** (current mesh-client):
+
+1. Live attach uses rsReticulum `keep_starting_after_interface_failure` so TCP hubs and other interfaces still start when Auto fails; Diagnostics / config audit surfaces **Auto data-port busy** instead of leaving only generic not-ready rows.
+2. Soft-restart waits briefly after detach and retries once on Auto bind busy so the exclusive port can clear.
+3. Quit other Reticulum apps (Sideband, Nomad Network, another mesh-client) that also enable AutoInterface on the same machine, wait a few seconds, then **Restart stack** again.
+4. If hubs are up but paths still prefer a dead Auto neighbor, use **Device → Network → clear path table**, then **Announce now** and retry PN sync.
 
 ## Reticulum local DMs hang with AutoInterface + private TCP hub
 
@@ -505,9 +520,16 @@ Bond-stale **TX queue full** hints (`txQueueDropsHintBleBondStale`) point at the
 
 **Cause**: Usually **RNS transport overload**, not a missing mesh-client chat handshake. Common triggers:
 
-1. **Shared instance conflict** — `share_instance = Yes` with another Reticulum app still running (MeshChatX, Ratspeak, standalone `rnsd`) that already owns the shared endpoint. Mesh-client never attaches to it: it runs standalone, and Connection / Diagnostics show **Another Reticulum app owns the shared instance** with the reason. Both stacks then compete for the same hubs and radios. See [Using mesh-client with other Reticulum apps](reticulum.md#using-mesh-client-with-other-reticulum-apps).
-2. **Dead TCP hub still enabled** — outbound queue fills; path requests fail with _no available capacity_.
-3. **No PN cascade capacity** — when Direct fails and there are no enabled cascade candidates (preferred/other remotes or local-prop), the row fails with no store-and-forward retry. With remotes (and/or enabled local-prop), the sidecar cascades after Direct exhausts (see **Stale path + Failed via TCP** below). Developer bundles include `reticulum/lxmf-outbound.log` (filtered LXMF outbound / PN cascade lines).
+### Another app or external `rnsd` owns the shared instance
+
+<!-- help-topics: rnsd_external_running -->
+
+**Cause**: Host checks report `rnsd_external_running` when `share_instance = Yes` and another Reticulum app still runs (MeshChatX, Ratspeak, standalone `rnsd`) that already owns the shared endpoint. Mesh-client never attaches to it: it runs standalone, and Connection / Diagnostics show **Another Reticulum app owns the shared instance**. Both stacks compete for the same hubs and radios. See [Using mesh-client with other Reticulum apps](reticulum.md#using-mesh-client-with-other-reticulum-apps).
+
+**Fix**: Fully quit the other Reticulum app (not only close the window), stop standalone `rnsd`, **or** turn off **Share Reticulum instance** (Connection banner / Network → stack settings) and restart the mesh-client stack.
+
+1. **Dead TCP hub still enabled** — outbound queue fills; path requests fail with _no available capacity_.
+2. **No PN cascade capacity** — when Direct fails and there are no enabled cascade candidates (preferred/other remotes or local-prop), the row fails with no store-and-forward retry. With remotes (and/or enabled local-prop), the sidecar cascades after Direct exhausts (see **Stale path + Failed via TCP** below). Developer bundles include `reticulum/lxmf-outbound.log` (filtered LXMF outbound / PN cascade lines).
 
 **Fix**:
 

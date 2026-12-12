@@ -1830,7 +1830,8 @@
       "rfBitrate": "Битрейт ≈ {{rate}}",
       "rfTxQueue": "Очередь передачи {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Очередь передачи {{used}}/{{max}} (почти заполнена)",
-      "advancedCatalogKeyReserved": "Ключ \"{{key}}\" управляется полем {{field}} — снимите его с Advanced."
+      "advancedCatalogKeyReserved": "Ключ \"{{key}}\" управляется полем {{field}} — снимите его с Advanced.",
+      "restartStackAutoBindBusy": "Перезапуск Stack попал в конфликт с данными-портом AutoInterface (адрес уже используется). Оставьте другие Reticulum приложения с помощью Auto, подождите минутку, а затем снова перезаготавьте стоп. TCP концентраторы все равно должны быть в текущих постройках."
     },
     "reticulumPeers": {
       "hops": "Хопы",
@@ -2517,7 +2518,9 @@
         "rmap_i2p_not_connectable": "Интерфейс I2P \"{{name}}\" обнаруживается, но не подключается.",
         "rmap_mode_autocorrect": "Интерфейс \"{{name}}\" обнаруживается в режиме не-AP/Gateway — Reticulum будет запускать его как точку доступа, если не установлено ignore_config_warnings. Отредактируйте интерфейс или перезапустите стек, чтобы mesh-client мог штамповать отказ.",
         "rmap_missing_reachable_on": "Магистральный интерфейс \"{{name}}\" доступен для обнаружения, но отсутствует REACHABLE_ON.",
-        "shared_instance_conflict": "Общедоступный экземпляр принадлежит другому приложению Reticulum — mesh-client работает автономно без совместного использования. Закройте другое приложение и перезапустите его или отключите общий доступ к экземпляру."
+        "shared_instance_conflict": "Общедоступный экземпляр принадлежит другому приложению Reticulum — mesh-client работает автономно без совместного использования. Закройте другое приложение и перезапустите его или отключите общий доступ к экземпляру.",
+        "auto_data_bind_busy": "AutoInterface «{{name}}\" не смог связать свой порт данных (часто Windows адрес в использовании после стека Restart). Остановитесь в других Reticulum приложениях, используя Auto, подождите минутку, а затем снова перезагрузите.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Стек RNS не готов",
@@ -5781,7 +5784,9 @@
       "unknown": "неизвестная ошибка"
     },
     "frequencyRangeError": "Введите частоту от {{min}} до {{max}} МГц.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Идентичность спасена. Канал и списки контактов нуждаются в подключенном радио: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Канал и списки контактов нуждаются в подключенном радио: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Фильтровать пакеты",
@@ -10656,7 +10661,8 @@
     "lastHeardHours": "{{count}} h назад",
     "lastHeardUnknown": "Последнее неизвестное",
     "footer": "{{plotted}} задминировано · {{noPosition}} без позиции",
-    "openNode": "Открыть {{name}} детали"
+    "openNode": "Открыть {{name}} детали",
+    "basemapUnderlay": "Базовая карта подклада"
   },
   "topTalkers": {
     "title": "Лучшие ораторы",
@@ -10673,5 +10679,24 @@
     "hint": "Только хевристично: делиться и повторять полезные нагрузки могут быть законные повторные прогулки, аки или занятый уединение.",
     "lastHeard": "Последний раз слышал",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Известное решение",
+    "openInTroubleshoot": "Открыто в Troubleshoot",
+    "toastTroubleshoot": "Рубежики",
+    "panelTitle": "Рубежики",
+    "panelCloseAria": "Близкоя Руки",
+    "tabNow": "Сейчас",
+    "tabBrowse": "Бронз",
+    "tabAi": "Анализ с помощью ИИ",
+    "browseSearchPlaceholder": "Поиск известных решений",
+    "browseEmpty": "Никаких тем не совпадаюте.",
+    "nowEmpty": "Никаких текущих данных о подключении или бревенчатом ключ",
+    "supportOpen": "Открыть Руки",
+    "supportOpenAria": "Откройте панель Troubleshoot",
+    "aiEnableNudge": "Встроенные проверки и документы связывают работу в автономном режиме. Включите ИИ для более сильных, обоснованных докдоксами предложений по устранению неполадок.",
+    "aiEnableCta": "Вкрать Достать ИИ",
+    "aiEnableLearnMore": "О компании Catch up",
+    "aiEnableNudgeAria": "Вкладка ИИ для лучшего устранения неполадок"
   }
 }

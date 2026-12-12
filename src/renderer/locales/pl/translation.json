@@ -1828,7 +1828,8 @@
       "rfBitrate": "Szybkość transmisji ≈ {{rate}}",
       "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)",
-      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced."
+      "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced.",
+      "restartStackAutoBindBusy": "Restart stosu trafił w konflikt autoInterface data-port (adres już w użyciu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom stos ponownie. Huby TCP powinny jeszcze pojawić się na obecnych kompilacjach."
     },
     "reticulumPeers": {
       "hops": "Skoki",
@@ -2517,7 +2518,9 @@
         "rmap_i2p_not_connectable": "Interfejs I2P „{{name}}” można wykryć, ale nie można go podłączyć.",
         "rmap_mode_autocorrect": "Interfejs „{{name}}” można wykryć w trybie innym niż AP/Gateway — Reticulum uruchomi go jako punkt dostępu, chyba że ustawiono ignore_config_warnings. Edytuj interfejs lub uruchom ponownie stos, aby klient-siatka mógł stemplować opt-out (mesh-client).",
         "rmap_missing_reachable_on": "Interfejs szkieletowy „{{name}}” jest wykrywalny, ale brakuje funkcji reachable_on.",
-        "shared_instance_conflict": "Inna aplikacja Reticulum jest właścicielem instancji udostępnionej — mesh-client działa samodzielnie, bez udostępniania. Zamknij inną aplikację i uruchom ponownie lub wyłącz instancję Udostępnij."
+        "shared_instance_conflict": "Inna aplikacja Reticulum jest właścicielem instancji udostępnionej — mesh-client działa samodzielnie, bez udostępniania. Zamknij inną aplikację i uruchom ponownie lub wyłącz instancję Udostępnij.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" nie wiązał portu danych (często Windows adres w użyciu po ponownym uruchomieniu stosu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom ponownie stos.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Stos RNS nie jest gotowy",
@@ -5781,7 +5784,9 @@
       "unknown": "nieznany błąd"
     },
     "frequencyRangeError": "Wprowadź częstotliwość z zakresu od {{min}} do {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Tożsamość zbawiona. Kanał i listy kontaktów potrzebują podłączonego radia: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanał i listy kontaktów potrzebują podłączonego radia: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtruj pakiety",
@@ -10656,7 +10661,8 @@
     "lastHeardHours": "{{count}} h temu",
     "lastHeardUnknown": "Ostatnio słyszana nieznana",
     "footer": "{{plotted}} wykreślone · {{noPosition}} bez pozycji",
-    "openNode": "Otwórz {{name}} szczegóły"
+    "openNode": "Otwórz {{name}} szczegóły",
+    "basemapUnderlay": "Podkład mapy bazowej"
   },
   "topTalkers": {
     "title": "Najlepsi mówcy",
@@ -10674,5 +10680,24 @@
     "hint": "Tylko heurystyczne: współdzielenie i powtarzające się ładunki mogą być uzasadnionymi ponownymi wypłatami, ack lub zajętym węzłem.",
     "lastHeard": "Ostatnio słyszały",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Znane rozwiązanie ↗",
+    "openInTroubleshoot": "Otwórz w Rozwiązywanie problemów",
+    "toastTroubleshoot": "Rozwiązywanie problemów",
+    "panelTitle": "Rozwiązywanie problemów",
+    "panelCloseAria": "Close Rozwiązywanie problemów",
+    "tabNow": "Teraz",
+    "tabBrowse": "Przegląd",
+    "tabAi": "Przeanalizuj z AI",
+    "browseSearchPlaceholder": "Szukaj znanych rozwiązań",
+    "browseEmpty": "Żadne tematy nie pasują.",
+    "nowEmpty": "Brak bieżących ustaleń połączenia lub dziennika.",
+    "supportOpen": "Otwarta Rozwiązywanie Problemów",
+    "supportOpenAria": "Otwórz panel Rozwiązywanie problemów",
+    "aiEnableNudge": "Wbudowane linki sprawdzające i docs działają w trybie offline. Włącz Catch up AI, aby uzyskać silniejsze, oparte na dokumencie sugestie dotyczące rozwiązywania problemów.",
+    "aiEnableCta": "Włącz nałap AI",
+    "aiEnableLearnMore": "Informacje o Catch up ↗",
+    "aiEnableNudgeAria": "Włącz Catch up AI, aby uzyskać lepsze rozwiązywanie problemów"
   }
 }

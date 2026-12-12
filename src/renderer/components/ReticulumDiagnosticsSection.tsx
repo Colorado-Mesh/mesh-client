@@ -16,6 +16,7 @@ import {
 import { translateReticulumDiagnosticCause } from '@/renderer/lib/diagnostics/reticulumDiagnosticLabels';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import {
+  humanizeReticulumStackRestartError,
   restartReticulumStack,
   type RestartReticulumStackResult,
 } from '@/renderer/lib/reticulum/restartReticulumStack';
@@ -100,10 +101,7 @@ export function ReticulumDiagnosticsSection({
   const reportRestartResult = useCallback(
     (res: RestartReticulumStackResult) => {
       if (!res.ok) {
-        addToast(
-          t('connectionPanel.reticulumInterfaces.restartStackFailed', { message: res.message }),
-          'error',
-        );
+        addToast(humanizeReticulumStackRestartError(res.message, t), 'error');
       } else if (!res.restarted && res.unavailable) {
         addToast(t('connectionPanel.reticulumInterfaces.restartStackUnavailable'), 'warning');
       }

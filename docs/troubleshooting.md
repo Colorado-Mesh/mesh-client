@@ -36,6 +36,16 @@ Open the **Log** panel (right rail), enable **debug** if needed, reproduce the p
 
 When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. It also starts a 10-minute connection-only debug capture that turns itself off, so you do not need to enable global debug first. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
 
+### Help-topic markers (maintainers)
+
+In-app **Known solution** deep links are generated from HTML comments on troubleshooting headings:
+
+1. Under a `##` / `###` heading, add `<!-- help-topics: cause_id, log:category-id -->` (comma-separated). Connection cause ids must match `TroubleshooterCauseId`; log categories use `log:` plus the Analyze category id.
+2. Run `pnpm run generate:help-topics` and commit `src/shared/helpTopics.generated.ts` with the markdown change.
+3. `pnpm run check:help-topics` must pass (also path-gated in pre-commit when help-topic or troubleshooting docs paths change).
+
+Scanned pages: `troubleshooting.md`, `troubleshooting-meshcore.md`, `troubleshooting-reticulum.md`, `troubleshooting-meshcom.md`, `log-analysis.md`. Rename or merge sections by moving the heading **and** its marker together; duplicate topic ids fail the generator.
+
 ### Electron DevTools (packaged app)
 
 Chromium DevTools work in downloaded / packaged builds as well as local `pnpm run dev`. Focus the Mesh Client window, then:
@@ -468,6 +478,8 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ### Database directory is not writable
 
+<!-- help-topics: log:database-writable -->
+
 **Error**: `"Database directory is not writable: <path>"`
 
 **Cause**: File permissions on the app's `userData` directory are too restrictive.
@@ -481,12 +493,16 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ### BLE connection fails with "Connection attempt failed"
 
+<!-- help-topics: connect_timeout -->
+
 - Make sure your device has Bluetooth enabled and is in pairing mode
 - On macOS: check **System Settings > Privacy & Security > Bluetooth**
 - Try disconnecting fully first, then reconnecting
 - If the device picker never appears, restart the app
 
 ### BLE known issues
+
+<!-- help-topics: ble_adapter_missing, ble_helper_unavailable, ble_pairing_required, ble_peripheral_in_use, ble_scan_busy, ble_mac_conflict, ble_bond_recovery, ble_unsupported, ble_dbus_unreachable, pairing_failed, log:ble-connection, log:bluetooth-pairing, log:ble-connect-race -->
 
 - **Bluetooth adapter not found**: ensure Bluetooth is enabled at the OS level. On Linux: `systemctl status bluetooth` and `rfkill list`. On macOS: check **System Settings > Bluetooth**. On Windows: **Settings → Bluetooth & devices**.
 - **Device not discovered**: make sure the device is in advertising/pairing mode and within range. Try stopping and restarting the scan.
@@ -548,6 +564,8 @@ See also wake recovery under [Sleep, wake, and long-running sessions](#sleep-wak
 
 ### Serial port not detected
 
+<!-- help-topics: serial_no_device -->
+
 See [development-environment.md](development-environment.md) for OS-specific serial setup and driver guidance.
 
 ### Silicon Labs CP210x (including Spec5 / Heltec USB-UART)
@@ -555,6 +573,8 @@ See [development-environment.md](development-environment.md) for OS-specific ser
 On **Windows**, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). If your radio will not connect or keeps rebooting over USB serial on Windows, open **Connection**, choose **USB Serial**, and turn off **Release DTR/RTS after opening USB serial**; it applies on the next connect. On **Linux and macOS** mesh-client never touches DTR/RTS (the deassert reset Heltec V3 boards on connect in 6.14, see [#1651](https://github.com/Colorado-Mesh/mesh-client/issues/1651)). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.
 
 ### Windows: Dual CP2105 Standard and Enhanced COM ports
+
+<!-- help-topics: serial_dual_port -->
 
 **Symptoms:** Device Manager shows **Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COMx)** and **Enhanced COM Port (COMy)** with healthy drivers. Auto-reconnect opens a port but Configure never finishes, or the Log shows `Multiple matching serial devices found` / `No matching previously used serial device found`.
 
@@ -592,6 +612,8 @@ If the MeshCore tab instead says **The radio did not answer over USB**, check th
 
 ### Linux: serial port access denied
 
+<!-- help-topics: serial_permission -->
+
 **Symptom**: `Serial: serial_io_handler.cc:147 Failed to open serial port: FILE_ERROR_ACCESS_DENIED`
 
 **Fix**:
@@ -607,6 +629,8 @@ If the MeshCore tab instead says **The radio did not answer over USB**, check th
    ```
 
 ### Meshtastic USB serial: reconnect fails with "port is already open"
+
+<!-- help-topics: serial_held_by_other_protocol, log:serial-reconnect -->
 
 After **Disconnect** then **Connect** (or auto-reconnect), the connection panel may show:
 
@@ -651,6 +675,8 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 
 ### Serial port auto-rediscovery after reconnect exhaustion
 
+<!-- help-topics: reconnect_exhausted -->
+
 **Symptoms**: After the port permission is revoked (step 3 above) the device reconnects on its own without a manual **Select serial port**, or it does not and you are prompted after ~1 minute.
 
 **Cause**: `serialPortAutoRediscovery.ts` captures the port signature before escalate clears saved identity, then polls granted Web Serial ports every **5 s** for up to a **60 s** window, matching by signature (or Chromium `portId`). A match reconnects automatically; the window expiring calls `onTimeout` (forget port + picker).
@@ -660,6 +686,8 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 ## Wi-Fi, HTTP, and TCP
 
 ### HTTP / WiFi connection issues
+
+<!-- help-topics: tcp_port_refused, tcp_host_unreachable, mdns_unresolved, sibling_port_open, udp_port_in_use -->
 
 **`meshtastic.local` (or any `.local` hostname) not found on Windows:**
 
@@ -808,6 +836,8 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 ### MQTT keeps disconnecting
 
+<!-- help-topics: mqtt_broker_error, log:mqtt, log:mqtt-retries-exhausted -->
+
 **Cause**: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh), or normal reconnect backoff after a failed attempt.
 
 **Fix**:
@@ -824,13 +854,20 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 **Fix**: Expected behavior for public brokers. For two-way MQTT, use a different broker or connect via BLE/Serial.
 
-### "Token expired" on a device-signing broker
+### MQTT authentication failed (credentials or device-signing token)
 
-**Cause**: JWT tokens expire after 1 hour (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh). The JWT `aud` always matches the broker hostname you connect to.
+<!-- help-topics: mqtt_auth_failed -->
 
-**Fix**: The client refreshes tokens proactively before expiry when identity is present. If you still see expiry errors, connect or re-import MeshCore so `public_key` / `private_key` are cached (Radio-tab JSON import, or automatic persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
+**Cause**: Broker rejected the login. On a **Custom** broker this is usually a wrong username or password (including `Bad username or password` from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT `aud` must match the broker hostname you connect to.
+
+**Fix**:
+
+- **Custom broker**: In Connection → MQTT, re-enter username and password. Confirm TLS/WebSocket settings match what the broker expects.
+- **Device-signing broker**: The client refreshes JWTs proactively before expiry when MeshCore identity is cached. If errors persist, connect or re-import MeshCore so `public_key` / `private_key` are present (Radio-tab JSON import, or persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
 
 ### MQTT "Connection refused" or broker unreachable
+
+<!-- help-topics: mqtt_tls_failed, mqtt_broker_unreachable -->
 
 **Cause**: Wrong broker URL, port, or firewall blocking the connection.
 

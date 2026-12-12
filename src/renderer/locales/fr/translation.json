@@ -1782,7 +1782,8 @@
       "rfBitrate": "Débit binaire ≈ {{rate}}",
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
-      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced."
+      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced.",
+      "restartStackAutoBindBusy": "Le redémarrage de la pile a touché un conflit de port de données AutoInterface (adresse déjà utilisée). Quittez d'autres applications Reticulum en utilisant Auto, attendez un instant, puis redémarrez à nouveau la pile. TCP Les hubs devraient toujours monter sur les builds actuels."
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "L'interface I2P « {{name}} » est détectable mais connectable n'est pas oui.",
         "rmap_mode_autocorrect": "L'interface \"{{name}}\" est détectable avec un mode non-AP/Gateway — Reticulum l'exécutera en tant que point d'accès sauf si ignore_config_warnings est défini. Modifiez l'interface ou redémarrez la pile afin que mesh-client puisse estampiller l'opt-out.",
         "rmap_missing_reachable_on": "L'interface principale « {{name}} » est détectable mais accessible_sur est manquante.",
-        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage."
+        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" n'a pas lié son port de données (souvent Windows adresse en utilisation après la pile de redémarrage). Quittez d'autres applications Reticulum en utilisant Auto, attendez un moment, puis Redémarrez à nouveau la pile.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "La pile RNS n'est pas prête",
@@ -5689,7 +5692,9 @@
       "unknown": "erreur inconnue"
     },
     "frequencyRangeError": "Saisissez une fréquence comprise entre {{min}} et {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identité sauvée. Les listes de canaux et de contacts nécessitent une radio connectée: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Canal et listes de contacts nécessitent une radio connectée: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrer les paquets",
@@ -10503,7 +10508,8 @@
     "lastHeardHours": "{{count}} il y a",
     "lastHeardUnknown": "Dernière entendu inconnu",
     "footer": "{{plotted}} tracé · {{noPosition}} sans position",
-    "openNode": "Ouvrir {{name}} détails"
+    "openNode": "Ouvrir {{name}} détails",
+    "basemapUnderlay": "Sous-couche de basemap"
   },
   "topTalkers": {
     "title": "Top parleurs",
@@ -10520,5 +10526,24 @@
     "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé.",
     "lastHeard": "Dernière entendu",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solution connue ↗",
+    "openInTroubleshoot": "Ouvrir dans Dépannage",
+    "toastTroubleshoot": "Dépannage",
+    "panelTitle": "Dépannage",
+    "panelCloseAria": "Fermer Le Dépannage",
+    "tabNow": "Maintenant",
+    "tabBrowse": "Parcourir",
+    "tabAi": "Analyser avec l'IA",
+    "browseSearchPlaceholder": "Recherche de solutions connues",
+    "browseEmpty": "Aucun sujet ne correspond.",
+    "nowEmpty": "Aucune connexion actuelle ou de résultats de journal.",
+    "supportOpen": "Ouvrir Dépannage",
+    "supportOpenAria": "Ouvrez le panneau Dépannage",
+    "aiEnableNudge": "Les vérifications intégrées et les liens docs fonctionnent hors ligne. Activez Rattrapez l'IA pour des suggestions de dépannage plus fortes et fondées sur des documents.",
+    "aiEnableCta": "Activer l'IA de rattrapage",
+    "aiEnableLearnMore": "À propos de Catch up ↗",
+    "aiEnableNudgeAria": "Activer l'IA de rattrapage pour un meilleur dépannage"
   }
 }

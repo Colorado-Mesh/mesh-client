@@ -2,7 +2,10 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
+import {
+  humanizeReticulumStackRestartError,
+  restartReticulumStack,
+} from '@/renderer/lib/reticulum/restartReticulumStack';
 import { patchReticulumStackSettings } from '@/renderer/lib/reticulum/reticulumStackSettings';
 
 import { ReticulumSystemRnsExplainer } from './reticulum/ReticulumSystemRnsExplainer';
@@ -43,11 +46,7 @@ export function ReticulumSharedInstanceConflictBanner({
       logTag: 'ReticulumSharedInstanceConflictBanner',
     });
     if (!result.ok) {
-      setActionError(
-        t('connectionPanel.reticulumInterfaces.restartStackFailed', {
-          message: result.message,
-        }),
-      );
+      setActionError(humanizeReticulumStackRestartError(result.message, t));
       return false;
     }
     if (!result.restarted && result.unavailable) {

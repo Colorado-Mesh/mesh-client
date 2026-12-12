@@ -10,6 +10,11 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { getHelpTopic } from '@/shared/helpTopics';
+import type { MeshProtocol } from '@/shared/meshProtocol';
+
+import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
+
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'emergency';
 
 const TOAST_ICON: Record<ToastType, typeof Info> = {
@@ -32,11 +37,17 @@ interface Toast {
   duration: number;
   action?: ToastAction;
   secondaryAction?: ToastAction;
+  helpTopicId?: string;
+  protocol?: MeshProtocol;
 }
 
 export interface PushAppToastOptions {
   action?: ToastAction;
   secondaryAction?: ToastAction;
+  /** When set and secondaryAction is omitted, auto-attach Troubleshoot. */
+  helpTopicId?: string;
+  /** Protocol that produced the error (Troubleshoot context when opening from the toast). */
+  protocol?: MeshProtocol;
 }
 
 interface ToastContextValue {
@@ -91,6 +102,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           duration,
           action: options?.action,
           secondaryAction: options?.secondaryAction,
+          ...(options?.helpTopicId && !options.secondaryAction
+            ? { helpTopicId: options.helpTopicId, protocol: options.protocol }
+            : {}),
         },
       ]);
     },
@@ -165,6 +179,22 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
 
   const liveRole = toast.type === 'error' || toast.type === 'emergency' ? 'alert' : 'status';
 
+  const helpSecondary: ToastAction | undefined =
+    !toast.secondaryAction && toast.helpTopicId
+      ? {
+          label: t('help.toastTroubleshoot'),
+          onClick: () => {
+            const topicId = toast.helpTopicId!;
+            requestOpenTroubleshoot({
+              topicId,
+              tab: getHelpTopic(topicId) ? 'browse' : 'now',
+              protocol: toast.protocol,
+            });
+          },
+        }
+      : undefined;
+  const secondaryAction = toast.secondaryAction ?? helpSecondary;
+
   return (
     <div
       role={liveRole}
@@ -188,17 +218,17 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
           {toast.action.label}
         </button>
       ) : null}
-      {toast.secondaryAction ? (
+      {secondaryAction ? (
         <button
           type="button"
           onClick={() => {
-            toast.secondaryAction?.onClick();
+            secondaryAction.onClick();
             dismiss();
           }}
-          aria-label={toast.secondaryAction.label}
+          aria-label={secondaryAction.label}
           className="ml-1 shrink-0 rounded border border-current/40 px-2 py-0.5 text-xs font-medium hover:bg-white/10"
         >
-          {toast.secondaryAction.label}
+          {secondaryAction.label}
         </button>
       ) : null}
       <button

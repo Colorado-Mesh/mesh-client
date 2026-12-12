@@ -1,4 +1,10 @@
 import type { ConnectionDebugCaptureStatus } from '@/shared/connectionDebugCapture';
+import {
+  causeIdFromGattCode,
+  causeIdFromPreflightCode,
+  type ConnectionFailureCauseId,
+  mqttCauseForError as mqttCauseForErrorShared,
+} from '@/shared/connectionFailureCodes';
 import type { ConnectionPreflightReport, PreflightCheck } from '@/shared/connectionPreflight';
 import { type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
@@ -18,33 +24,7 @@ import type { TroubleshooterActionId } from './connectionTroubleshooterActions';
 export type TroubleshooterSeverity = 'error' | 'warning' | 'info';
 
 /** Every cause the troubleshooter can name. Each id has exactly one copy entry below. */
-export type TroubleshooterCauseId =
-  | 'ble_adapter_missing'
-  | 'ble_helper_unavailable'
-  | 'ble_pairing_required'
-  | 'ble_peripheral_in_use'
-  | 'ble_scan_busy'
-  | 'ble_mac_conflict'
-  | 'ble_bond_recovery'
-  | 'ble_unsupported'
-  | 'ble_dbus_unreachable'
-  | 'pairing_failed'
-  | 'connect_timeout'
-  | 'serial_permission'
-  | 'serial_no_device'
-  | 'tcp_port_refused'
-  | 'tcp_host_unreachable'
-  | 'mdns_unresolved'
-  | 'sibling_port_open'
-  | 'udp_port_in_use'
-  | 'serial_held_by_other_protocol'
-  | 'serial_dual_port'
-  | 'rnsd_external_running'
-  | 'reconnect_exhausted'
-  | 'mqtt_auth_failed'
-  | 'mqtt_tls_failed'
-  | 'mqtt_broker_unreachable'
-  | 'mqtt_broker_error';
+export type TroubleshooterCauseId = ConnectionFailureCauseId;
 
 export interface TroubleshooterCauseCopy {
   severity: TroubleshooterSeverity;
@@ -186,53 +166,10 @@ export const TROUBLESHOOTER_CAUSE_COPY: Record<TroubleshooterCauseId, Troublesho
   },
 };
 
-const MQTT_AUTH_RE =
-  /not authori[sz]ed|bad user ?name or password|authentication|connack.*\b[45]\b/i;
-const MQTT_TLS_RE = /certificate|self[- ]signed|\btls\b|\bssl\b|handshake/i;
-const MQTT_UNREACHABLE_RE =
-  /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|getaddrinfo|timed out|timeout/i;
-
 /** Classify a broker error message (mqtt.js / Node socket text) into an MQTT cause id. */
 export function mqttCauseForError(message: string): TroubleshooterCauseId {
-  if (MQTT_AUTH_RE.test(message)) return 'mqtt_auth_failed';
-  if (MQTT_TLS_RE.test(message)) return 'mqtt_tls_failed';
-  if (MQTT_UNREACHABLE_RE.test(message)) return 'mqtt_broker_unreachable';
-  return 'mqtt_broker_error';
+  return mqttCauseForErrorShared(message);
 }
-
-/** Sidecar GATT codes (`src/main/gatt-sidecar-proxy.ts`) → cause ids. */
-const GATT_CODE_CAUSE: Readonly<Partial<Record<string, TroubleshooterCauseId>>> = {
-  adapter_missing: 'ble_adapter_missing',
-  sidecar_unavailable: 'ble_helper_unavailable',
-  sidecar_not_running: 'ble_helper_unavailable',
-  pairing_required: 'ble_pairing_required',
-  peripheral_in_use: 'ble_peripheral_in_use',
-  scan_busy: 'ble_scan_busy',
-  mac_conflict: 'ble_mac_conflict',
-  rnode_bond_recovery: 'ble_bond_recovery',
-  connect_timeout: 'connect_timeout',
-  authentication_failed: 'pairing_failed',
-  unsupported: 'ble_unsupported',
-};
-
-/** Preflight check codes (`src/shared/connectionPreflight.ts`) → cause ids. */
-const PREFLIGHT_CODE_CAUSE: Readonly<Partial<Record<string, TroubleshooterCauseId>>> = {
-  serial_device_not_accessible: 'serial_permission',
-  serial_group_missing: 'serial_permission',
-  dbus_unreachable: 'ble_dbus_unreachable',
-  no_serial_devices: 'serial_no_device',
-  tcp_port_refused: 'tcp_port_refused',
-  tcp_host_unreachable: 'tcp_host_unreachable',
-  tcp_connect_error: 'tcp_host_unreachable',
-  mdns_unresolved: 'mdns_unresolved',
-  sibling_port_open: 'sibling_port_open',
-  udp_port_in_use: 'udp_port_in_use',
-  adapter_missing: 'ble_adapter_missing',
-  sidecar_not_running: 'ble_helper_unavailable',
-  sidecar_unavailable: 'ble_helper_unavailable',
-  adapter_unavailable: 'ble_adapter_missing',
-  ble_adapter_unavailable: 'ble_adapter_missing',
-};
 
 export interface TroubleshooterFinding {
   id: TroubleshooterCauseId;
@@ -315,7 +252,7 @@ function causeFinding(
 
 function findingFromPreflight(check: PreflightCheck): TroubleshooterFinding | null {
   if (check.status !== 'fail' && check.status !== 'warn') return null;
-  const id = PREFLIGHT_CODE_CAUSE[check.code];
+  const id = causeIdFromPreflightCode(check.code);
   if (!id) return null;
   let detail = check.detail;
   if (check.id === 'tcp_sibling_ports' && check.openPorts?.length) {
@@ -336,7 +273,7 @@ export function diagnoseConnection(input: DiagnoseConnectionInput): Troubleshoot
 
   if (!input.connected) {
     const failure = input.diagnostics.lastFailure;
-    const gattCause = failure ? GATT_CODE_CAUSE[failure.code] : undefined;
+    const gattCause = failure ? causeIdFromGattCode(failure.code) : null;
     if (gattCause) add(causeFinding(gattCause, 'trace'));
   }
 

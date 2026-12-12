@@ -1,15 +1,17 @@
-import { Minus, Plus } from 'lucide-react-motion';
+import { Layers, Minus, Plus } from 'lucide-react-motion';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNowMs } from '@/renderer/hooks/useNowMs';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
+import { meshTilesAvailable } from '@/renderer/lib/mapBasemapUtils';
 import {
   autoRangeKm,
   buildRadarNodes,
   nextRadarRange,
   RADAR_RANGE_STEPS_KM,
+  radarCircleRadiusPx,
   type RadarNode,
   radarPoint,
 } from '@/renderer/lib/meshRadar/geometry';
@@ -18,6 +20,7 @@ import type { MeshNode } from '@/renderer/lib/types';
 
 import { IconButton } from '../ui/Button';
 import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
+import { MeshRadarBasemapUnderlay } from './MeshRadarBasemapUnderlay';
 
 const NODE_COLOR: Record<RadarNode['kind'], string> = {
   companion: '#38bdf8',
@@ -28,6 +31,10 @@ const NODE_COLOR: Record<RadarNode['kind'], string> = {
 const MAX_NODES = 200;
 
 const RANGE_KEY = 'mesh-client:meshRadar:range';
+const BASEMAP_UNDERLAY_KEY = 'mesh-client:meshRadar:basemapUnderlay';
+/** Dark veil over the basemap so rings and nodes stay readable. */
+const BASEMAP_VEIL = 'rgba(11, 15, 20, 0.55)';
+const RADAR_BACKDROP = '#0b0f14';
 
 export interface MeshRadarViewProps {
   nodes: ReadonlyMap<number, MeshNode>;
@@ -61,6 +68,16 @@ export function MeshRadarView({
       return 'auto';
     }
   });
+  const [basemapUnderlay, setBasemapUnderlay] = useState(() => {
+    try {
+      return localStorage.getItem(BASEMAP_UNDERLAY_KEY) === '1';
+    } catch (e: unknown) {
+      console.debug('[MeshRadarView] basemap underlay preference read failed:', e);
+      return false;
+    }
+  });
+  const tilesAvailable = meshTilesAvailable();
+  const showBasemapUnderlay = basemapUnderlay && tilesAvailable;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState<RadarNode | null>(null);
   const [pulse, setPulse] = useState<{ id: number; startedAt: number } | null>(null);
@@ -103,6 +120,14 @@ export function MeshRadarView({
       console.debug('[MeshRadarView] range preference write failed:', e);
     }
   }, [rangeKm]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BASEMAP_UNDERLAY_KEY, basemapUnderlay ? '1' : '0');
+    } catch (e: unknown) {
+      console.debug('[MeshRadarView] basemap underlay preference write failed:', e);
+    }
+  }, [basemapUnderlay]);
 
   const plotted = useMemo(
     () =>
@@ -184,10 +209,23 @@ export function MeshRadarView({
       const height = size.height;
       const cx = width / 2;
       const cy = height / 2;
-      const radius = Math.max(10, Math.min(width, height) / 2 - 24);
+      const radius = radarCircleRadiusPx(width, height);
       context.clearRect(0, 0, width, height);
-      context.fillStyle = '#0b0f14';
+      context.fillStyle = RADAR_BACKDROP;
       context.fillRect(0, 0, width, height);
+      if (showBasemapUnderlay) {
+        // Punch a hole so the Leaflet underlay shows through, then veil for contrast.
+        context.save();
+        context.globalCompositeOperation = 'destination-out';
+        context.beginPath();
+        context.arc(cx, cy, radius, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+        context.fillStyle = BASEMAP_VEIL;
+        context.beginPath();
+        context.arc(cx, cy, radius, 0, Math.PI * 2);
+        context.fill();
+      }
 
       context.strokeStyle = 'rgba(148, 163, 184, 0.22)';
       context.lineWidth = 1;
@@ -272,7 +310,7 @@ export function MeshRadarView({
     return () => {
       if (animation) cancelAnimationFrame(animation);
     };
-  }, [size, plotted, effectiveRange, pulse, reduceMotion]);
+  }, [size, plotted, effectiveRange, pulse, reduceMotion, showBasemapUnderlay]);
 
   const handlePointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -282,7 +320,7 @@ export function MeshRadarView({
     const y = event.clientY - rect.top;
     const cx = size.width / 2;
     const cy = size.height / 2;
-    const radius = Math.max(10, Math.min(size.width, size.height) / 2 - 24);
+    const radius = radarCircleRadiusPx(size.width, size.height);
     let best: RadarNode | null = null;
     let bestDistance = 10;
     for (const node of plotted) {
@@ -365,12 +403,35 @@ export function MeshRadarView({
             ))}
           </select>
         </label>
+        <IconButton
+          size="sm"
+          variant="ghost"
+          active={showBasemapUnderlay ? 'brand' : false}
+          className="bg-deep-black/90 border-ink-700 shadow-level-1 border"
+          aria-label={t('meshRadar.basemapUnderlay')}
+          aria-pressed={showBasemapUnderlay}
+          title={t('meshRadar.basemapUnderlay')}
+          disabled={!tilesAvailable}
+          onClick={() => {
+            setBasemapUnderlay((value) => !value);
+          }}
+          icon={<Layers aria-hidden className="h-4 w-4" />}
+        />
       </div>
+      {showBasemapUnderlay && ourPosition ? (
+        <MeshRadarBasemapUnderlay
+          lat={ourPosition.lat}
+          lon={ourPosition.lon}
+          rangeKm={effectiveRange}
+          width={size.width}
+          height={size.height}
+        />
+      ) : null}
       <canvas
         ref={canvasRef}
         role="img"
         aria-label={t('meshRadar.aria')}
-        className="focus-visible:outline-brand-green h-full w-full cursor-crosshair focus-visible:outline-2"
+        className="focus-visible:outline-brand-green relative z-[1] h-full w-full cursor-crosshair focus-visible:outline-2"
         tabIndex={0}
         onPointerMove={handlePointer}
         onClick={handlePointer}
@@ -385,7 +446,7 @@ export function MeshRadarView({
         }}
       />
       {hovered ? (
-        <div className="bg-deep-black/90 text-ink-100 border-ink-700 text-2xs pointer-events-none absolute right-2 bottom-2 rounded border px-2 py-1">
+        <div className="bg-deep-black/90 text-ink-100 border-ink-700 text-2xs pointer-events-none absolute right-2 bottom-2 z-[2] rounded border px-2 py-1">
           <div className="font-semibold">{hovered.name}</div>
           <div className="text-ink-300">
             {hovered.distanceKm.toFixed(1)} km · {Math.round(hovered.bearing)}°
@@ -423,7 +484,7 @@ export function MeshRadarView({
         })}
       </ul>
       {selfNode ? null : <span className="sr-only">{t('meshRadar.selfUnknown')}</span>}
-      <div className="text-ink-400 text-2xs pointer-events-none absolute bottom-2 left-2">
+      <div className="text-ink-400 text-2xs pointer-events-none absolute bottom-2 left-2 z-[2]">
         {t('meshRadar.footer', {
           plotted: plotted.length,
           noPosition: withoutPosition,

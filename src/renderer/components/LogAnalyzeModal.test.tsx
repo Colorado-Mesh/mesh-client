@@ -150,6 +150,18 @@ describe('log analysis evidence and report', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('closes the modal when opening Troubleshoot so the overlay is not covered', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const openSpy = vi.fn();
+    window.addEventListener('mesh-client:openTroubleshoot', openSpy);
+    render(<LogAnalyzeModal isOpen onClose={onClose} entries={entries} protocol="meshtastic" />);
+    await user.click(screen.getByRole('button', { name: en.help.openInTroubleshoot }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(openSpy).toHaveBeenCalledOnce();
+    window.removeEventListener('mesh-client:openTroubleshoot', openSpy);
+  });
+
   it('hides AI actions when AI is disabled and always links troubleshooting docs', () => {
     render(<LogAnalyzeModal isOpen onClose={vi.fn()} entries={entries} protocol="meshtastic" />);
     expect(screen.queryByRole('button', { name: en.logAnalyzeModal.aiAnalyze })).toBeNull();

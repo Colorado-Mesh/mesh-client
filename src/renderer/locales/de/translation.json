@@ -1781,7 +1781,8 @@
       "rfBitrate": "Bitrate ≈ {{rate}}",
       "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)",
-      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced."
+      "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced.",
+      "restartStackAutoBindBusy": "Der Stack-Neustart hat einen AutoInterface-Datenport-Konflikt (Adresse, die bereits verwendet wird) getroffen. Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut. TCP Hubs sollten immer noch auf aktuelle Builds auftauchen."
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "Die I2P-Schnittstelle \"{{name}}\" ist auffindbar, aber anschließbar ist nicht ja.",
         "rmap_mode_autocorrect": "Die Schnittstelle „{{name}}“ ist mit einem Nicht-AP-/Gateway-Modus auffindbar — Reticulum führt sie als Access Point aus, es sei denn, ignore_config_warnings ist festgelegt. Bearbeiten Sie die Schnittstelle oder starten Sie den Stack neu, damit der mesh-client das Opt-Out stempeln kann.",
         "rmap_missing_reachable_on": "Die Backbone-Schnittstelle \"{{name}}\" ist auffindbar, aber reachable_on fehlt.",
-        "shared_instance_conflict": "Eine andere Reticulum-App besitzt die freigegebene Instanz – mesh-client wird eigenständig ohne Freigabe ausgeführt. Beenden Sie die andere App und starten Sie sie neu oder deaktivieren Sie die Option „Instanz teilen“."
+        "shared_instance_conflict": "Eine andere Reticulum-App besitzt die freigegebene Instanz – mesh-client wird eigenständig ohne Freigabe ausgeführt. Beenden Sie die andere App und starten Sie sie neu oder deaktivieren Sie die Option „Instanz teilen“.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" konnte seinen Datenport nicht binden (oft Windows address-in-use nach dem Start-Stack). Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Der RNS-Stack ist nicht bereit",
@@ -5690,7 +5693,9 @@
       "unknown": "unbekannter Fehler"
     },
     "frequencyRangeError": "Geben Sie eine Frequenz zwischen {{min}} und {{max}} MHz ein.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identität gespeichert. Kanal- und Kontaktlisten benötigen ein angeschlossenes Funkgerät: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanal- und Kontaktlisten benötigen ein angeschlossenes Funkgerät: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filterpakete",
@@ -10501,7 +10506,8 @@
     "lastHeardHours": "{{count}} h ago",
     "lastHeardUnknown": "Zuletzt gehört unbekannt",
     "footer": "{{plotted}} plottiert · {{noPosition}} ohne Position",
-    "openNode": "Öffnen Sie {{name}} Details"
+    "openNode": "Öffnen Sie {{name}} Details",
+    "basemapUnderlay": "Basemap-Unterlage"
   },
   "topTalkers": {
     "title": "Top-Talker",
@@ -10518,5 +10524,24 @@
     "hint": "Nur heuristisch: Teilen und wiederholte Nutzlasten können legitime Wiederholungen, Rücken oder ein beschäftigter Knoten sein.",
     "lastHeard": "Zuletzt gehört",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Bekannte Lösung ↗",
+    "openInTroubleshoot": "Öffnen in Troubleshoot",
+    "toastTroubleshoot": "Fehlerbehebung",
+    "panelTitle": "Fehlerbehebung",
+    "panelCloseAria": "Schließen Fehlerbehebung",
+    "tabNow": "Jetzt",
+    "tabBrowse": "Durchsuchen",
+    "tabAi": "Mit KI analysieren",
+    "browseSearchPlaceholder": "Suche bekannte Lösungen",
+    "browseEmpty": "Keine Themen stimmen überein.",
+    "nowEmpty": "Keine aktuellen Verbindungs- oder Protokollergebnisse.",
+    "supportOpen": "Offenes Problembehandlung",
+    "supportOpenAria": "Öffnen Sie das Bedienfeld mit Fehlerbehebung",
+    "aiEnableNudge": "Integrierte Checks und Docs-Links funktionieren offline. Aktivieren Sie Catch-up-KI für stärkere, docs-geerdete Fehlerbehebungsvorschläge.",
+    "aiEnableCta": "Aktivieren Sie Catch-up-KI",
+    "aiEnableLearnMore": "Über Catch up ↗",
+    "aiEnableNudgeAria": "Aktivieren Sie Catch-up-KI für eine bessere Fehlerbehebung"
   }
 }

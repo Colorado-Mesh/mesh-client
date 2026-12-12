@@ -22,6 +22,7 @@ import {
   toMeshtasticChannelNumber,
 } from '../meshtastic/meshtasticChannelNumber';
 import { meshtasticDeviceStatusForCode } from '../meshtastic/meshtasticDeviceStatus';
+import { buildSetFixedPositionAdminBytes } from '../meshtastic/meshtasticFixedPosition';
 import {
   normalizeWaypointGeofenceForWire,
   readWaypointGeofenceFromDecoded,
@@ -773,7 +774,7 @@ class MeshtasticProtocol implements Protocol {
 
   // --- GPS / position ---
 
-  /** Shared body for `sendPosition` and `sendPositionToDevice` (same firmware call). */
+  /** POSITION_APP body for `sendPosition` (mesh / phone share — not fixed-position admin). */
   private async setDevicePosition(
     handle: unknown,
     operation: string,
@@ -793,13 +794,25 @@ class MeshtasticProtocol implements Protocol {
     );
   }
 
+  /**
+   * Write fixed coordinates via `AdminMessage.set_fixed_position` (firmware ≥2.3.3).
+   * Always uses the admin path; runtime gates legacy `setPosition` when firmware is known-old.
+   */
   async sendPositionToDevice(
     handle: unknown,
     lat: number,
     lon: number,
     alt?: number,
   ): Promise<void> {
-    await this.setDevicePosition(handle, 'meshtastic sendPositionToDevice', lat, lon, alt);
+    assertFiniteCoordinates('meshtastic sendPositionToDevice', lat, lon);
+    await requireHandle<{
+      sendPacket: (b: Uint8Array, p: number, t: string) => Promise<void>;
+    }>(handle, 'meshtastic sendPositionToDevice').sendPacket(
+      buildSetFixedPositionAdminBytes(lat, lon, alt),
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- External SDK value is validated by surrounding boundary logic.
+      Portnums.PortNum.ADMIN_APP,
+      'self',
+    );
   }
 
   async requestPosition(handle: unknown, nodeId: number): Promise<void> {

@@ -53,4 +53,34 @@ describe('fetchLogDocsForAnalysis', () => {
       }),
     ).rejects.toBeInstanceOf(LogDocsUnavailableError);
   });
+
+  it('fetches preferred help-topic pages so MeshCore MQTT grounds on shared troubleshooting', async () => {
+    const meshcoreMd = `## Trace route times out\n\nOne-way contacts or foreign nodes.\n`;
+    const sharedMd = `### MQTT keeps disconnecting\n\nWireless interference or broker downtime.\n`;
+    const fetchImpl = vi.fn((input: RequestInfo | URL) => {
+      const url = requestUrl(input);
+      if (url.endsWith('/troubleshooting-meshcore.md')) {
+        return Promise.resolve(new Response(meshcoreMd, { status: 200 }));
+      }
+      if (url.endsWith('/troubleshooting.md')) {
+        return Promise.resolve(new Response(sharedMd, { status: 200 }));
+      }
+      if (url.endsWith('/log-analysis.md')) {
+        return Promise.resolve(new Response('## Log analysis\n\nHint.\n', { status: 200 }));
+      }
+      return Promise.reject(new Error(`unexpected url ${url}`));
+    });
+    const result = await fetchLogDocsForAnalysis(
+      'meshcore',
+      ['mqtt', 'keepalive'],
+      50_000,
+      { fetch: fetchImpl as unknown as typeof fetch, isOnline: () => true },
+      [{ anchor: 'mqtt-keeps-disconnecting', docsPage: 'troubleshooting' }],
+      ['https://colorado-mesh.github.io/mesh-client/troubleshooting/#mqtt-keeps-disconnecting'],
+    );
+    expect(result.docsText).toContain('MQTT keeps disconnecting');
+    expect(result.docsText).not.toContain('One-way contacts');
+    expect(result.primaryDocsUrl).toContain('mqtt-keeps-disconnecting');
+    expect(fetchImpl).toHaveBeenCalled();
+  });
 });

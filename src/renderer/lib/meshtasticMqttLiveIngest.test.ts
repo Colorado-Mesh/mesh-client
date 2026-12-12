@@ -46,15 +46,20 @@ describe('shouldMaintainMeshtasticMqttConnection', () => {
     localStorage.removeItem(MESHTASTIC_MQTT_SETTINGS_KEY);
   });
 
+  it('maintains connection on MeshCore tab even when auto-connect is disabled', () => {
+    localStorage.setItem(MESHTASTIC_MQTT_SETTINGS_KEY, JSON.stringify({ autoLaunch: false }));
+    expect(shouldMaintainMeshtasticMqttConnection('meshcore', false)).toBe(true);
+  });
+
   it('maintains connection on MeshCore tab when auto-connect is enabled', () => {
     localStorage.setItem(MESHTASTIC_MQTT_SETTINGS_KEY, JSON.stringify({ autoLaunch: true }));
     expect(shouldMaintainMeshtasticMqttConnection('meshcore', false)).toBe(true);
   });
 
-  it('matches shouldIngestMeshtasticMqttLive when auto-connect is disabled', () => {
+  it('maintains on every protocol tab regardless of RF', () => {
     localStorage.setItem(MESHTASTIC_MQTT_SETTINGS_KEY, JSON.stringify({ autoLaunch: false }));
-    expect(shouldMaintainMeshtasticMqttConnection('meshcore', false)).toBe(false);
     expect(shouldMaintainMeshtasticMqttConnection('meshtastic', false)).toBe(true);
     expect(shouldMaintainMeshtasticMqttConnection('meshcore', true)).toBe(true);
+    expect(shouldMaintainMeshtasticMqttConnection('reticulum', false)).toBe(true);
   });
 });

@@ -1783,7 +1783,8 @@
       "rfBitrate": "Taxa de bits ≈ {{rate}}",
       "rfTxQueue": "Fila TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)",
-      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado."
+      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado.",
+      "restartStackAutoBindBusy": "O reinício do Stack atingiu um conflito de porta de dados da AutoInterface (endereço já em uso). Saia de outros Reticulum aplicativos usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente. Os hubs TCP ainda devem surgir nas compilações atuais."
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "A interface I2P \"{{name}}\" é detectável, mas conectável não é sim.",
         "rmap_mode_autocorrect": "A interface \"{{name}}\" pode ser detectada com um modo não AP/Gateway — Reticulum o executará como ponto de acesso, a menos que ignore_config_warnings esteja definido. Edite a interface ou reinicie a pilha para que o mesh-client possa carimbar a desativação.",
         "rmap_missing_reachable_on": "A interface de espinha dorsal \"{{name}}\" é detectável, mas reachable_on está ausente.",
-        "shared_instance_conflict": "Outro aplicativo Reticulum possui a instância compartilhada — mesh-client está sendo executado de forma independente, sem compartilhamento. Saia do outro aplicativo e reinicie ou desative a instância de compartilhamento."
+        "shared_instance_conflict": "Outro aplicativo Reticulum possui a instância compartilhada — mesh-client está sendo executado de forma independente, sem compartilhamento. Saia do outro aplicativo e reinicie ou desative a instância de compartilhamento.",
+        "auto_data_bind_busy": "A interface automática \"{{name}}\" não conseguiu vincular sua porta de dados (muitas vezes Windows endereço em uso após a pilha de reinicialização). Saia de outros aplicativos Reticulum usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "A pilha RNS não está pronta",
@@ -5690,7 +5693,9 @@
       "unknown": "erro desconhecido"
     },
     "frequencyRangeError": "Insira uma frequência entre {{min}} e {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identidade salva. As listas de canais e contatos precisam de uma rádio conectada: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "As listas de canais e contatos precisam de uma rádio conectada: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar pacotes",
@@ -10501,7 +10506,8 @@
     "lastHeardHours": "{{count}} h atrás",
     "lastHeardUnknown": "Última vez ouvido desconhecido",
     "footer": "{{plotted}} plotado · {{noPosition}} sem posição",
-    "openNode": "Abrir {{name}} detalhes"
+    "openNode": "Abrir {{name}} detalhes",
+    "basemapUnderlay": "Basemap underlay"
   },
   "topTalkers": {
     "title": "Principais falantes",
@@ -10518,5 +10524,24 @@
     "hint": "Apenas heurística: cargas úteis compartilhadas e repetidas podem ser novatos legítimos, acks ou um nó ocupado.",
     "lastHeard": "Última vez ouvido",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solução conhecida ↗",
+    "openInTroubleshoot": "Abrir em Solução de Problemas",
+    "toastTroubleshoot": "Solução de problemas",
+    "panelTitle": "Solução de problemas",
+    "panelCloseAria": "Fechar Solução de problemas",
+    "tabNow": "Agora",
+    "tabBrowse": "Navegar",
+    "tabAi": "Analise com a IA",
+    "browseSearchPlaceholder": "Pesquisar soluções conhecidas",
+    "browseEmpty": "Nenhum tópico corresponde.",
+    "nowEmpty": "Nenhuma conexão atual ou achados de log.",
+    "supportOpen": "Abrir Solução de Problemas",
+    "supportOpenAria": "Abra o painel Solução de problemas",
+    "aiEnableNudge": "Verificações internas e links de docs funcionam offline. Ative a captura de IA para sugestões de solução de problemas mais fortes e aterradas por docs.",
+    "aiEnableCta": "Ativar a captura de IA",
+    "aiEnableLearnMore": "Sobre o Catch up ↗",
+    "aiEnableNudgeAria": "Ative o Catch up AI para melhor solução de problemas"
   }
 }

@@ -22,7 +22,10 @@ describe('buildAiLogAnalysisPrompt', () => {
       maxChars: 20_000,
       messages: [{ at: 1, sender: 'empty', body: 'No issues detected' }],
     });
+    expect(prompt.system).toContain('Never invent anything');
     expect(prompt.system).toContain('do not invent problems from the troubleshooting docs');
+    expect(prompt.system).toContain('never borrow causes from unrelated sections');
+    expect(prompt.user).toContain('Never invent anything not supported');
   });
 
   it('separates trusted docs from untrusted log findings', () => {

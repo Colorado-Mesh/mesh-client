@@ -249,6 +249,12 @@ export const AI_MAX_OUTPUT_TOKENS = 250;
  */
 export const AI_STRUCTURED_FINAL_OUTPUT_TOKENS = 512;
 /**
+ * Log Analyze / Troubleshoot AI triage — longer than Catch up bullets so docs citations
+ * and multi-finding guidance are not clipped at the ~1k visible-char client cap
+ * (`maxTokens * 4` in `AiClient`).
+ */
+export const AI_LOG_ANALYSIS_OUTPUT_TOKENS = 512;
+/**
  * Single-pass finals with more than this many messages use the structured style.
  * Multi-pass finals always use structured regardless of digest count.
  */
@@ -294,9 +300,11 @@ export function resolveAiSummaryFinalStyle(
 export function aiSummaryOutputTokens(
   mode: AiSummaryPassMode = 'final',
   finalStyle: AiSummaryFinalStyle = 'compact',
+  surface?: AiSummaryRequest['surface'],
 ): number {
   if (mode === 'map') return AI_MAP_OUTPUT_TOKENS;
   if (mode === 'reduce') return AI_REDUCE_OUTPUT_TOKENS;
+  if (surface === 'log') return AI_LOG_ANALYSIS_OUTPUT_TOKENS;
   return finalStyle === 'structured' ? AI_STRUCTURED_FINAL_OUTPUT_TOKENS : AI_MAX_OUTPUT_TOKENS;
 }
 /**

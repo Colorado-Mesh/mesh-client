@@ -1,11 +1,8 @@
 import { net } from 'electron';
 
-import { selectDocsExcerpts } from '../../shared/aiLogDocsSelect';
-import {
-  LOG_ANALYSIS_MARKDOWN_RAW_URL,
-  troubleshootingMarkdownRawUrl,
-} from '../../shared/docsMarkdownRaw';
-import { troubleshootingDocsUrl } from '../../shared/docsSite';
+import { type PreferredDocsAnchor, selectDocsExcerpts } from '../../shared/aiLogDocsSelect';
+import { docsMarkdownRawUrl, LOG_ANALYSIS_MARKDOWN_RAW_URL } from '../../shared/docsMarkdownRaw';
+import { TROUBLESHOOTING_PAGE_BY_PROTOCOL, troubleshootingDocsUrl } from '../../shared/docsSite';
 import type { MeshProtocol } from '../../shared/meshProtocol';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import { sanitizeLogMessage } from '../sanitize-log-message';
@@ -91,6 +88,8 @@ async function fetchRawMarkdown(
 export interface FetchLogDocsResult {
   docsText: string;
   docsUrl: string;
+  /** Deep link for the first preferred topic when present; otherwise the protocol page root. */
+  primaryDocsUrl: string;
   truncated: boolean;
 }
 
@@ -99,29 +98,47 @@ export interface FetchLogDocsDeps {
   isOnline?: () => boolean;
 }
 
+export interface PreferredLogDocsPage {
+  anchor: string;
+  /** `docs/<page>.md` basename without extension (e.g. troubleshooting). */
+  docsPage?: string;
+  docsUrl?: string;
+}
+
 /**
  * Fetch allowlisted troubleshooting (+ log-analysis) markdown and select sections
  * that match finding hints under a UTF-8 byte budget.
+ *
+ * Preferred help-topic pages are fetched in addition to the active protocol page so
+ * cross-protocol topics (e.g. MQTT on MeshCore) ground against the correct markdown.
  */
 export async function fetchLogDocsForAnalysis(
   protocol: MeshProtocol,
   findingHints: string[],
   maxDocsBytes: number,
   deps: FetchLogDocsDeps = {},
+  preferredAnchors: readonly PreferredLogDocsPage[] = [],
+  preferredDocsUrls: readonly string[] = [],
 ): Promise<FetchLogDocsResult> {
   const fetchImpl =
     deps.fetch ??
     ((input: RequestInfo | URL, init?: RequestInit) =>
       net.fetch(typeof input === 'string' || input instanceof Request ? input : input.href, init));
   const isOnline = deps.isOnline ?? (() => net.isOnline());
-  const troubleshootingUrl = troubleshootingMarkdownRawUrl(protocol);
+  const protocolPage = TROUBLESHOOTING_PAGE_BY_PROTOCOL[protocol];
   const publishedUrl = troubleshootingDocsUrl(protocol);
 
-  const troubleshooting = await fetchRawMarkdown(troubleshootingUrl, fetchImpl, isOnline);
-  let combined = troubleshooting;
+  const pages = new Set<string>([protocolPage]);
+  for (const entry of preferredAnchors) {
+    if (entry.docsPage) pages.add(entry.docsPage);
+  }
+
+  const chunks: string[] = [];
+  for (const page of pages) {
+    chunks.push(await fetchRawMarkdown(docsMarkdownRawUrl(page), fetchImpl, isOnline));
+  }
   try {
-    const logAnalysis = await fetchRawMarkdown(LOG_ANALYSIS_MARKDOWN_RAW_URL, fetchImpl, isOnline);
-    combined = `${troubleshooting}\n\n${logAnalysis}`;
+    chunks.push(await fetchRawMarkdown(LOG_ANALYSIS_MARKDOWN_RAW_URL, fetchImpl, isOnline));
   } catch (error: unknown) {
     // log-analysis is optional enrichment; troubleshooting is required.
     if (!(error instanceof LogDocsUnavailableError)) {
@@ -132,11 +149,15 @@ export async function fetchLogDocsForAnalysis(
     }
   }
 
-  const selected = selectDocsExcerpts(combined, findingHints, maxDocsBytes);
+  const preferred: PreferredDocsAnchor[] = preferredAnchors.map((entry) => ({
+    anchor: entry.anchor,
+  }));
+  const selected = selectDocsExcerpts(chunks.join('\n\n'), findingHints, maxDocsBytes, preferred);
   if (!selected.text.trim()) throw new LogDocsUnavailableError();
   return {
     docsText: selected.text,
     docsUrl: publishedUrl,
+    primaryDocsUrl: preferredDocsUrls[0] ?? publishedUrl,
     truncated: selected.truncated,
   };
 }

@@ -8,6 +8,8 @@ import {
   distanceKm,
   initialBearingDeg,
   nextRadarRange,
+  radarCircleRadiusPx,
+  radarRangeToLeafletZoom,
 } from './geometry';
 
 function node(overrides: Partial<MeshNode>): MeshNode {
@@ -105,5 +107,21 @@ describe('mesh radar geometry', () => {
     expect(autoRangeKm([{ distanceKm: 3 }, { distanceKm: 18 }])).toBe(20);
     expect(autoRangeKm([{ distanceKm: 130 }])).toBe(200);
     expect(autoRangeKm([])).toBe(20);
+  });
+
+  it('computes the radar circle radius from the frame size', () => {
+    expect(radarCircleRadiusPx(400, 300)).toBe(126);
+    expect(radarCircleRadiusPx(20, 20)).toBe(10);
+  });
+
+  it('maps range and pixel radius to a Leaflet zoom', () => {
+    const zoom = radarRangeToLeafletZoom(0, 20, 200);
+    expect(zoom).toBeGreaterThan(8);
+    expect(zoom).toBeLessThan(14);
+    // Wider range → lower zoom.
+    expect(radarRangeToLeafletZoom(0, 100, 200)).toBeLessThan(zoom);
+    // Higher latitude shrinks cos(lat), so the same ground range needs a lower zoom.
+    expect(radarRangeToLeafletZoom(60, 20, 200)).toBeLessThan(zoom);
+    expect(radarRangeToLeafletZoom(0, 20, 200, 5)).toBeLessThanOrEqual(5);
   });
 });
