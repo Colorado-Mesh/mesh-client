@@ -1810,7 +1810,8 @@
       "rfBitrate": "Přenosová rychlost ≈ {{rate}}",
       "rfTxQueue": "Fronta TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)",
-      "advancedCatalogKeyReserved": "Klíč \"{{key}}\" je řízen polím {{field}} - odstranit jej z Advanced."
+      "advancedCatalogKeyReserved": "Klíč \"{{key}}\" je řízen polím {{field}} - odstranit jej z Advanced.",
+      "restartStackAutoBindBusy": "Restart zásobníku zasáhl konflikt datového portu automatického rozhraní (adresa již se používá). Ukončete další aplikace Reticulum pomocí aplikace Auto, počkejte chvíli a pak znovu restartujte zásobník. TCP rozbočovače by měly stále přicházet na současné buildy."
     },
     "reticulumPeers": {
       "hops": "Skoky",
@@ -2497,7 +2498,9 @@
         "rmap_i2p_not_connectable": "Rozhraní I2P „{{name}}“ je zjistitelné, ale připojitelné není ano.",
         "rmap_mode_autocorrect": "Rozhraní „{{name}}“ je zjistitelné s režimem non-AP/Gateway — Reticulum jej spustí jako přístupový bod, pokud není nastaveno ignore_config_warnings. Upravte rozhraní nebo restartujte zásobník, aby mesh-client mohl orazítkovat odhlášení.",
         "rmap_missing_reachable_on": "Rozhraní páteřní sítě „{{name}}“ je zjistitelné, ale chybí reachable_on.",
-        "shared_instance_conflict": "Sdílenou instanci vlastní jiná aplikace Reticulum – mesh-client běží samostatně bez sdílení. Ukončete druhou aplikaci a restartujte nebo vypněte Sdílení instance."
+        "shared_instance_conflict": "Sdílenou instanci vlastní jiná aplikace Reticulum – mesh-client běží samostatně bez sdílení. Ukončete druhou aplikaci a restartujte nebo vypněte Sdílení instance.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" se nepodařilo vázat svůj datový port (často Windows adresa-in-use po Restart stack). Přestat další Reticulum aplikace pomocí Auto, počkat chvíli, pak Restart stack znovu.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Zásobník RNS není připraven",

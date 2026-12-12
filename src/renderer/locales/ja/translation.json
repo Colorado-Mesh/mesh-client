@@ -1783,7 +1783,8 @@
       "rfBitrate": "ビットレート ≈ {{rate}}",
       "rfTxQueue": "TX キュー {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)",
-      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。"
+      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。",
+      "restartStackAutoBindBusy": "スタック再起動は、AutoInterfaceのデータポート競合(すでに使用中のアドレス)にヒットします。Auto を使用して他の Reticulum アプリをやって、しばらく待ってから、再度スタックを再起動してください。TCP ハブは、現在のビルドに引き続き構築する必要があります。"
     },
     "reticulumPeers": {
       "hops": "ホップ",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "I2Pインターフェース「{{name}}」は検出可能ですが、接続可能ではありません。",
         "rmap_mode_autocorrect": "インターフェース「{{name}}」は、非AP/ゲートウェイモードで検出可能です。Reticulumは、ignore_config_warningsが設定されていない限り、アクセスポイントとして実行します。mesh-clientがオプトアウトをスタンプできるように、インターフェースを編集するか、スタックを再起動します。",
         "rmap_missing_reachable_on": "バックボーンインターフェース「{{name}}」は検出可能ですが、reachable_onが見つかりません。",
-        "shared_instance_conflict": "別の Reticulum アプリが共有インスタンスを所有しています。mesh-client は共有せずにスタンドアロンで実行されています。他のアプリを終了して再起動するか、インスタンスの共有をオフにします。"
+        "shared_instance_conflict": "別の Reticulum アプリが共有インスタンスを所有しています。mesh-client は共有せずにスタンドアロンで実行されています。他のアプリを終了して再起動するか、インスタンスの共有をオフにします。",
+        "auto_data_bind_busy": "AutoInterfaceの「{{name}}」は、データポート(再起動スタック後はアドレスインとアドレスを頻繁に使用)をバインドできなかった。Autoを使用して他のReticulumアプリをやや、少し待ってから、再度スタックを再起動します。",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "RNS スタックの準備ができていません",

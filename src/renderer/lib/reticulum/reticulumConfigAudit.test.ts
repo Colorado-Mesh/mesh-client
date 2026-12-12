@@ -103,6 +103,8 @@ describe('reticulumConfigAudit', () => {
     'rmap_i2p_not_connectable',
     'rmap_missing_reachable_on',
     'rmap_mode_autocorrect',
+    'auto_data_bind_busy',
+    'startup_interface_failure',
   ] as const)('auditIssuesToDiagnosticRows maps %s i18n key', (kind) => {
     const rows = auditIssuesToDiagnosticRows(
       [

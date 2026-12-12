@@ -1783,7 +1783,8 @@
       "rfBitrate": "比特率 ≈ {{rate}}",
       "rfTxQueue": "发送队列 {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）",
-      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。"
+      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。",
+      "restartStackAutoBindBusy": "堆栈重启会触发自动界面数据端口冲突(已使用地址)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。当前版本中仍应启动 TCP 集线器。"
     },
     "reticulumPeers": {
       "hops": "跳数",
@@ -2468,7 +2469,8 @@
         "rmap_i2p_not_connectable": "I2P接口“{{name}}”是可发现的，但不是可连接的。",
         "rmap_mode_autocorrect": "接口“{{name}}”可通过非AP/网关模式发现—除非设置ignore_config_warnings ，否则Reticulum将作为接入点运行。编辑界面或重新启动堆栈，以便mesh-client可以标记选择退出。",
         "rmap_missing_reachable_on": "主干接口“{{name}}”是可发现的，但缺少reachable_on。",
-        "shared_instance_conflict": "另一个 Reticulum 应用程序拥有共享实例 - mesh-client 独立运行而不共享。退出其他应用程序并重新启动，或关闭共享实例。"
+        "shared_instance_conflict": "另一个 Reticulum 应用程序拥有共享实例 - mesh-client 独立运行而不共享。退出其他应用程序并重新启动，或关闭共享实例。",
+        "auto_data_bind_busy": "自动对接口“{{name}}”无法绑定其数据端口(通常在重启后用于地址使用)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。"
       },
       "runtime": {
         "rnsNotReady": "RNS 堆栈尚未准备好",

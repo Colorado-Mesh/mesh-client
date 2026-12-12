@@ -1783,7 +1783,8 @@
       "rfBitrate": "Taxa de bits ≈ {{rate}}",
       "rfTxQueue": "Fila TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)",
-      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado."
+      "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado.",
+      "restartStackAutoBindBusy": "O reinício do Stack atingiu um conflito de porta de dados da AutoInterface (endereço já em uso). Saia de outros Reticulum aplicativos usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente. Os hubs TCP ainda devem surgir nas compilações atuais."
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "A interface I2P \"{{name}}\" é detectável, mas conectável não é sim.",
         "rmap_mode_autocorrect": "A interface \"{{name}}\" pode ser detectada com um modo não AP/Gateway — Reticulum o executará como ponto de acesso, a menos que ignore_config_warnings esteja definido. Edite a interface ou reinicie a pilha para que o mesh-client possa carimbar a desativação.",
         "rmap_missing_reachable_on": "A interface de espinha dorsal \"{{name}}\" é detectável, mas reachable_on está ausente.",
-        "shared_instance_conflict": "Outro aplicativo Reticulum possui a instância compartilhada — mesh-client está sendo executado de forma independente, sem compartilhamento. Saia do outro aplicativo e reinicie ou desative a instância de compartilhamento."
+        "shared_instance_conflict": "Outro aplicativo Reticulum possui a instância compartilhada — mesh-client está sendo executado de forma independente, sem compartilhamento. Saia do outro aplicativo e reinicie ou desative a instância de compartilhamento.",
+        "auto_data_bind_busy": "A interface automática \"{{name}}\" não conseguiu vincular sua porta de dados (muitas vezes Windows endereço em uso após a pilha de reinicialização). Saia de outros aplicativos Reticulum usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "A pilha RNS não está pronta",

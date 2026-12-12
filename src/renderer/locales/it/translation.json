@@ -1782,7 +1782,8 @@
       "rfBitrate": "Velocità in bit ≈ {{rate}}",
       "rfTxQueue": "Coda TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)",
-      "advancedCatalogKeyReserved": "La chiave \"{{key}}\" è controllata dal campo {{field}} — rimuoverlo da Advanced."
+      "advancedCatalogKeyReserved": "La chiave \"{{key}}\" è controllata dal campo {{field}} — rimuoverlo da Advanced.",
+      "restartStackAutoBindBusy": "Il riavvio dello stack ha colpito un conflitto di data-port di AutoInterface (indirizzo già in uso). Esci da altre app Reticulum utilizzando Auto, attendi un momento, quindi riavvia di nuovo la pila. TCP gli hub dovrebbero ancora venire su build attuali."
     },
     "reticulumPeers": {
       "hops": "Salti",
@@ -2469,7 +2470,9 @@
         "rmap_i2p_not_connectable": "L'interfaccia I2P \"{{name}}\" è rilevabile ma collegabile non è sì.",
         "rmap_mode_autocorrect": "L'interfaccia \"{{name}}\" è rilevabile con una modalità non AP/Gateway: Reticulum la eseguirà come punto di accesso a meno che non sia impostato ignore_config_warnings. Modificare l'interfaccia o riavviare lo stack in modo che il client mesh possa timbrare l'opt-out (mesh-client).",
         "rmap_missing_reachable_on": "L'interfaccia backbone \"{{name}}\" è rilevabile, ma manca REACHABLE_on.",
-        "shared_instance_conflict": "Un'altra app Reticulum possiede l'istanza condivisa: mesh-client viene eseguito in modo autonomo senza condivisione. Esci dall'altra app e riavviala oppure disattiva l'istanza Condividi."
+        "shared_instance_conflict": "Un'altra app Reticulum possiede l'istanza condivisa: mesh-client viene eseguito in modo autonomo senza condivisione. Esci dall'altra app e riavviala oppure disattiva l'istanza Condividi.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" non è riuscito a vincolare la sua porta dati (spesso Windows address-in-use dopo lo stack di riavvio). Esci da altre app Reticulum utilizzando Auto, attendi un momento, quindi riavvia di nuovo la pila.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Lo stack RNS non è pronto",

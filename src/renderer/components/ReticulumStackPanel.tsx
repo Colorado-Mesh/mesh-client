@@ -13,7 +13,10 @@ import { registerTroubleshooterActions } from '@/renderer/lib/connectionTroubles
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { ICON_LG, ICON_MD } from '@/renderer/lib/icons/iconClass';
-import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
+import {
+  humanizeReticulumStackRestartError,
+  restartReticulumStack,
+} from '@/renderer/lib/reticulum/restartReticulumStack';
 import {
   EMPTY_RETICULUM_INSTANCE_STATUS,
   fetchReticulumInstanceStatus,
@@ -267,11 +270,7 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
       return;
     }
     if (!result.ok) {
-      setRestartError(
-        t('connectionPanel.reticulumInterfaces.restartStackFailed', {
-          message: result.message,
-        }),
-      );
+      setRestartError(humanizeReticulumStackRestartError(result.message, t));
     }
   }, [beginBleConnectGrace, refresh, t]);
 
@@ -354,7 +353,7 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
             onRefresh: refresh,
             onBeginBleConnectGrace: beginBleConnectGrace,
           });
-          if (!result.ok) throw new Error(result.message);
+          if (!result.ok) throw new Error(humanizeReticulumStackRestartError(result.message, t));
           if (!result.restarted)
             throw new Error(t('connectionPanel.reticulumInterfaces.restartStackUnavailable'));
           await refreshSidecarStatus();

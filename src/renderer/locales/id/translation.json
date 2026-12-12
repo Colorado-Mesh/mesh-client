@@ -1784,7 +1784,8 @@
       "rfBitrate": "Kecepatan bit ≈ {{rate}}",
       "rfTxQueue": "Antrean TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)",
-      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced."
+      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced.",
+      "restartStackAutoBindBusy": "Stack restart mencapai konflik data-port AutoInterface (alamat sudah digunakan). Berhenti aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart tumpukan lagi. TCP hub masih harus muncul pada build saat ini."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2469,7 +2470,9 @@
         "rmap_i2p_not_connectable": "Antarmuka I2P \"{{name}}\" dapat ditemukan tetapi terhubung bukan ya.",
         "rmap_mode_autocorrect": "Antarmuka \"{{name}}\" dapat ditemukan dengan mode non — AP/Gateway — Reticulum akan menjalankannya sebagai Access Point kecuali jika ignore_config_warnings ditetapkan. Edit antarmuka atau mulai ulang tumpukan sehingga mesh-client dapat mencap opt - out.",
         "rmap_missing_reachable_on": "Antarmuka backbone \"{{name}}\" dapat ditemukan tetapi REACHABLE_ON hilang.",
-        "shared_instance_conflict": "Aplikasi Reticulum lain memiliki instance bersama — mesh-client berjalan mandiri tanpa berbagi. Keluar dari aplikasi lain dan mulai ulang, atau matikan Bagikan contoh."
+        "shared_instance_conflict": "Aplikasi Reticulum lain memiliki instance bersama — mesh-client berjalan mandiri tanpa berbagi. Keluar dari aplikasi lain dan mulai ulang, atau matikan Bagikan contoh.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" gagal mengikat port datanya (sering Windows alamat-in-use setelah Restart stack). Berhentikan aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart stack lagi.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Tumpukan RNS belum siap",
