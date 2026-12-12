@@ -5692,7 +5692,8 @@
       "unknown": "unknown error"
     },
     "frequencyRangeError": "Masukkan frekuensi antara {{min}} dan {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identitas yang diselamatkan. Daftar saluran dan kontak memerlukan radio yang terhubung: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filter paket",

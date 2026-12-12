@@ -5692,7 +5692,8 @@
       "unknown": "onbekende fout"
     },
     "frequencyRangeError": "Voer een frequentie in tussen {{min}} en {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identiteit opgeslagen. Kanaal- en contactlijsten hebben een aangesloten radio nodig: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Pakketten filteren",

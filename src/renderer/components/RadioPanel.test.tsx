@@ -19,6 +19,7 @@ import {
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
+import * as letsMeshJwt from '../lib/letsMeshJwt';
 import RadioPanel, { ConfigNumber } from './RadioPanel';
 import { ToastProvider } from './Toast';
 
@@ -262,6 +263,71 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       expect(onSetOwner).toHaveBeenCalledWith(expect.objectContaining({ longName: 'Ridge Relay' }));
     } finally {
       createSpy.mockRestore();
+    }
+  });
+
+  it('persists MQTT identity offline even when companion list merge fails', async () => {
+    const user = userEvent.setup();
+    const persistSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcoreIdentityFromRadioExport')
+      .mockResolvedValue(true);
+    const onImportMeshcoreDeviceBackup = vi
+      .fn()
+      .mockRejectedValue(new Error('Not connected to radio'));
+    const publicKey = Array.from({ length: 32 }, (_, i) => i + 1);
+    const privateKey = Array.from({ length: 32 }, (_, i) => i + 33);
+    const raw = JSON.stringify({
+      name: 'Offline Node',
+      public_key: publicKey,
+      private_key: privateKey,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected={false}
+            capabilities={MESHCORE_CAPABILITIES}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistSpy).toHaveBeenCalled();
+      });
+      const firstCall = persistSpy.mock.calls[0];
+      expect(firstCall).toBeDefined();
+      expect(firstCall?.[0]).toEqual(Uint8Array.from(publicKey));
+      expect(firstCall?.[1]).toEqual(Uint8Array.from(privateKey));
+      expect(onImportMeshcoreDeviceBackup).toHaveBeenCalledWith(raw, 'merge');
+      expect(
+        await screen.findByText(
+          /Identity saved\. Channel and contact lists need a connected radio: Not connected to radio/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to parse config/)).not.toBeInTheDocument();
+    } finally {
+      createSpy.mockRestore();
+      persistSpy.mockRestore();
     }
   });
 });
