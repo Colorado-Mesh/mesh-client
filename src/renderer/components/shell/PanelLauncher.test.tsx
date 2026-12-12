@@ -6,12 +6,25 @@ import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import { computeTabMappings } from '@/renderer/lib/appTabMappings';
-import type { LauncherSettingItem } from '@/renderer/lib/launcherDestinations';
+import type { LauncherMapModeItem, LauncherSettingItem } from '@/renderer/lib/launcherDestinations';
 import { computeNavSections } from '@/renderer/lib/navSections';
 import { MESHCORE_CAPABILITIES } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { TabSlotId } from '@/renderer/lib/tabSlotIds';
 
 import { PanelLauncher } from './PanelLauncher';
+
+const MAP_MODES: LauncherMapModeItem[] = [
+  {
+    mode: 'traffic',
+    label: 'Live traffic',
+    search: 'live traffic packet traffic',
+  },
+  {
+    mode: 'radar',
+    label: 'Mesh radar',
+    search: 'mesh radar radar constellation',
+  },
+];
 
 const LABELS: Record<string, string> = {
   'tabs.connection': 'Connection',
@@ -375,6 +388,71 @@ describe('PanelLauncher', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  describe('map modes', () => {
+    it('lists Live traffic and Mesh radar with an empty query', () => {
+      const onOpenMapMode = vi.fn();
+      render(
+        <PanelLauncher
+          sections={sections}
+          badgeCounts={{}}
+          pins={[]}
+          platform="linux"
+          onOpenTab={vi.fn()}
+          onTogglePin={vi.fn()}
+          onClose={vi.fn()}
+          mapModes={MAP_MODES}
+          onOpenMapMode={onOpenMapMode}
+        />,
+      );
+      const group = screen.getByRole('region', { name: 'Map mode' });
+      expect(within(group).getByRole('button', { name: 'Live traffic' })).toBeInTheDocument();
+      expect(within(group).getByRole('button', { name: 'Mesh radar' })).toBeInTheDocument();
+    });
+
+    it('opens radar from search and omits radar when that item is not provided', async () => {
+      const user = userEvent.setup();
+      const onOpenMapMode = vi.fn();
+      const { rerender } = render(
+        <PanelLauncher
+          sections={sections}
+          badgeCounts={{}}
+          pins={[]}
+          platform="linux"
+          onOpenTab={vi.fn()}
+          onTogglePin={vi.fn()}
+          onClose={vi.fn()}
+          mapModes={MAP_MODES}
+          onOpenMapMode={onOpenMapMode}
+        />,
+      );
+      const input = screen.getByRole('textbox', {
+        name: 'Search panels, contacts, channels and settings',
+      });
+      await user.type(input, 'radar');
+      const group = screen.getByRole('region', { name: 'Map mode' });
+      expect(within(group).queryByRole('button', { name: /^Live traffic/ })).toBeNull();
+      await user.click(within(group).getByRole('button', { name: /^Mesh radar/ }));
+      expect(onOpenMapMode).toHaveBeenCalledExactlyOnceWith('radar');
+
+      await user.clear(input);
+      rerender(
+        <PanelLauncher
+          sections={sections}
+          badgeCounts={{}}
+          pins={[]}
+          platform="linux"
+          onOpenTab={vi.fn()}
+          onTogglePin={vi.fn()}
+          onClose={vi.fn()}
+          mapModes={MAP_MODES.filter((m) => m.mode === 'traffic')}
+          onOpenMapMode={onOpenMapMode}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /^Mesh radar/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Live traffic/ })).toBeInTheDocument();
+    });
+  });
+
   describe('settings group', () => {
     const SETTINGS: LauncherSettingItem[] = [
       {
@@ -515,6 +593,13 @@ describe('PanelLauncher', () => {
         expect(screen.getByRole('button', { name: 'Map' })).toBeInTheDocument();
       },
     );
+
+    it('does not treat live traffic as a Map panel keyword once map modes own that query', async () => {
+      const user = userEvent.setup();
+      renderWithSettings();
+      await user.type(searchInput(), 'live traffic');
+      expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    });
 
     it('keeps Shift+Tab focus trapping active inside the launcher even when a background popup menu exists', async () => {
       const user = userEvent.setup();

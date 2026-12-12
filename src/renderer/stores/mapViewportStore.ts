@@ -15,12 +15,19 @@ export interface MapFocusRequest {
   zoom?: number;
 }
 
+/** Map panel mode requested from the launcher (Overview is the default Map tab). */
+export type MapPanelMode = 'traffic' | 'radar';
+
 export interface MapViewportState {
   viewport: MapViewport | null;
   setViewport: (viewport: MapViewport) => void;
   pendingFocus: MapFocusRequest | null;
   requestFocus: (focus: MapFocusRequest) => void;
   clearPendingFocus: () => void;
+  /** Open Live Traffic or Mesh Radar after the Map tab becomes active. */
+  pendingMapMode: MapPanelMode | null;
+  requestMapMode: (mode: MapPanelMode) => void;
+  clearPendingMapMode: () => void;
 }
 
 function isValidViewport(value: unknown): value is MapViewport {
@@ -59,5 +66,12 @@ export const useMapViewportStore = create<MapViewportState>((set) => ({
   },
   clearPendingFocus: () => {
     set({ pendingFocus: null });
+  },
+  pendingMapMode: null,
+  requestMapMode: (mode) => {
+    set({ pendingMapMode: mode });
+  },
+  clearPendingMapMode: () => {
+    set({ pendingMapMode: null });
   },
 }));

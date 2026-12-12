@@ -35,7 +35,27 @@ export interface LauncherSettingItem {
   search: string;
 }
 
+/** Map panel sub-view opened from the launcher (Overview is the Map tab itself). */
+export type LauncherMapModeId = 'traffic' | 'radar';
+
+export interface LauncherMapModeItem {
+  mode: LauncherMapModeId;
+  label: string;
+  /** Lowercase text to match: translated label plus curated synonyms. */
+  search: string;
+}
+
 const LAUNCHER_DESTINATION_LIMIT = 8;
+
+/** Always list when the query is empty; otherwise substring-match on `search`. */
+export function filterLauncherMapModes(
+  items: readonly LauncherMapModeItem[],
+  query: string,
+): LauncherMapModeItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...items];
+  return items.filter((item) => item.search.includes(q));
+}
 
 export interface LauncherMatches<T> {
   matches: T[];

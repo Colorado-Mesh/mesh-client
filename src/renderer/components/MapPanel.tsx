@@ -751,6 +751,10 @@ function MapPanel(props: MapPanelProps) {
   const traffic = view === 'traffic';
   const radar = view === 'radar';
   const radarAvailable = props.hasMeshRadar !== false;
+  const supportsTraffic =
+    props.meshcorePackets !== undefined ||
+    props.meshtasticPackets !== undefined ||
+    props.meshcomPackets !== undefined;
   useEffect(
     () =>
       useMapViewportStore.subscribe((next, previous) => {
@@ -761,10 +765,28 @@ function MapPanel(props: MapPanelProps) {
       }),
     [isCurrentProtocol],
   );
-  const supportsTraffic =
-    props.meshcorePackets !== undefined ||
-    props.meshtasticPackets !== undefined ||
-    props.meshcomPackets !== undefined;
+  // Launcher deep-link: open Live Traffic or Mesh Radar once the Map tab is active.
+  useEffect(() => {
+    if (!isCurrentProtocol) return;
+    const applyPendingMode = () => {
+      const mode = useMapViewportStore.getState().pendingMapMode;
+      if (!mode) return;
+      useMapViewportStore.getState().clearPendingMapMode();
+      if (!supportsTraffic) return;
+      if (mode === 'radar') {
+        setView(radarAvailable ? 'radar' : 'overview');
+        return;
+      }
+      setView('traffic');
+      setTrafficVisited(true);
+    };
+    applyPendingMode();
+    return useMapViewportStore.subscribe((next, previous) => {
+      if (next.pendingMapMode && next.pendingMapMode !== previous.pendingMapMode) {
+        applyPendingMode();
+      }
+    });
+  }, [isCurrentProtocol, supportsTraffic, radarAvailable]);
   if (!supportsTraffic) return <OverviewMapPanel {...props} active={active} showMapsDocs />;
   const liveMapProtocol =
     props.meshcorePackets !== undefined

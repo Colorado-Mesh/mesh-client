@@ -440,6 +440,7 @@ import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnec
 import type {
   LauncherChannelItem,
   LauncherContactItem,
+  LauncherMapModeItem,
   LauncherSettingItem,
 } from './lib/launcherDestinations';
 import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
@@ -3234,6 +3235,38 @@ function AppContent() {
       setActiveTab(tabIndex);
       setLauncherOpen(false);
       setPendingSettingAnchor({ id: item.id, panelIndex: TAB_SLOT_IDS.indexOf(item.slot) });
+    },
+    [activeTabMappings],
+  );
+
+  const launcherMapModes = useMemo((): LauncherMapModeItem[] => {
+    if (!tabSlotIds.includes('Map')) return [];
+    const trafficLabel = t('liveTraffic.title');
+    const items: LauncherMapModeItem[] = [
+      {
+        mode: 'traffic',
+        label: trafficLabel,
+        search: `${trafficLabel.toLowerCase()} live traffic packet traffic`,
+      },
+    ];
+    if (capabilities.hasMeshRadar) {
+      const radarLabel = t('meshRadar.title');
+      items.push({
+        mode: 'radar',
+        label: radarLabel,
+        search: `${radarLabel.toLowerCase()} radar mesh radar constellation`,
+      });
+    }
+    return items;
+  }, [tabSlotIds, capabilities.hasMeshRadar, t]);
+
+  const openMapModeFromLauncher = useCallback(
+    (mode: LauncherMapModeItem['mode']) => {
+      const tabIndex = findTabIndexForSlot(activeTabMappings, 'Map');
+      if (tabIndex < 0) return;
+      useMapViewportStore.getState().requestMapMode(mode);
+      setActiveTab(tabIndex);
+      setLauncherOpen(false);
     },
     [activeTabMappings],
   );
@@ -9213,6 +9246,8 @@ function AppContent() {
               }}
               settings={launcherSnapshot.settings}
               onOpenSetting={openSettingFromLauncher}
+              mapModes={launcherMapModes.length > 0 ? launcherMapModes : undefined}
+              onOpenMapMode={launcherMapModes.length > 0 ? openMapModeFromLauncher : undefined}
               scanControl={
                 <GlobalScanQrControl
                   importMeshcoreContactFromQr={
