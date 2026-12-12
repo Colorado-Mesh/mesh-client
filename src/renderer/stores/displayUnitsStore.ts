@@ -31,6 +31,12 @@ export interface DisplayUnitsState {
   units: DisplayUnits;
   /** Values kept for `custom` mode (also last default when switching). */
   explicit: DisplayUnits;
+  /**
+   * True when `custom` was entered by Meshtastic radio sync (not an App/UI override).
+   * Session-only — not persisted. Lets subsequent Radio → Display Units changes keep syncing
+   * until the user edits units in the app.
+   */
+  radioSyncedCustom: boolean;
 
   setSystem: (system: DisplayUnitSystem) => void;
   setDistance: (distance: DistanceUnit) => void;
@@ -49,17 +55,23 @@ function readStateFromStorage(): {
   system: DisplayUnitSystem;
   units: DisplayUnits;
   explicit: DisplayUnits;
+  radioSyncedCustom: boolean;
 } {
   const setting = getDisplayUnitsSetting();
   const region = regionFromLocales();
   const units = resolveDisplayUnits(setting, region);
-  const explicit: DisplayUnits = {
-    distance: setting.distance,
-    temperature: setting.temperature,
-    wind: setting.wind,
-    precip: setting.precip,
-  };
-  return { system: setting.system, units, explicit };
+  // Non-custom: keep `explicit` aligned with what the UI shows so the first per-field
+  // override does not resurrect stale historical values from another locale/system.
+  const explicit: DisplayUnits =
+    setting.system === 'custom'
+      ? {
+          distance: setting.distance,
+          temperature: setting.temperature,
+          wind: setting.wind,
+          precip: setting.precip,
+        }
+      : { ...units };
+  return { system: setting.system, units, explicit, radioSyncedCustom: false };
 }
 
 function persistSetting(system: DisplayUnitSystem, explicit: DisplayUnits, context: string): void {
@@ -81,11 +93,15 @@ function applyCustomField(
   patch: Partial<DisplayUnits>,
   context: string,
 ): void {
-  const explicit = { ...get().explicit, ...patch };
+  const state = get();
+  // Entering custom from auto/metric/imperial: seed from currently displayed units, not
+  // historical `explicit` (which can lag after a locale change).
+  const base = state.system === 'custom' ? state.explicit : state.units;
+  const explicit = { ...base, ...patch };
   const system: DisplayUnitSystem = 'custom';
   const units = resolveDisplayUnits({ system, ...explicit }, regionFromLocales());
   persistSetting(system, explicit, context);
-  set({ system, explicit, units });
+  set({ system, explicit, units, radioSyncedCustom: false });
 }
 
 const initial =
@@ -103,29 +119,29 @@ const initial =
           wind: 'kmh' as const,
           precip: 'mm' as const,
         },
+        radioSyncedCustom: false,
       };
 
 export const useDisplayUnitsStore = create<DisplayUnitsState>((set, get) => ({
   system: initial.system,
   units: initial.units,
   explicit: initial.explicit,
+  radioSyncedCustom: initial.radioSyncedCustom,
 
   setSystem(system) {
     const region = regionFromLocales();
-    const units =
-      system === 'custom'
-        ? resolveDisplayUnits({ system, ...get().explicit }, region)
-        : resolveDisplayUnits(
-            {
-              system,
-              ...get().explicit,
-            },
-            region,
-          );
-    const explicit =
-      system === 'custom' ? get().explicit : system === 'auto' ? { ...units } : { ...units };
+    const prev = get();
+    if (system === 'custom') {
+      const explicit = prev.system === 'custom' ? prev.explicit : { ...prev.units };
+      const units = resolveDisplayUnits({ system, ...explicit }, region);
+      persistSetting(system, explicit, 'displayUnitsStore setSystem');
+      set({ system, explicit, units, radioSyncedCustom: false });
+      return;
+    }
+    const units = resolveDisplayUnits({ system, ...prev.explicit }, region);
+    const explicit = { ...units };
     persistSetting(system, explicit, 'displayUnitsStore setSystem');
-    set({ system, explicit, units });
+    set({ system, explicit, units, radioSyncedCustom: false });
   },
 
   setDistance(distance) {
@@ -150,7 +166,8 @@ export const useDisplayUnitsStore = create<DisplayUnitsState>((set, get) => ({
 
   applyMeshtasticDisplayUnits(units) {
     const state = get();
-    if (state.system !== 'auto') return;
+    // Ignore radio updates once the user has set an explicit App override.
+    if (state.system !== 'auto' && !state.radioSyncedCustom) return;
 
     const imperial = units === MESHTASTIC_DISPLAY_UNITS_IMPERIAL;
     const radioUnits: DisplayUnits = {
@@ -163,22 +180,19 @@ export const useDisplayUnitsStore = create<DisplayUnitsState>((set, get) => ({
       { system: 'auto', ...state.explicit },
       regionFromLocales(),
     );
-    const radioComparable: DisplayUnits = {
-      distance: regionUnits.distance,
-      temperature: radioUnits.temperature,
-      wind: radioUnits.wind,
-      precip: radioUnits.precip,
-    };
+    // When already radio-synced custom, compare against current displayed units so a second
+    // radio selection (Imperial → Metric) still applies.
+    const baseline = state.radioSyncedCustom ? state.units : regionUnits;
     if (
-      radioComparable.temperature === regionUnits.temperature &&
-      radioComparable.wind === regionUnits.wind &&
-      radioComparable.precip === regionUnits.precip
+      radioUnits.temperature === baseline.temperature &&
+      radioUnits.wind === baseline.wind &&
+      radioUnits.precip === baseline.precip
     ) {
       return;
     }
 
     const explicit: DisplayUnits = {
-      distance: regionUnits.distance,
+      distance: state.radioSyncedCustom ? state.explicit.distance : regionUnits.distance,
       temperature: radioUnits.temperature,
       wind: radioUnits.wind,
       precip: radioUnits.precip,
@@ -188,6 +202,7 @@ export const useDisplayUnitsStore = create<DisplayUnitsState>((set, get) => ({
       system: 'custom',
       explicit,
       units: resolveDisplayUnits({ system: 'custom', ...explicit }, regionFromLocales()),
+      radioSyncedCustom: true,
     });
   },
 
