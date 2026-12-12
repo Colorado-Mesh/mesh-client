@@ -20,6 +20,7 @@ const REQUIRED_PNPM_CHECKS = [
   'check:insecure-temp-files',
   'check:db-migrations',
   'check:ipc-contract',
+  'check:help-topics',
   'check:reticulum-interface-modes',
   'check:pn-hosting-policy',
   'check:reticulum-decommissioned-hubs',

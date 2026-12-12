@@ -11,6 +11,7 @@ import {
 } from '@/renderer/lib/logAnalysisAiMessages';
 import { buildLogAnalysisReport } from '@/renderer/lib/logAnalysisReport';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
+import { requestOpenTroubleshoot } from '@/renderer/lib/openTroubleshootRequest';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import {
   aiReady,
@@ -21,6 +22,7 @@ import {
 } from '@/renderer/stores/aiSummaryStore';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { troubleshootingDocsUrl } from '@/shared/docsSite';
+import { getHelpTopic, helpTopicIdFromLogCategory } from '@/shared/helpTopics';
 
 import {
   analyzeLogs,
@@ -33,6 +35,8 @@ import {
   resolveLogAnalyzerRecommendationKey,
 } from '../lib/logAnalyzerI18n';
 import type { MeshProtocol } from '../lib/types';
+import { HelpAiEnableNudge } from './HelpAiEnableNudge';
+import { HelpTopicDocsLink } from './HelpTopicDocsLink';
 import { Button } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 
@@ -105,12 +109,12 @@ export default function LogAnalyzeModal({
   }, []);
 
   useEffect(() => {
-    if (!isOpen) {
-      cancelSummary(summaryKey);
-      return;
-    }
+    if (!isOpen) return undefined;
+    // Only cancel an in-flight stream on close. Completed triage stays so Troubleshoot
+    // (same summary key) can show it after "Open in Troubleshoot".
     return () => {
-      cancelSummary(summaryKey);
+      const current = useAiSummaryStore.getState().summaries[summaryKey];
+      if (current?.streaming) cancelSummary(summaryKey);
     };
   }, [isOpen, summaryKey]);
 
@@ -294,6 +298,7 @@ export default function LogAnalyzeModal({
                       : t('logAnalyzeModal.aiSetup')
                   }
                   onClick={() => {
+                    onClose();
                     requestOpenSetting({ slot: 'App', id: 'app.aiProvider' });
                   }}
                 >
@@ -303,6 +308,16 @@ export default function LogAnalyzeModal({
                 </Button>
               )
             ) : null}
+            <Button
+              size="sm"
+              aria-label={t('help.openInTroubleshoot')}
+              onClick={() => {
+                onClose();
+                requestOpenTroubleshoot({ tab: 'now', protocol });
+              }}
+            >
+              {t('help.openInTroubleshoot')}
+            </Button>
             <DocsSiteLink
               href={docsUrl}
               labelKey="logAnalyzeModal.troubleshootingDocs"
@@ -319,6 +334,7 @@ export default function LogAnalyzeModal({
               </span>
             )}
           </div>
+          {!aiEnabled ? <HelpAiEnableNudge variant="inline" /> : null}
           <p className="text-muted mt-1 text-xs">{t('logAnalyzeModal.copyHint')}</p>
           {aiEnabled && canAiSummarize && !online ? (
             <p className="text-muted mt-1 text-xs">{t('logAnalyzeModal.aiNeedsNetwork')}</p>
@@ -347,6 +363,7 @@ export default function LogAnalyzeModal({
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
+                      <HelpTopicDocsLink topicId={helpTopicIdFromLogCategory(cat.id)} />
                       <span className="text-ink-300 font-mono text-sm">{cat.count}</span>
                       <span className="text-muted text-xs">{formatLogTimeAgo(cat.lastTs, t)}</span>
                     </div>
@@ -464,6 +481,24 @@ export default function LogAnalyzeModal({
                         ? t('aiSummary.loadingModel')
                         : t('logAnalyzeModal.aiWorking'))}
               </div>
+              {aiSummary.truncated ? (
+                <p className="mb-2 text-xs text-orange-300">{t('aiSummary.truncated')}</p>
+              ) : null}
+              {!aiSummary.streaming && !aiSummary.error ? (
+                <ul className="mb-2 flex flex-wrap gap-x-3 gap-y-1">
+                  {[
+                    ...new Set(
+                      result.categories
+                        .map((cat) => helpTopicIdFromLogCategory(cat.id))
+                        .filter((id) => getHelpTopic(id)),
+                    ),
+                  ].map((topicId) => (
+                    <li key={topicId}>
+                      <HelpTopicDocsLink topicId={topicId} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <p className="text-muted text-xs">{t('logAnalyzeModal.aiVerify')}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button

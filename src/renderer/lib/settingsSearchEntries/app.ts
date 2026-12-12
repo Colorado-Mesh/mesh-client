@@ -361,6 +361,13 @@ const appEntries: readonly SettingSearchEntry[] = [
     ],
   },
   {
+    id: 'app.support.troubleshoot',
+    slot: 'App',
+    labelKey: 'help.supportOpen',
+    sectionKey: 'appPanel.supportSection',
+    keywords: ['troubleshoot', 'help', 'known solution', 'fix connection', 'diagnose', 'support'],
+  },
+  {
     id: 'app.support.exportForGitHub',
     slot: 'App',
     labelKey: 'appPanel.exportForGitHubButton',
@@ -1184,6 +1191,9 @@ export const appSurface: SettingsSearchSurface = {
     'appPanel.capStoredMessages': 'accessible name of the indexed stored-message caps',
     'appPanel.capStoredRrcMessages': 'accessible name of the indexed RRC message cap',
     'appPanel.supportSectionDesc': 'section prose, no control',
+    'help.supportOpenAria': 'accessible-name variant of the indexed Open Troubleshoot control',
+    'help.aiEnableNudge':
+      'supporting hint under the indexed Open Troubleshoot control; Catch up enable CTA lives in Troubleshoot/Log Analyze',
     'appPanel.verboseLoggingDesc': 'help text under the indexed verbose logging checkbox',
     'appPanel.verboseLoggingSupportHint':
       'guidance under Support exports pointing at the indexed Log panel verbose toggle',

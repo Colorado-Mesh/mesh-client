@@ -10527,5 +10527,24 @@
     "hint": "Heuristik saja: muatan saham dan berulang dapat menjadi retries yang sah, acks, atau node sibuk.",
     "lastHeard": "Terakhir terdengar",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solusi yang dikenal",
+    "openInTroubleshoot": "Buka dalam Pemecahan Masalah",
+    "toastTroubleshoot": "Pemotretan Masalah",
+    "panelTitle": "Pemotretan Masalah",
+    "panelCloseAria": "Tutup Pemecahan Masalah",
+    "tabNow": "Sekarang",
+    "tabBrowse": "Browse",
+    "tabAi": "Menganalisis dengan AI",
+    "browseSearchPlaceholder": "Cari solusi yang dikenal",
+    "browseEmpty": "Tidak ada topik yang cocok.",
+    "nowEmpty": "Tidak ada koneksi atau temuan log saat ini.",
+    "supportOpen": "Pemotretan Masalah Terbuka",
+    "supportOpenAria": "Buka panel Pemecahan Masalah",
+    "aiEnableNudge": "Built-in cek dan docs link bekerja secara offline. Aktifkan Catch up AI untuk saran pemecahan masalah yang lebih kuat dan beralasan.",
+    "aiEnableCta": "Aktifkan Catch up AI",
+    "aiEnableLearnMore": "Tentang Mengunjungkan",
+    "aiEnableNudgeAria": "Aktifkan Catch up AI untuk pemecahan masalah yang lebih baik"
   }
 }

@@ -10612,5 +10612,24 @@
     "hint": "Pouze heuristické: sdílení a opakované užitečné zatížení může být legitimní opakování, akče nebo rušný uzel.",
     "lastHeard": "Poslední slyšení",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Známé řešení ↗",
+    "openInTroubleshoot": "Otevřeno v Řešení potíží",
+    "toastTroubleshoot": "Řešení potíží",
+    "panelTitle": "Řešení potíží",
+    "panelCloseAria": "Zavřít Řešení potíží",
+    "tabNow": "Teď",
+    "tabBrowse": "Procházet",
+    "tabAi": "Analýza pomocí AI",
+    "browseSearchPlaceholder": "Hledat známá řešení",
+    "browseEmpty": "Žádná témata se neshodu.",
+    "nowEmpty": "Žádné aktuální spojení nebo zjištění protokolu.",
+    "supportOpen": "Otevřete řešení problémů",
+    "supportOpenAria": "Otevřete panel Řešení potíží",
+    "aiEnableNudge": "Vestavěné kontroly a odkazy docs fungují offline. Povolte Catch up AI pro silnější, docs-uzemněné návrhy na řešení problémů.",
+    "aiEnableCta": "Povolit Catch up AI",
+    "aiEnableLearnMore": "O společnosti Catch up ↗",
+    "aiEnableNudgeAria": "Povolit Catch up AI pro lepší řešení problémů"
   }
 }

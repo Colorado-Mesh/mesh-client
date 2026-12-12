@@ -10515,5 +10515,24 @@
     "hint": "仅启发式:共享和重复有效载荷可以是合法的重复、acks,也可以是一个繁忙的节点。",
     "lastHeard": "最后听到",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "已知解决方案 ↗",
+    "openInTroubleshoot": "故障排除中打开",
+    "toastTroubleshoot": "故障排除",
+    "panelTitle": "故障排除",
+    "panelCloseAria": "近距离故障排除",
+    "tabNow": "现在",
+    "tabBrowse": "浏览",
+    "tabAi": "使用人工智能进行分析",
+    "browseSearchPlaceholder": "搜索已知解决方案",
+    "browseEmpty": "没有话题匹配。",
+    "nowEmpty": "无当前关联或日志发现。",
+    "supportOpen": "开放式故障排除",
+    "supportOpenAria": "打开故障排除面板",
+    "aiEnableNudge": "内置的检查和文档链接可离线工作。启用“追赶人工智能”,实现更强大、基于文档的故障排除建议。",
+    "aiEnableCta": "启用追赶人工智能",
+    "aiEnableLearnMore": "关于追上来 ↗",
+    "aiEnableNudgeAria": "启用追赶人工智能以实现更好的故障排除"
   }
 }

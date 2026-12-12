@@ -190,7 +190,7 @@ export function gitPathsFrom(spawnSyncFn, cwd, gitArgs) {
  * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync, mergeBase?: string | null }} [opts]
  * @returns {string[]}
  */
-export function collectChangedPathsForCheck(opts = {}) {
+export function collectChangedPathNames(opts = {}) {
   const spawnSyncFn = opts.spawnSyncFn ?? spawnSync;
   const cwd = opts.cwd ?? ROOT;
   const paths = new Set();
@@ -225,9 +225,12 @@ export function collectChangedPathsForCheck(opts = {}) {
     paths.add(file);
   }
 
-  return [...paths]
-    .filter((file) => existsSync(path.join(cwd, file)))
-    .sort((a, b) => a.localeCompare(b));
+  return [...paths].sort((a, b) => a.localeCompare(b));
+}
+
+export function collectChangedPathsForCheck(opts = {}) {
+  const cwd = opts.cwd ?? ROOT;
+  return collectChangedPathNames(opts).filter((file) => existsSync(path.join(cwd, file)));
 }
 
 /**
@@ -380,9 +383,10 @@ export function runVitestRelatedOnChangedFiles(files, opts = {}) {
 export function runCheckChanged(opts = {}) {
   const cwd = opts.cwd ?? ROOT;
   const spawnSyncFn = opts.spawnSyncFn ?? spawnSync;
-  const files = collectChangedPathsForCheck(opts);
+  const pathNames = collectChangedPathNames(opts);
+  const files = pathNames.filter((file) => existsSync(path.join(cwd, file)));
   console.error(`check:changed: ${files.length} path(s) vs merge-base (and working tree)`);
-  if (files.length === 0) {
+  if (files.length === 0 && pathNames.length === 0) {
     console.error('check:changed: nothing to validate');
     return 0;
   }
@@ -398,6 +402,26 @@ export function runCheckChanged(opts = {}) {
 
   code = runAstGrepOnChangedFiles(files, { cwd, spawnSyncFn });
   if (code !== 0) return code;
+
+  const helpTopicTouched = pathNames.some((rel) =>
+    /^(docs\/troubleshooting|docs\/log-analysis\.md|src\/shared\/helpTopics|scripts\/generate-help-topics)/.test(
+      rel.replace(/\\/g, '/'),
+    ),
+  );
+  if (helpTopicTouched) {
+    const helpTopics = spawnSyncFn('pnpm', ['run', 'check:help-topics'], {
+      cwd,
+      env: process.env,
+      stdio: 'inherit',
+      shell: false,
+    });
+    code = spawnExitCode(helpTopics.status, helpTopics.signal);
+    if (code !== 0) return code;
+  } else {
+    console.error(
+      'check:changed: skip check:help-topics (no help-topic or troubleshooting docs paths)',
+    );
+  }
 
   const typecheck = spawnSyncFn('pnpm', ['run', 'typecheck'], {
     cwd,

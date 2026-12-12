@@ -10521,5 +10521,24 @@
     "hint": "Nur heuristisch: Teilen und wiederholte Nutzlasten können legitime Wiederholungen, Rücken oder ein beschäftigter Knoten sein.",
     "lastHeard": "Zuletzt gehört",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Bekannte Lösung ↗",
+    "openInTroubleshoot": "Öffnen in Troubleshoot",
+    "toastTroubleshoot": "Fehlerbehebung",
+    "panelTitle": "Fehlerbehebung",
+    "panelCloseAria": "Schließen Fehlerbehebung",
+    "tabNow": "Jetzt",
+    "tabBrowse": "Durchsuchen",
+    "tabAi": "Mit KI analysieren",
+    "browseSearchPlaceholder": "Suche bekannte Lösungen",
+    "browseEmpty": "Keine Themen stimmen überein.",
+    "nowEmpty": "Keine aktuellen Verbindungs- oder Protokollergebnisse.",
+    "supportOpen": "Offenes Problembehandlung",
+    "supportOpenAria": "Öffnen Sie das Bedienfeld mit Fehlerbehebung",
+    "aiEnableNudge": "Integrierte Checks und Docs-Links funktionieren offline. Aktivieren Sie Catch-up-KI für stärkere, docs-geerdete Fehlerbehebungsvorschläge.",
+    "aiEnableCta": "Aktivieren Sie Catch-up-KI",
+    "aiEnableLearnMore": "Über Catch up ↗",
+    "aiEnableNudgeAria": "Aktivieren Sie Catch-up-KI für eine bessere Fehlerbehebung"
   }
 }

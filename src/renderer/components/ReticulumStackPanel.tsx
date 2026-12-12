@@ -41,6 +41,7 @@ import {
   ConnectionStatusTiles,
   type ConnectionTakSummary,
 } from './connection/ConnectionStatusTiles';
+import { ConnectionErrorHelpBar } from './ConnectionErrorHelpBar';
 import { ReticulumInterfacesPanel } from './reticulum/ReticulumInterfacesPanel';
 import {
   type ReticulumSetupDestination,
@@ -420,9 +421,10 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
         <div className="space-y-4">
           <p className="text-muted text-xs">{t('connectionPanel.reticulumStackHint')}</p>
           {stackError ? (
-            <p className={NOTICE_CLASS.error} role="alert">
-              {stackError}
-            </p>
+            <div className={NOTICE_CLASS.error} role="alert">
+              <p>{stackError}</p>
+              <ConnectionErrorHelpBar helpTopicId="log:reticulum-sidecar" protocol="reticulum" />
+            </div>
           ) : null}
           {restartError ? (
             <p className={NOTICE_CLASS.error} role="alert">

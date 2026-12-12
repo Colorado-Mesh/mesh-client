@@ -10522,5 +10522,24 @@
     "hint": "Solo euristico: condividere e ripetere i carichi utili possono essere legittimi retries, ack o un nodo occupato.",
     "lastHeard": "Unt'altra volta",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Soluzione conosciuta ↗",
+    "openInTroubleshoot": "Aperto in Risoluzione dei problemi",
+    "toastTroubleshoot": "Risoluzione dei problemi",
+    "panelTitle": "Risoluzione dei problemi",
+    "panelCloseAria": "Chiudi Risoluzione dei problemi",
+    "tabNow": "Adesso",
+    "tabBrowse": "Sfoglia",
+    "tabAi": "Analizzare con l'IA",
+    "browseSearchPlaceholder": "Ricerca soluzioni conosciute",
+    "browseEmpty": "Nessun argomento corrisponde.",
+    "nowEmpty": "Nessuna connessione corrente o risultati di registro.",
+    "supportOpen": "Risoluzione dei problemi aperta",
+    "supportOpenAria": "Aprire il pannello Risoluzione dei problemi",
+    "aiEnableNudge": "I controlli integrati e i collegamenti dei doc funzionano offline. Abilita l'IA per suggerimenti più forti e a livello di risoluzione dei problemi, fondati sui doc.",
+    "aiEnableCta": "Abilitare l'IA al recupero",
+    "aiEnableLearnMore": "A proposito di recuperare ↗",
+    "aiEnableNudgeAria": "Abilita l'IA per una migliore risoluzione dei problemi"
   }
 }

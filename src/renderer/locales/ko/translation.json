@@ -10522,5 +10522,24 @@
     "hint": "휴리스틱 전용: 공유 및 반복 페이로드는 합법적인 재시도, acks 또는 바쁜 노드가 될 수 있습니다.",
     "lastHeard": "마지막으로 듣기",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "알려진 해결책 ↗",
+    "openInTroubleshoot": "문제 해결에서 열기",
+    "toastTroubleshoot": "문제 해결",
+    "panelTitle": "문제 해결",
+    "panelCloseAria": "닫기 문제 해결",
+    "tabNow": "지금",
+    "tabBrowse": "찾아보기",
+    "tabAi": "AI로 분석",
+    "browseSearchPlaceholder": "알려진 솔루션 검색",
+    "browseEmpty": "No topics match.",
+    "nowEmpty": "현재 연결 또는 로그 결과 없음.",
+    "supportOpen": "오픈 트러블슈",
+    "supportOpenAria": "문제 해결 패널 열기",
+    "aiEnableNudge": "내장 검사 및 문서 링크는 오프라인으로 작동합니다. 더 강력한 문서 기반 문제 해결 제안을 위해 AI를 따라잡을 수 있습니다.",
+    "aiEnableCta": "AI 따라잡기",
+    "aiEnableLearnMore": "캐치업(Catch up)",
+    "aiEnableNudgeAria": "더 나은 문제 해결을 위해 AI를 따라잡기 활성화"
   }
 }

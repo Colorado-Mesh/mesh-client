@@ -288,6 +288,7 @@ import {
   loadReticulumVoiceOverlay,
   loadRncpEnableRequestModal,
   loadStartupLocationPrompt,
+  loadTroubleshootOverlay,
   loadUnifiedInboxDialog,
 } from './lazyShellOverlays';
 import {
@@ -490,6 +491,7 @@ import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
 import { OPEN_RRC_HUB_EVENT } from './lib/openRrcHubFromLink';
 import { requestOpenSetting, subscribeOpenSettingRequests } from './lib/openSettingRequest';
+import { subscribeOpenTroubleshootRequests } from './lib/openTroubleshootRequest';
 import {
   formatShortcut,
   readLauncherPins,
@@ -585,6 +587,7 @@ import {
 import { useReticulumVoiceMemoStore } from './stores/reticulumVoiceMemoStore';
 import { useRncpTransferStore } from './stores/rncpTransferStore';
 import { useRrcSessionStore } from './stores/rrcSessionStore';
+import { useTroubleshootStore } from './stores/troubleshootStore';
 import { useWeatherFilterStore } from './stores/weatherFilterStore';
 import { useWordFilterStore } from './stores/wordFilterStore';
 
@@ -953,6 +956,8 @@ function AppContent() {
   /** Bumps when Device ack clears ZapOff so attention maps recompute without raw-signal change. */
   const [meshcoreMutedViewsRevision, setMeshcoreMutedViewsRevision] = useState(0);
   const [logPanelVisible, setLogPanelVisible] = useState(readLogPanelVisible);
+  const troubleshootOpen = useTroubleshootStore((s) => s.open);
+  const closeTroubleshoot = useTroubleshootStore((s) => s.closeTroubleshoot);
   const prevMeshtasticMsgCountRef = useRef(0);
   const prevMeshcoreMsgCountRef = useRef(0);
   const prevReticulumMsgCountRef = useRef(0);
@@ -3234,6 +3239,17 @@ function AppContent() {
   );
 
   useEffect(() => subscribeOpenSettingRequests(openSettingFromLauncher), [openSettingFromLauncher]);
+
+  useEffect(
+    () =>
+      subscribeOpenTroubleshootRequests((request) => {
+        useTroubleshootStore.getState().openTroubleshoot({
+          ...request,
+          protocol: request.protocol ?? protocol,
+        });
+      }),
+    [protocol],
+  );
 
   const handleToggleLauncherPin = useCallback(
     (slot: TabSlotId) => {
@@ -9228,6 +9244,21 @@ function AppContent() {
           )}
         </RetryableLazy>
       )}
+
+      {troubleshootOpen ? (
+        <RetryableLazy
+          loader={loadTroubleshootOverlay}
+          fallback={
+            <DialogLazyFallback
+              onDismiss={() => {
+                closeTroubleshoot();
+              }}
+            />
+          }
+        >
+          {(TroubleshootOverlay) => <TroubleshootOverlay />}
+        </RetryableLazy>
+      ) : null}
 
       {logPanelVisible && (
         <Suspense

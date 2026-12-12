@@ -15,6 +15,7 @@ import {
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { largestMemoryGauges } from '@/renderer/lib/memoryGaugeDeltas';
 import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
+import { requestOpenTroubleshoot } from '@/renderer/lib/openTroubleshootRequest';
 import { buildRendererMemorySparklineSegments } from '@/renderer/lib/rendererMemorySparkline';
 import { getRendererTimingsSnapshot } from '@/renderer/lib/rendererTimings';
 import { useConnectionDiagnosticsStore } from '@/renderer/stores/connectionDiagnosticsStore';
@@ -159,6 +160,19 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
           {t('appPanel.verboseLoggingSupportHint')}
         </p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div data-setting-anchor="app.support.troubleshoot" className="space-y-2">
+            <button
+              type="button"
+              aria-label={t('help.supportOpenAria')}
+              onClick={() => {
+                requestOpenTroubleshoot({ tab: 'now' });
+              }}
+              className={buttonClassName('secondary', 'md')}
+            >
+              {t('help.supportOpen')}
+            </button>
+            <p className="text-muted text-xs">{t('help.aiEnableNudge')}</p>
+          </div>
           <div data-setting-anchor="app.support.exportForGitHub" className="space-y-2">
             <button
               type="button"

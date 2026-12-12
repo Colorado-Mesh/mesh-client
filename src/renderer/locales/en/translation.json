@@ -3167,6 +3167,25 @@
     "unlockFailed": "Incorrect passcode or vault error.",
     "lockSuccess": "Vault locked."
   },
+  "help": {
+    "knownSolution": "Known solution ↗",
+    "openInTroubleshoot": "Open in Troubleshoot",
+    "toastTroubleshoot": "Troubleshoot",
+    "panelTitle": "Troubleshoot",
+    "panelCloseAria": "Close Troubleshoot",
+    "tabNow": "Now",
+    "tabBrowse": "Browse",
+    "tabAi": "Analyze with AI",
+    "browseSearchPlaceholder": "Search known solutions",
+    "browseEmpty": "No topics match.",
+    "nowEmpty": "No current connection or log findings.",
+    "supportOpen": "Open Troubleshoot",
+    "supportOpenAria": "Open the Troubleshoot panel",
+    "aiEnableNudge": "Built-in checks and docs links work offline. Enable Catch up AI for stronger, docs-grounded troubleshooting suggestions.",
+    "aiEnableCta": "Enable Catch up AI",
+    "aiEnableLearnMore": "About Catch up ↗",
+    "aiEnableNudgeAria": "Enable Catch up AI for better troubleshooting"
+  },
   "logAnalyzeModal": {
     "title": "Log Analysis",
     "totalEntries": "{{count}} entries",
