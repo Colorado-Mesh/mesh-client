@@ -1649,6 +1649,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reticulum-restart-stack-fails-with-auto-data-socket-bind-windows-10048" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum Restart stack fails with Auto data socket bind (Windows 10048)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reticulum-local-dms-hang-with-autointerface--private-tcp-hub" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3992,6 +4003,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reticulum-restart-stack-fails-with-auto-data-socket-bind-windows-10048" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reticulum Restart stack fails with Auto data socket bind (Windows 10048)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reticulum-local-dms-hang-with-autointerface--private-tcp-hub" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4565,6 +4587,16 @@
 <li><strong>Local DMs hang with Auto + LAN TCP hub</strong> — see <a href="#reticulum-local-dms-hang-with-autointerface--private-tcp-hub">Reticulum local DMs hang with AutoInterface + private TCP hub</a>.</li>
 </ol>
 <p>Log path: <code>~/Library/Application Support/mesh-client/mesh-client.log</code> (macOS).</p>
+<h2 id="reticulum-restart-stack-fails-with-auto-data-socket-bind-windows-10048">Reticulum Restart stack fails with Auto data socket bind (Windows 10048)<a class="headerlink" href="#reticulum-restart-stack-fails-with-auto-data-socket-bind-windows-10048" title="Permanent link">&para;</a></h2>
+<p><strong>Symptoms</strong>: <strong>Restart stack</strong> (or soft-restart after an interface change) fails with <code>RNS init failed: interface error: Auto: I/O error: data socket bind (fe80::…%Ethernet:42671): … (os error 10048)</code>. Diagnostics may show <strong>RNS stack is not ready</strong>, <strong>LXMF router is not ready</strong>, and <strong>Propagation node sync failed</strong>. TCP hubs appear disconnected until the stack is live again. <strong>Device → Network → clear path table</strong> plus a later successful sync can restore routing once RNS is up, but does not fix the bind itself.</p>
+<p><strong>Cause</strong>: AutoInterface binds an exclusive UDP <strong>data</strong> socket on fixed port <strong>42671</strong> per NIC link-local address (<code>reuse=false</code>). Soft-restart tears the old sockets down and immediately re-inits; on Windows the previous exclusive bind can still be held briefly (or another Reticulum app / second AutoInterface is already using 42671), so re-bind returns <code>WSAEADDRINUSE</code>. Older builds treated that Auto failure as fatal for the whole live attach, so hubs never came back.</p>
+<p><strong>Fix</strong> (current mesh-client):</p>
+<ol>
+<li>Live attach uses rsReticulum <code>keep_starting_after_interface_failure</code> so TCP hubs and other interfaces still start when Auto fails; Diagnostics / config audit surfaces <strong>Auto data-port busy</strong> instead of leaving only generic not-ready rows.</li>
+<li>Soft-restart waits briefly after detach and retries once on Auto bind busy so the exclusive port can clear.</li>
+<li>Quit other Reticulum apps (Sideband, Nomad Network, another mesh-client) that also enable AutoInterface on the same machine, wait a few seconds, then <strong>Restart stack</strong> again.</li>
+<li>If hubs are up but paths still prefer a dead Auto neighbor, use <strong>Device → Network → clear path table</strong>, then <strong>Announce now</strong> and retry PN sync.</li>
+</ol>
 <h2 id="reticulum-local-dms-hang-with-autointerface--private-tcp-hub">Reticulum local DMs hang with AutoInterface + private TCP hub<a class="headerlink" href="#reticulum-local-dms-hang-with-autointerface--private-tcp-hub" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms</strong>: LXMF Direct to a LAN peer stalls on <strong>Sending</strong> (or takes minutes) while <strong>AutoInterface</strong> is enabled and a <strong>private</strong> TCP/UDP hub is also up (e.g. local transport at <code>192.168.x.x</code>). Disabling Auto and restarting the stack makes the same DMs work over the hub (<code>received_via</code> / path interface shows TCP). Announce flood is not required to reproduce.</p>
 <p><strong>Cause</strong>: AutoInterface peers are normal Reticulum <strong>0-hop</strong> neighbors. Transport prefers fewest hops; Auto and TCP are both <code>network</code> medium. A fresher Auto path can stay <strong>active</strong> even when a private hub path to the same peer is also 0-hop (equal-hop tie / learn order). If that Auto link is unhealthy (multicast, carrier, beacon issues), Direct waits on Auto while the private hub path sits unused as a backup. A 0-hop path <strong>to the hub itself</strong> does not mean Direct already chose the hub for the peer.</p>
@@ -5146,7 +5178,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 20:31:56 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 01:03:37 UTC">December 12, 2026</span>
   </span>
 
     
