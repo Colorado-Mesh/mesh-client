@@ -144,6 +144,61 @@
       "notes": "Standalone Western Europe gateways (duty-cycle bands)"
     },
     {
+      "id": "rnode_americas_915",
+      "tier": "fallback",
+      "label": "Americas 915 MHz ISM",
+      "region": "americas",
+      "frequency": 915000000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Region 2 ISM 902\u2013928 MHz (FCC 47 CFR Part 15 / ISED RSS-247 / Anatel Resolution 680). Prefer a national coordinated preset when available."
+    },
+    {
+      "id": "rnode_in",
+      "tier": "fallback",
+      "label": "India 865\u2013867 MHz",
+      "region": "in",
+      "frequency": 865200000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "India SRD / LoRaWAN IN865 (WPC / TRAI 865\u2013867 MHz). Confirm local allocation before TX."
+    },
+    {
+      "id": "rnode_jp",
+      "tier": "fallback",
+      "label": "Japan 920.5\u2013923.5 MHz",
+      "region": "jp",
+      "frequency": 922100000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "ARIB STD-T108 / Japan 920 MHz band (920.5\u2013923.5 MHz). Confirm duty-cycle and channel plan before TX."
+    },
+    {
+      "id": "rnode_kr",
+      "tier": "fallback",
+      "label": "South Korea 920\u2013923 MHz",
+      "region": "kr",
+      "frequency": 922100000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Korea 920\u2013923 MHz SRD (MSIT / KCC LoRaWAN KR920). Confirm local channel plan before TX."
+    },
+    {
+      "id": "rnode_nz",
+      "tier": "fallback",
+      "label": "New Zealand 915\u2013928 MHz",
+      "region": "nz",
+      "frequency": 916800000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "RSM General User Radio Licence (GURL) 915\u2013928 MHz. Prefer custom frequency when coordinating with local hubs."
+    },
+    {
       "id": "rnode_2g4_fallback",
       "tier": "fallback",
       "label": "2.4 GHz LoRa fallback",
