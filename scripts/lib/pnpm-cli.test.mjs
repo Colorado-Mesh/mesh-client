@@ -41,6 +41,37 @@ describe('resolvePnpmInvocation', () => {
     });
   });
 
+  it('spawns a native pnpm binary on PATH directly', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-cli-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-bin-'));
+    const exe = path.join(bin, process.platform === 'win32' ? 'pnpm.exe' : 'pnpm');
+    writeFileSync(exe, 'native-pnpm-binary\n');
+    expect(resolvePnpmInvocation(root, { PATH: bin })).toEqual({
+      command: exe,
+      argsPrefix: [],
+    });
+  });
+
+  it('spawns a native npm_execpath directly', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-cli-'));
+    const exe = path.join(root, process.platform === 'win32' ? 'pnpm.exe' : 'pnpm');
+    writeFileSync(exe, 'native-pnpm-binary\n');
+    expect(resolvePnpmInvocation(root, { npm_execpath: exe })).toEqual({
+      command: exe,
+      argsPrefix: [],
+    });
+  });
+
+  it('does not spawn pnpm.cmd', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-cli-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-bin-'));
+    const cmd = path.join(bin, 'pnpm.cmd');
+    writeFileSync(cmd, '@echo off\r\n');
+    expect(() => resolvePnpmInvocation(root, { PATH: bin, npm_execpath: cmd })).toThrow(
+      /pnpm CLI not found/,
+    );
+  });
+
   it('throws when neither CLI exists', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'mesh-pnpm-cli-'));
     expect(() => resolvePnpmInvocation(root, {})).toThrow(/pnpm CLI not found/);

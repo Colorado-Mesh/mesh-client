@@ -106,11 +106,17 @@ describe('run-precommit-checks', () => {
     ]);
   });
 
-  it('spawns the project-local pnpm CLI with node and shell false', async () => {
-    const spawnFn = vi.fn((_cmd, args, options) => {
+  it('spawns pnpm with shell false', async () => {
+    const spawnFn = vi.fn((cmd, args, options) => {
       expect(options.shell).toBe(false);
-      expect(args[0]).toMatch(/pnpm(\.cjs|\.js)?$/);
-      expect(args.slice(1)).toEqual(['run', 'check:a']);
+      const tail = ['run', 'check:a'];
+      if (cmd === process.execPath) {
+        expect(String(args[0])).toMatch(/pnpm(\.cjs|\.js)?$/);
+        expect(args.slice(1)).toEqual(tail);
+      } else {
+        expect(String(cmd)).toMatch(/pnpm/);
+        expect(args).toEqual(tail);
+      }
       const child = new EventEmitter();
       child.killed = false;
       child.exitCode = null;
@@ -129,7 +135,7 @@ describe('run-precommit-checks', () => {
       log: () => {},
     });
     expect(code).toBe(0);
-    expect(spawnFn).toHaveBeenCalledWith(process.execPath, expect.any(Array), expect.any(Object));
+    expect(spawnFn).toHaveBeenCalled();
   });
 
   it('pre-commit wires the always-on wave after typecheck', () => {

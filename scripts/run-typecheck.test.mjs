@@ -146,11 +146,17 @@ describe('run-typecheck', () => {
     stderrWrite.mockRestore();
   });
 
-  it('spawns the project-local pnpm CLI with node and shell false', async () => {
-    const spawnFn = vi.fn((_cmd, args, options) => {
+  it('spawns pnpm with shell false', async () => {
+    const spawnFn = vi.fn((cmd, args, options) => {
       expect(options.shell).toBe(false);
-      expect(args[0]).toMatch(/pnpm(\.cjs|\.js)?$/);
-      expect(args.slice(1)).toEqual(['exec', 'tsc', '--noEmit']);
+      const tail = ['exec', 'tsc', '--noEmit'];
+      if (cmd === process.execPath) {
+        expect(String(args[0])).toMatch(/pnpm(\.cjs|\.js)?$/);
+        expect(args.slice(1)).toEqual(tail);
+      } else {
+        expect(String(cmd)).toMatch(/pnpm/);
+        expect(args).toEqual(tail);
+      }
       const child = new EventEmitter();
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
@@ -172,7 +178,7 @@ describe('run-typecheck', () => {
       cwd: ROOT,
     });
     expect(code).toBe(0);
-    expect(spawnFn).toHaveBeenCalledWith(process.execPath, expect.any(Array), expect.any(Object));
+    expect(spawnFn).toHaveBeenCalled();
   });
 
   it('CLI entry sets process.exitCode instead of calling process.exit', () => {
