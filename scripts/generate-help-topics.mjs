@@ -80,17 +80,27 @@ export function parseHelpTopicMarkers(markdown, docsPage, sourcePath) {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   /** @type {HelpTopicHit[]} */
   const hits = [];
-  let inFence = false;
+  /** @type {{ char: string; len: number } | null} */
+  let openFence = null;
   /** @type {{ text: string; base: string; occurrence: number } | null} */
   let currentHeading = null;
   const seenBases = new Map();
 
   for (const line of lines) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence;
+    const fenceMatch = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fenceMatch) {
+      const fence = fenceMatch[2];
+      const char = fence[0];
+      const len = fence.length;
+      const rest = (fenceMatch[3] ?? '').trim();
+      if (openFence === null) {
+        openFence = { char, len };
+      } else if (char === openFence.char && len >= openFence.len && rest === '') {
+        openFence = null;
+      }
       continue;
     }
-    if (inFence) continue;
+    if (openFence !== null) continue;
 
     const headingMatch = HEADING_RE.exec(line);
     if (headingMatch) {

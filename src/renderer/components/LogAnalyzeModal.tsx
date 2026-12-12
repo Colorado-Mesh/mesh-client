@@ -298,6 +298,7 @@ export default function LogAnalyzeModal({
                       : t('logAnalyzeModal.aiSetup')
                   }
                   onClick={() => {
+                    onClose();
                     requestOpenSetting({ slot: 'App', id: 'app.aiProvider' });
                   }}
                 >

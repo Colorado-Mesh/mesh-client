@@ -232,6 +232,7 @@ import {
 import { getSerialPortNodeName } from '../lib/serialPortNodeNames';
 import { LAST_SERIAL_PORT_KEY } from '../lib/serialPortSignature';
 import { isWeakBleRssi } from '../lib/signal';
+import { resolveTroubleshooterPreflightTarget } from '../lib/troubleshooterPreflightTarget';
 import type {
   ConnectionType,
   DeviceState,
@@ -268,7 +269,6 @@ import ConnectionBatteryGauge from './ConnectionBatteryGauge';
 import { ConnectionErrorHelpBar } from './ConnectionErrorHelpBar';
 import ConnectionLinkMeter from './ConnectionLinkMeter';
 import { ConnectionTroubleshooterCard } from './ConnectionTroubleshooterCard';
-import type { ConnectionPreflightTarget } from './ConnectionTroubleshooterModal';
 import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
@@ -421,27 +421,6 @@ function loadLastConnection(p: MeshProtocol): LastConnection | null {
     localStorage.getItem(lastConnectionKey(p)),
     'ConnectionPanel loadLastConnection',
   );
-}
-
-/** Target for the troubleshooter's read-only host checks, from the last saved connection. */
-function resolveTroubleshooterTarget(protocol: MeshProtocol): ConnectionPreflightTarget | null {
-  const last = loadLastConnection(protocol);
-  if (!last) return null;
-  switch (last.type) {
-    case 'ble':
-      return { transport: 'ble', ...(last.bleDeviceId ? { peripheralId: last.bleDeviceId } : {}) };
-    case 'serial':
-    case 'udp':
-      return { transport: last.type };
-    case 'http':
-    case 'tcp': {
-      if (!last.httpAddress) return null;
-      const { host, port } = parseTcpAddress(last.httpAddress);
-      return { transport: last.type, host, port };
-    }
-    default:
-      return null;
-  }
 }
 
 function saveLastConnection(p: MeshProtocol, c: LastConnection) {
@@ -1091,9 +1070,12 @@ function LoraConnectionPanelImpl({
         }
         return;
       }
-      setMqttError(
-        meshcoreHint ?? (protocol === 'meshcom' ? error : meshtasticMqttErrorUserHint(error, t)),
-      );
+      const msg =
+        meshcoreHint ?? (protocol === 'meshcom' ? error : meshtasticMqttErrorUserHint(error, t));
+      const topicId = helpTopicIdFromMqttErrorMessage(error);
+      setMqttError(msg);
+      setMqttHelpTopicId(topicId);
+      if (topicId) pushHelpAwareErrorToast(msg, topicId, 6000, protocol);
     });
   }, [protocol, t, markMeshcoreDirty]);
   useEffect(() => {
@@ -3401,7 +3383,7 @@ function LoraConnectionPanelImpl({
       const topicId = helpTopicIdFromMqttErrorMessage(msg);
       setMqttError(msg);
       setMqttHelpTopicId(topicId);
-      pushHelpAwareErrorToast(msg, topicId);
+      pushHelpAwareErrorToast(msg, topicId, 6000, protocol);
       console.warn('mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err));
     });
   };
@@ -3497,7 +3479,7 @@ function LoraConnectionPanelImpl({
         const topicId = helpTopicIdFromMqttErrorMessage(msg);
         setMqttError(msg);
         setMqttHelpTopicId(topicId);
-        pushHelpAwareErrorToast(msg, topicId);
+        pushHelpAwareErrorToast(msg, topicId, 6000, protocol);
         console.warn('mcL0411 [ConnectionPanel] mqtt.connect failed: ' + errLikeToLogString(err));
       }
     })();
@@ -5597,7 +5579,7 @@ export default function ConnectionPanel(props: Props) {
       <ConnectionTroubleshooterCard
         protocol={protocol}
         connected={troubleshooterConnected}
-        target={resolveTroubleshooterTarget(protocol)}
+        target={resolveTroubleshooterPreflightTarget(protocol)}
       />
       {showLoraConnection && loraProps ? (
         <div hidden={isReticulum} className="w-full">

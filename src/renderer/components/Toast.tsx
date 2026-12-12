@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { getHelpTopic } from '@/shared/helpTopics';
+import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 
@@ -37,6 +38,7 @@ interface Toast {
   action?: ToastAction;
   secondaryAction?: ToastAction;
   helpTopicId?: string;
+  protocol?: MeshProtocol;
 }
 
 export interface PushAppToastOptions {
@@ -44,6 +46,8 @@ export interface PushAppToastOptions {
   secondaryAction?: ToastAction;
   /** When set and secondaryAction is omitted, auto-attach Troubleshoot. */
   helpTopicId?: string;
+  /** Protocol that produced the error (Troubleshoot context when opening from the toast). */
+  protocol?: MeshProtocol;
 }
 
 interface ToastContextValue {
@@ -99,7 +103,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           action: options?.action,
           secondaryAction: options?.secondaryAction,
           ...(options?.helpTopicId && !options.secondaryAction
-            ? { helpTopicId: options.helpTopicId }
+            ? { helpTopicId: options.helpTopicId, protocol: options.protocol }
             : {}),
         },
       ]);
@@ -184,6 +188,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
             requestOpenTroubleshoot({
               topicId,
               tab: getHelpTopic(topicId) ? 'browse' : 'now',
+              protocol: toast.protocol,
             });
           },
         }

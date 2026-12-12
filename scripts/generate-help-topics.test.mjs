@@ -30,6 +30,25 @@ describe('generate-help-topics', () => {
     expect(isValidHelpTopicToken('Ble-Adapter')).toBe(false);
   });
 
+  it('ignores help-topics markers inside fenced blocks with nested shorter fences', () => {
+    const md = `## Outer
+
+\`\`\`\`text
+nested
+\`\`\`
+<!-- help-topics: ignored_in_fence -->
+\`\`\`\`
+
+### Real
+
+<!-- help-topics: serial_no_device -->
+
+Body
+`;
+    const hits = parseHelpTopicMarkers(md, 'troubleshooting', 'docs/troubleshooting.md');
+    expect(hits.map((h) => h.id)).toEqual(['serial_no_device']);
+  });
+
   it('parses markers under headings and ignores fenced blocks', () => {
     const md = `# Title
 

@@ -8,15 +8,18 @@ import { DocsSiteLink } from './ui/DocsSiteLink';
 
 export interface HelpAiEnableNudgeProps {
   variant: 'inline' | 'panel';
+  /** Close the hosting modal/overlay before opening App → AI settings. */
+  onBeforeOpenAiSettings?: () => void;
 }
 
 /**
  * Opt-in prompt for Catch up AI on troubleshooting surfaces. Opens App → AI settings only;
  * does not start downloads, probes, or inference.
  */
-export function HelpAiEnableNudge({ variant }: HelpAiEnableNudgeProps) {
+export function HelpAiEnableNudge({ variant, onBeforeOpenAiSettings }: HelpAiEnableNudgeProps) {
   const { t } = useTranslation();
   const openAiSettings = () => {
+    onBeforeOpenAiSettings?.();
     requestOpenSetting({ slot: 'App', id: 'app.aiProvider' });
   };
 

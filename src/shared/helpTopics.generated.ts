@@ -110,7 +110,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   mqtt_auth_failed: {
     id: 'mqtt_auth_failed',
     docsPage: 'troubleshooting',
-    docsAnchor: 'token-expired-on-a-device-signing-broker',
+    docsAnchor: 'mqtt-authentication-failed-credentials-or-device-signing-token',
   },
   mqtt_broker_error: {
     id: 'mqtt_broker_error',
@@ -140,7 +140,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   rnsd_external_running: {
     id: 'rnsd_external_running',
     docsPage: 'troubleshooting-reticulum',
-    docsAnchor: 'reticulum-sidecar-wont-start-or-health-poll-times-out',
+    docsAnchor: 'another-app-or-external-rnsd-owns-the-shared-instance',
   },
   serial_dual_port: {
     id: 'serial_dual_port',

@@ -2,6 +2,7 @@ import { PARENT_HOVER_ATTR, X } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import { useTroubleshooterActions } from '@/renderer/hooks/useTroubleshooterActions';
 import {
   collectConnectionHostContext,
@@ -28,6 +29,7 @@ import {
 } from '@/renderer/lib/logAnalyzerI18n';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import type { TroubleshootTab } from '@/renderer/lib/openTroubleshootRequest';
+import { resolveTroubleshooterPreflightTarget } from '@/renderer/lib/troubleshooterPreflightTarget';
 import {
   aiReady,
   cancelSummary,
@@ -39,6 +41,8 @@ import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
 } from '@/renderer/stores/connectionDiagnosticsStore';
+import { useConnectionStore } from '@/renderer/stores/connectionStore';
+import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { useTroubleshootStore } from '@/renderer/stores/troubleshootStore';
 import { getHelpTopic, helpTopicIdFromLogCategory, listHelpTopics } from '@/shared/helpTopics';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
@@ -82,9 +86,28 @@ export default function TroubleshootOverlay() {
   const actions = useTroubleshooterActions(protocol);
   const [host, setHost] = useState<ConnectionHostContext | null>(null);
   const [logEntries, setLogEntries] = useState<LogEntry[]>([]);
+  const [logSnapshotReady, setLogSnapshotReady] = useState(false);
   const [browseQuery, setBrowseQuery] = useState('');
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [actionFailed, setActionFailed] = useState(false);
+  const visitRef = useRef(0);
+  const actionVisitRef = useRef(0);
+
+  const identities = useIdentityStore((s) => s.identities);
+  const rfConnected = useConnectionStore((s) =>
+    Object.entries(s.connections).some(([identityId, conn]) => {
+      const record = identities[identityId];
+      if (record?.protocol.type !== protocol) return false;
+      return conn.status === 'connected' || conn.status === 'configured';
+    }),
+  );
+
+  const closeSettingsAndOpenAi = useCallback(() => {
+    closeTroubleshoot();
+    requestOpenSetting({ slot: 'App', id: 'app.aiProvider' });
+  }, [closeTroubleshoot]);
+
+  useModalFocusTrap(dialogRef, closeTroubleshoot, { enabled: open });
 
   const aiEnabled = useAiSummaryStore((s) => s.status?.enabled ?? s.cachedEnabled);
   const aiStatus = useAiSummaryStore((s) => s.status);
@@ -94,6 +117,13 @@ export default function TroubleshootOverlay() {
 
   useEffect(() => {
     if (!open) return undefined;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset overlay snapshot when a new visit opens
+    setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+    setActionFailed(false);
+    setLogEntries([]);
+    setLogSnapshotReady(false);
+    setHost(null);
+    visitRef.current += 1;
     const onOnline = () => {
       setOnline(true);
     };
@@ -110,44 +140,54 @@ export default function TroubleshootOverlay() {
 
   useEffect(() => {
     if (!open) return undefined;
+    const visit = visitRef.current;
+    const target = resolveTroubleshooterPreflightTarget(protocol);
+    const targetTransport = target?.transport ?? null;
+    const hasProblemToExplain =
+      targetTransport !== 'ble' ||
+      diagnostics.lastFailure !== null ||
+      diagnostics.reconnect !== null;
     let cancelled = false;
-    void collectConnectionHostContext({
-      protocol,
-      transport: null,
-      platform: window.electronAPI.getPlatform(),
-    }).then((ctx) => {
-      if (!cancelled) setHost(ctx);
-    });
+    if (!rfConnected && hasProblemToExplain) {
+      void collectConnectionHostContext({
+        protocol,
+        transport: targetTransport,
+        platform: window.electronAPI.getPlatform(),
+        peripheralId: target?.peripheralId,
+      }).then((ctx) => {
+        if (!cancelled && visit === visitRef.current) setHost(ctx);
+      });
+    }
     void window.electronAPI.log
       .getRecentLines()
       .then((lines) => {
-        if (!cancelled) setLogEntries(lines);
+        if (!cancelled && visit === visitRef.current) {
+          setLogEntries(lines);
+          setLogSnapshotReady(true);
+        }
       })
       .catch((err: unknown) => {
         console.debug('[renderer/components/TroubleshootOverlay] getRecentLines failed:', err);
+        if (!cancelled && visit === visitRef.current) {
+          setLogEntries([]);
+          setLogSnapshotReady(false);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [open, protocol]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTroubleshoot();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, closeTroubleshoot]);
+  }, [open, protocol, rfConnected, diagnostics.lastFailure, diagnostics.reconnect]);
 
   const findings = useMemo(
-    () => diagnoseConnection({ diagnostics, connected: false, host }),
-    [diagnostics, host],
+    () =>
+      diagnoseConnection({ diagnostics, connected: rfConnected, host: rfConnected ? null : host }),
+    [diagnostics, rfConnected, host],
   );
 
-  const logResult = useMemo(() => analyzeLogs(logEntries, protocol), [logEntries, protocol]);
+  const logResult = useMemo(
+    () => (logSnapshotReady ? analyzeLogs(logEntries, protocol) : analyzeLogs([], protocol)),
+    [logEntries, logSnapshotReady, protocol],
+  );
 
   const topics = useMemo(() => listHelpTopics(), []);
   const filteredTopics = useMemo(() => {
@@ -173,18 +213,24 @@ export default function TroubleshootOverlay() {
       const handler = id ? actions[id] : undefined;
       if (!handler) return;
       setActionFailed(false);
+      const visit = visitRef.current;
+      actionVisitRef.current = visit;
       try {
         await handler(actionDetail(finding));
       } catch (err) {
         console.debug('[renderer/components/TroubleshootOverlay] action failed:', err);
-        setActionFailed(true);
+        if (actionVisitRef.current === visitRef.current) setActionFailed(true);
       }
     },
     [actions, protocol],
   );
 
   const runAi = useCallback(() => {
-    if (!canAiSummarize || logResult.categories.length === 0) return;
+    if (!canAiSummarize || !logSnapshotReady || logResult.categories.length === 0) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOnline(false);
+      return;
+    }
     void runSummary(summaryKey, {
       requestId: crypto.randomUUID(),
       conversationLabel: t('logAnalyzeModal.aiConversationLabel', { protocol }),
@@ -194,7 +240,7 @@ export default function TroubleshootOverlay() {
       messages: analysisResultToAiMessages(logResult, t),
       scope: { kind: 'loaded' },
     });
-  }, [canAiSummarize, i18n.language, logResult, protocol, summaryKey, t]);
+  }, [canAiSummarize, i18n.language, logResult, logSnapshotReady, protocol, summaryKey, t]);
 
   if (!open) return null;
 
@@ -303,7 +349,9 @@ export default function TroubleshootOverlay() {
                   {t('connectionTroubleshooter.actionFailed')}
                 </p>
               ) : null}
-              {!aiEnabled ? <HelpAiEnableNudge variant="inline" /> : null}
+              {!aiEnabled ? (
+                <HelpAiEnableNudge variant="inline" onBeforeOpenAiSettings={closeTroubleshoot} />
+              ) : null}
             </div>
           ) : null}
 
@@ -347,7 +395,7 @@ export default function TroubleshootOverlay() {
           {tab === 'ai' ? (
             <div className="space-y-3">
               {!aiEnabled ? (
-                <HelpAiEnableNudge variant="panel" />
+                <HelpAiEnableNudge variant="panel" onBeforeOpenAiSettings={closeTroubleshoot} />
               ) : !canAiSummarize ? (
                 <Button
                   size="sm"
@@ -356,9 +404,7 @@ export default function TroubleshootOverlay() {
                       ? t('logAnalyzeModal.aiFixEngine')
                       : t('logAnalyzeModal.aiSetup')
                   }
-                  onClick={() => {
-                    requestOpenSetting({ slot: 'App', id: 'app.aiProvider' });
-                  }}
+                  onClick={closeSettingsAndOpenAi}
                 >
                   {aiStatus?.engine
                     ? t('logAnalyzeModal.aiFixEngine')
@@ -370,10 +416,13 @@ export default function TroubleshootOverlay() {
                     size="sm"
                     aria-label={t('logAnalyzeModal.aiAnalyze')}
                     disabled={
-                      !online || logResult.categories.length === 0 || aiSummary?.streaming === true
+                      !online ||
+                      !logSnapshotReady ||
+                      logResult.categories.length === 0 ||
+                      aiSummary?.streaming === true
                     }
                     title={
-                      logResult.categories.length === 0
+                      !logSnapshotReady || logResult.categories.length === 0
                         ? t('logAnalyzeModal.aiNeedsFindings')
                         : online
                           ? t('logAnalyzeModal.aiPrivacyHint')
@@ -416,8 +465,10 @@ export default function TroubleshootOverlay() {
                         </div>
                       </div>
                       <p className="text-ink-300 whitespace-pre-wrap">
-                        {aiSummary.text ||
-                          (aiSummary.streaming ? t('logAnalyzeModal.aiWorking') : '')}
+                        {aiSummary.error
+                          ? t(`aiSummary.error.${aiSummary.error}`)
+                          : aiSummary.text ||
+                            (aiSummary.streaming ? t('logAnalyzeModal.aiWorking') : '')}
                       </p>
                       {aiSummary.truncated ? (
                         <p className="mt-2 text-xs text-orange-300">{t('aiSummary.truncated')}</p>

@@ -854,13 +854,16 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 **Fix**: Expected behavior for public brokers. For two-way MQTT, use a different broker or connect via BLE/Serial.
 
-### "Token expired" on a device-signing broker
+### MQTT authentication failed (credentials or device-signing token)
 
 <!-- help-topics: mqtt_auth_failed -->
 
-**Cause**: JWT tokens expire after 1 hour (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh). The JWT `aud` always matches the broker hostname you connect to.
+**Cause**: Broker rejected the login. On a **Custom** broker this is usually a wrong username or password (including `Bad username or password` from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT `aud` must match the broker hostname you connect to.
 
-**Fix**: The client refreshes tokens proactively before expiry when identity is present. If you still see expiry errors, connect or re-import MeshCore so `public_key` / `private_key` are cached (Radio-tab JSON import, or automatic persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
+**Fix**:
+
+- **Custom broker**: In Connection → MQTT, re-enter username and password. Confirm TLS/WebSocket settings match what the broker expects.
+- **Device-signing broker**: The client refreshes JWTs proactively before expiry when MeshCore identity is cached. If errors persist, connect or re-import MeshCore so `public_key` / `private_key` are present (Radio-tab JSON import, or persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
 
 ### MQTT "Connection refused" or broker unreachable
 

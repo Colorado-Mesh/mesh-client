@@ -247,7 +247,7 @@ else
   printf 'pre-commit: skip check:ipc-contract (no IPC contract paths staged)\n' >&2
 fi
 
-if staged_match '^(docs/troubleshooting|docs/log-analysis\.md|src/shared/helpTopics|scripts/generate-help-topics)'; then
+if staged_all_match '^(docs/troubleshooting|docs/log-analysis\.md|src/shared/helpTopics|scripts/generate-help-topics)'; then
   pnpm run check:help-topics || fail 'pnpm run check:help-topics'
 else
   printf 'pre-commit: skip check:help-topics (no help-topic or troubleshooting docs paths staged)\n' >&2
