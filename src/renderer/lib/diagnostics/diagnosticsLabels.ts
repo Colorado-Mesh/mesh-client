@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { getDistanceUnit } from '@/renderer/lib/appSettingsStorage';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 
 import type {
   AnomalyType,
@@ -119,7 +119,8 @@ export function translateRFDiagnosisCause(
 export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnosticRow): string {
   if (row.descriptionI18n) {
     const { key, keyKm, params } = row.descriptionI18n;
-    const resolvedKey = getDistanceUnit() === 'km' && keyKm ? keyKm : key;
+    const distanceUnit = useDisplayUnitsStore.getState().units.distance;
+    const resolvedKey = distanceUnit === 'km' && keyKm ? keyKm : key;
     if (
       key === 'diagnosticsPanel.routingDesc.noisyNode' &&
       params &&
@@ -145,8 +146,9 @@ export function translateRemedyTitle(t: TFunction, remedy: DiagnosticRemedy): st
 }
 
 export function translateRemedyDescription(t: TFunction, remedy: DiagnosticRemedy): string {
+  const distanceUnit = useDisplayUnitsStore.getState().units.distance;
   const key =
-    getDistanceUnit() === 'km' && remedy.descriptionKeyKm
+    distanceUnit === 'km' && remedy.descriptionKeyKm
       ? remedy.descriptionKeyKm
       : remedy.descriptionKey;
   if (key) {

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::config::{
     self, StackSettings, interface_id_from_name, list_interface_ini_blocks_for_audit,
 };
-use super::rf_profiles::{match_params_to_profile, rf_profile_by_id};
+use super::rf_profiles::{match_params_to_profile, profile_for_rnode_row, rf_profile_by_id};
 use super::types::InterfaceRow;
 
 pub const SHARED_INSTANCE_NAME: &str = "SharedInstanceServer";
@@ -218,9 +218,7 @@ pub fn audit_config(
     if enabled_rnodes.len() >= 2 {
         let mut keys = HashSet::new();
         for r in &enabled_rnodes {
-            if let Some(p) =
-                match_params_to_profile(r.frequency, r.bandwidth, r.spreading_factor, r.coding_rate)
-            {
+            if let Some(p) = profile_for_rnode_row(r) {
                 keys.insert(p.id);
             } else {
                 keys.insert(format!(
@@ -244,8 +242,7 @@ pub fn audit_config(
     }
 
     for r in &enabled_rnodes {
-        if let Some(profile) =
-            match_params_to_profile(r.frequency, r.bandwidth, r.spreading_factor, r.coding_rate)
+        if let Some(profile) = profile_for_rnode_row(r)
             && profile.tier == "fallback"
         {
             issues.push(issue(

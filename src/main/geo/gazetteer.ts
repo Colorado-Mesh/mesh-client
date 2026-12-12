@@ -121,10 +121,10 @@ const COUNTRY_ALIASES: Record<string, string> = {
   india: 'IN',
   aotearoa: 'NZ',
   'south africa': 'ZA',
-  // Common CJK / Hangul short forms after NFC + diacritic strip may remain as script.
-  中国: 'CN',
-  日本: 'JP',
-  한국: 'KR',
+  // CJK / Hangul short forms — keys must match normalizePlaceToken (NFKD) for lookup.
+  [normalizePlaceToken('中国')]: 'CN',
+  [normalizePlaceToken('日本')]: 'JP',
+  [normalizePlaceToken('한국')]: 'KR',
 };
 
 /** True when a qualifier names this place's country or first-level admin area. */

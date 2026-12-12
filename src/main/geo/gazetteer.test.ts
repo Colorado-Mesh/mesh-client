@@ -65,6 +65,18 @@ describe('gazetteer', () => {
     expect(qualifierMatches(brazilian, 'Brasil')).toBe(true);
     const japanese = { ...zurich, country: 'JP' };
     expect(qualifierMatches(japanese, '日本')).toBe(true);
+    const korean = { ...zurich, country: 'KR' };
+    expect(qualifierMatches(korean, '한국')).toBe(true);
+  });
+
+  it('resolves Seoul with a 한국 qualifier', () => {
+    const tsv = [
+      'name\tascii\tcountry\tadmin1Code\tadmin1Name\tlat\tlon\tpopulation',
+      'Seoul\t\tKR\t11\tSeoul\t37.5660\t126.9784\t9720846',
+      'Seoul\t\tUS\tIL\tIllinois\t37.4500\t-89.2667\t2100',
+    ].join('\n');
+    const index = parseGazetteerTsv(tsv);
+    expect(searchGazetteer(index, 'Seoul', ['한국'])?.country).toBe('KR');
   });
 
   it('returns null when qualifiers match nothing', () => {

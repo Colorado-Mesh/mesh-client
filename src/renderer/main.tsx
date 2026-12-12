@@ -29,6 +29,7 @@ import {
 } from './lib/rendererPreferences';
 import { installRendererUnhandledRejectionLogger } from './lib/rendererUnhandledRejection';
 import { detectAppLocale, normalizeLocaleTag, resolveAppLocale } from './locales/languages';
+import { hydrateDisplayUnits } from './stores/displayUnitsStore';
 import { hydrateIncidentStore } from './stores/incidentStore';
 import { hydrateReticulumDismissedContacts } from './stores/reticulumPeerStore';
 import { hydrateScheduledBroadcastsStore } from './stores/scheduledBroadcastsStore';
@@ -72,6 +73,7 @@ async function prepareRendererStorage(): Promise<void> {
 
 async function finishRendererStorage(): Promise<void> {
   await finalizeRendererPreferences();
+  hydrateDisplayUnits();
   // Durable localStorage keys are now populated for Zustand persist stores; overlap App chunk
   // load/parse with locale and read-mark initialization.
   void loadAppModule().catch(() => undefined);

@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_SETTINGS_STORAGE_KEY } from '@/renderer/lib/appSettingsStorage';
+import { hydrateDisplayUnits } from '@/renderer/stores/displayUnitsStore';
 
 import type { DiagnosticRemedy, RfDiagnosticRow, RoutingDiagnosticRow } from '../types';
 import {
@@ -114,6 +115,7 @@ describe('diagnosticsLabels', () => {
         },
       }),
     );
+    hydrateDisplayUnits();
     const row: RoutingDiagnosticRow = {
       kind: 'routing',
       id: 'r',
@@ -144,6 +146,7 @@ describe('diagnosticsLabels', () => {
         },
       }),
     );
+    hydrateDisplayUnits();
     const remedy: DiagnosticRemedy = {
       title: 't',
       description: 'english',

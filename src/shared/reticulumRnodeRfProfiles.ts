@@ -12,8 +12,16 @@ export interface ReticulumRnodeRfProfile {
   spreading_factor: number;
   coding_rate: number;
   notes?: string;
+  /** Conducted TX power (dBm) when a regional cap applies; otherwise defaults to 17. */
+  txpower?: number;
   /** When set, legacy id should migrate to this canonical preset. */
   canonical_id?: string;
+}
+
+const DEFAULT_RNODE_PRESET_TXPOWER = 17;
+
+function reticulumRnodePresetDefaultTxpower(profile: ReticulumRnodeRfProfile): number {
+  return profile.txpower ?? DEFAULT_RNODE_PRESET_TXPOWER;
 }
 
 export interface ReticulumRnodeRfParams {
@@ -102,7 +110,7 @@ export function forceApplyReticulumRnodePresetDefaults(
     bandwidth: profile.bandwidth,
     spreading_factor: profile.spreading_factor,
     coding_rate: profile.coding_rate,
-    txpower: 17,
+    txpower: reticulumRnodePresetDefaultTxpower(profile),
   };
 }
 

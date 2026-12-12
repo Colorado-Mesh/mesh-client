@@ -81,4 +81,10 @@ describe('reticulumRnodeRfProfiles', () => {
     expect(out?.txpower).toBe(17);
     expect(forceApplyReticulumRnodePresetDefaults('unknown_preset')).toBeNull();
   });
+
+  it('forceApplyReticulumRnodePresetDefaults caps South Korea TX at 14 dBm', () => {
+    const out = forceApplyReticulumRnodePresetDefaults('rnode_kr');
+    expect(out?.frequency).toBe(922_100_000);
+    expect(out?.txpower).toBe(14);
+  });
 });
