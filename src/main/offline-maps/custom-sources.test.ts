@@ -176,6 +176,47 @@ describe('custom map sources', () => {
         host: 'tiles.example.org',
         maxNativeZoom: 17,
       });
+      expect(reloaded[0]?.allowOfflineDownload).toBeUndefined();
+    });
+
+    it('persists allowOfflineDownload only after explicit attestation', async () => {
+      const store = new CustomMapSourceStore(root);
+      const base = {
+        name: 'Topo',
+        urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        attribution: '© Example',
+        confirmed: true as const,
+      };
+      const without = await store.addXyz(base);
+      expect(without.ok).toBe(true);
+      if (!without.ok) return;
+      expect(without.value.allowOfflineDownload).toBeUndefined();
+
+      expect(await store.setAllowOfflineDownload(without.value.id, true, false)).toEqual({
+        ok: false,
+        code: 'not_confirmed',
+      });
+
+      const enabled = await store.setAllowOfflineDownload(without.value.id, true, true);
+      expect(enabled.ok).toBe(true);
+      if (!enabled.ok) return;
+      expect(enabled.value.allowOfflineDownload).toBe(true);
+
+      const withFlag = await store.addXyz({
+        name: 'Other',
+        urlTemplate: 'https://other.example.org/{z}/{x}/{y}.png',
+        attribution: '© Other',
+        confirmed: true,
+        allowOfflineDownload: true,
+      });
+      expect(withFlag.ok).toBe(true);
+      if (!withFlag.ok) return;
+      expect(withFlag.value.allowOfflineDownload).toBe(true);
+
+      const disabled = await store.setAllowOfflineDownload(withFlag.value.id, false, false);
+      expect(disabled.ok).toBe(true);
+      if (!disabled.ok) return;
+      expect(disabled.value.allowOfflineDownload).toBeUndefined();
     });
 
     it('drops tampered records on load instead of trusting the file', async () => {

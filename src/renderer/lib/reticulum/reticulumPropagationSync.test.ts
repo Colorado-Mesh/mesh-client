@@ -147,6 +147,10 @@ describe('reticulumPropagationSync', () => {
     expect(mapPropagationSyncError('RNS stack not live')).toBe(
       'reticulumPropagation.syncStackNotLive',
     );
+    expect(mapPropagationSyncError('PROPAGATION_LOCAL_STORE_LOADING')).toBe(
+      'reticulumPropagation.syncLocalLoading',
+    );
+    expect(isPropagationSyncSoftDeferError('PROPAGATION_LOCAL_STORE_LOADING')).toBe(true);
     expect(isPropagationSyncSoftDeferError('PROPAGATION_SYNC_OUTBOUND_BUSY')).toBe(true);
     expect(isPropagationSyncSoftDeferError('PROPAGATION_RETRIEVE_BUSY')).toBe(true);
     expect(isPropagationSyncSoftDeferError('PROPAGATION_STACK_NOT_LIVE')).toBe(true);

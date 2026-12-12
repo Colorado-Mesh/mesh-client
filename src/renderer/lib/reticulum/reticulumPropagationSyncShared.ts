@@ -21,6 +21,10 @@ const SYNC_FAILED_KEY = 'reticulumPropagation.syncFailed';
 export const SYNC_TIMED_OUT_KEY = 'reticulumPropagation.syncTimedOut';
 export const SYNC_CANCELLED_KEY = 'reticulumPropagation.syncCancelled';
 const SYNC_LOCAL_UNSUPPORTED_KEY = 'reticulumPropagation.syncLocalNotSupported';
+/** Local inbox enabled but its messagestore is still loading; not a sync failure. */
+export const SYNC_LOCAL_LOADING_KEY = 'reticulumPropagation.syncLocalLoading';
+/** Sidecar answer to a `local-prop` Sync while the local messagestore is still loading. */
+export const PROPAGATION_LOCAL_STORE_LOADING = 'PROPAGATION_LOCAL_STORE_LOADING';
 
 /** Sidecar cancel when replacing/deleting a PN — not a user-visible failure. */
 export const PROPAGATION_SYNC_SUPERSEDED = 'PROPAGATION_SYNC_SUPERSEDED';
@@ -119,6 +123,7 @@ const PROPAGATION_SYNC_SOFT_DEFER_ERRORS = [
   'PROPAGATION_RETRIEVE_BUSY',
   'PROPAGATION_STACK_NOT_LIVE',
   'RNS stack not live',
+  PROPAGATION_LOCAL_STORE_LOADING,
 ] as const;
 
 export function isPropagationSyncSoftDeferError(error: string | null | undefined): boolean {
@@ -155,5 +160,7 @@ export function mapPropagationSyncError(error: string | null | undefined): strin
   if (error === 'PROPAGATION_STACK_NOT_LIVE' || error === 'RNS stack not live') {
     return 'reticulumPropagation.syncStackNotLive';
   }
+  // The local messagestore is still loading; the sidecar drains it when the load ends.
+  if (error === PROPAGATION_LOCAL_STORE_LOADING) return SYNC_LOCAL_LOADING_KEY;
   return mapPropagationSyncErrorBySubstring(error) ?? SYNC_FAILED_KEY;
 }

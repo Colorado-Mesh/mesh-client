@@ -71,12 +71,45 @@ describe('OfflineMapsSection', () => {
       expect(screen.getByRole('checkbox')).toBeDisabled();
       expect(screen.getByRole('checkbox')).not.toBeChecked();
       expect(
-        screen.getByText(/No OpenStreetMap account is needed[\s\S]*USGS Topo[\s\S]*MBTiles/i),
+        screen.getByText(
+          /Built-in region download is USGS Topo only[\s\S]*MBTiles or PMTiles[\s\S]*custom XYZ/i,
+        ),
       ).toBeInTheDocument();
       expect(window.electronAPI.offlineMaps.estimate).not.toHaveBeenCalled();
       expect(window.electronAPI.offlineMaps.download).not.toHaveBeenCalled();
     },
   );
+
+  it('enables download for attested custom XYZ sources', async () => {
+    const { useCustomMapSourcesStore } = await import('@/renderer/stores/customMapSourcesStore');
+    const attested = {
+      id: 'xyz-0123456789ab' as const,
+      kind: 'xyz' as const,
+      name: 'Trail',
+      attribution: 'Trail maps',
+      addedAt: 1,
+      host: 'tiles.example.com',
+      allowOfflineDownload: true,
+    };
+    // CustomMapSourcesSection refresh() will overwrite the store from this list mock.
+    vi.mocked(window.electronAPI.offlineMaps.custom.list).mockResolvedValue([attested]);
+    useCustomMapSourcesStore.setState({ sources: [attested], loadError: false });
+    useMapLayerStore.setState({ basemapId: 'xyz-0123456789ab' });
+    const user = userEvent.setup();
+    render(<OfflineMapsSection />);
+    const downloadBtn = await screen.findByRole('button', {
+      name: 'Estimate and download current map view for offline use',
+    });
+    await waitFor(() => {
+      expect(downloadBtn).not.toBeDisabled();
+    });
+    await user.click(downloadBtn);
+    await waitFor(() => {
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledWith(
+        expect.objectContaining({ basemapId: 'xyz-0123456789ab' }),
+      );
+    });
+  });
 
   it('has no axe violations', async () => {
     const { container } = render(<OfflineMapsSection />);

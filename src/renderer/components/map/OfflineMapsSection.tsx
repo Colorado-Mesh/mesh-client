@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { boundsFromViewport } from '@/renderer/lib/map/mapViewportBounds';
+import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapViewportStore } from '@/renderer/stores/mapViewportStore';
-import {
-  isOfflineMapBasemapId,
-  supportsOfflineMapDownload,
-} from '@/shared/offlineMaps/basemapRegistry';
+import { supportsOfflineMapDownload } from '@/shared/offlineMaps/basemapRegistry';
 import { isCustomMapSourceId } from '@/shared/offlineMaps/customMapSources';
 import { OFFLINE_MAP_MAX_ZOOM } from '@/shared/offlineMaps/tileMath';
 
@@ -51,6 +49,8 @@ export function OfflineMapsSection() {
   const { t } = useTranslation();
   const basemapId = useMapLayerStore((s) => s.basemapId);
   const viewport = useMapViewportStore((s) => s.viewport);
+  const customSources = useCustomMapSourcesStore((s) => s.sources);
+  const ensureCustomLoaded = useCustomMapSourcesStore((s) => s.ensureLoaded);
   const [estimating, setEstimating] = useState(false);
   const [confirm, setConfirm] = useState<{
     tileCount: number;
@@ -69,9 +69,18 @@ export function OfflineMapsSection() {
     progressRef.current = progress;
   }, [progress]);
 
-  // Custom XYZ / MBTiles sources never reach the bulk downloader (view-cache / package only).
-  const downloadBasemapId =
-    isOfflineMapBasemapId(basemapId) && supportsOfflineMapDownload(basemapId) ? basemapId : null;
+  useEffect(() => {
+    if (!isCustomMapSourceId(basemapId)) return;
+    void ensureCustomLoaded();
+  }, [basemapId, ensureCustomLoaded]);
+
+  // USGS Topo always; custom XYZ only when the user attested offline cache permission.
+  const downloadBasemapId = useMemo(() => {
+    const custom = isCustomMapSourceId(basemapId)
+      ? (customSources?.find((s) => s.id === basemapId) ?? null)
+      : null;
+    return supportsOfflineMapDownload(basemapId, custom) ? basemapId : null;
+  }, [basemapId, customSources]);
   const downloadSupported = downloadBasemapId !== null;
 
   const refreshStatus = useCallback(async () => {
@@ -256,7 +265,7 @@ export function OfflineMapsSection() {
         <p className="text-2xs text-ink-400">
           {isCustomMapSourceId(basemapId)
             ? t('mapPanel.offlineMaps.viewCacheOnlyCustom')
-            : t('mapPanel.offlineMaps.viewCacheOnly')}
+            : t('mapPanel.offlineMaps.viewCacheOnlyWorldwide')}
         </p>
       ) : null}
       <button

@@ -5,7 +5,6 @@ import {
   DARK_BASEMAP_CACHE_REVISION,
   isMapSourceId,
   type MapSourceId,
-  type OfflineMapBasemapId,
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   CUSTOM_SOURCE_CACHE_MAX_BYTES,
@@ -41,7 +40,7 @@ export interface TileCacheManifest {
   >;
   regions: {
     id: string;
-    basemapId: OfflineMapBasemapId;
+    basemapId: MapSourceId;
     bounds: { north: number; south: number; east: number; west: number };
     minZoom: number;
     maxZoom: number;

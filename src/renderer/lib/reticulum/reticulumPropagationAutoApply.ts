@@ -22,6 +22,7 @@ import {
   noteReticulumPropagationSyncFailure,
   omitRecentlyFailedPropagationTargets,
 } from '@/renderer/lib/reticulum/reticulumPropagationSyncBackoff';
+import { SYNC_LOCAL_LOADING_KEY } from '@/renderer/lib/reticulum/reticulumPropagationSyncShared';
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '@/shared/timeConstants';
 
@@ -46,7 +47,7 @@ const PROPAGATION_CASCADE_ATTEMPT_TIMEOUT_MS =
 /** No discovered PN, no reachable configured remote, and no usable local inbox. */
 export const PROPAGATION_SYNC_NO_TARGET_KEY = 'reticulumPropagation.syncNoTarget';
 /** Local inbox is enabled but its messagestore is still loading, so it cannot settle yet. */
-export const PROPAGATION_SYNC_LOCAL_LOADING_KEY = 'reticulumPropagation.syncLocalLoading';
+export const PROPAGATION_SYNC_LOCAL_LOADING_KEY = SYNC_LOCAL_LOADING_KEY;
 /** Remotes existed but every start was soft-deferred (retrieve already in flight). */
 export const PROPAGATION_SYNC_RETRIEVE_BUSY_KEY = 'reticulumPropagation.syncRetrieveBusy';
 

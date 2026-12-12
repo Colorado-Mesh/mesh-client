@@ -120,6 +120,7 @@ export const LOG_TAG_SCOPE: Readonly<Record<string, LogScope>> = Object.freeze({
   '[reticulumAutoResend]': { protocol: 'reticulum', surface: 'app' },
   '[reticulumDefaultHubPresets]': { protocol: 'reticulum', surface: 'app' },
   '[reticulumGamesSession]': { protocol: 'reticulum', surface: 'app' },
+  '[reticulumInboundAck]': { protocol: 'reticulum', surface: 'app' },
   '[reticulumPhotoEncode]': { protocol: 'reticulum', surface: 'app' },
   '[reticulumPropagationAutoApply]': { protocol: 'reticulum', surface: 'app' },
   '[reticulumProxyRateLimit]': { protocol: 'reticulum', surface: 'app' },

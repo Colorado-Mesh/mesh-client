@@ -230,7 +230,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       clearReticulumMessages: async () => ({ changes: 0 }),
       clearReticulumDmMessages: async () => ({ changes: 0 }),
       clearReticulumContactDestinations: async () => ({ changes: 0 }),
-      saveReticulumMessage: noopAsync,
+      saveReticulumMessage: async () => ({ changes: 0 }),
       markStaleReticulumOutbound: async () => ({ changes: 0 }),
       vacuumReticulumTables: async () => ({ ok: true }),
       runMaintenance: async () => ({ ok: true, durationMs: 0 }),

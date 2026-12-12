@@ -82,7 +82,7 @@ function persistSetting(system: DisplayUnitSystem, explicit: DisplayUnits, conte
     .set('displayUnits', serializeDisplayUnitsSetting(next))
     .catch((e: unknown) => {
       console.warn(
-        'mcL1612 [displayUnitsStore] persist displayUnits failed ' + errLikeToLogString(e),
+        'mcL1613 [displayUnitsStore] persist displayUnits failed ' + errLikeToLogString(e),
       );
     });
 }

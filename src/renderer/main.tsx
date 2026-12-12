@@ -85,13 +85,13 @@ async function finishRendererStorage(): Promise<void> {
   let language = resolveAppLocale(storedLocale);
   if (!normalizedStored) {
     const freshDb = await window.electronAPI.db.wasCreatedThisLaunch().catch((e: unknown) => {
-      console.warn('mcL1613 [main] wasCreatedThisLaunch failed ' + errLikeToLogString(e));
+      console.warn('mcL1614 [main] wasCreatedThisLaunch failed ' + errLikeToLogString(e));
       return false;
     });
     language = freshDb ? detectAppLocale() : 'en';
     mergeAppSetting('locale', language, 'main locale bootstrap');
     void window.electronAPI.appSettings.set('locale', language).catch((e: unknown) => {
-      console.warn('mcL1614 [main] persist locale failed ' + errLikeToLogString(e));
+      console.warn('mcL1615 [main] persist locale failed ' + errLikeToLogString(e));
     });
   }
   if (language !== i18n.language) {

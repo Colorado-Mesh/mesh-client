@@ -27,6 +27,10 @@ vi.mock('../validate-ipc-sender', () => ({
   assertIpcSender: vi.fn(),
 }));
 
+import {
+  RETICULUM_MESSAGE_ID_MAX_CHARS,
+  RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS,
+} from '../../shared/reticulumMessageSaveLimits';
 import { NodeSqliteDB } from '../db-compat';
 import { runSchemaUpgrade } from '../db-schema-sync';
 import { getReticulumAttachmentsDir } from '../reticulum-attachment-path';
@@ -265,6 +269,45 @@ describe('reticulum destination / activity prune IPC', () => {
       changes: number;
     };
     expect(result.changes).toBe(0);
+  });
+
+  it('saveReticulumMessage stores rows at the shared limits and refuses one character past them', () => {
+    // Inbound ingest reads the same limits to confirm mail this handler can never store.
+    const save = handlers.get('db:saveReticulumMessage');
+    const row = (overrides: Record<string, unknown>) => ({
+      identity_id: 'id-rt-limits',
+      sender_id: 'cc'.repeat(16),
+      payload: 'hello',
+      timestamp: 1_700_000_000_000,
+      ...overrides,
+    });
+    expect(
+      save?.(
+        event,
+        row({
+          payload: 'x'.repeat(RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS),
+          message_hash: 'a1'.repeat(32),
+        }),
+      ),
+    ).toEqual({ changes: 1 });
+    expect(
+      save?.(
+        event,
+        row({
+          sender_id: 's'.repeat(RETICULUM_MESSAGE_ID_MAX_CHARS),
+          message_hash: 'a2'.repeat(32),
+        }),
+      ),
+    ).toEqual({ changes: 1 });
+    expect(() =>
+      save?.(event, row({ payload: 'x'.repeat(RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS + 1) })),
+    ).toThrow('payload invalid');
+    expect(() =>
+      save?.(event, row({ sender_id: 's'.repeat(RETICULUM_MESSAGE_ID_MAX_CHARS + 1) })),
+    ).toThrow('sender_id invalid');
+    expect(() =>
+      save?.(event, row({ identity_id: 'i'.repeat(RETICULUM_MESSAGE_ID_MAX_CHARS + 1) })),
+    ).toThrow('identity_id invalid');
   });
 
   it('saveReticulumMessage does not demote delivered to sending', () => {

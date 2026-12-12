@@ -1927,6 +1927,29 @@ impl StackHandle {
         Ok(())
     }
 
+    /// The app confirms inbound LXMF it has handled, by hex `message_hash`, so `local-prop` mail
+    /// held for it can leave the local store. Returns how many hashes were accepted.
+    pub fn acknowledge_inbound_lxmf(&self, message_hashes: &[String]) -> Result<usize, String> {
+        #[cfg(feature = "rns-stack")]
+        {
+            let ids = live::parse_inbound_ack_hashes(message_hashes)?;
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            let Some(live) = self.live_opt() else {
+                return Err("PROPAGATION_STACK_NOT_LIVE".into());
+            };
+            let accepted = ids.len();
+            live.acknowledge_inbound_lxmf(ids);
+            Ok(accepted)
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            let _ = message_hashes;
+            Err("PROPAGATION_STACK_NOT_LIVE".into())
+        }
+    }
+
     pub async fn start_propagation_sync(&self, propagation_id: &str) -> Result<(), String> {
         let prop_hash = {
             let inner = self.inner.read().await;
@@ -1966,7 +1989,21 @@ impl StackHandle {
                     // Match remotes: Auto cascade soft-defers and retries when attach lags.
                     return Err("PROPAGATION_STACK_NOT_LIVE".into());
                 };
-                live.drain_local_propagation_inbox().await;
+                // A large local store can hold the node for minutes while it loads; answer
+                // now (the drain is queued for when the load ends) instead of making the
+                // caller wait out the scan past its request timeout.
+                match live.sync_local_propagation_inbox().await {
+                    live::LocalPropagationSync::Loading => {
+                        return Err("PROPAGATION_LOCAL_STORE_LOADING".into());
+                    }
+                    // A stop closed the drain set before this Sync's drain ran: no mail moved,
+                    // so report the stack as not live (Auto defers and retries) instead of
+                    // completing.
+                    live::LocalPropagationSync::Unavailable => {
+                        return Err("PROPAGATION_STACK_NOT_LIVE".into());
+                    }
+                    live::LocalPropagationSync::Drained(_) => {}
+                }
             }
             self.emit_event(
                 "propagation_sync",

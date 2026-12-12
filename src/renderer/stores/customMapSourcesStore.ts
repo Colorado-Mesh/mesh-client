@@ -10,6 +10,7 @@ export interface CustomMapSourcesState {
   loadError: boolean;
   refresh: () => Promise<void>;
   ensureLoaded: () => Promise<void>;
+  patchSource: (source: CustomMapSourceInfo) => void;
 }
 
 let inFlight: Promise<void> | null = null;
@@ -34,5 +35,16 @@ export const useCustomMapSourcesStore = create<CustomMapSourcesState>((set, get)
         inFlight = null;
       });
     await inFlight;
+  },
+  patchSource: (source) => {
+    set((state) => {
+      const current = state.sources;
+      if (!current) return { sources: [source], loadError: false };
+      const index = current.findIndex((s) => s.id === source.id);
+      if (index < 0) return { sources: [...current, source], loadError: false };
+      const next = [...current];
+      next[index] = source;
+      return { sources: next, loadError: false };
+    });
   },
 }));

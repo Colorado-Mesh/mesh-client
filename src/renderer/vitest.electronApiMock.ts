@@ -532,6 +532,7 @@ export function createElectronAPIMock(): ElectronAPI {
       custom: {
         list: vi.fn().mockResolvedValue([]),
         addXyz: vi.fn().mockResolvedValue({ ok: false, code: 'io' }),
+        setAllowOfflineDownload: vi.fn().mockResolvedValue({ ok: false, code: 'io' }),
         remove: vi.fn().mockResolvedValue({ ok: true }),
         pickMbtiles: vi.fn().mockResolvedValue({ ok: false, code: 'cancelled' }),
         importMbtiles: vi.fn().mockResolvedValue({ ok: false, code: 'io' }),

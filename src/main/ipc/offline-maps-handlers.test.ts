@@ -116,18 +116,17 @@ describe('registerOfflineMapsIpcHandlers', () => {
     ).toThrow(/Invalid estimate/);
   });
 
-  it('rejects bulk download and estimate for custom source ids', () => {
+  it('estimates custom source ids but rejects download without attested XYZ', async () => {
     const args = {
       bounds: { north: 40.01, south: 40.0, east: -105.0, west: -105.01 },
       minZoom: 14,
       maxZoom: 14,
       basemapId: 'xyz-0123456789ab',
     };
-    expect(() => harness.handlers.get('offline-maps:download')!({}, args)).toThrow(
-      /Invalid download/,
-    );
-    expect(() => harness.handlers.get('offline-maps:estimate')!({}, args)).toThrow(
-      /Invalid estimate/,
+    const estimate = await harness.handlers.get('offline-maps:estimate')!({}, args);
+    expect(estimate).toMatchObject({ withinCaps: true });
+    await expect(harness.handlers.get('offline-maps:download')!({}, args)).rejects.toThrow(
+      /viewport caching only/,
     );
   });
 
