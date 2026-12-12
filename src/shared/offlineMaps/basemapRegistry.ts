@@ -33,12 +33,34 @@ export function isOfflineMapBasemapId(value: unknown): value is OfflineMapBasema
 }
 
 /**
- * OSM permits normal viewport caching, but prohibits region downloads and prefetching. Custom XYZ
- * sources are view-cache only (their providers' terms are unknown); use MBTiles for offline packages.
- * Community OSM styles (OpenTopoMap, HOT, CyclOSM, ÖPNVKarte) likewise discourage mass download.
+ * Optional public fields from a custom source. Built-ins ignore this argument.
+ * Custom XYZ region download is allowed only after the user attests
+ * `allowOfflineDownload` (licence / permission to cache tiles offline).
  */
-export function supportsOfflineMapDownload(basemapId: MapSourceId): boolean {
-  return basemapId === 'usgs-topo';
+export interface OfflineDownloadEligibility {
+  kind?: 'xyz' | 'mbtiles' | 'pmtiles';
+  allowOfflineDownload?: boolean;
+}
+
+/**
+ * OSM permits normal viewport caching, but prohibits region downloads and prefetching.
+ * Built-in OSM styles (OpenTopoMap, HOT, CyclOSM, ÖPNVKarte) likewise discourage mass download.
+ * USGS Topo may be region-downloaded. Custom XYZ may be region-downloaded only when the persisted
+ * source has `allowOfflineDownload === true` (MBTiles/PMTiles are packages, not bulk-fetched).
+ */
+export function supportsOfflineMapDownload(
+  basemapId: MapSourceId,
+  eligibility?: OfflineDownloadEligibility | null,
+): boolean {
+  if (basemapId === 'usgs-topo') return true;
+  if (
+    isCustomMapSourceId(basemapId) &&
+    eligibility?.kind === 'xyz' &&
+    eligibility.allowOfflineDownload === true
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /** Isolates OSM tiles from previously cached CARTO tiles, including API-key error images. */

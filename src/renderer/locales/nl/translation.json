@@ -3020,8 +3020,8 @@
       "clear": "Tegelcache wissen",
       "clearAria": "Offline kaarttegelcache wissen",
       "cleared": "Cache gewist",
-      "viewCacheOnly": "Bekeken kaarttegels worden automatisch opgeslagen in de cache. Regiodownloads zijn beschikbaar met USGS Topo; OpenStreetMap staat vooraf downloaden niet toe.",
-      "viewCacheOnlyCustom": "Aangepaste bronnen cachen alleen bekeken tegels; geen bulkregio-download. Importeer MBTiles voor offline."
+      "viewCacheOnlyCustom": "Aangepaste bronnen cachen alleen bekeken tegels; geen bulkregio-download. Importeer MBTiles voor offline.",
+      "viewCacheOnlyWorldwide": "Ingebouwde regio download is alleen USGS Topo (Verenigde Staten). Tegels die u bekijkt, worden nog steeds automatisch in de cache opgeslagen. Voor offline kaarten overal ter wereld, importeer hieronder een MBTiles- of PMTiles-pakket of voeg een aangepaste XYZ-bron toe en bevestig u dat u de tegels offline kunt cachen."
     },
     "basemapUsgsTopo": "USGS Topo (alleen VS)",
     "layerIncidents": "Calamiteiten",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "Het archief wordt op zijn plaats verwezen en wordt nooit gekopieerd of gewijzigd.",
       "confirmPmtiles": "Ik bevestig dat ik deze kaartgegevens mag gebruiken en de attributie hierboven klopt.",
       "confirmPmtilesAria": "Bevestig de toestemming om dit PMTiles-archief te gebruiken",
-      "unavailable": "Archief niet gevonden op de opgeslagen locatie"
+      "unavailable": "Archief niet gevonden op de opgeslagen locatie",
+      "confirmOfflineDownload": "Ik bevesteer dat ik toestemming heb om deze tegels in de cache te plaatsen voor offline / regio download.",
+      "confirmOfflineDownloadAria": "Bevestig de toestemming om tegels offline te cachen voor het downloaden van regio's",
+      "allowOfflineDownload": "Offline regio downloaden toestaan (ik heb toestemming om deze tegels in de cache te plaatsen)",
+      "allowOfflineDownloadAria": "Offline regio downloaden voor {{name}}"
     },
     "terrainProfile": {
       "button": "LOS PROFIEL",

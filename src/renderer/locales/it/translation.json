@@ -3021,8 +3021,8 @@
       "clear": "Svuota la cache delle tessere",
       "clearAria": "Svuota la cache delle tessere della mappa offline",
       "cleared": "Cache cancellata",
-      "viewCacheOnly": "Le tessere visualizzate vengono salvate automaticamente nella cache. Puoi scaricare regioni con USGS Topo; OpenStreetMap non consente il precaricamento.",
-      "viewCacheOnlyCustom": "Le origini personalizzate cache solo tile visualizzate; niente download regionale. Importa MBTiles per offline."
+      "viewCacheOnlyCustom": "Le origini personalizzate cache solo tile visualizzate; niente download regionale. Importa MBTiles per offline.",
+      "viewCacheOnlyWorldwide": "Il download della regione integrata è solo USGS Topo (Stati Uniti). Le piastrelle visualizzate vengono ancora memorizzate automaticamente. Per le mappe offline in qualsiasi parte del mondo, importare un pacchetto MBTiles o PMTiles qui sotto, o aggiungere una fonte XYZ personalizzata e confermare che è possibile memorizzare nella cache le sue piastrelle offline."
     },
     "basemapUsgsTopo": "USGS topo (solo USA)",
     "layerIncidents": "Incidenti di emergenza",
@@ -3101,7 +3101,11 @@
       "pmtilesInPlaceNote": "L'archivio è indicato in posizione e non viene mai copiato o modificato.",
       "confirmPmtiles": "Corremo che mi è consentito utilizzare questi dati della mappa e l'attribuzione sopra è corretta.",
       "confirmPmtilesAria": "Conferma il permesso di utilizzare questo archivio PMTiles",
-      "unavailable": "Archivio non trovato nella sua posizione salvata"
+      "unavailable": "Archivio non trovato nella sua posizione salvata",
+      "confirmOfflineDownload": "I conferma che ho il permesso di memorizzare nella cache queste tessere per il download offline / regione.",
+      "confirmOfflineDownloadAria": "Confermare l'autorizzazione per memorizzare nella cache le piastrelle offline per il download della regione",
+      "allowOfflineDownload": "Consenti il download della regione offline (ho il permesso di memorizzare nella cache queste piastrelle)",
+      "allowOfflineDownloadAria": "Consenti il download della regione offline per {{name}}"
     },
     "terrainProfile": {
       "button": "Profilo LOS",

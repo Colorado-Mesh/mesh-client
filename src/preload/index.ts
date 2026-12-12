@@ -85,11 +85,12 @@ import type {
   NotificationSoundImport,
   NotificationSoundRecord,
 } from '../shared/notificationSounds';
-import type { MapSourceId, OfflineMapBasemapId } from '../shared/offlineMaps/basemapRegistry';
+import type { MapSourceId } from '../shared/offlineMaps/basemapRegistry';
 import type {
   AddXyzSourceRequest,
   ImportMbtilesRequest,
   ImportPmtilesRequest,
+  SetAllowOfflineDownloadRequest,
 } from '../shared/offlineMaps/customMapSources';
 import type {
   ReachCheckResult,
@@ -1508,14 +1509,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
       bounds: { north: number; south: number; east: number; west: number };
       minZoom: number;
       maxZoom: number;
-      basemapId: OfflineMapBasemapId;
+      basemapId: MapSourceId;
       retina?: boolean;
     }) => ipcRenderer.invoke('offline-maps:estimate', req),
     download: (req: {
       bounds: { north: number; south: number; east: number; west: number };
       minZoom: number;
       maxZoom: number;
-      basemapId: OfflineMapBasemapId;
+      basemapId: MapSourceId;
       retina?: boolean;
     }) => ipcRenderer.invoke('offline-maps:download', req),
     cancel: (jobId: string) => ipcRenderer.invoke('offline-maps:cancel', jobId),
@@ -1524,6 +1525,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     custom: {
       list: () => ipcRenderer.invoke('offline-maps:custom-list'),
       addXyz: (req: AddXyzSourceRequest) => ipcRenderer.invoke('offline-maps:custom-add-xyz', req),
+      setAllowOfflineDownload: (req: SetAllowOfflineDownloadRequest) =>
+        ipcRenderer.invoke('offline-maps:custom-set-allow-offline-download', req),
       remove: (id: string) => ipcRenderer.invoke('offline-maps:custom-remove', id),
       pickMbtiles: () => ipcRenderer.invoke('offline-maps:custom-pick-mbtiles'),
       importMbtiles: (req: ImportMbtilesRequest) =>
@@ -1535,7 +1538,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onProgress: (
       cb: (info: {
         jobId: string;
-        source: OfflineMapBasemapId;
+        source: MapSourceId;
         completed: number;
         total: number;
         failed: number;
@@ -1547,7 +1550,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         _: unknown,
         info: {
           jobId: string;
-          source: OfflineMapBasemapId;
+          source: MapSourceId;
           completed: number;
           total: number;
           failed: number;

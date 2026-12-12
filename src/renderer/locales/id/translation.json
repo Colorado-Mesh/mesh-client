@@ -3021,8 +3021,8 @@
       "clear": "Bersihkan singgahan ubin",
       "clearAria": "Bersihkan cache ubin peta offline",
       "cleared": "Cache ubin dikosongkan.",
-      "viewCacheOnly": "Ubin peta yang dilihat disimpan dalam cache secara otomatis. Unduhan wilayah tersedia pada USGS Topo; OpenStreetMap tidak mengizinkan pengunduhan terlebih dahulu.",
-      "viewCacheOnlyCustom": "Sumber kustom hanya cache tile yang dilihat; unduh region massal tidak tersedia. Impor MBTiles untuk offline."
+      "viewCacheOnlyCustom": "Sumber kustom hanya cache tile yang dilihat; unduh region massal tidak tersedia. Impor MBTiles untuk offline.",
+      "viewCacheOnlyWorldwide": "Unduhan wilayah bawaan adalah USGS Topo saja (Amerika Serikat). Ubin yang Anda lihat masih cache secara otomatis. Untuk peta offline di mana saja di dunia, impor paket MBTiles atau PMTiles di bawah ini, atau tambahkan sumber XYZ khusus dan konfirmasikan bahwa Anda dapat menyimpan ubinnya secara offline."
     },
     "basemapUsgsTopo": "USGS Topo (khusus AS)",
     "layerIncidents": "Insiden darurat",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "Arsip direferensikan di tempat dan tidak pernah disalin atau dimodifikasi.",
       "confirmPmtiles": "Saya mengkonfirmasi bahwa saya diizinkan untuk menggunakan data peta ini dan atribusi di atas benar.",
       "confirmPmtilesAria": "Konfirmasi izin untuk menggunakan arsip PMTiles ini",
-      "unavailable": "Arsip tidak ditemukan di lokasi yang disimpan"
+      "unavailable": "Arsip tidak ditemukan di lokasi yang disimpan",
+      "confirmOfflineDownload": "Saya mengonfirmasi bahwa saya memiliki izin untuk men-cache ubin ini untuk unduhan offline / wilayah.",
+      "confirmOfflineDownloadAria": "Konfirmasi izin untuk cache ubin offline untuk download wilayah",
+      "allowOfflineDownload": "Izinkan unduhan wilayah offline (saya memiliki izin untuk men-cache ubin ini)",
+      "allowOfflineDownloadAria": "Memungkinkan download wilayah offline untuk {{name}}"
     },
     "terrainProfile": {
       "button": "Profil LOS",

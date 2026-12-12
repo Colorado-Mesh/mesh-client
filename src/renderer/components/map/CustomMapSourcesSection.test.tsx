@@ -93,6 +93,80 @@ describe('CustomMapSourcesSection', () => {
     });
   });
 
+  it('requires offline-cache attestation before persisting allowOfflineDownload', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.offlineMaps.custom.addXyz).mockResolvedValue({
+      ok: true,
+      source: {
+        ...xyzSource,
+        id: 'xyz-ffffffffffff',
+        name: 'New',
+        allowOfflineDownload: true,
+      },
+    });
+    render(<CustomMapSourcesSection />);
+    await user.click(await screen.findByRole('button', { name: 'Add a custom XYZ tile server' }));
+    await user.type(screen.getByLabelText('Name'), 'New');
+    await user.click(screen.getByLabelText(/Tile URL/));
+    await user.paste('https://tiles.example.org/{z}/{x}/{y}.png');
+    await user.type(screen.getByLabelText(/Attribution/), '© Example');
+    const offlineBox = screen.getByRole('checkbox', {
+      name: 'Confirm permission to cache tiles offline for region download',
+    });
+    expect(offlineBox).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Confirm permission to use this tile server' }),
+    );
+    expect(offlineBox).toBeEnabled();
+    await user.click(offlineBox);
+    await user.click(screen.getByRole('button', { name: 'Add custom XYZ source' }));
+    expect(window.electronAPI.offlineMaps.custom.addXyz).toHaveBeenCalledWith({
+      name: 'New',
+      urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+      attribution: '© Example',
+      confirmed: true,
+      allowOfflineDownload: true,
+    });
+  });
+
+  it('keeps offline permission in sync when list refresh fails after update', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.offlineMaps.custom.setAllowOfflineDownload).mockResolvedValue({
+      ok: true,
+      source: { ...xyzSource, allowOfflineDownload: true },
+    });
+    render(<CustomMapSourcesSection />);
+    const toggle = await screen.findByRole('checkbox', {
+      name: 'Allow offline region download for Example topo',
+    });
+    expect(toggle).not.toBeChecked();
+    vi.mocked(window.electronAPI.offlineMaps.custom.list).mockRejectedValueOnce(
+      new Error('list failed'),
+    );
+    await user.click(toggle);
+    await vi.waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
+  });
+
+  it('toggles offline download on an existing XYZ source after confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.offlineMaps.custom.setAllowOfflineDownload).mockResolvedValue({
+      ok: true,
+      source: { ...xyzSource, allowOfflineDownload: true },
+    });
+    render(<CustomMapSourcesSection />);
+    const toggle = await screen.findByRole('checkbox', {
+      name: 'Allow offline region download for Example topo',
+    });
+    await user.click(toggle);
+    expect(window.electronAPI.offlineMaps.custom.setAllowOfflineDownload).toHaveBeenCalledWith({
+      id: 'xyz-0123456789ab',
+      allowOfflineDownload: true,
+      confirmed: true,
+    });
+  });
+
   it('imports MBTiles only after the user supplies attribution and confirms', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.offlineMaps.custom.pickMbtiles).mockResolvedValue({

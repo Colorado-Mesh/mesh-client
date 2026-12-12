@@ -62,6 +62,19 @@ describe('basemapRegistry', () => {
     expect(supportsOfflineMapDownload('cyclosm')).toBe(false);
     expect(supportsOfflineMapDownload('oepnv')).toBe(false);
     expect(supportsOfflineMapDownload('usgs-topo')).toBe(true);
+    expect(supportsOfflineMapDownload('xyz-0123456789ab')).toBe(false);
+    expect(
+      supportsOfflineMapDownload('xyz-0123456789ab', {
+        kind: 'xyz',
+        allowOfflineDownload: true,
+      }),
+    ).toBe(true);
+    expect(
+      supportsOfflineMapDownload('mbtiles-0123456789ab', {
+        kind: 'mbtiles',
+        allowOfflineDownload: true,
+      }),
+    ).toBe(false);
   });
 
   it('builds USGS topo URLs in ArcGIS z/y/x order', () => {

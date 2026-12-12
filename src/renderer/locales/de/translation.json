@@ -3020,8 +3020,8 @@
       "clear": "Kachel-Cache leeren",
       "clearAria": "Offline-Kartenkachel-Cache leeren",
       "cleared": "Cache geleert.",
-      "viewCacheOnly": "Angezeigte Kartenkacheln werden automatisch zwischengespeichert. Regionale Downloads sind mit USGS Topo möglich; OpenStreetMap erlaubt kein Vorabladen.",
-      "viewCacheOnlyCustom": "Benutzerdefinierte Quellen werden nur für angezeigte Kacheln gecacht; kein Regions-Download. MBTiles für Offline importieren."
+      "viewCacheOnlyCustom": "Benutzerdefinierte Quellen werden nur für angezeigte Kacheln gecacht; kein Regions-Download. MBTiles für Offline importieren.",
+      "viewCacheOnlyWorldwide": "Der integrierte Region Download ist nur USGS Topo (USA). Die von Ihnen angezeigten Kacheln werden weiterhin automatisch zwischengespeichert. Für Offline-Karten überall auf der Welt importieren Sie unten ein MBTiles- oder PMTiles-Paket oder fügen Sie eine benutzerdefinierte XYZ-Quelle hinzu und bestätigen Sie, dass Sie die Kacheln offline zwischenspeichern können."
     },
     "basemapUsgsTopo": "USGS Topo (nur USA)",
     "layerIncidents": "NOT-HALT Vorkommnisse",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "Das Archiv wird an Ort und Stelle referenziert und niemals kopiert oder geändert.",
       "confirmPmtiles": "Ich bestätige, dass ich diese Kartendaten verwenden darf und die oben genannte Zuordnung korrekt ist.",
       "confirmPmtilesAria": "Bestätigen Sie die Berechtigung zur Verwendung dieses PMTiles-Archivs",
-      "unavailable": "Archiv nicht am gespeicherten Standort gefunden"
+      "unavailable": "Archiv nicht am gespeicherten Standort gefunden",
+      "confirmOfflineDownload": "Ich bestätige, dass ich die Berechtigung habe, diese Kacheln für den Offline- / Regionsdownload zwischenzuspeichern.",
+      "confirmOfflineDownloadAria": "Bestätigen Sie die Berechtigung zum Offline-Cache-Dateien für den Regionsdownload",
+      "allowOfflineDownload": "Offline-Region herunterladen erlauben (ich habe die Berechtigung, diese Kacheln zwischenzuspeichern)",
+      "allowOfflineDownloadAria": "Offline-Region herunterladen für {{name}}"
     },
     "terrainProfile": {
       "button": "LOS-Profil",

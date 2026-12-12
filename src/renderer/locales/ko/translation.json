@@ -3021,8 +3021,8 @@
       "clear": "타일 캐시 지우기",
       "clearAria": "오프라인 지도 타일 캐시 지우기",
       "cleared": "타일 캐시가 지워졌습니다.",
-      "viewCacheOnly": "표시한 지도 타일은 자동으로 캐시됩니다. 지역 다운로드는 USGS Topo에서 사용할 수 있습니다. OpenStreetMap은 미리 가져오기를 허용하지 않습니다.",
-      "viewCacheOnlyCustom": "사용자 소스는 본 타일만 캐시됩니다. 지역 일괄 다운로드 불가. 오프라인은 MBTiles 가져오기."
+      "viewCacheOnlyCustom": "사용자 소스는 본 타일만 캐시됩니다. 지역 일괄 다운로드 불가. 오프라인은 MBTiles 가져오기.",
+      "viewCacheOnlyWorldwide": "내장 지역 다운로드는 USGS Topo 전용 (미국)입니다. 당신이 보는 타일은 여전히 자동으로 캐시됩니다. 전 세계 어디에서나 오프라인 맵의 경우 아래 MBTiles 또는 PMTiles 패키지를 가져 오거나 사용자 정의 XYZ 소스를 추가하고 타일을 오프라인으로 캐시 할 수 있는지 확인하십시오."
     },
     "basemapUsgsTopo": "USGS TOPO (미국만 해당)",
     "layerIncidents": "긴급 사안",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "아카이브는 그 자리에 참조되며 복사되거나 수정되지 않습니다.",
       "confirmPmtiles": "이 지도 데이터를 사용할 수 있으며 위의 속성이 정확합니다.",
       "confirmPmtilesAria": "이 PMTiles 아카이브를 사용할 수 있는 권한 확인",
-      "unavailable": "저장 위치에서 찾을 되지 않은 아카이브"
+      "unavailable": "저장 위치에서 찾을 되지 않은 아카이브",
+      "confirmOfflineDownload": "오프라인 / 지역 다운로드를 위해 이러한 타일을 캐시 할 수있는 권한이 있음을 확인합니다.",
+      "confirmOfflineDownloadAria": "지역 다운로드를 위해 오프라인으로 타일을 캐시할 수 있는 권한 확인",
+      "allowOfflineDownload": "오프라인 지역 다운로드 허용 (나는이 타일을 캐시 할 수있는 권한이 있습니다)",
+      "allowOfflineDownloadAria": "오프라인 지역 다운로드 허용 {{name}}"
     },
     "terrainProfile": {
       "button": "LOS 프로필",

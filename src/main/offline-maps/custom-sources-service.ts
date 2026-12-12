@@ -106,6 +106,16 @@ export class CustomMapSourcesService implements CustomTileSources {
     return { ok: true, source: toPublicInfo(res.value) };
   }
 
+  async setAllowOfflineDownload(
+    id: string,
+    allowOfflineDownload: boolean,
+    confirmed: boolean,
+  ): Promise<CustomMapSourceResult> {
+    const res = await this.store.setAllowOfflineDownload(id, allowOfflineDownload, confirmed);
+    if (!res.ok) return res;
+    return { ok: true, source: toPublicInfo(res.value) };
+  }
+
   private prunePending(): void {
     const now = Date.now();
     for (const [id, p] of this.pending) {

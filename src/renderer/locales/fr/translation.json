@@ -3020,8 +3020,8 @@
       "clear": "Effacer le cache de tuiles",
       "clearAria": "Effacer le cache de tuiles de carte hors ligne",
       "cleared": "Cache vidé.",
-      "viewCacheOnly": "Les tuiles affichées sont automatiquement mises en cache. Le téléchargement de régions est disponible avec USGS Topo ; OpenStreetMap ne permet pas le préchargement.",
-      "viewCacheOnlyCustom": "Les sources personnalisées ne mettent en cache que les tuiles vues ; pas de téléchargement régional. Importez MBTiles pour hors ligne."
+      "viewCacheOnlyCustom": "Les sources personnalisées ne mettent en cache que les tuiles vues ; pas de téléchargement régional. Importez MBTiles pour hors ligne.",
+      "viewCacheOnlyWorldwide": "Le téléchargement intégré de la région est USGS Topo uniquement (États-Unis). Les tuiles que vous visualisez sont toujours mises en cache automatiquement. Pour les cartes hors ligne partout dans le monde, importez un paquet MBTiles ou PMTiles ci-dessous, ou ajoutez une source XYZ personnalisée et confirmez que vous pouvez mettre en cache ses tuiles hors ligne."
     },
     "basemapUsgsTopo": "USGS Topo (États-Unis uniquement)",
     "layerIncidents": "Incidents d'urgence",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "L'archive est référencée en place et n'est jamais copiée ou modifiée.",
       "confirmPmtiles": "Je confirme que je suis autorisé à utiliser ces données cartographiques et que l'attribution ci-dessus est correcte.",
       "confirmPmtilesAria": "Confirmer l'autorisation d'utiliser cette archive PMTiles",
-      "unavailable": "Archive introuvant à son emplacement sauvegardé"
+      "unavailable": "Archive introuvant à son emplacement sauvegardé",
+      "confirmOfflineDownload": "Je confirme que j'ai la permission de mettre en cache ces tuiles pour le téléchargement hors ligne / région.",
+      "confirmOfflineDownloadAria": "Confirmer l'autorisation de mettre en cache des tuiles hors ligne pour le téléchargement de la région",
+      "allowOfflineDownload": "Autoriser le téléchargement de la région hors ligne (j'ai l'autorisation de mettre en cache ces tuiles)",
+      "allowOfflineDownloadAria": "Autorise le téléchargement de la région hors ligne pour {{name}}"
     },
     "terrainProfile": {
       "button": "Profil LOS",

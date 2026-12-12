@@ -107,8 +107,8 @@ const SMALL_BUTTON_CLASS =
 
 /**
  * Custom XYZ sources, MBTiles import, and per-source storage for the layers popover.
- * Nothing here fetches tiles: XYZ sources are view-cached by the main process only after the user
- * confirms the server and attribution, and are never bulk downloaded.
+ * XYZ tiles are view-cached after the user confirms the server and attribution. Region download
+ * requires a separate offline-cache attestation (`allowOfflineDownload`).
  */
 export function CustomMapSourcesSection() {
   const { t } = useTranslation();
@@ -124,6 +124,7 @@ export function CustomMapSourcesSection() {
   const [attribution, setAttribution] = useState('');
   const [maxZoom, setMaxZoom] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const [allowOfflineDownload, setAllowOfflineDownload] = useState(false);
   const [mbtiles, setMbtiles] = useState<MbtilesPreview | null>(null);
   const [pmtiles, setPmtiles] = useState<PmtilesPreview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -176,6 +177,7 @@ export function CustomMapSourcesSection() {
     setAttribution('');
     setMaxZoom('');
     setConfirmed(false);
+    setAllowOfflineDownload(false);
   };
 
   const addXyz = async () => {
@@ -189,6 +191,7 @@ export function CustomMapSourcesSection() {
         attribution,
         confirmed,
         ...(zoomValue !== undefined ? { maxNativeZoom: zoomValue } : {}),
+        ...(allowOfflineDownload ? { allowOfflineDownload: true } : {}),
       });
       if (res.ok) {
         await refreshCustom();
@@ -200,6 +203,29 @@ export function CustomMapSourcesSection() {
       }
     } catch (e: unknown) {
       console.debug('[CustomMapSources] add failed ' + errLikeToLogString(e));
+      setMessage(errorText('io'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setSourceOfflineDownload = async (id: string, allow: boolean) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await window.electronAPI.offlineMaps.custom.setAllowOfflineDownload({
+        id,
+        allowOfflineDownload: allow,
+        confirmed: allow,
+      });
+      if (res.ok) {
+        useCustomMapSourcesStore.getState().patchSource(res.source);
+        await refreshCustom();
+      } else {
+        setMessage(errorText(res.code));
+      }
+    } catch (e: unknown) {
+      console.debug('[CustomMapSources] setAllowOfflineDownload failed ' + errLikeToLogString(e));
       setMessage(errorText('io'));
     } finally {
       setBusy(false);
@@ -410,6 +436,23 @@ export function CustomMapSourcesSection() {
                     maxZoom: source.maxNativeZoom ?? 0,
                   })}
             </div>
+            {source.kind === 'xyz' ? (
+              <label className="text-ink-400 flex items-start gap-1.5">
+                <input
+                  type="checkbox"
+                  className={CHECKBOX_CLASS}
+                  checked={source.allowOfflineDownload === true}
+                  disabled={busy}
+                  aria-label={t('mapPanel.customSources.allowOfflineDownloadAria', {
+                    name: source.name,
+                  })}
+                  onChange={(e) => {
+                    void setSourceOfflineDownload(source.id, e.target.checked);
+                  }}
+                />
+                <span>{t('mapPanel.customSources.allowOfflineDownload')}</span>
+              </label>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -641,6 +684,19 @@ export function CustomMapSourcesSection() {
                 : t('mapPanel.customSources.confirmXyz')}
             </span>
           </label>
+          <label className="flex items-start gap-1.5">
+            <input
+              type="checkbox"
+              className={CHECKBOX_CLASS}
+              checked={allowOfflineDownload}
+              disabled={!confirmed}
+              aria-label={t('mapPanel.customSources.confirmOfflineDownloadAria')}
+              onChange={(e) => {
+                setAllowOfflineDownload(e.target.checked);
+              }}
+            />
+            <span>{t('mapPanel.customSources.confirmOfflineDownload')}</span>
+          </label>
           <div className="flex gap-1">
             <button
               type="button"
@@ -673,6 +729,7 @@ export function CustomMapSourcesSection() {
             onClick={() => {
               setMessage(null);
               setConfirmed(false);
+              setAllowOfflineDownload(false);
               setXyzOpen(true);
             }}
           >

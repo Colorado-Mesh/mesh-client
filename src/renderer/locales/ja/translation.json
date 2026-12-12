@@ -3020,8 +3020,8 @@
       "clear": "タイルキャッシュをクリア",
       "clearAria": "オフラインマップタイルキャッシュをクリア",
       "cleared": "キャッシュはクリアされました。",
-      "viewCacheOnly": "表示した地図タイルは自動的にキャッシュされます。地域全体のダウンロードは USGS Topo で利用できます。OpenStreetMap では事前取得が許可されていません。",
-      "viewCacheOnlyCustom": "カスタムソースは表示タイルのみキャッシュ。一括地域ダウンロード不可。オフラインは MBTiles をインポート。"
+      "viewCacheOnlyCustom": "カスタムソースは表示タイルのみキャッシュ。一括地域ダウンロード不可。オフラインは MBTiles をインポート。",
+      "viewCacheOnlyWorldwide": "組み込みリージョンのダウンロードは、USGS Topoのみ(アメリカ合衆国)です。表示したタイルは引き続き自動的にキャッシュされます。世界中のオフラインマップについては、以下からMBTilesまたはPMTilesのパッケージをインポートするか、カスタムXYZソースを追加して、タイルをオフラインでキャッシュできるかどうかを確認してください。"
     },
     "basemapUsgsTopo": "USGS Topo （米国のみ）",
     "layerIncidents": "緊急事態",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "アーカイブはその場所に参照されており、コピーまたは変更されることはありません。",
       "confirmPmtiles": "この地図データの使用が許可されており、上記の帰属は正しいと確認しています。",
       "confirmPmtilesAria": "このPMTilesアーカイブの使用許可を確認してください",
-      "unavailable": "その保存された場所にはアーカイブが見つからない"
+      "unavailable": "その保存された場所にはアーカイブが見つからない",
+      "confirmOfflineDownload": "オフライン/リージョンのダウンロード用にこれらのタイルをキャッシュする権限を持っていることを確認します。",
+      "confirmOfflineDownloadAria": "リージョンのダウンロード用にオフラインでタイルをキャッシュする権限を確認してください",
+      "allowOfflineDownload": "オフラインリージョンのダウンロードを許可します(これらのタイルをキャッシュする権限があります)",
+      "allowOfflineDownloadAria": "{{name}} でオフラインリージョンのダウンロードを許可します"
     },
     "terrainProfile": {
       "button": "LOSプロフィール",

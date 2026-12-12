@@ -3020,8 +3020,8 @@
       "clear": "Borrar caché de mosaicos",
       "clearAria": "Borrar caché de mosaicos de mapas sin conexión",
       "cleared": "Carpeta del caché limpiada.",
-      "viewCacheOnly": "Las teselas visualizadas se guardan en caché automáticamente. Puedes descargar regiones con USGS Topo; OpenStreetMap no permite la descarga anticipada.",
-      "viewCacheOnlyCustom": "Las fuentes personalizadas solo cachean teselas que ves; no hay descarga regional masiva. Importa MBTiles para offline."
+      "viewCacheOnlyCustom": "Las fuentes personalizadas solo cachean teselas que ves; no hay descarga regional masiva. Importa MBTiles para offline.",
+      "viewCacheOnlyWorldwide": "La descarga de la región incorporada es USGS Topo solamente (Estados Unidos). Los mosaicos que ve sigue siendo almacenado en caché automáticamente. Para mapas sin conexión en cualquier parte del mundo, importe un paquete MBTiles o PMTiles a continuación, o agregue una fuente XYZ personalizada y confirme que puede almacenar en caché sus fichas sin conexión."
     },
     "basemapUsgsTopo": "USGS topo (solo en EE. UU.)",
     "layerIncidents": "Incidentes de emergencia",
@@ -3100,7 +3100,11 @@
       "pmtilesInPlaceNote": "El archivo se hace referencia en su lugar y nunca se copia o modifica.",
       "confirmPmtiles": "Confirmo que se me permite utilizar estos datos de mapa y la atribución anterior es correcta.",
       "confirmPmtilesAria": "Confirmar el permiso para usar este archivo PMTiles",
-      "unavailable": "Archivo no encontrado en su ubicación guardado"
+      "unavailable": "Archivo no encontrado en su ubicación guardado",
+      "confirmOfflineDownload": "Confirmo que tengo permiso para almacenar en caché estos mosaicos para descargar sin conexión / región.",
+      "confirmOfflineDownloadAria": "Confirme el permiso para almacenar en caché los mosaicos sin conexión para la descarga de la región",
+      "allowOfflineDownload": "Permitir la descarga de región sin conexión (tené permiso para almacenar en caché estos mosaicos)",
+      "allowOfflineDownloadAria": "Permita la descarga de región sin conexión para {{name}}"
     },
     "terrainProfile": {
       "button": "Perfil los",
