@@ -70,6 +70,18 @@ impl LxmfInboundBuffer {
         InboundPushOutcome::Accepted(payload)
     }
 
+    /// True when a row with this `message_hash` is buffered: the app was sent it, or a catch-up
+    /// fetch can still return it. A poisoned lock answers true, so callers wait for the app.
+    pub fn contains(&self, message_hash: &str) -> bool {
+        self.inner.lock().map_or(true, |buf| {
+            buf.iter().any(|row| {
+                row.get("message_hash")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|h| h.eq_ignore_ascii_case(message_hash))
+            })
+        })
+    }
+
     pub fn len(&self) -> usize {
         self.inner.lock().map(|buf| buf.len()).unwrap_or(0)
     }

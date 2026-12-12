@@ -40,6 +40,12 @@ describe('logProtocolScope registry', () => {
     expect(resolveLogSurface(line('[meshcoreQrIngest] importMeshcoreQr failed'))).toBe('app');
   });
 
+  it('owns the Reticulum inbound confirmation tag', () => {
+    const confirmLine = line('[reticulumInboundAck] confirmation request failed: x', 'renderer');
+    expect(resolveLogProtocol(confirmLine)).toBe('reticulum');
+    expect(resolveLogSurface(confirmLine)).toBe('app');
+  });
+
   it('keeps bare GATT/BLE shared (no Meshtastic guess)', () => {
     expect(resolveLogProtocol(line('[GATT] ws parse failed'))).toBeUndefined();
     expect(resolveLogProtocol(line('[GATT:all] adapter_missing'))).toBeUndefined();

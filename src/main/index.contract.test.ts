@@ -1140,7 +1140,7 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
       /import \{[^}]*registerOfflineMapsIpcHandlers[^}]*\} from '\.\/ipc\/offline-maps-handlers'/,
     );
     expect(INDEX_SOURCE).toContain('offline-maps-handlers.js');
-    expect(INDEX_SOURCE).toContain("'mcL1612 [main] offline-maps IPC registration failed:'");
+    expect(INDEX_SOURCE).toContain("'mcL1613 [main] offline-maps IPC registration failed:'");
     expect(INDEX_SOURCE).not.toContain("from './geo/boundary-service'");
     expect(INDEX_SOURCE).toContain("'mcL1549 [main] beacon IPC registration failed:'");
     expect(INDEX_SOURCE).toMatch(

@@ -116,6 +116,25 @@ pub async fn lxmf_reaction(
     }
 }
 
+#[derive(Debug, Deserialize)]
+pub struct LxmfInboundAckRequest {
+    /// Hex `message_hash`es of inbound LXMF the app has handled (stored, or dropped on purpose).
+    #[serde(default)]
+    pub message_hashes: Vec<String>,
+}
+
+/// The app confirms inbound LXMF it has handled, so `local-prop` mail held for it can leave the
+/// local store. Answers `{ ok: true, accepted }` at once; the store work runs in the background.
+pub async fn lxmf_inbound_ack(
+    State(stack): State<Arc<StackHandle>>,
+    Json(body): Json<LxmfInboundAckRequest>,
+) -> Json<serde_json::Value> {
+    match stack.acknowledge_inbound_lxmf(&body.message_hashes) {
+        Ok(accepted) => Json(serde_json::json!({ "ok": true, "accepted": accepted })),
+        Err(e) => Json(serde_json::json!({ "ok": false, "error": e })),
+    }
+}
+
 pub async fn list_contacts(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
     let contacts = stack.list_contacts().await;
     Json(serde_json::json!({ "contacts": contacts }))

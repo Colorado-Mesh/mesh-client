@@ -8371,7 +8371,7 @@ async function registerOfflineMapsIpcWithSibling(
     });
   } catch (err: unknown) {
     console.error(
-      'mcL1612 [main] offline-maps IPC registration failed:',
+      'mcL1613 [main] offline-maps IPC registration failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }
