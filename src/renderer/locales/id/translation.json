@@ -2324,7 +2324,9 @@
       "routeFlapping": "Hitungan hop berubah {{changes}} kali dalam 10 menit terakhir — rute tidak stabil",
       "noisyNode": "Mengirim {{ratePerHour}}/jam pada {{ports}} — lalu lintas berlebihan",
       "pathInstability": "Rute diubah {{changes}} kali dalam 10 menit terakhir — jalur tidak stabil",
-      "weakLink": "Tautan lemah di hop {{hop}} (SNR {{snr}} dB) — relai sinyal rendah di jalur yang dilacak"
+      "weakLink": "Tautan lemah di hop {{hop}} (SNR {{snr}} dB) — relai sinyal rendah di jalur yang dilacak",
+      "badRouteSuboptimalKm": "Hanya {{distanceKm}} km jauhnya tetapi mengambil {{hops}} hop - kemungkinan rute suboptimal",
+      "impossibleHopKm": "Dilaporkan sebagai 0 hop jauh tapi {{distanceKm}} km jauh - GPS atau routing data tersangka"
     },
     "rfCondition": {
       "utilizationVsTx": "Pemanfaatan vs. TX",
@@ -2382,7 +2384,12 @@
       "duplicateInterferenceTitle": "Periksa Penempatan: Jauhi elektronik/kebisingan",
       "duplicateInterferenceDescription": "{{percent}}% duplikasi paket dalam jarak 5 mil — diduga ada interferensi RF lokal.",
       "weakLinkTitle": "Menambahkan atau memposisikan ulang relai pada hop yang lemah",
-      "weakLinkDescription": "Jalur yang dilacak berisi hop dengan SNR di bawah -5 dB — menempatkan relai di titik tengah dapat menstabilkan rute."
+      "weakLinkDescription": "Jalur yang dilacak berisi hop dengan SNR di bawah -5 dB — menempatkan relai di titik tengah dapat menstabilkan rute.",
+      "antennaPolarizationKm": "Node adalah <1,6 km jauhnya tetapi SNR {{snr}} dB – kemungkinan antena null atau polarisasi mismatch.",
+      "mqttGhostKm": "Node muncul sebagai 0 hop tetapi {{distanceKm}} km jauhnya – kemungkinan dijembatani melalui MQTT, bukan RF.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} hop dalam jarak 16 km – node kemungkinan memiliki batas hop yang ditetapkan terlalu tinggi.",
+      "mqttRfOverlapKm": "Duplikasi paket {{percent}}% dalam 8 km - downlink gateway atau jalur yang dijembatani dapat menggemakan RF; coba Ignore MQTT untuk node yang terpengaruh.",
+      "duplicateInterferenceKm": "Duplikasi paket {{percent}}% dalam 8 km – gangguan RF lokal yang dicurigai."
     },
     "remedyRf": {
       "utilizationVsTx": {

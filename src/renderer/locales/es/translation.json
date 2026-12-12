@@ -2323,7 +2323,9 @@
       "routeFlapping": "El recuento de saltos ha cambiado {{changes}} veces en los últimos 10 minutos: ruta inestable",
       "noisyNode": "Enviando {{ratePerHour}}/hr el {{ports}} — tráfico excesivo",
       "pathInstability": "Ruta cambiada {{changes}} veces en los últimos 10 minutos: la ruta es inestable",
-      "weakLink": "Enlace débil en hop {{hop}} (SNR {{snr}} dB) — retransmisión de señal baja en la ruta trazada"
+      "weakLink": "Enlace débil en hop {{hop}} (SNR {{snr}} dB) — retransmisión de señal baja en la ruta trazada",
+      "badRouteSuboptimalKm": "A solo {{distanceKm}} km de distancia, pero tomando {{hops}} shops — posible ruta subóptima",
+      "impossibleHopKm": "Reportado como 0 saltos de distancia pero {{distanceKm}} km distante - GPS o enrutamiento de datos sospechoso"
     },
     "rfCondition": {
       "utilizationVsTx": "Utilización vs. TX",
@@ -2381,7 +2383,11 @@
       "duplicateInterferenceTitle": "Comprobar colocación: Aléjese de la electrónica/ruido",
       "duplicateInterferenceDescription": "{{percent}}% duplicación de paquetes dentro de 5 millas — sospecha de interferencia de RF local.",
       "weakLinkTitle": "Añadir o reposicionar un relé en el salto débil",
-      "weakLinkDescription": "La ruta trazada contiene un salto con una SNR inferior a -5 dB; colocar un relé en el punto medio podría estabilizar la ruta."
+      "weakLinkDescription": "La ruta trazada contiene un salto con una SNR inferior a -5 dB; colocar un relé en el punto medio podría estabilizar la ruta.",
+      "antennaPolarizationKm": "Node está a <1.6 km de distancia, pero SNR {{snr}} dB: probable desajuste de antena nulo o de polarización.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} shop dentro de 16 km — el nodo probablemente tiene límite de salto establecido demasiado alto.",
+      "mqttRfOverlapKm": "{{percent}}% duplicación de paquetes dentro de 8 km — las rutas de enlace descendente o puenteadas de puerta de enlace pueden hacer eco de RF; intente Ignorar MQTT para los nodos afectados.",
+      "duplicateInterferenceKm": "Duplicación de paquetes {{percent}}% dentro de 8 km — interferencia de RF local sospechada."
     },
     "remedyRf": {
       "utilizationVsTx": {

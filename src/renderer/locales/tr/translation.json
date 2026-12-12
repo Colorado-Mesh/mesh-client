@@ -2324,7 +2324,9 @@
       "routeFlapping": "Atlama sayısı son 10 dakikada {{changes}} kez değişti — kararsız rota",
       "noisyNode": "{{ports}} üzerinde {{ratePerHour}}/saat gönderiliyor — aşırı trafik",
       "pathInstability": "Güzergâh son 10 dakika içinde {{changes}} kez değiştirildi — yol kararsız",
-      "weakLink": "Atlama noktasında zayıf bağlantı {{hop}} (SNR {{snr}} dB) — izlenen yolda düşük sinyal rölesi"
+      "weakLink": "Atlama noktasında zayıf bağlantı {{hop}} (SNR {{snr}} dB) — izlenen yolda düşük sinyal rölesi",
+      "impossibleHopKm": "0 şerbetli olarak bildirilen ama {{distanceKm}} km uzak — GPS veya yönlendirme veri şüphelisi",
+      "badRouteSuboptimalKm": "Sadece {{distanceKm}} km uzakta ama {{hops}} atlama alıyor — olası suboptimal rota"
     },
     "rfCondition": {
       "utilizationVsTx": "Kullanım ve TX",
@@ -2382,7 +2384,12 @@
       "duplicateInterferenceTitle": "Yerleşimi Kontrol Edin: Elektroniklerden/gürültüden uzaklaşın",
       "duplicateInterferenceDescription": "{{percent}}% paket çoğaltması 5 mil içinde — yerel RF girişiminden şüpheleniliyor.",
       "weakLinkTitle": "Zayıf atlamada bir röle ekleyin veya yeniden konumlandırın",
-      "weakLinkDescription": "İzlenen yol, -5 dB'nin altında SNR'ye sahip bir atlama noktası içerir — orta noktaya bir röle yerleştirmek rotayı stabilize edebilir."
+      "weakLinkDescription": "İzlenen yol, -5 dB'nin altında SNR'ye sahip bir atlama noktası içerir — orta noktaya bir röle yerleştirmek rotayı stabilize edebilir.",
+      "antennaPolarizationKm": "Node <1.6 km uzaklıktadır, ancak SNR {{snr}} dB - muhtemelen anteni null veya polarizasyon uyumsuzluk.",
+      "mqttGhostKm": "Node 0 şerbetçiot olarak görünür, ancak {{distanceKm}} km'dir - muhtemelen RF ile değil MQTT",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} 16 km içinde şerbetçiotları - node muhtemelen çok yüksek atlar sınırına sahiptir.",
+      "mqttRfOverlapKm": "8 km içinde {{percent}}% paket çoğaltma - ağ geçidim downlink veya köprü yolları RF yankılayabilir; Etkilenen düğümler için görmezden gelme MQTT",
+      "duplicateInterferenceKm": "{{percent}}% paket çoğaltma 8 km içinde — yerel RF parazit şüphesi."
     },
     "remedyRf": {
       "utilizationVsTx": {

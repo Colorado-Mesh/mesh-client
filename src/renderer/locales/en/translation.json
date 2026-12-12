@@ -2608,7 +2608,9 @@
       "routeFlapping": "Hop count changed {{changes}} times in the last 10 minutes — unstable route",
       "pathInstability": "Route changed {{changes}} times in the last 10 minutes — path is unstable",
       "weakLink": "Weak link at hop {{hop}} (SNR {{snr}} dB) — low-signal relay on traced path",
-      "noisyNode": "Sending {{ratePerHour}}/hr on {{ports}} — excessive traffic"
+      "noisyNode": "Sending {{ratePerHour}}/hr on {{ports}} — excessive traffic",
+      "badRouteSuboptimalKm": "Only {{distanceKm}} km away but taking {{hops}} hops — possible suboptimal route",
+      "impossibleHopKm": "Reported as 0 hops away but {{distanceKm}} km distant — GPS or routing data suspect"
     },
     "routingPort": {
       "nodeInfo": "NodeInfo",
@@ -2684,7 +2686,12 @@
       "duplicateInterferenceTitle": "Check Placement: Move away from electronics/noise",
       "duplicateInterferenceDescription": "{{percent}}% packet duplication within 5 mi — local RF interference suspected.",
       "weakLinkTitle": "Add or reposition a relay on the weak hop",
-      "weakLinkDescription": "Traced path contains a hop with SNR below -5 dB — placing a relay at the midpoint could stabilize the route."
+      "weakLinkDescription": "Traced path contains a hop with SNR below -5 dB — placing a relay at the midpoint could stabilize the route.",
+      "antennaPolarizationKm": "Node is <1.6 km away but SNR {{snr}} dB — likely antenna null or polarization mismatch.",
+      "mqttGhostKm": "Node appears as 0 hops but is {{distanceKm}} km away — likely bridged via MQTT, not RF.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} hops within 16 km — node likely has hop limit set too high.",
+      "mqttRfOverlapKm": "{{percent}}% packet duplication within 8 km — gateway downlink or bridged paths may echo RF; try Ignore MQTT for affected nodes.",
+      "duplicateInterferenceKm": "{{percent}}% packet duplication within 8 km — local RF interference suspected."
     },
     "remedyRf": {
       "utilizationVsTx": {

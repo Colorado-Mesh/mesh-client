@@ -2323,7 +2323,8 @@
       "routeFlapping": "過去 10 分間にホップ数が {{changes}} 回変更されました - 不安定なルート",
       "noisyNode": "{{ports}} で {{ratePerHour}}/時を送信 — 過剰なトラフィック",
       "pathInstability": "過去10分間に{{changes}}回ルートが変更されました — パスが不安定です",
-      "weakLink": "ホップ{{hop}}（SNR {{snr}} dB）の弱リンク — トレース経路上の低信号リレー"
+      "weakLink": "ホップ{{hop}}（SNR {{snr}} dB）の弱リンク — トレース経路上の低信号リレー",
+      "impossibleHopKm": "0ホップが離れているが、 {{distanceKm}} km の距離と報告されている——GPSまたはルーティングデータの容疑者"
     },
     "rfCondition": {
       "utilizationVsTx": "使用率とTX",
@@ -2381,7 +2382,12 @@
       "duplicateInterferenceTitle": "設置場所を確認してください: 電子機器や騒音から遠ざけてください。",
       "duplicateInterferenceDescription": "{{percent}}% のパケット重複 (5 マイル以内) — ローカル RF 干渉の疑い。",
       "weakLinkTitle": "弱いホップにリレーを追加または再配置する",
-      "weakLinkDescription": "トレースされたパスには、SNRが-5 dB未満のホップが含まれています。中間点にリレーを配置すると、ルートが安定する可能性があります。"
+      "weakLinkDescription": "トレースされたパスには、SNRが-5 dB未満のホップが含まれています。中間点にリレーを配置すると、ルートが安定する可能性があります。",
+      "antennaPolarizationKm": "ノードは1.6km以上離れていますが、SNR {{snr}} dB——おそらくアンテナのヌルまたは偏光の不一致です。",
+      "mqttGhostKm": "ノードは0ホップとして表示されますが、{{distanceKm}}km離れている可能性があります。おそらくRFではなく、MQTTでブリッジされています。",
+      "highGroundKm": "16 km以内のSNR {{snr}} dB + {{hops}} ホップ。ノードはホップの上限が高すぎる可能性があります。",
+      "mqttRfOverlapKm": "8km以内の{{percent}}%パケット重複—ゲートウェイのダウンリンクまたはブリッジパスがRFにエコーされる場合があります。影響を受けるノードについては、MQTTを無視してみてください。",
+      "duplicateInterferenceKm": "8km以内のパケット重複({{percent}}%)—局所RF干渉が疑われる。"
     },
     "remedyRf": {
       "utilizationVsTx": {

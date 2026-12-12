@@ -2324,7 +2324,9 @@
       "routeFlapping": "Il conteggio dei salti è cambiato {{changes}} volte negli ultimi 10 minuti: percorso instabile",
       "noisyNode": "Invio di {{ratePerHour}}/ora il {{ports}}: traffico eccessivo",
       "pathInstability": "Percorso modificato {{changes}} volte negli ultimi 10 minuti — il percorso è instabile",
-      "weakLink": "Collegamento debole su hop {{hop}} (SNR {{snr}} dB) — relè a basso segnale su percorso tracciato"
+      "weakLink": "Collegamento debole su hop {{hop}} (SNR {{snr}} dB) — relè a basso segnale su percorso tracciato",
+      "badRouteSuboptimalKm": "Solo {{distanceKm}} km di distanza ma prendendo {{hops}} hops — possibile percorso non ottimale",
+      "impossibleHopKm": "Segnalato come 0 hops di distanza ma {{distanceKm}} km di distanza — GPS o sospetto di dati di routing"
     },
     "rfCondition": {
       "utilizationVsTx": "Utilizzo rispetto a TX",
@@ -2382,7 +2384,11 @@
       "duplicateInterferenceTitle": "Controllare il posizionamento: allontanarsi da dispositivi elettronici/rumore",
       "duplicateInterferenceDescription": "{{percent}}% duplicazione pacchetto entro 5 miglia: sospetta interferenza RF locale.",
       "weakLinkTitle": "Aggiungere o riposizionare un relè sull'hop debole",
-      "weakLinkDescription": "Il percorso tracciato contiene un salto con SNR inferiore a -5 dB — posizionare un relè nel punto centrale potrebbe stabilizzare il percorso."
+      "weakLinkDescription": "Il percorso tracciato contiene un salto con SNR inferiore a -5 dB — posizionare un relè nel punto centrale potrebbe stabilizzare il percorso.",
+      "antennaPolarizationKm": "Il nodo è <1.6 km di distanza, ma SNR {{snr}} dB — probabile antenna nulla o polarizzazione disallineamento.",
+      "mqttGhostKm": "Il nodo appare come 0 hops ma è {{distanceKm}} km di distanza — probabilmente colmato tramite MQTT, non RF.",
+      "mqttRfOverlapKm": "{{percent}}% la duplicazione dei pacchetti entro 8 km — gateway downlink o percorsi colmati possono riecheggiare RF; provare Ignora MQTT per i nodi interessati.",
+      "duplicateInterferenceKm": "{{percent}}% duplicazione dei pacchetti entro 8 km — interferenza RF locale sospettato."
     },
     "remedyRf": {
       "utilizationVsTx": {

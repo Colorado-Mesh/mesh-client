@@ -2323,7 +2323,9 @@
       "routeFlapping": "Nombre de sauts modifié {{changes}} fois au cours des 10 dernières minutes — itinéraire instable",
       "noisyNode": "Envoi {{ratePerHour}}/h sur {{ports}} — trafic excessif",
       "pathInstability": "Itinéraire modifié {{changes}} fois au cours des 10 dernières minutes — le chemin est instable",
-      "weakLink": "Lien faible au niveau du hop {{hop}} (SNR {{snr}} dB) — relais à faible signal sur le chemin tracé"
+      "weakLink": "Lien faible au niveau du hop {{hop}} (SNR {{snr}} dB) — relais à faible signal sur le chemin tracé",
+      "badRouteSuboptimalKm": "Seulement {{distanceKm}} km à l'écart mais en prenant {{hops}} hops — route sous-optimale possible",
+      "impossibleHopKm": "Signalé comme 0 saut à l'écart mais {{distanceKm}} km distant — GPS ou routage de données suspect"
     },
     "rfCondition": {
       "utilizationVsTx": "Utilisation vs TX",
@@ -2381,7 +2383,12 @@
       "duplicateInterferenceTitle": "Placement du chèque : éloignez-vous de l'électronique/du bruit",
       "duplicateInterferenceDescription": "{{percent}}% duplication de paquets dans un rayon de 5 mi — interférence RF locale suspectée.",
       "weakLinkTitle": "Ajouter ou repositionner un relais sur le saut faible",
-      "weakLinkDescription": "Le chemin tracé contient un saut avec un SNR inférieur à -5 dB — placer un relais au milieu pourrait stabiliser l'itinéraire."
+      "weakLinkDescription": "Le chemin tracé contient un saut avec un SNR inférieur à -5 dB — placer un relais au milieu pourrait stabiliser l'itinéraire.",
+      "antennaPolarizationKm": "Le nœud est <1,6 km à l'écart mais SNR {{snr}} dB - probable antenne nulle ou inadéquation de polarisation.",
+      "mqttGhostKm": "Le nœud apparaît comme 0 sauts mais est {{distanceKm}} km loin — probablement ponté via MQTT, pas RF.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} sauts à moins de 16 km — nœud a probablement une limite de saut trop élevée.",
+      "mqttRfOverlapKm": "{{percent}}% de duplication de paquets dans un rayon de 8 km — la liaison descendante de la passerelle ou les chemins pontés peuvent faire écho à la RF; essayez Ignorer MQTT pour les nœuds affectés.",
+      "duplicateInterferenceKm": "{{percent}}% duplication de paquets dans un rayon de 8 km — interférence RF locale suspecte."
     },
     "remedyRf": {
       "utilizationVsTx": {

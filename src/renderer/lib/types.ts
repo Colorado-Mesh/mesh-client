@@ -65,6 +65,8 @@ export type AnomalyConfidence = 'proven' | 'heuristic';
 /** Optional i18n template for UI; English `description` / `cause` kept for search and persistence fallback. */
 export interface DiagnosticTextI18n {
   key: string;
+  /** Kilometer variant when the user's distance unit is km. */
+  keyKm?: string;
   params?: Record<string, string | number>;
 }
 
@@ -354,6 +356,8 @@ export interface DiagnosticRemedy {
   severity: 'info' | 'warning' | 'critical';
   titleKey?: string;
   descriptionKey?: string;
+  /** Kilometer variant when the user's distance unit is km. */
+  descriptionKeyKm?: string;
   titleParams?: Record<string, string | number>;
   descriptionParams?: Record<string, string | number>;
 }
