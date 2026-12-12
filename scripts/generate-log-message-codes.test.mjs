@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  escapeMarkdownTableCell,
   formatLogMessageCodesMarkdown,
   parseLogMessageHelpMap,
   parseLogMessageIdsRegistry,
@@ -35,6 +36,11 @@ export const LOG_MESSAGE_HELP_MAP = {
       logCategory: 'rf-auto-connect',
       note: 'RF auto-connect timeout',
     });
+  });
+
+  it('escapes backslashes and pipes in table cells', () => {
+    expect(escapeMarkdownTableCell('a|b')).toBe('a\\|b');
+    expect(escapeMarkdownTableCell(String.raw`x\y|z`)).toBe(String.raw`x\\y\|z`);
   });
 
   it('formats mapped and full tables', () => {

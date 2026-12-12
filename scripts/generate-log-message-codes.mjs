@@ -87,6 +87,11 @@ export function parseLogMessageHelpMap(source) {
  * @param {Record<string, { helpTopicId?: string; logCategory?: string; note?: string }>} helpMap
  * @returns {string}
  */
+/** Escape cell text for a markdown pipe table (backslashes, then pipes). */
+export function escapeMarkdownTableCell(text) {
+  return text.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
+}
+
 export function formatLogMessageCodesMarkdown(ids, helpMap) {
   const sorted = Object.keys(ids).sort((a, b) => a.localeCompare(b, 'en'));
   const mapped = sorted.filter((id) => {
@@ -117,7 +122,7 @@ export function formatLogMessageCodesMarkdown(ids, helpMap) {
       const h = helpMap[id] ?? {};
       const topic = h.helpTopicId ?? (h.logCategory ? `log:${h.logCategory}` : '');
       const note = h.note ?? ids[id] ?? '';
-      lines.push(`| \`${id}\` | \`${topic}\` | ${note.replace(/\|/g, '\\|')} |`);
+      lines.push(`| \`${id}\` | \`${topic}\` | ${escapeMarkdownTableCell(note)} |`);
     }
     lines.push('');
   }
@@ -127,7 +132,7 @@ export function formatLogMessageCodesMarkdown(ids, helpMap) {
   lines.push('| Code | Owner note |');
   lines.push('| ---- | ---------- |');
   for (const id of sorted) {
-    const note = (ids[id] ?? '').replace(/\|/g, '\\|');
+    const note = escapeMarkdownTableCell(ids[id] ?? '');
     lines.push(`| \`${id}\` | ${note} |`);
   }
   lines.push('');
