@@ -540,7 +540,6 @@ vi.mock('./lazyAppPanels', () => ({
     lastNodeListPanelProps.current = props;
     return null;
   },
-  TroubleshootOverlay: () => null,
 }));
 
 vi.mock('./lib/mqttAutoLaunch', async (importOriginal) => {

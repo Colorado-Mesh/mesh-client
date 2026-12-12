@@ -40,6 +40,10 @@ export function loadStartupLocationPrompt() {
   return import('./components/StartupLocationPrompt');
 }
 
+export function loadTroubleshootOverlay() {
+  return import('./components/TroubleshootOverlay');
+}
+
 export function loadUnifiedInboxDialog() {
   return import('./components/UnifiedInboxDialog').then((m) => ({
     default: m.UnifiedInboxDialog,

@@ -277,13 +277,7 @@ import { useTakServer } from './hooks/useTakServer';
 import { useUnseenEmergencyAlerts } from './hooks/useUnseenEmergencyAlerts';
 import { useWardriveIngest } from './hooks/useWardriveIngest';
 import { useWeatherForecastIngest } from './hooks/useWeatherForecastIngest';
-import {
-  ChatSurface,
-  ConnectionPanel,
-  LogPanel,
-  NodeListPanel,
-  TroubleshootOverlay,
-} from './lazyAppPanels';
+import { ChatSurface, ConnectionPanel, LogPanel, NodeListPanel } from './lazyAppPanels';
 import { ContactGroupsModal, NodeDetailModal, ReticulumPeerDetailModal } from './lazyModals';
 import {
   loadAppAboutSection,
@@ -294,6 +288,7 @@ import {
   loadReticulumVoiceOverlay,
   loadRncpEnableRequestModal,
   loadStartupLocationPrompt,
+  loadTroubleshootOverlay,
   loadUnifiedInboxDialog,
 } from './lazyShellOverlays';
 import {
@@ -961,6 +956,8 @@ function AppContent() {
   /** Bumps when Device ack clears ZapOff so attention maps recompute without raw-signal change. */
   const [meshcoreMutedViewsRevision, setMeshcoreMutedViewsRevision] = useState(0);
   const [logPanelVisible, setLogPanelVisible] = useState(readLogPanelVisible);
+  const troubleshootOpen = useTroubleshootStore((s) => s.open);
+  const closeTroubleshoot = useTroubleshootStore((s) => s.closeTroubleshoot);
   const prevMeshtasticMsgCountRef = useRef(0);
   const prevMeshcoreMsgCountRef = useRef(0);
   const prevReticulumMsgCountRef = useRef(0);
@@ -9248,9 +9245,20 @@ function AppContent() {
         </RetryableLazy>
       )}
 
-      <Suspense fallback={null}>
-        <TroubleshootOverlay />
-      </Suspense>
+      {troubleshootOpen ? (
+        <RetryableLazy
+          loader={loadTroubleshootOverlay}
+          fallback={
+            <DialogLazyFallback
+              onDismiss={() => {
+                closeTroubleshoot();
+              }}
+            />
+          }
+        >
+          {(TroubleshootOverlay) => <TroubleshootOverlay />}
+        </RetryableLazy>
+      ) : null}
 
       {logPanelVisible && (
         <Suspense
