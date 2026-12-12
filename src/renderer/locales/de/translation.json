@@ -10281,11 +10281,17 @@
       "switchToSiblingPort": "Benutzen Sie den Port, der antwortet",
       "reselectSerial": "Wählen Sie einen seriellen Port USB",
       "switchProtocolTab": "Gehen Sie über den Port zum Protokoll",
-      "restartReticulumStack": "Starten Sie den Reticulum-Stack neu"
+      "restartReticulumStack": "Starten Sie den Reticulum-Stack neu",
+      "openTroubleshootNow": "Open Troubleshoot Ergebnisse",
+      "startConnectionCapture": "Verbindungs-Debug-Aufnahme starten",
+      "openMqttSettings": "Öffnen MQTT Einstellungen"
     },
     "host": {
       "logSummary": "Aktuelles Protokoll: {{errors}} Fehler und {{warnings}} Warnungen. Öffnen Sie den Bereich „Protokoll“ und wählen Sie „Analysieren“, um Einzelheiten anzuzeigen.",
-      "snapshotWarnings": "Support-Snapshot-gekennzeichnete Probleme: {{count}}. Fügen Sie Ihrem Bericht ein Support-Paket hinzu."
+      "snapshotWarnings": "Support-Snapshot-gekennzeichnete Probleme: {{count}}. Fügen Sie Ihrem Bericht ein Support-Paket hinzu.",
+      "logCategories": "Ergebnisse analysieren: {{categories}}",
+      "openFindings": "Open Troubleshoot Ergebnisse",
+      "openFindingsAria": "Jetzt mit Log-Analyse-Ergebnissen offene Fehlersuche"
     },
     "report": {
       "heading": "Melden Sie dieses Problem",
@@ -10542,6 +10548,31 @@
     "aiEnableNudge": "Integrierte Checks und Docs-Links funktionieren offline. Aktivieren Sie Catch-up-KI für stärkere, docs-geerdete Fehlerbehebungsvorschläge.",
     "aiEnableCta": "Aktivieren Sie Catch-up-KI",
     "aiEnableLearnMore": "Über Catch up ↗",
-    "aiEnableNudgeAria": "Aktivieren Sie Catch-up-KI für eine bessere Fehlerbehebung"
+    "aiEnableNudgeAria": "Aktivieren Sie Catch-up-KI für eine bessere Fehlerbehebung",
+    "tabGuide": "Was ist los?",
+    "guideIntro": "Wählen Sie, was schief läuft. Wir führen Verbindungsprüfungen und Log-Analysen aus, zeigen dann Korrekturen und Dokumente an.",
+    "guideFamilyHeading": "Was ist falsch?",
+    "guideFamilies": {
+      "connection": "Kann nicht verbinden / sinkt weiter",
+      "messages": "Fehlende Nachrichten oder falscher Kanal",
+      "mqtt": "MQTT Probleme",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Karte, GPS oder Offline- Fliesen",
+      "app": "App abstürzt, einfriert oder aktualisiert"
+    },
+    "guideContinue": "Führen Sie Checks",
+    "guideContinueAria": "Führen Sie Verbindungs- und Protokollprüfungen für dieses Problem aus",
+    "guideBack": "Zurück",
+    "guideResultsHeading": "Wahrscheinliche Übereinstimmungen",
+    "guideEmpty": "Keine automatischen Befunde. Suchen Sie unten bekannte Lösungen oder exportieren Sie ein Support-Paket.",
+    "guideOpenAnalyze": "Open Troubleshoot Ergebnisse",
+    "guideBrowseHint": "Verwandte Themen",
+    "symptoms": {
+      "chat_wrong_channel": "Nachrichten erscheinen auf dem falschen Chat-Kanal",
+      "chat_phantom_unread": "Ungelesene Abzeichen auf Kanälen, die Sie nicht verwenden",
+      "chat_stuck_silent": "Traffic in logs, aber chat bleibt leer",
+      "mqtt_connected_silent": "MQTT verbunden, aber keine Nachrichten von anderen",
+      "reticulum_chat_fails_announces_ok": "Reticulum kündigt Arbeit an, aber Chat schlägt fehl"
+    }
   }
 }

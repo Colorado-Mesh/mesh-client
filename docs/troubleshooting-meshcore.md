@@ -4,6 +4,8 @@ MeshCore-specific problems. For general connection, Bluetooth, USB serial, MQTT,
 
 ## MeshCore TCP connect stuck or reconnect loop on OpenHop
 
+**Codes:** Analyze `log:meshcore-tcp` — Known solution links from [HTTP / WiFi connection issues](troubleshooting.md#http--wifi-connection-issues).
+
 **Symptoms**: TCP connect stuck on **Connecting**; empty/stale nodes; reconnect thrash on OpenHop / pyMC companions; log lines like `[IPC] meshcore:tcp socket closed … readableEnded=true` during `[useMeshcoreRuntime] initConn getContacts`.
 
 **Cause**: Companion closes TCP mid-handshake or after the contacts dump. Older builds thrashed reconnect before contacts were latched.
@@ -106,6 +108,10 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 **Fix**: Reconnect the radio on the Connection panel, then retry the admin action.
 
 ## MeshCore: Cannot connect via Bluetooth, USB, or HTTP
+
+<!-- help-topics: log:ble-meshcore-notify-watchdog, log:meshcore-cli, log:sdk-meshcore -->
+
+**Codes:** Analyze `log:ble-meshcore-notify-watchdog`, `log:meshcore-cli`, `log:sdk-meshcore`.
 
 **Bluetooth:**
 

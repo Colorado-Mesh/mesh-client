@@ -27,6 +27,8 @@ import {
   findingTitleParams,
   type TroubleshooterFinding,
 } from '../lib/connectionTroubleshooter';
+import { LOG_ANALYZER_CATEGORY_LABEL_KEYS } from '../lib/logAnalyzerI18n';
+import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import { writeClipboardText } from '../lib/writeClipboardText';
 import type { ProtocolConnectionDiagnostics } from '../stores/connectionDiagnosticsStore';
 import { ConnectionFindingAction } from './ConnectionFindingAction';
@@ -257,12 +259,38 @@ export function ConnectionTroubleshooterModal({
             </p>
           ) : null}
           {host && (host.logErrors > 0 || host.logWarnings > 0) ? (
-            <p className="text-ink-400 text-sm">
-              {t('connectionTroubleshooter.host.logSummary', {
-                errors: host.logErrors,
-                warnings: host.logWarnings,
-              })}
-            </p>
+            <div className="space-y-2">
+              <p className="text-ink-400 text-sm">
+                {t('connectionTroubleshooter.host.logSummary', {
+                  errors: host.logErrors,
+                  warnings: host.logWarnings,
+                })}
+              </p>
+              {host.logCategoryIds.length > 0 ? (
+                <p className="text-ink-400 text-sm">
+                  {t('connectionTroubleshooter.host.logCategories', {
+                    categories: host.logCategoryIds
+                      .slice(0, 3)
+                      .map((id) => {
+                        const key = LOG_ANALYZER_CATEGORY_LABEL_KEYS[id];
+                        return key ? t(key) : id;
+                      })
+                      .join(', '),
+                  })}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                className={buttonClassName('secondary')}
+                onClick={() => {
+                  onClose();
+                  requestOpenTroubleshoot({ tab: 'now', protocol });
+                }}
+                aria-label={t('connectionTroubleshooter.host.openFindingsAria')}
+              >
+                {t('connectionTroubleshooter.host.openFindings')}
+              </button>
+            </div>
           ) : null}
           {host && host.snapshotWarningCodes.length > 0 ? (
             <p className="text-ink-400 text-sm">

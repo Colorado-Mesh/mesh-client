@@ -6,7 +6,7 @@ import type { MeshProtocol } from '@/shared/meshProtocol';
  */
 const OPEN_TROUBLESHOOT_REQUEST_EVENT = 'mesh-client:openTroubleshoot';
 
-export type TroubleshootTab = 'now' | 'browse' | 'ai';
+export type TroubleshootTab = 'now' | 'browse' | 'ai' | 'guide';
 
 export interface OpenTroubleshootRequest {
   topicId?: string;

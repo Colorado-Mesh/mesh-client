@@ -25,6 +25,12 @@ describe('i18n-unused-keys', () => {
     expect(prefixes).toContain('meshcom.grc.reach.');
   });
 
+  it('registers Troubleshoot guide family and symptom dynamic prefixes', () => {
+    const prefixes = DYNAMIC_T_PREFIXES.map((e) => e.prefix);
+    expect(prefixes).toContain('help.guideFamilies.');
+    expect(prefixes).toContain('help.symptoms.');
+  });
+
   it('registers MeshCom sniffer kind/transport dynamic prefixes', () => {
     const prefixes = DYNAMIC_T_PREFIXES.map((e) => e.prefix);
     expect(prefixes).toContain('rawPacketLog.meshcomKind.');

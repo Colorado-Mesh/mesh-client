@@ -46,13 +46,31 @@ Issue [#915](https://github.com/Colorado-Mesh/mesh-client/issues/915) prompted a
 
 ## Known solutions by Analyze category
 
-Optional deep links for Log **Analyze** findings use the same `<!-- help-topics: log:… -->` markers as [Troubleshooting — Help-topic markers](troubleshooting.md#help-topic-markers-maintainers). Connection causes are required; log category tags are optional until a written section exists.
+Optional deep links for Log **Analyze** findings use the same `<!-- help-topics: log:… -->` markers as [Troubleshooting — Help-topic markers](troubleshooting.md#help-topic-markers-maintainers). Connection causes are required; prioritized log categories should have a marker once a written section exists. Prefer linking to [troubleshooting.md](troubleshooting.md) when a longer section already covers the failure.
 
 ### Firmware flash stalls
 
 <!-- help-topics: log:firmware-flash -->
 
+**Codes:** Analyze `log:firmware-flash`.
+
 ESP32/nRF52 flasher stall or serial-port conflicts during flash. Disconnect the radio's USB serial session in Mesh Client, use a data-capable cable, and see [Device firmware flashing](firmware.md). RNode flashes use [Reticulum Admin — RNode flasher](troubleshooting-reticulum.md#reticulum-admin-rnode-flasher-timeout-or-stalled-transfer).
+
+### Store and Forward history failures
+
+<!-- help-topics: log:store-forward -->
+
+**Codes:** Analyze `log:store-forward`.
+
+Meshtastic Store & Forward history requests failed or timed out. Confirm a Store & Forward router is on the mesh, wait for a router heartbeat, or use **Catch up from Store & Forward** in Chat. See [Meshtastic — Store & Forward](meshtastic.md#store--forward).
+
+### AI catch-up / model pack failures
+
+<!-- help-topics: log:ai-summary -->
+
+**Codes:** Analyze `log:ai-summary`.
+
+Model download or Catch up startup status failed. Open **App → AI conversation summaries**, confirm the engine is ready, and retry. Built-in Log **Analyze** still works offline without AI.
 
 ## Maintaining patterns
 

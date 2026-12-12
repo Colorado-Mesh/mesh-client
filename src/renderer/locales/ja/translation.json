@@ -10280,11 +10280,17 @@
       "switchToSiblingPort": "応答したポートを使用する",
       "reselectSerial": "USB シリアル ポートを選択してください",
       "switchProtocolTab": "ポートを使用してプロトコルに移動します",
-      "restartReticulumStack": "Reticulum スタックを再起動します"
+      "restartReticulumStack": "Reticulum スタックを再起動します",
+      "openTroubleshootNow": "Open Troubleshootの調査結果",
+      "startConnectionCapture": "まず接続デバッグキャプチャ",
+      "openMqttSettings": "MQTT 設定を開く"
     },
     "host": {
       "logSummary": "最近のログ: {{errors}} エラーと {{warnings}} 警告。 [ログ]パネルを開き、[分析]を選択して詳細を確認します。",
-      "snapshotWarnings": "スナップショットのフラグが立てられた問題をサポートします: {{count}}。レポートにサポート バンドルを含めます。"
+      "snapshotWarnings": "スナップショットのフラグが立てられた問題をサポートします: {{count}}。レポートにサポート バンドルを含めます。",
+      "logCategories": "調査結果を分析する:{{categories}}",
+      "openFindings": "Open Troubleshootの調査結果",
+      "openFindingsAria": "今すぐログ分析結果でトラブルシューティングを開く"
     },
     "report": {
       "heading": "この問題を報告する",
@@ -10539,6 +10545,31 @@
     "aiEnableNudge": "組み込みのチェックとドキュメントリンクはオフラインで機能して機能して作業してください。より強力でドキュメントを活用したトラブルシューティングの提案に対して、AIをキャッチアップする機能を有効にしてください。",
     "aiEnableCta": "AIをキャッチアップする機能を有効にする",
     "aiEnableLearnMore": "キャッチアップについて ↗",
-    "aiEnableNudgeAria": "より優れたトラブルシューティングのために、AIをキャッチアップする機能を有効にして"
+    "aiEnableNudgeAria": "より優れたトラブルシューティングのために、AIをキャッチアップする機能を有効にして",
+    "tabGuide": "どうしたの?",
+    "guideIntro": "何が間違っているかを選びます。接続チェックとログ分析を実行し、修正とドキュメントを表示します。",
+    "guideFamilyHeading": "どうしたのですか?",
+    "guideFamilies": {
+      "connection": "接続できない/繰り返しドロップできません",
+      "messages": "メッセージの欠落またはチャンネルの誤り",
+      "mqtt": "MQTT 問題",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "マプ、GPS、またはオフラインタイル",
+      "app": "アプリのクラッシュ、フリーズ、またはアップデート"
+    },
+    "guideContinue": "実行チェック",
+    "guideContinueAria": "この問題に対して、接続とログチェックを実行します",
+    "guideBack": "また戻る",
+    "guideResultsHeading": "まるで試合のようだ",
+    "guideEmpty": "自動的な発見はない。以下の既知のソリューションを検索するか、サポートバンドルをエクスポートしてください。",
+    "guideOpenAnalyze": "Open Troubleshootの調査結果",
+    "guideBrowseHint": "関連トピック",
+    "symptoms": {
+      "chat_wrong_channel": "メッセージは間違ったチャットチャンネルに表示されます",
+      "chat_phantom_unread": "使用していないチャンネルの未読バッジ",
+      "chat_stuck_silent": "ログのトラフィックは維持されているが、チャットは空のまま",
+      "mqtt_connected_silent": "MQTT は接続されているが、他の人からのメッセージはない",
+      "reticulum_chat_fails_announces_ok": "Reticulum が業務を発表、チャットは失敗"
+    }
   }
 }

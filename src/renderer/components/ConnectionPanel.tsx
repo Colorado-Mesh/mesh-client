@@ -216,6 +216,7 @@ import {
   renameMqttProfile,
   saveMqttProfiles,
 } from '../lib/mqttProfiles';
+import { requestOpenSetting } from '../lib/openSettingRequest';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
   blePickerDisplayName,
@@ -2075,6 +2076,9 @@ function LoraConnectionPanelImpl({
         },
         reselect_serial: () => {
           setConnectionType('serial');
+        },
+        open_mqtt_settings: () => {
+          requestOpenSetting({ slot: 'Connection', id: 'connection.mqtt.server' });
         },
         switch_to_sibling_port: (portText) => {
           const port = clampTcpPort(portText ?? '', 0);

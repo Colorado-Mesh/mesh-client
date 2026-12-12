@@ -10280,11 +10280,17 @@
       "switchToSiblingPort": "使用应答的端口",
       "reselectSerial": "选择 USB 串口",
       "switchProtocolTab": "使用端口转至协议",
-      "restartReticulumStack": "重新启动 Reticulum 堆栈"
+      "restartReticulumStack": "重新启动 Reticulum 堆栈",
+      "openTroubleshootNow": "开放式故障排除发现",
+      "startConnectionCapture": "启动连接调试捕获",
+      "openMqttSettings": "打开MQTT设置"
     },
     "host": {
       "logSummary": "最近的日志：{{errors}} 错误和 {{warnings}} 警告。打开“日志”面板并选择“分析”以获取详细信息。",
-      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。"
+      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。",
+      "logCategories": "分析发现:{{categories}}",
+      "openFindings": "开放式故障排除发现",
+      "openFindingsAria": "使用日志分析结果打开故障排除"
     },
     "report": {
       "heading": "报告此问题",
@@ -10536,6 +10542,31 @@
     "aiEnableNudge": "内置的检查和文档链接可离线工作。启用“追赶人工智能”,实现更强大、基于文档的故障排除建议。",
     "aiEnableCta": "启用追赶人工智能",
     "aiEnableLearnMore": "关于追上来 ↗",
-    "aiEnableNudgeAria": "启用追赶人工智能以实现更好的故障排除"
+    "aiEnableNudgeAria": "启用追赶人工智能以实现更好的故障排除",
+    "tabGuide": "怎么了?",
+    "guideIntro": "选择出错的方法。我们运行连接检查和日志分析,然后显示修复程序和文档。",
+    "guideFamilyHeading": "什么是错的?",
+    "guideFamilies": {
+      "connection": "无法连接/持续下降",
+      "messages": "消息丢失或错误的通道",
+      "mqtt": "MQTT 问题",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "地图、GPS 或离线磁贴",
+      "app": "应用程序崩溃、冻结或更新"
+    },
+    "guideContinue": "运行检查",
+    "guideContinueAria": "为此问题运行连接和日志检查",
+    "guideBack": "返回",
+    "guideResultsHeading": "可能匹配",
+    "guideEmpty": "没有自动发现。在下方搜索已知解决方案或导出支持包。",
+    "guideOpenAnalyze": "开放式故障排除发现",
+    "guideBrowseHint": "相关主题",
+    "symptoms": {
+      "chat_wrong_channel": "消息出现在错误的聊天频道上",
+      "chat_phantom_unread": "在您不使用的频道上取消读取徽章",
+      "chat_stuck_silent": "日志流量,但聊天保持空置",
+      "mqtt_connected_silent": "MQTT 已连接但无他人发送消息",
+      "reticulum_chat_fails_announces_ok": "Reticulum 通告正常但 Chat 失败"
+    }
   }
 }

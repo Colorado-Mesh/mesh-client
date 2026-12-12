@@ -199,6 +199,11 @@ const CAUSE_ACTION: Readonly<Partial<Record<TroubleshooterCauseId, Troubleshoote
   serial_no_device: 'reselect_serial',
   serial_dual_port: 'reselect_serial',
   serial_held_by_other_protocol: 'switch_protocol_tab',
+  mqtt_auth_failed: 'open_mqtt_settings',
+  mqtt_tls_failed: 'open_mqtt_settings',
+  mqtt_broker_unreachable: 'open_mqtt_settings',
+  mqtt_broker_error: 'open_mqtt_settings',
+  reconnect_exhausted: 'start_connection_capture',
 };
 
 /**
@@ -453,6 +458,12 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
       );
     }
     lines.push(`Recent log: errors=${host.logErrors} warnings=${host.logWarnings}`);
+    if (host.logCategoryIds.length > 0) {
+      lines.push(`Analyze findings: ${host.logCategoryIds.join(', ')}`);
+    }
+    if (host.mcLSamples.length > 0) {
+      lines.push(`Log codes: ${host.mcLSamples.join(', ')}`);
+    }
     if (host.snapshotWarningCodes.length > 0) {
       lines.push(`Snapshot warnings: ${host.snapshotWarningCodes.join(', ')}`);
     }
@@ -464,6 +475,11 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
       lines.push(`- ${f.id}${f.detail ? ` (${f.detail})` : ''} [${f.source}]`);
     }
   }
+
+  lines.push('Before posting:');
+  lines.push("- [ ] Opened Troubleshoot → Now (or What's wrong)");
+  lines.push('- [ ] Ran Log Analyze / reviewed findings');
+  lines.push('- [ ] Exported support bundle for GitHub when asked');
 
   if (input.preflight) {
     lines.push(`Preflight (${input.preflight.platform}):`);

@@ -10437,11 +10437,17 @@
       "switchToSiblingPort": "Użyj portu, który odpowiada",
       "reselectSerial": "Wybierz port szeregowy USB",
       "switchProtocolTab": "Przejdź do protokołu za pomocą portu",
-      "restartReticulumStack": "Uruchom ponownie stos Reticulum"
+      "restartReticulumStack": "Uruchom ponownie stos Reticulum",
+      "openTroubleshootNow": "Otwarte wyniki Rozwiązywania Problemów",
+      "startConnectionCapture": "Uruchom przechwycenie debugu połączenia",
+      "openMqttSettings": "Otwórz ustawienia MQTT"
     },
     "host": {
       "logSummary": "Ostatni dziennik: {{errors}} błędy i {{warnings}} ostrzeżenia. Otwórz panel Dziennik i wybierz opcję Analizuj, aby uzyskać szczegółowe informacje.",
-      "snapshotWarnings": "Pomoc techniczna dotycząca problemów z flagą migawki: {{count}}. Dołącz pakiet wsparcia do swojego raportu."
+      "snapshotWarnings": "Pomoc techniczna dotycząca problemów z flagą migawki: {{count}}. Dołącz pakiet wsparcia do swojego raportu.",
+      "logCategories": "Analiza wyników: {{categories}}",
+      "openFindings": "Otwarte wyniki Rozwiązywania Problemów",
+      "openFindingsAria": "Otwórz Rozwiązywanie problemów Teraz z wynikami analizy dziennika"
     },
     "report": {
       "heading": "Zgłoś ten problem",
@@ -10698,6 +10704,31 @@
     "aiEnableNudge": "Wbudowane linki sprawdzające i docs działają w trybie offline. Włącz Catch up AI, aby uzyskać silniejsze, oparte na dokumencie sugestie dotyczące rozwiązywania problemów.",
     "aiEnableCta": "Włącz nałap AI",
     "aiEnableLearnMore": "Informacje o Catch up ↗",
-    "aiEnableNudgeAria": "Włącz Catch up AI, aby uzyskać lepsze rozwiązywanie problemów"
+    "aiEnableNudgeAria": "Włącz Catch up AI, aby uzyskać lepsze rozwiązywanie problemów",
+    "tabGuide": "Co jest nie tak?",
+    "guideIntro": "Wybierz, co idzie nie tak. Odwołujemy kontrole połączeń i Loga Analyze, a następnie pokazujemy poprawki i docs.",
+    "guideFamilyHeading": "Co jest nie tak?",
+    "guideFamilies": {
+      "connection": "Nie można połączyć / ciągle spadać",
+      "messages": "Brakujące lub błędne kanały wiadomości",
+      "mqtt": "MQTT problemy",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Mapa, GPS lub płytki offline",
+      "app": "Awaria aplikacji, zamrożenie lub aktualizacja"
+    },
+    "guideContinue": "Uruchom czek",
+    "guideContinueAria": "Uruchom sprawdzenie połączenia i dziennika dla tego problemu",
+    "guideBack": "Powrót",
+    "guideResultsHeading": "Prawo domów",
+    "guideEmpty": "Żadnych automatycznych ustaleń. Wyszukaj znane rozwiązania poniżej lub wyeksportuj pakiet wsparcia.",
+    "guideOpenAnalyze": "Otwarte wyniki Rozwiązywania Problemów",
+    "guideBrowseHint": "Tematy pokrewne",
+    "symptoms": {
+      "chat_wrong_channel": "Wiadomości pojawiają się na niewłaściwym kanale Czatu",
+      "chat_phantom_unread": "Nieczyte odznaki na kanałach, których nie używasz",
+      "chat_stuck_silent": "Ruch w logach, ale czat pozostaje pusty",
+      "mqtt_connected_silent": "MQTT podłączony, ale bez wiadomości od innych",
+      "reticulum_chat_fails_announces_ok": "Reticulum ogłasza pracę, ale czat nie udaje się"
+    }
   }
 }

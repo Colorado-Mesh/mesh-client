@@ -47,6 +47,8 @@ AGPL Rust sidecar (`mesh-client-reticulum`), interfaces, LXMF, RRC, and RNode Wi
 
 <!-- help-topics: log:reticulum-sidecar -->
 
+**Codes:** Analyze `log:reticulum-sidecar`.
+
 **Symptoms**: Connection tab **Start stack** fails; logs show `[ReticulumSidecar]` health poll timeout; `reticulum:getStatus` reports `lastError`. Identity **Generate** / **Import** errors with `Reticulum sidecar is not running`.
 
 **Health vs live ready:** Electron health only requires `GET /api/v1/status` → `status: "ok"` (HTTP listening). That is **not** the same as `rns_ready` / `lxmf_ready` (true only after live RNS/LXMF attach). A green/configured Connection after Start means the API is up + identity known; Chat LXMF and RRC may still need a few seconds for live attach. Diagnostics may show `reticulum/rns-not-ready` / `reticulum/lxmf-not-ready` briefly — see [requires live right after start](#reticulum-rrclxmf-requires-live-rns-stack-right-after-start).
@@ -229,6 +231,10 @@ Force the propagated path (peer offline / Direct disabled) and compare the sende
 In dev, **Start stack** now rebuilds when `reticulum-sidecar/src/**/*.rs` or `Cargo.toml` is newer than the debug binary.
 
 ## Nomad My Pages hosting enabled but not serving
+
+<!-- help-topics: log:reticulum-nomad-hosting -->
+
+**Codes:** Analyze `log:reticulum-nomad-hosting`.
 
 **Symptoms**: After relaunch, **Nomad Network → My Pages** shows no green **Serving to network** chip even though you left serving on; or Start serving fails after choosing a folder. Status may show `last_error` such as `content_source_required` / `content_source_unavailable` / `invalid_content_source`.
 
@@ -417,6 +423,10 @@ Bond-stale **TX queue full** hints (`txQueueDropsHintBleBondStale`) point at the
 
 ## Reticulum remote propagation sync fails or never completes
 
+<!-- help-topics: log:reticulum-delivery, log:reticulum-backpressure -->
+
+**Codes:** Analyze `log:reticulum-delivery`, `log:reticulum-backpressure`.
+
 **Symptoms**: **Sync messages** stays Establishing, fails with “not an LXMF propagation node”, “no link proof”, “no network path”, or marks Complete incorrectly after cancel.
 
 **Cause / behavior**:
@@ -500,6 +510,10 @@ Bond-stale **TX queue full** hints (`txQueueDropsHintBleBondStale`) point at the
 **Fix**: Choose **I am in Colorado** to keep the preset (Auto-connect resumes if enabled), or **Switch to LetsMesh**. The choice is stored in `mesh-client:coloradoMqttRegionAck-v1` and is not shown again. Selecting Colorado Mesh later shows a confirm that the preset is for Colorado-area users; pick your local airport IATA for the topic prefix.
 
 ## Reticulum: announces / Nomad / RRC work but Chat fails both ways
+
+<!-- help-topics: reticulum_chat_fails_announces_ok -->
+
+**Codes:** Symptom topic `reticulum_chat_fails_announces_ok`.
 
 **Symptoms**: Both mesh-client instances hear announces, Nomad pages and RRC work, probes look reachable, but Chat DMs never arrive either way. Developer bundles show outbound `to_hash` values that are **not** the peer’s Network **LXMF** hash. Pasting the peer’s **identity** hash and their **LXMF** hash opens **two** Chat tabs. Diagnostics may list **Direct LXMF link … timed out** against a hash that identity activity marks as `lxst.telephony` (or against the RNS identity hash). When **MeshChatX** (or another RNS app) runs on one side, the other may briefly show **Delivered** via RF — that Complete is for MeshChatX’s LXMF identity, not mesh-client Chat. **Delivered to a MeshChatX-era favorite (e.g. `d010ea44…` / Ceorl-wired) is not delivery into a different mesh-client LXMF (e.g. `e3359f…` / Ceorl-test).** Peers may appear in the list (announce heard) while Network topology shows **no** RF edge (`hops` null / no path). Prefer **RF** is not the same as disabling TCP hubs.
 

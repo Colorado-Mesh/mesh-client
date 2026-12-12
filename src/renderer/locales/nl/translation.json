@@ -10280,11 +10280,17 @@
       "switchToSiblingPort": "Gebruik de poort die antwoordt",
       "reselectSerial": "Kies een USB seriële poort",
       "switchProtocolTab": "Ga naar het protocol via de poort",
-      "restartReticulumStack": "Start de stapel Reticulum opnieuw"
+      "restartReticulumStack": "Start de stapel Reticulum opnieuw",
+      "openTroubleshootNow": "Open Problemen oplossen bevindingen",
+      "startConnectionCapture": "Start verbinding debug vastleggen",
+      "openMqttSettings": "Open MQTT instellingen"
     },
     "host": {
       "logSummary": "Recent logboek: {{errors}} fouten en {{warnings}} waarschuwingen. Open het paneel Logboek en kies Analyseren voor meer informatie.",
-      "snapshotWarnings": "Ondersteuning van momentopname gemarkeerde problemen: {{count}}. Voeg een ondersteuningsbundel toe aan uw rapport."
+      "snapshotWarnings": "Ondersteuning van momentopname gemarkeerde problemen: {{count}}. Voeg een ondersteuningsbundel toe aan uw rapport.",
+      "logCategories": "Analyseer bevindingen: {{categories}}",
+      "openFindings": "Open Problemen oplossen bevindingen",
+      "openFindingsAria": "Open Problemen oplossen nu met logboekanalyse bevindingen"
     },
     "report": {
       "heading": "Rapporteer dit probleem",
@@ -10540,6 +10546,31 @@
     "aiEnableNudge": "Ingebouwde controles en docs-koppelingen werken offline. Schakel AI in voor sterkere, docs-gefundeerde suggesties voor probleemoplossing.",
     "aiEnableCta": "Schakel AI in",
     "aiEnableLearnMore": "Over Inhalen ↗",
-    "aiEnableNudgeAria": "Inschakelen Inhalen AI voor betere probleemoplossing"
+    "aiEnableNudgeAria": "Inschakelen Inhalen AI voor betere probleemoplossing",
+    "tabGuide": "Wat is er mis?",
+    "guideIntro": "Kies wat er misgaat. We voeren verbindingscontroles en Loganalyse uit en tonen vervolgens fixes en docs.",
+    "guideFamilyHeading": "Wat is fout?",
+    "guideFamilies": {
+      "connection": "Kan niet verbinden / blijft vallen",
+      "messages": "Berichten ontbreken of verkeerd kanaal",
+      "mqtt": "MQTT problemen",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Kaart, GPS of offline tegels",
+      "app": "App crashen, bevriezen of bijwerken"
+    },
+    "guideContinue": "Controls uitvoeren",
+    "guideContinueAria": "Voer de verbinding uit en log controleert op dit probleem",
+    "guideBack": "Terug",
+    "guideResultsHeading": "Waarschijnlijke wedstrijden",
+    "guideEmpty": "Geen automatische bevindingen. Zoek hieronder bekende oplossingen of exporteer een ondersteuningsbundel.",
+    "guideOpenAnalyze": "Open Problemen oplossen bevindingen",
+    "guideBrowseHint": "Gerelateerde onderwerpen",
+    "symptoms": {
+      "chat_wrong_channel": "Berichten verschijnen op het verkeerde chatkanaal",
+      "chat_phantom_unread": "Ongelezen badges op kanalen die je niet gebruikt",
+      "chat_stuck_silent": "Verkeer in logboeken maar Chat blijft leeg",
+      "mqtt_connected_silent": "MQTT verbonden maar geen berichten van anderen",
+      "reticulum_chat_fails_announces_ok": "Reticulum kondigt werk aan, maar Chat mislukt"
+    }
   }
 }
