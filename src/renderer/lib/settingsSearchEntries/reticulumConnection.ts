@@ -174,7 +174,6 @@ export const reticulumConnectionSurface: SettingsSearchSurface = {
     'reticulumRmapDiscovery.restart*': 'restart dialog after a per-row RMAP toggle',
     'connectionPanel.reticulumInterfaces.profiles*':
       'profile rows and actions inside the indexed Interface profiles card',
-    'connectionPanel.reticulumInterfaces.restartStackFailed': 'error toast, not a control',
     'connectionPanel.tiles.stopped': 'stack status tile text',
     'connectionPanel.tiles.running': 'stack status tile text',
     'connectionPanel.tiles.stack': 'stack status tile label',

@@ -115,6 +115,13 @@ export const DYNAMIC_T_PREFIXES = [
   { prefix: 'rawPacketLog.meshcomTransportTooltip.', leafKeys: true },
   { prefix: 'deviceBackup.exportError.', leafKeys: true },
   { prefix: 'deviceBackup.importError.', leafKeys: true },
+  { prefix: 'help.guideFamilies.', leafKeys: true },
+  // Composed as help.symptoms.${id} then passed to t(symptomKey) — no t(`…`) site.
+  {
+    prefix: 'help.symptoms.',
+    leafKeys: true,
+    alwaysActive: true,
+  },
 ];
 
 export function flatten(obj, prefix = '') {

@@ -572,7 +572,7 @@ export function registerAiHandlers(deps: Dependencies): () => void {
         prompt = { ...prompt, user: `${prompt.user}\n/no_think` };
       const outputTokens = followUp
         ? AI_FOLLOW_UP_OUTPUT_TOKENS
-        : aiSummaryOutputTokens(mode, finalStyle);
+        : aiSummaryOutputTokens(mode, finalStyle, request.surface);
       const catalog = await loadAiLocalModels();
       const bundledModel = catalog.find((m) => m.id === c.localModelId);
       if (c.engine === 'bundled' && bundledModel?.runtime !== 'mlx') {

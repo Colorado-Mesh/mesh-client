@@ -1,12 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/refs, react-hooks/purity */
-import { Copy, KeyRound, PARENT_HOVER_ATTR, Star, TriangleAlert, X } from 'lucide-react-motion';
+import { TriangleAlert } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getDistanceUnit } from '@/renderer/lib/appSettingsStorage';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
-import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import {
   getIdentityIdForProtocol,
   resolveMtMcDbIdentityId,
@@ -16,13 +15,11 @@ import {
   normalizeMeshtasticAdminKeyInput,
 } from '@/renderer/lib/meshtasticRemoteAdminKeyStorage';
 import type { TeamLinkCandidate } from '@/renderer/lib/teamRoster/durableKey';
-import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { formatIsoDateTime } from '@/shared/formatIsoDate';
 import { buildMeshcoreContactAddUri, type MeshcoreContactType } from '@/shared/meshClientDeepLink';
 import { meshcoreContactDisplayName } from '@/shared/meshcoreContactSanitize';
 import { isDeleteActiveMqttIdentityError } from '@/shared/meshtasticDeleteNodeError';
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
-import { touch } from '@/shared/touch';
 
 import {
   MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
@@ -71,11 +68,8 @@ import {
 } from '../lib/meshcorePathChainDisplay';
 import {
   isMeshcoreDmExcludedHwModel,
-  MESHCORE_CHAT_STUB_ID_MAX,
-  MESHCORE_CHAT_STUB_ID_MIN,
   meshcoreContactThresholds,
   meshcoreContactTypeFromHwModel,
-  meshcoreReportedMaxContactsIsProtocolCeiling,
   meshcoreTracePathLenToHops,
   pubkeyToNodeId,
 } from '../lib/meshcoreUtils';
@@ -109,16 +103,14 @@ import { initiateKeyVerification } from '../stores/keyVerificationStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
-import { useWatchedNodesStore } from '../stores/watchedNodesStore';
-import { BotBadge } from './BotBadge';
 import { NeighborSnrChart } from './charts/NeighborSnrChart';
 import { TraceSnrChart } from './charts/TraceSnrChart';
 import { HelpTooltip } from './HelpTooltip';
-import { LoraBlockButton } from './LoraBlockButton';
 import MeshcoreRemoteCliSection from './MeshcoreRemoteCliSection';
 import { MeshcoreRepeaterPasswordControls } from './MeshcoreRepeaterPasswordControls';
 import { MeshcoreRouteChain } from './MeshcoreRouteChain';
 import MeshcoreTelemetryPushSection from './MeshcoreTelemetryPushSection';
+import { NodeDetailHeader } from './NodeDetailHeader';
 import NodeInfoBody, { formatSecondsAgo } from './NodeInfoBody';
 import { NoiseFloorTrendChart } from './NoiseFloorTrendChart';
 import QrCodeImage from './QrCodeImage';
@@ -233,25 +225,6 @@ function meshcorePublicKeyToHex(publicKey: Uint8Array): string {
     .join('');
 }
 
-function WatchToggleButton({ nodeId }: { nodeId: number }) {
-  const { t } = useTranslation();
-  const isWatched = useWatchedNodesStore((s) => s.watchedNodeIds.has(nodeId));
-  const toggleWatch = useWatchedNodesStore((s) => s.toggleWatch);
-  return (
-    <button
-      type="button"
-      aria-label={isWatched ? t('nodeDetailModal.unwatchNode') : t('nodeDetailModal.watchNode')}
-      aria-pressed={isWatched}
-      className={`hover:bg-secondary-dark shrink-0 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${isWatched ? 'text-indigo-400' : 'text-muted hover:text-indigo-400'}`}
-      onClick={() => {
-        toggleWatch(nodeId);
-      }}
-    >
-      {isWatched ? t('nodeDetailModal.unwatchNode') : t('nodeDetailModal.watchNode')}
-    </button>
-  );
-}
-
 export default function NodeDetailModal({
   nodes,
   node,
@@ -310,14 +283,18 @@ export default function NodeDetailModal({
 }: NodeDetailModalProps) {
   const { t, i18n } = useTranslation();
   const { addToast } = useToast();
-  const parentIconTrigger = useParentIconTrigger();
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
   const [suggestTeam, setSuggestTeam] = useState<{
     candidate: TeamLinkCandidate;
     preferSelf: boolean;
   } | null>(null);
-  const { ensureRepeaterAuth, promptRepeaterPassword, promptReadOnlyPassword, RemoteAuthModal } =
-    useMeshcoreRepeaterRemoteAuth();
+  const {
+    ensureRepeaterAuth,
+    ensureReadOnlyPassword,
+    promptRepeaterPassword,
+    promptReadOnlyPassword,
+    RemoteAuthModal,
+  } = useMeshcoreRepeaterRemoteAuth();
   const [repeaterSecretsEpoch, setRepeaterSecretsEpoch] = useState(0);
   const refreshRepeaterSecrets = useCallback(() => {
     setRepeaterSecretsEpoch((n) => n + 1);
@@ -635,7 +612,7 @@ export default function NodeDetailModal({
       mode: 'guest' | 'admin',
     ): Promise<boolean> => {
       // Infra ops (status/telemetry/neighbors) use ops admin secrets like RepeatersPanel —
-      // not the Rooms BBS guest/admin overlay.
+      // not the Rooms BBS guest/admin overlay. Telemetry push only needs read-only / guest ACL.
       if (hwModel === 'Room' || hwModel === 'Repeater') {
         const fallbackLabel =
           hwModel === 'Room'
@@ -645,7 +622,11 @@ export default function NodeDetailModal({
             : t('repeatersPanel.savedPasswordOrphanLabel', {
                 nodeId: nodeId.toString(16),
               });
-        const auth = await ensureRepeaterAuth(nodeId, node?.long_name ?? fallbackLabel, hwModel);
+        const label = node?.long_name ?? fallbackLabel;
+        const auth =
+          mode === 'guest'
+            ? await ensureReadOnlyPassword(nodeId, label, hwModel)
+            : await ensureRepeaterAuth(nodeId, label, hwModel);
         if (!auth.ok) {
           setActionStatus(t('nodeDetailModal.remoteAuthCancelled'));
           return false;
@@ -653,10 +634,9 @@ export default function NodeDetailModal({
         if (auth.saved) refreshRepeaterSecrets();
         return true;
       }
-      touch(mode);
       return true;
     },
-    [ensureRepeaterAuth, node?.long_name, refreshRepeaterSecrets, t],
+    [ensureReadOnlyPassword, ensureRepeaterAuth, node?.long_name, refreshRepeaterSecrets, t],
   );
 
   const ownerInfoSupported =
@@ -996,11 +976,7 @@ export default function NodeDetailModal({
   const closeLabel = variant === 'pane' ? t('nodeDetailModal.closePane') : t('aria.closeDialog');
   // Omitted for the directly connected node (no position / trace / message to self).
   const actionsRow = isOurNode ? null : (
-    <div
-      className={`border-ink-800 flex flex-wrap items-center gap-2 px-5 py-3 ${
-        variant === 'pane' ? 'border-b' : 'border-t'
-      }`}
-    >
+    <div className="border-ink-800 flex flex-wrap items-center gap-2 border-t px-5 py-3">
       {protocol !== 'meshcore' && (
         <button
           type="button"
@@ -1160,12 +1136,7 @@ export default function NodeDetailModal({
           }}
           disabled={!isConnected || !contactPubkey}
           title={!contactPubkey ? t('nodeDetailModal.messageNoKeyTitle') : undefined}
-          className={buttonClassName(
-            'primary',
-            'md',
-            // Pane: the primary action leads, full width, above the secondary ones.
-            variant === 'pane' ? 'order-first basis-full' : 'min-w-[8rem] flex-1',
-          )}
+          className={buttonClassName('primary', 'md', 'min-w-[8rem] flex-1')}
         >
           {t('nodeDetailModal.openRoomButton')}
         </button>
@@ -1184,12 +1155,7 @@ export default function NodeDetailModal({
                 ? t('nodeDetailModal.messageNoKeyTitle')
                 : undefined
             }
-            className={buttonClassName(
-              'primary',
-              'md',
-              // Pane: the primary action leads, full width, above the secondary ones.
-              variant === 'pane' ? 'order-first basis-full' : 'min-w-[8rem] flex-1',
-            )}
+            className={buttonClassName('primary', 'md', 'min-w-[8rem] flex-1')}
           >
             {t('nodeDetailModal.messageButton')}
           </button>
@@ -1211,7 +1177,7 @@ export default function NodeDetailModal({
                     name: node.long_name || node.short_name || String(node.node_id),
                   })
             }
-            className={buttonClassName('secondary', 'md', variant === 'pane' ? 'basis-full' : '')}
+            className={buttonClassName('secondary', 'md')}
           >
             {isFriend ? t('friends.removeFromFriends') : t('friends.add')}
           </button>
@@ -1379,7 +1345,7 @@ export default function NodeDetailModal({
     protocol === 'meshtastic' || protocol === 'meshcore' || protocol === 'meshcom' ? (
       <div
         className={`border-ink-800 flex flex-wrap items-center gap-2 px-5 py-3 ${
-          variant === 'pane' ? 'border-b' : actionsRow ? '' : 'border-t'
+          actionsRow ? '' : 'border-t'
         }`}
       >
         <button
@@ -1441,212 +1407,43 @@ export default function NodeDetailModal({
     ) : null;
   const detailContent = (
     <>
-      {/* Header */}
-      <div className="border-ink-800 flex shrink-0 items-start justify-between border-b px-5 py-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 id="node-modal-title" className="text-ink-100 truncate text-lg font-semibold">
-              {displayName}
-            </h3>
-            {nodeIsBot && <BotBadge />}
-            {mqttIgnoredNodes.has(node.node_id) && (
-              <span className="text-2xs shrink-0 rounded border border-orange-500/30 bg-orange-500/20 px-1.5 py-0.5 font-medium text-orange-300">
-                {t('nodeDetailModal.mqttIgnoredBadge')}
-              </span>
-            )}
-            {awaitingNodeInfo && (
-              <span
-                className="text-2xs shrink-0 rounded border border-indigo-500/30 bg-indigo-500/20 px-1.5 py-0.5 font-medium text-indigo-300"
-                title={t('nodeDetailModal.nodeIncomplete')}
-              >
-                {t('nodeDetailModal.loadingBadge')}
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 flex items-center gap-2">
-            {showsNodeNumHexId && <span className="text-muted font-mono text-xs">{hexId}</span>}
-            {headerHopsDisplay != null && (
-              <span
-                className={`text-xs ${headerHopsDisplay === 0 ? 'text-bright-green' : 'text-ink-400'}`}
-                title={
-                  protocol === 'meshcore' && meshcoreTraceResult != null
-                    ? t('nodeDetailModal.hopsFromTraceTitle')
-                    : t('nodeDetailModal.hopsFromRoutingTitle')
-                }
-              >
-                {t('nodeDetailModal.hopLabel', { count: headerHopsDisplay })}
-              </span>
-            )}
-            {headerHardwareSubtitle != null && (
-              <span className="text-muted text-xs">{headerHardwareSubtitle}</span>
-            )}
-            {/* MeshCore contact status badges */}
-            {protocol === 'meshcore' && contactPubkey && (
-              <span
-                className="text-2xs shrink-0 rounded border border-green-500/30 bg-green-500/20 px-1.5 py-0.5 font-medium text-green-300"
-                title={
-                  isMeshcoreDmExcludedHwModel(node.hw_model)
-                    ? t('nodeDetailModal.hasPublicKeyNoDm')
-                    : t('nodeDetailModal.hasPublicKey')
-                }
-              >
-                <span className="inline-flex items-center gap-1">
-                  <KeyRound aria-hidden className="h-3 w-3" size={12} />
-                  {isMeshcoreDmExcludedHwModel(node.hw_model)
-                    ? t('nodeDetailModal.keyBadge')
-                    : 'DM'}
-                </span>
-              </span>
-            )}
-            {protocol === 'meshcore' &&
-              node.node_id >= MESHCORE_CHAT_STUB_ID_MIN &&
-              node.node_id <= MESHCORE_CHAT_STUB_ID_MAX && (
-                <span
-                  className="text-2xs shrink-0 rounded border border-indigo-500/30 bg-indigo-500/20 px-1.5 py-0.5 font-medium text-indigo-300"
-                  title={t('nodeDetailModal.chatOnlyNode')}
-                >
-                  {t('nodeDetailModal.chatBadge')}
-                </span>
-              )}
-            {protocol === 'meshcore' && contactOnRadio === false && contactPubkey && (
-              <span
-                className="text-2xs shrink-0 rounded border border-orange-500/30 bg-orange-500/20 px-1.5 py-0.5 font-medium text-orange-300"
-                title={t('nodeDetailModal.dbOnlyContact')}
-              >
-                {t('nodeDetailModal.onlyInDbBadge')}
-              </span>
-            )}
-            {protocol === 'meshcore' && contactOnRadio === true && contactPubkey && (
-              <span
-                className="text-2xs shrink-0 rounded border border-green-500/30 bg-green-500/20 px-1.5 py-0.5 font-medium text-green-300"
-                title={t('nodeDetailModal.syncedContact')}
-              >
-                {t('nodeDetailModal.syncedBadge')}
-              </span>
-            )}
-            {protocol === 'meshcore' && contactOnRadio === true && !contactPubkey && (
-              <span
-                className="text-2xs shrink-0 rounded border border-indigo-500/30 bg-indigo-500/20 px-1.5 py-0.5 font-medium text-indigo-300"
-                title={t('nodeDetailModal.radioOnlyContact')}
-              >
-                {t('nodeDetailModal.onRadioBadge')}
-              </span>
-            )}
-            {protocol === 'meshcore' &&
-              radioContactCount !== null &&
-              !meshcoreReportedMaxContactsIsProtocolCeiling(radioContactThresholds.max) &&
-              radioContactCount >= radioContactThresholds.critical && (
-                <span
-                  className="text-2xs shrink-0 rounded border border-red-500/30 bg-red-500/20 px-1.5 py-0.5 font-medium text-red-300"
-                  title={t('nodeDetailModal.radioCapacityTitle', {
-                    current: radioContactCount,
-                    max: radioContactThresholds.max,
-                  })}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <TriangleAlert aria-hidden className="h-3 w-3" size={12} />
-                    {radioContactCount}/{radioContactThresholds.max}
-                  </span>
-                </span>
-              )}
-          </div>
-          {bearingRange && (
-            <div
-              className="text-ink-200 mt-0.5 font-mono text-xs"
-              title={t('nodeDetailModal.bearingRangeTitle')}
-              data-testid="node-bearing-range"
-            >
-              {t('nodeDetailModal.bearingRange', {
-                bearing: bearingRange.bearing,
-                distance: bearingRange.distance,
-              })}
-            </div>
-          )}
-          {protocol === 'meshcore' && contactPubkey && (
-            <div className="mt-1 flex w-full items-start gap-2">
-              <span className="text-muted text-2xs font-mono break-all whitespace-normal">
-                {contactPubkey}
-              </span>
-              <button
-                type="button"
-                aria-label={t('nodeDetailModal.copyPublicKey')}
-                title={t('nodeDetailModal.copyPublicKey')}
-                onClick={() => {
-                  void writeClipboardText(contactPubkey)
-                    .then(() => {
-                      setActionStatus(t('nodeDetailModal.publicKeyCopied'));
-                    })
-                    .catch((e: unknown) => {
-                      console.warn(
-                        'mcL0482 [NodeDetailModal] copy pubkey failed ' + errLikeToLogString(e),
-                      );
-                    });
-                }}
-                className="text-muted hover:text-ink-200 shrink-0 rounded p-0.5"
-              >
-                <Copy aria-hidden className="h-3.5 w-3.5" size={14} />
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="ml-3 flex shrink-0 flex-col items-end gap-1">
-          <div className="flex items-center gap-1">
-            <WatchToggleButton nodeId={node.node_id} />
-            <LoraBlockButton
-              protocol={protocol}
-              nodeId={node.node_id}
-              nodeName={node.long_name || node.short_name || String(node.node_id)}
-              longName={node.long_name}
-              publicKeyHex={
-                storeContactPublicKey
-                  ? meshcorePublicKeyToHex(storeContactPublicKey)
-                  : node.public_key_hex
-              }
-            />
-            <button
-              type="button"
-              onClick={() => {
-                onToggleFavorite(node.node_id, !node.favorited);
-              }}
-              className="hover:bg-secondary-dark shrink-0 rounded-lg p-1.5 transition-colors"
-              aria-label={
-                node.favorited
-                  ? t('nodeDetailModal.removeFromFavorites')
-                  : t('nodeDetailModal.addToFavorites')
-              }
-              aria-pressed={node.favorited}
-            >
-              <Star
-                aria-hidden
-                size={20}
-                className={`h-5 w-5 ${node.favorited ? 'fill-current text-yellow-400' : 'text-muted hover:text-yellow-400'}`}
-              />
-            </button>
-            <button
-              type="button"
-              ref={closeButtonRef}
-              onClick={onClose}
-              aria-label={closeLabel}
-              title={closeLabel}
-              {...{ [PARENT_HOVER_ATTR]: '' }}
-              className="hover:bg-secondary-dark text-muted hover:text-ink-200 shrink-0 rounded-lg p-1.5 transition-colors"
-            >
-              <X aria-hidden className="h-5 w-5" trigger={parentIconTrigger} size={20} />
-            </button>
-          </div>
-          <span
-            className={`text-label flex items-center gap-1 font-medium ${nodeStatusUi.textClass}`}
-            title={t('nodeDetailModal.currentNodeStatus')}
-          >
-            <span className={`inline-block h-2 w-2 rounded-full ${nodeStatusUi.dotClass}`} />
-            {nodeStatusUi.label}
-          </span>
-        </div>
-      </div>
-
-      {/* Pane: actions right under the header, where Message and Trace are expected (Option B). */}
-      {variant === 'pane' && actionsRow}
-      {variant === 'pane' && teamSuggestRow}
+      <NodeDetailHeader
+        displayName={displayName}
+        nodeId={node.node_id}
+        protocol={protocol}
+        isMeshcoreProtocol={protocol === 'meshcore'}
+        hwModel={node.hw_model}
+        longName={node.long_name}
+        shortName={node.short_name}
+        favorited={node.favorited ?? false}
+        closeLabel={closeLabel}
+        closeButtonRef={closeButtonRef}
+        onClose={onClose}
+        onToggleFavorite={onToggleFavorite}
+        onPublicKeyCopied={() => {
+          setActionStatus(t('nodeDetailModal.publicKeyCopied'));
+        }}
+        showsNodeNumHexId={showsNodeNumHexId}
+        hexId={hexId}
+        headerHopsDisplay={headerHopsDisplay}
+        hopsFromTrace={protocol === 'meshcore' && meshcoreTraceResult != null}
+        headerHardwareSubtitle={headerHardwareSubtitle}
+        nodeIsBot={nodeIsBot}
+        mqttIgnored={mqttIgnoredNodes.has(node.node_id)}
+        awaitingNodeInfo={awaitingNodeInfo}
+        contactPubkey={contactPubkey}
+        contactOnRadio={contactOnRadio}
+        radioContactCount={radioContactCount}
+        radioContactCritical={radioContactThresholds.critical}
+        radioContactMax={radioContactThresholds.max}
+        bearingRange={bearingRange}
+        nodeStatusUi={nodeStatusUi}
+        blockPublicKeyHex={
+          storeContactPublicKey
+            ? meshcorePublicKeyToHex(storeContactPublicKey)
+            : node.public_key_hex
+        }
+      />
 
       {/* Body + footer actions — single scroll region so remote admin and controls stay reachable */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -2014,7 +1811,7 @@ export default function NodeDetailModal({
                   push={meshcoreTelemetryPush}
                   pushRole={node.hw_model === 'Repeater' ? 'repeater' : 'sensor'}
                   hasGps={meshcoreNodeTelemetry?.gps != null}
-                  ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'admin')}
+                  ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'guest')}
                   disabled={!isConnected}
                 />
               </div>
@@ -2963,9 +2760,9 @@ export default function NodeDetailModal({
           )}
         </div>
 
-        {/* Footer actions (modal). The pane shows them under the header instead (Option B). */}
-        {variant !== 'pane' && actionsRow}
-        {variant !== 'pane' && teamSuggestRow}
+        {/* Footer actions — same order for modal and pane (after NodeInfoBody). */}
+        {actionsRow}
+        {teamSuggestRow}
 
         {/* MQTT Ignore toggle */}
         <div className="border-ink-800 shrink-0 border-t px-5 py-3">

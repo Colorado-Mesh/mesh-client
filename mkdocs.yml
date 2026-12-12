@@ -134,6 +134,7 @@ nav:
       - MeshCom Troubleshooting: troubleshooting-meshcom.md
       - Diagnostics: diagnostics.md
       - Log Analysis: log-analysis.md
+      - Log message codes: log-message-codes.md
       - Community: https://coloradomesh.org/
   - Engineering:
       - Development Guide: development-environment.md

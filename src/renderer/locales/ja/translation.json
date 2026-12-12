@@ -1783,7 +1783,8 @@
       "rfBitrate": "ビットレート ≈ {{rate}}",
       "rfTxQueue": "TX キュー {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)",
-      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。"
+      "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。",
+      "restartStackAutoBindBusy": "スタック再起動は、AutoInterfaceのデータポート競合(すでに使用中のアドレス)にヒットします。Auto を使用して他の Reticulum アプリをやって、しばらく待ってから、再度スタックを再起動してください。TCP ハブは、現在のビルドに引き続き構築する必要があります。"
     },
     "reticulumPeers": {
       "hops": "ホップ",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "I2Pインターフェース「{{name}}」は検出可能ですが、接続可能ではありません。",
         "rmap_mode_autocorrect": "インターフェース「{{name}}」は、非AP/ゲートウェイモードで検出可能です。Reticulumは、ignore_config_warningsが設定されていない限り、アクセスポイントとして実行します。mesh-clientがオプトアウトをスタンプできるように、インターフェースを編集するか、スタックを再起動します。",
         "rmap_missing_reachable_on": "バックボーンインターフェース「{{name}}」は検出可能ですが、reachable_onが見つかりません。",
-        "shared_instance_conflict": "別の Reticulum アプリが共有インスタンスを所有しています。mesh-client は共有せずにスタンドアロンで実行されています。他のアプリを終了して再起動するか、インスタンスの共有をオフにします。"
+        "shared_instance_conflict": "別の Reticulum アプリが共有インスタンスを所有しています。mesh-client は共有せずにスタンドアロンで実行されています。他のアプリを終了して再起動するか、インスタンスの共有をオフにします。",
+        "auto_data_bind_busy": "AutoInterfaceの「{{name}}」は、データポート(再起動スタック後はアドレスインとアドレスを頻繁に使用)をバインドできなかった。Autoを使用して他のReticulumアプリをやや、少し待ってから、再度スタックを再起動します。",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "RNS スタックの準備ができていません",
@@ -5689,7 +5692,9 @@
       "unknown": "不明なエラー"
     },
     "frequencyRangeError": "{{min}}～{{max}} MHzの周波数を入力してください。",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "身元が保存されました。チャンネルおよび連絡先リストには接続されたラジオが必要です:{{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "チャンネルおよび連絡先リストには接続されたラジオが必要です:{{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "パケットをフィルタリングする",
@@ -10275,11 +10280,17 @@
       "switchToSiblingPort": "応答したポートを使用する",
       "reselectSerial": "USB シリアル ポートを選択してください",
       "switchProtocolTab": "ポートを使用してプロトコルに移動します",
-      "restartReticulumStack": "Reticulum スタックを再起動します"
+      "restartReticulumStack": "Reticulum スタックを再起動します",
+      "openTroubleshootNow": "Open Troubleshootの調査結果",
+      "startConnectionCapture": "まず接続デバッグキャプチャ",
+      "openMqttSettings": "MQTT 設定を開く"
     },
     "host": {
       "logSummary": "最近のログ: {{errors}} エラーと {{warnings}} 警告。 [ログ]パネルを開き、[分析]を選択して詳細を確認します。",
-      "snapshotWarnings": "スナップショットのフラグが立てられた問題をサポートします: {{count}}。レポートにサポート バンドルを含めます。"
+      "snapshotWarnings": "スナップショットのフラグが立てられた問題をサポートします: {{count}}。レポートにサポート バンドルを含めます。",
+      "logCategories": "調査結果を分析する:{{categories}}",
+      "openFindings": "Open Troubleshootの調査結果",
+      "openFindingsAria": "今すぐログ分析結果でトラブルシューティングを開く"
     },
     "report": {
       "heading": "この問題を報告する",
@@ -10498,7 +10509,8 @@
     "lastHeardHours": "{{count}} 昔",
     "lastHeardUnknown": "最後に不明で聞いた",
     "footer": "{{plotted}} プロット · {{noPosition}} 位置なし",
-    "openNode": "{{name}} の詳細を開く"
+    "openNode": "{{name}} の詳細を開く",
+    "basemapUnderlay": "Babasemapの基盤"
   },
   "topTalkers": {
     "title": "トップトーク",
@@ -10515,5 +10527,49 @@
     "hint": "ハリスティックのみ:共有および繰り返しペイロードは、正当な再トリー、アク、または繁忙ノードである可能性があります。",
     "lastHeard": "最後に聞いた",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "既知のソリューション ↗",
+    "openInTroubleshoot": "Troubleshootで開く",
+    "toastTroubleshoot": "Troubleshoot",
+    "panelTitle": "Troubleshoot",
+    "panelCloseAria": "Close Troubleshoot",
+    "tabNow": "今、",
+    "tabBrowse": "を参照",
+    "tabAi": "AIで分析",
+    "browseSearchPlaceholder": "既知のソリューションを検索",
+    "browseEmpty": "トピックにマッチはありません。",
+    "nowEmpty": "現在の接続やログの所見はありません。",
+    "supportOpen": "Open Troubleshoot",
+    "supportOpenAria": "トラブルシューティングパネルを開く",
+    "aiEnableNudge": "組み込みのチェックとドキュメントリンクはオフラインで機能して機能して作業してください。より強力でドキュメントを活用したトラブルシューティングの提案に対して、AIをキャッチアップする機能を有効にしてください。",
+    "aiEnableCta": "AIをキャッチアップする機能を有効にする",
+    "aiEnableLearnMore": "キャッチアップについて ↗",
+    "aiEnableNudgeAria": "より優れたトラブルシューティングのために、AIをキャッチアップする機能を有効にして",
+    "tabGuide": "どうしたの?",
+    "guideIntro": "何が間違っているかを選びます。接続チェックとログ分析を実行し、修正とドキュメントを表示します。",
+    "guideFamilyHeading": "どうしたのですか?",
+    "guideFamilies": {
+      "connection": "接続できない/繰り返しドロップできません",
+      "messages": "メッセージの欠落またはチャンネルの誤り",
+      "mqtt": "MQTT 問題",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "マプ、GPS、またはオフラインタイル",
+      "app": "アプリのクラッシュ、フリーズ、またはアップデート"
+    },
+    "guideContinue": "実行チェック",
+    "guideContinueAria": "この問題に対して、接続とログチェックを実行します",
+    "guideBack": "また戻る",
+    "guideResultsHeading": "まるで試合のようだ",
+    "guideEmpty": "自動的な発見はない。以下の既知のソリューションを検索するか、サポートバンドルをエクスポートしてください。",
+    "guideOpenAnalyze": "Open Troubleshootの調査結果",
+    "guideBrowseHint": "関連トピック",
+    "symptoms": {
+      "chat_wrong_channel": "メッセージは間違ったチャットチャンネルに表示されます",
+      "chat_phantom_unread": "使用していないチャンネルの未読バッジ",
+      "chat_stuck_silent": "ログのトラフィックは維持されているが、チャットは空のまま",
+      "mqtt_connected_silent": "MQTT は接続されているが、他の人からのメッセージはない",
+      "reticulum_chat_fails_announces_ok": "Reticulum が業務を発表、チャットは失敗"
+    }
   }
 }

@@ -19,6 +19,7 @@ import {
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
+import * as letsMeshJwt from '../lib/letsMeshJwt';
 import RadioPanel, { ConfigNumber } from './RadioPanel';
 import { ToastProvider } from './Toast';
 
@@ -262,6 +263,179 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       expect(onSetOwner).toHaveBeenCalledWith(expect.objectContaining({ longName: 'Ridge Relay' }));
     } finally {
       createSpy.mockRestore();
+    }
+  });
+
+  it('persists MQTT identity offline even when companion list merge fails', async () => {
+    const user = userEvent.setup();
+    const persistSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcoreIdentityFromRadioExport')
+      .mockResolvedValue(true);
+    const onImportMeshcoreDeviceBackup = vi
+      .fn()
+      .mockRejectedValue(new Error('Not connected to radio'));
+    const publicKey = Array.from({ length: 32 }, (_, i) => i + 1);
+    const privateKey = Array.from({ length: 32 }, (_, i) => i + 33);
+    const raw = JSON.stringify({
+      name: 'Offline Node',
+      public_key: publicKey,
+      private_key: privateKey,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected={false}
+            capabilities={MESHCORE_CAPABILITIES}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistSpy).toHaveBeenCalled();
+      });
+      const firstCall = persistSpy.mock.calls[0];
+      expect(firstCall).toBeDefined();
+      expect(firstCall?.[0]).toEqual(Uint8Array.from(publicKey));
+      expect(firstCall?.[1]).toEqual(Uint8Array.from(privateKey));
+      expect(onImportMeshcoreDeviceBackup).toHaveBeenCalledWith(raw, 'merge');
+      expect(
+        await screen.findByText(
+          /Identity saved\. Channel and contact lists need a connected radio: Not connected to radio/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to parse config/)).not.toBeInTheDocument();
+    } finally {
+      createSpy.mockRestore();
+      persistSpy.mockRestore();
+    }
+  });
+
+  it('uses public-key helper for public-only import and does not claim identity when persist fails', async () => {
+    const user = userEvent.setup();
+    const persistFullSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcoreIdentityFromRadioExport')
+      .mockResolvedValue(false);
+    const persistPubSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcorePublicKeyFromRadio')
+      .mockResolvedValue(false);
+    const onImportMeshcoreDeviceBackup = vi
+      .fn()
+      .mockRejectedValue(new Error('Not connected to radio'));
+    const publicKey = Array.from({ length: 32 }, (_, i) => i + 1);
+    const raw = JSON.stringify({
+      name: 'PubOnly',
+      public_key: publicKey,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel
+            {...defaultProps}
+            isConnected={false}
+            capabilities={MESHCORE_CAPABILITIES}
+            onImportMeshcoreDeviceBackup={onImportMeshcoreDeviceBackup}
+          />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistPubSpy).toHaveBeenCalledWith(Uint8Array.from(publicKey));
+      });
+      expect(persistFullSpy).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(
+          /Channel and contact lists need a connected radio: Not connected to radio/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Identity saved/)).not.toBeInTheDocument();
+    } finally {
+      createSpy.mockRestore();
+      persistFullSpy.mockRestore();
+      persistPubSpy.mockRestore();
+    }
+  });
+
+  it('decodes a 64-hex public_key string before public-key persist', async () => {
+    const user = userEvent.setup();
+    const persistPubSpy = vi
+      .spyOn(letsMeshJwt, 'tryPersistMeshcorePublicKeyFromRadio')
+      .mockResolvedValue(true);
+    const hex = '4852b69364572b52efa1b6bb3e6d0abed4f389a1cbfbb60a9bba2cce649caf0e';
+    const expected = Uint8Array.from(hex.match(/.{2}/g)!.map((b) => Number.parseInt(b, 16)));
+    const raw = JSON.stringify({
+      name: 'HexPub',
+      public_key: hex,
+      contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
+    });
+    let picker: HTMLInputElement | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+    const realCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = realCreate(tag);
+      if (tag === 'input') {
+        picker = el as HTMLInputElement;
+        picker.click = () => undefined;
+      }
+      return el;
+    });
+    try {
+      render(
+        <ToastProvider>
+          <RadioPanel {...defaultProps} isConnected={false} capabilities={MESHCORE_CAPABILITIES} />
+        </ToastProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Import Config JSON' }));
+      expect(picker).toBeDefined();
+      Object.defineProperty(picker, 'files', {
+        value: [{ text: () => Promise.resolve(raw) }],
+      });
+      picker?.onchange?.(new Event('change'));
+
+      await waitFor(() => {
+        expect(persistPubSpy).toHaveBeenCalledWith(expected);
+      });
+    } finally {
+      createSpy.mockRestore();
+      persistPubSpy.mockRestore();
     }
   });
 });

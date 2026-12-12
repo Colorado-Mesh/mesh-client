@@ -82,6 +82,18 @@ pub(crate) enum LocalInboxSync {
     Loading { queue_drain: bool },
 }
 
+/// Result of restarting a client `/get` after establish failover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailoverRestart {
+    /// The download restarted on the new route.
+    Restarted,
+    /// The client was idle and unchanged, but refused to start.
+    StartFailed,
+    /// Someone aborted or started the client while failover waited for a path
+    /// (a cancel, a newer Sync, or a silent retrieve): it is no longer ours.
+    Refused,
+}
+
 pub struct PropagationBridge {
     local_dest_hash: [u8; 16],
     local_node: Arc<Mutex<PropagationNode>>,
@@ -98,6 +110,9 @@ pub struct PropagationBridge {
     /// Decoded mail accumulated across admission cycles of one client `/get` run (LXMF 1.4
     /// downloads can span several chunk/purge cycles); drained on the terminal poll.
     client_download_acc: Mutex<ClientDownloadAccum>,
+    /// Bumped under the `client` lock on every client download start and abort, so an
+    /// establish failover can tell whether anyone used the client while it waited for a path.
+    client_download_epoch: AtomicU64,
     /// Local identity clone used to decrypt downloaded propagated blobs.
     identity: Identity,
     local_serving: AtomicBool,
@@ -202,6 +217,7 @@ impl PropagationBridge {
             client_have_path,
             client_have_lock: Mutex::new(()),
             client_download_acc: Mutex::new(ClientDownloadAccum::default()),
+            client_download_epoch: AtomicU64::new(0),
             identity: identity.clone(),
             local_serving: AtomicBool::new(false),
             cached_local_stats: Mutex::new((0, 0)),
@@ -668,6 +684,18 @@ impl PropagationBridge {
         let Ok(mut client) = self.client.lock() else {
             return false;
         };
+        self.start_client_download_locked(&mut client, pn_hash, link_hops)
+    }
+
+    /// Start under an already held `client` lock; bumps the download epoch.
+    fn start_client_download_locked(
+        &self,
+        client: &mut PropagationClient,
+        pn_hash: [u8; 16],
+        link_hops: u8,
+    ) -> bool {
+        // Any start, even a refused one, may retarget the client (`set_propagation_node`).
+        self.client_download_epoch.fetch_add(1, Ordering::SeqCst);
         client.set_propagation_node(pn_hash);
         let started = client.start_download_with_limit(None, link_hops.max(1));
         // Only clear the accumulator after a successful start so a refused
@@ -725,17 +753,60 @@ impl PropagationBridge {
     /// again on a later `/get`. The next [`Self::start_client_download`]
     /// re-arms from Idle.
     pub fn cancel_client_download(&self) -> Vec<LxMessage> {
-        if let Ok(mut client) = self.client.lock() {
-            // Must abort mid-transfer states too — acknowledge_transfer only
-            // clears Complete/Failed, which left cancelled Sync stuck in
-            // LinkEstablishing/ListRequested and every later Sync as
-            // PROPAGATION_RETRIEVE_BUSY (UI then falsely said "no PNs").
-            client.abort_transfer();
-        }
-        self.client_download_acc
+        self.abort_client_download_for_failover().0
+    }
+
+    /// Abort the client download, as [`Self::cancel_client_download`] does, and
+    /// return the download epoch this abort produced. An establish failover
+    /// passes it to [`Self::restart_client_download_if_unclaimed`] after its
+    /// path wait, so a cancel or another start during that wait wins.
+    pub(crate) fn abort_client_download_for_failover(&self) -> (Vec<LxMessage>, u64) {
+        let epoch = match self.client.lock() {
+            Ok(mut client) => {
+                // Must abort mid-transfer states too — acknowledge_transfer only
+                // clears Complete/Failed, which left cancelled Sync stuck in
+                // LinkEstablishing/ListRequested and every later Sync as
+                // PROPAGATION_RETRIEVE_BUSY (UI then falsely said "no PNs").
+                client.abort_transfer();
+                self.client_download_epoch.fetch_add(1, Ordering::SeqCst) + 1
+            }
+            // A poisoned client never matches: the restart below refuses too.
+            Err(_) => self.client_download_epoch.load(Ordering::SeqCst),
+        };
+        let messages = self
+            .client_download_acc
             .lock()
             .map(|mut acc| std::mem::take(&mut *acc).messages)
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (messages, epoch)
+    }
+
+    /// Restart the client download after an establish failover's path wait, but
+    /// only if nobody aborted or started the client since `epoch` (from
+    /// [`Self::abort_client_download_for_failover`]). A user Cancel, a newer Sync,
+    /// or a silent retrieve during the wait owns the client now; restarting would
+    /// revive a cancelled download and turn the next Sync away as busy.
+    pub(crate) fn restart_client_download_if_unclaimed(
+        &self,
+        pn_hash: [u8; 16],
+        link_hops: u8,
+        epoch: u64,
+    ) -> FailoverRestart {
+        let Ok(mut client) = self.client.lock() else {
+            return FailoverRestart::Refused;
+        };
+        if self.client_download_epoch.load(Ordering::SeqCst) != epoch {
+            return FailoverRestart::Refused;
+        }
+        // Lock order: client, then last_establish_error, as in poll_client_download.
+        if let Ok(mut slot) = self.last_establish_error.lock() {
+            *slot = None;
+        }
+        if self.start_client_download_locked(&mut client, pn_hash, link_hops) {
+            FailoverRestart::Restarted
+        } else {
+            FailoverRestart::StartFailed
+        }
     }
 
     /// Drive the client download one step: drain inbound events, advance the
@@ -2358,6 +2429,105 @@ mod tests {
         }
         let _started = bridge.start_client_download([0xcd; 16], 3);
         assert_eq!(bridge.last_establish_error(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn failover_test_bridge(
+        tag: &str,
+    ) -> (
+        PropagationBridge,
+        std::path::PathBuf,
+        mpsc::Receiver<TransportMessage>,
+    ) {
+        let dir = std::env::temp_dir().join(format!(
+            "mesh-prop-bridge-failover-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, rx) = mpsc::channel(64);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        (bridge, dir, rx)
+    }
+
+    #[test]
+    fn failover_restart_is_refused_after_a_cancel_during_the_rediscovery_wait() {
+        let (bridge, dir, _rx) = failover_test_bridge("cancel");
+        let pn = [0xcd; 16];
+        assert!(bridge.start_client_download(pn, 3), "download should start");
+        let (_pending, epoch) = bridge.abort_client_download_for_failover();
+        // A user Cancel, the renderer stall watchdog, or a newer Sync lands mid-wait.
+        let _ = bridge.cancel_client_download();
+        assert_eq!(
+            bridge.restart_client_download_if_unclaimed(pn, 3, epoch),
+            FailoverRestart::Refused
+        );
+        assert!(!bridge.client_download_active());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failover_restart_is_refused_after_another_download_ran_during_the_wait() {
+        let (bridge, dir, _rx) = failover_test_bridge("ran");
+        let pn = [0xcd; 16];
+        assert!(bridge.start_client_download(pn, 3), "download should start");
+        let (_pending, epoch) = bridge.abort_client_download_for_failover();
+        // A silent host retrieve to another PN starts and ends while we wait for a path.
+        assert!(
+            bridge.start_client_download([0xee; 16], 3),
+            "other download starts"
+        );
+        let _ = bridge.cancel_client_download();
+        assert_eq!(
+            bridge.restart_client_download_if_unclaimed(pn, 3, epoch),
+            FailoverRestart::Refused
+        );
+        assert!(!bridge.client_download_active());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failover_restart_leaves_a_download_started_during_the_wait_running() {
+        let (bridge, dir, _rx) = failover_test_bridge("active");
+        let pn = [0xcd; 16];
+        assert!(bridge.start_client_download(pn, 3), "download should start");
+        let (_pending, epoch) = bridge.abort_client_download_for_failover();
+        // A newer Sync to another PN owns the client when our wait ends.
+        assert!(
+            bridge.start_client_download([0xee; 16], 3),
+            "other download starts"
+        );
+        assert_eq!(
+            bridge.restart_client_download_if_unclaimed(pn, 3, epoch),
+            FailoverRestart::Refused
+        );
+        assert!(
+            bridge.client_download_active(),
+            "the newer download must keep running"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failover_restart_proceeds_when_nothing_touched_the_client() {
+        let (bridge, dir, _rx) = failover_test_bridge("idle");
+        let pn = [0xcd; 16];
+        assert!(bridge.start_client_download(pn, 3), "download should start");
+        let (_pending, epoch) = bridge.abort_client_download_for_failover();
+        assert!(!bridge.client_download_active());
+        assert_eq!(
+            bridge.restart_client_download_if_unclaimed(pn, 3, epoch),
+            FailoverRestart::Restarted
+        );
+        assert!(bridge.client_download_active());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

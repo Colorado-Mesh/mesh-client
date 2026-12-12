@@ -251,6 +251,8 @@ describe('host-context findings and one-click actions', () => {
     dualSerialPorts: false,
     logErrors: 0,
     logWarnings: 0,
+    logCategoryIds: [],
+    mcLSamples: [],
     snapshotWarningCodes: [],
     ...patch,
   });
@@ -341,7 +343,7 @@ describe('host-context findings and one-click actions', () => {
       }),
     })[0];
     expect(actionForFinding(exhausted, 'reticulum')).toBe('restart_reticulum_stack');
-    expect(actionForFinding(exhausted, 'meshtastic')).toBeNull();
+    expect(actionForFinding(exhausted, 'meshtastic')).toBe('start_connection_capture');
   });
 
   it('reads the Linux group and D-Bus preflight codes as likely causes', () => {
@@ -378,6 +380,8 @@ describe('host-context findings and one-click actions', () => {
         serialHolders: ['meshtastic'],
         logErrors: 3,
         logWarnings: 1,
+        logCategoryIds: ['transport-loss', 'ble-connection'],
+        mcLSamples: ['mcL0962', 'mcL1131'],
         snapshotWarningCodes: ['sidecarNotRunning'],
       }),
     });
@@ -385,7 +389,12 @@ describe('host-context findings and one-click actions', () => {
     expect(ended).toContain('Trace events: 0');
     expect(ended).toContain('Serial held by: meshtastic');
     expect(ended).toContain('Recent log: errors=3 warnings=1');
+    expect(ended).toContain('Analyze findings: transport-loss, ble-connection');
+    expect(ended).toContain('Log codes: mcL0962, mcL1131');
     expect(ended).toContain('Snapshot warnings: sidecarNotRunning');
+    expect(ended).toContain('Before posting:');
+    expect(ended).toContain('Opened Troubleshoot → Now');
+    expect(ended).toContain('Ran Log Analyze');
   });
 });
 

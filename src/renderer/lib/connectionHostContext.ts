@@ -26,9 +26,19 @@ export interface ConnectionHostContext {
   /** Recent-log analyzer counts for this protocol. */
   logErrors: number;
   logWarnings: number;
+  /** Top Analyze category ids (severity then count), capped for UI / Discord. */
+  logCategoryIds: string[];
+  /** Unique `mcL####` tokens from recent warn/error lines (no message bodies). */
+  mcLSamples: string[];
   /** Debug-snapshot warning codes that apply to this protocol (or are not protocol-scoped). */
   snapshotWarningCodes: string[];
 }
+
+/** Max Analyze categories / mcL codes surfaced in host context and Discord summary. */
+const HOST_LOG_CATEGORY_CAP = 6;
+const HOST_MCL_SAMPLE_CAP = 8;
+
+const MCL_TOKEN_RE = /\bmcL\d{4,}\b/g;
 
 function emptyConnectionHostContext(): ConnectionHostContext {
   return {
@@ -39,8 +49,32 @@ function emptyConnectionHostContext(): ConnectionHostContext {
     dualSerialPorts: false,
     logErrors: 0,
     logWarnings: 0,
+    logCategoryIds: [],
+    mcLSamples: [],
     snapshotWarningCodes: [],
   };
+}
+
+/** Collect unique mcL tokens from warn/error messages only (privacy: no free text exported). */
+export function collectMcLSamplesFromEntries(
+  entries: readonly { level: string; message: string }[],
+  cap = HOST_MCL_SAMPLE_CAP,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of entries) {
+    if (entry.level !== 'warn' && entry.level !== 'error') continue;
+    MCL_TOKEN_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = MCL_TOKEN_RE.exec(entry.message)) !== null) {
+      const id = match[0];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+      if (out.length >= cap) return out;
+    }
+  }
+  return out;
 }
 
 export interface CollectHostContextInput {
@@ -138,6 +172,11 @@ export async function collectConnectionHostContext(
     const analysis = analyzeLogs(entries, protocol);
     ctx.logErrors = analysis.errorCount;
     ctx.logWarnings = analysis.warningCount;
+    ctx.logCategoryIds = analysis.categories
+      .filter((c) => c.id !== 'unclassified')
+      .slice(0, HOST_LOG_CATEGORY_CAP)
+      .map((c) => c.id);
+    ctx.mcLSamples = collectMcLSamplesFromEntries(entries);
   }
 
   try {

@@ -45,6 +45,7 @@ import { FIRMWARE_DOCS_URL } from '@/shared/docsSite';
 import { FIRMWARE_BACKUP_MAX_BYTES } from '@/shared/firmwareBackup';
 
 import CapabilityUnavailableHint from '../CapabilityUnavailableHint';
+import { HelpTopicDocsLink } from '../HelpTopicDocsLink';
 import { DfuModeTrigger } from './DfuModeTrigger';
 import { FlasherSerialPortPicker } from './FlasherSerialPortPicker';
 import { flasherStepButtonClass } from './flasherStepButtonStyles';
@@ -365,16 +366,17 @@ export function DeviceFirmwareFlashSection({
       ) : null}
 
       {status ? (
-        <p
+        <div
           role="status"
           className={
             status.isError
-              ? 'rounded border border-red-700/50 bg-red-950/30 p-2 text-xs text-red-200'
+              ? 'space-y-2 rounded border border-red-700/50 bg-red-950/30 p-2 text-xs text-red-200'
               : 'rounded border border-green-700/50 bg-green-950/30 p-2 text-xs text-green-200'
           }
         >
-          {status.message}
-        </p>
+          <p>{status.message}</p>
+          {status.isError ? <HelpTopicDocsLink topicId="log:firmware-flash" /> : null}
+        </div>
       ) : null}
 
       <div className="space-y-1">

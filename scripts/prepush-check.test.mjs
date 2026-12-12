@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  collectChangedPathNames,
   collectChangedPathsForCheck,
   computePrepushCacheKey,
   isPrepushCacheValid,
@@ -18,6 +19,31 @@ describe('prepush-check', () => {
     expect(spawnExitCode(1, null)).toBe(1);
     expect(spawnExitCode(0, 'SIGKILL')).toBe(1);
     expect(spawnExitCode(null, null)).toBe(1);
+  });
+
+  it('collectChangedPathNames includes deleted paths not present on disk', () => {
+    const spawnSyncFn = vi.fn((cmd, args) => {
+      if (args[0] === 'diff' && args.includes('origin-merge')) {
+        return {
+          status: 0,
+          stdout: 'docs/troubleshooting-deleted-only-in-diff.md\n',
+          stderr: '',
+        };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    });
+    const names = collectChangedPathNames({
+      mergeBase: 'origin-merge',
+      cwd: process.cwd(),
+      spawnSyncFn,
+    });
+    expect(names).toContain('docs/troubleshooting-deleted-only-in-diff.md');
+    const existing = collectChangedPathsForCheck({
+      mergeBase: 'origin-merge',
+      cwd: process.cwd(),
+      spawnSyncFn,
+    });
+    expect(existing).not.toContain('docs/troubleshooting-deleted-only-in-diff.md');
   });
 
   it('collectChangedPathsForCheck unions merge-base, HEAD, and staged paths', () => {

@@ -31,6 +31,29 @@ export function readOnlyIsFine(p) {
   return false;
 }
 
+/** @param {string} p @param {string} data */
+export function ternaryExistsThenWrite(p, data) {
+  // ruleid: mesh-client-fs-check-then-use
+  const prev = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+  if (prev !== data) {
+    fs.writeFileSync(p, data);
+  }
+}
+
+/** @param {string} p @param {string} data */
+export function readCatchEnoentThenWrite(p, data) {
+  // ok: mesh-client-fs-check-then-use
+  let prev = null;
+  try {
+    prev = fs.readFileSync(p, 'utf8');
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && err.code !== 'ENOENT') throw err;
+  }
+  if (prev !== data) {
+    fs.writeFileSync(p, data);
+  }
+}
+
 /** @param {string} p */
 export function forcedDeleteIsFine(p) {
   fs.rmSync(p, { force: true }); // ok: mesh-client-fs-check-then-use

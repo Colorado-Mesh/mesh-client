@@ -38,4 +38,29 @@ describe('protocolSwitchTiming', () => {
     );
     expect(urgent?.durationMs).toBe(12);
   });
+
+  it('does not schedule protocolSwitch:paint from markUrgent alone', () => {
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+    try {
+      const handle = beginProtocolSwitchTiming();
+      handle.markUrgent();
+      expect(raf).not.toHaveBeenCalled();
+      expect(
+        getRendererTimingsSnapshot().samples.some((s) => s.name === 'protocolSwitch:paint'),
+      ).toBe(false);
+
+      handle.markCommit(() => undefined);
+      expect(raf).toHaveBeenCalled();
+      expect(
+        getRendererTimingsSnapshot().samples.some((s) => s.name === 'protocolSwitch:paint'),
+      ).toBe(true);
+    } finally {
+      raf.mockRestore();
+    }
+  });
 });

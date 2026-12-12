@@ -27,7 +27,10 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { rttToSignalLevel } from '@/renderer/lib/hostLinkQuality';
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
-import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
+import {
+  humanizeReticulumStackRestartError,
+  restartReticulumStack,
+} from '@/renderer/lib/reticulum/restartReticulumStack';
 import { isReticulumBleRnodeInterfaceRow } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
 import {
   fetchReticulumConfigAudit,
@@ -339,11 +342,7 @@ export function ReticulumInterfacesPanel({
       return;
     }
     if (!result.ok) {
-      setInterfaceError(
-        t('connectionPanel.reticulumInterfaces.restartStackFailed', {
-          message: result.message,
-        }),
-      );
+      setInterfaceError(humanizeReticulumStackRestartError(result.message, t));
       setRestartStackHint(true);
       return;
     }

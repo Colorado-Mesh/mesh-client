@@ -146,7 +146,8 @@ export default function MeshcoreTelemetryPushSection({
             ? t('meshcoreTelemetryPush.enableDescriptionRepeater')
             : t('meshcoreTelemetryPush.enableDescription')
         }
-        disabled={disabled || busy}
+        disabled={disabled}
+        busy={busy}
       />
       {pushRole === 'repeater' && (
         <p className="text-muted text-xs">{t('meshcoreTelemetryPush.repeaterHint')}</p>

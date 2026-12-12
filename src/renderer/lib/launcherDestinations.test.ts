@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import { findLauncherDestinations, type LauncherContactItem } from './launcherDestinations';
+import {
+  buildLauncherMapModeItems,
+  filterLauncherMapModes,
+  findLauncherDestinations,
+  type LauncherContactItem,
+  type LauncherMapModeItem,
+} from './launcherDestinations';
 
 function contact(name: string, id = name): LauncherContactItem {
   return { id, name, search: `${name} ${id}`.toLowerCase() };
 }
+
+const MAP_MODES: LauncherMapModeItem[] = [
+  {
+    mode: 'traffic',
+    label: 'Live traffic',
+    search: 'live traffic packet traffic',
+  },
+  {
+    mode: 'radar',
+    label: 'Mesh radar',
+    search: 'mesh radar radar constellation',
+  },
+];
 
 describe('findLauncherDestinations', () => {
   it('returns nothing for an empty query', () => {
@@ -40,5 +59,46 @@ describe('findLauncherDestinations', () => {
     }
     // Four full keystrokes, including two full scans with no hits, well under a frame each.
     expect(performance.now() - start).toBeLessThan(250);
+  });
+});
+
+describe('buildLauncherMapModeItems', () => {
+  it('returns no rows for Reticulum discovery maps', () => {
+    expect(
+      buildLauncherMapModeItems({
+        hasMapTab: true,
+        hasReticulumDiscoveryMap: true,
+        hasMeshRadar: false,
+        trafficLabel: 'Live traffic',
+        radarLabel: 'Mesh radar',
+      }),
+    ).toEqual([]);
+  });
+
+  it('includes traffic and optional radar for MapPanel protocols', () => {
+    expect(
+      buildLauncherMapModeItems({
+        hasMapTab: true,
+        hasReticulumDiscoveryMap: false,
+        hasMeshRadar: true,
+        trafficLabel: 'Live traffic',
+        radarLabel: 'Mesh radar',
+      }).map((m) => m.mode),
+    ).toEqual(['traffic', 'radar']);
+  });
+});
+
+describe('filterLauncherMapModes', () => {
+  it('lists every map mode when the query is empty', () => {
+    expect(filterLauncherMapModes(MAP_MODES, '')).toEqual(MAP_MODES);
+    expect(filterLauncherMapModes(MAP_MODES, '  ')).toEqual(MAP_MODES);
+  });
+
+  it('matches radar synonyms and drops non-matches', () => {
+    expect(filterLauncherMapModes(MAP_MODES, 'constellation').map((m) => m.mode)).toEqual([
+      'radar',
+    ]);
+    expect(filterLauncherMapModes(MAP_MODES, 'packet').map((m) => m.mode)).toEqual(['traffic']);
+    expect(filterLauncherMapModes(MAP_MODES, 'zzz')).toEqual([]);
   });
 });

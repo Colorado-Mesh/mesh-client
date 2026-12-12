@@ -9712,30 +9712,33 @@ export function useMeshcoreRuntime() {
       );
       const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
       if (opts?.savedCredential) {
+        // Bound credentials must match the live key. Unbound (legacy) credentials fail closed —
+        // store/SQLite keys are refreshable from RF contacts and are not immutable provenance.
+        // Log in manually once with Remember to bind publicKeyHex.
         if (
           !opts.savedCredentialPublicKeyHex ||
           currentPubKeyHex !== opts.savedCredentialPublicKeyHex
         ) {
-          // Folded-id collision or an unbound legacy credential: fail before restore/SendLogin.
           throw new Error(
             serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
           );
         }
-      }
-      // Manual logins have no credential binding; compare the live key with the contact key
-      // already stored for this folded id so a colliding advert cannot be re-added/retried.
-      const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
-        ?.public_key_hex?.trim()
-        .toLowerCase();
-      if (
-        storedContactKeyHex &&
-        /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
-        !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
-        storedContactKeyHex !== currentPubKeyHex
-      ) {
-        throw new Error(
-          serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
-        );
+      } else {
+        // Manual logins have no credential binding; compare the live key with the contact key
+        // already stored for this folded id so a colliding advert cannot be re-added/retried.
+        const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
+          ?.public_key_hex?.trim()
+          .toLowerCase();
+        if (
+          storedContactKeyHex &&
+          /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
+          !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
+          storedContactKeyHex !== currentPubKeyHex
+        ) {
+          throw new Error(
+            serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+          );
+        }
       }
       const conn = connRef.current;
       if (!conn) {

@@ -1782,7 +1782,8 @@
       "rfBitrate": "Débit binaire ≈ {{rate}}",
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
-      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced."
+      "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced.",
+      "restartStackAutoBindBusy": "Le redémarrage de la pile a touché un conflit de port de données AutoInterface (adresse déjà utilisée). Quittez d'autres applications Reticulum en utilisant Auto, attendez un instant, puis redémarrez à nouveau la pile. TCP Les hubs devraient toujours monter sur les builds actuels."
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "L'interface I2P « {{name}} » est détectable mais connectable n'est pas oui.",
         "rmap_mode_autocorrect": "L'interface \"{{name}}\" est détectable avec un mode non-AP/Gateway — Reticulum l'exécutera en tant que point d'accès sauf si ignore_config_warnings est défini. Modifiez l'interface ou redémarrez la pile afin que mesh-client puisse estampiller l'opt-out.",
         "rmap_missing_reachable_on": "L'interface principale « {{name}} » est détectable mais accessible_sur est manquante.",
-        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage."
+        "shared_instance_conflict": "Une autre application Reticulum possède l'instance partagée : mesh-client s'exécute de manière autonome sans partage. Quittez l'autre application et redémarrez, ou désactivez l'instance de partage.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" n'a pas lié son port de données (souvent Windows adresse en utilisation après la pile de redémarrage). Quittez d'autres applications Reticulum en utilisant Auto, attendez un moment, puis Redémarrez à nouveau la pile.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "La pile RNS n'est pas prête",
@@ -5689,7 +5692,9 @@
       "unknown": "erreur inconnue"
     },
     "frequencyRangeError": "Saisissez une fréquence comprise entre {{min}} et {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identité sauvée. Les listes de canaux et de contacts nécessitent une radio connectée: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Canal et listes de contacts nécessitent une radio connectée: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrer les paquets",
@@ -10278,11 +10283,17 @@
       "switchToSiblingPort": "Utilisez le port qui répond",
       "reselectSerial": "Choisissez un port série USB",
       "switchProtocolTab": "Accédez au protocole en utilisant le port",
-      "restartReticulumStack": "Redémarrez la pile Reticulum"
+      "restartReticulumStack": "Redémarrez la pile Reticulum",
+      "openTroubleshootNow": "Ouvrir les résultats de dépannage",
+      "startConnectionCapture": "Démarrer la capture de débogages de connexion",
+      "openMqttSettings": "Ouvrir MQTT paramètres"
     },
     "host": {
       "logSummary": "Journal récent : erreurs {{errors}} et avertissements {{warnings}}. Ouvrez le panneau Journal et choisissez Analyser pour plus de détails.",
-      "snapshotWarnings": "Problèmes signalés par les instantanés de prise en charge : {{count}}. Incluez un ensemble de support dans votre rapport."
+      "snapshotWarnings": "Problèmes signalés par les instantanés de prise en charge : {{count}}. Incluez un ensemble de support dans votre rapport.",
+      "logCategories": "Analyser les résultats: {{categories}}",
+      "openFindings": "Ouvrir les résultats de dépannage",
+      "openFindingsAria": "Ouvrir Dépannage maintenant avec les résultats de l'analyse de journal"
     },
     "report": {
       "heading": "Signaler ce problème",
@@ -10503,7 +10514,8 @@
     "lastHeardHours": "{{count}} il y a",
     "lastHeardUnknown": "Dernière entendu inconnu",
     "footer": "{{plotted}} tracé · {{noPosition}} sans position",
-    "openNode": "Ouvrir {{name}} détails"
+    "openNode": "Ouvrir {{name}} détails",
+    "basemapUnderlay": "Sous-couche de basemap"
   },
   "topTalkers": {
     "title": "Top parleurs",
@@ -10520,5 +10532,49 @@
     "hint": "Heuristic only: partager et répéter des charges utiles peut être des tentatives légitimes, des accks ou un nœud occupé.",
     "lastHeard": "Dernière entendu",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solution connue ↗",
+    "openInTroubleshoot": "Ouvrir dans Dépannage",
+    "toastTroubleshoot": "Dépannage",
+    "panelTitle": "Dépannage",
+    "panelCloseAria": "Fermer Le Dépannage",
+    "tabNow": "Maintenant",
+    "tabBrowse": "Parcourir",
+    "tabAi": "Analyser avec l'IA",
+    "browseSearchPlaceholder": "Recherche de solutions connues",
+    "browseEmpty": "Aucun sujet ne correspond.",
+    "nowEmpty": "Aucune connexion actuelle ou de résultats de journal.",
+    "supportOpen": "Ouvrir Dépannage",
+    "supportOpenAria": "Ouvrez le panneau Dépannage",
+    "aiEnableNudge": "Les vérifications intégrées et les liens docs fonctionnent hors ligne. Activez Rattrapez l'IA pour des suggestions de dépannage plus fortes et fondées sur des documents.",
+    "aiEnableCta": "Activer l'IA de rattrapage",
+    "aiEnableLearnMore": "À propos de Catch up ↗",
+    "aiEnableNudgeAria": "Activer l'IA de rattrapage pour un meilleur dépannage",
+    "tabGuide": "Qu'est-ce qui ne va pas ?",
+    "guideIntro": "Choisissez ce qui ne va pas. Nous exécutons des vérifications de connexion et des analyses de log, puis amontrons les correctifs et les documents.",
+    "guideFamilyHeading": "Qu'est-ce qui ne va pas ?",
+    "guideFamilies": {
+      "connection": "Impossible de se connecter / ne cesse de baisser",
+      "messages": "Messages manquants ou mauvais canal",
+      "mqtt": "MQTT problèmes",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Carte, GPS ou tuiles hors ligne",
+      "app": "Planter, geler ou mettre à jour l'application"
+    },
+    "guideContinue": "Effectez des chèques",
+    "guideContinueAria": "Effectifie les vérifications de connexion et de journal pour ce problème",
+    "guideBack": "Retour",
+    "guideResultsHeading": "Matchs probables",
+    "guideEmpty": "Pas de constatation automatique. Recherchez des solutions connues ci-dessous ou exporte un pack de support.",
+    "guideOpenAnalyze": "Ouvrir les résultats de dépannage",
+    "guideBrowseHint": "Sujets connexes",
+    "symptoms": {
+      "chat_wrong_channel": "Les messages apparaissent sur le mauvais canal de chat",
+      "chat_phantom_unread": "Badges non lus sur les canaux que vous n'utilisez pas",
+      "chat_stuck_silent": "Trafic dans les journaux mais Chat reste vide",
+      "mqtt_connected_silent": "MQTT connecté mais pas de messages des autres",
+      "reticulum_chat_fails_announces_ok": "Reticulum annonce le travail mais le chat échoue"
+    }
   }
 }

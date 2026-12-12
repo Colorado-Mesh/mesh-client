@@ -1783,7 +1783,8 @@
       "rfBitrate": "比特率 ≈ {{rate}}",
       "rfTxQueue": "发送队列 {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）",
-      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。"
+      "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。",
+      "restartStackAutoBindBusy": "堆栈重启会触发自动界面数据端口冲突(已使用地址)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。当前版本中仍应启动 TCP 集线器。"
     },
     "reticulumPeers": {
       "hops": "跳数",
@@ -2468,7 +2469,8 @@
         "rmap_i2p_not_connectable": "I2P接口“{{name}}”是可发现的，但不是可连接的。",
         "rmap_mode_autocorrect": "接口“{{name}}”可通过非AP/网关模式发现—除非设置ignore_config_warnings ，否则Reticulum将作为接入点运行。编辑界面或重新启动堆栈，以便mesh-client可以标记选择退出。",
         "rmap_missing_reachable_on": "主干接口“{{name}}”是可发现的，但缺少reachable_on。",
-        "shared_instance_conflict": "另一个 Reticulum 应用程序拥有共享实例 - mesh-client 独立运行而不共享。退出其他应用程序并重新启动，或关闭共享实例。"
+        "shared_instance_conflict": "另一个 Reticulum 应用程序拥有共享实例 - mesh-client 独立运行而不共享。退出其他应用程序并重新启动，或关闭共享实例。",
+        "auto_data_bind_busy": "自动对接口“{{name}}”无法绑定其数据端口(通常在重启后用于地址使用)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。"
       },
       "runtime": {
         "rnsNotReady": "RNS 堆栈尚未准备好",
@@ -5689,7 +5691,9 @@
       "unknown": "未知错误"
     },
     "frequencyRangeError": "请输入介于{{min}}和{{max}} MHz之间的频率。",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "身份被保存。频道和联系人列表需要联网的无线电:{{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "频道和联系人列表需要联网的无线电:{{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "过滤数据包",
@@ -10276,11 +10280,17 @@
       "switchToSiblingPort": "使用应答的端口",
       "reselectSerial": "选择 USB 串口",
       "switchProtocolTab": "使用端口转至协议",
-      "restartReticulumStack": "重新启动 Reticulum 堆栈"
+      "restartReticulumStack": "重新启动 Reticulum 堆栈",
+      "openTroubleshootNow": "开放式故障排除发现",
+      "startConnectionCapture": "启动连接调试捕获",
+      "openMqttSettings": "打开MQTT设置"
     },
     "host": {
       "logSummary": "最近的日志：{{errors}} 错误和 {{warnings}} 警告。打开“日志”面板并选择“分析”以获取详细信息。",
-      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。"
+      "snapshotWarnings": "支持快照标记的问题：{{count}}。在您的报告中包含支持包。",
+      "logCategories": "分析发现:{{categories}}",
+      "openFindings": "开放式故障排除发现",
+      "openFindingsAria": "使用日志分析结果打开故障排除"
     },
     "report": {
       "heading": "报告此问题",
@@ -10496,7 +10506,8 @@
     "selfUnknown": "自身节点尚未在节点列表中。",
     "lastHeardMinutes": "{{count}} 分钟前",
     "lastHeardUnknown": "最后一次听到未知",
-    "openNode": "打开{{name}}详情"
+    "openNode": "打开{{name}}详情",
+    "basemapUnderlay": "基图底层"
   },
   "topTalkers": {
     "title": "顶尖谈话者",
@@ -10513,5 +10524,49 @@
     "hint": "仅启发式:共享和重复有效载荷可以是合法的重复、acks,也可以是一个繁忙的节点。",
     "lastHeard": "最后听到",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "已知解决方案 ↗",
+    "openInTroubleshoot": "故障排除中打开",
+    "toastTroubleshoot": "故障排除",
+    "panelTitle": "故障排除",
+    "panelCloseAria": "近距离故障排除",
+    "tabNow": "现在",
+    "tabBrowse": "浏览",
+    "tabAi": "使用人工智能进行分析",
+    "browseSearchPlaceholder": "搜索已知解决方案",
+    "browseEmpty": "没有话题匹配。",
+    "nowEmpty": "无当前关联或日志发现。",
+    "supportOpen": "开放式故障排除",
+    "supportOpenAria": "打开故障排除面板",
+    "aiEnableNudge": "内置的检查和文档链接可离线工作。启用“追赶人工智能”,实现更强大、基于文档的故障排除建议。",
+    "aiEnableCta": "启用追赶人工智能",
+    "aiEnableLearnMore": "关于追上来 ↗",
+    "aiEnableNudgeAria": "启用追赶人工智能以实现更好的故障排除",
+    "tabGuide": "怎么了?",
+    "guideIntro": "选择出错的方法。我们运行连接检查和日志分析,然后显示修复程序和文档。",
+    "guideFamilyHeading": "什么是错的?",
+    "guideFamilies": {
+      "connection": "无法连接/持续下降",
+      "messages": "消息丢失或错误的通道",
+      "mqtt": "MQTT 问题",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "地图、GPS 或离线磁贴",
+      "app": "应用程序崩溃、冻结或更新"
+    },
+    "guideContinue": "运行检查",
+    "guideContinueAria": "为此问题运行连接和日志检查",
+    "guideBack": "返回",
+    "guideResultsHeading": "可能匹配",
+    "guideEmpty": "没有自动发现。在下方搜索已知解决方案或导出支持包。",
+    "guideOpenAnalyze": "开放式故障排除发现",
+    "guideBrowseHint": "相关主题",
+    "symptoms": {
+      "chat_wrong_channel": "消息出现在错误的聊天频道上",
+      "chat_phantom_unread": "在您不使用的频道上取消读取徽章",
+      "chat_stuck_silent": "日志流量,但聊天保持空置",
+      "mqtt_connected_silent": "MQTT 已连接但无他人发送消息",
+      "reticulum_chat_fails_announces_ok": "Reticulum 通告正常但 Chat 失败"
+    }
   }
 }
