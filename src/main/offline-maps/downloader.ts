@@ -23,6 +23,7 @@ import {
   isRegionWithinCaps,
   type LatLonBounds,
   OFFLINE_MAP_DOWNLOAD_CONCURRENCY,
+  OFFLINE_MAP_MAX_ESTIMATE_BYTES,
   OFFLINE_MAP_MAX_ZOOM,
   OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS,
   type WebMercatorTile,
@@ -91,6 +92,11 @@ interface ActiveJob {
   completed: number;
   failed: number;
   bytes: number;
+  /**
+   * Hard cap on bytes written this job (actual body sizes). Custom XYZ uses the soft estimate
+   * budget so oversized rasters cannot exceed ~512 MiB even when tile-count caps still pass.
+   */
+  maxBytes: number;
   total: number;
   queue: WebMercatorTile[];
   resumeTimer: ReturnType<typeof setTimeout> | null;
@@ -106,6 +112,8 @@ export interface OfflineMapsDownloaderDeps {
   offlinePollMs?: number;
   /** Resolve persisted custom XYZ metadata by id; omit or return null to reject custom downloads. */
   getCustomXyzSource?: (id: string) => Promise<CustomXyzDownloadSource | null>;
+  /** Test seam: override custom XYZ job byte budget (defaults to OFFLINE_MAP_MAX_ESTIMATE_BYTES). */
+  customJobMaxBytes?: number;
   onProgress: ProgressCb;
   onDone: DoneCb;
   onError: ErrorCb;
@@ -171,6 +179,11 @@ export class OfflineMapsDownloader {
       completed: 0,
       failed: 0,
       bytes: 0,
+      // Custom XYZ responses can be up to CUSTOM_TILE_MAX_BYTES each; enforce the same soft
+      // estimate budget as tile-count caps so a malicious host cannot fill disk beyond it.
+      maxBytes: isCustomMapSourceId(req.basemapId)
+        ? (this.deps.customJobMaxBytes ?? OFFLINE_MAP_MAX_ESTIMATE_BYTES)
+        : Number.POSITIVE_INFINITY,
       total: queue.length,
       queue: [...queue],
       resumeTimer: null,
@@ -398,6 +411,11 @@ export class OfflineMapsDownloader {
         buf = bounded;
       } else {
         buf = Buffer.from(await res.arrayBuffer());
+      }
+      if (job.bytes + buf.byteLength > job.maxBytes) {
+        job.cancelled = true;
+        job.abort.abort();
+        throw new Error('Region download exceeded offline byte budget');
       }
       await this.deps.cache.putCachedTile(coords, buf);
       job.completed += 1;

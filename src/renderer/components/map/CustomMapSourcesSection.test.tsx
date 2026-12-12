@@ -129,6 +129,26 @@ describe('CustomMapSourcesSection', () => {
     });
   });
 
+  it('keeps offline permission in sync when list refresh fails after update', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.offlineMaps.custom.setAllowOfflineDownload).mockResolvedValue({
+      ok: true,
+      source: { ...xyzSource, allowOfflineDownload: true },
+    });
+    render(<CustomMapSourcesSection />);
+    const toggle = await screen.findByRole('checkbox', {
+      name: 'Allow offline region download for Example topo',
+    });
+    expect(toggle).not.toBeChecked();
+    vi.mocked(window.electronAPI.offlineMaps.custom.list).mockRejectedValueOnce(
+      new Error('list failed'),
+    );
+    await user.click(toggle);
+    await vi.waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
+  });
+
   it('toggles offline download on an existing XYZ source after confirmation', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.offlineMaps.custom.setAllowOfflineDownload).mockResolvedValue({

@@ -219,6 +219,7 @@ export function CustomMapSourcesSection() {
         confirmed: allow,
       });
       if (res.ok) {
+        useCustomMapSourcesStore.getState().patchSource(res.source);
         await refreshCustom();
       } else {
         setMessage(errorText(res.code));

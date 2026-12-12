@@ -246,4 +246,43 @@ describe('OfflineMapsDownloader', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(downloader.listActive()).toEqual([]);
   });
+
+  it('aborts custom XYZ region download when actual bytes exceed the estimate budget', async () => {
+    // Minimal PNG magic so sniffRasterTileMime accepts the body; pad past a tiny job budget.
+    const chunk = Buffer.alloc(64 * 1024, 0);
+    chunk[0] = 0x89;
+    chunk[1] = 0x50;
+    chunk[2] = 0x4e;
+    chunk[3] = 0x47;
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(
+        new Response(chunk, {
+          status: 200,
+          headers: { 'Content-Length': String(chunk.byteLength) },
+        }),
+      ),
+    );
+    const { downloader, onDone } = makeDownloader(fetchImpl, {
+      // First tile body alone exceeds this budget → cancel before putCachedTile.
+      customJobMaxBytes: 32 * 1024,
+      getCustomXyzSource: () =>
+        Promise.resolve({
+          kind: 'xyz' as const,
+          allowOfflineDownload: true,
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        }),
+    });
+    await downloader.start({
+      bounds: tinyBounds,
+      minZoom: 14,
+      maxZoom: 14,
+      basemapId: 'xyz-0123456789ab',
+    });
+    await vi.waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(onDone.mock.calls[0][0].cancelled).toBe(true);
+    expect(onDone.mock.calls[0][0].bytes).toBe(0);
+    expect(onDone.mock.calls[0][0].completed).toBe(0);
+  });
 });
