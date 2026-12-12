@@ -1,6 +1,7 @@
 //! Persistent stack state + optional live RNS/LXMF bridge.
 
 mod announce_ws_coalesce;
+mod auto_bind_busy;
 mod auto_path_policy;
 mod ble;
 pub mod config;
@@ -659,6 +660,66 @@ impl StackHandle {
         Ok(())
     }
 
+    #[cfg(feature = "rns-stack")]
+    fn iface_type_for_startup_failure_name(&self, name: &str) -> Option<String> {
+        config::interfaces_from_config_dir(&self.config_dir)
+            .ok()
+            .and_then(|ifaces| {
+                ifaces
+                    .into_iter()
+                    .find(|row| row.name == name)
+                    .map(|row| row.iface_type)
+            })
+    }
+
+    #[cfg(feature = "rns-stack")]
+    fn live_auto_bind_busy_failure_message(&self) -> Option<String> {
+        let live = self.live_opt()?;
+        for (name, error) in live.startup_interface_failures() {
+            let iface_type = self.iface_type_for_startup_failure_name(name);
+            if auto_bind_busy::is_auto_data_bind_busy_error(error)
+                || auto_bind_busy::is_auto_interface_bind_busy_failure(
+                    iface_type.as_deref(),
+                    name,
+                    error,
+                )
+            {
+                return Some(format!("{name}: {error}"));
+            }
+        }
+        None
+    }
+
+    /// Attach live RNS after soft-detach, retrying when Auto data-port bind is still busy.
+    #[cfg(feature = "rns-stack")]
+    async fn soft_restart_attach_live_with_auto_bind_retry(self: &Arc<Self>) -> Result<(), String> {
+        match self.attach_live_locked().await {
+            Ok(()) => {}
+            Err(error) if auto_bind_busy::is_auto_data_bind_busy_error(&error) => {
+                tracing::warn!(
+                    error = %error,
+                    "soft_restart: Auto data bind busy after settle; retrying once"
+                );
+                tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+                self.attach_live_locked().await?;
+            }
+            Err(error) => return Err(error),
+        }
+        if let Some(failure) = self.live_auto_bind_busy_failure_message() {
+            tracing::warn!(
+                error = %failure,
+                "soft_restart: Auto data bind failed with keep_starting; detach and retry once"
+            );
+            self.detach_live_locked().await?;
+            tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+            self.attach_live_locked().await?;
+            if let Some(failure) = self.live_auto_bind_busy_failure_message() {
+                return Err(format!("RNS init failed: interface error: {failure}"));
+            }
+        }
+        Ok(())
+    }
+
     /// Soft-restart live RNS: detach + re-attach while keeping HTTP and LoRa GATT.
     #[cfg(feature = "rns-stack")]
     pub async fn soft_restart(self: &Arc<Self>) -> Result<(), String> {
@@ -675,7 +736,10 @@ impl StackHandle {
             inner.lxmf_ready = false;
             let _ = inner.save(&self.config_dir, &self.storage_dir);
         }
-        self.attach_live_locked().await?;
+        // Windows (and some Unix stacks) can briefly hold Auto's exclusive UDP data
+        // port after Teardown drops the sockets; settle before re-bind.
+        tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
+        self.soft_restart_attach_live_with_auto_bind_retry().await?;
         self.emit_event(
             "stack_restarted",
             serde_json::json!({ "ok": true, "soft": true }),
@@ -1863,6 +1927,29 @@ impl StackHandle {
         Ok(())
     }
 
+    /// The app confirms inbound LXMF it has handled, by hex `message_hash`, so `local-prop` mail
+    /// held for it can leave the local store. Returns how many hashes were accepted.
+    pub fn acknowledge_inbound_lxmf(&self, message_hashes: &[String]) -> Result<usize, String> {
+        #[cfg(feature = "rns-stack")]
+        {
+            let ids = live::parse_inbound_ack_hashes(message_hashes)?;
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            let Some(live) = self.live_opt() else {
+                return Err("PROPAGATION_STACK_NOT_LIVE".into());
+            };
+            let accepted = ids.len();
+            live.acknowledge_inbound_lxmf(ids);
+            Ok(accepted)
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            let _ = message_hashes;
+            Err("PROPAGATION_STACK_NOT_LIVE".into())
+        }
+    }
+
     pub async fn start_propagation_sync(&self, propagation_id: &str) -> Result<(), String> {
         let prop_hash = {
             let inner = self.inner.read().await;
@@ -1902,7 +1989,21 @@ impl StackHandle {
                     // Match remotes: Auto cascade soft-defers and retries when attach lags.
                     return Err("PROPAGATION_STACK_NOT_LIVE".into());
                 };
-                live.drain_local_propagation_inbox().await;
+                // A large local store can hold the node for minutes while it loads; answer
+                // now (the drain is queued for when the load ends) instead of making the
+                // caller wait out the scan past its request timeout.
+                match live.sync_local_propagation_inbox().await {
+                    live::LocalPropagationSync::Loading => {
+                        return Err("PROPAGATION_LOCAL_STORE_LOADING".into());
+                    }
+                    // A stop closed the drain set before this Sync's drain ran: no mail moved,
+                    // so report the stack as not live (Auto defers and retries) instead of
+                    // completing.
+                    live::LocalPropagationSync::Unavailable => {
+                        return Err("PROPAGATION_STACK_NOT_LIVE".into());
+                    }
+                    live::LocalPropagationSync::Drained(_) => {}
+                }
             }
             self.emit_event(
                 "propagation_sync",
@@ -3582,6 +3683,18 @@ impl StackHandle {
         let settings = config::get_stack_settings(&self.config_dir)?;
         let live = self.list_interfaces().await;
         let (_, shared_instance_conflict) = self.instance_status();
+        let startup_failures: Vec<(String, String)> = {
+            #[cfg(feature = "rns-stack")]
+            {
+                self.live_opt()
+                    .map(|live| live.startup_interface_failures().to_vec())
+                    .unwrap_or_default()
+            }
+            #[cfg(not(feature = "rns-stack"))]
+            {
+                Vec::new()
+            }
+        };
         let inner = self.inner.read().await;
         let stack_running = inner.rns_ready;
         config_audit::audit_config(
@@ -3590,6 +3703,7 @@ impl StackHandle {
             &settings,
             stack_running,
             shared_instance_conflict.as_deref(),
+            &startup_failures,
         )
     }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import en from '@/renderer/locales/en/translation.json';
+import { getHelpTopic, helpTopicIdFromLogCategory } from '@/shared/helpTopics';
 
 import {
   LOG_ANALYZER_CATEGORY_LABEL_KEYS,
@@ -70,5 +71,13 @@ describe('logAnalyzerI18n key maps', () => {
     expect(resolveLogAnalyzerRecommendationKey('unknown-group')).toBe(
       'logAnalyzer.categories.internal-error.recommendation',
     );
+  });
+
+  it('every Analyze category except unclassified has a help-topic docs marker', () => {
+    for (const category of Object.keys(LOG_ANALYZER_CATEGORY_LABEL_KEYS)) {
+      if (category === 'unclassified') continue;
+      const topicId = helpTopicIdFromLogCategory(category);
+      expect(getHelpTopic(topicId), topicId).toBeDefined();
+    }
   });
 });

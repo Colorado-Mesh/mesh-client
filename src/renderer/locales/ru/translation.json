@@ -1830,7 +1830,8 @@
       "rfBitrate": "Битрейт ≈ {{rate}}",
       "rfTxQueue": "Очередь передачи {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Очередь передачи {{used}}/{{max}} (почти заполнена)",
-      "advancedCatalogKeyReserved": "Ключ \"{{key}}\" управляется полем {{field}} — снимите его с Advanced."
+      "advancedCatalogKeyReserved": "Ключ \"{{key}}\" управляется полем {{field}} — снимите его с Advanced.",
+      "restartStackAutoBindBusy": "Перезапуск Stack попал в конфликт с данными-портом AutoInterface (адрес уже используется). Оставьте другие Reticulum приложения с помощью Auto, подождите минутку, а затем снова перезаготавьте стоп. TCP концентраторы все равно должны быть в текущих постройках."
     },
     "reticulumPeers": {
       "hops": "Хопы",
@@ -2517,7 +2518,9 @@
         "rmap_i2p_not_connectable": "Интерфейс I2P \"{{name}}\" обнаруживается, но не подключается.",
         "rmap_mode_autocorrect": "Интерфейс \"{{name}}\" обнаруживается в режиме не-AP/Gateway — Reticulum будет запускать его как точку доступа, если не установлено ignore_config_warnings. Отредактируйте интерфейс или перезапустите стек, чтобы mesh-client мог штамповать отказ.",
         "rmap_missing_reachable_on": "Магистральный интерфейс \"{{name}}\" доступен для обнаружения, но отсутствует REACHABLE_ON.",
-        "shared_instance_conflict": "Общедоступный экземпляр принадлежит другому приложению Reticulum — mesh-client работает автономно без совместного использования. Закройте другое приложение и перезапустите его или отключите общий доступ к экземпляру."
+        "shared_instance_conflict": "Общедоступный экземпляр принадлежит другому приложению Reticulum — mesh-client работает автономно без совместного использования. Закройте другое приложение и перезапустите его или отключите общий доступ к экземпляру.",
+        "auto_data_bind_busy": "AutoInterface «{{name}}\" не смог связать свой порт данных (часто Windows адрес в использовании после стека Restart). Остановитесь в других Reticulum приложениях, используя Auto, подождите минутку, а затем снова перезагрузите.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Стек RNS не готов",
@@ -5781,7 +5784,9 @@
       "unknown": "неизвестная ошибка"
     },
     "frequencyRangeError": "Введите частоту от {{min}} до {{max}} МГц.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Идентичность спасена. Канал и списки контактов нуждаются в подключенном радио: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Канал и списки контактов нуждаются в подключенном радио: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Фильтровать пакеты",
@@ -10432,11 +10437,17 @@
       "switchToSiblingPort": "Используйте порт, который отвечает",
       "reselectSerial": "Выберите последовательный порт USB.",
       "switchProtocolTab": "Перейти к протоколу, используя порт",
-      "restartReticulumStack": "Перезапустите стек Reticulum."
+      "restartReticulumStack": "Перезапустите стек Reticulum.",
+      "openTroubleshootNow": "Открыть результаты Troubleshoot",
+      "startConnectionCapture": "Начало подключения отложить",
+      "openMqttSettings": "Открыть MQTT настройки"
     },
     "host": {
       "logSummary": "Последний журнал: ошибки {{errors}} и предупреждения {{warnings}}. Откройте панель журнала и выберите «Анализ» для получения подробной информации.",
-      "snapshotWarnings": "Поддержка помеченных проблем со снимками: {{count}}. Включите пакет поддержки в свой отчет."
+      "snapshotWarnings": "Поддержка помеченных проблем со снимками: {{count}}. Включите пакет поддержки в свой отчет.",
+      "logCategories": "Анализы результатов: {{categories}}",
+      "openFindings": "Открыть результаты Troubleshoot",
+      "openFindingsAria": "Открыть Troubleshoot Now с результатами анализа журналов"
     },
     "report": {
       "heading": "Сообщить об этой проблеме",
@@ -10656,7 +10667,8 @@
     "lastHeardHours": "{{count}} h назад",
     "lastHeardUnknown": "Последнее неизвестное",
     "footer": "{{plotted}} задминировано · {{noPosition}} без позиции",
-    "openNode": "Открыть {{name}} детали"
+    "openNode": "Открыть {{name}} детали",
+    "basemapUnderlay": "Базовая карта подклада"
   },
   "topTalkers": {
     "title": "Лучшие ораторы",
@@ -10673,5 +10685,49 @@
     "hint": "Только хевристично: делиться и повторять полезные нагрузки могут быть законные повторные прогулки, аки или занятый уединение.",
     "lastHeard": "Последний раз слышал",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Известное решение",
+    "openInTroubleshoot": "Открыто в Troubleshoot",
+    "toastTroubleshoot": "Рубежики",
+    "panelTitle": "Рубежики",
+    "panelCloseAria": "Близкоя Руки",
+    "tabNow": "Сейчас",
+    "tabBrowse": "Бронз",
+    "tabAi": "Анализ с помощью ИИ",
+    "browseSearchPlaceholder": "Поиск известных решений",
+    "browseEmpty": "Никаких тем не совпадаюте.",
+    "nowEmpty": "Никаких текущих данных о подключении или бревенчатом ключ",
+    "supportOpen": "Открыть Руки",
+    "supportOpenAria": "Откройте панель Troubleshoot",
+    "aiEnableNudge": "Встроенные проверки и документы связывают работу в автономном режиме. Включите ИИ для более сильных, обоснованных докдоксами предложений по устранению неполадок.",
+    "aiEnableCta": "Вкрать Достать ИИ",
+    "aiEnableLearnMore": "О компании Catch up",
+    "aiEnableNudgeAria": "Вкладка ИИ для лучшего устранения неполадок",
+    "tabGuide": "- Что не так?",
+    "guideIntro": "Выберите, что идет не так. Мы проводим проверки соединения и анализируйте журналы, затем показываем исправления и документы.",
+    "guideFamilyHeading": "Что не так?",
+    "guideFamilies": {
+      "connection": "Невозможно подключить / продолжает падать",
+      "messages": "Сообщения отсутствует или неправильный канал",
+      "mqtt": "MQTT Проблемы",
+      "reticulum": "Reticulum/ Nomad/ LXMF",
+      "maps": "Карта, GPS или офлайн-плиты",
+      "app": "Приложение крушить, заморозить или обновить"
+    },
+    "guideContinue": "Пробежать чеки",
+    "guideContinueAria": "Запустить соединение и проверку бревенчатых регистров для этой проблемы",
+    "guideBack": "Вернуться назад",
+    "guideResultsHeading": "Верои и видоб",
+    "guideEmpty": "Никаких автоматических выводов. Поиск известных решений ниже или экспортировать пакет поддержки.",
+    "guideOpenAnalyze": "Открыть результаты Troubleshoot",
+    "guideBrowseHint": "Связанные темы",
+    "symptoms": {
+      "chat_wrong_channel": "Сообщения появляются на неправильном канале чата",
+      "chat_phantom_unread": "Нечитайте значки на каналах, не используемых",
+      "chat_stuck_silent": "Трафик в бревнях, но Чат остается пустым",
+      "mqtt_connected_silent": "MQTT подключены, но никаких сообщений от других",
+      "reticulum_chat_fails_announces_ok": "Reticulum объявляет о работе, но Чат терпит неудачу"
+    }
   }
 }

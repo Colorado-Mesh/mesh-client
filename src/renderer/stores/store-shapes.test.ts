@@ -167,6 +167,7 @@ describe('store shape contracts', () => {
       expect(data).toMatchInlineSnapshot(`
         [
           "pendingFocus",
+          "pendingMapMode",
           "viewport",
         ]
       `);
@@ -177,7 +178,9 @@ describe('store shape contracts', () => {
       expect(fns).toMatchInlineSnapshot(`
         [
           "clearPendingFocus",
+          "clearPendingMapMode",
           "requestFocus",
+          "requestMapMode",
           "setViewport",
         ]
       `);

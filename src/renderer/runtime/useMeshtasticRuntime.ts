@@ -188,6 +188,10 @@ import {
   publishMeshtasticFeedPresence,
 } from '../lib/meshtastic/meshtasticFeedPresence';
 import {
+  buildSetFixedPositionAdminBytes,
+  meshtasticFirmwareSupportsSetFixedPosition,
+} from '../lib/meshtastic/meshtasticFixedPosition';
+import {
   applyMeshtasticBroadcastTransportStatus,
   isMeshtasticBroadcastDestination,
   markMeshtasticBroadcastPending,
@@ -816,6 +820,8 @@ export function useMeshtasticRuntime() {
 
   // ─── GPS tracking ─────────────────────────────────────────────
   const deviceGpsModeRef = useRef<number>(0); // 0=DISABLED,1=ENABLED,2=NOT_PRESENT
+  /** Mirrors DeviceState.firmwareVersion for sendPositionToDevice admin vs setPosition gate. */
+  const firmwareVersionRef = useRef<string | undefined>(undefined);
   const gpsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Bumped on each refreshOurPosition entry so superseded awaits skip commits. */
   const refreshOurPositionGenerationRef = useRef(0);
@@ -1615,6 +1621,10 @@ export function useMeshtasticRuntime() {
   useEffect(() => {
     remoteAdminStatusRef.current = remoteAdminStatus;
   }, [remoteAdminStatus]);
+
+  useEffect(() => {
+    firmwareVersionRef.current = state.firmwareVersion;
+  }, [state.firmwareVersion]);
 
   useEffect(() => {
     remoteAdminKeysByNodeRef.current = remoteAdminKeysByNode;
@@ -2947,6 +2957,10 @@ export function useMeshtasticRuntime() {
           throw new Error('Reconnect superseded after open');
         }
         deviceRef.current = opened.device;
+        // Auto-reconnect does not go through prepareRfConnect — drop prior-radio firmware
+        // before wire effects so set_fixed_position cannot use the previous node's version.
+        firmwareVersionRef.current = undefined;
+        setState((s) => ({ ...s, firmwareVersion: undefined }));
         wireSubscriptions(opened.device, params.type, {
           driverIdentityId: opened.driverIdentityId,
         });
@@ -3252,6 +3266,9 @@ export function useMeshtasticRuntime() {
         bleConnectInProgressRef.current = true;
         meshtasticDeferredReconnectRef.current = false;
       }
+      // Drop prior-radio metadata so firmware-gated sends (e.g. set_fixed_position) use the
+      // unknown-firmware fallback until this device's metadata arrives.
+      firmwareVersionRef.current = undefined;
       setState((s) => ({
         ...s,
         status: 'connecting',
@@ -3260,6 +3277,7 @@ export function useMeshtasticRuntime() {
         serialNeedsReselect: false,
         batteryPercent: undefined,
         batteryCharging: undefined,
+        firmwareVersion: undefined,
       }));
       return attemptGeneration;
     },
@@ -5197,6 +5215,17 @@ export function useMeshtasticRuntime() {
       myNodeNumRef.current,
     );
     if (!canTransmitLocation({ protocol: 'meshtastic', meshtasticRole })) return;
+
+    // Firmware ≥2.3.3: AdminMessage.set_fixed_position (issue #1711). Older/unknown: setPosition.
+    if (meshtasticFirmwareSupportsSetFixedPosition(firmwareVersionRef.current)) {
+      await deviceRef.current.sendPacket(
+        buildSetFixedPositionAdminBytes(lat, lon, alt),
+        meshtasticPortnums.PortNum.ADMIN_APP,
+        'self',
+      );
+      return;
+    }
+
     await deviceRef.current.setPosition(
       createMeshtasticMessage(meshtasticMeshProtobuf.PositionSchema, {
         latitudeI: Math.round(lat * 1e7),

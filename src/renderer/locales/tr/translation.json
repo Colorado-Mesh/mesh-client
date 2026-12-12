@@ -1784,7 +1784,8 @@
       "rfBitrate": "Bit hızı ≈ {{rate}}",
       "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)",
-      "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın."
+      "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın.",
+      "restartStackAutoBindBusy": "İstifçi yeniden başlatma, AutoInterface veri-port çatışmaya (yakamızda kullanımda olan adres) çarptı. Auto kullanarak diğer Reticulum) uygulamaları bırakın, bir dakika bekleyin, sonra tekrar yeniden başlatın. TCP/değişleri hala mevcut yapılarda gündeme gelmeli."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2469,7 +2470,9 @@
         "rmap_i2p_not_connectable": "\"{{name}}\" I2P arayüzü keşfedilebilir ancak bağlanılabilir evet değildir.",
         "rmap_mode_autocorrect": "\"{{name}}\" arayüzü, AP/Ağ Geçidi olmayan bir modda bulunabilir — Reticulum, ignore_config_warnings ayarlanmadığı sürece bunu Erişim Noktası olarak çalıştıracaktır. Arayüzü düzenleyin veya yığını yeniden başlatın, böylece mesh istemcisi devre dışı bırakma işlemini damgalayabilir (mesh-client).",
         "rmap_missing_reachable_on": "\"{{name}}\" omurga arayüzü keşfedilebilir ancak REACHABLE_ON eksik.",
-        "shared_instance_conflict": "Paylaşılan örneğin başka bir Reticulum uygulaması var — mesh-client, paylaşım olmadan bağımsız olarak çalışıyor. Diğer uygulamadan çıkın ve yeniden başlatın veya Örneği paylaş'ı kapatın."
+        "shared_instance_conflict": "Paylaşılan örneğin başka bir Reticulum uygulaması var — mesh-client, paylaşım olmadan bağımsız olarak çalışıyor. Diğer uygulamadan çıkın ve yeniden başlatın veya Örneği paylaş'ı kapatın.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" veri bağlantısını bağlamayı başaramadi (genellikle Windows yeniden başlatma yığınından sonra adres-in-use). Auto kullanarak diğer Reticulum\"dan ayırın, bir dakika bekleyin, sonra tekrar istifle.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "RNS yığını hazır değil",
@@ -5690,7 +5693,9 @@
       "unknown": "bilinmeyen hata"
     },
     "frequencyRangeError": "{{min}} ile {{max}} MHz arasında bir frekans girin.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Kimlik kurtarılı. Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Paketleri filtrele",
@@ -10277,11 +10282,17 @@
       "switchToSiblingPort": "Yanıt veren bağlantı noktasını kullanın",
       "reselectSerial": "Bir USB seri bağlantı noktası seçin",
       "switchProtocolTab": "Bağlantı noktasını kullanarak protokole gidin",
-      "restartReticulumStack": "Reticulum yığınını yeniden başlatın"
+      "restartReticulumStack": "Reticulum yığınını yeniden başlatın",
+      "openTroubleshootNow": "Açık Troubleshoot bulguları",
+      "startConnectionCapture": "Bağlantı hata çözme yakalama başlatmak",
+      "openMqttSettings": "MQTT ayarları açın"
     },
     "host": {
       "logSummary": "Son günlük: {{errors}} hataları ve {{warnings}} uyarıları. Günlük panelini açın ve ayrıntılar için Analiz Et'i seçin.",
-      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin."
+      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin.",
+      "logCategories": "Bulguları analiz edin: {{categories}}",
+      "openFindings": "Açık Troubleshoot bulguları",
+      "openFindingsAria": "Açık Sorun Şimdi günlüğü analizi bulguları ile"
     },
     "report": {
       "heading": "Bu sorunu bildirin",
@@ -10501,7 +10512,8 @@
     "lastHeardHours": "{{count}} h önce",
     "lastHeardUnknown": "Son duyulan bilinmeyen",
     "footer": "{{plotted}} çiz · {{noPosition}} konumsuz",
-    "openNode": "Açık {{name}} Detaylar"
+    "openNode": "Açık {{name}} Detaylar",
+    "basemapUnderlay": "Basemap alt"
   },
   "topTalkers": {
     "title": "En iyi konuşmacılar",
@@ -10519,5 +10531,49 @@
     "hint": "Sadece heruristik: hisse ve tekrarlanan yükler meşru yeniden numaralar, acks veya yoğun bir düğüm olabilir.",
     "lastHeard": "Son duyduğum",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Bili bilen çözüm, ves ves",
+    "openInTroubleshoot": "Sorunlu çekimde açık",
+    "toastTroubleshoot": "Sorun Giderler",
+    "panelTitle": "Sorun Giderler",
+    "panelCloseAria": "Yakın Sorun Giderler",
+    "tabNow": "Şimdi",
+    "tabBrowse": "Alaştırma",
+    "tabAi": "AI ile analiz",
+    "browseSearchPlaceholder": "Bil bilinen çözümleri arayın",
+    "browseEmpty": "Konu uym.",
+    "nowEmpty": "Mevcut bağlantı veya günlük bulguları yok.",
+    "supportOpen": "Açık sorun gider",
+    "supportOpenAria": "Sorunlu çekim panelde açın",
+    "aiEnableNudge": "Dahili kontroller ve docs bağlantıları çevrimdışı çalışır. Daha güçlü, dokslar topraklı sorun giderme önerileri için AI'ya Yakalayın.",
+    "aiEnableCta": "Enable Up AI",
+    "aiEnableLearnMore": "Yakalayın Hakkında",
+    "aiEnableNudgeAria": "Daha iyi sorun giderme için AI'ları Yakalayın",
+    "tabGuide": "- Sorun ne?",
+    "guideIntro": "Neyin yanlış gittiğini seç. Bağlantı kontrolleri ve Log Analizleri çalıştırıyoruz, sonra düzeltmeleri ve doksları gösteriyoruz.",
+    "guideFamilyHeading": "- Sorun nedir?",
+    "guideFamilies": {
+      "connection": "Bağlamıyor / Düşerek Devam ediyor",
+      "messages": "Eksik veya yanlış kanalda mesajlar",
+      "mqtt": "MQTT sorunları",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Harita, GPS veya çevrimdışı fayanslar",
+      "app": "Uygulama çökn, dondur veya güncelleme"
+    },
+    "guideContinue": "Run kontrolleri",
+    "guideContinueAria": "Bu sorun için bağlantı ve oturum açma kontrolleri",
+    "guideBack": "Geri Dönüş",
+    "guideResultsHeading": "Olası maç",
+    "guideEmpty": "Otomatik bulgu yok. Aşağıda bilinen çözümleri arayın veya bir destek paketi ilet.",
+    "guideOpenAnalyze": "Açık Troubleshoot bulguları",
+    "guideBrowseHint": "İlgili konular",
+    "symptoms": {
+      "chat_wrong_channel": "Mesajlar yanlış Sohbet kanalı üzerinde görünür",
+      "chat_phantom_unread": "Kullanmadığınız kanallarda okunmamış rozetler",
+      "chat_stuck_silent": "Günlüklerde trafik ama sohbet boş kalır",
+      "mqtt_connected_silent": "MQTT bağlı ama başkalarından mesaj yok",
+      "reticulum_chat_fails_announces_ok": "Reticulum __ İşi duyurdu ama Chat başarısız"
+    }
   }
 }

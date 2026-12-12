@@ -140,6 +140,8 @@ export function useMeshcoreRepeaterRemoteAuth() {
           } catch (e: unknown) {
             console.debug('[renderer/hooks/useMeshcoreRepeaterRemoteAuth] catch:', e);
             addToast(t('repeatersPanel.rememberPasswordSaveFailed'), 'error');
+            // Unlike admin auth, read-only has no ephemeral fallback — do not continue without a stored password.
+            return;
           }
         }
         resolverRef.current?.({ ok: true, saved });
@@ -185,6 +187,8 @@ export function useMeshcoreRepeaterRemoteAuth() {
         return Promise.resolve({ ok: true });
       }
       return new Promise((resolve) => {
+        // Supersede: never leave a prior waiter hanging if a second prompt opens.
+        resolverRef.current?.({ ok: false });
         resolverRef.current = resolve;
         setPending({ nodeId, displayName, hwModel, forcePrompt, mode });
         setModalOpen(true);

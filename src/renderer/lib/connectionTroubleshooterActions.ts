@@ -12,7 +12,10 @@ export type TroubleshooterActionId =
   | 'switch_to_sibling_port'
   | 'reselect_serial'
   | 'switch_protocol_tab'
-  | 'restart_reticulum_stack';
+  | 'restart_reticulum_stack'
+  | 'open_troubleshoot_now'
+  | 'start_connection_capture'
+  | 'open_mqtt_settings';
 
 /** Static keys so the i18n checker sees every one. */
 export const TROUBLESHOOTER_ACTION_LABEL_KEYS: Record<TroubleshooterActionId, string> = {
@@ -22,6 +25,9 @@ export const TROUBLESHOOTER_ACTION_LABEL_KEYS: Record<TroubleshooterActionId, st
   reselect_serial: 'connectionTroubleshooter.actions.reselectSerial',
   switch_protocol_tab: 'connectionTroubleshooter.actions.switchProtocolTab',
   restart_reticulum_stack: 'connectionTroubleshooter.actions.restartReticulumStack',
+  open_troubleshoot_now: 'connectionTroubleshooter.actions.openTroubleshootNow',
+  start_connection_capture: 'connectionTroubleshooter.actions.startConnectionCapture',
+  open_mqtt_settings: 'connectionTroubleshooter.actions.openMqttSettings',
 };
 
 /** `detail` is the finding's short technical detail (a port number or a protocol id). */

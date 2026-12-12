@@ -1784,7 +1784,8 @@
       "rfBitrate": "Kecepatan bit ≈ {{rate}}",
       "rfTxQueue": "Antrean TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)",
-      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced."
+      "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced.",
+      "restartStackAutoBindBusy": "Stack restart mencapai konflik data-port AutoInterface (alamat sudah digunakan). Berhenti aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart tumpukan lagi. TCP hub masih harus muncul pada build saat ini."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -2469,7 +2470,9 @@
         "rmap_i2p_not_connectable": "Antarmuka I2P \"{{name}}\" dapat ditemukan tetapi terhubung bukan ya.",
         "rmap_mode_autocorrect": "Antarmuka \"{{name}}\" dapat ditemukan dengan mode non — AP/Gateway — Reticulum akan menjalankannya sebagai Access Point kecuali jika ignore_config_warnings ditetapkan. Edit antarmuka atau mulai ulang tumpukan sehingga mesh-client dapat mencap opt - out.",
         "rmap_missing_reachable_on": "Antarmuka backbone \"{{name}}\" dapat ditemukan tetapi REACHABLE_ON hilang.",
-        "shared_instance_conflict": "Aplikasi Reticulum lain memiliki instance bersama — mesh-client berjalan mandiri tanpa berbagi. Keluar dari aplikasi lain dan mulai ulang, atau matikan Bagikan contoh."
+        "shared_instance_conflict": "Aplikasi Reticulum lain memiliki instance bersama — mesh-client berjalan mandiri tanpa berbagi. Keluar dari aplikasi lain dan mulai ulang, atau matikan Bagikan contoh.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" gagal mengikat port datanya (sering Windows alamat-in-use setelah Restart stack). Berhentikan aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart stack lagi.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "Tumpukan RNS belum siap",
@@ -5689,7 +5692,9 @@
       "unknown": "unknown error"
     },
     "frequencyRangeError": "Masukkan frekuensi antara {{min}} dan {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identitas yang diselamatkan. Daftar saluran dan kontak memerlukan radio yang terhubung: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Daftar saluran dan kontak memerlukan radio yang terhubung: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filter paket",
@@ -10282,11 +10287,17 @@
       "switchToSiblingPort": "Gunakan port yang menjawab",
       "reselectSerial": "Pilih port serial USB",
       "switchProtocolTab": "Buka protokol menggunakan port",
-      "restartReticulumStack": "Mulai ulang tumpukan Reticulum"
+      "restartReticulumStack": "Mulai ulang tumpukan Reticulum",
+      "openTroubleshootNow": "Temuan Pemecahan Masalah Terbuka",
+      "startConnectionCapture": "Mulai koneksi debug capture",
+      "openMqttSettings": "Buka MQTT pengaturan"
     },
     "host": {
       "logSummary": "Log terkini: kesalahan {{errors}} dan peringatan {{warnings}}. Buka panel Log dan pilih Analisis untuk detailnya.",
-      "snapshotWarnings": "Mendukung masalah yang ditandai dengan snapshot: {{count}}. Sertakan paket dukungan dalam laporan Anda."
+      "snapshotWarnings": "Mendukung masalah yang ditandai dengan snapshot: {{count}}. Sertakan paket dukungan dalam laporan Anda.",
+      "logCategories": "Analisis temuan: {{categories}}",
+      "openFindings": "Temuan Pemecahan Masalah Terbuka",
+      "openFindingsAria": "Open Troubleshoot Sekarang dengan temuan analisis log"
     },
     "report": {
       "heading": "Laporkan masalah ini",
@@ -10507,7 +10518,8 @@
     "lastHeardHours": "{{count}} yang lalu",
     "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
     "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi",
-    "openNode": "Buka {{name}} rincian"
+    "openNode": "Buka {{name}} rincian",
+    "basemapUnderlay": "Basemap mendasari"
   },
   "topTalkers": {
     "title": "Pembicara utama",
@@ -10524,5 +10536,49 @@
     "hint": "Heuristik saja: muatan saham dan berulang dapat menjadi retries yang sah, acks, atau node sibuk.",
     "lastHeard": "Terakhir terdengar",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solusi yang dikenal",
+    "openInTroubleshoot": "Buka dalam Pemecahan Masalah",
+    "toastTroubleshoot": "Pemotretan Masalah",
+    "panelTitle": "Pemotretan Masalah",
+    "panelCloseAria": "Tutup Pemecahan Masalah",
+    "tabNow": "Sekarang",
+    "tabBrowse": "Browse",
+    "tabAi": "Menganalisis dengan AI",
+    "browseSearchPlaceholder": "Cari solusi yang dikenal",
+    "browseEmpty": "Tidak ada topik yang cocok.",
+    "nowEmpty": "Tidak ada koneksi atau temuan log saat ini.",
+    "supportOpen": "Pemotretan Masalah Terbuka",
+    "supportOpenAria": "Buka panel Pemecahan Masalah",
+    "aiEnableNudge": "Built-in cek dan docs link bekerja secara offline. Aktifkan Catch up AI untuk saran pemecahan masalah yang lebih kuat dan beralasan.",
+    "aiEnableCta": "Aktifkan Catch up AI",
+    "aiEnableLearnMore": "Tentang Mengunjungkan",
+    "aiEnableNudgeAria": "Aktifkan Catch up AI untuk pemecahan masalah yang lebih baik",
+    "tabGuide": "Apa yang salah?",
+    "guideIntro": "Pilih apa yang salah. Kami menjalankan pemeriksaan koneksi dan Log Analyze, kemudian menunjukkan perbaikan dan dokumen.",
+    "guideFamilyHeading": "Apa yang salah?",
+    "guideFamilies": {
+      "connection": "Tidak dapat terhubung / terus menurun",
+      "messages": "Pesan yang hilang atau saluran yang salah",
+      "mqtt": "MQTT masalah",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Map, GPS, atau ubin offline",
+      "app": "Aplikasi crash, bekukan, atau update"
+    },
+    "guideContinue": "Menjalankan cek",
+    "guideContinueAria": "Jalankan koneksi dan pemeriksaan log untuk masalah ini",
+    "guideBack": "Kembali",
+    "guideResultsHeading": "Kemungkinan pertandingan",
+    "guideEmpty": "Tidak ada temuan otomatis. Cari solusi yang diketahui di bawah ini atau ekspor bundel dukungan.",
+    "guideOpenAnalyze": "Temuan Pemecahan Masalah Terbuka",
+    "guideBrowseHint": "Topik terkait",
+    "symptoms": {
+      "chat_wrong_channel": "Pesan muncul di saluran Obrolan yang salah",
+      "chat_phantom_unread": "Luncuran yang belum dibaca di saluran yang tidak Anda gunakan",
+      "chat_stuck_silent": "Lalu lintas di log tapi Obrolan tetap kosong",
+      "mqtt_connected_silent": "MQTT terhubung tetapi tidak ada pesan dari orang lain",
+      "reticulum_chat_fails_announces_ok": "Reticulum Mengumumkan Pekerjaan Tetapi Obrolan Gagal"
+    }
   }
 }

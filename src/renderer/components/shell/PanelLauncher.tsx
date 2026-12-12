@@ -1,4 +1,4 @@
-import { Hash, Pin, Search, SlidersHorizontal, User } from 'lucide-react-motion';
+import { Activity, Hash, Pin, Radar, Search, SlidersHorizontal, User } from 'lucide-react-motion';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { TabIcon } from '@/renderer/lib/icons/tabIcons';
 import {
+  filterLauncherMapModes,
   findLauncherDestinations,
   type LauncherChannelItem,
   type LauncherContactItem,
+  type LauncherMapModeItem,
   type LauncherMatches,
   type LauncherSettingItem,
 } from '@/renderer/lib/launcherDestinations';
@@ -65,6 +67,12 @@ export interface PanelLauncherProps {
   settings?: readonly LauncherSettingItem[];
   /** Jump to a setting; the parent closes the launcher and reveals the row. */
   onOpenSetting?: (item: LauncherSettingItem) => void;
+  /**
+   * Map sub-views (Live Traffic, Mesh Radar). Always listed when Map is visible; filtered while
+   * typing. Selecting opens the Map tab and switches mode.
+   */
+  mapModes?: readonly LauncherMapModeItem[];
+  onOpenMapMode?: (mode: LauncherMapModeItem['mode']) => void;
   /** Optional Scan QR control under the search row (global QR ingest). */
   scanControl?: ReactNode;
 }
@@ -96,7 +104,6 @@ const SLOT_SEARCH_KEYWORDS: Partial<Record<TabSlotId, readonly string[]>> = {
     'offline maps',
     'custom map',
     'measured rf',
-    'live traffic',
     'alert sector',
   ],
   RF: ['elevation', 'terrain', 'link budget', 'reach check', 'site planner'],
@@ -125,8 +132,17 @@ interface LauncherSettingTarget {
   item: LauncherSettingItem;
 }
 
+interface LauncherMapModeTarget {
+  kind: 'mapMode';
+  mode: LauncherMapModeItem['mode'];
+}
+
 type LauncherRowTarget =
-  LauncherTabTarget | LauncherChannelTarget | LauncherContactTarget | LauncherSettingTarget;
+  | LauncherTabTarget
+  | LauncherChannelTarget
+  | LauncherContactTarget
+  | LauncherSettingTarget
+  | LauncherMapModeTarget;
 
 function launcherRowClass(isActive: boolean, fullWidth: boolean): string {
   return `hover:bg-sidebar-active-bg text-body text-ink-200 flex h-9 min-w-0 items-center gap-2.5 rounded-md px-2 text-start ${LAUNCHER_ROW_FOCUS} ${
@@ -155,6 +171,8 @@ export function PanelLauncher({
   onOpenContact,
   settings,
   onOpenSetting,
+  mapModes,
+  onOpenMapMode,
   scanControl,
 }: PanelLauncherProps) {
   const { t } = useTranslation();
@@ -257,8 +275,15 @@ export function PanelLauncher({
     () => (settings && onOpenSetting ? findSettingMatches(settings, query) : NO_MATCHES),
     [settings, onOpenSetting, query],
   );
+  const mapModeMatches = useMemo(
+    () => (mapModes && onOpenMapMode ? filterLauncherMapModes(mapModes, query) : []),
+    [mapModes, onOpenMapMode, query],
+  );
   const hasDestinations =
-    channelMatches.matches.length + contactMatches.matches.length + settingMatches.matches.length >
+    channelMatches.matches.length +
+      contactMatches.matches.length +
+      settingMatches.matches.length +
+      mapModeMatches.length >
     0;
   // Same order as the rendered `[data-launcher-entry]` buttons.
   const targets: LauncherRowTarget[] = [];
@@ -268,6 +293,11 @@ export function PanelLauncher({
       panelRowIndex.set(entry.panelIndex, targets.length);
       targets.push({ kind: 'tab', tabIndex: entry.tabIndex });
     }
+  }
+  const mapModeRowIndex = new Map<LauncherMapModeItem['mode'], number>();
+  for (const item of mapModeMatches) {
+    mapModeRowIndex.set(item.mode, targets.length);
+    targets.push({ kind: 'mapMode', mode: item.mode });
   }
   const channelRowIndex = new Map<number, number>();
   for (const channel of channelMatches.matches) {
@@ -288,6 +318,7 @@ export function PanelLauncher({
   const openTarget = (target: LauncherRowTarget | undefined) => {
     if (!target) return;
     if (target.kind === 'tab') onOpenTab(target.tabIndex);
+    else if (target.kind === 'mapMode') onOpenMapMode?.(target.mode);
     else if (target.kind === 'channel') onOpenChannel?.(target.index);
     else if (target.kind === 'contact') onOpenContact?.(target.id);
     else onOpenSetting?.(target.item);
@@ -526,6 +557,38 @@ export function PanelLauncher({
               })}
             </div>
           )}
+          {mapModeMatches.length > 0 &&
+            onOpenMapMode &&
+            renderDestinationGroup(
+              'mapModes',
+              t('liveTraffic.mapModes'),
+              false,
+              mapModeMatches.map((item) => {
+                const rowIndex = mapModeRowIndex.get(item.mode) ?? -1;
+                const Icon = item.mode === 'radar' ? Radar : Activity;
+                return (
+                  <li key={`map-${item.mode}`}>
+                    <button
+                      type="button"
+                      data-launcher-entry=""
+                      data-launcher-map-mode={item.mode}
+                      onClick={() => {
+                        onOpenMapMode(item.mode);
+                      }}
+                      onFocus={() => {
+                        setActiveIndex(rowIndex);
+                      }}
+                      onKeyDown={handleRowNavKeyDown}
+                      className={launcherRowClass(rowIndex === active, true)}
+                    >
+                      <Icon aria-hidden className={`${ICON_MD} text-muted shrink-0`} size={16} />
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {query.trim() !== '' && rowIndex === active && <Kbd>Enter</Kbd>}
+                    </button>
+                  </li>
+                );
+              }),
+            )}
           {channelMatches.matches.length > 0 &&
             onOpenChannel &&
             renderDestinationGroup(

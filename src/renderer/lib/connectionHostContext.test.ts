@@ -97,5 +97,51 @@ describe('collectConnectionHostContext', () => {
     });
     expect(ctx.bleScanOwner).toBeNull();
     expect(ctx.logErrors).toBe(0);
+    expect(ctx.logCategoryIds).toEqual([]);
+    expect(ctx.mcLSamples).toEqual([]);
+  });
+
+  it('surfaces Analyze category ids and mcL samples from recent warn/error lines', async () => {
+    installApi({
+      log: {
+        getRecentLines: vi.fn().mockResolvedValue([
+          {
+            ts: 1,
+            level: 'error',
+            source: 'main',
+            message: 'mcL0962 [meshtasticTransportLoss] serial link lost',
+          },
+          {
+            ts: 2,
+            level: 'warn',
+            source: 'main',
+            message: 'mcL1131 [serialDeliveryHealth] transport-loss protocol=meshtastic',
+          },
+          {
+            ts: 3,
+            level: 'info',
+            source: 'main',
+            message: 'mcL0001 should not appear from info',
+          },
+        ]),
+      },
+    });
+    const { collectMcLSamplesFromEntries } = await import('./connectionHostContext');
+    expect(
+      collectMcLSamplesFromEntries([
+        { level: 'error', message: 'mcL0962 x' },
+        { level: 'info', message: 'mcL0001 y' },
+      ]),
+    ).toEqual(['mcL0962']);
+
+    const ctx = await collectConnectionHostContext({
+      protocol: 'meshtastic',
+      transport: 'serial',
+      platform: 'darwin',
+    });
+    expect(ctx.logErrors).toBeGreaterThanOrEqual(1);
+    expect(ctx.mcLSamples).toEqual(expect.arrayContaining(['mcL0962', 'mcL1131']));
+    expect(ctx.mcLSamples).not.toContain('mcL0001');
+    expect(ctx.logCategoryIds.length).toBeGreaterThan(0);
   });
 });

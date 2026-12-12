@@ -299,6 +299,15 @@ rules:
               if ($FS.existsSync($P)) $FS.renameSync($P, ...)
           - pattern: |
               if ($FS.existsSync($P)) $FS.unlinkSync($P, ...)
+          # Ternary existsSync → later write of the same path (CodeQL still tracks this).
+          - pattern: |
+              $PREV = $FS.existsSync($P) ? $FS.readFileSync($P, ...) : null;
+              ...
+              $FS.writeFileSync($P, ...)
+          - pattern: |
+              $PREV = $FS.existsSync($P) ? $FS.readFileSync($P, ...) : ...;
+              ...
+              $FS.writeFileSync($P, ...)
     paths:
       include:
         - /src

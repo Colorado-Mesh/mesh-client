@@ -4,6 +4,8 @@ MeshCore-specific problems. For general connection, Bluetooth, USB serial, MQTT,
 
 ## MeshCore TCP connect stuck or reconnect loop on OpenHop
 
+**Codes:** Analyze `log:meshcore-tcp` — Known solution links from [HTTP / WiFi connection issues](troubleshooting.md#http--wifi-connection-issues).
+
 **Symptoms**: TCP connect stuck on **Connecting**; empty/stale nodes; reconnect thrash on OpenHop / pyMC companions; log lines like `[IPC] meshcore:tcp socket closed … readableEnded=true` during `[useMeshcoreRuntime] initConn getContacts`.
 
 **Cause**: Companion closes TCP mid-handshake or after the contacts dump. Older builds thrashed reconnect before contacts were latched.
@@ -107,6 +109,10 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 
 ## MeshCore: Cannot connect via Bluetooth, USB, or HTTP
 
+<!-- help-topics: log:ble-meshcore-notify-watchdog, log:sdk-meshcore -->
+
+**Codes:** Analyze `log:ble-meshcore-notify-watchdog`, `log:sdk-meshcore`.
+
 **Bluetooth:**
 
 - The device must be **flashed as Companion Bluetooth** (the default BLE flashing mode).
@@ -135,6 +141,22 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 
 - The device must be **flashed as Companion HTTP** (not BLE-only firmware).
 - If `meshtastic.local` is not resolved, see [HTTP / WiFi connection issues](troubleshooting.md#http--wifi-connection-issues).
+
+## MeshCore: Companion or remote CLI failures
+
+<!-- help-topics: log:meshcore-cli -->
+
+**Codes:** Analyze `log:meshcore-cli`.
+
+**Cause**: A MeshCore **companion CLI** (local radio) or **remote CLI** (admin over the mesh) action failed—often permissions, firmware too old, or the radio not answering while disconnected.
+
+**Fix**:
+
+- Confirm the radio is connected on the **Connection** panel before running companion CLI.
+- Companion CLI needs MeshCore companion firmware **v1.18 or newer** (`requiresCliFirmware` in-app when the build is too old).
+- For **remote CLI**, log in with the node’s **admin** password (Repeaters / room admin ACL), and confirm remote CLI is allowed on that node.
+- If a command times out after multi-hop path issues, run **Ping trace** once so a route exists (see [Trace Route or Ping trace times out](#meshcore-trace-route-or-ping-trace-times-out)).
+- Re-try after reconnect; export the Log and quote any `mcL####` codes if it keeps failing.
 
 ## MeshCore: Room server login, posts, and Windows 10
 

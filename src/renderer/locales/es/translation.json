@@ -1783,7 +1783,8 @@
       "rfBitrate": "Velocidad de bits ≈ {{rate}}",
       "rfTxQueue": "Cola TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Cola TX {{used}}/{{max}} (casi llena)",
-      "advancedCatalogKeyReserved": "La clave \"{{key}}\" se controla mediante el campo {{field}} — eliminarlo de Advanced."
+      "advancedCatalogKeyReserved": "La clave \"{{key}}\" se controla mediante el campo {{field}} — eliminarlo de Advanced.",
+      "restartStackAutoBindBusy": "El reinicio de la pila golpeó un conflicto de puerto de datos AutoInterface (dirección que ya está en uso). Sal de otras aplicaciones Reticulum usando Auto, espera un momento y luego vuelve a apilar. Los hubs TCP aún deben aparecer en las compilaciones actuales."
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -2468,7 +2469,9 @@
         "rmap_i2p_not_connectable": "La interfaz I2P \"{{name}}\" es detectable pero no es conectable.",
         "rmap_mode_autocorrect": "La interfaz \"{{name}}\" se puede descubrir con un modo no AP/Gateway: Reticulum la ejecutará como punto de acceso a menos que se establezca ignore_config_warnings. Edite la interfaz o reinicie la pila para que el cliente de malla pueda sellar la exclusión voluntaria (mesh-client).",
         "rmap_missing_reachable_on": "Se puede descubrir la interfaz principal \"{{name}}\", pero no se puede acceder a_on.",
-        "shared_instance_conflict": "Otra aplicación Reticulum posee la instancia compartida: mesh-client se ejecuta de forma independiente sin compartirla. Salga de la otra aplicación y reiníciela, o desactive Compartir instancia."
+        "shared_instance_conflict": "Otra aplicación Reticulum posee la instancia compartida: mesh-client se ejecuta de forma independiente sin compartirla. Salga de la otra aplicación y reiníciela, o desactive Compartir instancia.",
+        "auto_data_bind_busy": "AutoInterface \"{{name}}\" no pudo vincular su puerto de datos (a menudo Windows dirección en uso después de la pila de reinicio). Sal de otras aplicaciones Reticulum usando Auto, espera un momento y luego vuelve a reiniciar la pila.",
+        "startup_interface_failure": "{{message}}"
       },
       "runtime": {
         "rnsNotReady": "La pila RNS no está lista",
@@ -5689,7 +5692,9 @@
       "unknown": "error desconocido"
     },
     "frequencyRangeError": "Introduzca una frecuencia entre {{min}} y {{max}} MHz.",
-    "contactsFullAlarmDontRemind": "Don't remind me"
+    "contactsFullAlarmDontRemind": "Don't remind me",
+    "configCompanionListsApplyFailed": "Identidad salva. Las listas de canales y de contacto necesitan una radio conectada: {{message}}",
+    "configCompanionListsApplyFailedNoIdentity": "Las listas de canales y de contacto necesitan una radio conectada: {{message}}"
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar paquetes",
@@ -10277,11 +10282,17 @@
       "switchToSiblingPort": "Utilice el puerto que responde",
       "reselectSerial": "Elija un puerto serie USB",
       "switchProtocolTab": "Ir al protocolo usando el puerto.",
-      "restartReticulumStack": "Reinicie la pila Reticulum"
+      "restartReticulumStack": "Reinicie la pila Reticulum",
+      "openTroubleshootNow": "Abrir los resultados de los problemas",
+      "startConnectionCapture": "Iniciar la captura de depuración de conexión",
+      "openMqttSettings": "Abrir MQTT ajustes"
     },
     "host": {
       "logSummary": "Registro reciente: {{errors}} errores y {{warnings}} advertencias. Abra el panel Registro y elija Analizar para obtener más detalles.",
-      "snapshotWarnings": "Problemas marcados con instantáneas de soporte: {{count}}. Incluya un paquete de soporte en su informe."
+      "snapshotWarnings": "Problemas marcados con instantáneas de soporte: {{count}}. Incluya un paquete de soporte en su informe.",
+      "logCategories": "Analizar los hallazgos: {{categories}}",
+      "openFindings": "Abrir los resultados de los problemas",
+      "openFindingsAria": "Abrir Solución de problemas ahora con los resultados del análisis de registro"
     },
     "report": {
       "heading": "Reportar este problema",
@@ -10501,7 +10512,8 @@
     "lastHeardHours": "{{count}} h hace",
     "lastHeardUnknown": "Última vez que se escuchó",
     "footer": "{{plotted}} trazado · {{noPosition}} sin posición",
-    "openNode": "Abrir {{name}} Detalles"
+    "openNode": "Abrir {{name}} Detalles",
+    "basemapUnderlay": "Subtraspas de mapa base"
   },
   "topTalkers": {
     "title": "Los mejores habladores",
@@ -10519,5 +10531,49 @@
     "hint": "Solo heurística: compartir y repetir cargas útiles puede ser reintentos legítimos, acks o un nodo ocupado.",
     "lastHeard": "Última vez que",
     "minutesAgo": "{{count}}m"
+  },
+  "help": {
+    "knownSolution": "Solución conocida ↗",
+    "openInTroubleshoot": "Abrir en Solución de Problemas",
+    "toastTroubleshoot": "Solución de problemas",
+    "panelTitle": "Solución de problemas",
+    "panelCloseAria": "Cerrar Solución de problemas",
+    "tabNow": "Ahora",
+    "tabBrowse": "Navega",
+    "tabAi": "Analizar con IA",
+    "browseSearchPlaceholder": "Buscar soluciones conocidas",
+    "browseEmpty": "No hay temas coinciden.",
+    "nowEmpty": "No hay conexiones actuales ni hallazgos de registro.",
+    "supportOpen": "Abrir Solución de problemas",
+    "supportOpenAria": "Abra el panel Solución de problemas",
+    "aiEnableNudge": "Las comprobaciones y los enlaces de documentos incorporados funcionan sin conexión. Habilitar la inteligencia artificial de captura para sugerencias de resolución de problemas más sólidas y basadas en documentos.",
+    "aiEnableCta": "Habilitar la captura de IA",
+    "aiEnableLearnMore": "Acerca de Catch up ↗",
+    "aiEnableNudgeAria": "Habilitar la IA de captura para una mejor solución de problemas",
+    "tabGuide": "¿Qué pasa?",
+    "guideIntro": "Escoja lo que va mal. Esclaseamos comprobaciones de conexión y Log Analyze, luego mostramos correcciones y docs.",
+    "guideFamilyHeading": "¿Qué pasa?",
+    "guideFamilies": {
+      "connection": "No se puede conectar / sigue cayendo",
+      "messages": "Mensajes faltantes o canales erróneos",
+      "mqtt": "MQTT problemas",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Mapa, GPS o azulejos offline",
+      "app": "Aplicación de bloqueo, congelación o actualización de la aplicación"
+    },
+    "guideContinue": "Ejecute las comprotaciones",
+    "guideContinueAria": "Ejecute las comproblemas de conexión y registro de este problema",
+    "guideBack": "Atrás",
+    "guideResultsHeading": "Partidos probables",
+    "guideEmpty": "No hay hallazgos automáticos. Busque soluciones conocidas a continuación o exporta un paquete de soporte.",
+    "guideOpenAnalyze": "Abrir los resultados de los problemas",
+    "guideBrowseHint": "Temas relacionados",
+    "symptoms": {
+      "chat_wrong_channel": "Los mensajes aparecen en el canal de chat incorrecto",
+      "chat_phantom_unread": "Insignias no leídas en los canales que no utilizas",
+      "chat_stuck_silent": "El tráfico en los registros pero el chat permanece vacío",
+      "mqtt_connected_silent": "MQTT conectado pero sin mensajes de otros",
+      "reticulum_chat_fails_announces_ok": "Reticulum anuncia trabajo pero el chat falla"
+    }
   }
 }

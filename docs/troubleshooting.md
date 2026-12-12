@@ -30,11 +30,23 @@ Start here for log analysis, bug reports, and general connection debugging.
 
 ### Connection or transport issues: use Log **Analyze**
 
-Open the **Log** panel (right rail), enable **debug** if needed, reproduce the problem, then click **Analyze**. The app scans recent buffered log lines for patterns (BLE, serial, TCP, MQTT, handshake timeouts, etc.) and lists **suggested next steps**. This complements export/delete: use it before filing an issue so you have concrete log context. Analysis is **heuristic**; treat recommendations as hints, not guarantees. Expand **View evidence** on a finding to inspect its timestamped log lines. **Copy troubleshooting report** copies the findings, specific advice, and recent samples for a support request; review the samples before sharing. See [Log analysis](log-analysis.md) for scope and limitations.
+Open the **Log** panel (right rail), enable **debug** if needed, reproduce the problem, then click **Analyze**. The app scans recent buffered log lines for patterns (BLE, serial, TCP, MQTT, handshake timeouts, etc.) and lists **suggested next steps**. This complements export/delete: use it before filing an issue so you have concrete log context. Analysis is **heuristic**; treat recommendations as hints, not guarantees. Expand **View evidence** on a finding to inspect its timestamped log lines. **Copy troubleshooting report** copies the findings, specific advice, and recent samples for a support request; review the samples before sharing. See [Log analysis](log-analysis.md) for scope and limitations. Quote any `mcL####` codes from the Log; the full registry is in [Log message codes](log-message-codes.md).
 
 ### Connection troubleshooter (Connection panel)
 
-When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. It also starts a 10-minute connection-only debug capture that turns itself off, so you do not need to enable global debug first. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
+When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. In the troubleshooter modal, press **Start connection capture** (10-minute connection-only debug capture that turns itself off) **before** you reproduce the failure so the trace includes connection debug lines—you do not need global debug logging enabled first.
+
+**Troubleshoot → Now** also runs Log **Analyze** on recent buffered lines and lists matching categories with suggested next steps and **Known solution** docs links when mapped. When the connection modal sees recent log errors or warnings, use **Open Troubleshoot findings** (or open **Log → Analyze**) before posting to Discord. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
+
+### Help-topic markers (maintainers)
+
+In-app **Known solution** deep links are generated from HTML comments on troubleshooting headings:
+
+1. Under a `##` / `###` heading, add `<!-- help-topics: cause_id, log:category-id -->` (comma-separated). Connection cause ids must match `TroubleshooterCauseId`; log categories use `log:` plus the Analyze category id.
+2. Run `pnpm run generate:help-topics` and commit `src/shared/helpTopics.generated.ts` with the markdown change.
+3. `pnpm run check:help-topics` must pass (also path-gated in pre-commit when help-topic or troubleshooting docs paths change).
+
+Scanned pages: `troubleshooting.md`, `troubleshooting-meshcore.md`, `troubleshooting-reticulum.md`, `troubleshooting-meshcom.md`, `log-analysis.md`. Rename or merge sections by moving the heading **and** its marker together; duplicate topic ids fail the generator.
 
 ### Electron DevTools (packaged app)
 
@@ -281,6 +293,10 @@ After running `xattr`, check Privacy & Security again (scroll to the bottom); th
 
 ### App crashes on launch (macOS distributable)
 
+<!-- help-topics: log:native-module -->
+
+**Codes:** Analyze `log:native-module`. Quote any `mcL####` codes from the Log when reporting.
+
 - **macOS 26 (Tahoe) + EXC_BREAKPOINT at launch**: ad-hoc or partial signing can crash during ElectronMain/V8 init before any app code runs. Official notarized releases use hardened runtime + Developer ID signing; retest on macOS 26 with a current release build. Local unsigned builds may still need **Right-click → Open** or clearing quarantine ([macOS: File is damaged…](#macos-file-is-damaged-and-cannot-be-opened) above). See [electron#49522](https://github.com/electron/electron/issues/49522) and [electron-builder#9396](https://github.com/electron-userland/electron-builder/issues/9396).
 - This may also be a native module signing issue; try rebuilding: `pnpm run dist:mac`
 - If building from source: make sure `pnpm install` completed without errors
@@ -445,6 +461,21 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ## Database and local data
 
+### Database troubleshooting overview
+
+<!-- help-topics: log:database-error -->
+
+**Codes:** Analyze `log:database-error`. Quote any `mcL####` codes from the Log when reporting.
+
+**Cause**: Generic SQLite failures during init, schema migration, merge/import, or upgrade (`Database init failed`, `migration vN failed`, `schema … is newer than`, merge failures). These are **not** always directory permission problems.
+
+**Fix**:
+
+- **Newer schema / downgrade blocked** — follow [Database schema newer than this app](#database-schema-newer-than-this-app-downgrade-blocked) (install latest, or restore a pre-upgrade backup).
+- **First launch after a newer build** — follow [Database schema upgrade](#database-schema-upgrade-forward--first-launch-after-a-newer-build) (confirm Upgrade, or Quit and restore).
+- **Permission / not writable** — follow [Database directory is not writable](#database-directory-is-not-writable).
+- Export the Log before clearing data; only clear the profile when migration guidance says so and you have a backup.
+
 ### Database schema upgrade (forward — first launch after a newer build)
 
 **Symptom**: On first launch after installing a newer release, a blocking **Quit / Upgrade** dialog asks to confirm an irreversible SQLite schema upgrade. Packaged installers may also ship `SCHEMA-UPGRADE.txt` in the app resources.
@@ -468,6 +499,10 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ### Database directory is not writable
 
+<!-- help-topics: log:database-writable, log:database-chmod, log:database-persistence -->
+
+**Codes:** Analyze `log:database-writable`, `log:database-chmod`, `log:database-persistence`.
+
 **Error**: `"Database directory is not writable: <path>"`
 
 **Cause**: File permissions on the app's `userData` directory are too restrictive.
@@ -481,12 +516,18 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ### BLE connection fails with "Connection attempt failed"
 
+<!-- help-topics: connect_timeout -->
+
 - Make sure your device has Bluetooth enabled and is in pairing mode
 - On macOS: check **System Settings > Privacy & Security > Bluetooth**
 - Try disconnecting fully first, then reconnecting
 - If the device picker never appears, restart the app
 
 ### BLE known issues
+
+<!-- help-topics: ble_adapter_missing, ble_helper_unavailable, ble_pairing_required, ble_peripheral_in_use, ble_scan_busy, ble_mac_conflict, ble_bond_recovery, ble_unsupported, ble_dbus_unreachable, pairing_failed, log:ble-connection, log:bluetooth-pairing, log:ble-connect-race, log:handshake, log:watchdog -->
+
+**Codes:** Connection causes above; Analyze `log:ble-connection`, `log:bluetooth-pairing`, `log:ble-connect-race`, `log:handshake`, `log:watchdog`.
 
 - **Bluetooth adapter not found**: ensure Bluetooth is enabled at the OS level. On Linux: `systemctl status bluetooth` and `rfkill list`. On macOS: check **System Settings > Bluetooth**. On Windows: **Settings → Bluetooth & devices**.
 - **Device not discovered**: make sure the device is in advertising/pairing mode and within range. Try stopping and restarting the scan.
@@ -548,6 +589,8 @@ See also wake recovery under [Sleep, wake, and long-running sessions](#sleep-wak
 
 ### Serial port not detected
 
+<!-- help-topics: serial_no_device -->
+
 See [development-environment.md](development-environment.md) for OS-specific serial setup and driver guidance.
 
 ### Silicon Labs CP210x (including Spec5 / Heltec USB-UART)
@@ -555,6 +598,8 @@ See [development-environment.md](development-environment.md) for OS-specific ser
 On **Windows**, CP210x drivers often assert **DTR/RTS** when the port opens, which can reset or hold an ESP32. For USB VID **`10C4`** (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). If your radio will not connect or keeps rebooting over USB serial on Windows, open **Connection**, choose **USB Serial**, and turn off **Release DTR/RTS after opening USB serial**; it applies on the next connect. On **Linux and macOS** mesh-client never touches DTR/RTS (the deassert reset Heltec V3 boards on connect in 6.14, see [#1651](https://github.com/Colorado-Mesh/mesh-client/issues/1651)). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.
 
 ### Windows: Dual CP2105 Standard and Enhanced COM ports
+
+<!-- help-topics: serial_dual_port -->
 
 **Symptoms:** Device Manager shows **Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COMx)** and **Enhanced COM Port (COMy)** with healthy drivers. Auto-reconnect opens a port but Configure never finishes, or the Log shows `Multiple matching serial devices found` / `No matching previously used serial device found`.
 
@@ -568,6 +613,10 @@ On **Windows**, CP210x drivers often assert **DTR/RTS** when the port opens, whi
 4. If both hang, quit mesh-client, unplug/replug USB, or reboot Windows once, then retry Standard → Enhanced.
 
 ### macOS: Seeed Wio Tracker L1 / USB stuck Connecting
+
+<!-- help-topics: log:transport-loss, log:rf-auto-connect -->
+
+**Codes:** Analyze `log:transport-loss`, `log:rf-auto-connect`. Log examples: `mcL0762` (auto-connect timeout), `mcL0962` (`meshtasticTransportLoss`), `mcL1131` (`serialDeliveryHealth` transport-loss).
 
 **Symptoms:** MeshCore (or Meshtastic) Connection stays **Connecting** / **Auto-reconnect in progress…**. Log may show:
 
@@ -592,6 +641,8 @@ If the MeshCore tab instead says **The radio did not answer over USB**, check th
 
 ### Linux: serial port access denied
 
+<!-- help-topics: serial_permission -->
+
 **Symptom**: `Serial: serial_io_handler.cc:147 Failed to open serial port: FILE_ERROR_ACCESS_DENIED`
 
 **Fix**:
@@ -607,6 +658,10 @@ If the MeshCore tab instead says **The radio did not answer over USB**, check th
    ```
 
 ### Meshtastic USB serial: reconnect fails with "port is already open"
+
+<!-- help-topics: serial_held_by_other_protocol, log:serial-reconnect -->
+
+**Codes:** `serial_held_by_other_protocol`; Analyze `log:serial-reconnect`.
 
 After **Disconnect** then **Connect** (or auto-reconnect), the connection panel may show:
 
@@ -637,6 +692,8 @@ This applies on **Windows, macOS, and Linux** (same Web Serial stack). Linux **p
 
 ### USB serial after sleep (connected UI, no radio activity)
 
+**Codes:** Same Analyze family as [USB stuck Connecting](#macos-seeed-wio-tracker-l1--usb-stuck-connecting) (`log:transport-loss`, often `mcL0962` / `mcL1131`).
+
 **Symptoms (all OSes):** Laptop sleeps with a USB radio connected; after wake Mesh-Client still shows **USB connected**, but there is **no RF / chat activity** for a long time. Restarting only the radio or only the app may not help; a full **OS reboot** clears it.
 
 **Cause:** Chromium Web Serial / OS CDC can leave a **zombie open port** across sleep. `navigator.serial` disconnect often does **not** fire on sleep. mesh-client treats serial as **untrusted after resume**, runs a short companion delivery probe, and uses a faster silence watchdog (~30s) until the probe succeeds. Look in the Log for `[serialDeliveryProbe]`, `[serialDeliveryHealth]`, and `[usePowerRecovery]`.
@@ -651,6 +708,8 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 
 ### Serial port auto-rediscovery after reconnect exhaustion
 
+<!-- help-topics: reconnect_exhausted -->
+
 **Symptoms**: After the port permission is revoked (step 3 above) the device reconnects on its own without a manual **Select serial port**, or it does not and you are prompted after ~1 minute.
 
 **Cause**: `serialPortAutoRediscovery.ts` captures the port signature before escalate clears saved identity, then polls granted Web Serial ports every **5 s** for up to a **60 s** window, matching by signature (or Chromium `portId`). A match reconnects automatically; the window expiring calls `onTimeout` (forget port + picker).
@@ -660,6 +719,10 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 ## Wi-Fi, HTTP, and TCP
 
 ### HTTP / WiFi connection issues
+
+<!-- help-topics: tcp_port_refused, tcp_host_unreachable, mdns_unresolved, sibling_port_open, udp_port_in_use, log:meshtastic-tcp, log:meshcore-tcp -->
+
+**Codes:** Connection causes above; Analyze `log:meshtastic-tcp`, `log:meshcore-tcp`.
 
 **`meshtastic.local` (or any `.local` hostname) not found on Windows:**
 
@@ -734,6 +797,10 @@ After sleep or hibernate, mesh-client uses the same resume path as macOS: reconn
 
 ### Keeping the computer awake (power save)
 
+<!-- help-topics: log:power-save-blocker -->
+
+**Codes:** Analyze `log:power-save-blocker`.
+
 **App → Window → Keep computer awake while connected** controls when mesh-client holds Electron’s `prevent-app-suspension` blocker:
 
 | Mode                          | Behaviour                                                                                                                                                                                                                                                                                                             |
@@ -756,6 +823,10 @@ xset q | grep -A2 DPMS
 Support log line: `[main] power-save policy: <mode> hold|release`.
 
 ### Long-running sessions (multi-day uptime)
+
+<!-- help-topics: log:renderer-unresponsive, log:coi-memory -->
+
+**Codes:** Analyze `log:renderer-unresponsive`, `log:coi-memory`.
 
 If mesh-client stays open for **days** on a busy mesh (especially **MeshCore BLE-only** with hundreds of repeaters):
 
@@ -808,6 +879,10 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 ### MQTT keeps disconnecting
 
+<!-- help-topics: mqtt_broker_error, log:mqtt, log:mqtt-retries-exhausted, log:mqtt-packet-limit -->
+
+**Codes:** `mqtt_broker_error`; Analyze `log:mqtt`, `log:mqtt-retries-exhausted`, `log:mqtt-packet-limit`.
+
 **Cause**: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh), or normal reconnect backoff after a failed attempt.
 
 **Fix**:
@@ -820,17 +895,28 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 ### MQTT connected but no messages from other nodes
 
+<!-- help-topics: mqtt_connected_silent -->
+
+**Codes:** Symptom topic `mqtt_connected_silent` (Browse / What’s wrong).
+
 **Cause**: LetsMesh and Colorado Mesh are publish-only brokers; you can send packets to the mesh but won't receive other users' traffic over MQTT. The connection is real, but incoming messages are limited.
 
 **Fix**: Expected behavior for public brokers. For two-way MQTT, use a different broker or connect via BLE/Serial.
 
-### "Token expired" on a device-signing broker
+### MQTT authentication failed (credentials or device-signing token)
 
-**Cause**: JWT tokens expire after 1 hour (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh). The JWT `aud` always matches the broker hostname you connect to.
+<!-- help-topics: mqtt_auth_failed -->
 
-**Fix**: The client refreshes tokens proactively before expiry when identity is present. If you still see expiry errors, connect or re-import MeshCore so `public_key` / `private_key` are cached (Radio-tab JSON import, or automatic persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
+**Cause**: Broker rejected the login. On a **Custom** broker this is usually a wrong username or password (including `Bad username or password` from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT `aud` must match the broker hostname you connect to.
+
+**Fix**:
+
+- **Custom broker**: In Connection → MQTT, re-enter username and password. Confirm TLS/WebSocket settings match what the broker expects.
+- **Device-signing broker**: The client refreshes JWTs proactively before expiry when MeshCore identity is cached. If errors persist, connect or re-import MeshCore so `public_key` / `private_key` are present (Radio-tab JSON import, or persistence after a successful MeshCore radio session). As a fallback, paste your `v1_<public key>` MQTT username and a manually generated token under **Custom** if your broker expects a different workflow.
 
 ### MQTT "Connection refused" or broker unreachable
+
+<!-- help-topics: mqtt_tls_failed, mqtt_broker_unreachable -->
 
 **Cause**: Wrong broker URL, port, or firewall blocking the connection.
 
@@ -899,6 +985,10 @@ If a module section stays on **Waiting for … settings from the device** with A
 
 ### Meshtastic MQTT: decrypt works on other clients but not mesh-client
 
+<!-- help-topics: log:auth-decrypt -->
+
+**Codes:** Analyze `log:auth-decrypt`.
+
 **Cause**: Older builds used an incorrect AES-CTR nonce layout for Meshtastic MQTT channel crypto. Private brokers with AES-128 or AES-256 channel PSKs need the Meshtastic packet-id nonce (fixed in recent releases).
 
 **Fix**:
@@ -908,6 +998,10 @@ If a module section stays on **Waiting for … settings from the device** with A
 - Enable **Enable TLS (mqtts / wss)** when the broker requires TLS on a non-standard port.
 
 ### Meshtastic SDK routing failures mark chat rows failed
+
+<!-- help-topics: log:sdk-meshtastic -->
+
+**Codes:** Analyze `log:sdk-meshtastic`.
 
 When the Meshtastic SDK logs a routing / queue failure, mesh-client intercepts matched `console.error` / `console.warn` lines via `meshtasticSdkRoutingErrorConsoleHook.ts`, logs them at `console.debug`, and applies `applyMeshtasticOutboundRoutingErrorFromLog` (or `FromRejection`) so the outbound Chat row shows **Failed**. Unmatched queue rejections may still appear as `[meshtasticSdkRoutingErrorLog]`.
 
@@ -985,6 +1079,10 @@ Reticulum-specific problems moved to [Reticulum troubleshooting](troubleshooting
 
 ## TAK (CoT gateway)
 
+<!-- help-topics: log:tak-server, log:tak-remote, log:tak-chat -->
+
+**Codes:** Analyze `log:tak-server`, `log:tak-remote`, `log:tak-chat`.
+
 Full guide: [TAK gateway](tak.md). The **TAK** tab runs a local CoT server and a remote relay to an OpenTAKServer, FreeTAKServer, or TAK Server. The relay uses TLS or plain TCP; plain TCP is unencrypted and is not saved for launch auto-connect. TAK Servers that use logins issue a client certificate from a username and password on the enrollment port (usually 8446). Inbound CoT from local clients and the remote server shows as contacts on the map. The status bar uses one TAK label that combines the local server and the remote relay (for example, "TAK running, remote connected").
 
 ### EUD reports “TLS certificate invalid” / cannot connect with a mesh-client data package
@@ -1028,6 +1126,10 @@ On **Windows**, unread messages use a red taskbar overlay. On **Linux**, launche
 
 ### Meshtastic: inbound messages on the wrong channel tab
 
+<!-- help-topics: chat_wrong_channel -->
+
+**Codes:** Symptom topic `chat_wrong_channel`.
+
 **Symptoms**
 
 - Public mesh traffic appears under your **primary/private** Chat channel pill instead of the configured public slot (often channel 1).
@@ -1067,6 +1169,10 @@ Meshtastic node numbers are frequently the lower 32 bits of the BLE MAC. With bo
 
 ### Phantom chat unread on channels not on the radio
 
+<!-- help-topics: chat_phantom_unread -->
+
+**Codes:** Symptom topic `chat_phantom_unread`.
+
 **Symptoms**
 
 - Sidebar **Chat** badge or channel pills show unread counts on MeshCore channels you did not configure (zero PSK / not on the radio).
@@ -1084,6 +1190,10 @@ Stale `mesh-client:lastRead:<protocol>` watermarks (including legacy merged keys
 3. For stuck rail totals with live traffic in logs, see [Chat stuck](#chat-stuck-new-traffic-in-logsdb-but-messages-do-not-appear) and attach a debug snapshot when filing an issue.
 
 ### Chat stuck: new traffic in logs/DB but messages do not appear
+
+<!-- help-topics: chat_stuck_silent -->
+
+**Codes:** Symptom topic `chat_stuck_silent`.
 
 **Symptoms**
 
@@ -1250,6 +1360,10 @@ Legacy SQLite rows could cross-contaminate the shared `nodes` table before proto
 
 ### Map tab without internet (offline / no WAN)
 
+<!-- help-topics: log:offline-maps, log:live-map -->
+
+**Codes:** Analyze `log:offline-maps`, `log:live-map`.
+
 See [Maps and offline maps](maps.md).
 
 **Basemap tiles:** The map background uses **OpenStreetMap** by default, with a **Dark (OpenStreetMap)** option styled locally without an API key. Use **Layers** under the status counts to switch basemaps and toggle overlays. Tiles are served through the privileged **`mesh-tiles:`** protocol and viewed tiles are cached automatically under the app **userData** `tile-cache/` directory (~1 GiB LRU). OpenStreetMap permits normal viewport caching but prohibits prefetching, so region downloads and **Auto-cache** are available only with **USGS Topo** selected. For USGS, **Download current view** estimates and confirms a region; downloads pause on a dropped connection and resume after ~60s stable online. **Clear tile cache** frees disk. **Without internet, uncached areas look blank**; cached tiles and local mesh overlays still render. Older CARTO dark tiles are kept on disk but are not displayed by the new dark source; view an area online once to cache its replacement. Developer reference: [`docs/development/offline-maps.md`](development/offline-maps.md).
@@ -1272,6 +1386,10 @@ With **Wi‑Fi off** or **airplane mode** on, using a **packaged** build if poss
 
 ### GPS "Location unavailable" or stuck on the map
 
+<!-- help-topics: log:gps -->
+
+**Codes:** Analyze `log:gps`.
+
 **Cause**: Browser geolocation was denied, or the device has no GPS fix yet.
 
 **Fix**:
@@ -1280,11 +1398,39 @@ With **Wi‑Fi off** or **airplane mode** on, using a **packaged** build if poss
 - Or set coordinates manually via the **Radio** tab → Fixed Position.
 - Note: The IP-geolocation fallback (ipwho.is) provides city-level accuracy only; not suitable for position broadcasting. If the service is unreachable, "Location unavailable" is shown.
 
+### Uncaught errors or renderer crash
+
+<!-- help-topics: log:internal-error -->
+
+**Codes:** Analyze `log:internal-error`. Quote any `mcL####` codes from the Log when reporting.
+
+**Cause**: Main-process uncaught exceptions, unhandled promise rejections, a renderer process exit (`Renderer process gone`), or a failed load. This is **not** always SQLite corruption.
+
+**Fix**:
+
+- While the UI still responds: export the log or **Export for Developer**, note app version and OS, then restart.
+- If the app vanishes entirely, save platform crash artifacts before relaunching (see crash reporting under [Long-running sessions](#long-running-sessions-multi-day-uptime)).
+- Use **Clear Database** or manual SQLite deletion only when you also see the React blank screen below **or** repeated database persistence errors—and **back up** the profile folder first.
+
+### Path rejected (escapes allowed directory)
+
+<!-- help-topics: log:path-containment -->
+
+**Codes:** Analyze `log:path-containment`.
+
+**Cause**: A path was blocked because it would escape the allowed directory (containment check).
+
+**Fix**: Avoid symlink tricks or paths outside the app profile; stay on a current release. If this appears during normal use, export the log and file an issue with steps.
+
 ### "Something went wrong" blank screen
 
-**Cause**: An unhandled React render error, usually from a corrupt or unexpected database value.
+<!-- help-topics: log:caught-serious-error -->
 
-**Fix**: Open the **App** tab → **Clear Database**, then restart. If the window never loads at all, delete the SQLite file manually:
+**Codes:** Analyze `log:caught-serious-error`. Quote any `mcL####` codes from the Log when reporting.
+
+**Cause**: An unhandled React render error, often from a corrupt or unexpected database value (consent-gated serious errors may also surface here).
+
+**Fix**: Back up your profile folder, then open the **App** tab → **Clear Database**, and restart. If the window never loads at all, delete the SQLite file manually:
 
 - **Mac**: `~/Library/Application Support/mesh-client/`
 - **Windows**: `%APPDATA%\mesh-client\`
@@ -1297,6 +1443,10 @@ With **Wi‑Fi off** or **airplane mode** on, using a **packaged** build if poss
 **Fix**: None required; safe to ignore. Copy/paste and other edit actions still work.
 
 ### Update check fails / footer update status
+
+<!-- help-topics: log:updater -->
+
+**Codes:** Analyze `log:updater`.
 
 The app functions fully offline; this is not a critical error. When there is no WAN, the footer shows a muted **Updates paused (offline)** state and does not amber-nag or retry in a loop. If an update was already downloaded (**ready**), the footer keeps that ready/install state instead of switching to offline. When connectivity returns and stays stable (~60s), one quiet update check runs (including after a network-class failure while the browser still reports online). If a real (non-network) update error occurs, the footer shows **Update error**; use **Check for updates** in the app menu or retry from the footer when applicable. Update checks are rate-limited by the GitHub API and may silently skip when the limit is reached.
 
@@ -1319,6 +1469,10 @@ Translations are machine-generated offline with Mozilla's Firefox Translations (
 The app falls back to English for any key that hasn't been translated into your selected language yet. Translations are bundled statically at build time; new translations will appear in the next app update.
 
 ## MECP (emergency reports)
+
+<!-- help-topics: log:mecp -->
+
+**Codes:** Analyze `log:mecp`.
 
 **Where is the MECP received log?**
 

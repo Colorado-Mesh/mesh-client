@@ -4,7 +4,7 @@ import { useMapViewportStore } from './mapViewportStore';
 
 describe('mapViewportStore focus', () => {
   beforeEach(() => {
-    useMapViewportStore.setState({ pendingFocus: null });
+    useMapViewportStore.setState({ pendingFocus: null, pendingMapMode: null });
   });
 
   it('stores and clears pending map focus', () => {
@@ -16,5 +16,12 @@ describe('mapViewportStore focus', () => {
     });
     useMapViewportStore.getState().clearPendingFocus();
     expect(useMapViewportStore.getState().pendingFocus).toBeNull();
+  });
+
+  it('stores and clears a pending map mode from the launcher', () => {
+    useMapViewportStore.getState().requestMapMode('radar');
+    expect(useMapViewportStore.getState().pendingMapMode).toBe('radar');
+    useMapViewportStore.getState().clearPendingMapMode();
+    expect(useMapViewportStore.getState().pendingMapMode).toBeNull();
   });
 });

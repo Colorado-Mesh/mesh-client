@@ -1,0 +1,52 @@
+/**
+ * Searchable symptom aliases for Troubleshoot → Browse / What's wrong.
+ * Keys are help-topic ids (connection causes, log:categories, or symptom-only ids).
+ */
+export const HELP_TOPIC_SYMPTOMS: Readonly<Partial<Record<string, readonly string[]>>> =
+  Object.freeze({
+    ble_adapter_missing: ['no bluetooth', "can't find radio", 'adapter missing', 'bluetooth off'],
+    ble_pairing_required: ['needs pairing', 'enter pin', 'pair required'],
+    ble_peripheral_in_use: ['radio busy', 'already connected elsewhere'],
+    connect_timeout: ['connection attempt failed', "won't connect", 'connect timed out'],
+    serial_no_device: ['no serial port', 'usb not detected', 'port missing'],
+    serial_permission: ['access denied', 'dialout', 'serial permission'],
+    serial_held_by_other_protocol: ['port already open', 'other protocol holds usb'],
+    reconnect_exhausted: ['reconnect failed', 'gave up reconnecting'],
+    mqtt_auth_failed: ['mqtt password', 'not authorized', 'bad username'],
+    mqtt_tls_failed: ['mqtt tls', 'certificate', 'ssl handshake'],
+    mqtt_broker_unreachable: ['broker down', 'mqtt refused', 'cannot reach broker'],
+    mqtt_broker_error: ['mqtt error', 'mqtt disconnect'],
+    mqtt_connected_silent: ['mqtt connected but silent', 'no mqtt messages', 'publish only broker'],
+    'log:ble-connection': ['ble drops', 'bluetooth disconnect', 'gatt failed'],
+    'log:bluetooth-pairing': ['pairing failed', 'bond failed'],
+    'log:handshake': ['handshake timeout', 'never finished handshake'],
+    'log:transport-loss': ['link lost', 'serial link lost', 'transport loss', 'usb silent'],
+    'log:rf-auto-connect': ['auto-connect timed out', 'stuck connecting'],
+    'log:serial-reconnect': ['port already open', 'serial reconnect'],
+    'log:mqtt': ['mqtt drops', 'broker disconnect', 'mqtt keeps disconnecting'],
+    'log:mqtt-retries-exhausted': ['mqtt retries', 'connection lost after reconnect'],
+    'log:mqtt-packet-limit': ['mqtt packet limit', 'too many mqtt packets'],
+    'log:auth-decrypt': ['cannot decrypt', 'wrong channel key', 'psk'],
+    'log:reticulum-sidecar': ['sidecar wont start', 'reticulum health timeout'],
+    'log:reticulum-delivery': ['lxmf delivery failed', 'message not delivered'],
+    'log:reticulum-backpressure': ['reticulum lag', 'backpressure', 'events dropped'],
+    'log:reticulum-nomad-hosting': ['nomad not serving', 'my pages offline'],
+    'log:database-writable': ['database not writable', 'permissions'],
+    'log:renderer-unresponsive': ['app frozen', 'ui hung', 'unresponsive'],
+    'log:gps': ['location unavailable', 'no gps', 'map position'],
+    'log:offline-maps': ['offline map', 'tiles blank', 'mbtiles'],
+    'log:updater': ['update error', 'update check failed'],
+    chat_wrong_channel: ['wrong channel', 'messages on wrong tab', 'longfast wrong slot'],
+    chat_phantom_unread: ['phantom unread', 'fake badge', 'unread on empty channel'],
+    chat_stuck_silent: [
+      'no messages',
+      'chat empty',
+      'messages not showing',
+      'traffic in log but not chat',
+    ],
+    reticulum_chat_fails_announces_ok: [
+      'announces work chat fails',
+      'reticulum chat silent',
+      'lxmf both ways fail',
+    ],
+  });

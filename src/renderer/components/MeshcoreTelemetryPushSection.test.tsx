@@ -145,13 +145,18 @@ describe('MeshcoreTelemetryPushSection', () => {
     await waitFor(() => {
       expect(ensureAccess).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByRole('switch')).toBeDisabled();
-    fireEvent.click(screen.getByRole('switch'));
+    const busySwitch = screen.getByRole('switch');
+    expect(busySwitch).toBeDisabled();
+    expect(busySwitch).toHaveAttribute('aria-busy', 'true');
+    expect(busySwitch.className).toMatch(/\bcursor-wait\b/);
+    expect(busySwitch.className).not.toMatch(/\bcursor-not-allowed\b/);
+    fireEvent.click(busySwitch);
     expect(ensureAccess).toHaveBeenCalledTimes(1);
     resolveAccess(false);
     await waitFor(() => {
       expect(screen.getByRole('switch')).not.toBeDisabled();
     });
+    expect(screen.getByRole('switch')).not.toHaveAttribute('aria-busy');
     expect(push.subscribe).not.toHaveBeenCalled();
   });
 

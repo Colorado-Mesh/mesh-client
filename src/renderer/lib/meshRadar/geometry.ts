@@ -152,3 +152,34 @@ export function autoRangeKm(nodes: Iterable<{ distanceKm: number }>, fallback = 
   const targets = [5, 10, 20, 50, 100, 200, 500];
   return targets.find((value) => value >= max) ?? 500;
 }
+
+/** Canvas / underlay circle radius for a radar frame (matches MeshRadarView draw). */
+export function radarCircleRadiusPx(width: number, height: number): number {
+  return Math.max(10, Math.min(width, height) / 2 - 24);
+}
+
+/**
+ * Web Mercator meters-per-pixel at zoom 0 / equator (256 px tiles).
+ * @see https://wiki.openstreetmap.org/wiki/Zoom_levels
+ */
+const WEB_MERCATOR_MPP_Z0 = 156_543.033_92;
+
+/**
+ * Leaflet zoom so `rangeKm` spans `radiusPx` from centre (approximate; Mercator ≠ polar).
+ * Clamped to `[0, maxZoom]`.
+ */
+export function radarRangeToLeafletZoom(
+  latitudeDeg: number,
+  rangeKm: number,
+  radiusPx: number,
+  maxZoom = 18,
+): number {
+  const radius = Math.max(1, radiusPx);
+  const rangeM = Math.max(100, rangeKm * 1000);
+  const metersPerPixel = rangeM / radius;
+  const latRad = (Math.max(-85, Math.min(85, latitudeDeg)) * Math.PI) / 180;
+  const cosLat = Math.max(1e-6, Math.cos(latRad));
+  const zoom = Math.log2((WEB_MERCATOR_MPP_Z0 * cosLat) / metersPerPixel);
+  if (!Number.isFinite(zoom)) return 0;
+  return Math.max(0, Math.min(maxZoom, zoom));
+}

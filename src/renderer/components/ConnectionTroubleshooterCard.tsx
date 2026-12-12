@@ -14,6 +14,8 @@ import {
   diagnoseConnection,
   findingTitleParams,
 } from '../lib/connectionTroubleshooter';
+import { registerConnectionTroubleshooterModalClose } from '../lib/connectionTroubleshooterModalClose';
+import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
@@ -53,6 +55,13 @@ export function ConnectionTroubleshooterCard({
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState<ConnectionHostContext | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    return registerConnectionTroubleshooterModalClose(() => {
+      setOpen(false);
+    });
+  }, [open]);
 
   // Host facts are only worth reading while there is a problem to explain.
   const targetTransport = target?.transport ?? null;
@@ -108,16 +117,28 @@ export function ConnectionTroubleshooterCard({
 
   const headingId = `connection-troubleshooter-card-${protocol}`;
   const openButton = (
-    <button
-      type="button"
-      className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
-      onClick={() => {
-        setOpen(true);
-      }}
-      aria-label={t('connectionTroubleshooter.openAria')}
-    >
-      {t('connectionTroubleshooter.open')}
-    </button>
+    <div className="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        className={buttonClassName('ghost')}
+        onClick={() => {
+          requestOpenTroubleshoot({ tab: 'now', protocol });
+        }}
+        aria-label={t('help.openInTroubleshoot')}
+      >
+        {t('help.openInTroubleshoot')}
+      </button>
+      <button
+        type="button"
+        className={buttonClassName(connected && !top ? 'ghost' : 'secondary')}
+        onClick={() => {
+          setOpen(true);
+        }}
+        aria-label={t('connectionTroubleshooter.openAria')}
+      >
+        {t('connectionTroubleshooter.open')}
+      </button>
+    </div>
   );
 
   return (

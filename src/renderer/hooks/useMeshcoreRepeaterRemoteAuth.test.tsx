@@ -119,6 +119,44 @@ describe('useMeshcoreRepeaterRemoteAuth', () => {
     expect(screen.queryByText('repeatersPanel.remoteAuthTitle')).not.toBeInTheDocument();
   });
 
+  it('keeps the read-only modal open when persisting the password fails', async () => {
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('ipc down'));
+
+    function ReadOnlyProbe() {
+      const { ensureReadOnlyPassword, RemoteAuthModal } = useMeshcoreRepeaterRemoteAuth();
+      const [result, setResult] = useState<{ ok: boolean; saved?: boolean } | null>(null);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureReadOnlyPassword(0x501, 'Repeater RO').then(setResult);
+            }}
+          >
+            request-readonly
+          </button>
+          {result != null && <output data-testid="auth-result">{JSON.stringify(result)}</output>}
+          {RemoteAuthModal}
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<ReadOnlyProbe />);
+    await user.click(screen.getByText('request-readonly'));
+    await user.type(screen.getByLabelText('repeatersPanel.remoteAuthLabel'), 'readonly-secret');
+    await user.click(screen.getByText('repeatersPanel.remoteAuthContinue'));
+
+    await waitFor(() => {
+      expect(addToastMock).toHaveBeenCalledWith(
+        'repeatersPanel.rememberPasswordSaveFailed',
+        'error',
+      );
+    });
+    expect(screen.getByText('repeatersPanel.readOnlyAuthTitle')).toBeInTheDocument();
+    expect(screen.queryByTestId('auth-result')).not.toBeInTheDocument();
+  });
+
   it('continues the awaiting action after Continue even when Remember persist fails', async () => {
     const onAuthed = vi.fn();
     vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('ipc down'));
@@ -168,6 +206,49 @@ describe('useMeshcoreRepeaterRemoteAuth', () => {
     expect(getMeshcoreRoomCredential(0x222)?.adminPassword).toBe('room-secret');
     expect(getCachedSecureSecret(meshcoreRoomSecretKey(0x222))).toContain('room-secret');
     expect(getCachedSecureSecret(meshcoreRepeaterSecretKey(0x222))).toBeNull();
+  });
+
+  it('rejects the previous waiter when a second auth prompt supersedes it', async () => {
+    function DualAuthProbe() {
+      const { ensureRepeaterAuth, ensureReadOnlyPassword, RemoteAuthModal } =
+        useMeshcoreRepeaterRemoteAuth();
+      const [first, setFirst] = useState<{ ok: boolean } | null>(null);
+      const [second, setSecond] = useState<{ ok: boolean } | null>(null);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureRepeaterAuth(0x401, 'First').then(setFirst);
+            }}
+          >
+            open-admin
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureReadOnlyPassword(0x402, 'Second').then(setSecond);
+            }}
+          >
+            open-readonly
+          </button>
+          {first != null && <output data-testid="first-result">{JSON.stringify(first)}</output>}
+          {second != null && <output data-testid="second-result">{JSON.stringify(second)}</output>}
+          {RemoteAuthModal}
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<DualAuthProbe />);
+    await user.click(screen.getByText('open-admin'));
+    expect(await screen.findByText('repeatersPanel.remoteAuthTitle')).toBeInTheDocument();
+    await user.click(screen.getByText('open-readonly'));
+    await waitFor(() => {
+      expect(screen.getByTestId('first-result')).toHaveTextContent(JSON.stringify({ ok: false }));
+    });
+    expect(screen.queryByTestId('second-result')).not.toBeInTheDocument();
+    expect(screen.getByText('repeatersPanel.readOnlyAuthTitle')).toBeInTheDocument();
   });
 
   it('dismisses RemoteAuthModal on Escape via cancellation without closing a parent modal underneath', async () => {

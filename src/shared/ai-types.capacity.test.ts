@@ -4,6 +4,7 @@ import {
   AI_COMPACT_FINAL_MAX_MESSAGES,
   AI_DEFAULT_MAX_COLLECTED_MESSAGES,
   AI_ENDPOINT_MAX_PROMPT_BYTES,
+  AI_LOG_ANALYSIS_OUTPUT_TOKENS,
   AI_MAP_OUTPUT_TOKENS,
   AI_MAX_MAX_COLLECTED_MESSAGES,
   AI_MAX_MESSAGES,
@@ -54,6 +55,7 @@ describe('AI summary capacity helpers', () => {
     expect(aiSummaryOutputTokens('reduce')).toBe(AI_REDUCE_OUTPUT_TOKENS);
     expect(aiSummaryOutputTokens('final')).toBe(AI_MAX_OUTPUT_TOKENS);
     expect(aiSummaryOutputTokens('final', 'structured')).toBe(AI_STRUCTURED_FINAL_OUTPUT_TOKENS);
+    expect(aiSummaryOutputTokens('final', 'compact', 'log')).toBe(AI_LOG_ANALYSIS_OUTPUT_TOKENS);
     expect(AI_MAP_OUTPUT_TOKENS).toBeLessThan(AI_MAX_OUTPUT_TOKENS);
     expect(AI_MAX_OUTPUT_TOKENS).toBeLessThan(AI_STRUCTURED_FINAL_OUTPUT_TOKENS);
   });

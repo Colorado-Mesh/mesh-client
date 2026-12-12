@@ -288,6 +288,7 @@ import {
   loadReticulumVoiceOverlay,
   loadRncpEnableRequestModal,
   loadStartupLocationPrompt,
+  loadTroubleshootOverlay,
   loadUnifiedInboxDialog,
 } from './lazyShellOverlays';
 import {
@@ -383,6 +384,7 @@ import {
   startCoiMemorySampler,
   subscribeCoiMemorySnapshot,
 } from './lib/coiMemorySampler';
+import { publishConnectionDebugCaptureStatus } from './lib/connectionDebugCaptureEvents';
 import {
   buildDeviceAttentionByProtocol,
   type ConnectionHeaderVariant,
@@ -436,10 +438,12 @@ import {
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './lib/globalMessageSearchTypes';
 import { latchHiddenProtocolStop, releaseHiddenProtocolStop } from './lib/hiddenProtocolStop';
 import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnectionStorage';
-import type {
-  LauncherChannelItem,
-  LauncherContactItem,
-  LauncherSettingItem,
+import {
+  buildLauncherMapModeItems,
+  type LauncherChannelItem,
+  type LauncherContactItem,
+  type LauncherMapModeItem,
+  type LauncherSettingItem,
 } from './lib/launcherDestinations';
 import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
 import { hydrateLoraBlocklists } from './lib/loraBlocklist';
@@ -490,6 +494,10 @@ import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
 import { OPEN_RRC_HUB_EVENT } from './lib/openRrcHubFromLink';
 import { requestOpenSetting, subscribeOpenSettingRequests } from './lib/openSettingRequest';
+import {
+  requestOpenTroubleshoot,
+  subscribeOpenTroubleshootRequests,
+} from './lib/openTroubleshootRequest';
 import {
   formatShortcut,
   readLauncherPins,
@@ -585,6 +593,7 @@ import {
 import { useReticulumVoiceMemoStore } from './stores/reticulumVoiceMemoStore';
 import { useRncpTransferStore } from './stores/rncpTransferStore';
 import { useRrcSessionStore } from './stores/rrcSessionStore';
+import { useTroubleshootStore } from './stores/troubleshootStore';
 import { useWeatherFilterStore } from './stores/weatherFilterStore';
 import { useWordFilterStore } from './stores/wordFilterStore';
 
@@ -953,6 +962,8 @@ function AppContent() {
   /** Bumps when Device ack clears ZapOff so attention maps recompute without raw-signal change. */
   const [meshcoreMutedViewsRevision, setMeshcoreMutedViewsRevision] = useState(0);
   const [logPanelVisible, setLogPanelVisible] = useState(readLogPanelVisible);
+  const troubleshootOpen = useTroubleshootStore((s) => s.open);
+  const closeTroubleshoot = useTroubleshootStore((s) => s.closeTroubleshoot);
   const prevMeshtasticMsgCountRef = useRef(0);
   const prevMeshcoreMsgCountRef = useRef(0);
   const prevReticulumMsgCountRef = useRef(0);
@@ -3233,7 +3244,41 @@ function AppContent() {
     [activeTabMappings],
   );
 
+  const launcherMapModes = useMemo(
+    (): LauncherMapModeItem[] =>
+      buildLauncherMapModeItems({
+        hasMapTab: tabSlotIds.includes('Map'),
+        hasReticulumDiscoveryMap: capabilities.hasReticulumDiscoveryMap,
+        hasMeshRadar: capabilities.hasMeshRadar,
+        trafficLabel: t('liveTraffic.title'),
+        radarLabel: t('meshRadar.title'),
+      }),
+    [tabSlotIds, capabilities.hasReticulumDiscoveryMap, capabilities.hasMeshRadar, t],
+  );
+
+  const openMapModeFromLauncher = useCallback(
+    (mode: LauncherMapModeItem['mode']) => {
+      const tabIndex = findTabIndexForSlot(activeTabMappings, 'Map');
+      if (tabIndex < 0) return;
+      useMapViewportStore.getState().requestMapMode(mode);
+      setActiveTab(tabIndex);
+      setLauncherOpen(false);
+    },
+    [activeTabMappings],
+  );
+
   useEffect(() => subscribeOpenSettingRequests(openSettingFromLauncher), [openSettingFromLauncher]);
+
+  useEffect(
+    () =>
+      subscribeOpenTroubleshootRequests((request) => {
+        useTroubleshootStore.getState().openTroubleshoot({
+          ...request,
+          protocol: request.protocol ?? protocol,
+        });
+      }),
+    [protocol],
+  );
 
   const handleToggleLauncherPin = useCallback(
     (slot: TabSlotId) => {
@@ -3435,33 +3480,33 @@ function AppContent() {
     }) => {
       const timing = beginProtocolSwitchTiming();
       const id = beginProtocolSwitch();
-      // Rail updates immediately. Visit flags, the tab, and setProtocol wait
-      // until this commit is still the latest one. Storage and diagnostics
-      // follow the committed protocol, not this transition id.
+      // Rail + shell chrome (protocol / tab) update synchronously so a starved
+      // useTransition cannot leave the body on the previous protocol until resize.
+      // Visit-flag remounts stay transitional; storage/diagnostics follow committed protocol.
       setPendingProtocolSelection(input.pending);
       timing.markUrgent();
+      timing.markCommit(() => {
+        setActiveTab(input.nextTab);
+        if (input.nextProtocol !== 'reticulum') {
+          setLastLoraProtocol(input.nextProtocol);
+        }
+        setProtocol(input.nextProtocol);
+      });
       startProtocolTransition(() => {
         if (!isCurrentProtocolSwitch(id)) return;
-        timing.markCommit(() => {
-          const flags = visitFlagsForProtocolCommit(
-            visitFlagsRef.current,
-            input.destinationPanel,
-            input.protocolChanged,
-            input.enablePeers,
-          );
-          setRoomsTabVisited(flags.rooms);
-          setGamesTabVisited(flags.games);
-          setRrcTabVisited(flags.rrc);
-          setRemoteTabVisited(flags.remote);
-          setNomadTabVisited(flags.nomad);
-          setPeersTabVisited(flags.peers);
-          setAppTabVisited(flags.app);
-          setActiveTab(input.nextTab);
-          if (input.nextProtocol !== 'reticulum') {
-            setLastLoraProtocol(input.nextProtocol);
-          }
-          setProtocol(input.nextProtocol);
-        });
+        const flags = visitFlagsForProtocolCommit(
+          visitFlagsRef.current,
+          input.destinationPanel,
+          input.protocolChanged,
+          input.enablePeers,
+        );
+        setRoomsTabVisited(flags.rooms);
+        setGamesTabVisited(flags.games);
+        setRrcTabVisited(flags.rrc);
+        setRemoteTabVisited(flags.remote);
+        setNomadTabVisited(flags.nomad);
+        setPeersTabVisited(flags.peers);
+        setAppTabVisited(flags.app);
       });
     },
     [startProtocolTransition],
@@ -3503,12 +3548,9 @@ function AppContent() {
       lastTabByProtocol.current.set(protocol, activeTab);
       lastPanelByProtocol.current.set(protocol, activePanelIndex);
 
-      // Protocol switches remount per-protocol panels and can take hundreds
-      // of ms of render work after time away (large peer/message stores).
-      // As a transition, React keeps the current UI interactive and renders
-      // the incoming protocol's tree interruptibly instead of freezing input
-      // on one blocking commit. Optimistic pending selection updates the rail
-      // immediately so the click is not silent for that whole window.
+      // Protocol + tab commit synchronously (see scheduleProtocolCommit) so the
+      // shell cannot stay on the previous protocol until a resize. Visit-flag
+      // remounts stay in useTransition for interruptible heavy keep-alive work.
       scheduleProtocolCommit({
         pending: newProtocol,
         nextProtocol: newProtocol,
@@ -3544,6 +3586,13 @@ function AppContent() {
         switch_protocol_tab: (target) => {
           const next = REGISTERED_MESH_PROTOCOLS.find((p) => p === target);
           if (next && enabledProtocols.includes(next)) handleProtocolChange(next);
+        },
+        open_troubleshoot_now: () => {
+          requestOpenTroubleshoot({ tab: 'now' });
+        },
+        start_connection_capture: async () => {
+          const status = await window.electronAPI.log.startConnectionDebugCapture();
+          publishConnectionDebugCaptureStatus(status);
         },
       }),
     [enabledProtocols, handleProtocolChange],
@@ -4969,7 +5018,7 @@ function AppContent() {
   );
 
   // Dual-mode: each protocol manages its own MQTT connection independently.
-  // Meshtastic MQTT disconnects when switching to MeshCore without an RF radio.
+  // Keep Meshtastic MQTT sockets across tabs; live ingest is gated separately.
 
   const hasMeshtasticRfDevice =
     meshtasticConnectionView.state.connectionType != null &&
@@ -9200,6 +9249,8 @@ function AppContent() {
               }}
               settings={launcherSnapshot.settings}
               onOpenSetting={openSettingFromLauncher}
+              mapModes={launcherMapModes.length > 0 ? launcherMapModes : undefined}
+              onOpenMapMode={launcherMapModes.length > 0 ? openMapModeFromLauncher : undefined}
               scanControl={
                 <GlobalScanQrControl
                   importMeshcoreContactFromQr={
@@ -9228,6 +9279,21 @@ function AppContent() {
           )}
         </RetryableLazy>
       )}
+
+      {troubleshootOpen ? (
+        <RetryableLazy
+          loader={loadTroubleshootOverlay}
+          fallback={
+            <DialogLazyFallback
+              onDismiss={() => {
+                closeTroubleshoot();
+              }}
+            />
+          }
+        >
+          {(TroubleshootOverlay) => <TroubleshootOverlay />}
+        </RetryableLazy>
+      ) : null}
 
       {logPanelVisible && (
         <Suspense

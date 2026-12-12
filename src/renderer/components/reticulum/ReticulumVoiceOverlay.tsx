@@ -117,7 +117,7 @@ export function ReticulumVoiceOverlay() {
   if (!showIncoming && !showInCall) return null;
 
   if (showIncoming && incoming) {
-    // z-[1300]: above every other overlay (the log analyzer is z-[1200]), so an open dialog
+    // z-[1300]: above every other overlay (Troubleshoot 1250, Log Analyze 1200), so an open dialog
     // never hides the ring. data-keyboard-owner (keyboardOwnerLayer) keeps Tab and Escape here.
     return (
       <div

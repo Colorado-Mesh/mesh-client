@@ -64,8 +64,10 @@ describe('prepareLogAnalysisPrompt', () => {
     mockedFetch.mockResolvedValue({
       docsText: '## BLE connection\n\nReset pairing and retry.\n',
       docsUrl: 'https://docs.example/troubleshooting/',
+      primaryDocsUrl: 'https://docs.example/troubleshooting/#ble-known-issues',
       truncated: false,
     });
+
     const prepared = await prepareLogAnalysisPrompt(
       {
         conversationLabel: 'meshtastic log analysis',
@@ -96,6 +98,8 @@ describe('prepareLogAnalysisPrompt', () => {
       expect.any(Array),
       expect.any(Number),
       expect.objectContaining({ isOnline: expect.any(Function) }),
+      expect.any(Array),
+      expect.any(Array),
     );
   });
 
@@ -103,8 +107,10 @@ describe('prepareLogAnalysisPrompt', () => {
     mockedFetch.mockResolvedValue({
       docsText: '## CLI\n\n',
       docsUrl: 'https://docs.example/troubleshooting/',
+      primaryDocsUrl: 'https://docs.example/troubleshooting/',
       truncated: false,
     });
+
     const prepared = await prepareLogAnalysisPrompt(
       {
         conversationLabel: 'meshcore log analysis',

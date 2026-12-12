@@ -30,11 +30,27 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
-  it('compares the live key with the stored contact key for manual logins', () => {
+  it('fails closed for unbound saved credentials without trusting store/DB refresh', () => {
     const body = extractUseCallbackBody(SOURCE, 'loginRoom');
-    expect(body).toContain('public_key_hex');
-    expect(body).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
-    expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
+    // Mutable contact keys are not provenance for migrating a legacy password (Codex P2).
+    expect(body).not.toContain('meshcoreRoomMayUseUnboundSavedCredential');
+    expect(body).not.toContain('bindMeshcoreRoomCredentialPublicKey');
+    expect(body).not.toContain('bindSavedCredentialPublicKeyAfterLogin');
+    expect(body).toContain('Unbound (legacy) credentials fail closed');
+    expect(body).toMatch(
+      /!opts\.savedCredentialPublicKeyHex[\s\S]*meshcore\.errors\.roomLogin\.keyMismatch/,
+    );
+  });
+
+  it('compares the live key with the stored contact key for manual logins only', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    const savedGuardAt = body.indexOf('Bound credentials must match the live key');
+    const manualGuardAt = body.indexOf('Manual logins have no credential binding');
+    expect(savedGuardAt).toBeGreaterThan(-1);
+    expect(manualGuardAt).toBeGreaterThan(savedGuardAt);
+    expect(body.slice(manualGuardAt)).toContain('public_key_hex');
+    expect(body.slice(manualGuardAt)).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
+    expect(body.slice(manualGuardAt)).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
   it('only inherits a saved admin password when its binding matches', () => {
