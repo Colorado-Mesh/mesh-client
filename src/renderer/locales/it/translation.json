@@ -10347,7 +10347,8 @@
       "startCaptureAria": "Avvia l'acquisizione del debug della connessione per 10 minuti prima dell'esportazione",
       "exportAnyway": "Esporta comunque",
       "exportAnywayAria": "Esporta il bundle di supporto senza acquisire il debug della connessione"
-    }
+    },
+    "cardTitle": "Risoluzione dei problemi di connessione"
   },
   "charts": {
     "empty": "Ancora nessun dato da tracciare",

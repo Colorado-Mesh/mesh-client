@@ -220,6 +220,7 @@ import { BottomNav } from './components/shell/BottomNav';
 import { QuitButton } from './components/shell/QuitButton';
 import { SectionHeader } from './components/shell/SectionHeader';
 import { StatusBar, StatusBarButton } from './components/shell/StatusBar';
+import { TroubleshootHeaderButton } from './components/shell/TroubleshootHeaderButton';
 import { ToastProvider, useToast } from './components/Toast';
 import UpdateStatusIndicator from './components/UpdateStatusIndicator';
 import { useAllProtocolConnectionActions } from './hooks/useAllProtocolConnectionActions';
@@ -7037,6 +7038,7 @@ function AppContent() {
                   <div className="shrink-0">
                     <LanguageSelector />
                   </div>
+                  <TroubleshootHeaderButton />
                   <QuitButton />
                 </>
               }

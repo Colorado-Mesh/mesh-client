@@ -10342,7 +10342,8 @@
       "startCaptureAria": "导出前开始 10 分钟的连接调试捕获",
       "exportAnyway": "无论如何都要导出",
       "exportAnywayAria": "导出支持包，无需连接调试捕获"
-    }
+    },
+    "cardTitle": "连接疑难解答"
   },
   "charts": {
     "empty": "尚未图表数据",

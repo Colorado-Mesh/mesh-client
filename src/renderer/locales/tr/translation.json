@@ -10347,7 +10347,8 @@
       "startCaptureAria": "Dışa aktarmadan önce 10 dakikalık bağlantı hata ayıklama yakalamasını başlatın",
       "exportAnyway": "Yine de dışa aktar",
       "exportAnywayAria": "Bağlantı hata ayıklama yakalaması olmadan destek paketini dışa aktarın"
-    }
+    },
+    "cardTitle": "Bağlantı Sorun Giderici"
   },
   "charts": {
     "empty": "Henüz grafik için veri yok",

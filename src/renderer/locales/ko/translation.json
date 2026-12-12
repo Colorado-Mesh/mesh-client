@@ -10347,7 +10347,8 @@
       "startCaptureAria": "내보내기 전에 10분간 연결 디버그 캡처를 시작하세요.",
       "exportAnyway": "무시하고 내보내기",
       "exportAnywayAria": "연결 디버그 캡처 없이 지원 번들 내보내기"
-    }
+    },
+    "cardTitle": "연결 문제 해결사"
   },
   "charts": {
     "empty": "아직 차트에 대한 데이터 없음",

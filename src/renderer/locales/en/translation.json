@@ -6963,8 +6963,9 @@
     "floodScopeDiscoverError": "Region discovery failed. Try again or check the Repeaters tab."
   },
   "connectionTroubleshooter": {
-    "open": "Troubleshoot",
+    "open": "Open",
     "openAria": "Open connection troubleshooter",
+    "cardTitle": "Connection Troubleshooter",
     "idleTitle": "Having trouble connecting?",
     "idleBody": "Run read-only checks on this computer and copy a summary for support.",
     "modalTitle": "Connection troubleshooter",

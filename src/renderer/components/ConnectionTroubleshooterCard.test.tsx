@@ -63,13 +63,17 @@ describe('ConnectionTroubleshooterCard', () => {
   });
 
   it.each(REGISTERED_MESH_PROTOCOLS)(
-    'shows only the compact Troubleshoot entry when %s is connected with no causes',
+    'shows the Connection Troubleshooter card when %s is connected with no causes',
     (protocol) => {
       render(<ConnectionTroubleshooterCard protocol={protocol} connected target={null} />);
-      expect(screen.queryByRole('heading')).toBeNull();
+      expect(
+        screen.getByRole('heading', { name: 'Connection Troubleshooter' }),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Open connection troubleshooter' }),
       ).toBeInTheDocument();
+      // General Troubleshoot lives in the window header, not on this card.
+      expect(screen.queryByRole('button', { name: 'Open in Troubleshoot' })).toBeNull();
     },
   );
 
@@ -79,6 +83,7 @@ describe('ConnectionTroubleshooterCard', () => {
     expect(
       screen.getByRole('button', { name: 'Open connection troubleshooter' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open in Troubleshoot' })).toBeNull();
   });
 
   it.each(REGISTERED_MESH_PROTOCOLS)('shows the top cause from the trace for %s', (protocol) => {
@@ -103,7 +108,7 @@ describe('ConnectionTroubleshooterCard', () => {
   it('does not show a stale trace cause while connected', () => {
     recordGattIssue('meshcore', 'pairing_required', 'bond needed');
     render(<ConnectionTroubleshooterCard protocol="meshcore" connected target={null} />);
-    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Connection Troubleshooter' })).toBeInTheDocument();
     expect(screen.queryByText('The radio needs to be paired first')).toBeNull();
   });
 
