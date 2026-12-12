@@ -4,8 +4,34 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CUSTOM_TILE_MAX_BYTES, sniffRasterTileMime } from '@/shared/offlineMaps/customMapSources';
+
+import { readBoundedResponseBody } from './boundedResponseBody';
+import type { CustomXyzRegionFetchInit } from './customXyzRegionFetch';
+import { fetchValidatedCustomXyzTile } from './customXyzRegionFetch';
 import { OfflineMapsDownloader } from './downloader';
 import { createTileCache } from './tile-cache';
+
+function validatedFetchFromImpl(fetchImpl: typeof fetch) {
+  return async (url: string, init: CustomXyzRegionFetchInit) => {
+    const res = await fetchImpl(url, init);
+    if (!res.ok) return null;
+    const declared = Number(res.headers.get('content-length') ?? '0');
+    if (declared > CUSTOM_TILE_MAX_BYTES) return null;
+    const bounded = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+    if (!bounded || !sniffRasterTileMime(bounded)) return null;
+    return bounded;
+  };
+}
+
+function customXyzFetchDeps(fetchImpl: typeof fetch) {
+  const validated = validatedFetchFromImpl(fetchImpl);
+  return {
+    fetchValidatedCustomXyzTile: (url: string, init: CustomXyzRegionFetchInit) =>
+      validated(url, init),
+    resolveHost: () => Promise.resolve(['93.184.216.34']),
+  };
+}
 
 vi.mock('electron', () => ({
   net: {
@@ -170,6 +196,7 @@ describe('OfflineMapsDownloader', () => {
       return Promise.resolve(new Response(png, { status: 200 }));
     });
     const { downloader, onDone } = makeDownloader(fetchImpl, {
+      ...customXyzFetchDeps(fetchImpl),
       getCustomXyzSource: (id) =>
         Promise.resolve(
           id === 'xyz-0123456789ab'
@@ -205,6 +232,7 @@ describe('OfflineMapsDownloader', () => {
       ),
     );
     const { downloader, onDone } = makeDownloader(fetchImpl, {
+      ...customXyzFetchDeps(fetchImpl),
       getCustomXyzSource: () =>
         Promise.resolve({
           kind: 'xyz' as const,
@@ -223,6 +251,32 @@ describe('OfflineMapsDownloader', () => {
     });
     expect(onDone.mock.calls[0][0].failed).toBeGreaterThan(0);
     expect(onDone.mock.calls[0][0].completed).toBe(0);
+  });
+
+  it('does not fetch custom XYZ when the host resolves to a private address', async () => {
+    const fetchImpl = vi.fn();
+    const { downloader, onDone } = makeDownloader(fetchImpl, {
+      fetchValidatedCustomXyzTile: (url, init, resolveHost) =>
+        fetchValidatedCustomXyzTile(url, init, resolveHost),
+      resolveHost: () => Promise.resolve(['127.0.0.1']),
+      getCustomXyzSource: () =>
+        Promise.resolve({
+          kind: 'xyz' as const,
+          allowOfflineDownload: true,
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        }),
+    });
+    await downloader.start({
+      bounds: tinyBounds,
+      minZoom: 14,
+      maxZoom: 14,
+      basemapId: 'xyz-0123456789ab',
+    });
+    await vi.waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(onDone.mock.calls[0][0].failed).toBeGreaterThan(0);
   });
 
   it('rejects custom XYZ without offline attestation before fetching', async () => {
@@ -263,6 +317,7 @@ describe('OfflineMapsDownloader', () => {
       ),
     );
     const { downloader, onDone } = makeDownloader(fetchImpl, {
+      ...customXyzFetchDeps(fetchImpl),
       // First tile body alone exceeds this budget → cancel before putCachedTile.
       customJobMaxBytes: 32 * 1024,
       getCustomXyzSource: () =>

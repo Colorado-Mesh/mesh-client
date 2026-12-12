@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { net } from 'electron';
+import path from 'path';
+import { pathToFileURL } from 'url';
 
 import {
   buildRemoteTileUrl,
@@ -11,9 +13,7 @@ import {
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   buildCustomRemoteTileUrl,
-  CUSTOM_TILE_MAX_BYTES,
   isCustomMapSourceId,
-  sniffRasterTileMime,
   validateXyzTemplate,
 } from '@/shared/offlineMaps/customMapSources';
 import {
@@ -31,7 +31,7 @@ import {
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
 import { sanitizeLogMessage } from '../log-service';
-import { readBoundedResponseBody } from './boundedResponseBody';
+import type { CustomXyzRegionFetchInit } from './customXyzRegionFetch';
 import type { TileCache } from './tile-cache';
 
 /** Match renderer online-recovery debounce (60s). */
@@ -114,6 +114,12 @@ export interface OfflineMapsDownloaderDeps {
   getCustomXyzSource?: (id: string) => Promise<CustomXyzDownloadSource | null>;
   /** Test seam: override custom XYZ job byte budget (defaults to OFFLINE_MAP_MAX_ESTIMATE_BYTES). */
   customJobMaxBytes?: number;
+  resolveHost?: (host: string) => Promise<string[]>;
+  fetchValidatedCustomXyzTile?: (
+    url: string,
+    init: CustomXyzRegionFetchInit,
+    resolveHost: (host: string) => Promise<string[]>,
+  ) => Promise<Buffer | null>;
   onProgress: ProgressCb;
   onDone: DoneCb;
   onError: ErrorCb;
@@ -126,6 +132,11 @@ export class OfflineMapsDownloader {
   private readonly concurrency: number;
   private readonly onlineDebounceMs: number;
   private readonly offlinePollMs: number;
+  private customXyzFetchModule: Promise<{
+    fetchValidatedCustomXyzTile: NonNullable<
+      OfflineMapsDownloaderDeps['fetchValidatedCustomXyzTile']
+    >;
+  }> | null = null;
 
   constructor(private readonly deps: OfflineMapsDownloaderDeps) {
     this.isOnline = deps.isOnline ?? (() => net.isOnline());
@@ -355,6 +366,40 @@ export class OfflineMapsDownloader {
     });
   }
 
+  private async resolveHost(host: string): Promise<string[]> {
+    if (this.deps.resolveHost) return this.deps.resolveHost(host);
+    const { lookup } = await import('dns/promises');
+    const records = await lookup(host, { all: true });
+    return records.map((r) => r.address);
+  }
+
+  private loadCustomXyzRegionFetch(): Promise<{
+    fetchValidatedCustomXyzTile: NonNullable<
+      OfflineMapsDownloaderDeps['fetchValidatedCustomXyzTile']
+    >;
+  }> {
+    this.customXyzFetchModule ??= import(
+      pathToFileURL(path.join(__dirname, 'offline-maps-custom-xyz-fetch.js')).href
+    ) as Promise<{
+      fetchValidatedCustomXyzTile: NonNullable<
+        OfflineMapsDownloaderDeps['fetchValidatedCustomXyzTile']
+      >;
+    }>;
+    return this.customXyzFetchModule;
+  }
+
+  private async fetchCustomXyzBuffer(
+    url: string,
+    init: CustomXyzRegionFetchInit,
+  ): Promise<Buffer | null> {
+    const resolve = (h: string) => this.resolveHost(h);
+    if (this.deps.fetchValidatedCustomXyzTile) {
+      return this.deps.fetchValidatedCustomXyzTile(url, init, resolve);
+    }
+    const { fetchValidatedCustomXyzTile } = await this.loadCustomXyzRegionFetch();
+    return fetchValidatedCustomXyzTile(url, init, resolve);
+  }
+
   private async fetchOne(job: ActiveJob, tile: WebMercatorTile): Promise<void> {
     if (job.cancelled) return;
     const coords = {
@@ -376,40 +421,38 @@ export class OfflineMapsDownloader {
       job.failed += 1;
       return;
     }
+    const fetchInit: CustomXyzRegionFetchInit = {
+      headers: {
+        'User-Agent': meshTilesUserAgent(this.deps.getAppVersion()),
+        ...(isOfflineMapBasemapId(job.request.basemapId)
+          ? { Referer: OSM_TILE_HTTP_REFERRER }
+          : {}),
+      },
+      signal: AbortSignal.any([
+        job.abort.signal,
+        AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
+      ]),
+    };
     try {
-      const res = await this.fetchImpl(url, {
-        headers: {
-          'User-Agent': meshTilesUserAgent(this.deps.getAppVersion()),
-          ...(isOfflineMapBasemapId(job.request.basemapId)
-            ? { Referer: OSM_TILE_HTTP_REFERRER }
-            : {}),
-        },
-        // Custom hosts must answer directly (same policy as mesh-tiles: custom XYZ).
-        ...(isCustomMapSourceId(job.request.basemapId) ? { redirect: 'error' as const } : {}),
-        signal: AbortSignal.any([
-          job.abort.signal,
-          AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
-        ]),
-      });
-      if (job.cancelled || job.abort.signal.aborted) return;
-      if (!res.ok) {
-        job.failed += 1;
-        return;
-      }
       let buf: Buffer;
       if (isCustomMapSourceId(job.request.basemapId)) {
-        const declared = Number(res.headers.get('content-length') ?? '0');
-        if (declared > CUSTOM_TILE_MAX_BYTES) {
+        const customBuf = await this.fetchCustomXyzBuffer(url, fetchInit);
+        if (!customBuf) {
+          if (!this.isOnline()) {
+            job.queue.unshift(tile);
+            return;
+          }
           job.failed += 1;
           return;
         }
-        const bounded = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
-        if (!bounded || !sniffRasterTileMime(bounded)) {
-          job.failed += 1;
-          return;
-        }
-        buf = bounded;
+        buf = customBuf;
       } else {
+        const res = await this.fetchImpl(url, fetchInit);
+        if (job.cancelled || job.abort.signal.aborted) return;
+        if (!res.ok) {
+          job.failed += 1;
+          return;
+        }
         buf = Buffer.from(await res.arrayBuffer());
       }
       if (job.bytes + buf.byteLength > job.maxBytes) {

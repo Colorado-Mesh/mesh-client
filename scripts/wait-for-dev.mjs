@@ -70,6 +70,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   translationManifest: path.join(projectRoot, 'dist-electron/main/translation-manifest.js'),
   wardrive: path.join(projectRoot, 'dist-electron/main/wardrive-handlers.js'),
   wardriveFallback: path.join(projectRoot, 'dist-electron/main/wardrive-handlers-fallback.js'),
+  offlineMapsHandlers: path.join(projectRoot, 'dist-electron/main/offline-maps-handlers.js'),
   meshProfile: path.join(projectRoot, 'dist-electron/main/mesh-profile-handlers.js'),
   localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
   reticulumDevEnsure: path.join(projectRoot, 'dist-electron/main/reticulum-sidecar-dev-ensure.js'),

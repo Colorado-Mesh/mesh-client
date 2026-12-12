@@ -301,6 +301,18 @@ describe('always-on bundle workflow', () => {
             ].join('\n'),
           );
           fs.writeFileSync(
+            path.join(fixture, 'src/main/offline-maps/customXyzRegionFetch.ts'),
+            [
+              'export interface CustomXyzRegionFetchInit { headers?: unknown; signal?: AbortSignal | null }',
+              'export async function fetchValidatedCustomXyzTile() { return null; }',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/offline-maps-handlers.ts'),
+            ['export function registerOfflineMapsIpcHandlers(_deps: unknown) {}', ''].join('\n'),
+          );
+          fs.writeFileSync(
             path.join(fixture, 'src/main/geo/boundary-service.ts'),
             [
               'export function configureBoundaryPacks() {}',

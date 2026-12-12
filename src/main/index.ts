@@ -233,7 +233,7 @@ import {
   resolvePersistedMtMcIdentityId,
 } from './ipc/mt-mc-identity-db-handlers';
 import { registerNotificationSoundHandlers } from './ipc/notification-sound-handlers';
-import { registerOfflineMapsIpcHandlers } from './ipc/offline-maps-handlers';
+import type { OfflineMapsIpcDeps } from './ipc/offline-maps-handlers';
 import { registerReticulumIpcHandlers, wireReticulumSidecarBridge } from './ipc/reticulum-handlers';
 import { registerReticulumIdentityIpcHandlers } from './ipc/reticulum-identity-handlers';
 import { registerRrcDbIpcHandlers } from './ipc/rrc-db-handlers';
@@ -2841,7 +2841,7 @@ function createWindow() {
         customSources: customMapSources,
       }),
     );
-    registerOfflineMapsIpcHandlers(
+    void registerOfflineMapsIpcWithSibling(
       () => mainWindow,
       () => offlineTileCache,
       () => customMapSources,
@@ -8345,6 +8345,33 @@ async function registerReachCheckIpc(): Promise<void> {
   } catch (err: unknown) {
     console.error(
       'mcL1548 [main] reach check IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
+async function registerOfflineMapsIpcWithSibling(
+  getMainWindow: () => BrowserWindow | null,
+  getCache: () => TileCache | null,
+  getCustomSources: () => CustomMapSourcesService | null,
+): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/offline-maps-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'offline-maps-handlers.js')).href)
+    ) as {
+      registerOfflineMapsIpcHandlers: (deps: OfflineMapsIpcDeps) => void;
+    };
+    mod.registerOfflineMapsIpcHandlers({
+      assertIpcSender,
+      getMainWindow,
+      getCache,
+      getCustomSources,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1612 [main] offline-maps IPC registration failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }

@@ -1,4 +1,5 @@
-import { app, type BrowserWindow, ipcMain, net } from 'electron';
+import { lookup } from 'dns/promises';
+import { app, type BrowserWindow, ipcMain, type IpcMainInvokeEvent, net } from 'electron';
 
 import type { MapSourceId } from '@/shared/offlineMaps/basemapRegistry';
 import { isMapSourceId } from '@/shared/offlineMaps/basemapRegistry';
@@ -14,7 +15,14 @@ import { sanitizeLogMessage } from '../log-service';
 import type { CustomMapSourcesService } from '../offline-maps/custom-sources-service';
 import { OfflineMapsDownloader } from '../offline-maps/downloader';
 import type { TileCache } from '../offline-maps/tile-cache';
-import { assertIpcSender } from '../validate-ipc-sender';
+
+export interface OfflineMapsIpcDeps {
+  /** Main-owned sender check — do not import validate-ipc-sender here. */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+  getMainWindow: () => BrowserWindow | null;
+  getCache: () => TileCache | null;
+  getCustomSources?: () => CustomMapSourcesService | null;
+}
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -111,11 +119,12 @@ function parseImportPackageArgs(raw: unknown): ImportMbtilesRequest | ImportPmti
 
 let downloader: OfflineMapsDownloader | null = null;
 
-export function registerOfflineMapsIpcHandlers(
-  getMainWindow: () => BrowserWindow | null,
-  getCache: () => TileCache | null,
-  getCustomSources: () => CustomMapSourcesService | null = () => null,
-): void {
+export function registerOfflineMapsIpcHandlers({
+  assertIpcSender,
+  getMainWindow,
+  getCache,
+  getCustomSources = () => null,
+}: OfflineMapsIpcDeps): void {
   const send = (channel: string, payload: unknown) => {
     const win = getMainWindow();
     if (!win || win.isDestroyed()) return;
@@ -132,6 +141,10 @@ export function registerOfflineMapsIpcHandlers(
       cache,
       getAppVersion: () => app.getVersion(),
       isOnline: () => net.isOnline(),
+      resolveHost: async (host) => {
+        const records = await lookup(host, { all: true });
+        return records.map((r) => r.address);
+      },
       getCustomXyzSource: async (id) => {
         const svc = getCustomSources();
         if (!svc) return null;

@@ -295,6 +295,32 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // Custom XYZ region-download fetch (pinned DNS + bounded body) — keep undici out of measured main.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/offline-maps/customXyzRegionFetch.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'offline-maps-custom-xyz-fetch.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
+  // Offline maps IPC + region downloader — sibling keeps measured main under budget.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/offline-maps-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'offline-maps-handlers.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
+
   // Offline place-boundary packs — SQLite + WKB + point-in-polygon, out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

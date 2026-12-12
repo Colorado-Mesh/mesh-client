@@ -21,10 +21,6 @@ vi.mock('electron', () => ({
   },
 }));
 
-vi.mock('../validate-ipc-sender', () => ({
-  assertIpcSender: (...args: unknown[]) => harness.assertIpcSender(...args),
-}));
-
 vi.mock('../log-service', async () => {
   const actual = await import('../sanitize-log-message');
   return { sanitizeLogMessage: actual.sanitizeLogMessage };
@@ -56,10 +52,11 @@ describe('registerOfflineMapsIpcHandlers', () => {
     harness.handlers.clear();
     harness.assertIpcSender.mockReset().mockImplementation(() => {});
     harness.isOnline = true;
-    registerOfflineMapsIpcHandlers(
-      () => null,
-      () => cache,
-    );
+    registerOfflineMapsIpcHandlers({
+      assertIpcSender: harness.assertIpcSender,
+      getMainWindow: () => null,
+      getCache: () => cache,
+    });
   });
 
   it('registers estimate/download/cancel/status/clear with assertIpcSender', async () => {
@@ -150,11 +147,12 @@ describe('registerOfflineMapsIpcHandlers', () => {
     beforeEach(() => {
       harness.handlers.clear();
       vi.clearAllMocks();
-      registerOfflineMapsIpcHandlers(
-        () => null,
-        () => cache,
-        () => service as unknown as CustomMapSourcesService,
-      );
+      registerOfflineMapsIpcHandlers({
+        assertIpcSender: harness.assertIpcSender,
+        getMainWindow: () => null,
+        getCache: () => cache,
+        getCustomSources: () => service as unknown as CustomMapSourcesService,
+      });
     });
 
     it('guards every channel with assertIpcSender', async () => {
@@ -200,10 +198,11 @@ describe('registerOfflineMapsIpcHandlers', () => {
 
     it('throws when the custom-source service is unavailable', () => {
       harness.handlers.clear();
-      registerOfflineMapsIpcHandlers(
-        () => null,
-        () => cache,
-      );
+      registerOfflineMapsIpcHandlers({
+        assertIpcSender: harness.assertIpcSender,
+        getMainWindow: () => null,
+        getCache: () => cache,
+      });
       expect(() => harness.handlers.get('offline-maps:custom-list')!({})).toThrow(/not ready/);
     });
   });

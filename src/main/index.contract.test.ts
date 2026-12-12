@@ -1133,6 +1133,14 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).not.toContain("from './ipc/beacon-handlers'");
     // PMTiles and world-wide boundary packs are lazy sibling entries, never static index imports.
     expect(INDEX_SOURCE).not.toContain("from './offline-maps/pmtiles-service'");
+    expect(INDEX_SOURCE).toMatch(
+      /import type \{ OfflineMapsIpcDeps \} from '\.\/ipc\/offline-maps-handlers'/,
+    );
+    expect(INDEX_SOURCE).not.toMatch(
+      /import \{[^}]*registerOfflineMapsIpcHandlers[^}]*\} from '\.\/ipc\/offline-maps-handlers'/,
+    );
+    expect(INDEX_SOURCE).toContain('offline-maps-handlers.js');
+    expect(INDEX_SOURCE).toContain("'mcL1612 [main] offline-maps IPC registration failed:'");
     expect(INDEX_SOURCE).not.toContain("from './geo/boundary-service'");
     expect(INDEX_SOURCE).toContain("'mcL1549 [main] beacon IPC registration failed:'");
     expect(INDEX_SOURCE).toMatch(
