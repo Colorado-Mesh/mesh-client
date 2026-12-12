@@ -3895,13 +3895,17 @@ mod tests {
             "local PN store must hold the deposited blob"
         );
 
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert_eq!(listed, 1);
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].content_text(), "outbound local-prop round-trip");
         assert_eq!(messages[0].method, DeliveryMethod::Propagated);
 
-        let (again, listed_again) = bridge.drain_local_inbox();
+        assert_eq!(
+            bridge.acknowledge_local_inbox(&[messages[0].message_id()]),
+            1
+        );
+        let (again, listed_again) = bridge.take_local_inbox();
         assert!(again.is_empty());
         assert_eq!(listed_again, 0);
 
@@ -4204,7 +4208,7 @@ mod tests {
             "peer /offer must still list mail for other recipients"
         );
 
-        let (messages, listed) = bridge.drain_local_inbox();
+        let (messages, listed) = bridge.take_local_inbox();
         assert!(messages.is_empty());
         assert_eq!(listed, 0);
         assert_eq!(

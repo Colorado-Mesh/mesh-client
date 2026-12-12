@@ -168,6 +168,7 @@ pub fn router(
         .route("/api/v1/lxmf/paper/ingest", post(lxmf::lxmf_paper_ingest))
         .route("/api/v1/lxmf/reaction", post(lxmf::lxmf_reaction))
         .route("/api/v1/lxmf/recent", get(lxmf::list_recent_lxmf))
+        .route("/api/v1/lxmf/inbound-ack", post(lxmf::lxmf_inbound_ack))
         .route(
             "/api/v1/lxmf/messages/{hash}",
             axum::routing::delete(lxmf::lxmf_delete_message),

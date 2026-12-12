@@ -1204,7 +1204,7 @@ describe('useSendMessage', () => {
   it('persists optimistic Reticulum outbound to SQLite', () => {
     const saveReticulum = vi
       .spyOn(window.electronAPI.db, 'saveReticulumMessage')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ changes: 1 });
     const sendMessage = vi.fn().mockResolvedValue(undefined);
     registerReticulumSession({
       connect: vi.fn(),
@@ -1245,7 +1245,7 @@ describe('useSendMessage', () => {
   it('sends Reticulum reply with truncated preview when parent is in store', () => {
     const saveReticulum = vi
       .spyOn(window.electronAPI.db, 'saveReticulumMessage')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ changes: 1 });
     const sendMessage = vi.fn().mockResolvedValue(undefined);
     registerReticulumSession({
       connect: vi.fn(),
@@ -1301,7 +1301,7 @@ describe('useSendMessage', () => {
   it('sends Reticulum reply without preview when parent is missing', () => {
     const saveReticulum = vi
       .spyOn(window.electronAPI.db, 'saveReticulumMessage')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ changes: 1 });
     const sendMessage = vi.fn().mockResolvedValue(undefined);
     registerReticulumSession({
       connect: vi.fn(),
@@ -1344,7 +1344,7 @@ describe('useSendMessage', () => {
   it('reuses the failed Reticulum row on retry instead of adding a second bubble', () => {
     const saveReticulum = vi
       .spyOn(window.electronAPI.db, 'saveReticulumMessage')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ changes: 1 });
     const sendMessage = vi.fn().mockResolvedValue(undefined);
     registerReticulumSession({
       connect: vi.fn(),
@@ -1411,7 +1411,7 @@ describe('useSendMessage', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const saveReticulum = vi
       .spyOn(window.electronAPI.db, 'saveReticulumMessage')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ changes: 1 });
     const prevPeers = useReticulumPeerStore.getState();
     try {
       useReticulumPeerStore.setState({
