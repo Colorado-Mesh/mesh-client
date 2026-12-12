@@ -115,6 +115,7 @@ import {
 } from '../lib/connectionPanelStorageMigrations';
 import { reconnectProgressForTile } from '../lib/connectionReconnectProgress';
 import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterActions';
+import { requestCloseConnectionTroubleshooterModal } from '../lib/connectionTroubleshooterModalClose';
 import { connectStageIdFromKey } from '../lib/connectStages';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
 import {
@@ -257,6 +258,7 @@ import { useDeviceStore } from '../stores/deviceStore';
 import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
+import { useTroubleshootStore } from '../stores/troubleshootStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
 import { HostLinkChart } from './charts/HostLinkChart';
 import { ConfirmModal } from './ConfirmModal';
@@ -2078,6 +2080,8 @@ function LoraConnectionPanelImpl({
           setConnectionType('serial');
         },
         open_mqtt_settings: () => {
+          useTroubleshootStore.getState().closeTroubleshoot();
+          requestCloseConnectionTroubleshooterModal();
           requestOpenSetting({ slot: 'Connection', id: 'connection.mqtt.server' });
         },
         switch_to_sibling_port: (portText) => {

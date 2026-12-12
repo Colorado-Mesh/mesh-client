@@ -14,6 +14,7 @@ import {
   diagnoseConnection,
   findingTitleParams,
 } from '../lib/connectionTroubleshooter';
+import { registerConnectionTroubleshooterModalClose } from '../lib/connectionTroubleshooterModalClose';
 import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import {
   selectProtocolConnectionDiagnostics,
@@ -54,6 +55,13 @@ export function ConnectionTroubleshooterCard({
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState<ConnectionHostContext | null>(null);
   const [actionFailed, setActionFailed] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    return registerConnectionTroubleshooterModalClose(() => {
+      setOpen(false);
+    });
+  }, [open]);
 
   // Host facts are only worth reading while there is a problem to explain.
   const targetTransport = target?.transport ?? null;

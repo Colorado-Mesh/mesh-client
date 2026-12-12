@@ -384,6 +384,7 @@ import {
   startCoiMemorySampler,
   subscribeCoiMemorySnapshot,
 } from './lib/coiMemorySampler';
+import { publishConnectionDebugCaptureStatus } from './lib/connectionDebugCaptureEvents';
 import {
   buildDeviceAttentionByProtocol,
   type ConnectionHeaderVariant,
@@ -3589,10 +3590,9 @@ function AppContent() {
         open_troubleshoot_now: () => {
           requestOpenTroubleshoot({ tab: 'now' });
         },
-        start_connection_capture: () => {
-          void window.electronAPI.log.startConnectionDebugCapture().catch((err: unknown) => {
-            console.debug('[App] start connection debug capture failed:', err);
-          });
+        start_connection_capture: async () => {
+          const status = await window.electronAPI.log.startConnectionDebugCapture();
+          publishConnectionDebugCaptureStatus(status);
         },
       }),
     [enabledProtocols, handleProtocolChange],

@@ -461,6 +461,21 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ## Database and local data
 
+### Database troubleshooting overview
+
+<!-- help-topics: log:database-error -->
+
+**Codes:** Analyze `log:database-error`. Quote any `mcL####` codes from the Log when reporting.
+
+**Cause**: Generic SQLite failures during init, schema migration, merge/import, or upgrade (`Database init failed`, `migration vN failed`, `schema … is newer than`, merge failures). These are **not** always directory permission problems.
+
+**Fix**:
+
+- **Newer schema / downgrade blocked** — follow [Database schema newer than this app](#database-schema-newer-than-this-app-downgrade-blocked) (install latest, or restore a pre-upgrade backup).
+- **First launch after a newer build** — follow [Database schema upgrade](#database-schema-upgrade-forward--first-launch-after-a-newer-build) (confirm Upgrade, or Quit and restore).
+- **Permission / not writable** — follow [Database directory is not writable](#database-directory-is-not-writable).
+- Export the Log before clearing data; only clear the profile when migration guidance says so and you have a backup.
+
 ### Database schema upgrade (forward — first launch after a newer build)
 
 **Symptom**: On first launch after installing a newer release, a blocking **Quit / Upgrade** dialog asks to confirm an irreversible SQLite schema upgrade. Packaged installers may also ship `SCHEMA-UPGRADE.txt` in the app resources.
@@ -484,9 +499,9 @@ The **outer Flatpak bubblewrap sandbox** still isolates the app when Chromium ru
 
 ### Database directory is not writable
 
-<!-- help-topics: log:database-writable, log:database-error, log:database-chmod, log:database-persistence -->
+<!-- help-topics: log:database-writable, log:database-chmod, log:database-persistence -->
 
-**Codes:** Analyze `log:database-writable`, `log:database-error`, `log:database-chmod`, `log:database-persistence`.
+**Codes:** Analyze `log:database-writable`, `log:database-chmod`, `log:database-persistence`.
 
 **Error**: `"Database directory is not writable: <path>"`
 

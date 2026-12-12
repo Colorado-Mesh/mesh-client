@@ -120,7 +120,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   'log:database-error': {
     id: 'log:database-error',
     docsPage: 'troubleshooting',
-    docsAnchor: 'database-directory-is-not-writable',
+    docsAnchor: 'database-troubleshooting-overview',
   },
   'log:database-persistence': {
     id: 'log:database-persistence',
@@ -165,7 +165,7 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
   'log:meshcore-cli': {
     id: 'log:meshcore-cli',
     docsPage: 'troubleshooting-meshcore',
-    docsAnchor: 'meshcore-cannot-connect-via-bluetooth-usb-or-http',
+    docsAnchor: 'meshcore-companion-or-remote-cli-failures',
   },
   'log:meshcore-tcp': {
     id: 'log:meshcore-tcp',
