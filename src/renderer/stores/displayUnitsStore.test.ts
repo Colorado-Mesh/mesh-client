@@ -16,6 +16,7 @@ describe('displayUnitsStore', () => {
       system: 'auto',
       units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
       explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      radioSyncedCustom: false,
     });
     vi.stubGlobal('navigator', {
       language: 'en-US',
@@ -44,6 +45,46 @@ describe('displayUnitsStore', () => {
     };
     expect(raw.displayUnits?.system).toBe('custom');
     expect(raw.displayUnits?.distance).toBe('km');
+  });
+
+  it('per-field override seeds from displayed units, not stale explicit', () => {
+    // Simulate Auto saved under de-DE (metric explicit) then restart under en-US.
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        displayUnits: {
+          system: 'auto',
+          distance: 'km',
+          temperature: 'c',
+          wind: 'kmh',
+          precip: 'mm',
+        },
+      }),
+    );
+    vi.stubGlobal('navigator', {
+      language: 'en-US',
+      languages: ['en-US'],
+    });
+    useDisplayUnitsStore.getState().hydrateDisplayUnits();
+    const before = useDisplayUnitsStore.getState();
+    expect(before.units).toEqual({
+      distance: 'miles',
+      temperature: 'f',
+      wind: 'mph',
+      precip: 'in',
+    });
+    // Hydration should align explicit with displayed units for non-custom.
+    expect(before.explicit).toEqual(before.units);
+
+    useDisplayUnitsStore.getState().setTemperature('c');
+    const after = useDisplayUnitsStore.getState();
+    expect(after.system).toBe('custom');
+    expect(after.units).toEqual({
+      distance: 'miles',
+      temperature: 'c',
+      wind: 'mph',
+      precip: 'in',
+    });
   });
 
   it('reset returns to auto', () => {
@@ -92,8 +133,33 @@ describe('displayUnitsStore', () => {
     useDisplayUnitsStore.getState().applyMeshtasticDisplayUnits(MESHTASTIC_DISPLAY_UNITS_IMPERIAL);
     const state = useDisplayUnitsStore.getState();
     expect(state.system).toBe('custom');
+    expect(state.radioSyncedCustom).toBe(true);
     expect(state.units.temperature).toBe('f');
     expect(state.units.wind).toBe('mph');
     expect(state.units.precip).toBe('in');
+  });
+
+  it('Meshtastic sync continues after radio-derived promotion until the user overrides', () => {
+    vi.stubGlobal('navigator', {
+      language: 'de-DE',
+      languages: ['de-DE'],
+    });
+    useDisplayUnitsStore.getState().hydrateDisplayUnits();
+    useDisplayUnitsStore.getState().applyMeshtasticDisplayUnits(MESHTASTIC_DISPLAY_UNITS_IMPERIAL);
+    expect(useDisplayUnitsStore.getState().units.temperature).toBe('f');
+
+    // Metric = 0 (not IMPERIAL)
+    useDisplayUnitsStore.getState().applyMeshtasticDisplayUnits(0);
+    expect(useDisplayUnitsStore.getState().system).toBe('custom');
+    expect(useDisplayUnitsStore.getState().radioSyncedCustom).toBe(true);
+    expect(useDisplayUnitsStore.getState().units.temperature).toBe('c');
+    expect(useDisplayUnitsStore.getState().units.wind).toBe('kmh');
+    expect(useDisplayUnitsStore.getState().units.precip).toBe('mm');
+
+    // User override stops further radio sync.
+    useDisplayUnitsStore.getState().setTemperature('f');
+    expect(useDisplayUnitsStore.getState().radioSyncedCustom).toBe(false);
+    useDisplayUnitsStore.getState().applyMeshtasticDisplayUnits(0);
+    expect(useDisplayUnitsStore.getState().units.temperature).toBe('f');
   });
 });
