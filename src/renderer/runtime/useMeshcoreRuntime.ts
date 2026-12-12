@@ -80,6 +80,7 @@ import {
   MESHCORE_TRACE_TIMEOUT_MS,
   meshcoreContactRawFromDevice,
   meshcoreDmAckKeyU32,
+  meshcoreFullPubKeyBytesFromContactDbHex,
   meshcoreMessageDedupeKey,
   meshcorePendingDmAckMapKeys,
   meshcoreTraceRouteRejectReason,
@@ -466,11 +467,13 @@ import {
   selectMeshcoreRoomAutoLoginTargets,
 } from '../lib/meshcoreRoomAutoLoginOnConnect';
 import {
+  bindMeshcoreRoomCredentialPublicKey,
   getMeshcoreRoomCredential,
   listMeshcoreRoomCredentialNodeIds,
   MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX,
   meshcoreRoomCredentialMatchesPubKey,
   meshcoreRoomHasSavedGuestCredential,
+  meshcoreRoomMayUseUnboundSavedCredential,
   setMeshcoreRoomCredential,
 } from '../lib/meshcoreRoomCredentialStorage';
 import {
@@ -9711,31 +9714,61 @@ export function useMeshcoreRuntime() {
         'useMeshcoreRuntime loginRoom',
       );
       const currentPubKeyHex = bytesToHex(pubKey).toLowerCase();
+      /** Set when an unbound legacy saved password is allowed after store/DB agreement. */
+      let bindSavedCredentialPublicKeyAfterLogin = false;
       if (opts?.savedCredential) {
+        if (opts.savedCredentialPublicKeyHex) {
+          if (currentPubKeyHex !== opts.savedCredentialPublicKeyHex) {
+            // Folded-id collision: fail before restore/SendLogin.
+            throw new Error(
+              serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+            );
+          }
+        } else {
+          // Unbound legacy credential: allow only when store and/or SQLite agree with the live key.
+          const storeKeyHex = getIdentityNode(
+            meshcoreIdentityIdRef.current,
+            nodeId,
+          )?.public_key_hex;
+          let dbKeyHex: string | undefined;
+          try {
+            const contact = (await window.electronAPI.db.getMeshcoreContactById(
+              meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+              nodeId,
+            )) as { public_key?: string } | null | undefined;
+            const dbBytes = contact?.public_key
+              ? meshcoreFullPubKeyBytesFromContactDbHex(contact.public_key)
+              : null;
+            if (dbBytes) dbKeyHex = bytesToHex(dbBytes).toLowerCase();
+          } catch (e: unknown) {
+            console.warn(
+              'mcL1611 [useMeshcoreRuntime] loginRoom unbound credential DB key lookup failed ' +
+                errLikeToLogString(e),
+            );
+          }
+          if (!meshcoreRoomMayUseUnboundSavedCredential(pubKey, [storeKeyHex, dbKeyHex])) {
+            throw new Error(
+              serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
+            );
+          }
+          bindSavedCredentialPublicKeyAfterLogin = true;
+        }
+      } else {
+        // Manual logins have no credential binding; compare the live key with the contact key
+        // already stored for this folded id so a colliding advert cannot be re-added/retried.
+        const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
+          ?.public_key_hex?.trim()
+          .toLowerCase();
         if (
-          !opts.savedCredentialPublicKeyHex ||
-          currentPubKeyHex !== opts.savedCredentialPublicKeyHex
+          storedContactKeyHex &&
+          /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
+          !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
+          storedContactKeyHex !== currentPubKeyHex
         ) {
-          // Folded-id collision or an unbound legacy credential: fail before restore/SendLogin.
           throw new Error(
             serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
           );
         }
-      }
-      // Manual logins have no credential binding; compare the live key with the contact key
-      // already stored for this folded id so a colliding advert cannot be re-added/retried.
-      const storedContactKeyHex = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)
-        ?.public_key_hex?.trim()
-        .toLowerCase();
-      if (
-        storedContactKeyHex &&
-        /^[0-9a-f]{64}$/.test(storedContactKeyHex) &&
-        !meshcoreIsSyntheticPlaceholderPubKeyHex(storedContactKeyHex) &&
-        storedContactKeyHex !== currentPubKeyHex
-      ) {
-        throw new Error(
-          serializeMeshcoreUserMessage({ key: 'meshcore.errors.roomLogin.keyMismatch' }),
-        );
       }
       const conn = connRef.current;
       if (!conn) {
@@ -9910,6 +9943,16 @@ export function useMeshcoreRuntime() {
                 intervalMinutes: syncCfg.intervalMinutes,
                 autoLoginOnConnect: true,
               });
+            } else if (bindSavedCredentialPublicKeyAfterLogin) {
+              // Migrate unbound legacy saved passwords onto the key that just authenticated.
+              try {
+                await bindMeshcoreRoomCredentialPublicKey(nodeId, currentPubKeyHex);
+              } catch (e: unknown) {
+                console.warn(
+                  'mcL1612 [useMeshcoreRuntime] loginRoom bind unbound room credential failed ' +
+                    errLikeToLogString(e),
+                );
+              }
             }
             clearMeshcoreRoomAutoLoginFailure(nodeId);
             // Room servers begin pushing ring-buffer posts ~2s after LoginSuccess; drain may have

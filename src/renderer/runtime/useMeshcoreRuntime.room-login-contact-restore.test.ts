@@ -30,11 +30,23 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
-  it('compares the live key with the stored contact key for manual logins', () => {
+  it('compares the live key with the stored contact key for manual logins only', () => {
     const body = extractUseCallbackBody(SOURCE, 'loginRoom');
-    expect(body).toContain('public_key_hex');
-    expect(body).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
-    expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
+    const unboundAt = body.indexOf('meshcoreRoomMayUseUnboundSavedCredential');
+    const manualGuardAt = body.indexOf('Manual logins have no credential binding');
+    expect(unboundAt).toBeGreaterThan(-1);
+    expect(manualGuardAt).toBeGreaterThan(unboundAt);
+    expect(body.slice(manualGuardAt)).toContain('public_key_hex');
+    expect(body.slice(manualGuardAt)).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
+    expect(body.slice(manualGuardAt)).toContain('meshcore.errors.roomLogin.keyMismatch');
+  });
+
+  it('migrates unbound saved credentials when store/DB agree with the live key', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    expect(body).toContain('meshcoreRoomMayUseUnboundSavedCredential');
+    expect(body).toContain('bindMeshcoreRoomCredentialPublicKey');
+    expect(body).toContain('bindSavedCredentialPublicKeyAfterLogin');
+    expect(body).toContain('getMeshcoreContactById');
   });
 
   it('only inherits a saved admin password when its binding matches', () => {

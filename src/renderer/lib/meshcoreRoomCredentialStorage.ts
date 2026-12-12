@@ -6,6 +6,7 @@ import {
   type MeshcorePerNodeCredentialStorage,
   parseLegacyCredentialRaw,
 } from './meshcorePerNodeCredentialStorage';
+import { meshcoreIsSyntheticPlaceholderPubKeyHex } from './meshcoreUtils';
 
 export { MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX };
 
@@ -110,6 +111,51 @@ export function meshcoreRoomCredentialMatchesPubKey(
 ): boolean {
   if (!cred?.publicKeyHex || pubKey?.length !== 32) return false;
   return bytesToHex(pubKey).toLowerCase() === cred.publicKeyHex;
+}
+
+/** 64-char lowercase hex for a real contact key, or undefined when missing/synthetic/malformed. */
+export function meshcoreRoomNormalizeTrustedPubKeyHex(
+  raw: string | null | undefined,
+): string | undefined {
+  if (raw == null) return undefined;
+  const hex = raw.replace(/\s/g, '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hex)) return undefined;
+  if (meshcoreIsSyntheticPlaceholderPubKeyHex(hex)) return undefined;
+  return hex;
+}
+
+/**
+ * Unbound (legacy) saved passwords may be used only when every present trusted local
+ * contact key (store / SQLite) agrees with the live map key. No trusted key → fail closed.
+ */
+export function meshcoreRoomMayUseUnboundSavedCredential(
+  liveKey: Uint8Array,
+  trustedKeyHexes: readonly (string | null | undefined)[],
+): boolean {
+  if (liveKey.length !== 32) return false;
+  const liveHex = bytesToHex(liveKey).toLowerCase();
+  const trusted = trustedKeyHexes
+    .map((h) => meshcoreRoomNormalizeTrustedPubKeyHex(h))
+    .filter((h): h is string => h != null);
+  if (trusted.length === 0) return false;
+  return trusted.every((h) => h === liveHex);
+}
+
+/**
+ * Attach a full-key binding to an existing room credential after a successful saved login.
+ * Returns true when storage was updated.
+ */
+export async function bindMeshcoreRoomCredentialPublicKey(
+  nodeId: number,
+  publicKeyHex: string,
+): Promise<boolean> {
+  const cred = getMeshcoreRoomCredential(nodeId);
+  if (!cred) return false;
+  const normalized = meshcoreRoomNormalizeTrustedPubKeyHex(publicKeyHex);
+  if (!normalized) return false;
+  if (cred.publicKeyHex === normalized) return false;
+  await setMeshcoreRoomCredential(nodeId, { ...cred, publicKeyHex: normalized });
+  return true;
 }
 
 export async function setMeshcoreRoomCredential(

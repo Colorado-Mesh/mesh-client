@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  bindMeshcoreRoomCredentialPublicKey,
   getMeshcoreRoomCredential,
   meshcoreRoomCredentialMatchesPubKey,
   meshcoreRoomHasSavedGuestCredential,
+  meshcoreRoomMayUseUnboundSavedCredential,
+  meshcoreRoomNormalizeTrustedPubKeyHex,
   setMeshcoreRoomCredential,
   subscribeMeshcoreRoomCredentialChanges,
 } from './meshcoreRoomCredentialStorage';
@@ -39,6 +42,39 @@ describe('meshcoreRoomCredentialStorage', () => {
     expect(cred).toEqual({ guestPassword: 'hello', publicKeyHex });
     expect(meshcoreRoomCredentialMatchesPubKey(cred, new Uint8Array(32).fill(0xab))).toBe(true);
     expect(meshcoreRoomCredentialMatchesPubKey(cred, new Uint8Array(32))).toBe(false);
+  });
+
+  it('normalizes trusted pubkey hex and rejects synthetic/malformed', () => {
+    expect(meshcoreRoomNormalizeTrustedPubKeyHex('AB'.repeat(32))).toBe('ab'.repeat(32));
+    expect(meshcoreRoomNormalizeTrustedPubKeyHex('not-a-key')).toBeUndefined();
+    // Chat-stub placeholder keys start with the "MCHT" marker (4d434854).
+    const synthetic = `4d434854${'00'.repeat(28)}`;
+    expect(meshcoreRoomNormalizeTrustedPubKeyHex(synthetic)).toBeUndefined();
+  });
+
+  it('allows unbound saved credentials only when every trusted key matches the live key', () => {
+    const live = new Uint8Array(32).fill(0xab);
+    const matching = 'ab'.repeat(32);
+    const other = 'cd'.repeat(32);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [matching])).toBe(true);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [matching, matching])).toBe(true);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [matching, undefined])).toBe(true);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [])).toBe(false);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [undefined, null])).toBe(false);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [matching, other])).toBe(false);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(live, [other])).toBe(false);
+    expect(meshcoreRoomMayUseUnboundSavedCredential(new Uint8Array(16), [matching])).toBe(false);
+  });
+
+  it('binds a public key onto an existing unbound credential after saved login', async () => {
+    await setMeshcoreRoomCredential(0x3003, { guestPassword: 'hello', adminPassword: 'ops' });
+    expect(await bindMeshcoreRoomCredentialPublicKey(0x3003, 'AB'.repeat(32))).toBe(true);
+    expect(getMeshcoreRoomCredential(0x3003)).toEqual({
+      guestPassword: 'hello',
+      adminPassword: 'ops',
+      publicKeyHex: 'ab'.repeat(32),
+    });
+    expect(await bindMeshcoreRoomCredentialPublicKey(0x3003, 'ab'.repeat(32))).toBe(false);
   });
 
   it('drops a malformed public key binding instead of trusting it', async () => {
