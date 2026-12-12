@@ -1298,7 +1298,7 @@ describe('NodeDetailModal pane variant', () => {
     }
   });
 
-  it('stacks Watch/Block under identity so the pubkey stays readable', async () => {
+  it('pins close top-right and keeps Watch/Block under identity', async () => {
     ensureOfflineProtocolIdentities();
     useBlockStore.setState({ byProtocol: {} });
     useNodeStore.setState({ nodes: {} });
@@ -1318,13 +1318,16 @@ describe('NodeDetailModal pane variant', () => {
       },
     });
 
-    const header = await screen.findByTestId('node-detail-header');
+    const titleActions = await screen.findByTestId('node-detail-title-actions');
     const identity = screen.getByTestId('node-detail-identity');
     const meta = screen.getByTestId('node-detail-meta');
     const actions = screen.getByTestId('node-detail-header-actions');
     const pubkeyRow = await screen.findByTestId('node-detail-pubkey');
+    const close = screen.getByRole('button', { name: 'Close details' });
 
-    expect(header.className).toMatch(/\bflex-col\b/);
+    expect(titleActions).toContainElement(close);
+    expect(actions).not.toContainElement(close);
+    expect(close.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
       identity.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

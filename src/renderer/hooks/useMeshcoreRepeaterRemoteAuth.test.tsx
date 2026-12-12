@@ -170,6 +170,49 @@ describe('useMeshcoreRepeaterRemoteAuth', () => {
     expect(getCachedSecureSecret(meshcoreRepeaterSecretKey(0x222))).toBeNull();
   });
 
+  it('rejects the previous waiter when a second auth prompt supersedes it', async () => {
+    function DualAuthProbe() {
+      const { ensureRepeaterAuth, ensureReadOnlyPassword, RemoteAuthModal } =
+        useMeshcoreRepeaterRemoteAuth();
+      const [first, setFirst] = useState<{ ok: boolean } | null>(null);
+      const [second, setSecond] = useState<{ ok: boolean } | null>(null);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureRepeaterAuth(0x401, 'First').then(setFirst);
+            }}
+          >
+            open-admin
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void ensureReadOnlyPassword(0x402, 'Second').then(setSecond);
+            }}
+          >
+            open-readonly
+          </button>
+          {first != null && <output data-testid="first-result">{JSON.stringify(first)}</output>}
+          {second != null && <output data-testid="second-result">{JSON.stringify(second)}</output>}
+          {RemoteAuthModal}
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<DualAuthProbe />);
+    await user.click(screen.getByText('open-admin'));
+    expect(await screen.findByText('repeatersPanel.remoteAuthTitle')).toBeInTheDocument();
+    await user.click(screen.getByText('open-readonly'));
+    await waitFor(() => {
+      expect(screen.getByTestId('first-result')).toHaveTextContent(JSON.stringify({ ok: false }));
+    });
+    expect(screen.queryByTestId('second-result')).not.toBeInTheDocument();
+    expect(screen.getByText('repeatersPanel.readOnlyAuthTitle')).toBeInTheDocument();
+  });
+
   it('dismisses RemoteAuthModal on Escape via cancellation without closing a parent modal underneath', async () => {
     const user = userEvent.setup();
     const onParentEscape = vi.fn();

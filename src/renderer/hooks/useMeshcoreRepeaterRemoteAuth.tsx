@@ -185,6 +185,8 @@ export function useMeshcoreRepeaterRemoteAuth() {
         return Promise.resolve({ ok: true });
       }
       return new Promise((resolve) => {
+        // Supersede: never leave a prior waiter hanging if a second prompt opens.
+        resolverRef.current?.({ ok: false });
         resolverRef.current = resolve;
         setPending({ nodeId, displayName, hwModel, forcePrompt, mode });
         setModalOpen(true);

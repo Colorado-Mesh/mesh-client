@@ -21,7 +21,7 @@ describe('NodeDetailHeader', () => {
     vi.mocked(writeClipboardText).mockClear();
   });
 
-  it('stacks the toolbar under identity and keeps the pubkey contiguous', async () => {
+  it('pins close/favorite top-right and keeps Watch/Block under identity', async () => {
     const user = userEvent.setup();
     const onPublicKeyCopied = vi.fn();
     render(
@@ -61,13 +61,25 @@ describe('NodeDetailHeader', () => {
       />,
     );
 
-    const header = screen.getByTestId('node-detail-header');
+    const titleRow = screen.getByTestId('node-detail-title-row');
+    const titleActions = screen.getByTestId('node-detail-title-actions');
     const identity = screen.getByTestId('node-detail-identity');
     const actions = screen.getByTestId('node-detail-header-actions');
-    expect(header.className).toMatch(/\bflex-col\b/);
+    const close = screen.getByRole('button', { name: 'Close details' });
+    const favorite = screen.getByRole('button', { name: 'Add to favorites' });
+    const watch = screen.getByRole('button', { name: 'Watch' });
+
+    expect(titleActions).toContainElement(close);
+    expect(titleActions).toContainElement(favorite);
+    expect(actions).toContainElement(watch);
+    expect(actions).not.toContainElement(close);
+    expect(
+      titleRow.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       identity.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(close.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const pubkeyEl = screen.getByText(PUBKEY);
     expect(pubkeyEl).toHaveTextContent(PUBKEY);
@@ -76,7 +88,6 @@ describe('NodeDetailHeader', () => {
     expect(screen.getByText('0 hops')).toBeInTheDocument();
     expect(screen.getByTitle('Has public key (no direct messages)')).toHaveTextContent('Key');
     expect(screen.getByText('Synced')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Watch' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Block:/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Copy public key' }));

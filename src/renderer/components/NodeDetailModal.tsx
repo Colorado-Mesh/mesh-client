@@ -20,7 +20,6 @@ import { buildMeshcoreContactAddUri, type MeshcoreContactType } from '@/shared/m
 import { meshcoreContactDisplayName } from '@/shared/meshcoreContactSanitize';
 import { isDeleteActiveMqttIdentityError } from '@/shared/meshtasticDeleteNodeError';
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
-import { touch } from '@/shared/touch';
 
 import {
   MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS,
@@ -289,8 +288,13 @@ export default function NodeDetailModal({
     candidate: TeamLinkCandidate;
     preferSelf: boolean;
   } | null>(null);
-  const { ensureRepeaterAuth, promptRepeaterPassword, promptReadOnlyPassword, RemoteAuthModal } =
-    useMeshcoreRepeaterRemoteAuth();
+  const {
+    ensureRepeaterAuth,
+    ensureReadOnlyPassword,
+    promptRepeaterPassword,
+    promptReadOnlyPassword,
+    RemoteAuthModal,
+  } = useMeshcoreRepeaterRemoteAuth();
   const [repeaterSecretsEpoch, setRepeaterSecretsEpoch] = useState(0);
   const refreshRepeaterSecrets = useCallback(() => {
     setRepeaterSecretsEpoch((n) => n + 1);
@@ -608,7 +612,7 @@ export default function NodeDetailModal({
       mode: 'guest' | 'admin',
     ): Promise<boolean> => {
       // Infra ops (status/telemetry/neighbors) use ops admin secrets like RepeatersPanel —
-      // not the Rooms BBS guest/admin overlay.
+      // not the Rooms BBS guest/admin overlay. Telemetry push only needs read-only / guest ACL.
       if (hwModel === 'Room' || hwModel === 'Repeater') {
         const fallbackLabel =
           hwModel === 'Room'
@@ -618,7 +622,11 @@ export default function NodeDetailModal({
             : t('repeatersPanel.savedPasswordOrphanLabel', {
                 nodeId: nodeId.toString(16),
               });
-        const auth = await ensureRepeaterAuth(nodeId, node?.long_name ?? fallbackLabel, hwModel);
+        const label = node?.long_name ?? fallbackLabel;
+        const auth =
+          mode === 'guest'
+            ? await ensureReadOnlyPassword(nodeId, label, hwModel)
+            : await ensureRepeaterAuth(nodeId, label, hwModel);
         if (!auth.ok) {
           setActionStatus(t('nodeDetailModal.remoteAuthCancelled'));
           return false;
@@ -626,10 +634,9 @@ export default function NodeDetailModal({
         if (auth.saved) refreshRepeaterSecrets();
         return true;
       }
-      touch(mode);
       return true;
     },
-    [ensureRepeaterAuth, node?.long_name, refreshRepeaterSecrets, t],
+    [ensureReadOnlyPassword, ensureRepeaterAuth, node?.long_name, refreshRepeaterSecrets, t],
   );
 
   const ownerInfoSupported =
@@ -1804,7 +1811,7 @@ export default function NodeDetailModal({
                   push={meshcoreTelemetryPush}
                   pushRole={node.hw_model === 'Repeater' ? 'repeater' : 'sensor'}
                   hasGps={meshcoreNodeTelemetry?.gps != null}
-                  ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'admin')}
+                  ensureAccess={() => ensureRemoteRpcAccess(node.node_id, node.hw_model, 'guest')}
                   disabled={!isConnected}
                 />
               </div>

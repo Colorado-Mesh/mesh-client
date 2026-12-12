@@ -81,8 +81,8 @@ function WatchToggleButton({ nodeId }: { nodeId: number }) {
 }
 
 /**
- * Shared identity + toolbar for node detail modal and pane. Toolbar always sits under the
- * identity block so Watch/Block never crush hops, bearing, or the MeshCore pubkey.
+ * Shared identity + toolbar for node detail modal and pane. Favorite and close stay pinned
+ * top-right; Watch/Block sit under identity so they never crush hops, bearing, or the pubkey.
  */
 export function NodeDetailHeader({
   displayName,
@@ -123,8 +123,8 @@ export function NodeDetailHeader({
       className="border-ink-800 flex shrink-0 flex-col gap-2 border-b px-5 py-4"
       data-testid="node-detail-header"
     >
-      <div className="min-w-0" data-testid="node-detail-identity">
-        <div className="flex items-center gap-2">
+      <div className="flex items-start justify-between gap-2" data-testid="node-detail-title-row">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <h3 id="node-modal-title" className="text-ink-100 truncate text-lg font-semibold">
             {displayName}
           </h3>
@@ -143,6 +143,40 @@ export function NodeDetailHeader({
             </span>
           )}
         </div>
+        <div className="flex shrink-0 items-center gap-1" data-testid="node-detail-title-actions">
+          <button
+            type="button"
+            onClick={() => {
+              onToggleFavorite(nodeId, !favorited);
+            }}
+            className="hover:bg-secondary-dark shrink-0 rounded-lg p-1.5 transition-colors"
+            aria-label={
+              favorited
+                ? t('nodeDetailModal.removeFromFavorites')
+                : t('nodeDetailModal.addToFavorites')
+            }
+            aria-pressed={favorited}
+          >
+            <Star
+              aria-hidden
+              size={20}
+              className={`h-5 w-5 ${favorited ? 'fill-current text-yellow-400' : 'text-muted hover:text-yellow-400'}`}
+            />
+          </button>
+          <button
+            type="button"
+            ref={closeButtonRef}
+            onClick={onClose}
+            aria-label={closeLabel}
+            title={closeLabel}
+            {...{ [PARENT_HOVER_ATTR]: '' }}
+            className="hover:bg-secondary-dark text-muted hover:text-ink-200 shrink-0 rounded-lg p-1.5 transition-colors"
+          >
+            <X aria-hidden className="h-5 w-5" trigger={parentIconTrigger} size={20} />
+          </button>
+        </div>
+      </div>
+      <div className="min-w-0" data-testid="node-detail-identity">
         <div className="mt-0.5 flex flex-wrap items-center gap-2" data-testid="node-detail-meta">
           {showsNodeNumHexId && <span className="text-muted font-mono text-xs">{hexId}</span>}
           {headerHopsDisplay != null && (
@@ -279,36 +313,6 @@ export function NodeDetailHeader({
             longName={longName}
             publicKeyHex={blockPublicKeyHex}
           />
-          <button
-            type="button"
-            onClick={() => {
-              onToggleFavorite(nodeId, !favorited);
-            }}
-            className="hover:bg-secondary-dark shrink-0 rounded-lg p-1.5 transition-colors"
-            aria-label={
-              favorited
-                ? t('nodeDetailModal.removeFromFavorites')
-                : t('nodeDetailModal.addToFavorites')
-            }
-            aria-pressed={favorited}
-          >
-            <Star
-              aria-hidden
-              size={20}
-              className={`h-5 w-5 ${favorited ? 'fill-current text-yellow-400' : 'text-muted hover:text-yellow-400'}`}
-            />
-          </button>
-          <button
-            type="button"
-            ref={closeButtonRef}
-            onClick={onClose}
-            aria-label={closeLabel}
-            title={closeLabel}
-            {...{ [PARENT_HOVER_ATTR]: '' }}
-            className="hover:bg-secondary-dark text-muted hover:text-ink-200 shrink-0 rounded-lg p-1.5 transition-colors"
-          >
-            <X aria-hidden className="h-5 w-5" trigger={parentIconTrigger} size={20} />
-          </button>
         </div>
         <span
           className={`text-label flex items-center gap-1 font-medium ${nodeStatusUi.textClass}`}
