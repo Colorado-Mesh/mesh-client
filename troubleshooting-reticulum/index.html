@@ -1379,6 +1379,8 @@
       
         
       
+        
+      
     
     
     
@@ -2207,6 +2209,34 @@
     
   
     Log Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../log-message-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log message codes
   
 
     
@@ -4555,6 +4585,7 @@
 <h2 id="reticulum-sidecar-wont-start-or-health-poll-times-out">Reticulum sidecar won't start or health poll times out<a class="headerlink" href="#reticulum-sidecar-wont-start-or-health-poll-times-out" title="Permanent link">&para;</a></h2>
 <!-- help-topics: log:reticulum-sidecar -->
 
+<p><strong>Codes:</strong> Analyze <code>log:reticulum-sidecar</code>.</p>
 <p><strong>Symptoms</strong>: Connection tab <strong>Start stack</strong> fails; logs show <code>[ReticulumSidecar]</code> health poll timeout; <code>reticulum:getStatus</code> reports <code>lastError</code>. Identity <strong>Generate</strong> / <strong>Import</strong> errors with <code>Reticulum sidecar is not running</code>.</p>
 <p><strong>Health vs live ready:</strong> Electron health only requires <code>GET /api/v1/status</code> → <code>status: "ok"</code> (HTTP listening). That is <strong>not</strong> the same as <code>rns_ready</code> / <code>lxmf_ready</code> (true only after live RNS/LXMF attach). A green/configured Connection after Start means the API is up + identity known; Chat LXMF and RRC may still need a few seconds for live attach. Diagnostics may show <code>reticulum/rns-not-ready</code> / <code>reticulum/lxmf-not-ready</code> briefly — see <a href="#reticulum-rrclxmf-requires-live-rns-stack-right-after-start">requires live right after start</a>.</p>
 <p><strong>Checks</strong>:</p>
@@ -4719,6 +4750,9 @@
 </ol>
 <p>In dev, <strong>Start stack</strong> now rebuilds when <code>reticulum-sidecar/src/**/*.rs</code> or <code>Cargo.toml</code> is newer than the debug binary.</p>
 <h2 id="nomad-my-pages-hosting-enabled-but-not-serving">Nomad My Pages hosting enabled but not serving<a class="headerlink" href="#nomad-my-pages-hosting-enabled-but-not-serving" title="Permanent link">&para;</a></h2>
+<!-- help-topics: log:reticulum-nomad-hosting -->
+
+<p><strong>Codes:</strong> Analyze <code>log:reticulum-nomad-hosting</code>.</p>
 <p><strong>Symptoms</strong>: After relaunch, <strong>Nomad Network → My Pages</strong> shows no green <strong>Serving to network</strong> chip even though you left serving on; or Start serving fails after choosing a folder. Status may show <code>last_error</code> such as <code>content_source_required</code> / <code>content_source_unavailable</code> / <code>invalid_content_source</code>.</p>
 <p><strong>Cause</strong>: Hosting requires a watched folder. The remembered content folder is missing, moved, or invalid (not a directory, unreadable, or a non-empty folder that is neither a site root nor a pages directory), serving was enabled without a content source, or auto-restore failed after the Reticulum stack came up. An <strong>empty folder</strong> is accepted as the pages directory so you can author the first page in-app; a folder that already holds unrelated files must contain a <code>pages/</code> child or <code>.mu</code> pages. Preference <code>nomad_serving_enabled</code> may stay true so hosting can retry once the folder is fixed.</p>
 <p><strong>Fix</strong>:</p>
@@ -4895,6 +4929,9 @@
 <p><strong>Cause / checks</strong>: File missing from <code>userData/reticulum/attachments/</code>, SVG/unsupported MIME, path outside the jail, magic-byte mismatch, IPC rate limit, or read failure (UI falls back to label only).</p>
 <p><strong>Fix</strong>: Confirm the attachment was cached inbound, that the MIME is a supported raster type (not SVG), and retry after scrolling away and back. Check Device logs for <code>chat:readReticulumAttachmentAsDataUrl</code>.</p>
 <h2 id="reticulum-remote-propagation-sync-fails-or-never-completes">Reticulum remote propagation sync fails or never completes<a class="headerlink" href="#reticulum-remote-propagation-sync-fails-or-never-completes" title="Permanent link">&para;</a></h2>
+<!-- help-topics: log:reticulum-delivery, log:reticulum-backpressure -->
+
+<p><strong>Codes:</strong> Analyze <code>log:reticulum-delivery</code>, <code>log:reticulum-backpressure</code>.</p>
 <p><strong>Symptoms</strong>: <strong>Sync messages</strong> stays Establishing, fails with “not an LXMF propagation node”, “no link proof”, “no network path”, or marks Complete incorrectly after cancel.</p>
 <p><strong>Cause / behavior</strong>:</p>
 <ul>
@@ -4951,6 +4988,9 @@
 <p><strong>Cause</strong>: Colorado Mesh is a <strong>regional</strong> broker. mesh-client prompts existing Colorado-preset (or Colorado host) users once so non-Colorado users can switch to <strong>LetsMesh</strong>. Auto-launch will not connect to Colorado until that choice is stored.</p>
 <p><strong>Fix</strong>: Choose <strong>I am in Colorado</strong> to keep the preset (Auto-connect resumes if enabled), or <strong>Switch to LetsMesh</strong>. The choice is stored in <code>mesh-client:coloradoMqttRegionAck-v1</code> and is not shown again. Selecting Colorado Mesh later shows a confirm that the preset is for Colorado-area users; pick your local airport IATA for the topic prefix.</p>
 <h2 id="reticulum-announces--nomad--rrc-work-but-chat-fails-both-ways">Reticulum: announces / Nomad / RRC work but Chat fails both ways<a class="headerlink" href="#reticulum-announces--nomad--rrc-work-but-chat-fails-both-ways" title="Permanent link">&para;</a></h2>
+<!-- help-topics: reticulum_chat_fails_announces_ok -->
+
+<p><strong>Codes:</strong> Symptom topic <code>reticulum_chat_fails_announces_ok</code>.</p>
 <p><strong>Symptoms</strong>: Both mesh-client instances hear announces, Nomad pages and RRC work, probes look reachable, but Chat DMs never arrive either way. Developer bundles show outbound <code>to_hash</code> values that are <strong>not</strong> the peer’s Network <strong>LXMF</strong> hash. Pasting the peer’s <strong>identity</strong> hash and their <strong>LXMF</strong> hash opens <strong>two</strong> Chat tabs. Diagnostics may list <strong>Direct LXMF link … timed out</strong> against a hash that identity activity marks as <code>lxst.telephony</code> (or against the RNS identity hash). When <strong>MeshChatX</strong> (or another RNS app) runs on one side, the other may briefly show <strong>Delivered</strong> via RF — that Complete is for MeshChatX’s LXMF identity, not mesh-client Chat. <strong>Delivered to a MeshChatX-era favorite (e.g. <code>d010ea44…</code> / Ceorl-wired) is not delivery into a different mesh-client LXMF (e.g. <code>e3359f…</code> / Ceorl-test).</strong> Peers may appear in the list (announce heard) while Network topology shows <strong>no</strong> RF edge (<code>hops</code> null / no path). Prefer <strong>RF</strong> is not the same as disabling TCP hubs.</p>
 <p><strong>Cause</strong>: The RNS path table lists <strong>every</strong> destination aspect. Opening <strong>Peers → Message</strong> (or a stale DM) on an <code>lxst.telephony</code> row, or pasting the peer’s <strong>RNS identity</strong> hash, used to send LXMF Chat to a non-<code>lxmf.delivery</code> destination. mesh-client remaps identity and telephony to the peer’s <code>lxmf.delivery</code> hash when identity activity knows it; without an LXMF announce it refuses send. A peer coming online after the other side’s hourly announce can miss the reverse LXMF path until <strong>Announce now</strong>. With Propagation <strong>Off</strong>, Direct timeout has no PN cascade. A prior link-timeout failure bridge could also leave later Sends stuck on <strong>Sending</strong> for the same dest until a new outbound clears that dedupe. Favoriting an older MeshChatX LXMF while the peer’s live mesh-client identity uses a new LXMF produces green <strong>Delivered</strong> Completes that never appear in the other app’s Chat.</p>
 <p><strong>Fix / retest checklist</strong>:</p>
@@ -5218,7 +5258,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 03:23:51 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 16:01:55 UTC">December 12, 2026</span>
   </span>
 
     

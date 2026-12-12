@@ -1379,6 +1379,8 @@
       
         
       
+        
+      
     
     
     
@@ -1643,6 +1645,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meshcore-companion-or-remote-cli-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore: Companion or remote CLI failures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#meshcore-room-server-login-posts-and-windows-10" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1772,6 +1785,34 @@
     
   
     Log Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../log-message-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log message codes
   
 
     
@@ -3607,6 +3648,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#meshcore-companion-or-remote-cli-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MeshCore: Companion or remote CLI failures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#meshcore-room-server-login-posts-and-windows-10" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3656,6 +3708,7 @@
 <h1 id="meshcore-troubleshooting">MeshCore troubleshooting<a class="headerlink" href="#meshcore-troubleshooting" title="Permanent link">&para;</a></h1>
 <p>MeshCore-specific problems. For general connection, Bluetooth, USB serial, MQTT, log analysis, and bug-report help, see <a href="../troubleshooting/">Troubleshooting</a>.</p>
 <h2 id="meshcore-tcp-connect-stuck-or-reconnect-loop-on-openhop">MeshCore TCP connect stuck or reconnect loop on OpenHop<a class="headerlink" href="#meshcore-tcp-connect-stuck-or-reconnect-loop-on-openhop" title="Permanent link">&para;</a></h2>
+<p><strong>Codes:</strong> Analyze <code>log:meshcore-tcp</code> — Known solution links from <a href="../troubleshooting/#http--wifi-connection-issues">HTTP / WiFi connection issues</a>.</p>
 <p><strong>Symptoms</strong>: TCP connect stuck on <strong>Connecting</strong>; empty/stale nodes; reconnect thrash on OpenHop / pyMC companions; log lines like <code>[IPC] meshcore:tcp socket closed … readableEnded=true</code> during <code>[useMeshcoreRuntime] initConn getContacts</code>.</p>
 <p><strong>Cause</strong>: Companion closes TCP mid-handshake or after the contacts dump. Older builds thrashed reconnect before contacts were latched.</p>
 <p><strong>Fix</strong>:</p>
@@ -3731,6 +3784,9 @@
 <p><strong>Cause</strong>: Status, Telemetry, and Neighbors throw when there is no active MeshCore connection so the Repeaters panel and node detail can show an error toast (previously Status/Telemetry could fail silently).</p>
 <p><strong>Fix</strong>: Reconnect the radio on the Connection panel, then retry the admin action.</p>
 <h2 id="meshcore-cannot-connect-via-bluetooth-usb-or-http">MeshCore: Cannot connect via Bluetooth, USB, or HTTP<a class="headerlink" href="#meshcore-cannot-connect-via-bluetooth-usb-or-http" title="Permanent link">&para;</a></h2>
+<!-- help-topics: log:ble-meshcore-notify-watchdog, log:sdk-meshcore -->
+
+<p><strong>Codes:</strong> Analyze <code>log:ble-meshcore-notify-watchdog</code>, <code>log:sdk-meshcore</code>.</p>
 <p><strong>Bluetooth:</strong></p>
 <ul>
 <li>The device must be <strong>flashed as Companion Bluetooth</strong> (the default BLE flashing mode).</li>
@@ -3759,6 +3815,19 @@
 <ul>
 <li>The device must be <strong>flashed as Companion HTTP</strong> (not BLE-only firmware).</li>
 <li>If <code>meshtastic.local</code> is not resolved, see <a href="../troubleshooting/#http--wifi-connection-issues">HTTP / WiFi connection issues</a>.</li>
+</ul>
+<h2 id="meshcore-companion-or-remote-cli-failures">MeshCore: Companion or remote CLI failures<a class="headerlink" href="#meshcore-companion-or-remote-cli-failures" title="Permanent link">&para;</a></h2>
+<!-- help-topics: log:meshcore-cli -->
+
+<p><strong>Codes:</strong> Analyze <code>log:meshcore-cli</code>.</p>
+<p><strong>Cause</strong>: A MeshCore <strong>companion CLI</strong> (local radio) or <strong>remote CLI</strong> (admin over the mesh) action failed—often permissions, firmware too old, or the radio not answering while disconnected.</p>
+<p><strong>Fix</strong>:</p>
+<ul>
+<li>Confirm the radio is connected on the <strong>Connection</strong> panel before running companion CLI.</li>
+<li>Companion CLI needs MeshCore companion firmware <strong>v1.18 or newer</strong> (<code>requiresCliFirmware</code> in-app when the build is too old).</li>
+<li>For <strong>remote CLI</strong>, log in with the node’s <strong>admin</strong> password (Repeaters / room admin ACL), and confirm remote CLI is allowed on that node.</li>
+<li>If a command times out after multi-hop path issues, run <strong>Ping trace</strong> once so a route exists (see <a href="#meshcore-trace-route-or-ping-trace-times-out">Trace Route or Ping trace times out</a>).</li>
+<li>Re-try after reconnect; export the Log and quote any <code>mcL####</code> codes if it keeps failing.</li>
 </ul>
 <h2 id="meshcore-room-server-login-posts-and-windows-10">MeshCore: Room server login, posts, and Windows 10<a class="headerlink" href="#meshcore-room-server-login-posts-and-windows-10" title="Permanent link">&para;</a></h2>
 <p><strong>Minimum Windows</strong>: Mesh-Client (Electron 44) supports <strong>Windows 10 version 1809+</strong> and Windows 11. Windows 10 22H2 is supported; issues reported only on Win10 are usually MeshCore protocol or app regressions, not an unsupported OS. See <a href="../troubleshooting/#system-requirements">System requirements</a> for the full platform table (including <strong>macOS 13 Ventura+</strong>).</p>
@@ -3863,7 +3932,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 21:49:41 UTC">December 7, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 16:01:55 UTC">December 12, 2026</span>
   </span>
 
     
