@@ -1807,7 +1807,11 @@
       "rfTxQueue": "TX キュー {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX キュー {{used}}/{{max}} (ほぼ満杯)",
       "advancedCatalogKeyReserved": "キー「{{key}}」は {{field}} フィールドによって制御され、Advanced から削除します。",
-      "restartStackAutoBindBusy": "スタック再起動は、AutoInterfaceのデータポート競合(すでに使用中のアドレス)にヒットします。Auto を使用して他の Reticulum アプリをやって、しばらく待ってから、再度スタックを再起動してください。TCP ハブは、現在のビルドに引き続き構築する必要があります。"
+      "restartStackAutoBindBusy": "スタック再起動は、AutoInterfaceのデータポート競合(すでに使用中のアドレス)にヒットします。Auto を使用して他の Reticulum アプリをやって、しばらく待ってから、再度スタックを再起動してください。TCP ハブは、現在のビルドに引き続き構築する必要があります。",
+      "rfAntennaGainDbi": "アンテナゲイン(dBi)",
+      "rfEirpCapHint": "このプリセットは、韓国で {{maxEirp}} dBm(~25 mW) 付近で EIRP を上限とします。アンテナゲインが高い場合、TXの出力が低下する。",
+      "krEirpExceedsCap": "TX出力+アンテナゲインは、このプリセットの{{maxEirp}}dBm EIRPキャップを超えました。",
+      "krAntennaGainInvalid": "0〜30dBiのアンテナゲインを入力してください。"
     },
     "reticulumPeers": {
       "hops": "ホップ",

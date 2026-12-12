@@ -1808,7 +1808,11 @@
       "rfTxQueue": "Antrean TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Antrian TX {{used}}/{{max}} (hampir penuh)",
       "advancedCatalogKeyReserved": "Kunci \"{{key}}\" dikendalikan oleh bidang {{field}} - menghapusnya dari Advanced.",
-      "restartStackAutoBindBusy": "Stack restart mencapai konflik data-port AutoInterface (alamat sudah digunakan). Berhenti aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart tumpukan lagi. TCP hub masih harus muncul pada build saat ini."
+      "restartStackAutoBindBusy": "Stack restart mencapai konflik data-port AutoInterface (alamat sudah digunakan). Berhenti aplikasi Reticulum lainnya menggunakan Auto, tunggu sebentar, lalu Restart tumpukan lagi. TCP hub masih harus muncul pada build saat ini.",
+      "rfAntennaGainDbi": "Keuntungan Antena (DBi)",
+      "rfEirpCapHint": "Preset ini membatasi EIRP dekat {{maxEirp}} dBm (~ 25 mW di Korea Selatan). Daya TX yang lebih rendah saat antena naik lebih tinggi.",
+      "krEirpExceedsCap": "Melakukan daya TX ditambah gain antena melebihi tutup EIRP {{maxEirp}} dBm untuk preset ini.",
+      "krAntennaGainInvalid": "Masukkan antena gain antara 0 dan 30 dBi."
     },
     "reticulumPeers": {
       "hops": "Hop",

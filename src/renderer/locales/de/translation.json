@@ -1805,7 +1805,11 @@
       "rfTxQueue": "TX-Warteschlange {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX-Warteschlange {{used}}/{{max}} (fast voll)",
       "advancedCatalogKeyReserved": "Der Schlüssel \"{{key}}\" wird vom Feld {{field}} gesteuert - entfernen Sie ihn aus Advanced.",
-      "restartStackAutoBindBusy": "Der Stack-Neustart hat einen AutoInterface-Datenport-Konflikt (Adresse, die bereits verwendet wird) getroffen. Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut. TCP Hubs sollten immer noch auf aktuelle Builds auftauchen."
+      "restartStackAutoBindBusy": "Der Stack-Neustart hat einen AutoInterface-Datenport-Konflikt (Adresse, die bereits verwendet wird) getroffen. Beenden Sie andere Reticulum-Apps mit Auto, warten Sie einen Moment, und starten Sie dann den Stapel erneut. TCP Hubs sollten immer noch auf aktuelle Builds auftauchen.",
+      "rfAntennaGainDbi": "Antennengewinn (dBi)",
+      "rfEirpCapHint": "Diese voreingestellte Kappen EIRP in der Nähe {{maxEirp}} dBm (~25 mW in Südkorea). Niedrigere TX-Leistung, wenn die Antennengewinne höher sind.",
+      "krEirpExceedsCap": "Die dirinierte TX-Leistung plus Antennengewinn übertrifft die {{maxEirp}} dBm EIRP-Kappe für diese Voreinstellung.",
+      "krAntennaGainInvalid": "Geben Sie die Antennenzunahme zwischen 0 und 30 dBi ein."
     },
     "reticulumPeers": {
       "hops": "Hops",

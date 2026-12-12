@@ -60,6 +60,10 @@ export const DYNAMIC_T_PREFIXES = [
   { prefix: 'connectionPanel.reticulumInterfaces.modeOption.', leafKeys: true },
   { prefix: 'connectionPanel.reticulumInterfaces.modeDescriptions.', leafKeys: true },
   { prefix: 'connectionPanel.reticulumInterfaces.defaultHubRegion.', leafKeys: true },
+  {
+    prefix: 'connectionPanel.reticulumInterfaces.',
+    suffixes: ['krAntennaGainInvalid', 'krEirpExceedsCap'],
+  },
   // Purpose text and generic form fields are keyed off the shared interface
   // catalog (src/shared/reticulumInterfaceCatalog.json), so no literal appears in src/.
   // `purpose.` is alwaysActive: the key is composed in reticulumInterfaceHelp.ts and

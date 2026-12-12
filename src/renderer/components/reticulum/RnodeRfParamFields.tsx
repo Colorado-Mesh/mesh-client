@@ -1,5 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
+import {
+  maxConductedTxpowerForEirpCap,
+  parseAntennaGainDbiField,
+  reticulumRnodePresetAssumedAntennaGainDbi,
+  reticulumRnodePresetMaxEirpDbm,
+} from '@/shared/reticulumRnodeRfProfiles';
+
 import { INPUT_BOX_CLASS } from '../ui/formClasses';
 
 export function hzToMhzFieldValue(hz: number | null | undefined): string {
@@ -34,6 +41,7 @@ export interface RnodeRfFieldValues {
   spreadingFactor: string;
   codingRate: string;
   txpower: string;
+  antennaGainDbi: string;
 }
 
 export function RnodeRfParamFields({
@@ -41,13 +49,19 @@ export function RnodeRfParamFields({
   onChange,
   disabled,
   idPrefix,
+  presetId,
 }: {
   values: RnodeRfFieldValues;
   onChange: (patch: Partial<RnodeRfFieldValues>) => void;
   disabled?: boolean;
   idPrefix: string;
+  presetId?: string;
 }) {
   const { t } = useTranslation();
+  const maxEirpDbm = presetId ? reticulumRnodePresetMaxEirpDbm(presetId) : null;
+  const antennaGain = parseAntennaGainDbiField(values.antennaGainDbi) ?? 0;
+  const txpowerMax =
+    maxEirpDbm != null ? maxConductedTxpowerForEirpCap(maxEirpDbm, antennaGain) : 30;
   return (
     <>
       <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-frequency`}>
@@ -112,6 +126,32 @@ export function RnodeRfParamFields({
           className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
         />
       </label>
+      {maxEirpDbm != null ? (
+        <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-antenna-gain`}>
+          {t('connectionPanel.reticulumInterfaces.rfAntennaGainDbi')}
+          <input
+            id={`${idPrefix}-antenna-gain`}
+            type="number"
+            step="0.1"
+            min="0"
+            max="30"
+            value={values.antennaGainDbi}
+            disabled={disabled}
+            onChange={(e) => {
+              const antennaGainDbi = e.target.value;
+              const gain = parseAntennaGainDbiField(antennaGainDbi) ?? 0;
+              const cap = maxConductedTxpowerForEirpCap(maxEirpDbm, gain);
+              const currentTx = Number.parseInt(values.txpower, 10);
+              const patch: Partial<RnodeRfFieldValues> = { antennaGainDbi };
+              if (Number.isFinite(currentTx) && currentTx > cap) {
+                patch.txpower = String(cap);
+              }
+              onChange(patch);
+            }}
+            className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
+          />
+        </label>
+      ) : null}
       <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-txpower`}>
         {t('connectionPanel.reticulumInterfaces.rfTxPower')}
         <input
@@ -119,7 +159,7 @@ export function RnodeRfParamFields({
           type="number"
           step="1"
           min="1"
-          max="30"
+          max={txpowerMax}
           value={values.txpower}
           disabled={disabled}
           onChange={(e) => {
@@ -128,6 +168,15 @@ export function RnodeRfParamFields({
           className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
         />
       </label>
+      {maxEirpDbm != null ? (
+        <p className="text-2xs text-muted col-span-full max-w-md leading-snug">
+          {t('connectionPanel.reticulumInterfaces.rfEirpCapHint', { maxEirp: maxEirpDbm })}
+        </p>
+      ) : null}
     </>
   );
+}
+
+export function defaultAntennaGainDbiForPreset(presetId: string): string {
+  return String(reticulumRnodePresetAssumedAntennaGainDbi(presetId));
 }

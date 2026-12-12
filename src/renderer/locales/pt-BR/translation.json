@@ -1807,7 +1807,11 @@
       "rfTxQueue": "Fila TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Fila TX {{used}}/{{max}} (quase cheia)",
       "advancedCatalogKeyReserved": "A chave \"{{key}}\" é controlada pelo campo {{field}} — remova-o do Avançado.",
-      "restartStackAutoBindBusy": "O reinício do Stack atingiu um conflito de porta de dados da AutoInterface (endereço já em uso). Saia de outros Reticulum aplicativos usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente. Os hubs TCP ainda devem surgir nas compilações atuais."
+      "restartStackAutoBindBusy": "O reinício do Stack atingiu um conflito de porta de dados da AutoInterface (endereço já em uso). Saia de outros Reticulum aplicativos usando o Auto, aguarde um momento e, em seguida, Reinicie a pilha novamente. Os hubs TCP ainda devem surgir nas compilações atuais.",
+      "rfAntennaGainDbi": "Gannho de antena (dBi)",
+      "rfEirpCapHint": "Este predefinido limita o EIRP perto {{maxEirp}} dBm (~25 mW da Coreia do Sul). Menor potência TX quando o ganho da antena é maior.",
+      "krEirpExceedsCap": "O ganho de potência TX conduzido mais a antena excede a {{maxEirp}} dBm tampa EIRP para esta predefinição.",
+      "krAntennaGainInvalid": "Insira o ganho da antena entre 0 e 30 dBi."
     },
     "reticulumPeers": {
       "hops": "Saltos",

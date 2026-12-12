@@ -129,6 +129,8 @@ import {
 import {
   defaultReticulumRnodePresetForRegion,
   forceApplyReticulumRnodePresetDefaults,
+  reticulumRnodePresetMaxEirpDbm,
+  rnodeRfEirpValidationErrorKey,
 } from '@/shared/reticulumRnodeRfProfiles';
 
 const DEFAULT_RNODE_PRESET_FOR_LOCALE =
@@ -141,6 +143,7 @@ import SignalBars from '../SignalBars';
 import { INPUT_BOX_CLASS, SELECT_BOX_CLASS, TEXTAREA_BOX_SM_CLASS } from '../ui/formClasses';
 import { ReticulumInterfaceDevicePickerModal } from './ReticulumInterfaceDevicePickerModal';
 import {
+  defaultAntennaGainDbiForPreset,
   hzToKhzFieldValue,
   hzToMhzFieldValue,
   parseKhzFieldToHz,
@@ -402,6 +405,7 @@ export function ReticulumInterfacesPanel({
       spreadingFactor: String(defaults.spreading_factor),
       codingRate: String(defaults.coding_rate),
       txpower: String(defaults.txpower),
+      antennaGainDbi: defaultAntennaGainDbiForPreset(value),
     });
   }, []);
 
@@ -519,14 +523,20 @@ export function ReticulumInterfacesPanel({
           setInterfaceError(t('connectionPanel.reticulumInterfaces.rnodePresetRequired'));
           return;
         }
+        const eirpErrorKey = rnodeRfEirpValidationErrorKey(presetId, addRfFields);
+        if (eirpErrorKey) {
+          const maxEirp = reticulumRnodePresetMaxEirpDbm(presetId) ?? 14;
+          setInterfaceError(rnodeRfEirpErrorMessage(t, eirpErrorKey, maxEirp));
+          return;
+        }
         const presetDefaults = forceApplyReticulumRnodePresetDefaults(presetId);
         const rfForAdd: RnodeRfFieldValues = presetDefaults
           ? {
+              ...addRfFields,
               frequencyMhz: hzToMhzFieldValue(presetDefaults.frequency),
               bandwidthKhz: hzToKhzFieldValue(presetDefaults.bandwidth),
               spreadingFactor: String(presetDefaults.spreading_factor),
               codingRate: String(presetDefaults.coding_rate),
-              txpower: String(presetDefaults.txpower),
             }
           : addRfFields;
         appendRnodeRfFieldsToBody(body, {
@@ -1079,6 +1089,10 @@ export function ReticulumInterfacesPanel({
         onRnodeWifiHostChange={setRnodeWifiHost}
         onRnodeWifiPortChange={setRnodeWifiPort}
         onSeedAddressesChange={setSeedAddresses}
+        addRnodeRfFields={addRfFields}
+        onAddRnodeRfFieldsChange={(patch) => {
+          setAddRfFields((prev) => ({ ...prev, ...patch }));
+        }}
         onPickDevice={(mode, onSelect) => {
           void devicePicker.openPicker({
             mode,
@@ -1256,6 +1270,19 @@ function uiTypeFromRow(type: string): ReticulumIfaceUiType {
   return 'auto';
 }
 
+function rnodeRfEirpErrorMessage(
+  t: ReturnType<typeof useTranslation>['t'],
+  errorKey: NonNullable<ReturnType<typeof rnodeRfEirpValidationErrorKey>>,
+  maxEirp: number,
+): string {
+  switch (errorKey) {
+    case 'krEirpExceedsCap':
+      return t('connectionPanel.reticulumInterfaces.krEirpExceedsCap', { maxEirp });
+    case 'krAntennaGainInvalid':
+      return t('connectionPanel.reticulumInterfaces.krAntennaGainInvalid');
+  }
+}
+
 function appendRnodeRfFieldsToBody(
   body: Record<string, unknown>,
   draft: { preset: string; callsign?: string; rf: RnodeRfFieldValues },
@@ -1285,14 +1312,17 @@ function defaultAddRnodeRfFields(): RnodeRfFieldValues {
       spreadingFactor: '',
       codingRate: '5',
       txpower: '17',
+      antennaGainDbi: '0',
     };
   }
+  const presetId = DEFAULT_RNODE_PRESET_FOR_LOCALE;
   return {
     frequencyMhz: hzToMhzFieldValue(defaults.frequency),
     bandwidthKhz: hzToKhzFieldValue(defaults.bandwidth),
     spreadingFactor: String(defaults.spreading_factor),
     codingRate: String(defaults.coding_rate),
     txpower: String(defaults.txpower),
+    antennaGainDbi: defaultAntennaGainDbiForPreset(presetId),
   };
 }
 
@@ -1621,6 +1651,7 @@ function rfFieldsFromInterface(iface: ReticulumInterfaceRow): RnodeRfFieldValues
     spreadingFactor: iface.spreading_factor != null ? String(iface.spreading_factor) : '',
     codingRate: iface.coding_rate != null ? String(iface.coding_rate) : '5',
     txpower: iface.txpower != null ? String(iface.txpower) : '17',
+    antennaGainDbi: defaultAntennaGainDbiForPreset(iface.preset ?? ''),
   };
 }
 
@@ -1896,6 +1927,7 @@ function InterfaceEditPanel({
                     spreadingFactor: String(defaults.spreading_factor),
                     codingRate: String(defaults.coding_rate),
                     txpower: String(defaults.txpower),
+                    antennaGainDbi: defaultAntennaGainDbiForPreset(value),
                   });
                 }}
                 presets={presets}
@@ -1905,6 +1937,7 @@ function InterfaceEditPanel({
             </label>
             <RnodeRfParamFields
               idPrefix={`edit-${iface.id}`}
+              presetId={preset || undefined}
               values={rfFields}
               onChange={(patch) => {
                 setRfFields((prev) => ({ ...prev, ...patch }));
@@ -2082,6 +2115,12 @@ function InterfaceEditPanel({
               }
               return;
             }
+            const eirpErrorKey = rnodeRfEirpValidationErrorKey(preset, rfFields);
+            if (eirpErrorKey) {
+              const maxEirp = reticulumRnodePresetMaxEirpDbm(preset) ?? 14;
+              addToast(rnodeRfEirpErrorMessage(t, eirpErrorKey, maxEirp), 'error');
+              return;
+            }
             const patch = buildInterfaceEditPatch({
               name,
               type: uiType,
@@ -2188,6 +2227,8 @@ function InterfacesSection({
   onRnodeWifiHostChange,
   onRnodeWifiPortChange,
   onSeedAddressesChange,
+  addRnodeRfFields,
+  onAddRnodeRfFieldsChange,
   onPickDevice,
   onAdd,
   onToggle,
@@ -2240,6 +2281,8 @@ function InterfacesSection({
   rnodeWifiHost: string;
   rnodeWifiPort: string;
   seedAddresses: string;
+  addRnodeRfFields: RnodeRfFieldValues;
+  onAddRnodeRfFieldsChange: (patch: Partial<RnodeRfFieldValues>) => void;
   catalogFieldValues: Readonly<Record<string, string>>;
   onCatalogFieldChange: (key: string, value: string) => void;
   addFlowControl: boolean;
@@ -2540,6 +2583,17 @@ function InterfacesSection({
                 ariaLabel={t('connectionPanel.reticulumInterfaces.preset')}
               />
             </label>
+            {reticulumRnodePresetMaxEirpDbm(selectedPreset) != null ? (
+              <RnodeRfParamFields
+                idPrefix="add-rnode-rf"
+                presetId={selectedPreset}
+                values={addRnodeRfFields}
+                disabled={actionsDisabled}
+                onChange={(patch) => {
+                  onAddRnodeRfFieldsChange(patch);
+                }}
+              />
+            ) : null}
           </>
         ) : null}
         {showHostPort ? (
