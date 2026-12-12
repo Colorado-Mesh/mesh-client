@@ -10512,7 +10512,8 @@
     "lastHeardHours": "{{count}} yang lalu",
     "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
     "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi",
-    "openNode": "Buka {{name}} rincian"
+    "openNode": "Buka {{name}} rincian",
+    "basemapUnderlay": "Basemap mendasari"
   },
   "topTalkers": {
     "title": "Pembicara utama",

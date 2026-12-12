@@ -10597,7 +10597,8 @@
     "lastHeardHours": "{{count}} h před",
     "lastHeardUnknown": "Naposledy slyšel neznámý",
     "footer": "{{plotted}} plotováno · {{noPosition}} bez pozice",
-    "openNode": "Otevřete {{name}} podrobnosti"
+    "openNode": "Otevřete {{name}} podrobnosti",
+    "basemapUnderlay": "Podložka základní mapy"
   },
   "topTalkers": {
     "title": "Špicí řečníci",

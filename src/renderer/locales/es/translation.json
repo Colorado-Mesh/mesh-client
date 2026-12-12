@@ -10506,7 +10506,8 @@
     "lastHeardHours": "{{count}} h hace",
     "lastHeardUnknown": "Última vez que se escuchó",
     "footer": "{{plotted}} trazado · {{noPosition}} sin posición",
-    "openNode": "Abrir {{name}} Detalles"
+    "openNode": "Abrir {{name}} Detalles",
+    "basemapUnderlay": "Subtraspas de mapa base"
   },
   "topTalkers": {
     "title": "Los mejores habladores",

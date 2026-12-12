@@ -10507,7 +10507,8 @@
     "lastHeardHours": "{{count}} h ago",
     "lastHeardUnknown": "마지막으로 들렸다 unknown",
     "footer": "{{plotted}} 위치 없는 {{plotted}} plotted · {{noPosition}}",
-    "openNode": "열기 {{name}} 세부 정보"
+    "openNode": "열기 {{name}} 세부 정보",
+    "basemapUnderlay": "베이스맵 언더레이"
   },
   "topTalkers": {
     "title": "Top Talkers",

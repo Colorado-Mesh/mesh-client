@@ -10508,7 +10508,8 @@
     "lastHeardHours": "{{count}} il y a",
     "lastHeardUnknown": "Dernière entendu inconnu",
     "footer": "{{plotted}} tracé · {{noPosition}} sans position",
-    "openNode": "Ouvrir {{name}} détails"
+    "openNode": "Ouvrir {{name}} détails",
+    "basemapUnderlay": "Sous-couche de basemap"
   },
   "topTalkers": {
     "title": "Top parleurs",

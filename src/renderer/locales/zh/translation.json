@@ -10500,7 +10500,8 @@
     "selfUnknown": "自身节点尚未在节点列表中。",
     "lastHeardMinutes": "{{count}} 分钟前",
     "lastHeardUnknown": "最后一次听到未知",
-    "openNode": "打开{{name}}详情"
+    "openNode": "打开{{name}}详情",
+    "basemapUnderlay": "基图底层"
   },
   "topTalkers": {
     "title": "顶尖谈话者",

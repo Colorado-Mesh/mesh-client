@@ -10662,7 +10662,8 @@
     "lastHeardHours": "{{count}} г назад",
     "lastHeardUnknown": "Востаннє чули невідомо",
     "footer": "{{plotted}} побудовано · {{noPosition}} без позиції",
-    "openNode": "Відкриті {{name}} деталі"
+    "openNode": "Відкриті {{name}} деталі",
+    "basemapUnderlay": "Підклад"
   },
   "topTalkers": {
     "title": "Кращі балічники",

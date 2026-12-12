@@ -10504,7 +10504,8 @@
     "lastHeardHours": "{{count}} h geleden",
     "lastHeardUnknown": "Laatst gehoord onbekend",
     "footer": "{{plotted}} uitgezet · {{noPosition}} zonder positie",
-    "openNode": "Open {{name}} details"
+    "openNode": "Open {{name}} details",
+    "basemapUnderlay": "Basiskaart onderlaag"
   },
   "topTalkers": {
     "title": "Toppraters",

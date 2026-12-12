@@ -10506,7 +10506,8 @@
     "lastHeardHours": "{{count}} h önce",
     "lastHeardUnknown": "Son duyulan bilinmeyen",
     "footer": "{{plotted}} çiz · {{noPosition}} konumsuz",
-    "openNode": "Açık {{name}} Detaylar"
+    "openNode": "Açık {{name}} Detaylar",
+    "basemapUnderlay": "Basemap alt"
   },
   "topTalkers": {
     "title": "En iyi konuşmacılar",

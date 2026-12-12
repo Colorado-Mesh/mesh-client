@@ -437,10 +437,12 @@ import {
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './lib/globalMessageSearchTypes';
 import { latchHiddenProtocolStop, releaseHiddenProtocolStop } from './lib/hiddenProtocolStop';
 import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnectionStorage';
-import type {
-  LauncherChannelItem,
-  LauncherContactItem,
-  LauncherSettingItem,
+import {
+  buildLauncherMapModeItems,
+  type LauncherChannelItem,
+  type LauncherContactItem,
+  type LauncherMapModeItem,
+  type LauncherSettingItem,
 } from './lib/launcherDestinations';
 import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
 import { hydrateLoraBlocklists } from './lib/loraBlocklist';
@@ -3234,6 +3236,29 @@ function AppContent() {
       setActiveTab(tabIndex);
       setLauncherOpen(false);
       setPendingSettingAnchor({ id: item.id, panelIndex: TAB_SLOT_IDS.indexOf(item.slot) });
+    },
+    [activeTabMappings],
+  );
+
+  const launcherMapModes = useMemo(
+    (): LauncherMapModeItem[] =>
+      buildLauncherMapModeItems({
+        hasMapTab: tabSlotIds.includes('Map'),
+        hasReticulumDiscoveryMap: capabilities.hasReticulumDiscoveryMap,
+        hasMeshRadar: capabilities.hasMeshRadar,
+        trafficLabel: t('liveTraffic.title'),
+        radarLabel: t('meshRadar.title'),
+      }),
+    [tabSlotIds, capabilities.hasReticulumDiscoveryMap, capabilities.hasMeshRadar, t],
+  );
+
+  const openMapModeFromLauncher = useCallback(
+    (mode: LauncherMapModeItem['mode']) => {
+      const tabIndex = findTabIndexForSlot(activeTabMappings, 'Map');
+      if (tabIndex < 0) return;
+      useMapViewportStore.getState().requestMapMode(mode);
+      setActiveTab(tabIndex);
+      setLauncherOpen(false);
     },
     [activeTabMappings],
   );
@@ -9213,6 +9238,8 @@ function AppContent() {
               }}
               settings={launcherSnapshot.settings}
               onOpenSetting={openSettingFromLauncher}
+              mapModes={launcherMapModes.length > 0 ? launcherMapModes : undefined}
+              onOpenMapMode={launcherMapModes.length > 0 ? openMapModeFromLauncher : undefined}
               scanControl={
                 <GlobalScanQrControl
                   importMeshcoreContactFromQr={

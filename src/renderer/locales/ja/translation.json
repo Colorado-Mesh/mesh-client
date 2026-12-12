@@ -10503,7 +10503,8 @@
     "lastHeardHours": "{{count}} 昔",
     "lastHeardUnknown": "最後に不明で聞いた",
     "footer": "{{plotted}} プロット · {{noPosition}} 位置なし",
-    "openNode": "{{name}} の詳細を開く"
+    "openNode": "{{name}} の詳細を開く",
+    "basemapUnderlay": "Babasemapの基盤"
   },
   "topTalkers": {
     "title": "トップトーク",
