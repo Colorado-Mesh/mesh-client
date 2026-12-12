@@ -78,17 +78,60 @@ export interface RnodeRfEirpFieldValues {
   antennaGainDbi: string;
 }
 
+/** Persisted on RNode interface rows in sidecar `extra_config` (UI-only EIRP budgeting). */
+export const RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY = 'mesh_client_antenna_gain_dbi';
+
+export interface RnodeRfEirpValidationOptions {
+  /** Conducted TX to assume when the field is blank (edit: existing interface row). */
+  fallbackConductedTxpowerDbm?: number | null;
+  /** Sidecar `force_apply_profile_defaults` replaces TX when preset changes on save. */
+  presetChangeForcesPresetTxpower?: boolean;
+}
+
+function resolveConductedTxpowerDbmForEirpCheck(
+  presetId: string,
+  rf: RnodeRfEirpFieldValues,
+  options?: RnodeRfEirpValidationOptions,
+): number | null {
+  if (options?.presetChangeForcesPresetTxpower) {
+    return forceApplyReticulumRnodePresetDefaults(presetId)?.txpower ?? null;
+  }
+  const trimmed = rf.txpower.trim();
+  if (!trimmed) {
+    if (options?.fallbackConductedTxpowerDbm != null) {
+      return options.fallbackConductedTxpowerDbm;
+    }
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (Number.isFinite(parsed)) return parsed;
+  return null;
+}
+
+export function readAntennaGainDbiFromExtraConfig(
+  extraConfig: Record<string, string> | null | undefined,
+  presetId: string,
+): string {
+  const stored = extraConfig?.[RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY]?.trim();
+  if (stored) {
+    const gain = parseAntennaGainDbiField(stored);
+    if (gain !== null) return String(gain);
+  }
+  return String(reticulumRnodePresetAssumedAntennaGainDbi(presetId));
+}
+
 /** i18n key under connectionPanel.reticulumInterfaces, or null when compliant / N/A. */
 export function rnodeRfEirpValidationErrorKey(
   presetId: string,
   rf: RnodeRfEirpFieldValues,
-): 'krAntennaGainInvalid' | 'krEirpExceedsCap' | null {
+  options?: RnodeRfEirpValidationOptions,
+): 'krAntennaGainInvalid' | 'krEirpExceedsCap' | 'krTxPowerRequired' | null {
   const cap = reticulumRnodePresetMaxEirpDbm(presetId);
   if (cap == null) return null;
   const gain = parseAntennaGainDbiField(rf.antennaGainDbi);
   if (gain === null) return 'krAntennaGainInvalid';
-  const tx = Number.parseInt(rf.txpower, 10);
-  if (!Number.isFinite(tx)) return null;
+  const tx = resolveConductedTxpowerDbmForEirpCheck(presetId, rf, options);
+  if (tx == null) return 'krTxPowerRequired';
   if (tx + gain > cap) return 'krEirpExceedsCap';
   return null;
 }

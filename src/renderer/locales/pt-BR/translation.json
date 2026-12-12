@@ -1811,7 +1811,8 @@
       "rfAntennaGainDbi": "Gannho de antena (dBi)",
       "rfEirpCapHint": "Este predefinido limita o EIRP perto {{maxEirp}} dBm (~25 mW da Coreia do Sul). Menor potência TX quando o ganho da antena é maior.",
       "krEirpExceedsCap": "O ganho de potência TX conduzido mais a antena excede a {{maxEirp}} dBm tampa EIRP para esta predefinição.",
-      "krAntennaGainInvalid": "Insira o ganho da antena entre 0 e 30 dBi."
+      "krAntennaGainInvalid": "Insira o ganho da antena entre 0 e 30 dBi.",
+      "krTxPowerRequired": "Entre no poder TX (dBm) conduzido para o orçamento do EIRP desta predefinição."
     },
     "reticulumPeers": {
       "hops": "Saltos",

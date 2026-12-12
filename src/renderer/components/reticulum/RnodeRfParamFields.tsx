@@ -50,82 +50,90 @@ export function RnodeRfParamFields({
   disabled,
   idPrefix,
   presetId,
+  fieldsScope = 'full',
 }: {
   values: RnodeRfFieldValues;
   onChange: (patch: Partial<RnodeRfFieldValues>) => void;
   disabled?: boolean;
   idPrefix: string;
   presetId?: string;
+  /** Add flow for EIRP-capped presets: only antenna gain and conducted TX (preset owns other RF). */
+  fieldsScope?: 'full' | 'eirpPowerOnly';
 }) {
   const { t } = useTranslation();
   const maxEirpDbm = presetId ? reticulumRnodePresetMaxEirpDbm(presetId) : null;
   const antennaGain = parseAntennaGainDbiField(values.antennaGainDbi) ?? 0;
   const txpowerMax =
     maxEirpDbm != null ? maxConductedTxpowerForEirpCap(maxEirpDbm, antennaGain) : 30;
+  const showFullRfParams = fieldsScope === 'full';
   return (
     <>
-      <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-frequency`}>
-        {t('connectionPanel.reticulumInterfaces.rfFrequencyMhz')}
-        <input
-          id={`${idPrefix}-frequency`}
-          type="number"
-          step="0.001"
-          min="0"
-          value={values.frequencyMhz}
-          disabled={disabled}
-          onChange={(e) => {
-            onChange({ frequencyMhz: e.target.value });
-          }}
-          className={`${INPUT_BOX_CLASS} mt-1 block w-28`}
-        />
-      </label>
-      <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-bandwidth`}>
-        {t('connectionPanel.reticulumInterfaces.rfBandwidthKhz')}
-        <input
-          id={`${idPrefix}-bandwidth`}
-          type="number"
-          step="1"
-          min="0"
-          value={values.bandwidthKhz}
-          disabled={disabled}
-          onChange={(e) => {
-            onChange({ bandwidthKhz: e.target.value });
-          }}
-          className={`${INPUT_BOX_CLASS} mt-1 block w-24`}
-        />
-      </label>
-      <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-sf`}>
-        {t('connectionPanel.reticulumInterfaces.rfSpreadingFactor')}
-        <input
-          id={`${idPrefix}-sf`}
-          type="number"
-          step="1"
-          min="5"
-          max="12"
-          value={values.spreadingFactor}
-          disabled={disabled}
-          onChange={(e) => {
-            onChange({ spreadingFactor: e.target.value });
-          }}
-          className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
-        />
-      </label>
-      <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-cr`}>
-        {t('connectionPanel.reticulumInterfaces.rfCodingRate')}
-        <input
-          id={`${idPrefix}-cr`}
-          type="number"
-          step="1"
-          min="4"
-          max="8"
-          value={values.codingRate}
-          disabled={disabled}
-          onChange={(e) => {
-            onChange({ codingRate: e.target.value });
-          }}
-          className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
-        />
-      </label>
+      {showFullRfParams ? (
+        <>
+          <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-frequency`}>
+            {t('connectionPanel.reticulumInterfaces.rfFrequencyMhz')}
+            <input
+              id={`${idPrefix}-frequency`}
+              type="number"
+              step="0.001"
+              min="0"
+              value={values.frequencyMhz}
+              disabled={disabled}
+              onChange={(e) => {
+                onChange({ frequencyMhz: e.target.value });
+              }}
+              className={`${INPUT_BOX_CLASS} mt-1 block w-28`}
+            />
+          </label>
+          <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-bandwidth`}>
+            {t('connectionPanel.reticulumInterfaces.rfBandwidthKhz')}
+            <input
+              id={`${idPrefix}-bandwidth`}
+              type="number"
+              step="1"
+              min="0"
+              value={values.bandwidthKhz}
+              disabled={disabled}
+              onChange={(e) => {
+                onChange({ bandwidthKhz: e.target.value });
+              }}
+              className={`${INPUT_BOX_CLASS} mt-1 block w-24`}
+            />
+          </label>
+          <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-sf`}>
+            {t('connectionPanel.reticulumInterfaces.rfSpreadingFactor')}
+            <input
+              id={`${idPrefix}-sf`}
+              type="number"
+              step="1"
+              min="5"
+              max="12"
+              value={values.spreadingFactor}
+              disabled={disabled}
+              onChange={(e) => {
+                onChange({ spreadingFactor: e.target.value });
+              }}
+              className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
+            />
+          </label>
+          <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-cr`}>
+            {t('connectionPanel.reticulumInterfaces.rfCodingRate')}
+            <input
+              id={`${idPrefix}-cr`}
+              type="number"
+              step="1"
+              min="4"
+              max="8"
+              value={values.codingRate}
+              disabled={disabled}
+              onChange={(e) => {
+                onChange({ codingRate: e.target.value });
+              }}
+              className={`${INPUT_BOX_CLASS} mt-1 block w-16`}
+            />
+          </label>
+        </>
+      ) : null}
       {maxEirpDbm != null ? (
         <label className="text-ink-400 text-xs" htmlFor={`${idPrefix}-antenna-gain`}>
           {t('connectionPanel.reticulumInterfaces.rfAntennaGainDbi')}

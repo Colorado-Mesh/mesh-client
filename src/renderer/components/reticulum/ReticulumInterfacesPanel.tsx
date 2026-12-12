@@ -129,7 +129,10 @@ import {
 import {
   defaultReticulumRnodePresetForRegion,
   forceApplyReticulumRnodePresetDefaults,
+  parseAntennaGainDbiField,
+  readAntennaGainDbiFromExtraConfig,
   reticulumRnodePresetMaxEirpDbm,
+  RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY,
   rnodeRfEirpValidationErrorKey,
 } from '@/shared/reticulumRnodeRfProfiles';
 
@@ -1280,6 +1283,8 @@ function rnodeRfEirpErrorMessage(
       return t('connectionPanel.reticulumInterfaces.krEirpExceedsCap', { maxEirp });
     case 'krAntennaGainInvalid':
       return t('connectionPanel.reticulumInterfaces.krAntennaGainInvalid');
+    case 'krTxPowerRequired':
+      return t('connectionPanel.reticulumInterfaces.krTxPowerRequired');
   }
 }
 
@@ -1301,6 +1306,16 @@ function appendRnodeRfFieldsToBody(
   if (Number.isFinite(spreadingFactor)) body.spreading_factor = spreadingFactor;
   if (Number.isFinite(codingRate)) body.coding_rate = codingRate;
   if (Number.isFinite(txpower)) body.txpower = txpower;
+  if (reticulumRnodePresetMaxEirpDbm(draft.preset) != null) {
+    const gain = parseAntennaGainDbiField(draft.rf.antennaGainDbi);
+    if (gain !== null) {
+      const existing = (body.extra_config as Record<string, string> | undefined) ?? {};
+      body.extra_config = {
+        ...existing,
+        [RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY]: String(gain),
+      };
+    }
+  }
 }
 
 function defaultAddRnodeRfFields(): RnodeRfFieldValues {
@@ -1651,7 +1666,7 @@ function rfFieldsFromInterface(iface: ReticulumInterfaceRow): RnodeRfFieldValues
     spreadingFactor: iface.spreading_factor != null ? String(iface.spreading_factor) : '',
     codingRate: iface.coding_rate != null ? String(iface.coding_rate) : '5',
     txpower: iface.txpower != null ? String(iface.txpower) : '17',
-    antennaGainDbi: defaultAntennaGainDbiForPreset(iface.preset ?? ''),
+    antennaGainDbi: readAntennaGainDbiFromExtraConfig(iface.extra_config, iface.preset ?? ''),
   };
 }
 
@@ -2115,7 +2130,10 @@ function InterfaceEditPanel({
               }
               return;
             }
-            const eirpErrorKey = rnodeRfEirpValidationErrorKey(preset, rfFields);
+            const eirpErrorKey = rnodeRfEirpValidationErrorKey(preset, rfFields, {
+              fallbackConductedTxpowerDbm: iface.txpower,
+              presetChangeForcesPresetTxpower: preset !== (iface.preset ?? ''),
+            });
             if (eirpErrorKey) {
               const maxEirp = reticulumRnodePresetMaxEirpDbm(preset) ?? 14;
               addToast(rnodeRfEirpErrorMessage(t, eirpErrorKey, maxEirp), 'error');
@@ -2587,6 +2605,7 @@ function InterfacesSection({
               <RnodeRfParamFields
                 idPrefix="add-rnode-rf"
                 presetId={selectedPreset}
+                fieldsScope="eirpPowerOnly"
                 values={addRnodeRfFields}
                 disabled={actionsDisabled}
                 onChange={(patch) => {

@@ -96,6 +96,16 @@ describe('reticulumRnodeRfProfiles', () => {
     expect(
       rnodeRfEirpValidationErrorKey('rnode_kr', { txpower: '11', antennaGainDbi: '3' }),
     ).toBeNull();
+    expect(rnodeRfEirpValidationErrorKey('rnode_kr', { txpower: '', antennaGainDbi: '6' })).toBe(
+      'krTxPowerRequired',
+    );
+    expect(
+      rnodeRfEirpValidationErrorKey(
+        'rnode_kr',
+        { txpower: '8', antennaGainDbi: '6' },
+        { presetChangeForcesPresetTxpower: true },
+      ),
+    ).toBe('krEirpExceedsCap');
     expect(rnodeRfEirpValidationErrorKey('rnode_us', { txpower: '20', antennaGainDbi: '5' })).toBe(
       null,
     );

@@ -1809,7 +1809,8 @@
       "rfAntennaGainDbi": "Antennengewinn (dBi)",
       "rfEirpCapHint": "Diese voreingestellte Kappen EIRP in der Nähe {{maxEirp}} dBm (~25 mW in Südkorea). Niedrigere TX-Leistung, wenn die Antennengewinne höher sind.",
       "krEirpExceedsCap": "Die dirinierte TX-Leistung plus Antennengewinn übertrifft die {{maxEirp}} dBm EIRP-Kappe für diese Voreinstellung.",
-      "krAntennaGainInvalid": "Geben Sie die Antennenzunahme zwischen 0 und 30 dBi ein."
+      "krAntennaGainInvalid": "Geben Sie die Antennenzunahme zwischen 0 und 30 dBi ein.",
+      "krTxPowerRequired": "Geben Sie die TX-Leistung (dBm) für das EIRP-Budget dieser Voreinstellung ein."
     },
     "reticulumPeers": {
       "hops": "Hops",

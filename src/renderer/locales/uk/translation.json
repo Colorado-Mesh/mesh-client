@@ -1858,7 +1858,8 @@
       "rfAntennaGainDbi": "Вигода антени (dBi)",
       "rfEirpCapHint": "Цей попередньо встановлюваний ковпачок EIRP поблизу {{maxEirp}} dBm (~25 мВт у Південній Кореї). Нижча потужність TX, коли посилення антени вище.",
       "krEirpExceedsCap": "Проведено потужність TX плюс посилення антени перевищує {{maxEirp}} dBm EIRP-кеп для цього пресета.",
-      "krAntennaGainInvalid": "Введіть посилення антени від 0 до 30 дБі."
+      "krAntennaGainInvalid": "Введіть посилення антени від 0 до 30 дБі.",
+      "krTxPowerRequired": "Введіть проводу TX power (dBm) для бюджету EIRP цього пресета."
     },
     "reticulumPeers": {
       "hops": "Хопи",

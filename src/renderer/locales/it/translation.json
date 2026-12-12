@@ -1810,7 +1810,8 @@
       "rfAntennaGainDbi": "Guadagno dell'antenna (dBi)",
       "rfEirpCapHint": "Questo preset chiude EIRP vicino {{maxEirp}} dBm (~25 mW in Corea del Sud). Potenza TX inferiore quando il guadagno dell'antenna è più alto.",
       "krEirpExceedsCap": "La potenza TX condotta più il guadagno dell'antenna supera il cappuccio {{maxEirp}} dBm EIRP per questo preset.",
-      "krAntennaGainInvalid": "Inserisci il guadagno delle antenne tra 0 e 30 dBi."
+      "krAntennaGainInvalid": "Inserisci il guadagno delle antenne tra 0 e 30 dBi.",
+      "krTxPowerRequired": "Inserisci la potenza TX condotta (dBm) per il budget EIRP di questo preset."
     },
     "reticulumPeers": {
       "hops": "Salti",

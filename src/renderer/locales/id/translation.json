@@ -1812,7 +1812,8 @@
       "rfAntennaGainDbi": "Keuntungan Antena (DBi)",
       "rfEirpCapHint": "Preset ini membatasi EIRP dekat {{maxEirp}} dBm (~ 25 mW di Korea Selatan). Daya TX yang lebih rendah saat antena naik lebih tinggi.",
       "krEirpExceedsCap": "Melakukan daya TX ditambah gain antena melebihi tutup EIRP {{maxEirp}} dBm untuk preset ini.",
-      "krAntennaGainInvalid": "Masukkan antena gain antara 0 dan 30 dBi."
+      "krAntennaGainInvalid": "Masukkan antena gain antara 0 dan 30 dBi.",
+      "krTxPowerRequired": "Masukkan daya TX yang dilakukan (dBm) untuk anggaran EIRP preset ini."
     },
     "reticulumPeers": {
       "hops": "Hop",

@@ -1811,7 +1811,8 @@
       "rfAntennaGainDbi": "天线增益(dBi)",
       "rfEirpCapHint": "这款预设可在韩国靠近{{maxEirp}}dBm(约25 mW)的EIRP。当天线增益较高时,TX 功率会降低。",
       "krEirpExceedsCap": "受电TX功率加天线增益超过此预设的{{maxEirp}} dBm EIRP上限。",
-      "krAntennaGainInvalid": "输入天线在0到30分贝之间的增益。"
+      "krAntennaGainInvalid": "输入天线在0到30分贝之间的增益。",
+      "krTxPowerRequired": "输入此预设EIRP预算的TX电源(dBm)。"
     },
     "reticulumPeers": {
       "hops": "跳数",
