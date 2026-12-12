@@ -1245,7 +1245,7 @@ describe('NodeDetailModal pane variant', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('leads the pane actions with Message, full width', () => {
+  it('sizes Message like the modal (shared action row)', () => {
     render(
       <NodeDetailModal
         variant="pane"
@@ -1261,20 +1261,23 @@ describe('NodeDetailModal pane variant', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Message' }).className).toContain(
+      'min-w-[8rem] flex-1',
+    );
+    expect(screen.getByRole('button', { name: 'Message' }).className).not.toContain(
       'order-first basis-full',
     );
   });
 
-  it('puts the actions right under the header, before the node details', () => {
+  it('puts Trace Route inside the scroller after body details (modal flow)', () => {
     renderPane();
+    const longName = screen.getByText('Long Name');
+    const hops = screen.getByText('Hops');
     const trace = screen.getByRole('button', { name: 'Trace Route' });
     const scroll = document.querySelector('.overflow-y-auto');
     expect(scroll).not.toBeNull();
-    // Actions sit above (outside) the scrolling details, so they never scroll out of reach.
-    expect(scroll?.contains(trace)).toBe(false);
-    expect(
-      trace.compareDocumentPosition(scroll as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(scroll?.contains(trace)).toBe(true);
+    expect(longName.compareDocumentPosition(trace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hops.compareDocumentPosition(trace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('leaves focus and Escape to the list, and closes from its own button', async () => {
@@ -1295,7 +1298,7 @@ describe('NodeDetailModal pane variant', () => {
     }
   });
 
-  it('keeps the pane header identity column from being crushed by Watch/Block actions', async () => {
+  it('stacks Watch/Block under identity so the pubkey stays readable', async () => {
     ensureOfflineProtocolIdentities();
     useBlockStore.setState({ byProtocol: {} });
     useNodeStore.setState({ nodes: {} });
@@ -1321,12 +1324,12 @@ describe('NodeDetailModal pane variant', () => {
     const actions = screen.getByTestId('node-detail-header-actions');
     const pubkeyRow = await screen.findByTestId('node-detail-pubkey');
 
-    expect(header.className).toMatch(/\bflex-wrap\b/);
-    expect(identity.className).toMatch(/\bflex-1\b/);
-    expect(identity.className).toMatch(/\bbasis-48\b/);
+    expect(header.className).toMatch(/\bflex-col\b/);
+    expect(
+      identity.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(meta.className).toMatch(/\bflex-wrap\b/);
-    expect(actions.className).toMatch(/\bmax-w-full\b/);
-    expect(actions.className).not.toMatch(/\bshrink-0\b/);
+    expect(actions.className).toMatch(/\bw-full\b/);
 
     const pubkeyEl = screen.getByText(pubkeyHex);
     expect(pubkeyEl).toHaveTextContent(pubkeyHex);
@@ -1338,6 +1341,28 @@ describe('NodeDetailModal pane variant', () => {
         name: 'Block channel posts from anyone named FNL-LONGM-SIL-RE-A7FA',
       }),
     ).toBeInTheDocument();
+  });
+
+  it.each(['modal', 'pane'] as const)('exposes the same body markers for variant=%s', (variant) => {
+    render(
+      <NodeDetailModal
+        variant={variant}
+        node={mockNode}
+        onClose={vi.fn()}
+        onRequestPosition={vi.fn().mockResolvedValue(undefined)}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        onDeleteNode={vi.fn().mockResolvedValue(undefined)}
+        onToggleFavorite={vi.fn()}
+        onShowOnMap={vi.fn()}
+        isConnected={true}
+        homeNode={null}
+      />,
+    );
+    expect(screen.getByText('Long Name')).toBeInTheDocument();
+    expect(screen.getByText('Hops')).toBeInTheDocument();
+    expect(screen.getByText('Position')).toBeInTheDocument();
+    expect(screen.getByText('Routing Health')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
   });
 });
 
