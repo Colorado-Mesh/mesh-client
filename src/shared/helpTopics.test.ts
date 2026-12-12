@@ -29,6 +29,18 @@ describe('helpTopics registry', () => {
     }
   });
 
+  it('maps symptom-only browse topics', () => {
+    for (const id of [
+      'chat_wrong_channel',
+      'chat_phantom_unread',
+      'chat_stuck_silent',
+      'mqtt_connected_silent',
+      'reticulum_chat_fails_announces_ok',
+    ] as const) {
+      expect(HELP_TOPIC_BY_ID[id], id).toBeDefined();
+    }
+  });
+
   it('has unique ids matching HELP_TOPIC_IDS', () => {
     expect(new Set(HELP_TOPIC_IDS).size).toBe(HELP_TOPIC_IDS.length);
     expect([...HELP_TOPIC_IDS].sort()).toEqual(Object.keys(HELP_TOPIC_BY_ID).sort());

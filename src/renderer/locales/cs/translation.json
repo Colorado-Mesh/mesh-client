@@ -10373,11 +10373,17 @@
       "switchToSiblingPort": "Použijte port, který odpovídá",
       "reselectSerial": "Vyberte sériový port USB",
       "switchProtocolTab": "Přejděte na protokol pomocí portu",
-      "restartReticulumStack": "Restartujte zásobník Reticulum"
+      "restartReticulumStack": "Restartujte zásobník Reticulum",
+      "openTroubleshootNow": "Open Troubleshoot zjištění",
+      "startConnectionCapture": "Zachycování ladění startu",
+      "openMqttSettings": "Otevřete nastavení MQTT"
     },
     "host": {
       "logSummary": "Nedávný protokol: {{errors}} chyb a {{warnings}} varování. Otevřete panel Protokol a zvolte Analyzovat pro podrobnosti.",
-      "snapshotWarnings": "Problémy označené pomocí snímku podpory: {{count}}. Zahrňte do zprávy balíček podpory."
+      "snapshotWarnings": "Problémy označené pomocí snímku podpory: {{count}}. Zahrňte do zprávy balíček podpory.",
+      "logCategories": "Analýza zjištění: {{categories}}",
+      "openFindings": "Open Troubleshoot zjištění",
+      "openFindingsAria": "Otevřít Řešení problémů nyní s výsledky analýzy protokolu"
     },
     "report": {
       "heading": "Nahlaste tento problém",
@@ -10633,6 +10639,31 @@
     "aiEnableNudge": "Vestavěné kontroly a odkazy docs fungují offline. Povolte Catch up AI pro silnější, docs-uzemněné návrhy na řešení problémů.",
     "aiEnableCta": "Povolit Catch up AI",
     "aiEnableLearnMore": "O společnosti Catch up ↗",
-    "aiEnableNudgeAria": "Povolit Catch up AI pro lepší řešení problémů"
+    "aiEnableNudgeAria": "Povolit Catch up AI pro lepší řešení problémů",
+    "tabGuide": "Co je špatně?",
+    "guideIntro": "Vyberte, co se děje špatně. Spouštíme kontroly připojení a Log Analyze, pak ukazujeme opravy a docs.",
+    "guideFamilyHeading": "Co je špatně?",
+    "guideFamilies": {
+      "connection": "Nelze připojit / stále klesá",
+      "messages": "Zprávy chybějící nebo špatný kanál",
+      "mqtt": "MQTT problémy",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Mapa, GPS nebo offline dlaždice",
+      "app": "Sraz aplikace, zmrazení nebo aktualizace"
+    },
+    "guideContinue": "Provozuje kontroly",
+    "guideContinueAria": "Spustit kontroly připojení a protokolu pro tento problém",
+    "guideBack": "Zpět",
+    "guideResultsHeading": "Pravděpodobné zápasy",
+    "guideEmpty": "Žádné automatické nálezy. Hledat známá řešení níže nebo exportovat balíček podpory.",
+    "guideOpenAnalyze": "Open Troubleshoot zjištění",
+    "guideBrowseHint": "Související témata",
+    "symptoms": {
+      "chat_wrong_channel": "Zprávy se zobrazují na špatném kanálu Chat",
+      "chat_phantom_unread": "Nepřečtená odznaky na kanálech, které nepoužíváte",
+      "chat_stuck_silent": "Provoz v protokolech, ale Chat zůstává prázdný",
+      "mqtt_connected_silent": "MQTT připojen, ale žádné zprávy od ostatních",
+      "reticulum_chat_fails_announces_ok": "Reticulum oznamuje práci, ale Chat selže"
+    }
   }
 }

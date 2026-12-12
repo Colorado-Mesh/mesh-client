@@ -10282,11 +10282,17 @@
       "switchToSiblingPort": "응답하는 포트를 사용하십시오.",
       "reselectSerial": "USB 직렬 포트를 선택하세요.",
       "switchProtocolTab": "포트를 사용하여 프로토콜로 이동",
-      "restartReticulumStack": "Reticulum 스택을 다시 시작합니다."
+      "restartReticulumStack": "Reticulum 스택을 다시 시작합니다.",
+      "openTroubleshootNow": "Open Troubleshoot 결과",
+      "startConnectionCapture": "연결 디버그 캡처 시작",
+      "openMqttSettings": "열기 MQTT 설정"
     },
     "host": {
       "logSummary": "최근 로그: {{errors}} 오류 및 {{warnings}} 경고. 로그 패널을 열고 분석을 선택하여 자세한 내용을 확인하세요.",
-      "snapshotWarnings": "스냅샷 플래그가 지정된 문제 지원: {{count}}. 보고서에 지원 번들을 포함하세요."
+      "snapshotWarnings": "스냅샷 플래그가 지정된 문제 지원: {{count}}. 보고서에 지원 번들을 포함하세요.",
+      "logCategories": "결과 분석: {{categories}}",
+      "openFindings": "Open Troubleshoot 결과",
+      "openFindingsAria": "로그 분석 결과와 함께 지금 문제 해결"
     },
     "report": {
       "heading": "이 문제를 신고하세요",
@@ -10543,6 +10549,31 @@
     "aiEnableNudge": "내장 검사 및 문서 링크는 오프라인으로 작동합니다. 더 강력한 문서 기반 문제 해결 제안을 위해 AI를 따라잡을 수 있습니다.",
     "aiEnableCta": "AI 따라잡기",
     "aiEnableLearnMore": "캐치업(Catch up)",
-    "aiEnableNudgeAria": "더 나은 문제 해결을 위해 AI를 따라잡기 활성화"
+    "aiEnableNudgeAria": "더 나은 문제 해결을 위해 AI를 따라잡기 활성화",
+    "tabGuide": "무슨 잘못이야?",
+    "guideIntro": "무엇이 잘못되고 있는지 골라. 연결 검사 및 로그 분석을 실행한 다음 수정 사항과 문서를 표시합니다.",
+    "guideFamilyHeading": "무엇이 잘못 되었습니까?",
+    "guideFamilies": {
+      "connection": "연결할 수 없습니다 / 계속 떨어 뜨리는",
+      "messages": "메시지가 없거나 잘못된 채널",
+      "mqtt": "MQTT 문제",
+      "reticulum": "Reticulum/Nomad/LXMF",
+      "maps": "지도, GPS 또는 오프라인 타일",
+      "app": "앱 충돌, 동결 또는 업데이트"
+    },
+    "guideContinue": "체크 실행",
+    "guideContinueAria": "이 문제에 대한 연결 및 로그 확인 실행",
+    "guideBack": "뒤로",
+    "guideResultsHeading": "일치 가능성",
+    "guideEmpty": "자동 조사 결과 없음. 아래에서 알려진 솔루션을 검색하거나 지원 번들을 내보내고 있습니다.",
+    "guideOpenAnalyze": "Open Troubleshoot 결과",
+    "guideBrowseHint": "관련 주제",
+    "symptoms": {
+      "chat_wrong_channel": "잘못된 채팅 채널에 메시지가 나타납니다.",
+      "chat_phantom_unread": "사용하지 않는 채널에서 읽지 않는 배지",
+      "chat_stuck_silent": "로그의 트래픽이지만 채팅은 비어 있습니다.",
+      "mqtt_connected_silent": "MQTT 연결하지만 다른 사람의 메시지는 없습니다.",
+      "reticulum_chat_fails_announces_ok": "Reticulum 작업을 발표하지만 채팅 실패"
+    }
   }
 }

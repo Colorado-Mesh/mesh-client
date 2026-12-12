@@ -17,6 +17,7 @@ import {
   type TroubleshooterCauseId,
   type TroubleshooterFinding,
 } from '@/renderer/lib/connectionTroubleshooter';
+import { filterHelpTopicsByBrowseQuery } from '@/renderer/lib/helpTopicBrowseFilter';
 import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import {
   analysisResultToAiMessages,
@@ -30,6 +31,11 @@ import {
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import type { TroubleshootTab } from '@/renderer/lib/openTroubleshootRequest';
 import { resolveTroubleshooterPreflightTarget } from '@/renderer/lib/troubleshooterPreflightTarget';
+import {
+  topicMatchesGuideFamily,
+  TROUBLESHOOT_GUIDE_FAMILIES,
+  type TroubleshootGuideFamily,
+} from '@/renderer/lib/troubleshootGuideFamilies';
 import {
   aiReady,
   cancelSummary,
@@ -88,6 +94,8 @@ export default function TroubleshootOverlay() {
   const [logEntries, setLogEntries] = useState<LogEntry[]>([]);
   const [logSnapshotReady, setLogSnapshotReady] = useState(false);
   const [browseQuery, setBrowseQuery] = useState('');
+  const [guideFamily, setGuideFamily] = useState<TroubleshootGuideFamily | null>(null);
+  const [guideStep, setGuideStep] = useState<'pick' | 'results'>('pick');
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [actionFailed, setActionFailed] = useState(false);
   const visitRef = useRef(0);
@@ -123,6 +131,8 @@ export default function TroubleshootOverlay() {
     setLogEntries([]);
     setLogSnapshotReady(false);
     setHost(null);
+    setGuideFamily(null);
+    setGuideStep('pick');
     visitRef.current += 1;
     const onOnline = () => {
       setOnline(true);
@@ -190,15 +200,22 @@ export default function TroubleshootOverlay() {
   );
 
   const topics = useMemo(() => listHelpTopics(), []);
-  const filteredTopics = useMemo(() => {
-    const q = browseQuery.trim().toLowerCase();
-    return topics.filter((topic) => {
-      if (focusTopicId && topic.id === focusTopicId) return true;
-      if (!q) return true;
-      const title = topicTitle(topic.id, t);
-      return title.toLowerCase().includes(q) || topic.id.toLowerCase().includes(q);
-    });
-  }, [topics, browseQuery, focusTopicId, t]);
+  const filteredTopics = useMemo(
+    () =>
+      filterHelpTopicsByBrowseQuery(
+        topics,
+        browseQuery,
+        (id) => topicTitle(id, t),
+        (key) => t(key),
+        focusTopicId,
+      ),
+    [topics, browseQuery, focusTopicId, t],
+  );
+
+  const guideRelatedTopics = useMemo(() => {
+    if (!guideFamily) return [];
+    return topics.filter((topic) => topicMatchesGuideFamily(topic.id, guideFamily)).slice(0, 8);
+  }, [topics, guideFamily]);
 
   const setTab = useCallback(
     (next: TroubleshootTab) => {
@@ -301,6 +318,17 @@ export default function TroubleshootOverlay() {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'guide'}
+            className={tabButtonClass(tab === 'guide')}
+            onClick={() => {
+              setTab('guide');
+            }}
+          >
+            {t('help.tabGuide')}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'ai'}
             className={tabButtonClass(tab === 'ai')}
             onClick={() => {
@@ -388,6 +416,120 @@ export default function TroubleshootOverlay() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+          ) : null}
+
+          {tab === 'guide' ? (
+            <div className="space-y-4">
+              <p className="text-ink-400 text-sm">{t('help.guideIntro')}</p>
+              {guideStep === 'pick' ? (
+                <div className="space-y-3">
+                  <p className="text-ink-200 text-sm font-medium">{t('help.guideFamilyHeading')}</p>
+                  <ul className="space-y-2">
+                    {TROUBLESHOOT_GUIDE_FAMILIES.map((family) => (
+                      <li key={family}>
+                        <button
+                          type="button"
+                          className={`border-ink-700 hover:border-brand-green rounded-card w-full border p-3 text-left text-sm ${
+                            guideFamily === family
+                              ? 'border-brand-green text-ink-100'
+                              : 'text-ink-300'
+                          }`}
+                          aria-pressed={guideFamily === family}
+                          onClick={() => {
+                            setGuideFamily(family);
+                          }}
+                        >
+                          {t(`help.guideFamilies.${family}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    variant="primary"
+                    disabled={guideFamily === null}
+                    aria-label={t('help.guideContinueAria')}
+                    onClick={() => {
+                      setGuideStep('results');
+                    }}
+                  >
+                    {t('help.guideContinue')}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setGuideStep('pick');
+                      }}
+                    >
+                      {t('help.guideBack')}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setTab('now');
+                      }}
+                    >
+                      {t('help.guideOpenAnalyze')}
+                    </Button>
+                  </div>
+                  <p className="text-ink-200 text-sm font-medium">
+                    {t('help.guideResultsHeading')}
+                  </p>
+                  {findings.length === 0 && logResult.categories.length === 0 ? (
+                    <p className="text-muted text-sm">{t('help.guideEmpty')}</p>
+                  ) : null}
+                  {findings.map((f) => (
+                    <div key={f.id} className="border-ink-700 rounded-card border p-3">
+                      <p className="text-ink-200 text-sm font-medium">
+                        {t(f.titleKey, findingTitleParams(f))}
+                      </p>
+                      <p className="text-ink-400 mt-1 text-sm">{t(f.fixKey)}</p>
+                      <ConnectionFindingAction
+                        finding={f}
+                        protocol={protocol}
+                        actions={actions}
+                        onRun={() => void runFindingAction(f)}
+                      />
+                    </div>
+                  ))}
+                  {logResult.categories.slice(0, 6).map((cat) => (
+                    <div key={cat.id} className="border-ink-700 rounded-card border p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-ink-200 text-sm font-medium">
+                          {t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id] ?? cat.id)}
+                        </p>
+                        <HelpTopicDocsLink topicId={helpTopicIdFromLogCategory(cat.id)} />
+                      </div>
+                      <p className="text-ink-400 mt-1 text-sm">
+                        {t(resolveLogAnalyzerRecommendationKey(cat.recommendationGroup))}
+                      </p>
+                    </div>
+                  ))}
+                  {guideRelatedTopics.length > 0 ? (
+                    <div className="space-y-2">
+                      <p className="text-ink-200 text-sm font-medium">
+                        {t('help.guideBrowseHint')}
+                      </p>
+                      <ul className="space-y-2">
+                        {guideRelatedTopics.map((topic) => (
+                          <li key={topic.id} className="border-ink-700 rounded-card border p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-ink-200 text-sm font-medium">
+                                {topicTitle(topic.id, t)}
+                              </p>
+                              <HelpTopicDocsLink topicId={topic.id} />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               )}
             </div>
           ) : null}
@@ -507,5 +649,8 @@ function topicTitle(id: string, t: (key: string) => string): string {
     return key ? t(key) : id;
   }
   const copy = TROUBLESHOOTER_CAUSE_COPY[id as TroubleshooterCauseId];
-  return copy ? t(copy.titleKey) : id;
+  if (copy) return t(copy.titleKey);
+  const symptomKey = `help.symptoms.${id}`;
+  const symptom = t(symptomKey);
+  return symptom !== symptomKey ? symptom : id;
 }

@@ -3176,10 +3176,35 @@
     "panelCloseAria": "Close Troubleshoot",
     "tabNow": "Now",
     "tabBrowse": "Browse",
+    "tabGuide": "What's wrong?",
     "tabAi": "Analyze with AI",
-    "browseSearchPlaceholder": "Search known solutions",
+    "browseSearchPlaceholder": "Search by symptom or code",
     "browseEmpty": "No topics match.",
     "nowEmpty": "No current connection or log findings.",
+    "guideIntro": "Pick what is going wrong. We run connection checks and Log Analyze, then show fixes and docs.",
+    "guideFamilyHeading": "What is wrong?",
+    "guideFamilies": {
+      "connection": "Cannot connect / keeps dropping",
+      "messages": "Messages missing or wrong channel",
+      "mqtt": "MQTT problems",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Map, GPS, or offline tiles",
+      "app": "App crash, freeze, or update"
+    },
+    "guideContinue": "Run checks",
+    "guideContinueAria": "Run connection and log checks for this problem",
+    "guideBack": "Back",
+    "guideResultsHeading": "Likely matches",
+    "guideEmpty": "No automatic findings. Search known solutions below or export a support bundle.",
+    "guideOpenAnalyze": "Open Troubleshoot findings",
+    "guideBrowseHint": "Related topics",
+    "symptoms": {
+      "chat_wrong_channel": "Messages appear on the wrong Chat channel",
+      "chat_phantom_unread": "Unread badges on channels you do not use",
+      "chat_stuck_silent": "Traffic in logs but Chat stays empty",
+      "mqtt_connected_silent": "MQTT connected but no messages from others",
+      "reticulum_chat_fails_announces_ok": "Reticulum announces work but Chat fails"
+    },
     "supportOpen": "Open Troubleshoot",
     "supportOpenAria": "Open the Troubleshoot panel",
     "aiEnableNudge": "Built-in checks and docs links work offline. Enable Catch up AI for stronger, docs-grounded troubleshooting suggestions.",
@@ -7062,10 +7087,16 @@
       "switchToSiblingPort": "Use the port that answers",
       "reselectSerial": "Choose a USB serial port",
       "switchProtocolTab": "Go to the protocol using the port",
-      "restartReticulumStack": "Restart the Reticulum stack"
+      "restartReticulumStack": "Restart the Reticulum stack",
+      "openTroubleshootNow": "Open Troubleshoot findings",
+      "startConnectionCapture": "Start connection debug capture",
+      "openMqttSettings": "Open MQTT settings"
     },
     "host": {
-      "logSummary": "Recent log: {{errors}} errors and {{warnings}} warnings. Open the Log panel and choose Analyze for details.",
+      "logSummary": "Recent log: {{errors}} errors and {{warnings}} warnings.",
+      "logCategories": "Analyze findings: {{categories}}",
+      "openFindings": "Open Troubleshoot findings",
+      "openFindingsAria": "Open Troubleshoot Now with log analysis findings",
       "snapshotWarnings": "Support snapshot flagged issues: {{count}}. Include a support bundle in your report."
     },
     "report": {

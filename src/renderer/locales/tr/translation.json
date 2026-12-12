@@ -10282,11 +10282,17 @@
       "switchToSiblingPort": "Yanıt veren bağlantı noktasını kullanın",
       "reselectSerial": "Bir USB seri bağlantı noktası seçin",
       "switchProtocolTab": "Bağlantı noktasını kullanarak protokole gidin",
-      "restartReticulumStack": "Reticulum yığınını yeniden başlatın"
+      "restartReticulumStack": "Reticulum yığınını yeniden başlatın",
+      "openTroubleshootNow": "Açık Troubleshoot bulguları",
+      "startConnectionCapture": "Bağlantı hata çözme yakalama başlatmak",
+      "openMqttSettings": "MQTT ayarları açın"
     },
     "host": {
       "logSummary": "Son günlük: {{errors}} hataları ve {{warnings}} uyarıları. Günlük panelini açın ve ayrıntılar için Analiz Et'i seçin.",
-      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin."
+      "snapshotWarnings": "Anlık görüntü işaretli sorunları destekleyin: {{count}}. Raporunuza bir destek paketi ekleyin.",
+      "logCategories": "Bulguları analiz edin: {{categories}}",
+      "openFindings": "Açık Troubleshoot bulguları",
+      "openFindingsAria": "Açık Sorun Şimdi günlüğü analizi bulguları ile"
     },
     "report": {
       "heading": "Bu sorunu bildirin",
@@ -10543,6 +10549,31 @@
     "aiEnableNudge": "Dahili kontroller ve docs bağlantıları çevrimdışı çalışır. Daha güçlü, dokslar topraklı sorun giderme önerileri için AI'ya Yakalayın.",
     "aiEnableCta": "Enable Up AI",
     "aiEnableLearnMore": "Yakalayın Hakkında",
-    "aiEnableNudgeAria": "Daha iyi sorun giderme için AI'ları Yakalayın"
+    "aiEnableNudgeAria": "Daha iyi sorun giderme için AI'ları Yakalayın",
+    "tabGuide": "- Sorun ne?",
+    "guideIntro": "Neyin yanlış gittiğini seç. Bağlantı kontrolleri ve Log Analizleri çalıştırıyoruz, sonra düzeltmeleri ve doksları gösteriyoruz.",
+    "guideFamilyHeading": "- Sorun nedir?",
+    "guideFamilies": {
+      "connection": "Bağlamıyor / Düşerek Devam ediyor",
+      "messages": "Eksik veya yanlış kanalda mesajlar",
+      "mqtt": "MQTT sorunları",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Harita, GPS veya çevrimdışı fayanslar",
+      "app": "Uygulama çökn, dondur veya güncelleme"
+    },
+    "guideContinue": "Run kontrolleri",
+    "guideContinueAria": "Bu sorun için bağlantı ve oturum açma kontrolleri",
+    "guideBack": "Geri Dönüş",
+    "guideResultsHeading": "Olası maç",
+    "guideEmpty": "Otomatik bulgu yok. Aşağıda bilinen çözümleri arayın veya bir destek paketi ilet.",
+    "guideOpenAnalyze": "Açık Troubleshoot bulguları",
+    "guideBrowseHint": "İlgili konular",
+    "symptoms": {
+      "chat_wrong_channel": "Mesajlar yanlış Sohbet kanalı üzerinde görünür",
+      "chat_phantom_unread": "Kullanmadığınız kanallarda okunmamış rozetler",
+      "chat_stuck_silent": "Günlüklerde trafik ama sohbet boş kalır",
+      "mqtt_connected_silent": "MQTT bağlı ama başkalarından mesaj yok",
+      "reticulum_chat_fails_announces_ok": "Reticulum __ İşi duyurdu ama Chat başarısız"
+    }
   }
 }

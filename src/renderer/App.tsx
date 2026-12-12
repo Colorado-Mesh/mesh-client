@@ -384,6 +384,7 @@ import {
   startCoiMemorySampler,
   subscribeCoiMemorySnapshot,
 } from './lib/coiMemorySampler';
+import { publishConnectionDebugCaptureStatus } from './lib/connectionDebugCaptureEvents';
 import {
   buildDeviceAttentionByProtocol,
   type ConnectionHeaderVariant,
@@ -493,7 +494,10 @@ import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
 import { OPEN_RRC_HUB_EVENT } from './lib/openRrcHubFromLink';
 import { requestOpenSetting, subscribeOpenSettingRequests } from './lib/openSettingRequest';
-import { subscribeOpenTroubleshootRequests } from './lib/openTroubleshootRequest';
+import {
+  requestOpenTroubleshoot,
+  subscribeOpenTroubleshootRequests,
+} from './lib/openTroubleshootRequest';
 import {
   formatShortcut,
   readLauncherPins,
@@ -3582,6 +3586,13 @@ function AppContent() {
         switch_protocol_tab: (target) => {
           const next = REGISTERED_MESH_PROTOCOLS.find((p) => p === target);
           if (next && enabledProtocols.includes(next)) handleProtocolChange(next);
+        },
+        open_troubleshoot_now: () => {
+          requestOpenTroubleshoot({ tab: 'now' });
+        },
+        start_connection_capture: async () => {
+          const status = await window.electronAPI.log.startConnectionDebugCapture();
+          publishConnectionDebugCaptureStatus(status);
         },
       }),
     [enabledProtocols, handleProtocolChange],

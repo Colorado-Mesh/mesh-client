@@ -10281,11 +10281,17 @@
       "switchToSiblingPort": "Use a porta que atende",
       "reselectSerial": "Escolha uma porta serial USB",
       "switchProtocolTab": "Vá para o protocolo usando a porta",
-      "restartReticulumStack": "Reinicie a pilha Reticulum"
+      "restartReticulumStack": "Reinicie a pilha Reticulum",
+      "openTroubleshootNow": "Open Resultados de solução de problemas",
+      "startConnectionCapture": "Inicia a captura de depuração de conexão",
+      "openMqttSettings": "Abrir as definições MQTT"
     },
     "host": {
       "logSummary": "Registro recente: erros {{errors}} e avisos {{warnings}}. Abra o painel Log e escolha Analisar para obter detalhes.",
-      "snapshotWarnings": "Problemas sinalizados por snapshot de suporte: {{count}}. Inclua um pacote de suporte em seu relatório."
+      "snapshotWarnings": "Problemas sinalizados por snapshot de suporte: {{count}}. Inclua um pacote de suporte em seu relatório.",
+      "logCategories": "Análise de descobertas: {{categories}}",
+      "openFindings": "Open Resultados de solução de problemas",
+      "openFindingsAria": "Abrir Solução de problemas Agora com resultados de análise de log"
     },
     "report": {
       "heading": "Relate este problema",
@@ -10542,6 +10548,31 @@
     "aiEnableNudge": "Verificações internas e links de docs funcionam offline. Ative a captura de IA para sugestões de solução de problemas mais fortes e aterradas por docs.",
     "aiEnableCta": "Ativar a captura de IA",
     "aiEnableLearnMore": "Sobre o Catch up ↗",
-    "aiEnableNudgeAria": "Ative o Catch up AI para melhor solução de problemas"
+    "aiEnableNudgeAria": "Ative o Catch up AI para melhor solução de problemas",
+    "tabGuide": "O que há de errado?",
+    "guideIntro": "Escolha o que está acontecendo de errado. - executamos verificações de conexão e Log Analyze, depois mostramos correções e docs.",
+    "guideFamilyHeading": "O que é errado?",
+    "guideFamilies": {
+      "connection": "Não pode ligar / continua a cair",
+      "messages": "Mensagens falta ou canal errado",
+      "mqtt": "MQTT problemas",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Mapa, GPS ou azulejos offline",
+      "app": "App trava, congela, ou atualização"
+    },
+    "guideContinue": "Verificaços de execução",
+    "guideContinueAria": "Faça a conexão e faça verificações de log para este problema",
+    "guideBack": "Para trás",
+    "guideResultsHeading": "Lutas prováveis",
+    "guideEmpty": "Sem achados automáticos. Pesquise soluções conhecidas abaixo ou exporta um pacote de suporte.",
+    "guideOpenAnalyze": "Open Resultados de solução de problemas",
+    "guideBrowseHint": "Tópicos relacionados",
+    "symptoms": {
+      "chat_wrong_channel": "As mensagens aparecem no canal de bate-papo errado",
+      "chat_phantom_unread": "Não lidos emblemas em canais que você não usa",
+      "chat_stuck_silent": "Tráfego em logs mas Chat fica vazio",
+      "mqtt_connected_silent": "MQTT conectado, mas sem mensagens de outros",
+      "reticulum_chat_fails_announces_ok": "Reticulum anuncia trabalho mas Chat falha"
+    }
   }
 }

@@ -10287,11 +10287,17 @@
       "switchToSiblingPort": "Gunakan port yang menjawab",
       "reselectSerial": "Pilih port serial USB",
       "switchProtocolTab": "Buka protokol menggunakan port",
-      "restartReticulumStack": "Mulai ulang tumpukan Reticulum"
+      "restartReticulumStack": "Mulai ulang tumpukan Reticulum",
+      "openTroubleshootNow": "Temuan Pemecahan Masalah Terbuka",
+      "startConnectionCapture": "Mulai koneksi debug capture",
+      "openMqttSettings": "Buka MQTT pengaturan"
     },
     "host": {
       "logSummary": "Log terkini: kesalahan {{errors}} dan peringatan {{warnings}}. Buka panel Log dan pilih Analisis untuk detailnya.",
-      "snapshotWarnings": "Mendukung masalah yang ditandai dengan snapshot: {{count}}. Sertakan paket dukungan dalam laporan Anda."
+      "snapshotWarnings": "Mendukung masalah yang ditandai dengan snapshot: {{count}}. Sertakan paket dukungan dalam laporan Anda.",
+      "logCategories": "Analisis temuan: {{categories}}",
+      "openFindings": "Temuan Pemecahan Masalah Terbuka",
+      "openFindingsAria": "Open Troubleshoot Sekarang dengan temuan analisis log"
     },
     "report": {
       "heading": "Laporkan masalah ini",
@@ -10548,6 +10554,31 @@
     "aiEnableNudge": "Built-in cek dan docs link bekerja secara offline. Aktifkan Catch up AI untuk saran pemecahan masalah yang lebih kuat dan beralasan.",
     "aiEnableCta": "Aktifkan Catch up AI",
     "aiEnableLearnMore": "Tentang Mengunjungkan",
-    "aiEnableNudgeAria": "Aktifkan Catch up AI untuk pemecahan masalah yang lebih baik"
+    "aiEnableNudgeAria": "Aktifkan Catch up AI untuk pemecahan masalah yang lebih baik",
+    "tabGuide": "Apa yang salah?",
+    "guideIntro": "Pilih apa yang salah. Kami menjalankan pemeriksaan koneksi dan Log Analyze, kemudian menunjukkan perbaikan dan dokumen.",
+    "guideFamilyHeading": "Apa yang salah?",
+    "guideFamilies": {
+      "connection": "Tidak dapat terhubung / terus menurun",
+      "messages": "Pesan yang hilang atau saluran yang salah",
+      "mqtt": "MQTT masalah",
+      "reticulum": "Reticulum / Nomad / LXMF",
+      "maps": "Map, GPS, atau ubin offline",
+      "app": "Aplikasi crash, bekukan, atau update"
+    },
+    "guideContinue": "Menjalankan cek",
+    "guideContinueAria": "Jalankan koneksi dan pemeriksaan log untuk masalah ini",
+    "guideBack": "Kembali",
+    "guideResultsHeading": "Kemungkinan pertandingan",
+    "guideEmpty": "Tidak ada temuan otomatis. Cari solusi yang diketahui di bawah ini atau ekspor bundel dukungan.",
+    "guideOpenAnalyze": "Temuan Pemecahan Masalah Terbuka",
+    "guideBrowseHint": "Topik terkait",
+    "symptoms": {
+      "chat_wrong_channel": "Pesan muncul di saluran Obrolan yang salah",
+      "chat_phantom_unread": "Luncuran yang belum dibaca di saluran yang tidak Anda gunakan",
+      "chat_stuck_silent": "Lalu lintas di log tapi Obrolan tetap kosong",
+      "mqtt_connected_silent": "MQTT terhubung tetapi tidak ada pesan dari orang lain",
+      "reticulum_chat_fails_announces_ok": "Reticulum Mengumumkan Pekerjaan Tetapi Obrolan Gagal"
+    }
   }
 }

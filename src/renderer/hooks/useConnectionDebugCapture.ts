@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ConnectionDebugCaptureStatus } from '@/shared/connectionDebugCapture';
 
+import {
+  publishConnectionDebugCaptureStatus,
+  subscribeConnectionDebugCaptureStatus,
+} from '../lib/connectionDebugCaptureEvents';
 import { errLikeToLogString } from '../lib/errLikeToLogString';
 
 /** Re-read the main-process status this often while a capture is open, so the UI notices the end. */
@@ -26,6 +30,7 @@ export function useConnectionDebugCapture(): ConnectionDebugCaptureControl {
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const status = await window.electronAPI.log.getConnectionDebugCaptureStatus();
+      publishConnectionDebugCaptureStatus(status);
       if (mountedRef.current) setCapture(status);
     } catch (err) {
       console.debug('[useConnectionDebugCapture] status failed: ' + errLikeToLogString(err));
@@ -45,9 +50,13 @@ export function useConnectionDebugCapture(): ConnectionDebugCaptureControl {
         if (!cancelled) setCapture(null);
       }
     })();
+    const unsubscribe = subscribeConnectionDebugCaptureStatus((status) => {
+      if (mountedRef.current) setCapture(status);
+    });
     return () => {
       cancelled = true;
       mountedRef.current = false;
+      unsubscribe();
     };
   }, []);
 
@@ -66,6 +75,7 @@ export function useConnectionDebugCapture(): ConnectionDebugCaptureControl {
     setFailed(false);
     try {
       const status = await window.electronAPI.log.startConnectionDebugCapture();
+      publishConnectionDebugCaptureStatus(status);
       if (mountedRef.current) setCapture(status);
     } catch (err) {
       console.debug('[useConnectionDebugCapture] start failed: ' + errLikeToLogString(err));
