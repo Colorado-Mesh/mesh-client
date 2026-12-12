@@ -15,12 +15,13 @@ const MESH_RADAR_BASEMAP_TILE_OPACITY = 0.4;
 
 /** Flatten Leaflet attribution HTML to plain text for safe display outside the map. */
 export function plainBasemapAttribution(html: string): string {
+  // Unescape &amp; last so sequences like &amp;copy; stay as &copy; (not ©).
   return html
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
     .replace(/&copy;/gi, '©')
     .replace(/&#169;/g, '©')
+    .replace(/&amp;/gi, '&')
     .replace(/\s+/g, ' ')
     .trim();
 }

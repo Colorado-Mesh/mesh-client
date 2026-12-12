@@ -73,4 +73,8 @@ describe('MeshRadarBasemapUnderlay', () => {
       ),
     ).toBe('© OpenStreetMap');
   });
+
+  it('does not double-unescape ampersand-prefixed entities', () => {
+    expect(plainBasemapAttribution('&amp;copy; Example')).toBe('&copy; Example');
+  });
 });
