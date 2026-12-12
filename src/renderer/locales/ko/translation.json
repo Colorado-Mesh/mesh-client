@@ -2324,7 +2324,9 @@
       "routeFlapping": "지난 10분 동안 홉 수가 {{changes}}번 변경되었습니다. 경로가 불안정합니다.",
       "noisyNode": "{{ports}}에 {{ratePerHour}}/시간 전송 — 과도한 트래픽",
       "pathInstability": "지난 10분 동안 경로가 {{changes}}번 변경됨 — 경로가 불안정함",
-      "weakLink": "홉 {{hop}}(SNR {{snr}} dB)에서 약한 링크 — 추적 경로의 낮은 신호 릴레이"
+      "weakLink": "홉 {{hop}}(SNR {{snr}} dB)에서 약한 링크 — 추적 경로의 낮은 신호 릴레이",
+      "badRouteSuboptimalKm": "오직 {{distanceKm}} km 떨어져 있지만 {{hops}} 홉을 복용 — 가능한 차선 경로",
+      "impossibleHopKm": "0 홉으로보고하지만 {{distanceKm}}km 멀리 - GPS 또는 라우팅 데이터 용의자"
     },
     "rfCondition": {
       "utilizationVsTx": "활용도 대 TX",
@@ -2382,7 +2384,12 @@
       "duplicateInterferenceTitle": "배치 확인: 전자 장치/소음에서 멀리 떨어지세요.",
       "duplicateInterferenceDescription": "5마일 내에서 {{percent}}% 패킷 중복 — 로컬 RF 간섭이 의심됩니다.",
       "weakLinkTitle": "약한 홉에 릴레이 추가 또는 위치 변경",
-      "weakLinkDescription": "추적 경로에는 SNR이 -5 dB 미만인 홉이 있습니다. 중간 지점에 릴레이를 배치하면 경로가 안정될 수 있습니다."
+      "weakLinkDescription": "추적 경로에는 SNR이 -5 dB 미만인 홉이 있습니다. 중간 지점에 릴레이를 배치하면 경로가 안정될 수 있습니다.",
+      "antennaPolarizationKm": "노드는 <1.6km 떨어져 있지만 SNR {{snr}}d dB — 안테나 null 또는 편광 불일치일 가능성이 높습니다.",
+      "mqttGhostKm": "노드는 0 홉으로 나타나지만 {{distanceKm}}km 떨어져 있습니다. RF가 아닌 MQTT를 통해 연결될 가능성이 있습니다.",
+      "highGroundKm": "SNR {{snr}}dB + {{hops}} 16km 이내에 홉이 있습니다. 노드는 홉 제한이 너무 높을 가능성이 높습니다.",
+      "mqttRfOverlapKm": "{{percent}}% 8km 이내에 있는 패킷 중복 — 게이트웨이 다운링크 또는 브리지된 경로가 RF를 반영할 수 있습니다. 영향을 받는 노드에 대해 MQTT을 무시해 보십시오.",
+      "duplicateInterferenceKm": "{{percent}}% 8km 이내에 패킷 중복 — 로컬 RF 간섭 의심."
     },
     "remedyRf": {
       "utilizationVsTx": {

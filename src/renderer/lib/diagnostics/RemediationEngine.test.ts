@@ -70,6 +70,7 @@ describe('getRecommendedAction', () => {
     const result = getRecommendedAction(node, homeNode, undefined);
     expect(result).not.toBeNull();
     expect(result!.titleKey).toBe('diagnosticsPanel.remedyScenario.mqttGhostTitle');
+    expect(result!.descriptionKeyKm).toBe('diagnosticsPanel.remedyScenario.mqttGhostKm');
   });
 
   it('Scenario B2: mid-range duplication suggests MQTT/RF overlap when close', () => {
@@ -83,6 +84,7 @@ describe('getRecommendedAction', () => {
     const result = getRecommendedAction(node, homeNode, { total: 100, duplicates: 40 });
     expect(result).not.toBeNull();
     expect(result!.titleKey).toBe('diagnosticsPanel.remedyScenario.mqttRfOverlapTitle');
+    expect(result!.descriptionKeyKm).toBe('diagnosticsPanel.remedyScenario.mqttRfOverlapKm');
   });
 
   it('Scenario B: high duplication (>=50%) close in triggers interference remedy', () => {
@@ -95,6 +97,9 @@ describe('getRecommendedAction', () => {
     const result = getRecommendedAction(node, homeNode, { total: 100, duplicates: 55 });
     expect(result).not.toBeNull();
     expect(result!.titleKey).toBe('diagnosticsPanel.remedyScenario.duplicateInterferenceTitle');
+    expect(result!.descriptionKeyKm).toBe(
+      'diagnosticsPanel.remedyScenario.duplicateInterferenceKm',
+    );
   });
 
   it('returns null when homeNode is null', () => {

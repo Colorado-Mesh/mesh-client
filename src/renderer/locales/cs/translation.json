@@ -2352,7 +2352,8 @@
       "routeFlapping": "Počet skoků se za posledních 10 minut změnil {{changes}}krát – nestabilní trasa",
       "noisyNode": "Odesílání {{ratePerHour}}/h dne {{ports}} – nadměrný provoz",
       "pathInstability": "Trasa se za posledních 10 minut změnila {{changes}} krát — cesta je nestabilní",
-      "weakLink": "Slabé spojení při hop {{hop}} (SNR {{snr}} dB) — relé nízkého signálu na trasované cestě"
+      "weakLink": "Slabé spojení při hop {{hop}} (SNR {{snr}} dB) — relé nízkého signálu na trasované cestě",
+      "impossibleHopKm": "Hlášené jako 0 hopsající pryč, ale {{distanceKm}} km daleko — GPS nebo směrování dat podezřelý"
     },
     "rfCondition": {
       "utilizationVsTx": "Využití vs. TX",
@@ -2410,7 +2411,10 @@
       "duplicateInterferenceTitle": "Zkontrolujte umístění: Přesuňte se dál od elektroniky/hluku",
       "duplicateInterferenceDescription": "{{percent}}% duplikace paketů do 5 mil – podezření na místní RF rušení.",
       "weakLinkTitle": "Přidejte nebo přemístěte relé na slabý hop",
-      "weakLinkDescription": "Trasovaná cesta obsahuje hop s SNR pod -5 dB — umístění relé na střed by mohlo trasu stabilizovat."
+      "weakLinkDescription": "Trasovaná cesta obsahuje hop s SNR pod -5 dB — umístění relé na střed by mohlo trasu stabilizovat.",
+      "antennaPolarizationKm": "Uzel je <1,6 km daleko, ale SNR {{snr}} dB — pravděpodobné anténní nulové nebo polarizační nesoulad.",
+      "mqttRfOverlapKm": "{{percent}}% duplicita paketů v rozmezí 8 km — brána downlink nebo překlenuté cesty se mohou ozývat RF; zkuste Ignore MQTT pro postižené uzly.",
+      "duplicateInterferenceKm": "{{percent}}% zdvojení paketů do 8 km – podezření na lokální RF rušení."
     },
     "remedyRf": {
       "utilizationVsTx": {

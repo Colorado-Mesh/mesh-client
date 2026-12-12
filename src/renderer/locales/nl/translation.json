@@ -2323,7 +2323,9 @@
       "routeFlapping": "Het aantal hoppen is in de afgelopen 10 minuten {{changes}} keer gewijzigd: onstabiele route",
       "noisyNode": "Verzenden van {{ratePerHour}}/uur op {{ports}}: overmatig verkeer",
       "pathInstability": "Route in de afgelopen 10 minuten {{changes}} keer gewijzigd — pad is onstabiel",
-      "weakLink": "Zwakke link bij hop {{hop}} (SNR {{snr}} dB) — laag signaalrelais op getraceerd pad"
+      "weakLink": "Zwakke link bij hop {{hop}} (SNR {{snr}} dB) — laag signaalrelais op getraceerd pad",
+      "badRouteSuboptimalKm": "Slechts {{distanceKm}} km afstand, maar het nemen van {{hops}} hop — mogelijke suboptimale route",
+      "impossibleHopKm": "Gerapporteerd als 0 hop weg maar {{distanceKm}} km afstand — GPS of routering data verdachte"
     },
     "rfCondition": {
       "utilizationVsTx": "Gebruik versus TX",
@@ -2381,7 +2383,12 @@
       "duplicateInterferenceTitle": "Controleer plaatsing: Ga uit de buurt van elektronica/ruis",
       "duplicateInterferenceDescription": "{{percent}}% pakketduplicatie binnen 8 km – lokale RF-interferentie vermoed.",
       "weakLinkTitle": "Voeg een relais toe of verplaats het op de zwakke hop",
-      "weakLinkDescription": "Getraceerd pad bevat een hop met SNR onder -5 dB — het plaatsen van een relais in het midden kan de route stabiliseren."
+      "weakLinkDescription": "Getraceerd pad bevat een hop met SNR onder -5 dB — het plaatsen van een relais in het midden kan de route stabiliseren.",
+      "antennaPolarizationKm": "Node ligt <1.6 km afstand maar SNR {{snr}} dB — waarschijnlijke antenne null of polarisatie mismatch.",
+      "mqttGhostKm": "Node verschijnt als 0 hop, maar is {{distanceKm}} km verwijderd - waarschijnlijk overbrugd via MQTT, niet RF.",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} hop binnen 16 km — knooppunt heeft waarschijnlijk hoplimiet te hoog ingesteld.",
+      "mqttRfOverlapKm": "{{percent}}% pakketduplicatie binnen 8 km — gateway downlink of overbrugde paden kunnen RF echoën; probeer Ignore MQTT voor aangetaste knooppunten.",
+      "duplicateInterferenceKm": "{{percent}}% pakket duplicatie binnen 8 km — lokale RF interferentie vermoed."
     },
     "remedyRf": {
       "utilizationVsTx": {

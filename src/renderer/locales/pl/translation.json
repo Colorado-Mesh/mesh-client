@@ -2372,7 +2372,8 @@
       "routeFlapping": "Liczba przeskoków zmieniła się {{changes}} razy w ciągu ostatnich 10 minut — trasa niestabilna",
       "noisyNode": "Wysyłanie {{ratePerHour}}/h na {{ports}} — nadmierny ruch",
       "pathInstability": "Trasa zmieniona {{changes}} razy w ciągu ostatnich 10 minut — trasa jest niestabilna",
-      "weakLink": "Słabe połączenie przy skoku {{hop}} (SNR {{snr}} dB) — przekaźnik niskiego sygnału na śledzonej ścieżce"
+      "weakLink": "Słabe połączenie przy skoku {{hop}} (SNR {{snr}} dB) — przekaźnik niskiego sygnału na śledzonej ścieżce",
+      "impossibleHopKm": "Zgłoszony jako 0 przeskoków dalej, ale {{distanceKm}} km odległy - GPS lub podejrzany o dane routingu"
     },
     "rfCondition": {
       "utilizationVsTx": "Wykorzystanie a TX",
@@ -2430,7 +2431,10 @@
       "duplicateInterferenceTitle": "Sprawdź umiejscowienie: Odsuń się od elektroniki/hałasu",
       "duplicateInterferenceDescription": "{{percent}}% duplikacji pakietów w promieniu 5 mil — podejrzenie lokalnych zakłóceń radiowych.",
       "weakLinkTitle": "Dodaj lub zmień położenie przekaźnika na słabym skoku",
-      "weakLinkDescription": "Trasowana ścieżka zawiera przeskok o SNR poniżej -5 dB — umieszczenie przekaźnika w punkcie środkowym mogłoby ustabilizować trasę."
+      "weakLinkDescription": "Trasowana ścieżka zawiera przeskok o SNR poniżej -5 dB — umieszczenie przekaźnika w punkcie środkowym mogłoby ustabilizować trasę.",
+      "antennaPolarizationKm": "Węzeł jest oddalony o <1,6 km, ale SNR {{snr}} dB - prawdopodobny niedopasowanie anteny lub niedopasowanie polaryzacji.",
+      "mqttRfOverlapKm": "{{percent}}% duplikacja pakietów w odległości 8 km - brama w dół łącza lub zmostkowane ścieżki mogą odzwierciedlać RF; spróbuj zignorować MQTT dla dotkniętych węzłów.",
+      "duplicateInterferenceKm": "{{percent}}% duplikacja pakietów w odległości 8 km — podejrzewane lokalne zakłócenia RF."
     },
     "remedyRf": {
       "utilizationVsTx": {

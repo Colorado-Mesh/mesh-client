@@ -2323,7 +2323,9 @@
       "routeFlapping": "Sprunganzahl in den letzten 10 Minuten {{changes}} geändert — instabile Route",
       "noisyNode": "Senden von {{ratePerHour}}/h auf {{ports}} — übermäßiger Verkehr",
       "pathInstability": "Route in den letzten 10 Minuten {{changes}} mal geändert — Pfad ist instabil",
-      "weakLink": "Schwache Verbindung im Sprung {{hop}} (SNR {{snr}} dB) — Low-Signal-Relais auf verfolgtem Pfad"
+      "weakLink": "Schwache Verbindung im Sprung {{hop}} (SNR {{snr}} dB) — Low-Signal-Relais auf verfolgtem Pfad",
+      "badRouteSuboptimalKm": "Nur {{distanceKm}} km entfernt, aber mit {{hops}} Hops - mögliche suboptimale Route",
+      "impossibleHopKm": "Gemeldet als 0 Hops entfernt, aber {{distanceKm}} km entfernt — GPS oder Routing-Datenverdächtiger"
     },
     "rfCondition": {
       "utilizationVsTx": "Auslastung vs. TX",
@@ -2381,7 +2383,11 @@
       "duplicateInterferenceTitle": "Platzierung prüfen: Weg von Elektronik/Lärm",
       "duplicateInterferenceDescription": "{{percent}}% Paketduplikation innerhalb von 5 Meilen — lokale HF-Störung vermutet.",
       "weakLinkTitle": "Relay auf dem schwachen Sprung hinzufügen oder neu positionieren",
-      "weakLinkDescription": "Der zurückgelegte Pfad enthält einen Sprung mit einem SNR unter -5 dB — die Platzierung eines Relais in der Mitte könnte die Route stabilisieren."
+      "weakLinkDescription": "Der zurückgelegte Pfad enthält einen Sprung mit einem SNR unter -5 dB — die Platzierung eines Relais in der Mitte könnte die Route stabilisieren.",
+      "antennaPolarizationKm": "Knoten ist < 1,6 km entfernt, aber SNR {{snr}} dB - wahrscheinliche Antenne Null oder Polarisation Fehlanpassung.",
+      "mqttGhostKm": "Knoten erscheint als 0 Hops, ist aber {{distanceKm}} km entfernt - wahrscheinlich über MQTT, nicht RF überbrückt.",
+      "mqttRfOverlapKm": "{{percent}}% Paketduplikation innerhalb von 8 km — Gateway Downlink oder überbrückte Pfade können RF widerhallen; versuchen Sie Ignorieren MQTT für betroffene Knoten.",
+      "duplicateInterferenceKm": "{{percent}}% Paketduplizierung innerhalb von 8 km — lokale HF-Interferenz vermutet."
     },
     "remedyRf": {
       "utilizationVsTx": {

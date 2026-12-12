@@ -2323,7 +2323,8 @@
       "routeFlapping": "在过去10分钟内，跳数已更改{{changes}}次—路线不稳定",
       "noisyNode": "在{{ports}}发送{{ratePerHour}}/小时—超额流量",
       "pathInstability": "路线在过去10分钟内更改了{{changes}}次 — 路径不稳定",
-      "weakLink": "跳数{{hop}}处的弱链路（SNR {{snr}} dB）— 追踪路径上的低信号中继"
+      "weakLink": "跳数{{hop}}处的弱链路（SNR {{snr}} dB）— 追踪路径上的低信号中继",
+      "impossibleHopKm": "据报道,距离远0客场,但距离{{distanceKm}}公里——GPS或路由数据嫌疑"
     },
     "rfCondition": {
       "utilizationVsTx": "利用率与 TX",
@@ -2381,7 +2382,10 @@
       "duplicateInterferenceTitle": "检查放置位置：远离电子设备/噪音",
       "duplicateInterferenceDescription": "5英里内有{{percent}} %的数据包重复—怀疑存在本地射频干扰。",
       "weakLinkTitle": "在弱跳上添加或重新定位继电器",
-      "weakLinkDescription": "跟踪路径包含信噪比低于-5 dB的跳跃—在中点放置中继可以稳定路由。"
+      "weakLinkDescription": "跟踪路径包含信噪比低于-5 dB的跳跃—在中点放置中继可以稳定路由。",
+      "antennaPolarizationKm": "Node 距离 <1.6 公里,但 SNR {{snr}}dB—— 可能是天线空错或偏振不匹配。",
+      "mqttGhostKm": "节点显示为0个跳点,但距离{{distanceKm}}公里——很可能通过MQTT连接,而不是射频。",
+      "highGroundKm": "SNR {{snr}} dB + {{hops}} 跳高到16公里以内——节点的跳限值可能设置过高。"
     },
     "remedyRf": {
       "utilizationVsTx": {
