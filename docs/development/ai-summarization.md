@@ -111,11 +111,13 @@ MkDocs site), selects heading sections under the engine prompt budget — **help
 from mapped findings first**, then token overlap — and builds the prompt via sibling
 `ai-summarize-prompt-prepare.js` (`src/main/ai/summarizePromptPrepare.ts`, using
 `src/shared/aiLogAnalysisPrompt.ts`). Mapped topics come from `<!-- help-topics: … -->` markers
-(see [Help-topic markers](../troubleshooting.md#help-topic-markers-maintainers)). A docs fetch
-failure, or an offline state detected by the main process after a request starts, produces
-`docsUnavailable`. Separately, the Log panel disables the AI action when the renderer is already
-offline or there are no findings. The built-in analyzer remains available either way. See [Log
-analysis](../log-analysis.md).
+(see [Help-topic markers](../troubleshooting.md#help-topic-markers-maintainers)). Log surface
+uses `AI_LOG_ANALYSIS_OUTPUT_TOKENS` (512) so triage is not clipped at the compact Catch up
+~1k-character client cap. The UI also lists **Known solution** deep links for mapped finding
+categories under the AI result. A docs fetch failure, or an offline state detected by the main
+process after a request starts, produces `docsUnavailable`. Separately, the Log panel disables
+the AI action when the renderer is already offline or there are no findings. The built-in
+analyzer remains available either way. See [Log analysis](../log-analysis.md).
 
 ## Data and runtime boundaries
 

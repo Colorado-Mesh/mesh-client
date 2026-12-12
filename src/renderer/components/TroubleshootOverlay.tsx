@@ -40,7 +40,7 @@ import {
   useConnectionDiagnosticsStore,
 } from '@/renderer/stores/connectionDiagnosticsStore';
 import { useTroubleshootStore } from '@/renderer/stores/troubleshootStore';
-import { helpTopicIdFromLogCategory, listHelpTopics } from '@/shared/helpTopics';
+import { getHelpTopic, helpTopicIdFromLogCategory, listHelpTopics } from '@/shared/helpTopics';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 
 import { ConnectionFindingAction } from './ConnectionFindingAction';
@@ -200,7 +200,7 @@ export default function TroubleshootOverlay() {
 
   return (
     <div
-      className="bg-deep-black/70 fixed inset-0 z-[60] flex items-center justify-center p-4"
+      className="bg-deep-black/70 fixed inset-0 z-[1300] flex items-center justify-center p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) closeTroubleshoot();
@@ -418,6 +418,24 @@ export default function TroubleshootOverlay() {
                         {aiSummary.text ||
                           (aiSummary.streaming ? t('logAnalyzeModal.aiWorking') : '')}
                       </p>
+                      {aiSummary.truncated ? (
+                        <p className="mt-2 text-xs text-orange-300">{t('aiSummary.truncated')}</p>
+                      ) : null}
+                      {!aiSummary.streaming && !aiSummary.error ? (
+                        <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                          {[
+                            ...new Set(
+                              logResult.categories
+                                .map((cat) => helpTopicIdFromLogCategory(cat.id))
+                                .filter((id) => getHelpTopic(id)),
+                            ),
+                          ].map((topicId) => (
+                            <li key={topicId}>
+                              <HelpTopicDocsLink topicId={topicId} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </section>
                   ) : null}
                 </>
