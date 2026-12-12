@@ -1441,9 +1441,12 @@ export default function NodeDetailModal({
     ) : null;
   const detailContent = (
     <>
-      {/* Header */}
-      <div className="border-ink-800 flex shrink-0 items-start justify-between border-b px-5 py-4">
-        <div className="min-w-0">
+      {/* Header — wrap so Watch/Block do not crush identity in the narrow map pane. */}
+      <div
+        className="border-ink-800 flex shrink-0 flex-wrap items-start justify-between gap-y-2 border-b px-5 py-4"
+        data-testid="node-detail-header"
+      >
+        <div className="min-w-0 flex-1 basis-48" data-testid="node-detail-identity">
           <div className="flex items-center gap-2">
             <h3 id="node-modal-title" className="text-ink-100 truncate text-lg font-semibold">
               {displayName}
@@ -1463,7 +1466,7 @@ export default function NodeDetailModal({
               </span>
             )}
           </div>
-          <div className="mt-0.5 flex items-center gap-2">
+          <div className="mt-0.5 flex flex-wrap items-center gap-2" data-testid="node-detail-meta">
             {showsNodeNumHexId && <span className="text-muted font-mono text-xs">{hexId}</span>}
             {headerHopsDisplay != null && (
               <span
@@ -1563,7 +1566,7 @@ export default function NodeDetailModal({
             </div>
           )}
           {protocol === 'meshcore' && contactPubkey && (
-            <div className="mt-1 flex w-full items-start gap-2">
+            <div className="mt-1 flex w-full items-start gap-2" data-testid="node-detail-pubkey">
               <span className="text-muted text-2xs font-mono break-all whitespace-normal">
                 {contactPubkey}
               </span>
@@ -1589,8 +1592,11 @@ export default function NodeDetailModal({
             </div>
           )}
         </div>
-        <div className="ml-3 flex shrink-0 flex-col items-end gap-1">
-          <div className="flex items-center gap-1">
+        <div
+          className="ml-3 flex max-w-full flex-col items-end gap-1"
+          data-testid="node-detail-header-actions"
+        >
+          <div className="flex flex-wrap items-center justify-end gap-1">
             <WatchToggleButton nodeId={node.node_id} />
             <LoraBlockButton
               protocol={protocol}

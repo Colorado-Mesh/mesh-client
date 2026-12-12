@@ -1294,6 +1294,51 @@ describe('NodeDetailModal pane variant', () => {
       before.remove();
     }
   });
+
+  it('keeps the pane header identity column from being crushed by Watch/Block actions', async () => {
+    ensureOfflineProtocolIdentities();
+    useBlockStore.setState({ byProtocol: {} });
+    useNodeStore.setState({ nodes: {} });
+    const pubkeyHex = meshcoreKeyHexForNodeId(meshcoreRepeaterNode.node_id);
+    vi.mocked(window.electronAPI.db.getMeshcoreContactById).mockResolvedValue({
+      public_key: pubkeyHex,
+      on_radio: 0,
+    } as unknown as Awaited<ReturnType<typeof window.electronAPI.db.getMeshcoreContactById>>);
+
+    renderMeshcoreModal({
+      variant: 'pane',
+      node: {
+        ...meshcoreRepeaterNode,
+        long_name: 'FNL-LONGM-SIL-RE-A7FA',
+        short_name: 'FNL-L',
+        hops_away: 1,
+      },
+    });
+
+    const header = await screen.findByTestId('node-detail-header');
+    const identity = screen.getByTestId('node-detail-identity');
+    const meta = screen.getByTestId('node-detail-meta');
+    const actions = screen.getByTestId('node-detail-header-actions');
+    const pubkeyRow = await screen.findByTestId('node-detail-pubkey');
+
+    expect(header.className).toMatch(/\bflex-wrap\b/);
+    expect(identity.className).toMatch(/\bflex-1\b/);
+    expect(identity.className).toMatch(/\bbasis-48\b/);
+    expect(meta.className).toMatch(/\bflex-wrap\b/);
+    expect(actions.className).toMatch(/\bmax-w-full\b/);
+    expect(actions.className).not.toMatch(/\bshrink-0\b/);
+
+    const pubkeyEl = screen.getByText(pubkeyHex);
+    expect(pubkeyEl).toHaveTextContent(pubkeyHex);
+    expect(pubkeyRow).toContainElement(pubkeyEl);
+    expect(screen.getByRole('button', { name: 'Watch' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Block:/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Block channel posts from anyone named FNL-LONGM-SIL-RE-A7FA',
+      }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('NodeDetailModal LoRa node block', () => {
