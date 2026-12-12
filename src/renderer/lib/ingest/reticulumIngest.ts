@@ -25,7 +25,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumMessageHash';
 import { relayDirectMessageToTak } from '@/renderer/lib/tak/takDirectMessages';
 import type { IdentityId } from '@/renderer/lib/types';
-import { useBlockStore } from '@/renderer/stores/blockStore';
+import { isCorrelatedReticulumContactBlocked } from '@/renderer/stores/mecpBlockStore';
 import type { MessageRecord, MessageStatus } from '@/renderer/stores/messageStore';
 import { upsertMessage, useMessageStore } from '@/renderer/stores/messageStore';
 import { upsertNodeRecordsForIdentity, useNodeStore } from '@/renderer/stores/nodeStore';
@@ -217,8 +217,7 @@ function payloadToMessageRecord(
 
 /** LXMF sender hash on the Reticulum contact blocklist (Peer details / Settings). */
 export function isReticulumLxmfSenderBlocked(senderHash: string | null | undefined): boolean {
-  if (!senderHash) return false;
-  return useBlockStore.getState().isBlocked(senderHash, 'reticulum');
+  return isCorrelatedReticulumContactBlocked(senderHash);
 }
 
 export function ingestReticulumLxmfPayload(

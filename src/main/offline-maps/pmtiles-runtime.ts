@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { PinnedCustomXyzFetchDeps } from './pinned-custom-tile-fetch';
 import type * as PmtilesServiceModule from './pmtiles-service';
 
 type PmtilesService = typeof PmtilesServiceModule;
@@ -39,6 +40,22 @@ export async function readPmtilesTile(
 
 export async function closePmtilesFile(filePath: string): Promise<void> {
   return (await loadPmtilesService()).closePmtilesFile(filePath);
+}
+
+export async function fetchPinnedCustomXyzTile(
+  tileUrl: string,
+  host: string,
+  userAgent: string,
+  signal: AbortSignal,
+  deps?: PinnedCustomXyzFetchDeps,
+): Promise<Buffer | null> {
+  return (await loadPmtilesService()).fetchPinnedCustomXyzTile(
+    tileUrl,
+    host,
+    userAgent,
+    signal,
+    deps,
+  );
 }
 
 export async function disposePmtilesReader(): Promise<void> {

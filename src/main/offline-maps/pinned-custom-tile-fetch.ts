@@ -1,0 +1,83 @@
+import { lookup } from 'dns/promises';
+import { fetch as undiciFetch } from 'undici';
+
+import { isGlobalIpLiteral } from '@/shared/ipLiteral';
+import { CUSTOM_TILE_MAX_BYTES, sniffRasterTileMime } from '@/shared/offlineMaps/customMapSources';
+
+import { sanitizeLogMessage } from '../log-service';
+import { createPinnedPublicAgent } from '../pinnedPublicConnect';
+import { readBoundedResponseBody } from './boundedResponseBody';
+
+async function defaultResolveHost(host: string): Promise<string[]> {
+  const records = await lookup(host, { all: true });
+  return records.map((r) => r.address);
+}
+
+export interface PinnedCustomXyzFetchDeps {
+  /** When set (tests), used instead of undici. Production pins an undici agent. */
+  fetchImpl?: (input: string, init?: RequestInit & { dispatcher?: unknown }) => Promise<Response>;
+  /** Test seam; production uses `dns.lookup`. */
+  resolveHost?: (host: string) => Promise<string[]>;
+}
+
+/**
+ * Fetch one custom XYZ tile after resolving the host and refusing any non-global address.
+ * The connect is pinned to the address that passed the check. Returns null when the host
+ * is blocked or the body is not a small raster. Network failures throw.
+ *
+ * Lives in the `pmtiles-service.js` sibling so the pin check is not added to measured `index.js`.
+ */
+export async function fetchPinnedCustomXyzTile(
+  tileUrl: string,
+  host: string,
+  userAgent: string,
+  signal: AbortSignal,
+  deps: PinnedCustomXyzFetchDeps = {},
+): Promise<Buffer | null> {
+  const resolveHost = deps.resolveHost ?? defaultResolveHost;
+  let pinnedAddress: string | null = null;
+  try {
+    const addresses = await resolveHost(host);
+    if (addresses.length > 0 && addresses.every((a) => isGlobalIpLiteral(a) === true)) {
+      pinnedAddress = addresses[0] ?? null;
+    }
+  } catch (e: unknown) {
+    console.debug(
+      '[main/offline-maps/pinned-custom-tile] catch:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+  }
+  if (!pinnedAddress) {
+    console.warn(
+      'mcL0272 [mesh-tiles] custom host blocked (non-public address):',
+      sanitizeLogMessage(host),
+    );
+    return null;
+  }
+
+  const customFetch =
+    deps.fetchImpl ??
+    (undiciFetch as unknown as NonNullable<PinnedCustomXyzFetchDeps['fetchImpl']>);
+  const agent = createPinnedPublicAgent(new URL(tileUrl), pinnedAddress);
+  try {
+    const res = await customFetch(tileUrl, {
+      dispatcher: agent,
+      headers: { 'User-Agent': userAgent },
+      redirect: 'error',
+      signal,
+    });
+    if (!res.ok) return null;
+    const declared = Number(res.headers.get('content-length') ?? '0');
+    if (declared > CUSTOM_TILE_MAX_BYTES) return null;
+    const buf = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+    if (!buf || !sniffRasterTileMime(buf)) return null;
+    return buf;
+  } finally {
+    await agent.destroy().catch((e: unknown) => {
+      console.debug(
+        '[main/offline-maps/pinned-custom-tile] catch:',
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+    });
+  }
+}

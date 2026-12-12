@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNowMs } from '@/renderer/hooks/useNowMs';
+import { formatDroneDistance } from '@/renderer/lib/droneReportParse';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
 import { meshTilesAvailable } from '@/renderer/lib/mapBasemapUtils';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/renderer/lib/meshRadar/geometry';
 import { readReduceMotion, subscribeReduceMotion } from '@/renderer/lib/reduceMotionPreference';
 import type { MeshNode } from '@/renderer/lib/types';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 
 import { IconButton } from '../ui/Button';
 import { SELECT_BOX_SM_CLASS } from '../ui/formClasses';
@@ -52,7 +54,8 @@ export function MeshRadarView({
   packets,
   onNodeClick,
 }: MeshRadarViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [rangeKm, setRangeKm] = useState<number | 'auto'>(() => {
@@ -236,7 +239,7 @@ export function MeshRadarView({
         context.fillStyle = 'rgba(148, 163, 184, 0.65)';
         context.font = '10px sans-serif';
         context.fillText(
-          `${Math.round((effectiveRange * ring) / 4)} km`,
+          formatDroneDistance((effectiveRange * ring) / 4, distanceUnit, i18n.language),
           cx + 4,
           cy - (radius * ring) / 4 + 12,
         );
@@ -310,7 +313,16 @@ export function MeshRadarView({
     return () => {
       if (animation) cancelAnimationFrame(animation);
     };
-  }, [size, plotted, effectiveRange, pulse, reduceMotion, showBasemapUnderlay]);
+  }, [
+    size,
+    plotted,
+    effectiveRange,
+    pulse,
+    reduceMotion,
+    showBasemapUnderlay,
+    distanceUnit,
+    i18n.language,
+  ]);
 
   const handlePointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -398,7 +410,9 @@ export function MeshRadarView({
             <option value="auto">{t('meshRadar.auto')}</option>
             {RADAR_RANGE_STEPS_KM.map((value) => (
               <option key={value} value={value}>
-                {t('meshRadar.km', { count: value })}
+                {t('meshRadar.km', {
+                  count: formatDroneDistance(value, distanceUnit, i18n.language),
+                })}
               </option>
             ))}
           </select>
@@ -449,7 +463,8 @@ export function MeshRadarView({
         <div className="bg-deep-black/90 text-ink-100 border-ink-700 text-2xs pointer-events-none absolute right-2 bottom-2 z-[2] rounded border px-2 py-1">
           <div className="font-semibold">{hovered.name}</div>
           <div className="text-ink-300">
-            {hovered.distanceKm.toFixed(1)} km · {Math.round(hovered.bearing)}°
+            {formatDroneDistance(hovered.distanceKm, distanceUnit, i18n.language)} ·{' '}
+            {Math.round(hovered.bearing)}°
             {hovered.hops != null ? ` · ${t('meshRadar.hops', { count: hovered.hops })}` : ''}
             {hovered.snr != null ? ` · SNR ${hovered.snr.toFixed(1)} dB` : ''}
           </div>
@@ -459,7 +474,7 @@ export function MeshRadarView({
       <ul className="focus-within:border-ink-700 focus-within:bg-deep-black/95 sr-only focus-within:not-sr-only focus-within:absolute focus-within:right-2 focus-within:bottom-2 focus-within:z-[600] focus-within:max-h-48 focus-within:overflow-auto focus-within:rounded focus-within:border focus-within:p-2 focus-within:text-xs">
         {plotted.map((node) => {
           const label = `${node.name}: ${t('meshRadar.listItem', {
-            distance: node.distanceKm.toFixed(1),
+            distance: formatDroneDistance(node.distanceKm, distanceUnit, i18n.language),
             bearing: Math.round(node.bearing),
             kind: node.kind,
           })}`;

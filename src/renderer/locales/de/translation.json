@@ -8557,7 +8557,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "{{name}} ansehen",
     "unwatchNodeAria": "Hören Sie auf zu beobachten {{name}}",
-    "openNodeAria": "Öffnen {{name}}"
+    "openNodeAria": "Öffnen {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "meshcoreCompanionCli": {
     "summary": "Companion-Geräteeinstellungen",
@@ -10534,16 +10536,16 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "near": "In der Nähe {{place}} · {{distance}} km"
+    "near": "In der Nähe {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Mesh-Radar",
     "range": "Reichweite",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Stellen Sie Ihre eigene Position ein, um das Netz um sich herum zu zeichnen.",
     "aria": "Mesh-Radar: Gehörte Knoten durch Lager und Distanz",
-    "listItem": "{{distance}} km bei {{bearing}} Grad, {{kind}}",
+    "listItem": "{{distance}} bei {{bearing}} Grad, {{kind}}",
     "selfUnknown": "Der eigene Knoten ist noch nicht in der Knotenliste.",
     "hops": "{{count}} Hops",
     "lastHeardMinutes": "{{count}} vor min",

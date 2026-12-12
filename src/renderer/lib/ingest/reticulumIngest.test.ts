@@ -44,7 +44,14 @@ vi.mock('@/renderer/stores/reticulumPeerStore', () => ({
     reticulumDestinationHash: contact.destination_hash,
   }),
   useReticulumPeerStore: {
-    getState: () => ({ restoreDismissedContact, getPeer, stampHistoryPeer }),
+    getState: () => ({
+      restoreDismissedContact,
+      getPeer,
+      stampHistoryPeer,
+      contacts: new Map(),
+      history: new Map(),
+      peers: new Map(),
+    }),
   },
 }));
 

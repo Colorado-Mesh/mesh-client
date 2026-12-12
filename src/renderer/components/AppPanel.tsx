@@ -16,7 +16,7 @@ import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
-import { milesToKm } from '@/shared/distanceUnits';
+import { convertDisplayedDistance, milesToKm } from '@/shared/distanceUnits';
 import {
   CHAT_REACH_CHECK_DOCS_URL,
   LOCAL_API_DOCS_URL,
@@ -629,6 +629,7 @@ function AppPanel({
   // ─── Node retention settings ────────────────────────────────
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
+  const prevDistanceUnitRef = useRef(distanceUnit);
   /** Last auto-download value SQLite confirmed; a missing row means the updater default (on). */
   const autoUpdateDownloadConfirmedRef = useRef<boolean>(
     DEFAULT_APP_SETTINGS_SHARED.autoUpdateDownloadEnabled,
@@ -791,9 +792,22 @@ function AppPanel({
   );
 
   useEffect(() => {
+    const prevUnit = prevDistanceUnitRef.current;
+    prevDistanceUnitRef.current = distanceUnit;
+    let maxDistance = settings.distanceFilterMax;
+    if (prevUnit !== distanceUnit) {
+      const converted = convertDisplayedDistance(maxDistance, prevUnit, distanceUnit);
+      if (converted !== maxDistance) {
+        maxDistance = converted;
+        setSettings((prev) =>
+          prev.distanceFilterMax === converted ? prev : { ...prev, distanceFilterMax: converted },
+        );
+        mergeAppSetting('distanceFilterMax', converted, 'AppPanel distance unit flip');
+      }
+    }
     onLocationFilterChange({
       enabled: settings.distanceFilterEnabled,
-      maxDistance: settings.distanceFilterMax,
+      maxDistance,
       unit: distanceUnit,
       hideMqttOnly: settings.filterMqttOnly,
     });

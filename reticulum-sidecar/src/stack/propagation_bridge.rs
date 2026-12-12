@@ -1093,12 +1093,11 @@ impl PropagationBridge {
                     retire_now.push(tid);
                     continue;
                 }
-                // Past the cap the message is still delivered; it stays in the store until a
-                // later take finds it confirmed.
-                if pending.contains_key(&id) || pending.len() < MAX_LOCAL_INBOX_PENDING {
-                    pending.entry(id).or_default().insert(tid);
+                // Past the cap, leave the message in the store and do not deliver it.
+                // An id already tracked is still handed out until the app confirms it.
+                if track_local_inbox_pending(&mut pending, id, tid) {
+                    messages.push(msg);
                 }
-                messages.push(msg);
             }
         }
         self.retire_local_inbox(&retire_now);
@@ -1354,10 +1353,27 @@ fn open_propagation_node(
     }
 }
 
-/// Load persisted client `/get` have-ids (32-byte transient IDs as hex).
-/// Most pending `local-prop` messages tracked for the app's confirmation. Past this, mail is
-/// still delivered and stays in the store until a later take finds it confirmed.
+/// Most pending `local-prop` messages tracked for the app's confirmation. Past this, a new
+/// message stays in the store and is not delivered on this take.
 const MAX_LOCAL_INBOX_PENDING: usize = 4096;
+
+/// Record `id` as pending and return whether this take should deliver it.
+/// A new id at the cap is left untracked (still in the store) and not delivered.
+fn track_local_inbox_pending(
+    pending: &mut HashMap<[u8; 32], HashSet<PropagationTransientId>>,
+    id: [u8; 32],
+    tid: PropagationTransientId,
+) -> bool {
+    if let Some(copies) = pending.get_mut(&id) {
+        copies.insert(tid);
+        return true;
+    }
+    if pending.len() >= MAX_LOCAL_INBOX_PENDING {
+        return false;
+    }
+    pending.entry(id).or_default().insert(tid);
+    true
+}
 /// Most recently confirmed message ids remembered.
 const MAX_LOCAL_INBOX_CONFIRMED: usize = 4096;
 
@@ -1386,6 +1402,7 @@ impl RecentMessageIds {
     }
 }
 
+/// Load persisted client `/get` have-ids (32-byte transient IDs as hex).
 fn load_client_have_ids(path: &Path) -> Vec<PropagationTransientId> {
     let Ok(bytes) = std::fs::read(path) else {
         return Vec::new();
@@ -1733,6 +1750,25 @@ mod tests {
     use std::time::Duration;
 
     use lxmf_core::constants::DeliveryMethod;
+
+    #[test]
+    fn local_inbox_pending_cap_does_not_admit_a_new_id() {
+        let mut pending = HashMap::new();
+        for i in 0..MAX_LOCAL_INBOX_PENDING {
+            let mut id = [0u8; 32];
+            id[..4].copy_from_slice(&(i as u32).to_le_bytes());
+            assert!(track_local_inbox_pending(&mut pending, id, [i as u8; 32]));
+        }
+        let extra = [0xff; 32];
+        assert!(!track_local_inbox_pending(&mut pending, extra, [1u8; 32]));
+        assert!(!pending.contains_key(&extra));
+        assert_eq!(pending.len(), MAX_LOCAL_INBOX_PENDING);
+        // An id already tracked is still delivered (and can record another copy).
+        let mut first = [0u8; 32];
+        first[..4].copy_from_slice(&0u32.to_le_bytes());
+        assert!(track_local_inbox_pending(&mut pending, first, [2u8; 32]));
+        assert_eq!(pending.len(), MAX_LOCAL_INBOX_PENDING);
+    }
 
     /// Manual blob → drain (partial loopback). Full outbound→stored_locally→drain
     /// is covered by `local_prop_outbound_deposit_round_trip_stored_locally_then_drain`

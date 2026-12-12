@@ -8559,7 +8559,9 @@
     "unwatchNode": "İzleme",
     "watchNodeAria": "İzle {{name}}",
     "unwatchNodeAria": "İzlemeyi bırakın {{name}}",
-    "openNodeAria": "Açık {{name}}"
+    "openNodeAria": "Açık {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "meshcoreCompanionCli": {
     "summary": "Refakatçi cihaz ayarları",
@@ -10536,13 +10538,13 @@
   },
   "placeLine": {
     "in": "{{place}}",
-    "near": "Yakın {{place}} · {{distance}} km"
+    "near": "Yakın {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Mesh radar",
     "range": "Menzil",
     "auto": "Otomatik",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Etrafınızdaki örgüyi çizmek için kendi pozisyonunuzu belirleyin.",
     "aria": "Mesh radar: Rulman ve mesafe ile duyularak düğümler",
     "selfUnknown": "Kendi düğüm henüz düğüm listesinde değil.",

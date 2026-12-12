@@ -93,7 +93,10 @@ export function buildRadarNodes(
     const lastHeardSec = lastHeardSeconds(node.last_heard);
     out.push({
       id: node.node_id,
-      name: node.long_name || node.short_name || `!${node.node_id.toString(16)}`,
+      name:
+        node.long_name ||
+        node.short_name ||
+        `!${(node.node_id >>> 0).toString(16).padStart(8, '0')}`,
       kind: kindFor(node),
       bearing: initialBearingDeg(center.lat, center.lon, node.latitude, node.longitude),
       distanceKm: km,

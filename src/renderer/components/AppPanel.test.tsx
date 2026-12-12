@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import { LOCAL_API_DOCS_URL } from '@/shared/docsSite';
 
 import joeyPreferences from '../../../e2e/fixtures/renderer-preferences.json';
@@ -2277,5 +2278,62 @@ describe('AppPanel Danger Zone capability gating across protocols', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('AppPanel distance filter unit flip', () => {
+  afterEach(() => {
+    localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
+    useDisplayUnitsStore.setState({
+      system: 'metric',
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      radioSyncedCustom: false,
+    });
+  });
+
+  it('converts distanceFilterMax when the display distance unit flips', async () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ distanceFilterMax: 500, distanceFilterEnabled: true }),
+    );
+    useDisplayUnitsStore.setState({
+      system: 'metric',
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      radioSyncedCustom: false,
+    });
+    const onLocationFilterChange = vi.fn();
+    render(
+      <ToastProvider>
+        <AppPanel
+          protocol="meshtastic"
+          nodeCount={0}
+          messageCount={0}
+          channels={[]}
+          myNodeNum={null}
+          onLocationFilterChange={onLocationFilterChange}
+        />
+      </ToastProvider>,
+    );
+    await waitFor(() => {
+      expect(onLocationFilterChange).toHaveBeenCalledWith(
+        expect.objectContaining({ maxDistance: 500, unit: 'km' }),
+      );
+    });
+    act(() => {
+      useDisplayUnitsStore.setState({
+        units: { distance: 'miles', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      });
+    });
+    await waitFor(() => {
+      expect(onLocationFilterChange).toHaveBeenCalledWith(
+        expect.objectContaining({ maxDistance: 311, unit: 'miles' }),
+      );
+    });
+    const saved = JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as {
+      distanceFilterMax?: number;
+    };
+    expect(saved.distanceFilterMax).toBe(311);
   });
 });

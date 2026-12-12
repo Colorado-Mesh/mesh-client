@@ -8558,7 +8558,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Perhatikan {{name}}",
     "unwatchNodeAria": "Berhenti menonton {{name}}",
-    "openNodeAria": "Buka {{name}}"
+    "openNodeAria": "Buka {{name}}",
+    "zoomIn": "Zoom dalam",
+    "zoomOut": "Zoom keluar"
   },
   "meshcoreCompanionCli": {
     "summary": "Pengaturan perangkat pendamping",
@@ -10541,22 +10543,22 @@
   },
   "placeLine": {
     "in": "Dalam {{place}}",
-    "near": "Dekat {{place}} · {{distance}} km"
+    "near": "Dekat {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Radar jala",
     "range": "Rentang",
     "auto": "Otomatis",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Atur posisi Anda sendiri untuk merencanakan jala di sekitar Anda.",
     "aria": "Radar mesh: node yang didengar dengan bantalan dan jarak",
-    "listItem": "{{distance}} km pada {{bearing}} derajat, {{kind}}",
+    "listItem": "{{distance}} pada {{bearing}} derajat, {{kind}}",
     "selfUnknown": "Own node belum ada dalam daftar node.",
     "hops": "{{count}} melompat",
     "lastHeardMinutes": "{{count}} min lalu",
     "lastHeardHours": "{{count}} yang lalu",
     "lastHeardUnknown": "Terakhir terdengar tidak diketahui",
-    "footer": "{{plotted}} diplo: · {{noPosition}} tanpa posisi",
+    "footer": "{{plotted}} ditampilkan · {{noPosition}} tanpa posisi",
     "openNode": "Buka {{name}} rincian",
     "basemapUnderlay": "Basemap mendasari"
   },

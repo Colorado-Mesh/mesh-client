@@ -9,7 +9,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,23 +30,22 @@ export const GENERATED_DOC_PATH = path.join(ROOT, 'docs', 'log-message-codes.md'
  * @returns {string}
  */
 export function formatLogMessageCodesWithPrettier(markdown) {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-log-message-codes-'));
-  const tmpFile = path.join(tmpDir, 'log-message-codes.md');
-  try {
-    fs.writeFileSync(tmpFile, markdown, 'utf8');
-    const result = spawnSync(process.execPath, [PRETTIER_CLI, '--write', tmpFile], {
+  // stdin-filepath makes Prettier load this repo's config. A temp file outside the
+  // repo, or under gitignored .cache/, is formatted with defaults and drifts from pre-commit.
+  const result = spawnSync(
+    process.execPath,
+    [PRETTIER_CLI, '--stdin-filepath', path.join(ROOT, 'docs', 'log-message-codes.md')],
+    {
       cwd: ROOT,
+      input: markdown,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    if (result.status !== 0) {
-      const err = (result.stderr || result.stdout || '').trim() || 'prettier failed';
-      throw new Error(`generate-log-message-codes: ${err}`);
-    }
-    return fs.readFileSync(tmpFile, 'utf8');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    },
+  );
+  if (result.status !== 0) {
+    const err = (result.stderr || result.stdout || '').trim() || 'prettier failed';
+    throw new Error(`generate-log-message-codes: ${err}`);
   }
+  return result.stdout ?? '';
 }
 
 /**

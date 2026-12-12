@@ -8,3 +8,14 @@ export function kmToMiles(km: number): number {
 export function milesToKm(mi: number): number {
   return mi * KM_PER_MILE;
 }
+
+/** Integer distance-filter value when the display unit flips, so the physical radius stays put. */
+export function convertDisplayedDistance(
+  value: number,
+  from: 'miles' | 'km',
+  to: 'miles' | 'km',
+): number {
+  if (from === to || !Number.isFinite(value)) return value;
+  const converted = from === 'miles' ? milesToKm(value) : kmToMiles(value);
+  return Math.max(1, Math.round(converted));
+}

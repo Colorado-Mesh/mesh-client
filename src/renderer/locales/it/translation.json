@@ -8559,7 +8559,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Guarda {{name}}",
     "unwatchNodeAria": "Smetti di guardare {{name}}",
-    "openNodeAria": "Apri {{name}}"
+    "openNodeAria": "Apri {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom fuori"
   },
   "meshcoreCompanionCli": {
     "summary": "Impostazioni del dispositivo Companion",
@@ -10536,16 +10538,16 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "near": "Vicino a {{place}} · {{distance}} km"
+    "near": "Vicino a {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "radar a rete",
     "range": "Gamma",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Imposta la tua posizione per tracciare la maglia intorno a te.",
     "aria": "Miseno radar: nodi uditi da cuscinetto e distanza",
-    "listItem": "{{distance}} km a {{bearing}} gradi, {{kind}}",
+    "listItem": "{{distance}} a {{bearing}} gradi, {{kind}}",
     "selfUnknown": "Il proprio nodo non è ancora nell'elenco dei nodi.",
     "lastHeardMinutes": "{{count}} min ago",
     "lastHeardHours": "{{count}} h fa",

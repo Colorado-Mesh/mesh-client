@@ -10,6 +10,8 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolvePnpmInvocation } from './lib/pnpm-cli.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, '..');
 
@@ -73,8 +75,10 @@ export function runTypecheck(opts = {}) {
   const cwd = opts.cwd ?? ROOT;
   const projects = opts.projects ?? TYPECHECK_PROJECTS;
   const spawnFn = opts.spawnFn ?? spawn;
-  const pnpmBin = opts.pnpmBin ?? 'pnpm';
   const env = opts.env ?? process.env;
+  const invocation = opts.pnpmBin
+    ? { command: opts.pnpmBin, argsPrefix: [] }
+    : resolvePnpmInvocation(cwd, env);
 
   if (projects.length === 0) return Promise.resolve(0);
 
@@ -126,7 +130,7 @@ export function runTypecheck(opts = {}) {
     };
 
     for (const project of projects) {
-      const child = spawnFn(pnpmBin, project.args, {
+      const child = spawnFn(invocation.command, [...invocation.argsPrefix, ...project.args], {
         cwd,
         env,
         stdio: ['ignore', 'pipe', 'pipe'],

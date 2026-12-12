@@ -11,9 +11,7 @@ import {
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   buildCustomRemoteTileUrl,
-  CUSTOM_TILE_MAX_BYTES,
   isCustomMapSourceId,
-  sniffRasterTileMime,
   validateXyzTemplate,
 } from '@/shared/offlineMaps/customMapSources';
 import {
@@ -31,7 +29,7 @@ import {
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
 import { sanitizeLogMessage } from '../log-service';
-import { readBoundedResponseBody } from './boundedResponseBody';
+import { fetchPinnedCustomXyzTile } from './pmtiles-runtime';
 import type { TileCache } from './tile-cache';
 
 /** Match renderer online-recovery debounce (60s). */
@@ -114,6 +112,8 @@ export interface OfflineMapsDownloaderDeps {
   getCustomXyzSource?: (id: string) => Promise<CustomXyzDownloadSource | null>;
   /** Test seam: override custom XYZ job byte budget (defaults to OFFLINE_MAP_MAX_ESTIMATE_BYTES). */
   customJobMaxBytes?: number;
+  /** Test seam for the custom XYZ public-address pin. Production uses DNS. */
+  resolveHost?: (host: string) => Promise<string[]>;
   onProgress: ProgressCb;
   onDone: DoneCb;
   onError: ErrorCb;
@@ -123,12 +123,15 @@ export class OfflineMapsDownloader {
   private readonly jobs = new Map<string, ActiveJob>();
   private readonly isOnline: () => boolean;
   private readonly fetchImpl: typeof fetch;
+  /** Set only when the caller passed `fetchImpl` (tests). Production custom tiles use undici. */
+  private readonly explicitFetch: OfflineMapsDownloaderDeps['fetchImpl'];
   private readonly concurrency: number;
   private readonly onlineDebounceMs: number;
   private readonly offlinePollMs: number;
 
   constructor(private readonly deps: OfflineMapsDownloaderDeps) {
     this.isOnline = deps.isOnline ?? (() => net.isOnline());
+    this.explicitFetch = deps.fetchImpl;
     this.fetchImpl =
       deps.fetchImpl ??
       ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -376,40 +379,52 @@ export class OfflineMapsDownloader {
       job.failed += 1;
       return;
     }
+    const signal = AbortSignal.any([
+      job.abort.signal,
+      AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
+    ]);
     try {
-      const res = await this.fetchImpl(url, {
-        headers: {
-          'User-Agent': meshTilesUserAgent(this.deps.getAppVersion()),
-          ...(isOfflineMapBasemapId(job.request.basemapId)
-            ? { Referer: OSM_TILE_HTTP_REFERRER }
-            : {}),
-        },
-        // Custom hosts must answer directly (same policy as mesh-tiles: custom XYZ).
-        ...(isCustomMapSourceId(job.request.basemapId) ? { redirect: 'error' as const } : {}),
-        signal: AbortSignal.any([
-          job.abort.signal,
-          AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
-        ]),
-      });
-      if (job.cancelled || job.abort.signal.aborted) return;
-      if (!res.ok) {
-        job.failed += 1;
-        return;
-      }
       let buf: Buffer;
       if (isCustomMapSourceId(job.request.basemapId)) {
-        const declared = Number(res.headers.get('content-length') ?? '0');
-        if (declared > CUSTOM_TILE_MAX_BYTES) {
+        let host: string;
+        try {
+          host = new URL(url).hostname;
+        } catch (e: unknown) {
+          console.debug(
+            '[offline-maps] tile fetch failed:',
+            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+          );
           job.failed += 1;
           return;
         }
-        const bounded = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
-        if (!bounded || !sniffRasterTileMime(bounded)) {
+        const pinned = await fetchPinnedCustomXyzTile(
+          url,
+          host,
+          meshTilesUserAgent(this.deps.getAppVersion()),
+          signal,
+          { fetchImpl: this.explicitFetch, resolveHost: this.deps.resolveHost },
+        );
+        if (job.cancelled || job.abort.signal.aborted) return;
+        if (!pinned) {
           job.failed += 1;
           return;
         }
-        buf = bounded;
+        buf = pinned;
       } else {
+        const res = await this.fetchImpl(url, {
+          headers: {
+            'User-Agent': meshTilesUserAgent(this.deps.getAppVersion()),
+            ...(isOfflineMapBasemapId(job.request.basemapId)
+              ? { Referer: OSM_TILE_HTTP_REFERRER }
+              : {}),
+          },
+          signal,
+        });
+        if (job.cancelled || job.abort.signal.aborted) return;
+        if (!res.ok) {
+          job.failed += 1;
+          return;
+        }
         buf = Buffer.from(await res.arrayBuffer());
       }
       if (job.bytes + buf.byteLength > job.maxBytes) {

@@ -845,3 +845,6 @@ export function closePmtilesFile(filePath: string): Promise<void> {
 export function disposePmtilesReader(): Promise<void> {
   return pool.closeAll();
 }
+
+export type { PinnedCustomXyzFetchDeps } from './pinned-custom-tile-fetch';
+export { fetchPinnedCustomXyzTile } from './pinned-custom-tile-fetch';

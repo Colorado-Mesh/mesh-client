@@ -30,10 +30,9 @@ Place geocoding for mesh weather-bot posts remains a sibling feature (`geocoding
 
 ## Units
 
-- Temperature follows App °C/°F (`mesh-client:useFahrenheit` / `temperatureUnitStore`), shared by Telemetry and Layers → Internet weather. Values persist across restarts; device config hydrate must not overwrite them.
-- Changing Meshtastic Radio → Display Units (Imperial/Metric) in the UI also updates App °F/°C and map wind/precip (mph/in or kmh/mm) as a convenience — only on that user action, not when the display slice reloads on connect.
-- Module → Display in Fahrenheit updates the App preference only on user toggle (not on module config hydrate).
-- Wind and precipitation persist in app settings (`mapWeatherWindUnit` / `mapWeatherPrecipUnit`).
+- Temperature, wind, precipitation, and distance follow App display units (`displayUnitsStore`, persisted as `displayUnits` in app settings), shared by Telemetry and Layers → Internet weather. Values persist across restarts; device config hydrate must not overwrite them. `mesh-client:useFahrenheit` is migration-only.
+- Changing Meshtastic Radio → Display Units (Imperial/Metric) in the UI also updates App temperature, wind, and precip as a convenience — only on that user action, not when the display slice reloads on connect.
+- Module → Display in Fahrenheit updates the App temperature preference only on user toggle (not on module config hydrate).
 
 ## Security
 

@@ -313,6 +313,39 @@ describe('ci-test-scope path-reader tests', () => {
   // The #1700/#1701 regression: the TAK + window-lifecycle contract tests read
   // production sources with relative `join()` paths, so a refactor that changed
   // either source landed red on `main` while PR CI stayed green.
+  it('resolves multi-arg join and joinUnderRoot reads', () => {
+    const sources = [
+      [
+        'src/main/geo/gazetteer.test.ts',
+        "const asset = path.join(__dirname, '..', '..', '..', 'resources', 'geo', 'cities15000.tsv');",
+      ],
+      [
+        'src/main/index.contract.test.ts',
+        "readFileSync(joinUnderRoot(dirname(__dirname), 'preload', 'index.ts'), 'utf-8');",
+      ],
+      [
+        'src/main/windows-packaging.contract.test.ts',
+        "const REPO_ROOT = join(__dirname, '..', '..');\nreadFileSync(join(REPO_ROOT, '.github', 'workflows', 'release.yaml'));",
+      ],
+      [
+        'scripts/check-flatpak.test.mjs',
+        "const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');\nfs.readFileSync(path.join(ROOT, 'flatpak', 'mesh-client-wrapper.sh'));",
+      ],
+    ];
+    expect(findPathReaderTests(['resources/geo/cities15000.tsv'], sources)).toEqual([
+      'src/main/geo/gazetteer.test.ts',
+    ]);
+    expect(findPathReaderTests(['src/preload/index.ts'], sources)).toEqual([
+      'src/main/index.contract.test.ts',
+    ]);
+    expect(findPathReaderTests(['.github/workflows/release.yaml'], sources)).toEqual([
+      'src/main/windows-packaging.contract.test.ts',
+    ]);
+    expect(findPathReaderTests(['flatpak/mesh-client-wrapper.sh'], sources)).toEqual([
+      'scripts/check-flatpak.test.mjs',
+    ]);
+  });
+
   it('selects source-reading contract tests for real relative joins in this repository', () => {
     const sources = readVitestTestSources({ root: ROOT });
     expect(sources).not.toBeNull();
@@ -321,6 +354,18 @@ describe('ci-test-scope path-reader tests', () => {
     );
     expect(findPathReaderTests(['src/main/log-service.ts'], sources)).toContain(
       'src/main/log-service.contract.test.ts',
+    );
+    expect(findPathReaderTests(['src/preload/index.ts'], sources)).toContain(
+      'src/main/index.contract.test.ts',
+    );
+    expect(findPathReaderTests(['.github/workflows/release.yaml'], sources)).toContain(
+      'src/main/windows-packaging.contract.test.ts',
+    );
+    expect(findPathReaderTests(['resources/geo/cities15000.tsv'], sources)).toContain(
+      'src/main/geo/gazetteer.test.ts',
+    );
+    expect(findPathReaderTests(['flatpak/mesh-client-wrapper.sh'], sources)).toContain(
+      'scripts/check-flatpak.test.mjs',
     );
   });
 });

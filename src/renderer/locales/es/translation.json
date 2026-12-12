@@ -10535,16 +10535,16 @@
   },
   "placeLine": {
     "in": "En {{place}}",
-    "near": "Cerca de {{place}} · {{distance}} km"
+    "near": "Cerca de {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Radar de malla",
     "range": "Randa",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Establezca su propia posición para trazar la malla a su alrededor.",
     "aria": "Radar de malla: nodos escuchados por rodamiento y distancia",
-    "listItem": "{{distance}} km a {{bearing}} grados, {{kind}}",
+    "listItem": "{{distance}} a {{bearing}} grados, {{kind}}",
     "selfUnknown": "El nodo propio no está en la lista de nodos todavía.",
     "lastHeardMinutes": "{{count}} hace min",
     "lastHeardHours": "{{count}} h hace",

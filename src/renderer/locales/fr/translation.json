@@ -10537,16 +10537,16 @@
   },
   "placeLine": {
     "in": "En {{place}}",
-    "near": "Près de {{place}} · {{distance}} km"
+    "near": "Près de {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Radar de maille",
     "range": "Gammée",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Réglez votre propre position pour tracer le maillage autour de vous.",
     "aria": "Radar en mesh: nœuds entendus par roulement et distance",
-    "listItem": "{{distance}} km à {{bearing}} degrés, {{kind}}",
+    "listItem": "{{distance}} à {{bearing}} degrés, {{kind}}",
     "selfUnknown": "Le propre nœud n'est pas encore dans la liste des nœuds.",
     "hops": "{{count}} hops",
     "lastHeardMinutes": "{{count}} il y a min",

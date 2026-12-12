@@ -3372,7 +3372,7 @@
     },
     "layerAnomalyHalosHint": "Выделите узлы с диагностической маршрутом или RF-аномалиями",
     "layerCongestionHalosHint": "Выделение узлов с высокой загрузкой канала или сигналами заторов",
-    "measuredRfLinkTooltip": "{{fromId}}{{arrow}}{{toId}}{{toId}} · SNR {{snr}} dB",
+    "measuredRfLinkTooltip": "{{fromId}} {{arrow}} {{toId}} · SNR {{snr}} dB",
     "hearabilityCircleTooltip": "#{{nodeId}} ·{{packetCount}} pkts · RSSI {{rssi}} · SNR {{snr}}",
     "whoCanHearMeTooltip": "{{fromId}} → {{toId}} · SNR {{snr}} dB",
     "placeBoundaries": {
@@ -8694,7 +8694,9 @@
     "unwatchNode": "Ненаблюдать",
     "watchNodeAria": "Смотреть {{name}}",
     "unwatchNodeAria": "Перестаньте смотреть {{name}}",
-    "openNodeAria": "Открыть {{name}}"
+    "openNodeAria": "Открыть {{name}}",
+    "zoomIn": "Зум в",
+    "zoomOut": "Зум наружа"
   },
   "meshcoreCompanionCli": {
     "summary": "Настройки сопутствующего устройства",
@@ -10691,16 +10693,16 @@
   },
   "placeLine": {
     "in": "В {{place}}",
-    "near": "Рядом {{place}} · {{distance}} км"
+    "near": "Рядом {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "РЛ РЛ РЛШ",
     "range": "Диапазон",
     "auto": "Автоматическое",
-    "km": "{{count}} км",
+    "km": "{{count}}",
     "noPosition": "Установите свою собственную позицию, чтобы наметить сетки вокруг вас.",
     "aria": "Радар сетки: слышны узлы по подшипнику и расстоянию",
-    "listItem": "{{distance}} км в {{bearing}} градусов, {{kind}}",
+    "listItem": "{{distance}} в {{bearing}} градусов, {{kind}}",
     "selfUnknown": "Собственного узла еще нет в списке узла.",
     "lastHeardMinutes": "{{count}} мин назад",
     "lastHeardHours": "{{count}} h назад",

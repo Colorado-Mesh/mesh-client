@@ -8694,7 +8694,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Дивитися {{name}}",
     "unwatchNodeAria": "Припиніть дивитися {{name}}",
-    "openNodeAria": "Відкрито {{name}}"
+    "openNodeAria": "Відкрито {{name}}",
+    "zoomIn": "Збільшуймо масштаб",
+    "zoomOut": "Збільшення"
   },
   "meshcoreCompanionCli": {
     "summary": "Налаштування супутнього пристрою",
@@ -10691,16 +10693,16 @@
   },
   "placeLine": {
     "in": "В {{place}}",
-    "near": "Біля {{place}} · {{distance}} км"
+    "near": "Біля {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "РЛ",
     "range": "Діапазон",
     "auto": "Авто",
-    "km": "{{count}} км",
+    "km": "{{count}}",
     "noPosition": "встановіть власну позицію, щоб побудувати сітку навколо вас.",
     "aria": "РЛЯЛ сітчастий: чути вузли за носієм і відстаня",
-    "listItem": "{{distance}} км на {{bearing}} градусів, {{kind}}",
+    "listItem": "{{distance}} на {{bearing}} градусів, {{kind}}",
     "selfUnknown": "Власний вузол ще не в списку вузлів.",
     "hops": "{{count}} стрибки",
     "lastHeardMinutes": "{{count}} хв. тому",

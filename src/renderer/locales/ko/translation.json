@@ -8559,7 +8559,9 @@
     "unwatchNode": "언워치",
     "watchNodeAria": "시계 {{name}}",
     "unwatchNodeAria": "시청을 중지 {{name}}",
-    "openNodeAria": "열기 {{name}}"
+    "openNodeAria": "열기 {{name}}",
+    "zoomIn": "확대",
+    "zoomOut": "확대"
   },
   "meshcoreCompanionCli": {
     "summary": "도우미 장치 설정",
@@ -10536,22 +10538,22 @@
   },
   "placeLine": {
     "in": "에서 {{place}}",
-    "near": "가까운 {{place}} · {{distance}} km"
+    "near": "가까운 {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "메시 레이더",
     "range": "범위",
     "auto": "자동차",
-    "km": "{{count}}km",
+    "km": "{{count}}",
     "noPosition": "주변의 메쉬를 플롯하기 위해 자신의 위치를 설정하십시오.",
     "aria": "메시 레이더: 베어링 및 거리별 노드 듣기",
-    "listItem": "{{distance}} km {{bearing}}도, {{kind}}",
+    "listItem": "{{distance}} {{bearing}}도, {{kind}}",
     "selfUnknown": "자체 노드는 아직 노드 목록에 없습니다.",
     "hops": "{{count}} 홉",
-    "lastHeardMinutes": "{{count}}0 분 전",
+    "lastHeardMinutes": "{{count}}분 전",
     "lastHeardHours": "{{count}} h ago",
     "lastHeardUnknown": "마지막으로 들렸다 unknown",
-    "footer": "{{plotted}} 위치 없는 {{plotted}} plotted · {{noPosition}}",
+    "footer": "{{plotted}}개 표시 · 위치 없는 {{noPosition}}개",
     "openNode": "열기 {{name}} 세부 정보",
     "basemapUnderlay": "베이스맵 언더레이"
   },

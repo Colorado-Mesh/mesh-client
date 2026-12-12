@@ -6,6 +6,7 @@ import {
   findLxmfDeliveryHashForIdentity,
   LXMF_DELIVERY_ASPECT,
 } from '@/renderer/lib/reticulum/resolveReticulumChatLxmfDest';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
@@ -195,6 +196,21 @@ export function collectCorrelatedReticulumHashes(hash: string): Set<string> {
     }
   }
   return out;
+}
+
+/**
+ * True when `hash` or a correlated RRC identity / LXMF delivery hash is on the contact
+ * blocklist. Blocking an RRC member stores the identity hash; LXMF DMs and sirens arrive
+ * with the delivery hash.
+ */
+export function isCorrelatedReticulumContactBlocked(hash: string | null | undefined): boolean {
+  if (!hash) return false;
+  const blocked = useBlockStore.getState();
+  if (blocked.isBlocked(hash, 'reticulum')) return true;
+  for (const candidate of collectCorrelatedReticulumHashes(hash)) {
+    if (blocked.isBlocked(candidate, 'reticulum')) return true;
+  }
+  return false;
 }
 
 /**

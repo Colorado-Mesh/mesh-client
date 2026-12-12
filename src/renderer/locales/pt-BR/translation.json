@@ -8558,7 +8558,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Assista {{name}}",
     "unwatchNodeAria": "Pare de assistir {{name}}",
-    "openNodeAria": "Aberto {{name}}"
+    "openNodeAria": "Aberto {{name}}",
+    "zoomIn": "Zoom em",
+    "zoomOut": "Zoom para fora"
   },
   "meshcoreCompanionCli": {
     "summary": "Configurações do dispositivo complementar",
@@ -10535,16 +10537,16 @@
   },
   "placeLine": {
     "in": "Em {{place}}",
-    "near": "Perto de {{place}} · {{distance}} km"
+    "near": "Perto de {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "radar de malha",
     "range": "Alcance",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Prepare sua própria posição para traçar a malha ao seu redor.",
     "aria": "Radar de malha: nós ouvidos por rolamento e distância",
-    "listItem": "{{distance}} km em {{bearing}} graus, {{kind}}",
+    "listItem": "{{distance}} em {{bearing}} graus, {{kind}}",
     "selfUnknown": "O próprio nó ainda não está na lista de nós.",
     "hops": "{{count}}s hops",
     "lastHeardMinutes": "{{count}} min atrás",

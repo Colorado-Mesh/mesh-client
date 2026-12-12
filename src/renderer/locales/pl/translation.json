@@ -8691,7 +8691,9 @@
     "unwatchNode": "Nie ogląda",
     "watchNodeAria": "Obejrzyj {{name}}",
     "unwatchNodeAria": "Przestań oglądać {{name}}",
-    "openNodeAria": "Otwórz {{name}}"
+    "openNodeAria": "Otwórz {{name}}",
+    "zoomIn": "Powiększenie",
+    "zoomOut": "Powiększ"
   },
   "meshcoreCompanionCli": {
     "summary": "Ustawienia urządzenia towarzyszącego",
@@ -10688,16 +10690,16 @@
   },
   "placeLine": {
     "in": "W {{place}}",
-    "near": "Blisko {{place}} · {{distance}} km"
+    "near": "Blisko {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "radar siatki",
     "range": "Zakres",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Ustawcie własną pozycję, aby wykreślać wokół siebie sieć.",
     "aria": "Radar z siatki: węzły słyszalne przez łożysko i odległość",
-    "listItem": "{{distance}} km w temperaturze {{bearing}}, {{kind}}",
+    "listItem": "{{distance}} w temperaturze {{bearing}}, {{kind}}",
     "selfUnknown": "Własny węzeł nie znajduje się jeszcze na liście węzła.",
     "lastHeardMinutes": "{{count}} min temu",
     "lastHeardHours": "{{count}} h temu",

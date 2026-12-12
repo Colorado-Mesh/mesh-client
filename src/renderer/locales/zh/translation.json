@@ -8554,7 +8554,9 @@
     "unwatchNode": "不看",
     "watchNodeAria": "观看 {{name}}",
     "unwatchNodeAria": "停止观看 {{name}}",
-    "openNodeAria": "打开 {{name}}"
+    "openNodeAria": "打开 {{name}}",
+    "zoomIn": "放大",
+    "zoomOut": "放大"
   },
   "meshcoreCompanionCli": {
     "summary": "配套设备设置",
@@ -10530,7 +10532,8 @@
     }
   },
   "placeLine": {
-    "in": "在 {{place}} 中"
+    "in": "在 {{place}} 中",
+    "near": "靠近 {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "网状雷达",
@@ -10538,7 +10541,7 @@
     "auto": "自动",
     "noPosition": "设置你自己的位置来绘制周围的网格。",
     "aria": "网状雷达:通过轴承和距离听到节点",
-    "listItem": "{{distance}}公里,在 {{bearing}} 学位,{{kind}}",
+    "listItem": "{{distance}},在 {{bearing}} 学位,{{kind}}",
     "selfUnknown": "自身节点尚未在节点列表中。",
     "lastHeardMinutes": "{{count}} 分钟前",
     "lastHeardUnknown": "最后一次听到未知",

@@ -1,4 +1,5 @@
 import { useBlockStore } from '@/renderer/stores/blockStore';
+import { isCorrelatedReticulumContactBlocked } from '@/renderer/stores/mecpBlockStore';
 import { bytesToHex } from '@/shared/hexBytes';
 import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '@/shared/meshcoreContactHwLabels';
 import type { MeshProtocol } from '@/shared/meshProtocol';
@@ -221,9 +222,9 @@ export function isChatMessageSenderBlocked(
   const kind = senderBlocklistKind(protocol);
   if (kind === 'none') return false;
   if (kind === 'reticulum-lxmf') {
-    const hash = msg.reticulum_sender_hash?.trim().toLowerCase();
+    const hash = msg.reticulum_sender_hash?.trim();
     if (!hash || protocol !== 'reticulum') return false;
-    return useBlockStore.getState().isBlocked(hash, 'reticulum');
+    return isCorrelatedReticulumContactBlocked(hash);
   }
   if (!isLoraBlocklistProtocol(protocol)) return false;
   if (msg.sender_id === 0 || msg.sender_id === selfNodeId) return false;

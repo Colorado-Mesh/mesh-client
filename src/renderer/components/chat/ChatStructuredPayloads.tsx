@@ -3,7 +3,6 @@ import { Activity, Bot, FileDown, MapPin, Plane, Settings, Signal } from 'lucide
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { getDistanceUnit } from '@/renderer/lib/appSettingsStorage';
 import { buildOsmMapUrl, buildStaticTileUrl } from '@/renderer/lib/chatLocationUtils';
 import {
   type DroneReportCoords,
@@ -19,6 +18,7 @@ import {
   type SignalQuality,
   signalQualityFromSnr,
 } from '@/renderer/lib/signalReportParse';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import type { RncpControlKind } from '@/shared/rncpRequestEnable';
 
 const SIGNAL_QUALITY_CLASS: Record<SignalQuality, string> = {
@@ -157,6 +157,7 @@ export function DroneReportCard({
   onContentResize,
 }: Readonly<{ report: ParsedDroneReport; onContentResize?: () => void }>) {
   const { t, i18n } = useTranslation();
+  const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
   const [tileFailed, setTileFailed] = useState(() => !meshTilesAvailable());
   const center = report.drone ?? report.pilot;
   const tileUrl = center ? buildStaticTileUrl(center.lat, center.lon) : null;
@@ -215,7 +216,7 @@ export function DroneReportCard({
       {Number.isFinite(distanceKm) && (
         <div className="text-xs text-cyan-100/80">
           {t('chatPayload.droneReport.pilotDistance', {
-            distance: formatDroneDistance(distanceKm, getDistanceUnit(), i18n.language),
+            distance: formatDroneDistance(distanceKm, distanceUnit, i18n.language),
           })}
         </div>
       )}

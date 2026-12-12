@@ -8637,7 +8637,9 @@
     "unwatchNode": "Nedívejte",
     "watchNodeAria": "Sledujte {{name}}",
     "unwatchNodeAria": "Přestaňte se dívat na {{name}}",
-    "openNodeAria": "Otevřete {{name}}"
+    "openNodeAria": "Otevřete {{name}}",
+    "zoomIn": "Přiblížení",
+    "zoomOut": "Zoom od"
   },
   "meshcoreCompanionCli": {
     "summary": "Nastavení doprovodného zařízení",
@@ -10624,16 +10626,16 @@
   },
   "placeLine": {
     "in": "V {{place}}",
-    "near": "V blízkosti {{place}} · {{distance}} km"
+    "near": "V blízkosti {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Síťový radar",
     "range": "Rozsah",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Nastavte si vlastní pozici, abyste osnovali síť kolem sebe.",
     "aria": "Síťový radar: slyšel uzly podle ložiska a vzdálenosti",
-    "listItem": "{{distance}} km při {{bearing}} stupních, {{kind}}",
+    "listItem": "{{distance}} při {{bearing}} stupních, {{kind}}",
     "selfUnknown": "Vlastní uzel ještě není v seznamu uzlů.",
     "lastHeardMinutes": "{{count}} min před",
     "lastHeardHours": "{{count}} h před",

@@ -167,14 +167,13 @@ fn map_error(op: &'static str, e: &bluer::Error) -> GattError {
             GattErrorCode::AuthenticationFailed,
             format!("BlueZ rejected the pairing PIN ({op}: {})", e.kind),
         ),
-        // A cancelled or timed-out ceremony is not a rejected PIN: report a retryable timeout so
-        // the UI does not say the PIN was wrong when the link or ceremony went away.
+        // A cancelled or timed-out ceremony is not a rejected PIN (the panel must not call a
+        // dismiss a bad PIN). It stays `ConnectTimeout` for that copy, but is not retried —
+        // a second Pair would reopen the dialog the operator just closed. Page Timeout stays
+        // retryable via `is_retryable_pair_error`.
         ErrorKind::AuthenticationCanceled | ErrorKind::AuthenticationTimeout => GattError::new(
             GattErrorCode::ConnectTimeout,
-            format!(
-                "BlueZ pairing was cancelled or timed out ({op}: {})",
-                e.kind
-            ),
+            format!("{CANCELLED_AUTH_MESSAGE} ({op}: {})", e.kind),
         ),
         ErrorKind::NotFound | ErrorKind::DoesNotExist => GattError::new(
             GattErrorCode::AdapterMissing,
@@ -488,9 +487,14 @@ async fn trust_best_effort(device: &Device, deadline: tokio::time::Instant) {
     let _ = tokio::time::timeout(budget, device.set_trusted(true)).await;
 }
 
-/// Only an unreachable radio is retried: a rejected PIN must not burn a second attempt.
+/// Prefix of the cancel/timeout mapping. Not a rejected PIN, and not a Page Timeout retry.
+const CANCELLED_AUTH_MESSAGE: &str = "BlueZ pairing was cancelled or timed out";
+
+/// Page Timeout / `ConnectionAttemptFailed` are retried once. A dismissed or timed-out PIN
+/// ceremony is also `ConnectTimeout` (so the panel does not call it a bad PIN) but must not
+/// start a second Pair. A rejected PIN is `AuthenticationFailed` and is not retried.
 fn is_retryable_pair_error(e: &GattError) -> bool {
-    e.code == GattErrorCode::ConnectTimeout
+    e.code == GattErrorCode::ConnectTimeout && !e.message.starts_with(CANCELLED_AUTH_MESSAGE)
 }
 
 /// `hold` is dropped when pairing finishes or is cancelled (timeout / caller drop).
@@ -699,6 +703,7 @@ mod tests {
             );
             assert_eq!(err.code, GattErrorCode::ConnectTimeout, "{kind:?}");
             assert!(err.message.contains("cancelled or timed out"));
+            assert!(!is_retryable_pair_error(&err), "{kind:?}");
         }
     }
 
@@ -735,6 +740,14 @@ mod tests {
         assert!(is_retryable_pair_error(&GattError::new(
             GattErrorCode::ConnectTimeout,
             "Page Timeout",
+        )));
+        assert!(is_retryable_pair_error(&GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "BlueZ could not reach the radio (pair: ConnectionAttemptFailed)",
+        )));
+        assert!(!is_retryable_pair_error(&GattError::new(
+            GattErrorCode::ConnectTimeout,
+            "BlueZ pairing was cancelled or timed out (pair: AuthenticationCanceled)",
         )));
         for code in [
             GattErrorCode::AuthenticationFailed,
