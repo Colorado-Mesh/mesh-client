@@ -51,7 +51,11 @@ export async function prepareLogAnalysisPrompt(
       findingHints,
       docsBudget,
       { isOnline },
-      preferred.map((p) => ({ anchor: p.anchor })),
+      preferred.map((p) => ({
+        anchor: p.anchor,
+        docsPage: p.docsPage,
+        docsUrl: p.docsUrl,
+      })),
       preferred.map((p) => p.docsUrl),
     );
     return {

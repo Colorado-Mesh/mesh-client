@@ -57,8 +57,8 @@ export function requiredConnectionCausesAreMapped(): boolean {
  */
 export function preferredDocsAnchorsFromFindingSenders(
   senders: readonly string[],
-): { anchor: string; docsUrl: string }[] {
-  const out: { anchor: string; docsUrl: string }[] = [];
+): { anchor: string; docsPage: string; docsUrl: string }[] {
+  const out: { anchor: string; docsPage: string; docsUrl: string }[] = [];
   const seen = new Set<string>();
   for (const sender of senders) {
     if (!sender || sender === 'empty') continue;
@@ -71,7 +71,7 @@ export function preferredDocsAnchorsFromFindingSenders(
     if (!topic || seen.has(topic.id)) continue;
     seen.add(topic.id);
     const docsUrl = docsSitePageUrl(topic.docsPage, topic.docsAnchor);
-    out.push({ anchor: topic.docsAnchor, docsUrl });
+    out.push({ anchor: topic.docsAnchor, docsPage: topic.docsPage, docsUrl });
   }
   return out;
 }

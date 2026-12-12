@@ -79,7 +79,7 @@ describe('helpTopics registry', () => {
     ]);
     expect(anchors.some((a) => a.anchor === bleTopic!.docsAnchor)).toBe(true);
     expect(anchors.some((a) => a.anchor === causeTopic!.docsAnchor)).toBe(true);
-    expect(anchors.every((a) => a.docsUrl.includes('#'))).toBe(true);
+    expect(anchors.every((a) => a.docsUrl.includes('#') && a.docsPage.length > 0)).toBe(true);
     expect(preferredDocsAnchorsFromFindingSenders(['not-a-real-category'])).toEqual([]);
   });
 });

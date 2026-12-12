@@ -63,4 +63,13 @@ describe('aiLogDocsSelect', () => {
     expect(result.text).not.toContain('Bluetooth connection');
     expect(result.sectionCount).toBe(1);
   });
+
+  it('does not fuzzy-fill unrelated sections once a preferred anchor matched', () => {
+    const result = selectDocsExcerpts(SAMPLE, ['bluetooth', 'mqtt'], 10_000, [
+      { anchor: 'mqtt-broker' },
+    ]);
+    expect(result.text).toContain('MQTT broker');
+    expect(result.text).not.toContain('Bluetooth connection');
+    expect(result.text).not.toContain('Unrelated topic');
+  });
 });

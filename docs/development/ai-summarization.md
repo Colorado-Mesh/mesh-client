@@ -107,8 +107,11 @@ inference, so troubleshooting pages alone cannot invent issues. That path uses t
 `ai:summarize` IPC with `surface: 'log'` (single-pass; no follow-ups or multi-pass). Main
 allowlist-fetches troubleshooting markdown from
 `raw.githubusercontent.com/Colorado-Mesh/mesh-client/main/docs/` (same pages as the published
-MkDocs site), selects heading sections under the engine prompt budget — **help-topic anchors
-from mapped findings first**, then token overlap — and builds the prompt via sibling
+MkDocs site) — the active protocol page **plus** any preferred help-topic pages (so MeshCore
+MQTT findings ground on shared `troubleshooting.md`, not only `troubleshooting-meshcore.md`) —
+selects heading sections under the engine prompt budget — **help-topic anchors from mapped
+findings first** (and stops there when a preferred section matched; no fuzzy fill from
+unrelated RF/contact docs) — and builds the prompt via sibling
 `ai-summarize-prompt-prepare.js` (`src/main/ai/summarizePromptPrepare.ts`, using
 `src/shared/aiLogAnalysisPrompt.ts`). Mapped topics come from `<!-- help-topics: … -->` markers
 (see [Help-topic markers](../troubleshooting.md#help-topic-markers-maintainers)). Log surface

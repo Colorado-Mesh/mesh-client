@@ -122,16 +122,23 @@ export function selectDocsExcerpts(
     }
   }
 
-  const tokens = tokensFromFindings(findingHints);
-  const ranked = sections
-    .map((section, index) => ({ section, index, score: sectionScore(section, tokens) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index);
+  // When preferred anchors already matched, skip fuzzy fill so unrelated protocol docs
+  // (e.g. MeshCore contacts) cannot contaminate an MQTT/BLE preferred section.
+  const preferredMatched = preferredSet.size > 0 && chosen.length > 0;
+  if (!preferredMatched) {
+    const tokens = tokensFromFindings(findingHints);
+    const ranked = sections
+      .map((section, index) => ({ section, index, score: sectionScore(section, tokens) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
 
-  for (const row of ranked) {
-    if (row.score === 0 && chosen.length > 0) break;
-    const result = addSection(row.section);
-    if (result === 'clip') return clipFirst(row.section);
-    if (result === 'full') break;
+    for (const row of ranked) {
+      // Never pack zero-score sections when preferred anchors were requested but missed —
+      // that dumps unrelated docs into the prompt.
+      if (row.score === 0 && (chosen.length > 0 || preferredSet.size > 0)) break;
+      const result = addSection(row.section);
+      if (result === 'clip') return clipFirst(row.section);
+      if (result === 'full') break;
+    }
   }
 
   // Preserve document order for readability.
