@@ -2957,6 +2957,10 @@ export function useMeshtasticRuntime() {
           throw new Error('Reconnect superseded after open');
         }
         deviceRef.current = opened.device;
+        // Auto-reconnect does not go through prepareRfConnect — drop prior-radio firmware
+        // before wire effects so set_fixed_position cannot use the previous node's version.
+        firmwareVersionRef.current = undefined;
+        setState((s) => ({ ...s, firmwareVersion: undefined }));
         wireSubscriptions(opened.device, params.type, {
           driverIdentityId: opened.driverIdentityId,
         });
