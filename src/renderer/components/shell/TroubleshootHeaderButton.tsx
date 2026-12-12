@@ -5,8 +5,9 @@ import { ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { requestOpenTroubleshoot } from '@/renderer/lib/openTroubleshootRequest';
 
 /**
- * Header entry for the app-wide Troubleshoot panel (logs, docs, AI). Near-white so it stands out
- * from muted Search and cyan Language without reading as an emergency (Quit stays red and last).
+ * Header entry for the app-wide Troubleshoot panel (logs, docs, AI). Accent foreground
+ * (`text-bright-green`, contrast-checked against appBg) so it stands out from muted Search and
+ * cyan Language without reading as an emergency (Quit stays red and last).
  */
 export function TroubleshootHeaderButton() {
   const { t } = useTranslation();
@@ -20,7 +21,7 @@ export function TroubleshootHeaderButton() {
       }}
       aria-label={label}
       title={label}
-      className="text-ink-100 hover:bg-sidebar-active-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+      className="text-bright-green hover:bg-sidebar-active-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
     >
       <LifeBuoy aria-hidden className={ICON_MD} size={16} />
     </button>

@@ -12,6 +12,13 @@ describe('TroubleshootHeaderButton', () => {
     vi.restoreAllMocks();
   });
 
+  it('uses accent foreground checked against appBg, not fixed near-white ink', () => {
+    render(<TroubleshootHeaderButton />);
+    const button = screen.getByRole('button', { name: 'Open the Troubleshoot panel' });
+    expect(button).toHaveClass('text-bright-green');
+    expect(button).not.toHaveClass('text-ink-100');
+  });
+
   it('opens the general Troubleshoot panel on the Now tab', async () => {
     const openSpy = vi.fn();
     window.addEventListener('mesh-client:openTroubleshoot', openSpy);
