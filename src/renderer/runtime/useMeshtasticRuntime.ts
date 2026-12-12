@@ -188,6 +188,10 @@ import {
   publishMeshtasticFeedPresence,
 } from '../lib/meshtastic/meshtasticFeedPresence';
 import {
+  buildSetFixedPositionAdminBytes,
+  meshtasticFirmwareSupportsSetFixedPosition,
+} from '../lib/meshtastic/meshtasticFixedPosition';
+import {
   applyMeshtasticBroadcastTransportStatus,
   isMeshtasticBroadcastDestination,
   markMeshtasticBroadcastPending,
@@ -816,6 +820,8 @@ export function useMeshtasticRuntime() {
 
   // ─── GPS tracking ─────────────────────────────────────────────
   const deviceGpsModeRef = useRef<number>(0); // 0=DISABLED,1=ENABLED,2=NOT_PRESENT
+  /** Mirrors DeviceState.firmwareVersion for sendPositionToDevice admin vs setPosition gate. */
+  const firmwareVersionRef = useRef<string | undefined>(undefined);
   const gpsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Bumped on each refreshOurPosition entry so superseded awaits skip commits. */
   const refreshOurPositionGenerationRef = useRef(0);
@@ -1615,6 +1621,10 @@ export function useMeshtasticRuntime() {
   useEffect(() => {
     remoteAdminStatusRef.current = remoteAdminStatus;
   }, [remoteAdminStatus]);
+
+  useEffect(() => {
+    firmwareVersionRef.current = state.firmwareVersion;
+  }, [state.firmwareVersion]);
 
   useEffect(() => {
     remoteAdminKeysByNodeRef.current = remoteAdminKeysByNode;
@@ -5197,6 +5207,17 @@ export function useMeshtasticRuntime() {
       myNodeNumRef.current,
     );
     if (!canTransmitLocation({ protocol: 'meshtastic', meshtasticRole })) return;
+
+    // Firmware ≥2.3.3: AdminMessage.set_fixed_position (issue #1711). Older/unknown: setPosition.
+    if (meshtasticFirmwareSupportsSetFixedPosition(firmwareVersionRef.current)) {
+      await deviceRef.current.sendPacket(
+        buildSetFixedPositionAdminBytes(lat, lon, alt),
+        meshtasticPortnums.PortNum.ADMIN_APP,
+        'self',
+      );
+      return;
+    }
+
     await deviceRef.current.setPosition(
       createMeshtasticMessage(meshtasticMeshProtobuf.PositionSchema, {
         latitudeI: Math.round(lat * 1e7),
