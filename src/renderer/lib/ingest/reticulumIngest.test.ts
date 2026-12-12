@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mockConsoleWarn } from '@/renderer/lib/vitestConsoleMock';
 import { useBlockStore } from '@/renderer/stores/blockStore';
 import type { MessageRecord } from '@/renderer/stores/messageStore';
+import {
+  RETICULUM_MESSAGE_ID_MAX_CHARS,
+  RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS,
+} from '@/shared/reticulumMessageSaveLimits';
 
 import {
   ingestReticulumLxmfPayload,
@@ -767,6 +772,40 @@ describe('reticulumIngest inbound confirmation to the sidecar', () => {
   it('confirms an inbound message with no text to store', () => {
     expect(ingestReticulumLxmfPayloadWithSideEffects('id-1', inbound({ text: '' }))).toBe(false);
     expect(queueReticulumInboundAck).toHaveBeenCalledWith(messageHash);
+  });
+
+  it('confirms at once, without a save, text longer than the database stores', () => {
+    const warn = mockConsoleWarn();
+    const text = 'x'.repeat(RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS + 1);
+    expect(ingestReticulumLxmfPayloadWithSideEffects('id-1', inbound({ text }))).toBe(true);
+    expect(queueReticulumInboundAck).toHaveBeenCalledWith(messageHash);
+    expect(saveReticulumMessage).not.toHaveBeenCalled();
+    expect(warn.spy).toHaveBeenCalledTimes(1);
+    const line = String(warn.spy.mock.calls[0]?.[0]);
+    expect(line).toContain('mcL1612');
+    expect(line.length).toBeLessThan(200);
+    warn.restore();
+  });
+
+  it('confirms at once, without a save, a sender id longer than the database stores', () => {
+    const warn = mockConsoleWarn();
+    const sender = 's'.repeat(RETICULUM_MESSAGE_ID_MAX_CHARS + 1);
+    ingestReticulumLxmfPayloadWithSideEffects('id-1', inbound({ sender_hash: sender }));
+    expect(queueReticulumInboundAck).toHaveBeenCalledWith(messageHash);
+    expect(saveReticulumMessage).not.toHaveBeenCalled();
+    expect(String(warn.spy.mock.calls[0]?.[0])).toContain('mcL1612');
+    warn.restore();
+  });
+
+  it('saves text exactly at the limit and confirms it only once stored', async () => {
+    saveReticulumMessage.mockResolvedValue({ changes: 1 });
+    const text = 'x'.repeat(RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS);
+    ingestReticulumLxmfPayloadWithSideEffects('id-1', inbound({ text }));
+    expect(queueReticulumInboundAck).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(queueReticulumInboundAck).toHaveBeenCalledWith(messageHash);
+    });
+    expect(saveReticulumMessage).toHaveBeenCalledWith(expect.objectContaining({ payload: text }));
   });
 
   it('never confirms our own outbound messages', async () => {

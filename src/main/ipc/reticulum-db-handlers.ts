@@ -18,6 +18,10 @@ import type {
 import { RETICULUM_DELIVERY_METHODS } from '../../shared/reticulumDeliveryMethod';
 import { canonicalizeReticulumDestinationHash } from '../../shared/reticulumDestinationHash';
 import { sanitizeReticulumDisplayNameForDb } from '../../shared/reticulumDisplayName';
+import {
+  RETICULUM_MESSAGE_ID_MAX_CHARS,
+  RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS,
+} from '../../shared/reticulumMessageSaveLimits';
 import { isAllowedReticulumReceivedVia } from '../../shared/reticulumMessageTransport';
 import type { NodeSqliteDB } from '../db-compat';
 import { buildFtsMatchQuery, isMessageFtsReady } from '../messageFts';
@@ -209,13 +213,13 @@ export function registerReticulumDbIpcHandlers({
       const identityId = m.identity_id;
       const senderId = m.sender_id;
       const payload = m.payload;
-      if (typeof identityId !== 'string' || identityId.length > 128) {
+      if (typeof identityId !== 'string' || identityId.length > RETICULUM_MESSAGE_ID_MAX_CHARS) {
         throw new Error('db:saveReticulumMessage: identity_id invalid');
       }
-      if (typeof senderId !== 'string' || senderId.length > 128) {
+      if (typeof senderId !== 'string' || senderId.length > RETICULUM_MESSAGE_ID_MAX_CHARS) {
         throw new Error('db:saveReticulumMessage: sender_id invalid');
       }
-      if (typeof payload !== 'string' || payload.length > 65536) {
+      if (typeof payload !== 'string' || payload.length > RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS) {
         throw new Error('db:saveReticulumMessage: payload invalid');
       }
       const timestamp = Number(m.timestamp);

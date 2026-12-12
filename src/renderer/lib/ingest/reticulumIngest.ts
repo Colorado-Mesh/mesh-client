@@ -40,6 +40,10 @@ import {
   reticulumRealDisplayName,
   sanitizeReticulumDisplayName,
 } from '@/shared/reticulumDisplayName';
+import {
+  RETICULUM_MESSAGE_ID_MAX_CHARS,
+  RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS,
+} from '@/shared/reticulumMessageSaveLimits';
 
 export interface ReticulumLxmfPayload {
   sender_hash?: string;
@@ -259,6 +263,17 @@ function confirmInboundToSidecar(p: ReticulumLxmfPayload): void {
   if (p.direction === 'inbound' && p.message_hash) queueReticulumInboundAck(p.message_hash);
 }
 
+/**
+ * Whether `db:saveReticulumMessage` can ever store this message. It refuses text or a sender id
+ * past the shared limits outright, so such a save is never worth waiting for.
+ */
+function fitsReticulumMessageTable(p: ReticulumLxmfPayload): boolean {
+  return (
+    (p.text?.length ?? 0) <= RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS &&
+    (p.sender_hash?.length ?? 0) <= RETICULUM_MESSAGE_ID_MAX_CHARS
+  );
+}
+
 /** Save an ingested message; true only when the database wrote its row. */
 async function persistReticulumMessageToDb(
   identityId: IdentityId,
@@ -425,16 +440,25 @@ export function ingestReticulumLxmfPayloadWithSideEffects(
     confirmInboundToSidecar(p);
     return false;
   }
-  // Confirmed only once its row is written: a failed save leaves the sidecar's copy for later.
-  void persistReticulumMessageToDb(
-    identityId,
-    p,
-    ctx.attachmentPath,
-    ctx.replacesMessageHash,
-    ctx.attachments?.length ? JSON.stringify(ctx.attachments) : null,
-  ).then((stored) => {
-    if (stored) confirmInboundToSidecar(p);
-  });
+  if (fitsReticulumMessageTable(p)) {
+    // Confirmed only once its row is written: a failed save leaves the sidecar's copy for later.
+    void persistReticulumMessageToDb(
+      identityId,
+      p,
+      ctx.attachmentPath,
+      ctx.replacesMessageHash,
+      ctx.attachments?.length ? JSON.stringify(ctx.attachments) : null,
+    ).then((stored) => {
+      if (stored) confirmInboundToSidecar(p);
+    });
+  } else {
+    // No retry can store this row, and waiting for one would keep the sidecar's copy in its store
+    // for good. It is confirmed now and shown for this session only, as before the app waited.
+    console.warn(
+      `mcL1612 [reticulumIngest] message too long to save (text ${String(p.text?.length ?? 0)} of ${String(RETICULUM_MESSAGE_PAYLOAD_MAX_CHARS)}, sender id ${String(p.sender_hash?.length ?? 0)} of ${String(RETICULUM_MESSAGE_ID_MAX_CHARS)}); shown until restart`,
+    );
+    confirmInboundToSidecar(p);
+  }
   // History stamp only — Contacts require explicit Save as contact.
   void persistReticulumHistoryFromPayload(p, identityId);
   return true;
