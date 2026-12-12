@@ -85,6 +85,6 @@ For offline basemaps, see [Map tab without internet](troubleshooting.md#map-tab-
 
 ## Mesh radar
 
-The Map tab has a third mode, **Mesh radar**: your own position at the centre, heard nodes by true bearing and distance, with recency fading and a range selector (Auto / 5 / 20 / 50 km). It plots local RF nodes that have positions; nodes without a position are counted but never invented. Clicking a node opens the usual node detail. Reduced motion disables the packet pulses. The view requires a configured own position; otherwise it shows a Set-location hint.
+The Map tab has a third mode, **Mesh radar**: your own position at the centre, heard nodes by true bearing and distance, with recency fading and a range selector (Auto / 5 / 20 / 50 km). It plots local RF nodes that have positions; nodes without a position are counted but never invented. Clicking a node opens the usual node detail. Reduced motion disables the packet pulses. The view requires a configured own position; otherwise it shows a Set-location hint. An optional **Basemap underlay** toggle shows the Map panel’s current basemap as a semi-opaque circular context behind the polar plot (Web Mercator is approximate vs bearing/distance rings).
 
 **Radar v1:** pulses show the newest packet per update; route-leg highlighting and a high-rate pulse queue are not part of this view yet. Zoom uses the range ladder (buttons, wheel, +/- keys) and is remembered.

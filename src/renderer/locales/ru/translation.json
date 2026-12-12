@@ -10661,7 +10661,8 @@
     "lastHeardHours": "{{count}} h назад",
     "lastHeardUnknown": "Последнее неизвестное",
     "footer": "{{plotted}} задминировано · {{noPosition}} без позиции",
-    "openNode": "Открыть {{name}} детали"
+    "openNode": "Открыть {{name}} детали",
+    "basemapUnderlay": "Базовая карта подклада"
   },
   "topTalkers": {
     "title": "Лучшие ораторы",

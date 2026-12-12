@@ -1442,6 +1442,7 @@
     "range": "Range",
     "auto": "Auto",
     "km": "{{count}} km",
+    "basemapUnderlay": "Basemap underlay",
     "noPosition": "Set your own position to plot the mesh around you.",
     "aria": "Mesh radar: heard nodes by bearing and distance",
     "listItem": "{{distance}} km at {{bearing}} degrees, {{kind}}",
