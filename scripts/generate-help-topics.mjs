@@ -239,7 +239,14 @@ export function runGenerateHelpTopics(opts = {}) {
   const outPath = opts.outPath ?? path.join(root, 'src', 'shared', 'helpTopics.generated.ts');
   const byId = collectHelpTopicsFromDocs({ root });
   const next = formatHelpTopicsGeneratedTs(byId);
-  const prev = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  // Read directly and handle ENOENT — do not existsSync() then read/write (CodeQL js/file-system-race).
+  let prev = null;
+  try {
+    prev = fs.readFileSync(outPath, 'utf8');
+  } catch (err) {
+    const code = err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+    if (code !== 'ENOENT') throw err;
+  }
   if (opts.check) {
     if (prev !== next) {
       console.error(

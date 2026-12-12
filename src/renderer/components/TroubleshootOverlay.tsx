@@ -200,7 +200,8 @@ export default function TroubleshootOverlay() {
 
   return (
     <div
-      className="bg-deep-black/70 fixed inset-0 z-[1300] flex items-center justify-center p-4"
+      // z-[1250]: above Log Analyze (1200) and Log panel (1100); below incoming-call ring (1300).
+      className="bg-deep-black/70 fixed inset-0 z-[1250] flex items-center justify-center p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) closeTroubleshoot();

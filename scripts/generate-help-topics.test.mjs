@@ -87,4 +87,36 @@ Body
     expect(result.code).toBe(0);
     expect(result.topicCount).toBeGreaterThan(0);
   });
+
+  it('writes when the generated file is missing without existsSync TOCTOU', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'help-topics-write-'));
+    try {
+      const docsDir = path.join(tmp, 'docs');
+      fs.mkdirSync(docsDir);
+      fs.writeFileSync(
+        path.join(docsDir, 'troubleshooting.md'),
+        `### Serial port not detected\n\n<!-- help-topics: serial_no_device -->\n\nBody\n`,
+        'utf8',
+      );
+      for (const name of [
+        'troubleshooting-meshcore.md',
+        'troubleshooting-reticulum.md',
+        'troubleshooting-meshcom.md',
+        'log-analysis.md',
+      ]) {
+        fs.writeFileSync(path.join(docsDir, name), `# Empty\n`, 'utf8');
+      }
+      const outPath = path.join(tmp, 'src', 'shared', 'helpTopics.generated.ts');
+      const result = runGenerateHelpTopics({ root: tmp, outPath });
+      expect(result.code).toBe(0);
+      expect(result.written).toBe(true);
+      expect(fs.readFileSync(outPath, 'utf8')).toMatch(/serial_no_device/);
+
+      const again = runGenerateHelpTopics({ root: tmp, outPath });
+      expect(again.code).toBe(0);
+      expect(again.written).toBe(false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
