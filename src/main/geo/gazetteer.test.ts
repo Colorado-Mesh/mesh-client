@@ -54,6 +54,19 @@ describe('gazetteer', () => {
     expect(searchGazetteer(index, 'Brighton', ['UK'])?.country).toBe('GB');
   });
 
+  it('matches endonym country aliases after normalizePlaceToken', () => {
+    const zurich = index.byName.get('zurich')![0];
+    expect(qualifierMatches(zurich, 'Schweiz')).toBe(true);
+    expect(qualifierMatches(zurich, 'Suisse')).toBe(true);
+    expect(normalizePlaceToken('Deutschland')).toBe('deutschland');
+    const german = { ...zurich, country: 'DE' };
+    expect(qualifierMatches(german, 'Deutschland')).toBe(true);
+    const brazilian = { ...zurich, country: 'BR' };
+    expect(qualifierMatches(brazilian, 'Brasil')).toBe(true);
+    const japanese = { ...zurich, country: 'JP' };
+    expect(qualifierMatches(japanese, '日本')).toBe(true);
+  });
+
   it('returns null when qualifiers match nothing', () => {
     expect(searchGazetteer(index, 'Aurora', ['TX'])).toBeNull();
     expect(searchGazetteer(index, 'Nowhere', [])).toBeNull();

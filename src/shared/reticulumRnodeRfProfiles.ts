@@ -105,3 +105,99 @@ export function forceApplyReticulumRnodePresetDefaults(
     txpower: 17,
   };
 }
+
+/** EU member states without a dedicated coordinated RNode preset → EU fallback. */
+const EU_FALLBACK_REGIONS = new Set([
+  'AT',
+  'BE',
+  'BG',
+  'HR',
+  'CY',
+  'CZ',
+  'DK',
+  'EE',
+  'FR',
+  'GR',
+  'HU',
+  'IE',
+  'IT',
+  'LV',
+  'LT',
+  'LU',
+  'MT',
+  'NL',
+  'PL',
+  'PT',
+  'RO',
+  'SK',
+  'SI',
+  'SE',
+]);
+
+const AMERICAS_915_REGIONS = new Set([
+  'CA',
+  'MX',
+  'BR',
+  'AR',
+  'CL',
+  'CO',
+  'PE',
+  'UY',
+  'PY',
+  'BO',
+  'EC',
+  'CR',
+  'PA',
+  'GT',
+  'HN',
+  'SV',
+  'NI',
+  'DO',
+  'CU',
+  'JM',
+  'TT',
+]);
+
+/**
+ * Best-effort default RNode preset for an ISO-3166 alpha-2 region.
+ * Returns `''` when no sensible default exists (forces an explicit choice).
+ */
+export function defaultReticulumRnodePresetForRegion(region: string | undefined): string {
+  const r = (region ?? '').toUpperCase();
+  if (!r) return '';
+  switch (r) {
+    case 'US':
+      return 'rnode_us';
+    case 'AU':
+      return 'rnode_au';
+    case 'GB':
+    case 'UK':
+      return 'rnode_uk';
+    case 'DE':
+      return 'rnode_de_berlin';
+    case 'FI':
+      return 'rnode_fi';
+    case 'NO':
+      return 'rnode_no';
+    case 'ES':
+      return 'rnode_es';
+    case 'CN':
+      return 'rnode_cn_beijing';
+    case 'MY':
+    case 'SG':
+      return 'rnode_my_sg';
+    case 'IN':
+      return 'rnode_in';
+    case 'JP':
+      return 'rnode_jp';
+    case 'KR':
+      return 'rnode_kr';
+    case 'NZ':
+      return 'rnode_nz';
+    default:
+      break;
+  }
+  if (AMERICAS_915_REGIONS.has(r)) return 'rnode_americas_915';
+  if (EU_FALLBACK_REGIONS.has(r)) return 'rnode_eu_fallback';
+  return '';
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   applyReticulumRnodePresetDefaults,
+  defaultReticulumRnodePresetForRegion,
   forceApplyReticulumRnodePresetDefaults,
   getReticulumRnodeRfProfile,
   resolveReticulumRnodeCanonicalPresetId,
@@ -32,9 +33,29 @@ describe('reticulumRnodeRfProfiles', () => {
   it('includes global fallback profiles', () => {
     const fallbacks = reticulumRnodeProfilesByTier('fallback');
     expect(fallbacks.map((p) => p.id).sort()).toEqual(
-      ['rnode_2g4_fallback', 'rnode_eu_fallback', 'rnode_eu_high_fallback'].sort(),
+      [
+        'rnode_2g4_fallback',
+        'rnode_americas_915',
+        'rnode_eu_fallback',
+        'rnode_eu_high_fallback',
+        'rnode_in',
+        'rnode_jp',
+        'rnode_kr',
+        'rnode_nz',
+      ].sort(),
     );
     expect(getReticulumRnodeRfProfile('rnode_2g4_fallback')?.frequency).toBe(2_427_000_000);
+  });
+
+  it('defaultReticulumRnodePresetForRegion maps known regions', () => {
+    expect(defaultReticulumRnodePresetForRegion('US')).toBe('rnode_us');
+    expect(defaultReticulumRnodePresetForRegion('GB')).toBe('rnode_uk');
+    expect(defaultReticulumRnodePresetForRegion('DE')).toBe('rnode_de_berlin');
+    expect(defaultReticulumRnodePresetForRegion('CA')).toBe('rnode_americas_915');
+    expect(defaultReticulumRnodePresetForRegion('JP')).toBe('rnode_jp');
+    expect(defaultReticulumRnodePresetForRegion('FR')).toBe('rnode_eu_fallback');
+    expect(defaultReticulumRnodePresetForRegion('ZZ')).toBe('');
+    expect(defaultReticulumRnodePresetForRegion(undefined)).toBe('');
   });
 
   it('matches params to profile', () => {
