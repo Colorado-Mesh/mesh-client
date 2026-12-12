@@ -1539,6 +1539,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#help-topic-markers-maintainers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Help-topic markers (maintainers)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#electron-devtools-packaged-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2170,10 +2181,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#token-expired-on-a-device-signing-broker" class="md-nav__link">
+  <a href="#mqtt-authentication-failed-credentials-or-device-signing-token" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "Token expired" on a device-signing broker
+        MQTT authentication failed (credentials or device-signing token)
       
     </span>
   </a>
@@ -4572,6 +4583,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#help-topic-markers-maintainers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Help-topic markers (maintainers)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#electron-devtools-packaged-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5203,10 +5225,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#token-expired-on-a-device-signing-broker" class="md-nav__link">
+  <a href="#mqtt-authentication-failed-credentials-or-device-signing-token" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "Token expired" on a device-signing broker
+        MQTT authentication failed (credentials or device-signing token)
       
     </span>
   </a>
@@ -5765,6 +5787,14 @@
 <p>Open the <strong>Log</strong> panel (right rail), enable <strong>debug</strong> if needed, reproduce the problem, then click <strong>Analyze</strong>. The app scans recent buffered log lines for patterns (BLE, serial, TCP, MQTT, handshake timeouts, etc.) and lists <strong>suggested next steps</strong>. This complements export/delete: use it before filing an issue so you have concrete log context. Analysis is <strong>heuristic</strong>; treat recommendations as hints, not guarantees. Expand <strong>View evidence</strong> on a finding to inspect its timestamped log lines. <strong>Copy troubleshooting report</strong> copies the findings, specific advice, and recent samples for a support request; review the samples before sharing. See <a href="../log-analysis/">Log analysis</a> for scope and limitations.</p>
 <h3 id="connection-troubleshooter-connection-panel">Connection troubleshooter (Connection panel)<a class="headerlink" href="#connection-troubleshooter-connection-panel" title="Permanent link">&para;</a></h3>
 <p>When a radio will not connect, the <strong>Connection</strong> panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). <strong>Troubleshoot</strong> opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, <code>rnsd</code> conflict) and <strong>Copy Discord summary</strong> for a support post. It also starts a 10-minute connection-only debug capture that turns itself off, so you do not need to enable global debug first. Developer notes: <a href="../development/connection-panel/#troubleshooter-and-debug-capture">Connection panel</a>.</p>
+<h3 id="help-topic-markers-maintainers">Help-topic markers (maintainers)<a class="headerlink" href="#help-topic-markers-maintainers" title="Permanent link">&para;</a></h3>
+<p>In-app <strong>Known solution</strong> deep links are generated from HTML comments on troubleshooting headings:</p>
+<ol>
+<li>Under a <code>##</code> / <code>###</code> heading, add <code>&lt;!-- help-topics: cause_id, log:category-id --&gt;</code> (comma-separated). Connection cause ids must match <code>TroubleshooterCauseId</code>; log categories use <code>log:</code> plus the Analyze category id.</li>
+<li>Run <code>pnpm run generate:help-topics</code> and commit <code>src/shared/helpTopics.generated.ts</code> with the markdown change.</li>
+<li><code>pnpm run check:help-topics</code> must pass (also path-gated in pre-commit when help-topic or troubleshooting docs paths change).</li>
+</ol>
+<p>Scanned pages: <code>troubleshooting.md</code>, <code>troubleshooting-meshcore.md</code>, <code>troubleshooting-reticulum.md</code>, <code>troubleshooting-meshcom.md</code>, <code>log-analysis.md</code>. Rename or merge sections by moving the heading <strong>and</strong> its marker together; duplicate topic ids fail the generator.</p>
 <h3 id="electron-devtools-packaged-app">Electron DevTools (packaged app)<a class="headerlink" href="#electron-devtools-packaged-app" title="Permanent link">&para;</a></h3>
 <p>Chromium DevTools work in downloaded / packaged builds as well as local <code>pnpm run dev</code>. Focus the Mesh Client window, then:</p>
 <table>
@@ -6172,6 +6202,8 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 </ol>
 <p><strong>Log</strong>: Details are in <code>mesh-client.log</code> under the app <code>userData</code> folder (macOS <code>~/Library/Application Support/mesh-client/</code>, Windows <code>%APPDATA%\mesh-client\</code>, Linux <code>~/.config/mesh-client/</code>).</p>
 <h3 id="database-directory-is-not-writable">Database directory is not writable<a class="headerlink" href="#database-directory-is-not-writable" title="Permanent link">&para;</a></h3>
+<!-- help-topics: log:database-writable -->
+
 <p><strong>Error</strong>: <code>"Database directory is not writable: &lt;path&gt;"</code></p>
 <p><strong>Cause</strong>: File permissions on the app's <code>userData</code> directory are too restrictive.</p>
 <p><strong>Fix</strong>:</p>
@@ -6181,6 +6213,8 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 </ul>
 <h2 id="bluetooth-ble">Bluetooth (BLE)<a class="headerlink" href="#bluetooth-ble" title="Permanent link">&para;</a></h2>
 <h3 id="ble-connection-fails-with-connection-attempt-failed">BLE connection fails with "Connection attempt failed"<a class="headerlink" href="#ble-connection-fails-with-connection-attempt-failed" title="Permanent link">&para;</a></h3>
+<!-- help-topics: connect_timeout -->
+
 <ul>
 <li>Make sure your device has Bluetooth enabled and is in pairing mode</li>
 <li>On macOS: check <strong>System Settings &gt; Privacy &amp; Security &gt; Bluetooth</strong></li>
@@ -6188,6 +6222,8 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 <li>If the device picker never appears, restart the app</li>
 </ul>
 <h3 id="ble-known-issues">BLE known issues<a class="headerlink" href="#ble-known-issues" title="Permanent link">&para;</a></h3>
+<!-- help-topics: ble_adapter_missing, ble_helper_unavailable, ble_pairing_required, ble_peripheral_in_use, ble_scan_busy, ble_mac_conflict, ble_bond_recovery, ble_unsupported, ble_dbus_unreachable, pairing_failed, log:ble-connection, log:bluetooth-pairing, log:ble-connect-race -->
+
 <ul>
 <li><strong>Bluetooth adapter not found</strong>: ensure Bluetooth is enabled at the OS level. On Linux: <code>systemctl status bluetooth</code> and <code>rfkill list</code>. On macOS: check <strong>System Settings &gt; Bluetooth</strong>. On Windows: <strong>Settings → Bluetooth &amp; devices</strong>.</li>
 <li><strong>Device not discovered</strong>: make sure the device is in advertising/pairing mode and within range. Try stopping and restarting the scan.</li>
@@ -6239,10 +6275,14 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 <p>See also wake recovery under <a href="#sleep-wake-and-long-running-sessions">Sleep, wake, and long-running sessions</a> (Meshtastic-first stagger). For Reticulum scan contention, see <a href="../troubleshooting-reticulum/#reticulum-ble-rnode-blocks-meshtasticmeshcore-ble">Reticulum BLE RNode blocks Meshtastic/MeshCore BLE</a>.</p>
 <h2 id="usb-serial">USB serial<a class="headerlink" href="#usb-serial" title="Permanent link">&para;</a></h2>
 <h3 id="serial-port-not-detected">Serial port not detected<a class="headerlink" href="#serial-port-not-detected" title="Permanent link">&para;</a></h3>
+<!-- help-topics: serial_no_device -->
+
 <p>See <a href="../development-environment/">development-environment.md</a> for OS-specific serial setup and driver guidance.</p>
 <h3 id="silicon-labs-cp210x-including-spec5--heltec-usb-uart">Silicon Labs CP210x (including Spec5 / Heltec USB-UART)<a class="headerlink" href="#silicon-labs-cp210x-including-spec5--heltec-usb-uart" title="Permanent link">&para;</a></h3>
 <p>On <strong>Windows</strong>, CP210x drivers often assert <strong>DTR/RTS</strong> when the port opens, which can reset or hold an ESP32. For USB VID <strong><code>10C4</code></strong> (Silicon Labs), mesh-client deasserts DTR/RTS right after open so Meshtastic / MeshCore / MeshCom companion links are not stuck silent. The first connect may still pulse-reset once (unavoidable on CP210x). If your radio will not connect or keeps rebooting over USB serial on Windows, open <strong>Connection</strong>, choose <strong>USB Serial</strong>, and turn off <strong>Release DTR/RTS after opening USB serial</strong>; it applies on the next connect. On <strong>Linux and macOS</strong> mesh-client never touches DTR/RTS (the deassert reset Heltec V3 boards on connect in 6.14, see <a href="https://github.com/Colorado-Mesh/mesh-client/issues/1651">#1651</a>). For other USB vendor IDs (Espressif native CDC, RAK, CH340, …), mesh-client changes no DTR/RTS state on any protocol.</p>
 <h3 id="windows-dual-cp2105-standard-and-enhanced-com-ports">Windows: Dual CP2105 Standard and Enhanced COM ports<a class="headerlink" href="#windows-dual-cp2105-standard-and-enhanced-com-ports" title="Permanent link">&para;</a></h3>
+<!-- help-topics: serial_dual_port -->
+
 <p><strong>Symptoms:</strong> Device Manager shows <strong>Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COMx)</strong> and <strong>Enhanced COM Port (COMy)</strong> with healthy drivers. Auto-reconnect opens a port but Configure never finishes, or the Log shows <code>Multiple matching serial devices found</code> / <code>No matching previously used serial device found</code>.</p>
 <p><strong>Cause:</strong> Both interfaces share the same USB VID/PID (Silicon Labs' CP2105 default is often <code>10C4:EA70</code>; manufacturers may customize it, e.g. <code>10C4:EA60</code>). When Chromium <code>portId</code> is missing or unstable, gesture-free reconnect cannot tell Standard from Enhanced and must not guess.</p>
 <p><strong>What to do:</strong></p>
@@ -6272,6 +6312,8 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 <li>BLE companion is a workaround when USB CDC stays flaky.</li>
 </ol>
 <h3 id="linux-serial-port-access-denied">Linux: serial port access denied<a class="headerlink" href="#linux-serial-port-access-denied" title="Permanent link">&para;</a></h3>
+<!-- help-topics: serial_permission -->
+
 <p><strong>Symptom</strong>: <code>Serial: serial_io_handler.cc:147 Failed to open serial port: FILE_ERROR_ACCESS_DENIED</code></p>
 <p><strong>Fix</strong>:</p>
 <ol>
@@ -6285,6 +6327,8 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 </code></pre></div></li>
 </ol>
 <h3 id="meshtastic-usb-serial-reconnect-fails-with-port-is-already-open">Meshtastic USB serial: reconnect fails with "port is already open"<a class="headerlink" href="#meshtastic-usb-serial-reconnect-fails-with-port-is-already-open" title="Permanent link">&para;</a></h3>
+<!-- help-topics: serial_held_by_other_protocol, log:serial-reconnect -->
+
 <p>After <strong>Disconnect</strong> then <strong>Connect</strong> (or auto-reconnect), the connection panel may show:</p>
 <p><code>Failed to execute 'open' on 'SerialPort': The port is already open.</code></p>
 <p>This means Chromium still holds the previous Web Serial session (locked streams). mesh-client ships patched <code>@meshtastic/core</code> and <code>@meshtastic/transport-web-serial</code> to tear down pipes on disconnect; if you still see this on an older build:</p>
@@ -6318,11 +6362,15 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 </ol>
 <p>See also <a href="#sleep-wake-and-long-running-sessions">Sleep, wake, and long-running sessions</a>.</p>
 <h3 id="serial-port-auto-rediscovery-after-reconnect-exhaustion">Serial port auto-rediscovery after reconnect exhaustion<a class="headerlink" href="#serial-port-auto-rediscovery-after-reconnect-exhaustion" title="Permanent link">&para;</a></h3>
+<!-- help-topics: reconnect_exhausted -->
+
 <p><strong>Symptoms</strong>: After the port permission is revoked (step 3 above) the device reconnects on its own without a manual <strong>Select serial port</strong>, or it does not and you are prompted after ~1 minute.</p>
 <p><strong>Cause</strong>: <code>serialPortAutoRediscovery.ts</code> captures the port signature before escalate clears saved identity, then polls granted Web Serial ports every <strong>5 s</strong> for up to a <strong>60 s</strong> window, matching by signature (or Chromium <code>portId</code>). A match reconnects automatically; the window expiring calls <code>onTimeout</code> (forget port + picker).</p>
 <p><strong>What to do</strong>: Leave the device plugged in for the ~1 minute window. If it still doesn't rediscover, use <strong>Select serial port</strong> to re-grant the port.</p>
 <h2 id="wi-fi-http-and-tcp">Wi-Fi, HTTP, and TCP<a class="headerlink" href="#wi-fi-http-and-tcp" title="Permanent link">&para;</a></h2>
 <h3 id="http--wifi-connection-issues">HTTP / WiFi connection issues<a class="headerlink" href="#http--wifi-connection-issues" title="Permanent link">&para;</a></h3>
+<!-- help-topics: tcp_port_refused, tcp_host_unreachable, mdns_unresolved, sibling_port_open, udp_port_in_use -->
+
 <p><strong><code>meshtastic.local</code> (or any <code>.local</code> hostname) not found on Windows:</strong></p>
 <p>Windows does not have built-in mDNS resolution. <code>.local</code> hostnames require <strong>Bonjour</strong> (installed with iTunes or Apple Devices). Install either:</p>
 <ul>
@@ -6447,6 +6495,8 @@ allocations as <code>mainLiveness</code>.</p>
 <p><strong>Cause</strong>: Topic permission denied on the broker, or wildcards not allowed by the broker ACL.</p>
 <p><strong>Fix</strong>: Confirm the broker's ACL allows your client to subscribe to the configured topic prefix.</p>
 <h3 id="mqtt-keeps-disconnecting">MQTT keeps disconnecting<a class="headerlink" href="#mqtt-keeps-disconnecting" title="Permanent link">&para;</a></h3>
+<!-- help-topics: mqtt_broker_error, log:mqtt, log:mqtt-retries-exhausted -->
+
 <p><strong>Cause</strong>: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh), or normal reconnect backoff after a failed attempt.</p>
 <p><strong>Fix</strong>:</p>
 <ul>
@@ -6459,10 +6509,18 @@ allocations as <code>mainLiveness</code>.</p>
 <h3 id="mqtt-connected-but-no-messages-from-other-nodes">MQTT connected but no messages from other nodes<a class="headerlink" href="#mqtt-connected-but-no-messages-from-other-nodes" title="Permanent link">&para;</a></h3>
 <p><strong>Cause</strong>: LetsMesh and Colorado Mesh are publish-only brokers; you can send packets to the mesh but won't receive other users' traffic over MQTT. The connection is real, but incoming messages are limited.</p>
 <p><strong>Fix</strong>: Expected behavior for public brokers. For two-way MQTT, use a different broker or connect via BLE/Serial.</p>
-<h3 id="token-expired-on-a-device-signing-broker">"Token expired" on a device-signing broker<a class="headerlink" href="#token-expired-on-a-device-signing-broker" title="Permanent link">&para;</a></h3>
-<p><strong>Cause</strong>: JWT tokens expire after 1 hour (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh). The JWT <code>aud</code> always matches the broker hostname you connect to.</p>
-<p><strong>Fix</strong>: The client refreshes tokens proactively before expiry when identity is present. If you still see expiry errors, connect or re-import MeshCore so <code>public_key</code> / <code>private_key</code> are cached (Radio-tab JSON import, or automatic persistence after a successful MeshCore radio session). As a fallback, paste your <code>v1_&lt;public key&gt;</code> MQTT username and a manually generated token under <strong>Custom</strong> if your broker expects a different workflow.</p>
+<h3 id="mqtt-authentication-failed-credentials-or-device-signing-token">MQTT authentication failed (credentials or device-signing token)<a class="headerlink" href="#mqtt-authentication-failed-credentials-or-device-signing-token" title="Permanent link">&para;</a></h3>
+<!-- help-topics: mqtt_auth_failed -->
+
+<p><strong>Cause</strong>: Broker rejected the login. On a <strong>Custom</strong> broker this is usually a wrong username or password (including <code>Bad username or password</code> from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT <code>aud</code> must match the broker hostname you connect to.</p>
+<p><strong>Fix</strong>:</p>
+<ul>
+<li><strong>Custom broker</strong>: In Connection → MQTT, re-enter username and password. Confirm TLS/WebSocket settings match what the broker expects.</li>
+<li><strong>Device-signing broker</strong>: The client refreshes JWTs proactively before expiry when MeshCore identity is cached. If errors persist, connect or re-import MeshCore so <code>public_key</code> / <code>private_key</code> are present (Radio-tab JSON import, or persistence after a successful MeshCore radio session). As a fallback, paste your <code>v1_&lt;public key&gt;</code> MQTT username and a manually generated token under <strong>Custom</strong> if your broker expects a different workflow.</li>
+</ul>
 <h3 id="mqtt-connection-refused-or-broker-unreachable">MQTT "Connection refused" or broker unreachable<a class="headerlink" href="#mqtt-connection-refused-or-broker-unreachable" title="Permanent link">&para;</a></h3>
+<!-- help-topics: mqtt_tls_failed, mqtt_broker_unreachable -->
+
 <p><strong>Cause</strong>: Wrong broker URL, port, or firewall blocking the connection.</p>
 <p><strong>Fix</strong>:</p>
 <ul>
@@ -6918,7 +6976,7 @@ allocations as <code>mainLiveness</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 10, 2026 13:46:21 UTC">December 10, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 03:23:51 UTC">December 12, 2026</span>
   </span>
 
     
