@@ -30,23 +30,27 @@ describe('useMeshcoreRuntime room login contact restore', () => {
     expect(body).toContain('meshcore.errors.roomLogin.keyMismatch');
   });
 
+  it('fails closed for unbound saved credentials without trusting store/DB refresh', () => {
+    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
+    // Mutable contact keys are not provenance for migrating a legacy password (Codex P2).
+    expect(body).not.toContain('meshcoreRoomMayUseUnboundSavedCredential');
+    expect(body).not.toContain('bindMeshcoreRoomCredentialPublicKey');
+    expect(body).not.toContain('bindSavedCredentialPublicKeyAfterLogin');
+    expect(body).toContain('Unbound (legacy) credentials fail closed');
+    expect(body).toMatch(
+      /!opts\.savedCredentialPublicKeyHex[\s\S]*meshcore\.errors\.roomLogin\.keyMismatch/,
+    );
+  });
+
   it('compares the live key with the stored contact key for manual logins only', () => {
     const body = extractUseCallbackBody(SOURCE, 'loginRoom');
-    const unboundAt = body.indexOf('meshcoreRoomMayUseUnboundSavedCredential');
+    const savedGuardAt = body.indexOf('Bound credentials must match the live key');
     const manualGuardAt = body.indexOf('Manual logins have no credential binding');
-    expect(unboundAt).toBeGreaterThan(-1);
-    expect(manualGuardAt).toBeGreaterThan(unboundAt);
+    expect(savedGuardAt).toBeGreaterThan(-1);
+    expect(manualGuardAt).toBeGreaterThan(savedGuardAt);
     expect(body.slice(manualGuardAt)).toContain('public_key_hex');
     expect(body.slice(manualGuardAt)).toContain('meshcoreIsSyntheticPlaceholderPubKeyHex');
     expect(body.slice(manualGuardAt)).toContain('meshcore.errors.roomLogin.keyMismatch');
-  });
-
-  it('migrates unbound saved credentials when store/DB agree with the live key', () => {
-    const body = extractUseCallbackBody(SOURCE, 'loginRoom');
-    expect(body).toContain('meshcoreRoomMayUseUnboundSavedCredential');
-    expect(body).toContain('bindMeshcoreRoomCredentialPublicKey');
-    expect(body).toContain('bindSavedCredentialPublicKeyAfterLogin');
-    expect(body).toContain('getMeshcoreContactById');
   });
 
   it('only inherits a saved admin password when its binding matches', () => {
