@@ -72,6 +72,16 @@ impl DurableAdmissionBackend for HaveIdAdmission<'_> {
     }
 }
 
+/// How a `local-prop` Sync request is answered, decided without the node lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LocalInboxSync {
+    /// The messagestore has loaded: drain our mail now.
+    DrainNow,
+    /// The messagestore is still loading and holds the node. `queue_drain` is true for
+    /// the first such answer only: that caller queues one drain for when the load ends.
+    Loading { queue_drain: bool },
+}
+
 /// Result of restarting a client `/get` after establish failover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FailoverRestart {
@@ -113,6 +123,8 @@ pub struct PropagationBridge {
     /// Terminal result of background `load_messagestore_from_disk` (`None` while in flight).
     messagestore_result: Mutex<Option<Result<(), String>>>,
     messagestore_notify: Notify,
+    /// Set once a `local-prop` Sync during the load has queued the post-load drain.
+    local_drain_after_load_queued: AtomicBool,
     /// Serializes sync-run generation changes with emitter cancel / pin / event side effects.
     sync_lifecycle: Mutex<()>,
     /// Sticky offer failure label (rsLXMF tip keeps terminal state on the task, not these fields).
@@ -205,6 +217,7 @@ impl PropagationBridge {
             cached_local_stats: Mutex::new((0, 0)),
             messagestore_result: Mutex::new(None),
             messagestore_notify: Notify::new(),
+            local_drain_after_load_queued: AtomicBool::new(false),
             sync_lifecycle: Mutex::new(()),
             last_offer_error: Mutex::new(None),
             last_establish_error: Mutex::new(None),
@@ -318,6 +331,76 @@ impl PropagationBridge {
             }
             notified.await;
         }
+    }
+
+    /// Answer a `local-prop` Sync without touching the node lock, which the background
+    /// messagestore load holds for its whole scan (minutes on a large store).
+    pub(crate) fn begin_local_inbox_sync(&self) -> LocalInboxSync {
+        if !self.messagestore_load_pending() {
+            return LocalInboxSync::DrainNow;
+        }
+        let first = !self
+            .local_drain_after_load_queued
+            .swap(true, Ordering::SeqCst);
+        LocalInboxSync::Loading { queue_drain: first }
+    }
+
+    /// Wait for the background messagestore load before a queued `local-prop` drain.
+    /// False when the load failed; our mail then stays in the store.
+    pub(crate) async fn local_inbox_ready_after_load(&self) -> bool {
+        match self.wait_messagestore_loaded().await {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(
+                    target: "propagation-retrieve",
+                    error = %error,
+                    "local-prop inbox drain skipped: messagestore load failed"
+                );
+                false
+            }
+        }
+    }
+
+    /// Test hook: stand in for a messagestore load that is still running (`None`) or has
+    /// just finished (`Some`), as `spawn_messagestore_load` records it.
+    #[cfg(test)]
+    pub(crate) fn set_messagestore_load_result_for_test(&self, result: Option<Result<(), String>>) {
+        let finished = result.is_some();
+        if let Ok(mut slot) = self.messagestore_result.lock() {
+            *slot = result;
+        }
+        if finished {
+            self.messagestore_notify.notify_waiters();
+        }
+    }
+
+    /// Test hook: put one message addressed to this identity into the local store.
+    #[cfg(test)]
+    pub(crate) fn deposit_own_mail_for_test(&self, text: &str) {
+        let blob = super::propagation_download::build_client_download_blob(
+            &Identity::new(),
+            &self.identity,
+            text,
+        );
+        let mut node = self.local_node.lock().expect("node lock");
+        assert!(super::propagation_download::deposit_client_blob_for_test(
+            &mut node, &blob
+        ));
+    }
+
+    /// Test hook: how many of our messages the local store still lists, as the drain's
+    /// first phase sees them (`None` while another holder has the node).
+    #[cfg(test)]
+    pub(crate) fn own_mail_listed_for_test(&self) -> Option<usize> {
+        use rmpv::Value;
+        let our_delivery =
+            Destination::hash_from_name_and_identity("lxmf.delivery", Some(&self.identity.hash));
+        let list_req = Self::encode_value(&Value::Array(vec![Value::Nil, Value::Nil]));
+        let action = {
+            let mut node = self.local_node.try_lock().ok()?;
+            node.handle_get_request(&list_req, &our_delivery)
+        };
+        Some(Self::decode_binary_array(&action.into_response()).len())
     }
 
     pub fn peering_key_job_inflight(&self, peer_hash: &[u8; 16]) -> bool {
@@ -1791,6 +1874,122 @@ mod tests {
             "mail addressed to another identity must not drain into our inbox"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Bridge whose messagestore load was never started, so it reads as still loading,
+    /// holding one message addressed to us.
+    fn loading_bridge_with_our_mail(
+        tag: &str,
+        text: &str,
+    ) -> (Arc<PropagationBridge>, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "mesh-prop-local-loading-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let us = Identity::new();
+        let bridge = Arc::new(
+            PropagationBridge::new(tx, [0xa7; 16], dir.join("store"), &us, &zero_cost_policy())
+                .expect("bridge"),
+        );
+        let blob = super::super::propagation_download::build_client_download_blob(
+            &Identity::new(),
+            &us,
+            text,
+        );
+        {
+            let mut node = bridge.local_node.lock().expect("node lock");
+            assert!(
+                super::super::propagation_download::deposit_client_blob_for_test(&mut node, &blob)
+            );
+        }
+        assert!(bridge.messagestore_load_pending());
+        (bridge, dir)
+    }
+
+    #[test]
+    fn local_inbox_sync_answers_from_the_load_state_without_the_node_lock() {
+        let (bridge, dir) = loading_bridge_with_our_mail("gate", "held during the load");
+        // A real load holds the node for its whole scan.
+        let node = Arc::clone(&bridge.local_node);
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let load = std::thread::spawn(move || {
+            let _scan = node.lock().expect("node lock");
+            held_tx.send(()).expect("node held");
+            let _ = release_rx.recv();
+        });
+        held_rx.recv().expect("node held");
+
+        let (answers_tx, answers_rx) = std::sync::mpsc::channel();
+        let asker = Arc::clone(&bridge);
+        std::thread::spawn(move || {
+            let first = asker.begin_local_inbox_sync();
+            let second = asker.begin_local_inbox_sync();
+            let _ = answers_tx.send((first, second));
+        });
+        let answers = answers_rx.recv_timeout(Duration::from_secs(2));
+        release_tx.send(()).expect("end the load");
+        load.join().expect("load thread");
+
+        assert_eq!(
+            answers.expect("local inbox Sync waited on the node lock"),
+            (
+                LocalInboxSync::Loading { queue_drain: true },
+                LocalInboxSync::Loading { queue_drain: false },
+            ),
+            "only the first answer of a load queues the drain"
+        );
+        bridge.set_messagestore_load_result_for_test(Some(Ok(())));
+        assert_eq!(bridge.begin_local_inbox_sync(), LocalInboxSync::DrainNow);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn local_inbox_ready_after_load_waits_for_the_load_then_our_mail_drains() {
+        let (bridge, dir) = loading_bridge_with_our_mail("after", "held during the load");
+        let waiting = tokio::spawn({
+            let bridge = Arc::clone(&bridge);
+            async move { bridge.local_inbox_ready_after_load().await }
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished(), "ready before the load finished");
+
+        bridge.set_messagestore_load_result_for_test(Some(Ok(())));
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), waiting)
+                .await
+                .expect("answer after the load")
+                .expect("wait task"),
+            "not ready after a successful load"
+        );
+        let (messages, listed) = bridge.drain_local_inbox();
+        assert_eq!(listed, 1);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].content_text(), "held during the load");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn local_inbox_after_a_failed_load_is_not_ready_and_keeps_the_mail() {
+        let (bridge, dir) = loading_bridge_with_our_mail("failed", "kept after a failed load");
+        bridge.set_messagestore_load_result_for_test(Some(Err("scan failed".into())));
+        let ready = tokio::time::timeout(
+            Duration::from_secs(5),
+            bridge.local_inbox_ready_after_load(),
+        )
+        .await
+        .expect("answer after a failed load");
+        assert!(!ready, "ready after a failed load");
+        let (messages, listed) = bridge.drain_local_inbox();
+        assert_eq!(
+            (messages.len(), listed),
+            (1, 1),
+            "the mail stayed in the store"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

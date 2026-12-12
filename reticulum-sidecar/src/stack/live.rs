@@ -95,7 +95,7 @@ use super::persistence::PersistedState;
 use super::pn_hosting_apply::{apply_pn_hosting_policy_to_node, apply_pn_hosting_policy_to_router};
 use super::pn_hosting_policy::PnHostingPolicy;
 use super::propagation_announce::PropagationAnnounceLoop;
-use super::propagation_bridge::{FailoverRestart, PropagationBridge};
+use super::propagation_bridge::{FailoverRestart, LocalInboxSync, PropagationBridge};
 use super::propagation_download::ClientDownloadPoll;
 use super::propagation_serve::PropagationServeHandle;
 use super::rncp_staging::RncpStaging;
@@ -201,6 +201,18 @@ pub(crate) fn live_interface_runtime_mode_if_online(online: bool, mode: &str) ->
     }
 }
 
+/// Outcome of a `local-prop` Sync request ([`LiveBridge::sync_local_propagation_inbox`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalPropagationSync {
+    /// Our mail was drained from the local store; the count delivered to Chat.
+    Drained(usize),
+    /// The messagestore is still loading; the drain runs once the load finishes.
+    Loading,
+    /// No drain ran: a stop had already closed the drain set (or the drain panicked). Any
+    /// mail the drain did not take stays in the store.
+    Unavailable,
+}
+
 pub struct LiveBridge {
     reception_interfaces: Arc<Mutex<Vec<InterfaceRow>>>,
     config_dir: PathBuf,
@@ -208,6 +220,11 @@ pub struct LiveBridge {
     handle: reticulum::ReticulumHandle,
     _shutdown: LiveRuntimeShutdown,
     background_tasks: LiveTasks,
+    /// `local-prop` drains: each takes our mail out of the store before it reaches Chat. A stop
+    /// waits for a started drain to release the store (up to [`LOCAL_DRAIN_STOP_BUDGET`]), then
+    /// closes the set; the drain still delivers its mail on its blocking thread while the
+    /// process runs.
+    local_drain_tasks: Arc<LiveTasks>,
     router: Arc<tokio::sync::Mutex<LxmRouter>>,
     identity: Identity,
     lxmf_hash_hex: String,
@@ -311,7 +328,11 @@ impl LiveBridge {
     /// Stop this generation's services before reusing the process for a new live stack.
     pub async fn prepare_stop(&self) -> Result<(), String> {
         tracing::info!("prepare_stop: shutting down live services and RNS runtime");
+        // Background work first, so no waiter can hand a new drain over; then wait for any
+        // started drain to release the store (the next generation opens it). Its delivery goes
+        // on afterwards on its own blocking thread (see `spawn_local_inbox_drain`).
         self.background_tasks.stop().await;
+        self.local_drain_tasks.finish(LOCAL_DRAIN_STOP_BUDGET).await;
         self.prop_announce.stop();
         self.prop_serve.stop();
         self.cancel_propagation_sync().await;
@@ -748,6 +769,7 @@ impl LiveBridge {
             handle: handle.clone(),
             _shutdown: shutdown_guard,
             background_tasks,
+            local_drain_tasks: Arc::new(LiveTasks::default()),
             router,
             identity: identity.clone(),
             lxmf_hash_hex: lxmf_hash_hex.clone(),
@@ -5431,31 +5453,55 @@ impl LiveBridge {
     /// `local-prop` Sync has no remote link to `/get` against, so we replay the
     /// local node's own list → serve → purge and deliver each decoded message
     /// through the router callback (same ingest as remote retrieval). Returns the
-    /// number of messages delivered.
-    pub async fn drain_local_propagation_inbox(&self) -> usize {
-        // The drain does blocking file I/O + per-message decryption; run it off
-        // the async worker so it cannot stall the runtime.
-        let bridge = Arc::clone(&self.propagation);
-        let (messages, listed) = tokio::task::spawn_blocking(move || bridge.drain_local_inbox())
-            .await
-            .unwrap_or_else(|_| (Vec::new(), 0));
-        let delivered = messages.len();
-        if delivered > 0 {
-            let router = self.router.lock().await;
-            if let Some(ref cb) = router.delivery_callback {
-                for msg in &messages {
-                    cb(msg);
+    /// number of messages delivered, or `None` when no drain ran (a stop had already
+    /// closed the drain set) or the drain panicked.
+    pub async fn drain_local_propagation_inbox(&self) -> Option<usize> {
+        let (done, delivered) = tokio::sync::oneshot::channel();
+        spawn_local_inbox_drain(
+            &self.local_drain_tasks,
+            Arc::clone(&self.propagation),
+            Arc::clone(&self.router),
+            "local",
+            Some(done),
+        );
+        // A caller dropped here (an HTTP timeout) leaves the drain running to delivery.
+        // No answer means the stack was already stopping and nothing was drained.
+        delivered.await.ok()
+    }
+
+    /// `local-prop` Sync. While the messagestore load still holds the node, answer
+    /// [`LocalPropagationSync::Loading`] at once (an HTTP caller must not wait out the scan)
+    /// and drain our mail once when the load finishes.
+    pub async fn sync_local_propagation_inbox(&self) -> LocalPropagationSync {
+        match self.propagation.begin_local_inbox_sync() {
+            LocalInboxSync::DrainNow => match self.drain_local_propagation_inbox().await {
+                Some(delivered) => LocalPropagationSync::Drained(delivered),
+                None => LocalPropagationSync::Unavailable,
+            },
+            LocalInboxSync::Loading { queue_drain } => {
+                if queue_drain {
+                    let propagation = Arc::clone(&self.propagation);
+                    let router = Arc::clone(&self.router);
+                    let drains = Arc::clone(&self.local_drain_tasks);
+                    // Only the wait is a background task: a stop or restart cancels it before
+                    // any mail is touched, instead of keeping this generation's store and
+                    // router alive until the scan ends. The drain is handed to
+                    // `local_drain_tasks`, which a stop lets finish.
+                    self.spawn_background(async move {
+                        if propagation.local_inbox_ready_after_load().await {
+                            spawn_local_inbox_drain(
+                                &drains,
+                                propagation,
+                                router,
+                                "local_after_load",
+                                None,
+                            );
+                        }
+                    });
                 }
+                LocalPropagationSync::Loading
             }
         }
-        tracing::info!(
-            target: "propagation-retrieve",
-            listed,
-            delivered,
-            retrieve_mode = "local",
-            "local-prop inbox drain Completes"
-        );
-        delivered
     }
 
     /// Resolve identity hashes + peering stamp for a remote LXMF PN `/offer`.
@@ -7866,6 +7912,74 @@ fn deliver_client_download_messages(
     }
 }
 
+/// How long a stop waits for a started `local-prop` drain to finish with the store (the next
+/// generation opens it again). The drain's delivery to Chat is not waited for.
+const LOCAL_DRAIN_STOP_BUDGET: Duration = Duration::from_secs(10);
+
+/// Drain our mail out of the local (`local-prop`) store and hand it to Chat as one unit on
+/// `tasks`. The drain deletes the mail from the store and records it as retrieved before it
+/// returns, so the delivery must not be separable from it: both run in one `spawn_blocking`
+/// closure, which a stop that aborts `tasks` cannot stop once it has started (aborting the
+/// task only drops the wait for it). The closure releases the store before it waits for the
+/// router, and the task on `tasks` ends at that release, so a stop waits for the store and not
+/// for the router. Delivery holds while the sidecar process runs; a process that is killed
+/// mid-drain loses what the drain took. The closure answers `done` itself; when `tasks` is
+/// already stopped nothing runs, `done` is dropped and the mail stays in the store.
+fn spawn_local_inbox_drain(
+    tasks: &LiveTasks,
+    propagation: Arc<PropagationBridge>,
+    router: Arc<tokio::sync::Mutex<LxmRouter>>,
+    retrieve_mode: &'static str,
+    done: Option<tokio::sync::oneshot::Sender<usize>>,
+) {
+    tasks.spawn(async move {
+        let (store_released, store_released_rx) = tokio::sync::oneshot::channel::<()>();
+        // Blocking file I/O and per-message decryption: keep it off the async workers.
+        let drain = tokio::task::spawn_blocking(move || {
+            let (messages, listed) = propagation.drain_local_inbox();
+            // A restart opens this store again; do not hold it while the router is busy.
+            drop(propagation);
+            let _ = store_released.send(());
+            let delivered = deliver_local_inbox_drain(&router, &messages, listed, retrieve_mode);
+            if let Some(done) = done {
+                let _ = done.send(delivered);
+            }
+        });
+        // No release means the closure ended before it: report how (a panic in the drain).
+        if store_released_rx.await.is_err()
+            && let Err(error) = drain.await
+        {
+            tracing::error!(
+                target: "propagation-retrieve",
+                error = %error,
+                retrieve_mode,
+                "local-prop inbox drain join failed"
+            );
+        }
+    });
+}
+
+/// Deliver mail drained from the local (`local-prop`) store into Chat and log the drain.
+/// Runs on the drain's blocking thread, so it waits for the router with `blocking_lock`.
+fn deliver_local_inbox_drain(
+    router: &tokio::sync::Mutex<LxmRouter>,
+    messages: &[lxmf_core::message::LxMessage],
+    listed: usize,
+    retrieve_mode: &'static str,
+) -> usize {
+    if !messages.is_empty() {
+        deliver_client_download_messages(&router.blocking_lock(), messages);
+    }
+    tracing::info!(
+        target: "propagation-retrieve",
+        listed,
+        delivered = messages.len(),
+        retrieve_mode,
+        "local-prop inbox drain Completes"
+    );
+    messages.len()
+}
+
 /// Outcome of one establish failover for a client `/get` driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DownloadFailover {
@@ -8554,6 +8668,310 @@ mod lifecycle_tests {
         assert!(Arc::ptr_eq(&gatt, stack.gatt()));
         assert!(stack.rns_ready().await);
         assert!(stack.lxmf_ready().await);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    /// Attached stack with no interfaces, its first messagestore load already finished.
+    async fn isolated_live_stack(dir: &std::path::Path) -> Arc<StackHandle> {
+        let config_dir = dir.join("config");
+        let storage_dir = dir.join("storage");
+        std::fs::create_dir_all(&config_dir).expect("config directory");
+        std::fs::write(
+            config_dir.join("config"),
+            "[reticulum]\n  share_instance = No\n  enable_transport = No\n[interfaces]\n",
+        )
+        .expect("isolated config");
+        let (events, _) = broadcast::channel(256);
+        let stack =
+            Arc::new(Box::pin(StackHandle::bootstrap(config_dir, storage_dir, events)).await);
+        stack
+            .identity_generate(None, false)
+            .await
+            .expect("identity");
+        stack.attach_live().await.expect("live stack");
+        stack
+            .live_opt()
+            .expect("attached")
+            .wait_propagation_messagestore_loaded()
+            .await
+            .expect("first messagestore load");
+        stack
+    }
+
+    #[tokio::test]
+    async fn local_prop_sync_answers_at_once_while_the_messagestore_load_holds_the_node() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        // Stand in for a long load: the result is pending and the scan holds the node.
+        live.propagation.set_messagestore_load_result_for_test(None);
+        let node = live.propagation.local_node();
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let load = std::thread::spawn(move || {
+            let _scan = node.lock().expect("node lock");
+            held_tx.send(()).expect("node held");
+            let _ = release_rx.recv();
+        });
+        held_rx.recv().expect("node held");
+
+        let answer = tokio::time::timeout(
+            Duration::from_secs(3),
+            stack.start_propagation_sync("local-prop"),
+        )
+        .await;
+
+        release_tx.send(()).expect("end the load");
+        load.join().expect("load thread");
+        live.propagation
+            .set_messagestore_load_result_for_test(Some(Ok(())));
+        assert_eq!(
+            answer.expect("local-prop Sync waited on the messagestore load"),
+            Err("PROPAGATION_LOCAL_STORE_LOADING".to_string()),
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn soft_restart_with_a_drain_waiting_on_the_load_releases_the_old_stack() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        live.propagation.set_messagestore_load_result_for_test(None);
+        assert_eq!(
+            stack.start_propagation_sync("local-prop").await,
+            Err("PROPAGATION_LOCAL_STORE_LOADING".to_string()),
+        );
+        let old_router = Arc::downgrade(&live.router);
+        let old_propagation = Arc::downgrade(&live.propagation);
+        drop(live);
+
+        stack.soft_restart().await.expect("restart");
+
+        assert!(
+            old_router.upgrade().is_none(),
+            "the drain waiting on the load kept the old router"
+        );
+        assert!(
+            old_propagation.upgrade().is_none(),
+            "the drain waiting on the load kept the old propagation store"
+        );
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    /// Send every message the router hands to Chat into a channel the test reads.
+    async fn capture_deliveries(
+        router: &Arc<tokio::sync::Mutex<LxmRouter>>,
+    ) -> std::sync::mpsc::Receiver<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        router.lock().await.delivery_callback = Some(Box::new(move |message: &LxMessage| {
+            let _ = tx.send(message.content_text().to_string());
+        }));
+        rx
+    }
+
+    /// Next message handed to Chat, polled so the runtime keeps running the drain task.
+    async fn next_delivery(deliveries: &std::sync::mpsc::Receiver<String>) -> Option<String> {
+        for _ in 0..100 {
+            if let Ok(text) = deliveries.try_recv() {
+                return Some(text);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        None
+    }
+
+    /// How many of our messages the local store lists, waiting out brief holds of the node by
+    /// the live stack's own background work (the hook answers `None` while it is held).
+    async fn own_mail_listed(propagation: &PropagationBridge) -> Option<usize> {
+        for _ in 0..100 {
+            if let Some(listed) = propagation.own_mail_listed_for_test() {
+                return Some(listed);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        None
+    }
+
+    /// True once the drain has taken our mail out of the local store.
+    async fn wait_until_own_mail_taken(propagation: &PropagationBridge) -> bool {
+        for _ in 0..150 {
+            if propagation.own_mail_listed_for_test() == Some(0) {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+
+    #[tokio::test]
+    async fn soft_restart_after_the_queued_drain_took_the_mail_still_delivers_it() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let router = Arc::clone(&live.router);
+        let deliveries = capture_deliveries(&router).await;
+        live.propagation.set_messagestore_load_result_for_test(None);
+        live.propagation
+            .deposit_own_mail_for_test("queued during the load");
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+        assert_eq!(
+            stack.start_propagation_sync("local-prop").await,
+            Err("PROPAGATION_LOCAL_STORE_LOADING".to_string()),
+        );
+
+        // The load ends and the queued drain takes the mail while delivery waits on the router.
+        let held_router = Arc::clone(&router).lock_owned().await;
+        live.propagation
+            .set_messagestore_load_result_for_test(Some(Ok(())));
+        assert!(
+            wait_until_own_mail_taken(&live.propagation).await,
+            "the queued drain never took the mail"
+        );
+        drop(live);
+
+        let release_router = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            drop(held_router);
+        };
+        let (restarted, ()) = tokio::join!(stack.soft_restart(), release_router);
+        restarted.expect("restart");
+
+        assert_eq!(
+            next_delivery(&deliveries).await.as_deref(),
+            Some("queued during the load"),
+            "a restart dropped mail the drain had already taken out of the store"
+        );
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn local_prop_sync_dropped_after_the_drain_took_the_mail_still_delivers_it() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let router = Arc::clone(&live.router);
+        let deliveries = capture_deliveries(&router).await;
+        live.propagation
+            .deposit_own_mail_for_test("drained by a dropped request");
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+
+        // The HTTP request is dropped (a client timeout) while delivery waits on the router.
+        let held_router = Arc::clone(&router).lock_owned().await;
+        let request = tokio::time::timeout(
+            Duration::from_millis(500),
+            stack.start_propagation_sync("local-prop"),
+        )
+        .await;
+        assert!(
+            request.is_err(),
+            "the Sync finished while the router was held"
+        );
+        assert!(
+            wait_until_own_mail_taken(&live.propagation).await,
+            "the drain never took the mail"
+        );
+        drop(held_router);
+
+        assert_eq!(
+            next_delivery(&deliveries).await.as_deref(),
+            Some("drained by a dropped request"),
+            "a dropped Sync request lost mail the drain had already taken out of the store"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn soft_restart_does_not_wait_for_a_started_drain_and_its_mail_still_arrives() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let router = Arc::clone(&live.router);
+        let deliveries = capture_deliveries(&router).await;
+        live.propagation.set_messagestore_load_result_for_test(None);
+        live.propagation
+            .deposit_own_mail_for_test("taken before the restart");
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+        assert_eq!(
+            stack.start_propagation_sync("local-prop").await,
+            Err("PROPAGATION_LOCAL_STORE_LOADING".to_string()),
+        );
+
+        // The load ends and the queued drain takes the mail while delivery waits on the router;
+        // the router stays held through the whole restart (the real `prepare_stop`).
+        let held_router = Arc::clone(&router).lock_owned().await;
+        live.propagation
+            .set_messagestore_load_result_for_test(Some(Ok(())));
+        assert!(
+            wait_until_own_mail_taken(&live.propagation).await,
+            "the queued drain never took the mail"
+        );
+        drop(live);
+        let restarted = tokio::time::timeout(Duration::from_secs(3), stack.soft_restart()).await;
+        assert!(
+            matches!(restarted, Ok(Ok(()))),
+            "the restart waited on, or was blocked by, a drain held on the router: {restarted:?}"
+        );
+        drop(held_router);
+
+        assert_eq!(
+            next_delivery(&deliveries).await.as_deref(),
+            Some("taken before the restart"),
+            "a restart dropped mail the drain had already taken out of the store"
+        );
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn local_prop_sync_after_a_stop_closed_the_drains_reports_not_live_and_keeps_the_mail() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        live.propagation
+            .deposit_own_mail_for_test("left for the next stack");
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+
+        // A stop has closed the drain set while this Sync still reaches the live bridge.
+        live.local_drain_tasks.stop().await;
+        assert_eq!(
+            stack.start_propagation_sync("local-prop").await,
+            Err("PROPAGATION_STACK_NOT_LIVE".to_string()),
+            "a Sync whose drain never ran reported success"
+        );
+        assert_eq!(
+            own_mail_listed(&live.propagation).await,
+            Some(1),
+            "the mail left the store although no drain ran"
+        );
+        drop(live);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
+    #[tokio::test]
+    async fn local_prop_sync_drains_our_mail_once_and_answers_ok_after_delivery() {
+        let dir = tempfile::tempdir().expect("temp stack");
+        let stack = isolated_live_stack(dir.path()).await;
+        let live = stack.live_opt().expect("attached");
+        let router = Arc::clone(&live.router);
+        let deliveries = capture_deliveries(&router).await;
+        live.propagation
+            .deposit_own_mail_for_test("drained by a Sync");
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(1));
+
+        assert_eq!(stack.start_propagation_sync("local-prop").await, Ok(()));
+        assert_eq!(
+            deliveries.try_recv().ok().as_deref(),
+            Some("drained by a Sync"),
+            "the Sync answered before its mail reached Chat"
+        );
+        assert!(
+            deliveries.try_recv().is_err(),
+            "the Sync delivered the mail twice"
+        );
+        assert_eq!(own_mail_listed(&live.propagation).await, Some(0));
+        drop(live);
         stack.detach_live().await.expect("cleanup live stack");
     }
 }

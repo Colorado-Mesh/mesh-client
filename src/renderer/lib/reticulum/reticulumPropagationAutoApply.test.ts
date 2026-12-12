@@ -23,6 +23,18 @@ import {
   resetReticulumPropagationSyncFailures,
 } from './reticulumPropagationSyncBackoff';
 
+/** The store's own startSync, captured before each test swaps in a mock. */
+const realStartSync = useReticulumPropagationStore.getState().startSync;
+
+/** Sidecar answer to a local-prop Sync while its messagestore is still loading. */
+function sidecarAnswersLocalStoreLoading(): ReturnType<typeof vi.fn> {
+  const proxyPost = vi
+    .fn()
+    .mockResolvedValue({ ok: false, error: 'PROPAGATION_LOCAL_STORE_LOADING' });
+  Object.assign(window.electronAPI.reticulum, { proxyPost });
+  return proxyPost;
+}
+
 type SettleOutcome = 'success' | 'failure' | 'cancel';
 
 const SETTLE_ERROR_KEYS: Record<SettleOutcome, string | null> = {
@@ -420,6 +432,74 @@ describe('reticulumPropagationAutoApply', () => {
     });
     await expect(startPropagationSyncCascade({ hasEnabledInterfaces: true })).resolves.toBe(false);
     expect(startSync).not.toHaveBeenCalled();
+    expect(useReticulumPropagationStore.getState().lastSyncError).toBe(
+      PROPAGATION_SYNC_LOCAL_LOADING_KEY,
+    );
+  });
+
+  it('Auto ends on the loading notice when the sidecar says the local store is still loading', async () => {
+    const proxyPost = sidecarAnswersLocalStoreLoading();
+    useReticulumPropagationStore.setState({
+      // The list still says ready; only the sidecar knows the load is running.
+      nodes: [{ id: 'local-prop', name: 'Local', enabled: true, status: 'active' }],
+      discovered: [],
+      preferredId: null,
+      startSync: realStartSync,
+    });
+    await expect(startPropagationSyncCascade({ hasEnabledInterfaces: true })).resolves.toBe(false);
+    expect(proxyPost).toHaveBeenCalledWith('/api/v1/propagation/sync', {
+      propagation_id: 'local-prop',
+    });
+    const state = useReticulumPropagationStore.getState();
+    expect(state.lastSyncError).toBe(PROPAGATION_SYNC_LOCAL_LOADING_KEY);
+    expect(state.nodes.find((n) => n.id === 'local-prop')?.status).toBe('loading');
+    expect(state.sync.active).toBe(false);
+  });
+
+  it('keeps the remote error when remotes failed and the local store is still loading', async () => {
+    sidecarAnswersLocalStoreLoading();
+    const startSync = vi.fn((id?: string): Promise<PropagationStartSyncResult> => {
+      if (id === 'local-prop') return realStartSync(id);
+      useReticulumPropagationStore.setState({
+        syncTargetId: id ?? null,
+        lastSyncError: 'reticulumPropagation.syncEstablishTimeout',
+        sync: { active: false, progress: 0, message: null },
+      });
+      return Promise.resolve('failed');
+    });
+    useReticulumPropagationStore.setState({
+      nodes: [
+        { id: 'local-prop', name: 'Local', enabled: true, status: 'active' },
+        {
+          id: 'pn-aabb1111',
+          name: 'Remote',
+          enabled: true,
+          status: 'known',
+          hops: 2,
+          destination_hash: 'aabb'.repeat(8),
+        },
+      ],
+      discovered: [],
+      preferredId: null,
+      startSync,
+    });
+    await expect(startPropagationSyncCascade({ hasEnabledInterfaces: true })).resolves.toBe(false);
+    expect(startSync.mock.calls.map((c) => c[0])).toEqual(['pn-aabb1111', 'local-prop']);
+    const state = useReticulumPropagationStore.getState();
+    expect(state.lastSyncError).toBe('reticulumPropagation.syncEstablishTimeout');
+    expect(state.nodes.find((n) => n.id === 'local-prop')?.status).toBe('loading');
+  });
+
+  it('Manual Sync now to a local inbox that is still loading shows the loading notice', async () => {
+    writeReticulumPropagationMode('manual');
+    sidecarAnswersLocalStoreLoading();
+    useReticulumPropagationStore.setState({
+      nodes: [{ id: 'local-prop', name: 'Local', enabled: true, status: 'active' }],
+      discovered: [],
+      preferredId: 'local-prop',
+      startSync: realStartSync,
+    });
+    await expect(startPropagationSyncWithTarget('local-prop')).resolves.toBe(false);
     expect(useReticulumPropagationStore.getState().lastSyncError).toBe(
       PROPAGATION_SYNC_LOCAL_LOADING_KEY,
     );

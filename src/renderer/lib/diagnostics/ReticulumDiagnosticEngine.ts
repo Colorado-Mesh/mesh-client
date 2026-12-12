@@ -24,6 +24,7 @@ import {
   PROPAGATION_SYNC_SUPERSEDED,
   RETICULUM_PROPAGATION_SYNC_FAILING_DIAGNOSTIC_TTL_MS,
 } from '@/renderer/lib/reticulum/reticulumPropagationSync';
+import { SYNC_LOCAL_LOADING_KEY } from '@/renderer/lib/reticulum/reticulumPropagationSyncShared';
 import { type DiagnosticRow, rfRowId } from '@/renderer/lib/types';
 import { PROPAGATION_SYNC_USER_CANCEL_KEY } from '@/renderer/stores/reticulumPropagationStore';
 import type {
@@ -656,6 +657,8 @@ function isReticulumPropagationSyncFailing(
   if (propagation.lastSyncError == null) return false;
   if (propagation.lastSyncError === PROPAGATION_SYNC_USER_CANCEL_KEY) return false;
   if (propagation.lastSyncError === PROPAGATION_SYNC_SUPERSEDED) return false;
+  // Still loading the local store is not a failure, and "Announce now" would not help.
+  if (propagation.lastSyncError === SYNC_LOCAL_LOADING_KEY) return false;
   return (
     attemptAt != null && now - attemptAt <= RETICULUM_PROPAGATION_SYNC_FAILING_DIAGNOSTIC_TTL_MS
   );

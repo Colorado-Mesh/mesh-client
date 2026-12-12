@@ -504,6 +504,23 @@ describe('reticulumPropagationStore', () => {
     expect(useReticulumPropagationStore.getState().activePropagationSyncAttemptAt).toBeNull();
   });
 
+  it('startSync soft-defers a local Sync while the local store loads and marks the row loading', async () => {
+    getStatus.mockResolvedValue({ running: true, port: 1, pid: 1 });
+    useReticulumPropagationStore.setState({
+      preferredId: 'local-prop',
+      nodes: [{ id: 'local-prop', name: 'Local', enabled: true, status: 'active' }],
+    });
+    proxyPost.mockResolvedValueOnce({ ok: false, error: 'PROPAGATION_LOCAL_STORE_LOADING' });
+    await expect(useReticulumPropagationStore.getState().startSync('local-prop')).resolves.toBe(
+      'deferred',
+    );
+    const state = useReticulumPropagationStore.getState();
+    expect(state.sync.active).toBe(false);
+    expect(state.lastSyncError).toBeNull();
+    expect(state.activePropagationSyncAttemptAt).toBeNull();
+    expect(state.nodes.find((n) => n.id === 'local-prop')?.status).toBe('loading');
+  });
+
   it('addAutoBlacklist posts then refreshes', async () => {
     getStatus.mockResolvedValue({ running: true, port: 1, pid: 1 });
     const hash = 'aa'.repeat(16);
