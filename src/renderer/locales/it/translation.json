@@ -1806,7 +1806,12 @@
       "rfTxQueue": "Coda TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Coda TX {{used}}/{{max}} (quasi piena)",
       "advancedCatalogKeyReserved": "La chiave \"{{key}}\" è controllata dal campo {{field}} — rimuoverlo da Advanced.",
-      "restartStackAutoBindBusy": "Il riavvio dello stack ha colpito un conflitto di data-port di AutoInterface (indirizzo già in uso). Esci da altre app Reticulum utilizzando Auto, attendi un momento, quindi riavvia di nuovo la pila. TCP gli hub dovrebbero ancora venire su build attuali."
+      "restartStackAutoBindBusy": "Il riavvio dello stack ha colpito un conflitto di data-port di AutoInterface (indirizzo già in uso). Esci da altre app Reticulum utilizzando Auto, attendi un momento, quindi riavvia di nuovo la pila. TCP gli hub dovrebbero ancora venire su build attuali.",
+      "rfAntennaGainDbi": "Guadagno dell'antenna (dBi)",
+      "rfEirpCapHint": "Questo preset chiude EIRP vicino {{maxEirp}} dBm (~25 mW in Corea del Sud). Potenza TX inferiore quando il guadagno dell'antenna è più alto.",
+      "krEirpExceedsCap": "La potenza TX condotta più il guadagno dell'antenna supera il cappuccio {{maxEirp}} dBm EIRP per questo preset.",
+      "krAntennaGainInvalid": "Inserisci il guadagno delle antenne tra 0 e 30 dBi.",
+      "krTxPowerRequired": "Inserisci la potenza TX condotta (dBm) per il budget EIRP di questo preset."
     },
     "reticulumPeers": {
       "hops": "Salti",

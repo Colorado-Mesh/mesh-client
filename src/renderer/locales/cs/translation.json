@@ -1834,7 +1834,12 @@
       "rfTxQueue": "Fronta TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Fronta TX {{used}}/{{max}} (téměř plná)",
       "advancedCatalogKeyReserved": "Klíč \"{{key}}\" je řízen polím {{field}} - odstranit jej z Advanced.",
-      "restartStackAutoBindBusy": "Restart zásobníku zasáhl konflikt datového portu automatického rozhraní (adresa již se používá). Ukončete další aplikace Reticulum pomocí aplikace Auto, počkejte chvíli a pak znovu restartujte zásobník. TCP rozbočovače by měly stále přicházet na současné buildy."
+      "restartStackAutoBindBusy": "Restart zásobníku zasáhl konflikt datového portu automatického rozhraní (adresa již se používá). Ukončete další aplikace Reticulum pomocí aplikace Auto, počkejte chvíli a pak znovu restartujte zásobník. TCP rozbočovače by měly stále přicházet na současné buildy.",
+      "rfAntennaGainDbi": "Anténa zisk (dBi)",
+      "rfEirpCapHint": "Tato přednastavená uzávěry EIRP v blízkosti {{maxEirp}} dBm (~ 25 mW v Jižní Koreji). Nižší výkon TX, když je zisk antény vyšší.",
+      "krEirpExceedsCap": "Provedený výkon TX plus anténní zisk převyšuje {{maxEirp}} dBm EIRP uzávěr pro tuto předvolbu.",
+      "krAntennaGainInvalid": "Vstupte do anténního zisku mezi 0 a 30 dBi.",
+      "krTxPowerRequired": "Zadejte vedený výkon TX (dBm) pro rozpočet EIRP této předvolby."
     },
     "reticulumPeers": {
       "hops": "Skoky",

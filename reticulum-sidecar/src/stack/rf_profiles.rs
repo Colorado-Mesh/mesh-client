@@ -15,6 +15,10 @@ pub struct RfProfile {
     #[serde(default)]
     pub txpower: Option<i32>,
     #[serde(default)]
+    pub max_eirp_dbm: Option<i32>,
+    #[serde(default)]
+    pub assumed_antenna_gain_dbi: Option<i32>,
+    #[serde(default)]
     pub notes: Option<String>,
     #[serde(default)]
     pub canonical_id: Option<String>,
@@ -39,6 +43,10 @@ pub fn rf_profile_by_id(id: &str) -> Option<RfProfile> {
 const DEFAULT_RNODE_PRESET_TXPOWER: i32 = 17;
 
 fn preset_default_txpower(profile: &RfProfile) -> i32 {
+    if let Some(max_eirp) = profile.max_eirp_dbm {
+        let gain = profile.assumed_antenna_gain_dbi.unwrap_or(0);
+        return max_eirp - gain;
+    }
     profile.txpower.unwrap_or(DEFAULT_RNODE_PRESET_TXPOWER)
 }
 
@@ -207,9 +215,9 @@ mod tests {
     }
 
     #[test]
-    fn kr_preset_txpower_is_capped_at_14_dbm() {
+    fn kr_preset_txpower_is_eirp_adjusted_for_assumed_antenna_gain() {
         let kr = rf_profile_by_id("rnode_kr").expect("rnode_kr");
-        assert_eq!(preset_default_txpower(&kr), 14);
+        assert_eq!(preset_default_txpower(&kr), 11);
     }
 
     #[test]

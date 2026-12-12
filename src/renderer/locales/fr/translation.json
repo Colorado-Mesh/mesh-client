@@ -1806,7 +1806,12 @@
       "rfTxQueue": "File d'attente d'émission {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "File d'attente TX {{used}}/{{max}} (presque pleine)",
       "advancedCatalogKeyReserved": "La clé \"{{key}}\" est contrôlée par le champ {{field}} — supprimez-la de Advanced.",
-      "restartStackAutoBindBusy": "Le redémarrage de la pile a touché un conflit de port de données AutoInterface (adresse déjà utilisée). Quittez d'autres applications Reticulum en utilisant Auto, attendez un instant, puis redémarrez à nouveau la pile. TCP Les hubs devraient toujours monter sur les builds actuels."
+      "restartStackAutoBindBusy": "Le redémarrage de la pile a touché un conflit de port de données AutoInterface (adresse déjà utilisée). Quittez d'autres applications Reticulum en utilisant Auto, attendez un instant, puis redémarrez à nouveau la pile. TCP Les hubs devraient toujours monter sur les builds actuels.",
+      "rfAntennaGainDbi": "Gain d'antenne (dBi)",
+      "rfEirpCapHint": "Ce préréglage capule EIRP près {{maxEirp}} dBm (~25 mW en Corée du Sud). Puissance de TX inférieure lorsque le gain d'antenne est plus élevé.",
+      "krEirpExceedsCap": "Le gain d'antenne TX power plus conducteur dépasse le capuchon {{maxEirp}} dBm EIRP pour ce préréglage.",
+      "krAntennaGainInvalid": "Entrez le gain d'antenne entre 0 et 30 dBi.",
+      "krTxPowerRequired": "Entrez la puissance TX (dBm) effectuée pour le budget EIRP de ce préréglage."
     },
     "reticulumPeers": {
       "hops": "Sauts",

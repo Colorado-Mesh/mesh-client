@@ -8,6 +8,7 @@ import {
   resolveReticulumRnodeCanonicalPresetId,
   reticulumRnodeParamsMatchProfile,
   reticulumRnodeProfilesByTier,
+  rnodeRfEirpValidationErrorKey,
 } from './reticulumRnodeRfProfiles';
 
 describe('reticulumRnodeRfProfiles', () => {
@@ -82,9 +83,31 @@ describe('reticulumRnodeRfProfiles', () => {
     expect(forceApplyReticulumRnodePresetDefaults('unknown_preset')).toBeNull();
   });
 
-  it('forceApplyReticulumRnodePresetDefaults caps South Korea TX at 14 dBm', () => {
+  it('forceApplyReticulumRnodePresetDefaults applies South Korea EIRP-adjusted TX', () => {
     const out = forceApplyReticulumRnodePresetDefaults('rnode_kr');
     expect(out?.frequency).toBe(922_100_000);
-    expect(out?.txpower).toBe(14);
+    expect(out?.txpower).toBe(11);
+  });
+
+  it('rnodeRfEirpValidationErrorKey enforces conducted plus antenna gain within cap', () => {
+    expect(rnodeRfEirpValidationErrorKey('rnode_kr', { txpower: '14', antennaGainDbi: '3' })).toBe(
+      'krEirpExceedsCap',
+    );
+    expect(
+      rnodeRfEirpValidationErrorKey('rnode_kr', { txpower: '11', antennaGainDbi: '3' }),
+    ).toBeNull();
+    expect(rnodeRfEirpValidationErrorKey('rnode_kr', { txpower: '', antennaGainDbi: '6' })).toBe(
+      'krTxPowerRequired',
+    );
+    expect(
+      rnodeRfEirpValidationErrorKey(
+        'rnode_kr',
+        { txpower: '8', antennaGainDbi: '6' },
+        { presetChangeForcesPresetTxpower: true },
+      ),
+    ).toBe('krEirpExceedsCap');
+    expect(rnodeRfEirpValidationErrorKey('rnode_us', { txpower: '20', antennaGainDbi: '5' })).toBe(
+      null,
+    );
   });
 });

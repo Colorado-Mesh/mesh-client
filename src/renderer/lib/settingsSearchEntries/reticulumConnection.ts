@@ -100,6 +100,7 @@ export const reticulumConnectionSurface: SettingsSearchSurface = {
     'connectionPanel.reticulumInterfaces.*Confirm*': 'interface delete confirmation dialog copy',
     'connectionPanel.reticulumInterfaces.*Required': 'add-interface validation error',
     'connectionPanel.reticulumInterfaces.invalid*': 'add/edit interface validation error',
+    'connectionPanel.reticulumInterfaces.kr*': 'KR preset EIRP validation on add/save',
     'connectionPanel.reticulumInterfaces.localOfflineRow*': 'per-row offline status text',
     'connectionPanel.reticulumInterfaces.rf*': 'per-row RF bitrate / TX queue status text',
     'connectionPanel.reticulumSidecarUnresponsive*': 'stack health notice, not a control',

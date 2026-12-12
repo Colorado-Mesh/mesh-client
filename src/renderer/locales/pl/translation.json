@@ -1852,7 +1852,12 @@
       "rfTxQueue": "Kolejka TX {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "Kolejka TX {{used}}/{{max}} (prawie pełna)",
       "advancedCatalogKeyReserved": "Klucz \"{{key}}\" jest kontrolowany przez pole {{field}} - usuń go z Advanced.",
-      "restartStackAutoBindBusy": "Restart stosu trafił w konflikt autoInterface data-port (adres już w użyciu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom stos ponownie. Huby TCP powinny jeszcze pojawić się na obecnych kompilacjach."
+      "restartStackAutoBindBusy": "Restart stosu trafił w konflikt autoInterface data-port (adres już w użyciu). Zamknij inne aplikacje Reticulum za pomocą Auto, poczekaj chwilę, a następnie ponownie uruchom stos ponownie. Huby TCP powinny jeszcze pojawić się na obecnych kompilacjach.",
+      "rfAntennaGainDbi": "Zysk anteny (dBi)",
+      "rfEirpCapHint": "Ten wstępnie ustawia EIRP w pobliżu {{maxEirp}} dBm (~25 mW w Korei Południowej). Niższa moc TX, gdy wzmocnienie anteny jest wyższe.",
+      "krEirpExceedsCap": "Przewodzone moce TX plus wzmocnienie anteny przekracza {{maxEirp}} dBm nakładkę EIRP dla tego ustawienia wstępnego.",
+      "krAntennaGainInvalid": "Wejście antena zyskuje od 0 do 30 dBi.",
+      "krTxPowerRequired": "Wejdź przeprowadzono TX power (dBm) dla budżetu EIRP tego ustawienia."
     },
     "reticulumPeers": {
       "hops": "Skoki",

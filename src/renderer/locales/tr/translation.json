@@ -1808,7 +1808,12 @@
       "rfTxQueue": "İletim kuyruğu {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX kuyruğu {{used}}/{{max}} (neredeyse dolu)",
       "advancedCatalogKeyReserved": "Anahtar \"{{key}}\" {{field}} alan tarafından kontrol edilir - Advanced'den çıkarın.",
-      "restartStackAutoBindBusy": "İstifçi yeniden başlatma, AutoInterface veri-port çatışmaya (yakamızda kullanımda olan adres) çarptı. Auto kullanarak diğer Reticulum) uygulamaları bırakın, bir dakika bekleyin, sonra tekrar yeniden başlatın. TCP/değişleri hala mevcut yapılarda gündeme gelmeli."
+      "restartStackAutoBindBusy": "İstifçi yeniden başlatma, AutoInterface veri-port çatışmaya (yakamızda kullanımda olan adres) çarptı. Auto kullanarak diğer Reticulum) uygulamaları bırakın, bir dakika bekleyin, sonra tekrar yeniden başlatın. TCP/değişleri hala mevcut yapılarda gündeme gelmeli.",
+      "rfAntennaGainDbi": "Anten kazanç (dBi)",
+      "rfEirpCapHint": "Bu ön ayar, EIRP'nin yakınında {{maxEirp}} dBm (~ 25 mW Güney Kore'de) kapat. Anten kazancı daha yüksek olduğunda düşük TX gücü.",
+      "krEirpExceedsCap": "Yürütülmüş TX güç artı anten kazancı, bu ön ayar için {{maxEirp}} dBm EIRP kapağının aşar.",
+      "krAntennaGainInvalid": "0 ile 30 dBi arasında anten kazancı girin.",
+      "krTxPowerRequired": "Bu ön ayarın EIRP bütçesi için gerçekleştirile yapılmış TX gücü (dBm) girin."
     },
     "reticulumPeers": {
       "hops": "Hop",

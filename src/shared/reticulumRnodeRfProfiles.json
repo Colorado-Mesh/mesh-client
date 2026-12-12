@@ -185,8 +185,9 @@
       "bandwidth": 125000,
       "spreading_factor": 8,
       "coding_rate": 5,
-      "txpower": 14,
-      "notes": "Korea 920\u2013923 MHz SRD (MSIT / KCC LoRaWAN KR920). Default TX 14 dBm (~25 mW EIRP at 0 dBi). Confirm local channel plan before TX."
+      "max_eirp_dbm": 14,
+      "assumed_antenna_gain_dbi": 3,
+      "notes": "Korea 920\u2013923 MHz SRD (MSIT / KCC LoRaWAN KR920). Default conducted TX 11 dBm (~25 mW EIRP at 3 dBi assumed; lower TX if antenna gain is higher). Confirm local channel plan before TX."
     },
     {
       "id": "rnode_nz",

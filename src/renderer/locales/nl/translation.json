@@ -1806,7 +1806,12 @@
       "rfTxQueue": "TX-wachtrij {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX-wachtrij {{used}}/{{max}} (bijna vol)",
       "advancedCatalogKeyReserved": "De sleutel \"{{key}}\" wordt geregeld door het veld {{field}} - verwijder het van Geavanceerd.",
-      "restartStackAutoBindBusy": "Stack herstart hit een AutoInterface data-port conflict (adres al in gebruik). Stop met andere Reticulum apps met Auto, wacht even en start opnieuw op. TCP hubs moeten nog steeds op de huidige builds komen."
+      "restartStackAutoBindBusy": "Stack herstart hit een AutoInterface data-port conflict (adres al in gebruik). Stop met andere Reticulum apps met Auto, wacht even en start opnieuw op. TCP hubs moeten nog steeds op de huidige builds komen.",
+      "rfAntennaGainDbi": "Antennewinst (dBi)",
+      "rfEirpCapHint": "Deze vooraf ingestelde doppen EIRP in de buurt {{maxEirp}} dBm (~25 mW in Zuid-Korea). Lagere TX-kracht wanneer de antennewinst hoger is.",
+      "krEirpExceedsCap": "Uitgevoerd TX-vermogen plus antennewinst overschrijdt de {{maxEirp}} dBm EIRP-dop voor deze voorinstelling.",
+      "krAntennaGainInvalid": "Voer antennewinst in tussen 0 en 30 dBi.",
+      "krTxPowerRequired": "Voer uitgevoerde TX-kracht (dBm) in voor het EIRP-budget van deze preset."
     },
     "reticulumPeers": {
       "hops": "Hop",

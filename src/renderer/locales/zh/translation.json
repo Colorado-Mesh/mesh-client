@@ -1807,7 +1807,12 @@
       "rfTxQueue": "发送队列 {{used}}/{{max}}",
       "rfTxQueueNearlyFull": "TX 队列 {{used}}/{{max}}（即将满）",
       "advancedCatalogKeyReserved": "密钥“{{key}}”由{{field}}字段控制——从高级中移除它。",
-      "restartStackAutoBindBusy": "堆栈重启会触发自动界面数据端口冲突(已使用地址)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。当前版本中仍应启动 TCP 集线器。"
+      "restartStackAutoBindBusy": "堆栈重启会触发自动界面数据端口冲突(已使用地址)。使用 Auto 退出其他 Reticulum 应用程序,等待片刻,然后重新启动堆栈。当前版本中仍应启动 TCP 集线器。",
+      "rfAntennaGainDbi": "天线增益(dBi)",
+      "rfEirpCapHint": "这款预设可在韩国靠近{{maxEirp}}dBm(约25 mW)的EIRP。当天线增益较高时,TX 功率会降低。",
+      "krEirpExceedsCap": "受电TX功率加天线增益超过此预设的{{maxEirp}} dBm EIRP上限。",
+      "krAntennaGainInvalid": "输入天线在0到30分贝之间的增益。",
+      "krTxPowerRequired": "输入此预设EIRP预算的TX电源(dBm)。"
     },
     "reticulumPeers": {
       "hops": "跳数",

@@ -14,6 +14,10 @@ export interface ReticulumRnodeRfProfile {
   notes?: string;
   /** Conducted TX power (dBm) when a regional cap applies; otherwise defaults to 17. */
   txpower?: number;
+  /** When set with {@link assumed_antenna_gain_dbi}, default conducted TX = max EIRP − gain. */
+  max_eirp_dbm?: number;
+  /** Antenna gain (dBi) subtracted from {@link max_eirp_dbm} for default conducted TX. */
+  assumed_antenna_gain_dbi?: number;
   /** When set, legacy id should migrate to this canonical preset. */
   canonical_id?: string;
 }
@@ -21,6 +25,10 @@ export interface ReticulumRnodeRfProfile {
 const DEFAULT_RNODE_PRESET_TXPOWER = 17;
 
 function reticulumRnodePresetDefaultTxpower(profile: ReticulumRnodeRfProfile): number {
+  if (profile.max_eirp_dbm != null) {
+    const gain = profile.assumed_antenna_gain_dbi ?? 0;
+    return profile.max_eirp_dbm - gain;
+  }
   return profile.txpower ?? DEFAULT_RNODE_PRESET_TXPOWER;
 }
 
@@ -43,6 +51,89 @@ const PROFILES: ReticulumRnodeRfProfile[] = (
 const PROFILE_BY_ID = new Map(PROFILES.map((p) => [p.id, p]));
 export function getReticulumRnodeRfProfile(id: string): ReticulumRnodeRfProfile | undefined {
   return PROFILE_BY_ID.get(id);
+}
+
+export function reticulumRnodePresetMaxEirpDbm(presetId: string): number | null {
+  return PROFILE_BY_ID.get(presetId)?.max_eirp_dbm ?? null;
+}
+
+export function reticulumRnodePresetAssumedAntennaGainDbi(presetId: string): number {
+  return PROFILE_BY_ID.get(presetId)?.assumed_antenna_gain_dbi ?? 0;
+}
+
+export function parseAntennaGainDbiField(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  const n = Number.parseFloat(trimmed);
+  if (!Number.isFinite(n) || n < 0 || n > 30) return null;
+  return n;
+}
+
+export function maxConductedTxpowerForEirpCap(maxEirpDbm: number, antennaGainDbi: number): number {
+  return Math.max(0, Math.floor(maxEirpDbm - antennaGainDbi));
+}
+
+export interface RnodeRfEirpFieldValues {
+  txpower: string;
+  antennaGainDbi: string;
+}
+
+/** Persisted on RNode interface rows in sidecar `extra_config` (UI-only EIRP budgeting). */
+export const RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY = 'mesh_client_antenna_gain_dbi';
+
+export interface RnodeRfEirpValidationOptions {
+  /** Conducted TX to assume when the field is blank (edit: existing interface row). */
+  fallbackConductedTxpowerDbm?: number | null;
+  /** Sidecar `force_apply_profile_defaults` replaces TX when preset changes on save. */
+  presetChangeForcesPresetTxpower?: boolean;
+}
+
+function resolveConductedTxpowerDbmForEirpCheck(
+  presetId: string,
+  rf: RnodeRfEirpFieldValues,
+  options?: RnodeRfEirpValidationOptions,
+): number | null {
+  if (options?.presetChangeForcesPresetTxpower) {
+    return forceApplyReticulumRnodePresetDefaults(presetId)?.txpower ?? null;
+  }
+  const trimmed = rf.txpower.trim();
+  if (!trimmed) {
+    if (options?.fallbackConductedTxpowerDbm != null) {
+      return options.fallbackConductedTxpowerDbm;
+    }
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (Number.isFinite(parsed)) return parsed;
+  return null;
+}
+
+export function readAntennaGainDbiFromExtraConfig(
+  extraConfig: Record<string, string> | null | undefined,
+  presetId: string,
+): string {
+  const stored = extraConfig?.[RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY]?.trim();
+  if (stored) {
+    const gain = parseAntennaGainDbiField(stored);
+    if (gain !== null) return String(gain);
+  }
+  return String(reticulumRnodePresetAssumedAntennaGainDbi(presetId));
+}
+
+/** i18n key under connectionPanel.reticulumInterfaces, or null when compliant / N/A. */
+export function rnodeRfEirpValidationErrorKey(
+  presetId: string,
+  rf: RnodeRfEirpFieldValues,
+  options?: RnodeRfEirpValidationOptions,
+): 'krAntennaGainInvalid' | 'krEirpExceedsCap' | 'krTxPowerRequired' | null {
+  const cap = reticulumRnodePresetMaxEirpDbm(presetId);
+  if (cap == null) return null;
+  const gain = parseAntennaGainDbiField(rf.antennaGainDbi);
+  if (gain === null) return 'krAntennaGainInvalid';
+  const tx = resolveConductedTxpowerDbmForEirpCheck(presetId, rf, options);
+  if (tx == null) return 'krTxPowerRequired';
+  if (tx + gain > cap) return 'krEirpExceedsCap';
+  return null;
 }
 
 export function reticulumRnodeProfilesByTier(
