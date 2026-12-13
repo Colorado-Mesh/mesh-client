@@ -105,6 +105,21 @@ describe('ConnectionTroubleshooterCard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reconnecting: attempt 2 of 5');
   });
 
+  it.each([...REGISTERED_MESH_PROTOCOLS])(
+    'hides leftover reconnect progress once %s is connected',
+    (protocol) => {
+      setReconnectProgress(protocol, {
+        attempt: 1,
+        maxAttempts: 5,
+        nextRetryAtMs: null,
+        exhaustedReason: null,
+      });
+      render(<ConnectionTroubleshooterCard protocol={protocol} connected target={null} />);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByText(/Reconnecting: attempt/)).toBeNull();
+    },
+  );
+
   it('does not show a stale trace cause while connected', () => {
     recordGattIssue('meshcore', 'pairing_required', 'bond needed');
     render(<ConnectionTroubleshooterCard protocol="meshcore" connected target={null} />);

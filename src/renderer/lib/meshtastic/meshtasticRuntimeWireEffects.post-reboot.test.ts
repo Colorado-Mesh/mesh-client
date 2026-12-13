@@ -1,4 +1,6 @@
 import type { MeshDevice } from '@meshtastic/core';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setMeshtasticConfigSlice, useDeviceStore } from '../../stores/deviceStore';
@@ -491,5 +493,20 @@ describe('meshtasticRuntimeWireEffects region presets lifecycle', () => {
     emit('onDeviceStatus', DEVICE_DISCONNECTED);
     expect(regionSlice()).toBeUndefined();
     expect(useDeviceStore.getState().devices['id-1'].meshtasticConfigSlices.lora).toBeUndefined();
+  });
+});
+
+describe('meshtasticRuntimeWireEffects onMyNodeInfo', () => {
+  it('does not clear reconnect progress before the RF reconnect runner succeeds', () => {
+    const source = readFileSync(join(__dirname, 'meshtasticRuntimeWireEffects.ts'), 'utf-8');
+    const start = source.indexOf('device.events.onMyNodeInfo.subscribe');
+    expect(start).toBeGreaterThan(-1);
+    const afterHandler = source.indexOf('unsubscribesRef.current.push(unsub2)', start);
+    expect(afterHandler).toBeGreaterThan(start);
+    const body = source.slice(start, afterHandler);
+    expect(body).toContain(
+      "setConnection(identityId, { myNodeNum: info.myNodeNum, status: 'configured' })",
+    );
+    expect(body).not.toContain("setReconnectProgress('meshtastic', null)");
   });
 });

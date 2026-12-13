@@ -95,7 +95,7 @@ test('pops the MeshCore live map into its own window and back', async () => {
   await expect(keepOnTop).toHaveAttribute('aria-pressed', 'false');
 
   const closed = popOut.waitForEvent('close');
-  await popOut.getByRole('button', { name: 'Return to main window' }).click();
+  await page.getByRole('button', { name: 'Move back here' }).click();
   await closed;
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await expect(page.getByText('Live traffic is open in another window')).toBeHidden();
