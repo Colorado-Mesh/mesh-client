@@ -57,6 +57,16 @@ describe('wait-for-dev', () => {
     expect(sleep).toHaveBeenCalled();
     expect(statSync).toHaveBeenCalled();
   });
+
+  it('rejects a bundle written before this dev run', () => {
+    const statSync = vi.fn(() => ({
+      isFile: () => true,
+      size: 100,
+      mtimeMs: 1_000,
+    }));
+    expect(areElectronBundlesReady({ main: '/tmp/main/index.js' }, statSync, 2_000)).toBe(false);
+    expect(areElectronBundlesReady({ main: '/tmp/main/index.js' }, statSync, 1_000)).toBe(true);
+  });
 });
 
 it('requires the translation worker before launching Electron', () => {

@@ -175,6 +175,9 @@ pub struct PropagationBridge {
     /// transient ids it is stored under. It stays in the store until
     /// [`Self::acknowledge_local_inbox`], so a process that dies first loses nothing.
     local_inbox_pending: Mutex<HashMap<[u8; 32], HashSet<PropagationTransientId>>>,
+    /// A take left mail in the store because the pending cap was full. Cleared when an
+    /// acknowledge frees a slot and asks maintenance for another drain.
+    local_inbox_withheld: AtomicBool,
     /// Message ids the app confirmed recently, so a copy taken later is retired at once.
     local_inbox_confirmed: Mutex<RecentMessageIds>,
     /// Serializes sync-run generation changes with emitter cancel / pin / event side effects.
@@ -277,6 +280,7 @@ impl PropagationBridge {
             messagestore_notify: Notify::new(),
             local_drain_after_load_queued: AtomicBool::new(false),
             local_inbox_pending: Mutex::new(HashMap::new()),
+            local_inbox_withheld: AtomicBool::new(false),
             local_inbox_confirmed: Mutex::new(RecentMessageIds::default()),
             sync_lifecycle: Mutex::new(()),
             last_offer_error: Mutex::new(None),
@@ -1095,8 +1099,11 @@ impl PropagationBridge {
                 }
                 // Past the cap, leave the message in the store and do not deliver it.
                 // An id already tracked is still handed out until the app confirms it.
+                // Do not request another drain here: the cap is still full.
                 if track_local_inbox_pending(&mut pending, id, tid) {
                     messages.push(msg);
+                } else {
+                    self.local_inbox_withheld.store(true, Ordering::SeqCst);
                 }
             }
         }
@@ -1110,6 +1117,7 @@ impl PropagationBridge {
     pub(crate) fn acknowledge_local_inbox(&self, message_ids: &[[u8; 32]]) -> usize {
         let mut tids = Vec::new();
         let mut matched = 0;
+        let mut request_drain = false;
         {
             let mut confirmed = self
                 .local_inbox_confirmed
@@ -1126,6 +1134,17 @@ impl PropagationBridge {
                     tids.extend(copies);
                 }
             }
+            // A removal frees a slot (the map never grows past the cap). Ask for another
+            // take only then, so a full cap does not retry immediately.
+            if matched > 0
+                && pending.len() < MAX_LOCAL_INBOX_PENDING
+                && self.local_inbox_withheld.swap(false, Ordering::SeqCst)
+            {
+                request_drain = true;
+            }
+        }
+        if request_drain {
+            self.request_inbox_drain();
         }
         self.retire_local_inbox(&tids);
         matched
@@ -1844,6 +1863,38 @@ mod tests {
         bridge.request_inbox_drain();
         assert!(bridge.take_inbox_drain_request());
         assert!(!bridge.take_inbox_drain_request());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn withheld_inbox_requests_a_drain_only_after_an_ack_frees_capacity() {
+        let dir =
+            std::env::temp_dir().join(format!("mesh-prop-withheld-drain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let us = Identity::new();
+        let bridge =
+            PropagationBridge::new(tx, [0xae; 16], dir.join("store"), &us, &zero_cost_policy())
+                .expect("bridge");
+        let tracked = [1u8; 32];
+        {
+            let mut pending = bridge
+                .local_inbox_pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            pending.insert(tracked, HashSet::from([[2u8; 32]]));
+        }
+        bridge.local_inbox_withheld.store(true, Ordering::SeqCst);
+        assert_eq!(bridge.acknowledge_local_inbox(&[[9u8; 32]]), 0);
+        assert!(
+            !bridge.take_inbox_drain_request(),
+            "an ack that frees nothing must not retry while the withheld mail is still waiting"
+        );
+        assert!(bridge.local_inbox_withheld.load(Ordering::SeqCst));
+        assert_eq!(bridge.acknowledge_local_inbox(&[tracked]), 1);
+        assert!(bridge.take_inbox_drain_request());
+        assert!(!bridge.local_inbox_withheld.load(Ordering::SeqCst));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

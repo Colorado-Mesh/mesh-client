@@ -5,6 +5,7 @@
  * produce pnpm ELIFECYCLE noise when Electron exits or the terminal sends SIGINT.
  */
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -153,10 +154,16 @@ export function buildDevConcurrentlyArgs() {
   ];
 }
 
+/** Drop a previous pmtiles sibling so wait-for-dev cannot treat it as this run's build. */
+export function clearStaleDevPmtilesBundle(rmSync = fs.rmSync) {
+  rmSync(path.join(projectRoot, 'dist-electron/main/pmtiles-service.js'), { force: true });
+}
+
 export function runDev(argv = process.argv.slice(2), options = {}) {
   const assertPm = options.assertPnpmMeetsRepoRequirement ?? assertPnpmMeetsRepoRequirement;
   const spawnFn = options.spawn ?? spawn;
   const exitFn = options.exit ?? ((code) => process.exit(code));
+  const clearStale = options.clearStalePmtiles ?? clearStaleDevPmtilesBundle;
 
   if (argv.length > 0) {
     console.error('[run-dev] Unexpected arguments:', argv.join(' '));
@@ -171,10 +178,12 @@ export function runDev(argv = process.argv.slice(2), options = {}) {
   }
 
   const concurrentlyBin = path.join(projectRoot, 'node_modules', '.bin', 'concurrently');
+  const notBeforeMs = Date.now();
+  clearStale();
   const child = spawnFn(concurrentlyBin, buildDevConcurrentlyArgs(), {
     cwd: projectRoot,
     stdio: 'inherit',
-    env: process.env,
+    env: { ...process.env, MESH_DEV_BUNDLE_NOT_BEFORE_MS: String(notBeforeMs) },
   });
 
   child.on('error', (err) => {

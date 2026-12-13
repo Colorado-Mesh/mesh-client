@@ -76,12 +76,38 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   pmtiles: path.join(projectRoot, 'dist-electron/main/pmtiles-service.js'),
 };
 
-/** @param {Record<string, string>} paths @param {typeof fs.statSync} [statSync] */
-export function areElectronBundlesReady(paths = DEV_ELECTRON_BUNDLE_PATHS, statSync = fs.statSync) {
+/**
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {number | undefined}
+ */
+function devBundleNotBeforeMs(env = process.env) {
+  const raw = env.MESH_DEV_BUNDLE_NOT_BEFORE_MS;
+  if (typeof raw !== 'string' || raw.length === 0) return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
+ * @param {Record<string, string>} [paths]
+ * @param {typeof fs.statSync} [statSync]
+ * @param {number | undefined} [notBeforeMs] reject bundles last written before this (stale pmtiles)
+ */
+export function areElectronBundlesReady(
+  paths = DEV_ELECTRON_BUNDLE_PATHS,
+  statSync = fs.statSync,
+  notBeforeMs,
+) {
   for (const filePath of Object.values(paths)) {
     try {
       const stat = statSync(filePath);
       if (!stat.isFile() || stat.size <= 0) return false;
+      if (
+        typeof notBeforeMs === 'number' &&
+        typeof stat.mtimeMs === 'number' &&
+        stat.mtimeMs < notBeforeMs
+      ) {
+        return false;
+      }
     } catch {
       return false;
     }
@@ -113,6 +139,7 @@ function isVitePortOpen(host = HOST, port = PORT) {
  *   isPortOpen?: (host: string, port: number) => Promise<boolean>;
  *   statSync?: typeof fs.statSync;
  *   sleep?: (ms: number) => Promise<void>;
+ *   notBeforeMs?: number;
  * }} [options]
  */
 export async function waitForDevReady(options = {}) {
@@ -124,11 +151,12 @@ export async function waitForDevReady(options = {}) {
     isPortOpen = isVitePortOpen,
     statSync = fs.statSync,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    notBeforeMs = devBundleNotBeforeMs(),
   } = options;
 
   for (;;) {
     const viteUp = await isPortOpen(host, port);
-    const bundlesReady = areElectronBundlesReady(paths, statSync);
+    const bundlesReady = areElectronBundlesReady(paths, statSync, notBeforeMs);
     if (viteUp && bundlesReady) return;
     await sleep(intervalMs);
   }

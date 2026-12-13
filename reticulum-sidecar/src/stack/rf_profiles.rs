@@ -53,31 +53,40 @@ fn preset_default_txpower(profile: &RfProfile) -> i32 {
 /// UI-only antenna gain persisted on the interface row (`extra_config`).
 const ANTENNA_GAIN_EXTRA_KEY: &str = "mesh_client_antenna_gain_dbi";
 
-/// Stored gain in 0..=30 dBi, or `None` when unset or not an integer in range.
-fn stored_antenna_gain_dbi(extra: &std::collections::HashMap<String, String>) -> Option<i32> {
+/// Lowest conducted TX the RNode field accepts (`min="1"` in the RF form).
+const MIN_CONDUCTED_TXPOWER_DBM: i32 = 1;
+
+/// Stored gain in 0..=30 dBi, including decimals the UI persists (`step="0.1"`).
+/// `None` when unset or not a finite value in range.
+fn stored_antenna_gain_dbi(extra: &std::collections::HashMap<String, String>) -> Option<f64> {
     let raw = extra.get(ANTENNA_GAIN_EXTRA_KEY)?.trim();
-    let gain: i32 = raw.parse().ok()?;
-    if (0..=30).contains(&gain) {
+    let gain: f64 = raw.parse().ok()?;
+    if gain.is_finite() && (0.0..=30.0).contains(&gain) {
         Some(gain)
     } else {
         None
     }
 }
 
-/// Conducted TX for an EIRP-capped preset: cap minus stored gain (assumed gain when unset).
-/// An existing conducted value already at or under that limit is left alone.
+/// Conducted TX for an EIRP-capped preset: floor(cap − stored gain), assumed gain when unset.
+/// An existing conducted value already within that limit is left alone.
+/// `None` when the budget is below [`MIN_CONDUCTED_TXPOWER_DBM`] — clamping to 0 would
+/// still radiate over the cap and must not be reported as a successful repair.
 fn eirp_capped_txpower(
     profile: &RfProfile,
     existing: Option<i32>,
     extra: &std::collections::HashMap<String, String>,
-) -> i32 {
-    let max_eirp = profile.max_eirp_dbm.unwrap_or(0);
+) -> Option<i32> {
+    let max_eirp = f64::from(profile.max_eirp_dbm.unwrap_or(0));
     let gain = stored_antenna_gain_dbi(extra)
-        .unwrap_or_else(|| profile.assumed_antenna_gain_dbi.unwrap_or(0));
-    let capped = (max_eirp - gain).max(0);
+        .unwrap_or_else(|| f64::from(profile.assumed_antenna_gain_dbi.unwrap_or(0)));
+    let capped = (max_eirp - gain).floor() as i32;
+    if capped < MIN_CONDUCTED_TXPOWER_DBM {
+        return None;
+    }
     match existing {
-        Some(current) if current <= capped => current,
-        _ => capped,
+        Some(current) if (MIN_CONDUCTED_TXPOWER_DBM..=capped).contains(&current) => Some(current),
+        _ => Some(capped),
     }
 }
 
@@ -152,11 +161,14 @@ pub fn force_apply_profile_defaults_to_row(row: &mut crate::stack::types::Interf
     row.bandwidth = Some(profile.bandwidth);
     row.spreading_factor = Some(profile.spreading_factor);
     row.coding_rate = Some(profile.coding_rate);
-    row.txpower = Some(if profile.max_eirp_dbm.is_some() {
-        eirp_capped_txpower(&profile, row.txpower, &row.extra_config)
+    if profile.max_eirp_dbm.is_some() {
+        match eirp_capped_txpower(&profile, row.txpower, &row.extra_config) {
+            Some(txpower) => row.txpower = Some(txpower),
+            None => row.enabled = false,
+        }
     } else {
-        preset_default_txpower(&profile)
-    });
+        row.txpower = Some(preset_default_txpower(&profile));
+    }
 }
 
 pub fn row_params_match_preset(row: &crate::stack::types::InterfaceRow) -> bool {
@@ -436,5 +448,20 @@ mod tests {
         let mut already_under = rnode_row("rnode_kr", Some(7), std::collections::HashMap::new());
         force_apply_profile_defaults_to_row(&mut already_under);
         assert_eq!(already_under.txpower, Some(7));
+
+        let mut decimal = std::collections::HashMap::new();
+        decimal.insert("mesh_client_antenna_gain_dbi".into(), "10.5".into());
+        let mut fractional = rnode_row("rnode_kr", Some(11), decimal);
+        force_apply_profile_defaults_to_row(&mut fractional);
+        // floor(14 − 10.5) = 3. An integer parse would ignore 10.5 and leave 11.
+        assert_eq!(fractional.txpower, Some(3));
+        assert!(fractional.enabled);
+
+        let mut over_gain = std::collections::HashMap::new();
+        over_gain.insert("mesh_client_antenna_gain_dbi".into(), "20".into());
+        let mut impossible = rnode_row("rnode_kr", Some(11), over_gain);
+        force_apply_profile_defaults_to_row(&mut impossible);
+        assert!(!impossible.enabled);
+        assert_eq!(impossible.txpower, Some(11));
     }
 }

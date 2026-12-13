@@ -2335,5 +2335,72 @@ describe('AppPanel distance filter unit flip', () => {
       distanceFilterMax?: number;
     };
     expect(saved.distanceFilterMax).toBe(311);
+    onLocationFilterChange.mockClear();
+    act(() => {
+      useDisplayUnitsStore.setState({
+        units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      });
+    });
+    await waitFor(() => {
+      expect(onLocationFilterChange).toHaveBeenCalledWith(
+        expect.objectContaining({ maxDistance: 500, unit: 'km' }),
+      );
+    });
+  });
+
+  it('rolls the distance unit back when the converted maximum cannot be saved', async () => {
+    localStorage.setItem(
+      APP_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ distanceFilterMax: 500, distanceFilterEnabled: true }),
+    );
+    useDisplayUnitsStore.setState({
+      system: 'metric',
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      explicit: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+      radioSyncedCustom: false,
+    });
+    const setItem = localStorage.setItem.bind(localStorage);
+    const spy = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key: string, value: string) => {
+        if (value.includes('"distanceFilterMax":311')) {
+          throw new Error('quota');
+        }
+        setItem(key, value);
+      });
+    try {
+      const onLocationFilterChange = vi.fn();
+      render(
+        <ToastProvider>
+          <AppPanel
+            protocol="meshtastic"
+            nodeCount={0}
+            messageCount={0}
+            channels={[]}
+            myNodeNum={null}
+            onLocationFilterChange={onLocationFilterChange}
+          />
+        </ToastProvider>,
+      );
+      await waitFor(() => {
+        expect(onLocationFilterChange).toHaveBeenCalledWith(
+          expect.objectContaining({ maxDistance: 500, unit: 'km' }),
+        );
+      });
+      act(() => {
+        useDisplayUnitsStore.setState({
+          units: { distance: 'miles', temperature: 'c', wind: 'kmh', precip: 'mm' },
+        });
+      });
+      await waitFor(() => {
+        expect(useDisplayUnitsStore.getState().units.distance).toBe('km');
+      });
+      const saved = JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as {
+        distanceFilterMax?: number;
+      };
+      expect(saved.distanceFilterMax).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

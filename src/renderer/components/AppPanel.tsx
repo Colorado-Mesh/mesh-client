@@ -16,7 +16,7 @@ import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
-import { convertDisplayedDistance, milesToKm } from '@/shared/distanceUnits';
+import { convertExactDistance, displayedDistanceInteger, milesToKm } from '@/shared/distanceUnits';
 import {
   CHAT_REACH_CHECK_DOCS_URL,
   LOCAL_API_DOCS_URL,
@@ -33,6 +33,7 @@ import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
 import type { LocationFilter } from '../App';
 import {
+  commitDistanceFilterMax,
   getAppSettingsRaw,
   getMeshcoreReachCheckServerUrl,
   getOperationalAlertSettings,
@@ -630,6 +631,10 @@ function AppPanel({
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
   const prevDistanceUnitRef = useRef(distanceUnit);
+  /** Unrounded radius in the current display unit. Unit flips convert this, not the rounded field. */
+  const distanceExactRef = useRef(settings.distanceFilterMax);
+  /** Rounded value last written by a unit flip, so that write does not replace the exact radius. */
+  const distanceFlipDisplayRef = useRef<number | null>(null);
   /** Last auto-download value SQLite confirmed; a missing row means the updater default (on). */
   const autoUpdateDownloadConfirmedRef = useRef<boolean>(
     DEFAULT_APP_SETTINGS_SHARED.autoUpdateDownloadEnabled,
@@ -793,17 +798,35 @@ function AppPanel({
 
   useEffect(() => {
     const prevUnit = prevDistanceUnitRef.current;
-    prevDistanceUnitRef.current = distanceUnit;
     let maxDistance = settings.distanceFilterMax;
     if (prevUnit !== distanceUnit) {
-      const converted = convertDisplayedDistance(maxDistance, prevUnit, distanceUnit);
-      if (converted !== maxDistance) {
-        maxDistance = converted;
-        setSettings((prev) =>
-          prev.distanceFilterMax === converted ? prev : { ...prev, distanceFilterMax: converted },
-        );
-        mergeAppSetting('distanceFilterMax', converted, 'AppPanel distance unit flip');
+      const exactNext = convertExactDistance(distanceExactRef.current, prevUnit, distanceUnit);
+      const displayed = displayedDistanceInteger(exactNext);
+      if (!commitDistanceFilterMax(displayed)) {
+        // Storage still has the previous pair. Put the unit back so the ref is not
+        // advanced over a conversion that did not persist.
+        useDisplayUnitsStore.getState().setDistance(prevUnit);
+        onLocationFilterChange({
+          enabled: settings.distanceFilterEnabled,
+          maxDistance: settings.distanceFilterMax,
+          unit: prevUnit,
+          hideMqttOnly: settings.filterMqttOnly,
+        });
+        return;
       }
+      distanceExactRef.current = exactNext;
+      distanceFlipDisplayRef.current = displayed;
+      prevDistanceUnitRef.current = distanceUnit;
+      maxDistance = displayed;
+      if (displayed !== settings.distanceFilterMax) {
+        setSettings((prev) =>
+          prev.distanceFilterMax === displayed ? prev : { ...prev, distanceFilterMax: displayed },
+        );
+      }
+    } else if (settings.distanceFilterMax !== distanceFlipDisplayRef.current) {
+      distanceExactRef.current = settings.distanceFilterMax;
+      distanceFlipDisplayRef.current = null;
+      prevDistanceUnitRef.current = distanceUnit;
     }
     onLocationFilterChange({
       enabled: settings.distanceFilterEnabled,

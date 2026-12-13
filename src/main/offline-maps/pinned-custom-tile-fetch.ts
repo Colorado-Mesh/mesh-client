@@ -13,6 +13,37 @@ async function defaultResolveHost(host: string): Promise<string[]> {
   return records.map((r) => r.address);
 }
 
+function abortError(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  return new DOMException('The operation was aborted', 'AbortError');
+}
+
+/** DNS lookup that rejects when `signal` aborts, including the tile timeout. */
+async function resolveHostObservingAbort(
+  host: string,
+  signal: AbortSignal,
+  resolveHost: (host: string) => Promise<string[]>,
+): Promise<string[]> {
+  if (signal.aborted) throw abortError(signal);
+  return await new Promise((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortError(signal));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    resolveHost(host).then(
+      (addresses) => {
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) onAbort();
+        else resolve(addresses);
+      },
+      (err: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
 export interface PinnedCustomXyzFetchDeps {
   /** When set (tests), used instead of undici. Production pins an undici agent. */
   fetchImpl?: (input: string, init?: RequestInit & { dispatcher?: unknown }) => Promise<Response>;
@@ -23,7 +54,8 @@ export interface PinnedCustomXyzFetchDeps {
 /**
  * Fetch one custom XYZ tile after resolving the host and refusing any non-global address.
  * The connect is pinned to the address that passed the check. Returns null when the host
- * is blocked or the body is not a small raster. Network failures throw.
+ * is blocked or the body is not a small raster. DNS failures and aborts throw so the
+ * downloader can requeue; a non-public address is the only null from resolution.
  *
  * Lives in the `pmtiles-service.js` sibling so the pin check is not added to measured `index.js`.
  */
@@ -35,18 +67,21 @@ export async function fetchPinnedCustomXyzTile(
   deps: PinnedCustomXyzFetchDeps = {},
 ): Promise<Buffer | null> {
   const resolveHost = deps.resolveHost ?? defaultResolveHost;
-  let pinnedAddress: string | null = null;
+  let addresses: string[];
   try {
-    const addresses = await resolveHost(host);
-    if (addresses.length > 0 && addresses.every((a) => isGlobalIpLiteral(a) === true)) {
-      pinnedAddress = addresses[0] ?? null;
-    }
+    addresses = await resolveHostObservingAbort(host, signal, resolveHost);
   } catch (e: unknown) {
+    if (signal.aborted || (e instanceof Error && e.name === 'AbortError')) throw e;
     console.debug(
       '[main/offline-maps/pinned-custom-tile] catch:',
       sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
     );
+    throw e;
   }
+  const pinnedAddress =
+    addresses.length > 0 && addresses.every((a) => isGlobalIpLiteral(a) === true)
+      ? (addresses[0] ?? null)
+      : null;
   if (!pinnedAddress) {
     console.warn(
       'mcL0272 [mesh-tiles] custom host blocked (non-public address):',

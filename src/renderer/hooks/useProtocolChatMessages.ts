@@ -17,6 +17,8 @@ import type { ChatMessage, IdentityId, MeshProtocol } from '../lib/types';
 import { useBlockStore } from '../stores/blockStore';
 import { getConnection } from '../stores/connectionStore';
 import { useNodeStore } from '../stores/nodeStore';
+import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
+import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { isMeshcoreRoomChatMessage } from './meshcore/meshcoreHookPreamble';
 import { useMessages } from './useMessages';
 
@@ -38,6 +40,18 @@ export function useProtocolChatMessages(
   const storeMessages = useMessages(identityId);
   // Subscribed for re-render; the filter below reads the store. A block/unblock swaps the Set.
   const blockedHashes = useBlockStore((s) => s.byProtocol[protocol]?.hashes);
+  // Re-filter when a correlation map arrives after the first render, and only while
+  // the Reticulum blocklist is nonempty (an empty list does not scan those maps).
+  const reticulumPeerRevision = useReticulumPeerStore((s) => {
+    if (protocol !== 'reticulum') return 0;
+    const blocked = useBlockStore.getState().byProtocol.reticulum?.hashes.size ?? 0;
+    return blocked === 0 ? 0 : s.peersRevision;
+  });
+  const reticulumActivity = useReticulumIdentityActivityStore((s) => {
+    if (protocol !== 'reticulum') return 0;
+    const blocked = useBlockStore.getState().byProtocol.reticulum?.hashes.size ?? 0;
+    return blocked === 0 ? 0 : s.byDestination;
+  });
   const remap = options?.remap ?? null;
   const meshcoreSelfNodeId = options?.meshcoreSelfNodeId ?? 0;
   // Subscribe only to the sorted set of MeshCore Room node ids (primitive string | null) so
@@ -125,8 +139,11 @@ export function useProtocolChatMessages(
   // Rows from blocked senders are hidden, not deleted, so unblocking brings them back. Own rows
   // are never hidden, and nothing is filtered while the blocklist is empty or not yet loaded.
   return useMemo(() => {
+    // Correlation revisions are not read for the predicate; they invalidate this memo
+    // when identity-activity or peer maps change after the first render.
+    if (reticulumPeerRevision < 0 || reticulumActivity === null) return chatMessages;
     if (!blockedHashes || blockedHashes.size === 0) return chatMessages;
     const selfNodeId = identityId ? (getConnection(identityId)?.myNodeNum ?? 0) : 0;
     return chatMessages.filter((m) => !isChatMessageSenderBlocked(protocol, m, selfNodeId));
-  }, [chatMessages, blockedHashes, identityId, protocol]);
+  }, [chatMessages, blockedHashes, identityId, protocol, reticulumPeerRevision, reticulumActivity]);
 }
