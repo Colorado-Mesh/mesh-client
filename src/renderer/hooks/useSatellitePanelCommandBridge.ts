@@ -480,6 +480,16 @@ function dispatchSatelliteCommand(
       );
       return;
     }
+    case 'nomadOpenNode': {
+      const hash = boundedText(payload.hash, 128);
+      if (!hash || !identityMatches('reticulum', payload.identityId)) return;
+      void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
+        ({ getNomadSatelliteActions }) => {
+          getNomadSatelliteActions()?.openNode(hash);
+        },
+      );
+      return;
+    }
     case 'nomadToggleIdentify': {
       if (!identityMatches('reticulum', payload.identityId)) return;
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(

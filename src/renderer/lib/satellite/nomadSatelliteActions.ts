@@ -8,6 +8,8 @@ export interface NomadSatelliteActions {
   submitUrl: (url: string) => void;
   toggleFavorite: () => void;
   toggleIdentify: () => void;
+  /** Open a favourite or announce at its default page, including history. */
+  openNode: (hash: string) => void;
 }
 
 let actions: NomadSatelliteActions | null = null;

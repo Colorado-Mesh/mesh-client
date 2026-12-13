@@ -617,8 +617,10 @@ function NomadNetworkPanel({
         favorited: selectedNode?.favorited === true,
         identifying: selectedNode?.identify === true,
         sidecarRunning,
+        nodes: allRows,
       }),
     [
+      allRows,
       canGoBack,
       canGoForward,
       pageContent,
@@ -869,10 +871,12 @@ function NomadNetworkPanel({
       },
       toggleFavorite: handleViewerFavoriteToggle,
       toggleIdentify: handleIdentifyToggle,
+      openNode: handleOpenNode,
     });
   }, [
     clearBrowserCaches,
     handleIdentifyToggle,
+    handleOpenNode,
     handleViewerFavoriteToggle,
     navigateHistory,
     submitUrlBar,
@@ -992,7 +996,7 @@ function NomadNetworkPanel({
               {t('nomadNetwork.title')}
             </h2>
             <ListInsightsToggle />
-            {nomadWindow.available ? (
+            {nomadWindow.available && layoutMode.compact && compactPane === 'list' ? (
               <SatellitePanelPopOutButton onClick={nomadWindow.popOut} />
             ) : null}
             <IconButton
@@ -1142,7 +1146,9 @@ function NomadNetworkPanel({
           {activeTab === 'myPages' ? t('nomadNetwork.myPagesTab') : t('nomadNetwork.title')}
         </h2>
         <DocsSiteLink href={RETICULUM_NOMAD_DOCS_URL} />
-        {nomadWindow.available ? <SatellitePanelPopOutButton onClick={nomadWindow.popOut} /> : null}
+        {nomadWindow.available && (!layoutMode.compact || compactPane !== 'list') ? (
+          <SatellitePanelPopOutButton onClick={nomadWindow.popOut} />
+        ) : null}
         {(layoutMode.compact || nodeListCollapsed) && (
           <IconButton
             size="sm"

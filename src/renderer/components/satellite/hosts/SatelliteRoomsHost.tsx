@@ -1,6 +1,11 @@
+import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import RoomsPanel from '@/renderer/components/RoomsPanel';
+import {
+  meshcoreNotifyRoomSessionChanged,
+  meshcoreSyncRoomSessionMirror,
+} from '@/renderer/lib/meshcoreRoomSession';
 import {
   readRoomsSnapshot,
   satelliteNodesToMap,
@@ -12,6 +17,21 @@ import type { SatelliteHostProps } from '../SatellitePanelWindow';
 export function SatelliteRoomsHost({ snapshot, command, windowActions }: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readRoomsSnapshot(snapshot);
+  const sessionKey = data
+    ? data.sessions
+        .map((session) => `${session.nodeId}:${session.role}`)
+        .sort()
+        .join('|')
+    : null;
+  const [appliedSessionKey, setAppliedSessionKey] = useState<string | null>(null);
+  if (data && sessionKey !== appliedSessionKey) {
+    meshcoreSyncRoomSessionMirror(data.sessions);
+    setAppliedSessionKey(sessionKey);
+  }
+  useLayoutEffect(() => {
+    if (appliedSessionKey === null) return;
+    meshcoreNotifyRoomSessionChanged();
+  }, [appliedSessionKey]);
   if (!data) {
     return <p className="text-muted p-4 text-sm">{t('satellitePanel.waiting')}</p>;
   }

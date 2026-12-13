@@ -14,6 +14,7 @@ const SATELLITE_RRC_LISTED_LIMIT = 120;
 const SATELLITE_RRC_MEMBER_LIMIT = 100;
 const SATELLITE_MARKER_LIMIT = 500;
 const SATELLITE_NOMAD_CONTENT_LIMIT = 256 * 1024;
+const SATELLITE_NOMAD_NODE_LIMIT = 200;
 
 const GPS_SOURCES: readonly GpsSource[] = ['device', 'browser', 'ip', 'static'];
 const CONNECTION_TYPES: readonly ConnectionType[] = [
@@ -78,6 +79,14 @@ export interface SatelliteChatSnapshot {
   composerDisabled: boolean;
 }
 
+/** Login role copied into a pop-out. Passwords stay in the main window. */
+export type SatelliteRoomSessionRole = 'readonly' | 'readwrite' | 'admin';
+
+export interface SatelliteRoomSession {
+  nodeId: number;
+  role: SatelliteRoomSessionRole;
+}
+
 export interface SatelliteRoomsSnapshot {
   kind: 'rooms';
   identityId: string | null;
@@ -86,6 +95,8 @@ export interface SatelliteRoomsSnapshot {
   connectionType: ConnectionType | null;
   /** Currently open room in the main window — pop-out restores this conversation. */
   selectedRoomId: number | null;
+  /** Rooms with a live login in the main window. The pop-out has no radio session of its own. */
+  sessions: SatelliteRoomSession[];
   nodes: SatelliteNode[];
   messages: ChatMessage[];
 }
@@ -158,6 +169,13 @@ export interface SatelliteRrcSnapshot {
   messages: SatelliteRrcMessage[];
 }
 
+export interface SatelliteNomadNode {
+  hash: string;
+  name: string;
+  favorited: boolean;
+  hops: number | null;
+}
+
 export interface SatelliteNomadSnapshot {
   kind: 'nomad';
   identityId: string | null;
@@ -174,6 +192,8 @@ export interface SatelliteNomadSnapshot {
   favorited: boolean;
   identifying: boolean;
   sidecarRunning: boolean;
+  /** Favourites first, then other announces, so a cap still keeps starred pages. */
+  nodes: SatelliteNomadNode[];
 }
 
 export interface SatelliteReticulumMarker {
@@ -424,12 +444,29 @@ export function buildChatSnapshot(input: {
   };
 }
 
+const ROOM_SESSION_ROLES = new Set<SatelliteRoomSessionRole>(['readonly', 'readwrite', 'admin']);
+
+function slimRoomSessions(
+  sessions: readonly { nodeId: number; role: string }[] | undefined,
+): SatelliteRoomSession[] {
+  if (!sessions) return [];
+  const out: SatelliteRoomSession[] = [];
+  for (const session of sessions) {
+    if (!Number.isInteger(session.nodeId) || session.nodeId <= 0) continue;
+    if (!ROOM_SESSION_ROLES.has(session.role as SatelliteRoomSessionRole)) continue;
+    out.push({ nodeId: session.nodeId, role: session.role as SatelliteRoomSessionRole });
+    if (out.length >= 80) break;
+  }
+  return out;
+}
+
 export function buildRoomsSnapshot(input: {
   identityId?: string | null;
   myNodeNum: number;
   isConnected: boolean;
   connectionType?: ConnectionType | null;
   selectedRoomId?: number | null;
+  sessions?: readonly { nodeId: number; role: string }[];
   nodes: ReadonlyMap<number, MeshNode>;
   messages: readonly ChatMessage[];
 }): SatelliteRoomsSnapshot {
@@ -453,6 +490,7 @@ export function buildRoomsSnapshot(input: {
       typeof input.selectedRoomId === 'number' && Number.isFinite(input.selectedRoomId)
         ? input.selectedRoomId
         : null,
+    sessions: slimRoomSessions(input.sessions),
     nodes,
     messages,
   };
@@ -549,6 +587,36 @@ export function buildRrcSnapshot(input: {
   };
 }
 
+function slimNomadNodes(
+  nodes: readonly {
+    destination_hash?: string;
+    display_name?: string | null;
+    favorited?: boolean;
+    hops?: number | null;
+  }[],
+): SatelliteNomadNode[] {
+  const byHash = new Map<string, SatelliteNomadNode>();
+  for (const node of nodes) {
+    if (typeof node.destination_hash !== 'string') continue;
+    const hash = clip(node.destination_hash.trim(), 128);
+    if (!hash || byHash.has(hash)) continue;
+    const name = (node.display_name ?? '').trim();
+    byHash.set(hash, {
+      hash,
+      name: clip(name || hash.slice(0, 16), 128),
+      favorited: node.favorited === true,
+      hops: finite(node.hops) ? node.hops : null,
+    });
+  }
+  const favorited: SatelliteNomadNode[] = [];
+  const rest: SatelliteNomadNode[] = [];
+  for (const node of byHash.values()) {
+    if (node.favorited) favorited.push(node);
+    else rest.push(node);
+  }
+  return [...favorited, ...rest].slice(0, SATELLITE_NOMAD_NODE_LIMIT);
+}
+
 export function buildNomadSnapshot(input: {
   identityId?: string | null;
   hash: string | null;
@@ -564,6 +632,12 @@ export function buildNomadSnapshot(input: {
   favorited?: boolean;
   identifying?: boolean;
   sidecarRunning?: boolean;
+  nodes?: readonly {
+    destination_hash?: string;
+    display_name?: string | null;
+    favorited?: boolean;
+    hops?: number | null;
+  }[];
 }): SatelliteNomadSnapshot {
   return {
     kind: 'nomad',
@@ -581,6 +655,7 @@ export function buildNomadSnapshot(input: {
     favorited: input.favorited === true,
     identifying: input.identifying === true,
     sidecarRunning: input.sidecarRunning === true,
+    nodes: slimNomadNodes(input.nodes ?? []),
   };
 }
 
@@ -718,6 +793,14 @@ export function readRoomsSnapshot(value: unknown): SatelliteRoomsSnapshot | null
       typeof value.connectionType === 'string' ? (value.connectionType as ConnectionType) : null,
     ),
     selectedRoomId: finite(value.selectedRoomId) ? value.selectedRoomId : null,
+    sessions: slimRoomSessions(
+      Array.isArray(value.sessions)
+        ? value.sessions.filter(
+            (entry): entry is { nodeId: number; role: string } =>
+              isRecord(entry) && finite(entry.nodeId) && typeof entry.role === 'string',
+          )
+        : [],
+    ),
     nodes,
     messages: readChatMessages(value.messages),
   };
@@ -871,7 +954,28 @@ export function readNomadSnapshot(value: unknown): SatelliteNomadSnapshot | null
     favorited: value.favorited === true,
     identifying: value.identifying === true,
     sidecarRunning: value.sidecarRunning === true,
+    nodes: readNomadNodes(value.nodes),
   };
+}
+
+function readNomadNodes(value: unknown): SatelliteNomadNode[] {
+  if (!Array.isArray(value)) return [];
+  const nodes: SatelliteNomadNode[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry) || typeof entry.hash !== 'string' || !entry.hash.trim()) continue;
+    const hash = entry.hash.trim().slice(0, 128);
+    nodes.push({
+      hash,
+      name:
+        typeof entry.name === 'string' && entry.name.trim()
+          ? entry.name.trim().slice(0, 128)
+          : hash.slice(0, 16),
+      favorited: entry.favorited === true,
+      hops: finite(entry.hops) ? entry.hops : null,
+    });
+    if (nodes.length >= SATELLITE_NOMAD_NODE_LIMIT) break;
+  }
+  return nodes;
 }
 
 export function readReticulumMapSnapshot(value: unknown): SatelliteReticulumMapSnapshot | null {

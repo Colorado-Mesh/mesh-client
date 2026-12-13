@@ -4,7 +4,9 @@ import type { ChatMessage, MeshNode } from '@/renderer/lib/types';
 
 import {
   buildChatSnapshot,
+  buildNomadSnapshot,
   buildRoomsSnapshot,
+  readNomadSnapshot,
   readRoomsSnapshot,
   SATELLITE_CHAT_MESSAGE_LIMIT,
 } from './satelliteSnapshots';
@@ -50,6 +52,51 @@ describe('buildRoomsSnapshot', () => {
     });
     expect(snapshot.selectedRoomId).toBe(42);
     expect(readRoomsSnapshot(snapshot)?.selectedRoomId).toBe(42);
+    expect(snapshot.sessions).toEqual([]);
+  });
+
+  it('copies login roles and drops passwords and unknown roles', () => {
+    const snapshot = buildRoomsSnapshot({
+      myNodeNum: 1,
+      isConnected: true,
+      selectedRoomId: 42,
+      sessions: [
+        { nodeId: 42, role: 'readwrite' },
+        { nodeId: 7, role: 'readonly' },
+        { nodeId: 8, role: 'none' },
+        { nodeId: 0, role: 'admin' },
+      ],
+      nodes: new Map(),
+      messages: [],
+    });
+    expect(snapshot.sessions).toEqual([
+      { nodeId: 42, role: 'readwrite' },
+      { nodeId: 7, role: 'readonly' },
+    ]);
+    expect(JSON.stringify(snapshot)).not.toContain('password');
+    expect(readRoomsSnapshot(snapshot)?.sessions).toEqual(snapshot.sessions);
+  });
+});
+
+describe('buildNomadSnapshot', () => {
+  it('keeps favourites ahead of announces for the pop-out directory', () => {
+    const snapshot = buildNomadSnapshot({
+      hash: null,
+      path: '/',
+      content: null,
+      fitWidth: true,
+      nodes: [
+        { destination_hash: 'ann', display_name: 'Announce only', favorited: false, hops: 2 },
+        { destination_hash: 'fav', display_name: 'Starred', favorited: true },
+        { destination_hash: '  ', display_name: 'blank' },
+      ],
+    });
+    expect(snapshot.nodes).toEqual([
+      { hash: 'fav', name: 'Starred', favorited: true, hops: null },
+      { hash: 'ann', name: 'Announce only', favorited: false, hops: 2 },
+    ]);
+    expect(readNomadSnapshot(snapshot)?.nodes).toEqual(snapshot.nodes);
+    expect(readNomadSnapshot({ kind: 'nomad' })?.nodes).toEqual([]);
   });
 });
 

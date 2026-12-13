@@ -1,6 +1,8 @@
 import { type ComponentProps, useCallback, useMemo, useState } from 'react';
 
 import RoomsPanel from '@/renderer/components/RoomsPanel';
+import { useMeshcoreRoomSessionRevision } from '@/renderer/hooks/useMeshcoreRoomSessionRevision';
+import { meshcoreLoggedInRoomSessions } from '@/renderer/lib/meshcoreRoomSession';
 import { buildRoomsSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots';
 
 import { SatellitePanelSlot } from './SatellitePanelSlot';
@@ -13,6 +15,7 @@ export default function RoomsPanelSatellite(props: ComponentProps<typeof RoomsPa
   const onSelectedRoomIdChange = useCallback((roomId: number | null) => {
     setSelectedRoomId(roomId);
   }, []);
+  const roomSessionRevision = useMeshcoreRoomSessionRevision();
   const snapshot = useMemo(
     () =>
       buildRoomsSnapshot({
@@ -21,9 +24,12 @@ export default function RoomsPanelSatellite(props: ComponentProps<typeof RoomsPa
         isConnected: props.isConnected,
         connectionType: props.connectionType,
         selectedRoomId,
+        sessions: meshcoreLoggedInRoomSessions(),
         nodes: props.nodes,
         messages: props.messages,
       }),
+    // roomSessionRevision gates the module session map; the list itself is not React state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bumps meshcoreLoggedInRoomSessions()
     [
       props.connectionType,
       props.identityId,
@@ -31,6 +37,7 @@ export default function RoomsPanelSatellite(props: ComponentProps<typeof RoomsPa
       props.messages,
       props.myNodeNum,
       props.nodes,
+      roomSessionRevision,
       selectedRoomId,
     ],
   );
