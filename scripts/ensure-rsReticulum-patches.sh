@@ -15,6 +15,8 @@ source "${SCRIPT_DIR}/lib/ratspeak-overlay-apply-list.sh"
 RNS_DIR="${RS_RETICULUM_DIR:-${REPO_ROOT}/.rsstack/rsReticulum}"
 LXMF_DIR="${RS_LXMF_DIR:-${REPO_ROOT}/.rsstack/rsLXMF}"
 NOMAD_DIR="${RS_NOMAD_DIR:-${REPO_ROOT}/.rsstack/rsNomad}"
+LXST_DIR="${RS_LXST_DIR:-${REPO_ROOT}/.rsstack/rsLXST}"
+LRGP_DIR="${RS_LRGP_DIR:-${REPO_ROOT}/.rsstack/lrgp-rs}"
 
 if [[ ! -d "${RNS_DIR}/.git" ]]; then
   echo "rsReticulum not found at ${RNS_DIR}; skipping overlay apply (stub build)"
@@ -43,6 +45,8 @@ if [[ -r "${PINS_FILE}" && "${WORKSPACE_ROOT:-${DEFAULT_WORKSPACE}}" == "${DEFAU
   stack_pin_is_stale "${RNS_DIR}" "${RS_RETICULUM_PIN:-}" "${RS_RETICULUM_REF:-}" rsReticulum && stale=1
   stack_pin_is_stale "${LXMF_DIR}" "${RS_LXMF_PIN:-}" "${RS_LXMF_REF:-}" rsLXMF && stale=1
   stack_pin_is_stale "${NOMAD_DIR}" "${RS_NOMAD_PIN:-}" "${RS_NOMAD_REF:-}" rsNomad && stale=1
+  stack_pin_is_stale "${LXST_DIR}" "${RS_LXST_PIN:-}" "${RS_LXST_REF:-}" rsLXST && stale=1
+  stack_pin_is_stale "${LRGP_DIR}" "${RS_LRGP_PIN:-}" "${RS_LRGP_REF:-}" lrgp-rs && stale=1
   if [[ "${stale}" -eq 1 ]]; then
     exec bash "${SCRIPT_DIR}/clone-ratspeak-stack.sh"
   fi
