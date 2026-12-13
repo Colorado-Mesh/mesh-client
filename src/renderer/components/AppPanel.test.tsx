@@ -242,6 +242,32 @@ describe('AppPanel accessibility', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it('places Units between Translation and Updates in A→Z App section order', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <AppPanel {...defaultProps} />
+      </ToastProvider>,
+    );
+    await act(async () => {});
+    const translation = container.querySelector('details[data-setting-anchor="app.translation"]');
+    const units = container.querySelector('details[data-setting-anchor="app.units"]');
+    const updates = container
+      .querySelector('[data-setting-anchor="app.updates.autoDownload"]')
+      ?.closest('details');
+    expect(translation).toBeInstanceOf(HTMLDetailsElement);
+    expect(units).toBeInstanceOf(HTMLDetailsElement);
+    expect(updates).toBeInstanceOf(HTMLDetailsElement);
+    expect((units as HTMLDetailsElement).open).toBe(false);
+    // English titles: "Translation", then "Units", then "Updates".
+    expect(
+      (translation as Node).compareDocumentPosition(units as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      (units as Node).compareDocumentPosition(updates as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });
 
 describe('AppPanel: DB-backed message retention card (issue #387)', () => {
