@@ -80,6 +80,18 @@ describe('precommit-tests source-reading contract guards', () => {
     expect(plan.relatedPaths).toContain('src/architecture/linuxPairingDeadlines.test.ts');
   });
 
+  it('appends the live-map E2E copy contract when the spec or pop-out chrome is staged', () => {
+    expect(planPrecommitTests(['e2e/live-map-window.spec.ts']).relatedPaths).toContain(
+      'src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts',
+    );
+    expect(
+      planPrecommitTests(['src/renderer/components/map/LiveMapWindow.tsx']).relatedPaths,
+    ).toContain('src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts');
+    expect(
+      planPrecommitTests(['src/renderer/components/map/LiveTrafficWindowSlot.tsx']).relatedPaths,
+    ).toContain('src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts');
+  });
+
   it('leaves unrelated staged paths alone', () => {
     expect(
       appendSourceReaderContractTestsIfNeeded(['src/main/other.ts'], ['src/main/other.ts']),

@@ -91,9 +91,10 @@ export function ConnectionTroubleshooterCard({
   );
   const top = findings[0];
   const reconnect = diagnostics.reconnect;
-  // Attempt X of N while the shared runner is retrying (and not yet exhausted).
+  // Attempt X of N while the shared runner is retrying. Hide once the radio is up so a
+  // leftover progress record cannot contradict Configured / Disconnect on the same panel.
   const reconnectLine =
-    reconnect && !reconnect.exhaustedReason
+    !connected && reconnect && !reconnect.exhaustedReason
       ? t('connectionTroubleshooter.reconnect.attempt', {
           attempt: reconnect.attempt,
           max: reconnect.maxAttempts,

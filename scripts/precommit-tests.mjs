@@ -255,6 +255,15 @@ export const SOURCE_READER_CONTRACT_TESTS = new Map([
     'reticulum-sidecar/src/gatt/linux_pairing.rs',
     ['src/architecture/linuxPairingDeadlines.test.ts'],
   ],
+  ['e2e/live-map-window.spec.ts', ['src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts']],
+  [
+    'src/renderer/components/map/LiveMapWindow.tsx',
+    ['src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts'],
+  ],
+  [
+    'src/renderer/components/map/LiveTrafficWindowSlot.tsx',
+    ['src/renderer/lib/map/liveMapWindowE2eCopy.contract.test.ts'],
+  ],
 ]);
 
 /**

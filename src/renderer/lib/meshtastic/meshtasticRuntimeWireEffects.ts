@@ -7,6 +7,7 @@ import { persistLastRfSelfNodeId } from '@/renderer/lib/meshtasticMqttIdentity';
 import type { MeshtasticLoraConfig } from '@/shared/meshtasticUrlEncoder';
 
 import { meshtasticNodeLacksDisplayIdentity } from '../../../shared/nodeNameUtils';
+import { setReconnectProgress } from '../../stores/connectionDiagnosticsStore';
 import { setConnection } from '../../stores/connectionStore';
 import { setMeshtasticConfigSlice } from '../../stores/deviceStore';
 import { useDiagnosticsStore } from '../../stores/diagnosticsStore';
@@ -612,6 +613,7 @@ export function attachMeshtasticRuntimeWireEffects(
       }
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- External SDK value is validated by surrounding boundary logic.
       setConnection(identityId, { myNodeNum: info.myNodeNum, status: 'configured' });
+      setReconnectProgress('meshtastic', null);
     }
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access -- External SDK value is validated by surrounding boundary logic.
     setMeshtasticConnectedMyNodeNum(info.myNodeNum);
