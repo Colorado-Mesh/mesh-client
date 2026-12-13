@@ -497,7 +497,7 @@ describe('meshtasticRuntimeWireEffects region presets lifecycle', () => {
 });
 
 describe('meshtasticRuntimeWireEffects onMyNodeInfo', () => {
-  it('clears leftover reconnect progress when publishing configured', () => {
+  it('does not clear reconnect progress before the RF reconnect runner succeeds', () => {
     const source = readFileSync(join(__dirname, 'meshtasticRuntimeWireEffects.ts'), 'utf-8');
     const start = source.indexOf('device.events.onMyNodeInfo.subscribe');
     expect(start).toBeGreaterThan(-1);
@@ -505,6 +505,6 @@ describe('meshtasticRuntimeWireEffects onMyNodeInfo', () => {
     expect(body).toContain(
       "setConnection(identityId, { myNodeNum: info.myNodeNum, status: 'configured' })",
     );
-    expect(body).toContain("setReconnectProgress('meshtastic', null)");
+    expect(body).not.toContain("setReconnectProgress('meshtastic', null)");
   });
 });
