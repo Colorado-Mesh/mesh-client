@@ -1,8 +1,8 @@
 diff --git a/api/snapshots/rns-runtime.txt b/api/snapshots/rns-runtime.txt
-index f46cf0a..cf952d8 100644
+index 5f45887..5e8aa55 100644
 --- a/api/snapshots/rns-runtime.txt
 +++ b/api/snapshots/rns-runtime.txt
-@@ -818,6 +818,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_channel_message_channel(&mut
+@@ -828,6 +828,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_channel_message_channel(&mut
  pub fn rns_runtime::link_manager::LinkManager::set_data_inactivity_timeout(&mut self, core::option::Option<core::time::Duration>)
  pub fn rns_runtime::link_manager::LinkManager::set_destination_delivery_proof_channel(&mut self, tokio::sync::mpsc::unbounded::UnboundedSender<rns_runtime::link_manager::DestinationDeliveryProof>)
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_link_packet_channel(&mut self, tokio::sync::mpsc::bounded::Sender<rns_runtime::link_manager::InboundLinkPacket>) -> core::result::Result<(), rns_runtime::link_manager::LinkPacketConfigurationError>
@@ -10,7 +10,7 @@ index f46cf0a..cf952d8 100644
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_raw_channel(&mut self, tokio::sync::mpsc::bounded::Sender<alloc::vec::Vec<u8>>)
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_reassembly_limit(&mut self, core::option::Option<usize>)
  pub fn rns_runtime::link_manager::LinkManager::set_link_closed_channel(&mut self, tokio::sync::mpsc::bounded::Sender<[u8; 16]>)
-@@ -2134,6 +2135,15 @@ pub async fn rns_runtime::reticulum::teardown_interface(&rns_runtime::reticulum:
+@@ -2153,6 +2154,15 @@ pub async fn rns_runtime::reticulum::teardown_interface(&rns_runtime::reticulum:
  pub async fn rns_runtime::reticulum::teardown_rnode_interface(&rns_runtime::reticulum::ReticulumHandle, u64)
  pub type rns_runtime::reticulum::PacketReceiptStatus = rns_transport::messages::ReceiptUpdate
  pub mod rns_runtime::rncp
@@ -26,7 +26,7 @@ index f46cf0a..cf952d8 100644
  pub enum rns_runtime::rncp::RncpError
  pub rns_runtime::rncp::RncpError::Denied
  pub rns_runtime::rncp::RncpError::HandshakeFailed(alloc::string::String)
-@@ -2154,6 +2164,11 @@ pub rns_runtime::rncp::RncpError::StampFailure(rns_link::stamp::LinkStampError)
+@@ -2173,6 +2183,11 @@ pub rns_runtime::rncp::RncpError::StampFailure(rns_link::stamp::LinkStampError)
  pub rns_runtime::rncp::RncpError::Timeout(&'static str)
  pub rns_runtime::rncp::RncpError::TransportUnavailable
  pub enum rns_runtime::rncp::RncpEvent
@@ -38,7 +38,7 @@ index f46cf0a..cf952d8 100644
  pub rns_runtime::rncp::RncpEvent::Completed
  pub rns_runtime::rncp::RncpEvent::Completed::bytes: usize
  pub rns_runtime::rncp::RncpEvent::Completed::file_name: alloc::string::String
-@@ -2168,6 +2183,14 @@ pub rns_runtime::rncp::RncpEvent::FetchServing::file_name: alloc::string::String
+@@ -2187,6 +2202,14 @@ pub rns_runtime::rncp::RncpEvent::FetchServing::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpEvent::FetchServing::link_id: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::LinkEstablished
  pub rns_runtime::rncp::RncpEvent::LinkEstablished::link_id: [u8; 16]
@@ -53,7 +53,7 @@ index f46cf0a..cf952d8 100644
  pub rns_runtime::rncp::RncpEvent::SenderDenied
  pub rns_runtime::rncp::RncpEvent::SenderDenied::identity_hash: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::SenderDenied::link_id: [u8; 16]
-@@ -2178,6 +2201,12 @@ pub rns_runtime::rncp::RncpEvent::WriteFailed
+@@ -2197,6 +2220,12 @@ pub rns_runtime::rncp::RncpEvent::WriteFailed
  pub rns_runtime::rncp::RncpEvent::WriteFailed::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpEvent::WriteFailed::link_id: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::WriteFailed::reason: alloc::string::String
@@ -66,7 +66,7 @@ index f46cf0a..cf952d8 100644
  pub struct rns_runtime::rncp::RncpFetchOutcome
  pub rns_runtime::rncp::RncpFetchOutcome::bytes: usize
  pub rns_runtime::rncp::RncpFetchOutcome::duration: core::time::Duration
-@@ -2190,19 +2219,30 @@ pub rns_runtime::rncp::RncpFetchRequest::identity: rns_identity::identity::Ident
+@@ -2209,19 +2238,30 @@ pub rns_runtime::rncp::RncpFetchRequest::identity: rns_identity::identity::Ident
  pub rns_runtime::rncp::RncpFetchRequest::overwrite: bool
  pub rns_runtime::rncp::RncpFetchRequest::path_timeout: core::time::Duration
  pub rns_runtime::rncp::RncpFetchRequest::progress_tx: core::option::Option<tokio::sync::mpsc::bounded::Sender<rns_runtime::rncp::RncpProgress>>
@@ -97,7 +97,7 @@ index f46cf0a..cf952d8 100644
  pub rns_runtime::rncp::RncpListenerConfig::save_dir: std::path::PathBuf
  impl core::default::Default for rns_runtime::rncp::RncpListenerConfig
  pub fn rns_runtime::rncp::RncpListenerConfig::default() -> Self
-@@ -2216,6 +2256,9 @@ pub rns_runtime::rncp::RncpOutcome::bytes: usize
+@@ -2235,6 +2275,9 @@ pub rns_runtime::rncp::RncpOutcome::bytes: usize
  pub rns_runtime::rncp::RncpOutcome::duration: core::time::Duration
  pub rns_runtime::rncp::RncpOutcome::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpOutcome::link_rtt: core::time::Duration
@@ -108,17 +108,17 @@ index f46cf0a..cf952d8 100644
  pub rns_runtime::rncp::RncpProgress::phy_bytes: f64
  pub rns_runtime::rncp::RncpProgress::progress: f32
 diff --git a/api/stability.json b/api/stability.json
-index 0925ac6..59691c3 100644
+index 131270d..f13791c 100644
 --- a/api/stability.json
 +++ b/api/stability.json
 @@ -87,8 +87,8 @@
        "tier": "provisional",
        "compatibility": "reviewed-snapshot",
        "snapshot": "api/snapshots/rns-runtime.txt",
--      "itemCount": 2520,
--      "sha256": "c28c4d1d7793a243b0b16218ecb1ea289a35c88a220fa57f3203ebea4c0920ae"
-+      "itemCount": 2564,
-+      "sha256": "6f461a51acbe283d85ec570ad5e452e2d75c0e4ee4f1520cb1416152f087fc42"
+-      "itemCount": 2539,
+-      "sha256": "0543eafca8f8a381f245f996779bd42f00f5ed9b38732256e8a3dac6e8e5f121"
++      "itemCount": 2583,
++      "sha256": "7ee36ddfd70179c5fc800b6e3e3c6d097db128d117576fbef1e2f236e1860ae2"
      },
      {
        "name": "rns-tools",

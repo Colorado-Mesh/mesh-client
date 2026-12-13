@@ -110,8 +110,8 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(result.stdout).not.toContain('RATSPEAK_STACK_PR_ENTRIES:');
     expect(result.stdout).toContain('RATSPEAK_RELEASE_WATCH_ENTRIES:');
-    expect(result.stdout).toContain('ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.4.0');
-    expect(result.stdout).toContain('ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.1');
+    expect(result.stdout).toContain('ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.5.0');
+    expect(result.stdout).toContain('ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3');
     expect(result.stdout).toContain(
       'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1',
     );
@@ -130,7 +130,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('MECP_PR_WATCH_ENTRIES:');
     expect(result.stdout).toContain('file:engine/src@59090c8d1577');
     expect(result.stdout).toContain('file:languages@c69da17cc8c9');
-    expect(result.stdout).toContain('file:freetext@d9105ab538e9');
+    expect(result.stdout).toContain('file:freetext@88f3788a1a7e');
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(
@@ -486,7 +486,8 @@ exit 1
   it('pins the latest pnpm via corepack before running pnpm update', () => {
     const syncFunction = updateScript.match(/sync_pnpm_version\(\) \{([\s\S]*?)^\}/m)?.[1];
     expect(syncFunction).toBeDefined();
-    expect(syncFunction).toContain('corepack use pnpm');
+    expect(syncFunction).toContain('corepack use pnpm@latest');
+    expect(syncFunction).not.toContain('corepack use pnpm;');
     expect(syncFunction).toContain('COREPACK_ENABLE_DOWNLOAD_PROMPT=0');
     const syncCallIdx = updateScript.lastIndexOf('\nsync_pnpm_version\n');
     const updateIdx = updateScript.lastIndexOf("echo 'Running pnpm update...'");
@@ -614,14 +615,14 @@ exit 0
     return {
       releases: {
         'ratspeak/rsLXST': {
-          tag_name: 'v0.4.0',
-          published_at: '2026-11-08T12:00:00Z',
-          body: 'rsLXST v0.4.0',
+          tag_name: 'v0.5.0',
+          published_at: '2026-12-12T06:44:20Z',
+          body: 'rsLXST v0.5.0',
         },
         'ratspeak/lrgp-rs': {
-          tag_name: 'v0.4.1',
-          published_at: '2026-08-17T23:34:25Z',
-          body: 'lrgp-rs v0.4.1',
+          tag_name: 'v0.4.3',
+          published_at: '2026-12-12T15:07:26Z',
+          body: 'lrgp-rs v0.4.3',
         },
         'ratspeak/Ratspeak': {
           tag_name: 'v1.1.1',
@@ -690,7 +691,7 @@ exit 0
     expect(result.stdout).toContain('v1.1.1');
     expect(result.stdout).toContain('reviewed; current');
     expect(result.stdout).toContain('js/lxmface.js @ d1af21c4f4d1 (reviewed; current)');
-    expect(result.stdout).toContain('v0.4.1');
+    expect(result.stdout).toContain('v0.4.3');
     expect(result.stdout).toContain(
       'Ratspeak upstream watch complete (reviewed baselines current; no new-repo warnings).',
     );

@@ -122,6 +122,8 @@ function makeFixture({ rnsPinIndex }) {
   const rns = makeRepo(join(root, '.rsstack', 'rsReticulum'));
   const lxmf = makeRepo(join(root, '.rsstack', 'rsLXMF'));
   const nomad = makeRepo(join(root, '.rsstack', 'rsNomad'));
+  const lxst = makeRepo(join(root, '.rsstack', 'rsLXST'));
+  const lrgp = makeRepo(join(root, '.rsstack', 'lrgp-rs'));
   mkdirSync(join(root, 'reticulum-sidecar'));
   writeFileSync(
     join(root, 'reticulum-sidecar', 'ratspeak-stack-pins.env'),
@@ -129,10 +131,12 @@ function makeFixture({ rnsPinIndex }) {
       `RS_RETICULUM_PIN=${rns[rnsPinIndex]}`,
       `RS_LXMF_PIN=${lxmf[1]}`,
       `RS_NOMAD_PIN=${nomad[1]}`,
+      `RS_LXST_PIN=${lxst[1]}`,
+      `RS_LRGP_PIN=${lrgp[1]}`,
       '',
     ].join('\n'),
   );
-  return { root, rns };
+  return { root, rns, lrgp };
 }
 
 function runEnsure(root, env = {}) {
@@ -191,5 +195,24 @@ describe('ensure-rsReticulum-patches.sh stale pin re-pin', { timeout: 30_000 }, 
     expect(result.status).toBe(0);
     expect(existsSync(join(root, 'clone-ran'))).toBe(false);
     expect(existsSync(join(root, 'applied'))).toBe(true);
+  });
+
+  it('runs clone-ratspeak-stack.sh when lrgp-rs HEAD is not the reviewed pin', () => {
+    const { root, lrgp } = makeFixture({ rnsPinIndex: 1 });
+    writeFileSync(
+      join(root, 'reticulum-sidecar', 'ratspeak-stack-pins.env'),
+      [
+        `RS_RETICULUM_PIN=${git(join(root, '.rsstack', 'rsReticulum'), 'rev-parse', 'HEAD')}`,
+        `RS_LXMF_PIN=${git(join(root, '.rsstack', 'rsLXMF'), 'rev-parse', 'HEAD')}`,
+        `RS_NOMAD_PIN=${git(join(root, '.rsstack', 'rsNomad'), 'rev-parse', 'HEAD')}`,
+        `RS_LXST_PIN=${git(join(root, '.rsstack', 'rsLXST'), 'rev-parse', 'HEAD')}`,
+        `RS_LRGP_PIN=${lrgp[0]}`,
+        '',
+      ].join('\n'),
+    );
+    const result = runEnsure(root);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('lrgp-rs stale pin');
+    expect(existsSync(join(root, 'clone-ran'))).toBe(true);
   });
 });

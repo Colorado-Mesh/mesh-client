@@ -310,7 +310,7 @@ describe('RoomsPanel', () => {
     expect(screen.getByText('roomsPanel.rememberPassword')).toBeInTheDocument();
   });
 
-  it('disables composer when session is read-only and shows upgrade form', () => {
+  it('disables composer when session is read-only and shows upgrade form', async () => {
     meshcoreClearAllRoomSessions();
     const room = makeRoom(0x1002, 'Readonly Room');
     const nodes = new Map<number, MeshNode>([[room.node_id, room]]);
@@ -322,11 +322,16 @@ describe('RoomsPanel', () => {
     });
 
     renderRoomsPanel(nodes, { initialRoomTarget: room.node_id });
+    await act(async () => {});
 
     expect(screen.getByText('roomsPanel.readOnlyHint')).toBeInTheDocument();
     expect(screen.getByLabelText('roomsPanel.guestPasswordLabel')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'roomsPanel.upgradeAccess' })).toBeInTheDocument();
-    expect(screen.getByText('roomsPanel.autoSync')).toBeInTheDocument();
+    // jsdom's default viewport matches the side-overlay query, so Room details start closed.
+    if (!screen.queryByRole('switch', { name: 'roomsPanel.autoSync' })) {
+      fireEvent.click(screen.getByRole('button', { name: 'roomsPanel.details' }));
+    }
+    expect(screen.getByRole('switch', { name: 'roomsPanel.autoSync' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
@@ -667,6 +672,11 @@ describe('RoomsPanel', () => {
     });
     const onSendRoomAdminCli = vi.fn().mockResolvedValue('aabbccdd 3\n');
     renderRoomsPanel(nodes, { initialRoomTarget: room.node_id, onSendRoomAdminCli });
+    await act(async () => {});
+    // jsdom's default viewport matches the side-overlay query, so Room details start closed.
+    if (!screen.queryByText(/roomsPanel.membersHeading/)) {
+      fireEvent.click(screen.getByRole('button', { name: 'roomsPanel.details' }));
+    }
     fireEvent.click(screen.getByText(/roomsPanel.membersHeading/));
     fireEvent.click(screen.getByLabelText('roomsPanel.membersRefreshAcl'));
     await waitFor(() => {

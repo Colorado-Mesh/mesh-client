@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Headless Reticulum/LXMF daemon for mesh-client"
 license = "AGPL-3.0-or-later"
-rust-version = "1.88"
+rust-version = "1.89"
 
 [[bin]]
 name = "mesh-client-reticulum"
@@ -147,7 +147,8 @@ path = "../.rsstack/rsReticulum/crates/rns-crypto"
 optional = true
 
 [dependencies.rusqlite]
-version = "0.32"
+# Match lrgp-rs so both crates share one libsqlite3-sys (links = "sqlite3").
+version = "0.43"
 features = ["bundled"]
 optional = true
 
