@@ -501,7 +501,9 @@ describe('meshtasticRuntimeWireEffects onMyNodeInfo', () => {
     const source = readFileSync(join(__dirname, 'meshtasticRuntimeWireEffects.ts'), 'utf-8');
     const start = source.indexOf('device.events.onMyNodeInfo.subscribe');
     expect(start).toBeGreaterThan(-1);
-    const body = source.slice(start, start + 2500);
+    const afterHandler = source.indexOf('unsubscribesRef.current.push(unsub2)', start);
+    expect(afterHandler).toBeGreaterThan(start);
+    const body = source.slice(start, afterHandler);
     expect(body).toContain(
       "setConnection(identityId, { myNodeNum: info.myNodeNum, status: 'configured' })",
     );
