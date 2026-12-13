@@ -8538,7 +8538,6 @@
       "show": "Fenster anzeigen",
       "moveBack": "Hierher zurückholen",
       "keepOnTop": "Immer im Vordergrund",
-      "return": "Zurück ins Hauptfenster",
       "unavailable": "Öffne Live-Verkehrsfenster über den Bereich Karte in Mesh Client."
     },
     "waitingQuiet": "Keine aktuellen Paketbeobachtungen",
@@ -10616,5 +10615,43 @@
       "mqtt_connected_silent": "MQTT verbunden, aber keine Nachrichten von anderen",
       "reticulum_chat_fails_announces_ok": "Reticulum kündigt Arbeit an, aber Chat schlägt fehl"
     }
+  },
+  "satellitePanel": {
+    "open": "In neuem Fenster öffnen",
+    "openElsewhere": "Dieses Bedienfeld ist in einem anderen Fenster geöffnet",
+    "openElsewhereHint": "Es wird dort immer wieder aktualisiert, während Sie den Rest der App verwenden.",
+    "show": "Fenster anzeigen",
+    "moveBack": "Geh zurück hierher",
+    "keepOnTop": "Halten Sie sich oben",
+    "unavailable": "Fenster von Mesh Client öffnen.",
+    "waiting": "Warten auf das Hauptfenster...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} Karte",
+      "mapRadar": "{{protocol}} Radar",
+      "reticulumMap": "Reticulum Karte",
+      "chat": "{{protocol}} Chat",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Räume"
+    },
+    "nomad": {
+      "empty": "Öffnen Sie eine Nomad Seite im Hauptfenster, um sie hier anzuzeigen."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Symbolleiste anpassen",
+    "customizeTitle": "Konversations-Symbolleiste anpassen",
+    "customizeHint": "Gepinnte Aktionen bleiben an der Bar. Alles andere bewegt sich in das Überlaufmenü (...). Aufholen, suchen, sternen und stumm bleiben immer sichtbar.",
+    "moreActions": "Mehr Konversationstools",
+    "pinList": "Toolbar-Aktionen",
+    "resetDefaults": "Zurücksetzen auf Standardeinstellungen",
+    "showArchived": "Archivierte Gespräche anzeigen",
+    "saveFailed": "Sie konnten keine Symbolleisteneinstellungen speichern. Überprüfen Sie Speicherplatz und versuchen Sie es erneut."
   }
 }

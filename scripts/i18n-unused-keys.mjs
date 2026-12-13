@@ -23,6 +23,8 @@ export const DYNAMIC_T_PREFIXES = [
   { prefix: 'scheduledBroadcasts.targetKind.', leafKeys: true },
   { prefix: 'chatPanel.fetchStoreForwardHistoryError.', leafKeys: true },
   { prefix: 'liveTraffic.connectionState.', leafKeys: true },
+  { prefix: 'satellitePanel.titles.', leafKeys: true },
+  { prefix: 'satellitePanel.protocols.', leafKeys: true },
   { prefix: 'liveTraffic.kinds.', leafKeys: true },
   { prefix: 'liveTraffic.sources.', leafKeys: true },
   { prefix: 'mapPanel.watchedGlance.status.', leafKeys: true },

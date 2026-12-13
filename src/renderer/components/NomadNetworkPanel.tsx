@@ -20,8 +20,10 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useSatellitePanelWindow } from '@/renderer/hooks/useSatellitePanelWindow';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
+import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import {
   buildNomadLinkRequest,
   DEFAULT_NOMAD_NODE_PAGE_PATH,
@@ -60,6 +62,8 @@ import {
 } from '@/renderer/lib/nomad/nomadPageFitWidth';
 import { nomadRasterDataUrl } from '@/renderer/lib/nomad/nomadRasterPreview';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
+import { registerNomadSatelliteActions } from '@/renderer/lib/satellite/nomadSatelliteActions';
+import { buildNomadSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots';
 import { RETICULUM_NOMAD_DOCS_URL } from '@/shared/docsSite';
 import type { NomadNodeRow, NomadPageRequestData } from '@/shared/nomad-types';
 
@@ -79,6 +83,10 @@ import { ConversationLayout, useConversationLayoutMode } from './chat/Conversati
 import { ConfirmModal } from './ConfirmModal';
 import NomadMicronPageView from './NomadMicronPageView';
 import NomadPageServerPanel from './NomadPageServerPanel';
+import {
+  SatellitePanelPlaceholder,
+  SatellitePanelPopOutButton,
+} from './satellite/SatellitePanelSlot';
 import { useToast } from './Toast';
 import { IconButton } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -592,38 +600,84 @@ function NomadNetworkPanel({
     [historyIndex, historyStack, loadNodePage],
   );
 
+  const nomadSnapshot = useMemo(
+    () =>
+      buildNomadSnapshot({
+        identityId: getIdentityIdForProtocol('reticulum'),
+        hash: selectedHash,
+        path: pagePath,
+        content: pageContent,
+        contentType: pageContentType ?? null,
+        fitWidth: pageFitWidth,
+        displayName: selectedNode?.display_name ?? null,
+        hops: selectedNode?.hops ?? null,
+        urlBar: urlBarValue,
+        canGoBack,
+        canGoForward,
+        favorited: selectedNode?.favorited === true,
+        identifying: selectedNode?.identify === true,
+        sidecarRunning,
+        nodes: allRows,
+      }),
+    [
+      allRows,
+      canGoBack,
+      canGoForward,
+      pageContent,
+      pageContentType,
+      pageFitWidth,
+      pagePath,
+      selectedHash,
+      selectedNode?.display_name,
+      selectedNode?.favorited,
+      selectedNode?.hops,
+      selectedNode?.identify,
+      sidecarRunning,
+      urlBarValue,
+    ],
+  );
+  const nomadWindow = useSatellitePanelWindow('nomad', nomadSnapshot);
+
   const activeDestinationHash = selectedNode?.destination_hash ?? selectedHash;
 
-  const submitUrlBar = useCallback(() => {
-    const trimmed = urlBarValue.trim();
-    if (!trimmed) return;
+  const submitUrlBar = useCallback(
+    (overrideUrl?: string) => {
+      const trimmed = (overrideUrl ?? urlBarValue).trim();
+      if (!trimmed) return;
+      if (overrideUrl != null) setUrlBarValue(overrideUrl);
 
-    let target = trimmed;
-    if (target.startsWith(':')) {
-      if (!activeDestinationHash) {
+      let target = trimmed;
+      if (target.startsWith(':')) {
+        if (!activeDestinationHash) {
+          setInvalidUrlError();
+          return;
+        }
+        target = `${activeDestinationHash}${target}`;
+      }
+
+      const { destination: baseDestination, requestData } = buildNomadLinkRequest(
+        target,
+        null,
+        null,
+      );
+      const parsed = parseNomadNetworkLinkUrl(baseDestination, DEFAULT_NOMAD_NODE_PAGE_PATH);
+      if (!parsed) {
         setInvalidUrlError();
         return;
       }
-      target = `${activeDestinationHash}${target}`;
-    }
 
-    const { destination: baseDestination, requestData } = buildNomadLinkRequest(target, null, null);
-    const parsed = parseNomadNetworkLinkUrl(baseDestination, DEFAULT_NOMAD_NODE_PAGE_PATH);
-    if (!parsed) {
-      setInvalidUrlError();
-      return;
-    }
-
-    const hash = parsed.destination_hash ?? activeDestinationHash;
-    if (!hash) {
-      setInvalidUrlError();
-      return;
-    }
-    const normalizedRequest = normalizeNomadPageRequestData(requestData);
-    void loadNodePage(hash, parsed.path, {
-      requestData: normalizedRequest,
-    });
-  }, [activeDestinationHash, loadNodePage, setInvalidUrlError, urlBarValue]);
+      const hash = parsed.destination_hash ?? activeDestinationHash;
+      if (!hash) {
+        setInvalidUrlError();
+        return;
+      }
+      const normalizedRequest = normalizeNomadPageRequestData(requestData);
+      void loadNodePage(hash, parsed.path, {
+        requestData: normalizedRequest,
+      });
+    },
+    [activeDestinationHash, loadNodePage, setInvalidUrlError, urlBarValue],
+  );
 
   const closeViewer = useCallback(() => {
     closeViewerStore();
@@ -808,6 +862,26 @@ function NomadNetworkPanel({
     setPendingIdentifyConfirm,
   ]);
 
+  useEffect(() => {
+    return registerNomadSatelliteActions({
+      navigateHistory,
+      clearCaches: clearBrowserCaches,
+      submitUrl: (url) => {
+        submitUrlBar(url);
+      },
+      toggleFavorite: handleViewerFavoriteToggle,
+      toggleIdentify: handleIdentifyToggle,
+      openNode: handleOpenNode,
+    });
+  }, [
+    clearBrowserCaches,
+    handleIdentifyToggle,
+    handleOpenNode,
+    handleViewerFavoriteToggle,
+    navigateHistory,
+    submitUrlBar,
+  ]);
+
   const handleStopIdentifying = useCallback(
     (hash: string) => {
       void applyIdentify(hash, false);
@@ -922,6 +996,9 @@ function NomadNetworkPanel({
               {t('nomadNetwork.title')}
             </h2>
             <ListInsightsToggle />
+            {nomadWindow.available && layoutMode.compact && compactPane === 'list' ? (
+              <SatellitePanelPopOutButton onClick={nomadWindow.popOut} />
+            ) : null}
             <IconButton
               size="sm"
               aria-label={t('common.refresh')}
@@ -1069,6 +1146,9 @@ function NomadNetworkPanel({
           {activeTab === 'myPages' ? t('nomadNetwork.myPagesTab') : t('nomadNetwork.title')}
         </h2>
         <DocsSiteLink href={RETICULUM_NOMAD_DOCS_URL} />
+        {nomadWindow.available && (!layoutMode.compact || compactPane !== 'list') ? (
+          <SatellitePanelPopOutButton onClick={nomadWindow.popOut} />
+        ) : null}
         {(layoutMode.compact || nodeListCollapsed) && (
           <IconButton
             size="sm"
@@ -1381,7 +1461,9 @@ function NomadNetworkPanel({
                   </div>
                 </div>
               ) : null}
-              {pageLoading ? (
+              {nomadWindow.open ? (
+                <SatellitePanelPlaceholder onShow={nomadWindow.popOut} onDock={nomadWindow.dock} />
+              ) : pageLoading ? (
                 <div className="space-y-1">
                   <p className="text-muted text-sm">
                     {pageLoadingProgress

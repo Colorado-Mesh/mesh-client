@@ -8618,7 +8618,6 @@
       "show": "Zobrazit okno",
       "moveBack": "Přesunout zpět sem",
       "keepOnTop": "Vždy navrchu",
-      "return": "Vrátit do hlavního okna",
       "unavailable": "Okna živého provozu otevřete z panelu Mapa v aplikaci Mesh Client."
     },
     "waitingQuiet": "Žádná nedávná pozorování paketů",
@@ -10705,5 +10704,43 @@
       "mqtt_connected_silent": "MQTT připojen, ale žádné zprávy od ostatních",
       "reticulum_chat_fails_announces_ok": "Reticulum oznamuje práci, ale Chat selže"
     }
+  },
+  "satellitePanel": {
+    "open": "Otevřeno v novém okně",
+    "openElsewhere": "Tento panel je otevřen v jiném okně",
+    "openElsewhereHint": "Stále se aktualizuje, zatímco používáte zbytek aplikace.",
+    "show": "Zobrazit okno",
+    "moveBack": "Pohněte se sem",
+    "keepOnTop": "Držte se na vrcholu",
+    "unavailable": "Otevřete okna od Mesh Client.",
+    "waiting": "Čekání na hlavní okno...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} mapa",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum mapa",
+      "chat": "{{protocol}} chat",
+      "rooms": "Pokoje",
+      "rrc": "RRC",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "Otevřete stránku Nomad v hlavním okně a ukažte ji zde."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Přizpůsobení panelu nástrojů",
+    "customizeTitle": "Přizpůsobení panelu nástrojů konverzace",
+    "customizeHint": "Připnuté akce zůstávají na baru. Vše ostatní se přesune do přepadové nabídky (...). Dohnat, hledat, hrát a němý vždy zůstat viditelný.",
+    "moreActions": "Další nástroje pro konverzaci",
+    "pinList": "Akce panelu nástrojů",
+    "resetDefaults": "Obnovit výchozí nastavení",
+    "showArchived": "Zobrazit archivované konverzace",
+    "saveFailed": "Nelze uložit předvolby panelu nástrojů. Zkontrolujte úložiště a zkuste to znovu."
   }
 }

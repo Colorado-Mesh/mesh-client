@@ -8539,7 +8539,6 @@
       "show": "Mostrar ventana",
       "moveBack": "Traer aquí",
       "keepOnTop": "Mantener encima",
-      "return": "Volver a la ventana principal",
       "unavailable": "Abre las ventanas de tráfico en directo desde el panel Mapa de Mesh Client."
     },
     "waitingQuiet": "No se han observado paquetes recientes",
@@ -10615,5 +10614,43 @@
       "mqtt_connected_silent": "MQTT conectado pero sin mensajes de otros",
       "reticulum_chat_fails_announces_ok": "Reticulum anuncia trabajo pero el chat falla"
     }
+  },
+  "satellitePanel": {
+    "open": "Abrir en una ventana nueva",
+    "openElsewhere": "Este panel está abierto en otra ventana",
+    "openElsewhereHint": "Sigue actualizándola mientras usas el resto de la aplicación.",
+    "show": "Mostrar ventana",
+    "moveBack": "Muévese aquí atrás",
+    "keepOnTop": "Manténgase arriba",
+    "unavailable": "Abra las ventanas del panel desde Mesh Client.",
+    "waiting": "Esperando la ventana principal...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} mapa",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum mapa",
+      "chat": "{{protocol}} chat",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Salas"
+    },
+    "nomad": {
+      "empty": "Abra una página Nomad en la ventana principal para mostrarla aquí."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Personalizar barra de herramientas",
+    "customizeTitle": "Personalizar barra de herramientas de conversación",
+    "customizeHint": "Las acciones fijas permanecen en el bar. Todo lo demás se mueve en el menú de desbordamiento (...). Alcance, busque, protabonizar y silenciar siempre permanezca visible.",
+    "moreActions": "Más herramientas de conversación",
+    "pinList": "Acción de la barra de herramientas",
+    "resetDefaults": "Restablecer a los valores predeterminados",
+    "showArchived": "Mostrar conversaciones archivadas",
+    "saveFailed": "No se pudieron guardar las preferencias de la barra de herramientas. Compruebe el espacio de almacenamiento y vuelva a intentarlo."
   }
 }

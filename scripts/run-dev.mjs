@@ -56,6 +56,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/beacon-handlers.ts --bundle --platform=node --outfile=dist-electron/main/beacon-handlers.js --external:electron --external:ws --format=cjs --watch';
   const heapSnapshotBuild =
     'esbuild src/main/ipc/heap-snapshot-handlers.ts --bundle --platform=node --outfile=dist-electron/main/heap-snapshot-handlers.js --external:electron --format=cjs --watch';
+  const satellitePanelBuild =
+    'esbuild src/main/ipc/satellite-panel-handlers.ts --bundle --platform=node --outfile=dist-electron/main/satellite-panel-handlers.js --external:electron --format=cjs --watch';
   const trayUnreadDotBuild =
     'esbuild src/main/trayUnreadDot.ts --bundle --platform=node --outfile=dist-electron/main/tray-unread-dot.js --format=cjs --watch';
   const scheduledBroadcastsRebuildBuild =
@@ -109,7 +111,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,satpanel,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -127,6 +129,7 @@ export function buildDevConcurrentlyArgs() {
     connectionPreflightBuild,
     beaconBuild,
     heapSnapshotBuild,
+    satellitePanelBuild,
     trayUnreadDotBuild,
     scheduledBroadcastsRebuildBuild,
     mqttWaypointValidationBuild,

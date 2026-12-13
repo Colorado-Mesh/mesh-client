@@ -190,6 +190,60 @@ export function meshcoreIsRoomLoggedIn(nodeId: number): boolean {
   return s != null && s.role !== 'none';
 }
 
+const MIRROR_ROOM_ROLES = new Set<MeshcoreRoomRole>(['readonly', 'readwrite', 'admin']);
+
+/** Logged-in rooms for a pop-out snapshot. Omits passwords; the main window keeps those. */
+export function meshcoreLoggedInRoomSessions(): { nodeId: number; role: MeshcoreRoomRole }[] {
+  const out: { nodeId: number; role: MeshcoreRoomRole }[] = [];
+  for (const [nodeId, session] of sessions) {
+    if (session.role === 'none') continue;
+    out.push({ nodeId, role: session.role });
+  }
+  return out;
+}
+
+/**
+ * Replace this window's room-login map with the main window's snapshot.
+ * Pop-out documents do not share the main window's in-memory sessions.
+ * Returns true when the logged-in set changed. Does not notify listeners —
+ * call {@link meshcoreNotifyRoomSessionChanged} after paint so the panel re-reads.
+ */
+export function meshcoreSyncRoomSessionMirror(
+  entries: readonly { nodeId: number; role: string }[],
+): boolean {
+  const next = new Map<number, MeshcoreRoomRole>();
+  for (const entry of entries) {
+    if (!Number.isInteger(entry.nodeId) || entry.nodeId <= 0) continue;
+    if (!MIRROR_ROOM_ROLES.has(entry.role as MeshcoreRoomRole)) continue;
+    next.set(entry.nodeId, entry.role as MeshcoreRoomRole);
+  }
+  if (next.size === sessions.size) {
+    let same = true;
+    for (const [nodeId, role] of next) {
+      if (sessions.get(nodeId)?.role !== role) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return false;
+  }
+  sessions.clear();
+  const loggedInAt = Date.now();
+  for (const [nodeId, role] of next) {
+    sessions.set(nodeId, {
+      guestPassword: '',
+      adminPassword: '',
+      role,
+      loggedInAt,
+    });
+  }
+  return true;
+}
+
+export function meshcoreNotifyRoomSessionChanged(): void {
+  notifyRoomSessionChanged();
+}
+
 export function meshcoreRoomCanPost(nodeId: number): boolean {
   const s = sessions.get(nodeId);
   if (!s || s.role === 'none' || s.role === 'readonly') return false;

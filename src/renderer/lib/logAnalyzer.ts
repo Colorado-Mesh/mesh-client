@@ -273,7 +273,6 @@ const PATTERN_CATEGORIES: PatternCategory[] = [
       /\[live-map\] window (?:boot|init) failed/i,
       /\[live-map\] regional feed did not resume/i,
       /\[live-map\] keep on top failed/i,
-      /\[live-map\] return to main window failed/i,
     ],
     severity: 'warning',
     requireWarnOrError: true,

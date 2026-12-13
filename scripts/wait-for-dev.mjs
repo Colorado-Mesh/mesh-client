@@ -41,6 +41,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   ),
   beacon: path.join(projectRoot, 'dist-electron/main/beacon-handlers.js'),
   heapSnapshot: path.join(projectRoot, 'dist-electron/main/heap-snapshot-handlers.js'),
+  satellitePanel: path.join(projectRoot, 'dist-electron/main/satellite-panel-handlers.js'),
   trayUnreadDot: path.join(projectRoot, 'dist-electron/main/tray-unread-dot.js'),
   scheduledBroadcastsRebuild: path.join(
     projectRoot,

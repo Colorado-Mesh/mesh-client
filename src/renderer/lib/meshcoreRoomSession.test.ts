@@ -14,6 +14,7 @@ import {
   meshcoreGetRoomSession,
   meshcoreIsRoomLoggedIn,
   meshcoreIsRoomLoginAbortError,
+  meshcoreLoggedInRoomSessions,
   meshcoreRoomCanPost,
   meshcoreRoomCliRequiresAdmin,
   meshcoreRoomEffectiveGuestPassword,
@@ -25,6 +26,7 @@ import {
   meshcoreRoomTryAdminLogin,
   meshcoreRoomTryEnsureCanPost,
   meshcoreRoomTryRelogin,
+  meshcoreSyncRoomSessionMirror,
   meshcoreTryRemoteServerLogin,
 } from './meshcoreRoomSession';
 
@@ -57,6 +59,30 @@ describe('meshcoreRoomSession', () => {
     mockRunMeshcoreRoomLogin.mockClear();
     mockRunMeshcoreRoomLogout.mockClear();
     meshcoreClearAllRoomSessions();
+  });
+
+  it('mirrors a pop-out login set without keeping passwords', () => {
+    meshcoreApplyRoomSession(0xabc, {
+      guestPassword: 'hello',
+      adminPassword: 'secret',
+      role: 'readwrite',
+    });
+    expect(meshcoreLoggedInRoomSessions()).toEqual([{ nodeId: 0xabc, role: 'readwrite' }]);
+    meshcoreClearAllRoomSessions();
+    expect(meshcoreSyncRoomSessionMirror(meshcoreLoggedInRoomSessions())).toBe(false);
+    expect(
+      meshcoreSyncRoomSessionMirror([
+        { nodeId: 0xabc, role: 'readwrite' },
+        { nodeId: 0xdef, role: 'readonly' },
+      ]),
+    ).toBe(true);
+    expect(meshcoreIsRoomLoggedIn(0xabc)).toBe(true);
+    expect(meshcoreRoomCanPost(0xabc)).toBe(true);
+    expect(meshcoreRoomCanPost(0xdef)).toBe(false);
+    expect(meshcoreGetRoomSession(0xabc)?.guestPassword).toBe('');
+    expect(meshcoreSyncRoomSessionMirror([{ nodeId: 0xdef, role: 'readonly' }])).toBe(true);
+    expect(meshcoreIsRoomLoggedIn(0xabc)).toBe(false);
+    expect(meshcoreIsRoomLoggedIn(0xdef)).toBe(true);
   });
 
   it('tracks read-only session and blocks posting', () => {

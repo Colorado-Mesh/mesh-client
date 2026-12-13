@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ChatMessage } from '../lib/types';
 import {
+  buildWordFilterConversationKey,
   hydrateWordFilterPreferences,
   isHiddenByWordFilter,
   messageMatchesWordFilter,
@@ -47,6 +48,18 @@ describe('wordFilterStore', () => {
       isHiddenByWordFilter(msg({ payload: 'MECP/0/M01 M07 P05 2pax 48.65,20.13' }), 'meshtastic'),
     ).toBe(false);
     expect(isHiddenByWordFilter(msg({ payload: 'MECP/1/M05' }), 'meshcore')).toBe(false);
+  });
+
+  it('builds a room conversation key and honors that exception', () => {
+    expect(buildWordFilterConversationKey('meshcore', { kind: 'room', roomServerId: 42 })).toBe(
+      'meshcore:room:42',
+    );
+    useWordFilterStore.getState().setEnabled(true);
+    useWordFilterStore.getState().setWordsText('spam');
+    useWordFilterStore.getState().setConversationDisabled('meshcore:room:7', true);
+    const spam = msg({ payload: 'spam' });
+    expect(isHiddenByWordFilter(spam, 'meshcore', 'meshcore:room:7')).toBe(false);
+    expect(isHiddenByWordFilter(spam, 'meshcore', 'meshcore:room:8')).toBe(true);
   });
 
   it('respects per-conversation disable and hydrates', () => {

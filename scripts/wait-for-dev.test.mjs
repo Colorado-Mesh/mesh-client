@@ -229,6 +229,16 @@ it('requires the regional map (beacon) chunk before launching Electron', () => {
   ).toBe(false);
 });
 
+it('requires the panel pop-out chunk before launching Electron', () => {
+  expect(DEV_ELECTRON_BUNDLE_PATHS.satellitePanel).toContain('satellite-panel-handlers.js');
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('satellite-panel-handlers.js')) throw new Error('not built');
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+});
+
 it('requires the heap snapshot chunk before launching Electron', () => {
   expect(DEV_ELECTRON_BUNDLE_PATHS.heapSnapshot).toContain('heap-snapshot-handlers.js');
   expect(

@@ -266,6 +266,7 @@ import { useRefreshPositionOnProtocolSwitch } from './hooks/useRefreshPositionOn
 import { useRendererHeartbeat } from './hooks/useRendererHeartbeat';
 import type { useReticulumPanelActions } from './hooks/useReticulumPanelActions';
 import { useRrcStartupAutoConnect } from './hooks/useRrcStartupAutoConnect';
+import { useSatellitePanelCommandBridge } from './hooks/useSatellitePanelCommandBridge';
 import { useSendMessage } from './hooks/useSendMessage';
 import { useSerialServiceListeners } from './hooks/useSerialServiceListeners';
 import { useServiceAnnouncements } from './hooks/useServiceAnnouncements';
@@ -5587,7 +5588,12 @@ function AppContent() {
     (hash: string) => {
       try {
         const nodeId = openReticulumDmFromHash(hash);
-        handleMessageNode(nodeId);
+        setPendingDmTarget({ protocol: 'reticulum', peer: nodeId });
+        const chatTabIndex = findFilteredTabIndexForPanel(
+          tabsByProtocol.reticulum,
+          CHAT_PANEL_INDEX,
+        );
+        if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
       } catch (e) {
         if (e instanceof ReticulumChatMissingLxmfError) {
           addToast(t('chatPanel.reticulumChatNeedsLxmfDelivery'), 'error');
@@ -5597,7 +5603,16 @@ function AppContent() {
         addToast(t('chatPanel.dmAddressInvalid'), 'error');
       }
     },
-    [addToast, handleMessageNode, t],
+    [addToast, setActiveTab, t, tabsByProtocol.reticulum],
+  );
+
+  const handleOpenMeshcoreDm = useCallback(
+    (nodeNum: number) => {
+      setPendingDmTarget({ protocol: 'meshcore', peer: nodeNum });
+      const chatTabIndex = findFilteredTabIndexForPanel(tabsByProtocol.meshcore, CHAT_PANEL_INDEX);
+      if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
+    },
+    [setActiveTab, tabsByProtocol.meshcore],
   );
 
   const handleOpenRoom = useCallback(
@@ -6628,6 +6643,54 @@ function AppContent() {
       handleMeshcomMapLiveWindowNodeClick,
     ],
   );
+  useSatellitePanelCommandBridge({
+    selectMapNode: handleMapLiveWindowNodeClickFor,
+    selectPeer: (hash) => {
+      if (protocolRef.current === 'reticulum') {
+        handleMapPeerClick(hash);
+        return;
+      }
+      handleProtocolChange('reticulum');
+      startProtocolTransition(() => {
+        setPeerDetailPaneHost(nodeDetailPaneFits ? 'map' : null);
+        setSelectedPeerHashState(hash);
+      });
+    },
+    loginRoom: meshcorePanelActions.loginRoom,
+    cancelRoomLogin: meshcorePanelActions.cancelRoomLogin,
+    leaveRoom: meshcorePanelActions.leaveRoom,
+    postRoom: meshcorePanelActions.sendRoomPost,
+    sendReaction: (targetProtocol, glyph, replyId, channel) =>
+      selectByProtocol(sendReactionByProtocol, targetProtocol)(glyph, replyId, channel),
+    resendChat: (targetProtocol, hint) => {
+      const list = selectByProtocol(uiMessagesByProtocol, targetProtocol);
+      const live = list.find(
+        (row) =>
+          (hint.storeId != null && row.storeId === hint.storeId) ||
+          (hint.id != null && row.id === hint.id),
+      );
+      if (live) chatOnResendByProtocol[targetProtocol](live);
+    },
+    openDm: handleOpenReticulumDmByHash,
+    openMeshcoreDm: handleOpenMeshcoreDm,
+    openGlobalSearch: openGlobalMessageSearch,
+    openRepeaterOps: handleOpenRepeaterOps,
+    openRoomServers: handleOpenRoomServers,
+    openRmapSettings: () => {
+      handleProtocolChange('reticulum');
+      // Network → Rmap settings live under App for Reticulum; open App panel when asked.
+      const appTab = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, 'reticulum'),
+        APP_PANEL_INDEX,
+      );
+      if (appTab >= 0) setActiveTab(appTab);
+    },
+    clearRrcHistory: (hubDestHash, room) => {
+      void import('./lib/rrcRoomHistory').then(({ clearRrcRoomHistory }) => {
+        void clearRrcRoomHistory(hubDestHash, room);
+      });
+    },
+  });
   const handleMeshcomSendPositionOnAir = useCallback(async () => {
     const startSelfNodeNum = meshcomSelfNodeNumRef.current;
     const pos = asOurPosition(meshcomOurPositionRef.current);
@@ -8534,6 +8597,8 @@ function AppContent() {
                                   outerScrollMetricsRootRef={mainViewportRef}
                                   compactMode={chatCompactMode}
                                   alwaysShowMessageActions={alwaysShowMessageActions}
+                                  onOpenGlobalMessageSearch={openGlobalMessageSearch}
+                                  identityId={meshcoreIdentityId ?? null}
                                 />
                               </div>
                             </Suspense>

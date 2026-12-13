@@ -10112,7 +10112,6 @@
       "show": "Show window",
       "moveBack": "Move back here",
       "keepOnTop": "Keep on top",
-      "return": "Return to main window",
       "unavailable": "Open live traffic windows from the Map panel in Mesh Client."
     }
   },
@@ -10616,5 +10615,43 @@
       "advanced": "Advanced console & filter"
     },
     "appEligible": "Serial / BLE"
+  },
+  "satellitePanel": {
+    "open": "Open in new window",
+    "openElsewhere": "This panel is open in another window",
+    "openElsewhereHint": "It keeps updating there while you use the rest of the app.",
+    "show": "Show window",
+    "moveBack": "Move back here",
+    "keepOnTop": "Keep on top",
+    "unavailable": "Open panel windows from Mesh Client.",
+    "waiting": "Waiting for the main window…",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} map",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum map",
+      "chat": "{{protocol}} chat",
+      "rooms": "Rooms",
+      "rrc": "RRC",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "Open a Nomad page in the main window to show it here."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Customize toolbar",
+    "customizeTitle": "Customize conversation toolbar",
+    "customizeHint": "Pinned actions stay on the bar. Everything else moves into the overflow menu (…). Catch up, search, starred, and mute always stay visible.",
+    "moreActions": "More conversation tools",
+    "pinList": "Toolbar actions",
+    "resetDefaults": "Reset to defaults",
+    "showArchived": "Show archived conversations",
+    "saveFailed": "Could not save toolbar preferences. Check storage space and try again."
   }
 }

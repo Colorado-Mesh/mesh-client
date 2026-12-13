@@ -8541,7 +8541,6 @@
       "show": "Afficher la fenêtre",
       "moveBack": "Ramener ici",
       "keepOnTop": "Garder au premier plan",
-      "return": "Revenir à la fenêtre principale",
       "unavailable": "Ouvrez les fenêtres de trafic en temps réel depuis le panneau Carte de Mesh Client."
     },
     "waitingQuiet": "Aucune observation récente sur les paquets",
@@ -10617,5 +10616,43 @@
       "mqtt_connected_silent": "MQTT connecté mais pas de messages des autres",
       "reticulum_chat_fails_announces_ok": "Reticulum annonce le travail mais le chat échoue"
     }
+  },
+  "satellitePanel": {
+    "open": "Ouvrir dans une nouvelle fenêtre",
+    "openElsewhere": "Ce panneau est ouvert dans une autre fenêtre",
+    "openElsewhereHint": "Il continue à y mettre à jour pendant que vous utilisez le reste de l'application.",
+    "show": "Afficher fenêtre",
+    "moveBack": "Retour ici",
+    "keepOnTop": "Restez au top",
+    "unavailable": "Ouvrez les fenêtres du panneau de Mesh Client.",
+    "waiting": "Attendre la fenêtre principale...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} carte",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum carte",
+      "chat": "{{protocol}} chat",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Salles"
+    },
+    "nomad": {
+      "empty": "Ouvrez une page Nomad dans la fenêtre principale pour l'afficher ici."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Personnaliser la barre d'outils",
+    "customizeTitle": "Personnaliser la barre d'outils de conversation",
+    "customizeHint": "Les actions épinglées restent sur le bar. Tout le reste se déplace dans le menu de débordement (...). Rattrapez-vous, cherchez, étoilez, et muet restez toujours visible.",
+    "moreActions": "Plus d'outils de conversation",
+    "pinList": "Actions de barre d'outils",
+    "resetDefaults": "Réinitialiser par défaut",
+    "showArchived": "Afficher les conversations archivées",
+    "saveFailed": "Impossible d'enregistrer les préférences de la barre d'outils. Vérifiez la surface de stockage et essayez à nouveau."
   }
 }

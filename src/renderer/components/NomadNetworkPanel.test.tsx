@@ -136,6 +136,7 @@ describe('NomadNetworkPanel', () => {
     );
     expect(screen.getByText('TOPICS! The Nomad Forum')).toBeInTheDocument();
     expect(screen.queryByText('Announce only')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'satellitePanel.open' })).toHaveLength(1);
 
     await user.click(screen.getByRole('radio', { name: 'nomadNetwork.announces' }));
     expect(screen.getByText('TOPICS! The Nomad Forum')).toBeInTheDocument();

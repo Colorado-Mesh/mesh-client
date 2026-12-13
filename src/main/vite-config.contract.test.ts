@@ -19,7 +19,7 @@ describe('vite build config', () => {
 
   it('declares multipage HTML entries on rolldownOptions.input', () => {
     expect(VITE_CONFIG).toMatch(
-      /rolldownOptions:\s*\{[\s\S]*?input:\s*\{[\s\S]*?index\.html[\s\S]*?migration\.html[\s\S]*?live-map\.html/,
+      /rolldownOptions:\s*\{[\s\S]*?input:\s*\{[\s\S]*?index\.html[\s\S]*?migration\.html[\s\S]*?live-map\.html[\s\S]*?satellite-panel\.html/,
     );
     expect(VITE_CONFIG).not.toMatch(/rollupOptions:\s*\{[\s\S]*?input:/);
   });
@@ -38,6 +38,7 @@ describe('vite build config', () => {
     expect(existsSync(join(out, 'index.html'))).toBe(true);
     expect(existsSync(join(out, 'migration.html'))).toBe(true);
     expect(existsSync(join(out, 'live-map.html'))).toBe(true);
+    expect(existsSync(join(out, 'satellite-panel.html'))).toBe(true);
 
     // The 1200 kB chunkSizeWarningLimit is only advisory to vite-reporter; enforce it on
     // the emitted chunks so a vendor barrel landing in a shared chunk fails the gate

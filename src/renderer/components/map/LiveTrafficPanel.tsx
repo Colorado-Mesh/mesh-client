@@ -138,7 +138,7 @@ export interface LiveTrafficPanelProps {
   navView?: LiveMapView | null;
   /** Reports the current view so the other window can continue from it. */
   onViewChange?: (view: LiveMapView) => void;
-  /** Window controls at the end of the toolbar: open in a new window, return, keep on top. */
+  /** Window controls at the end of the toolbar: open in a new window, keep on top. */
   windowActions?: ReactNode;
 }
 
