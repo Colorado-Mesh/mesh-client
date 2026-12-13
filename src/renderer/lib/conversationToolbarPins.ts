@@ -101,11 +101,15 @@ export function readConversationToolbarPins(): ConversationToolbarActionId[] {
   }
 }
 
-export function writeConversationToolbarPins(pins: readonly ConversationToolbarActionId[]): void {
+export function writeConversationToolbarPins(
+  pins: readonly ConversationToolbarActionId[],
+): boolean {
   try {
     localStorage.setItem(CONVERSATION_TOOLBAR_PINS_STORAGE_KEY, JSON.stringify(pins));
+    return true;
   } catch (e) {
     console.debug('[conversationToolbarPins] write ' + errLikeToLogString(e));
+    return false;
   }
 }
 

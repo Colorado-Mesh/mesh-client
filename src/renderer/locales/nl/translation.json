@@ -10650,6 +10650,7 @@
     "moreActions": "Meer gespreksinstrumenten",
     "pinList": "Werkbalk acties",
     "resetDefaults": "Reset naar standaarden",
-    "showArchived": "Toon gearchieerde gesprekken"
+    "showArchived": "Toon gearchieerde gesprekken",
+    "saveFailed": "Kon de voorkeuren van de werkbalk niet opslaan. Controleer opslagruimte en probeer het opnieuw."
   }
 }

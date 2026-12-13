@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -37,6 +38,7 @@ const ACTION_LABEL_KEYS: Record<ConversationToolbarActionId, string> = {
 export interface ConversationToolbarCustomizeDialogProps {
   surface: ConversationToolbarSurface;
   pins: readonly ConversationToolbarActionId[];
+  saveError?: string | null;
   onSave: (pins: readonly ConversationToolbarActionId[]) => void;
   onCancel: () => void;
 }
@@ -44,6 +46,7 @@ export interface ConversationToolbarCustomizeDialogProps {
 export function ConversationToolbarCustomizeDialog({
   surface,
   pins,
+  saveError,
   onSave,
   onCancel,
 }: ConversationToolbarCustomizeDialogProps) {
@@ -136,7 +139,7 @@ export function ConversationToolbarCustomizeDialog({
     onSave(ordered);
   };
 
-  return (
+  const dialog = (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <button
         type="button"
@@ -170,6 +173,7 @@ export function ConversationToolbarCustomizeDialog({
                   type="checkbox"
                   className={CHECKBOX_CLASS}
                   checked={draft.has(id)}
+                  aria-label={t(ACTION_LABEL_KEYS[id])}
                   onChange={() => {
                     toggle(id);
                   }}
@@ -179,6 +183,11 @@ export function ConversationToolbarCustomizeDialog({
             </li>
           ))}
         </ul>
+        {saveError ? (
+          <p className="mt-3 text-xs text-red-400" role="alert">
+            {saveError}
+          </p>
+        ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
@@ -211,4 +220,6 @@ export function ConversationToolbarCustomizeDialog({
       </div>
     </div>
   );
+
+  return createPortal(dialog, document.body);
 }

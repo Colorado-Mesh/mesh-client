@@ -42,8 +42,17 @@ describe('conversation toolbar pins', () => {
   });
 
   it('round-trips through localStorage', () => {
-    writeConversationToolbarPins(['export', 'weather']);
+    expect(writeConversationToolbarPins(['export', 'weather'])).toBe(true);
     expect(readConversationToolbarPins()).toEqual(['export', 'weather']);
+  });
+
+  it('returns false when storage rejects a write', () => {
+    const bad = memoryStorage();
+    vi.spyOn(bad, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    vi.stubGlobal('localStorage', bad);
+    expect(writeConversationToolbarPins(['export'])).toBe(false);
   });
 
   it('keeps an empty pin list instead of restoring defaults', () => {

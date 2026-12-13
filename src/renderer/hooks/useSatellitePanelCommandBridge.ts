@@ -223,6 +223,22 @@ async function whoRrc(payload: Record<string, unknown>): Promise<void> {
   });
 }
 
+async function setRrcNickname(payload: Record<string, unknown>): Promise<void> {
+  const nickname = boundedText(payload.nickname, 128);
+  if (!nickname || !identityMatches('reticulum', payload.identityId)) return;
+  const { rrcApplyNicknameChange } = await import('@/renderer/lib/rrc/rrcApplyNickname');
+  const applied = await rrcApplyNicknameChange(nickname);
+  if (!applied.ok) {
+    const { useRrcSessionStore } = await import('@/renderer/stores/rrcSessionStore');
+    const hub = boundedText(payload.hubDestHash, 128);
+    if (applied.kind === 'hub') {
+      useRrcSessionStore
+        .getState()
+        .setError(applied.message, hub ?? useRrcSessionStore.getState().hubDestHash ?? undefined);
+    }
+  }
+}
+
 async function muteRrc(payload: Record<string, unknown>): Promise<void> {
   const hub = boundedText(payload.hubDestHash, 128);
   const room = boundedText(payload.room, 128);
@@ -397,6 +413,9 @@ function dispatchSatelliteCommand(
       return;
     case 'rrcWho':
       void whoRrc(payload).catch(logFailure);
+      return;
+    case 'rrcSetNickname':
+      void setRrcNickname(payload).catch(logFailure);
       return;
     case 'nomadNavigate':
       void navigateNomad(payload).catch(logFailure);

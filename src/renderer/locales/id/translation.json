@@ -10658,6 +10658,7 @@
     "moreActions": "Lebih banyak alat percakapan",
     "pinList": "Tindakan Toolbar",
     "resetDefaults": "Reset ke default",
-    "showArchived": "Tampilkan percakapan yang diarsipkan"
+    "showArchived": "Tampilkan percakapan yang diarsipkan",
+    "saveFailed": "Tidak bisa menyimpan preferensi toolbar. Periksa ruang penyimpanan dan coba lagi."
   }
 }

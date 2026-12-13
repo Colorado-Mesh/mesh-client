@@ -2,7 +2,6 @@ import { Ellipsis, PARENT_HOVER_ATTR, Settings2 } from 'lucide-react-motion';
 import {
   type ComponentProps,
   type ReactNode,
-  useCallback,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -181,6 +180,7 @@ export function ConversationToolbar({
   const parentIconTrigger = useParentIconTrigger();
   const pins = useToolbarPins();
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [customizeSaveFailed, setCustomizeSaveFailed] = useState(false);
 
   const byId = useMemo(() => {
     const map = new Map<ConversationToolbarActionId, ConversationToolbarAction>();
@@ -212,6 +212,7 @@ export function ConversationToolbar({
       description: action.description,
       icon: action.icon,
       disabled: action.disabled || action.ariaDisabled === true,
+      ...(action.pressed !== undefined ? { checked: action.pressed } : {}),
       onSelect: action.onClick,
     }));
     if (entries.length > 0) entries.push('separator');
@@ -220,16 +221,12 @@ export function ConversationToolbar({
       label: t('conversationToolbar.customize'),
       icon: <Settings2 aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
       onSelect: () => {
+        setCustomizeSaveFailed(false);
         setCustomizeOpen(true);
       },
     });
     return entries;
   }, [overflowVisible, parentIconTrigger, t]);
-
-  const savePins = useCallback((next: readonly ConversationToolbarActionId[]) => {
-    writeConversationToolbarPins(next);
-    notifyPinsChanged();
-  }, []);
 
   return (
     <>
@@ -260,11 +257,18 @@ export function ConversationToolbar({
         <ConversationToolbarCustomizeDialog
           surface={surface}
           pins={pins}
+          saveError={customizeSaveFailed ? t('conversationToolbar.saveFailed') : null}
           onSave={(next) => {
-            savePins(next);
+            if (!writeConversationToolbarPins(next)) {
+              setCustomizeSaveFailed(true);
+              return;
+            }
+            notifyPinsChanged();
+            setCustomizeSaveFailed(false);
             setCustomizeOpen(false);
           }}
           onCancel={() => {
+            setCustomizeSaveFailed(false);
             setCustomizeOpen(false);
           }}
         />

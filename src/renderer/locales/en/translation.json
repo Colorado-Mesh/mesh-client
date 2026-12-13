@@ -10651,6 +10651,7 @@
     "moreActions": "More conversation tools",
     "pinList": "Toolbar actions",
     "resetDefaults": "Reset to defaults",
-    "showArchived": "Show archived conversations"
+    "showArchived": "Show archived conversations",
+    "saveFailed": "Could not save toolbar preferences. Check storage space and try again."
   }
 }

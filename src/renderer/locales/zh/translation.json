@@ -10644,6 +10644,7 @@
     "moreActions": "更多对话工具",
     "pinList": "工具栏操作",
     "resetDefaults": "重设为默认值",
-    "showArchived": "显示存档对话"
+    "showArchived": "显示存档对话",
+    "saveFailed": "无法保存工具栏偏好设置。检查存储空间并重试。"
   }
 }

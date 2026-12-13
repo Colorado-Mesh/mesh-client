@@ -176,6 +176,7 @@ export interface RrcPanelRemoteSession {
   refreshHubs: () => void;
   listRooms: () => void;
   requestWho: (room: string) => void;
+  setNickname: (nickname: string) => void;
 }
 
 export interface RrcPanelProps {
@@ -1046,41 +1047,22 @@ function RrcPanel({
         return;
       };
       const runSlashNick = async (nickname: string): Promise<void> => {
-        const nickLim = computeRrcByteLimitStatus(nickname, limits.max_nick_bytes);
-        if (nickLim?.phase === 'overMax') {
-          throw new RrcComposerPreflightError(t('rrc.nickLimit.overMax', { limit: nickLim.limit }));
+        if (remoteSession) {
+          remoteSession.setNickname(nickname);
+          return;
         }
-        setNickname(nickname);
-        try {
-          localStorage.setItem(NICK_KEY, nickname);
-        } catch (e: unknown) {
-          console.debug('[renderer/components/RrcPanel] catch:', e);
-        }
-        if (status === 'active' && hubDestHash) {
-          const nickRes = await window.electronAPI.reticulum.rrc.setNickname({
-            nickname: nickname,
-            hub_dest_hash: hubDestHash,
-          });
-          if (!nickRes.ok) {
-            setRrcSendError(nickRes.error ?? t('rrc.sendFailed'));
-            return;
+        const { rrcApplyNicknameChange } = await import('@/renderer/lib/rrc/rrcApplyNickname');
+        const applied = await rrcApplyNicknameChange(nickname);
+        if (!applied.ok) {
+          if (applied.kind === 'overMax') {
+            throw new RrcComposerPreflightError(
+              t('rrc.nickLimit.overMax', { limit: applied.limit }),
+            );
           }
-          // Push K_NICK to the hub so /who and member lists pick up the new nick.
-          void sendHubCommand('/who').catch((e: unknown) => {
-            console.debug('[RrcPanel] nick /who ' + errLikeToLogString(e));
-          });
-        }
-        // Update local nicklist entry for self immediately.
-        const selfHash = useRrcSessionStore.getState().localIdentityHash;
-        if (selfHash && activeRoom && !activeRoom.startsWith('[') && !isRrcDmRoom(activeRoom)) {
-          const members = activeRoomInfo?.members ?? [];
-          const next = members.map((m) =>
-            m.identity_hash.toLowerCase() === selfHash ? { ...m, nickname: nickname } : m,
+          setRrcSendError(
+            applied.message.startsWith('rrc.') ? t(applied.message) : applied.message,
           );
-          if (!next.some((m) => m.identity_hash.toLowerCase() === selfHash)) {
-            next.push({ identity_hash: selfHash, nickname: nickname });
-          }
-          useRrcSessionStore.getState().mergeRoomMembers(activeRoom, next, 'replace');
+          return;
         }
         appendSystemLines([t('rrc.slash.nickChanged', { name: nickname })]);
         return;
@@ -1384,15 +1366,13 @@ function RrcPanel({
       hubDestHash,
       joinRoom,
       limits.max_msg_body_bytes,
-      limits.max_nick_bytes,
       limits.max_room_name_bytes,
       localIdentityHash,
       nickname,
       openDm,
+      remoteSession,
       rooms,
       scheduleWhoReplyWatchdog,
-      sendHubCommand,
-      setNickname,
       setRrcSendError,
       status,
       t,

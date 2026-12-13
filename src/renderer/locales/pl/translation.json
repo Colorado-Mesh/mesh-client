@@ -10805,6 +10805,7 @@
     "moreActions": "Więcej narzędzi do rozmowy",
     "pinList": "Działania pasek narzędzi",
     "resetDefaults": "Zresetuje się na domyślnych",
-    "showArchived": "Pokaż archiwalne rozmowy"
+    "showArchived": "Pokaż archiwalne rozmowy",
+    "saveFailed": "Nie można zapisać preferencji paska narzędzi. Sprawdź miejsce do przechowywania i spróbuj ponownie."
   }
 }

@@ -10652,6 +10652,7 @@
     "moreActions": "Plus d'outils de conversation",
     "pinList": "Actions de barre d'outils",
     "resetDefaults": "Réinitialiser par défaut",
-    "showArchived": "Afficher les conversations archivées"
+    "showArchived": "Afficher les conversations archivées",
+    "saveFailed": "Impossible d'enregistrer les préférences de la barre d'outils. Vérifiez la surface de stockage et essayez à nouveau."
   }
 }

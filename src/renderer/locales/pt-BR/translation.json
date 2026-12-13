@@ -10652,6 +10652,7 @@
     "moreActions": "Mais ferramentas de conversação",
     "pinList": "ações de barra de ferramentas",
     "resetDefaults": "Redefinir para padrões",
-    "showArchived": "Mostrar conversas arquivadas"
+    "showArchived": "Mostrar conversas arquivadas",
+    "saveFailed": "Não consegui salvar preferências da barra de ferramentas. Verifique o espaço de armazenamento e tente novamente."
   }
 }

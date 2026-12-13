@@ -10740,6 +10740,7 @@
     "moreActions": "Další nástroje pro konverzaci",
     "pinList": "Akce panelu nástrojů",
     "resetDefaults": "Obnovit výchozí nastavení",
-    "showArchived": "Zobrazit archivované konverzace"
+    "showArchived": "Zobrazit archivované konverzace",
+    "saveFailed": "Nelze uložit předvolby panelu nástrojů. Zkontrolujte úložiště a zkuste to znovu."
   }
 }

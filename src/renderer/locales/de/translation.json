@@ -10651,6 +10651,7 @@
     "moreActions": "Mehr Konversationstools",
     "pinList": "Toolbar-Aktionen",
     "resetDefaults": "Zurücksetzen auf Standardeinstellungen",
-    "showArchived": "Archivierte Gespräche anzeigen"
+    "showArchived": "Archivierte Gespräche anzeigen",
+    "saveFailed": "Sie konnten keine Symbolleisteneinstellungen speichern. Überprüfen Sie Speicherplatz und versuchen Sie es erneut."
   }
 }

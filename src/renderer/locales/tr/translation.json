@@ -10653,6 +10653,7 @@
     "moreActions": "Daha fazla konuşma aracı",
     "pinList": "Toolbar eylemleri",
     "resetDefaults": "Varsayılanlar için sıfır",
-    "showArchived": "Arşivlenmiş konuşmaları göster"
+    "showArchived": "Arşivlenmiş konuşmaları göster",
+    "saveFailed": "Araç çubuğu tercihleri kaydedemedi. Depolama alanını kontrol edin ve tekrar deneyin."
   }
 }

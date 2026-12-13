@@ -10650,6 +10650,7 @@
     "moreActions": "Más herramientas de conversación",
     "pinList": "Acción de la barra de herramientas",
     "resetDefaults": "Restablecer a los valores predeterminados",
-    "showArchived": "Mostrar conversaciones archivadas"
+    "showArchived": "Mostrar conversaciones archivadas",
+    "saveFailed": "No se pudieron guardar las preferencias de la barra de herramientas. Compruebe el espacio de almacenamiento y vuelva a intentarlo."
   }
 }

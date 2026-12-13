@@ -10652,6 +10652,7 @@
     "moreActions": "Più strumenti di conversazione",
     "pinList": "azioni di Toolbar",
     "resetDefaults": "Reimpostare in default",
-    "showArchived": "Mostra le conversazioni archiviate"
+    "showArchived": "Mostra le conversazioni archiviate",
+    "saveFailed": "Impossibilità di salvare le preferenze delle barre degli strumenti. Controllare spazio di archiviazione e riprovare."
   }
 }

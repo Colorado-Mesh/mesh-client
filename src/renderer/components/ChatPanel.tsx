@@ -3926,6 +3926,13 @@ function ChatPanel({
 
   const pinnedConversationKeys = conversationPins.pinned;
   const archivedConversationKeys = conversationPins.archived;
+  const chatArchivedConversationKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const key of archivedConversationKeys) {
+      if (key.startsWith('ch:') || key.startsWith('dm:')) keys.add(key);
+    }
+    return keys;
+  }, [archivedConversationKeys]);
   const toggleConversationPin = conversationPins.togglePin;
   const toggleConversationArchive = conversationPins.toggleArchive;
   const reachCheckBusy = reachCheck.busy;
@@ -4006,7 +4013,7 @@ function ChatPanel({
       : t('chatPanel.archiveConversation');
     const showArchivedLabel = showArchivedConversations
       ? t('chatPanel.hideArchivedConversations')
-      : t('chatPanel.showArchivedConversations', { count: archivedConversationKeys.size });
+      : t('chatPanel.showArchivedConversations', { count: chatArchivedConversationKeys.size });
     const showStoreForward =
       protocol === 'meshtastic' && isConnected && !isMqttOnly && onFetchStoreForwardHistory != null;
     const reachCheckClass = `${conversationToolbarButtonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`;
@@ -4168,7 +4175,7 @@ function ChatPanel({
       },
       {
         id: 'showArchived',
-        hidden: archivedConversationKeys.size === 0,
+        hidden: chatArchivedConversationKeys.size === 0,
         label: showArchivedLabel,
         tooltip: showArchivedLabel,
         pressed: showArchivedConversations,
@@ -4176,7 +4183,7 @@ function ChatPanel({
         icon: <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
         countChip: (
           <span className="text-2xs tabular-nums" aria-hidden="true">
-            {archivedConversationKeys.size}
+            {chatArchivedConversationKeys.size}
           </span>
         ),
         onClick: () => {
@@ -4228,6 +4235,7 @@ function ChatPanel({
     activeDmNode,
     addToast,
     archivedConversationKeys,
+    chatArchivedConversationKeys,
     channelWeatherCount,
     clearingDm,
     dmOnlyChat,

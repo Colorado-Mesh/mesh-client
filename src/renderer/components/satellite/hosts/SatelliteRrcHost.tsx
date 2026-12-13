@@ -62,6 +62,13 @@ export function SatelliteRrcHost({ snapshot, command, windowActions }: Satellite
       requestWho: (room: string) => {
         command('rrcWho', { hubDestHash: data.hubDestHash, room, identityId });
       },
+      setNickname: (nickname: string) => {
+        command('rrcSetNickname', {
+          nickname,
+          hubDestHash: data.hubDestHash,
+          identityId,
+        });
+      },
     };
   }, [command, data, identityId]);
 
