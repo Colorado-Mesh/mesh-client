@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 
 import ErrorBoundary from './components/ErrorBoundary';
+import { GlobalInstantTooltip } from './components/GlobalInstantTooltip';
 import { LiveMapWindow } from './components/map/LiveMapWindow';
 import { getAppSettingsRaw } from './lib/appSettingsStorage';
 import { installDevElectronApiStubIfNeeded } from './lib/devElectronApiStub';
@@ -38,6 +39,7 @@ async function start(): Promise<void> {
     <I18nextProvider i18n={i18n}>
       <ErrorBoundary>
         <IconMotionProvider>
+          <GlobalInstantTooltip />
           <LiveMapWindow />
         </IconMotionProvider>
       </ErrorBoundary>
