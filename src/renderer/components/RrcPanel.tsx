@@ -166,15 +166,40 @@ class RrcMsgNotSentError extends Error {
   override readonly name = 'RrcMsgNotSentError';
 }
 
+/** Session mutations owned by the main window when RRC is in a pop-out. */
+export interface RrcPanelRemoteSession {
+  connectHub: (hash: string) => void;
+  disconnectHub: () => void;
+  joinRoom: (name: string, key?: string) => void;
+  partRoom: (name?: string) => void;
+  selectRoom: (name: string, opts?: { join?: boolean }) => void;
+  refreshHubs: () => void;
+  listRooms: () => void;
+  requestWho: (room: string) => void;
+}
+
 export interface RrcPanelProps {
   isActive: boolean;
   /** Keep RRC per-message copy visible (same App Appearance setting as Chat). */
   alwaysShowMessageActions?: boolean;
   /** Open a Chat DM for an LXMF destination hash posted in a room. */
   onOpenDm?: (destinationHash: string) => void;
+  /** Pop-out control rendered beside the docs link. */
+  windowActions?: React.ReactNode;
+  /**
+   * When set (satellite pop-out), hub/room session changes are commanded back to
+   * the main window instead of mutating the sidecar from this renderer alone.
+   */
+  remoteSession?: RrcPanelRemoteSession;
 }
 
-function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcPanelProps) {
+function RrcPanel({
+  isActive,
+  alwaysShowMessageActions = false,
+  onOpenDm,
+  windowActions,
+  remoteSession,
+}: RrcPanelProps) {
   const { t } = useTranslation();
   const hubs = useRrcHubStore((s) => s.hubs);
   const refreshFromSidecar = useRrcHubStore((s) => s.refreshFromSidecar);
@@ -511,12 +536,12 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
 
   // rrcd JOINED member lists are optional (off by default) — request `/who` once per join.
   useEffect(() => {
-    if (status !== 'active' || !hubDestHash) return;
+    if (remoteSession || status !== 'active' || !hubDestHash) return;
     for (const key of rooms.keys()) {
       if (!key || key.startsWith('[') || isRrcDmRoom(key)) continue;
       requestRoomWho(key, false);
     }
-  }, [status, hubDestHash, rooms, requestRoomWho]);
+  }, [status, hubDestHash, remoteSession, rooms, requestRoomWho]);
 
   const hubList = useMemo(() => {
     const all = [...hubs.values()].filter((h) => hubMatchesSearch(h, hubSearch));
@@ -713,6 +738,10 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
     async (hash: string, opts?: { focus?: boolean }) => {
       const target = hash.trim().toLowerCase();
       if (!target) return;
+      if (remoteSession) {
+        remoteSession.connectHub(target);
+        return;
+      }
       const wantFocus = opts?.focus !== false;
       const session = useRrcSessionStore.getState();
       const existing = session.sessionsByHub.get(target);
@@ -771,21 +800,25 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
         }
       }
     },
-    [nickname, setDisconnectIntent, setError, setFocusedHub, t],
+    [nickname, remoteSession, setDisconnectIntent, setError, setFocusedHub, t],
   );
 
   // Batch-connect hubs marked for auto-join when the Reticulum stack is up.
   // Shared with App-level useRrcStartupAutoConnect so cold start works without this panel.
   useEffect(() => {
-    if (!sidecarRunning) return;
+    if (!sidecarRunning || remoteSession) return;
     touch(hubAutoJoinEpoch);
     void runRrcHubAutoConnectBatch(nickname);
     // Do not depend on sessionsByHub — clearHubSession after Disconnect must not re-fire auto-join.
-  }, [sidecarRunning, hubAutoJoinEpoch, nickname]);
+  }, [sidecarRunning, hubAutoJoinEpoch, nickname, remoteSession]);
 
   const handleDisconnect = useCallback(async () => {
     const target = hubDestHash;
     if (!target) return;
+    if (remoteSession) {
+      remoteSession.disconnectHub();
+      return;
+    }
     setDisconnectIntent(true, target);
     try {
       const res = await window.electronAPI.reticulum.rrc.disconnect({ dest_hash: target });
@@ -801,7 +834,7 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
       setDisconnectIntent(false, target);
       setError(formatRrcErrorMessage(errLikeToLogString(e), t), target);
     }
-  }, [clearHubSession, hubDestHash, setDisconnectIntent, setError, t]);
+  }, [clearHubSession, hubDestHash, remoteSession, setDisconnectIntent, setError, t]);
 
   const handleManualConnect = useCallback(async () => {
     const hub = await upsertManual(manualHash);
@@ -816,6 +849,10 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
   const joinRoom = useCallback(
     async (roomRaw: string, key?: string) => {
       if (!hubDestHash) return;
+      if (remoteSession) {
+        remoteSession.joinRoom(roomRaw, key);
+        return;
+      }
       const roomLim = computeRrcByteLimitStatus(roomRaw, limits.max_room_name_bytes);
       if (roomLim?.phase === 'overMax') {
         setError(t('rrc.roomNameLimit.overMax', { limit: roomLim.limit }));
@@ -859,11 +896,21 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
         setActionBusy(false);
       }
     },
-    [hubDestHash, limits.max_room_name_bytes, listedRooms, rooms, setActiveRoom, setError, t],
+    [
+      hubDestHash,
+      limits.max_room_name_bytes,
+      listedRooms,
+      remoteSession,
+      rooms,
+      setActiveRoom,
+      setError,
+      t,
+    ],
   );
 
   // Micron / deep-link rrc:// — upsert hub, connect/focus; room join waits until linked.
   useEffect(() => {
+    if (remoteSession) return;
     const openFromLink = async (detail: OpenRrcHubDetail) => {
       const hub = await upsertManual(detail.hubHash, detail.destName ?? undefined);
       const hash = hub?.destination_hash ?? detail.hubHash;
@@ -886,7 +933,7 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
     return () => {
       window.removeEventListener(OPEN_RRC_HUB_EVENT, onOpen);
     };
-  }, [handleConnect, upsertManual]);
+  }, [handleConnect, remoteSession, upsertManual]);
 
   useEffect(() => {
     if (!hubDestHash || status !== 'active') return;
@@ -899,6 +946,10 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
   const handlePart = useCallback(
     async (room?: string) => {
       if (!hubDestHash) return;
+      if (remoteSession) {
+        remoteSession.partRoom(room);
+        return;
+      }
       const raw = (room ?? activeRoom)?.trim();
       if (!raw || raw.startsWith('[')) return;
       // Client-local leave for per-peer DMs (no hub PART).
@@ -934,7 +985,17 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
         setActionBusy(false);
       }
     },
-    [activeRoom, closeDm, hubDestHash, listedRooms, markPartIntent, rooms, setError, t],
+    [
+      activeRoom,
+      closeDm,
+      hubDestHash,
+      listedRooms,
+      markPartIntent,
+      remoteSession,
+      rooms,
+      setError,
+      t,
+    ],
   );
 
   const appendSystemLines = useCallback(
@@ -1509,12 +1570,16 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
         />
         <span className="flex-1" />
         <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
+        {windowActions}
         {effectiveListView === 'hubs' ? (
           <IconButton
             size="sm"
             aria-label={t('rrc.refreshHubs')}
             disabled={!sidecarRunning}
-            onClick={() => void refreshFromSidecar()}
+            onClick={() => {
+              if (remoteSession) remoteSession.refreshHubs();
+              else void refreshFromSidecar();
+            }}
             icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
           />
         ) : (
@@ -1522,7 +1587,10 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
             size="sm"
             aria-label={t('rrc.refreshRoomList')}
             disabled={actionBusy}
-            onClick={() => void sendHubCommand('/list')}
+            onClick={() => {
+              if (remoteSession) remoteSession.listRooms();
+              else void sendHubCommand('/list');
+            }}
             icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
           />
         )}
@@ -1604,6 +1672,10 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
           unreadByRoom={unreadByRoom}
           onSelectRoom={(name, opts) => {
             setCompactPane('conversation');
+            if (remoteSession) {
+              remoteSession.selectRoom(name, opts);
+              return;
+            }
             if (opts?.join) {
               void joinRoom(name);
               return;
@@ -1687,72 +1759,75 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
             {capabilities.direct_notice ? <span>{t('rrc.capDirectNotice')}</span> : null}
           </p>
         </div>
-        {connected && (
-          <div className="ml-auto flex shrink-0 items-center gap-0.5">
-            <IconButton
-              aria-label={t('rrc.toggleTimestamps')}
-              aria-pressed={showTimestamps}
-              active={showTimestamps ? 'brand' : false}
-              onClick={() => {
-                setShowTimestamps(!showTimestamps);
-              }}
-              icon={<Clock aria-hidden className="h-4 w-4" size={16} />}
-            />
-            <IconButton
-              aria-label={isMuted ? t('rrc.unmuteRoom') : t('rrc.muteRoom')}
-              aria-pressed={isMuted}
-              active={isMuted ? 'warn' : false}
-              disabled={!muteKey}
-              onClick={toggleMute}
-              icon={
-                isMuted ? (
-                  <BellOff aria-hidden className="h-4 w-4" size={16} />
-                ) : (
-                  <Bell aria-hidden className="h-4 w-4" size={16} />
-                )
-              }
-            />
-            {activeRoom && (
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0.5">
+          {windowActions}
+          {connected && (
+            <>
               <IconButton
-                aria-label={t('rrc.clearHistory')}
-                disabled={actionBusy}
+                aria-label={t('rrc.toggleTimestamps')}
+                aria-pressed={showTimestamps}
+                active={showTimestamps ? 'brand' : false}
                 onClick={() => {
-                  setConfirmClearHistory(true);
+                  setShowTimestamps(!showTimestamps);
                 }}
-                icon={<Trash2 aria-hidden className="h-4 w-4" size={16} />}
+                icon={<Clock aria-hidden className="h-4 w-4" size={16} />}
               />
-            )}
-            {activeRoom && (!activeRoom.startsWith('[') || isRrcDmRoom(activeRoom)) && (
               <IconButton
-                aria-label={t('rrc.leaveRoom')}
-                disabled={actionBusy}
-                onClick={() => void handlePart()}
-                icon={<LogOut aria-hidden className="h-4 w-4" size={16} />}
+                aria-label={isMuted ? t('rrc.unmuteRoom') : t('rrc.muteRoom')}
+                aria-pressed={isMuted}
+                active={isMuted ? 'warn' : false}
+                disabled={!muteKey}
+                onClick={toggleMute}
+                icon={
+                  isMuted ? (
+                    <BellOff aria-hidden className="h-4 w-4" size={16} />
+                  ) : (
+                    <Bell aria-hidden className="h-4 w-4" size={16} />
+                  )
+                }
               />
-            )}
-            {showNicklist && (
-              <IconButton
-                aria-label={t('rrc.members')}
-                aria-pressed={membersOpen}
-                active={membersOpen ? 'brand' : false}
-                onClick={() => {
-                  setMembersOpen(!membersOpen);
-                }}
-                icon={<Users aria-hidden className="h-4 w-4" size={16} />}
-              />
-            )}
-          </div>
-        )}
-        {canCancelSession && (
-          <Button
-            size="sm"
-            aria-label={cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
-            disabled={actionBusy}
-            onClick={() => void handleDisconnect()}
-          >
-            {cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
-          </Button>
-        )}
+              {activeRoom && (
+                <IconButton
+                  aria-label={t('rrc.clearHistory')}
+                  disabled={actionBusy}
+                  onClick={() => {
+                    setConfirmClearHistory(true);
+                  }}
+                  icon={<Trash2 aria-hidden className="h-4 w-4" size={16} />}
+                />
+              )}
+              {activeRoom && (!activeRoom.startsWith('[') || isRrcDmRoom(activeRoom)) && (
+                <IconButton
+                  aria-label={t('rrc.leaveRoom')}
+                  disabled={actionBusy}
+                  onClick={() => void handlePart()}
+                  icon={<LogOut aria-hidden className="h-4 w-4" size={16} />}
+                />
+              )}
+              {showNicklist && (
+                <IconButton
+                  aria-label={t('rrc.members')}
+                  aria-pressed={membersOpen}
+                  active={membersOpen ? 'brand' : false}
+                  onClick={() => {
+                    setMembersOpen(!membersOpen);
+                  }}
+                  icon={<Users aria-hidden className="h-4 w-4" size={16} />}
+                />
+              )}
+            </>
+          )}
+          {canCancelSession && (
+            <Button
+              size="sm"
+              aria-label={cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
+              disabled={actionBusy}
+              onClick={() => void handleDisconnect()}
+            >
+              {cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
+            </Button>
+          )}
+        </div>
       </header>
       {bannerText && (
         <div className="bg-sidebar-active-bg/60 border-ink-800 text-ink-200 flex items-start gap-2 border-b px-3 py-1.5 text-xs">
@@ -1838,7 +1913,8 @@ function RrcPanel({ isActive, alwaysShowMessageActions = false, onOpenDm }: RrcP
               onRefreshWho={() => {
                 const room = activeRoom;
                 if (!room || room.startsWith('[') || isRrcDmRoom(room)) return;
-                requestRoomWho(room, true);
+                if (remoteSession) remoteSession.requestWho(room);
+                else requestRoomWho(room, true);
               }}
               onNickClick={(member: RrcRoomMember) => {
                 const label = member.nickname || member.identity_hash.slice(0, 8);

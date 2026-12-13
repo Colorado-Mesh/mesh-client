@@ -8,6 +8,7 @@ import { Download } from 'lucide-react-motion';
 import {
   Fragment,
   memo,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -25,6 +26,7 @@ import { normalizeLon } from '@/shared/offlineMaps/tileMath';
 
 import type { LocationFilter } from '../App';
 import { useMapBasemap } from '../hooks/useMapBasemap';
+import { useSatellitePanelWindow } from '../hooks/useSatellitePanelWindow';
 import {
   formatCoordPair,
   isDisplayableCoord,
@@ -62,6 +64,7 @@ import { effectiveLastHeardMs, getNodeStatus, haversineDistanceKm } from '../lib
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { MeshcomRawPacketEntry, MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { routeWeightToColor, routeWeightToStroke } from '../lib/routeWeightUtils';
+import { buildMapSnapshot } from '../lib/satellite/satelliteSnapshots';
 import type {
   IdentityId,
   MeshNode,
@@ -92,6 +95,10 @@ import { MeshRadarView } from './map/MeshRadarView';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { isValidWaypointBoundingBox, WaypointEditorDialog } from './map/WaypointEditorDialog';
+import {
+  SatellitePanelPlaceholder,
+  SatellitePanelPopOutButton,
+} from './satellite/SatellitePanelSlot';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -787,7 +794,65 @@ function MapPanel(props: MapPanelProps) {
       }
     });
   }, [isCurrentProtocol, supportsTraffic, radarAvailable]);
-  if (!supportsTraffic) return <OverviewMapPanel {...props} active={active} showMapsDocs />;
+  const mapProtocol =
+    props.protocol === 'meshcore' || props.protocol === 'meshcom' || props.protocol === 'meshtastic'
+      ? props.protocol
+      : null;
+  const radarPackets = props.meshcorePackets ?? props.meshtasticPackets ?? props.meshcomPackets;
+  const overviewSnapshot = useMemo(
+    () =>
+      mapProtocol
+        ? buildMapSnapshot({
+            kind: 'mapOverview',
+            protocol: mapProtocol,
+            myNodeNum: props.myNodeNum,
+            ourPosition: props.ourPosition,
+            nodes: props.nodes,
+          })
+        : null,
+    [mapProtocol, props.myNodeNum, props.nodes, props.ourPosition],
+  );
+  const radarSnapshot = useMemo(
+    () =>
+      mapProtocol
+        ? buildMapSnapshot({
+            kind: 'mapRadar',
+            protocol: mapProtocol,
+            myNodeNum: props.myNodeNum,
+            ourPosition: props.ourPosition,
+            nodes: props.nodes,
+            packets: radarPackets,
+          })
+        : null,
+    [mapProtocol, props.myNodeNum, props.nodes, props.ourPosition, radarPackets],
+  );
+  const overviewWindow = useSatellitePanelWindow(
+    mapProtocol ? `mapOverview:${mapProtocol}` : null,
+    overviewSnapshot,
+  );
+  const radarWindow = useSatellitePanelWindow(
+    mapProtocol && radarAvailable ? `mapRadar:${mapProtocol}` : null,
+    radarSnapshot,
+  );
+  if (!supportsTraffic) {
+    if (overviewWindow.open) {
+      return (
+        <SatellitePanelPlaceholder onShow={overviewWindow.popOut} onDock={overviewWindow.dock} />
+      );
+    }
+    return (
+      <OverviewMapPanel
+        {...props}
+        active={active}
+        showMapsDocs
+        windowActions={
+          overviewWindow.available ? (
+            <SatellitePanelPopOutButton onClick={overviewWindow.popOut} />
+          ) : null
+        }
+      />
+    );
+  }
   const liveMapProtocol =
     props.meshcorePackets !== undefined
       ? 'meshcore'
@@ -822,7 +887,15 @@ function MapPanel(props: MapPanelProps) {
             </button>
           ))}
         </div>
-        <DocsSiteLink href={MAPS_DOCS_URL} />
+        <div className="flex items-center gap-2">
+          {view === 'overview' && overviewWindow.available ? (
+            <SatellitePanelPopOutButton onClick={overviewWindow.popOut} />
+          ) : null}
+          {view === 'radar' && radarWindow.available ? (
+            <SatellitePanelPopOutButton onClick={radarWindow.popOut} />
+          ) : null}
+          <DocsSiteLink href={MAPS_DOCS_URL} />
+        </div>
       </div>
       <div className="relative min-h-0 flex-1">
         {(traffic || trafficVisited) && (
@@ -841,25 +914,37 @@ function MapPanel(props: MapPanelProps) {
           />
         )}
         {radar && radarAvailable ? (
-          <MeshRadarView
-            nodes={props.nodes}
-            myNodeNum={props.myNodeNum}
-            ourPosition={props.ourPosition ?? null}
-            packets={props.meshcorePackets ?? props.meshtasticPackets ?? props.meshcomPackets}
-            onNodeClick={props.onNodeClick}
-          />
+          radarWindow.open ? (
+            <SatellitePanelPlaceholder onShow={radarWindow.popOut} onDock={radarWindow.dock} />
+          ) : (
+            <MeshRadarView
+              nodes={props.nodes}
+              myNodeNum={props.myNodeNum}
+              ourPosition={props.ourPosition ?? null}
+              packets={radarPackets}
+              onNodeClick={props.onNodeClick}
+            />
+          )
         ) : !traffic ? (
-          <>
-            <OverviewMapPanel {...props} active={active} showMapsDocs={false} />
-            <MapPlaceChip position={props.ourPosition ?? null} />
-          </>
+          overviewWindow.open ? (
+            <SatellitePanelPlaceholder
+              onShow={overviewWindow.popOut}
+              onDock={overviewWindow.dock}
+            />
+          ) : (
+            <>
+              <OverviewMapPanel {...props} active={active} showMapsDocs={false} />
+              <MapPlaceChip position={props.ourPosition ?? null} />
+            </>
+          )
         ) : null}
       </div>
     </div>
   );
 }
 
-function OverviewMapPanel({
+/** Overview map (non-traffic). Also mounted in the map-overview satellite pop-out. */
+export function OverviewMapPanel({
   nodes,
   myNodeNum,
   locationFilter,
@@ -882,7 +967,8 @@ function OverviewMapPanel({
   meshcorePackets,
   meshtasticPackets,
   meshcomPackets,
-}: MapPanelProps & { showMapsDocs?: boolean }) {
+  windowActions,
+}: MapPanelProps & { showMapsDocs?: boolean; windowActions?: ReactNode }) {
   const { t } = useTranslation();
   const [sendPosBusy, setSendPosBusy] = useState(false);
   const [waypointEditor, setWaypointEditor] = useState<{
@@ -1518,6 +1604,7 @@ function OverviewMapPanel({
         }
         controlsAfter={
           <>
+            {windowActions}
             {showMapsDocs ? <DocsSiteLink href={MAPS_DOCS_URL} /> : null}
             {isMeshcomMap ? (
               <DocsSiteLink

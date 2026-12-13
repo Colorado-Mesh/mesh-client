@@ -10774,5 +10774,43 @@
       "mqtt_connected_silent": "MQTT підключений, але немає повідомлень від інших",
       "reticulum_chat_fails_announces_ok": "Reticulum оголошує про роботу, але чат не вдається"
     }
+  },
+  "satellitePanel": {
+    "open": "Відкриті в новому вікні",
+    "openElsewhere": "Ця панель відкрита в іншому вікні",
+    "openElsewhereHint": "Він постійно оновлюється, поки ви використовуєте решту програми.",
+    "show": "Показати вікно",
+    "moveBack": "Переїхати сюди",
+    "keepOnTop": "Тримайте на вершині",
+    "return": "Повернення до головного вікна",
+    "unavailable": "Відкрийте вікна панелі від Mesh Client.",
+    "waiting": "Чекаємо головного вікна...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} карта",
+      "mapRadar": "{{protocol}} радар",
+      "reticulumMap": "Reticulum карта",
+      "chat": "{{protocol}} чат",
+      "rooms": "Кімнат",
+      "rrc": "РРК",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "Відкрийте сторінку Nomad в головному вікні, щоб показати її тут."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Налаштуйте панель інструментів",
+    "customizeTitle": "Налаштуйте панель інструментів розмови",
+    "customizeHint": "Закріплені дії залишаються на барі. Все інше переходить у меню переповнення (...). Наздоганяйте, шукайте, знімалися і німі завжди залишаються видимими.",
+    "moreActions": "Більше інструментів розмови",
+    "pinList": "Дії панелі інструментів",
+    "resetDefaults": "Перезавантаження до значень за замовчуванням",
+    "showArchived": "Показати архівні розмови"
   }
 }

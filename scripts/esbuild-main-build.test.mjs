@@ -259,6 +259,12 @@ describe('esbuild-main-build', () => {
       const heapSnapshotBytes = fs.readFileSync(path.join(tempDir, 'heap-snapshot-handlers.js'));
       expect(heapSnapshotBytes.length).toBeGreaterThan(500);
       expect(heapSnapshotBytes.toString('utf8')).toContain('registerHeapSnapshotIpcHandlers');
+      const satellitePanelBytes = fs.readFileSync(
+        path.join(tempDir, 'satellite-panel-handlers.js'),
+      );
+      expect(satellitePanelBytes.length).toBeGreaterThan(500);
+      expect(satellitePanelBytes.toString('utf8')).toContain('registerSatellitePanelHandlers');
+      expect(satellitePanelBytes.toString('utf8')).not.toContain('Downloading Electron');
       const beaconBytes = fs.readFileSync(path.join(tempDir, 'beacon-handlers.js'));
       expect(beaconBytes.length).toBeGreaterThan(500);
       expect(beaconBytes.toString('utf8')).toContain('registerBeaconIpcHandlers');

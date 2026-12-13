@@ -34,7 +34,6 @@ import {
   X,
 } from 'lucide-react-motion';
 import {
-  type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
   type ReactNode,
@@ -322,6 +321,13 @@ import { ChannelSecurityBadges } from './chat/ChannelSecurityBadges';
 import { channelButtonLabel, ChatChannelSwitcher } from './chat/ChatChannelSwitcher';
 import { ChatOrderButton } from './chat/ChatOrderButton';
 import { ChatSummaryCard } from './chat/ChatSummaryCard';
+import {
+  ConversationToolbar,
+  type ConversationToolbarAction,
+  type ConversationToolbarAlwaysAction,
+  conversationToolbarButtonClass,
+  ConversationToolbarTooltipButton,
+} from './chat/ConversationToolbar';
 import { ReticulumAttachControl } from './chat/ReticulumAttachControl';
 import { ScheduledSendDialog } from './chat/ScheduledSendDialog';
 import { WeatherFilterSettings } from './chat/WeatherFilterSettings';
@@ -332,7 +338,6 @@ import { ChatDmPaperShareControl, ChatPaperScanControl } from './ChatDmPaperCont
 import { ChatPayloadText } from './ChatPayloadText';
 import { ChatRfHopLabel } from './ChatRfHopLabel';
 import { ConfirmModal } from './ConfirmModal';
-import { HelpTooltip } from './HelpTooltip';
 import { MecpComposeModal } from './mecp/MecpComposeModal';
 import { mecpChatBubbleToneClasses, MecpSeverityBadge } from './mecp/MecpSeverityBadge';
 import { MecpUnreadIcon, useMecpUnreadLabel } from './mecp/MecpUnreadIcon';
@@ -376,31 +381,6 @@ function chatPanelIsLinux(): boolean {
 const STARRED_READ_KEY_PREFIX = 'star:';
 const EMPTY_MESHCORE_CHANNEL_SOURCES: readonly MeshcoreChatChannelSource[] = [];
 
-/** Toolbar icon button with Electron-friendly HelpTooltip (native `title` does not show). */
-const CHAT_TOOLBAR_BUTTON_BASE =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors';
-/** Same as the base, but grows to fit an inline count next to the icon. */
-const CHAT_TOOLBAR_BUTTON_WITH_COUNT_BASE =
-  'flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 transition-colors';
-
-/** Icon buttons in the chat header: idle, toggled on, or a warning state (muted). */
-function chatToolbarButtonClass(
-  state: 'idle' | 'active' | 'starred' | 'warn' = 'idle',
-  withCount = false,
-): string {
-  const base = withCount ? CHAT_TOOLBAR_BUTTON_WITH_COUNT_BASE : CHAT_TOOLBAR_BUTTON_BASE;
-  switch (state) {
-    case 'active':
-      return `${base} bg-sidebar-active-bg text-bright-green`;
-    case 'starred':
-      return `${base} bg-sidebar-active-bg text-orange-400`;
-    case 'warn':
-      return `${base} text-orange-400 hover:bg-sidebar-active-bg hover:text-orange-300`;
-    default:
-      return `${base} text-muted hover:bg-sidebar-active-bg hover:text-ink-200`;
-  }
-}
-
 /** Inline unread count for conversation chips. */
 function ChipUnreadBadge({ count }: { count: number }) {
   return (
@@ -411,30 +391,6 @@ function ChipUnreadBadge({ count }: { count: number }) {
     >
       {count > 99 ? '99+' : count}
     </span>
-  );
-}
-
-function ChatToolbarTooltipButton({
-  tooltip,
-  children,
-  className,
-  ...buttonProps
-}: {
-  tooltip: string;
-  children: ReactNode;
-  className?: string;
-} & Omit<ComponentProps<'button'>, 'children'>) {
-  return (
-    <HelpTooltip text={tooltip} className="shrink-0">
-      <button
-        type="button"
-        {...{ [PARENT_HOVER_ATTR]: '' }}
-        className={className ?? chatToolbarButtonClass()}
-        {...buttonProps}
-      >
-        {children}
-      </button>
-    </HelpTooltip>
   );
 }
 
@@ -991,6 +947,8 @@ export interface ChatPanelProps {
    * Channel index is passed so the pin matches the chat view.
    */
   onSendLocationWaypoint?: (lat: number, lon: number, channel: number) => Promise<void>;
+  /** Pop-out control rendered beside the docs link. */
+  windowActions?: ReactNode;
 }
 
 /** Protocol chat UI: conversation switcher, message stream, composer, and outbox. */
@@ -1063,6 +1021,7 @@ function ChatPanel({
   resolveShareLocation,
   onSendLocationWaypoint,
   sarnegLicensedBlocked = false,
+  windowActions,
 }: ChatPanelProps) {
   const { t, i18n } = useTranslation();
   const capabilities = useRadioProvider(protocol);
@@ -3965,6 +3924,341 @@ function ChatPanel({
     },
   );
 
+  const pinnedConversationKeys = conversationPins.pinned;
+  const archivedConversationKeys = conversationPins.archived;
+  const toggleConversationPin = conversationPins.togglePin;
+  const toggleConversationArchive = conversationPins.toggleArchive;
+  const reachCheckBusy = reachCheck.busy;
+  const runReachCheck = reachCheck.run;
+
+  const chatToolbarAlwaysActions = useMemo((): ConversationToolbarAlwaysAction[] => {
+    const mutedHere = mutedViews.has(viewKey);
+    const muteLabel = mutedHere
+      ? t('chatPanel.unmuteConversation')
+      : t('chatPanel.muteConversation');
+    return [
+      {
+        id: 'search',
+        label: t('chatPanel.searchMessages'),
+        tooltip: t('chatPanel.searchMessages'),
+        pressed: showSearch,
+        state: showSearch ? 'active' : 'idle',
+        icon: <Search aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: toggleSearch,
+      },
+      {
+        id: 'starred',
+        label: t('chatPanel.starredMessages'),
+        tooltip: t('chatPanel.starredMessages'),
+        pressed: viewMode === 'starred',
+        state: viewMode === 'starred' ? 'starred' : 'idle',
+        icon: (
+          <Star
+            aria-hidden
+            className={`h-4 w-4 ${viewMode === 'starred' ? 'fill-current' : ''}`}
+            trigger={parentIconTrigger}
+            size={16}
+          />
+        ),
+        onClick: () => {
+          setViewMode((v) => (v === 'starred' ? (dmOnlyChat ? 'dm' : 'channels') : 'starred'));
+        },
+      },
+      {
+        id: 'mute',
+        // Starred reuses the channel view key; muting from that list would mute the channel.
+        hidden: viewMode === 'starred',
+        label: muteLabel,
+        tooltip: muteLabel,
+        pressed: mutedHere,
+        state: mutedHere ? 'warn' : 'idle',
+        icon: mutedHere ? (
+          <BellOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Bell aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          toggleMuteView(viewKey);
+        },
+      },
+    ];
+  }, [
+    dmOnlyChat,
+    mutedViews,
+    parentIconTrigger,
+    showSearch,
+    t,
+    toggleMuteView,
+    toggleSearch,
+    viewKey,
+    viewMode,
+  ]);
+
+  const chatToolbarActions = useMemo((): ConversationToolbarAction[] => {
+    // Mark unread, pin, and archive apply to an open channel or DM only.
+    const threadActionsHidden =
+      viewMode !== 'channels' && !(viewMode === 'dm' && activeDmNode != null);
+    const pinnedHere = pinnedConversationKeys.has(viewKey);
+    const pinLabel = pinnedHere ? t('chatPanel.unpinConversation') : t('chatPanel.pinConversation');
+    const archivedHere = archivedConversationKeys.has(viewKey);
+    const archiveLabel = archivedHere
+      ? t('chatPanel.unarchiveConversation')
+      : t('chatPanel.archiveConversation');
+    const showArchivedLabel = showArchivedConversations
+      ? t('chatPanel.hideArchivedConversations')
+      : t('chatPanel.showArchivedConversations', { count: archivedConversationKeys.size });
+    const showStoreForward =
+      protocol === 'meshtastic' && isConnected && !isMqttOnly && onFetchStoreForwardHistory != null;
+    const reachCheckClass = `${conversationToolbarButtonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`;
+    return [
+      {
+        id: 'jumpToDate',
+        label: t('chatPanel.jumpToDate'),
+        tooltip: t('chatPanel.jumpToDate'),
+        pressed: showDatePicker,
+        state: showDatePicker ? 'active' : 'idle',
+        icon: <Calendar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          setShowDatePicker((open) => !open);
+        },
+      },
+      {
+        id: 'storeForward',
+        hidden: !showStoreForward,
+        label: t('chatPanel.fetchStoreForwardHistory'),
+        tooltip: t('chatPanel.fetchStoreForwardHistoryHint'),
+        icon: <Clock aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          if (onFetchStoreForwardHistory == null) return;
+          const fetchHistory = onFetchStoreForwardHistory;
+          void (async () => {
+            setChatActionError(null);
+            const result = await fetchHistory();
+            if (!result.ok) {
+              setChatActionError({
+                message: t(`chatPanel.fetchStoreForwardHistoryError.${result.code}`),
+                viewKey,
+              });
+              return;
+            }
+            addToast(t('chatPanel.fetchStoreForwardHistorySent'), 'success');
+          })();
+        },
+      },
+      {
+        id: 'reachCheck',
+        // aria-disabled, not disabled: the button keeps focus while a check runs, so
+        // closing a step returns keyboard focus here. A click while busy is ignored.
+        hidden: !showReachCheckButton,
+        label: t('reachCheck.toolbarButton'),
+        tooltip: t('reachCheck.toolbarHint'),
+        ariaBusy: reachCheckBusy ? true : undefined,
+        ariaDisabled: reachCheckBusy ? true : undefined,
+        className: reachCheckClass,
+        icon: <Radar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: runReachCheck,
+      },
+      {
+        id: 'export',
+        label: t('chatPanel.exportChat'),
+        tooltip: t('chatPanel.exportChat'),
+        icon: <Download aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          void (async () => {
+            try {
+              const msgs: ChatExportMessage[] = filteredMessages.map((m) => ({
+                timestamp: m.timestamp,
+                sender_name: m.sender_name,
+                payload: m.payload,
+                channel: m.channel,
+                to: m.to,
+              }));
+              const result = await window.electronAPI.chat.export(msgs);
+              if (!result.success) {
+                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              }
+            } catch (e: unknown) {
+              console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
+              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+            }
+          })();
+        },
+      },
+      {
+        id: 'wordFilter',
+        label: t('wordFilter.toolbar'),
+        tooltip: t('wordFilter.toolbar'),
+        pressed: showWordFilter,
+        state: showWordFilter ? 'active' : 'idle',
+        icon: <FunnelX aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: toggleWordFilter,
+      },
+      {
+        id: 'globalSearch',
+        hidden: onOpenGlobalMessageSearch == null,
+        label: t('globalMessageSearch.openFromChat'),
+        tooltip: t('globalMessageSearch.openFromChat'),
+        icon: <ListFilter aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          onOpenGlobalMessageSearch?.();
+        },
+      },
+      {
+        id: 'markUnread',
+        hidden: threadActionsHidden,
+        label: t('chatPanel.markUnread'),
+        tooltip: t('chatPanel.markUnread'),
+        icon: <Mail aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          // Set watermark just before the newest inbound arrival so it and newer stay
+          // unread. Watermark changes alone do not fire notification beeps.
+          const newestInbound = latestChatReadMs(
+            viewMessages.filter((m) => !isOwnNode(m.sender_id)),
+          );
+          if (newestInbound <= 0) return;
+          const before = newestInbound - 1;
+          // Replace (do not merge-up): mark-unread must lower an existing watermark.
+          setPersistedLastRead((prev) => {
+            if (prev[readKey] === before) return prev;
+            return { ...prev, [readKey]: before };
+          });
+        },
+      },
+      {
+        id: 'pin',
+        hidden: threadActionsHidden,
+        label: pinLabel,
+        tooltip: pinLabel,
+        pressed: pinnedHere,
+        state: pinnedHere ? 'active' : 'idle',
+        icon: pinnedHere ? (
+          <PinOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Pin aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          if (!toggleConversationPin(viewKey)) {
+            setChatActionError({
+              message: t('chatPanel.pinConversationFailed'),
+              viewKey,
+            });
+          }
+        },
+      },
+      {
+        id: 'archive',
+        hidden: threadActionsHidden,
+        label: archiveLabel,
+        tooltip: archiveLabel,
+        pressed: archivedHere,
+        state: archivedHere ? 'active' : 'idle',
+        icon: archivedHere ? (
+          <ArchiveRestore aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          if (!toggleConversationArchive(viewKey)) {
+            setChatActionError({
+              message: t('chatPanel.archiveConversationFailed'),
+              viewKey,
+            });
+          }
+        },
+      },
+      {
+        id: 'showArchived',
+        hidden: archivedConversationKeys.size === 0,
+        label: showArchivedLabel,
+        tooltip: showArchivedLabel,
+        pressed: showArchivedConversations,
+        state: showArchivedConversations ? 'active' : 'idle',
+        icon: <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        countChip: (
+          <span className="text-2xs tabular-nums" aria-hidden="true">
+            {archivedConversationKeys.size}
+          </span>
+        ),
+        onClick: () => {
+          setShowArchivedConversations((open) => !open);
+        },
+      },
+      {
+        id: 'clearDm',
+        hidden: viewMode !== 'dm' || activeDmNode == null || onClearDmMessages == null,
+        label: t('chatPanel.clearDmMessages'),
+        tooltip: t('chatPanel.clearDmMessages'),
+        disabled: clearingDm,
+        icon: <Trash2 aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          if (activeDmNode == null) return;
+          setDmToClear({
+            nodeNum: activeDmNode,
+            name: getDmLabel(activeDmNode),
+            protocol,
+            identityId,
+          });
+        },
+      },
+      {
+        id: 'weather',
+        hidden: dmOnlyChat,
+        label: t('weatherFilter.viewAria', { posts: channelWeatherCount }),
+        tooltip: t('weatherFilter.viewTooltip'),
+        pressed: viewMode === 'weather',
+        state: viewMode === 'weather' ? 'active' : 'idle',
+        withCount: channelWeatherCount > 0,
+        icon: <CloudSun aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        countChip:
+          channelWeatherCount > 0 ? (
+            <span
+              className="text-2xs tabular-nums"
+              data-testid="weather-count-chip"
+              aria-hidden="true"
+            >
+              {channelWeatherCount}
+            </span>
+          ) : undefined,
+        onClick: () => {
+          setViewMode((v) => (v === 'weather' ? 'channels' : 'weather'));
+        },
+      },
+    ];
+  }, [
+    activeDmNode,
+    addToast,
+    archivedConversationKeys,
+    channelWeatherCount,
+    clearingDm,
+    dmOnlyChat,
+    filteredMessages,
+    getDmLabel,
+    identityId,
+    isConnected,
+    isMqttOnly,
+    isOwnNode,
+    onClearDmMessages,
+    onFetchStoreForwardHistory,
+    onOpenGlobalMessageSearch,
+    parentIconTrigger,
+    pinnedConversationKeys,
+    protocol,
+    reachCheckBusy,
+    readKey,
+    runReachCheck,
+    showArchivedConversations,
+    showDatePicker,
+    showReachCheckButton,
+    showWordFilter,
+    t,
+    toggleConversationArchive,
+    toggleConversationPin,
+    toggleWordFilter,
+    viewKey,
+    viewMessages,
+    viewMode,
+  ]);
+
   /** Reticulum wraps its DM pills in Row 1; LoRa protocols keep the separate DM strip. */
   const dmTabPills = (
     <>
@@ -4353,350 +4647,25 @@ function ChatPanel({
 
         <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 justify-self-end">
           <DocsSiteLink href={CHAT_DOCS_URL} />
-          <div
-            role="group"
-            aria-label={t('chatPanel.toolbarLabel')}
-            className="border-secondary-dark bg-deep-black flex max-w-full shrink-0 flex-wrap items-center justify-end gap-0.5 rounded-lg border p-0.5"
-          >
-            <div role="group" aria-label={t('chatPanel.dms')} className="flex shrink-0">
-              <ChatOrderButton
-                items={dmOrderItems}
-                ids={dmOrder.ids}
-                onSave={dmOrder.save}
-                orderingEnabled={dmOrder.orderingEnabled}
-                title={`${t('chatOrder.title')}: ${t('chatPanel.dms')}`}
-              />
-            </div>
-            <CatchUpButton summary={summary} />
-            <ChatToolbarTooltipButton
-              tooltip={t('chatPanel.jumpToDate')}
-              aria-pressed={showDatePicker}
-              aria-label={t('chatPanel.jumpToDate')}
-              className={chatToolbarButtonClass(showDatePicker ? 'active' : 'idle')}
-              onClick={() => {
-                setShowDatePicker((v) => !v);
-              }}
-            >
-              <Calendar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-            </ChatToolbarTooltipButton>
-
-            {protocol === 'meshtastic' &&
-              isConnected &&
-              !isMqttOnly &&
-              onFetchStoreForwardHistory && (
-                <ChatToolbarTooltipButton
-                  tooltip={t('chatPanel.fetchStoreForwardHistoryHint')}
-                  aria-label={t('chatPanel.fetchStoreForwardHistory')}
-                  onClick={() => {
-                    void (async () => {
-                      setChatActionError(null);
-                      const result = await onFetchStoreForwardHistory();
-                      if (!result.ok) {
-                        setChatActionError({
-                          message: t(`chatPanel.fetchStoreForwardHistoryError.${result.code}`),
-                          viewKey,
-                        });
-                        return;
-                      }
-                      addToast(t('chatPanel.fetchStoreForwardHistorySent'), 'success');
-                    })();
-                  }}
-                >
-                  <Clock aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                </ChatToolbarTooltipButton>
-              )}
-
-            {showReachCheckButton ? (
-              <ChatToolbarTooltipButton
-                tooltip={t('reachCheck.toolbarHint')}
-                aria-label={t('reachCheck.toolbarButton')}
-                // aria-disabled, not disabled: the button keeps focus while a check runs, so
-                // closing a step returns keyboard focus here. A click while busy is ignored.
-                aria-disabled={reachCheck.busy || undefined}
-                aria-busy={reachCheck.busy || undefined}
-                onClick={reachCheck.run}
-                className={`${chatToolbarButtonClass()} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-              >
-                <Radar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-              </ChatToolbarTooltipButton>
-            ) : null}
-
-            <ChatToolbarTooltipButton
-              tooltip={t('chatPanel.exportChat')}
-              aria-label={t('chatPanel.exportChat')}
-              onClick={() => {
-                void (async () => {
-                  try {
-                    const msgs: ChatExportMessage[] = filteredMessages.map((m) => ({
-                      timestamp: m.timestamp,
-                      sender_name: m.sender_name,
-                      payload: m.payload,
-                      channel: m.channel,
-                      to: m.to,
-                    }));
-                    const result = await window.electronAPI.chat.export(msgs);
-                    if (!result.success) {
-                      setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
-                    }
-                  } catch (e: unknown) {
-                    console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
-                    setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
-                  }
-                })();
-              }}
-            >
-              <Download aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-            </ChatToolbarTooltipButton>
-
-            <ChatToolbarTooltipButton
-              tooltip={t('chatPanel.searchMessages')}
-              aria-pressed={showSearch}
-              aria-label={t('chatPanel.searchMessages')}
-              className={chatToolbarButtonClass(showSearch ? 'active' : 'idle')}
-              onClick={() => {
-                toggleSearch();
-              }}
-            >
-              <Search aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-            </ChatToolbarTooltipButton>
-
-            <ChatToolbarTooltipButton
-              tooltip={t('wordFilter.toolbar')}
-              aria-pressed={showWordFilter}
-              aria-label={t('wordFilter.toolbar')}
-              className={chatToolbarButtonClass(showWordFilter ? 'active' : 'idle')}
-              onClick={() => {
-                toggleWordFilter();
-              }}
-            >
-              <FunnelX aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-            </ChatToolbarTooltipButton>
-
-            {onOpenGlobalMessageSearch ? (
-              <ChatToolbarTooltipButton
-                tooltip={t('globalMessageSearch.openFromChat')}
-                aria-label={t('globalMessageSearch.openFromChat')}
-                onClick={() => {
-                  onOpenGlobalMessageSearch();
-                }}
-              >
-                <ListFilter aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-              </ChatToolbarTooltipButton>
-            ) : null}
-
-            {(viewMode === 'channels' || (viewMode === 'dm' && activeDmNode != null)) && (
-              <>
-                <ChatToolbarTooltipButton
-                  tooltip={t('chatPanel.markUnread')}
-                  aria-label={t('chatPanel.markUnread')}
-                  onClick={() => {
-                    // Set watermark just before the newest inbound arrival so it and newer stay
-                    // unread. Watermark changes alone do not fire notification beeps.
-                    const newestInbound = latestChatReadMs(
-                      viewMessages.filter((m) => !isOwnNode(m.sender_id)),
-                    );
-                    if (newestInbound <= 0) return;
-                    const before = newestInbound - 1;
-                    // Replace (do not merge-up): mark-unread must lower an existing watermark.
-                    setPersistedLastRead((prev) => {
-                      if (prev[readKey] === before) return prev;
-                      return { ...prev, [readKey]: before };
-                    });
-                  }}
-                >
-                  <Mail aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                </ChatToolbarTooltipButton>
-                <ChatToolbarTooltipButton
-                  tooltip={
-                    conversationPins.pinned.has(viewKey)
-                      ? t('chatPanel.unpinConversation')
-                      : t('chatPanel.pinConversation')
-                  }
-                  aria-pressed={conversationPins.pinned.has(viewKey)}
-                  aria-label={
-                    conversationPins.pinned.has(viewKey)
-                      ? t('chatPanel.unpinConversation')
-                      : t('chatPanel.pinConversation')
-                  }
-                  className={chatToolbarButtonClass(
-                    conversationPins.pinned.has(viewKey) ? 'active' : 'idle',
-                  )}
-                  onClick={() => {
-                    if (!conversationPins.togglePin(viewKey)) {
-                      setChatActionError({
-                        message: t('chatPanel.pinConversationFailed'),
-                        viewKey,
-                      });
-                    }
-                  }}
-                >
-                  {conversationPins.pinned.has(viewKey) ? (
-                    <PinOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                  ) : (
-                    <Pin aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                  )}
-                </ChatToolbarTooltipButton>
-                <ChatToolbarTooltipButton
-                  tooltip={
-                    conversationPins.archived.has(viewKey)
-                      ? t('chatPanel.unarchiveConversation')
-                      : t('chatPanel.archiveConversation')
-                  }
-                  aria-pressed={conversationPins.archived.has(viewKey)}
-                  aria-label={
-                    conversationPins.archived.has(viewKey)
-                      ? t('chatPanel.unarchiveConversation')
-                      : t('chatPanel.archiveConversation')
-                  }
-                  className={chatToolbarButtonClass(
-                    conversationPins.archived.has(viewKey) ? 'active' : 'idle',
-                  )}
-                  onClick={() => {
-                    if (!conversationPins.toggleArchive(viewKey)) {
-                      setChatActionError({
-                        message: t('chatPanel.archiveConversationFailed'),
-                        viewKey,
-                      });
-                    }
-                  }}
-                >
-                  {conversationPins.archived.has(viewKey) ? (
-                    <ArchiveRestore
-                      aria-hidden
-                      className="h-4 w-4"
-                      trigger={parentIconTrigger}
-                      size={16}
-                    />
-                  ) : (
-                    <Archive
-                      aria-hidden
-                      className="h-4 w-4"
-                      trigger={parentIconTrigger}
-                      size={16}
-                    />
-                  )}
-                </ChatToolbarTooltipButton>
-              </>
-            )}
-            {conversationPins.archived.size > 0 && (
-              <ChatToolbarTooltipButton
-                tooltip={
-                  showArchivedConversations
-                    ? t('chatPanel.hideArchivedConversations')
-                    : t('chatPanel.showArchivedConversations', {
-                        count: conversationPins.archived.size,
-                      })
-                }
-                aria-pressed={showArchivedConversations}
-                aria-label={
-                  showArchivedConversations
-                    ? t('chatPanel.hideArchivedConversations')
-                    : t('chatPanel.showArchivedConversations', {
-                        count: conversationPins.archived.size,
-                      })
-                }
-                className={chatToolbarButtonClass(showArchivedConversations ? 'active' : 'idle')}
-                onClick={() => {
-                  setShowArchivedConversations((v) => !v);
-                }}
-              >
-                <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                <span className="text-2xs tabular-nums" aria-hidden="true">
-                  {conversationPins.archived.size}
-                </span>
-              </ChatToolbarTooltipButton>
-            )}
-
-            {viewMode === 'dm' && activeDmNode != null && onClearDmMessages != null && (
-              <ChatToolbarTooltipButton
-                tooltip={t('chatPanel.clearDmMessages')}
-                aria-label={t('chatPanel.clearDmMessages')}
-                disabled={clearingDm}
-                className={chatToolbarButtonClass('idle')}
-                onClick={() => {
-                  setDmToClear({
-                    nodeNum: activeDmNode,
-                    name: getDmLabel(activeDmNode),
-                    protocol,
-                    identityId,
-                  });
-                }}
-              >
-                <Trash2 aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-              </ChatToolbarTooltipButton>
-            )}
-
-            {viewMode !== 'starred' && (
-              <ChatToolbarTooltipButton
-                tooltip={
-                  mutedViews.has(viewKey)
-                    ? t('chatPanel.unmuteConversation')
-                    : t('chatPanel.muteConversation')
-                }
-                aria-pressed={mutedViews.has(viewKey)}
-                aria-label={
-                  mutedViews.has(viewKey)
-                    ? t('chatPanel.unmuteConversation')
-                    : t('chatPanel.muteConversation')
-                }
-                className={chatToolbarButtonClass(mutedViews.has(viewKey) ? 'warn' : 'idle')}
-                onClick={() => {
-                  toggleMuteView(viewKey);
-                }}
-              >
-                {mutedViews.has(viewKey) ? (
-                  <BellOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                ) : (
-                  <Bell aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                )}
-              </ChatToolbarTooltipButton>
-            )}
-
-            {!dmOnlyChat && (
-              <ChatToolbarTooltipButton
-                tooltip={t('weatherFilter.viewTooltip')}
-                aria-pressed={viewMode === 'weather'}
-                aria-label={t('weatherFilter.viewAria', { posts: channelWeatherCount })}
-                className={chatToolbarButtonClass(
-                  viewMode === 'weather' ? 'active' : 'idle',
-                  channelWeatherCount > 0,
-                )}
-                onClick={() => {
-                  setViewMode((v) => (v === 'weather' ? 'channels' : 'weather'));
-                }}
-              >
-                <CloudSun aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                {channelWeatherCount > 0 ? (
-                  <span
-                    className="text-2xs tabular-nums"
-                    data-testid="weather-count-chip"
-                    aria-hidden="true"
-                  >
-                    {channelWeatherCount}
-                  </span>
-                ) : null}
-              </ChatToolbarTooltipButton>
-            )}
-
-            <ChatToolbarTooltipButton
-              tooltip={t('chatPanel.starredMessages')}
-              aria-pressed={viewMode === 'starred'}
-              aria-label={t('chatPanel.starredMessages')}
-              className={chatToolbarButtonClass(viewMode === 'starred' ? 'starred' : 'idle')}
-              onClick={() => {
-                setViewMode((v) =>
-                  v === 'starred' ? (dmOnlyChat ? 'dm' : 'channels') : 'starred',
-                );
-              }}
-            >
-              <Star
-                aria-hidden
-                className={`h-4 w-4 ${viewMode === 'starred' ? 'fill-current' : ''}`}
-                trigger={parentIconTrigger}
-                size={16}
-              />
-            </ChatToolbarTooltipButton>
-          </div>
+          {windowActions}
+          <ConversationToolbar
+            surface="chat"
+            toolbarLabel={t('chatPanel.toolbarLabel')}
+            leading={
+              <div role="group" aria-label={t('chatPanel.dms')} className="flex shrink-0">
+                <ChatOrderButton
+                  items={dmOrderItems}
+                  ids={dmOrder.ids}
+                  onSave={dmOrder.save}
+                  orderingEnabled={dmOrder.orderingEnabled}
+                  title={`${t('chatOrder.title')}: ${t('chatPanel.dms')}`}
+                />
+              </div>
+            }
+            catchUp={<CatchUpButton summary={summary} />}
+            alwaysActions={chatToolbarAlwaysActions}
+            actions={chatToolbarActions}
+          />
         </div>
       </div>
 
@@ -6421,7 +6390,7 @@ function ChatPanel({
               ) : null}
               {mecpComposeEnabled ? (
                 <>
-                  <ChatToolbarTooltipButton
+                  <ConversationToolbarTooltipButton
                     tooltip={t('mecp.compose.openRequest')}
                     aria-label={t('mecp.compose.openRequest')}
                     className="flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border border-red-600/70 bg-red-950/50 px-2.5 text-red-300 transition-colors hover:bg-red-900/60 hover:text-red-200 disabled:opacity-50"
@@ -6432,8 +6401,8 @@ function ChatPanel({
                     }}
                   >
                     <Siren aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
-                  </ChatToolbarTooltipButton>
-                  <ChatToolbarTooltipButton
+                  </ConversationToolbarTooltipButton>
+                  <ConversationToolbarTooltipButton
                     tooltip={t('mecp.compose.openResponse')}
                     aria-label={t('mecp.compose.openResponse')}
                     className="flex h-[2.625rem] min-w-[2.625rem] shrink-0 items-center justify-center rounded-lg border border-blue-600/70 bg-blue-950/50 px-2.5 text-blue-300 transition-colors hover:bg-blue-900/60 hover:text-blue-200 disabled:opacity-50"
@@ -6449,7 +6418,7 @@ function ChatPanel({
                       trigger={parentIconTrigger}
                       size={16}
                     />
-                  </ChatToolbarTooltipButton>
+                  </ConversationToolbarTooltipButton>
                 </>
               ) : undefined}
             </>

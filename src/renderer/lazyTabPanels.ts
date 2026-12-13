@@ -24,11 +24,11 @@ export const ScheduledBroadcastsPanel = lazy(
 );
 export const TeamContactsPanel = lazy(() => import('./components/teamRoster/TeamContactsPanel'));
 export const TeamRosterPanel = lazy(() => import('./components/teamRoster/TeamRosterPanel'));
-export const RrcPanel = lazy(() => import('./components/RrcPanel'));
+export const RrcPanel = lazy(() => import('./components/satellite/RrcPanelSatellite'));
 export const ReticulumRemotePanel = lazy(() => import('./components/ReticulumRemotePanel'));
 export const ReticulumPeerListPanel = lazy(() => import('./components/ReticulumPeerListPanel'));
 export const RepeatersPanel = lazy(() => import('./components/RepeatersPanel'));
-export const RoomsPanel = lazy(() => import('./components/RoomsPanel'));
+export const RoomsPanel = lazy(() => import('./components/satellite/RoomsPanelSatellite'));
 export const RoomServersPanel = lazy(() => import('./components/RoomServersPanel'));
 export const FriendsPanel = lazy(() => import('./components/FriendsPanel'));
 export const SecurityPanel = lazy(() => import('./components/SecurityPanel'));
@@ -41,4 +41,4 @@ export const RawPacketLogPanel = lazy(() => import('./components/RawPacketLogPan
 export const RFHistogramsPanel = lazy(() => import('./components/RFHistogramsPanel'));
 export const PeerGraphPanel = lazy(() => import('./components/PeerGraphPanel'));
 export const ReticulumTopologyPanel = lazy(() => import('./components/ReticulumTopologyPanel'));
-export const ReticulumMapPanel = lazy(() => import('./components/ReticulumMapPanel'));
+export const ReticulumMapPanel = lazy(() => import('./components/satellite/ReticulumMapSatellite'));

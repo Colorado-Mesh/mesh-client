@@ -14,7 +14,7 @@ interface WordFilterState {
   words: readonly string[];
   /**
    * Conversation keys where the filter is locally disabled.
-   * Format: `{protocol}:ch:{index}` / `{protocol}:dm:{nodeId}` (protocol-scoped).
+   * Format: `{protocol}:ch:{index}` / `{protocol}:dm:{nodeId}` / `{protocol}:room:{roomServerId}`.
    */
   disabledConversations: ReadonlySet<string>;
   setEnabled: (enabled: boolean) => void;
@@ -119,9 +119,13 @@ export function hydrateWordFilterPreferences(): void {
 /** Protocol-scoped conversation key for word-filter exceptions. */
 export function buildWordFilterConversationKey(
   protocol: MeshProtocol,
-  scope: { kind: 'channel'; channel: number } | { kind: 'dm'; peer: number },
+  scope:
+    | { kind: 'channel'; channel: number }
+    | { kind: 'dm'; peer: number }
+    | { kind: 'room'; roomServerId: number },
 ): string {
   if (scope.kind === 'dm') return `${protocol}:dm:${scope.peer}`;
+  if (scope.kind === 'room') return `${protocol}:room:${scope.roomServerId}`;
   return `${protocol}:ch:${scope.channel}`;
 }
 

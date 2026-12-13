@@ -2,6 +2,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { TFunction } from 'i18next';
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   Bell,
@@ -10,15 +12,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CloudSun,
   Copy,
   Download,
   Ellipsis,
+  FunnelX,
   Info,
+  ListFilter,
   LogOut,
   Mail,
   PanelLeftClose,
   PanelLeftOpen,
   PARENT_HOVER_ATTR,
+  Pin,
+  PinOff,
   RotateCw,
   Search,
   Server,
@@ -88,6 +95,7 @@ import {
   listMeshcoreRoomCredentialNodeIds,
   meshcoreRoomHasSavedGuestCredential,
 } from '@/renderer/lib/meshcoreRoomCredentialStorage';
+import { pickDefaultLoggedInRoomId } from '@/renderer/lib/meshcoreRoomDefaultSelection';
 import {
   getMeshcoreRoomLoginQueueSnapshot,
   meshcoreIsRoomLoginQueued,
@@ -130,6 +138,7 @@ import { formatIsoDate, formatIsoDateTime } from '@/shared/formatIsoDate';
 import { touch } from '@/shared/touch';
 
 import { useConversationMutes } from '../hooks/useConversationMutes';
+import { useConversationPins } from '../hooks/useConversationPins';
 import {
   CHAT_SCROLL_END_THRESHOLD,
   CHAT_UNREAD_DIVIDER_ESTIMATE_EXTRA_PX,
@@ -144,11 +153,28 @@ import {
   roomPostVirtualizerKey,
   scheduleVirtualRowRemeasure,
 } from '../lib/chatScrollUtils';
+import { filterArchived, orderPinnedFirst } from '../lib/conversationPinStorage';
+import { isMecpMessage } from '../lib/mecp/mecpMessages';
+import { isWeatherPost } from '../lib/weatherPosts';
+import { useWeatherFilterStore } from '../stores/weatherFilterStore';
+import {
+  buildWordFilterConversationKey,
+  isHiddenByWordFilter,
+  messageMatchesWordFilter,
+  useWordFilterStore,
+} from '../stores/wordFilterStore';
 import { CatchUpButton } from './chat/CatchUpButton';
 import { ChatOrderButton } from './chat/ChatOrderButton';
 import { ChatSummaryCard } from './chat/ChatSummaryCard';
 import { ConversationLayout, useConversationLayoutMode } from './chat/ConversationLayout';
+import {
+  ConversationToolbar,
+  type ConversationToolbarAction,
+  type ConversationToolbarAlwaysAction,
+} from './chat/ConversationToolbar';
 import { RadioChatSyncButton } from './chat/RadioChatSyncButton';
+import { WeatherFilterSettings } from './chat/WeatherFilterSettings';
+import { WordFilterSettings } from './chat/WordFilterSettings';
 import { ChatComposer } from './ChatComposer';
 import { ChatPayloadText } from './ChatPayloadText';
 import { ConfirmModal } from './ConfirmModal';
@@ -163,7 +189,7 @@ import {
   NOTICE_CLASS,
   SELECT_CLASS,
 } from './ui/formClasses';
-import { MenuButton, type MenuEntry } from './ui/Menu';
+import { MenuButton } from './ui/Menu';
 import { StatusDot } from './ui/StatusDot';
 import { Switch } from './ui/Switch';
 
@@ -246,6 +272,14 @@ export interface Props {
   compactMode?: boolean;
   /** Keep the per-post action row visible instead of hover/focus-only (same App Appearance setting as Chat). */
   alwaysShowMessageActions?: boolean;
+  /** Opens the app-wide message search (same entry Chat uses). */
+  onOpenGlobalMessageSearch?: () => void;
+  /** MeshCore identity for conversation pin/archive scoping. */
+  identityId?: string | null;
+  /** Pop-out control rendered beside the docs link. */
+  windowActions?: React.ReactNode;
+  /** Notifies the satellite publisher when the open room changes. */
+  onSelectedRoomIdChange?: (roomId: number | null) => void;
 }
 
 function formatTimestamp(ts: number): string {
@@ -325,6 +359,10 @@ function RoomsPanel({
   outerScrollMetricsRootRef,
   compactMode = false,
   alwaysShowMessageActions = false,
+  onOpenGlobalMessageSearch,
+  identityId = null,
+  windowActions,
+  onSelectedRoomIdChange,
 }: Props) {
   const { t } = useTranslation();
   const { addToast } = useToast();
@@ -369,6 +407,7 @@ function RoomsPanel({
   const consumedInitialRoomRef = useRef<number | null>(null);
   const loginQueueRevision = useMeshcoreRoomLoginQueueRevision();
   const streamRef = useRef<HTMLDivElement>(null);
+  const wordFilterDetailsRef = useRef<HTMLDetailsElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   /** Sticky intent: user is reading latest posts and wants auto-follow on new traffic. */
   const isPinnedToBottomRef = useRef(true);
@@ -384,9 +423,13 @@ function RoomsPanel({
   useEffect(() => {
     persistedRoomsLastReadRef.current = persistedRoomsLastRead;
   }, [persistedRoomsLastRead]);
-  const [streamView, setStreamView] = useState<'posts' | 'starred'>('posts');
+  const [streamView, setStreamView] = useState<'posts' | 'starred' | 'weather'>('posts');
+  const [showWordFilter, setShowWordFilter] = useState(false);
+  const [revealWordFiltered, setRevealWordFiltered] = useState(false);
+  const [showArchivedRooms, setShowArchivedRooms] = useState(false);
   // Shared with the Chat panel and the inbox: every change applies to the stored list.
   const { starred, updateStarred } = useStarredMessages('meshcore');
+  const conversationPins = useConversationPins('meshcore', identityId);
   const layoutMode = useConversationLayoutMode();
   /** Phones: the room list and the open room take turns filling the panel. */
   const [compactPane, setCompactPane] = useState<'list' | 'conversation'>(() =>
@@ -514,11 +557,71 @@ function RoomsPanel({
     );
   }, [messages, nodes, selectedRoomId]);
 
-  const aiEnabled = useAiSummaryStore((s) => s.status?.enabled === true);
-  const summaryMessages = useMemo(
+  const weatherHideInChannels = useWeatherFilterStore((s) => s.hideInChannels);
+  const weatherConfig = useWeatherFilterStore((s) => s.configs.meshcore);
+  const wordFilterEnabled = useWordFilterStore((s) => s.enabled);
+  const wordFilterWords = useWordFilterStore((s) => s.words);
+  const wordFilterDisabledConversations = useWordFilterStore((s) => s.disabledConversations);
+  const wordFilterConversationKey = useMemo(
     () =>
-      aiEnabled
-        ? roomPosts.map((m) => ({
+      selectedRoomId == null
+        ? 'meshcore:room:none'
+        : buildWordFilterConversationKey('meshcore', {
+            kind: 'room',
+            roomServerId: selectedRoomId,
+          }),
+    [selectedRoomId],
+  );
+  useEffect(() => {
+    setRevealWordFiltered(false);
+  }, [wordFilterConversationKey]);
+
+  const roomWeatherCount = useMemo(() => {
+    let n = 0;
+    for (const post of roomPosts) {
+      if (isWeatherPost(post, weatherConfig)) n += 1;
+    }
+    return n;
+  }, [roomPosts, weatherConfig]);
+
+  /** Posts for the open stream: weather-only, or the room with weather hidden when that setting is on. */
+  const streamRoomPosts = useMemo(() => {
+    if (streamView === 'weather') {
+      return roomPosts.filter((post) => isWeatherPost(post, weatherConfig));
+    }
+    if (weatherHideInChannels) {
+      return roomPosts.filter((post) => !isWeatherPost(post, weatherConfig));
+    }
+    return roomPosts;
+  }, [roomPosts, streamView, weatherConfig, weatherHideInChannels]);
+
+  const wordFilterActive =
+    wordFilterEnabled &&
+    wordFilterWords.length > 0 &&
+    !wordFilterDisabledConversations.has(wordFilterConversationKey);
+
+  const wordFilteredHiddenCount = useMemo(() => {
+    if (!wordFilterActive) return 0;
+    let n = 0;
+    for (const post of streamRoomPosts) {
+      if (isMecpMessage(post.payload)) continue;
+      if (messageMatchesWordFilter(post.payload, wordFilterWords)) n += 1;
+    }
+    return n;
+  }, [streamRoomPosts, wordFilterActive, wordFilterWords]);
+
+  const aiEnabled = useAiSummaryStore((s) => s.status?.enabled === true);
+  const summaryMessages = useMemo(() => {
+    touch(wordFilterEnabled);
+    touch(wordFilterWords);
+    touch(wordFilterDisabledConversations);
+    return aiEnabled
+      ? streamRoomPosts
+          .filter(
+            (m) =>
+              revealWordFiltered || !isHiddenByWordFilter(m, 'meshcore', wordFilterConversationKey),
+          )
+          .map((m) => ({
             at: m.timestamp,
             // Catch up picks "since last read" posts by arrival, like the read mark, and skips the
             // posts the unread counts skip.
@@ -526,9 +629,16 @@ function RoomsPanel({
             sender: m.sender_name.slice(0, 120),
             body: m.payload,
           }))
-        : [],
-    [aiEnabled, roomPosts],
-  );
+      : [];
+  }, [
+    aiEnabled,
+    revealWordFiltered,
+    streamRoomPosts,
+    wordFilterConversationKey,
+    wordFilterDisabledConversations,
+    wordFilterEnabled,
+    wordFilterWords,
+  ]);
   const summary = useConversationSummary({
     key: `meshcore:${myNodeNum}:room:${selectedRoomId}`,
     label: activeRoom?.long_name ?? `Room ${selectedRoomId}`,
@@ -553,7 +663,13 @@ function RoomsPanel({
   });
 
   const filteredRoomPosts = useMemo(() => {
-    let posts = roomPosts;
+    touch(wordFilterEnabled);
+    touch(wordFilterWords);
+    touch(wordFilterDisabledConversations);
+    let posts = streamRoomPosts;
+    if (!revealWordFiltered) {
+      posts = posts.filter((m) => !isHiddenByWordFilter(m, 'meshcore', wordFilterConversationKey));
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       posts = posts.filter(
@@ -564,7 +680,16 @@ function RoomsPanel({
       posts = posts.filter((m) => m.sender_id === filterSender);
     }
     return posts;
-  }, [filterSender, roomPosts, searchQuery]);
+  }, [
+    filterSender,
+    revealWordFiltered,
+    searchQuery,
+    streamRoomPosts,
+    wordFilterConversationKey,
+    wordFilterDisabledConversations,
+    wordFilterEnabled,
+    wordFilterWords,
+  ]);
 
   const daySeparatorIndices = useMemo(() => {
     const indices = new Set<number>();
@@ -1051,6 +1176,28 @@ function RoomsPanel({
     });
   }, [initialRoomTarget, onInitialRoomConsumed, handleSelectRoom]);
 
+  useEffect(() => {
+    onSelectedRoomIdChange?.(selectedRoomId);
+  }, [onSelectedRoomIdChange, selectedRoomId]);
+
+  const defaultLoggedInRoomId = useMemo(() => {
+    const byId = new Map(roomServers.map((room) => [room.node_id, room]));
+    const ordered = roomOrder.ids.flatMap((id) => byId.get(Number(id)) ?? []);
+    return pickDefaultLoggedInRoomId(ordered, (nodeId) =>
+      roomSessionRevision >= 0 ? meshcoreIsRoomLoggedIn(nodeId) : false,
+    );
+  }, [roomOrder.ids, roomServers, roomSessionRevision]);
+
+  // Open a logged-in room when none is selected (prefer first starred in list order).
+  // Covers cold start with a collapsed list and satellite remounts without a target.
+  useEffect(() => {
+    if (selectedRoomId != null || initialRoomTarget != null) return;
+    if (defaultLoggedInRoomId == null) return;
+    queueMicrotask(() => {
+      handleSelectRoom(defaultLoggedInRoomId);
+    });
+  }, [defaultLoggedInRoomId, handleSelectRoom, initialRoomTarget, selectedRoomId]);
+
   const loginQueueSnapshot = useMemo(() => {
     touch(loginQueueRevision);
     return getMeshcoreRoomLoginQueueSnapshot();
@@ -1240,6 +1387,22 @@ function RoomsPanel({
     });
   }, []);
 
+  const closeWordFilter = useCallback(() => {
+    const el = wordFilterDetailsRef.current;
+    if (el) el.open = false;
+    setShowWordFilter(false);
+  }, []);
+
+  const toggleWordFilter = useCallback(() => {
+    const el = wordFilterDetailsRef.current;
+    if (!el) {
+      setShowWordFilter((open) => !open);
+      return;
+    }
+    el.open = !el.open;
+    setShowWordFilter(el.open);
+  }, []);
+
   const toggleMuteView = useCallback(
     (viewKey: string) => {
       setMutedViews((prev) => {
@@ -1280,11 +1443,13 @@ function RoomsPanel({
     setShowDatePicker(false);
     setJumpDate('');
     setFilterSender(null);
-  }, [selectedRoomId]);
+    closeWordFilter();
+  }, [closeWordFilter, selectedRoomId]);
 
   useEffect(() => {
-    if (streamView === 'starred') {
+    if (streamView !== 'posts') {
       closeSearch();
+      setShowDatePicker(false);
     }
   }, [closeSearch, streamView]);
 
@@ -1305,6 +1470,10 @@ function RoomsPanel({
         setShowDatePicker(false);
         return;
       }
+      if (showWordFilter) {
+        closeWordFilter();
+        return;
+      }
       if (showSearch) {
         closeSearch();
       }
@@ -1313,7 +1482,15 @@ function RoomsPanel({
     return () => {
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [closeSearch, filterSender, isActive, showDatePicker, showSearch]);
+  }, [
+    closeSearch,
+    closeWordFilter,
+    filterSender,
+    isActive,
+    showDatePicker,
+    showSearch,
+    showWordFilter,
+  ]);
 
   const starredIdSet = useMemo(() => new Set(starred.map((s) => s.starId)), [starred]);
   const roomStarred = useMemo(
@@ -1330,7 +1507,7 @@ function RoomsPanel({
   const canAdminRoom = selectedRoomId != null && meshcoreRoomCanAdmin(selectedRoomId);
 
   useEffect(() => {
-    if (streamView !== 'posts' || !scrollToRowKey) return;
+    if (streamView === 'starred' || !scrollToRowKey) return;
     const index = findIndexByRowKey(roomPosts, scrollToRowKey, roomPostRowKey);
     if (index >= 0) {
       isPinnedToBottomRef.current = false;
@@ -1619,73 +1796,346 @@ function RoomsPanel({
       selectedRoomSecretsSummary?.autoLoginOnConnect);
 
   const detailsOpen = layoutMode.sideOverlay ? detailsSheetOpen : detailsPinned;
-  const setDetailsOpen = (open: boolean) => {
-    if (layoutMode.sideOverlay) {
-      setDetailsSheetOpen(open);
-      return;
-    }
-    setDetailsPinned(open);
-    try {
-      localStorage.setItem(ROOMS_DETAILS_COLLAPSED_STORAGE_KEY, String(!open));
-    } catch (e: unknown) {
-      console.debug('[renderer/components/RoomsPanel] catch:', e);
-    }
-  };
+  const setDetailsOpen = useCallback(
+    (open: boolean) => {
+      if (layoutMode.sideOverlay) {
+        setDetailsSheetOpen(open);
+        return;
+      }
+      setDetailsPinned(open);
+      try {
+        localStorage.setItem(ROOMS_DETAILS_COLLAPSED_STORAGE_KEY, String(!open));
+      } catch (e: unknown) {
+        console.debug('[renderer/components/RoomsPanel] catch:', e);
+      }
+    },
+    [layoutMode.sideOverlay],
+  );
   const roomIsMuted = mutedViews.has(roomViewKey);
-  const moreActions: MenuEntry[] = [
-    {
-      id: 'jump-to-date',
-      label: t('chatPanel.jumpToDate'),
-      icon: <Calendar aria-hidden className="h-4 w-4" size={16} />,
-      disabled: streamView !== 'posts',
-      onSelect: () => {
-        setShowDatePicker(true);
-      },
-    },
-    {
-      id: 'export',
-      label: t('chatPanel.exportChat'),
-      icon: <Download aria-hidden className="h-4 w-4" size={16} />,
-      onSelect: () => {
-        void (async () => {
-          try {
-            const msgs = filteredRoomPosts.map((m) => ({
-              timestamp: m.timestamp,
-              sender_name: m.sender_name,
-              payload: m.payload,
-              channel: m.channel,
-              to: m.to,
-            }));
-            await window.electronAPI.chat.export(msgs);
-          } catch (e: unknown) {
-            console.warn('mcL0611 [RoomsPanel] export failed ' + errLikeToLogString(e));
-          }
-        })();
-      },
-    },
-    ...(onOpenRepeaterOps
-      ? [
-          {
-            id: 'manage',
-            label: t('roomsPanel.manageRoom'),
-            description: t('roomsPanel.manageJumpHint'),
-            icon: <Wrench aria-hidden className="h-4 w-4" size={16} />,
-            disabled: !isConnected || selectedRoomId == null,
-            onSelect: handleOpenRepeaterOps,
-          },
-        ]
-      : []),
-    {
-      id: 'remove-from-rooms',
-      label: t('roomsPanel.removeFromRooms'),
-      description: t('roomsPanel.removeFromRoomsHint'),
-      icon: <Trash2 aria-hidden className="h-4 w-4" size={16} />,
-      disabled: selectedRoomId == null || selectedRoomLeaveLoading,
-      onSelect: handleRemoveFromRooms,
-    },
-  ];
+  const pinnedRoomKeys = conversationPins.pinned;
+  const archivedRoomKeys = conversationPins.archived;
+  const toggleRoomPin = conversationPins.togglePin;
+  const toggleRoomArchive = conversationPins.toggleArchive;
+  const leaveRoomLabel = selectedRoomLeaveLoading
+    ? t('roomsPanel.leavingRoom')
+    : t('roomsPanel.leaveRoom');
+  const pinLabel = pinnedRoomKeys.has(roomViewKey)
+    ? t('chatPanel.unpinConversation')
+    : t('chatPanel.pinConversation');
+  const archiveLabel = archivedRoomKeys.has(roomViewKey)
+    ? t('chatPanel.unarchiveConversation')
+    : t('chatPanel.archiveConversation');
+  const showArchivedLabel = showArchivedRooms
+    ? t('chatPanel.hideArchivedConversations')
+    : t('chatPanel.showArchivedConversations', { count: archivedRoomKeys.size });
 
-  const roomRows = orderedRoomServers.map((room) => {
+  const roomsToolbarAlwaysActions = useMemo((): ConversationToolbarAlwaysAction[] => {
+    const muteLabel = roomIsMuted
+      ? t('chatPanel.unmuteConversation')
+      : t('chatPanel.muteConversation');
+    return [
+      {
+        id: 'search',
+        label: t('chatPanel.searchMessages'),
+        tooltip: t('chatPanel.searchMessages'),
+        pressed: showSearch,
+        state: showSearch ? 'active' : 'idle',
+        icon: <Search aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: toggleSearch,
+      },
+      {
+        id: 'starred',
+        label: t('chatPanel.starredMessages'),
+        tooltip: t('chatPanel.starredMessages'),
+        pressed: streamView === 'starred',
+        state: streamView === 'starred' ? 'starred' : 'idle',
+        icon: (
+          <Star
+            aria-hidden
+            className={`h-4 w-4 ${streamView === 'starred' ? 'fill-current' : ''}`}
+            trigger={parentIconTrigger}
+            size={16}
+          />
+        ),
+        onClick: () => {
+          setStreamView((v) => (v === 'starred' ? 'posts' : 'starred'));
+        },
+      },
+      {
+        id: 'mute',
+        hidden: streamView !== 'posts',
+        label: muteLabel,
+        tooltip: muteLabel,
+        pressed: roomIsMuted,
+        state: roomIsMuted ? 'warn' : 'idle',
+        icon: roomIsMuted ? (
+          <BellOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Bell aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          toggleMuteView(roomViewKey);
+        },
+      },
+    ];
+  }, [
+    parentIconTrigger,
+    roomIsMuted,
+    roomViewKey,
+    showSearch,
+    streamView,
+    t,
+    toggleMuteView,
+    toggleSearch,
+  ]);
+
+  const roomsToolbarActions = useMemo((): ConversationToolbarAction[] => {
+    const pinnedHere = pinnedRoomKeys.has(roomViewKey);
+    const archivedHere = archivedRoomKeys.has(roomViewKey);
+    return [
+      {
+        id: 'jumpToDate',
+        label: t('chatPanel.jumpToDate'),
+        tooltip: t('chatPanel.jumpToDate'),
+        disabled: streamView !== 'posts',
+        pressed: showDatePicker,
+        state: showDatePicker ? 'active' : 'idle',
+        icon: <Calendar aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          setShowDatePicker(true);
+        },
+      },
+      {
+        id: 'export',
+        label: t('chatPanel.exportChat'),
+        tooltip: t('chatPanel.exportChat'),
+        icon: <Download aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          void (async () => {
+            try {
+              const msgs = filteredRoomPosts.map((m) => ({
+                timestamp: m.timestamp,
+                sender_name: m.sender_name,
+                payload: m.payload,
+                channel: m.channel,
+                to: m.to,
+              }));
+              await window.electronAPI.chat.export(msgs);
+            } catch (e: unknown) {
+              console.warn('mcL0611 [RoomsPanel] export failed ' + errLikeToLogString(e));
+            }
+          })();
+        },
+      },
+      {
+        id: 'wordFilter',
+        label: t('wordFilter.toolbar'),
+        tooltip: t('wordFilter.toolbar'),
+        pressed: showWordFilter,
+        state: showWordFilter ? 'active' : 'idle',
+        icon: <FunnelX aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: toggleWordFilter,
+      },
+      {
+        id: 'globalSearch',
+        hidden: onOpenGlobalMessageSearch == null,
+        label: t('globalMessageSearch.openFromChat'),
+        tooltip: t('globalMessageSearch.openFromChat'),
+        icon: <ListFilter aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          onOpenGlobalMessageSearch?.();
+        },
+      },
+      {
+        id: 'markUnread',
+        hidden: selectedRoomId == null,
+        label: t('chatPanel.markUnread'),
+        tooltip: t('chatPanel.markUnread'),
+        icon: <Mail aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          if (selectedRoomId == null) return;
+          // Set the watermark just before the newest inbound arrival so it stays unread.
+          // Replace (do not merge-up): mark-unread must lower an existing watermark.
+          const newestInbound = latestChatReadMs(
+            roomPosts.filter((m) => !ownNodeIdSet.has(m.sender_id)),
+          );
+          if (newestInbound <= 0) return;
+          const before = newestInbound - 1;
+          const roomId = selectedRoomId;
+          setPersistedRoomsLastRead((prev) => {
+            if (prev[roomId] === before) return prev;
+            return { ...prev, [roomId]: before };
+          });
+          setUnreadDividerTimestamp(before);
+        },
+      },
+      {
+        id: 'pin',
+        hidden: selectedRoomId == null,
+        label: pinLabel,
+        tooltip: pinLabel,
+        pressed: pinnedHere,
+        state: pinnedHere ? 'active' : 'idle',
+        icon: pinnedHere ? (
+          <PinOff aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Pin aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          if (!toggleRoomPin(roomViewKey)) {
+            addToast(t('chatPanel.pinConversationFailed'), 'error');
+          }
+        },
+      },
+      {
+        id: 'archive',
+        hidden: selectedRoomId == null,
+        label: archiveLabel,
+        tooltip: archiveLabel,
+        pressed: archivedHere,
+        state: archivedHere ? 'active' : 'idle',
+        icon: archivedHere ? (
+          <ArchiveRestore aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ) : (
+          <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />
+        ),
+        onClick: () => {
+          if (!toggleRoomArchive(roomViewKey)) {
+            addToast(t('chatPanel.archiveConversationFailed'), 'error');
+          }
+        },
+      },
+      {
+        id: 'showArchived',
+        hidden: archivedRoomKeys.size === 0,
+        label: showArchivedLabel,
+        tooltip: showArchivedLabel,
+        pressed: showArchivedRooms,
+        state: showArchivedRooms ? 'active' : 'idle',
+        icon: <Archive aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        countChip: (
+          <span className="text-2xs tabular-nums" aria-hidden="true">
+            {archivedRoomKeys.size}
+          </span>
+        ),
+        onClick: () => {
+          setShowArchivedRooms((open) => !open);
+        },
+      },
+      {
+        id: 'weather',
+        label: t('weatherFilter.viewAria', { posts: roomWeatherCount }),
+        tooltip: t('weatherFilter.viewTooltip'),
+        pressed: streamView === 'weather',
+        state: streamView === 'weather' ? 'active' : 'idle',
+        withCount: roomWeatherCount > 0,
+        icon: <CloudSun aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        countChip:
+          roomWeatherCount > 0 ? (
+            <span
+              className="text-2xs tabular-nums"
+              data-testid="weather-count-chip"
+              aria-hidden="true"
+            >
+              {roomWeatherCount}
+            </span>
+          ) : undefined,
+        onClick: () => {
+          setStreamView((v) => (v === 'weather' ? 'posts' : 'weather'));
+        },
+      },
+      {
+        id: 'roomDetails',
+        label: t('roomsPanel.details'),
+        tooltip: t('roomsPanel.details'),
+        pressed: detailsOpen,
+        state: detailsOpen ? 'active' : 'idle',
+        icon: <Info aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: () => {
+          setDetailsOpen(!detailsOpen);
+        },
+      },
+      {
+        id: 'leaveRoom',
+        label: leaveRoomLabel,
+        tooltip: leaveRoomLabel,
+        disabled: !isConnected || selectedRoomLeaveLoading,
+        icon: <LogOut aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: handleLeaveRoom,
+      },
+      {
+        id: 'manageRoom',
+        hidden: onOpenRepeaterOps == null,
+        label: t('roomsPanel.manageRoom'),
+        tooltip: t('roomsPanel.manageJumpHint'),
+        description: t('roomsPanel.manageJumpHint'),
+        disabled: !isConnected || selectedRoomId == null,
+        icon: <Wrench aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: handleOpenRepeaterOps,
+      },
+      {
+        id: 'removeFromRooms',
+        label: t('roomsPanel.removeFromRooms'),
+        tooltip: t('roomsPanel.removeFromRoomsHint'),
+        description: t('roomsPanel.removeFromRoomsHint'),
+        disabled: selectedRoomId == null || selectedRoomLeaveLoading,
+        icon: <Trash2 aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
+        onClick: handleRemoveFromRooms,
+      },
+    ];
+  }, [
+    addToast,
+    archivedRoomKeys,
+    archiveLabel,
+    detailsOpen,
+    filteredRoomPosts,
+    handleLeaveRoom,
+    handleOpenRepeaterOps,
+    handleRemoveFromRooms,
+    isConnected,
+    leaveRoomLabel,
+    onOpenGlobalMessageSearch,
+    onOpenRepeaterOps,
+    ownNodeIdSet,
+    parentIconTrigger,
+    pinLabel,
+    pinnedRoomKeys,
+    roomPosts,
+    roomViewKey,
+    roomWeatherCount,
+    selectedRoomId,
+    selectedRoomLeaveLoading,
+    setDetailsOpen,
+    showArchivedLabel,
+    showArchivedRooms,
+    showDatePicker,
+    showWordFilter,
+    streamView,
+    t,
+    toggleRoomArchive,
+    toggleRoomPin,
+    toggleWordFilter,
+  ]);
+
+  const visibleRoomServers = filterArchived(
+    orderPinnedFirst(
+      orderedRoomServers,
+      (room) => `room:${room.node_id}`,
+      conversationPins.pinnedOrder,
+    ),
+    (room) => `room:${room.node_id}`,
+    conversationPins.archivedOrder,
+    {
+      showArchived: showArchivedRooms,
+      keep: (key) => {
+        if (selectedRoomId != null && key === `room:${selectedRoomId}`) return true;
+        const roomId = Number(key.slice(5));
+        return (roomUnreadCounts.get(roomId) ?? 0) > 0;
+      },
+    },
+  );
+
+  const roomRows = visibleRoomServers.map((room) => {
     const count = postCountByRoom.get(room.node_id) ?? 0;
     const selected = selectedRoomId === room.node_id;
     const unread = selected ? 0 : (roomUnreadCounts.get(room.node_id) ?? 0);
@@ -1759,6 +2209,24 @@ function RoomsPanel({
             >
               {room.long_name}
             </span>
+            {pinnedRoomKeys.has(`room:${room.node_id}`) ? (
+              <Pin
+                aria-hidden
+                className="text-brand-green h-3 w-3 shrink-0"
+                trigger={parentIconTrigger}
+                size={12}
+                data-testid="conversation-pinned-indicator"
+              />
+            ) : null}
+            {archivedRoomKeys.has(`room:${room.node_id}`) ? (
+              <Archive
+                aria-hidden
+                className="text-muted h-3 w-3 shrink-0"
+                trigger={parentIconTrigger}
+                size={12}
+                data-testid="conversation-archived-indicator"
+              />
+            ) : null}
             {unread > 0 && (
               <span className="text-2xs flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 leading-none font-semibold text-white">
                 {unreadLabel}
@@ -1806,7 +2274,7 @@ function RoomsPanel({
       <div className="border-ink-800 flex min-h-14 shrink-0 items-center gap-1.5 border-b pr-2 pl-3">
         <h2 className="text-ink-100 min-w-0 flex-1 truncate text-sm font-semibold">
           {t('roomsPanel.title')}{' '}
-          <span className="text-muted font-normal tabular-nums">({roomServers.length})</span>
+          <span className="text-muted font-normal tabular-nums">({visibleRoomServers.length})</span>
         </h2>
         <ChatOrderButton items={roomOrderItems} ids={roomOrder.ids} onSave={roomOrder.save} />
         {onSyncRadioChats && (
@@ -1852,6 +2320,7 @@ function RoomsPanel({
         ) : null}
         <span className="flex-1" />
         <DocsSiteLink href={MESHCORE_ROOMS_DOCS_URL} />
+        {windowActions}
       </div>
       {onOpenRoomServers ? (
         <p className="text-muted border-ink-800 shrink-0 border-b px-3 py-2 text-xs">
@@ -2050,71 +2519,21 @@ function RoomsPanel({
           )}
         </div>
         {loggedIn && (
-          <div className="flex items-center gap-0.5">
-            <CatchUpButton summary={summary} />
-            <IconButton
-              aria-label={t('chatPanel.searchMessages')}
-              aria-pressed={showSearch}
-              active={showSearch ? 'brand' : false}
-              onClick={() => {
-                toggleSearch();
-              }}
-              icon={<Search aria-hidden className="h-4 w-4" size={16} />}
-            />
-            <IconButton
-              aria-label={t('chatPanel.starredMessages')}
-              aria-pressed={streamView === 'starred'}
-              active={streamView === 'starred' ? 'warn' : false}
-              onClick={() => {
-                setStreamView((v) => (v === 'starred' ? 'posts' : 'starred'));
-              }}
-              icon={
-                <Star
-                  aria-hidden
-                  className={`h-4 w-4 ${streamView === 'starred' ? 'fill-current' : ''}`}
-                  size={16}
-                />
-              }
-            />
-            {streamView === 'posts' && (
-              <IconButton
-                aria-label={
-                  roomIsMuted ? t('chatPanel.unmuteConversation') : t('chatPanel.muteConversation')
-                }
-                aria-pressed={roomIsMuted}
-                active={roomIsMuted ? 'warn' : false}
-                onClick={() => {
-                  toggleMuteView(roomViewKey);
-                }}
-                icon={
-                  roomIsMuted ? (
-                    <BellOff aria-hidden className="h-4 w-4" size={16} />
-                  ) : (
-                    <Bell aria-hidden className="h-4 w-4" size={16} />
-                  )
-                }
-              />
-            )}
-            {roomDetailsButton}
-            <IconButton
-              aria-label={
-                selectedRoomLeaveLoading ? t('roomsPanel.leavingRoom') : t('roomsPanel.leaveRoom')
-              }
-              disabled={!isConnected || selectedRoomLeaveLoading}
-              onClick={handleLeaveRoom}
-              icon={<LogOut aria-hidden className="h-4 w-4" size={16} />}
-            />
-            <MenuButton
-              aria-label={t('roomsPanel.moreActions')}
-              menuLabel={t('roomsPanel.moreActions')}
-              icon={<Ellipsis aria-hidden className="h-4 w-4" size={16} />}
-              entries={moreActions}
+          <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+            {windowActions}
+            <ConversationToolbar
+              surface="rooms"
+              toolbarLabel={t('chatPanel.toolbarLabel')}
+              catchUp={<CatchUpButton summary={summary} />}
+              alwaysActions={roomsToolbarAlwaysActions}
+              actions={roomsToolbarActions}
             />
           </div>
         )}
         {/* Login & sync settings (auto-login, auto-sync) stay reachable before login. */}
         {!loggedIn && (
           <>
+            {windowActions}
             {roomDetailsButton}
             <MenuButton
               aria-label={t('roomsPanel.moreActions')}
@@ -2503,6 +2922,37 @@ function RoomsPanel({
 
       {selectedRoomId != null && loggedIn && (
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <details
+            ref={wordFilterDetailsRef}
+            onToggle={(e) => {
+              setShowWordFilter(e.currentTarget.open);
+            }}
+          >
+            <summary className="sr-only" tabIndex={-1}>
+              {t('wordFilter.settingsTitle')}
+            </summary>
+            {showWordFilter ? (
+              <WordFilterSettings conversationKey={wordFilterConversationKey} />
+            ) : null}
+          </details>
+          {wordFilteredHiddenCount > 0 ? (
+            <div className="mb-2 flex min-w-0 items-center gap-2 px-3 pt-2">
+              <button
+                type="button"
+                className="text-muted hover:text-ink-100 text-xs underline"
+                aria-pressed={revealWordFiltered}
+                aria-label={t('wordFilter.showFiltered', { count: wordFilteredHiddenCount })}
+                onClick={() => {
+                  setRevealWordFiltered((open) => !open);
+                }}
+              >
+                {revealWordFiltered
+                  ? t('wordFilter.hideFiltered')
+                  : t('wordFilter.showFiltered', { count: wordFilteredHiddenCount })}
+              </button>
+            </div>
+          ) : null}
+          {streamView === 'weather' ? <WeatherFilterSettings /> : null}
           {showSearch && streamView === 'posts' && (
             <div className="border-ink-800 shrink-0 border-b px-3 py-2">
               <div className="flex items-center gap-2">
@@ -2871,7 +3321,7 @@ function RoomsPanel({
               )}
               <div ref={messagesEndRef} />
             </div>
-            {showScrollTopButton && streamView === 'posts' && (
+            {showScrollTopButton && streamView !== 'starred' && (
               <button
                 type="button"
                 onClick={scrollToTop}
@@ -2882,7 +3332,7 @@ function RoomsPanel({
                 {t('aria.backToTop')}
               </button>
             )}
-            {showScrollButton && streamView === 'posts' && (
+            {showScrollButton && streamView !== 'starred' && (
               <button
                 type="button"
                 onClick={() => {

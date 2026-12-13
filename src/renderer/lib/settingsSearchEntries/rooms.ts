@@ -56,6 +56,28 @@ export const roomsSurface: SettingsSearchSurface = {
     'chatPanel.starMessage': 'room post view control reused from Chat, not a setting',
     'chatPanel.unstarMessage': 'room post view control reused from Chat, not a setting',
     'chatPanel.starredMessages': 'room post view control reused from Chat, not a setting',
+    'chatPanel.pinConversation': 'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.unpinConversation': 'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.archiveConversation': 'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.unarchiveConversation':
+      'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.showArchivedConversations':
+      'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.hideArchivedConversations':
+      'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.markUnread': 'conversation toolbar action reused from Chat, not a setting',
+    'chatPanel.pinConversationFailed': 'conversation toolbar toast reused from Chat, not a setting',
+    'chatPanel.archiveConversationFailed':
+      'conversation toolbar toast reused from Chat, not a setting',
+    'chatPanel.toolbarLabel': 'conversation toolbar aria reused from Chat, not a setting',
+    'wordFilter.toolbar': 'conversation toolbar action reused from Chat, not a setting',
+    'wordFilter.settingsTitle': 'conversation toolbar dialog reused from Chat, not a setting',
+    'wordFilter.showFiltered': 'conversation toolbar action reused from Chat, not a setting',
+    'wordFilter.hideFiltered': 'conversation toolbar action reused from Chat, not a setting',
+    'weatherFilter.viewAria': 'conversation toolbar action reused from Chat, not a setting',
+    'weatherFilter.viewTooltip': 'conversation toolbar action reused from Chat, not a setting',
+    'globalMessageSearch.openFromChat':
+      'conversation toolbar action reused from Chat, not a setting',
     'aria.backToTop': 'room post view navigation',
     'nodeDetailModal.messageButton': 'room member action, not a setting',
     'roomsPanel.*Aria': 'accessible-name variant of a room control',

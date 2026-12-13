@@ -10615,5 +10615,43 @@
       "mqtt_connected_silent": "MQTT verbonden maar geen berichten van anderen",
       "reticulum_chat_fails_announces_ok": "Reticulum kondigt werk aan, maar Chat mislukt"
     }
+  },
+  "satellitePanel": {
+    "open": "Open in nieuw venster",
+    "openElsewhere": "Dit paneel is geopend in een ander venster",
+    "openElsewhereHint": "Het blijft daar updaten terwijl je de rest van de app gebruikt.",
+    "show": "Toon venster",
+    "moveBack": "Ga terug naar hier",
+    "keepOnTop": "Blijf op de top",
+    "return": "Terug naar hoofdvenster",
+    "unavailable": "Open paneelvensters van Mesh Client.",
+    "waiting": "Wachten op het hoofdvenster...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} kaart",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum kaart",
+      "chat": "{{protocol}} chat",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Ruimtes"
+    },
+    "nomad": {
+      "empty": "Open een Nomad-pagina in het hoofdvenster om deze hier te tonen."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Werkbalk aanpassen",
+    "customizeTitle": "Aanpassen van gesprekswerkbalk",
+    "customizeHint": "Vastgelopen acties blijven op de bar. Al het andere verplaatst zich naar het overloopmenu (...). Inhalen, zoeken, starred, en dempen blijven altijd zichtbaar.",
+    "moreActions": "Meer gespreksinstrumenten",
+    "pinList": "Werkbalk acties",
+    "resetDefaults": "Reset naar standaarden",
+    "showArchived": "Toon gearchieerde gesprekken"
   }
 }

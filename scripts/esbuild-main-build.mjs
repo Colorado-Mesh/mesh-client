@@ -335,6 +335,19 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // Panel pop-out windows — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/satellite-panel-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'satellite-panel-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
   // Renderer heap snapshot (CDP HeapProfiler) IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

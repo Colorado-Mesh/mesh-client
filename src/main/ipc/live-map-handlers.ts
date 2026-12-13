@@ -1,14 +1,9 @@
-import fs from 'node:fs';
-
 import {
-  BrowserWindow,
-  type Event,
+  type BrowserWindow,
   ipcMain,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
-  screen,
   type WebContents,
-  type WebContentsDidStartNavigationEventParams,
 } from 'electron';
 
 import {
@@ -19,15 +14,18 @@ import {
   type LiveMapWindowState,
   parseLiveMapView,
 } from '../../shared/liveMapWindow';
-import { RENDERER_HOST, RENDERER_SCHEME } from '../../shared/rendererOrigin';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import { validateIpcSender } from '../validate-ipc-sender';
-import { attachWindowContextMenu } from '../windowContextMenu';
-
-const DEFAULT_WIDTH = 1100;
-const DEFAULT_HEIGHT = 760;
-const MAX_NODE_ID = 0xffff_ffff;
-const DEV_SERVER_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+import {
+  attachSatelliteNavigationGuards,
+  createSatelliteBrowserWindow,
+  isSatelliteOnScreen,
+  readSatelliteWindowState,
+  resolveSatellitePageUrl,
+  type StoredSatelliteWindow,
+  watchMainWindowForSatellites,
+  writeSatelliteWindowState,
+} from './satelliteWindowHost';
 
 export interface LiveMapWindowDeps {
   getMainWindow: () => BrowserWindow | null;
@@ -41,13 +39,7 @@ export interface LiveMapWindowDeps {
   openExternal: (currentUrl: string, targetUrl: string) => boolean;
 }
 
-export interface StoredWindow {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  alwaysOnTop: boolean;
-}
+export type StoredWindow = StoredSatelliteWindow;
 
 export type StoredState = Partial<Record<LiveMapProtocol, StoredWindow>>;
 
@@ -58,6 +50,9 @@ interface PopOut {
   alwaysOnTop: boolean;
 }
 
+const LIVE_MAP_PROTOCOLS = ['meshtastic', 'meshcore', 'meshcom'] as const;
+const MAX_NODE_ID = 0xffff_ffff;
+
 /**
  * The pop-out page sits beside the page the main window loaded: the custom renderer origin,
  * the packaged file fallback, or the Vite server in development. Anything else is refused.
@@ -67,81 +62,17 @@ export function liveMapWindowUrl(
   protocol: LiveMapProtocol,
   allowDevServer: boolean,
 ): string | null {
-  let base: URL;
-  try {
-    base = new URL(rendererUrl);
-  } catch (e: unknown) {
-    console.debug(
-      '[main/ipc/live-map-handlers] catch:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-
-    return null;
-  }
-  if (base.username || base.password) return null;
-  const customOrigin =
-    base.protocol === `${RENDERER_SCHEME}:` && base.hostname === RENDERER_HOST && !base.port;
-  const devServer =
-    allowDevServer &&
-    (base.protocol === 'http:' || base.protocol === 'https:') &&
-    DEV_SERVER_HOSTS.has(base.hostname);
-  if (!customOrigin && base.protocol !== 'file:' && !devServer) return null;
-  const url = new URL('live-map.html', base);
-  url.search = new URLSearchParams({ protocol }).toString();
-  url.hash = '';
-  return url.toString();
-}
-
-function isStoredWindow(value: unknown): value is StoredWindow {
-  if (!value || typeof value !== 'object') return false;
-  const raw = value as Record<string, unknown>;
-  return (
-    ['x', 'y', 'width', 'height'].every(
-      (key) => typeof raw[key] === 'number' && Number.isFinite(raw[key]),
-    ) && typeof raw.alwaysOnTop === 'boolean'
-  );
+  return resolveSatellitePageUrl(rendererUrl, 'live-map.html', { protocol }, allowDevServer);
 }
 
 export function readLiveMapWindowState(statePath: string): StoredState {
-  try {
-    const raw = JSON.parse(fs.readFileSync(statePath, 'utf-8')) as unknown;
-    if (!raw || typeof raw !== 'object') return {};
-    const state: StoredState = {};
-    for (const protocol of ['meshtastic', 'meshcore', 'meshcom'] as const) {
-      const entry = (raw as Record<string, unknown>)[protocol];
-      if (isStoredWindow(entry)) state[protocol] = entry;
-    }
-    return state;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/ipc/live-map-handlers] catch:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-
-    return {};
+  const stored = readSatelliteWindowState(statePath);
+  const state: StoredState = {};
+  for (const protocol of LIVE_MAP_PROTOCOLS) {
+    const entry = stored[protocol];
+    if (entry) state[protocol] = entry;
   }
-}
-
-function writeLiveMapWindowState(statePath: string, state: StoredState): void {
-  try {
-    fs.writeFileSync(statePath, JSON.stringify(state), 'utf-8');
-  } catch (e: unknown) {
-    console.warn(
-      'mcL0164 [live-map] window state save failed:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
-}
-
-function isOnScreen(bounds: StoredWindow): boolean {
-  return screen.getAllDisplays().some(({ workArea }) => {
-    return (
-      bounds.x < workArea.x + workArea.width &&
-      bounds.x + bounds.width > workArea.x &&
-      bounds.y < workArea.y + workArea.height &&
-      bounds.y + bounds.height > workArea.y
-    );
-  });
+  return state;
 }
 
 function isNodeId(value: unknown): value is number {
@@ -184,20 +115,7 @@ export function registerLiveMapWindows(deps: LiveMapWindowDeps): void {
     const state = readLiveMapWindowState(deps.statePath);
     // Normal bounds survive a maximized, minimized or full-screen close.
     state[protocol] = { ...entry.window.getNormalBounds(), alwaysOnTop: entry.alwaysOnTop };
-    writeLiveMapWindowState(deps.statePath, state);
-  };
-
-  const watchMainWindow = (main: BrowserWindow): void => {
-    if (watchedMainWindows.has(main)) return;
-    watchedMainWindows.add(main);
-    main.once('closed', closeAll);
-    // A reloaded main renderer stops publishing, so close the pop-outs rather than freeze them.
-    main.webContents.on(
-      'did-start-navigation',
-      (details: Event<WebContentsDidStartNavigationEventParams>) => {
-        if (details.isMainFrame && !details.isSameDocument) closeAll();
-      },
-    );
+    writeSatelliteWindowState(deps.statePath, state);
   };
 
   const create = (main: BrowserWindow, protocol: LiveMapProtocol, view: LiveMapView | null) => {
@@ -207,27 +125,13 @@ export function registerLiveMapWindows(deps: LiveMapWindowDeps): void {
       return;
     }
     const stored = readLiveMapWindowState(deps.statePath)[protocol];
-    const bounds = stored && isOnScreen(stored) ? stored : null;
-    const window = new BrowserWindow({
-      width: bounds?.width ?? DEFAULT_WIDTH,
-      height: bounds?.height ?? DEFAULT_HEIGHT,
-      x: bounds?.x,
-      y: bounds?.y,
-      minWidth: 480,
-      minHeight: 360,
-      title: 'Mesh Client',
-      icon: deps.iconPath,
-      show: false,
-      autoHideMenuBar: true,
+    const bounds = stored && isSatelliteOnScreen(stored) ? stored : null;
+    const window = createSatelliteBrowserWindow({
+      preloadPath: deps.preloadPath,
+      iconPath: deps.iconPath,
+      bounds,
       alwaysOnTop: stored?.alwaysOnTop ?? false,
-      webPreferences: {
-        preload: deps.preloadPath,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webviewTag: false,
-        spellcheck: false,
-      },
+      title: 'Mesh Client',
     });
     const entry: PopOut = {
       window,
@@ -236,28 +140,7 @@ export function registerLiveMapWindows(deps: LiveMapWindowDeps): void {
       alwaysOnTop: stored?.alwaysOnTop ?? false,
     };
     popOuts.set(protocol, entry);
-
-    // Same right-click menu as the main window (Copy for selected text, edit menu in fields).
-    attachWindowContextMenu(window);
-
-    // The page never navigates. Map attribution links go to the system browser.
-    window.webContents.setWindowOpenHandler(({ url: target }) => {
-      deps.openExternal(url, target);
-      return { action: 'deny' };
-    });
-    window.webContents.on('will-navigate', (event, target) => {
-      event.preventDefault();
-      deps.openExternal(url, target);
-    });
-    window.webContents.on('will-frame-navigate', (event) => {
-      if (!event.isMainFrame) event.preventDefault();
-    });
-    window.webContents.on('will-redirect', (event) => {
-      event.preventDefault();
-    });
-    window.once('ready-to-show', () => {
-      if (!window.isDestroyed()) window.show();
-    });
+    attachSatelliteNavigationGuards(window, url, deps.openExternal);
     window.on('close', () => {
       saveWindow(protocol, entry);
     });
@@ -299,7 +182,7 @@ export function registerLiveMapWindows(deps: LiveMapWindowDeps): void {
       }
       return;
     }
-    watchMainWindow(main);
+    watchMainWindowForSatellites(main, closeAll, watchedMainWindows);
     create(main, protocol, parseLiveMapView(view));
   });
 

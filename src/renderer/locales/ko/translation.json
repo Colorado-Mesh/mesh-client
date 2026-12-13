@@ -10618,5 +10618,43 @@
       "mqtt_connected_silent": "MQTT 연결하지만 다른 사람의 메시지는 없습니다.",
       "reticulum_chat_fails_announces_ok": "Reticulum 작업을 발표하지만 채팅 실패"
     }
+  },
+  "satellitePanel": {
+    "open": "새 창에서 열기",
+    "openElsewhere": "이 패널은 다른 창에서 열립니다.",
+    "openElsewhereHint": "나머지 앱을 사용하는 동안 계속 업데이트합니다.",
+    "show": "보기 창",
+    "moveBack": "여기로 돌아",
+    "keepOnTop": "위에 유지",
+    "return": "메인 창으로 돌아가기",
+    "unavailable": "메시 클라이언트에서 패널 창을 엽니다.",
+    "waiting": "메인 창을 기다리며...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} 지도",
+      "mapRadar": "{{protocol}} 레이더",
+      "reticulumMap": "Reticulum 지도",
+      "chat": "{{protocol}} 채팅",
+      "rrc": "RRC는",
+      "nomad": "Nomad Network",
+      "rooms": "룸"
+    },
+    "nomad": {
+      "empty": "메인 창에서 Nomad 페이지를 열어 여기에 표시합니다."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "도구 모음 사용자 정의",
+    "customizeTitle": "대화 도구 모음 사용자 정의",
+    "customizeHint": "고정 된 행동은 바에 머물러 있습니다. 다른 모든 것은 오버플로 메뉴로 이동합니다 (...). 따라잡고, 검색하고, 주연하고, 음소거는 항상 눈에 띄게 유지됩니다.",
+    "moreActions": "더 많은 대화 도구",
+    "pinList": "도구 모음 작업",
+    "resetDefaults": "기본값으로 재설정",
+    "showArchived": "보관된 대화 표시"
   }
 }

@@ -82,6 +82,8 @@ export interface ReticulumMapPanelProps {
   onPeerClick?: (peerHash: string) => void;
   onOpenRmapSettings?: () => void;
   onOpenAppGpsSettings?: () => void;
+  /** Pop-out control rendered beside the docs link. */
+  windowActions?: React.ReactNode;
 }
 
 const EMPTY_PEERS_MAP: ReturnType<typeof useReticulumPeerStore.getState>['peers'] = new Map();
@@ -92,6 +94,7 @@ function ReticulumMapPanel({
   onPeerClick,
   onOpenRmapSettings,
   onOpenAppGpsSettings,
+  windowActions,
 }: ReticulumMapPanelProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
@@ -308,6 +311,7 @@ function ReticulumMapPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DocsSiteLink href={MAPS_DOCS_URL} />
+          {windowActions}
           <a
             href={RMAP_GLOBAL_MAP_URL}
             target="_blank"

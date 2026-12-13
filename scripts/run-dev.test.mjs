@@ -158,6 +158,12 @@ describe('run-dev', () => {
       ['electron'],
       'heapsnap',
     ],
+    [
+      'src/main/ipc/satellite-panel-handlers.ts',
+      'satellite-panel-handlers.js',
+      ['electron'],
+      'satpanel',
+    ],
     ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
     ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],
     [

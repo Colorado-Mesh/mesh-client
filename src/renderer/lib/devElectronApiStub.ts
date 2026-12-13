@@ -62,6 +62,20 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       setAlwaysOnTop: async () => false,
       dock: noopAsync,
     },
+    satellitePanel: {
+      available: false,
+      open: noopAsync,
+      close: noopAsync,
+      getOpen: async () => [],
+      publish: noop,
+      onState: noopUnsub,
+      onCommand: noopUnsub,
+      init: async () => null,
+      onSnapshot: noopUnsub,
+      command: noop,
+      setAlwaysOnTop: async () => false,
+      dock: noopAsync,
+    },
     db: {
       // The browser lane has no database file, so it never offers first-run setup.
       wasCreatedThisLaunch: async () => false,

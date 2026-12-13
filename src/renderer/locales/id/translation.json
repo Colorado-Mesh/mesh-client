@@ -10623,5 +10623,43 @@
       "mqtt_connected_silent": "MQTT terhubung tetapi tidak ada pesan dari orang lain",
       "reticulum_chat_fails_announces_ok": "Reticulum Mengumumkan Pekerjaan Tetapi Obrolan Gagal"
     }
+  },
+  "satellitePanel": {
+    "open": "Buka di jendela baru",
+    "openElsewhere": "Panel ini terbuka di jendela lain",
+    "openElsewhereHint": "Itu terus memperbarui di sana saat Anda menggunakan sisa aplikasi.",
+    "show": "Tampilkan jendela",
+    "moveBack": "Pindah kembali ke sini",
+    "keepOnTop": "Tetap di atas",
+    "return": "Kembali ke jendela utama",
+    "unavailable": "Buka jendela panel dari Mesh Client.",
+    "waiting": "Menunggu jendela utama...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} peta",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum peta",
+      "chat": "{{protocol}} chatting",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Ruangan"
+    },
+    "nomad": {
+      "empty": "Buka halaman Nomad di jendela utama untuk menunjukkannya di sini."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Menyesuaikan toolbar",
+    "customizeTitle": "Menyesuaikan toolbar percakapan",
+    "customizeHint": "Tindakan yang disematkan tetap di bar. Segala sesuatu yang lain bergerak ke menu meluap (...). Mengejar, mencari, berbintang, dan bisu selalu tetap terlihat.",
+    "moreActions": "Lebih banyak alat percakapan",
+    "pinList": "Tindakan Toolbar",
+    "resetDefaults": "Reset ke default",
+    "showArchived": "Tampilkan percakapan yang diarsipkan"
   }
 }

@@ -351,6 +351,16 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const satellitePanelPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/satellite-panel-handlers.ts'),
+            [
+              'export function registerSatellitePanelHandlers() {',
+              `  return 'satellitePanel:open ${satellitePanelPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const trayUnreadPad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/trayUnreadDot.ts'),

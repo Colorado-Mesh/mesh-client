@@ -10617,5 +10617,43 @@
       "mqtt_connected_silent": "MQTT conectado, mas sem mensagens de outros",
       "reticulum_chat_fails_announces_ok": "Reticulum anuncia trabalho mas Chat falha"
     }
+  },
+  "satellitePanel": {
+    "open": "Abrir em nova janela",
+    "openElsewhere": "Este painel está aberto noutra janela",
+    "openElsewhereHint": "Ele continua atualizando lá enquanto você usa o resto do aplicativo.",
+    "show": "Mostrar janela",
+    "moveBack": "Volta para aqui",
+    "keepOnTop": "Mantenha-s assus",
+    "return": "Retornar para a janela principal",
+    "unavailable": "Abra janelas de painel do Mesh Client.",
+    "waiting": "Esperando pela janela principal...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} mapa",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum mapa",
+      "chat": "{{protocol}} chat",
+      "rrc": "RRC",
+      "nomad": "Nomad Network",
+      "rooms": "Salas"
+    },
+    "nomad": {
+      "empty": "Abra uma página Nomad na janela principal para mostrá-la aqui."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Personalizar a barra de ferramentas",
+    "customizeTitle": "Personalize a barra de ferramentas de conversação",
+    "customizeHint": "Ações fixas permanecem na barra. Tudo o resto se move para o menu de transbordamento (...). Acompanhe, procure, estrelou e o mudo sempre fique visível.",
+    "moreActions": "Mais ferramentas de conversação",
+    "pinList": "ações de barra de ferramentas",
+    "resetDefaults": "Redefinir para padrões",
+    "showArchived": "Mostrar conversas arquivadas"
   }
 }

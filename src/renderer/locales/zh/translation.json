@@ -10609,5 +10609,43 @@
       "mqtt_connected_silent": "MQTT 已连接但无他人发送消息",
       "reticulum_chat_fails_announces_ok": "Reticulum 通告正常但 Chat 失败"
     }
+  },
+  "satellitePanel": {
+    "open": "在新窗口中打开",
+    "openElsewhere": "此面板在另一个窗口中打开",
+    "openElsewhereHint": "使用应用程序其余部分时,它会持续更新。",
+    "show": "显示窗口",
+    "moveBack": "搬回这里",
+    "keepOnTop": "保持在上",
+    "return": "返回主窗口",
+    "unavailable": "打开来自 Mesh Client 的面板窗口。",
+    "waiting": "等待主窗口......",
+    "protocols": {
+      "meshcom": "MeshCom",
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}}地图",
+      "mapRadar": "{{protocol}}雷达",
+      "reticulumMap": "Reticulum地图",
+      "rooms": "房间",
+      "rrc": "RRC",
+      "chat": "{{protocol}} 聊天",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "在主窗口中打开一个Nomad页面以显示此处。"
+    }
+  },
+  "conversationToolbar": {
+    "customize": "自定义工具栏",
+    "customizeTitle": "自定义对话工具栏",
+    "customizeHint": "固定动作会留在酒吧。其他所有东西都会进入溢出菜单(......)。追上来,寻找,高光而沉默,始终保持清晰可见。",
+    "moreActions": "更多对话工具",
+    "pinList": "工具栏操作",
+    "resetDefaults": "重设为默认值",
+    "showArchived": "显示存档对话"
   }
 }

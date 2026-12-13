@@ -109,6 +109,13 @@ import type {
 } from '../shared/reticulum-types';
 import { throwIfReticulumProxyIpcError } from '../shared/reticulumProxyIpcError';
 import type {
+  SatellitePanelCommand,
+  SatellitePanelCommandEvent,
+  SatellitePanelInit,
+  SatellitePanelSlot,
+  SatellitePanelState,
+} from '../shared/satellitePanel';
+import type {
   ScheduledBroadcastInput,
   ScheduledBroadcastLastResult,
 } from '../shared/scheduledBroadcastTypes';
@@ -243,6 +250,48 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setAlwaysOnTop: (value: boolean) =>
       ipcRenderer.invoke('liveMap:setAlwaysOnTop', value) as Promise<boolean>,
     dock: () => ipcRenderer.invoke('liveMap:dock') as Promise<void>,
+  },
+  satellitePanel: {
+    available: true,
+    open: (slot: SatellitePanelSlot) =>
+      ipcRenderer.invoke('satellitePanel:open', slot) as Promise<void>,
+    close: (slot: SatellitePanelSlot) =>
+      ipcRenderer.invoke('satellitePanel:close', slot) as Promise<void>,
+    getOpen: () => ipcRenderer.invoke('satellitePanel:getOpen') as Promise<SatellitePanelSlot[]>,
+    publish: (slot: SatellitePanelSlot, snapshot: unknown) => {
+      ipcRenderer.send('satellitePanel:publish', slot, snapshot);
+    },
+    onState: (callback: (state: SatellitePanelState) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: SatellitePanelState): void => {
+        callback(state);
+      };
+      ipcRenderer.on('satellitePanel:state', handler);
+      return () => ipcRenderer.removeListener('satellitePanel:state', handler);
+    },
+    onCommand: (callback: (event: SatellitePanelCommandEvent) => void) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        commandEvent: SatellitePanelCommandEvent,
+      ): void => {
+        callback(commandEvent);
+      };
+      ipcRenderer.on('satellitePanel:command', handler);
+      return () => ipcRenderer.removeListener('satellitePanel:command', handler);
+    },
+    init: () => ipcRenderer.invoke('satellitePanel:init') as Promise<SatellitePanelInit | null>,
+    onSnapshot: (callback: (snapshot: unknown) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, snapshot: unknown): void => {
+        callback(snapshot);
+      };
+      ipcRenderer.on('satellitePanel:snapshot', handler);
+      return () => ipcRenderer.removeListener('satellitePanel:snapshot', handler);
+    },
+    command: (command: SatellitePanelCommand) => {
+      ipcRenderer.send('satellitePanel:command', command);
+    },
+    setAlwaysOnTop: (value: boolean) =>
+      ipcRenderer.invoke('satellitePanel:setAlwaysOnTop', value) as Promise<boolean>,
+    dock: () => ipcRenderer.invoke('satellitePanel:dock') as Promise<void>,
   },
   ai: {
     getHistory: (query: AiHistoryQuery) => ipcRenderer.invoke('ai:getHistory', query),

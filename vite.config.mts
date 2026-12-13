@@ -98,6 +98,7 @@ export default defineConfig({
         index: path.resolve(import.meta.dirname, 'src/renderer/index.html'),
         migration: path.resolve(import.meta.dirname, 'src/renderer/migration.html'),
         liveMap: path.resolve(import.meta.dirname, 'src/renderer/live-map.html'),
+        satellitePanel: path.resolve(import.meta.dirname, 'src/renderer/satellite-panel.html'),
       },
       output: {
         codeSplitting: {

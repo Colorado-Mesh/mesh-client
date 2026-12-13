@@ -10772,5 +10772,43 @@
       "mqtt_connected_silent": "MQTT подключены, но никаких сообщений от других",
       "reticulum_chat_fails_announces_ok": "Reticulum объявляет о работе, но Чат терпит неудачу"
     }
+  },
+  "satellitePanel": {
+    "open": "Открыто в новом окне",
+    "openElsewhere": "Эта панель открыт в другом окне",
+    "openElsewhereHint": "Он продолжает обновляться там, пока вы используете оставшуюся часть приложения.",
+    "show": "Окно шоу",
+    "moveBack": "Переехав сюда",
+    "keepOnTop": "Держите на вершине",
+    "return": "Вернуться в главное окно",
+    "unavailable": "Открыть окна панели от Mesh Client.",
+    "waiting": "В ожидании главного окна...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} карта",
+      "mapRadar": "{{protocol}} Радар",
+      "reticulumMap": "Reticulum карта",
+      "chat": "{{protocol}} чат",
+      "rooms": "Комнаты",
+      "rrc": "RRC",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "Откройте страницу в главном окне, чтобы Nomad показать ее здесь."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Индивидуализировать панель инструментов",
+    "customizeTitle": "Индивидуализировать панель инструментов для разговоров",
+    "customizeHint": "Зажалые действия остаются в баре. Все остальное переходит в меню перелива (...). Догоняй, ищите, снимайте, и немой всегда оставайтесь видимыми.",
+    "moreActions": "Больше инструментов для разговоров",
+    "pinList": "Действия панели инструментов",
+    "resetDefaults": "Перегрузка на дефолты",
+    "showArchived": "Показать архивные разговоры"
   }
 }

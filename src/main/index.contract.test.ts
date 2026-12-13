@@ -136,10 +136,36 @@ describe('live map pop-out page (source contract)', () => {
   });
 
   it('registers the pop-out windows with the main window and the shared preload', () => {
-    const registration = INDEX_SOURCE.slice(INDEX_SOURCE.indexOf('registerLiveMapWindows({'));
+    const registration = INDEX_SOURCE.slice(INDEX_SOURCE.indexOf('const popOutWindowDeps'));
+    expect(registration).toContain('registerLiveMapWindows({');
     expect(registration).toContain('getMainWindow: () => mainWindow');
     expect(registration).toContain("preloadPath: path.join(__dirname, '../preload/index.js')");
     expect(registration).toContain('allowDevServer: !app.isPackaged');
+  });
+});
+
+describe('panel satellite pop-out page (source contract)', () => {
+  const csp = (file: string) =>
+    /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(
+      readFileSync(join(__dirname, '../renderer', file), 'utf-8'),
+    )?.[1];
+
+  it('ships with the main renderer CSP and as a build entry', () => {
+    expect(csp('satellite-panel.html')).toBeDefined();
+    expect(csp('satellite-panel.html')).toBe(csp('index.html'));
+    const viteConfig = readFileSync(join(__dirname, '../../vite.config.mts'), 'utf-8');
+    expect(viteConfig).toContain("'src/renderer/satellite-panel.html'");
+  });
+
+  it('registers the pop-out windows beside the live map, outside the main bundle', () => {
+    const registration = INDEX_SOURCE.slice(INDEX_SOURCE.indexOf('const popOutWindowDeps'));
+    expect(registration).toContain('registerSatellitePanelWindows({');
+    expect(registration).toContain('getMainWindow: () => mainWindow');
+    expect(registration).toContain("preloadPath: path.join(__dirname, '../preload/index.js')");
+    expect(registration).toContain('allowDevServer: !app.isPackaged');
+    expect(registration).toContain('satellite-panel-window-state.json');
+    expect(INDEX_SOURCE).toContain('satellite-panel-handlers.js');
+    expect(PRELOAD_SOURCE).toContain('satellitePanel:');
   });
 });
 

@@ -123,6 +123,7 @@ import type {
   RrcSetNicknameRequest,
   RrcUpsertHubRequest,
 } from './rrc-types';
+import type { SatellitePanelApi } from './satellitePanel';
 import type {
   ScheduledBroadcastInput,
   ScheduledBroadcastLastResult,
@@ -475,6 +476,7 @@ export interface ElectronAPI {
   reachCheck: ReachCheckApi;
   connectionPreflight: ConnectionPreflightApi;
   liveMap: LiveMapWindowApi;
+  satellitePanel: SatellitePanelApi;
   translation: TranslationAPI;
   ai: AiAPI;
   // ─── Database operations ────────────────────────────────────────────────────

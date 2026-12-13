@@ -4271,13 +4271,21 @@ ipcMain.handle('mqtt:publishWaypoint', (event, args) => {
 });
 
 registerGeoIpcHandlers();
-registerLiveMapWindows({
+const popOutWindowDeps = {
   getMainWindow: () => mainWindow,
   preloadPath: path.join(__dirname, '../preload/index.js'),
   iconPath: getAppIconPath(),
-  statePath: path.join(app.getPath('userData'), 'live-map-window-state.json'),
   allowDevServer: !app.isPackaged,
   openExternal: openExternalHttpOrHttpsIfExternal,
+};
+registerLiveMapWindows({
+  ...popOutWindowDeps,
+  statePath: path.join(app.getPath('userData'), 'live-map-window-state.json'),
+});
+void registerSatellitePanelWindows({
+  ...popOutWindowDeps,
+  statePath: path.join(app.getPath('userData'), 'satellite-panel-window-state.json'),
+  validateIpcSender,
 });
 registerGpsIpcHandlers();
 registerNotificationSoundHandlers();
@@ -8285,6 +8293,36 @@ async function registerConnectionPreflightIpc(): Promise<void> {
   } catch (err: unknown) {
     console.error(
       'mcL1573 [main] connection preflight IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
+/**
+ * Panel pop-out windows (map, chat, rooms, RRC, Nomad). Ships as sibling
+ * `satellite-panel-handlers.js` so the handlers stay out of measured `index.js`.
+ */
+async function registerSatellitePanelWindows(deps: {
+  getMainWindow: () => BrowserWindow | null;
+  preloadPath: string;
+  iconPath?: string;
+  statePath: string;
+  allowDevServer: boolean;
+  openExternal: (currentUrl: string, targetUrl: string) => boolean;
+  validateIpcSender: typeof validateIpcSender;
+}): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/satellite-panel-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'satellite-panel-handlers.js')).href)
+    ) as {
+      registerSatellitePanelHandlers: (windowDeps: typeof deps) => void;
+    };
+    mod.registerSatellitePanelHandlers(deps);
+  } catch (err: unknown) {
+    console.error(
+      'mcL1616 [satellite-panel] register failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }

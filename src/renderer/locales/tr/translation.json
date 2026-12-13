@@ -10618,5 +10618,43 @@
       "mqtt_connected_silent": "MQTT bağlı ama başkalarından mesaj yok",
       "reticulum_chat_fails_announces_ok": "Reticulum __ İşi duyurdu ama Chat başarısız"
     }
+  },
+  "satellitePanel": {
+    "open": "Yeni pencerede açık",
+    "openElsewhere": "Bu panel başka bir pencerede açık",
+    "openElsewhereHint": "Uygulamanın geri kalanını kullanırken orada güncel duruyor.",
+    "show": "Pencere gösteri",
+    "moveBack": "Buraya geri dönün",
+    "keepOnTop": "Üst üste tutun",
+    "return": "Ana pencereye geri dönün",
+    "unavailable": "Mesh Client'dan panel pencereleri açın.",
+    "waiting": "Ana pencereyi bekliyorum...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} haritası",
+      "mapRadar": "{{protocol}} radar",
+      "reticulumMap": "Reticulum haritası",
+      "chat": "{{protocol}} sohbet",
+      "rooms": "Odalar",
+      "rrc": "RRC",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "Ana pencerede bir Nomad sayfa açın."
+    }
+  },
+  "conversationToolbar": {
+    "customize": "Araç çubuğu özelleştirin",
+    "customizeTitle": "Konuşma araç çubuğu özelleştirin",
+    "customizeHint": "Sabit eylemler barda kalır. Diğer her şey taşkın menüsüne taşınır (...). Yakalayın, arayın, yıldızlık ve sessiz olun her zaman görünür kalır.",
+    "moreActions": "Daha fazla konuşma aracı",
+    "pinList": "Toolbar eylemleri",
+    "resetDefaults": "Varsayılanlar için sıfır",
+    "showArchived": "Arşivlenmiş konuşmaları göster"
   }
 }

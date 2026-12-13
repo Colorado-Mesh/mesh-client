@@ -10614,5 +10614,43 @@
       "mqtt_connected_silent": "MQTT は接続されているが、他の人からのメッセージはない",
       "reticulum_chat_fails_announces_ok": "Reticulum が業務を発表、チャットは失敗"
     }
+  },
+  "satellitePanel": {
+    "open": "新しいウィンドウで開く",
+    "openElsewhere": "このパネルは別のウィンドウで開いている",
+    "openElsewhereHint": "アプリの残りの部分を使用している間も、常に更新が続けています。",
+    "show": "Showウィンドウ",
+    "moveBack": "ここから戻って移動します",
+    "keepOnTop": "トップに保た",
+    "return": "メインウィンドウに戻る",
+    "unavailable": "Meshクライアントからパネルウィンドウを開く。",
+    "waiting": "メインウィンドウを待っています...",
+    "protocols": {
+      "meshtastic": "Meshtastic",
+      "meshcore": "MeshCore",
+      "reticulum": "Reticulum",
+      "meshcom": "MeshCom"
+    },
+    "titles": {
+      "mapOverview": "{{protocol}} マップ",
+      "mapRadar": "{{protocol}} レーダー",
+      "reticulumMap": "Reticulum マップ",
+      "chat": "{{protocol}} チャット",
+      "rooms": "ルーム",
+      "rrc": "RRC",
+      "nomad": "Nomad Network"
+    },
+    "nomad": {
+      "empty": "メインウィンドウでNomadページを開いて、ここでそれを表示してください。"
+    }
+  },
+  "conversationToolbar": {
+    "customize": "ツールバーをカスタマイズする",
+    "customizeTitle": "会話ツールバーをカスタマイズする",
+    "customizeHint": "ピン留めされた行動がバーの上に残る。その他はすべてオーバーフローメニュー(...)に移行しています。キャッチアップ、検索、スタード、ミュートは常に見え続けます。",
+    "moreActions": "さらに会話ツール",
+    "pinList": "ツールバーの操作",
+    "resetDefaults": "デフォルトではリセット",
+    "showArchived": "アーカイブされた会話を表示"
   }
 }
