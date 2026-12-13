@@ -4740,7 +4740,7 @@
 <li>Unreachable TCP hubs</li>
 <li>RNode RF preset mismatches</li>
 </ul>
-<p><strong>Repair config</strong> normalizes TCP blocks and legacy preset ids; <strong>Apply preset</strong> writes coordinated defaults. Preset data: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/reticulumRnodeRfProfiles.json"><code>src/shared/reticulumRnodeRfProfiles.json</code></a> (coordinated regional hubs, cited regulatory fallbacks for Americas 915 / India / Japan / Korea / NZ, EU and 2.4 GHz fallbacks, legacy aliases such as <code>rnode_us915</code> → <code>rnode_us</code>). New RNode rows default from the OS region via <code>defaultReticulumRnodePresetForRegion</code> (unknown regions leave the blank “choose a preset” option). Unlisted countries should use <strong>Custom frequency</strong> only after checking the national regulator.</p>
+<p><strong>Repair config</strong> normalizes TCP blocks and legacy preset ids; <strong>Apply preset</strong> writes coordinated defaults. Saving a Korea (<code>rnode_kr</code>) row is rejected when conducted TX plus the stored antenna gain would exceed the 14 dBm EIRP cap. Preset data: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/shared/reticulumRnodeRfProfiles.json"><code>src/shared/reticulumRnodeRfProfiles.json</code></a> (coordinated regional hubs, cited regulatory fallbacks for Americas 915 / India / Japan / Korea / NZ, EU and 2.4 GHz fallbacks, legacy aliases such as <code>rnode_us915</code> → <code>rnode_us</code>). New RNode rows default from the OS region via <code>defaultReticulumRnodePresetForRegion</code> (unknown regions leave the blank “choose a preset” option). Unlisted countries should use <strong>Custom frequency</strong> only after checking the national regulator.</p>
 <hr />
 <h2 id="using-mesh-client-with-other-reticulum-apps">Using mesh-client with other Reticulum apps<a class="headerlink" href="#using-mesh-client-with-other-reticulum-apps" title="Permanent link">&para;</a></h2>
 <p>Mesh-client does <strong>not</strong> attach to a Reticulum instance run by another app (<code>rnsd</code>, Sideband, NomadNet, MeshChatX). It always runs its own Ratspeak-based stack (<a href="https://github.com/Colorado-Mesh/mesh-client/issues/1181">issue #1181</a>).</p>
@@ -5190,7 +5190,7 @@ page creates a new controller even when the page source is byte-for-byte identic
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 19:38:56 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 13, 2026 04:45:39 UTC">December 13, 2026</span>
   </span>
 
     
