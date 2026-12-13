@@ -1,3 +1,4 @@
+import { rrcRoomMatchKey } from '@/renderer/lib/rrcRoomName';
 import type { SatelliteRrcSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots';
 import { useRrcHubStore } from '@/renderer/stores/rrcHubStore';
 import { useRrcSessionStore } from '@/renderer/stores/rrcSessionStore';
@@ -30,8 +31,12 @@ function asHubSource(value: string | null): RrcHubSource | undefined {
     : undefined;
 }
 
+function roomStorageKey(room: string): string {
+  return rrcRoomMatchKey(room) || room.trim().toLowerCase();
+}
+
 function msgKey(hub: string, room: string): string {
-  return `${hub}::${room}`;
+  return `${hub}::${roomStorageKey(room)}`;
 }
 
 /**
@@ -144,6 +149,8 @@ export function hydrateRrcSatelliteSnapshot(data: SatelliteRrcSnapshot): void {
       nickname: message.nickname,
       timestamp: message.timestamp,
       sender_hash: message.sender_hash,
+      react_to: message.react_to ?? undefined,
+      react_op: message.react_op === 0 || message.react_op === 1 ? message.react_op : undefined,
     }));
     messages.set(msgKey(focused, data.room), list);
   }

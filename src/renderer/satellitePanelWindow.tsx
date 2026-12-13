@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next';
 import ErrorBoundary from './components/ErrorBoundary';
 import { GlobalInstantTooltip } from './components/GlobalInstantTooltip';
 import { SatellitePanelWindow } from './components/satellite/SatellitePanelWindow';
+import { ToastProvider } from './components/Toast';
 import { getAppSettingsRaw } from './lib/appSettingsStorage';
 import { installDevElectronApiStubIfNeeded } from './lib/devElectronApiStub';
 import { applyFontScale, loadFontScale } from './lib/fontScale';
@@ -38,8 +39,10 @@ async function start(): Promise<void> {
     <I18nextProvider i18n={i18n}>
       <ErrorBoundary>
         <IconMotionProvider>
-          <GlobalInstantTooltip />
-          <SatellitePanelWindow />
+          <ToastProvider>
+            <GlobalInstantTooltip />
+            <SatellitePanelWindow />
+          </ToastProvider>
         </IconMotionProvider>
       </ErrorBoundary>
     </I18nextProvider>,

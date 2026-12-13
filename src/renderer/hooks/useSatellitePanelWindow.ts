@@ -13,10 +13,12 @@ const PUBLISH_INTERVAL_MS = MS_PER_SECOND / 4;
 
 function withCapturedIdentity(slot: SatellitePanelSlot, snapshot: unknown): unknown {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot;
+  const record = snapshot as Record<string, unknown>;
+  if (typeof record.identityId === 'string' && record.identityId.length > 0) return snapshot;
   const protocol = satellitePanelProtocol(slot);
   if (!protocol) return snapshot;
   return {
-    ...(snapshot as Record<string, unknown>),
+    ...record,
     identityId: getIdentityIdForProtocol(protocol),
   };
 }

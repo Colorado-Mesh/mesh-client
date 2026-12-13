@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { RETICULUM_LXMF_PAYLOAD_LIMIT } from '@/renderer/lib/chatComposerLimits';
 import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
 import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
@@ -21,7 +22,12 @@ export interface SatellitePanelCommandHandlers {
   loginRoom: (
     nodeId: number,
     password: string,
-    opts?: { rememberPassword?: boolean },
+    opts?: {
+      rememberPassword?: boolean;
+      forceRelogin?: boolean;
+      guestPassword?: string;
+      adminPassword?: string;
+    },
   ) => Promise<void>;
   cancelRoomLogin: (nodeId: number) => void;
   leaveRoom: (nodeId: number) => Promise<void>;
@@ -34,6 +40,7 @@ export interface SatellitePanelCommandHandlers {
   ) => Promise<void> | void;
   resendChat: (protocol: MeshProtocol, hint: SatelliteResendHint) => void;
   openDm: (destinationHash: string) => void;
+  openMeshcoreDm: (nodeId: number) => void;
   openGlobalSearch?: () => void;
   openRepeaterOps?: (nodeId: number) => void;
   openRoomServers?: () => void;
@@ -117,6 +124,15 @@ async function connectRrc(payload: Record<string, unknown>): Promise<void> {
   if (!hub || !identityMatches('reticulum', payload.identityId)) return;
   const { useRrcSessionStore } = await import('@/renderer/stores/rrcSessionStore');
   const session = useRrcSessionStore.getState();
+  const existing = session.sessionsByHub.get(hub);
+  if (
+    existing?.status === 'active' ||
+    existing?.status === 'connecting' ||
+    existing?.status === 'awaiting_welcome'
+  ) {
+    session.setFocusedHub(hub);
+    return;
+  }
   session.setFocusedHub(hub);
   session.applyStatus('connecting', hub, null);
   const nickname = session.nickname.trim();
@@ -316,7 +332,8 @@ function dispatchSatelliteCommand(
     }
     case 'sendChat': {
       if (!protocol || !event.slot.startsWith('chat:')) return;
-      const text = boundedText(payload.text, 4_000);
+      const textLimit = protocol === 'reticulum' ? RETICULUM_LXMF_PAYLOAD_LIMIT : 4_000;
+      const text = boundedText(payload.text, textLimit);
       const channel = payload.channel;
       const identityId = payload.identityId;
       if (!text || typeof channel !== 'number' || !Number.isInteger(channel)) return;
@@ -359,10 +376,29 @@ function dispatchSatelliteCommand(
     case 'loginRoom': {
       const nodeId = positiveInt(payload.nodeId);
       const password = typeof payload.password === 'string' ? payload.password.slice(0, 256) : '';
-      if (nodeId == null || !password || !identityMatches('meshcore', payload.identityId)) return;
+      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return;
+      const guestPassword =
+        typeof payload.guestPassword === 'string' ? payload.guestPassword.slice(0, 256) : password;
       void handlers
-        .loginRoom(nodeId, password, { rememberPassword: payload.rememberPassword === true })
+        .loginRoom(nodeId, password || guestPassword, {
+          rememberPassword: payload.rememberPassword === true,
+          forceRelogin: payload.forceRelogin === true,
+          guestPassword,
+          adminPassword:
+            typeof payload.adminPassword === 'string' ? payload.adminPassword.slice(0, 256) : '',
+        })
         .catch(logFailure);
+      return;
+    }
+    case 'openMeshcoreDm': {
+      const nodeId = positiveInt(payload.nodeId);
+      if (
+        nodeId == null ||
+        event.slot !== 'rooms' ||
+        !identityMatches('meshcore', payload.identityId)
+      )
+        return;
+      handlers.openMeshcoreDm(nodeId);
       return;
     }
     case 'cancelRoomLogin': {

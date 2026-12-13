@@ -81,4 +81,27 @@ describe('hydrateRrcSatelliteSnapshot', () => {
     expect(session.listedRooms.map((room) => room.name)).toEqual(['lobby']);
     expect(session.messages.get('aabbccddeeff00112233445566778899::general')?.[0]?.body).toBe('hi');
   });
+
+  it('normalizes #room transcript keys to match the main session store', () => {
+    hydrateRrcSatelliteSnapshot(
+      snapshot({
+        room: '#general',
+        messages: [
+          {
+            id: 'm2',
+            room: '#general',
+            kind: 'msg',
+            body: 'hash-prefixed room',
+            nickname: 'alice',
+            timestamp: 2,
+            sender_hash: 'ffeeddccbbaa00998877665544332211',
+          },
+        ],
+      }),
+    );
+    expect(
+      useRrcSessionStore.getState().messages.get('aabbccddeeff00112233445566778899::general')?.[0]
+        ?.body,
+    ).toBe('hash-prefixed room');
+  });
 });

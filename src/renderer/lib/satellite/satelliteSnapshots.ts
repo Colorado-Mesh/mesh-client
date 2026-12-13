@@ -109,6 +109,8 @@ export interface SatelliteRrcMessage {
   nickname: string | null;
   timestamp: number;
   sender_hash: string | null;
+  react_to?: string | null;
+  react_op?: number | null;
 }
 
 export interface SatelliteRrcHub {
@@ -335,6 +337,25 @@ function connectionType(value: ConnectionType | null | undefined): ConnectionTyp
   return value && CONNECTION_TYPES.includes(value) ? value : null;
 }
 
+function readChatReceivedVia(value: unknown): ChatMessage['receivedVia'] | undefined {
+  if (typeof value !== 'string' || value.length === 0) return undefined;
+  if (
+    value === 'rf' ||
+    value === 'ble' ||
+    value === 'mqtt' ||
+    value === 'both' ||
+    value === 'tcp' ||
+    value === 'network' ||
+    value === 'paper'
+  ) {
+    return value;
+  }
+  if (/^(rf|ble|tcp|network)\+/.test(value)) {
+    return value as ChatMessage['receivedVia'];
+  }
+  return undefined;
+}
+
 function readChatMessages(value: unknown): ChatMessage[] {
   if (!Array.isArray(value)) return [];
   const messages: ChatMessage[] = [];
@@ -358,8 +379,44 @@ function readChatMessages(value: unknown): ChatMessage[] {
       channel: entry.channel,
       timestamp: entry.timestamp,
       receivedAt: finite(entry.receivedAt) ? entry.receivedAt : undefined,
+      status:
+        entry.status === 'sending' ||
+        entry.status === 'acked' ||
+        entry.status === 'failed' ||
+        entry.status === 'queued' ||
+        entry.status === 'blocked'
+          ? entry.status
+          : undefined,
+      mqttStatus:
+        entry.mqttStatus === 'sending' ||
+        entry.mqttStatus === 'acked' ||
+        entry.mqttStatus === 'failed'
+          ? entry.mqttStatus
+          : undefined,
+      packetId: finite(entry.packetId) ? entry.packetId : undefined,
+      emoji: finite(entry.emoji) ? entry.emoji : undefined,
+      replyId: finite(entry.replyId) ? entry.replyId : undefined,
       to: finite(entry.to) ? entry.to : undefined,
+      receivedVia: readChatReceivedVia(entry.receivedVia),
+      replyPreviewText:
+        typeof entry.replyPreviewText === 'string' ? entry.replyPreviewText : undefined,
+      replyPreviewSender:
+        typeof entry.replyPreviewSender === 'string' ? entry.replyPreviewSender : undefined,
       roomServerId: finite(entry.roomServerId) ? entry.roomServerId : undefined,
+      channelKey: typeof entry.channelKey === 'string' ? entry.channelKey : undefined,
+      reticulum_sender_hash:
+        typeof entry.reticulum_sender_hash === 'string' ? entry.reticulum_sender_hash : undefined,
+      reticulum_destination_hash:
+        typeof entry.reticulum_destination_hash === 'string'
+          ? entry.reticulum_destination_hash
+          : undefined,
+      reticulum_message_hash:
+        typeof entry.reticulum_message_hash === 'string' ? entry.reticulum_message_hash : undefined,
+      reticulum_reply_to_hash:
+        typeof entry.reticulum_reply_to_hash === 'string'
+          ? entry.reticulum_reply_to_hash
+          : undefined,
+      error: typeof entry.error === 'string' ? entry.error : undefined,
     });
   }
   return messages.slice(-SATELLITE_CHAT_MESSAGE_LIMIT);
@@ -460,6 +517,40 @@ function slimRoomSessions(
   return out;
 }
 
+const MESHCORE_ROOM_HW_MODEL = 'Room';
+
+/** Room servers must survive the node cap so the pop-out room list matches the main window. */
+export function selectRoomsSnapshotNodes(
+  nodes: ReadonlyMap<number, MeshNode>,
+  opts: {
+    selectedRoomId?: number | null;
+    sessions?: readonly { nodeId: number; role: string }[];
+  },
+): SatelliteNode[] {
+  const out: SatelliteNode[] = [];
+  const seen = new Set<number>();
+  const push = (node: MeshNode | undefined) => {
+    if (!node || seen.has(node.node_id) || out.length >= SATELLITE_NODE_LIMIT) return;
+    seen.add(node.node_id);
+    out.push(slimMeshNode(node));
+  };
+  if (typeof opts.selectedRoomId === 'number' && Number.isFinite(opts.selectedRoomId)) {
+    push(nodes.get(opts.selectedRoomId));
+  }
+  for (const session of opts.sessions ?? []) {
+    if (!Number.isInteger(session.nodeId) || session.nodeId <= 0) continue;
+    push(nodes.get(session.nodeId));
+  }
+  for (const node of nodes.values()) {
+    if (node.hw_model === MESHCORE_ROOM_HW_MODEL) push(node);
+  }
+  for (const node of nodes.values()) {
+    if (out.length >= SATELLITE_NODE_LIMIT) break;
+    push(node);
+  }
+  return out;
+}
+
 export function buildRoomsSnapshot(input: {
   identityId?: string | null;
   myNodeNum: number;
@@ -475,11 +566,10 @@ export function buildRoomsSnapshot(input: {
     roomMessages.length > 0 ? roomMessages : input.messages,
     SATELLITE_CHAT_MESSAGE_LIMIT,
   ).map(slimChatMessage);
-  const nodes: SatelliteNode[] = [];
-  for (const node of input.nodes.values()) {
-    nodes.push(slimMeshNode(node));
-    if (nodes.length >= SATELLITE_NODE_LIMIT) break;
-  }
+  const nodes = selectRoomsSnapshotNodes(input.nodes, {
+    selectedRoomId: input.selectedRoomId,
+    sessions: input.sessions,
+  });
   return {
     kind: 'rooms',
     identityId: input.identityId ?? null,
@@ -583,6 +673,8 @@ export function buildRrcSnapshot(input: {
       nickname: message.nickname ? clip(message.nickname, 64) : null,
       timestamp: message.timestamp,
       sender_hash: message.sender_hash ?? null,
+      react_to: typeof message.react_to === 'string' ? clip(message.react_to, 80) : null,
+      react_op: message.react_op === 0 || message.react_op === 1 ? message.react_op : null,
     })),
   };
 }
@@ -850,6 +942,8 @@ export function readRrcSnapshot(value: unknown): SatelliteRrcSnapshot | null {
       nickname: typeof entry.nickname === 'string' ? entry.nickname : null,
       timestamp: finite(entry.timestamp) ? entry.timestamp : 0,
       sender_hash: typeof entry.sender_hash === 'string' ? entry.sender_hash : null,
+      react_to: typeof entry.react_to === 'string' ? entry.react_to : null,
+      react_op: entry.react_op === 0 || entry.react_op === 1 ? entry.react_op : null,
     });
   }
   const hubs: SatelliteRrcHub[] = [];

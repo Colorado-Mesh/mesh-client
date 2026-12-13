@@ -5588,7 +5588,12 @@ function AppContent() {
     (hash: string) => {
       try {
         const nodeId = openReticulumDmFromHash(hash);
-        handleMessageNode(nodeId);
+        setPendingDmTarget({ protocol: 'reticulum', peer: nodeId });
+        const chatTabIndex = findFilteredTabIndexForPanel(
+          tabsByProtocol.reticulum,
+          CHAT_PANEL_INDEX,
+        );
+        if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
       } catch (e) {
         if (e instanceof ReticulumChatMissingLxmfError) {
           addToast(t('chatPanel.reticulumChatNeedsLxmfDelivery'), 'error');
@@ -5598,7 +5603,16 @@ function AppContent() {
         addToast(t('chatPanel.dmAddressInvalid'), 'error');
       }
     },
-    [addToast, handleMessageNode, t],
+    [addToast, setActiveTab, t, tabsByProtocol.reticulum],
+  );
+
+  const handleOpenMeshcoreDm = useCallback(
+    (nodeNum: number) => {
+      setPendingDmTarget({ protocol: 'meshcore', peer: nodeNum });
+      const chatTabIndex = findFilteredTabIndexForPanel(tabsByProtocol.meshcore, CHAT_PANEL_INDEX);
+      if (chatTabIndex >= 0) setActiveTab(chatTabIndex);
+    },
+    [setActiveTab, tabsByProtocol.meshcore],
   );
 
   const handleOpenRoom = useCallback(
@@ -6658,6 +6672,7 @@ function AppContent() {
       if (live) chatOnResendByProtocol[targetProtocol](live);
     },
     openDm: handleOpenReticulumDmByHash,
+    openMeshcoreDm: handleOpenMeshcoreDm,
     openGlobalSearch: openGlobalMessageSearch,
     openRepeaterOps: handleOpenRepeaterOps,
     openRoomServers: handleOpenRoomServers,

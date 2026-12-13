@@ -660,6 +660,17 @@ function RoomsPanel({
             roomServerId: selectedRoomId,
             radioNodeId: myNodeNum > 0 ? myNodeNum : undefined,
           },
+    includeHistoryMessage: (message) => {
+      if (revealWordFiltered) return true;
+      const row: ChatMessage = {
+        sender_id: message.senderId ?? 0,
+        sender_name: message.sender,
+        payload: message.body,
+        channel: 0,
+        timestamp: message.at,
+      };
+      return !isHiddenByWordFilter(row, 'meshcore', wordFilterConversationKey);
+    },
   });
 
   const filteredRoomPosts = useMemo(() => {
@@ -858,13 +869,13 @@ function RoomsPanel({
 
   const applyNearBottomReadState = useCallback(
     (distFromBottom: number) => {
-      if (!isActive || appWindowInactive) return;
+      if (!isActive || appWindowInactive || streamView === 'weather') return;
       if (distFromBottom < 50) {
         markSelectedRoomRead();
         setUnreadDividerTimestamp(0);
       }
     },
-    [appWindowInactive, isActive, markSelectedRoomRead],
+    [appWindowInactive, isActive, markSelectedRoomRead, streamView],
   );
 
   const handleStreamScroll = useCallback(() => {
@@ -2291,6 +2302,19 @@ function RoomsPanel({
         )}
       </div>
       <div className="border-ink-800 flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+        {selectedRoomId == null && archivedRoomKeys.size > 0 ? (
+          <Button
+            size="sm"
+            aria-pressed={showArchivedRooms}
+            onClick={() => {
+              setShowArchivedRooms((value) => !value);
+            }}
+            aria-label={showArchivedLabel}
+            title={showArchivedLabel}
+          >
+            {showArchivedLabel}
+          </Button>
+        ) : null}
         {onLoginAllSaved && roomServers.length > 0 ? (
           <Button
             size="sm"

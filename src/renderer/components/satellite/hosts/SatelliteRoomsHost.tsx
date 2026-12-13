@@ -53,6 +53,9 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
             nodeId,
             password,
             rememberPassword: opts?.rememberPassword === true,
+            forceRelogin: opts?.forceRelogin === true,
+            guestPassword: opts?.guestPassword,
+            adminPassword: opts?.adminPassword,
             identityId,
           });
           return Promise.resolve();
@@ -79,7 +82,7 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
           command('openRoomServers', { identityId });
         }}
         onMessageNode={(nodeNum) => {
-          command('selectNode', { nodeId: nodeNum });
+          command('openMeshcoreDm', { nodeId: nodeNum, identityId });
         }}
       />
     </div>

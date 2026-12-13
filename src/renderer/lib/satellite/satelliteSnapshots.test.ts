@@ -9,6 +9,7 @@ import {
   readNomadSnapshot,
   readRoomsSnapshot,
   SATELLITE_CHAT_MESSAGE_LIMIT,
+  selectRoomsSnapshotNodes,
 } from './satelliteSnapshots';
 
 function message(index: number): ChatMessage {
@@ -75,6 +76,28 @@ describe('buildRoomsSnapshot', () => {
     ]);
     expect(JSON.stringify(snapshot)).not.toContain('password');
     expect(readRoomsSnapshot(snapshot)?.sessions).toEqual(snapshot.sessions);
+  });
+
+  it('prioritizes room servers before the node cap', () => {
+    const nodes = new Map<number, MeshNode>();
+    for (let i = 1; i <= 800; i += 1) {
+      nodes.set(i, { ...node(i), hw_model: 'T-Beam' });
+    }
+    const loggedIn = { ...node(42), hw_model: 'Room', long_name: 'Logged in' } satisfies MeshNode;
+    nodes.set(42, loggedIn);
+    const roomServer = {
+      ...node(900),
+      hw_model: 'Room',
+      long_name: 'Late room',
+    } satisfies MeshNode;
+    nodes.set(900, roomServer);
+    const out = selectRoomsSnapshotNodes(nodes, {
+      selectedRoomId: 900,
+      sessions: [{ nodeId: 42, role: 'readwrite' }],
+    });
+    expect(out).toHaveLength(800);
+    expect(out.some((n) => n.node_id === 900 && n.hw_model === 'Room')).toBe(true);
+    expect(out.some((n) => n.node_id === 42 && n.hw_model === 'Room')).toBe(true);
   });
 });
 

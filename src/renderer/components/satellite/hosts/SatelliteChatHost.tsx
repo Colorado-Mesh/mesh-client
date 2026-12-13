@@ -41,11 +41,12 @@ export function SatelliteChatHost({ snapshot, command, windowActions }: Satellit
         identityId={identityId}
         isActive
         windowActions={windowActions}
-        onSend={(text, channel, destination) => {
+        onSend={(text, channel, destination, replyRef) => {
           command('sendChat', {
             text,
             channel,
             destination: destination ?? null,
+            replyRef: replyRef ?? null,
             identityId,
           });
           return null;
