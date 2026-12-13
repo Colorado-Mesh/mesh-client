@@ -30,6 +30,30 @@ describe('fetchPinnedCustomXyzTile', () => {
     debug.mockRestore();
   });
 
+  it('falls back to the next public address when the first connect fails', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    let calls = 0;
+    const fetchImpl = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new Error('unreachable'));
+      return Promise.resolve(new Response(png, { status: 200 }));
+    });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const buf = await fetchPinnedCustomXyzTile(
+      'https://tiles.example/1/2/3.png',
+      'tiles.example',
+      'test',
+      new AbortController().signal,
+      {
+        resolveHost: () => Promise.resolve(['1.1.1.1', '93.184.216.34']),
+        fetchImpl,
+      },
+    );
+    expect(buf).not.toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    debug.mockRestore();
+  });
+
   it('rejects when the tile abort signal fires during DNS', async () => {
     const controller = new AbortController();
     const pending = fetchPinnedCustomXyzTile(

@@ -2322,30 +2322,37 @@ describe('AppPanel distance filter unit flip', () => {
       );
     });
     act(() => {
-      useDisplayUnitsStore.setState({
-        units: { distance: 'miles', temperature: 'c', wind: 'kmh', precip: 'mm' },
-      });
+      useDisplayUnitsStore.getState().setDistance('miles');
     });
     await waitFor(() => {
-      expect(onLocationFilterChange).toHaveBeenCalledWith(
+      expect(useDisplayUnitsStore.getState().units.distance).toBe('miles');
+      expect(onLocationFilterChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ maxDistance: 311, unit: 'miles' }),
       );
     });
-    const saved = JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as {
+    const savedMiles = JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as {
       distanceFilterMax?: number;
+      distanceFilterExact?: number;
     };
-    expect(saved.distanceFilterMax).toBe(311);
+    expect(savedMiles.distanceFilterMax).toBe(311);
+    expect(savedMiles.distanceFilterExact).toBeGreaterThan(310);
+    expect(savedMiles.distanceFilterExact).toBeLessThan(311);
     onLocationFilterChange.mockClear();
     act(() => {
-      useDisplayUnitsStore.setState({
-        units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
-      });
+      useDisplayUnitsStore.getState().setDistance('km');
     });
     await waitFor(() => {
-      expect(onLocationFilterChange).toHaveBeenCalledWith(
+      expect(useDisplayUnitsStore.getState().units.distance).toBe('km');
+      expect(onLocationFilterChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ maxDistance: 500, unit: 'km' }),
       );
     });
+    const savedKm = JSON.parse(localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? '{}') as {
+      distanceFilterMax?: number;
+      distanceFilterExact?: number;
+    };
+    expect(savedKm.distanceFilterMax).toBe(500);
+    expect(savedKm.distanceFilterExact).toBeCloseTo(500, 5);
   });
 
   it('rolls the distance unit back when the converted maximum cannot be saved', async () => {

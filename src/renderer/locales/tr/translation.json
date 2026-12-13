@@ -1813,7 +1813,8 @@
       "rfEirpCapHint": "Bu ön ayar, EIRP'nin yakınında {{maxEirp}} dBm (~ 25 mW Güney Kore'de) kapat. Anten kazancı daha yüksek olduğunda düşük TX gücü.",
       "krEirpExceedsCap": "Yürütülmüş TX güç artı anten kazancı, bu ön ayar için {{maxEirp}} dBm EIRP kapağının aşar.",
       "krAntennaGainInvalid": "0 ile 30 dBi arasında anten kazancı girin.",
-      "krTxPowerRequired": "Bu ön ayarın EIRP bütçesi için gerçekleştirile yapılmış TX gücü (dBm) girin."
+      "krTxPowerRequired": "Bu ön ayarın EIRP bütçesi için gerçekleştirile yapılmış TX gücü (dBm) girin.",
+      "krTxPowerBelowMinimum": "Yürütülmüş TX gücü bu ön ayar için en az 1 dBm olmalıdır."
     },
     "reticulumPeers": {
       "hops": "Hop",

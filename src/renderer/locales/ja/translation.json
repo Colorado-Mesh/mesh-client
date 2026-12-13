@@ -1812,7 +1812,8 @@
       "rfEirpCapHint": "このプリセットは、韓国で {{maxEirp}} dBm(~25 mW) 付近で EIRP を上限とします。アンテナゲインが高い場合、TXの出力が低下する。",
       "krEirpExceedsCap": "TX出力+アンテナゲインは、このプリセットの{{maxEirp}}dBm EIRPキャップを超えました。",
       "krAntennaGainInvalid": "0〜30dBiのアンテナゲインを入力してください。",
-      "krTxPowerRequired": "このプリセットのEIRP予算に、実施用TX電源(dBm)を入力してください。"
+      "krTxPowerRequired": "このプリセットのEIRP予算に、実施用TX電源(dBm)を入力してください。",
+      "krTxPowerBelowMinimum": "このプリセットでは、伝導したTX出力は少なくとも1 dBmである必要があります。"
     },
     "reticulumPeers": {
       "hops": "ホップ",

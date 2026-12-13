@@ -129,13 +129,19 @@ export function rnodeRfEirpValidationErrorKey(
   presetId: string,
   rf: RnodeRfEirpFieldValues,
   options?: RnodeRfEirpValidationOptions,
-): 'krAntennaGainInvalid' | 'krEirpExceedsCap' | 'krTxPowerRequired' | null {
+):
+  | 'krAntennaGainInvalid'
+  | 'krEirpExceedsCap'
+  | 'krTxPowerRequired'
+  | 'krTxPowerBelowMinimum'
+  | null {
   const cap = reticulumRnodePresetMaxEirpDbm(presetId);
   if (cap == null) return null;
   const gain = parseAntennaGainDbiField(rf.antennaGainDbi);
   if (gain === null) return 'krAntennaGainInvalid';
   const tx = resolveConductedTxpowerDbmForEirpCheck(presetId, rf, options);
   if (tx == null) return 'krTxPowerRequired';
+  if (tx < 1) return 'krTxPowerBelowMinimum';
   if (tx + gain > cap) return 'krEirpExceedsCap';
   return null;
 }

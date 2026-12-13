@@ -1811,7 +1811,8 @@
       "rfEirpCapHint": "Deze vooraf ingestelde doppen EIRP in de buurt {{maxEirp}} dBm (~25 mW in Zuid-Korea). Lagere TX-kracht wanneer de antennewinst hoger is.",
       "krEirpExceedsCap": "Uitgevoerd TX-vermogen plus antennewinst overschrijdt de {{maxEirp}} dBm EIRP-dop voor deze voorinstelling.",
       "krAntennaGainInvalid": "Voer antennewinst in tussen 0 en 30 dBi.",
-      "krTxPowerRequired": "Voer uitgevoerde TX-kracht (dBm) in voor het EIRP-budget van deze preset."
+      "krTxPowerRequired": "Voer uitgevoerde TX-kracht (dBm) in voor het EIRP-budget van deze preset.",
+      "krTxPowerBelowMinimum": "Uitgevoerd TX-vermogen moet minimaal 1 dBm zijn voor deze voorinstelling."
     },
     "reticulumPeers": {
       "hops": "Hop",

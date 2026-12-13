@@ -178,6 +178,9 @@ pub struct PropagationBridge {
     /// A take left mail in the store because the pending cap was full. Cleared when an
     /// acknowledge frees a slot and asks maintenance for another drain.
     local_inbox_withheld: AtomicBool,
+    /// Ack freed a pending slot. Separate from host-ingress drain requests so delivery
+    /// resumes even when local hosting is off.
+    local_inbox_continuation: AtomicBool,
     /// Message ids the app confirmed recently, so a copy taken later is retired at once.
     local_inbox_confirmed: Mutex<RecentMessageIds>,
     /// Serializes sync-run generation changes with emitter cancel / pin / event side effects.
@@ -281,6 +284,7 @@ impl PropagationBridge {
             local_drain_after_load_queued: AtomicBool::new(false),
             local_inbox_pending: Mutex::new(HashMap::new()),
             local_inbox_withheld: AtomicBool::new(false),
+            local_inbox_continuation: AtomicBool::new(false),
             local_inbox_confirmed: Mutex::new(RecentMessageIds::default()),
             sync_lifecycle: Mutex::new(()),
             last_offer_error: Mutex::new(None),
@@ -302,6 +306,16 @@ impl PropagationBridge {
     /// Consume a pending inbox-drain request (coalesced; one drain per take).
     pub fn take_inbox_drain_request(&self) -> bool {
         self.inbox_drain_requested.swap(false, Ordering::SeqCst)
+    }
+
+    /// Ask maintenance to drain mail that an ack made room for. Not gated on hosting.
+    pub fn request_local_inbox_continuation(&self) {
+        self.local_inbox_continuation.store(true, Ordering::SeqCst);
+    }
+
+    /// Consume an ack-driven continuation (coalesced).
+    pub fn take_local_inbox_continuation(&self) -> bool {
+        self.local_inbox_continuation.swap(false, Ordering::SeqCst)
     }
 
     /// Queue a silent client `/get` against `peer_hash` after host peer `/offer` Completes.
@@ -1144,7 +1158,7 @@ impl PropagationBridge {
             }
         }
         if request_drain {
-            self.request_inbox_drain();
+            self.request_local_inbox_continuation();
         }
         self.retire_local_inbox(&tids);
         matched
@@ -1893,7 +1907,8 @@ mod tests {
         );
         assert!(bridge.local_inbox_withheld.load(Ordering::SeqCst));
         assert_eq!(bridge.acknowledge_local_inbox(&[tracked]), 1);
-        assert!(bridge.take_inbox_drain_request());
+        assert!(bridge.take_local_inbox_continuation());
+        assert!(!bridge.take_inbox_drain_request());
         assert!(!bridge.local_inbox_withheld.load(Ordering::SeqCst));
         let _ = std::fs::remove_dir_all(&dir);
     }

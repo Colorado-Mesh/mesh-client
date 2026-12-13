@@ -78,11 +78,7 @@ export async function fetchPinnedCustomXyzTile(
     );
     throw e;
   }
-  const pinnedAddress =
-    addresses.length > 0 && addresses.every((a) => isGlobalIpLiteral(a) === true)
-      ? (addresses[0] ?? null)
-      : null;
-  if (!pinnedAddress) {
+  if (addresses.length === 0 || !addresses.every((a) => isGlobalIpLiteral(a) === true)) {
     console.warn(
       'mcL0272 [mesh-tiles] custom host blocked (non-public address):',
       sanitizeLogMessage(host),
@@ -93,26 +89,38 @@ export async function fetchPinnedCustomXyzTile(
   const customFetch =
     deps.fetchImpl ??
     (undiciFetch as unknown as NonNullable<PinnedCustomXyzFetchDeps['fetchImpl']>);
-  const agent = createPinnedPublicAgent(new URL(tileUrl), pinnedAddress);
-  try {
-    const res = await customFetch(tileUrl, {
-      dispatcher: agent,
-      headers: { 'User-Agent': userAgent },
-      redirect: 'error',
-      signal,
-    });
-    if (!res.ok) return null;
-    const declared = Number(res.headers.get('content-length') ?? '0');
-    if (declared > CUSTOM_TILE_MAX_BYTES) return null;
-    const buf = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
-    if (!buf || !sniffRasterTileMime(buf)) return null;
-    return buf;
-  } finally {
-    await agent.destroy().catch((e: unknown) => {
-      console.debug(
-        '[main/offline-maps/pinned-custom-tile] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-    });
+  const tile = new URL(tileUrl);
+  let lastError: unknown;
+  for (const pinnedAddress of addresses) {
+    if (signal.aborted) throw abortError(signal);
+    const agent = createPinnedPublicAgent(tile, pinnedAddress);
+    try {
+      const res = await customFetch(tileUrl, {
+        dispatcher: agent,
+        headers: { 'User-Agent': userAgent },
+        redirect: 'error',
+        signal,
+      });
+      if (!res.ok) return null;
+      const declared = Number(res.headers.get('content-length') ?? '0');
+      if (declared > CUSTOM_TILE_MAX_BYTES) return null;
+      const buf = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+      if (signal.aborted) throw abortError(signal);
+      if (!buf || !sniffRasterTileMime(buf)) return null;
+      return buf;
+    } catch (e: unknown) {
+      if (signal.aborted || (e instanceof Error && e.name === 'AbortError')) throw e;
+      lastError = e;
+    } finally {
+      await agent.destroy().catch((e: unknown) => {
+        console.debug(
+          '[main/offline-maps/pinned-custom-tile] catch:',
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+        );
+      });
+    }
   }
+  if (lastError instanceof Error) throw lastError;
+  if (lastError != null) throw new Error('custom tile connect failed');
+  return null;
 }

@@ -1813,7 +1813,8 @@
       "rfEirpCapHint": "이 사전 설정 캡 EIRP는 {{maxEirp}} dBm(한국 ~25mW) 근처에 있습니다. 안테나 이익이 더 높을 때 더 낮은 TX 힘.",
       "krEirpExceedsCap": "지휘된 TX 힘 플러스 안테나 이익은 이 미리 설치를 위한 {{maxEirp}} dBm EIRP 모자를 초과합니다.",
       "krAntennaGainInvalid": "0에서 30 dBI 사이 안테나 이익을 입력하십시오.",
-      "krTxPowerRequired": "이 사전 설정의 EIRP 예산에 대해 수행 된 TX 전원 (dBm)을 입력하십시오."
+      "krTxPowerRequired": "이 사전 설정의 EIRP 예산에 대해 수행 된 TX 전원 (dBm)을 입력하십시오.",
+      "krTxPowerBelowMinimum": "이 사전 설정에 대해 수행 된 TX 전력은 최소 1dBm이어야합니다."
     },
     "reticulumPeers": {
       "hops": "홉",

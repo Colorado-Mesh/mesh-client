@@ -3793,6 +3793,7 @@ impl LiveBridge {
                     None
                 };
                 let need_inbox_drain = propagation.take_inbox_drain_request();
+                let continue_local_inbox = propagation.take_local_inbox_continuation();
                 let mut start_silent_get: Option<([u8; 16], &'static str)> = None;
                 let mut pending_destination_retains: Vec<[u8; 16]> = Vec::new();
                 {
@@ -3877,7 +3878,9 @@ impl LiveBridge {
                 }
                 // Peer Resource accept → drain our lxmf.delivery mail into Chat (same unit as
                 // Sync: the mail stays in the store until the app confirms it).
-                if need_inbox_drain && propagation.is_local_serving() {
+                // Host-ingress drains stay serving-gated. An ack continuation does not:
+                // withheld local mail must be delivered even when hosting is off.
+                if (need_inbox_drain && propagation.is_local_serving()) || continue_local_inbox {
                     spawn_local_inbox_drain(
                         &local_drain_tasks,
                         Arc::clone(&propagation),

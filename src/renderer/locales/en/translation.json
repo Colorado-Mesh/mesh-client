@@ -2030,6 +2030,7 @@
       "krEirpExceedsCap": "Conducted TX power plus antenna gain exceeds the {{maxEirp}} dBm EIRP cap for this preset.",
       "krAntennaGainInvalid": "Enter antenna gain between 0 and 30 dBi.",
       "krTxPowerRequired": "Enter conducted TX power (dBm) for this preset's EIRP budget.",
+      "krTxPowerBelowMinimum": "Conducted TX power must be at least 1 dBm for this preset.",
       "pipeCommand": "Pipe command",
       "editFailed": "Failed to save interface.",
       "primaryLocalSummary": "Primary local RNode: {{name}}",

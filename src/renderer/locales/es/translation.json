@@ -1812,7 +1812,8 @@
       "rfEirpCapHint": "Este preestablecido limita el EIRP cerca {{maxEirp}} dBm (~25 mW en Corea del Sur). Menor potencia de TX cuando la ganancia de antena es mayor.",
       "krEirpExceedsCap": "La potencia de TX realizada más la ganancia de antena excede el límite de EIRP de {{maxEirp}} dBm para este preajuste.",
       "krAntennaGainInvalid": "Introduzca la ganancia de antena entre 0 y 30 dBi.",
-      "krTxPowerRequired": "Ingrese la potencia TX realizada (dBm) para el presupuesto EIRP de este ajuste preestablecido."
+      "krTxPowerRequired": "Ingrese la potencia TX realizada (dBm) para el presupuesto EIRP de este ajuste preestablecido.",
+      "krTxPowerBelowMinimum": "La potencia de TX realizada debe ser de al menos 1 dBm para este preajuste."
     },
     "reticulumPeers": {
       "hops": "Saltos",

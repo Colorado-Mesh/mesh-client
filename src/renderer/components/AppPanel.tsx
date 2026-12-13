@@ -285,6 +285,20 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoFloodAdvertIntervalHours: DEFAULT_APP_SETTINGS_SHARED.autoFloodAdvertIntervalHours,
 };
 
+function loadStoredDistanceExact(fallback: number): number {
+  try {
+    const parsed = parseStoredJson<Record<string, unknown>>(
+      getAppSettingsRaw(),
+      'AppPanel distance exact',
+    );
+    const exact = parsed?.distanceFilterExact;
+    if (typeof exact === 'number' && Number.isFinite(exact) && exact > 0) return exact;
+  } catch (e: unknown) {
+    console.debug('[AppPanel] distance exact ' + errLikeToLogString(e));
+  }
+  return fallback;
+}
+
 function loadSettings(): AppSettings {
   const parsed = parseStoredJson<Partial<AppSettings>>(
     getAppSettingsRaw(),
@@ -632,7 +646,7 @@ function AppPanel({
   const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
   const prevDistanceUnitRef = useRef(distanceUnit);
   /** Unrounded radius in the current display unit. Unit flips convert this, not the rounded field. */
-  const distanceExactRef = useRef(settings.distanceFilterMax);
+  const distanceExactRef = useRef(loadStoredDistanceExact(settings.distanceFilterMax));
   /** Rounded value last written by a unit flip, so that write does not replace the exact radius. */
   const distanceFlipDisplayRef = useRef<number | null>(null);
   /** Last auto-download value SQLite confirmed; a missing row means the updater default (on). */
@@ -802,7 +816,7 @@ function AppPanel({
     if (prevUnit !== distanceUnit) {
       const exactNext = convertExactDistance(distanceExactRef.current, prevUnit, distanceUnit);
       const displayed = displayedDistanceInteger(exactNext);
-      if (!commitDistanceFilterMax(displayed)) {
+      if (!commitDistanceFilterMax(displayed, exactNext)) {
         // Storage still has the previous pair. Put the unit back so the ref is not
         // advanced over a conversion that did not persist.
         useDisplayUnitsStore.getState().setDistance(prevUnit);
@@ -1818,7 +1832,10 @@ function AppPanel({
               min={1}
               value={settings.distanceFilterMax}
               onChange={(e) => {
-                updateSetting('distanceFilterMax', Math.max(1, parseInt(e.target.value) || 1));
+                const next = Math.max(1, parseInt(e.target.value) || 1);
+                distanceExactRef.current = next;
+                updateSetting('distanceFilterMax', next);
+                mergeAppSetting('distanceFilterExact', next, 'AppPanel distance exact edit');
               }}
               disabled={!settings.distanceFilterEnabled}
               aria-label={t('appPanel.maxDistanceAria', { value: settings.distanceFilterMax })}
@@ -3430,10 +3447,8 @@ function AppPanel({
                       addToast(t('appPanel.noGpsPosition'), 'error');
                       return;
                     }
-                    const maxKm =
-                      distanceUnit === 'miles'
-                        ? milesToKm(settings.distanceFilterMax)
-                        : settings.distanceFilterMax;
+                    const exactRadius = distanceExactRef.current;
+                    const maxKm = distanceUnit === 'miles' ? milesToKm(exactRadius) : exactRadius;
                     const distantNodes = Array.from(nodes.values()).filter((n) => {
                       if (n.node_id === myNodeNum) return false;
                       if (n.latitude == null || n.longitude == null) return false;

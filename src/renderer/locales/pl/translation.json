@@ -1857,7 +1857,8 @@
       "rfEirpCapHint": "Ten wstępnie ustawia EIRP w pobliżu {{maxEirp}} dBm (~25 mW w Korei Południowej). Niższa moc TX, gdy wzmocnienie anteny jest wyższe.",
       "krEirpExceedsCap": "Przewodzone moce TX plus wzmocnienie anteny przekracza {{maxEirp}} dBm nakładkę EIRP dla tego ustawienia wstępnego.",
       "krAntennaGainInvalid": "Wejście antena zyskuje od 0 do 30 dBi.",
-      "krTxPowerRequired": "Wejdź przeprowadzono TX power (dBm) dla budżetu EIRP tego ustawienia."
+      "krTxPowerRequired": "Wejdź przeprowadzono TX power (dBm) dla budżetu EIRP tego ustawienia.",
+      "krTxPowerBelowMinimum": "Przewodzone moc TX musi wynosić co najmniej 1 dBm dla tego ustawienia wstępnego."
     },
     "reticulumPeers": {
       "hops": "Skoki",
