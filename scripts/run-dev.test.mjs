@@ -232,4 +232,19 @@ describe('run-dev', () => {
     expect(exitFn).toHaveBeenCalledWith(1);
     expect(spawnFn).not.toHaveBeenCalled();
   });
+
+  it('drops a stale pmtiles bundle and stamps the readiness clock before watchers start', () => {
+    const exitFn = vi.fn();
+    const spawnFn = vi.fn(() => ({ on: () => {} }));
+    const clearStalePmtiles = vi.fn();
+    runDev([], {
+      assertPnpmMeetsRepoRequirement: () => 0,
+      spawn: spawnFn,
+      exit: exitFn,
+      clearStalePmtiles,
+    });
+    expect(clearStalePmtiles).toHaveBeenCalledTimes(1);
+    const env = spawnFn.mock.calls[0][2].env;
+    expect(Number(env.MESH_DEV_BUNDLE_NOT_BEFORE_MS)).toBeGreaterThan(0);
+  });
 });

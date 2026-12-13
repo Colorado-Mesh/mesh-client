@@ -84,18 +84,22 @@ export const RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY = 'mesh_client_antenna_gain
 export interface RnodeRfEirpValidationOptions {
   /** Conducted TX to assume when the field is blank (edit: existing interface row). */
   fallbackConductedTxpowerDbm?: number | null;
-  /** Sidecar `force_apply_profile_defaults` replaces TX when preset changes on save. */
+  /**
+   * Accepted for callers that still pass it. Preset changes use the requested or
+   * existing conducted TX, not the assumed-gain default.
+   */
   presetChangeForcesPresetTxpower?: boolean;
 }
 
 function resolveConductedTxpowerDbmForEirpCheck(
-  presetId: string,
+  _presetId: string,
   rf: RnodeRfEirpFieldValues,
   options?: RnodeRfEirpValidationOptions,
 ): number | null {
-  if (options?.presetChangeForcesPresetTxpower) {
-    return forceApplyReticulumRnodePresetDefaults(presetId)?.txpower ?? null;
-  }
+  // Preset changes do not substitute the assumed-gain default. The sidecar keeps a
+  // conducted TX already under cap − stored gain (TX2 stays TX2). The save is
+  // rejected only when the requested TX, or the existing TX when the field is blank,
+  // plus the stored gain, exceeds the cap.
   const trimmed = rf.txpower.trim();
   if (!trimmed) {
     if (options?.fallbackConductedTxpowerDbm != null) {
@@ -125,13 +129,19 @@ export function rnodeRfEirpValidationErrorKey(
   presetId: string,
   rf: RnodeRfEirpFieldValues,
   options?: RnodeRfEirpValidationOptions,
-): 'krAntennaGainInvalid' | 'krEirpExceedsCap' | 'krTxPowerRequired' | null {
+):
+  | 'krAntennaGainInvalid'
+  | 'krEirpExceedsCap'
+  | 'krTxPowerRequired'
+  | 'krTxPowerBelowMinimum'
+  | null {
   const cap = reticulumRnodePresetMaxEirpDbm(presetId);
   if (cap == null) return null;
   const gain = parseAntennaGainDbiField(rf.antennaGainDbi);
   if (gain === null) return 'krAntennaGainInvalid';
   const tx = resolveConductedTxpowerDbmForEirpCheck(presetId, rf, options);
   if (tx == null) return 'krTxPowerRequired';
+  if (tx < 1) return 'krTxPowerBelowMinimum';
   if (tx + gain > cap) return 'krEirpExceedsCap';
   return null;
 }

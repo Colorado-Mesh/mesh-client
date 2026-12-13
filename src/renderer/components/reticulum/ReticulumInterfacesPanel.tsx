@@ -1285,6 +1285,8 @@ function rnodeRfEirpErrorMessage(
       return t('connectionPanel.reticulumInterfaces.krAntennaGainInvalid');
     case 'krTxPowerRequired':
       return t('connectionPanel.reticulumInterfaces.krTxPowerRequired');
+    case 'krTxPowerBelowMinimum':
+      return t('connectionPanel.reticulumInterfaces.krTxPowerBelowMinimum');
   }
 }
 

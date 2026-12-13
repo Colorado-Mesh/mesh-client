@@ -1,8 +1,5 @@
-import { lookup } from 'dns/promises';
 import { net } from 'electron';
-import { fetch as undiciFetch } from 'undici';
 
-import { isGlobalIpLiteral } from '@/shared/ipLiteral';
 import {
   buildRemoteTileUrl,
   isMapSourceId,
@@ -12,7 +9,6 @@ import {
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   buildCustomRemoteTileUrl,
-  CUSTOM_TILE_MAX_BYTES,
   customMapSourceKind,
   isCustomMapSourceId,
   sniffRasterTileMime,
@@ -21,9 +17,8 @@ import {
 import { OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS } from '@/shared/offlineMaps/tileMath';
 
 import { sanitizeLogMessage } from '../log-service';
-import { createPinnedPublicAgent } from '../pinnedPublicConnect';
-import { readBoundedResponseBody } from './boundedResponseBody';
 import type { CustomMapSourceRecord } from './custom-sources';
+import { fetchPinnedCustomXyzTile } from './pmtiles-runtime';
 import { parseTileCoords, type TileCache } from './tile-cache';
 
 /** What the protocol needs from the custom-source allowlist (implemented by the store + pool). */
@@ -45,11 +40,6 @@ export interface MeshTilesProtocolDeps {
   customSources?: CustomTileSources;
   /** Resolve a hostname to addresses (test seam); default `dns.lookup(all)`. */
   resolveHost?: (host: string) => Promise<string[]>;
-}
-
-async function defaultResolveHost(host: string): Promise<string[]> {
-  const records = await lookup(host, { all: true });
-  return records.map((r) => r.address);
 }
 
 const lastPmtilesWarnAt = new Map<string, number>();
@@ -128,31 +118,6 @@ export function createMeshTilesProtocolHandler(
 ): (request: Request) => Promise<Response> {
   const isOnline = deps.isOnline ?? (() => net.isOnline());
   const fetchImpl = deps.fetchImpl ?? net.fetch.bind(net);
-  const customFetch =
-    deps.fetchImpl ?? (undiciFetch as unknown as NonNullable<MeshTilesProtocolDeps['fetchImpl']>);
-  const resolveHost = deps.resolveHost ?? defaultResolveHost;
-
-  /**
-   * Resolve once and require every address to be a global IP literal.
-   * Returns the address the connect must pin to, or null when the host is blocked.
-   */
-  const resolvePinnedPublicAddress = async (host: string): Promise<string | null> => {
-    let addresses: string[];
-    try {
-      addresses = await resolveHost(host);
-    } catch (e: unknown) {
-      console.debug(
-        '[main/offline-maps/protocol] catch:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-
-      return null;
-    }
-    if (addresses.length === 0 || !addresses.every((a) => isGlobalIpLiteral(a) === true)) {
-      return null;
-    }
-    return addresses[0] ?? null;
-  };
 
   const handleCustom = async (
     id: string,
@@ -204,31 +169,16 @@ export function createMeshTilesProtocolHandler(
     // Re-validate the persisted template on every fetch (defense in depth against a tampered store).
     const v = validateXyzTemplate(record.urlTemplate);
     if (!v.ok || v.host !== record.host) return emptyResponse(404);
-    const pinnedAddress = await resolvePinnedPublicAddress(v.host);
-    if (!pinnedAddress) {
-      console.warn(
-        'mcL0272 [mesh-tiles] custom host blocked (non-public address):',
-        sanitizeLogMessage(v.host),
-      );
-      return emptyResponse(404);
-    }
-
     const tileUrl = buildCustomRemoteTileUrl(v.template, coords.z, coords.x, coords.y);
-    const agent = createPinnedPublicAgent(new URL(tileUrl), pinnedAddress);
     try {
-      const res = await customFetch(tileUrl, {
-        dispatcher: agent,
-        headers: { 'User-Agent': meshTilesUserAgent(deps.getAppVersion()) },
-        // A redirect could point at an unvalidated host; custom sources must answer directly.
-        redirect: 'error',
-        signal: AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
-      });
-      if (!res.ok) return emptyResponse(404);
-      const declared = Number(res.headers.get('content-length') ?? '0');
-      if (declared > CUSTOM_TILE_MAX_BYTES) return emptyResponse(404);
-      const buf = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+      const buf = await fetchPinnedCustomXyzTile(
+        tileUrl,
+        v.host,
+        meshTilesUserAgent(deps.getAppVersion()),
+        AbortSignal.timeout(OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS),
+        { fetchImpl: deps.fetchImpl, resolveHost: deps.resolveHost },
+      );
       if (!buf) return emptyResponse(404);
-      // Only real raster images are cached or served (never HTML/JSON error bodies).
       const mime = sniffRasterTileMime(buf);
       if (!mime) return emptyResponse(404);
       try {
@@ -246,13 +196,6 @@ export function createMeshTilesProtocolHandler(
         sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
       return emptyResponse(404);
-    } finally {
-      await agent.destroy().catch((e: unknown) => {
-        console.debug(
-          '[main/offline-maps/protocol] catch:',
-          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-        );
-      });
     }
   };
 

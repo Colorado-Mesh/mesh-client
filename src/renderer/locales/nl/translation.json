@@ -1811,7 +1811,8 @@
       "rfEirpCapHint": "Deze vooraf ingestelde doppen EIRP in de buurt {{maxEirp}} dBm (~25 mW in Zuid-Korea). Lagere TX-kracht wanneer de antennewinst hoger is.",
       "krEirpExceedsCap": "Uitgevoerd TX-vermogen plus antennewinst overschrijdt de {{maxEirp}} dBm EIRP-dop voor deze voorinstelling.",
       "krAntennaGainInvalid": "Voer antennewinst in tussen 0 en 30 dBi.",
-      "krTxPowerRequired": "Voer uitgevoerde TX-kracht (dBm) in voor het EIRP-budget van deze preset."
+      "krTxPowerRequired": "Voer uitgevoerde TX-kracht (dBm) in voor het EIRP-budget van deze preset.",
+      "krTxPowerBelowMinimum": "Uitgevoerd TX-vermogen moet minimaal 1 dBm zijn voor deze voorinstelling."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -8557,7 +8558,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Bekijk {{name}}",
     "unwatchNodeAria": "Stop met kijken naar {{name}}",
-    "openNodeAria": "Open {{name}}"
+    "openNodeAria": "Open {{name}}",
+    "zoomIn": "Inzoomen",
+    "zoomOut": "Uitzoomen"
   },
   "meshcoreCompanionCli": {
     "summary": "Instellingen van begeleidende apparaten",
@@ -10535,15 +10538,15 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "near": "In de buurt van {{place}} · {{distance}} km"
+    "near": "In de buurt van {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Mesh radar",
     "range": "Bes",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "aria": "Mesh radar: gehoorde knooppunten door lager en afstand",
-    "listItem": "{{distance}} km bij {{bearing}} graden, {{kind}}",
+    "listItem": "{{distance}} bij {{bearing}} graden, {{kind}}",
     "selfUnknown": "Eigen knooppunt staat nog niet in de knooppuntenlijst.",
     "hops": "{{count}} hop",
     "lastHeardMinutes": "{{count}} min geleden",

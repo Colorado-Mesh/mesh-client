@@ -1811,7 +1811,8 @@
       "rfEirpCapHint": "Questo preset chiude EIRP vicino {{maxEirp}} dBm (~25 mW in Corea del Sud). Potenza TX inferiore quando il guadagno dell'antenna è più alto.",
       "krEirpExceedsCap": "La potenza TX condotta più il guadagno dell'antenna supera il cappuccio {{maxEirp}} dBm EIRP per questo preset.",
       "krAntennaGainInvalid": "Inserisci il guadagno delle antenne tra 0 e 30 dBi.",
-      "krTxPowerRequired": "Inserisci la potenza TX condotta (dBm) per il budget EIRP di questo preset."
+      "krTxPowerRequired": "Inserisci la potenza TX condotta (dBm) per il budget EIRP di questo preset.",
+      "krTxPowerBelowMinimum": "Il potere TX condotto deve essere di almeno 1 dBm per questo preset."
     },
     "reticulumPeers": {
       "hops": "Salti",
@@ -8559,7 +8560,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Guarda {{name}}",
     "unwatchNodeAria": "Smetti di guardare {{name}}",
-    "openNodeAria": "Apri {{name}}"
+    "openNodeAria": "Apri {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom fuori"
   },
   "meshcoreCompanionCli": {
     "summary": "Impostazioni del dispositivo Companion",
@@ -10537,16 +10540,16 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "near": "Vicino a {{place}} · {{distance}} km"
+    "near": "Vicino a {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "radar a rete",
     "range": "Gamma",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Imposta la tua posizione per tracciare la maglia intorno a te.",
     "aria": "Miseno radar: nodi uditi da cuscinetto e distanza",
-    "listItem": "{{distance}} km a {{bearing}} gradi, {{kind}}",
+    "listItem": "{{distance}} a {{bearing}} gradi, {{kind}}",
     "selfUnknown": "Il proprio nodo non è ancora nell'elenco dei nodi.",
     "lastHeardMinutes": "{{count}} min ago",
     "lastHeardHours": "{{count}} h fa",

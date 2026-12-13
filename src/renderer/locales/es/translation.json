@@ -1812,7 +1812,8 @@
       "rfEirpCapHint": "Este preestablecido limita el EIRP cerca {{maxEirp}} dBm (~25 mW en Corea del Sur). Menor potencia de TX cuando la ganancia de antena es mayor.",
       "krEirpExceedsCap": "La potencia de TX realizada más la ganancia de antena excede el límite de EIRP de {{maxEirp}} dBm para este preajuste.",
       "krAntennaGainInvalid": "Introduzca la ganancia de antena entre 0 y 30 dBi.",
-      "krTxPowerRequired": "Ingrese la potencia TX realizada (dBm) para el presupuesto EIRP de este ajuste preestablecido."
+      "krTxPowerRequired": "Ingrese la potencia TX realizada (dBm) para el presupuesto EIRP de este ajuste preestablecido.",
+      "krTxPowerBelowMinimum": "La potencia de TX realizada debe ser de al menos 1 dBm para este preajuste."
     },
     "reticulumPeers": {
       "hops": "Saltos",
@@ -10536,16 +10537,16 @@
   },
   "placeLine": {
     "in": "En {{place}}",
-    "near": "Cerca de {{place}} · {{distance}} km"
+    "near": "Cerca de {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Radar de malla",
     "range": "Randa",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Establezca su propia posición para trazar la malla a su alrededor.",
     "aria": "Radar de malla: nodos escuchados por rodamiento y distancia",
-    "listItem": "{{distance}} km a {{bearing}} grados, {{kind}}",
+    "listItem": "{{distance}} a {{bearing}} grados, {{kind}}",
     "selfUnknown": "El nodo propio no está en la lista de nodos todavía.",
     "lastHeardMinutes": "{{count}} hace min",
     "lastHeardHours": "{{count}} h hace",

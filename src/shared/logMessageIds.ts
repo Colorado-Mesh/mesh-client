@@ -280,7 +280,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL0269: 'src/main/offline-maps/downloader.ts:241',
   mcL0270: 'src/main/offline-maps/protocol.ts:196',
   mcL0271: 'src/main/offline-maps/protocol.ts:208',
-  mcL0272: 'src/main/offline-maps/protocol.ts:220',
+  mcL0272: 'src/main/offline-maps/pinned-custom-tile-fetch.ts:52',
   mcL0273: 'src/main/offline-maps/protocol.ts:248',
   mcL0274: 'src/main/offline-maps/protocol.ts:291',
   mcL0275: 'src/main/offline-maps/protocol.ts:318',

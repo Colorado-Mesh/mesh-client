@@ -920,6 +920,18 @@ describe('interpolationPlaceholderIssues', () => {
       ),
     ).toEqual([]);
   });
+
+  it('flags a digit glued to }} and a duplicated placeholder', () => {
+    expect(interpolationPlaceholderIssues('{{count}} min ago', '{{count}}0 분 전')).toEqual(
+      expect.arrayContaining([expect.stringContaining('digit glued to }}')]),
+    );
+    const duplicated = interpolationPlaceholderIssues(
+      '{{plotted}} plotted · {{noPosition}} without position',
+      '{{plotted}} plotted · {{plotted}} {{noPosition}}',
+    );
+    expect(duplicated.join('\n')).toContain('placeholder names must match English');
+    expect(duplicated.join('\n')).toContain('plotted×2');
+  });
 });
 
 describe('reticulumPropagation mode-help rewrite drift', () => {

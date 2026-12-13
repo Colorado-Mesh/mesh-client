@@ -5,6 +5,7 @@
  * produce pnpm ELIFECYCLE noise when Electron exits or the terminal sends SIGINT.
  */
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -98,6 +99,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/local-api-handlers.ts --bundle --platform=node --outfile=dist-electron/main/local-api-handlers.js --external:electron --external:ws --format=cjs --watch';
   const reticulumDevEnsureBuild =
     'esbuild src/main/reticulum-sidecar-dev-ensure.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-sidecar-dev-ensure.js --external:electron --format=cjs --watch';
+  const pmtilesBuild =
+    'esbuild src/main/offline-maps/pmtiles-service.ts --bundle --platform=node --outfile=dist-electron/main/pmtiles-service.js --external:electron --external:undici --format=cjs --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -106,7 +109,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,beacon,heapsnap,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -145,15 +148,22 @@ export function buildDevConcurrentlyArgs() {
     meshProfileBuild,
     localApiBuild,
     reticulumDevEnsureBuild,
+    pmtilesBuild,
     'vite',
     electronLaunch,
   ];
+}
+
+/** Drop a previous pmtiles sibling so wait-for-dev cannot treat it as this run's build. */
+export function clearStaleDevPmtilesBundle(rmSync = fs.rmSync) {
+  rmSync(path.join(projectRoot, 'dist-electron/main/pmtiles-service.js'), { force: true });
 }
 
 export function runDev(argv = process.argv.slice(2), options = {}) {
   const assertPm = options.assertPnpmMeetsRepoRequirement ?? assertPnpmMeetsRepoRequirement;
   const spawnFn = options.spawn ?? spawn;
   const exitFn = options.exit ?? ((code) => process.exit(code));
+  const clearStale = options.clearStalePmtiles ?? clearStaleDevPmtilesBundle;
 
   if (argv.length > 0) {
     console.error('[run-dev] Unexpected arguments:', argv.join(' '));
@@ -168,10 +178,12 @@ export function runDev(argv = process.argv.slice(2), options = {}) {
   }
 
   const concurrentlyBin = path.join(projectRoot, 'node_modules', '.bin', 'concurrently');
+  const notBeforeMs = Date.now();
+  clearStale();
   const child = spawnFn(concurrentlyBin, buildDevConcurrentlyArgs(), {
     cwd: projectRoot,
     stdio: 'inherit',
-    env: process.env,
+    env: { ...process.env, MESH_DEV_BUNDLE_NOT_BEFORE_MS: String(notBeforeMs) },
   });
 
   child.on('error', (err) => {

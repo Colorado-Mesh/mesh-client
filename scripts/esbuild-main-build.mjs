@@ -290,7 +290,8 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'pmtiles-service.js'),
-    external: ['electron'],
+    // undici stays external (same as index.js). The pinned custom-XYZ fetch lives in this sibling.
+    external: ['electron', 'undici'],
     minify,
     logLevel: 'info',
   });

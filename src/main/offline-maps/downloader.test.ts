@@ -45,6 +45,7 @@ describe('OfflineMapsDownloader', () => {
       concurrency: 2,
       onlineDebounceMs: 5,
       offlinePollMs: 5,
+      resolveHost: () => Promise.resolve(['93.184.216.34']),
       onProgress,
       onDone,
       onError,
@@ -221,6 +222,32 @@ describe('OfflineMapsDownloader', () => {
     await vi.waitFor(() => {
       expect(onDone).toHaveBeenCalled();
     });
+    expect(onDone.mock.calls[0][0].failed).toBeGreaterThan(0);
+    expect(onDone.mock.calls[0][0].completed).toBe(0);
+  });
+
+  it('does not fetch a custom XYZ host that resolves to a private address', async () => {
+    const fetchImpl = vi.fn();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { downloader, onDone } = makeDownloader(fetchImpl, {
+      resolveHost: () => Promise.resolve(['10.0.0.8']),
+      getCustomXyzSource: () =>
+        Promise.resolve({
+          kind: 'xyz' as const,
+          allowOfflineDownload: true,
+          urlTemplate: 'https://tiles.example.org/{z}/{x}/{y}.png',
+        }),
+    });
+    await downloader.start({
+      bounds: tinyBounds,
+      minZoom: 14,
+      maxZoom: 14,
+      basemapId: 'xyz-0123456789ab',
+    });
+    await vi.waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
     expect(onDone.mock.calls[0][0].failed).toBeGreaterThan(0);
     expect(onDone.mock.calls[0][0].completed).toBe(0);
   });

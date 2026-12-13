@@ -56,6 +56,7 @@ describe('run-precommit-checks', () => {
       scripts,
       concurrency: 2,
       spawnFn,
+      pnpmBin: 'pnpm',
       log: (m) => logs.push(m),
     });
     expect(code).toBe(0);
@@ -92,6 +93,7 @@ describe('run-precommit-checks', () => {
       scripts,
       concurrency: 1,
       spawnFn,
+      pnpmBin: 'pnpm',
       log: (m) => logs.push(m),
     });
     expect(code).toBe(7);
@@ -102,6 +104,38 @@ describe('run-precommit-checks', () => {
       'check:ok',
       'check:fail',
     ]);
+  });
+
+  it('spawns pnpm with shell false', async () => {
+    const spawnFn = vi.fn((cmd, args, options) => {
+      expect(options.shell).toBe(false);
+      const tail = ['run', 'check:a'];
+      if (cmd === process.execPath) {
+        expect(String(args[0])).toMatch(/pnpm(\.cjs|\.js)?$/);
+        expect(args.slice(1)).toEqual(tail);
+      } else {
+        expect(String(cmd)).toMatch(/pnpm/);
+        expect(args).toEqual(tail);
+      }
+      const child = new EventEmitter();
+      child.killed = false;
+      child.exitCode = null;
+      child.signalCode = null;
+      child.kill = vi.fn();
+      queueMicrotask(() => {
+        child.exitCode = 0;
+        child.emit('exit', 0, null);
+      });
+      return child;
+    });
+    const code = await runPrecommitChecks({
+      scripts: ['check:a'],
+      concurrency: 1,
+      spawnFn,
+      log: () => {},
+    });
+    expect(code).toBe(0);
+    expect(spawnFn).toHaveBeenCalled();
   });
 
   it('pre-commit wires the always-on wave after typecheck', () => {

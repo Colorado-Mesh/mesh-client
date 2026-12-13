@@ -1810,7 +1810,8 @@
       "rfEirpCapHint": "Diese voreingestellte Kappen EIRP in der Nähe {{maxEirp}} dBm (~25 mW in Südkorea). Niedrigere TX-Leistung, wenn die Antennengewinne höher sind.",
       "krEirpExceedsCap": "Die dirinierte TX-Leistung plus Antennengewinn übertrifft die {{maxEirp}} dBm EIRP-Kappe für diese Voreinstellung.",
       "krAntennaGainInvalid": "Geben Sie die Antennenzunahme zwischen 0 und 30 dBi ein.",
-      "krTxPowerRequired": "Geben Sie die TX-Leistung (dBm) für das EIRP-Budget dieser Voreinstellung ein."
+      "krTxPowerRequired": "Geben Sie die TX-Leistung (dBm) für das EIRP-Budget dieser Voreinstellung ein.",
+      "krTxPowerBelowMinimum": "Die Leitungsleistung von TX muss für diese Vorgabe mindestens 1 dBm betragen."
     },
     "reticulumPeers": {
       "hops": "Hops",
@@ -8557,7 +8558,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "{{name}} ansehen",
     "unwatchNodeAria": "Hören Sie auf zu beobachten {{name}}",
-    "openNodeAria": "Öffnen {{name}}"
+    "openNodeAria": "Öffnen {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "meshcoreCompanionCli": {
     "summary": "Companion-Geräteeinstellungen",
@@ -10535,16 +10538,16 @@
   },
   "placeLine": {
     "in": "In {{place}}",
-    "near": "In der Nähe {{place}} · {{distance}} km"
+    "near": "In der Nähe {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Mesh-Radar",
     "range": "Reichweite",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Stellen Sie Ihre eigene Position ein, um das Netz um sich herum zu zeichnen.",
     "aria": "Mesh-Radar: Gehörte Knoten durch Lager und Distanz",
-    "listItem": "{{distance}} km bei {{bearing}} Grad, {{kind}}",
+    "listItem": "{{distance}} bei {{bearing}} Grad, {{kind}}",
     "selfUnknown": "Der eigene Knoten ist noch nicht in der Knotenliste.",
     "hops": "{{count}} Hops",
     "lastHeardMinutes": "{{count}} vor min",

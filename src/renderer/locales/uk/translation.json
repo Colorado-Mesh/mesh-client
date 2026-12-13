@@ -1859,7 +1859,8 @@
       "rfEirpCapHint": "Цей попередньо встановлюваний ковпачок EIRP поблизу {{maxEirp}} dBm (~25 мВт у Південній Кореї). Нижча потужність TX, коли посилення антени вище.",
       "krEirpExceedsCap": "Проведено потужність TX плюс посилення антени перевищує {{maxEirp}} dBm EIRP-кеп для цього пресета.",
       "krAntennaGainInvalid": "Введіть посилення антени від 0 до 30 дБі.",
-      "krTxPowerRequired": "Введіть проводу TX power (dBm) для бюджету EIRP цього пресета."
+      "krTxPowerRequired": "Введіть проводу TX power (dBm) для бюджету EIRP цього пресета.",
+      "krTxPowerBelowMinimum": "Проведено потужність TX має бути не менше 1 дБм для цього пресета."
     },
     "reticulumPeers": {
       "hops": "Хопи",
@@ -8694,7 +8695,9 @@
     "unwatchNode": "Unwatch",
     "watchNodeAria": "Дивитися {{name}}",
     "unwatchNodeAria": "Припиніть дивитися {{name}}",
-    "openNodeAria": "Відкрито {{name}}"
+    "openNodeAria": "Відкрито {{name}}",
+    "zoomIn": "Збільшуймо масштаб",
+    "zoomOut": "Збільшення"
   },
   "meshcoreCompanionCli": {
     "summary": "Налаштування супутнього пристрою",
@@ -10692,16 +10695,16 @@
   },
   "placeLine": {
     "in": "В {{place}}",
-    "near": "Біля {{place}} · {{distance}} км"
+    "near": "Біля {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "РЛ",
     "range": "Діапазон",
     "auto": "Авто",
-    "km": "{{count}} км",
+    "km": "{{count}}",
     "noPosition": "встановіть власну позицію, щоб побудувати сітку навколо вас.",
     "aria": "РЛЯЛ сітчастий: чути вузли за носієм і відстаня",
-    "listItem": "{{distance}} км на {{bearing}} градусів, {{kind}}",
+    "listItem": "{{distance}} на {{bearing}} градусів, {{kind}}",
     "selfUnknown": "Власний вузол ще не в списку вузлів.",
     "hops": "{{count}} стрибки",
     "lastHeardMinutes": "{{count}} хв. тому",

@@ -1811,7 +1811,8 @@
       "rfEirpCapHint": "Ce préréglage capule EIRP près {{maxEirp}} dBm (~25 mW en Corée du Sud). Puissance de TX inférieure lorsque le gain d'antenne est plus élevé.",
       "krEirpExceedsCap": "Le gain d'antenne TX power plus conducteur dépasse le capuchon {{maxEirp}} dBm EIRP pour ce préréglage.",
       "krAntennaGainInvalid": "Entrez le gain d'antenne entre 0 et 30 dBi.",
-      "krTxPowerRequired": "Entrez la puissance TX (dBm) effectuée pour le budget EIRP de ce préréglage."
+      "krTxPowerRequired": "Entrez la puissance TX (dBm) effectuée pour le budget EIRP de ce préréglage.",
+      "krTxPowerBelowMinimum": "La puissance TX conduite doit être d'au moins 1 dBm pour ce préréglage."
     },
     "reticulumPeers": {
       "hops": "Sauts",
@@ -10538,16 +10539,16 @@
   },
   "placeLine": {
     "in": "En {{place}}",
-    "near": "Près de {{place}} · {{distance}} km"
+    "near": "Près de {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Radar de maille",
     "range": "Gammée",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Réglez votre propre position pour tracer le maillage autour de vous.",
     "aria": "Radar en mesh: nœuds entendus par roulement et distance",
-    "listItem": "{{distance}} km à {{bearing}} degrés, {{kind}}",
+    "listItem": "{{distance}} à {{bearing}} degrés, {{kind}}",
     "selfUnknown": "Le propre nœud n'est pas encore dans la liste des nœuds.",
     "hops": "{{count}} hops",
     "lastHeardMinutes": "{{count}} il y a min",

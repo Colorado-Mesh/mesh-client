@@ -1813,7 +1813,8 @@
       "rfEirpCapHint": "Bu ön ayar, EIRP'nin yakınında {{maxEirp}} dBm (~ 25 mW Güney Kore'de) kapat. Anten kazancı daha yüksek olduğunda düşük TX gücü.",
       "krEirpExceedsCap": "Yürütülmüş TX güç artı anten kazancı, bu ön ayar için {{maxEirp}} dBm EIRP kapağının aşar.",
       "krAntennaGainInvalid": "0 ile 30 dBi arasında anten kazancı girin.",
-      "krTxPowerRequired": "Bu ön ayarın EIRP bütçesi için gerçekleştirile yapılmış TX gücü (dBm) girin."
+      "krTxPowerRequired": "Bu ön ayarın EIRP bütçesi için gerçekleştirile yapılmış TX gücü (dBm) girin.",
+      "krTxPowerBelowMinimum": "Yürütülmüş TX gücü bu ön ayar için en az 1 dBm olmalıdır."
     },
     "reticulumPeers": {
       "hops": "Hop",
@@ -8559,7 +8560,9 @@
     "unwatchNode": "İzleme",
     "watchNodeAria": "İzle {{name}}",
     "unwatchNodeAria": "İzlemeyi bırakın {{name}}",
-    "openNodeAria": "Açık {{name}}"
+    "openNodeAria": "Açık {{name}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "meshcoreCompanionCli": {
     "summary": "Refakatçi cihaz ayarları",
@@ -10537,13 +10540,13 @@
   },
   "placeLine": {
     "in": "{{place}}",
-    "near": "Yakın {{place}} · {{distance}} km"
+    "near": "Yakın {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Mesh radar",
     "range": "Menzil",
     "auto": "Otomatik",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Etrafınızdaki örgüyi çizmek için kendi pozisyonunuzu belirleyin.",
     "aria": "Mesh radar: Rulman ve mesafe ile duyularak düğümler",
     "selfUnknown": "Kendi düğüm henüz düğüm listesinde değil.",

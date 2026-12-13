@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { useBlockStore } from '@/renderer/stores/blockStore';
+import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import { normalizeBlockedHash } from '@/shared/blockedContactHash';
 import { bytesToHex } from '@/shared/hexBytes';
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
+import { isReticulumLxmfSenderBlocked } from './ingest/reticulumIngest';
 import {
   decodeMeshcoreChannelNameBlockKey,
   isChatMessageSenderBlocked,
@@ -368,6 +370,38 @@ describe('isChatMessageSenderBlocked (display layer)', () => {
         reticulum_sender_hash: 'b'.repeat(32),
       }),
     ).toBe(false);
+  });
+
+  it('hides an LXMF sender when the blocked key is the correlated RRC identity hash', () => {
+    const identity = 'c'.repeat(32);
+    const lxmf = 'd'.repeat(32);
+    setBlocked('reticulum', [identity]);
+    useReticulumIdentityActivityStore.setState({
+      byDestination: new Map([
+        [
+          lxmf,
+          [
+            {
+              destination_hash: lxmf,
+              identity_hash: identity,
+              aspect: 'lxmf.delivery',
+              hops: 1,
+              last_seen: 1,
+            },
+          ],
+        ],
+      ]),
+    });
+    expect(
+      isChatMessageSenderBlocked('reticulum', {
+        sender_id: 0,
+        channel: 0,
+        reticulum_sender_hash: lxmf,
+      }),
+    ).toBe(true);
+    expect(isReticulumLxmfSenderBlocked(lxmf)).toBe(true);
+    expect(isReticulumLxmfSenderBlocked('e'.repeat(32))).toBe(false);
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
   });
 
   it.each(REGISTERED_MESH_PROTOCOLS)('is a no-op before %s is hydrated', (p) => {

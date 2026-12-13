@@ -60,7 +60,12 @@ describe('run-typecheck', () => {
       return child;
     });
 
-    const code = await runTypecheck({ spawnFn, projects: TYPECHECK_PROJECTS, cwd: ROOT });
+    const code = await runTypecheck({
+      spawnFn,
+      projects: TYPECHECK_PROJECTS,
+      cwd: ROOT,
+      pnpmBin: 'pnpm',
+    });
     expect(code).toBe(0);
     expect(spawnFn).toHaveBeenCalledTimes(3);
     expect(spawned.map((s) => s.args)).toEqual(TYPECHECK_PROJECTS.map((p) => p.args));
@@ -97,6 +102,7 @@ describe('run-typecheck', () => {
       spawnFn,
       projects: TYPECHECK_PROJECTS,
       cwd: ROOT,
+      pnpmBin: 'pnpm',
     });
     expect(code).toBe(2);
     expect(spawnFn).toHaveBeenCalledTimes(3);
@@ -131,12 +137,48 @@ describe('run-typecheck', () => {
       spawnFn,
       projects: [{ id: 'main', args: ['exec', 'tsc', '--noEmit'] }],
       cwd: ROOT,
+      pnpmBin: 'pnpm',
     });
     expect(code).toBe(1);
     const combined = writes.join('');
     expect(combined).toContain('[main] error TS0:');
     expect(combined).toContain('[main] error TS39:');
     stderrWrite.mockRestore();
+  });
+
+  it('spawns pnpm with shell false', async () => {
+    const spawnFn = vi.fn((cmd, args, options) => {
+      expect(options.shell).toBe(false);
+      const tail = ['exec', 'tsc', '--noEmit'];
+      if (cmd === process.execPath) {
+        expect(String(args[0])).toMatch(/pnpm(\.cjs|\.js)?$/);
+        expect(args.slice(1)).toEqual(tail);
+      } else {
+        expect(String(cmd)).toMatch(/pnpm/);
+        expect(args).toEqual(tail);
+      }
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.killed = false;
+      child.exitCode = null;
+      child.signalCode = null;
+      child.kill = vi.fn();
+      queueMicrotask(() => {
+        child.stdout.emit('end');
+        child.stderr.emit('end');
+        child.exitCode = 0;
+        child.emit('exit', 0, null);
+      });
+      return child;
+    });
+    const code = await runTypecheck({
+      spawnFn,
+      projects: [{ id: 'renderer', args: ['exec', 'tsc', '--noEmit'] }],
+      cwd: ROOT,
+    });
+    expect(code).toBe(0);
+    expect(spawnFn).toHaveBeenCalled();
   });
 
   it('CLI entry sets process.exitCode instead of calling process.exit', () => {

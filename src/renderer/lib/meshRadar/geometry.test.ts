@@ -30,6 +30,15 @@ function node(overrides: Partial<MeshNode>): MeshNode {
 }
 
 describe('mesh radar geometry', () => {
+  it('pads a negative node id as unsigned hex when the node has no name', () => {
+    const [named] = buildRadarNodes(
+      [node({ node_id: -1, long_name: '', short_name: '', latitude: 0.01, longitude: 0 })],
+      { lat: 0, lon: 0 },
+      { rangeKm: 50, maxNodes: 1 },
+    );
+    expect(named.name).toBe('!ffffffff');
+  });
+
   it('computes cardinal bearings', () => {
     expect(initialBearingDeg(0, 0, 1, 0)).toBeCloseTo(0, 3);
     expect(initialBearingDeg(0, 0, 0, 1)).toBeCloseTo(90, 3);

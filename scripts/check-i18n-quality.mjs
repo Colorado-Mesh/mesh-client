@@ -2367,26 +2367,52 @@ export function placeholderNameSet(s) {
   return out;
 }
 
-function setsEqualStrings(a, b) {
-  if (a.size !== b.size) return false;
-  for (const x of a) {
-    if (!b.has(x)) return false;
+/** Interpolation name → occurrence count. Duplicates are not collapsed. */
+function placeholderNameCounts(s) {
+  const re = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const counts = new Map();
+  let m;
+  while ((m = re.exec(s))) {
+    const name = m[1];
+    counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  return true;
+  return counts;
+}
+
+function formatPlaceholderCounts(counts) {
+  return [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([name, n]) => (n === 1 ? name : `${name}×${n}`))
+    .join(', ');
 }
 
 /**
  * @param {string} enVal
  * @param {string} val
- * @returns {string[]} Issues when locale {{name}} sets differ from English.
+ * @returns {string[]} Issues when locale {{name}} counts differ from English,
+ *   or a digit is glued to `}}`.
  */
 export function interpolationPlaceholderIssues(enVal, val) {
-  const enPh = placeholderNameSet(enVal);
-  const locPh = placeholderNameSet(val);
-  if (setsEqualStrings(enPh, locPh)) return [];
-  const enList = [...enPh].sort((a, b) => a.localeCompare(b)).join(', ') || '(none)';
-  const locList = [...locPh].sort((a, b) => a.localeCompare(b)).join(', ') || '(none)';
-  return [`i18next placeholder names must match English (EN: {${enList}}, locale: {${locList}})`];
+  const issues = [];
+  // A digit glued to `}}` ({{count}}0) renders as part of the number.
+  if (/\}\}\d/.test(val)) {
+    issues.push('digit glued to }}');
+  }
+  const enPh = placeholderNameCounts(enVal);
+  const locPh = placeholderNameCounts(val);
+  const names = new Set([...enPh.keys(), ...locPh.keys()]);
+  let mismatch = false;
+  for (const name of names) {
+    if ((enPh.get(name) ?? 0) !== (locPh.get(name) ?? 0)) mismatch = true;
+  }
+  if (mismatch) {
+    const enList = formatPlaceholderCounts(enPh) || '(none)';
+    const locList = formatPlaceholderCounts(locPh) || '(none)';
+    issues.push(
+      `i18next placeholder names must match English (EN: {${enList}}, locale: {${locList}})`,
+    );
+  }
+  return issues;
 }
 
 /** CAT / XLIFF / Memsource XML tags that must never ship in JSON values. */

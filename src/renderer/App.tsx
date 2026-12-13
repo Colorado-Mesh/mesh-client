@@ -918,7 +918,10 @@ function AppContent() {
       ) ?? {};
     return {
       enabled: Boolean(s.distanceFilterEnabled),
-      maxDistance: Number(s.distanceFilterMax) || 500,
+      maxDistance:
+        (Number.isFinite(Number(s.distanceFilterExact)) && Number(s.distanceFilterExact) > 0
+          ? Number(s.distanceFilterExact)
+          : Number(s.distanceFilterMax)) || 500,
       unit: getDisplayUnits().distance,
       hideMqttOnly: Boolean(s.filterMqttOnly),
     };

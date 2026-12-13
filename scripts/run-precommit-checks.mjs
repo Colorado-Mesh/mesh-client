@@ -10,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolvePnpmInvocation } from './lib/pnpm-cli.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
@@ -75,8 +77,10 @@ export async function runPrecommitChecks(opts = {}) {
   const log = opts.log ?? ((msg) => console.error(msg));
   const cwd = opts.cwd ?? ROOT;
   const spawnFn = opts.spawnFn ?? spawn;
-  const pnpmBin = opts.pnpmBin ?? 'pnpm';
   const env = opts.env ?? process.env;
+  const invocation = opts.pnpmBin
+    ? { command: opts.pnpmBin, argsPrefix: [] }
+    : resolvePnpmInvocation(cwd, env);
 
   if (scripts.length === 0) return 0;
 
@@ -102,7 +106,7 @@ export async function runPrecommitChecks(opts = {}) {
   /** @param {string} script */
   const runOne = (script) =>
     new Promise((resolve) => {
-      const child = spawnFn(pnpmBin, ['run', script], {
+      const child = spawnFn(invocation.command, [...invocation.argsPrefix, 'run', script], {
         cwd,
         env,
         stdio: 'inherit',

@@ -1812,7 +1812,8 @@
       "rfEirpCapHint": "このプリセットは、韓国で {{maxEirp}} dBm(~25 mW) 付近で EIRP を上限とします。アンテナゲインが高い場合、TXの出力が低下する。",
       "krEirpExceedsCap": "TX出力+アンテナゲインは、このプリセットの{{maxEirp}}dBm EIRPキャップを超えました。",
       "krAntennaGainInvalid": "0〜30dBiのアンテナゲインを入力してください。",
-      "krTxPowerRequired": "このプリセットのEIRP予算に、実施用TX電源(dBm)を入力してください。"
+      "krTxPowerRequired": "このプリセットのEIRP予算に、実施用TX電源(dBm)を入力してください。",
+      "krTxPowerBelowMinimum": "このプリセットでは、伝導したTX出力は少なくとも1 dBmである必要があります。"
     },
     "reticulumPeers": {
       "hops": "ホップ",
@@ -8556,7 +8557,9 @@
     "unwatchNode": "見ぬ",
     "watchNodeAria": "{{name}} をご覧ください",
     "unwatchNodeAria": "{{name}} を見る __PHP をやめろ",
-    "openNodeAria": "オープン {{name}}"
+    "openNodeAria": "オープン {{name}}",
+    "zoomIn": "ズームで",
+    "zoomOut": "ズームアウト"
   },
   "meshcoreCompanionCli": {
     "summary": "コンパニオンデバイスの設定",
@@ -10533,16 +10536,17 @@
     }
   },
   "placeLine": {
-    "in": "{{place}} で"
+    "in": "{{place}} で",
+    "near": "近く {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Meshレーダー",
     "range": "Ran場",
     "auto": "自動車",
-    "km": "{{count}} キロメートル",
+    "km": "{{count}}",
     "noPosition": "自分の位置を設定して、周囲にメッシュをプロットしてください。",
     "aria": "Meshレーダー:ベアリングと距離による音節",
-    "listItem": "{{bearing}} 度で {{distance}} km、{{kind}}",
+    "listItem": "{{bearing}} 度で {{distance}}、{{kind}}",
     "selfUnknown": "独自のノードはまだノードリストにありません。",
     "lastHeardMinutes": "{{count}} 分前",
     "lastHeardHours": "{{count}} 昔",

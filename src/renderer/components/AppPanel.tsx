@@ -16,7 +16,7 @@ import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
-import { milesToKm } from '@/shared/distanceUnits';
+import { convertExactDistance, displayedDistanceInteger, milesToKm } from '@/shared/distanceUnits';
 import {
   CHAT_REACH_CHECK_DOCS_URL,
   LOCAL_API_DOCS_URL,
@@ -33,6 +33,7 @@ import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
 import type { LocationFilter } from '../App';
 import {
+  commitDistanceFilterMax,
   getAppSettingsRaw,
   getMeshcoreReachCheckServerUrl,
   getOperationalAlertSettings,
@@ -283,6 +284,20 @@ const DEFAULT_SETTINGS: AppSettings = {
   messageLimitCount: 1000,
   autoFloodAdvertIntervalHours: DEFAULT_APP_SETTINGS_SHARED.autoFloodAdvertIntervalHours,
 };
+
+function loadStoredDistanceExact(fallback: number): number {
+  try {
+    const parsed = parseStoredJson<Record<string, unknown>>(
+      getAppSettingsRaw(),
+      'AppPanel distance exact',
+    );
+    const exact = parsed?.distanceFilterExact;
+    if (typeof exact === 'number' && Number.isFinite(exact) && exact > 0) return exact;
+  } catch (e: unknown) {
+    console.debug('[AppPanel] distance exact ' + errLikeToLogString(e));
+  }
+  return fallback;
+}
 
 function loadSettings(): AppSettings {
   const parsed = parseStoredJson<Partial<AppSettings>>(
@@ -629,6 +644,11 @@ function AppPanel({
   // ─── Node retention settings ────────────────────────────────
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
+  const prevDistanceUnitRef = useRef(distanceUnit);
+  /** Unrounded radius in the current display unit. Unit flips convert this, not the rounded field. */
+  const distanceExactRef = useRef(loadStoredDistanceExact(settings.distanceFilterMax));
+  /** Rounded value last written by a unit flip, so that write does not replace the exact radius. */
+  const distanceFlipDisplayRef = useRef<number | null>(null);
   /** Last auto-download value SQLite confirmed; a missing row means the updater default (on). */
   const autoUpdateDownloadConfirmedRef = useRef<boolean>(
     DEFAULT_APP_SETTINGS_SHARED.autoUpdateDownloadEnabled,
@@ -791,9 +811,40 @@ function AppPanel({
   );
 
   useEffect(() => {
+    const prevUnit = prevDistanceUnitRef.current;
+    let maxDistance = settings.distanceFilterMax;
+    if (prevUnit !== distanceUnit) {
+      const exactNext = convertExactDistance(distanceExactRef.current, prevUnit, distanceUnit);
+      const displayed = displayedDistanceInteger(exactNext);
+      if (!commitDistanceFilterMax(displayed, exactNext)) {
+        // Storage still has the previous pair. Put the unit back so the ref is not
+        // advanced over a conversion that did not persist.
+        useDisplayUnitsStore.getState().setDistance(prevUnit);
+        onLocationFilterChange({
+          enabled: settings.distanceFilterEnabled,
+          maxDistance: settings.distanceFilterMax,
+          unit: prevUnit,
+          hideMqttOnly: settings.filterMqttOnly,
+        });
+        return;
+      }
+      distanceExactRef.current = exactNext;
+      distanceFlipDisplayRef.current = displayed;
+      prevDistanceUnitRef.current = distanceUnit;
+      maxDistance = displayed;
+      if (displayed !== settings.distanceFilterMax) {
+        setSettings((prev) =>
+          prev.distanceFilterMax === displayed ? prev : { ...prev, distanceFilterMax: displayed },
+        );
+      }
+    } else if (settings.distanceFilterMax !== distanceFlipDisplayRef.current) {
+      distanceExactRef.current = settings.distanceFilterMax;
+      distanceFlipDisplayRef.current = null;
+      prevDistanceUnitRef.current = distanceUnit;
+    }
     onLocationFilterChange({
       enabled: settings.distanceFilterEnabled,
-      maxDistance: settings.distanceFilterMax,
+      maxDistance,
       unit: distanceUnit,
       hideMqttOnly: settings.filterMqttOnly,
     });
@@ -1781,7 +1832,10 @@ function AppPanel({
               min={1}
               value={settings.distanceFilterMax}
               onChange={(e) => {
-                updateSetting('distanceFilterMax', Math.max(1, parseInt(e.target.value) || 1));
+                const next = Math.max(1, parseInt(e.target.value) || 1);
+                distanceExactRef.current = next;
+                updateSetting('distanceFilterMax', next);
+                mergeAppSetting('distanceFilterExact', next, 'AppPanel distance exact edit');
               }}
               disabled={!settings.distanceFilterEnabled}
               aria-label={t('appPanel.maxDistanceAria', { value: settings.distanceFilterMax })}
@@ -3393,10 +3447,8 @@ function AppPanel({
                       addToast(t('appPanel.noGpsPosition'), 'error');
                       return;
                     }
-                    const maxKm =
-                      distanceUnit === 'miles'
-                        ? milesToKm(settings.distanceFilterMax)
-                        : settings.distanceFilterMax;
+                    const exactRadius = distanceExactRef.current;
+                    const maxKm = distanceUnit === 'miles' ? milesToKm(exactRadius) : exactRadius;
                     const distantNodes = Array.from(nodes.values()).filter((n) => {
                       if (n.node_id === myNodeNum) return false;
                       if (n.latitude == null || n.longitude == null) return false;

@@ -1839,7 +1839,8 @@
       "rfEirpCapHint": "Tato přednastavená uzávěry EIRP v blízkosti {{maxEirp}} dBm (~ 25 mW v Jižní Koreji). Nižší výkon TX, když je zisk antény vyšší.",
       "krEirpExceedsCap": "Provedený výkon TX plus anténní zisk převyšuje {{maxEirp}} dBm EIRP uzávěr pro tuto předvolbu.",
       "krAntennaGainInvalid": "Vstupte do anténního zisku mezi 0 a 30 dBi.",
-      "krTxPowerRequired": "Zadejte vedený výkon TX (dBm) pro rozpočet EIRP této předvolby."
+      "krTxPowerRequired": "Zadejte vedený výkon TX (dBm) pro rozpočet EIRP této předvolby.",
+      "krTxPowerBelowMinimum": "Provedený výkon TX musí být pro tuto přednastavení alespoň 1 dBm."
     },
     "reticulumPeers": {
       "hops": "Skoky",
@@ -8637,7 +8638,9 @@
     "unwatchNode": "Nedívejte",
     "watchNodeAria": "Sledujte {{name}}",
     "unwatchNodeAria": "Přestaňte se dívat na {{name}}",
-    "openNodeAria": "Otevřete {{name}}"
+    "openNodeAria": "Otevřete {{name}}",
+    "zoomIn": "Přiblížení",
+    "zoomOut": "Zoom od"
   },
   "meshcoreCompanionCli": {
     "summary": "Nastavení doprovodného zařízení",
@@ -10625,16 +10628,16 @@
   },
   "placeLine": {
     "in": "V {{place}}",
-    "near": "V blízkosti {{place}} · {{distance}} km"
+    "near": "V blízkosti {{place}} · {{distance}}"
   },
   "meshRadar": {
     "title": "Síťový radar",
     "range": "Rozsah",
     "auto": "Auto",
-    "km": "{{count}} km",
+    "km": "{{count}}",
     "noPosition": "Nastavte si vlastní pozici, abyste osnovali síť kolem sebe.",
     "aria": "Síťový radar: slyšel uzly podle ložiska a vzdálenosti",
-    "listItem": "{{distance}} km při {{bearing}} stupních, {{kind}}",
+    "listItem": "{{distance}} při {{bearing}} stupních, {{kind}}",
     "selfUnknown": "Vlastní uzel ještě není v seznamu uzlů.",
     "lastHeardMinutes": "{{count}} min před",
     "lastHeardHours": "{{count}} h před",

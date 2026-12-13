@@ -6,8 +6,10 @@ import {
   findLxmfDeliveryHashForIdentity,
   LXMF_DELIVERY_ASPECT,
 } from '@/renderer/lib/reticulum/resolveReticulumChatLxmfDest';
+import { useBlockStore } from '@/renderer/stores/blockStore';
 import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
+import { normalizeBlockedHash } from '@/shared/blockedContactHash';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 import { DURABLE_RENDERER_STORAGE_KEYS } from '@/shared/rendererOrigin';
 import { canonicalizeReticulumDestinationHash } from '@/shared/reticulumDestinationHash';
@@ -195,6 +197,71 @@ export function collectCorrelatedReticulumHashes(hash: string): Set<string> {
     }
   }
   return out;
+}
+
+type ReticulumActivityMap = ReturnType<
+  typeof useReticulumIdentityActivityStore.getState
+>['byDestination'];
+type ReticulumPeerMap = ReturnType<typeof useReticulumPeerStore.getState>['peers'];
+
+interface ExpandedReticulumBlockCache {
+  blockHashes: Set<string>;
+  activity: ReticulumActivityMap;
+  contacts: ReticulumPeerMap;
+  history: ReticulumPeerMap;
+  peers: ReticulumPeerMap;
+  expanded: Set<string>;
+}
+
+/** One expansion per blocklist / activity / peer snapshot, shared by every chat row. */
+let expandedReticulumBlockCache: ExpandedReticulumBlockCache | null = null;
+
+function expandedReticulumBlockHashes(): Set<string> | null {
+  const blockHashes = useBlockStore.getState().byProtocol.reticulum?.hashes;
+  if (!blockHashes || blockHashes.size === 0) return null;
+  const activity = useReticulumIdentityActivityStore.getState().byDestination;
+  const peerStore = useReticulumPeerStore.getState();
+  const cached = expandedReticulumBlockCache;
+  if (
+    cached?.blockHashes === blockHashes &&
+    cached.activity === activity &&
+    cached.contacts === peerStore.contacts &&
+    cached.history === peerStore.history &&
+    cached.peers === peerStore.peers
+  ) {
+    return cached.expanded;
+  }
+  const expanded = new Set<string>();
+  for (const blockedHash of blockHashes) {
+    expanded.add(blockedHash);
+    expanded.add(normalizeBlockedHash(blockedHash));
+    for (const candidate of collectCorrelatedReticulumHashes(blockedHash)) {
+      expanded.add(candidate);
+    }
+  }
+  expandedReticulumBlockCache = {
+    blockHashes,
+    activity,
+    contacts: peerStore.contacts,
+    history: peerStore.history,
+    peers: peerStore.peers,
+    expanded,
+  };
+  return expanded;
+}
+
+/**
+ * True when `hash` or a correlated RRC identity / LXMF delivery hash is on the contact
+ * blocklist. Blocking an RRC member stores the identity hash; LXMF DMs and sirens arrive
+ * with the delivery hash. An empty blocklist returns before any map scan.
+ */
+export function isCorrelatedReticulumContactBlocked(hash: string | null | undefined): boolean {
+  if (!hash) return false;
+  const expanded = expandedReticulumBlockHashes();
+  if (!expanded) return false;
+  if (expanded.has(hash) || expanded.has(normalizeBlockedHash(hash))) return true;
+  const normalized = canonicalizeReticulumDestinationHash(hash);
+  return normalized != null && expanded.has(normalized);
 }
 
 /**

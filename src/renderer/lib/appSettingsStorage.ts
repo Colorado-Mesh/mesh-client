@@ -59,6 +59,30 @@ export function mergeAppSetting(key: string, value: unknown, parseContext: strin
   mergeAppSettingsPartial({ [key]: value }, parseContext);
 }
 
+/**
+ * Write the displayed distance maximum. False when storage did not keep it, so the
+ * caller can put the distance unit back and retry the pair together.
+ */
+export function commitDistanceFilterMax(
+  distanceFilterMax: number,
+  distanceFilterExact: number,
+): boolean {
+  const context = 'AppPanel distance unit flip';
+  mergeAppSettingsPartial({ distanceFilterMax, distanceFilterExact }, context);
+  let raw: string | null;
+  try {
+    raw = getAppSettingsRaw();
+  } catch (e: unknown) {
+    console.debug('[renderer/lib/appSettingsStorage] catch: ' + errLikeToLogString(e));
+    return false;
+  }
+  const parsed = parseStoredJson<Record<string, unknown>>(raw, context);
+  return (
+    parsed?.distanceFilterMax === distanceFilterMax &&
+    parsed.distanceFilterExact === distanceFilterExact
+  );
+}
+
 /** Whether MeshCore Open wire formats (keyed replies, r: reactions, g: GIFs) are enabled. */
 export function isMeshcoreOpenWireCompatEnabled(): boolean {
   const parsed = parseStoredJson<{ meshcoreOpenWireCompatEnabled?: boolean }>(

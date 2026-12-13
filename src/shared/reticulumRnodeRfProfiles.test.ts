@@ -102,7 +102,28 @@ describe('reticulumRnodeRfProfiles', () => {
     expect(
       rnodeRfEirpValidationErrorKey(
         'rnode_kr',
-        { txpower: '8', antennaGainDbi: '6' },
+        { txpower: '2', antennaGainDbi: '10' },
+        { presetChangeForcesPresetTxpower: true },
+      ),
+    ).toBeNull();
+    expect(
+      rnodeRfEirpValidationErrorKey(
+        'rnode_kr',
+        { txpower: '0', antennaGainDbi: '3' },
+        { presetChangeForcesPresetTxpower: true },
+      ),
+    ).toBe('krTxPowerBelowMinimum');
+    expect(
+      rnodeRfEirpValidationErrorKey(
+        'rnode_kr',
+        { txpower: '', antennaGainDbi: '10' },
+        { presetChangeForcesPresetTxpower: true, fallbackConductedTxpowerDbm: 2 },
+      ),
+    ).toBeNull();
+    expect(
+      rnodeRfEirpValidationErrorKey(
+        'rnode_kr',
+        { txpower: '12', antennaGainDbi: '3' },
         { presetChangeForcesPresetTxpower: true },
       ),
     ).toBe('krEirpExceedsCap');

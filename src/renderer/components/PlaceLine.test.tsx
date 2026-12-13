@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePlaceAt } from '@/renderer/hooks/usePlaceAt';
+import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 
 import { MapPlaceChip } from './map/MapPlaceChip';
 import { PlaceLine } from './PlaceLine';
@@ -11,6 +12,9 @@ vi.mock('@/renderer/hooks/usePlaceAt', () => ({ usePlaceAt: vi.fn() }));
 describe('PlaceLine', () => {
   beforeEach(() => {
     vi.mocked(usePlaceAt).mockReturnValue(null);
+    useDisplayUnitsStore.setState({
+      units: { distance: 'km', temperature: 'c', wind: 'kmh', precip: 'mm' },
+    });
   });
 
   it('renders a boundary city as "In …"', () => {
@@ -47,6 +51,21 @@ describe('PlaceLine', () => {
     });
     render(<PlaceLine lat={39.7} lon={-104.8} />);
     expect(screen.getByText('Near Aurora, Colorado, US · 8.4 km')).toBeInTheDocument();
+  });
+
+  it('uses the display distance unit', () => {
+    useDisplayUnitsStore.setState({
+      units: { distance: 'miles', temperature: 'c', wind: 'kmh', precip: 'mm' },
+    });
+    vi.mocked(usePlaceAt).mockReturnValue({
+      label: 'Aurora, Colorado, US',
+      name: 'Aurora',
+      kind: 'nearby',
+      source: 'gazetteer',
+      distanceKm: 8.4,
+    });
+    render(<PlaceLine lat={39.7} lon={-104.8} />);
+    expect(screen.getByText('Near Aurora, Colorado, US · 5.2 mi')).toBeInTheDocument();
   });
 
   it('renders nothing without a place', () => {
