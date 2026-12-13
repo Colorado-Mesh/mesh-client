@@ -1265,7 +1265,6 @@ function AppPanel({
       </div>
 
       <AppAiSection />
-      <AppUnitsSection />
       <SettingsCollapsible
         title={t('appPanel.appearanceSection')}
         docsHref={SETTINGS_APP_TAB_DOCS_URL}
@@ -3119,6 +3118,7 @@ function AppPanel({
       </SettingsCollapsible>
       <AppSupportSection exporting={supportBundleExporting} onExport={handleExportSupportBundle} />
       <AppTranslationSection />
+      <AppUnitsSection />
       <SettingsCollapsible title={t('appPanel.updatesSection')}>
         <div data-setting-anchor="app.updates.autoDownload" className="flex items-center gap-2">
           <input
