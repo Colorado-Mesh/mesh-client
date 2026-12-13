@@ -8618,7 +8618,6 @@
       "show": "Zobrazit okno",
       "moveBack": "Přesunout zpět sem",
       "keepOnTop": "Vždy navrchu",
-      "return": "Vrátit do hlavního okna",
       "unavailable": "Okna živého provozu otevřete z panelu Mapa v aplikaci Mesh Client."
     },
     "waitingQuiet": "Žádná nedávná pozorování paketů",
@@ -10713,7 +10712,6 @@
     "show": "Zobrazit okno",
     "moveBack": "Pohněte se sem",
     "keepOnTop": "Držte se na vrcholu",
-    "return": "Návrat do hlavního okna",
     "unavailable": "Otevřete okna od Mesh Client.",
     "waiting": "Čekání na hlavní okno...",
     "protocols": {

@@ -8539,7 +8539,6 @@
       "show": "Tampilkan jendela",
       "moveBack": "Pindahkan kembali ke sini",
       "keepOnTop": "Selalu di atas",
-      "return": "Kembali ke jendela utama",
       "unavailable": "Buka jendela lalu lintas langsung dari panel Peta di Mesh Client."
     },
     "waitingQuiet": "Tidak ada pengamatan paket terbaru",
@@ -10631,7 +10630,6 @@
     "show": "Tampilkan jendela",
     "moveBack": "Pindah kembali ke sini",
     "keepOnTop": "Tetap di atas",
-    "return": "Kembali ke jendela utama",
     "unavailable": "Buka jendela panel dari Mesh Client.",
     "waiting": "Menunggu jendela utama...",
     "protocols": {

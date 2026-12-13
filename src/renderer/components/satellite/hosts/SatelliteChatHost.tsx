@@ -9,7 +9,7 @@ import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
 /**
  * Full Chat panel in the pop-out. Sends/reactions go back to the main window, which owns the radio.
- * Keep-on-top and return arrive via `windowActions` beside the conversation toolbar.
+ * Keep-on-top arrives via `windowActions` beside the conversation toolbar.
  */
 export function SatelliteChatHost({ snapshot, command, windowActions }: SatelliteHostProps) {
   const { t } = useTranslation();

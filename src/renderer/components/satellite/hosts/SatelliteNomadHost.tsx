@@ -22,7 +22,7 @@ import { RETICULUM_NOMAD_DOCS_URL } from '@/shared/docsSite';
 import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
 /**
- * Nomad page selector + browser chrome (nav, URL bar, fit-width) plus keep-on-top / return.
+ * Nomad page selector + browser chrome (nav, URL bar, fit-width) plus keep-on-top.
  * Navigation and downloads are performed by the main window.
  */
 export function SatelliteNomadHost({ snapshot, command, windowActions }: SatelliteHostProps) {

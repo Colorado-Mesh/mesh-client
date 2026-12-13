@@ -14,7 +14,7 @@ const DEFAULT_LOCATION_FILTER: LocationFilter = {
   hideMqttOnly: false,
 };
 
-/** Full overview map (basemap, locate, filters, markers) plus keep-on-top / return. */
+/** Full overview map (basemap, locate, filters, markers) plus keep-on-top. */
 export function SatelliteMapOverviewHost({ snapshot, command, windowActions }: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readMapSnapshot(snapshot, 'mapOverview');

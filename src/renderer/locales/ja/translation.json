@@ -8537,7 +8537,6 @@
       "show": "ウィンドウを表示",
       "moveBack": "ここに戻す",
       "keepOnTop": "常に手前に表示",
-      "return": "メインウィンドウに戻す",
       "unavailable": "ライブトラフィックのウィンドウは Mesh Client の地図パネルから開いてください。"
     },
     "waitingQuiet": "最近のパケットの観測はありません",
@@ -10622,7 +10621,6 @@
     "show": "Showウィンドウ",
     "moveBack": "ここから戻って移動します",
     "keepOnTop": "トップに保た",
-    "return": "メインウィンドウに戻る",
     "unavailable": "Meshクライアントからパネルウィンドウを開く。",
     "waiting": "メインウィンドウを待っています...",
     "protocols": {

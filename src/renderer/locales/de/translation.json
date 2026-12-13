@@ -8538,7 +8538,6 @@
       "show": "Fenster anzeigen",
       "moveBack": "Hierher zurückholen",
       "keepOnTop": "Immer im Vordergrund",
-      "return": "Zurück ins Hauptfenster",
       "unavailable": "Öffne Live-Verkehrsfenster über den Bereich Karte in Mesh Client."
     },
     "waitingQuiet": "Keine aktuellen Paketbeobachtungen",
@@ -10624,7 +10623,6 @@
     "show": "Fenster anzeigen",
     "moveBack": "Geh zurück hierher",
     "keepOnTop": "Halten Sie sich oben",
-    "return": "Zurück zum Hauptfenster",
     "unavailable": "Fenster von Mesh Client öffnen.",
     "waiting": "Warten auf das Hauptfenster...",
     "protocols": {

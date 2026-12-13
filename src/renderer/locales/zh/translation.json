@@ -8535,7 +8535,6 @@
       "show": "显示窗口",
       "moveBack": "移回此处",
       "keepOnTop": "保持置顶",
-      "return": "返回主窗口",
       "unavailable": "请从 Mesh Client 的“地图”面板打开实时流量窗口。"
     },
     "waitingQuiet": "没有最近的数据包观察",
@@ -10617,7 +10616,6 @@
     "show": "显示窗口",
     "moveBack": "搬回这里",
     "keepOnTop": "保持在上",
-    "return": "返回主窗口",
     "unavailable": "打开来自 Mesh Client 的面板窗口。",
     "waiting": "等待主窗口......",
     "protocols": {

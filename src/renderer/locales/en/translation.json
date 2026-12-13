@@ -10112,7 +10112,6 @@
       "show": "Show window",
       "moveBack": "Move back here",
       "keepOnTop": "Keep on top",
-      "return": "Return to main window",
       "unavailable": "Open live traffic windows from the Map panel in Mesh Client."
     }
   },
@@ -10624,7 +10623,6 @@
     "show": "Show window",
     "moveBack": "Move back here",
     "keepOnTop": "Keep on top",
-    "return": "Return to main window",
     "unavailable": "Open panel windows from Mesh Client.",
     "waiting": "Waiting for the main window…",
     "protocols": {

@@ -8672,7 +8672,6 @@
       "show": "Pokaż okno",
       "moveBack": "Przenieś z powrotem tutaj",
       "keepOnTop": "Zawsze na wierzchu",
-      "return": "Wróć do okna głównego",
       "unavailable": "Okna ruchu na żywo otwórz z panelu Mapa w Mesh Client."
     },
     "waitingQuiet": "Brak ostatnich obserwacji pakietów",
@@ -10778,7 +10777,6 @@
     "show": "Pokaż okno",
     "moveBack": "Przesuń się tutaj",
     "keepOnTop": "Trzymaj się na górze",
-    "return": "Powrót do okna głównego",
     "unavailable": "Otwórz okna panelu od Mesh Client.",
     "waiting": "Czekając na główne okno...",
     "protocols": {

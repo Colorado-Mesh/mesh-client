@@ -8540,7 +8540,6 @@
       "show": "Mostra finestra",
       "moveBack": "Riporta qui",
       "keepOnTop": "Mantieni in primo piano",
-      "return": "Torna alla finestra principale",
       "unavailable": "Apri le finestre del traffico in tempo reale dal pannello Mappa di Mesh Client."
     },
     "waitingQuiet": "Nessuna osservazione recente sui pacchetti",
@@ -10625,7 +10624,6 @@
     "show": "Mostra finestra",
     "moveBack": "Torna qui",
     "keepOnTop": "Tieniti in cima",
-    "return": "Ritorno alla finestra principale",
     "unavailable": "Finestre a pannello aperto da Mesh Client.",
     "waiting": "Aspettando la finestra principale...",
     "protocols": {

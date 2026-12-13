@@ -8540,7 +8540,6 @@
       "show": "Pencereyi göster",
       "moveBack": "Buraya geri taşı",
       "keepOnTop": "Her zaman üstte",
-      "return": "Ana pencereye dön",
       "unavailable": "Canlı trafik pencerelerini Mesh Client'taki Harita panelinden açın."
     },
     "waitingQuiet": "Yakın zamanda paket gözlemi yok",
@@ -10626,7 +10625,6 @@
     "show": "Pencere gösteri",
     "moveBack": "Buraya geri dönün",
     "keepOnTop": "Üst üste tutun",
-    "return": "Ana pencereye geri dönün",
     "unavailable": "Mesh Client'dan panel pencereleri açın.",
     "waiting": "Ana pencereyi bekliyorum...",
     "protocols": {

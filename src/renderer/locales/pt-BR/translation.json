@@ -8539,7 +8539,6 @@
       "show": "Mostrar janela",
       "moveBack": "Trazer de volta para cá",
       "keepOnTop": "Manter em primeiro plano",
-      "return": "Voltar para a janela principal",
       "unavailable": "Abra as janelas de tráfego ao vivo pelo painel Mapa do Mesh Client."
     },
     "waitingQuiet": "Nenhuma observação recente de pacotes",
@@ -10625,7 +10624,6 @@
     "show": "Mostrar janela",
     "moveBack": "Volta para aqui",
     "keepOnTop": "Mantenha-s assus",
-    "return": "Retornar para a janela principal",
     "unavailable": "Abra janelas de painel do Mesh Client.",
     "waiting": "Esperando pela janela principal...",
     "protocols": {

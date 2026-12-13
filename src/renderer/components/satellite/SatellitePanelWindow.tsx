@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Pin } from 'lucide-react-motion';
+import { Pin } from 'lucide-react-motion';
 import {
   type ComponentType,
   lazy,
@@ -20,7 +20,7 @@ import { IconButton } from '../ui/Button';
 export interface SatelliteHostProps {
   snapshot: unknown;
   command: (type: string, payload?: unknown) => void;
-  /** Keep-on-top and return — rendered inside the panel's own toolbar. */
+  /** Keep-on-top — rendered inside the panel's own toolbar. Closing the window docks the panel. */
   windowActions: ReactNode;
 }
 
@@ -121,35 +121,19 @@ export function SatellitePanelWindow() {
       );
     });
   }, [api, alwaysOnTop]);
-  const returnToMainWindow = useCallback(() => {
-    api.dock().catch((cause: unknown) => {
-      console.warn(
-        'mcL1630 [satellite-panel] return to main window failed',
-        cause instanceof Error ? cause.message : String(cause),
-      );
-    });
-  }, [api]);
 
   const windowActions = useMemo(
     () => (
-      <>
-        <IconButton
-          size="sm"
-          aria-label={t('satellitePanel.keepOnTop')}
-          aria-pressed={alwaysOnTop}
-          active={alwaysOnTop ? 'brand' : false}
-          onClick={toggleAlwaysOnTop}
-          icon={<Pin aria-hidden className="h-3.5 w-3.5" />}
-        />
-        <IconButton
-          size="sm"
-          aria-label={t('satellitePanel.return')}
-          onClick={returnToMainWindow}
-          icon={<ArrowDownToLine aria-hidden className="h-3.5 w-3.5" />}
-        />
-      </>
+      <IconButton
+        size="sm"
+        aria-label={t('satellitePanel.keepOnTop')}
+        aria-pressed={alwaysOnTop}
+        active={alwaysOnTop ? 'brand' : false}
+        onClick={toggleAlwaysOnTop}
+        icon={<Pin aria-hidden className="h-3.5 w-3.5" />}
+      />
     ),
-    [alwaysOnTop, returnToMainWindow, t, toggleAlwaysOnTop],
+    [alwaysOnTop, t, toggleAlwaysOnTop],
   );
 
   if (init === null) {

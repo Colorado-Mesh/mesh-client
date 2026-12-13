@@ -655,7 +655,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL0656` | src/renderer/components/map/ElevationOfflineSection.tsx:136                         |
 | `mcL0657` | src/renderer/components/map/LiveMapWindow.tsx:54                                    |
 | `mcL0658` | src/renderer/components/map/LiveMapWindow.tsx:87                                    |
-| `mcL0659` | src/renderer/components/map/LiveMapWindow.tsx:92                                    |
 | `mcL0660` | src/renderer/components/map/LiveTrafficPanel.tsx:646                                |
 | `mcL0661` | src/renderer/components/map/MapLayerControl.tsx:104                                 |
 | `mcL0662` | src/renderer/components/map/TerrainProfileOverlay.tsx:62                            |
@@ -1619,7 +1618,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1627` | src/renderer/components/satellite/SatellitePanelWindow.tsx:initFailed               |
 | `mcL1628` | src/renderer/satellitePanelWindow.tsx:bootFailed                                    |
 | `mcL1629` | src/renderer/components/satellite/SatellitePanelWindow.tsx:keepOnTopFailed          |
-| `mcL1630` | src/renderer/components/satellite/SatellitePanelWindow.tsx:returnFailed             |
 | `mcL1631` | src/renderer/hooks/useSatellitePanelCommandBridge.ts:commandFailed                  |
 | `mcL1632` | src/renderer/hooks/useSatellitePanelCommandBridge.ts:nomadDownloadFailed            |
 | `mcL1633` | src/renderer/hooks/useSatellitePanelCommandBridge.ts:reticulumMapRefreshFailed      |

@@ -8540,7 +8540,6 @@
       "show": "창 표시",
       "moveBack": "여기로 다시 가져오기",
       "keepOnTop": "항상 위에 표시",
-      "return": "기본 창으로 돌아가기",
       "unavailable": "Mesh Client의 지도 패널에서 실시간 트래픽 창을 여세요."
     },
     "waitingQuiet": "최근 패킷 관찰 없음",
@@ -10626,7 +10625,6 @@
     "show": "보기 창",
     "moveBack": "여기로 돌아",
     "keepOnTop": "위에 유지",
-    "return": "메인 창으로 돌아가기",
     "unavailable": "메시 클라이언트에서 패널 창을 엽니다.",
     "waiting": "메인 창을 기다리며...",
     "protocols": {

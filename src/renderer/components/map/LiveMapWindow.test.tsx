@@ -112,21 +112,19 @@ describe('LiveMapWindow', () => {
     expect(api.reportView).toHaveBeenCalledWith(view);
   });
 
-  it('keeps the window on top and returns it to the main window', async () => {
+  it('keeps the window on top', async () => {
     vi.mocked(api.setAlwaysOnTop).mockImplementation((value) => Promise.resolve(value));
     const { finishInit } = renderWindow({ protocol: 'meshcore', view, alwaysOnTop: true });
     await finishInit();
     const keepOnTop = screen.getByRole('button', { name: 'liveTraffic.window.keepOnTop' });
     expect(keepOnTop).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'liveTraffic.window.return' })).toBeNull();
     await act(async () => {
       fireEvent.click(keepOnTop);
       await Promise.resolve();
     });
     expect(api.setAlwaysOnTop).toHaveBeenCalledWith(false);
     expect(keepOnTop).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(screen.getByRole('button', { name: 'liveTraffic.window.return' }));
-    expect(api.dock).toHaveBeenCalled();
   });
 
   it('explains itself when opened outside a pop-out window', async () => {

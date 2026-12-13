@@ -8539,7 +8539,6 @@
       "show": "Mostrar ventana",
       "moveBack": "Traer aquí",
       "keepOnTop": "Mantener encima",
-      "return": "Volver a la ventana principal",
       "unavailable": "Abre las ventanas de tráfico en directo desde el panel Mapa de Mesh Client."
     },
     "waitingQuiet": "No se han observado paquetes recientes",
@@ -10623,7 +10622,6 @@
     "show": "Mostrar ventana",
     "moveBack": "Muévese aquí atrás",
     "keepOnTop": "Manténgase arriba",
-    "return": "Vuelve a la ventana principal",
     "unavailable": "Abra las ventanas del panel desde Mesh Client.",
     "waiting": "Esperando la ventana principal...",
     "protocols": {

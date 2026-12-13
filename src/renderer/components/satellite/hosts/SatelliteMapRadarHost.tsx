@@ -9,7 +9,7 @@ import { MAPS_DOCS_URL } from '@/shared/docsSite';
 
 import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
-/** Mesh Radar with its zoom/basemap controls, plus keep-on-top / return in the chrome. */
+/** Mesh Radar with its zoom/basemap controls, plus keep-on-top in the chrome. */
 export function SatelliteMapRadarHost({ snapshot, command, windowActions }: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readMapSnapshot(snapshot, 'mapRadar');

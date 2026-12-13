@@ -8538,7 +8538,6 @@
       "show": "Venster tonen",
       "moveBack": "Hierheen terugzetten",
       "keepOnTop": "Altijd bovenop",
-      "return": "Terug naar hoofdvenster",
       "unavailable": "Open vensters met live verkeer via het paneel Kaart in Mesh Client."
     },
     "waitingQuiet": "Geen recente pakketwaarnemingen",
@@ -10623,7 +10622,6 @@
     "show": "Toon venster",
     "moveBack": "Ga terug naar hier",
     "keepOnTop": "Blijf op de top",
-    "return": "Terug naar hoofdvenster",
     "unavailable": "Open paneelvensters van Mesh Client.",
     "waiting": "Wachten op het hoofdvenster...",
     "protocols": {
