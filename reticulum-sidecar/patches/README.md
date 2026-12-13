@@ -776,7 +776,7 @@ Moves RNCP receive policy ahead of Resource acceptance. The listener requires an
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `96bd7b27d713373e5d2c7758e9bae2615db97c8c` (`ratspeak/rsReticulum` v1.5.2) after the other rsReticulum overlays |
+| **Base commit** | `e4179f5f0b54bc6456ce0a6f827b7a91cfe4b0e0` (`ratspeak/rsReticulum` v1.5.4) after the other rsReticulum overlays |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 
 **Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, `api/snapshots/rns-runtime.txt`, and `api/stability.json`

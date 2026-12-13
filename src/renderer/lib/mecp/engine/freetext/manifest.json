@@ -4,7 +4,6 @@
   "meaningChanges": true,
   "generatedAt": "2026-12-05T01:51:53.983Z",
   "tests": "tests.json",
-  "canonical": "canonical.json",
   "patterns": "patterns.json",
   "schema": "schema.json",
   "languages": "languages/",

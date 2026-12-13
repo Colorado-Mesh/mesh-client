@@ -147,7 +147,8 @@ path = "../.rsstack/rsReticulum/crates/rns-crypto"
 optional = true
 
 [dependencies.rusqlite]
-version = "0.32"
+# Match lrgp-rs so both crates share one libsqlite3-sys (links = "sqlite3").
+version = "0.43"
 features = ["bundled"]
 optional = true
 

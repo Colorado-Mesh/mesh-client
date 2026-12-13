@@ -116,16 +116,20 @@ sync_flatpak_electron() {
 # Runs before `pnpm update` so the refreshed pin also drives the dependency
 # bump. Non-fatal when Corepack is absent (npm/Homebrew pnpm setups) or the
 # registry lookup fails, so a network blip does not abort the rest of the run.
+#
+# Bare `corepack use pnpm` resolves `*` with prereleases included, so a
+# next-line alpha (pnpm 13.0.0-alpha.0) wins over the npm `latest` dist-tag.
+# Flatpak sync and the store-version pin require X.Y.Z, so use `@latest`.
 sync_pnpm_version() {
   if ! command -v corepack > /dev/null 2>&1; then
     echo 'corepack not found — skipping pnpm packageManager pin (npm install -g corepack@latest, then re-run).' >&2
     return 0
   fi
-  echo 'Pinning latest pnpm via corepack use pnpm...'
-  if COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack use pnpm; then
+  echo 'Pinning latest pnpm via corepack use pnpm@latest...'
+  if COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack use pnpm@latest; then
     return 0
   fi
-  echo 'Warning: corepack use pnpm failed — packageManager pin left unchanged.' >&2
+  echo 'Warning: corepack use pnpm@latest failed — packageManager pin left unchanged.' >&2
   return 0
 }
 
@@ -665,8 +669,8 @@ process.exit(a === b || a.startsWith(b) || b.startsWith(a) ? 0 : 1);
 # stub-kind: games-parity → warn only when a published release is newer than reviewed-ref.
 # (voice/games stubs cleared after lxst-telephony / lrgp-rs integration; empty stub = informational.)
 RATSPEAK_RELEASE_WATCH_ENTRIES=(
-  'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.4.0'
-  'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.1'
+  'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.5.0'
+  'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3'
   'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1'
   'ratspeak/LXMFace||LXMFace identicons (vendored in renderer)|file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851'
   # Identity vault is refreshed from the latest ratspeak/Ratspeak release by
@@ -681,7 +685,7 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
   'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@c69da17cc8c9dd6bd70f5abefd690cf3682cf2a9'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@d9105ab538e9f66c3651d65ce30d00e66b3f159d'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@88f3788a1a7e7eb295c8b447d785d2847d8ba2ce'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.

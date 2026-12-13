@@ -164,7 +164,7 @@ In Electron dev: select **RN** (Reticulum, yellow) at the top of the rail → **
 
 `pnpm run update` updates Node dependencies and:
 
-1. Pins the latest pnpm release in `package.json#packageManager` with `corepack use pnpm` before the dependency bump (skipped with a warning when Corepack is not installed; commit the new pin alongside the lockfile)
+1. Pins the latest stable pnpm release in `package.json#packageManager` with `corepack use pnpm@latest` before the dependency bump (the npm `latest` dist-tag, so a prerelease on a `next-*` tag is not selected; skipped with a warning when Corepack is not installed; commit the new pin alongside the lockfile)
 2. Syncs Flatpak vendored Electron archives to match `package.json` (`scripts/sync-flatpak-electron.mjs`)
 3. When `cargo` is available: runs `rustup update` (or `brew upgrade rust` if you use Homebrew rust without rustup) and rebuilds the sidecar with `cargo build` in `reticulum-sidecar/`
 
