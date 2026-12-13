@@ -12,7 +12,11 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { SatellitePanelInit, SatellitePanelKind } from '@/shared/satellitePanel';
+import type {
+  SatellitePanelCommandAck,
+  SatellitePanelInit,
+  SatellitePanelKind,
+} from '@/shared/satellitePanel';
 import { satellitePanelKind, satellitePanelProtocol } from '@/shared/satellitePanel';
 
 import { IconButton } from '../ui/Button';
@@ -20,6 +24,7 @@ import { IconButton } from '../ui/Button';
 export interface SatelliteHostProps {
   snapshot: unknown;
   command: (type: string, payload?: unknown) => void;
+  commandWithAck: (type: string, payload?: unknown) => Promise<SatellitePanelCommandAck>;
   /** Keep-on-top — rendered inside the panel's own toolbar. Closing the window docks the panel. */
   windowActions: ReactNode;
 }
@@ -113,6 +118,14 @@ export function SatellitePanelWindow() {
     },
     [api],
   );
+  const commandWithAck = useCallback(
+    (type: string, payload?: unknown) => {
+      const run = api.commandWithAck;
+      if (!run) return Promise.resolve({ ok: false, error: 'unavailable' });
+      return run(payload === undefined ? { type } : { type, payload });
+    },
+    [api],
+  );
   const toggleAlwaysOnTop = useCallback(() => {
     api.setAlwaysOnTop(!alwaysOnTop).then(setAlwaysOnTop, (cause: unknown) => {
       console.warn(
@@ -150,7 +163,12 @@ export function SatellitePanelWindow() {
       <h1 className="sr-only">{title}</h1>
       <div className="min-h-0 flex-1">
         <Suspense fallback={<div className="text-muted p-4 text-sm">{t('app.loadingApp')}</div>}>
-          <Host snapshot={snapshot} command={command} windowActions={windowActions} />
+          <Host
+            snapshot={snapshot}
+            command={command}
+            commandWithAck={commandWithAck}
+            windowActions={windowActions}
+          />
         </Suspense>
       </div>
     </main>

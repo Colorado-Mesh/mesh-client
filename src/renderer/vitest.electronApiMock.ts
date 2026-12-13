@@ -80,6 +80,8 @@ export function createElectronAPIMock(): ElectronAPI {
       init: vi.fn().mockResolvedValue(null),
       onSnapshot: vi.fn().mockReturnValue(() => {}),
       command: vi.fn(),
+      commandWithAck: vi.fn().mockResolvedValue({ ok: true }),
+      ackCommand: vi.fn(),
       setAlwaysOnTop: vi.fn().mockResolvedValue(false),
       dock: vi.fn().mockResolvedValue(undefined),
     },

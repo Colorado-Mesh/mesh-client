@@ -9,12 +9,16 @@ import {
 import {
   isSatelliteJsonWithinLimit,
   parseSatellitePanelCommand,
+  parseSatellitePanelCommandAck,
   parseSatellitePanelSlot,
+  satelliteCommandRequestId,
+  type SatellitePanelCommandAck,
   type SatellitePanelCommandEvent,
   type SatellitePanelInit,
   type SatellitePanelSlot,
   type SatellitePanelState,
 } from '../../shared/satellitePanel';
+import { MS_PER_SECOND } from '../../shared/timeConstants';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import {
   attachSatelliteNavigationGuards,
@@ -50,6 +54,13 @@ interface PopOut {
 }
 
 const FOCUS_COMMANDS = new Set(['selectNode', 'selectPeer']);
+const COMMAND_ACK_TIMEOUT_MS = 15 * MS_PER_SECOND;
+
+interface PendingCommandAck {
+  resolve: (value: SatellitePanelCommandAck) => void;
+  reject: (reason: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 /**
  * One pop-out window per panel slot. The main window owns radio and sidecar state and
@@ -58,6 +69,7 @@ const FOCUS_COMMANDS = new Set(['selectNode', 'selectPeer']);
  */
 export function registerSatellitePanelHandlers(deps: SatellitePanelWindowDeps): void {
   const popOuts = new Map<SatellitePanelSlot, PopOut>();
+  const pendingAcks = new Map<string, PendingCommandAck>();
   const watchedMainWindows = new WeakSet<BrowserWindow>();
 
   const mainContents = (): WebContents | null => {
@@ -201,21 +213,82 @@ export function registerSatellitePanelHandlers(deps: SatellitePanelWindowDeps): 
     return { slot, alwaysOnTop: entry.alwaysOnTop };
   });
 
-  ipcMain.on('satellitePanel:command', (event, command: unknown) => {
-    const found = popOutOf(event);
+  const relaySatelliteCommand = (
+    slot: SatellitePanelSlot,
+    command: unknown,
+    requestId: string | null,
+  ): boolean => {
     const main = deps.getMainWindow();
-    if (!found || !main || main.isDestroyed()) {
-      if (!found) console.warn('mcL1621 [IPC] satellitePanel:command: unauthorized sender');
-      return;
-    }
+    if (!main || main.isDestroyed()) return false;
     const parsed = parseSatellitePanelCommand(command);
     if (!parsed) {
       console.warn('mcL1622 [IPC] satellitePanel:command: rejected');
-      return;
+      return false;
     }
     if (FOCUS_COMMANDS.has(parsed.type)) focusMain();
-    const relay: SatellitePanelCommandEvent = { slot: found[0], command: parsed };
-    if (!main.webContents.isDestroyed()) main.webContents.send('satellitePanel:command', relay);
+    const relay: SatellitePanelCommandEvent = { slot, command: parsed };
+    if (main.webContents.isDestroyed()) return false;
+    main.webContents.send('satellitePanel:command', relay);
+    if (requestId) return true;
+    return true;
+  };
+
+  ipcMain.on('satellitePanel:command', (event, command: unknown) => {
+    const found = popOutOf(event);
+    if (!found) {
+      console.warn('mcL1621 [IPC] satellitePanel:command: unauthorized sender');
+      return;
+    }
+    void relaySatelliteCommand(found[0], command, null);
+  });
+
+  ipcMain.handle('satellitePanel:commandWithAck', (event, command: unknown) => {
+    const found = popOutOf(event);
+    if (!found) throw new Error('satellitePanel:commandWithAck: unauthorized sender');
+    const parsed = parseSatellitePanelCommand(command);
+    if (!parsed) throw new Error('satellitePanel:commandWithAck: rejected');
+    const payload = parsed.payload;
+    const requestId = satelliteCommandRequestId(
+      payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : null,
+    );
+    if (!requestId) throw new Error('satellitePanel:commandWithAck: missing requestId');
+    if (pendingAcks.has(requestId)) throw new Error('satellitePanel:commandWithAck: duplicate');
+    return new Promise<SatellitePanelCommandAck>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingAcks.delete(requestId);
+        reject(new Error('satellitePanel:commandWithAck: timeout'));
+      }, COMMAND_ACK_TIMEOUT_MS);
+      pendingAcks.set(requestId, {
+        resolve: (ack) => {
+          resolve({ ok: ack.ok, error: ack.error });
+        },
+        reject,
+        timer,
+      });
+      const ok = relaySatelliteCommand(found[0], command, requestId);
+      if (!ok) {
+        clearTimeout(timer);
+        pendingAcks.delete(requestId);
+        reject(new Error('satellitePanel:commandWithAck: main unavailable'));
+      }
+    });
+  });
+
+  ipcMain.on('satellitePanel:commandAck', (event, ack: unknown) => {
+    if (!isFromMainWindow(event)) {
+      console.warn('mcL1635 [IPC] satellitePanel:commandAck: unauthorized sender');
+      return;
+    }
+    const parsed = parseSatellitePanelCommandAck(ack);
+    if (!parsed) {
+      console.warn('mcL1636 [IPC] satellitePanel:commandAck: rejected');
+      return;
+    }
+    const pending = pendingAcks.get(parsed.requestId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingAcks.delete(parsed.requestId);
+    pending.resolve({ ok: parsed.ok, error: parsed.error });
   });
 
   ipcMain.handle('satellitePanel:setAlwaysOnTop', (event, value: unknown) => {

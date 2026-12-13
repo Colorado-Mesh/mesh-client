@@ -29,7 +29,14 @@ describe('SatelliteNomadHost page directory', () => {
       ],
     });
 
-    render(<SatelliteNomadHost snapshot={snapshot} command={command} windowActions={null} />);
+    render(
+      <SatelliteNomadHost
+        snapshot={snapshot}
+        command={command}
+        commandWithAck={() => Promise.resolve({ ok: true })}
+        windowActions={null}
+      />,
+    );
 
     expect(
       screen.getByRole('button', { name: 'nomadNetwork.openNode:Starred' }),

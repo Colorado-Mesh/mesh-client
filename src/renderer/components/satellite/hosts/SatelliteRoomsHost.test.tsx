@@ -36,7 +36,12 @@ describe('SatelliteRoomsHost room session', () => {
       messages: [],
     });
     const { rerender } = render(
-      <SatelliteRoomsHost snapshot={snapshot} command={() => {}} windowActions={null} />,
+      <SatelliteRoomsHost
+        snapshot={snapshot}
+        command={() => {}}
+        commandWithAck={() => Promise.resolve({ ok: true })}
+        windowActions={null}
+      />,
     );
     expect(screen.getByText('session-open')).toBeInTheDocument();
 
@@ -51,6 +56,7 @@ describe('SatelliteRoomsHost room session', () => {
           messages: [],
         })}
         command={() => {}}
+        commandWithAck={() => Promise.resolve({ ok: true })}
         windowActions={null}
       />,
     );

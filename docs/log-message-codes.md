@@ -1622,3 +1622,5 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1632` | src/renderer/hooks/useSatellitePanelCommandBridge.ts:nomadDownloadFailed            |
 | `mcL1633` | src/renderer/hooks/useSatellitePanelCommandBridge.ts:reticulumMapRefreshFailed      |
 | `mcL1634` | src/renderer/hooks/useSatellitePanelWindow.ts:snapshotTooLarge                      |
+| `mcL1635` | src/main/ipc/satellite-panel-handlers.ts:commandAckUnauthorized                     |
+| `mcL1636` | src/main/ipc/satellite-panel-handlers.ts:commandAckRejected                         |

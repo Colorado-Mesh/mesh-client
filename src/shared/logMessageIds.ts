@@ -1632,6 +1632,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1632: 'src/renderer/hooks/useSatellitePanelCommandBridge.ts:nomadDownloadFailed',
   mcL1633: 'src/renderer/hooks/useSatellitePanelCommandBridge.ts:reticulumMapRefreshFailed',
   mcL1634: 'src/renderer/hooks/useSatellitePanelWindow.ts:snapshotTooLarge',
+  mcL1635: 'src/main/ipc/satellite-panel-handlers.ts:commandAckUnauthorized',
+  mcL1636: 'src/main/ipc/satellite-panel-handlers.ts:commandAckRejected',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

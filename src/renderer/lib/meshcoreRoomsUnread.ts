@@ -10,10 +10,12 @@ export function computeRoomUnreadCounts(
   mutedViews?: ReadonlySet<string>,
   /** When set, ignore posts for room servers that are no longer in the Rooms list. */
   knownRoomServerIds?: ReadonlySet<number>,
+  includeInUnread?: (message: ChatMessage) => boolean,
   nowMs = Date.now(),
 ): Map<number, number> {
   const counts = new Map<number, number>();
   for (const msg of messages) {
+    if (includeInUnread && !includeInUnread(msg)) continue;
     if (!isMeshcoreRoomChatMessage(msg)) continue;
     if (msg.roomServerId == null) continue;
     if (knownRoomServerIds != null && !knownRoomServerIds.has(msg.roomServerId)) continue;
@@ -36,6 +38,7 @@ export function totalRoomsUnreadCount(
   ownNodeIds: ReadonlySet<number>,
   mutedViews?: ReadonlySet<string>,
   knownRoomServerIds?: ReadonlySet<number>,
+  includeInUnread?: (message: ChatMessage) => boolean,
 ): number {
   let total = 0;
   for (const n of computeRoomUnreadCounts(
@@ -44,6 +47,7 @@ export function totalRoomsUnreadCount(
     ownNodeIds,
     mutedViews,
     knownRoomServerIds,
+    includeInUnread,
   ).values()) {
     total += n;
   }

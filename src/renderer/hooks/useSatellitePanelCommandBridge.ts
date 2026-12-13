@@ -6,7 +6,9 @@ import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import {
+  satelliteCommandRequestId,
   type SatellitePanelCommand,
+  type SatellitePanelCommandAck,
   type SatellitePanelCommandEvent,
   satellitePanelProtocol,
 } from '@/shared/satellitePanel';
@@ -75,6 +77,14 @@ function identityMatches(protocol: MeshProtocol, identityId: unknown): identityI
     : false;
 }
 
+function ackOk(): SatellitePanelCommandAck {
+  return { ok: true };
+}
+
+function ackFail(error: string): SatellitePanelCommandAck {
+  return { ok: false, error };
+}
+
 function logFailure(cause: unknown): void {
   console.warn(
     'mcL1631 [satellite-panel] command failed',
@@ -124,6 +134,10 @@ async function connectRrc(payload: Record<string, unknown>): Promise<void> {
   if (!hub || !identityMatches('reticulum', payload.identityId)) return;
   const { useRrcSessionStore } = await import('@/renderer/stores/rrcSessionStore');
   const session = useRrcSessionStore.getState();
+  const { setRrcHubDisconnectSuppressed } = await import('@/renderer/lib/rrcHubDisconnectSuppress');
+  const { clearRrcHubAutoJoinBackoff } = await import('@/renderer/lib/rrcHubAutoJoinBackoff');
+  setRrcHubDisconnectSuppressed(hub, false);
+  clearRrcHubAutoJoinBackoff(hub);
   const existing = session.sessionsByHub.get(hub);
   if (
     existing?.status === 'active' ||
@@ -161,6 +175,8 @@ async function disconnectRrc(payload: Record<string, unknown>): Promise<void> {
     session.setError('disconnect failed', hub);
     return;
   }
+  const { setRrcHubDisconnectSuppressed } = await import('@/renderer/lib/rrcHubDisconnectSuppress');
+  setRrcHubDisconnectSuppressed(hub, true);
   session.clearHubSession(hub);
 }
 
@@ -242,11 +258,11 @@ async function whoRrc(payload: Record<string, unknown>): Promise<void> {
 async function setRrcNickname(payload: Record<string, unknown>): Promise<void> {
   const nickname = boundedText(payload.nickname, 128);
   if (!nickname || !identityMatches('reticulum', payload.identityId)) return;
+  const hub = boundedText(payload.hubDestHash, 128);
   const { rrcApplyNicknameChange } = await import('@/renderer/lib/rrc/rrcApplyNickname');
-  const applied = await rrcApplyNicknameChange(nickname);
+  const applied = await rrcApplyNicknameChange(nickname, { hubDestHash: hub });
   if (!applied.ok) {
     const { useRrcSessionStore } = await import('@/renderer/stores/rrcSessionStore');
-    const hub = boundedText(payload.hubDestHash, 128);
     if (applied.kind === 'hub') {
       useRrcSessionStore
         .getState()
@@ -303,80 +319,94 @@ async function downloadNomad(payload: Record<string, unknown>): Promise<void> {
   downloadNomadFileFromBase64(fileName, res.content_base64);
 }
 
-function dispatchSatelliteCommand(
+async function dispatchSatelliteCommand(
   event: SatellitePanelCommandEvent,
   handlers: SatellitePanelCommandHandlers,
-): void {
+): Promise<SatellitePanelCommandAck> {
   const protocol = satellitePanelProtocol(event.slot);
   const payload = payloadOf(event.command);
   switch (event.command.type) {
     case 'selectNode': {
       const nodeId = positiveInt(payload.nodeId);
       if (protocol && nodeId != null) handlers.selectMapNode(protocol, nodeId);
-      return;
+      return ackOk();
     }
     case 'selectPeer': {
       const peerHash = boundedText(payload.peerHash, 128);
       if (peerHash) handlers.selectPeer(peerHash);
-      return;
+      return ackOk();
     }
     case 'refreshReticulumMap': {
-      if (event.slot !== 'reticulumMap') return;
+      if (event.slot !== 'reticulumMap') return ackOk();
       void refreshReticulumMap().catch((cause: unknown) => {
         console.warn(
           'mcL1633 [satellite-panel] reticulum map refresh failed',
           cause instanceof Error ? cause.message : String(cause),
         );
       });
-      return;
+      return ackOk();
     }
     case 'sendChat': {
-      if (!protocol || !event.slot.startsWith('chat:')) return;
+      if (!protocol || !event.slot.startsWith('chat:')) return ackFail('invalid');
       const textLimit = protocol === 'reticulum' ? RETICULUM_LXMF_PAYLOAD_LIMIT : 4_000;
       const text = boundedText(payload.text, textLimit);
       const channel = payload.channel;
       const identityId = payload.identityId;
-      if (!text || typeof channel !== 'number' || !Number.isInteger(channel)) return;
+      if (!text || typeof channel !== 'number' || !Number.isInteger(channel))
+        return ackFail('invalid');
       if (typeof identityId !== 'string' || identityId.length === 0 || identityId.length > 128)
-        return;
+        return ackFail('identity');
       const identity = useIdentityStore.getState().identities[identityId];
-      if (identity?.protocol.type !== protocol) return;
+      if (identity?.protocol.type !== protocol) return ackFail('identity');
       const destination = positiveInt(payload.destination) ?? undefined;
       const replyRef =
         typeof payload.replyRef === 'number' || typeof payload.replyRef === 'string'
           ? payload.replyRef
           : undefined;
-      sendChatOnIdentity(identityId, {
+      const sent = sendChatOnIdentity(identityId, {
         text,
         channelIndex: channel,
         destination,
         replyTo: replyRef == null ? undefined : String(replyRef).slice(0, 128),
       });
-      return;
+      if (sent === null) return ackFail('rejected');
+      if (sent === undefined) return ackFail('unavailable');
+      return ackOk();
     }
     case 'reactChat': {
-      if (!protocol || !identityMatches(protocol, payload.identityId)) return;
+      if (!protocol || !identityMatches(protocol, payload.identityId)) return ackFail('invalid');
       const glyph = boundedText(payload.glyph, 16);
       const replyId = positiveInt(payload.replyId);
       const channel = payload.channel;
-      if (!glyph || replyId == null || typeof channel !== 'number') return;
-      void Promise.resolve(handlers.sendReaction(protocol, glyph, replyId, channel)).catch(
-        logFailure,
-      );
-      return;
+      if (!glyph || replyId == null || typeof channel !== 'number') return ackFail('invalid');
+      try {
+        await Promise.resolve(handlers.sendReaction(protocol, glyph, replyId, channel));
+        return ackOk();
+      } catch (cause: unknown) {
+        console.warn(
+          'mcL1631 [satellite-panel] command failed',
+          cause instanceof Error ? cause.message : String(cause),
+        );
+        return ackFail('reaction');
+      }
     }
     case 'resendChat': {
-      if (!protocol || !event.slot.startsWith('chat:')) return;
+      if (!protocol || !event.slot.startsWith('chat:')) return ackOk();
       handlers.resendChat(protocol, {
         id: positiveInt(payload.id) ?? undefined,
         storeId: typeof payload.storeId === 'string' ? payload.storeId.slice(0, 128) : undefined,
       });
-      return;
+      return ackOk();
     }
     case 'loginRoom': {
       const nodeId = positiveInt(payload.nodeId);
-      const password = typeof payload.password === 'string' ? payload.password.slice(0, 256) : '';
-      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return;
+      if (
+        nodeId == null ||
+        typeof payload.password !== 'string' ||
+        !identityMatches('meshcore', payload.identityId)
+      )
+        return ackFail('invalid');
+      const password = payload.password.slice(0, 256);
       const guestPassword =
         typeof payload.guestPassword === 'string' ? payload.guestPassword.slice(0, 256) : password;
       void handlers
@@ -388,7 +418,7 @@ function dispatchSatelliteCommand(
             typeof payload.adminPassword === 'string' ? payload.adminPassword.slice(0, 256) : '',
         })
         .catch(logFailure);
-      return;
+      return ackOk();
     }
     case 'openMeshcoreDm': {
       const nodeId = positiveInt(payload.nodeId);
@@ -397,65 +427,66 @@ function dispatchSatelliteCommand(
         event.slot !== 'rooms' ||
         !identityMatches('meshcore', payload.identityId)
       )
-        return;
+        return ackOk();
       handlers.openMeshcoreDm(nodeId);
-      return;
+      return ackOk();
     }
     case 'cancelRoomLogin': {
       const nodeId = positiveInt(payload.nodeId);
-      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return;
+      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return ackOk();
       handlers.cancelRoomLogin(nodeId);
-      return;
+      return ackOk();
     }
     case 'leaveRoom': {
       const nodeId = positiveInt(payload.nodeId);
-      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return;
+      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return ackOk();
       void handlers.leaveRoom(nodeId).catch(logFailure);
-      return;
+      return ackOk();
     }
     case 'postRoom': {
       const nodeId = positiveInt(payload.nodeId);
       const text = boundedText(payload.text, 4_000);
-      if (nodeId == null || !text || !identityMatches('meshcore', payload.identityId)) return;
+      if (nodeId == null || !text || !identityMatches('meshcore', payload.identityId))
+        return ackOk();
       void handlers.postRoom(nodeId, text).catch(logFailure);
-      return;
+      return ackOk();
     }
     case 'rrcSend':
       void sendRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcLeave':
       void leaveRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcMute':
       void muteRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcConnect':
       void connectRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcDisconnect':
       void disconnectRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcJoin':
       void joinRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcSelectRoom':
       void selectRrcRoom(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcRefreshHubs':
       void refreshRrcHubs(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcListRooms':
       void listRrcRooms(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcWho':
       void whoRrc(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'rrcSetNickname':
       void setRrcNickname(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'nomadNavigate':
       void navigateNomad(payload).catch(logFailure);
-      return;
+      return ackOk();
     case 'nomadDownload':
       void downloadNomad(payload).catch((cause: unknown) => {
         console.warn(
@@ -463,99 +494,99 @@ function dispatchSatelliteCommand(
           cause instanceof Error ? cause.message : String(cause),
         );
       });
-      return;
+      return ackOk();
     case 'nomadOpenDm': {
       const destinationHash = boundedText(payload.destinationHash, 128);
-      if (!destinationHash || !identityMatches('reticulum', payload.identityId)) return;
+      if (!destinationHash || !identityMatches('reticulum', payload.identityId)) return ackOk();
       handlers.openDm(destinationHash);
-      return;
+      return ackOk();
     }
     case 'openGlobalSearch': {
       handlers.openGlobalSearch?.();
-      return;
+      return ackOk();
     }
     case 'openRepeaterOps': {
       const nodeId = positiveInt(payload.nodeId);
-      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return;
+      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return ackOk();
       handlers.openRepeaterOps?.(nodeId);
-      return;
+      return ackOk();
     }
     case 'openRoomServers': {
-      if (!identityMatches('meshcore', payload.identityId)) return;
+      if (!identityMatches('meshcore', payload.identityId)) return ackOk();
       handlers.openRoomServers?.();
-      return;
+      return ackOk();
     }
     case 'openRmapSettings': {
       handlers.openRmapSettings?.();
-      return;
+      return ackOk();
     }
     case 'rrcClearHistory': {
       const hub = boundedText(payload.hubDestHash, 128);
       const room = typeof payload.room === 'string' ? payload.room.slice(0, 128) : '';
-      if (!hub || !room || !identityMatches('reticulum', payload.identityId)) return;
+      if (!hub || !room || !identityMatches('reticulum', payload.identityId)) return ackOk();
       handlers.clearRrcHistory?.(hub, room);
-      return;
+      return ackOk();
     }
     case 'nomadBack':
     case 'nomadHistory': {
-      if (!identityMatches('reticulum', payload.identityId)) return;
+      if (!identityMatches('reticulum', payload.identityId)) return ackOk();
       const delta = payload.delta === 1 || payload.delta === -1 ? payload.delta : -1;
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.navigateHistory(delta);
         },
       );
-      return;
+      return ackOk();
     }
     case 'nomadClearCaches': {
-      if (!identityMatches('reticulum', payload.identityId)) return;
+      if (!identityMatches('reticulum', payload.identityId)) return ackOk();
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.clearCaches();
         },
       );
-      return;
+      return ackOk();
     }
     case 'nomadSubmitUrl': {
       const url = typeof payload.url === 'string' ? payload.url.slice(0, 512) : '';
-      if (!url.trim() || !identityMatches('reticulum', payload.identityId)) return;
+      if (!url.trim() || !identityMatches('reticulum', payload.identityId)) return ackOk();
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.submitUrl(url);
         },
       );
-      return;
+      return ackOk();
     }
     case 'nomadToggleFavorite': {
-      if (!identityMatches('reticulum', payload.identityId)) return;
+      if (!identityMatches('reticulum', payload.identityId)) return ackOk();
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.toggleFavorite();
         },
       );
-      return;
+      return ackOk();
     }
     case 'nomadOpenNode': {
       const hash = boundedText(payload.hash, 128);
-      if (!hash || !identityMatches('reticulum', payload.identityId)) return;
+      if (!hash || !identityMatches('reticulum', payload.identityId)) return ackOk();
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.openNode(hash);
         },
       );
-      return;
+      return ackOk();
     }
     case 'nomadToggleIdentify': {
-      if (!identityMatches('reticulum', payload.identityId)) return;
+      if (!identityMatches('reticulum', payload.identityId)) return ackOk();
       void import('@/renderer/lib/satellite/nomadSatelliteActions').then(
         ({ getNomadSatelliteActions }) => {
           getNomadSatelliteActions()?.toggleIdentify();
         },
       );
-      return;
+      return ackOk();
     }
     default:
-      return;
+      return ackOk();
   }
 }
 
@@ -569,14 +600,21 @@ export function useSatellitePanelCommandBridge(handlers: SatellitePanelCommandHa
     const api = window.electronAPI.satellitePanel;
     if (!api.available) return;
     return api.onCommand((event) => {
-      try {
-        dispatchSatelliteCommand(event, handlersRef.current);
-      } catch (cause: unknown) {
-        console.warn(
-          'mcL1631 [satellite-panel] command failed',
-          cause instanceof Error ? cause.message : String(cause),
-        );
-      }
+      void (async () => {
+        const payload = payloadOf(event.command);
+        const requestId = satelliteCommandRequestId(payload);
+        let ack: SatellitePanelCommandAck;
+        try {
+          ack = await dispatchSatelliteCommand(event, handlersRef.current);
+        } catch (cause: unknown) {
+          console.warn(
+            'mcL1631 [satellite-panel] command failed',
+            cause instanceof Error ? cause.message : String(cause),
+          );
+          ack = ackFail('command_failed');
+        }
+        if (requestId) api.ackCommand({ requestId, ...ack });
+      })();
     });
   }, []);
 }

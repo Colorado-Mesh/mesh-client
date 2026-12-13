@@ -73,6 +73,8 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       init: async () => null,
       onSnapshot: noopUnsub,
       command: noop,
+      commandWithAck: async () => ({ ok: true }),
+      ackCommand: noop,
       setAlwaysOnTop: async () => false,
       dock: noopAsync,
     },

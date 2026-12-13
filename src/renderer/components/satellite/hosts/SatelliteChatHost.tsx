@@ -11,7 +11,12 @@ import type { SatelliteHostProps } from '../SatellitePanelWindow';
  * Full Chat panel in the pop-out. Sends/reactions go back to the main window, which owns the radio.
  * Keep-on-top arrives via `windowActions` beside the conversation toolbar.
  */
-export function SatelliteChatHost({ snapshot, command, windowActions }: SatelliteHostProps) {
+export function SatelliteChatHost({
+  snapshot,
+  command,
+  commandWithAck,
+  windowActions,
+}: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readChatSnapshot(snapshot);
   const nodes = useMemo(
@@ -41,19 +46,21 @@ export function SatelliteChatHost({ snapshot, command, windowActions }: Satellit
         identityId={identityId}
         isActive
         windowActions={windowActions}
-        onSend={(text, channel, destination, replyRef) => {
-          command('sendChat', {
+        onSend={async (text, channel, destination, replyRef) => {
+          if (!commandWithAck) throw new Error('unavailable');
+          const res = await commandWithAck('sendChat', {
             text,
             channel,
             destination: destination ?? null,
             replyRef: replyRef ?? null,
             identityId,
           });
+          if (!res.ok) throw new Error(res.error ?? 'unavailable');
           return null;
         }}
-        onReact={(glyph, replyId, channel) => {
-          command('reactChat', { glyph, replyId, channel, identityId });
-          return Promise.resolve();
+        onReact={async (glyph, replyId, channel) => {
+          const res = await commandWithAck('reactChat', { glyph, replyId, channel, identityId });
+          if (!res.ok) throw new Error(res.error ?? 'reaction');
         }}
         onResend={(msg: ChatMessage) => {
           command('resendChat', {

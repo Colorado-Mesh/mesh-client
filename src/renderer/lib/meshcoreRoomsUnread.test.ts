@@ -37,6 +37,19 @@ describe('meshcoreRoomsUnread', () => {
     expect(totalRoomsUnreadCount([stuck], {}, new Set())).toBe(0);
   });
 
+  it('honors an optional unread eligibility predicate', () => {
+    const msg = buildMeshcoreRoomIncomingMessage({
+      rawText: 'filtered spam',
+      roomServerId: 0x200,
+      authorId: 0x300,
+      authorName: 'Alice',
+      timestamp: 2000,
+      receivedVia: 'rf',
+    });
+    const counts = computeRoomUnreadCounts([msg], {}, ownNodes, undefined, undefined, () => false);
+    expect(counts.size).toBe(0);
+  });
+
   it('skips own posts and history rows', () => {
     const own = buildMeshcoreRoomIncomingMessage({
       rawText: 'Mine',
@@ -152,6 +165,7 @@ describe('meshcoreRoomsUnread', () => {
         ownNodes,
         undefined,
         undefined,
+        undefined,
         now,
       );
       expect(counts.get(0x200)).toBe(1);
@@ -162,6 +176,7 @@ describe('meshcoreRoomsUnread', () => {
         [post(readAt + 3 * 60_000, readAt - 60_000)],
         { 0x200: readAt },
         ownNodes,
+        undefined,
         undefined,
         undefined,
         now,
@@ -181,13 +196,21 @@ describe('meshcoreRoomsUnread', () => {
             ownNodes,
             undefined,
             undefined,
+            undefined,
             back,
           ).get(0x200),
         ).toBe(1);
         const mark = latestChatReadMs([fresh], back);
         expect(
-          computeRoomUnreadCounts([fresh], { 0x200: mark }, ownNodes, undefined, undefined, back)
-            .size,
+          computeRoomUnreadCounts(
+            [fresh],
+            { 0x200: mark },
+            ownNodes,
+            undefined,
+            undefined,
+            undefined,
+            back,
+          ).size,
         ).toBe(0);
       } finally {
         resetChatReceiptClockForTests();
@@ -199,6 +222,7 @@ describe('meshcoreRoomsUnread', () => {
         [post(now - 60_000, now + HOUR)],
         { 0x200: readAt },
         ownNodes,
+        undefined,
         undefined,
         undefined,
         now,

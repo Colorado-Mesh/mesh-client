@@ -821,8 +821,26 @@ function RoomsPanel({
       ownNodeIdSet,
       mutedViews,
       knownRoomServerIds,
+      (message) => {
+        if (!wordFilterEnabled) return true;
+        if (message.roomServerId == null) return true;
+        const key = buildWordFilterConversationKey('meshcore', {
+          kind: 'room',
+          roomServerId: message.roomServerId,
+        });
+        if (wordFilterDisabledConversations.has(key)) return true;
+        return !isHiddenByWordFilter(message, 'meshcore', key);
+      },
     );
-  }, [messages, mutedViews, ownNodeIdSet, persistedRoomsLastRead, roomServers]);
+  }, [
+    messages,
+    mutedViews,
+    ownNodeIdSet,
+    persistedRoomsLastRead,
+    roomServers,
+    wordFilterDisabledConversations,
+    wordFilterEnabled,
+  ]);
 
   const markSelectedRoomRead = useCallback(() => {
     if (selectedRoomId == null || roomPosts.length === 0) return;
@@ -1190,24 +1208,6 @@ function RoomsPanel({
   useEffect(() => {
     onSelectedRoomIdChange?.(selectedRoomId);
   }, [onSelectedRoomIdChange, selectedRoomId]);
-
-  const defaultLoggedInRoomId = useMemo(() => {
-    const byId = new Map(roomServers.map((room) => [room.node_id, room]));
-    const ordered = roomOrder.ids.flatMap((id) => byId.get(Number(id)) ?? []);
-    return pickDefaultLoggedInRoomId(ordered, (nodeId) =>
-      roomSessionRevision >= 0 ? meshcoreIsRoomLoggedIn(nodeId) : false,
-    );
-  }, [roomOrder.ids, roomServers, roomSessionRevision]);
-
-  // Open a logged-in room when none is selected (prefer first starred in list order).
-  // Covers cold start with a collapsed list and satellite remounts without a target.
-  useEffect(() => {
-    if (selectedRoomId != null || initialRoomTarget != null) return;
-    if (defaultLoggedInRoomId == null) return;
-    queueMicrotask(() => {
-      handleSelectRoom(defaultLoggedInRoomId);
-    });
-  }, [defaultLoggedInRoomId, handleSelectRoom, initialRoomTarget, selectedRoomId]);
 
   const loginQueueSnapshot = useMemo(() => {
     touch(loginQueueRevision);
@@ -2145,6 +2145,22 @@ function RoomsPanel({
       },
     },
   );
+
+  const defaultLoggedInRoomId = useMemo(() => {
+    return pickDefaultLoggedInRoomId(visibleRoomServers, (nodeId) =>
+      roomSessionRevision >= 0 ? meshcoreIsRoomLoggedIn(nodeId) : false,
+    );
+  }, [roomSessionRevision, visibleRoomServers]);
+
+  // Open a logged-in room when none is selected (prefer first starred in list order).
+  // Covers cold start with a collapsed list and satellite remounts without a target.
+  useEffect(() => {
+    if (selectedRoomId != null || initialRoomTarget != null) return;
+    if (defaultLoggedInRoomId == null) return;
+    queueMicrotask(() => {
+      handleSelectRoom(defaultLoggedInRoomId);
+    });
+  }, [defaultLoggedInRoomId, handleSelectRoom, initialRoomTarget, selectedRoomId]);
 
   const roomRows = visibleRoomServers.map((room) => {
     const count = postCountByRoom.get(room.node_id) ?? 0;

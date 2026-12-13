@@ -110,6 +110,8 @@ import type {
 import { throwIfReticulumProxyIpcError } from '../shared/reticulumProxyIpcError';
 import type {
   SatellitePanelCommand,
+  SatellitePanelCommandAck,
+  SatellitePanelCommandAckPayload,
   SatellitePanelCommandEvent,
   SatellitePanelInit,
   SatellitePanelSlot,
@@ -288,6 +290,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     command: (command: SatellitePanelCommand) => {
       ipcRenderer.send('satellitePanel:command', command);
+    },
+    commandWithAck: (command: SatellitePanelCommand) => {
+      const requestId = crypto.randomUUID().replace(/-/g, '').slice(0, 32);
+      const basePayload =
+        command.payload && typeof command.payload === 'object' && !Array.isArray(command.payload)
+          ? (command.payload as Record<string, unknown>)
+          : {};
+      const withId: SatellitePanelCommand = {
+        ...command,
+        payload: { ...basePayload, requestId },
+      };
+      return ipcRenderer.invoke(
+        'satellitePanel:commandWithAck',
+        withId,
+      ) as Promise<SatellitePanelCommandAck>;
+    },
+    ackCommand: (payload: SatellitePanelCommandAckPayload) => {
+      ipcRenderer.send('satellitePanel:commandAck', payload);
     },
     setAlwaysOnTop: (value: boolean) =>
       ipcRenderer.invoke('satellitePanel:setAlwaysOnTop', value) as Promise<boolean>,

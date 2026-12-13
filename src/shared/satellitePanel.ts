@@ -49,6 +49,34 @@ export interface SatellitePanelCommandEvent {
   command: SatellitePanelCommand;
 }
 
+export interface SatellitePanelCommandAck {
+  ok: boolean;
+  error?: string;
+}
+
+export interface SatellitePanelCommandAckPayload extends SatellitePanelCommandAck {
+  requestId: string;
+}
+
+const COMMAND_REQUEST_ID = /^[a-zA-Z0-9_-]{8,64}$/;
+
+export function satelliteCommandRequestId(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const id = (payload as Record<string, unknown>).requestId;
+  return typeof id === 'string' && COMMAND_REQUEST_ID.test(id) ? id : null;
+}
+
+export function parseSatellitePanelCommandAck(
+  value: unknown,
+): SatellitePanelCommandAckPayload | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const requestId = satelliteCommandRequestId({ requestId: raw.requestId });
+  if (!requestId) return null;
+  const error = typeof raw.error === 'string' ? raw.error.slice(0, 240) : undefined;
+  return error ? { requestId, ok: raw.ok === true, error } : { requestId, ok: raw.ok === true };
+}
+
 export interface SatellitePanelApi {
   /** False in the browser development stub, where no second window can be opened. */
   available: boolean;
@@ -63,6 +91,10 @@ export interface SatellitePanelApi {
   init: () => Promise<SatellitePanelInit | null>;
   onSnapshot: (callback: (snapshot: unknown) => void) => () => void;
   command: (command: SatellitePanelCommand) => void;
+  /** Pop-out only: await main-window validation for correlated commands (e.g. chat send). */
+  commandWithAck?: (command: SatellitePanelCommand) => Promise<SatellitePanelCommandAck>;
+  /** Main window only: resolves a pending {@link commandWithAck} in the pop-out. */
+  ackCommand: (payload: SatellitePanelCommandAckPayload) => void;
   setAlwaysOnTop: (value: boolean) => Promise<boolean>;
   dock: () => Promise<void>;
 }
