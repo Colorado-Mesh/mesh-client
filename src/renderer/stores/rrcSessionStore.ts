@@ -19,6 +19,10 @@ import {
 } from '@/renderer/lib/rrcDmRoom';
 import { shouldShowRrcWhoTranscript } from '@/renderer/lib/rrcMessageDisplay';
 import { persistRrcMessage } from '@/renderer/lib/rrcMessagePersist';
+import {
+  clearHydratedRrcHubNicks,
+  unmarkHydratedRrcHubNicks,
+} from '@/renderer/lib/rrcNickHydration';
 import { isCacheableRrcIdentityHash, persistRrcNick } from '@/renderer/lib/rrcNickPersist';
 import { removeRrcOpenDm, upsertRrcOpenDm } from '@/renderer/lib/rrcOpenDms';
 import {
@@ -26,7 +30,10 @@ import {
   openingRrcReadWatermark,
   snapshotRrcReadWatermark,
 } from '@/renderer/lib/rrcReadWatermark';
-import { clearHydratedRrcRoomKeysForHub } from '@/renderer/lib/rrcRoomHistoryHydration';
+import {
+  clearHydratedRrcRoomKeysForHub,
+  unmarkHydratedRrcRoomKey,
+} from '@/renderer/lib/rrcRoomHistoryHydration';
 import {
   coalesceRrcMemberRoster,
   dedupeRrcMembers,
@@ -34,9 +41,14 @@ import {
 } from '@/renderer/lib/rrcRoomMembers';
 import { RRC_HUB_STREAM_ROOM, rrcRoomMatchKey, rrcRoomsMatch } from '@/renderer/lib/rrcRoomName';
 import {
+  MAX_RRC_HUB_GENERATION_CEILINGS,
   MAX_RRC_MEMBERS_PER_ROOM,
+  MAX_RRC_MESSAGE_ROOMS_PER_HUB,
+  MAX_RRC_NICK_HUBS,
   MAX_RRC_ROOMS_PER_HUB,
   RRC_ROOM_HISTORY_LOAD_COUNT,
+  setWithMaxSize,
+  trimMapToMaxSizeKeeping,
 } from '@/renderer/lib/sessionMemoryCaps';
 import type {
   RrcChatMessage,
@@ -140,8 +152,58 @@ const hubGenerationCeiling = new Map<string, number>();
 function nextRrcHubGeneration(hub: string, existingGeneration = 0): number {
   const ceiling = hubGenerationCeiling.get(hub) ?? 0;
   const next = Math.max(existingGeneration, ceiling) + 1;
-  hubGenerationCeiling.set(hub, next);
+  setWithMaxSize(hubGenerationCeiling, hub, next, MAX_RRC_HUB_GENERATION_CEILINGS);
   return next;
+}
+
+/** Keep only the newest room transcripts per hub so PART/clear misses cannot grow the map forever. */
+function trimRoomMessageBuckets(
+  messages: Map<string, RrcChatMessage[]>,
+  hub: string,
+  keepKeys: Iterable<string>,
+): Map<string, RrcChatMessage[]> {
+  const keep = new Set(keepKeys);
+  const prefix = `${hub}::`;
+  const hubKeys = [...messages.keys()].filter((key) => key.startsWith(prefix));
+  if (hubKeys.length <= MAX_RRC_MESSAGE_ROOMS_PER_HUB) return messages;
+  const next = new Map(messages);
+  let overflow = hubKeys.length - MAX_RRC_MESSAGE_ROOMS_PER_HUB;
+  for (const key of hubKeys) {
+    if (overflow <= 0) break;
+    if (keep.has(key)) continue;
+    next.delete(key);
+    unmarkHydratedRrcRoomKey(key);
+    overflow -= 1;
+  }
+  return next;
+}
+
+/** Keep only the newest cached nicklists per hub. */
+function trimNickHubs(
+  nicksByHub: Map<string, RrcCachedNick[]>,
+  keepHub: string,
+): Map<string, RrcCachedNick[]> {
+  const trimmed = trimMapToMaxSizeKeeping(nicksByHub, MAX_RRC_NICK_HUBS, [keepHub]);
+  if (trimmed !== nicksByHub) {
+    for (const hub of nicksByHub.keys()) {
+      if (!trimmed.has(hub)) unmarkHydratedRrcHubNicks(hub);
+    }
+  }
+  return trimmed;
+}
+
+/** Buckets that must survive cap eviction: the inserted/hydrated room and the displayed room. */
+function messageKeepKeysForHub(
+  hub: string,
+  key: string,
+  activeRoom: string | null | undefined,
+): string[] {
+  const keep = [key];
+  if (activeRoom) {
+    const activeKey = msgKey(hub, roomStorageKey(activeRoom));
+    if (activeKey !== key) keep.push(activeKey);
+  }
+  return keep;
 }
 
 /** Test/helper: reset clear/recreate generation ceilings. */
@@ -1257,9 +1319,13 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
       };
       const list = [...existing, stored].slice(-MAX_MESSAGES_PER_ROOM);
       messages.set(key, list);
-      toPersist.push({ hub, msg: stored });
-
       const session = s.sessionsByHub.get(hub) ?? emptyHubSession();
+      const boundedMessages = trimRoomMessageBuckets(
+        messages,
+        hub,
+        messageKeepKeysForHub(hub, key, session.activeRoom),
+      );
+      toPersist.push({ hub, msg: stored });
       const selfHash = s.localIdentityHash;
       const isSelf =
         Boolean(selfHash && msg.sender_hash?.toLowerCase() === selfHash) ||
@@ -1287,7 +1353,7 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
       const sessionsByHub = new Map(s.sessionsByHub);
       sessionsByHub.set(hub, nextSession);
       const mirror = hub === s.focusedHubHash ? mirrorFromSession(hub, nextSession) : {};
-      return { messages, sessionsByHub, ...mirror };
+      return { messages: boundedMessages, sessionsByHub, ...mirror };
     });
     for (const item of toPersist) {
       persistRrcMessage(item.hub, item.msg);
@@ -1330,7 +1396,15 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
         .sort((a, b) => compareChatReceiveOrder(a, b, (x, y) => x.id.localeCompare(y.id)))
         .slice(-MAX_MESSAGES_PER_ROOM);
       messages.set(key, merged);
-      return { messages };
+      const activeRoom =
+        s.sessionsByHub.get(hub)?.activeRoom ?? (hub === s.focusedHubHash ? s.activeRoom : null);
+      return {
+        messages: trimRoomMessageBuckets(
+          messages,
+          hub,
+          messageKeepKeysForHub(hub, key, activeRoom),
+        ),
+      };
     });
   },
 
@@ -1391,9 +1465,11 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
 
   clearSession: () => {
     for (const hub of get().sessionsByHub.keys()) clearHydratedRrcRoomKeysForHub(hub);
+    clearHydratedRrcHubNicks();
     resetRrcHubGenerationCeilings();
     set(() => ({
       sessionsByHub: new Map(),
+      nicksByHub: new Map(),
       focusedHubHash: null,
       messages: new Map(),
       unreadByHub: new Map(),
@@ -1430,7 +1506,7 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
       if (toPersist.length === 0) return {};
       const nicksByHub = new Map(s.nicksByHub);
       nicksByHub.set(hub, [...byHash.values()].slice(-MAX_NICKS_PER_HUB));
-      return { nicksByHub };
+      return { nicksByHub: trimNickHubs(nicksByHub, hub) };
     });
     for (const n of toPersist) {
       persistRrcNick(hub, n.hash, n.nickname);
@@ -1447,7 +1523,7 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
       for (const n of current) byHash.set(n.hash, n);
       const nicksByHub = new Map(s.nicksByHub);
       nicksByHub.set(hub, [...byHash.values()].slice(-MAX_NICKS_PER_HUB));
-      return { nicksByHub };
+      return { nicksByHub: trimNickHubs(nicksByHub, hub) };
     });
   },
 

@@ -146,6 +146,11 @@ export function enqueueNodeWrite(
 }
 
 /** Pending record for read-through, or undefined. Newer pending beats in-flight drained. */
+/** Count of node records still queued for the next coalesced persistence flush. */
+export function getCoalescedNodeWritePendingCount(): number {
+  return totalPendingCount();
+}
+
 export function peekPendingNodeRecord(
   identityId: IdentityId,
   nodeId: number,

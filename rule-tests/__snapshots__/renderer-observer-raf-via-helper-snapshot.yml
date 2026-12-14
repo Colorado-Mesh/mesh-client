@@ -1,0 +1,33 @@
+id: renderer-observer-raf-via-helper
+snapshots:
+  "new ResizeObserver(() => {\n  requestAnimationFrame(() => {\n    updateScrollButtonVisibility();\n  });\n}).observe(root);\n":
+    labels:
+      - source: |-
+          requestAnimationFrame(() => {
+              updateScrollButtonVisibility();
+            })
+        style: primary
+        start: 29
+        end: 99
+      - source: |-
+          new ResizeObserver(() => {
+            requestAnimationFrame(() => {
+              updateScrollButtonVisibility();
+            });
+          })
+        style: secondary
+        start: 0
+        end: 103
+  "new ResizeObserver(() => {\n  window.requestAnimationFrame(() => update());\n}).observe(root);\n":
+    labels:
+      - source: window.requestAnimationFrame(() => update())
+        style: primary
+        start: 29
+        end: 73
+      - source: |-
+          new ResizeObserver(() => {
+            window.requestAnimationFrame(() => update());
+          })
+        style: secondary
+        start: 0
+        end: 77

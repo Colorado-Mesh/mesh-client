@@ -1,12 +1,15 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MAX_SUPPRESSED_MESHCORE_WRITE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
+
 import {
   enqueueMeshcoreMessageWrite,
   flushMeshcoreMessageWrites,
   MESHCORE_MESSAGE_WRITE_COALESCE_MS,
   resetCoalescedMeshcoreMessageWritesForTests,
   retractMeshcoreMessageWrite,
+  suppressedMeshcoreWriteKeyCountForTests,
 } from './coalescedMeshcoreMessageWrites';
 
 describe('coalescedMeshcoreMessageWrites', () => {
@@ -197,6 +200,31 @@ describe('coalescedMeshcoreMessageWrites', () => {
       timestamp: 1_700_000_500_000,
       payload: 'same text',
     });
+  });
+
+  it('bounds remembered retracted keys and lets the oldest row save again', async () => {
+    const first = {
+      payload: 'p0',
+      timestamp: 0,
+      identity_id: 'id',
+      room_server_id: 7,
+      sender_name: 'Unknown',
+    };
+    for (let i = 0; i <= MAX_SUPPRESSED_MESHCORE_WRITE_KEYS; i += 1) {
+      await retractMeshcoreMessageWrite({
+        ...first,
+        payload: `p${i}`,
+        timestamp: i,
+      });
+    }
+    expect(suppressedMeshcoreWriteKeyCountForTests()).toBe(MAX_SUPPRESSED_MESHCORE_WRITE_KEYS);
+
+    enqueueMeshcoreMessageWrite(first);
+    await vi.advanceTimersByTimeAsync(MESHCORE_MESSAGE_WRITE_COALESCE_MS);
+    expect(saveMeshcoreMessages).toHaveBeenCalledTimes(1);
+    expect(
+      (saveMeshcoreMessages.mock.calls[0][0] as { payload?: string }[]).map((row) => row.payload),
+    ).toEqual(['p0']);
   });
 
   it('deletes an in-flight row after that write settles', async () => {

@@ -113,6 +113,7 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/diagnosticsNodesRef.test.ts',
   'src/renderer/lib/hiddenProtocolStop.test.ts',
   'src/renderer/lib/chatScrollUtils.test.ts',
+  'src/renderer/lib/rendererFrame.test.ts',
   'src/renderer/lib/scheduledBroadcasts/bootScheduler.test.ts',
   'src/renderer/lib/confettiBurst.test.ts',
   'src/renderer/lib/connectedMeshcoreBleMac.test.ts',

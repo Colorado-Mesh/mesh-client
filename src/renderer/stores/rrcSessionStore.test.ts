@@ -14,6 +14,12 @@ import {
   rrcLastReadStorageKey,
   rrcReadKey,
 } from '@/renderer/lib/rrcReadWatermark';
+import {
+  hasHydratedRrcRoomKey,
+  markHydratedRrcRoomKey,
+  resetRrcRoomHistoryHydrationForTests,
+} from '@/renderer/lib/rrcRoomHistoryHydration';
+import { MAX_RRC_MESSAGE_ROOMS_PER_HUB, MAX_RRC_NICK_HUBS } from '@/renderer/lib/sessionMemoryCaps';
 
 import {
   resetRrcRememberedRoomForTests,
@@ -245,6 +251,7 @@ describe('rrcSessionStore', () => {
     vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
   });
   beforeEach(() => {
+    resetRrcRoomHistoryHydrationForTests();
     useRrcSessionStore.setState({ unreadByHub: new Map(), unreadByRoom: new Map() });
     useRrcSessionStore.getState().clearSession();
     useRrcSessionStore.getState().setRrcPanelFocused(false);
@@ -253,6 +260,118 @@ describe('rrcSessionStore', () => {
     vi.mocked(window.electronAPI.db.insertRrcMessage).mockClear();
     clearRrcOpenDms('28c7c1a68c735693aa8e6b8193ed44b2');
     clearRrcOpenDms('39d8d2b79d8467a4bb9f7c9204fe55c3');
+  });
+
+  it('caps per-hub message rooms, nick hubs, and clears nicks on session teardown', () => {
+    const hub = 'c1'.repeat(16);
+    const store = useRrcSessionStore.getState();
+    store.applyStatus('active', hub, 'Community');
+    for (let i = 0; i < MAX_RRC_MESSAGE_ROOMS_PER_HUB + 4; i += 1) {
+      store.addMessage({
+        id: `m${i}`,
+        room: `#room${i}`,
+        kind: 'msg',
+        body: `body${i}`,
+        sender_hash: 'bb'.repeat(16),
+        timestamp: 1_800_000_000_000 + i,
+      });
+    }
+    const buckets = [...useRrcSessionStore.getState().messages.keys()].filter((key) =>
+      key.startsWith(`${hub}::`),
+    );
+    expect(buckets).toHaveLength(MAX_RRC_MESSAGE_ROOMS_PER_HUB);
+    expect(useRrcSessionStore.getState().messages.has(`${hub}::room0`)).toBe(false);
+    expect(
+      useRrcSessionStore
+        .getState()
+        .messages.has(`${hub}::room${MAX_RRC_MESSAGE_ROOMS_PER_HUB + 3}`),
+    ).toBe(true);
+
+    for (let i = 0; i < MAX_RRC_NICK_HUBS + 2; i += 1) {
+      const nickHub = i.toString(16).padStart(32, 'd');
+      useRrcSessionStore
+        .getState()
+        .learnHubNicks(nickHub, [{ hash: 'aa'.repeat(16), nickname: `nick${i}` }]);
+    }
+    expect(useRrcSessionStore.getState().nicksByHub.size).toBe(MAX_RRC_NICK_HUBS);
+
+    useRrcSessionStore.getState().clearSession();
+    expect(useRrcSessionStore.getState().nicksByHub.size).toBe(0);
+  });
+
+  it('protects displayed room bucket and clears evicted room hydration markers', () => {
+    const hub = 'c2'.repeat(16);
+    const store = useRrcSessionStore.getState();
+    const bucketKey = (room: string) => `${hub}::${room}`;
+    store.applyStatus('active', hub, 'Community');
+    store.setActiveRoom('displayed', hub);
+    for (let i = 0; i < MAX_RRC_MESSAGE_ROOMS_PER_HUB; i += 1) {
+      const room = i === 0 ? 'displayed' : `room${i}`;
+      store.addMessage(
+        {
+          id: `d${i}`,
+          room,
+          kind: 'msg',
+          body: 'x',
+          sender_hash: 'bb'.repeat(16),
+          timestamp: 1_800_000_000_000 + i,
+        },
+        { hubDestHash: hub },
+      );
+    }
+    markHydratedRrcRoomKey(bucketKey('displayed'));
+    markHydratedRrcRoomKey(bucketKey('room1'));
+    store.addMessage(
+      {
+        id: 'overflow',
+        room: 'overflow',
+        kind: 'msg',
+        body: 'x',
+        sender_hash: 'bb'.repeat(16),
+        timestamp: 1_800_000_000_500,
+      },
+      { hubDestHash: hub },
+    );
+
+    const state = useRrcSessionStore.getState();
+    expect([...state.messages.keys()].filter((key) => key.startsWith(`${hub}::`))).toHaveLength(
+      MAX_RRC_MESSAGE_ROOMS_PER_HUB,
+    );
+    expect(state.messages.has(bucketKey('displayed'))).toBe(true);
+    expect(state.messages.has(bucketKey('overflow'))).toBe(true);
+    expect(state.messages.has(bucketKey('room1'))).toBe(false);
+    expect(hasHydratedRrcRoomKey(bucketKey('displayed'))).toBe(true);
+    expect(hasHydratedRrcRoomKey(bucketKey('room1'))).toBe(false);
+  });
+
+  it('protects displayed room bucket and clears evicted markers during history merge', () => {
+    const hub = 'c3'.repeat(16);
+    const store = useRrcSessionStore.getState();
+    const bucketKey = (room: string) => `${hub}::${room}`;
+    store.applyStatus('active', hub, 'Community');
+    store.setActiveRoom('active', hub);
+    for (let i = 0; i < MAX_RRC_MESSAGE_ROOMS_PER_HUB; i += 1) {
+      store.addMessage(
+        {
+          id: `h${i}`,
+          room: `room${i}`,
+          kind: 'msg',
+          body: 'x',
+          sender_hash: 'bb'.repeat(16),
+          timestamp: 1_800_000_000_000 + i,
+        },
+        { hubDestHash: hub },
+      );
+    }
+    markHydratedRrcRoomKey(bucketKey('room0'));
+    store.mergeHistoryMessages(hub, 'newroom', [
+      { id: 'hist', room: 'newroom', kind: 'msg', body: 'hist', timestamp: 1 },
+    ]);
+
+    const state = useRrcSessionStore.getState();
+    expect(state.messages.has(bucketKey('room0'))).toBe(false);
+    expect(state.messages.has(bucketKey('newroom'))).toBe(true);
+    expect(hasHydratedRrcRoomKey(bucketKey('room0'))).toBe(false);
   });
 
   it('migrates legacy [whispers] history into per-peer DMs once', async () => {

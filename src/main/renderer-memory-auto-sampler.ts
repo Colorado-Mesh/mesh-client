@@ -21,6 +21,13 @@ export { RENDERER_MEMORY_AUTO_SAMPLE_CHANNEL, type RendererMemoryAutoSamplePaylo
 /** Delay before the first sample so the renderer can subscribe after load. */
 export const RENDERER_MEMORY_AUTO_SAMPLE_INITIAL_DELAY_MS = 5_000;
 
+/** Edge-triggered warning thresholds so the default log records a pre-OOM ramp. */
+export const RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES = [
+  1024 * 1024 * 1024,
+  2 * 1024 * 1024 * 1024,
+  3 * 1024 * 1024 * 1024,
+] as const;
+
 export interface RendererMemoryAutoSamplerDeps {
   getWindow: () => BrowserWindow | null;
   getDb: () => NodeSqliteDB | null;
@@ -51,6 +58,26 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
 
   let timer: unknown;
   let running = false;
+  let warnedThreshold = -1;
+
+  function warnOnHighRendererMemory(bytes: number, pid: number): void {
+    let highest = -1;
+    for (let i = RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES.length - 1; i >= 0; i -= 1) {
+      if (bytes >= RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES[i]) {
+        highest = i;
+        break;
+      }
+    }
+    if (highest <= warnedThreshold) return;
+    warnedThreshold = highest;
+    const mib = Math.round(bytes / (1024 * 1024));
+    const thresholdMib = Math.round(
+      RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES[highest] / (1024 * 1024),
+    );
+    console.warn(
+      `mcL1639 [renderer-memory-auto-sampler] high renderer memory ${mib} MiB pid=${pid} threshold=${thresholdMib} MiB`,
+    );
+  }
 
   function clearTimer() {
     if (timer === undefined) return;
@@ -81,6 +108,7 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       console.debug('[renderer-memory-auto-sampler] working-set metric unavailable');
       return;
     }
+    warnOnHighRendererMemory(bytes, pid);
     const capturedAt = now();
     const db = deps.getDb();
     if (db) {
@@ -132,6 +160,7 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
     start() {
       if (running) return;
       running = true;
+      warnedThreshold = -1;
       arm(Math.max(0, initialDelayMs));
     },
     stop() {

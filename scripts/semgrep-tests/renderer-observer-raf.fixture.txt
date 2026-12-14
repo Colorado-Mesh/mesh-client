@@ -1,0 +1,13 @@
+// Regression fixture for mesh-client-renderer-observer-raf. Never imported or built.
+function bad(root) {
+  return new ResizeObserver(() => {
+    // ruleid: mesh-client-renderer-observer-raf
+    requestAnimationFrame(() => update());
+  }).observe(root);
+}
+
+function good(root, scheduler) {
+  return new ResizeObserver(() => {
+    scheduler.schedule();
+  }).observe(root);
+}

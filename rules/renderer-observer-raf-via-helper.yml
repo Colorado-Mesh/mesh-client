@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: renderer-observer-raf-via-helper
+language: TypeScript
+severity: warning
+message: >-
+  Use scheduleRendererFrame() or createCoalescedFrameScheduler() instead of raw
+  requestAnimationFrame() inside a ResizeObserver callback.
+note: >-
+  Chromium pauses rAF while the window is hidden (minimized/tray/occluded), so an
+  observer-driven callback queued with bare rAF can stay pinned for the whole
+  hidden period. See src/renderer/lib/rendererFrame.ts.
+rule:
+  all:
+    - any:
+        - pattern: requestAnimationFrame($$$ARGS)
+        - pattern: $OBJ.requestAnimationFrame($$$ARGS)
+    - inside:
+        pattern: new ResizeObserver($$$OBSERVER_ARGS)
+        stopBy: end
+files:
+  - 'src/renderer/**/*.{ts,tsx}'
+ignores:
+  - '**/*.{test,spec}.{ts,tsx}'

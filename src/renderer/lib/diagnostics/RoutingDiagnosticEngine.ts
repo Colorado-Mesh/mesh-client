@@ -32,6 +32,8 @@ export interface NoiseStats {
   nodeId: number;
   /** Portnum -> count in window */
   counts: Record<number, number>;
+  /** Ports whose count is a lower bound because the retained sample buffer hit its cap. */
+  saturatedPorts?: number[];
   windowMs: number;
 }
 
@@ -341,11 +343,14 @@ export function detectNoisyNode(
   const windowHours = stats.windowMs / 3_600_000;
   const exceedPorts: number[] = [];
   const errorPorts: number[] = [];
+  const saturated = new Set(stats.saturatedPorts ?? []);
   let maxExceed = 0;
+  let maxExceedSaturated = false;
 
   for (const [portnumStr, count] of Object.entries(stats.counts)) {
     const portnum = Number(portnumStr);
     const ratePerHour = count / windowHours;
+    const portSaturated = saturated.has(portnum);
 
     let localWarn: number;
     let localError = errorThreshold;
@@ -375,7 +380,12 @@ export function detectNoisyNode(
 
     if (ratePerHour >= localWarn) {
       exceedPorts.push(portnum);
-      maxExceed = Math.max(maxExceed, ratePerHour);
+      if (ratePerHour > maxExceed) {
+        maxExceed = ratePerHour;
+        maxExceedSaturated = portSaturated;
+      } else if (ratePerHour === maxExceed && portSaturated) {
+        maxExceedSaturated = true;
+      }
       if (ratePerHour >= localError) errorPorts.push(portnum);
     }
   }
@@ -399,16 +409,17 @@ export function detectNoisyNode(
   const portLabels = portLabelKeys.join(', ');
 
   const isError = errorPorts.length > 0;
+  const ratePerHour = maxExceedSaturated ? `≥${Math.round(maxExceed)}` : Math.round(maxExceed);
 
   return {
     nodeId: stats.nodeId,
     type: 'noisy_node',
     severity: isError ? 'error' : 'warning',
     confidence: 'proven',
-    description: `Sending ${Math.round(maxExceed)}/hr on ${portLabels} — excessive traffic`,
+    description: `Sending ${ratePerHour}/hr on ${portLabels} — excessive traffic`,
     descriptionI18n: {
       key: 'diagnosticsPanel.routingDesc.noisyNode',
-      params: { ratePerHour: Math.round(maxExceed), portNums: exceedPorts.join(',') },
+      params: { ratePerHour, portNums: exceedPorts.join(',') },
     },
     detectedAt: Date.now(),
   };

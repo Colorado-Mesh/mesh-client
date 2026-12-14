@@ -16,6 +16,7 @@ vi.mock('@/renderer/lib/chatNotifications', () => ({
 
 import { CHAT_NOTIF_MUTED_STORAGE_KEY } from '@/renderer/lib/chatInactiveNotifications';
 import * as chatNotifications from '@/renderer/lib/chatNotifications';
+import { MAX_MECP_ALERT_DEDUPE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
 
 import { resetMecpAlertDedupeForTests, triggerMecpAlert } from './mecpAlert';
 
@@ -134,5 +135,31 @@ describe('triggerMecpAlert', () => {
     triggerMecpAlert(ctx);
     triggerMecpAlert(ctx);
     expect(chatNotifications.playMecpEasAttention).toHaveBeenCalledOnce();
+  });
+
+  it('bounds dedupe keys under a flood and leaves no timeout timers behind', () => {
+    vi.useFakeTimers();
+    try {
+      const base = {
+        severity: 0 as const,
+        isDrill: false,
+        senderLabel: 'Ada',
+        viewKey: 'ch:0',
+        mutedViews: new Set<string>(),
+      };
+      triggerMecpAlert({ ...base, dedupeKey: 'k0' });
+      expect(vi.getTimerCount()).toBe(0);
+      for (let i = 1; i <= MAX_MECP_ALERT_DEDUPE_KEYS; i += 1) {
+        triggerMecpAlert({ ...base, dedupeKey: `k${i}` });
+      }
+      expect(vi.getTimerCount()).toBe(0);
+      vi.mocked(chatNotifications.playMecpSiren).mockClear();
+      // Oldest key was evicted by the cap, so it can alert again once (and still dedupe after).
+      triggerMecpAlert({ ...base, dedupeKey: 'k0' });
+      triggerMecpAlert({ ...base, dedupeKey: 'k0' });
+      expect(chatNotifications.playMecpSiren).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

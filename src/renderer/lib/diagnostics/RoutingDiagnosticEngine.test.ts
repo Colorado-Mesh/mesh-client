@@ -158,8 +158,13 @@ describe('detectBadRoute', () => {
 describe('detectNoisyNode', () => {
   const HOUR_MS = 3_600_000;
 
-  function makeStats(counts: Record<number, number>): NoiseStats {
-    return { nodeId: 1, counts, windowMs: HOUR_MS };
+  function makeStats(counts: Record<number, number>, saturatedPorts?: number[]): NoiseStats {
+    return {
+      nodeId: 1,
+      counts,
+      ...(saturatedPorts ? { saturatedPorts } : {}),
+      windowMs: HOUR_MS,
+    };
   }
 
   it('returns null for null stats', () => {
@@ -237,6 +242,16 @@ describe('detectNoisyNode', () => {
     const error = detectNoisyNode(makeStats({ 1003: 20 }));
     expect(error).not.toBeNull();
     expect(error!.severity).toBe('error');
+  });
+
+  it('displays saturated noisy-port counts as a lower bound while keeping error severity reachable', () => {
+    const result = detectNoisyNode(
+      makeStats({ [NOISY_PORTNUMS.POSITION_APP]: 500 }, [NOISY_PORTNUMS.POSITION_APP]),
+    );
+    expect(result).not.toBeNull();
+    expect(result!.severity).toBe('error');
+    expect(result!.description).toContain('≥500/hr');
+    expect(result!.descriptionI18n?.params?.ratePerHour).toBe('≥500');
   });
 });
 

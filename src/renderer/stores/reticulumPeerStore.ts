@@ -110,8 +110,18 @@ export interface ReticulumPeerStoreState {
 }
 
 function readReticulumDestinationCap(): number {
-  const raw =
-    parseStoredJson<Record<string, unknown>>(getAppSettingsRaw(), 'reticulum peer cap') ?? {};
+  let raw: Record<string, unknown> = {};
+  try {
+    if (typeof localStorage !== 'undefined') {
+      raw =
+        parseStoredJson<Record<string, unknown>>(getAppSettingsRaw(), 'reticulum peer cap') ?? {};
+    }
+  } catch (e: unknown) {
+    console.debug(
+      '[renderer/stores/reticulumPeerStore] destination cap settings fallback ' +
+        errLikeToLogString(e),
+    );
+  }
   const s = { ...DEFAULT_APP_SETTINGS_SHARED, ...raw };
   if (!s.reticulumDestinationCapEnabled) {
     return MAX_MESH_ENTITY_CAP;
@@ -435,38 +445,65 @@ function peerTimestampSeconds(value: number | null | undefined): number {
   return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value);
 }
 
-/** Keep newest peers by last_seen when the path table exceeds the product cap. */
+function capContactMapToNewest(
+  map: Map<string, ReticulumContact>,
+  max: number,
+  keepHashes: ReadonlySet<string>,
+): Map<string, ReticulumContact> {
+  if (map.size <= max) return map;
+  const sorted = [...map.entries()].sort(([aHash, a], [bHash, b]) => {
+    const aKept = keepHashes.has(aHash) ? 1 : 0;
+    const bKept = keepHashes.has(bHash) ? 1 : 0;
+    if (aKept !== bKept) return bKept - aKept;
+    const aSeen = peerTimestampSeconds(a.last_heard ?? a.last_seen);
+    const bSeen = peerTimestampSeconds(b.last_heard ?? b.last_seen);
+    return bSeen - aSeen;
+  });
+  return new Map(sorted.slice(0, max));
+}
+
+/** Keep newest peers/history by last seen/heard when the product destination cap is exceeded. */
 export function capReticulumPeerMaps(
   peers: Map<string, ReticulumPeer>,
   contacts: Map<string, ReticulumContact>,
   history: Map<string, ReticulumContact> = new Map<string, ReticulumContact>(),
   max: number = MAX_MESH_ENTITY_CAP,
+  keepHashes: Iterable<string> = [],
 ): {
   peers: Map<string, ReticulumPeer>;
   contacts: Map<string, ReticulumContact>;
   history: Map<string, ReticulumContact>;
 } {
-  if (peers.size <= max) {
+  const keep = new Set(keepHashes);
+  const cappedHistory = capContactMapToNewest(history, max, keep);
+  let cappedPeers = peers;
+  if (peers.size > max) {
+    const sorted = [...peers.entries()].sort(([aHash, a], [bHash, b]) => {
+      const aKept = keep.has(aHash) ? 1 : 0;
+      const bKept = keep.has(bHash) ? 1 : 0;
+      if (aKept !== bKept) return bKept - aKept;
+      const aSeen = peerTimestampSeconds(
+        a.last_seen ?? (hasReticulumHistory(a) ? a.last_heard : null),
+      );
+      const bSeen = peerTimestampSeconds(
+        b.last_seen ?? (hasReticulumHistory(b) ? b.last_heard : null),
+      );
+      return bSeen - aSeen;
+    });
+    cappedPeers = new Map(sorted.slice(0, max));
+  }
+  if (cappedPeers === peers && cappedHistory === history) {
     return { peers, contacts, history };
   }
-  const sorted = [...peers.entries()].sort(([, a], [, b]) => {
-    const aSeen = peerTimestampSeconds(
-      a.last_seen ?? (hasReticulumHistory(a) ? a.last_heard : null),
-    );
-    const bSeen = peerTimestampSeconds(
-      b.last_seen ?? (hasReticulumHistory(b) ? b.last_heard : null),
-    );
-    return bSeen - aSeen;
-  });
-  const cappedPeers = new Map(sorted.slice(0, max));
-  // History/Contacts are independent of path-table cap — keep them (and ensure peer stubs).
+  // Contacts are user-saved and survive path-table eviction; capped history rows get peer stubs.
+  const withStubs = new Map(cappedPeers);
   for (const [hash, contact] of contacts) {
-    if (!cappedPeers.has(hash)) cappedPeers.set(hash, contact);
+    if (!withStubs.has(hash)) withStubs.set(hash, contact);
   }
-  for (const [hash, row] of history) {
-    if (!cappedPeers.has(hash)) cappedPeers.set(hash, row);
+  for (const [hash, row] of cappedHistory) {
+    if (!withStubs.has(hash)) withStubs.set(hash, row);
   }
-  return { peers: cappedPeers, contacts, history };
+  return { peers: withStubs, contacts, history: cappedHistory };
 }
 
 export function reticulumContactToMeshNode(contact: ReticulumContact): MeshNode {
@@ -600,7 +637,19 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
         const existing = next.get(hash);
         next.set(hash, { ...existing, ...peer, destination_hash: hash });
       }
-      return { peers: next, lastRefreshAt: Date.now(), peersRevision: s.peersRevision + 1 };
+      const capped = capReticulumPeerMaps(
+        next,
+        s.contacts,
+        s.history,
+        readReticulumDestinationCap(),
+      );
+      return {
+        peers: capped.peers,
+        contacts: capped.contacts,
+        history: capped.history,
+        lastRefreshAt: Date.now(),
+        peersRevision: s.peersRevision + 1,
+      };
     });
   },
 
@@ -613,9 +662,16 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
         contactMap.set(hash, { ...contact, destination_hash: hash, is_contact: true });
         peerMap.set(hash, { ...peerMap.get(hash), ...contact, destination_hash: hash });
       }
+      const capped = capReticulumPeerMaps(
+        peerMap,
+        contactMap,
+        s.history,
+        readReticulumDestinationCap(),
+      );
       return {
-        contacts: contactMap,
-        peers: peerMap,
+        contacts: capped.contacts,
+        peers: capped.peers,
+        history: capped.history,
         lastRefreshAt: Date.now(),
         peersRevision: s.peersRevision + 1,
       };
@@ -669,10 +725,13 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
       if (saved) {
         contacts.set(key, { ...saved, ...row, is_contact: true });
       }
+      const capped = capReticulumPeerMaps(peers, contacts, history, readReticulumDestinationCap(), [
+        key,
+      ]);
       return {
-        history,
-        peers,
-        contacts,
+        history: capped.history,
+        peers: capped.peers,
+        contacts: capped.contacts,
         peersRevision: s.peersRevision + 1,
       };
     });
@@ -697,7 +756,15 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
       if (hist) {
         history.set(key, { ...hist, ...partial, destination_hash: key });
       }
-      return { peers, contacts, history, peersRevision: s.peersRevision + 1 };
+      const capped = capReticulumPeerMaps(peers, contacts, history, readReticulumDestinationCap(), [
+        key,
+      ]);
+      return {
+        peers: capped.peers,
+        contacts: capped.contacts,
+        history: capped.history,
+        peersRevision: s.peersRevision + 1,
+      };
     });
   },
 
@@ -1117,13 +1184,13 @@ function flushPendingPeerPatches(): void {
       }
     }
     const capped =
-      next.size > max + NODE_STORE_TRIM_SLACK
-        ? capReticulumPeerMaps(next, contacts, history, max).peers
-        : next;
+      next.size > max + NODE_STORE_TRIM_SLACK || history.size > max
+        ? capReticulumPeerMaps(next, contacts, history, max)
+        : { peers: next, contacts, history };
     return {
-      peers: capped,
-      contacts,
-      history,
+      peers: capped.peers,
+      contacts: capped.contacts,
+      history: capped.history,
       lastRefreshAt: Date.now(),
       peersRevision: s.peersRevision + 1,
     };

@@ -6,6 +6,7 @@ import { CircleMarker, useMap } from 'react-leaflet';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { createCoalescedFrameScheduler } from '@/renderer/lib/rendererFrame';
 import { useMapViewportStore } from '@/renderer/stores/mapViewportStore';
 
 import { useToast } from '../Toast';
@@ -228,21 +229,19 @@ export function MapResizeInvalidator({ active }: { active: boolean }) {
   const map = useMap();
   useEffect(() => {
     if (!active) return;
-    let frame = window.requestAnimationFrame(() => {
+    const scheduler = createCoalescedFrameScheduler(() => {
       map.invalidateSize();
     });
+    scheduler.schedule();
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(() => {
-            window.cancelAnimationFrame(frame);
-            frame = window.requestAnimationFrame(() => {
-              map.invalidateSize();
-            });
+            scheduler.schedule();
           });
     observer?.observe(map.getContainer());
     return () => {
-      window.cancelAnimationFrame(frame);
+      scheduler.cancel();
       observer?.disconnect();
     };
   }, [active, map]);

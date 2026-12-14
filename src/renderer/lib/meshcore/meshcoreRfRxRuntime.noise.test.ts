@@ -27,7 +27,9 @@ const TXT_MSG = 0x02;
 const ANON_REQ = 0x07;
 
 function counts(nodeId: number, port: number): number {
-  return useDiagnosticsStore.getState().noiseRateStats.get(nodeId)?.get(port)?.length ?? 0;
+  return (
+    useDiagnosticsStore.getState().noiseRateStats.get(nodeId)?.get(port)?.timestamps.length ?? 0
+  );
 }
 
 describe('meshcoreRecordRfNoisePorts', () => {
