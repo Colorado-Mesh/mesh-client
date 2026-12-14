@@ -72,6 +72,14 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
 }));
 
+// Connect-path subnet toast is covered in localSubnetWarn.test.ts; keep UDP IPC
+// fan-out counts independent of the runner's interface prefixes (CI is often
+// off-subnet from the 192.168.1.x fixtures).
+vi.mock('../localSubnetWarn', () => ({
+  maybeWarnSubnetMismatch: vi.fn(),
+  clearSubnetMismatchLatch: vi.fn(),
+}));
+
 import dns from 'node:dns';
 
 import type { IpcMainInvokeEvent } from 'electron';
