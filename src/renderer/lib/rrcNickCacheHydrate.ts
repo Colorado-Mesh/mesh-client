@@ -1,12 +1,16 @@
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { normalizeRrcHubHash } from '@/renderer/lib/rrcMessageStorageCommon';
+import {
+  hasHydratedRrcHubNicks,
+  markHydratedRrcHubNicks,
+  resetRrcNickHydrationForTests,
+  unmarkHydratedRrcHubNicks,
+} from '@/renderer/lib/rrcNickHydration';
 import { isCacheableRrcIdentityHash } from '@/renderer/lib/rrcNickPersist';
 import { type RrcCachedNick, useRrcSessionStore } from '@/renderer/stores/rrcSessionStore';
 
-const hydratedHubs = new Set<string>();
-
 export function resetRrcNickCacheHydrationForTests(): void {
-  hydratedHubs.clear();
+  resetRrcNickHydrationForTests();
 }
 
 /**
@@ -17,8 +21,8 @@ export function resetRrcNickCacheHydrationForTests(): void {
  */
 export async function hydrateRrcHubNicks(hubHash: string): Promise<void> {
   const hub = normalizeRrcHubHash(hubHash);
-  if (!hub || hydratedHubs.has(hub)) return;
-  hydratedHubs.add(hub);
+  if (!hub || hasHydratedRrcHubNicks(hub)) return;
+  markHydratedRrcHubNicks(hub);
   try {
     const rows = await window.electronAPI.db.listRrcNicks(hub);
     const nicks: RrcCachedNick[] = [];
@@ -30,7 +34,7 @@ export async function hydrateRrcHubNicks(hubHash: string): Promise<void> {
     }
     if (nicks.length > 0) useRrcSessionStore.getState().hydrateHubNicks(hub, nicks);
   } catch (e: unknown) {
-    hydratedHubs.delete(hub);
+    unmarkHydratedRrcHubNicks(hub);
     console.warn('mcL1105 [rrcNickCacheHydrate] load failed ' + errLikeToLogString(e));
   }
 }

@@ -703,6 +703,12 @@ function schedulePersistDiagnosticRows(getRows: () => DiagnosticRow[]): void {
   }, PERSIST_DEBOUNCE_MS);
 }
 
+export interface NoiseRateSamples {
+  timestamps: number[];
+  /** True when the per-port cap dropped older in-window timestamps (count is a lower bound). */
+  saturated: boolean;
+}
+
 export interface DiagnosticsState {
   /** Routing + RF findings as table rows (replaces anomalies map). */
   diagnosticRows: DiagnosticRow[];
@@ -715,7 +721,7 @@ export interface DiagnosticsState {
   localStatsBaselines: Map<number, LocalStatsBaseline>;
   packetStats: Map<number, { total: number; duplicates: number }>;
   /** Rolling window of timestamps per node per noisy portnum (1h window). Outer key: nodeId, inner key: portnum. */
-  noiseRateStats: Map<number, Map<number, number[]>>;
+  noiseRateStats: Map<number, Map<number, NoiseRateSamples>>;
   packetCache: Map<number, PacketRecord>;
   nodeRedundancy: Map<number, NodeRedundancy>;
   congestionHalosEnabled: boolean;
@@ -847,7 +853,7 @@ function capDiagnosticsNodeMaps<
     cuHistory: Map<number, CuSample[]>;
     packetStats: Map<number, { total: number; duplicates: number }>;
     pathUpdatedTimestamps: Map<number, number[]>;
-    noiseRateStats: Map<number, Map<number, number[]>>;
+    noiseRateStats: Map<number, Map<number, NoiseRateSamples>>;
   },
 >(maps: T, keepNodeIds: Iterable<number>): T {
   return {
@@ -877,19 +883,19 @@ function capDiagnosticsNodeMaps<
  * Exported for unit tests.
  */
 export function pruneNoiseRateStatsMap(
-  noiseRateStats: Map<number, Map<number, number[]>>,
+  noiseRateStats: Map<number, Map<number, NoiseRateSamples>>,
   cutoff: number,
-): Map<number, Map<number, number[]>> {
-  const next = new Map<number, Map<number, number[]>>();
+): Map<number, Map<number, NoiseRateSamples>> {
+  const next = new Map<number, Map<number, NoiseRateSamples>>();
   for (const [nodeId, byPortnum] of noiseRateStats) {
-    const prunedPorts = new Map<number, number[]>();
-    for (const [portnum, timestamps] of byPortnum) {
-      const inWindow = timestamps.filter((t) => t >= cutoff);
-      const bounded =
-        inWindow.length > MAX_NOISE_RATE_SAMPLES_PER_PORT
-          ? inWindow.slice(-MAX_NOISE_RATE_SAMPLES_PER_PORT)
-          : inWindow;
-      if (bounded.length > 0) prunedPorts.set(portnum, bounded);
+    const prunedPorts = new Map<number, NoiseRateSamples>();
+    for (const [portnum, samples] of byPortnum) {
+      const inWindow = samples.timestamps.filter((t) => t >= cutoff);
+      const overflowed = inWindow.length > MAX_NOISE_RATE_SAMPLES_PER_PORT;
+      const timestamps = overflowed ? inWindow.slice(-MAX_NOISE_RATE_SAMPLES_PER_PORT) : inWindow;
+      const saturated =
+        overflowed || (samples.saturated && timestamps.length >= MAX_NOISE_RATE_SAMPLES_PER_PORT);
+      if (timestamps.length > 0) prunedPorts.set(portnum, { timestamps, saturated });
     }
     if (prunedPorts.size > 0) next.set(nodeId, prunedPorts);
   }
@@ -914,20 +920,31 @@ const NOISE_WINDOW_MS = 60 * 60 * 1000; // 1 hour rolling window
 export const NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY = 64;
 let noiseRateStatsWritesSinceGlobalPrune = 0;
 
-function getNoiseStatsForNode(
-  noiseRateStats: Map<number, Map<number, number[]>>,
+export function getNoiseStatsForNode(
+  noiseRateStats: Map<number, Map<number, NoiseRateSamples>>,
   nodeId: number,
 ): NoiseStats | null {
   const byPortnum = noiseRateStats.get(nodeId);
   if (!byPortnum || byPortnum.size === 0) return null;
   const cutoff = Date.now() - NOISE_WINDOW_MS;
   const counts: Record<number, number> = {};
-  for (const [portnum, timestamps] of byPortnum) {
-    const inWindow = timestamps.filter((t) => t >= cutoff).length;
-    if (inWindow > 0) counts[portnum] = inWindow;
+  const saturatedPorts: number[] = [];
+  for (const [portnum, samples] of byPortnum) {
+    const inWindow = samples.timestamps.filter((t) => t >= cutoff).length;
+    if (inWindow > 0) {
+      counts[portnum] = inWindow;
+      if (samples.saturated && inWindow >= MAX_NOISE_RATE_SAMPLES_PER_PORT) {
+        saturatedPorts.push(portnum);
+      }
+    }
   }
   if (Object.keys(counts).length === 0) return null;
-  return { nodeId, counts, windowMs: NOISE_WINDOW_MS };
+  return {
+    nodeId,
+    counts,
+    windowMs: NOISE_WINDOW_MS,
+    ...(saturatedPorts.length > 0 ? { saturatedPorts } : {}),
+  };
 }
 
 function loadPersistedBool(key: string): boolean {
@@ -1412,16 +1429,18 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     const now = Date.now();
     const cutoff = now - NOISE_WINDOW_MS;
     set((state) => {
-      const byPortnum = state.noiseRateStats.get(fromNodeId) ?? new Map<number, number[]>();
-      const existing = byPortnum.get(portnum) ?? [];
+      const byPortnum = state.noiseRateStats.get(fromNodeId) ?? new Map<number, NoiseRateSamples>();
+      const existing = byPortnum.get(portnum) ?? { timestamps: [], saturated: false };
       // Hot path: filter only this sender+port. getNoiseStatsForNode still filters at read time.
-      const pruned = existing.filter((t) => t >= cutoff);
-      pruned.push(now);
-      if (pruned.length > MAX_NOISE_RATE_SAMPLES_PER_PORT) {
-        pruned.splice(0, pruned.length - MAX_NOISE_RATE_SAMPLES_PER_PORT);
+      let timestamps = existing.timestamps.filter((t) => t >= cutoff);
+      let saturated = existing.saturated && timestamps.length >= MAX_NOISE_RATE_SAMPLES_PER_PORT;
+      timestamps.push(now);
+      if (timestamps.length > MAX_NOISE_RATE_SAMPLES_PER_PORT) {
+        timestamps = timestamps.slice(-MAX_NOISE_RATE_SAMPLES_PER_PORT);
+        saturated = true;
       }
       const newByPortnum = new Map(byPortnum);
-      newByPortnum.set(portnum, pruned);
+      newByPortnum.set(portnum, { timestamps, saturated });
       let next = new Map(state.noiseRateStats);
       next.set(fromNodeId, newByPortnum);
       noiseRateStatsWritesSinceGlobalPrune += 1;

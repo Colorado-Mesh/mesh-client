@@ -177,4 +177,23 @@ describe('diagnosticsLabels', () => {
       'diagnosticsPanel.routingDesc.noisyNode:5:Position',
     );
   });
+
+  it('translateRoutingRowDescription preserves a saturated lower-bound rate label', () => {
+    const row: RoutingDiagnosticRow = {
+      kind: 'routing',
+      id: 'n',
+      nodeId: 2,
+      type: 'noisy_node',
+      severity: 'error',
+      description: 'english',
+      detectedAt: 0,
+      descriptionI18n: {
+        key: 'diagnosticsPanel.routingDesc.noisyNode',
+        params: { ratePerHour: '≥500', portNums: '3' },
+      },
+    };
+    expect(translateRoutingRowDescription(t, row)).toBe(
+      'diagnosticsPanel.routingDesc.noisyNode:≥500:Position',
+    );
+  });
 });

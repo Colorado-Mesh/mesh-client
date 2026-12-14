@@ -21,8 +21,10 @@ import {
 import type { MeshNode } from '../lib/types';
 import {
   computeCuStats24h,
+  getNoiseStatsForNode,
   type NodeRedundancy,
   NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
+  type NoiseRateSamples,
   type PacketRecord,
   pruneNoiseRateStatsMap,
   resetDiagnosticsDebounceStateForTests,
@@ -708,6 +710,10 @@ describe('computeCuStats24h', () => {
 });
 
 describe('noiseRateStats retention', () => {
+  function noiseSamples(timestamps: number[], saturated = false): NoiseRateSamples {
+    return { timestamps, saturated };
+  }
+
   beforeEach(() => {
     useDiagnosticsStore.getState().clearDiagnostics();
   });
@@ -720,19 +726,21 @@ describe('noiseRateStats retention', () => {
   it('pruneNoiseRateStatsMap drops departed senders whose window has expired', () => {
     const now = Date.now();
     const cutoff = now - 60 * 60 * 1000;
-    const map = new Map<number, Map<number, number[]>>([
-      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [cutoff - 1]]])],
-      [2, new Map([[MESHCORE_NOISY_PORTS.ROOM_ADVERT, [now]]])],
+    const map = new Map<number, Map<number, NoiseRateSamples>>([
+      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, noiseSamples([cutoff - 1])]])],
+      [2, new Map([[MESHCORE_NOISY_PORTS.ROOM_ADVERT, noiseSamples([now])]])],
     ]);
     const pruned = pruneNoiseRateStatsMap(map, cutoff);
     expect(pruned.has(1)).toBe(false);
-    expect(pruned.get(2)?.get(MESHCORE_NOISY_PORTS.ROOM_ADVERT)).toEqual([now]);
+    expect(pruned.get(2)?.get(MESHCORE_NOISY_PORTS.ROOM_ADVERT)).toEqual(noiseSamples([now]));
   });
 
   it('recordNoisePort filters only the current sender+port on the hot path', () => {
     const stale = Date.now() - 2 * 60 * 60 * 1000;
     useDiagnosticsStore.setState({
-      noiseRateStats: new Map([[99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [stale]]])]]),
+      noiseRateStats: new Map([
+        [99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, noiseSamples([stale])]])],
+      ]),
     });
 
     useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
@@ -740,13 +748,15 @@ describe('noiseRateStats retention', () => {
     const stats = useDiagnosticsStore.getState().noiseRateStats;
     // Departed senders stay until the deferred global sweep.
     expect(stats.has(99)).toBe(true);
-    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(1);
+    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.timestamps.length).toBe(1);
   });
 
   it('recordNoisePort runs a global expiry sweep every N writes', () => {
     const stale = Date.now() - 2 * 60 * 60 * 1000;
     useDiagnosticsStore.setState({
-      noiseRateStats: new Map([[99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, [stale]]])]]),
+      noiseRateStats: new Map([
+        [99, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, noiseSamples([stale])]])],
+      ]),
     });
 
     for (let i = 0; i < NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY; i++) {
@@ -755,24 +765,29 @@ describe('noiseRateStats retention', () => {
 
     const stats = useDiagnosticsStore.getState().noiseRateStats;
     expect(stats.has(99)).toBe(false);
-    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(
+    expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.timestamps.length).toBe(
       NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
     );
   });
 
-  it('caps noisy-port timestamps per sender and tracked senders globally', () => {
+  it('caps noisy-port timestamps per sender and marks capped counts saturated', () => {
     for (let i = 0; i < MAX_NOISE_RATE_SAMPLES_PER_PORT + 5; i += 1) {
       useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
     }
-    expect(
-      useDiagnosticsStore.getState().noiseRateStats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)
-        ?.length,
-    ).toBe(MAX_NOISE_RATE_SAMPLES_PER_PORT);
+    const stored = useDiagnosticsStore
+      .getState()
+      .noiseRateStats.get(7)
+      ?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
+    expect(stored?.timestamps.length).toBe(MAX_NOISE_RATE_SAMPLES_PER_PORT);
+    expect(stored?.saturated).toBe(true);
 
-    const now = Date.now();
-    const noisy = new Map<number, Map<number, number[]>>();
+    const stats = getNoiseStatsForNode(useDiagnosticsStore.getState().noiseRateStats, 7);
+    expect(stats?.counts[MESHCORE_NOISY_PORTS.FLOOD_REQUEST]).toBe(MAX_NOISE_RATE_SAMPLES_PER_PORT);
+    expect(stats?.saturatedPorts).toEqual([MESHCORE_NOISY_PORTS.FLOOD_REQUEST]);
+
+    const noisy = new Map<number, Map<number, NoiseRateSamples>>();
     for (let i = 1; i <= MAX_NOISE_RATE_TRACKED_NODES; i += 1) {
-      noisy.set(i, new Map([[MESHCORE_NOISY_PORTS.FLOOD_REQUEST, [now]]]));
+      noisy.set(i, new Map([[MESHCORE_NOISY_PORTS.FLOOD_REQUEST, noiseSamples([Date.now()])]]));
     }
     useDiagnosticsStore.setState({ noiseRateStats: noisy });
     useDiagnosticsStore.getState().recordNoisePort(999_999, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
@@ -782,17 +797,36 @@ describe('noiseRateStats retention', () => {
     expect(useDiagnosticsStore.getState().noiseRateStats.has(999_999)).toBe(true);
   });
 
-  it('pruneNoiseRateStatsMap clamps oversized persisted timestamp arrays', () => {
+  it('pruneNoiseRateStatsMap clamps oversized persisted arrays and preserves saturation', () => {
     const now = Date.now();
     const cutoff = now - 60 * 60 * 1000;
     const huge = Array.from({ length: MAX_NOISE_RATE_SAMPLES_PER_PORT + 10 }, (_, i) => now + i);
-    const map = new Map<number, Map<number, number[]>>([
-      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, huge]])],
+    const map = new Map<number, Map<number, NoiseRateSamples>>([
+      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, noiseSamples(huge)]])],
     ]);
     const pruned = pruneNoiseRateStatsMap(map, cutoff);
-    expect(pruned.get(1)?.get(MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD)?.length).toBe(
-      MAX_NOISE_RATE_SAMPLES_PER_PORT,
-    );
+    const capped = pruned.get(1)?.get(MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD);
+    expect(capped?.timestamps.length).toBe(MAX_NOISE_RATE_SAMPLES_PER_PORT);
+    expect(capped?.saturated).toBe(true);
+    expect(getNoiseStatsForNode(pruned, 1)?.saturatedPorts).toEqual([
+      MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD,
+    ]);
+
+    const expired = new Map<number, Map<number, NoiseRateSamples>>([
+      [
+        2,
+        new Map([
+          [
+            MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD,
+            noiseSamples([cutoff - 1, now - 1_000, now], true),
+          ],
+        ]),
+      ],
+    ]);
+    expect(
+      pruneNoiseRateStatsMap(expired, cutoff).get(2)?.get(MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD)
+        ?.saturated,
+    ).toBe(false);
   });
 });
 
