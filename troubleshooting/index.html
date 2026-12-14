@@ -2028,6 +2028,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#radio-ip-on-another-subnet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radio IP on another subnet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#meshtastic-wifitcp-fast-vs-wifihttp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5133,6 +5144,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#radio-ip-on-another-subnet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Radio IP on another subnet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#meshtastic-wifitcp-fast-vs-wifihttp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6491,6 +6513,12 @@ LoRa Bluetooth uses the native sidecar and has no browser Bluetooth grant to mig
 <!-- help-topics: tcp_port_refused, tcp_host_unreachable, mdns_unresolved, sibling_port_open, udp_port_in_use, log:meshtastic-tcp, log:meshcore-tcp -->
 
 <p><strong>Codes:</strong> Connection causes above; Analyze <code>log:meshtastic-tcp</code>, <code>log:meshcore-tcp</code>.</p>
+<h3 id="radio-ip-on-another-subnet">Radio IP on another subnet<a class="headerlink" href="#radio-ip-on-another-subnet" title="Permanent link">&para;</a></h3>
+<!-- help-topics: tcp_subnet_mismatch -->
+
+<p><strong>Symptoms:</strong> Connect times out to a known radio IP, or a warning toast says this computer is not on the same network as the radio. Troubleshooter cause <code>tcp_subnet_mismatch</code>.</p>
+<p><strong>Cause:</strong> This computer joined a different Wi-Fi or LAN (for example a neighbor network on <code>192.168.7.x</code> while the radio is at <code>192.168.1.172</code>). Mesh Client compares the radio address to each local interface prefix (IPv4 and IPv6 unique-local / global). Link-local <code>fe80::</code> is ignored because every attached network has that prefix.</p>
+<p><strong>What to do:</strong> Rejoin the network the radio uses, or update the saved address to one reachable from the network you are on now.</p>
 <p><strong><code>meshtastic.local</code> (or any <code>.local</code> hostname) not found on Windows:</strong></p>
 <p>Windows does not have built-in mDNS resolution. <code>.local</code> hostnames require <strong>Bonjour</strong> (installed with iTunes or Apple Devices). Install either:</p>
 <ul>
@@ -7156,7 +7184,7 @@ allocations as <code>mainLiveness</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 17:59:38 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 14, 2026 16:51:43 UTC">December 14, 2026</span>
   </span>
 
     
