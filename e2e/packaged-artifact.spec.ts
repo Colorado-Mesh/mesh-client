@@ -768,7 +768,9 @@ test.describe('actual packaged renderer artifact', () => {
     await memory.locator('summary').click();
     await memory.getByRole('button', { name: 'Sample now' }).click();
     await expect(memory).toContainText('Latest estimate:');
-    await expect(memory).toContainText('Renderer process memory (physical RAM)');
+    await expect(memory).toContainText(
+      'Renderer process memory (physical RAM, or committed private bytes on Windows when higher)',
+    );
     await memory.getByRole('button', { name: 'Sample now' }).click();
     await memory.getByText('Recent samples', { exact: true }).click();
     await expect(memory.locator('li')).toHaveCount(2);

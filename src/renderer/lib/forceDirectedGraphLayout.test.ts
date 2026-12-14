@@ -125,15 +125,15 @@ describe('forceDirectedGraphLayout', () => {
         callbacks.shift()?.(i * 16);
       }
       const settledCalls = onFrame.mock.calls.length;
-      // Slowly widen the viewport by 1px every 10 frames (each single step moves < 0.02px).
+      // Slowly widen the viewport by 0.25px every 10 frames so every single step stays < 0.02px.
       for (let step = 0; step < 40; step += 1) {
-        width += 1;
+        width += 0.25;
         for (let f = 0; f < 10; f += 1) {
           callbacks.shift()?.((30 + step * 10 + f) * 16);
         }
       }
       expect(onFrame.mock.calls.length).toBeGreaterThan(settledCalls);
-      expect(lastPublishedX).toBeGreaterThan(210);
+      expect(lastPublishedX).toBeGreaterThan(201);
       stop();
     } finally {
       globalThis.requestAnimationFrame = origRaf;
