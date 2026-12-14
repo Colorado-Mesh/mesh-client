@@ -86,6 +86,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain } from 'electron';
 
 import { MESHCOM_EXTUDP_PORT } from '../../shared/meshcomConstants';
+import { clearSubnetMismatchLatch, maybeWarnSubnetMismatch } from '../localSubnetWarn';
 import {
   createUdpBridge,
   registerUdpBridgeIpcHandlers,
@@ -105,6 +106,8 @@ describe('createUdpBridge', () => {
   beforeEach(() => {
     sockets.length = 0;
     vi.mocked(assertIpcSender).mockClear();
+    vi.mocked(maybeWarnSubnetMismatch).mockClear();
+    vi.mocked(clearSubnetMismatchLatch).mockClear();
   });
 
   afterEach(() => {
@@ -124,6 +127,12 @@ describe('createUdpBridge', () => {
 
     await bridge.connect(event, 'radio.local');
     expect(assertIpcSender).toHaveBeenCalledWith(event, 'meshcom:udp-connect');
+    expect(maybeWarnSubnetMismatch).toHaveBeenCalledWith({
+      protocol: 'meshcom',
+      host: 'radio.local',
+      getMainWindow: expect.any(Function),
+    });
+    expect(clearSubnetMismatchLatch).toHaveBeenCalledWith('meshcom');
     expect(sockets).toHaveLength(1);
     expect(sockets[0].bindPort).toBe(MESHCOM_EXTUDP_PORT);
     expect(sockets[0].connect).toHaveBeenCalledWith(
