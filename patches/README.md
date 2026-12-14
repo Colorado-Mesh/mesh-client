@@ -10,6 +10,7 @@ Local overlays applied via `pnpm-workspace.yaml` → `patchedDependencies`. When
 | `usb@2.18.0.patch` | [node-usb/node-usb](https://github.com/node-usb/node-usb) | [#964](https://github.com/node-usb/node-usb/pull/964) |
 | `readable-stream@4.7.0.patch` | [nodejs/readable-stream](https://github.com/nodejs/readable-stream) | **Intentionally local** — upstream uses `require('process/')` for browser bundlers; Electron/Node needs bare `process` |
 | `debug@4.4.3.patch` | [debug-js/debug](https://github.com/debug-js/debug) | **Intentionally local** — inlines `ms`/`humanize` so the esbuild main-process bundle does not fail resolving the `ms` dependency |
+| `motion-dom@15.0.2.patch` | [motiondivision/motion](https://github.com/motiondivision/motion) | Local fix — prevents `MotionNode`/`VisualElement`/`MotionValue` from retaining unmounted nodes and closures in rAF-only queues while `requestAnimationFrame` is paused (minimized/occluded/screen-locked Electron windows) |
 
 ## @liamcottle/meshcore.js@1.15.1
 
@@ -84,3 +85,15 @@ Inline a minimal `ms`/`humanize` implementation instead of `require('ms')`.
 ### Sunset
 
 Only if the bundler resolves `ms` reliably without the inline, or upstream ships a build that does not require a separate `ms` package at runtime.
+
+## motion-dom@15.0.2
+
+Prevents unbounded memory retention when `requestAnimationFrame` is paused (e.g. Windows/macOS Electron windows hidden to tray, minimized, occluded, or screen-locked):
+
+1. `MotionNode.set` (`else if (render)` branch) now respects `this.isSilent` so silent initial bindings during `VisualElement.render()` do not push nodes onto the module-level `batches` rAF queue.
+2. `MotionNode.cancelFlush()` removes an unmounting node from `this.batch.nodes`, cancels the frame when empty, and clears `this.pending` closures (called from `VisualElement.unmount()`), and `MotionNode.flush()` / `unbind()` clear executed/removed closure slots.
+3. `MotionValue.stopIfUnobserved()` returns early when `!this.animation`, reuses a single bound callback instead of allocating a fresh closure per unmount, and cancels it in `stop()`.
+
+### Sunset
+
+When upstream `motion-dom` fixes silent-bind scheduling, removes unmounted nodes from `batches` on `VisualElement.unmount()`, and avoids scheduling rAF closures in `MotionValue.stopIfUnobserved()` when no animation is active, remove this patch and bump `motion`.

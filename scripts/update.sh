@@ -1173,6 +1173,7 @@ WATCH_ENTRIES=(
   'debug|debug|https://www.npmjs.com/package/debug|Custom patch (inlined ms/humanize for bundler compat)'
   'mqtt-packet|mqtt-packet|https://www.npmjs.com/package/mqtt-packet|Custom patch (reject oversized inbound MQTT packets before buffering)'
   'eslint-plugin-jsx-a11y|eslint-plugin-jsx-a11y|https://www.npmjs.com/package/eslint-plugin-jsx-a11y|Custom patch (minimatch@11 named export compat for GHSA-g3hv-75wg-m249 floor)'
+  'motion-dom|motion-dom|https://github.com/motiondivision/motion|Custom patch (prevent rAF-gated unmount retention leak in MotionNode/VisualElement/MotionValue)'
 )
 
 # --- Snapshot old versions ---
