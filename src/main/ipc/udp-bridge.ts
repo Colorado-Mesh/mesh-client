@@ -20,6 +20,7 @@ import {
 import { MESHCOM_EXTUDP_PORT } from '../../shared/meshcomConstants';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import { createLiveSessionMeter, type LiveSessionMeterSnapshot } from '../live-session-meter';
+import { clearSubnetMismatchLatch, maybeWarnSubnetMismatch } from '../localSubnetWarn';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 /**
@@ -220,6 +221,12 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
 
       void (async () => {
         try {
+          // Warn against the user-entered host before DNS (literal IPs only warn).
+          maybeWarnSubnetMismatch({
+            protocol: 'meshcom',
+            host: formatHostForSocket(host),
+            getMainWindow,
+          });
           const resolvedHost = await resolveMeshcomUdpPeerHost(host);
           if (gen !== connectGen || settled) {
             finishReject(new Error(`${CONNECT_CHANNEL}: cancelled`));
@@ -364,6 +371,7 @@ export function createUdpBridge(deps: UdpBridgeDeps): UdpBridgeHandlers {
               remoteHost = resolvedHost;
               peerConnected = connected;
               isBound = true;
+              clearSubnetMismatchLatch('meshcom');
               console.debug(
                 '[IPC] %s bound :%d → %s',
                 CONNECT_CHANNEL,

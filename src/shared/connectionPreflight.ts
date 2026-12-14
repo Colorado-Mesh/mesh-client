@@ -7,6 +7,8 @@ import { clampTcpPort } from './tcpPort';
  * `code` values to translated copy. Probes never change radio or OS state.
  */
 export const CONNECTION_PREFLIGHT_CHANNEL = 'connDiag:runPreflight';
+/** Main → renderer when a radio IP is outside every local interface prefix. */
+export const SUBNET_MISMATCH_CHANNEL = 'connDiag:subnetMismatch';
 
 const PREFLIGHT_TRANSPORTS = ['serial', 'ble', 'tcp', 'http', 'udp'] as const;
 export type PreflightTransport = (typeof PREFLIGHT_TRANSPORTS)[number];
@@ -15,6 +17,7 @@ export type PreflightCheckId =
   | 'serial_device_access'
   | 'serial_group_membership'
   | 'mdns_resolve'
+  | 'tcp_subnet'
   | 'tcp_port'
   | 'tcp_sibling_ports'
   | 'udp_port_bind'
@@ -56,8 +59,17 @@ export type ConnectionPreflightResult =
   | { ok: true; report: ConnectionPreflightReport }
   | { ok: false; error: 'invalid_request' | 'failed' };
 
+/** Main → renderer: radio IP is outside every local interface prefix (Wi-Fi roam). */
+export interface SubnetMismatchEvent {
+  protocol: MeshProtocol;
+  target: string;
+  family: 'ipv4' | 'ipv6';
+  localAddresses: string[];
+}
+
 export interface ConnectionPreflightApi {
   runPreflight: (request: ConnectionPreflightRequest) => Promise<ConnectionPreflightResult>;
+  onSubnetMismatch: (callback: (event: SubnetMismatchEvent) => void) => () => void;
 }
 
 const HOST_MAX_CHARS = 253;

@@ -2203,7 +2203,11 @@
       "editSettingsFor": "{{name}} 設定を編集",
       "roleChat": "チャット"
     },
-    "mqttBrokerSettings": "ブローカーの設定"
+    "mqttBrokerSettings": "ブローカーの設定",
+    "subnetMismatch": {
+      "toast": "このコンピュータは{{local}}上におり、{{target}}と同じネットワークではありません。ラジオが使用しているネットワークに再参加します。",
+      "localUnknown": "別のネットワーク"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -10199,7 +10203,8 @@
       "udpPortBind": "UDP ポート",
       "bleAdapter": "Bluetoothアダプター",
       "serialGroupMembership": "USB シリアル グループ",
-      "bleDbus": "Bluetooth サービス (D-Bus)"
+      "bleDbus": "Bluetooth サービス (D-Bus)",
+      "tcpSubnet": "ローカルネットワークマッチ"
     },
     "status": {
       "ok": "わかりました",
@@ -10311,6 +10316,10 @@
       "mqttBrokerError": {
         "title": "MQTT ブローカーがエラーを報告しました",
         "fix": "ログパネルでブローカーのメッセージを確認してください。MQTT を切断して再接続し、ブローカーの設定を確認してください。"
+      },
+      "tcpSubnetMismatch": {
+        "title": "このコンピュータは無線ネットワーク上にはありません",
+        "fix": "ラジオが使用するWi-FiまたはLANに参加するか、アドレスを更新してください。近隣のネットワークは似ているように見えるが、無線機には届かない。"
       }
     },
     "actionFailed": "その修正は機能しませんでした。上記の手順を手動で試してください。",

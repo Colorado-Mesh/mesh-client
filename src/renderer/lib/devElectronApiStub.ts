@@ -40,6 +40,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     },
     connectionPreflight: {
       runPreflight: async () => ({ ok: false, error: 'failed' }),
+      onSubnetMismatch: noopUnsub,
     },
     reachCheck: {
       bootstrap: async () => ({ ok: false, error: 'network' }),

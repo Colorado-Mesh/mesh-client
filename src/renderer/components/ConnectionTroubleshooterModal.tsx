@@ -56,6 +56,7 @@ const CHECK_LABEL_KEYS: Record<PreflightCheckId, string> = {
   serial_device_access: 'connectionTroubleshooter.checks.serialDeviceAccess',
   serial_group_membership: 'connectionTroubleshooter.checks.serialGroupMembership',
   mdns_resolve: 'connectionTroubleshooter.checks.mdnsResolve',
+  tcp_subnet: 'connectionTroubleshooter.checks.tcpSubnet',
   tcp_port: 'connectionTroubleshooter.checks.tcpPort',
   tcp_sibling_ports: 'connectionTroubleshooter.checks.tcpSiblingPorts',
   udp_port_bind: 'connectionTroubleshooter.checks.udpPortBind',

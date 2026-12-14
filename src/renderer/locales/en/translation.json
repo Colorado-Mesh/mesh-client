@@ -1610,6 +1610,10 @@
     "autoConnectingTo": "Auto-connecting to {{deviceName}}…",
     "autoReconnectInProgress": "Auto-reconnect in progress…",
     "meshtasticSilentAfterConfigure": "Connected to the radio, but it stopped sending mesh traffic after setup. Reconnecting automatically. If this keeps happening, check the radio's network connection or restart it.",
+    "subnetMismatch": {
+      "toast": "This computer is on {{local}}, which is not the same network as {{target}}. Rejoin the network the radio is using.",
+      "localUnknown": "a different network"
+    },
     "connecting": "Connecting…",
     "stayOnTab": "For best results, stay on this tab until the device has finished connecting.",
     "selectBluetoothDevice": "Select Bluetooth Device",
@@ -7002,6 +7006,7 @@
     "checks": {
       "serialDeviceAccess": "USB serial access",
       "mdnsResolve": "Host name lookup",
+      "tcpSubnet": "Local network match",
       "tcpPort": "Network port",
       "tcpSiblingPorts": "Other ports on this host",
       "udpPortBind": "UDP port",
@@ -7071,6 +7076,10 @@
       "tcpHostUnreachable": {
         "title": "The radio's address did not respond",
         "fix": "Check that the radio and this computer are on the same network and that the address is correct."
+      },
+      "tcpSubnetMismatch": {
+        "title": "This computer is not on the radio's network",
+        "fix": "Join the Wi-Fi or LAN the radio uses, or update the address. A neighbor network can look similar but will not reach the radio."
       },
       "mdnsUnresolved": {
         "title": "The .local name did not resolve",

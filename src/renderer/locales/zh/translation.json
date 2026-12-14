@@ -2203,7 +2203,11 @@
       "editSettingsFor": "编辑 {{name}} 设置",
       "roleChat": "聊天"
     },
-    "mqttBrokerSettings": "代理设置"
+    "mqttBrokerSettings": "代理设置",
+    "subnetMismatch": {
+      "toast": "这台计算机处于 {{local}} 上,它与 {{target}} 的网络不同。重新加入无线电正在使用的网络。",
+      "localUnknown": "不同的网络"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -10197,7 +10201,8 @@
       "udpPortBind": "UDP 端口",
       "bleAdapter": "蓝牙适配器",
       "serialGroupMembership": "USB 序列组",
-      "bleDbus": "蓝牙服务（D-Bus）"
+      "bleDbus": "蓝牙服务（D-Bus）",
+      "tcpSubnet": "本地网络匹配"
     },
     "status": {
       "ok": "好的",
@@ -10309,6 +10314,10 @@
       "mqttBrokerError": {
         "title": "MQTT 代理报告了错误",
         "fix": "打开日志面板查看代理的消息。断开并重新连接 MQTT，并检查代理设置。"
+      },
+      "tcpSubnetMismatch": {
+        "title": "这台计算机不在无线电网络上",
+        "fix": "加入无线电使用的Wi-Fi或LAN,或更新地址。邻居网络看起来相似,但无法到达收音机。"
       }
     },
     "actionFailed": "该修复不起作用。手动尝试上述步骤。",

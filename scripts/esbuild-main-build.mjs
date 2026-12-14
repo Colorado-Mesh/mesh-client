@@ -385,6 +385,40 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // MeshCore / Meshtastic / MeshCom TCP bridges (+ subnet-mismatch warn) — keep out of measured `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/tcp-bridge.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'tcp-bridge.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/loadTcpBridge.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'loadTcpBridge.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/tcp-bridge-fallback.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'tcp-bridge-fallback.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // Tray unread BGRA overlay — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

@@ -111,6 +111,7 @@ describe.each(TCP_PROTOCOLS)('tcp bridge loopback (%s)', (protocol) => {
       writeMissing: 'no-socket',
       getMainWindow: () => ({ webContents: { send } }) as unknown as BrowserWindow,
       validateHost,
+      assertIpcSender: vi.fn(),
     });
     return { tcp, send };
   };

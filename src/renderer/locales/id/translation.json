@@ -2204,7 +2204,11 @@
       "editSettingsFor": "Edit {{name}} pengaturan",
       "roleChat": "Obrolan"
     },
-    "mqttBrokerSettings": "Pengaturan broker"
+    "mqttBrokerSettings": "Pengaturan broker",
+    "subnetMismatch": {
+      "toast": "Komputer ini ada di {{local}}, yang tidak sama dengan jaringan {{target}}. Bergabung kembali dengan jaringan yang digunakan radio.",
+      "localUnknown": "Jaringan yang berbeda"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",
@@ -10207,7 +10211,8 @@
       "udpPortBind": "pelabuhan UDP",
       "bleAdapter": "Adaptor Bluetooth",
       "serialGroupMembership": "USB grup serial",
-      "bleDbus": "Layanan Bluetooth (D-Bus)"
+      "bleDbus": "Layanan Bluetooth (D-Bus)",
+      "tcpSubnet": "Pertandingan jaringan lokal"
     },
     "status": {
       "ok": "OKE",
@@ -10319,6 +10324,10 @@
       "mqttBrokerError": {
         "title": "Broker MQTT melaporkan kesalahan",
         "fix": "Buka panel Log untuk melihat pesan dari broker. Putuskan lalu sambungkan kembali MQTT, dan periksa pengaturan broker."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Komputer ini tidak ada di jaringan radio",
+        "fix": "Bergabunglah dengan Wi-Fi atau LAN yang digunakan radio, atau perbarui alamat. Jaringan tetangga dapat terlihat serupa tetapi tidak akan mencapai radio."
       }
     },
     "actionFailed": "Perbaikan itu tidak berhasil. Coba langkah di atas secara manual.",

@@ -240,7 +240,6 @@ import { registerRrcDbIpcHandlers } from './ipc/rrc-db-handlers';
 import { registerScheduledBroadcastIpcHandlers } from './ipc/scheduled-broadcast-handlers';
 import { registerServiceAnnouncementIpcHandlers } from './ipc/service-announcement-handlers';
 import { registerTakIpcHandlers } from './ipc/tak-handlers';
-import { destroyRegisteredTcpBridgeSockets, registerTcpBridgeIpcHandlers } from './ipc/tcp-bridge';
 import { registerTranslationHandlers } from './ipc/translation-handlers';
 import { registerWeatherIpcHandlers } from './ipc/weather-handlers';
 import { createIpcRateLimiter } from './ipcRateLimit';
@@ -617,6 +616,7 @@ function syncPowerSaveBlocker(): void {
 
 let mainWindow: BrowserWindow | null = null;
 /** Set when MeshCom UDP bridge sibling chunk loads (out of measured main budget). */
+let destroyRegisteredTcpBridgeSocketsRef: ((reason: string) => void) | null = null;
 let destroyRegisteredUdpBridgeSocketsRef: ((reason: string) => void) | null = null;
 let reloadMainRenderer: ((beforeLoad?: () => void) => Promise<void>) | null = null;
 let rendererLoadPromise: Promise<void> | null = null;
@@ -684,7 +684,7 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
     await shutdownAppResources();
 
     httpBridge.disconnect();
-    destroyRegisteredTcpBridgeSockets('quitMainProcess TCP socket destroy (ignored)');
+    destroyRegisteredTcpBridgeSocketsRef?.('quitMainProcess TCP socket destroy (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('quitMainProcess UDP socket destroy (ignored)');
     stopPowerSaveBlocker();
 
@@ -7807,13 +7807,7 @@ ipcMain.handle('db:deleteAllMeshcorePathHistory', (event) => {
   }
 });
 
-// ─── MeshCore / Meshtastic TCP bridges ─────────────────────────────
-// Independent sockets (two createTcpBridge instances). writeMissing is the
-// only protocol fork: MeshCore rejects; Meshtastic returns 'no-socket'.
-registerTcpBridgeIpcHandlers({
-  getMainWindow: () => mainWindow,
-  validateHost: validateHttpHost,
-});
+// MeshCore / Meshtastic / MeshCom TCP bridges: sibling `tcp-bridge.js` (loaded in whenReady).
 
 // ─── Meshtastic HTTP bridge ─────────────────────────────────────────
 const httpBridge = createMeshtasticHttpBridge({
@@ -8497,6 +8491,25 @@ void app
         registerHeapSnapshotIpc(),
         (
           (process.env.VITEST
+            ? import('./ipc/loadTcpBridge')
+            : import(pathToFileURL(path.join(__dirname, 'loadTcpBridge.js')).href)) as Promise<{
+            loadTcpBridge: (deps: {
+              dirname: string;
+              getMainWindow: () => BrowserWindow | null;
+              validateHost: typeof validateHttpHost;
+              assertIpcSender: typeof assertIpcSender;
+            }) => Promise<((reason: string) => void) | null>;
+          }>
+        ).then(async (loadTcpBridgeMod) => {
+          destroyRegisteredTcpBridgeSocketsRef = await loadTcpBridgeMod.loadTcpBridge({
+            dirname: __dirname,
+            getMainWindow: () => mainWindow,
+            validateHost: validateHttpHost,
+            assertIpcSender,
+          });
+        }),
+        (
+          (process.env.VITEST
             ? import('./ipc/loadMeshcomUdpBridge')
             : import(
                 pathToFileURL(path.join(__dirname, 'loadMeshcomUdpBridge.js')).href
@@ -8778,7 +8791,7 @@ app.on('will-quit', (event) => {
       ); // log-injection-ok internal library error during cleanup
     }
     httpBridge.disconnect();
-    destroyRegisteredTcpBridgeSockets('TCP socket destroy during will-quit (ignored)');
+    destroyRegisteredTcpBridgeSocketsRef?.('TCP socket destroy during will-quit (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('UDP socket destroy during will-quit (ignored)');
     stopPowerSaveBlocker();
     tray?.destroy();

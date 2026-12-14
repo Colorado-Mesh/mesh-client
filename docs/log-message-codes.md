@@ -1624,3 +1624,5 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1634` | src/renderer/hooks/useSatellitePanelWindow.ts:snapshotTooLarge                      |
 | `mcL1635` | src/main/ipc/satellite-panel-handlers.ts:commandAckUnauthorized                     |
 | `mcL1636` | src/main/ipc/satellite-panel-handlers.ts:commandAckRejected                         |
+| `mcL1637` | src/main/localSubnetWarn.ts:subnetMismatch                                          |
+| `mcL1638` | src/main/ipc/loadTcpBridge.ts:registrationFailed                                    |

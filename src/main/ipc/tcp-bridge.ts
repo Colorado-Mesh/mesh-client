@@ -4,6 +4,9 @@
  * Separate `createTcpBridge` instances keep independent sockets so stacks can
  * stay connected. The only intentional protocol fork is `writeMissing`:
  * MeshCore/MeshCom reject a missing socket; Meshtastic resolves `'no-socket'`.
+ *
+ * Production ships this as sibling `tcp-bridge.js` so subnet-mismatch warn and the
+ * socket machinery stay out of measured index.js.
  */
 
 import { type BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
@@ -16,9 +19,9 @@ import {
   noteLiveSessionWrite,
   resetLiveSessionMeter,
 } from '../live-session-meter';
+import { clearSubnetMismatchLatch, maybeWarnSubnetMismatch } from '../localSubnetWarn';
 import { logDeviceConnection, sanitizeLogMessage } from '../log-service';
 import { meshtasticTcpWriteErrorIsNoSocket } from '../meshtasticTcpWriteResult';
-import { assertIpcSender } from '../validate-ipc-sender';
 
 export type TcpBridgeProtocol = 'meshcore' | 'meshtastic' | 'meshcom';
 export type TcpBridgeWriteMissing = 'reject' | 'no-socket';
@@ -36,6 +39,8 @@ export interface TcpBridgeDeps {
   writeMissing: TcpBridgeWriteMissing;
   getMainWindow: () => BrowserWindow | null;
   validateHost: (host: unknown) => asserts host is string;
+  /** Main-owned sender guard (includes session:clearData fence) — do not import validate-ipc-sender here. */
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
 export interface TcpBridgeHandlers {
@@ -51,11 +56,13 @@ export interface TcpBridgeHandlers {
 export interface TcpBridgeRegisterDeps {
   getMainWindow: () => BrowserWindow | null;
   validateHost: (host: unknown) => asserts host is string;
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
 export function createTcpBridge(deps: TcpBridgeDeps): TcpBridgeHandlers {
   const { protocol, writeMissing, getMainWindow } = deps;
   const validateHost: (host: unknown) => asserts host is string = deps.validateHost;
+  const assertIpcSender = deps.assertIpcSender;
   let activeSocket: net.Socket | null = null;
 
   const connectChannel = `${protocol}:tcp-connect`;
@@ -93,6 +100,8 @@ export function createTcpBridge(deps: TcpBridgeDeps): TcpBridgeHandlers {
         prev.destroy();
       }
       const socketHost = formatHostForSocket(host);
+      // Warn (non-blocking) when the radio IP is outside every local prefix — e.g. Wi-Fi roam.
+      maybeWarnSubnetMismatch({ protocol, host: socketHost, getMainWindow });
       const socket = new net.Socket();
       // MeshCore Open / official companion TCP clients use TCP_NODELAY; Node defaults can
       // Nagle-batch small companion RPCs and OpenHop peers often FIN mid-init.
@@ -111,6 +120,7 @@ export function createTcpBridge(deps: TcpBridgeDeps): TcpBridgeHandlers {
       }, TCP_BRIDGE_CONNECT_TIMEOUT_MS);
       socket.connect(p, socketHost, () => {
         clearTimeout(connectTimeout);
+        clearSubnetMismatchLatch(protocol);
         console.debug('[IPC]', connectChannel, 'connected to', sanitizeLogMessage(socketHost), p);
         logDeviceConnection(
           `transport=tcp stack=${protocol} host=${sanitizeLogMessage(socketHost)} port=${p}`,
@@ -284,6 +294,7 @@ export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void 
     writeMissing: 'reject',
     getMainWindow: deps.getMainWindow,
     validateHost: deps.validateHost,
+    assertIpcSender: deps.assertIpcSender,
   });
   ipcMain.handle('meshcore:tcp-connect', meshcore.connect);
   ipcMain.handle('meshcore:tcp-write', meshcore.write);
@@ -294,6 +305,7 @@ export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void 
     writeMissing: 'no-socket',
     getMainWindow: deps.getMainWindow,
     validateHost: deps.validateHost,
+    assertIpcSender: deps.assertIpcSender,
   });
   ipcMain.handle('meshtastic:tcp-connect', meshtastic.connect);
   ipcMain.handle('meshtastic:tcp-write', meshtastic.write);
@@ -304,6 +316,7 @@ export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void 
     writeMissing: 'reject',
     getMainWindow: deps.getMainWindow,
     validateHost: deps.validateHost,
+    assertIpcSender: deps.assertIpcSender,
   });
   ipcMain.handle('meshcom:tcp-connect', meshcom.connect);
   ipcMain.handle('meshcom:tcp-write', meshcom.write);

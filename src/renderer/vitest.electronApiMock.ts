@@ -48,6 +48,7 @@ export function createElectronAPIMock(): ElectronAPI {
     },
     connectionPreflight: {
       runPreflight: vi.fn().mockResolvedValue({ ok: false, error: 'failed' }),
+      onSubnetMismatch: vi.fn().mockReturnValue(() => {}),
     },
     reachCheck: {
       bootstrap: vi.fn().mockResolvedValue({ ok: false, error: 'network' }),

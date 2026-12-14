@@ -2231,7 +2231,11 @@
       "editSettingsFor": "Upravit nastavení {{name}}",
       "roleChat": "Chat"
     },
-    "mqttBrokerSettings": "Nastavení makléře"
+    "mqttBrokerSettings": "Nastavení makléře",
+    "subnetMismatch": {
+      "toast": "Tento počítač je na {{local}}, což není stejná síť jako {{target}}. Znovu se připojte k síti, kterou rádio používá.",
+      "localUnknown": "jinou síť"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",
@@ -10290,7 +10294,8 @@
       "udpPortBind": "UDP port",
       "bleAdapter": "Bluetooth adaptér",
       "serialGroupMembership": "USB sériová skupina",
-      "bleDbus": "Služba Bluetooth (D-Bus)"
+      "bleDbus": "Služba Bluetooth (D-Bus)",
+      "tcpSubnet": "Lokální síť zápas"
     },
     "status": {
       "ok": "OK",
@@ -10402,6 +10407,10 @@
       "mqttBrokerError": {
         "title": "MQTT broker nahlásil chybu",
         "fix": "Zprávu brokeru najdete v panelu Log. Odpojte a znovu připojte MQTT a zkontrolujte nastavení brokeru."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Tento počítač není v síti rádia",
+        "fix": "Připojte se k Wi-Fi nebo LAN rádio používá, nebo aktualifikujete adresu. Síť sousedů může vypadat podobně, ale nedostane se do rádia."
       }
     },
     "actionFailed": "Ta oprava nefungovala. Zkuste výše uvedené kroky ručně.",

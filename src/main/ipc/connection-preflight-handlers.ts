@@ -17,8 +17,10 @@ import {
   type PreflightTransport,
   validateConnectionPreflightRequest,
 } from '../../shared/connectionPreflight';
+import type { LocalInterfaceAddress } from '../../shared/localSubnetMatch';
 import type { MeshProtocol } from '../../shared/meshProtocol';
 import { logCaughtDebug } from '../caughtDebugLog';
+import { evaluateSubnetMismatchForHost, listLocalInterfaceAddresses } from '../localSubnetWarn';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 /**
@@ -51,6 +53,8 @@ export interface ConnectionPreflightProbes {
   pathExists?: (target: string) => boolean;
   /** Optional BLE adapter check (wired to the GATT sidecar). Omitted → skipped. */
   probeBleAdapter?: () => Promise<{ ok: boolean; code: string }>;
+  /** Local interface addresses for subnet-mismatch checks. Omitted → uses OS defaults. */
+  listLocalAddresses?: () => LocalInterfaceAddress[];
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -156,6 +160,26 @@ async function checkMdns(
   }
 }
 
+function checkSubnetMismatch(probes: ConnectionPreflightProbes, host: string): PreflightCheck {
+  const local = probes.listLocalAddresses
+    ? probes.listLocalAddresses()
+    : listLocalInterfaceAddresses();
+  const mismatch = evaluateSubnetMismatchForHost(host, local);
+  if (!mismatch) {
+    return { id: 'tcp_subnet', status: 'ok', code: 'tcp_subnet_ok' };
+  }
+  const detail =
+    mismatch.localAddresses.length > 0
+      ? `${mismatch.target} vs ${mismatch.localAddresses.join(',')}`
+      : mismatch.target;
+  return {
+    id: 'tcp_subnet',
+    status: 'warn',
+    code: 'tcp_subnet_mismatch',
+    detail,
+  };
+}
+
 async function checkTcpTarget(
   probes: ConnectionPreflightProbes,
   host: string,
@@ -254,9 +278,12 @@ export async function runConnectionPreflight(
   if (transport === 'udp' && port !== undefined) {
     checks.push(await checkUdp(probes, port));
   }
-  if ((transport === 'tcp' || transport === 'http') && request.host) {
-    checks.push(await checkMdns(probes, request.host));
-    if (port !== undefined) {
+  if ((transport === 'tcp' || transport === 'http' || transport === 'udp') && request.host) {
+    if (transport === 'tcp' || transport === 'http') {
+      checks.push(await checkMdns(probes, request.host));
+    }
+    checks.push(checkSubnetMismatch(probes, request.host));
+    if ((transport === 'tcp' || transport === 'http') && port !== undefined) {
       const target = await checkTcpTarget(probes, request.host, port);
       checks.push(target);
       // Siblings only explain a closed chosen port; an open one needs no "try port N instead".

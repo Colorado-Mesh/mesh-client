@@ -839,6 +839,21 @@ function AppContent() {
   }, [addToast, t]);
 
   useEffect(() => {
+    return window.electronAPI.connectionPreflight.onSubnetMismatch((event) => {
+      const local =
+        event.localAddresses.length > 0
+          ? event.localAddresses.join(', ')
+          : t('connectionPanel.subnetMismatch.localUnknown');
+      addToast(
+        t('connectionPanel.subnetMismatch.toast', { target: event.target, local }),
+        'warning',
+        10_000,
+        { helpTopicId: 'tcp_subnet_mismatch', protocol: event.protocol },
+      );
+    });
+  }, [addToast, t]);
+
+  useEffect(() => {
     void loadNotificationSoundSettings().catch((error: unknown) => {
       console.warn('mcL0330 [App] notification sounds hydrate failed ' + errLikeToLogString(error));
     });

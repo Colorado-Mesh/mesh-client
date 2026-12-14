@@ -109,6 +109,11 @@ export const TROUBLESHOOTER_CAUSE_COPY: Record<TroubleshooterCauseId, Troublesho
     titleKey: 'connectionTroubleshooter.causes.tcpHostUnreachable.title',
     fixKey: 'connectionTroubleshooter.causes.tcpHostUnreachable.fix',
   },
+  tcp_subnet_mismatch: {
+    severity: 'warning',
+    titleKey: 'connectionTroubleshooter.causes.tcpSubnetMismatch.title',
+    fixKey: 'connectionTroubleshooter.causes.tcpSubnetMismatch.fix',
+  },
   mdns_unresolved: {
     severity: 'error',
     titleKey: 'connectionTroubleshooter.causes.mdnsUnresolved.title',
