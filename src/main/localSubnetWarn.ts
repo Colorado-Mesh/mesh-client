@@ -19,6 +19,7 @@ import {
   subnetMismatchLatchKey,
   type SubnetMismatchResult,
 } from '../shared/localSubnetMatch';
+import { logCaughtDebug } from './caughtDebugLog';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
 export { SUBNET_MISMATCH_CHANNEL };
@@ -89,43 +90,48 @@ export function maybeWarnSubnetMismatch(opts: {
   getMainWindow: () => BrowserWindow | null;
   listLocal?: () => LocalInterfaceAddress[];
 }): SubnetMismatchResult | null {
-  const local = (opts.listLocal ?? listLocalInterfaceAddresses)();
-  const mismatch = evaluateSubnetMismatchForHost(opts.host, local);
-  if (!mismatch) return null;
+  try {
+    const local = (opts.listLocal ?? listLocalInterfaceAddresses)();
+    const mismatch = evaluateSubnetMismatchForHost(opts.host, local);
+    if (!mismatch) return null;
 
-  const latch = subnetMismatchLatchKey(opts.protocol, mismatch);
-  const prev = warnedLatch.get(opts.protocol);
-  if (prev === latch) return mismatch;
-  warnedLatch.set(opts.protocol, latch);
+    const latch = subnetMismatchLatchKey(opts.protocol, mismatch);
+    const prev = warnedLatch.get(opts.protocol);
+    if (prev === latch) return mismatch;
+    warnedLatch.set(opts.protocol, latch);
 
-  const localSummary =
-    mismatch.localAddresses.length > 0
-      ? mismatch.localAddresses.join(',')
-      : local
-          .filter((a) => a.family === mismatch.family && !isVirtualOrVpnInterfaceName(a.name))
-          .map((a) => a.address)
-          .join(',') || 'none';
+    const localSummary =
+      mismatch.localAddresses.length > 0
+        ? mismatch.localAddresses.join(',')
+        : local
+            .filter((a) => a.family === mismatch.family && !isVirtualOrVpnInterfaceName(a.name))
+            .map((a) => a.address)
+            .join(',') || 'none';
 
-  console.warn(
-    'mcL1637 [IPC]',
-    SUBNET_MISMATCH_CHANNEL,
-    'protocol=' + opts.protocol,
-    'target=' + sanitizeLogMessage(mismatch.target),
-    'local=' + sanitizeLogMessage(localSummary),
-  );
+    console.warn(
+      'mcL1637 [IPC]',
+      SUBNET_MISMATCH_CHANNEL,
+      'protocol=' + opts.protocol,
+      'target=' + sanitizeLogMessage(mismatch.target),
+      'local=' + sanitizeLogMessage(localSummary),
+    );
 
-  const win = opts.getMainWindow();
-  if (win && !win.isDestroyed?.() && !win.webContents.isDestroyed?.()) {
-    const payload: SubnetMismatchIpcPayload = {
-      protocol: opts.protocol,
-      target: mismatch.target,
-      family: mismatch.family,
-      localAddresses: mismatch.localAddresses,
-    };
-    win.webContents.send(SUBNET_MISMATCH_CHANNEL, payload);
+    const win = opts.getMainWindow();
+    if (win && !win.isDestroyed?.() && !win.webContents.isDestroyed?.()) {
+      const payload: SubnetMismatchIpcPayload = {
+        protocol: opts.protocol,
+        target: mismatch.target,
+        family: mismatch.family,
+        localAddresses: mismatch.localAddresses,
+      };
+      win.webContents.send(SUBNET_MISMATCH_CHANNEL, payload);
+    }
+
+    return mismatch;
+  } catch (err: unknown) {
+    logCaughtDebug('[main/localSubnetWarn] maybeWarnSubnetMismatch', err);
+    return null;
   }
-
-  return mismatch;
 }
 
 /** Clear the throttle after a successful connect so a later roam warns again. */

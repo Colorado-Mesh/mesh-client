@@ -5,6 +5,7 @@ import {
   evaluateLocalSubnetMatch,
   ipv4NetmaskToPrefixLength,
   isGlobalUnicastIpv6,
+  isSubnetLiteralCheckable,
   isVirtualOrVpnInterfaceName,
   type LocalInterfaceAddress,
   parseCidrPrefixLength,
@@ -19,6 +20,14 @@ function iface(
     ...partial,
   };
 }
+
+describe('isSubnetLiteralCheckable', () => {
+  it('accepts private IPv4 literals and rejects hostnames', () => {
+    expect(isSubnetLiteralCheckable('192.168.1.172')).toBe(true);
+    expect(isSubnetLiteralCheckable('meshcore.local')).toBe(false);
+    expect(isSubnetLiteralCheckable('8.8.8.8')).toBe(false);
+  });
+});
 
 describe('stripIpv6ZoneId', () => {
   it('strips brackets and zone id', () => {

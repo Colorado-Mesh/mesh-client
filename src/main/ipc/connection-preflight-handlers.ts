@@ -18,6 +18,7 @@ import {
   validateConnectionPreflightRequest,
 } from '../../shared/connectionPreflight';
 import type { LocalInterfaceAddress } from '../../shared/localSubnetMatch';
+import { isSubnetLiteralCheckable } from '../../shared/localSubnetMatch';
 import type { MeshProtocol } from '../../shared/meshProtocol';
 import { logCaughtDebug } from '../caughtDebugLog';
 import { evaluateSubnetMismatchForHost, listLocalInterfaceAddresses } from '../localSubnetWarn';
@@ -161,6 +162,9 @@ async function checkMdns(
 }
 
 function checkSubnetMismatch(probes: ConnectionPreflightProbes, host: string): PreflightCheck {
+  if (!isSubnetLiteralCheckable(host)) {
+    return { id: 'tcp_subnet', status: 'skipped', code: 'not_applicable' };
+  }
   const local = probes.listLocalAddresses
     ? probes.listLocalAddresses()
     : listLocalInterfaceAddresses();

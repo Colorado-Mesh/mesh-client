@@ -272,6 +272,12 @@ function isInScopeTarget(kind: TargetKind): boolean {
   return isUniqueLocalIpv6(kind.address) || isGlobalUnicastIpv6(kind.address);
 }
 
+/** True when `host` is a private/ULA/global literal we can compare to local prefixes (not a hostname). */
+export function isSubnetLiteralCheckable(host: string): boolean {
+  const kind = classifyTarget(host);
+  return kind !== null && isInScopeTarget(kind);
+}
+
 /**
  * Returns a mismatch when `host` is an in-scope literal IP that falls outside every
  * same-family local interface prefix. Hostnames and out-of-scope addresses never warn.

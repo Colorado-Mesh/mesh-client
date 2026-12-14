@@ -110,6 +110,26 @@ describe('maybeWarnSubnetMismatch', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('does not throw when local interface enumeration fails', () => {
+    const send = vi.fn();
+    const getMainWindow = () =>
+      ({
+        isDestroyed: () => false,
+        webContents: { isDestroyed: () => false, send },
+      }) as unknown as Electron.BrowserWindow;
+    expect(
+      maybeWarnSubnetMismatch({
+        protocol: 'meshcore',
+        host: '192.168.1.172',
+        getMainWindow,
+        listLocal: () => {
+          throw new Error('networkInterfaces unavailable');
+        },
+      }),
+    ).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('does not emit when the target is on a local prefix', () => {
     const send = vi.fn();
     const getMainWindow = () =>

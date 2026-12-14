@@ -1,4 +1,6 @@
 import type { ConnectionPreflightTarget } from '@/renderer/components/ConnectionTroubleshooterModal';
+import { parseConnectHostPort } from '@/shared/connectHost';
+import { PREFLIGHT_DEFAULT_UDP_PORT } from '@/shared/connectionPreflight';
 
 import { loadLastConnection } from './lastConnectionStorage';
 import { parseTcpAddress } from './parseTcpAddress';
@@ -14,8 +16,12 @@ export function resolveTroubleshooterPreflightTarget(
     case 'ble':
       return { transport: 'ble', ...(last.bleDeviceId ? { peripheralId: last.bleDeviceId } : {}) };
     case 'serial':
-    case 'udp':
-      return { transport: last.type };
+      return { transport: 'serial' };
+    case 'udp': {
+      if (!last.httpAddress) return { transport: 'udp' };
+      const { host, port } = parseConnectHostPort(last.httpAddress, PREFLIGHT_DEFAULT_UDP_PORT);
+      return { transport: 'udp', host, port };
+    }
     case 'http':
     case 'tcp': {
       if (!last.httpAddress) return null;

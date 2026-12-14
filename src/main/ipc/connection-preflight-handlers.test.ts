@@ -170,6 +170,17 @@ describe('runConnectionPreflight network targets', () => {
     });
   });
 
+  it('skips tcp_subnet for hostnames that cannot be prefix-checked', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: 'meshcore.local', port: 5000 },
+      baseProbes(),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_subnet')).toMatchObject({
+      status: 'skipped',
+      code: 'not_applicable',
+    });
+  });
+
   it('suggests a sibling Meshtastic port when the chosen one is closed', async () => {
     const probeTcp = vi.fn((_h: string, port: number) =>
       Promise.resolve(port === 80 ? ('open' as const) : ('refused' as const)),
