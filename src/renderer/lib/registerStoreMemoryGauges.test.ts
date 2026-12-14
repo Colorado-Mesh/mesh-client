@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
+import { useRrcSessionStore } from '../stores/rrcSessionStore';
 import { collectMemoryGauges, resetMemoryGaugeProvidersForTests } from './memoryGaugeRegistry';
 import {
   registerStoreMemoryGauges,
@@ -20,6 +21,7 @@ describe('registerStoreMemoryGauges', () => {
     resetStoreMemoryGaugesRegisteredForTests();
     useNodeStore.setState({ nodes: {} });
     useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+    useRrcSessionStore.getState().clearSession();
   });
 
   it('reports counts for registered stores and is idempotent', () => {
@@ -53,6 +55,11 @@ describe('registerStoreMemoryGauges', () => {
       ],
     ]);
     useDiagnosticsStore.setState({ hopHistory: hop });
+    useRrcSessionStore.setState({
+      sessionsByHub: new Map([['h', {} as never]]),
+      messages: new Map([['h::room', [{} as never]]]),
+      nicksByHub: new Map([['h', [{ hash: 'aa'.repeat(16), nickname: 'Alice' }]]]),
+    });
 
     const gauges = collectMemoryGauges();
     expect(gauges['node.total']).toBe(3);
@@ -67,5 +74,12 @@ describe('registerStoreMemoryGauges', () => {
     expect(gauges['diag.meshcoreHopNodes']).toBe(0);
     expect(gauges['diag.meshcoreTraceNodes']).toBe(0);
     expect(gauges['raw.device']).toBe(0);
+    expect(gauges['rrc.sessions']).toBe(1);
+    expect(gauges['rrc.messageBuckets']).toBe(1);
+    expect(gauges['rrc.messageRows']).toBe(1);
+    expect(gauges['rrc.nickHubs']).toBe(1);
+    expect(gauges['rrc.nicks']).toBe(1);
+    expect(gauges['coalesce.nodePending']).toBe(0);
+    expect(gauges['coalesce.meshcoreMsgPending']).toBe(0);
   });
 });

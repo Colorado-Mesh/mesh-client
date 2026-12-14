@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { parseChatMentionSegments } from './chatMentionSegments';
 import { chatReceivedAtMs } from './chatReceiveOrder';
 import { meshcoreMessageMatchesReplyKey } from './meshcoreChannelText';
+import { scheduleRendererFrame } from './rendererFrame';
 import {
   normalizeReticulumMessageHash,
   reticulumMessageHashesEqual,
@@ -170,8 +171,8 @@ export function scheduleVirtualRowRemeasure(
   measureElement: (node: Element) => void,
   container: HTMLElement | null,
   rowIndex: number,
-): void {
-  requestAnimationFrame(() => {
+): () => void {
+  return scheduleRendererFrame(() => {
     const row = container?.querySelector(`[data-index="${rowIndex}"]`);
     if (row instanceof HTMLElement) {
       measureElement(row);

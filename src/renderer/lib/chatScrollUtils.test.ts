@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildChatMessageVirtualizerKeys,
@@ -17,6 +17,7 @@ import {
   pruneVirtualizerItemSizeCache,
   revealElementWithinContainer,
   roomPostRowKey,
+  scheduleVirtualRowRemeasure,
   scrollElementWithinContainer,
 } from './chatScrollUtils';
 import type { ChatMessage } from './types';
@@ -432,6 +433,56 @@ describe('createStableChatMeasureElement', () => {
       mockMeasureInstance({ scrollDirection: 'forward', cachedSize: 180 }) as never,
     );
     expect(size).toBe(180);
+  });
+});
+
+describe('scheduleVirtualRowRemeasure', () => {
+  function setVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => state,
+    });
+  }
+
+  afterEach(() => {
+    setVisibility('visible');
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('schedules a visible-row remeasure on the next animation frame', () => {
+    setVisibility('visible');
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    const container = document.createElement('div');
+    container.innerHTML = '<div data-index="2"></div>';
+    const measure = vi.fn();
+
+    const cancel = scheduleVirtualRowRemeasure(measure, container, 2);
+    expect(measure).not.toHaveBeenCalled();
+    frames.shift()?.(0);
+    expect(measure).toHaveBeenCalledWith(container.querySelector('[data-index="2"]'));
+    cancel();
+  });
+
+  it('uses a timer instead of leaving a paused frame callback queued while hidden', () => {
+    vi.useFakeTimers();
+    setVisibility('hidden');
+    const raf = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', raf);
+    const container = document.createElement('div');
+    container.innerHTML = '<div data-index="1"></div>';
+    const measure = vi.fn();
+
+    scheduleVirtualRowRemeasure(measure, container, 1);
+    expect(raf).not.toHaveBeenCalled();
+    expect(measure).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(measure).toHaveBeenCalledWith(container.querySelector('[data-index="1"]'));
   });
 });
 

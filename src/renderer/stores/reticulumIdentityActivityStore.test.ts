@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS } from '@/renderer/lib/sessionMemoryCaps';
+
 import {
   MAX_ACTIVITY_ASPECTS_PER_DESTINATION,
   parseAnnounceActivityRows,
@@ -84,6 +86,35 @@ describe('announce-bus pressure activity gate', () => {
     resetReticulumIdentityActivityBatchForTests();
     useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
     vi.unstubAllGlobals();
+  });
+
+  it('bounds pending overlay destinations before the publish timer fires', async () => {
+    vi.useFakeTimers();
+    setReticulumAnnounceBusPressureActive(true);
+    useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+    try {
+      const store = useReticulumIdentityActivityStore.getState();
+      for (let i = 0; i < MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS + 5; i += 1) {
+        await store.upsertActivity({
+          destination_hash: i.toString(16).padStart(8, '0'),
+          aspect: 'unknown',
+          last_seen: i,
+        });
+      }
+      await vi.advanceTimersByTimeAsync(300);
+      const byDestination = useReticulumIdentityActivityStore.getState().byDestination;
+      expect(byDestination.size).toBe(MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS);
+      expect(byDestination.has('00000000')).toBe(false);
+      expect(
+        byDestination.has(
+          (MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS + 4).toString(16).padStart(8, '0'),
+        ),
+      ).toBe(true);
+    } finally {
+      setReticulumAnnounceBusPressureActive(false);
+      useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+      vi.useRealTimers();
+    }
   });
 
   it('skips unknown-aspect SQLite upsert while pressure is active', async () => {

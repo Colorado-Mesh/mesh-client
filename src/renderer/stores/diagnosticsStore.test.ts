@@ -13,6 +13,8 @@ import {
   MAX_FOREIGN_LORA_SENDERS_PER_NODE,
   MAX_HOP_HISTORY_POINTS_PER_NODE,
   MAX_NODE_REDUNDANCY_NODES,
+  MAX_NOISE_RATE_SAMPLES_PER_PORT,
+  MAX_NOISE_RATE_TRACKED_NODES,
   MAX_PACKET_CACHE_ENTRIES,
   MAX_PATHS_PER_CACHED_PACKET,
 } from '../lib/sessionMemoryCaps';
@@ -755,6 +757,41 @@ describe('noiseRateStats retention', () => {
     expect(stats.has(99)).toBe(false);
     expect(stats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)?.length).toBe(
       NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
+    );
+  });
+
+  it('caps noisy-port timestamps per sender and tracked senders globally', () => {
+    for (let i = 0; i < MAX_NOISE_RATE_SAMPLES_PER_PORT + 5; i += 1) {
+      useDiagnosticsStore.getState().recordNoisePort(7, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
+    }
+    expect(
+      useDiagnosticsStore.getState().noiseRateStats.get(7)?.get(MESHCORE_NOISY_PORTS.FLOOD_REQUEST)
+        ?.length,
+    ).toBe(MAX_NOISE_RATE_SAMPLES_PER_PORT);
+
+    const now = Date.now();
+    const noisy = new Map<number, Map<number, number[]>>();
+    for (let i = 1; i <= MAX_NOISE_RATE_TRACKED_NODES; i += 1) {
+      noisy.set(i, new Map([[MESHCORE_NOISY_PORTS.FLOOD_REQUEST, [now]]]));
+    }
+    useDiagnosticsStore.setState({ noiseRateStats: noisy });
+    useDiagnosticsStore.getState().recordNoisePort(999_999, MESHCORE_NOISY_PORTS.FLOOD_REQUEST);
+    expect(useDiagnosticsStore.getState().noiseRateStats.size).toBeLessThanOrEqual(
+      MAX_NOISE_RATE_TRACKED_NODES,
+    );
+    expect(useDiagnosticsStore.getState().noiseRateStats.has(999_999)).toBe(true);
+  });
+
+  it('pruneNoiseRateStatsMap clamps oversized persisted timestamp arrays', () => {
+    const now = Date.now();
+    const cutoff = now - 60 * 60 * 1000;
+    const huge = Array.from({ length: MAX_NOISE_RATE_SAMPLES_PER_PORT + 10 }, (_, i) => now + i);
+    const map = new Map<number, Map<number, number[]>>([
+      [1, new Map([[MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD, huge]])],
+    ]);
+    const pruned = pruneNoiseRateStatsMap(map, cutoff);
+    expect(pruned.get(1)?.get(MESHCORE_NOISY_PORTS.DISCOVERY_FLOOD)?.length).toBe(
+      MAX_NOISE_RATE_SAMPLES_PER_PORT,
     );
   });
 });

@@ -289,6 +289,7 @@ import {
   reactionDisplayGlyph,
   reactionGlyphFromPicker,
 } from '../lib/reactions';
+import { createCoalescedFrameScheduler } from '../lib/rendererFrame';
 import {
   findMeshtasticParentMessageForReply,
   findReticulumParentMessageForReply,
@@ -2975,14 +2976,16 @@ function ChatPanel({
     if (!isActive) return;
     const root = outerScrollMetricsRootRef?.current;
     if (!root || typeof ResizeObserver === 'undefined') return;
+    const scheduler = createCoalescedFrameScheduler(() => {
+      updateScrollButtonVisibility();
+    });
     const ro = new ResizeObserver(() => {
-      requestAnimationFrame(() => {
-        updateScrollButtonVisibility();
-      });
+      scheduler.schedule();
     });
     ro.observe(root);
     return () => {
       ro.disconnect();
+      scheduler.cancel();
     };
   }, [isActive, outerScrollMetricsRootRef, updateScrollButtonVisibility]);
 

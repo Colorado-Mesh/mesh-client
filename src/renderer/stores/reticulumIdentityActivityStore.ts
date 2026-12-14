@@ -2,7 +2,9 @@ import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import {
+  MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS,
   MAX_RETICULUM_IDENTITY_DESTINATIONS,
+  setWithMaxSize,
   trimMapToMaxSize,
 } from '@/renderer/lib/sessionMemoryCaps';
 import { canonicalizeReticulumDestinationHash } from '@/shared/reticulumDestinationHash';
@@ -236,7 +238,12 @@ export const useReticulumIdentityActivityStore = create<ReticulumIdentityActivit
         aspect: row.aspect.slice(0, 128),
       };
       const applyToStore = (): void => {
-        pendingStoreRows.set(key, mergeActivityRow(currentRowsFor(key), normalized));
+        setWithMaxSize(
+          pendingStoreRows,
+          key,
+          mergeActivityRow(currentRowsFor(key), normalized),
+          MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS,
+        );
         schedulePublishStoreRows();
       };
       // Announce storms: skip unknown-aspect SQLite writes; keep named aspects.

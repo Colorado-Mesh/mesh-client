@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ReticulumContact } from '@/shared/reticulum-types';
 
@@ -147,6 +147,73 @@ describe('capReticulumPeerMaps', () => {
     expect(cappedPeers.has('orphan')).toBe(true);
     expect(cappedHistory.has('hist-only')).toBe(true);
     expect(cappedPeers.has('hist-only')).toBe(true);
+  });
+
+  it('caps History to the newest rows while keeping the touched hash', () => {
+    const history = new Map<string, ReticulumContact>();
+    for (let i = 1; i <= 6; i += 1) {
+      const hash = i.toString(16).padStart(32, '0');
+      history.set(hash, { destination_hash: hash, last_heard: i * 100 });
+    }
+    const touched = '0'.repeat(31) + '9';
+    history.set(touched, { destination_hash: touched, last_heard: 1 });
+    const result = capReticulumPeerMaps(new Map(), new Map(), history, 3, [touched]);
+    expect(result.history.size).toBe(3);
+    expect(result.history.has(touched)).toBe(true);
+    expect(result.history.has('00000000000000000000000000000006')).toBe(true);
+    expect(result.history.has('00000000000000000000000000000005')).toBe(true);
+    expect(result.history.has('00000000000000000000000000000001')).toBe(false);
+    expect(result.peers.size).toBe(3);
+  });
+});
+
+describe('reticulum destination cap on direct mutations', () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      'mesh-client:appSettings',
+      JSON.stringify({ reticulumDestinationCapEnabled: true, reticulumDestinationCapCount: 2 }),
+    );
+    resetReticulumPeerPatchBufferForTests();
+    useReticulumPeerStore.setState({
+      peers: new Map(),
+      contacts: new Map(),
+      history: new Map(),
+      dismissedContactHashes: new Set(),
+      peerAppearanceByHash: new Map(),
+      lastRefreshAt: null,
+      peersRevision: 0,
+    });
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('mesh-client:appSettings');
+    resetReticulumPeerPatchBufferForTests();
+    useReticulumPeerStore.getState().clearPeers();
+  });
+
+  it('caps history/peers when LXMF history stamps arrive from many senders', () => {
+    const store = useReticulumPeerStore.getState();
+    for (let i = 1; i <= 5; i += 1) {
+      const hash = i.toString(16).padStart(32, '0');
+      store.stampHistoryPeer(hash, { last_heard: i * 10 });
+    }
+    const state = useReticulumPeerStore.getState();
+    expect(state.history.size).toBe(2);
+    expect(state.peers.size).toBe(2);
+    expect(state.history.has('00000000000000000000000000000005')).toBe(true);
+    expect(state.history.has('00000000000000000000000000000001')).toBe(false);
+  });
+
+  it('caps peer inserts from path probes', () => {
+    const store = useReticulumPeerStore.getState();
+    for (let i = 1; i <= 5; i += 1) {
+      const hash = i.toString(16).padStart(32, '0');
+      store.updatePeer(hash, { hops: i });
+    }
+    const state = useReticulumPeerStore.getState();
+    expect(state.peers.size).toBe(2);
+    expect(state.peers.has('00000000000000000000000000000005')).toBe(true);
+    expect(state.peers.has('00000000000000000000000000000001')).toBe(false);
   });
 });
 

@@ -29,6 +29,22 @@ export const MAX_PACKET_CACHE_ENTRIES = 5_000;
 export const MAX_MESHCORE_DIAGNOSTICS_NODES = 5_000;
 export const MAX_FOREIGN_LORA_SENDERS_PER_NODE = 500;
 export const MAX_RF_ROW_COOLDOWNS = 5_000;
+/** Max distinct RRC room transcript buckets retained per hub. */
+export const MAX_RRC_MESSAGE_ROOMS_PER_HUB = 128;
+/** Max hubs whose cached nicklists stay in memory. */
+export const MAX_RRC_NICK_HUBS = 64;
+/** Max hub generation counters kept across clear/reconnect cycles. */
+export const MAX_RRC_HUB_GENERATION_CEILINGS = 512;
+/** Max pending Reticulum identity-activity destinations before publish. */
+export const MAX_RETICULUM_ACTIVITY_PENDING_DESTINATIONS = 10_000;
+/** Max noisy-port timestamps kept per sender/port inside the rolling hour window. */
+export const MAX_NOISE_RATE_SAMPLES_PER_PORT = 500;
+/** Max senders tracked by noisy-port diagnostics. */
+export const MAX_NOISE_RATE_TRACKED_NODES = 5_000;
+/** Max retracted MeshCore room-row keys remembered to suppress in-flight writes. */
+export const MAX_SUPPRESSED_MESHCORE_WRITE_KEYS = 2_000;
+/** Max dedupe keys remembered by MECP alert dedupe. */
+export const MAX_MECP_ALERT_DEDUPE_KEYS = 5_000;
 /** Max hop-history points kept per node (24h rolling window is also applied). */
 export const MAX_HOP_HISTORY_POINTS_PER_NODE = 500;
 /** Skip a hop-history point when the hop count is unchanged and the last point is this recent. */

@@ -233,6 +233,28 @@ rules:
   # flagged (a missing file already throws and the read is not destructive).
   # Call the operation directly and handle ENOENT, or open the path once.
   # User-selected files can be swapped for a FIFO; O_RDONLY alone blocks on open.
+  # Renderer rAF is paused while hidden; observer callbacks must use the visible-frame helper.
+  - id: mesh-client-renderer-observer-raf
+    message: >
+      A ResizeObserver callback must not call requestAnimationFrame directly. rAF
+      is paused while the window is hidden, so observer-driven callbacks queue
+      and pin their closures for the whole hidden period. Use
+      scheduleRendererFrame() or createCoalescedFrameScheduler() from
+      src/renderer/lib/rendererFrame.ts.
+    languages: [typescript, javascript]
+    severity: ERROR
+    metadata:
+      category: performance
+    patterns:
+      - pattern-either:
+          - pattern: requestAnimationFrame(...)
+          - pattern: window.requestAnimationFrame(...)
+      - pattern-inside: new ResizeObserver(...)
+    paths:
+      include:
+        - /src/renderer
+        - /scripts
+
   - id: mesh-client-fs-open-nonblocking
     message: >
       Open user-selected or imported files with O_NONBLOCK (or equivalent) and

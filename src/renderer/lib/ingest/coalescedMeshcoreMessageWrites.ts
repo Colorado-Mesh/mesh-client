@@ -4,6 +4,7 @@
  */
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { MAX_SUPPRESSED_MESHCORE_WRITE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
 
 export const MESHCORE_MESSAGE_WRITE_COALESCE_MS = 250;
 const MESHCORE_MESSAGE_WRITE_FLUSH_MAX_PENDING = 200;
@@ -16,6 +17,16 @@ export type MeshcoreMessageWriteRow = Parameters<
 const pending: MeshcoreMessageWriteRow[] = [];
 /** Rows a blocked-author replay retracted. In-flight flushes must not write them back. */
 const suppressedMeshcoreWriteKeys = new Set<string>();
+
+function rememberSuppressedWriteKey(key: string): void {
+  suppressedMeshcoreWriteKeys.delete(key);
+  suppressedMeshcoreWriteKeys.add(key);
+  while (suppressedMeshcoreWriteKeys.size > MAX_SUPPRESSED_MESHCORE_WRITE_KEYS) {
+    const oldest = suppressedMeshcoreWriteKeys.values().next().value;
+    if (oldest === undefined) break;
+    suppressedMeshcoreWriteKeys.delete(oldest);
+  }
+}
 let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
 let flushing = false;
 let flushPromise: Promise<void> | null = null;
@@ -196,7 +207,7 @@ export async function flushMeshcoreMessageWrites(): Promise<void> {
  */
 export async function retractMeshcoreMessageWrite(row: MeshcoreMessageWriteRow): Promise<void> {
   const key = meshcoreWriteSuppressKey(row);
-  suppressedMeshcoreWriteKeys.add(key);
+  rememberSuppressedWriteKey(key);
   for (let i = pending.length - 1; i >= 0; i--) {
     if (meshcoreWriteSuppressKey(pending[i]) === key) pending.splice(i, 1);
   }
@@ -217,6 +228,16 @@ export async function retractMeshcoreMessageWrite(row: MeshcoreMessageWriteRow):
       'mcL1596 [coalescedMeshcoreMessageWrites] retract failed ' + errLikeToLogString(e),
     );
   }
+}
+
+/** Count of MeshCore room rows waiting for the coalesced persistence flush. */
+export function getCoalescedMeshcoreMessageWritePendingCount(): number {
+  return pending.length;
+}
+
+/** @internal */
+export function suppressedMeshcoreWriteKeyCountForTests(): number {
+  return suppressedMeshcoreWriteKeys.size;
 }
 
 /** @internal */

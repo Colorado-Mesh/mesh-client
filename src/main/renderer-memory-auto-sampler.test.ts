@@ -126,6 +126,47 @@ describe('createRendererMemoryAutoSampler', () => {
     db.close();
   });
 
+  it('logs an edge-triggered high-memory warning once per threshold', () => {
+    const db = openMemoryDb();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const send = vi.fn();
+    let workingSetKiB = 2 * 1024 * 1024;
+    const win = {
+      isDestroyed: () => false,
+      webContents: {
+        getOSProcessId: () => 42,
+        send,
+      },
+    };
+    const sampler = createRendererMemoryAutoSampler({
+      getWindow: () => win as never,
+      getDb: () => db,
+      getAppMetrics: () => [{ pid: 42, type: 'Tab', memory: { workingSetSize: workingSetKiB } }],
+      getAppVersion: () => '1.0.0',
+      random: () => 0.5,
+      intervalMs: 1_000,
+      initialDelayMs: 0,
+    });
+    const highMemoryWarnings = () =>
+      warn.mock.calls.filter((call) => String(call[0]).includes('mcL1639'));
+    sampler.start();
+    vi.advanceTimersByTime(0);
+    expect(highMemoryWarnings()).toHaveLength(1);
+    expect(String(highMemoryWarnings()[0]?.[0])).toContain('threshold=2048 MiB');
+
+    vi.advanceTimersByTime(1_000);
+    expect(highMemoryWarnings()).toHaveLength(1);
+
+    workingSetKiB = 3 * 1024 * 1024;
+    vi.advanceTimersByTime(1_000);
+    expect(highMemoryWarnings()).toHaveLength(2);
+    expect(String(highMemoryWarnings()[1]?.[0])).toContain('threshold=3072 MiB');
+
+    sampler.stop();
+    db.close();
+    warn.mockRestore();
+  });
+
   it('continues after a persist failure', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const send = vi.fn();

@@ -284,6 +284,24 @@ describe('useDropStaleDividerRowSize', () => {
     expect(resizeItem).not.toHaveBeenCalled();
   });
 
+  it('cancels a pending wait frame on unmount', async () => {
+    const nextFrame = captureFrames();
+    const cancel = vi.fn();
+    vi.stubGlobal('cancelAnimationFrame', cancel);
+    current = setup();
+    const resizeItem = vi.spyOn(current.virtualizer, 'resizeItem');
+
+    current.scrollDown(true);
+    current.clearDivider();
+    await Promise.resolve();
+    current.unmountHook();
+
+    expect(cancel).toHaveBeenCalled();
+    current.scrollDown(false);
+    nextFrame();
+    expect(resizeItem).not.toHaveBeenCalled();
+  });
+
   it('falls back to the estimate for a row in a hidden panel', async () => {
     current = setup();
     Object.defineProperty(current.firstRow, 'offsetHeight', { value: 0, configurable: true });

@@ -156,6 +156,7 @@ import {
 } from '../lib/chatScrollUtils';
 import { filterArchived, orderPinnedFirst } from '../lib/conversationPinStorage';
 import { isMecpMessage } from '../lib/mecp/mecpMessages';
+import { createCoalescedFrameScheduler } from '../lib/rendererFrame';
 import { isWeatherPost } from '../lib/weatherPosts';
 import { useWeatherFilterStore } from '../stores/weatherFilterStore';
 import {
@@ -995,14 +996,16 @@ function RoomsPanel({
     if (!isActive) return;
     const root = outerScrollMetricsRootRef?.current;
     if (!root || typeof ResizeObserver === 'undefined') return;
+    const scheduler = createCoalescedFrameScheduler(() => {
+      updateScrollButtonVisibility();
+    });
     const ro = new ResizeObserver(() => {
-      requestAnimationFrame(() => {
-        updateScrollButtonVisibility();
-      });
+      scheduler.schedule();
     });
     ro.observe(root);
     return () => {
       ro.disconnect();
+      scheduler.cancel();
     };
   }, [isActive, outerScrollMetricsRootRef, updateScrollButtonVisibility]);
 

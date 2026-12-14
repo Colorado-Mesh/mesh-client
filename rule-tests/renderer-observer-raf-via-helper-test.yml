@@ -1,0 +1,22 @@
+id: renderer-observer-raf-via-helper
+valid:
+  - |
+    const scheduler = createCoalescedFrameScheduler(() => update());
+    new ResizeObserver(() => {
+      scheduler.schedule();
+    }).observe(root);
+  - |
+    requestAnimationFrame(() => {
+      update();
+    });
+invalid:
+  - |
+    new ResizeObserver(() => {
+      requestAnimationFrame(() => {
+        updateScrollButtonVisibility();
+      });
+    }).observe(root);
+  - |
+    new ResizeObserver(() => {
+      window.requestAnimationFrame(() => update());
+    }).observe(root);

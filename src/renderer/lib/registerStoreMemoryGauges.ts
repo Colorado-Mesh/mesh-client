@@ -7,6 +7,9 @@ import { usePositionHistoryStore } from '../stores/positionHistoryStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumPacketStore } from '../stores/reticulumPacketStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
+import { useRrcSessionStore } from '../stores/rrcSessionStore';
+import { getCoalescedMeshcoreMessageWritePendingCount } from './ingest/coalescedMeshcoreMessageWrites';
+import { getCoalescedNodeWritePendingCount } from './ingest/coalescedNodeWrites';
 import { registerMemoryGaugeProvider, sumLengths } from './memoryGaugeRegistry';
 
 /** Total entries and largest per-identity bucket for an `identity → record` map. */
@@ -117,6 +120,24 @@ export function registerStoreMemoryGauges(): void {
 
   registerMemoryGaugeProvider('reticulumPacketStore', () => ({
     'raw.reticulum': useReticulumPacketStore.getState().packets.length,
+  }));
+
+  registerMemoryGaugeProvider('rrcSessionStore', () => {
+    const s = useRrcSessionStore.getState();
+    let nicks = 0;
+    for (const list of s.nicksByHub.values()) nicks += list.length;
+    return {
+      'rrc.sessions': s.sessionsByHub.size,
+      'rrc.messageBuckets': s.messages.size,
+      'rrc.messageRows': sumLengths(s.messages.values()),
+      'rrc.nickHubs': s.nicksByHub.size,
+      'rrc.nicks': nicks,
+    };
+  });
+
+  registerMemoryGaugeProvider('ingestQueues', () => ({
+    'coalesce.nodePending': getCoalescedNodeWritePendingCount(),
+    'coalesce.meshcoreMsgPending': getCoalescedMeshcoreMessageWritePendingCount(),
   }));
 }
 

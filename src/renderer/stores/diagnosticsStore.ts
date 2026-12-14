@@ -49,6 +49,8 @@ import {
   MAX_HOP_HISTORY_POINTS_PER_NODE,
   MAX_MESHCORE_DIAGNOSTICS_NODES,
   MAX_NODE_REDUNDANCY_NODES,
+  MAX_NOISE_RATE_SAMPLES_PER_PORT,
+  MAX_NOISE_RATE_TRACKED_NODES,
   MAX_PACKET_CACHE_ENTRIES,
   MAX_PATHS_PER_CACHED_PACKET,
   MAX_RF_ROW_COOLDOWNS,
@@ -864,7 +866,7 @@ function capDiagnosticsNodeMaps<
     ),
     noiseRateStats: trimMapToMaxSizeKeeping(
       maps.noiseRateStats,
-      MAX_DIAGNOSTICS_TRACKED_NODES,
+      MAX_NOISE_RATE_TRACKED_NODES,
       keepNodeIds,
     ),
   };
@@ -883,7 +885,11 @@ export function pruneNoiseRateStatsMap(
     const prunedPorts = new Map<number, number[]>();
     for (const [portnum, timestamps] of byPortnum) {
       const inWindow = timestamps.filter((t) => t >= cutoff);
-      if (inWindow.length > 0) prunedPorts.set(portnum, inWindow);
+      const bounded =
+        inWindow.length > MAX_NOISE_RATE_SAMPLES_PER_PORT
+          ? inWindow.slice(-MAX_NOISE_RATE_SAMPLES_PER_PORT)
+          : inWindow;
+      if (bounded.length > 0) prunedPorts.set(portnum, bounded);
     }
     if (prunedPorts.size > 0) next.set(nodeId, prunedPorts);
   }
@@ -1411,6 +1417,9 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       // Hot path: filter only this sender+port. getNoiseStatsForNode still filters at read time.
       const pruned = existing.filter((t) => t >= cutoff);
       pruned.push(now);
+      if (pruned.length > MAX_NOISE_RATE_SAMPLES_PER_PORT) {
+        pruned.splice(0, pruned.length - MAX_NOISE_RATE_SAMPLES_PER_PORT);
+      }
       const newByPortnum = new Map(byPortnum);
       newByPortnum.set(portnum, pruned);
       let next = new Map(state.noiseRateStats);
@@ -1420,7 +1429,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         noiseRateStatsWritesSinceGlobalPrune = 0;
         next = pruneNoiseRateStatsMap(next, cutoff);
       }
-      const noiseRateStats = trimMapToMaxSizeKeeping(next, MAX_DIAGNOSTICS_TRACKED_NODES, [
+      const noiseRateStats = trimMapToMaxSizeKeeping(next, MAX_NOISE_RATE_TRACKED_NODES, [
         fromNodeId,
       ]);
       return { noiseRateStats };

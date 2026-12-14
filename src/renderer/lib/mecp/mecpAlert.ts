@@ -7,6 +7,7 @@ import {
 } from '@/renderer/lib/chatNotifications';
 import i18n from '@/renderer/lib/i18n';
 import type { MecpParsed } from '@/renderer/lib/mecp/mecpMessages';
+import { MAX_MECP_ALERT_DEDUPE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
 
 export interface MecpAlertContext {
   severity: NonNullable<MecpParsed['severity']>;
@@ -23,8 +24,24 @@ export interface MecpAlertContext {
   dedupeKey?: string;
 }
 
-const recentAlertKeys = new Set<string>();
+const recentAlertKeys = new Map<string, number>();
 const DEDUPE_TTL_MS = 60_000;
+
+function rememberAlertKey(key: string, now: number): boolean {
+  for (const [existingKey, expiresAt] of recentAlertKeys) {
+    if (expiresAt > now) break;
+    recentAlertKeys.delete(existingKey);
+  }
+  if ((recentAlertKeys.get(key) ?? 0) > now) return false;
+  recentAlertKeys.delete(key);
+  recentAlertKeys.set(key, now + DEDUPE_TTL_MS);
+  while (recentAlertKeys.size > MAX_MECP_ALERT_DEDUPE_KEYS) {
+    const oldest = recentAlertKeys.keys().next().value;
+    if (oldest === undefined) break;
+    recentAlertKeys.delete(oldest);
+  }
+  return true;
+}
 
 /** @internal Test helper. */
 export function resetMecpAlertDedupeForTests(): void {
@@ -71,13 +88,7 @@ export function triggerMecpAlert(ctx: MecpAlertContext): void {
   if (ctx.isDrill) return;
 
   const dedupeKey = ctx.dedupeKey;
-  if (dedupeKey) {
-    if (recentAlertKeys.has(dedupeKey)) return;
-    recentAlertKeys.add(dedupeKey);
-    globalThis.setTimeout(() => {
-      recentAlertKeys.delete(dedupeKey);
-    }, DEDUPE_TTL_MS);
-  }
+  if (dedupeKey && !rememberAlertKey(dedupeKey, Date.now())) return;
 
   const viewMuted = ctx.mutedViews.has(ctx.viewKey);
   const globalMuted = isGloballyMuted();
