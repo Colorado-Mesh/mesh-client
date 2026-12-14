@@ -89,15 +89,15 @@ function applyGridRepulsion(nodes: SimNodeState[], fx: Float64Array, fy: Float64
   }
 }
 
-/** One physics tick: mutates node positions in place. */
+/** One physics tick: mutates node positions in place and returns max Manhattan displacement. */
 export function stepForceSimulation(
   nodes: SimNodeState[],
   edges: ForceEdge[],
   width: number,
   height: number,
   nodePadding: number = FORCE_GRAPH_DEFAULTS.nodePadding,
-): void {
-  if (nodes.length === 0) return;
+): number {
+  if (nodes.length === 0) return 0;
 
   const fx = new Float64Array(nodes.length);
   const fy = new Float64Array(nodes.length);
@@ -132,12 +132,18 @@ export function stepForceSimulation(
   }
 
   const { damping, maxV } = FORCE_GRAPH_DEFAULTS;
+  let maxDelta = 0;
   for (let i = 0; i < nodes.length; i++) {
     nodes[i].vx = Math.max(-maxV, Math.min(maxV, (nodes[i].vx + fx[i]) * damping));
     nodes[i].vy = Math.max(-maxV, Math.min(maxV, (nodes[i].vy + fy[i]) * damping));
-    nodes[i].x = Math.max(nodePadding, Math.min(width - nodePadding, nodes[i].x + nodes[i].vx));
-    nodes[i].y = Math.max(nodePadding, Math.min(height - nodePadding, nodes[i].y + nodes[i].vy));
+    const nextX = Math.max(nodePadding, Math.min(width - nodePadding, nodes[i].x + nodes[i].vx));
+    const nextY = Math.max(nodePadding, Math.min(height - nodePadding, nodes[i].y + nodes[i].vy));
+    const delta = Math.abs(nextX - nodes[i].x) + Math.abs(nextY - nodes[i].y);
+    if (delta > maxDelta) maxDelta = delta;
+    nodes[i].x = nextX;
+    nodes[i].y = nextY;
   }
+  return maxDelta;
 }
 
 export interface ForceSimulationLoopParams {
@@ -148,14 +154,49 @@ export interface ForceSimulationLoopParams {
   nodePadding?: number;
 }
 
-/** Runs rAF physics loop; returns cleanup. */
+const SETTLE_DISPLACEMENT_EPSILON = 0.02;
+
+/** Runs rAF physics loop; pauses while hidden and skips redundant React frames once settled. */
 export function startForceSimulationLoop(params: ForceSimulationLoopParams): () => void {
   let running = true;
   let frame = 0;
   let animId: number | null = null;
+  let publishedAny = false;
+  let lastPublishedEdgeCount = -1;
+  const lastPublishedPositions = new Map<string, { x: number; y: number }>();
+
+  const hasMovedSinceLastPublish = (ns: readonly SimNodeState[], edgeCount: number): boolean => {
+    if (!publishedAny || edgeCount !== lastPublishedEdgeCount) return true;
+    if (ns.length !== lastPublishedPositions.size) return true;
+    for (const node of ns) {
+      const prev = lastPublishedPositions.get(node.id);
+      if (!prev) return true;
+      if (Math.abs(node.x - prev.x) + Math.abs(node.y - prev.y) >= SETTLE_DISPLACEMENT_EPSILON) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const recordPublishedSnapshot = (ns: readonly SimNodeState[], edgeCount: number): void => {
+    publishedAny = true;
+    lastPublishedEdgeCount = edgeCount;
+    lastPublishedPositions.clear();
+    for (const node of ns) {
+      lastPublishedPositions.set(node.id, { x: node.x, y: node.y });
+    }
+  };
+
+  const scheduleNext = () => {
+    if (!running || animId != null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    animId = requestAnimationFrame(tick);
+  };
 
   function tick() {
+    animId = null;
     if (!running) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const ns = params.getSimNodes();
     const es = params.getEdges();
     const { width, height } = params.getDimensions();
@@ -163,15 +204,39 @@ export function startForceSimulationLoop(params: ForceSimulationLoopParams): () 
       stepForceSimulation(ns, es, width, height, params.nodePadding);
     }
     frame++;
-    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0) {
+    // Publish on cadence whenever positions or topology changed meaningfully since last publish,
+    // including cumulative small drifts (e.g. slow viewport resize), while suppressing idle churn.
+    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0 && hasMovedSinceLastPublish(ns, es.length)) {
+      recordPublishedSnapshot(ns, es.length);
       params.onFrame(ns, es);
     }
-    animId = requestAnimationFrame(tick);
+    scheduleNext();
   }
 
-  animId = requestAnimationFrame(tick);
+  const onVisibilityChange = () => {
+    if (!running) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (animId != null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+    } else {
+      scheduleNext();
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+  scheduleNext();
   return () => {
     running = false;
-    if (animId != null) cancelAnimationFrame(animId);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (animId != null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
   };
 }

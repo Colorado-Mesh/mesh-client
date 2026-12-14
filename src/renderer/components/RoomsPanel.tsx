@@ -140,6 +140,7 @@ import { touch } from '@/shared/touch';
 import { useConversationMutes } from '../hooks/useConversationMutes';
 import { useConversationPins } from '../hooks/useConversationPins';
 import {
+  buildRoomPostVirtualizerKeys,
   CHAT_SCROLL_END_THRESHOLD,
   CHAT_UNREAD_DIVIDER_ESTIMATE_EXTRA_PX,
   createChatScrollAdjustPredicate,
@@ -149,8 +150,8 @@ import {
   findIndexByRowKey,
   getChatDayKey,
   getDistFromChatBottom,
+  pruneVirtualizerItemSizeCache,
   roomPostRowKey,
-  roomPostVirtualizerKey,
   scheduleVirtualRowRemeasure,
 } from '../lib/chatScrollUtils';
 import { filterArchived, orderPinnedFirst } from '../lib/conversationPinStorage';
@@ -744,13 +745,14 @@ function RoomsPanel({
     [estimatePostSize],
   );
 
-  const postRowKey = useCallback(
-    (index: number) => {
-      const post = filteredRoomPosts[index];
-      if (!post) return `room-slot-${index}`;
-      return roomPostVirtualizerKey(post, index);
-    },
+  const postRowKeys = useMemo(
+    () => buildRoomPostVirtualizerKeys(filteredRoomPosts),
     [filteredRoomPosts],
+  );
+
+  const postRowKey = useCallback(
+    (index: number) => postRowKeys[index] ?? `room-slot-${index}`,
+    [postRowKeys],
   );
 
   const postVirtualizer = useVirtualizer({
@@ -764,6 +766,10 @@ function RoomsPanel({
     followOnAppend: true,
     scrollEndThreshold: CHAT_SCROLL_END_THRESHOLD,
   });
+
+  useEffect(() => {
+    pruneVirtualizerItemSizeCache(postVirtualizer, postRowKeys);
+  }, [postVirtualizer, postRowKeys]);
 
   postVirtualizer.shouldAdjustScrollPositionOnItemSizeChange = createChatScrollAdjustPredicate({
     unreadStartIndexRef,

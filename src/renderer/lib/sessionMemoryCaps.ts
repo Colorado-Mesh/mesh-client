@@ -9,17 +9,34 @@ import { MS_PER_HOUR, MS_PER_MINUTE } from '@/shared/timeConstants';
 export const MAX_MESH_ENTITY_CAP = 100_000;
 
 export const MAX_TRACE_ROUTES_PER_IDENTITY = 100;
+export const MAX_WAYPOINTS_PER_IDENTITY = 500;
 export const MAX_MESHCORE_CLI_HISTORY_ENTRIES = 50;
 export const MAX_MESHTASTIC_TRACE_ROUTE_RESULTS = 100;
 export const MAX_TELEMETRY_POINTS = 50;
+/** Max distinct node keys retained in each per-port Meshtastic telemetry/module ring map. */
+const MAX_MODULE_PORT_MAP_NODES = 256;
+/** Max MeshCore message dedupe entries cached per identity (bounds long-running sessions). */
+export const MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY = 10_000;
+/** Max seen message scan keys kept per protocol in bot-sender detection. */
+export const MAX_BOT_SCAN_SEEN_KEYS = 5_000;
 export const MAX_DIAGNOSTICS_TRACKED_NODES = MAX_MESH_ENTITY_CAP;
 export const MAX_RETICULUM_IDENTITY_DESTINATIONS = MAX_MESH_ENTITY_CAP;
+/** Max nodes kept in per-node diagnostic time-series/redundancy maps (prevent multi-GB heap growth). */
+export const MAX_HOP_HISTORY_NODES = 5_000;
+export const MAX_CU_HISTORY_NODES = 2_000;
+export const MAX_NODE_REDUNDANCY_NODES = 2_000;
+export const MAX_PACKET_CACHE_ENTRIES = 5_000;
+export const MAX_MESHCORE_DIAGNOSTICS_NODES = 5_000;
+export const MAX_FOREIGN_LORA_SENDERS_PER_NODE = 500;
+export const MAX_RF_ROW_COOLDOWNS = 5_000;
 /** Max hop-history points kept per node (24h rolling window is also applied). */
 export const MAX_HOP_HISTORY_POINTS_PER_NODE = 500;
 /** Skip a hop-history point when the hop count is unchanged and the last point is this recent. */
 export const HOP_HISTORY_MIN_INTERVAL_MS = 60_000;
 /** Max channel-utilization samples kept per node (24h rolling window is also applied). */
 export const MAX_CU_SAMPLES_PER_NODE = 1_000;
+/** Skip a CU sample when the value is unchanged and the last sample is this recent. */
+export const CU_HISTORY_MIN_INTERVAL_MS = 60_000;
 /** Max retained observation paths per cached packet (redundancy score saturates at 4). */
 export const MAX_PATHS_PER_CACHED_PACKET = 32;
 /** Live node upserts may exceed {@link MAX_MESH_ENTITY_CAP} by this many rows before an amortized trim. */
@@ -49,7 +66,8 @@ export function trimArrayTail<T>(items: readonly T[], max: number): T[] {
 }
 
 /**
- * Append `entry` to the per-key ring at `key`, keeping at most `max` entries.
+ * Append `entry` to the per-key ring at `key`, keeping at most `max` entries per key
+ * and at most `maxKeys` distinct keys (oldest keys evicted first).
  * Returns a new Map so it can be used directly as a React state updater.
  */
 export function appendToRingMap<K, V>(
@@ -57,9 +75,17 @@ export function appendToRingMap<K, V>(
   key: K,
   entry: V,
   max: number,
+  maxKeys: number = MAX_MODULE_PORT_MAP_NODES,
 ): Map<K, V[]> {
   const updated = new Map(prev);
-  updated.set(key, trimArrayTail([...(prev.get(key) ?? []), entry], max));
+  const existing = updated.get(key) ?? [];
+  updated.delete(key);
+  updated.set(key, trimArrayTail([...existing, entry], max));
+  while (updated.size > maxKeys) {
+    const oldest = updated.keys().next();
+    if (oldest.done) break;
+    updated.delete(oldest.value);
+  }
   return updated;
 }
 

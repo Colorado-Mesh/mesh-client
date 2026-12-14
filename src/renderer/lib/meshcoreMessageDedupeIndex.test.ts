@@ -7,6 +7,7 @@ import {
   lookupMeshcoreMessageIdByDedupeKey,
   meshcoreDedupeIndexSize,
   rebuildMeshcoreDedupeIndex,
+  removeMeshcoreDedupeIndexByMessageIds,
 } from './meshcoreMessageDedupeIndex';
 import type { ChatMessage } from './types';
 
@@ -43,5 +44,21 @@ describe('meshcoreMessageDedupeIndex', () => {
     ]);
     expect(meshcoreDedupeIndexSize(IDENTITY)).toBe(2);
     expect(lookupMeshcoreMessageIdByDedupeKey(IDENTITY, meshcoreMessageDedupeKey(b))).toBe('id-b');
+  });
+
+  it('removeMeshcoreDedupeIndexByMessageIds evicts stale ids when live window trims', () => {
+    clearMeshcoreDedupeIndex(IDENTITY);
+    const a = sampleMsg({ payload: 'old', timestamp: 1_700_000_000_000 });
+    const b = sampleMsg({ payload: 'new', timestamp: 1_700_000_001_000 });
+    indexMeshcoreMessageForDedupe(IDENTITY, a, 'id-old');
+    indexMeshcoreMessageForDedupe(IDENTITY, b, 'id-new');
+    removeMeshcoreDedupeIndexByMessageIds(IDENTITY, ['id-old']);
+    expect(meshcoreDedupeIndexSize(IDENTITY)).toBe(1);
+    expect(
+      lookupMeshcoreMessageIdByDedupeKey(IDENTITY, meshcoreMessageDedupeKey(a)),
+    ).toBeUndefined();
+    expect(lookupMeshcoreMessageIdByDedupeKey(IDENTITY, meshcoreMessageDedupeKey(b))).toBe(
+      'id-new',
+    );
   });
 });

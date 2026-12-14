@@ -1,4 +1,5 @@
 import { meshcoreMessageDedupeKey } from '../hooks/meshcore/meshcoreHookPreamble';
+import { MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY, setWithMaxSize } from './sessionMemoryCaps';
 import type { ChatMessage, IdentityId } from './types';
 
 /** identityId → dedupeKey → store message id */
@@ -25,7 +26,12 @@ export function indexMeshcoreMessageForDedupe(
   msg: ChatMessage,
   messageId: string,
 ): void {
-  bucketFor(identityId).set(meshcoreMessageDedupeKey(msg), messageId);
+  setWithMaxSize(
+    bucketFor(identityId),
+    meshcoreMessageDedupeKey(msg),
+    messageId,
+    MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY,
+  );
 }
 
 export function removeMeshcoreDedupeIndexForMessage(
@@ -33,6 +39,18 @@ export function removeMeshcoreDedupeIndexForMessage(
   msg: ChatMessage,
 ): void {
   dedupeIndex.get(identityId)?.delete(meshcoreMessageDedupeKey(msg));
+}
+
+export function removeMeshcoreDedupeIndexByMessageIds(
+  identityId: IdentityId,
+  messageIds: readonly string[],
+): void {
+  const bucket = dedupeIndex.get(identityId);
+  if (!bucket || messageIds.length === 0) return;
+  const evicted = new Set(messageIds);
+  for (const [key, id] of bucket) {
+    if (evicted.has(id)) bucket.delete(key);
+  }
 }
 
 export function clearMeshcoreDedupeIndex(identityId: IdentityId): void {
@@ -49,7 +67,11 @@ export function rebuildMeshcoreDedupeIndex(
   entries: { id: string; message: ChatMessage }[],
 ): void {
   const bucket = new Map<string, string>();
-  for (const { id, message } of entries) {
+  const slice =
+    entries.length > MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY
+      ? entries.slice(entries.length - MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY)
+      : entries;
+  for (const { id, message } of slice) {
     bucket.set(meshcoreMessageDedupeKey(message), id);
   }
   dedupeIndex.set(identityId, bucket);

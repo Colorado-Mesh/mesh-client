@@ -604,4 +604,49 @@ describe('MeshComTransport', () => {
     // Late HELLO settlement must not throw or revive anything.
     resolveHello();
   });
+
+  it('unsubscribes UDP IPC listeners when udp.connect rejects', async () => {
+    const offData = vi.fn();
+    const offDisc = vi.fn();
+    vi.mocked(window.electronAPI.meshcom.udp.onData).mockReturnValue(offData);
+    vi.mocked(window.electronAPI.meshcom.udp.onDisconnected).mockReturnValue(offDisc);
+    vi.mocked(window.electronAPI.meshcom.udp.connect).mockRejectedValueOnce(
+      new Error('EADDRINUSE'),
+    );
+
+    await expect(createMeshComConnection({ transport: 'udp', host: '10.0.0.1' })).rejects.toThrow(
+      'EADDRINUSE',
+    );
+    expect(offData).toHaveBeenCalledTimes(1);
+    expect(offDisc).toHaveBeenCalledTimes(1);
+  });
+
+  it('BLE releaseLocal drops listeners and queued frames without calling disconnectGatt', async () => {
+    let onDataCb: Parameters<typeof window.electronAPI.onGattFromRadio>[0] | undefined;
+    const offData = vi.fn();
+    const offDisc = vi.fn();
+    vi.mocked(window.electronAPI.onGattFromRadio).mockImplementation((cb) => {
+      onDataCb = cb;
+      return offData;
+    });
+    vi.mocked(window.electronAPI.onGattDisconnected).mockReturnValue(offDisc);
+    vi.mocked(window.electronAPI.gattToRadio).mockResolvedValue(undefined);
+    const disconnectGatt = vi.mocked(window.electronAPI.disconnectGatt);
+    disconnectGatt.mockClear();
+
+    const conn = await createMeshComConnection({
+      transport: 'ble',
+      peripheralId: '11:22:33:44:55:66',
+    });
+    onDataCb?.({ sessionId: 'meshcom', bytes: new Uint8Array([1, 2, 3]) });
+
+    conn.releaseLocal?.();
+    expect(offData).toHaveBeenCalledTimes(1);
+    expect(offDisc).toHaveBeenCalledTimes(1);
+    expect(disconnectGatt).not.toHaveBeenCalled();
+
+    const onData = vi.fn();
+    conn.onData = onData;
+    expect(onData).not.toHaveBeenCalled();
+  });
 });

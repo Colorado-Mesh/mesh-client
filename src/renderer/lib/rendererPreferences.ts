@@ -16,6 +16,28 @@ import { createDurableRendererSetting } from './durableRendererSetting';
 const STORAGE_KEY = 'mesh-client:rendererPreferences';
 const credentialBearingKey =
   /^mesh-client:(?:appSettings|adminSettings|mqttSettings(?::(?:meshcore|meshcom))?|mqttProfiles:(?:meshtastic|meshcom)|meshcoreIdentity)$/;
+/**
+ * Keys previously collected into canonical preference envelopes that are now separately owned.
+ * Stripped during envelope hydration so upgrading users' saved envelopes never fail decoding.
+ */
+const migratedSeparatelyOwnedKey =
+  /^mesh-client:(?:(?:(?:meshtastic|meshcore)Chat|meshcoreRooms|rrc)Unread|cuHistorySnapshot)$/;
+
+function stripMigratedSeparatelyOwnedKeys(values: Record<string, unknown>): {
+  cleaned: Record<string, unknown>;
+  migrated: Record<string, unknown>;
+} {
+  let cleaned: Record<string, unknown> | null = null;
+  const migrated: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (migratedSeparatelyOwnedKey.test(key)) {
+      cleaned ??= { ...values };
+      Reflect.deleteProperty(cleaned, key);
+      migrated[key] = value;
+    }
+  }
+  return { cleaned: cleaned ?? values, migrated };
+}
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -360,11 +382,15 @@ export async function hydrateRendererPreferences(
     if (!record(parsed) || !record(parsed.values)) {
       throw new Error('Invalid renderer preference map');
     }
+    const { cleaned, migrated } = stripMigratedSeparatelyOwnedKeys(parsed.values);
+    const decoded = encodeValues(decodeValues(cleaned));
+    // Keep migrated keys in the hydrate baseline so `durable.write` below sees the diff
+    // and flushes the cleaned envelope back to SQLite (with offline journal retry).
     settings = {
       ...settings,
       [DURABLE_RENDERER_STORAGE_KEYS.preferences]: JSON.stringify({
         ...parsed,
-        values: encodeValues(decodeValues(parsed.values)),
+        values: { ...migrated, ...decoded },
       }),
     };
   }
@@ -377,7 +403,7 @@ export async function hydrateRendererPreferences(
   await durable.hydrate(settings);
   const saved: unknown = JSON.parse(durable.read() ?? '{}');
   if (!record(saved) || !record(saved.values)) throw new Error('Invalid renderer preference map');
-  const values = decodeValues(saved.values);
+  const values = decodeValues(stripMigratedSeparatelyOwnedKeys(saved.values).cleaned);
   if (saved.legacyAliasesImported !== true) {
     importLegacyPreferenceAliases(values, settings);
   }

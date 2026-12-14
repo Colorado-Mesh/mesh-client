@@ -62,6 +62,10 @@ describe('registerStoreMemoryGauges', () => {
     expect(gauges['rnsActivity.rows']).toBe(3);
     expect(gauges['diag.hopNodes']).toBe(1);
     expect(gauges['diag.hopPoints']).toBe(2);
+    expect(gauges['diag.nodeRedundancy']).toBe(0);
+    expect(gauges['diag.rows']).toBe(0);
+    expect(gauges['diag.meshcoreHopNodes']).toBe(0);
+    expect(gauges['diag.meshcoreTraceNodes']).toBe(0);
     expect(gauges['raw.device']).toBe(0);
   });
 });

@@ -290,7 +290,7 @@ export function nodeRecordToMeshNode(record: NodeRecord): MeshNode {
 let meshNodeByRecord = new WeakMap<NodeRecord, MeshNode>();
 let meshNodeMapByBucket = new WeakMap<Record<number, NodeRecord>, Map<number, MeshNode>>();
 
-const MAX_NODE_MAP_EXPORT_SLOTS = 8;
+const MAX_NODE_MAP_EXPORT_SLOTS = 4;
 interface NodeMapExportSlot {
   map: Map<number, MeshNode>;
   snapshot: Map<number, NodeRecord>;
@@ -361,6 +361,7 @@ const NODE_RECORD_COMPARE_KEYS = [
   'keyManuallyVerified',
   'hasXeddsaSigned',
   'firmwareVersion',
+  'neighbors',
 ] as const satisfies readonly (keyof NodeRecord)[];
 
 function nodeRecordsShallowEqual(a: NodeRecord, b: NodeRecord): boolean {
@@ -391,6 +392,27 @@ function findMatchingNodeMapSlot(records: readonly NodeRecord[]): number {
       return i;
     }
   }
+  if (records.length === 0) return -1;
+  // Growing or shrinking buckets should replace their protocol's existing slot instead of
+  // pinning up to MAX_NODE_MAP_EXPORT_SLOTS historical copies of the same table.
+  const sampleIds = [
+    records[0].nodeId,
+    records[Math.floor(records.length / 2)].nodeId,
+    records[records.length - 1].nodeId,
+  ];
+  const uniqueSamples = [...new Set(sampleIds)];
+  const minOverlap = uniqueSamples.length >= 2 ? 2 : 1;
+  for (let i = 0; i < nodeMapExportSlots.length; i++) {
+    const slot = nodeMapExportSlots[i];
+    if (slot.map.size === 0) continue;
+    const maxDelta = Math.max(64, Math.ceil(Math.max(slot.map.size, records.length) * 0.25));
+    if (Math.abs(slot.map.size - records.length) > maxDelta) continue;
+    let hits = 0;
+    for (const id of uniqueSamples) {
+      if (slot.snapshot.has(id)) hits += 1;
+    }
+    if (hits >= minOverlap) return i;
+  }
   return -1;
 }
 
@@ -409,7 +431,7 @@ export function nodeRecordsToMeshNodeMap(records: NodeRecord[]): Map<number, Mes
     const slot = nodeMapExportSlots[slotIndex];
     const prevMap = slot.map;
     const prevSnapshot = slot.snapshot;
-    let reuseEntireMap = true;
+    let reuseEntireMap = prevMap.size === records.length;
     const next = new Map<number, MeshNode>();
     for (const record of records) {
       const prevRecord = prevSnapshot.get(record.nodeId);
@@ -421,7 +443,7 @@ export function nodeRecordsToMeshNodeMap(records: NodeRecord[]): Map<number, Mes
         next.set(record.nodeId, nodeRecordToMeshNodeCached(record));
       }
     }
-    if (reuseEntireMap) {
+    if (reuseEntireMap && next.size === prevMap.size) {
       if (slotIndex > 0) {
         rememberNodeMapSlot(slotIndex, slot);
       }

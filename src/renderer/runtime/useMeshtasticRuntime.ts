@@ -1610,11 +1610,25 @@ export function useMeshtasticRuntime() {
     return () => setMeshtasticRemoteConfigTarget(meshtasticIdentityId, null);
   }, [configureTargetNodeNum, meshtasticIdentityId]);
 
-  // Heard Mesh Beacons, node status, and MQTT neighbor rows are keyed by node number only.
-  // Clear them on identity change so a prior radio cannot surface on the next session.
+  // Module-port display maps and MQTT neighbor rows are keyed by node number only.
+  // Clear them on identity change so a prior radio session cannot stay pinned in state.
   useEffect(() => {
+    setRemoteHardwareMessages(new Map());
+    setAudioMessages(new Map());
+    setDetectionSensorEvents(new Map());
+    setPingResponses(new Map());
+    setIpTunnelMessages(new Map());
+    setPaxCounterData(new Map());
     setMeshBeacons(new Map());
     setNodeStatuses(new Map());
+    setSerialMessages(new Map());
+    setStoreForwardMessages(new Map());
+    setRangeTestPackets(new Map());
+    setZpsMessages(new Map());
+    setSimulatorPackets(new Map());
+    setAtakMessages(new Map());
+    setMapReports(new Map());
+    setPrivateMessages(new Map());
     setNeighborInfo(new Map());
   }, [meshtasticIdentityId]);
 

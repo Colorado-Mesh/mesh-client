@@ -156,12 +156,13 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
 
   useEffect(() => {
     // Slide in
-    requestAnimationFrame(() => {
+    const rafId = requestAnimationFrame(() => {
       setVisible(true);
     });
     // Auto-dismiss
     timerRef.current = setTimeout(dismiss, toast.duration);
     return () => {
+      cancelAnimationFrame(rafId);
       clearTimeout(timerRef.current);
       clearTimeout(dismissTimerRef.current);
     };

@@ -92,4 +92,55 @@ describe('reticulumPacketStore', () => {
     expect(useReticulumPacketStore.getState().packets).toHaveLength(1);
     expect(useReticulumPacketStore.getState().packets[0]?.ts).toBe(2);
   });
+
+  it('caps pendingPackets when rAF is stalled and flushes newest ring', () => {
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+
+    const total = RETICULUM_PACKET_RING_CAPACITY * 3 + 25;
+    for (let i = 0; i < total; i += 1) {
+      useReticulumPacketStore.getState().appendPacket({
+        ts: i,
+        direction: 'rx',
+        interfaceId: 1,
+        interfaceName: 'tcp',
+        raw: new Uint8Array([i & 0xff]),
+      });
+    }
+    expect(rafQueue).toHaveLength(1);
+    rafQueue[0]?.(0);
+    const packets = useReticulumPacketStore.getState().packets;
+    expect(packets).toHaveLength(RETICULUM_PACKET_RING_CAPACITY);
+    expect(packets[0]?.ts).toBe(total - RETICULUM_PACKET_RING_CAPACITY);
+    expect(packets.at(-1)?.ts).toBe(total - 1);
+  });
+
+  it('uses setTimeout fallback when document.visibilityState is hidden', () => {
+    vi.useFakeTimers();
+    const rafSpy = vi.fn(() => 1);
+    vi.stubGlobal('requestAnimationFrame', rafSpy);
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    try {
+      useReticulumPacketStore.getState().appendPacket({
+        ts: 42,
+        direction: 'rx',
+        interfaceId: 1,
+        interfaceName: 'tcp',
+        raw: new Uint8Array([7]),
+      });
+      expect(rafSpy).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(useReticulumPacketStore.getState().packets).toHaveLength(1);
+      expect(useReticulumPacketStore.getState().packets[0]?.ts).toBe(42);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal('window', {
+        electronAPI: { reticulum: { proxyGet, proxyDelete } },
+      });
+      vi.useRealTimers();
+    }
+  });
 });

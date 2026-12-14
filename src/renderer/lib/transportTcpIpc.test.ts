@@ -131,4 +131,34 @@ describe('TransportTcpIpc', () => {
     expect(onDataCallback).toBeNull();
     expect(onDisconnectedCallback).toBeNull();
   });
+
+  it('tears down listeners even when connect() or disconnect() rejects', async () => {
+    vi.mocked(window.electronAPI.meshtastic.tcp.connect).mockRejectedValueOnce(
+      new Error('ECONNREFUSED'),
+    );
+    const failedConnect = new TransportTcpIpc('192.168.200.4', 4403);
+    expect(onDataCallback).not.toBeNull();
+    await expect(failedConnect.connect()).rejects.toThrow('ECONNREFUSED');
+    expect(onDataCallback).toBeNull();
+    expect(onDisconnectedCallback).toBeNull();
+
+    vi.mocked(window.electronAPI.meshtastic.tcp.disconnect).mockRejectedValueOnce(
+      new Error('IPC closed'),
+    );
+    const failedDisconnect = new TransportTcpIpc('192.168.200.4', 4403);
+    expect(onDataCallback).not.toBeNull();
+    await expect(failedDisconnect.disconnect()).rejects.toThrow('IPC closed');
+    expect(onDataCallback).toBeNull();
+    expect(onDisconnectedCallback).toBeNull();
+  });
+
+  it('unsubscribes IPC listeners when consumer cancels fromDevice', async () => {
+    const transport = new TransportTcpIpc('192.168.200.4', 4403);
+    expect(onDataCallback).not.toBeNull();
+    await transport.fromDevice.cancel();
+    await vi.waitFor(() => {
+      expect(onDataCallback).toBeNull();
+      expect(onDisconnectedCallback).toBeNull();
+    });
+  });
 });

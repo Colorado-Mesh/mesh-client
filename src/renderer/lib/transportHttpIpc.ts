@@ -45,22 +45,30 @@ export class TransportHttpIpc implements Types.Transport {
         await window.electronAPI.http.write(Array.from(chunk));
       },
       close: () => {
-        if (this._fromRadioUnsub) {
-          this._fromRadioUnsub();
-          this._fromRadioUnsub = null;
-        }
+        this.retireInbound();
+      },
+      abort: () => {
+        this.retireInbound();
       },
     });
   }
 
   async connect(): Promise<void> {
-    await window.electronAPI.http.preflight(this.host, this.tls);
-    await window.electronAPI.http.connect(this.host, this.tls);
+    try {
+      await window.electronAPI.http.preflight(this.host, this.tls);
+      await window.electronAPI.http.connect(this.host, this.tls);
+    } catch (err) {
+      this.retireInbound();
+      throw err;
+    }
   }
 
   async disconnect(): Promise<void> {
-    await window.electronAPI.http.disconnect();
-    this.retireInbound();
+    try {
+      await window.electronAPI.http.disconnect();
+    } finally {
+      this.retireInbound();
+    }
   }
 
   /**

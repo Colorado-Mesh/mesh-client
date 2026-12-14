@@ -153,61 +153,66 @@ export async function createBleConnection(
   // packets emitted during the initial drain are dropped.
   const transport = new TransportSidecarGatt(sessionId);
   let lastError: unknown = null;
-  return withGattConnectLock(sessionId, async () => {
-    for (let attempt = 1; attempt <= BLE_CONNECT_MAX_ATTEMPTS; attempt++) {
-      const attemptStartedAt = performance.now();
-      try {
-        // Waits out short Reticulum BLE RNode yields instead of hard-failing;
-        // peripheral conflict and other errors still fail immediately.
-        await connectGattWithScanBusyRetry(sessionId, peripheralId, {
-          shouldAbort: () => getReticulumBleBondDesyncActive(),
-        });
-        notifyBlePrimaryRfLinkReady(sessionId);
-        if (attempt > 1) {
-          console.info(
-            `[connection] createBleConnection recovered on retry ${formatJsonForRendererLog({
+  try {
+    return await withGattConnectLock(sessionId, async () => {
+      for (let attempt = 1; attempt <= BLE_CONNECT_MAX_ATTEMPTS; attempt++) {
+        const attemptStartedAt = performance.now();
+        try {
+          // Waits out short Reticulum BLE RNode yields instead of hard-failing;
+          // peripheral conflict and other errors still fail immediately.
+          await connectGattWithScanBusyRetry(sessionId, peripheralId, {
+            shouldAbort: () => getReticulumBleBondDesyncActive(),
+          });
+          notifyBlePrimaryRfLinkReady(sessionId);
+          if (attempt > 1) {
+            console.info(
+              `[connection] createBleConnection recovered on retry ${formatJsonForRendererLog({
+                sessionId,
+                peripheralId,
+                attempt,
+                maxAttempts: BLE_CONNECT_MAX_ATTEMPTS,
+                totalElapsedMs: performance.now() - connectStartedAt,
+              })}`,
+            );
+          }
+          console.debug('[connection] createBleConnection connected', peripheralId);
+          console.debug(
+            '[connection] createBleConnection elapsedMs',
+            performance.now() - connectStartedAt,
+          );
+          assertTransportReadyForMeshDevice(transport, 'Meshtastic BLE (sidecar GATT)');
+          return new MeshDevice(transport);
+        } catch (err) {
+          lastError = err;
+          const message = err instanceof Error ? err.message : String(err);
+          const isTimeout = isMainProcessBleTimeoutMessage(message) || /timed out/i.test(message);
+          // Scan-busy already waited up to BLE_SCAN_BUSY_MAX_WAIT_MS; conflict is terminal.
+          const noMoreAttempts =
+            isBleScanBusyErrorMessage(message) || isBlePeripheralConflictErrorMessage(message);
+          console.warn(
+            `mcL0805 [connection] createBleConnection attempt failed ${formatJsonForRendererLog({
               sessionId,
               peripheralId,
               attempt,
               maxAttempts: BLE_CONNECT_MAX_ATTEMPTS,
+              isTimeout,
+              attemptElapsedMs: performance.now() - attemptStartedAt,
               totalElapsedMs: performance.now() - connectStartedAt,
+              message,
             })}`,
           );
+          if (noMoreAttempts || !isTimeout || attempt >= BLE_CONNECT_MAX_ATTEMPTS) {
+            break;
+          }
+          await new Promise<void>((r) => setTimeout(r, BLE_CONNECT_RETRY_DELAY_MS));
         }
-        console.debug('[connection] createBleConnection connected', peripheralId);
-        console.debug(
-          '[connection] createBleConnection elapsedMs',
-          performance.now() - connectStartedAt,
-        );
-        assertTransportReadyForMeshDevice(transport, 'Meshtastic BLE (sidecar GATT)');
-        return new MeshDevice(transport);
-      } catch (err) {
-        lastError = err;
-        const message = err instanceof Error ? err.message : String(err);
-        const isTimeout = isMainProcessBleTimeoutMessage(message) || /timed out/i.test(message);
-        // Scan-busy already waited up to BLE_SCAN_BUSY_MAX_WAIT_MS; conflict is terminal.
-        const noMoreAttempts =
-          isBleScanBusyErrorMessage(message) || isBlePeripheralConflictErrorMessage(message);
-        console.warn(
-          `mcL0805 [connection] createBleConnection attempt failed ${formatJsonForRendererLog({
-            sessionId,
-            peripheralId,
-            attempt,
-            maxAttempts: BLE_CONNECT_MAX_ATTEMPTS,
-            isTimeout,
-            attemptElapsedMs: performance.now() - attemptStartedAt,
-            totalElapsedMs: performance.now() - connectStartedAt,
-            message,
-          })}`,
-        );
-        if (noMoreAttempts || !isTimeout || attempt >= BLE_CONNECT_MAX_ATTEMPTS) {
-          break;
-        }
-        await new Promise<void>((r) => setTimeout(r, BLE_CONNECT_RETRY_DELAY_MS));
       }
-    }
-    throw lastError instanceof Error ? lastError : new Error('BLE connection failed');
-  });
+      throw lastError instanceof Error ? lastError : new Error('BLE connection failed');
+    });
+  } catch (err) {
+    transport.retireInbound();
+    throw err;
+  }
 }
 
 /**

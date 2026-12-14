@@ -14,6 +14,10 @@ import {
   clearHeardRepeatWindowIfMessage,
   renameHeardRepeatWindowMessageId,
 } from '../lib/meshcore/heardRepeatTracker';
+import {
+  clearMeshcoreDedupeIndex,
+  removeMeshcoreDedupeIndexByMessageIds,
+} from '../lib/meshcoreMessageDedupeIndex';
 import { trimMeshcoreMemoryWindow } from '../lib/meshcoreMessageMemoryWindow';
 import type {
   MeshtasticAckProofStatus,
@@ -536,6 +540,7 @@ function cleanupEvictedLiveMessages(identityId: IdentityId, evictedIds: string[]
     relay.remove(identityId, id);
     clearHeardRepeatWindowIfMessage(identityId, id);
   }
+  removeMeshcoreDedupeIndexByMessageIds(identityId, evictedIds);
 }
 
 /** Insert or replace the full record when fields differ (no merge). Use upsertMessage for partial updates. */
@@ -1077,6 +1082,7 @@ export function remapMessageNodeId(
 }
 
 export function clearMessageIdentity(identityId: IdentityId): void {
+  clearMeshcoreDedupeIndex(identityId);
   useMessageStore.setState((s) => ({
     messages: omitRecordKey(s.messages, identityId),
     orderedMessageIds: omitRecordKey(s.orderedMessageIds, identityId),

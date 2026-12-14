@@ -1,5 +1,5 @@
 const separatelyOwned =
-  /^mesh-client:(?:rendererPreferences$|renderer-origin-migration$|deletedStorage:|durablePending:|incidentPending$|incidents$|lastRead(?:$|:)|roomsLastRead:|mecpBlockedSenders$|takRelayPrefs$|meshcoreIdentityEncPK$|credentialCompatibility:|(?:meshcore-key|meshtastic-dm-key)-backup|key-backup|diagnosticRowsSnapshot$|foreignLoraDetectionsSnapshot$|lastReticulumVacuumMs$)/;
+  /^mesh-client:(?:rendererPreferences$|renderer-origin-migration$|deletedStorage:|durablePending:|incidentPending$|incidents$|lastRead(?:$|:)|roomsLastRead:|(?:(?:meshtastic|meshcore)Chat|meshcoreRooms|rrc)Unread$|mecpBlockedSenders$|takRelayPrefs$|meshcoreIdentityEncPK$|credentialCompatibility:|(?:meshcore-key|meshtastic-dm-key)-backup|key-backup|(?:diagnosticRows|foreignLoraDetections|cuHistory)Snapshot$|lastReticulumVacuumMs$)/;
 
 /** Nested fields that must never be copied into the canonical preference recovery map. */
 const preferenceCredentialField =
@@ -61,19 +61,20 @@ export function sanitizeRendererPreferenceValue(key: string, raw: string): strin
   }
 }
 
-function parsePreferenceEnvelope(
-  raw: string | null | undefined,
-): { valueCount: number; resetBaseline: boolean } | null {
+function parsePreferenceEnvelopeObject(raw: string | null | undefined): {
+  values: Record<string, unknown>;
+  resetBaseline: boolean;
+  legacyAliasesImported: boolean;
+} | null {
   if (raw == null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    if (!('values' in parsed)) return null;
-    const values = parsed.values;
-    if (values === null || typeof values !== 'object' || Array.isArray(values)) return null;
+    if (!isPreferenceRecord(parsed) || !isPreferenceRecord(parsed.values)) return null;
     return {
-      valueCount: Object.keys(values).length,
-      resetBaseline: 'resetBaseline' in parsed && parsed.resetBaseline === true,
+      values: parsed.values,
+      resetBaseline: parsed.resetBaseline === true,
+      legacyAliasesImported:
+        typeof parsed.legacyAliasesImported === 'boolean' ? parsed.legacyAliasesImported : true,
     };
   } catch {
     // catch-no-log-ok malformed preference envelopes are treated as absent
@@ -87,8 +88,8 @@ function parsePreferenceEnvelope(
  * established: origin repair may still restore exported preference keys.
  */
 export function hasEstablishedRendererPreferenceValues(raw: string | null | undefined): boolean {
-  const envelope = parsePreferenceEnvelope(raw);
-  return envelope != null && envelope.valueCount > 0;
+  const env = parsePreferenceEnvelopeObject(raw);
+  return env != null && Object.keys(env.values).length > 0;
 }
 
 /**
@@ -97,8 +98,8 @@ export function hasEstablishedRendererPreferenceValues(raw: string | null | unde
  * write-through remains eligible for origin-repair replacement.
  */
 export function isExplicitResetPreferenceBaseline(raw: string | null | undefined): boolean {
-  const envelope = parsePreferenceEnvelope(raw);
-  return envelope != null && envelope.resetBaseline && envelope.valueCount === 0;
+  const env = parsePreferenceEnvelopeObject(raw);
+  return env != null && env.resetBaseline && Object.keys(env.values).length === 0;
 }
 
 /** Empty preference envelope written by `resetDurableRendererData`. */
@@ -110,18 +111,7 @@ export function explicitResetPreferenceBaselineJson(): string {
 export function parseRendererPreferenceValues(
   raw: string | null | undefined,
 ): Record<string, unknown> | null {
-  if (raw == null) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    if (!('values' in parsed)) return null;
-    const values = parsed.values;
-    if (values === null || typeof values !== 'object' || Array.isArray(values)) return null;
-    return values as Record<string, unknown>;
-  } catch {
-    // catch-no-log-ok malformed preference envelopes are treated as absent
-    return null;
-  }
+  return parsePreferenceEnvelopeObject(raw)?.values ?? null;
 }
 
 /**
@@ -134,32 +124,19 @@ export function mergeRendererPreferenceEnvelopes(
   existingRaw: string | null | undefined,
   incomingRaw: string,
 ): string {
-  if (isExplicitResetPreferenceBaseline(existingRaw)) {
+  const existing = parsePreferenceEnvelopeObject(existingRaw);
+  if (existing?.resetBaseline && Object.keys(existing.values).length === 0) {
     return existingRaw ?? incomingRaw;
   }
-  const incomingValues = parseRendererPreferenceValues(incomingRaw);
-  if (incomingValues == null || Object.keys(incomingValues).length === 0) {
+  const incoming = parsePreferenceEnvelopeObject(incomingRaw);
+  if (incoming == null || Object.keys(incoming.values).length === 0) {
     return existingRaw ?? incomingRaw;
   }
-  const existingValues = parseRendererPreferenceValues(existingRaw);
-  if (existingValues == null || Object.keys(existingValues).length === 0) {
+  if (existing == null || Object.keys(existing.values).length === 0) {
     return incomingRaw;
   }
-  const values = { ...incomingValues, ...existingValues };
-  let legacyAliasesImported = true;
-  try {
-    const parsed: unknown = JSON.parse(incomingRaw);
-    if (
-      parsed !== null &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed) &&
-      'legacyAliasesImported' in parsed &&
-      typeof parsed.legacyAliasesImported === 'boolean'
-    ) {
-      legacyAliasesImported = parsed.legacyAliasesImported;
-    }
-  } catch {
-    // catch-no-log-ok keep the default legacyAliasesImported flag when incoming JSON is odd
-  }
-  return JSON.stringify({ legacyAliasesImported, values });
+  return JSON.stringify({
+    legacyAliasesImported: incoming.legacyAliasesImported,
+    values: { ...incoming.values, ...existing.values },
+  });
 }

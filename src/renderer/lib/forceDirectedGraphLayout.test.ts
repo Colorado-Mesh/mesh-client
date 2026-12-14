@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   FORCE_GRAPH_DEFAULTS,
@@ -6,6 +6,7 @@ import {
   type ForceEdge,
   type SimNodeState,
   springLengthForEdge,
+  startForceSimulationLoop,
   stepForceSimulation,
 } from './forceDirectedGraphLayout';
 
@@ -62,5 +63,81 @@ describe('forceDirectedGraphLayout', () => {
       stepForceSimulation(nodes, [], 800, 600);
     }).not.toThrow();
     expect(nodes.every((node) => Number.isFinite(node.x) && Number.isFinite(node.y))).toBe(true);
+  });
+
+  it('startForceSimulationLoop skips redundant onFrame pushes once nodes settle', () => {
+    const callbacks: FrameRequestCallback[] = [];
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => {
+      callbacks.push(cb);
+      return callbacks.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      const nodes: SimNodeState[] = [{ id: 'only', x: 200, y: 200, vx: 0, vy: 0 }];
+      const onFrame = vi.fn();
+      const stop = startForceSimulationLoop({
+        getSimNodes: () => nodes,
+        getEdges: () => [],
+        getDimensions: () => ({ width: 400, height: 400 }),
+        onFrame,
+      });
+      for (let i = 0; i < 60; i += 1) {
+        callbacks.shift()?.(i * 16);
+      }
+      const callsAfterSettle = onFrame.mock.calls.length;
+      for (let i = 60; i < 120; i += 1) {
+        callbacks.shift()?.(i * 16);
+      }
+      expect(onFrame.mock.calls.length).toBe(callsAfterSettle);
+      stop();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+    }
+  });
+
+  it('startForceSimulationLoop publishes once small cumulative viewport drift crosses threshold', () => {
+    const callbacks: FrameRequestCallback[] = [];
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => {
+      callbacks.push(cb);
+      return callbacks.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      let width = 400;
+      const nodes: SimNodeState[] = [{ id: 'self', x: 200, y: 200, vx: 0, vy: 0 }];
+      let lastPublishedX = 200;
+      const onFrame = vi.fn((ns: SimNodeState[]) => {
+        lastPublishedX = ns[0].x;
+      });
+      const stop = startForceSimulationLoop({
+        getSimNodes: () => nodes,
+        getEdges: () => [],
+        getDimensions: () => ({ width, height: 400 }),
+        onFrame,
+      });
+      // Let it settle at x = 200.
+      for (let i = 0; i < 30; i += 1) {
+        callbacks.shift()?.(i * 16);
+      }
+      const settledCalls = onFrame.mock.calls.length;
+      // Slowly widen the viewport by 0.25px every 10 frames so every single step stays < 0.02px.
+      for (let step = 0; step < 40; step += 1) {
+        width += 0.25;
+        for (let f = 0; f < 10; f += 1) {
+          callbacks.shift()?.((30 + step * 10 + f) * 16);
+        }
+      }
+      expect(onFrame.mock.calls.length).toBeGreaterThan(settledCalls);
+      expect(lastPublishedX).toBeGreaterThan(201);
+      stop();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+    }
   });
 });

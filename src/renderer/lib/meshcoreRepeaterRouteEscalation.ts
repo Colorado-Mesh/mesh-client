@@ -1,5 +1,6 @@
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from './sessionMemoryCaps';
 import { MESHCORE_REPEATER_ROUTE_ESCALATION_COOLDOWN_MS } from './timeConstants';
 
 export type MeshcoreRepeaterRouteKind = 'direct' | 'flood' | 'unknown';
@@ -163,7 +164,12 @@ export function seedMeshcoreRepeaterRouteEscalationForTests(
   scope?: string | null,
   at = Date.now(),
 ): void {
-  lastEscalationByNode.set(escalationCooldownKey(nodeId, scope), at);
+  setWithMaxSize(
+    lastEscalationByNode,
+    escalationCooldownKey(nodeId, scope),
+    at,
+    MAX_MESH_ENTITY_CAP,
+  );
 }
 
 export function clearMeshcoreRepeaterRouteEscalationStateForTests(): void {
@@ -320,7 +326,7 @@ export async function withMeshcoreRepeaterRouteEscalation<T>(
     // Do not abortIfStale after a successful reset: the radio already accepted CMD_RESET_PATH.
     // On macOS E2E, configure can rewrite connRef during the reset await; treating that as
     // stale left the contact at 0xFF with no status:flood resend.
-    lastEscalationByNode.set(cooldownKey, now());
+    setWithMaxSize(lastEscalationByNode, cooldownKey, now(), MAX_MESH_ENTITY_CAP);
     return fn({ escalated: true, sameRouteRetry: false });
   }
 }

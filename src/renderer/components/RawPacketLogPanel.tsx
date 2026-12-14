@@ -25,6 +25,7 @@ import {
 import {
   createChatScrollAdjustPredicate,
   createStableChatMeasureElement,
+  pruneVirtualizerItemSizeCache,
   VIRTUALIZER_SCROLL_END_THRESHOLD,
 } from '../lib/chatScrollUtils';
 import { formatRawPacketRelativeTime } from '../lib/formatRawPacketRelativeTime';
@@ -40,9 +41,9 @@ import {
   reticulumDestinationColumnText,
 } from '../lib/nodeLongNameOrHex';
 import {
+  buildRawPacketVirtualizerKeys,
   type MeshcomRawPacketEntry,
   type MeshtasticRawPacketEntry,
-  rawPacketVirtualizerKey,
   type ReticulumRawPacketEntry,
 } from '../lib/rawPacketLogConstants';
 import {
@@ -991,12 +992,12 @@ export default function RawPacketLogPanel(props: Props) {
     matchesReticulumChips,
   ]);
 
+  const filteredRowKeys = useMemo(() => buildRawPacketVirtualizerKeys(filtered), [filtered]);
+
   const expandedIndex = useMemo(() => {
     if (!expandedRowKey) return -1;
-    return filtered.findIndex(
-      (row, index) => rawPacketVirtualizerKey(row.ts, row.raw, index) === expandedRowKey,
-    );
-  }, [filtered, expandedRowKey]);
+    return filteredRowKeys.indexOf(expandedRowKey);
+  }, [filteredRowKeys, expandedRowKey]);
 
   const getScrollElement = useCallback(() => scrollRef.current, []);
   const estimateSize = useCallback(
@@ -1017,12 +1018,12 @@ export default function RawPacketLogPanel(props: Props) {
     anchorTo: 'end',
     followOnAppend: !isPaused,
     scrollEndThreshold: VIRTUALIZER_SCROLL_END_THRESHOLD,
-    getItemKey: (index) => {
-      const row = filtered[index];
-      if (!row) return `raw-slot-${index}`;
-      return rawPacketVirtualizerKey(row.ts, row.raw, index);
-    },
+    getItemKey: (index) => filteredRowKeys[index] ?? `raw-slot-${index}`,
   });
+
+  useEffect(() => {
+    pruneVirtualizerItemSizeCache(virtualizer, filteredRowKeys);
+  }, [virtualizer, filteredRowKeys]);
 
   const virtualizerRef = useRef(virtualizer);
   virtualizerRef.current = virtualizer;
@@ -1394,8 +1395,7 @@ export default function RawPacketLogPanel(props: Props) {
                   style={{ height: `${virtualizer.getTotalSize()}px` }}
                 >
                   {virtualizer.getVirtualItems().map((vi) => {
-                    const row = filtered[vi.index];
-                    const rowKey = row ? rawPacketVirtualizerKey(row.ts, row.raw, vi.index) : null;
+                    const rowKey = filteredRowKeys[vi.index] ?? null;
                     const isExpanded = rowKey != null && rowKey === expandedRowKey;
                     const hexRaw =
                       variant === 'meshcore'

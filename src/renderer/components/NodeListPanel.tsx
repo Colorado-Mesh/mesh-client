@@ -238,6 +238,7 @@ type NodeStatusFilter = 'all' | 'online' | 'stale' | 'offline';
 type NodeRedundancyMap = ReturnType<typeof useDiagnosticsStore.getState>['nodeRedundancy'];
 type PositionHistoryMap = ReturnType<typeof usePositionHistoryStore.getState>['history'];
 type DiagnosticRowsList = ReturnType<typeof useDiagnosticsStore.getState>['diagnosticRows'];
+const EMPTY_NODE_REDUNDANCY: NodeRedundancyMap = new Map();
 const EMPTY_POSITION_HISTORY: PositionHistoryMap = new Map();
 const EMPTY_DIAGNOSTIC_ROWS: DiagnosticRowsList = [];
 const EMPTY_DM_PEER_INDEX = new Map<number, ChatDmPeerIndexEntry>();
@@ -493,7 +494,9 @@ function NodeListPanel({
     [diagnosticRows, mode],
   );
   const ignoreMqttEnabled = useDiagnosticsStore((s) => s.ignoreMqttEnabled);
-  const nodeRedundancy = useDiagnosticsStore((s) => s.nodeRedundancy);
+  const nodeRedundancy = useDiagnosticsStore((s) =>
+    active ? s.nodeRedundancy : EMPTY_NODE_REDUNDANCY,
+  );
   const ourPositionReference = useDiagnosticsStore((s) => s.ourPositionReference);
   const [listTab, setListTab] = useState<NodeListTab>('all');
   const dmPeersScopeKey = `${mode}:${myNodeNum}`;

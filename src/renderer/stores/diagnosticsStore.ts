@@ -12,6 +12,7 @@ import {
   FOREIGN_LORA_RF_CONDITIONS,
   pruneDiagnosticRowsByAge,
   replaceRfRowsForNode,
+  replaceRfRowsForNodes,
   replaceRoutingRowsFromMap,
 } from '../lib/diagnostics/diagnosticRows';
 import { isReticulumDiagnosticRow } from '../lib/diagnostics/ReticulumDiagnosticEngine';
@@ -36,13 +37,23 @@ import { homeNodeForDistanceChecks, type OurPositionReference } from '../lib/loc
 import { parseStoredJson } from '../lib/parseStoredJson';
 import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
 import {
+  CU_HISTORY_MIN_INTERVAL_MS,
   HOP_HISTORY_MIN_INTERVAL_MS,
   LARGE_MESH_DIAGNOSTICS_REANALYSIS_DELAY_MS,
   LARGE_MESH_NODE_THRESHOLD,
+  MAX_CU_HISTORY_NODES,
   MAX_CU_SAMPLES_PER_NODE,
   MAX_DIAGNOSTICS_TRACKED_NODES,
+  MAX_FOREIGN_LORA_SENDERS_PER_NODE,
+  MAX_HOP_HISTORY_NODES,
   MAX_HOP_HISTORY_POINTS_PER_NODE,
+  MAX_MESHCORE_DIAGNOSTICS_NODES,
+  MAX_NODE_REDUNDANCY_NODES,
+  MAX_PACKET_CACHE_ENTRIES,
   MAX_PATHS_PER_CACHED_PACKET,
+  MAX_RF_ROW_COOLDOWNS,
+  setWithMaxSize,
+  trimMapToMaxSize,
   trimMapToMaxSizeKeeping,
 } from '../lib/sessionMemoryCaps';
 import type {
@@ -491,6 +502,9 @@ function loadCuHistorySnapshot(): Map<number, CuSample[]> {
 
 let cuHistoryPersistTimer: ReturnType<typeof setTimeout> | null = null;
 
+const MAX_PERSISTED_CU_HISTORY_NODES = 500;
+const MAX_PERSISTED_CU_SAMPLES_PER_NODE = 200;
+
 function schedulePersistCuHistory(getMap: () => Map<number, CuSample[]>): void {
   if (!loadCuHistoryPersistEnabled()) return;
   if (cuHistoryPersistTimer) clearTimeout(cuHistoryPersistTimer);
@@ -502,14 +516,27 @@ function schedulePersistCuHistory(getMap: () => Map<number, CuSample[]>): void {
     const entries: CuHistorySnapshot['entries'] = [];
     for (const [nodeId, samples] of map) {
       const pruned = samples.filter((s) => s.t > cutoff);
-      if (pruned.length > 0) entries.push([nodeId, pruned]);
+      if (pruned.length > 0) {
+        entries.push([
+          nodeId,
+          pruned.length > MAX_PERSISTED_CU_SAMPLES_PER_NODE
+            ? pruned.slice(-MAX_PERSISTED_CU_SAMPLES_PER_NODE)
+            : pruned,
+        ]);
+      }
+    }
+    let boundedEntries = entries;
+    if (entries.length > MAX_PERSISTED_CU_HISTORY_NODES) {
+      // Keep the freshest nodes by latest sample timestamp (so long-lived self/active nodes stay).
+      entries.sort((a, b) => (b[1].at(-1)?.t ?? 0) - (a[1].at(-1)?.t ?? 0));
+      boundedEntries = entries.slice(0, MAX_PERSISTED_CU_HISTORY_NODES);
     }
     try {
-      if (entries.length === 0) {
+      if (boundedEntries.length === 0) {
         localStorage.removeItem(CU_HISTORY_STORAGE_KEY);
         return;
       }
-      const payload: CuHistorySnapshot = { v: 1, savedAt: now, entries };
+      const payload: CuHistorySnapshot = { v: 1, savedAt: now, entries: boundedEntries };
       localStorage.setItem(CU_HISTORY_STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {
       console.warn('mcL1392 [diagnosticsStore] persist cuHistory failed ' + errLikeToLogString(e));
@@ -823,12 +850,8 @@ function capDiagnosticsNodeMaps<
 >(maps: T, keepNodeIds: Iterable<number>): T {
   return {
     ...maps,
-    hopHistory: trimMapToMaxSizeKeeping(
-      maps.hopHistory,
-      MAX_DIAGNOSTICS_TRACKED_NODES,
-      keepNodeIds,
-    ),
-    cuHistory: trimMapToMaxSizeKeeping(maps.cuHistory, MAX_DIAGNOSTICS_TRACKED_NODES, keepNodeIds),
+    hopHistory: trimMapToMaxSizeKeeping(maps.hopHistory, MAX_HOP_HISTORY_NODES, keepNodeIds),
+    cuHistory: trimMapToMaxSizeKeeping(maps.cuHistory, MAX_CU_HISTORY_NODES, keepNodeIds),
     packetStats: trimMapToMaxSizeKeeping(
       maps.packetStats,
       MAX_DIAGNOSTICS_TRACKED_NODES,
@@ -836,7 +859,7 @@ function capDiagnosticsNodeMaps<
     ),
     pathUpdatedTimestamps: trimMapToMaxSizeKeeping(
       maps.pathUpdatedTimestamps,
-      MAX_DIAGNOSTICS_TRACKED_NODES,
+      MAX_MESHCORE_DIAGNOSTICS_NODES,
       keepNodeIds,
     ),
     noiseRateStats: trimMapToMaxSizeKeeping(
@@ -1030,7 +1053,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
               snr: hopRow.snr,
               rssi: hopRow.rssi,
             });
-            return { meshcoreHopHistory: newMap };
+            return {
+              meshcoreHopHistory: trimMapToMaxSizeKeeping(newMap, MAX_MESHCORE_DIAGNOSTICS_NODES, [
+                nodeId,
+              ]),
+            };
           });
         }
       })
@@ -1054,7 +1081,13 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
           set((state) => {
             const newMap = new Map(state.meshcoreTraceHistory);
             newMap.set(nodeId, parsed);
-            return { meshcoreTraceHistory: newMap };
+            return {
+              meshcoreTraceHistory: trimMapToMaxSizeKeeping(
+                newMap,
+                MAX_MESHCORE_DIAGNOSTICS_NODES,
+                [nodeId],
+              ),
+            };
           });
         }
       })
@@ -1087,7 +1120,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       set((state) => {
         const newMap = new Map(state.meshcoreHopHistory);
         newMap.set(nodeId, { timestamp, hops, snr, rssi });
-        return { meshcoreHopHistory: newMap };
+        return {
+          meshcoreHopHistory: trimMapToMaxSizeKeeping(newMap, MAX_MESHCORE_DIAGNOSTICS_NODES, [
+            nodeId,
+          ]),
+        };
       });
     } catch (e) {
       console.warn(
@@ -1125,7 +1162,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         const existing = newMap.get(nodeId) ?? [];
         const updated = [newEntry, ...existing].slice(0, 5);
         newMap.set(nodeId, updated);
-        return { meshcoreTraceHistory: newMap };
+        return {
+          meshcoreTraceHistory: trimMapToMaxSizeKeeping(newMap, MAX_MESHCORE_DIAGNOSTICS_NODES, [
+            nodeId,
+          ]),
+        };
       });
     } catch (e) {
       console.warn(
@@ -1162,6 +1203,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     capabilities?: ProtocolCapabilities,
   ) {
     const now = Date.now();
+    let cuHistoryChanged = false;
     set((state) => {
       // Record hop history (keep last 24h)
       const existing = state.hopHistory.get(node.node_id) ?? [];
@@ -1178,20 +1220,27 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       const newHopHistory = new Map(state.hopHistory);
       newHopHistory.set(node.node_id, pruned);
 
-      // CU history for spike detection (24h rolling)
-      const newCuHistory = new Map(state.cuHistory);
+      // CU history for spike detection (24h rolling); skip unchanged values within min interval
+      // because callers pass merged MeshNode snapshots on non-telemetry packets too.
+      let newCuHistory = state.cuHistory;
       const finiteCu =
         typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)
           ? node.channel_utilization
           : null;
       if (finiteCu !== null) {
         const cuExisting = state.cuHistory.get(node.node_id) ?? [];
-        const cuPruned = cuExisting.filter((s) => s.t > now - TWENTY_FOUR_HOURS);
-        cuPruned.push({ t: now, cu: finiteCu });
-        if (cuPruned.length > MAX_CU_SAMPLES_PER_NODE) {
-          cuPruned.splice(0, cuPruned.length - MAX_CU_SAMPLES_PER_NODE);
+        const lastCu = cuExisting.at(-1);
+        const redundantCu = lastCu?.cu === finiteCu && now - lastCu.t < CU_HISTORY_MIN_INTERVAL_MS;
+        if (!redundantCu) {
+          const cuPruned = cuExisting.filter((s) => s.t > now - TWENTY_FOUR_HOURS);
+          cuPruned.push({ t: now, cu: finiteCu });
+          if (cuPruned.length > MAX_CU_SAMPLES_PER_NODE) {
+            cuPruned.splice(0, cuPruned.length - MAX_CU_SAMPLES_PER_NODE);
+          }
+          newCuHistory = new Map(state.cuHistory);
+          newCuHistory.set(node.node_id, cuPruned);
+          cuHistoryChanged = true;
         }
-        newCuHistory.set(node.node_id, cuPruned);
       }
 
       // Increment total packet count
@@ -1210,12 +1259,20 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         [node.node_id],
       );
     });
-    if (typeof node.channel_utilization === 'number' && Number.isFinite(node.channel_utilization)) {
+    if (cuHistoryChanged) {
       schedulePersistCuHistory(() => get().cuHistory);
     }
 
     // Buffer this node for debounced analysis (keep per-entry myNodeNum/capabilities so later
-    // remote updates cannot clobber a queued connected-node update).
+    // remote updates cannot clobber a queued connected-node update). Bound map size under
+    // continuous traffic so debounce resets cannot grow pendingAnalyses without limit.
+    if (
+      !diagnosticsDebounce.pendingAnalyses.has(node.node_id) &&
+      diagnosticsDebounce.pendingAnalyses.size >= MAX_HOP_HISTORY_NODES
+    ) {
+      const oldest = diagnosticsDebounce.pendingAnalyses.keys().next();
+      if (!oldest.done) diagnosticsDebounce.pendingAnalyses.delete(oldest.value);
+    }
     diagnosticsDebounce.pendingAnalyses.set(node.node_id, {
       node,
       homeNode,
@@ -1315,7 +1372,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       const stats = state.packetStats.get(fromNodeId) ?? { total: 0, duplicates: 0 };
       const newPacketStats = new Map(state.packetStats);
       newPacketStats.set(fromNodeId, { ...stats, duplicates: stats.duplicates + 1 });
-      return { packetStats: newPacketStats };
+      return {
+        packetStats: trimMapToMaxSizeKeeping(newPacketStats, MAX_DIAGNOSTICS_TRACKED_NODES, [
+          fromNodeId,
+        ]),
+      };
     });
   },
 
@@ -1328,7 +1389,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       pruned.push(now);
       const next = new Map(state.pathUpdatedTimestamps);
       next.set(nodeId, pruned);
-      return { pathUpdatedTimestamps: next };
+      return {
+        pathUpdatedTimestamps: trimMapToMaxSizeKeeping(next, MAX_MESHCORE_DIAGNOSTICS_NODES, [
+          nodeId,
+        ]),
+      };
     });
   },
 
@@ -1406,8 +1471,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         if (d.detectedAt < cutoff) bySender.delete(k);
       }
       pruneForeignLoraBySender(bySender);
+      const boundedBySender = trimMapToMaxSizeKeeping(bySender, MAX_FOREIGN_LORA_SENDERS_PER_NODE, [
+        senderKey,
+      ]);
       const next = new Map(state.foreignLoraDetections);
-      next.set(nodeId, bySender);
+      next.set(nodeId, boundedBySender);
       return { foreignLoraDetections: next };
     });
 
@@ -1419,7 +1487,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       const meshcoreRfCooldown = `${nodeId}:meshcore-rf`;
       const lastRfUpdate = rfRowCooldowns.get(meshcoreRfCooldown) ?? 0;
       if (now - lastRfUpdate >= 5 * 60 * 1000) {
-        rfRowCooldowns.set(meshcoreRfCooldown, now);
+        setWithMaxSize(rfRowCooldowns, meshcoreRfCooldown, now, MAX_RF_ROW_COOLDOWNS);
         const extraRows: RfDiagnosticRow[] = [];
         if (meshcoreRateCounter.getRate() > 5) {
           extraRows.push({
@@ -1456,7 +1524,7 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     const cooldownKey = `${nodeId}:${packetClass}`;
     const lastUpdate = rfRowCooldowns.get(cooldownKey) ?? 0;
     if (now - lastUpdate < 5 * 60 * 1000) return;
-    rfRowCooldowns.set(cooldownKey, now);
+    setWithMaxSize(rfRowCooldowns, cooldownKey, now, MAX_RF_ROW_COOLDOWNS);
 
     // Build cause text
     const nodes = getNodes?.();
@@ -1538,10 +1606,14 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       }
       newPacketCache.set(packetId, record);
 
-      // Periodic TTL cleanup when cache gets large
-      if (newPacketCache.size > 2000) {
-        for (const [id, rec] of newPacketCache) {
-          if (now - rec.firstSeen > FIFTEEN_MIN) newPacketCache.delete(id);
+      // Periodic TTL cleanup when cache gets large, plus hard ceiling for high packet rates.
+      let boundedPacketCache = newPacketCache;
+      if (boundedPacketCache.size > 2000) {
+        for (const [id, rec] of boundedPacketCache) {
+          if (now - rec.firstSeen > FIFTEEN_MIN) boundedPacketCache.delete(id);
+        }
+        if (boundedPacketCache.size > MAX_PACKET_CACHE_ENTRIES) {
+          boundedPacketCache = trimMapToMaxSize(boundedPacketCache, MAX_PACKET_CACHE_ENTRIES);
         }
       }
 
@@ -1556,8 +1628,13 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
 
       const newNodeRedundancy = new Map(state.nodeRedundancy);
       newNodeRedundancy.set(fromNodeId, { maxPaths, score, recentPackets });
+      const boundedNodeRedundancy = trimMapToMaxSizeKeeping(
+        newNodeRedundancy,
+        MAX_NODE_REDUNDANCY_NODES,
+        [fromNodeId],
+      );
 
-      return { packetCache: newPacketCache, nodeRedundancy: newNodeRedundancy };
+      return { packetCache: boundedPacketCache, nodeRedundancy: boundedNodeRedundancy };
     });
   },
 
@@ -1669,19 +1746,11 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
                   );
                 }
               }
-              for (const [nodeId, findings] of remoteRfFindings) {
-                if (findings && findings.length > 0) {
-                  diagnosticRows = replaceRfRowsForNode(diagnosticRows, nodeId, findings);
-                } else if (!preserveRestoredRf) {
-                  diagnosticRows = diagnosticRows.filter(
-                    (r) =>
-                      r.kind !== 'rf' ||
-                      r.nodeId !== nodeId ||
-                      FOREIGN_LORA_RF_CONDITIONS.has(r.condition) ||
-                      isReticulumDiagnosticRow(r),
-                  );
-                }
-              }
+              diagnosticRows = replaceRfRowsForNodes(
+                diagnosticRows,
+                remoteRfFindings,
+                preserveRestoredRf,
+              );
               diagnosticRows = pruneDiagnosticRowsByAge(
                 diagnosticRows,
                 now,

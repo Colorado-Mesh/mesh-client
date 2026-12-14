@@ -69,7 +69,10 @@ export class TransportSidecarGatt implements Types.Transport {
   }
 
   async disconnect(): Promise<void> {
-    await window.electronAPI.disconnectGatt(this.sessionId);
-    this.retireInbound();
+    try {
+      await window.electronAPI.disconnectGatt(this.sessionId);
+    } finally {
+      this.retireInbound();
+    }
   }
 }

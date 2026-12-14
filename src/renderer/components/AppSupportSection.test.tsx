@@ -191,7 +191,7 @@ describe('App Support memory diagnostics', () => {
     };
     const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
     openMemoryDetails(container);
-    expect(screen.getByText(/Renderer process memory \(physical RAM\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Renderer process memory \(physical RAM/)).toBeInTheDocument();
     expect(screen.queryByText(/Browser estimates/)).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Latest estimate: 120 MB');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);

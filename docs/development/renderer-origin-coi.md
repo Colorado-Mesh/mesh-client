@@ -155,20 +155,23 @@ single-thread path for unavailable isolation and force-file recovery.
 
 Renderer memory sampling has two paths. **Sample now** may use
 `performance.measureUserAgentSpecificMemory` when the browser exposes it and isolation is
-active; otherwise it uses the renderer process working-set from
-[`app.getAppMetrics()`](https://www.electronjs.org/docs/latest/api/app#appgetappmetrics).
+active; otherwise it uses the renderer process memory from
+[`app.getAppMetrics()`](https://www.electronjs.org/docs/latest/api/app#appgetappmetrics) (working set
+on Linux/macOS, or the larger of `workingSetSize` and committed `privateBytes` on Windows so
+minimized/occluded tray windows still report private memory growth).
 Each renderer-taken sample also records optional `performance.memory` JS heap totals and a
 DOM node count when available. Electron may expose the browser API but reject it with
 `SecurityError`; then — and on force-file recovery without isolation — only the process
 metric is used for the primary total. Separately, the **main process** records one process
-working-set sample shortly after the trusted app URL loads, then about every two hours
+memory sample shortly after the trusted app URL loads, then about every 15 minutes
 (`RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS`) whether or not the window is backgrounded,
 writes them to SQLite `renderer_memory_samples` (retention capped; nullable `js_heap_bytes`
 / `total_js_heap_bytes` / `dom_nodes`), and pushes each sample to the renderer Support ring
 (enriched with live heap/DOM on ingest). Support bundles include the live ring as
 `rendererMemory` and the durable summary plus timestamped rows as `rendererMemoryDurable`.
 The Support sparkline is time-scaled and breaks across `RENDERER_MEMORY_CHART_GAP_MS`. The
-UI and sample `source` explicitly identify physical process RAM, and histories reset if
+UI and sample `source` explicitly identify process memory (physical RAM / Windows committed private
+bytes), and histories reset if
 measurement scope changes. These measurements are useful for trends; the main process's
 Node heap figure measures a different allocation domain. No full heap profiler or automatic
 leak diagnosis is implied.
