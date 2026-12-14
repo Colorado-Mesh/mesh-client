@@ -650,6 +650,7 @@ import {
   type RepeaterCommandService,
 } from '../lib/repeaterCommandService';
 import { createRepeaterRemoteRpcQueue } from '../lib/repeaterRemoteRpcQueue';
+import { shouldReplaceRetainedChannelList } from '../lib/retainedChannelListOwner';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
@@ -1508,6 +1509,13 @@ export function useMeshcoreRuntime() {
   const [channels, setChannels] = useState<{ index: number; name: string; secret: Uint8Array }[]>(
     [],
   );
+  /**
+   * Node id that owns `channels` after disconnect. Cleared only when a different
+   * radio's self-info arrives or the mesh profile history rebinds — so Chat can
+   * keep showing the last radio's channel chips while read-only.
+   */
+  const [channelListNodeId, setChannelListNodeId] = useState<number | null>(null);
+  const channelListNodeIdRef = useRef<number | null>(null);
   const [selfInfo, setSelfInfo] = useState<MeshCoreSelfInfo | null>(null);
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
@@ -2610,12 +2618,21 @@ export function useMeshcoreRuntime() {
     });
   }, []);
 
+  useEffect(() => {
+    channelListNodeIdRef.current = channelListNodeId;
+  }, [channelListNodeId]);
+
   // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
   useEffect(() => {
     const onHistoryIdentity = (ev: Event) => {
       const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
       if (!detail?.meshcore) return;
       if (connRef.current || meshcoreDriverConnectedRef.current) return;
+      // Drop retained chips before rebinding — otherwise deviceStore sync would
+      // stamp the previous radio's channels onto the other profile.
+      setChannels([]);
+      setChannelListNodeId(null);
+      channelListNodeIdRef.current = null;
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
       mqttPlaceholderSavedRef.current.clear();
@@ -3731,6 +3748,13 @@ export function useMeshcoreRuntime() {
         setState((prev) => ({ ...prev, status: 'connected' }));
 
         const myNodeId = pubkeyToNodeId(info.publicKey);
+        // Different radio: drop retained chips before identity rebind so
+        // reconcileRadioChatChannels cannot merge the previous radio's slots.
+        if (shouldReplaceRetainedChannelList(channelListNodeIdRef.current, myNodeId)) {
+          setChannels([]);
+          setChannelListNodeId(null);
+          channelListNodeIdRef.current = null;
+        }
         persistMeshcoreSelfNodeId(myNodeId);
         void tryPersistMeshcorePublicKeyFromRadio(info.publicKey);
         const transportType = meshcoreConnectTypeRef.current;
@@ -4023,6 +4047,10 @@ export function useMeshcoreRuntime() {
                 })(),
               );
               setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+              if (myNodeId > 0) {
+                setChannelListNodeId(myNodeId);
+                channelListNodeIdRef.current = myNodeId;
+              }
               const getChannelsMs = Math.round(performance.now() - getChannelsStart);
               console.debug(
                 `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
@@ -4076,6 +4104,10 @@ export function useMeshcoreRuntime() {
               }),
             );
             setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+            if (myNodeId > 0) {
+              setChannelListNodeId(myNodeId);
+              channelListNodeIdRef.current = myNodeId;
+            }
             const getChannelsMs = Math.round(performance.now() - getChannelsStart);
             console.debug(
               `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
@@ -4846,9 +4878,8 @@ export function useMeshcoreRuntime() {
         );
         setNodes(new Map());
       }
-      // Channel chips clear on disconnect. History filtering keeps this radio's slot map
-      // (useRetainedChannelRemapContext) until the next radio publishes one.
-      setChannels([]);
+      // Keep channel chips after disconnect so unread conversations stay openable
+      // while read-only. A different radio's self-info drops them before identity rebind.
       setSelfInfo(null);
       clearRadioSelfPosition('meshcore');
       setMeshcoreContactsForTelemetry([]);
@@ -6357,6 +6388,11 @@ export function useMeshcoreRuntime() {
         assertCurrent();
         applyMeshcoreNodesToUi(merged, { fromRadio: true });
         setChannels((previous) => reconcileRadioChatChannels(previous, snapshot.channels));
+        const ownerNodeId = myNodeNumRef.current;
+        if (ownerNodeId > 0) {
+          setChannelListNodeId(ownerNodeId);
+          channelListNodeIdRef.current = ownerNodeId;
+        }
         setMeshcoreContactsForTelemetry(contacts);
         setMeshcoreRadioContactsLoaded(true);
         setMeshcorePubKeyHexByNodeId(mergeMeshcorePubKeyHexFromContacts(contacts, selfInfo));
@@ -10676,6 +10712,11 @@ export function useMeshcoreRuntime() {
           const next = prev.filter((c) => c.index !== idx);
           return [...next, { index: idx, name, secret }].sort((a, b) => a.index - b.index);
         });
+        const ownerNodeId = myNodeNumRef.current;
+        if (ownerNodeId > 0) {
+          setChannelListNodeId(ownerNodeId);
+          channelListNodeIdRef.current = ownerNodeId;
+        }
       } catch (e) {
         const error = normalizeMeshCoreError(e, 'Failed to save channel to device');
         console.warn(
@@ -10711,6 +10752,11 @@ export function useMeshcoreRuntime() {
           await work;
         });
         setChannels((prev) => prev.filter((c) => c.index !== idx));
+        const ownerNodeId = myNodeNumRef.current;
+        if (ownerNodeId > 0) {
+          setChannelListNodeId(ownerNodeId);
+          channelListNodeIdRef.current = ownerNodeId;
+        }
       } catch (e) {
         console.warn(
           'mcL1302 [useMeshcoreRuntime] deleteMeshcoreChannel error ' + errLikeToLogString(e),
@@ -12070,6 +12116,8 @@ export function useMeshcoreRuntime() {
       nodes: resolvedNodes,
       messages: resolvedMessages,
       channels,
+      /** Owns `channels` across disconnect for Chat remap / unread chips. */
+      channelListNodeId,
       selfInfo,
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
@@ -12235,6 +12283,7 @@ export function useMeshcoreRuntime() {
       resolvedNodes,
       resolvedMessages,
       channels,
+      channelListNodeId,
       selfInfo,
       meshcoreIdentityId,
       connect,

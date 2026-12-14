@@ -841,11 +841,13 @@ export function useMeshtasticRuntime() {
   const rfHeardNodeIds = useRef<Set<number>>(new Set());
   const lastRfSelfNodeIdRef = useRef<number>(loadPersistedLastRfSelfNodeId());
   /**
-   * Last real (device-record-backed) channel list, carried across the brief gap
-   * between disconnect and wire-effect rebind (`meshtasticIdentityId` transiently
-   * null) so `resolvedChannels` doesn't collapse to the single-channel `channels`
-   * placeholder default mid-reconnect — that transient collapse was clobbering
-   * ChatPanel's channel selection on every reconnect.
+   * Last real (device-record-backed) channel list. Bridges the brief gap between
+   * disconnect and wire-effect rebind (`meshtasticIdentityId` transiently null)
+   * so `resolvedChannels` doesn't collapse to the single-channel placeholder
+   * (which used to clobber ChatPanel selection on reconnect). Also kept after
+   * user disconnect so unread channel chips stay openable while read-only;
+   * profile-history rebind clears it, and a newly bound identity refuses it via
+   * resolveMeshtasticChannels.
    */
   const lastKnownChannelsRef = useRef<{ index: number; name: string }[]>([]);
   const virtualNodeIdRef = useRef<number>(getOrCreateVirtualNodeId());
@@ -1343,12 +1345,10 @@ export function useMeshtasticRuntime() {
     meshtasticIdentityIdRef.current = null;
     meshtasticDriverConnectedRef.current = false;
     setMeshtasticIdentityId(null);
-    if (meshtasticExplicitDisconnectRef.current) {
-      // User-initiated disconnect (no auto-reconnect planned) — stop bridging the
-      // now-disconnected device's channel list; a genuine reconnect gap (flag still
-      // false here) keeps it so ChatPanel's selection survives the gap instead.
-      lastKnownChannelsRef.current = [];
-    }
+    // Keep lastKnownChannels across disconnect (including user-initiated) so Chat
+    // can still show the last radio's channel chips while read-only. A newly bound
+    // identity refuses that cache via resolveMeshtasticChannels; profile-history
+    // rebind clears it explicitly below.
     for (const unsub of unsubscribesRef.current) {
       try {
         unsub();

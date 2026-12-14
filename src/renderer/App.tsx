@@ -1396,13 +1396,17 @@ function AppContent() {
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
   const meshcoreRadioNodeId = meshcoreRuntime.state.myNodeNum;
+  /** Retained owner of MeshCore channel chips after disconnect (`myNodeNum` is 0 then). */
+  const meshcoreChannelListNodeId = meshcoreRuntime.channelListNodeId;
   const meshtasticRemapCtx = useRetainedChannelRemapContext(
     meshtasticChannelKeyByIndex,
     meshtasticRadioNodeId > 0 ? meshtasticRadioNodeId : null,
   );
   const meshcoreRemapCtx = useRetainedChannelRemapContext(
     meshcoreChannelKeyByIndex,
-    meshcoreRadioNodeId > 0 ? meshcoreRadioNodeId : null,
+    meshcoreChannelListNodeId != null && meshcoreChannelListNodeId > 0
+      ? meshcoreChannelListNodeId
+      : null,
   );
   useLiveChannelKeysSync({
     protocol: 'meshtastic',
@@ -1414,7 +1418,8 @@ function AppContent() {
     protocol: 'meshcore',
     identityId: meshcoreIdentityId,
     radioNodeId: meshcoreRadioNodeId,
-    keyByIndex: meshcoreChannelKeyByIndex,
+    // While disconnected, do not publish retained chips as a live radio (also backfills SQLite).
+    keyByIndex: meshcoreRadioNodeId > 0 ? meshcoreChannelKeyByIndex : {},
   });
   useMeshcoreChannelsDeviceSync({
     identityId: meshcoreIdentityId,

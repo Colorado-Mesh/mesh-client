@@ -12,7 +12,10 @@ export interface MeshtasticChannelListItem {
  * transiently replace the real device channel list, tripping ChatPanel's
  * invalid-selection clamp and permanently resetting the user's channel
  * selection on every reconnect. `lastKnownChannels` (the caller's cache of
- * the most recently committed real channel list) bridges that gap.
+ * the most recently committed real channel list) bridges that gap and also
+ * keeps unread channel chips openable while disconnected. Once a real
+ * identity is bound, that cache is refused so a different radio cannot
+ * inherit the previous list.
  *
  * A pure function so this logic can be unit-tested directly without mocking
  * the rest of the runtime hook; the caller (`useMeshtasticRuntime`) owns
