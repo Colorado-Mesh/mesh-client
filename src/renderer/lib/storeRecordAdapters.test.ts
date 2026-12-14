@@ -588,6 +588,27 @@ describe('nodeRecordsToMeshNodeMap cache invalidation', () => {
     // Sibling protocol's slot was NOT evicted by 10 incremental node additions.
     expect(nodeRecordsToMeshNodeMap([...otherProtocol])).toBe(otherFirst);
   });
+
+  it('re-exports a node when only neighbors change on a growing record set', () => {
+    resetNodeRecordsToMeshNodeMapCacheForTests();
+    const n101: NodeRecord = {
+      nodeId: 101,
+      longName: 'Mesh-1',
+      neighbors: [{ nodeId: 201, snr: 5, lastRxTime: 1 }],
+    };
+    const n102: NodeRecord = { nodeId: 102, longName: 'Mesh-2' };
+    const first = nodeRecordsToMeshNodeMap([n101, n102]);
+    expect(first.get(101)?.neighbors?.map((n) => n.nodeId)).toEqual([201]);
+
+    const updated101: NodeRecord = {
+      ...n101,
+      neighbors: [{ nodeId: 202, snr: 7, lastRxTime: 2 }],
+    };
+    const n103: NodeRecord = { nodeId: 103, longName: 'Mesh-3' };
+    const second = nodeRecordsToMeshNodeMap([updated101, n102, n103]);
+    expect(second.get(101)?.neighbors?.map((n) => n.nodeId)).toEqual([202]);
+    expect(second.get(102)).toBe(first.get(102));
+  });
 });
 
 describe('neighbor truncation before storage', () => {

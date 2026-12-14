@@ -155,16 +155,37 @@ export interface ForceSimulationLoopParams {
 }
 
 const SETTLE_DISPLACEMENT_EPSILON = 0.02;
-const SETTLE_CONSECUTIVE_FRAMES = 15;
 
 /** Runs rAF physics loop; pauses while hidden and skips redundant React frames once settled. */
 export function startForceSimulationLoop(params: ForceSimulationLoopParams): () => void {
   let running = true;
   let frame = 0;
   let animId: number | null = null;
-  let quietFrames = 0;
-  let lastNodesRef: SimNodeState[] | null = null;
-  let lastEdgesLen = -1;
+  let publishedAny = false;
+  let lastPublishedEdgeCount = -1;
+  const lastPublishedPositions = new Map<string, { x: number; y: number }>();
+
+  const hasMovedSinceLastPublish = (ns: readonly SimNodeState[], edgeCount: number): boolean => {
+    if (!publishedAny || edgeCount !== lastPublishedEdgeCount) return true;
+    if (ns.length !== lastPublishedPositions.size) return true;
+    for (const node of ns) {
+      const prev = lastPublishedPositions.get(node.id);
+      if (!prev) return true;
+      if (Math.abs(node.x - prev.x) + Math.abs(node.y - prev.y) >= SETTLE_DISPLACEMENT_EPSILON) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const recordPublishedSnapshot = (ns: readonly SimNodeState[], edgeCount: number): void => {
+    publishedAny = true;
+    lastPublishedEdgeCount = edgeCount;
+    lastPublishedPositions.clear();
+    for (const node of ns) {
+      lastPublishedPositions.set(node.id, { x: node.x, y: node.y });
+    }
+  };
 
   const scheduleNext = () => {
     if (!running || animId != null) return;
@@ -179,23 +200,14 @@ export function startForceSimulationLoop(params: ForceSimulationLoopParams): () 
     const ns = params.getSimNodes();
     const es = params.getEdges();
     const { width, height } = params.getDimensions();
-    if (ns !== lastNodesRef || es.length !== lastEdgesLen) {
-      lastNodesRef = ns;
-      lastEdgesLen = es.length;
-      quietFrames = 0;
-    }
-    let maxDelta = 0;
     if (ns.length > 0) {
-      maxDelta = stepForceSimulation(ns, es, width, height, params.nodePadding);
-    }
-    if (ns.length === 0 || maxDelta < SETTLE_DISPLACEMENT_EPSILON) {
-      quietFrames += 1;
-    } else {
-      quietFrames = 0;
+      stepForceSimulation(ns, es, width, height, params.nodePadding);
     }
     frame++;
-    // Skip redundant React snapshot pushes once node positions have settled.
-    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0 && quietFrames < SETTLE_CONSECUTIVE_FRAMES) {
+    // Publish on cadence whenever positions or topology changed meaningfully since last publish,
+    // including cumulative small drifts (e.g. slow viewport resize), while suppressing idle churn.
+    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0 && hasMovedSinceLastPublish(ns, es.length)) {
+      recordPublishedSnapshot(ns, es.length);
       params.onFrame(ns, es);
     }
     scheduleNext();

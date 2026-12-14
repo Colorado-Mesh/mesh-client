@@ -591,7 +591,7 @@
     "memorySampleNow": "Sample now",
     "memorySampling": "Sampling…",
     "memoryDescription": "On-demand browser estimates via Sample now. Automatic process working-set samples take one snapshot shortly after start, then about every two hours in the background. Values can change between app versions.",
-    "memoryRendererProcess": "Renderer process memory (physical RAM), reported by the operating system. Automatic samples take one snapshot shortly after start, then about every two hours even when the window is in the background. Includes more than JavaScript memory; compare samples from the same app version.",
+    "memoryRendererProcess": "Renderer process memory (physical RAM, or committed private bytes on Windows when higher), reported by the operating system. Automatic samples take one snapshot shortly after start, then about every 15 minutes even when the window is in the background. Includes more than JavaScript memory; compare samples from the same app version.",
     "memoryIsolated": "Cross-origin isolation is enabled.",
     "memoryNotIsolated": "Cross-origin isolation is off (recovery mode). Process working-set samples may still be available; Catch up runs single-threaded.",
     "memoryUnsupported": "This browser does not support memory sampling.",

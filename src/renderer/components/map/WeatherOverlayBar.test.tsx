@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -100,11 +100,16 @@ describe('WeatherOverlayBar', () => {
       });
       setHidden(true);
       render(<WeatherOverlayBar />);
-      vi.advanceTimersByTime(2_000);
+      // Advance a single 500ms tick (before 2-frame wraparound) to prove playback is paused.
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
       expect(useInternetWeatherStore.getState().radarFrameIndex).toBe(0);
 
-      setHidden(false);
-      vi.advanceTimersByTime(500);
+      act(() => {
+        setHidden(false);
+        vi.advanceTimersByTime(500);
+      });
       expect(useInternetWeatherStore.getState().radarFrameIndex).toBe(1);
     } finally {
       setHidden(false);

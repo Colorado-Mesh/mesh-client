@@ -470,4 +470,33 @@ describe('live upsert working-set trim', () => {
     expect(Object.keys(waypoints)).toHaveLength(MAX_WAYPOINTS_PER_IDENTITY);
     expect(waypoints[MAX_WAYPOINTS_PER_IDENTITY + 10]).toBeDefined();
   });
+
+  it('breaks equal-expiry waypoint ties by descending timestamp', () => {
+    for (let i = 1; i <= MAX_WAYPOINTS_PER_IDENTITY; i += 1) {
+      upsertWaypoint(ID, {
+        id: i,
+        name: `WP-${i}`,
+        latitude: 39.7,
+        longitude: -105.0,
+        expire: 0,
+        from: 1,
+        timestamp: i,
+      });
+    }
+    // Insert one more equal-expiry waypoint; oldest timestamp (id=1) should evict, newest (id=500) stays.
+    upsertWaypoint(ID, {
+      id: MAX_WAYPOINTS_PER_IDENTITY + 1,
+      name: 'Newest',
+      latitude: 39.7,
+      longitude: -105.0,
+      expire: 0,
+      from: 1,
+      timestamp: MAX_WAYPOINTS_PER_IDENTITY + 1,
+    });
+    const waypoints = useNodeStore.getState().waypoints[ID];
+    expect(Object.keys(waypoints)).toHaveLength(MAX_WAYPOINTS_PER_IDENTITY);
+    expect(waypoints[1]).toBeUndefined();
+    expect(waypoints[MAX_WAYPOINTS_PER_IDENTITY]).toBeDefined();
+    expect(waypoints[MAX_WAYPOINTS_PER_IDENTITY + 1]).toBeDefined();
+  });
 });

@@ -596,8 +596,10 @@ export function upsertWaypoint(identityId: IdentityId, event: WaypointEvent): vo
     const entries = Object.values(nextWaypoints);
     let bounded = nextWaypoints;
     if (entries.length > MAX_WAYPOINTS_PER_IDENTITY) {
-      // Keep the newest waypoints (highest expiry or most recently updated) plus the incoming one.
-      entries.sort((a, b) => (b.expire ?? 0) - (a.expire ?? 0));
+      // Keep the newest waypoints (highest expiry, then most recently updated) plus the incoming one.
+      entries.sort(
+        (a, b) => (b.expire ?? 0) - (a.expire ?? 0) || (b.timestamp ?? 0) - (a.timestamp ?? 0),
+      );
       bounded = {};
       let kept = 0;
       for (const wp of entries) {

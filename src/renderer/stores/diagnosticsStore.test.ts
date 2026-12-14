@@ -345,6 +345,39 @@ describe('diagnosticsStore analysis timers', () => {
     expect(useDiagnosticsStore.getState().cuHistory.size).toBe(0);
     vi.useRealTimers();
   });
+
+  it('persists cuHistory entries ranked by latest sample freshness so long-lived self node is retained', () => {
+    vi.useFakeTimers();
+    const CU_KEY = 'mesh-client:cuHistorySnapshot';
+    localStorage.removeItem(CU_KEY);
+    const baseTime = Date.now();
+    // Seed self node (id=1) inserted first with the freshest sample, followed by 505 older remotes.
+    const seeded = new Map<number, { t: number; cu: number }[]>();
+    seeded.set(1, [{ t: baseTime + 10_000, cu: 33 }]);
+    for (let id = 2; id <= 506; id += 1) {
+      seeded.set(id, [{ t: baseTime + id, cu: 10 }]);
+    }
+    useDiagnosticsStore.setState({ cuHistory: seeded });
+
+    // Trigger a fresh CU sample on node 1 to schedule persistence.
+    vi.setSystemTime(baseTime + 20_000);
+    useDiagnosticsStore
+      .getState()
+      .processNodeUpdate({ ...sampleNode(1), channel_utilization: 35 }, null);
+    vi.advanceTimersByTime(600);
+
+    const raw = localStorage.getItem(CU_KEY);
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw!) as {
+      v: number;
+      entries: [number, { t: number; cu: number }[]][];
+    };
+    expect(parsed.entries).toHaveLength(500);
+    expect(parsed.entries.some(([id]) => id === 1)).toBe(true);
+    expect(parsed.entries.some(([id]) => id === 2)).toBe(false);
+    localStorage.removeItem(CU_KEY);
+    vi.useRealTimers();
+  });
 });
 
 describe('diagnosticsStore reference position gates distance checks', () => {

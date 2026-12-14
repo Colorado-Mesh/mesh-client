@@ -1766,6 +1766,134 @@ describe('clearPeers and incremental patch preservation (RET-25 & RET-26)', () =
     expect(peer?.path_hash).toBeNull();
   });
 
+  it('preserves route clearing even when per-hash pending queue compacts past its cap', () => {
+    const hash = 'cd'.repeat(16);
+    const viaP = '12'.repeat(16);
+    const viaR = '34'.repeat(16);
+    useReticulumPeerStore.getState().replacePeers([
+      {
+        destination_hash: hash,
+        hops: 2,
+        interface: 'IfaceA',
+        via_hash: viaP,
+        path_hash: viaP,
+        last_seen: 100,
+      },
+    ]);
+
+    // Queue 9 alternating interface patches (> MAX_PENDING_PEER_PATCHES_PER_HASH = 8) so compaction
+    // folds the first two entries (IfaceB/viaR -> IfaceA/null) before flushing against stored IfaceA/viaP.
+    applyReticulumPeersUpdatedPatches({
+      patches: [
+        {
+          destination_hash: hash,
+          hops: 3,
+          interface: 'IfaceB',
+          via_hash: viaR,
+          path_hash: viaR,
+          last_seen: 110,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: 'IfaceA',
+          via_hash: null,
+          path_hash: null,
+          last_seen: 120,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: null,
+          via_hash: null,
+          path_hash: null,
+          last_seen: 121,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: 'IfaceA',
+          via_hash: null,
+          path_hash: null,
+          last_seen: 122,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: null,
+          via_hash: null,
+          path_hash: null,
+          last_seen: 123,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: 'IfaceA',
+          via_hash: null,
+          path_hash: null,
+          last_seen: 124,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: null,
+          via_hash: null,
+          path_hash: null,
+          last_seen: 125,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: 'IfaceA',
+          via_hash: null,
+          path_hash: null,
+          last_seen: 126,
+        },
+        {
+          destination_hash: hash,
+          hops: 1,
+          interface: null,
+          via_hash: null,
+          path_hash: null,
+          last_seen: 127,
+        },
+      ],
+    });
+    applyReticulumPeerPatchesNow([]);
+
+    const peer = useReticulumPeerStore.getState().peers.get(hash);
+    expect(peer?.interface).toBe('IfaceA');
+    expect(peer?.via_hash).toBeNull();
+    expect(peer?.path_hash).toBeNull();
+
+    // Hash-only patches without an interface transition must still preserve a stored route.
+    useReticulumPeerStore.getState().replacePeers([
+      {
+        destination_hash: hash,
+        hops: 2,
+        interface: 'IfaceA',
+        via_hash: viaP,
+        path_hash: viaP,
+        last_seen: 200,
+      },
+    ]);
+    applyReticulumPeersUpdatedPatches({
+      patches: Array.from({ length: 10 }, (_, idx) => ({
+        destination_hash: hash,
+        hops: 2,
+        interface: null,
+        via_hash: null,
+        path_hash: null,
+        last_seen: 201 + idx,
+      })),
+    });
+    applyReticulumPeerPatchesNow([]);
+    const untouched = useReticulumPeerStore.getState().peers.get(hash);
+    expect(untouched?.interface).toBe('IfaceA');
+    expect(untouched?.via_hash).toBe(viaP);
+    expect(untouched?.path_hash).toBe(viaP);
+  });
+
   it('clearPeers invalidates an in-flight soft refresh so stale snapshot cannot repopulate the cleared store', async () => {
     const hash = 'bc'.repeat(16);
     let resolveDb!: (rows: unknown[]) => void;

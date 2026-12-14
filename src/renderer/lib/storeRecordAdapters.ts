@@ -361,6 +361,7 @@ const NODE_RECORD_COMPARE_KEYS = [
   'keyManuallyVerified',
   'hasXeddsaSigned',
   'firmwareVersion',
+  'neighbors',
 ] as const satisfies readonly (keyof NodeRecord)[];
 
 function nodeRecordsShallowEqual(a: NodeRecord, b: NodeRecord): boolean {

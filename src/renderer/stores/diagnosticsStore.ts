@@ -525,10 +525,12 @@ function schedulePersistCuHistory(getMap: () => Map<number, CuSample[]>): void {
         ]);
       }
     }
-    const boundedEntries =
-      entries.length > MAX_PERSISTED_CU_HISTORY_NODES
-        ? entries.slice(-MAX_PERSISTED_CU_HISTORY_NODES)
-        : entries;
+    let boundedEntries = entries;
+    if (entries.length > MAX_PERSISTED_CU_HISTORY_NODES) {
+      // Keep the freshest nodes by latest sample timestamp (so long-lived self/active nodes stay).
+      entries.sort((a, b) => (b[1].at(-1)?.t ?? 0) - (a[1].at(-1)?.t ?? 0));
+      boundedEntries = entries.slice(0, MAX_PERSISTED_CU_HISTORY_NODES);
+    }
     try {
       if (boundedEntries.length === 0) {
         localStorage.removeItem(CU_HISTORY_STORAGE_KEY);

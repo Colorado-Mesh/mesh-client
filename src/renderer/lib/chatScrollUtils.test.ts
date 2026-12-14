@@ -244,6 +244,15 @@ describe('buildChatMessageVirtualizerKeys', () => {
     expect(beforeEvict[1]).toBe('db-7');
     expect(afterEvict[0]).toBe('db-7');
   });
+
+  it('prefers storeId over timestamp fallback so Reticulum rows with colliding timestamps keep stable keys across eviction', () => {
+    const first = makeMsg({ timestamp: 1000, sender_id: 99, storeId: 'rns-hash-1' });
+    const second = makeMsg({ timestamp: 1000, sender_id: 99, storeId: 'rns-hash-2' });
+    const beforeEvict = buildChatMessageVirtualizerKeys([first, second]);
+    expect(beforeEvict).toEqual(['store-rns-hash-1', 'store-rns-hash-2']);
+    const afterEvict = buildChatMessageVirtualizerKeys([second]);
+    expect(afterEvict).toEqual(['store-rns-hash-2']);
+  });
 });
 
 describe('buildRoomPostVirtualizerKeys', () => {

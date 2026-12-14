@@ -297,16 +297,18 @@ export function pruneVirtualizerItemSizeCache(
 
 /** Stable base virtualizer key for a chat message row (independent of list index). */
 function chatMessageVirtualizerBaseKey(
-  msg: Pick<ChatMessage, 'id' | 'timestamp' | 'packetId' | 'sender_id'> | null | undefined,
+  msg:
+    Pick<ChatMessage, 'id' | 'storeId' | 'timestamp' | 'packetId' | 'sender_id'> | null | undefined,
 ): string {
   if (!msg) return 'msg-slot';
   if (msg.id != null) return `db-${msg.id}`;
+  if (msg.storeId) return `store-${msg.storeId}`;
   return `${msg.timestamp}-${msg.packetId ?? 'x'}-${msg.sender_id}`;
 }
 
 /** Unique, index-stable TanStack virtualizer keys for chat message rows. */
 export function buildChatMessageVirtualizerKeys(
-  messages: readonly Pick<ChatMessage, 'id' | 'timestamp' | 'packetId' | 'sender_id'>[],
+  messages: readonly Pick<ChatMessage, 'id' | 'storeId' | 'timestamp' | 'packetId' | 'sender_id'>[],
 ): string[] {
   return buildUniqueVirtualizerKeys(messages, chatMessageVirtualizerBaseKey);
 }

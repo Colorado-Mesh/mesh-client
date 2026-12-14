@@ -548,7 +548,13 @@ export function reticulumSelfIdentityToNodeRecord(
 
 const MAX_PENDING_PEER_PATCHES_PER_HASH = 8;
 
-let pendingPeerPatches = new Map<string, ReticulumPeer[]>();
+interface QueuedPeerPatch {
+  patch: ReticulumPeer;
+  /** True when compaction folded an interface transition so null path/via must clear stored route. */
+  forceRouteClear?: boolean;
+}
+
+let pendingPeerPatches = new Map<string, QueuedPeerPatch[]>();
 let peerPatchFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastFullSnapshotFingerprint: string | null = null;
 /** Incremented on `clearPeers()` so an in-flight refresh cannot repopulate a cleared store. */
@@ -1042,6 +1048,21 @@ export function resetReticulumPeerPatchBufferForTests(): void {
   peerStoreGeneration += 1;
 }
 
+function compactQueuedPeerPatches(
+  first: QueuedPeerPatch,
+  second: QueuedPeerPatch,
+  hash: string,
+): QueuedPeerPatch {
+  const routeMoved =
+    first.patch.interface != null &&
+    second.patch.interface != null &&
+    first.patch.interface !== second.patch.interface;
+  const merged = mergeIncrementalPeerPatch(first.patch, second.patch, hash);
+  const forceRouteClear =
+    first.forceRouteClear === true || second.forceRouteClear === true || routeMoved;
+  return forceRouteClear ? { patch: merged, forceRouteClear: true } : { patch: merged };
+}
+
 function enqueuePendingPeerPatches(peers: readonly ReticulumPeer[]): void {
   for (const peer of peers) {
     const hash = normalizeHash(peer.destination_hash);
@@ -1049,18 +1070,18 @@ function enqueuePendingPeerPatches(peers: readonly ReticulumPeer[]): void {
     const queue = pendingPeerPatches.get(hash);
     if (queue && queue.length > 0) {
       const last = queue[queue.length - 1];
-      if (last.interface === peer.interface) {
-        queue[queue.length - 1] = mergeIncrementalPeerPatch(last, peer, hash);
+      if (last.patch.interface === peer.interface) {
+        queue[queue.length - 1] = compactQueuedPeerPatches(last, { patch: peer }, hash);
       } else {
-        queue.push(peer);
+        queue.push({ patch: peer });
         if (queue.length > MAX_PENDING_PEER_PATCHES_PER_HASH) {
-          // Fold the oldest two entries so the per-hash queue stays strictly bounded.
-          queue.splice(0, 2, mergeIncrementalPeerPatch(queue[0], queue[1], hash));
+          // Fold the oldest two entries while preserving explicit route-clear semantics.
+          queue.splice(0, 2, compactQueuedPeerPatches(queue[0], queue[1], hash));
         }
       }
       setWithMaxSize(pendingPeerPatches, hash, queue, MAX_MESH_ENTITY_CAP);
     } else {
-      setWithMaxSize(pendingPeerPatches, hash, [peer], MAX_MESH_ENTITY_CAP);
+      setWithMaxSize(pendingPeerPatches, hash, [{ patch: peer }], MAX_MESH_ENTITY_CAP);
     }
   }
 }
@@ -1075,10 +1096,14 @@ function flushPendingPeerPatches(): void {
     const next = new Map(s.peers);
     const contacts = new Map(s.contacts);
     const history = new Map(s.history);
-    for (const [hash, patches] of batch) {
+    for (const [hash, entries] of batch) {
       let current = next.get(hash);
-      for (const patch of patches) {
-        current = mergeIncrementalPeerPatch(current, patch, hash);
+      for (const entry of entries) {
+        const base =
+          entry.forceRouteClear && current
+            ? { ...current, path_hash: null, via_hash: null }
+            : current;
+        current = mergeIncrementalPeerPatch(base, entry.patch, hash);
       }
       if (!current) continue;
       next.set(hash, current);

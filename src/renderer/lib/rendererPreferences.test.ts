@@ -705,4 +705,43 @@ describe('renderer preference recovery', () => {
       ),
     ).toBe(false);
   });
+
+  it('migrates existing canonical envelopes containing newly separately-owned unread/CU keys without blocking startup', async () => {
+    database[DATABASE_KEY] = JSON.stringify({
+      legacyAliasesImported: true,
+      values: {
+        'mesh-client:rrcNickname': 'Upgrader',
+        'mesh-client:meshtasticChatUnread': '3',
+        'mesh-client:meshcoreChatUnread': '1',
+        'mesh-client:meshcoreRoomsUnread': '0',
+        'mesh-client:rrcUnread': '2',
+        'mesh-client:cuHistorySnapshot': { v: 1, savedAt: 1000, entries: [] },
+      },
+    });
+    const prefs = await import('./rendererPreferences');
+    await prefs.hydrateRendererPreferences(database);
+
+    expect(localStorage.getItem('mesh-client:rrcNickname')).toBe('Upgrader');
+    const persisted = JSON.parse(database[DATABASE_KEY]) as { values: Record<string, unknown> };
+    expect(persisted.values['mesh-client:rrcNickname']).toBe('Upgrader');
+    expect(persisted.values).not.toHaveProperty('mesh-client:meshtasticChatUnread');
+    expect(persisted.values).not.toHaveProperty('mesh-client:meshcoreChatUnread');
+    expect(persisted.values).not.toHaveProperty('mesh-client:meshcoreRoomsUnread');
+    expect(persisted.values).not.toHaveProperty('mesh-client:rrcUnread');
+    expect(persisted.values).not.toHaveProperty('mesh-client:cuHistorySnapshot');
+  });
+
+  it('still rejects arbitrary invalid keys or inline credentials alongside migrated keys', async () => {
+    database[DATABASE_KEY] = JSON.stringify({
+      legacyAliasesImported: true,
+      values: {
+        'mesh-client:meshtasticChatUnread': '1',
+        'not-mesh-client:evil': 'x',
+      },
+    });
+    const prefs = await import('./rendererPreferences');
+    await expect(prefs.hydrateRendererPreferences(database)).rejects.toThrow(
+      'Invalid renderer preference map',
+    );
+  });
 });

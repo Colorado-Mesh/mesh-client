@@ -97,4 +97,47 @@ describe('forceDirectedGraphLayout', () => {
       globalThis.cancelAnimationFrame = origCancel;
     }
   });
+
+  it('startForceSimulationLoop publishes once small cumulative viewport drift crosses threshold', () => {
+    const callbacks: FrameRequestCallback[] = [];
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => {
+      callbacks.push(cb);
+      return callbacks.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      let width = 400;
+      const nodes: SimNodeState[] = [{ id: 'self', x: 200, y: 200, vx: 0, vy: 0 }];
+      let lastPublishedX = 200;
+      const onFrame = vi.fn((ns: SimNodeState[]) => {
+        lastPublishedX = ns[0].x;
+      });
+      const stop = startForceSimulationLoop({
+        getSimNodes: () => nodes,
+        getEdges: () => [],
+        getDimensions: () => ({ width, height: 400 }),
+        onFrame,
+      });
+      // Let it settle at x = 200.
+      for (let i = 0; i < 30; i += 1) {
+        callbacks.shift()?.(i * 16);
+      }
+      const settledCalls = onFrame.mock.calls.length;
+      // Slowly widen the viewport by 1px every 10 frames (each single step moves < 0.02px).
+      for (let step = 0; step < 40; step += 1) {
+        width += 1;
+        for (let f = 0; f < 10; f += 1) {
+          callbacks.shift()?.((30 + step * 10 + f) * 16);
+        }
+      }
+      expect(onFrame.mock.calls.length).toBeGreaterThan(settledCalls);
+      expect(lastPublishedX).toBeGreaterThan(210);
+      stop();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+    }
+  });
 });
