@@ -7,15 +7,21 @@ import {
   RETICULUM_CAPABILITIES,
 } from '../lib/radio/BaseRadioProvider';
 import {
+  CU_HISTORY_MIN_INTERVAL_MS,
   HOP_HISTORY_MIN_INTERVAL_MS,
   MAX_CU_SAMPLES_PER_NODE,
+  MAX_FOREIGN_LORA_SENDERS_PER_NODE,
   MAX_HOP_HISTORY_POINTS_PER_NODE,
+  MAX_NODE_REDUNDANCY_NODES,
+  MAX_PACKET_CACHE_ENTRIES,
   MAX_PATHS_PER_CACHED_PACKET,
 } from '../lib/sessionMemoryCaps';
 import type { MeshNode } from '../lib/types';
 import {
   computeCuStats24h,
+  type NodeRedundancy,
   NOISE_RATE_STATS_GLOBAL_PRUNE_EVERY,
+  type PacketRecord,
   pruneNoiseRateStatsMap,
   resetDiagnosticsDebounceStateForTests,
   useDiagnosticsStore,
@@ -550,6 +556,74 @@ describe('diagnosticsStore history caps', () => {
     const record = useDiagnosticsStore.getState().packetCache.get(777);
     expect(record?.paths).toHaveLength(MAX_PATHS_PER_CACHED_PACKET);
     expect(record?.paths.at(-1)?.snr).toBe(total - 1);
+  });
+
+  it('skips unchanged channel_utilization within CU_HISTORY_MIN_INTERVAL_MS and records changes', () => {
+    const store = useDiagnosticsStore.getState();
+    const node = { ...sampleNode(10), channel_utilization: 14.5 };
+    store.processNodeUpdate(node, null);
+    const firstMapRef = useDiagnosticsStore.getState().cuHistory;
+    expect(firstMapRef.get(10)).toHaveLength(1);
+
+    vi.advanceTimersByTime(5_000);
+    store.processNodeUpdate(node, null);
+    expect(useDiagnosticsStore.getState().cuHistory).toBe(firstMapRef);
+    expect(useDiagnosticsStore.getState().cuHistory.get(10)).toHaveLength(1);
+
+    vi.advanceTimersByTime(1_000);
+    store.processNodeUpdate({ ...node, channel_utilization: 16.0 }, null);
+    expect(useDiagnosticsStore.getState().cuHistory.get(10)).toHaveLength(2);
+
+    vi.advanceTimersByTime(CU_HISTORY_MIN_INTERVAL_MS);
+    store.processNodeUpdate({ ...node, channel_utilization: 16.0 }, null);
+    expect(useDiagnosticsStore.getState().cuHistory.get(10)).toHaveLength(3);
+  });
+
+  it('bounds nodeRedundancy and packetCache under high node/packet churn', () => {
+    const store = useDiagnosticsStore.getState();
+    const now = Date.now();
+    // Pre-populate near caps so the test runs fast while verifying cap enforcement.
+    const seedRedundancy = new Map<number, NodeRedundancy>();
+    for (let i = 1; i <= MAX_NODE_REDUNDANCY_NODES; i += 1) {
+      seedRedundancy.set(i, { maxPaths: 1, score: 0, recentPackets: [] });
+    }
+    const seedPacketCache = new Map<number, PacketRecord>();
+    for (let i = 1; i <= MAX_PACKET_CACHE_ENTRIES; i += 1) {
+      seedPacketCache.set(i, {
+        packetId: i,
+        fromNodeId: 1,
+        paths: [{ transport: 'rf', timestamp: now }],
+        firstSeen: now,
+        lastSeen: now,
+      });
+    }
+    useDiagnosticsStore.setState({
+      nodeRedundancy: seedRedundancy,
+      packetCache: seedPacketCache,
+    });
+
+    for (let extra = 1; extra <= 5; extra += 1) {
+      store.recordPacketPath(MAX_PACKET_CACHE_ENTRIES + extra, MAX_NODE_REDUNDANCY_NODES + extra, {
+        transport: 'rf',
+        timestamp: now,
+      });
+    }
+
+    const state = useDiagnosticsStore.getState();
+    expect(state.nodeRedundancy.size).toBeLessThanOrEqual(MAX_NODE_REDUNDANCY_NODES);
+    expect(state.nodeRedundancy.has(MAX_NODE_REDUNDANCY_NODES + 5)).toBe(true);
+    expect(state.packetCache.size).toBeLessThanOrEqual(MAX_PACKET_CACHE_ENTRIES);
+  });
+
+  it('bounds foreignLoraDetections inner bySender map per receiver node', () => {
+    const store = useDiagnosticsStore.getState();
+    const total = MAX_FOREIGN_LORA_SENDERS_PER_NODE + 15;
+    for (let sender = 1; sender <= total; sender += 1) {
+      store.recordForeignLora(99, 'meshcore', -80, 4, sender, undefined, 'meshtastic-rf');
+    }
+    const bySender = useDiagnosticsStore.getState().foreignLoraDetections.get(99);
+    expect(bySender).toBeDefined();
+    expect(bySender!.size).toBeLessThanOrEqual(MAX_FOREIGN_LORA_SENDERS_PER_NODE);
   });
 });
 

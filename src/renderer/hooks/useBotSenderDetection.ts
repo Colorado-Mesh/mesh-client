@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isBotReplyText } from '../lib/firmwareBotReplyParse';
+import { MAX_BOT_SCAN_SEEN_KEYS } from '../lib/sessionMemoryCaps';
 import { type ChatMessage, type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '../lib/types';
 import { useBotSendersStore } from '../stores/botSendersStore';
 
@@ -29,6 +30,12 @@ export function scanForBotSenders(
     seen.add(key);
     if (m.sender_id <= 0 || m.sender_id === selfNodeId) continue;
     if (isBotReplyText(m.payload)) onBot(m.sender_id);
+  }
+  const maxSeen = Math.max(MAX_BOT_SCAN_SEEN_KEYS, messages.length);
+  while (seen.size > maxSeen) {
+    const oldest = seen.values().next();
+    if (oldest.done) break;
+    seen.delete(oldest.value);
   }
 }
 

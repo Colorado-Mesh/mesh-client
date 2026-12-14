@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  appendToRingMap,
   LARGE_MESH_NODE_THRESHOLD,
   MAX_DIAGNOSTICS_TRACKED_NODES,
   MAX_MESH_ENTITY_CAP,
@@ -67,5 +68,17 @@ describe('setWithMaxSize', () => {
       [1, 'a2'],
       [3, 'c'],
     ]);
+  });
+});
+
+describe('appendToRingMap', () => {
+  it('caps distinct map keys and evicts oldest keys first', () => {
+    let map = new Map<number, string[]>();
+    map = appendToRingMap(map, 1, 'a', 5, 2);
+    map = appendToRingMap(map, 2, 'b', 5, 2);
+    map = appendToRingMap(map, 1, 'a2', 5, 2); // refreshes key 1
+    map = appendToRingMap(map, 3, 'c', 5, 2); // evicts key 2
+    expect([...map.keys()]).toEqual([1, 3]);
+    expect(map.get(1)).toEqual(['a', 'a2']);
   });
 });

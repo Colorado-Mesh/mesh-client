@@ -32,6 +32,7 @@ import {
 } from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
+import { MAX_MESH_ENTITY_CAP, trimMapToMaxSizeKeeping } from '@/renderer/lib/sessionMemoryCaps';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
 import { touch } from '@/shared/touch';
 import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
@@ -2678,7 +2679,7 @@ export function useMeshcoreRuntime() {
               )
             : minimalMeshcoreChatNode(resolvedId, displayName, tsSec, 'mqtt');
           next.set(resolvedId, merged);
-          return next;
+          return trimMapToMaxSizeKeeping(next, MAX_MESH_ENTITY_CAP, [resolvedId]);
         });
       }
       if (

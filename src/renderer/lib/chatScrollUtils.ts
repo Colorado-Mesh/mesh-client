@@ -245,15 +245,70 @@ export function findFirstMessageIndexByDayKey(
   return -1;
 }
 
-/** TanStack virtualizer key for chat message rows (includes list index for uniqueness). */
-export function getChatMessageVirtualizerKey(
-  msg: Pick<ChatMessage, 'id' | 'timestamp' | 'packetId'> | null | undefined,
-  index: number,
+/** FNV-1a 32-bit hash of a string as 8 hex chars — keeps virtualizer keys short without embedding full payloads. */
+function shortContentHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Build unique, index-independent keys for a virtualized list.
+ *
+ * Unlike `-${index}` suffixes, remaining items keep their exact keys when older entries evict
+ * from the front of a ring buffer, preventing full visible-row unmount/remount churn and
+ * unbounded TanStack Virtual `itemSizeCache` growth. Colliding base keys get `#2`, `#3`, etc.
+ */
+function buildUniqueVirtualizerKeys<T>(
+  items: readonly T[],
+  getBaseKey: (item: T) => string,
+): string[] {
+  const counts = new Map<string, number>();
+  const keys = new Array<string>(items.length);
+  for (let i = 0; i < items.length; i++) {
+    const base = getBaseKey(items[i]);
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    keys[i] = seen === 0 ? base : `${base}#${seen + 1}`;
+  }
+  return keys;
+}
+
+/**
+ * Evict stale keys from TanStack Virtual's unbounded `itemSizeCache` Map once it exceeds twice
+ * the live list length (min 512). O(1) on normal renders, O(cache + live) amortized on eviction.
+ */
+export function pruneVirtualizerItemSizeCache(
+  virtualizer: { itemSizeCache?: Map<unknown, number> },
+  activeKeys: readonly (string | number)[],
+): void {
+  const cache = virtualizer.itemSizeCache;
+  if (!cache) return;
+  const threshold = Math.max(512, activeKeys.length * 2);
+  if (cache.size <= threshold) return;
+  const live = new Set<unknown>(activeKeys);
+  for (const key of cache.keys()) {
+    if (!live.has(key)) cache.delete(key);
+  }
+}
+
+/** Stable base virtualizer key for a chat message row (independent of list index). */
+function chatMessageVirtualizerBaseKey(
+  msg: Pick<ChatMessage, 'id' | 'timestamp' | 'packetId' | 'sender_id'> | null | undefined,
 ): string {
-  if (!msg) return `msg-slot-${index}`;
-  return msg.id != null
-    ? `db-${msg.id}-${index}`
-    : `${msg.timestamp}-${msg.packetId ?? 'x'}-${index}`;
+  if (!msg) return 'msg-slot';
+  if (msg.id != null) return `db-${msg.id}`;
+  return `${msg.timestamp}-${msg.packetId ?? 'x'}-${msg.sender_id}`;
+}
+
+/** Unique, index-stable TanStack virtualizer keys for chat message rows. */
+export function buildChatMessageVirtualizerKeys(
+  messages: readonly Pick<ChatMessage, 'id' | 'timestamp' | 'packetId' | 'sender_id'>[],
+): string[] {
+  return buildUniqueVirtualizerKeys(messages, chatMessageVirtualizerBaseKey);
 }
 
 /**
@@ -267,9 +322,16 @@ export function roomPostRowKey(m: ChatMessage): string {
     : `${m.timestamp}:${m.sender_id}:${m.payload}`;
 }
 
-/** Virtualizer key for room posts — appends index so same-second posts do not collide. */
-export function roomPostVirtualizerKey(m: ChatMessage, index: number): string {
-  return `${roomPostRowKey(m)}-${index}`;
+/** Stable short base virtualizer key for room posts (avoids embedding full payloads or list indices). */
+function roomPostVirtualizerBaseKey(m: ChatMessage): string {
+  if (m.id != null) return `room-db-${m.id}`;
+  const prefix = m.roomServerId != null ? `room:${m.roomServerId}` : 'room';
+  return `${prefix}:${Math.floor(m.timestamp / 1000)}:${m.sender_id}:${m.payload.length}:${shortContentHash(m.payload)}`;
+}
+
+/** Unique, index-stable TanStack virtualizer keys for room posts. */
+export function buildRoomPostVirtualizerKeys(posts: readonly ChatMessage[]): string[] {
+  return buildUniqueVirtualizerKeys(posts, roomPostVirtualizerBaseKey);
 }
 
 /** Generic row-key lookup for virtualized lists (e.g. room posts). */

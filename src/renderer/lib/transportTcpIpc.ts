@@ -59,6 +59,15 @@ export class TransportTcpIpc implements Types.Transport {
       }),
     );
     this._framerWriter = framer.writable.getWriter();
+    // Unsubscribe IPC listeners if the consumer cancels `fromDevice` (which errors/closes the framer pipe).
+    void this._framerWriter.closed.then(
+      () => {
+        this._teardownListeners();
+      },
+      () => {
+        this._teardownListeners();
+      },
+    );
 
     this._fromRadioUnsub = window.electronAPI.meshtastic.tcp.onData((bytes) => {
       stats.rawBytes += bytes.length;
@@ -80,6 +89,9 @@ export class TransportTcpIpc implements Types.Transport {
       close: () => {
         this._teardownListeners();
       },
+      abort: () => {
+        this._teardownListeners();
+      },
     });
   }
 
@@ -88,12 +100,20 @@ export class TransportTcpIpc implements Types.Transport {
   }
 
   async connect(): Promise<void> {
-    await window.electronAPI.meshtastic.tcp.connect(this.host, this.port);
+    try {
+      await window.electronAPI.meshtastic.tcp.connect(this.host, this.port);
+    } catch (err) {
+      this.retireInbound();
+      throw err;
+    }
   }
 
   async disconnect(): Promise<void> {
-    await window.electronAPI.meshtastic.tcp.disconnect();
-    this.retireInbound();
+    try {
+      await window.electronAPI.meshtastic.tcp.disconnect();
+    } finally {
+      this.retireInbound();
+    }
   }
 
   /**

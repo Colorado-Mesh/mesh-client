@@ -6,6 +6,7 @@ import {
   filterDiagnosticRowsForProtocol,
   pruneDiagnosticRowsByAge,
   replaceRfRowsForNode,
+  replaceRfRowsForNodes,
 } from './diagnosticRows';
 
 const routingRow = (nodeId: number, detectedAt: number) => ({
@@ -94,6 +95,63 @@ describe('replaceRfRowsForNode', () => {
     ]);
     expect(out.some((r) => r.kind === 'rf' && r.condition === 'Utilization vs. TX')).toBe(true);
     expect(out.some((r) => r.kind === 'rf' && r.condition === 'Mesh Congestion')).toBe(false);
+  });
+});
+
+describe('replaceRfRowsForNodes', () => {
+  it('replaces RF rows across multiple nodes in one pass while keeping Foreign LoRa, Reticulum, and routing rows', () => {
+    const t = 1_000_000;
+    const rows = [
+      routingRow(1, t),
+      rfRow(1, t),
+      foreignLoraRfRow(1, t),
+      rfRow(2, t),
+      reticulumRfRow(2, t),
+      rfRow(3, t),
+    ];
+    const findingsByNode = new Map([
+      [
+        1,
+        [
+          {
+            condition: 'Utilization vs. TX',
+            cause: 'high cu',
+            severity: 'warning' as const,
+          },
+        ],
+      ],
+      [2, null],
+    ]);
+
+    const out = replaceRfRowsForNodes(rows, findingsByNode, false);
+    expect(out.some((r) => r.kind === 'routing' && r.nodeId === 1)).toBe(true);
+    expect(
+      out.some((r) => r.kind === 'rf' && r.nodeId === 1 && r.condition === 'Unknown LoRa Traffic'),
+    ).toBe(true);
+    expect(
+      out.some((r) => r.kind === 'rf' && r.nodeId === 1 && r.condition === 'Utilization vs. TX'),
+    ).toBe(true);
+    expect(
+      out.some((r) => r.kind === 'rf' && r.nodeId === 1 && r.condition === 'Mesh Congestion'),
+    ).toBe(false);
+    expect(
+      out.some(
+        (r) => r.kind === 'rf' && r.nodeId === 2 && r.condition === 'reticulum/interface-down',
+      ),
+    ).toBe(true);
+    expect(
+      out.some((r) => r.kind === 'rf' && r.nodeId === 2 && r.condition === 'Mesh Congestion'),
+    ).toBe(false);
+    expect(
+      out.some((r) => r.kind === 'rf' && r.nodeId === 3 && r.condition === 'Mesh Congestion'),
+    ).toBe(true);
+  });
+
+  it('preserves restored RF rows when preserveRestoredRf is true and findings are empty', () => {
+    const t = 1_000_000;
+    const rows = [rfRow(5, t)];
+    const out = replaceRfRowsForNodes(rows, new Map([[5, null]]), true);
+    expect(out).toBe(rows);
   });
 });
 

@@ -224,6 +224,7 @@ import {
   latestChatReadMs,
 } from '../lib/chatReceiveOrder';
 import {
+  buildChatMessageVirtualizerKeys,
   CHAT_SCROLL_END_THRESHOLD,
   CHAT_UNREAD_DIVIDER_ESTIMATE_EXTRA_PX,
   createChatScrollAdjustPredicate,
@@ -233,8 +234,8 @@ import {
   findMessageIndexByKey,
   findMessageIndexByReticulumHash,
   getChatDayKey,
-  getChatMessageVirtualizerKey,
   getDistFromChatBottom,
+  pruneVirtualizerItemSizeCache,
   scheduleVirtualRowRemeasure,
 } from '../lib/chatScrollUtils';
 import {
@@ -2264,9 +2265,14 @@ function ChatPanel({
     [estimateMessageSize],
   );
 
-  const messageVirtualRowKey = useCallback(
-    (index: number) => getChatMessageVirtualizerKey(filteredMessages[index], index),
+  const messageVirtualRowKeys = useMemo(
+    () => buildChatMessageVirtualizerKeys(filteredMessages),
     [filteredMessages],
+  );
+
+  const messageVirtualRowKey = useCallback(
+    (index: number) => messageVirtualRowKeys[index] ?? `msg-slot-${index}`,
+    [messageVirtualRowKeys],
   );
 
   const messageVirtualizer = useVirtualizer({
@@ -2280,6 +2286,10 @@ function ChatPanel({
     followOnAppend: true,
     scrollEndThreshold: CHAT_SCROLL_END_THRESHOLD,
   });
+
+  useEffect(() => {
+    pruneVirtualizerItemSizeCache(messageVirtualizer, messageVirtualRowKeys);
+  }, [messageVirtualizer, messageVirtualRowKeys]);
 
   messageVirtualizer.shouldAdjustScrollPositionOnItemSizeChange = createChatScrollAdjustPredicate({
     unreadStartIndexRef,

@@ -132,4 +132,13 @@ describe('TransportSidecarGatt', () => {
     liveReader.releaseLock();
     await live.disconnect();
   });
+
+  it('retires inbound listener even when disconnectGatt rejects', async () => {
+    const transport = new TransportSidecarGatt('meshtastic');
+    expect(fromRadioCbs.size).toBe(1);
+    vi.mocked(window.electronAPI.disconnectGatt).mockRejectedValueOnce(new Error('sidecar down'));
+
+    await expect(transport.disconnect()).rejects.toThrow('sidecar down');
+    expect(fromRadioCbs.size).toBe(0);
+  });
 });

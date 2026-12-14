@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MAX_MESH_NEIGHBOR_REPORTERS } from '../lib/meshNeighborLimits';
-import { MAX_MESH_ENTITY_CAP, NODE_STORE_TRIM_SLACK } from '../lib/sessionMemoryCaps';
+import {
+  MAX_MESH_ENTITY_CAP,
+  MAX_WAYPOINTS_PER_IDENTITY,
+  NODE_STORE_TRIM_SLACK,
+} from '../lib/sessionMemoryCaps';
 import {
   addTraceRoute,
   appendMeshcoreCliEntry,
@@ -413,6 +417,24 @@ describe('live upsert working-set trim', () => {
         upsertNodeRecordsForIdentity(ID, [{ nodeId: id, longName: 'x' }]);
       },
     ],
+    [
+      'updatePosition',
+      (id: number) => {
+        updatePosition(ID, { nodeId: id, latitude: 39.7, longitude: -105.0, timestamp: 1_000 });
+      },
+    ],
+    [
+      'updateTelemetry',
+      (id: number) => {
+        updateTelemetry(ID, { nodeId: id, batteryLevel: 80, timestamp: 1_000 });
+      },
+    ],
+    [
+      'updateMeshcoreOp',
+      (id: number) => {
+        updateMeshcoreOp(ID, id, { meshcoreCanPingTrace: true });
+      },
+    ],
   ])('%s trims back to the cap once cap + slack is exceeded', (_name, upsert) => {
     seedBucket(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK);
     // Exactly at cap + slack: a new node pushes it over and triggers the trim.
@@ -430,5 +452,22 @@ describe('live upsert working-set trim', () => {
     seedBucket(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK + 5);
     upsertNodeRecord(ID, { nodeId: 1, longName: 'updated' });
     expect(bucketSize()).toBe(MAX_MESH_ENTITY_CAP + NODE_STORE_TRIM_SLACK + 5);
+  });
+
+  it('caps waypoints per identity to MAX_WAYPOINTS_PER_IDENTITY', () => {
+    for (let i = 1; i <= MAX_WAYPOINTS_PER_IDENTITY + 10; i += 1) {
+      upsertWaypoint(ID, {
+        id: i,
+        name: `WP-${i}`,
+        latitude: 39.7,
+        longitude: -105.0,
+        expire: i,
+        from: 1,
+        timestamp: i,
+      });
+    }
+    const waypoints = useNodeStore.getState().waypoints[ID];
+    expect(Object.keys(waypoints)).toHaveLength(MAX_WAYPOINTS_PER_IDENTITY);
+    expect(waypoints[MAX_WAYPOINTS_PER_IDENTITY + 10]).toBeDefined();
   });
 });

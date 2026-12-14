@@ -252,6 +252,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const identityIdRef = useRef<IdentityId>(offlineIdentityId);
   const driverIdentityIdRef = useRef<IdentityId | null>(null);
   const ingestDetachRef = useRef<(() => void) | null>(null);
+  const ingestAttachGenerationRef = useRef(0);
   const telemetryDetachRef = useRef<(() => void) | null>(null);
   const explicitDisconnectRef = useRef(false);
   const connectionParamsRef = useRef<MeshcomRfConnectionParams | null>(null);
@@ -286,6 +287,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   );
 
   const detachIngest = useCallback(() => {
+    ingestAttachGenerationRef.current += 1;
     ingestDetachRef.current?.();
     ingestDetachRef.current = null;
     telemetryDetachRef.current?.();
@@ -313,9 +315,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const attachIngestForIdentity = useCallback(
     (identityId: IdentityId) => {
       detachIngest();
+      const attachGen = ingestAttachGenerationRef.current;
       void import('../lib/ingest/meshcomIngest')
         .then(({ attachMeshcomIngest }) => {
-          if (identityIdRef.current !== identityId) return;
+          if (
+            ingestAttachGenerationRef.current !== attachGen ||
+            identityIdRef.current !== identityId
+          ) {
+            return;
+          }
+          ingestDetachRef.current?.();
           ingestDetachRef.current = attachMeshcomIngest(identityId, {
             getMyNodeNum: () => getConnection(identityId)?.myNodeNum ?? state.myNodeNum ?? 0,
           });

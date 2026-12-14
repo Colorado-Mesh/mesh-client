@@ -1,3 +1,5 @@
+import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
+
 /** Map Reticulum destination hash strings to numeric node_id for shared stores. */
 export function reticulumHashToNodeId(hash: string): number {
   const hex = hash.replace(/[^0-9a-f]/gi, '').slice(0, 12);
@@ -15,7 +17,7 @@ const hashByNodeId = new Map<number, string>();
 
 export function registerReticulumDestinationHash(nodeId: number, hash: string): void {
   if (!hash) return;
-  hashByNodeId.set(nodeId, hash);
+  setWithMaxSize(hashByNodeId, nodeId, hash, MAX_MESH_ENTITY_CAP);
 }
 
 export function resolveReticulumDestinationHash(

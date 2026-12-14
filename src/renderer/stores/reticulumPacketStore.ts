@@ -24,10 +24,24 @@ function trimRingBuffer(entries: ReticulumRawPacketEntry[]): ReticulumRawPacketE
 let pendingPackets: ReticulumRawPacketEntry[] = [];
 let packetFlushScheduled = false;
 let packetRafId: number | null = null;
+let packetTimerId: ReturnType<typeof setTimeout> | null = null;
+
+function cancelScheduledPacketFlush(): void {
+  packetFlushScheduled = false;
+  if (packetRafId != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(packetRafId);
+  }
+  packetRafId = null;
+  if (packetTimerId != null) {
+    clearTimeout(packetTimerId);
+    packetTimerId = null;
+  }
+}
 
 function flushPendingPackets(): void {
   packetFlushScheduled = false;
   packetRafId = null;
+  packetTimerId = null;
   if (pendingPackets.length === 0) return;
   const batch = pendingPackets;
   pendingPackets = [];
@@ -38,11 +52,7 @@ function flushPendingPackets(): void {
 
 export function resetReticulumPacketBatchForTests(): void {
   pendingPackets = [];
-  packetFlushScheduled = false;
-  if (packetRafId != null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(packetRafId);
-  }
-  packetRafId = null;
+  cancelScheduledPacketFlush();
 }
 
 export const useReticulumPacketStore = create<ReticulumPacketStoreState>((set, get) => ({
@@ -50,12 +60,21 @@ export const useReticulumPacketStore = create<ReticulumPacketStoreState>((set, g
 
   appendPacket: (entry) => {
     pendingPackets.push(entry);
+    // Bound pending queue even if rAF or timers stall (e.g. minimized/occluded Windows tray window).
+    if (pendingPackets.length > RETICULUM_PACKET_RING_CAPACITY * 2) {
+      pendingPackets = pendingPackets.slice(-RETICULUM_PACKET_RING_CAPACITY);
+    }
     if (packetFlushScheduled) return;
     packetFlushScheduled = true;
-    if (typeof requestAnimationFrame === 'function') {
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    if (!isHidden && typeof requestAnimationFrame === 'function') {
       packetRafId = requestAnimationFrame(() => {
         flushPendingPackets();
       });
+    } else if (typeof setTimeout === 'function') {
+      packetTimerId = setTimeout(() => {
+        flushPendingPackets();
+      }, 0);
     } else {
       flushPendingPackets();
     }
@@ -64,21 +83,13 @@ export const useReticulumPacketStore = create<ReticulumPacketStoreState>((set, g
   replacePackets: (entries) => {
     // Drop RAF-batched WS packets so hydration does not duplicate snapshot rows.
     pendingPackets = [];
-    packetFlushScheduled = false;
-    if (packetRafId != null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(packetRafId);
-    }
-    packetRafId = null;
+    cancelScheduledPacketFlush();
     set({ packets: trimRingBuffer(entries) });
   },
 
   clearPackets: () => {
     pendingPackets = [];
-    packetFlushScheduled = false;
-    if (packetRafId != null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(packetRafId);
-    }
-    packetRafId = null;
+    cancelScheduledPacketFlush();
     set({ packets: [] });
   },
 

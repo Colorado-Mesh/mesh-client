@@ -1,4 +1,5 @@
 import { useRelayCoverageStore } from '@/renderer/lib/relayCoverage/relayCoverageStore';
+import { clearReticulumHashRegistry } from '@/renderer/lib/reticulum/destHash';
 import { releaseReticulumBleRnodeConnect } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
 import { stopReticulumVoiceMedia } from '@/renderer/lib/reticulumVoiceSession';
 import { useReticulumDiscoveryMapStore } from '@/renderer/stores/reticulumDiscoveryMapStore';
@@ -15,6 +16,7 @@ import { isReticulumVoiceSessionBusy } from '@/shared/voice-types';
 export function clearReticulumSessionStores(): void {
   useReticulumDiscoveryMapStore.getState().clear();
   useReticulumPeerStore.getState().clearPeers();
+  clearReticulumHashRegistry();
   useRrcSessionStore.getState().clearSession();
   useRrcSessionStore.setState({ unreadByHub: new Map() });
   useRrcHubStore.getState().clear();

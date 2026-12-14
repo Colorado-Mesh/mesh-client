@@ -2,6 +2,8 @@ import type { RefObject } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  buildChatMessageVirtualizerKeys,
+  buildRoomPostVirtualizerKeys,
   CHAT_LINK_PREVIEW_ESTIMATE_PX,
   CHAT_UNREAD_DIVIDER_ESTIMATE_EXTRA_PX,
   createChatScrollAdjustPredicate,
@@ -12,10 +14,9 @@ import {
   findMessageIndexByKey,
   findMessageIndexByReticulumHash,
   getChatDayKey,
-  getChatMessageVirtualizerKey,
+  pruneVirtualizerItemSizeCache,
   revealElementWithinContainer,
   roomPostRowKey,
-  roomPostVirtualizerKey,
   scrollElementWithinContainer,
 } from './chatScrollUtils';
 import type { ChatMessage } from './types';
@@ -226,19 +227,26 @@ describe('findIndexByRowKey', () => {
   });
 });
 
-describe('getChatMessageVirtualizerKey', () => {
-  it('keeps keys unique when timestamp and packetId match at different indices', () => {
-    const msg = makeMsg({ timestamp: 1000, packetId: 42 });
-    expect(getChatMessageVirtualizerKey(msg, 0)).not.toBe(getChatMessageVirtualizerKey(msg, 1));
+describe('buildChatMessageVirtualizerKeys', () => {
+  it('keeps keys unique when timestamp and packetId match in the same list', () => {
+    const a = makeMsg({ timestamp: 1000, packetId: 42 });
+    const b = makeMsg({ timestamp: 1000, packetId: 42 });
+    const keys = buildChatMessageVirtualizerKeys([a, b]);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 
-  it('uses db id prefix when message has SQLite id', () => {
-    const msg = makeMsg({ id: 7, timestamp: 1000, packetId: 42 });
-    expect(getChatMessageVirtualizerKey(msg, 3)).toBe('db-7-3');
+  it('uses stable db id key independent of list index across ring-buffer eviction', () => {
+    const first = makeMsg({ id: 6, timestamp: 900, packetId: 41 });
+    const second = makeMsg({ id: 7, timestamp: 1000, packetId: 42 });
+    const third = makeMsg({ id: 8, timestamp: 1100, packetId: 43 });
+    const beforeEvict = buildChatMessageVirtualizerKeys([first, second]);
+    const afterEvict = buildChatMessageVirtualizerKeys([second, third]);
+    expect(beforeEvict[1]).toBe('db-7');
+    expect(afterEvict[0]).toBe('db-7');
   });
 });
 
-describe('roomPostVirtualizerKey', () => {
+describe('buildRoomPostVirtualizerKeys', () => {
   it('content row key tells two same-second posts from one sender apart by their text', () => {
     const ts = 1_710_000_000_500;
     const a = makeMsg({ timestamp: ts, sender_id: 99, payload: 'hi', roomServerId: 1 });
@@ -246,14 +254,45 @@ describe('roomPostVirtualizerKey', () => {
     expect(roomPostRowKey(a)).not.toBe(roomPostRowKey(b));
   });
 
-  it('virtualizer keys stay unique for colliding content keys (same text, same second)', () => {
+  it('virtualizer keys stay unique for colliding content keys without embedding full payload or shifting on eviction', () => {
     const ts = 1_710_000_000_500;
+    const bigPayload = 'x'.repeat(512);
     const posts = [
-      makeMsg({ timestamp: ts, sender_id: 99, payload: 'hi', roomServerId: 1 }),
-      makeMsg({ timestamp: ts + 100, sender_id: 99, payload: 'hi', roomServerId: 1 }),
+      makeMsg({ timestamp: ts, sender_id: 99, payload: bigPayload, roomServerId: 1 }),
+      makeMsg({ timestamp: ts + 100, sender_id: 99, payload: bigPayload, roomServerId: 1 }),
+      makeMsg({ timestamp: ts + 2000, sender_id: 100, payload: 'later', roomServerId: 1 }),
     ];
     expect(roomPostRowKey(posts[0])).toBe(roomPostRowKey(posts[1]));
-    expect(roomPostVirtualizerKey(posts[0], 0)).not.toBe(roomPostVirtualizerKey(posts[1], 1));
+    const keys = buildRoomPostVirtualizerKeys(posts);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(keys[0].length).toBeLessThan(80);
+    // Remaining distinct post keeps its exact key when older posts evict.
+    const shifted = buildRoomPostVirtualizerKeys([posts[2]]);
+    expect(shifted[0]).toBe(keys[2]);
+  });
+});
+
+describe('pruneVirtualizerItemSizeCache', () => {
+  it('evicts keys no longer in the live list once cache grows past threshold', () => {
+    const itemSizeCache = new Map<unknown, number>();
+    for (let i = 0; i < 600; i++) {
+      itemSizeCache.set(`old-${i}`, 80);
+    }
+    itemSizeCache.set('live-1', 96);
+    itemSizeCache.set('live-2', 110);
+    pruneVirtualizerItemSizeCache({ itemSizeCache }, ['live-1', 'live-2']);
+    expect(itemSizeCache.size).toBe(2);
+    expect(itemSizeCache.get('live-1')).toBe(96);
+    expect(itemSizeCache.get('live-2')).toBe(110);
+  });
+
+  it('is a no-op while cache stays below threshold', () => {
+    const itemSizeCache = new Map<unknown, number>([
+      ['old-1', 80],
+      ['live-1', 96],
+    ]);
+    pruneVirtualizerItemSizeCache({ itemSizeCache }, ['live-1']);
+    expect(itemSizeCache.size).toBe(2);
   });
 });
 

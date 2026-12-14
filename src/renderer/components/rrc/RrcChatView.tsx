@@ -37,6 +37,7 @@ import {
   createChatScrollAdjustPredicate,
   createStableChatMeasureElement,
   getDistFromChatBottom,
+  pruneVirtualizerItemSizeCache,
   revealElementWithinContainer,
   scheduleVirtualRowRemeasure,
 } from '@/renderer/lib/chatScrollUtils';
@@ -774,9 +775,14 @@ export function RrcChatView({
     [estimateSize],
   );
 
-  const rowKey = useCallback(
-    (index: number) => rrcDisplayRowVirtualizerKey(displayRows[index], index),
+  const displayRowKeys = useMemo(
+    () => displayRows.map((row, index) => rrcDisplayRowVirtualizerKey(row, index)),
     [displayRows],
+  );
+
+  const rowKey = useCallback(
+    (index: number) => displayRowKeys[index] ?? `rrc-slot-${index}`,
+    [displayRowKeys],
   );
 
   const messageVirtualizer = useVirtualizer({
@@ -790,6 +796,10 @@ export function RrcChatView({
     followOnAppend: isActive && !appWindowInactive && unreadStartIndex < 0,
     scrollEndThreshold: CHAT_SCROLL_END_THRESHOLD,
   });
+
+  useEffect(() => {
+    pruneVirtualizerItemSizeCache(messageVirtualizer, displayRowKeys);
+  }, [messageVirtualizer, displayRowKeys]);
 
   messageVirtualizer.shouldAdjustScrollPositionOnItemSizeChange = createChatScrollAdjustPredicate({
     unreadStartIndexRef,

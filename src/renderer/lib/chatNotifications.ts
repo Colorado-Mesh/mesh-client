@@ -9,6 +9,7 @@ import {
   type NotificationSoundSetting,
 } from './notificationSoundSettings';
 import { audioBufferToWavBase64 } from './notificationSoundWav';
+import { setWithMaxSize } from './sessionMemoryCaps';
 
 let sharedAudioContext: AudioContext | null = null;
 let defaultSinkBound = false;
@@ -62,6 +63,7 @@ export function resetChatNotificationAudioContextForTests(): void {
   sharedAudioContext = null;
   defaultSinkBound = false;
   audioBuffers.clear();
+  renderedWavCache.clear();
   stopNotificationSoundPreview();
   stopActiveAlertPlayback();
 }
@@ -460,8 +462,25 @@ function stopActiveAlertPlayback(): void {
 /** Preview-owned native (SoundPlayer) stop; never wired into incoming-alert playback. */
 let previewNativeStop: (() => void) | null = null;
 
+const MAX_RENDERED_WAV_CACHE = 32;
+/** Bounded WAV cache for Windows native SoundPlayer playback (avoids OfflineAudioContext per alert). */
+const renderedWavCache = new Map<string, string>();
+
+function renderedWavCacheKey(
+  event: ChatNotificationType,
+  setting: NotificationSoundSetting,
+  hasBuffer: boolean,
+): string {
+  const soundId = typeof setting.sound === 'object' ? `custom:${setting.sound.id}` : setting.sound;
+  return `${event}|${soundId}|${setting.volume}|${hasBuffer ? 'buf' : 'synth'}`;
+}
+
 export function clearNotificationSoundCache(event: ChatNotificationType): void {
   audioBuffers.delete(event);
+  const prefix = `${event}|`;
+  for (const key of renderedWavCache.keys()) {
+    if (key.startsWith(prefix)) renderedWavCache.delete(key);
+  }
 }
 
 async function validateSoundMetadata(bytes: ArrayBuffer): Promise<void> {
@@ -569,6 +588,9 @@ async function renderNotificationWav(
   setting: NotificationSoundSetting,
   buffer?: AudioBuffer,
 ): Promise<string> {
+  const cacheKey = renderedWavCacheKey(event, setting, buffer !== undefined);
+  const cached = renderedWavCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   const durationSec = Math.min(
     MAX_NOTIFICATION_SOUND_SECONDS,
     Math.max(0.05, selectedDurationSec(event, setting, buffer) + 0.05),
@@ -577,7 +599,9 @@ async function renderNotificationWav(
   const offline = new OfflineAudioContext(1, frameCount, NATIVE_RENDER_SAMPLE_RATE);
   scheduleSelected(offline, event, setting, buffer);
   const rendered = await offline.startRendering();
-  return audioBufferToWavBase64(rendered);
+  const wav = audioBufferToWavBase64(rendered);
+  setWithMaxSize(renderedWavCache, cacheKey, wav, MAX_RENDERED_WAV_CACHE);
+  return wav;
 }
 
 async function playNativeNotificationSound(

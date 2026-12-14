@@ -253,7 +253,6 @@ interface MapMarkerProps {
   node: MeshNode;
   anomaly: NodeAnomaly | null;
   nodeRenderSignature: string;
-  homeNodeRenderSignature: string;
   anomalyRenderSignature: string;
   isSelf: boolean;
   protocol: MeshProtocol;
@@ -390,9 +389,14 @@ const MapMarker = memo(
       [status, isSelf, cuForIcon, node.heard_via_mqtt_only, nodeBadge, isDarkBasemap],
     );
 
+    const position = useMemo<[number, number]>(
+      () => [node.latitude!, node.longitude!],
+      [node.latitude, node.longitude],
+    );
+
     return (
       <Marker
-        position={[node.latitude!, node.longitude!]}
+        position={position}
         icon={icon}
         zIndexOffset={isSelf ? 1000 : 0}
         eventHandlers={{
@@ -438,7 +442,6 @@ const MapMarker = memo(
       prev.isDarkBasemap !== next.isDarkBasemap ||
       prev.onNodeClick !== next.onNodeClick ||
       prev.nodeRenderSignature !== next.nodeRenderSignature ||
-      prev.homeNodeRenderSignature !== next.homeNodeRenderSignature ||
       prev.anomalyRenderSignature !== next.anomalyRenderSignature
     ) {
       return false;
@@ -1732,7 +1735,6 @@ export function OverviewMapPanel({
                 node={node}
                 anomaly={anomaly}
                 nodeRenderSignature={toNodeRenderSignature(node)}
-                homeNodeRenderSignature={homeNode ? toNodeRenderSignature(homeNode) : 'none'}
                 anomalyRenderSignature={toAnomalyRenderSignature(anomaly)}
                 isSelf={node.node_id === myNodeNum}
                 protocol={protocol}

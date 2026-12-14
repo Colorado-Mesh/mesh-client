@@ -75,6 +75,10 @@ export function registerStoreMemoryGauges(): void {
       'diag.cuPoints': sumLengths(s.cuHistory.values()),
       'diag.packetCache': s.packetCache.size,
       'diag.packetPaths': paths,
+      'diag.nodeRedundancy': s.nodeRedundancy.size,
+      'diag.rows': s.diagnosticRows.length,
+      'diag.meshcoreHopNodes': s.meshcoreHopHistory.size,
+      'diag.meshcoreTraceNodes': s.meshcoreTraceHistory.size,
     };
   });
 

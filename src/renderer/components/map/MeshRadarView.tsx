@@ -202,12 +202,21 @@ export function MeshRadarView({
     const context = canvas.getContext('2d');
     if (!context) return;
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    canvas.width = Math.floor(size.width * dpr);
-    canvas.height = Math.floor(size.height * dpr);
+    const targetWidth = Math.floor(size.width * dpr);
+    const targetHeight = Math.floor(size.height * dpr);
+    // Avoid reallocating the GPU backing store on every packet pulse when size is unchanged.
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+    }
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     let animation = 0;
     const draw = (now: number) => {
+      if (document.hidden) {
+        animation = 0;
+        return;
+      }
       const width = size.width;
       const height = size.height;
       const cx = width / 2;
@@ -309,8 +318,22 @@ export function MeshRadarView({
       context.fill();
     };
 
-    draw(performance.now());
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (animation) {
+          cancelAnimationFrame(animation);
+          animation = 0;
+        }
+      } else {
+        draw(performance.now());
+      }
+    };
+    if (!document.hidden) {
+      draw(performance.now());
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (animation) cancelAnimationFrame(animation);
     };
   }, [

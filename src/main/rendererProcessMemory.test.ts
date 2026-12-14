@@ -48,4 +48,35 @@ describe('renderer process physical memory', () => {
       ).toBeUndefined();
     },
   );
+
+  it('uses Windows privateBytes when larger than trimmed workingSetSize', () => {
+    // Minimized/occluded Windows tray renderers report a tiny workingSetSize while privateBytes climbs.
+    expect(
+      rendererProcessMemoryBytes(
+        [
+          {
+            pid: 9,
+            type: 'Tab',
+            memory: { workingSetSize: 25_000, privateBytes: 1_800_000 },
+          },
+        ],
+        9,
+      ),
+    ).toBe(1_800_000 * 1024);
+  });
+
+  it('ignores non-finite privateBytes and still returns valid workingSetSize', () => {
+    expect(
+      rendererProcessMemoryBytes(
+        [
+          {
+            pid: 9,
+            type: 'Tab',
+            memory: { workingSetSize: 1024, privateBytes: Number.MAX_VALUE },
+          },
+        ],
+        9,
+      ),
+    ).toBe(1024 * 1024);
+  });
 });

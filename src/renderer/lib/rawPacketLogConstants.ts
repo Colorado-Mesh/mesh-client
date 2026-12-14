@@ -14,9 +14,38 @@ export function rawPacketContentKey(ts: number, raw: Uint8Array): string {
   return `${ts}-${raw.length}-${rawPacketPrefixHex(raw)}`;
 }
 
-/** Unique virtualizer/React key per list index even when content is identical. */
-export function rawPacketVirtualizerKey(ts: number, raw: Uint8Array, index: number): string {
-  return `${rawPacketContentKey(ts, raw)}-${index}`;
+const rawPacketObjectIds = new WeakMap<object, number>();
+let nextRawPacketObjectId = 1;
+
+function getRawPacketObjectId(entry: object): number {
+  let id = rawPacketObjectIds.get(entry);
+  if (id === undefined) {
+    id = nextRawPacketObjectId++;
+    rawPacketObjectIds.set(entry, id);
+  }
+  return id;
+}
+
+/**
+ * Stable, index-independent virtualizer/React key for a sniffer packet entry.
+ *
+ * Uses a WeakMap-backed monotonic id per entry object so duplicate captures stay unique and
+ * remaining rows keep their exact key (and expanded state) when older entries evict from the
+ * ring buffer. Falls back cleanly if the same object reference appears twice in a list.
+ */
+export function buildRawPacketVirtualizerKeys(
+  entries: readonly { ts: number; raw: Uint8Array }[],
+): string[] {
+  const counts = new Map<string, number>();
+  const keys = new Array<string>(entries.length);
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const base = `${rawPacketContentKey(entry.ts, entry.raw)}#${getRawPacketObjectId(entry)}`;
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    keys[i] = seen === 0 ? base : `${base}~${seen + 1}`;
+  }
+  return keys;
 }
 
 /** Returns keys that appear more than once when mapped with index. */

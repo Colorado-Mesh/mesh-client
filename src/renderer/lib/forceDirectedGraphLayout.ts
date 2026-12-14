@@ -89,15 +89,15 @@ function applyGridRepulsion(nodes: SimNodeState[], fx: Float64Array, fy: Float64
   }
 }
 
-/** One physics tick: mutates node positions in place. */
+/** One physics tick: mutates node positions in place and returns max Manhattan displacement. */
 export function stepForceSimulation(
   nodes: SimNodeState[],
   edges: ForceEdge[],
   width: number,
   height: number,
   nodePadding: number = FORCE_GRAPH_DEFAULTS.nodePadding,
-): void {
-  if (nodes.length === 0) return;
+): number {
+  if (nodes.length === 0) return 0;
 
   const fx = new Float64Array(nodes.length);
   const fy = new Float64Array(nodes.length);
@@ -132,12 +132,18 @@ export function stepForceSimulation(
   }
 
   const { damping, maxV } = FORCE_GRAPH_DEFAULTS;
+  let maxDelta = 0;
   for (let i = 0; i < nodes.length; i++) {
     nodes[i].vx = Math.max(-maxV, Math.min(maxV, (nodes[i].vx + fx[i]) * damping));
     nodes[i].vy = Math.max(-maxV, Math.min(maxV, (nodes[i].vy + fy[i]) * damping));
-    nodes[i].x = Math.max(nodePadding, Math.min(width - nodePadding, nodes[i].x + nodes[i].vx));
-    nodes[i].y = Math.max(nodePadding, Math.min(height - nodePadding, nodes[i].y + nodes[i].vy));
+    const nextX = Math.max(nodePadding, Math.min(width - nodePadding, nodes[i].x + nodes[i].vx));
+    const nextY = Math.max(nodePadding, Math.min(height - nodePadding, nodes[i].y + nodes[i].vy));
+    const delta = Math.abs(nextX - nodes[i].x) + Math.abs(nextY - nodes[i].y);
+    if (delta > maxDelta) maxDelta = delta;
+    nodes[i].x = nextX;
+    nodes[i].y = nextY;
   }
+  return maxDelta;
 }
 
 export interface ForceSimulationLoopParams {
@@ -148,30 +154,77 @@ export interface ForceSimulationLoopParams {
   nodePadding?: number;
 }
 
-/** Runs rAF physics loop; returns cleanup. */
+const SETTLE_DISPLACEMENT_EPSILON = 0.02;
+const SETTLE_CONSECUTIVE_FRAMES = 15;
+
+/** Runs rAF physics loop; pauses while hidden and skips redundant React frames once settled. */
 export function startForceSimulationLoop(params: ForceSimulationLoopParams): () => void {
   let running = true;
   let frame = 0;
   let animId: number | null = null;
+  let quietFrames = 0;
+  let lastNodesRef: SimNodeState[] | null = null;
+  let lastEdgesLen = -1;
+
+  const scheduleNext = () => {
+    if (!running || animId != null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    animId = requestAnimationFrame(tick);
+  };
 
   function tick() {
+    animId = null;
     if (!running) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const ns = params.getSimNodes();
     const es = params.getEdges();
     const { width, height } = params.getDimensions();
+    if (ns !== lastNodesRef || es.length !== lastEdgesLen) {
+      lastNodesRef = ns;
+      lastEdgesLen = es.length;
+      quietFrames = 0;
+    }
+    let maxDelta = 0;
     if (ns.length > 0) {
-      stepForceSimulation(ns, es, width, height, params.nodePadding);
+      maxDelta = stepForceSimulation(ns, es, width, height, params.nodePadding);
+    }
+    if (ns.length === 0 || maxDelta < SETTLE_DISPLACEMENT_EPSILON) {
+      quietFrames += 1;
+    } else {
+      quietFrames = 0;
     }
     frame++;
-    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0) {
+    // Skip redundant React snapshot pushes once node positions have settled.
+    if (frame % FORCE_GRAPH_DEFAULTS.renderEvery === 0 && quietFrames < SETTLE_CONSECUTIVE_FRAMES) {
       params.onFrame(ns, es);
     }
-    animId = requestAnimationFrame(tick);
+    scheduleNext();
   }
 
-  animId = requestAnimationFrame(tick);
+  const onVisibilityChange = () => {
+    if (!running) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (animId != null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+    } else {
+      scheduleNext();
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+  scheduleNext();
   return () => {
     running = false;
-    if (animId != null) cancelAnimationFrame(animId);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (animId != null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
   };
 }

@@ -64,4 +64,29 @@ describe('TransportHttpIpc', () => {
     writer.releaseLock();
     expect(write).toHaveBeenCalledWith([1, 2, 3]);
   });
+
+  it('unsubscribes onData when connect or disconnect rejects', async () => {
+    const unsubConnect = vi.fn();
+    const unsubDisconnect = vi.fn();
+    const onData = vi.fn().mockReturnValueOnce(unsubConnect).mockReturnValueOnce(unsubDisconnect);
+    Object.assign(window, {
+      electronAPI: {
+        http: {
+          preflight: vi.fn().mockRejectedValueOnce(new Error('preflight failed')),
+          connect: vi.fn().mockResolvedValue(undefined),
+          write: vi.fn().mockResolvedValue(undefined),
+          disconnect: vi.fn().mockRejectedValueOnce(new Error('disconnect failed')),
+          onData,
+        },
+      },
+    });
+
+    const t1 = new TransportHttpIpc('http://example.com', false);
+    await expect(t1.connect()).rejects.toThrow('preflight failed');
+    expect(unsubConnect).toHaveBeenCalledTimes(1);
+
+    const t2 = new TransportHttpIpc('http://example.com', false);
+    await expect(t2.disconnect()).rejects.toThrow('disconnect failed');
+    expect(unsubDisconnect).toHaveBeenCalledTimes(1);
+  });
 });

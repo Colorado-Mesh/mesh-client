@@ -93,6 +93,16 @@ function releaseCleanupFns(fns: (() => void)[]): void {
   fns.length = 0;
 }
 
+/** Ceiling on frames buffered before `Protocol.subscribe` attaches `onData`. */
+const MAX_PENDING_INBOUND_FRAMES = 512;
+
+function pushBoundedPendingFrame(queue: Uint8Array[], frame: Uint8Array): void {
+  if (queue.length >= MAX_PENDING_INBOUND_FRAMES) {
+    queue.shift();
+  }
+  queue.push(frame);
+}
+
 /** Shared TCP (KISS / NET Console) auth + inbound delivery with pre-onData leftover queue. */
 abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
   abstract readonly transport: 'tcp' | 'netconsole';
@@ -134,7 +144,7 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
       this._onData(frame);
       return;
     }
-    this.pendingInbound.push(frame);
+    pushBoundedPendingFrame(this.pendingInbound, frame);
   }
 
   protected async runAuthHandshake(label: string): Promise<void> {
@@ -227,15 +237,27 @@ class IpcUdpConnection implements MeshComConnection {
       this.onDisconnected?.();
     });
     this.cleanupFns = [offData, offDisc];
-    await window.electronAPI.meshcom.udp.connect(this.host);
+    try {
+      await window.electronAPI.meshcom.udp.connect(this.host);
+    } catch (err) {
+      this.releaseLocal();
+      throw err;
+    }
   }
 
   async write(bytes: Uint8Array | number[]): Promise<void> {
     await window.electronAPI.meshcom.udp.write(Array.from(toUint8Array(bytes)));
   }
 
-  async close(): Promise<void> {
+  /** Unsubscribe this open only. The shared UDP socket stays up for the live sibling. */
+  releaseLocal(): void {
+    this.onData = null;
+    this.onDisconnected = null;
     releaseCleanupFns(this.cleanupFns);
+  }
+
+  async close(): Promise<void> {
+    this.releaseLocal();
     await window.electronAPI.meshcom.udp.disconnect();
   }
 }
@@ -484,7 +506,7 @@ class IpcBleMeshComConnection implements MeshComConnection {
       this._onData(frame);
       return;
     }
-    this.pendingFromRadio.push(frame.slice());
+    pushBoundedPendingFrame(this.pendingFromRadio, frame.slice());
   }
 
   async connect(): Promise<void> {
@@ -568,10 +590,17 @@ class IpcBleMeshComConnection implements MeshComConnection {
     await window.electronAPI.gattToRadio(this.sessionId, data);
   }
 
-  async close(): Promise<void> {
+  /** Unsubscribe this open only. The shared GATT session stays up for the live sibling. */
+  releaseLocal(): void {
     releaseCleanupFns(this.cleanupFns);
     this.connected = false;
+    this._onData = null;
+    this.onDisconnected = null;
     this.pendingFromRadio = [];
+  }
+
+  async close(): Promise<void> {
+    this.releaseLocal();
     await window.electronAPI.disconnectGatt(this.sessionId).catch((e: unknown) => {
       console.debug('[MeshComTransport] BLE disconnect ' + String(e));
     });

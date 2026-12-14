@@ -18,13 +18,18 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 export const CHAT_RECEIPT_SEED_MAX_LEAD_MS = MS_PER_DAY;
 
 /**
- * Main-process renderer working-set auto sample cadence (runs whether or not the window is
- * backgrounded). Jittered ±20% by the sampler so machines do not align.
+ * Main-process renderer memory auto sample cadence (runs whether or not the window is
+ * backgrounded). 15 minutes captures pre-OOM ramps while 500 persisted rows retain >5 days.
+ * Jittered ±20% by the sampler so machines do not align.
  */
-export const RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS = 2 * MS_PER_HOUR;
+export const RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS = 15 * MS_PER_MINUTE;
 
-/** Break Support sparkline segments when consecutive samples are farther apart than this. */
-export const RENDERER_MEMORY_CHART_GAP_MS = 2 * RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS;
+/**
+ * Break Support sparkline segments when consecutive samples are farther apart than this.
+ * Kept at 4 hours so historical 2-hour samples persisted by earlier releases still render
+ * as continuous segments alongside the 15-minute auto-sampler.
+ */
+export const RENDERER_MEMORY_CHART_GAP_MS = 4 * MS_PER_HOUR;
 
 /** Service announcements feed: fetch abort, first check after launch, and periodic re-check. */
 export const SERVICE_ANNOUNCEMENT_FETCH_TIMEOUT_MS = 10 * MS_PER_SECOND;

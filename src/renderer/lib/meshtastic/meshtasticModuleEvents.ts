@@ -3,7 +3,7 @@
  * (Pax Counter, Detection Sensor, Range Test).
  */
 
-import { trimArrayTail } from '@/renderer/lib/sessionMemoryCaps';
+import { appendToRingMap } from '@/renderer/lib/sessionMemoryCaps';
 
 import type { MeshBeaconPayload } from './meshBeaconCodec';
 
@@ -153,22 +153,16 @@ export function appendPaxHistory(
   prev: Map<number, PaxCounterPoint[]>,
   point: PaxCounterPoint,
 ): Map<number, PaxCounterPoint[]> {
-  const updated = new Map(prev);
-  const existing = updated.get(point.from) ?? [];
-  updated.set(point.from, trimArrayTail([...existing, point], MAX_PAX_HISTORY_POINTS));
-  return updated;
+  return appendToRingMap(prev, point.from, point, MAX_PAX_HISTORY_POINTS);
 }
 
 export function appendModulePortEvent(
   prev: Map<number, ModulePortEvent[]>,
   event: ModulePortEvent,
 ): Map<number, ModulePortEvent[]> {
-  const updated = new Map(prev);
   const text = event.text ?? decodeModulePortText(event.data);
   const entry: ModulePortEvent = text !== undefined ? { ...event, text } : { ...event };
-  const existing = updated.get(event.from) ?? [];
-  updated.set(event.from, trimArrayTail([...existing, entry], MAX_MODULE_EVENT_POINTS));
-  return updated;
+  return appendToRingMap(prev, event.from, entry, MAX_MODULE_EVENT_POINTS);
 }
 
 /** Latest Pax point from history map (for scalar “current count” display). */

@@ -462,6 +462,62 @@ describe('playMessageNotification', () => {
       }
     },
   );
+
+  it('reuses cached WAV on repeated win32 notifications without creating a new OfflineAudioContext each time', async () => {
+    const playWav = vi.fn(() => Promise.resolve());
+    const stopWav = vi.fn(() => Promise.resolve());
+    let offlineCreates = 0;
+    class CountingOfflineAudioContext {
+      destination = {};
+      currentTime = 0;
+      constructor() {
+        offlineCreates += 1;
+      }
+      createOscillator() {
+        return {
+          type: 'sine',
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          frequency: { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+          start: vi.fn(),
+          stop: vi.fn(),
+        };
+      }
+      createGain() {
+        return {
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        };
+      }
+      startRendering() {
+        return Promise.resolve({
+          sampleRate: 44_100,
+          length: 4,
+          numberOfChannels: 1,
+          getChannelData: () => new Float32Array([0, 0.25, -0.25, 0]),
+        });
+      }
+    }
+    const prevElectron = (window as unknown as { electronAPI?: unknown }).electronAPI;
+    (window as unknown as { electronAPI?: unknown }).electronAPI = {
+      getPlatform: () => 'win32',
+      notificationSounds: { playWav, stopWav },
+    };
+    vi.stubGlobal('OfflineAudioContext', CountingOfflineAudioContext);
+    try {
+      resetChatNotificationAudioContextForTests();
+      for (let i = 0; i < 5; i++) {
+        playMessageNotification('channel');
+        await vi.waitFor(() => {
+          expect(playWav).toHaveBeenCalledTimes(i + 1);
+        });
+      }
+      expect(offlineCreates).toBe(1);
+    } finally {
+      (window as unknown as { electronAPI?: unknown }).electronAPI = prevElectron;
+    }
+  });
 });
 
 describe('profileDurationSec', () => {

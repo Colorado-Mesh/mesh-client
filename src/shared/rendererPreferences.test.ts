@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   explicitResetPreferenceBaselineJson,
+  isRendererPreferenceKey,
   mergeRendererPreferenceEnvelopes,
   parseRendererPreferenceValues,
   sanitizeRendererPreferenceValue,
@@ -70,5 +71,17 @@ describe('rendererPreferences envelope helpers', () => {
     ).toBe(JSON.stringify({ locale: 'en' }));
     expect(sanitizeRendererPreferenceValue('mesh-client:appSettings', 'not-json')).toBeNull();
     expect(sanitizeRendererPreferenceValue('mesh-client:protocol', 'meshcore')).toBe('meshcore');
+  });
+
+  it('excludes telemetry snapshots and unread counters from renderer preference replication', () => {
+    expect(isRendererPreferenceKey('mesh-client:cuHistorySnapshot')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:diagnosticRowsSnapshot')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:foreignLoraDetectionsSnapshot')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:meshtasticChatUnread')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:meshcoreChatUnread')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:meshcoreRoomsUnread')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:rrcUnread')).toBe(false);
+    expect(isRendererPreferenceKey('mesh-client:protocol')).toBe(true);
+    expect(isRendererPreferenceKey('mesh-client:appSettings')).toBe(true);
   });
 });

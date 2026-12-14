@@ -34,12 +34,31 @@ export function WeatherOverlayBar(): React.JSX.Element | null {
 
   useEffect(() => {
     if (!playing || !frames || frames.frames.length === 0) return;
-    const id = window.setInterval(() => {
-      const next = (useInternetWeatherStore.getState().radarFrameIndex + 1) % frames.frames.length;
-      setFrameIndex(next);
-    }, FRAME_INTERVAL_MS);
+    let id: number | null = null;
+    const stop = () => {
+      if (id !== null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+    const start = () => {
+      if (id !== null || document.hidden) return;
+      id = window.setInterval(() => {
+        if (document.hidden) return;
+        const next =
+          (useInternetWeatherStore.getState().radarFrameIndex + 1) % frames.frames.length;
+        setFrameIndex(next);
+      }, FRAME_INTERVAL_MS);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stop();
     };
   }, [playing, frames, setFrameIndex]);
 

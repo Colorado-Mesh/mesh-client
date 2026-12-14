@@ -20,7 +20,13 @@ import {
   noteReticulumProxyErrorIfRateLimited,
   reticulumProxyRateLimitBackoffRemainingMs,
 } from '@/renderer/lib/reticulum/reticulumProxyRateLimitBackoff';
-import { MAX_MESH_ENTITY_CAP } from '@/renderer/lib/sessionMemoryCaps';
+import {
+  MAX_MESH_ENTITY_CAP,
+  NODE_STORE_TRIM_SLACK,
+  setWithMaxSize,
+  trimMapToMaxSize,
+  trimMapToMaxSizeKeeping,
+} from '@/renderer/lib/sessionMemoryCaps';
 import { useNodeStore } from '@/renderer/stores/nodeStore';
 import {
   hasReticulumHistory,
@@ -540,6 +546,8 @@ export function reticulumSelfIdentityToNodeRecord(
   };
 }
 
+const MAX_PENDING_PEER_PATCHES_PER_HASH = 8;
+
 let pendingPeerPatches = new Map<string, ReticulumPeer[]>();
 let peerPatchFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastFullSnapshotFingerprint: string | null = null;
@@ -933,7 +941,9 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
     try {
       const rows =
         (await window.electronAPI.db.getReticulumDestinations()) as ReticulumDestinationDbRow[];
-      set({ peerAppearanceByHash: appearancesFromDbRows(rows) });
+      set({
+        peerAppearanceByHash: trimMapToMaxSize(appearancesFromDbRows(rows), MAX_MESH_ENTITY_CAP),
+      });
     } catch (e) {
       console.warn('mcL1452 [reticulumPeerStore] hydratePeerAppearances ' + errLikeToLogString(e));
     }
@@ -944,7 +954,9 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
     set((s) => {
       const next = new Map(s.peerAppearanceByHash);
       next.set(key, { ...next.get(key), ...appearance });
-      return { peerAppearanceByHash: next };
+      return {
+        peerAppearanceByHash: trimMapToMaxSizeKeeping(next, MAX_MESH_ENTITY_CAP, [key]),
+      };
     });
   },
 
@@ -1030,6 +1042,29 @@ export function resetReticulumPeerPatchBufferForTests(): void {
   peerStoreGeneration += 1;
 }
 
+function enqueuePendingPeerPatches(peers: readonly ReticulumPeer[]): void {
+  for (const peer of peers) {
+    const hash = normalizeHash(peer.destination_hash);
+    if (!hash) continue;
+    const queue = pendingPeerPatches.get(hash);
+    if (queue && queue.length > 0) {
+      const last = queue[queue.length - 1];
+      if (last.interface === peer.interface) {
+        queue[queue.length - 1] = mergeIncrementalPeerPatch(last, peer, hash);
+      } else {
+        queue.push(peer);
+        if (queue.length > MAX_PENDING_PEER_PATCHES_PER_HASH) {
+          // Fold the oldest two entries so the per-hash queue stays strictly bounded.
+          queue.splice(0, 2, mergeIncrementalPeerPatch(queue[0], queue[1], hash));
+        }
+      }
+      setWithMaxSize(pendingPeerPatches, hash, queue, MAX_MESH_ENTITY_CAP);
+    } else {
+      setWithMaxSize(pendingPeerPatches, hash, [peer], MAX_MESH_ENTITY_CAP);
+    }
+  }
+}
+
 function flushPendingPeerPatches(): void {
   peerPatchFlushTimer = null;
   if (pendingPeerPatches.size === 0) return;
@@ -1057,7 +1092,9 @@ function flushPendingPeerPatches(): void {
       }
     }
     const capped =
-      next.size > max ? capReticulumPeerMaps(next, contacts, history, max).peers : next;
+      next.size > max + NODE_STORE_TRIM_SLACK
+        ? capReticulumPeerMaps(next, contacts, history, max).peers
+        : next;
     return {
       peers: capped,
       contacts,
@@ -1070,31 +1107,13 @@ function flushPendingPeerPatches(): void {
 
 /** Buffer a peer upsert; flushes every {@link RETICULUM_PEER_PATCH_FLUSH_MS}. */
 export function bufferReticulumPeerPatches(peers: ReticulumPeer[]): void {
-  for (const peer of peers) {
-    const hash = normalizeHash(peer.destination_hash);
-    if (!hash) continue;
-    const queue = pendingPeerPatches.get(hash);
-    if (queue) {
-      queue.push(peer);
-    } else {
-      pendingPeerPatches.set(hash, [peer]);
-    }
-  }
+  enqueuePendingPeerPatches(peers);
   peerPatchFlushTimer ??= setTimeout(flushPendingPeerPatches, RETICULUM_PEER_PATCH_FLUSH_MS);
 }
 
 /** Immediately apply patches (tests / rare paths). */
 export function applyReticulumPeerPatchesNow(peers: ReticulumPeer[]): void {
-  for (const peer of peers) {
-    const hash = normalizeHash(peer.destination_hash);
-    if (!hash) continue;
-    const queue = pendingPeerPatches.get(hash);
-    if (queue) {
-      queue.push(peer);
-    } else {
-      pendingPeerPatches.set(hash, [peer]);
-    }
-  }
+  enqueuePendingPeerPatches(peers);
   if (peerPatchFlushTimer != null) {
     clearTimeout(peerPatchFlushTimer);
     peerPatchFlushTimer = null;
@@ -1424,9 +1443,12 @@ async function refreshReticulumPeersFromSidecarOnce(
     merged.history,
     cap,
   );
-  const peerAppearanceByHash = mergePeerAppearancesFromDb(
-    appearancesFromDbRows(dbRows ?? []),
-    useReticulumPeerStore.getState().peerAppearanceByHash,
+  const peerAppearanceByHash = trimMapToMaxSize(
+    mergePeerAppearancesFromDb(
+      appearancesFromDbRows(dbRows ?? []),
+      useReticulumPeerStore.getState().peerAppearanceByHash,
+    ),
+    MAX_MESH_ENTITY_CAP,
   );
 
   const fingerprint = fingerprintPeerSnapshot([...peers.values()], contacts.size, history.values());
