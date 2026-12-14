@@ -2250,7 +2250,11 @@
       "editSettingsFor": "Etykuj ustawienia {{name}}",
       "roleChat": "Czat"
     },
-    "mqttBrokerSettings": "Ustawienia brokerska"
+    "mqttBrokerSettings": "Ustawienia brokerska",
+    "subnetMismatch": {
+      "toast": "Ten komputer jest na {{local}}, który nie jest taką samą siecią jak {{target}}. Połącz sieć, z której korzysta radio.",
+      "localUnknown": "inny sieć"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",
@@ -10354,7 +10358,8 @@
       "udpPortBind": "UDP portu",
       "bleAdapter": "Adapter Bluetooth",
       "serialGroupMembership": "USB grupa szeregowa",
-      "bleDbus": "Usługa Bluetooth (D-Bus)"
+      "bleDbus": "Usługa Bluetooth (D-Bus)",
+      "tcpSubnet": "Lokalowy mecz sieciowy"
     },
     "status": {
       "ok": "OK",
@@ -10466,6 +10471,10 @@
       "mqttBrokerError": {
         "title": "Broker MQTT zgłosił błąd",
         "fix": "Otwórz panel Log, aby zobaczyć komunikat brokera. Rozłącz i ponownie połącz MQTT oraz sprawdź ustawienia brokera."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Ten komputer nie jest w sieci radiowej",
+        "fix": "Dołącz do Wi-Fi lub sieci LAN, z ktagody radio, lub zaktualizuj adres. Sieć sąsiadów może wyglądać podobnie, ale nie dotrze do radia."
       }
     },
     "actionFailed": "Ta poprawka nie zadziałała. Wypróbuj powyższe kroki ręcznie.",

@@ -377,6 +377,11 @@ export const HELP_TOPIC_BY_ID: Readonly<Partial<Record<string, HelpTopicDefiniti
     docsPage: 'troubleshooting',
     docsAnchor: 'http--wifi-connection-issues',
   },
+  tcp_subnet_mismatch: {
+    id: 'tcp_subnet_mismatch',
+    docsPage: 'troubleshooting',
+    docsAnchor: 'radio-ip-on-another-subnet',
+  },
   udp_port_in_use: {
     id: 'udp_port_in_use',
     docsPage: 'troubleshooting',
@@ -459,5 +464,6 @@ export const HELP_TOPIC_IDS: readonly string[] = [
   'sibling_port_open',
   'tcp_host_unreachable',
   'tcp_port_refused',
+  'tcp_subnet_mismatch',
   'udp_port_in_use',
 ];

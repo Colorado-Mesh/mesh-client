@@ -18,6 +18,10 @@ function baseProbes(overrides: Partial<ConnectionPreflightProbes> = {}): Connect
     lookupHost: vi.fn().mockResolvedValue(undefined),
     probeTcp: vi.fn().mockResolvedValue('open'),
     probeUdpBind: vi.fn().mockResolvedValue('free'),
+    // Same /24 as fixture hosts (10.0.0.5) so subnet checks stay quiet unless overridden.
+    listLocalAddresses: () => [
+      { name: 'en0', address: '10.0.0.1', family: 'ipv4' as const, prefixLength: 24 },
+    ],
     ...overrides,
   };
 }
@@ -136,6 +140,44 @@ describe('runConnectionPreflight network targets', () => {
     );
     expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({
       code: 'tcp_host_unreachable',
+    });
+  });
+
+  it('warns when the radio IP is outside every local prefix', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: '192.168.1.172', port: 5000 },
+      baseProbes({
+        listLocalAddresses: () => [
+          { name: 'en0', address: '192.168.7.92', family: 'ipv4', prefixLength: 22 },
+        ],
+      }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_subnet')).toMatchObject({
+      status: 'warn',
+      code: 'tcp_subnet_mismatch',
+      detail: '192.168.1.172 vs 192.168.7.92',
+    });
+  });
+
+  it('reports tcp_subnet_ok when the radio is on a local prefix', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: '10.0.0.5', port: 5000 },
+      baseProbes(),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_subnet')).toMatchObject({
+      status: 'ok',
+      code: 'tcp_subnet_ok',
+    });
+  });
+
+  it('skips tcp_subnet for hostnames that cannot be prefix-checked', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: 'meshcore.local', port: 5000 },
+      baseProbes(),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_subnet')).toMatchObject({
+      status: 'skipped',
+      code: 'not_applicable',
     });
   });
 

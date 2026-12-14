@@ -159,6 +159,8 @@ it('requires the MeshCom db + UDP bridge chunks before launching Electron', () =
     'reticulum-db-handlers-fallback.js',
   );
   expect(DEV_ELECTRON_BUNDLE_PATHS.udpBridge).toContain('udp-bridge.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.tcpBridge).toContain('tcp-bridge.js');
+  expect(DEV_ELECTRON_BUNDLE_PATHS.tcpBridgeLoader).toContain('loadTcpBridge.js');
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
       if (file.endsWith('meshcom-db-handlers.js')) throw new Error('not built');
@@ -168,6 +170,12 @@ it('requires the MeshCom db + UDP bridge chunks before launching Electron', () =
   expect(
     areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
       if (file.endsWith('udp-bridge.js')) throw new Error('not built');
+      return { isFile: () => true, size: 1 };
+    }),
+  ).toBe(false);
+  expect(
+    areElectronBundlesReady(DEV_ELECTRON_BUNDLE_PATHS, (file) => {
+      if (file.endsWith('tcp-bridge.js')) throw new Error('not built');
       return { isFile: () => true, size: 1 };
     }),
   ).toBe(false);

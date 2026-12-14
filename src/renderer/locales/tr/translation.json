@@ -2204,7 +2204,11 @@
       "editSettingsFor": "Düzenle {{name}} ayarları",
       "roleChat": "Sohbet"
     },
-    "mqttBrokerSettings": "Broker ayarları"
+    "mqttBrokerSettings": "Broker ayarları",
+    "subnetMismatch": {
+      "toast": "Bu bilgisayar {{local}} ağında; bu, {{target}} ile aynı ağ değil. Radyonun kullandığı ağa yeniden bağlanın.",
+      "localUnknown": "Farklı bir ağ"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -10202,7 +10206,8 @@
       "udpPortBind": "UDP bağlantı noktası",
       "bleAdapter": "Bluetooth adaptörü",
       "serialGroupMembership": "USB seri grubu",
-      "bleDbus": "Bluetooth hizmeti (D-Bus)"
+      "bleDbus": "Bluetooth hizmeti (D-Bus)",
+      "tcpSubnet": "Yerel ağ eşleşme"
     },
     "status": {
       "ok": "TAMAM",
@@ -10314,6 +10319,10 @@
       "mqttBrokerError": {
         "title": "MQTT aracısı bir hata bildirdi",
         "fix": "Aracının mesajını görmek için Günlük panelini açın. MQTT bağlantısını kesip yeniden bağlanın ve aracı ayarlarını kontrol edin."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Bu bilgisayar radyonun ağında değil",
+        "fix": "Radyoya Google'a katılın veya LAN kullanır veya adresi güncelleyin. Bir komşu ağı benzer görünebilir, ancak radyoya ulaşmayacaktır."
       }
     },
     "actionFailed": "Bu düzeltme işe yaramadı. Yukarıdaki adımları manuel olarak deneyin.",

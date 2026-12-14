@@ -2203,7 +2203,11 @@
       "editSettingsFor": "{{name}} Einstellungen bearbeiten",
       "roleChat": "Chat"
     },
-    "mqttBrokerSettings": "Broker-Einstellungen"
+    "mqttBrokerSettings": "Broker-Einstellungen",
+    "subnetMismatch": {
+      "toast": "Dieser Computer ist auf {{local}}, das nicht das gleiche Netzwerk wie {{target}} ist. Betreten Sie das Netzwerk, das das Radio benutzt.",
+      "localUnknown": "Ein anderes Netzwerk"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Mitglieder konnten nicht geladen werden: {{message}}",
@@ -10200,7 +10204,8 @@
       "udpPortBind": "UDP-Port",
       "bleAdapter": "Bluetooth-Adapter",
       "serialGroupMembership": "USB Seriengruppe",
-      "bleDbus": "Bluetooth-Dienst (D-Bus)"
+      "bleDbus": "Bluetooth-Dienst (D-Bus)",
+      "tcpSubnet": "Lokale Netzwerk-Masch"
     },
     "status": {
       "ok": "OK",
@@ -10312,6 +10317,10 @@
       "mqttBrokerError": {
         "title": "Der MQTT-Broker hat einen Fehler gemeldet",
         "fix": "Öffne das Log-Panel, um die Meldung des Brokers zu sehen. Trenne MQTT, verbinde es erneut und prüfe die Broker-Einstellungen."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Dieser Computer ist nicht im Netzwerk des Radios",
+        "fix": "Treten Sie dem Wi-Fi oder LAN bei, das das Radio verwendet, oder aktualisieren Sie die Adresse. Ein Nachbarnetzwerk kann ähnlich aussehen, wird aber das Radio nicht erreichen."
       }
     },
     "actionFailed": "Dieser Fix hat nicht funktioniert. Probieren Sie die oben genannten Schritte manuell aus.",

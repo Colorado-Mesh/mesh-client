@@ -12,9 +12,11 @@ import type {
 } from '../shared/ai-types';
 import type { BeaconConnectRequest, BeaconConnectResult, BeaconFeedUpdate } from '../shared/beacon';
 import type { ConnectionDebugCaptureStatus } from '../shared/connectionDebugCapture';
-import type {
-  ConnectionPreflightRequest,
-  ConnectionPreflightResult,
+import {
+  type ConnectionPreflightRequest,
+  type ConnectionPreflightResult,
+  SUBNET_MISMATCH_CHANNEL,
+  type SubnetMismatchEvent,
 } from '../shared/connectionPreflight';
 import type {
   BlePeripheralOwner,
@@ -186,6 +188,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   connectionPreflight: {
     runPreflight: (request: ConnectionPreflightRequest) =>
       ipcRenderer.invoke('connDiag:runPreflight', request) as Promise<ConnectionPreflightResult>,
+    onSubnetMismatch: (callback: (event: SubnetMismatchEvent) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: SubnetMismatchEvent): void => {
+        callback(payload);
+      };
+      ipcRenderer.on(SUBNET_MISMATCH_CHANNEL, handler);
+      return () => ipcRenderer.off(SUBNET_MISMATCH_CHANNEL, handler);
+    },
   },
   reachCheck: {
     bootstrap: (origin: string) =>

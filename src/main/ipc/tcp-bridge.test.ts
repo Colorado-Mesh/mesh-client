@@ -136,12 +136,14 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const meshtastic = createTcpBridge({
       protocol: 'meshtastic',
       writeMissing: 'no-socket',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
 
     await expect(meshcore.write(event, [1])).rejects.toThrow(
@@ -161,12 +163,14 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const meshtastic = createTcpBridge({
       protocol: 'meshtastic',
       writeMissing: 'no-socket',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
 
     const meshcoreConnect = meshcore.connect(event, '10.0.0.1', 5000);
@@ -193,6 +197,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
 
     const first = bridge.connect(event, '192.168.1.8', 5000);
@@ -220,6 +225,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
 
     const first = bridge.connect(event, '192.168.1.8', 5000);
@@ -241,6 +247,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'no-socket',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const connected = bridge.connect(event, '192.168.1.5', 4403);
     const sock = latestSocket();
@@ -259,6 +266,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const connected = bridge.connect(event, '192.168.1.5', 5000);
     const sock = latestSocket();
@@ -277,6 +285,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'no-socket',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const pending = bridge.connect(event, '192.168.1.5', 4403);
     const sock = latestSocket();
@@ -296,6 +305,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'no-socket',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const connected = bridge.connect(event, '192.168.1.5', 4403);
     const sock = latestSocket();
@@ -325,6 +335,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const connected = bridge.connect(event, '192.168.1.5', 5000);
     const sock = latestSocket();
@@ -347,6 +358,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     await expect(bridge.connect(event, '192.168.1.5', 0)).rejects.toThrow('Invalid port');
     await expect(bridge.connect(event, '', 5000)).rejects.toThrow('Invalid host');
@@ -365,6 +377,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const connected = bridge.connect(event, '192.168.1.5', 5000);
     const sock = latestSocket();
@@ -383,6 +396,7 @@ describe('createTcpBridge', () => {
       writeMissing: 'reject',
       getMainWindow,
       validateHost,
+      assertIpcSender,
     });
     const pending = bridge.connect(event, '192.168.1.5', 5000);
     const sock = latestSocket();
@@ -404,6 +418,7 @@ describe('registerTcpBridgeIpcHandlers', () => {
     registerTcpBridgeIpcHandlers({
       getMainWindow: () => null,
       validateHost,
+      assertIpcSender,
     });
     const channels = vi.mocked(ipcMain.handle).mock.calls.map((call) => call[0]);
     expect(channels).toEqual([

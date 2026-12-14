@@ -472,6 +472,31 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/ipc/reticulum-db-handlers-fallback.ts'),
             ['export function registerReticulumDbIpcFallbackHandlers() {}', ''].join('\n'),
           );
+          const tcpBridgePad = 'x'.repeat(200);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/tcp-bridge.ts'),
+            [
+              'export function registerTcpBridgeIpcHandlers() {',
+              `  return 'meshcore:tcp-connect ${tcpBridgePad}';`,
+              '}',
+              'export function destroyRegisteredTcpBridgeSockets() {}',
+              '',
+            ].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/tcp-bridge-fallback.ts'),
+            ['export function registerTcpBridgeIpcFallbackHandlers() {}', ''].join('\n'),
+          );
+          const loadTcpPad = 'x'.repeat(200);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/loadTcpBridge.ts'),
+            [
+              'export async function loadTcpBridge() {',
+              `  return 'loadTcpBridge ${loadTcpPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const udpBridgePad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/udp-bridge.ts'),

@@ -425,7 +425,8 @@ describe('hostLink:getSessionMeter validation (source contract)', () => {
 
 describe('tcp-bridge protocol wiring (source contract)', () => {
   it('creates independent MeshCore and Meshtastic bridges with writeMissing flags', () => {
-    expect(INDEX_SOURCE).toContain('registerTcpBridgeIpcHandlers({');
+    expect(INDEX_SOURCE).toContain('loadTcpBridge');
+    expect(INDEX_SOURCE).toContain('tcp-bridge.js');
     expect(INDEX_SOURCE).toContain('validateHost: validateHttpHost');
     expect(TCP_BRIDGE_SOURCE).toContain("protocol: 'meshcore'");
     expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'reject'");

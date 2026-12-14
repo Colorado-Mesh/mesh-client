@@ -2203,7 +2203,11 @@
       "editSettingsFor": "Instellingen bewerken {{name}}",
       "roleChat": "Chat"
     },
-    "mqttBrokerSettings": "Broker instellingen"
+    "mqttBrokerSettings": "Broker instellingen",
+    "subnetMismatch": {
+      "toast": "Deze computer staat op {{local}}, wat niet hetzelfde netwerk is als {{target}}. Weer lid worden van het netwerk dat de radio gebruikt.",
+      "localUnknown": "een ander netwerk"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -10200,7 +10204,8 @@
       "udpPortBind": "UDP-poort",
       "bleAdapter": "Bluetooth-adapter",
       "serialGroupMembership": "USB seriële groep",
-      "bleDbus": "Bluetooth-service (D-Bus)"
+      "bleDbus": "Bluetooth-service (D-Bus)",
+      "tcpSubnet": "Lokale netwerkmatch"
     },
     "status": {
       "ok": "OK",
@@ -10312,6 +10317,10 @@
       "mqttBrokerError": {
         "title": "De MQTT-broker heeft een fout gemeld",
         "fix": "Open het logpaneel voor het bericht van de broker. Verbreek de MQTT-verbinding, maak opnieuw verbinding en controleer de brokerinstellingen."
+      },
+      "tcpSubnetMismatch": {
+        "title": "Deze computer staat niet op het netwerk van de radio",
+        "fix": "Word lid van de Wi-Fi of LAN die de radio gebruikt, of werk het adres bij. Een burennetwerk kan op elkaar lijken, maar zal de radio niet bereiken."
       }
     },
     "actionFailed": "Die correctie werkte niet. Probeer de bovenstaande stappen handmatig.",

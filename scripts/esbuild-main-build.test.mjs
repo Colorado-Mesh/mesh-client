@@ -50,6 +50,7 @@ import { buildMainProcess, parseEsbuildMainBuildArgs } from './esbuild-main-buil
  * MeshCom (CM) fourth protocol: SQLite IPC ships as sibling `meshcom-db-handlers.js` and
  * EXTUDP as `udp-bridge.js` (not in index.js). Remaining schema/TAK/BLE glue still tipped
  * the minified main past 815 KiB; budget +3 KiB.
+ * TCP bridges (+ local subnet mismatch warn) ship as sibling `tcp-bridge.js` (not in index.js).
  * MeshCom durable `chatLastRead:meshcom` (+ migration) tipped the minified main past 816 KiB
  * (~+31 B after collapsing reset rows via Object.values); budget +1 KiB.
  * MeshCom BLE host-Signal scan-RSSI seed (proxy map + connect emit + scan timeout IPC)
@@ -82,7 +83,7 @@ export function formatMainBundleOverBudgetMessage(size) {
     '   (existing pattern: ai-summary-prompt.js, identity-hydration.js, tray-unread-dot.js,',
     '   scheduled-broadcasts-interval-rebuild.js, team-roster-handlers.js,',
     '   environment-telemetry-handlers.js, notification-sound-play-wav.js, node-upsert.js,',
-    '   translation-manifest.js, meshcom-db-handlers.js, reticulum-db-handlers.js, udp-bridge.js) so it is NOT counted',
+    '   translation-manifest.js, meshcom-db-handlers.js, reticulum-db-handlers.js, udp-bridge.js, tcp-bridge.js) so it is NOT counted',
     '   in the measured dist-electron/main/index.js budget.',
     '2. Prefer marking large deps as external in scripts/esbuild-main-externals.mjs when safe',
     '   (same pattern as undici/ws).',
@@ -256,6 +257,12 @@ describe('esbuild-main-build', () => {
       expect(connectionPreflightBytes.toString('utf8')).toContain(
         'registerConnectionPreflightIpcHandlers',
       );
+      const tcpBridgeBytes = fs.readFileSync(path.join(tempDir, 'tcp-bridge.js'));
+      expect(tcpBridgeBytes.length).toBeGreaterThan(500);
+      expect(tcpBridgeBytes.toString('utf8')).toContain('registerTcpBridgeIpcHandlers');
+      const tcpBridgeLoaderBytes = fs.readFileSync(path.join(tempDir, 'loadTcpBridge.js'));
+      expect(tcpBridgeLoaderBytes.length).toBeGreaterThan(200);
+      expect(tcpBridgeLoaderBytes.toString('utf8')).toContain('loadTcpBridge');
       const heapSnapshotBytes = fs.readFileSync(path.join(tempDir, 'heap-snapshot-handlers.js'));
       expect(heapSnapshotBytes.length).toBeGreaterThan(500);
       expect(heapSnapshotBytes.toString('utf8')).toContain('registerHeapSnapshotIpcHandlers');

@@ -2204,7 +2204,11 @@
       "editSettingsFor": "{{name}} 설정 편집",
       "roleChat": "채팅"
     },
-    "mqttBrokerSettings": "브로커 설정"
+    "mqttBrokerSettings": "브로커 설정",
+    "subnetMismatch": {
+      "toast": "이 컴퓨터는 {{local}}에 있으며, 이는 {{target}}와 같은 네트워크가 아닙니다. 라디오가 사용하는 네트워크에 다시 가입합니다.",
+      "localUnknown": "다른 네트워크"
+    }
   },
   "contactGroupsModal": {
     "failedLoadMembers": "멤버를 로드하지 못했습니다: {{message}}",
@@ -10202,7 +10206,8 @@
       "udpPortBind": "UDP 포트",
       "bleAdapter": "블루투스 어댑터",
       "serialGroupMembership": "USB 연속 그룹",
-      "bleDbus": "블루투스 서비스(D-Bus)"
+      "bleDbus": "블루투스 서비스(D-Bus)",
+      "tcpSubnet": "로컬 네트워크 일치"
     },
     "status": {
       "ok": "좋아요",
@@ -10314,6 +10319,10 @@
       "mqttBrokerError": {
         "title": "MQTT 브로커가 오류를 보고했습니다",
         "fix": "로그 패널에서 브로커 메시지를 확인하세요. MQTT 연결을 끊었다가 다시 연결하고 브로커 설정을 확인하세요."
+      },
+      "tcpSubnetMismatch": {
+        "title": "이 컴퓨터는 라디오의 네트워크에 없습니다",
+        "fix": "라디오가 사용하는 Wi-Fi 또는 LAN에 가입하거나 주소를 업데이트합니다. 이웃 네트워크는 비슷하게 보일 수 있지만 라디오에 도달하지 않습니다."
       }
     },
     "actionFailed": "그 수정은 작동하지 않았습니다. 위의 단계를 수동으로 시도해 보세요.",

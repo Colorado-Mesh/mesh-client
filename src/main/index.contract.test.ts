@@ -1143,6 +1143,11 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     // Connection troubleshooter preflight ships as sibling `connection-preflight-handlers.js`.
     expect(INDEX_SOURCE).toContain('connection-preflight-handlers.js');
     expect(INDEX_SOURCE).toContain('registerConnectionPreflightIpcHandlers');
+    // TCP bridges (+ subnet-mismatch warn) ship as sibling `tcp-bridge.js`.
+    expect(INDEX_SOURCE).toContain('tcp-bridge.js');
+    expect(INDEX_SOURCE).toContain('loadTcpBridge');
+    expect(TCP_BRIDGE_SOURCE).toContain('maybeWarnSubnetMismatch');
+    expect(INDEX_SOURCE).not.toContain("from './ipc/tcp-bridge'");
     // Renderer heap snapshot ships as sibling `heap-snapshot-handlers.js` (outside the budget).
     expect(INDEX_SOURCE).toContain('heap-snapshot-handlers.js');
     expect(INDEX_SOURCE).toContain('registerHeapSnapshotIpcHandlers');
@@ -1251,8 +1256,8 @@ describe('Host link quality IPC (source contract)', () => {
     expect(TCP_BRIDGE_SOURCE).toMatch(
       /if \(activeSocket === sock\) \{\s*noteLiveSessionWrite\(protocol\)/,
     );
-    expect(INDEX_SOURCE).toContain('registerTcpBridgeIpcHandlers({');
-    expect(INDEX_SOURCE).toContain('destroyRegisteredTcpBridgeSockets(');
+    expect(INDEX_SOURCE).toContain('loadTcpBridge');
+    expect(INDEX_SOURCE).toContain('destroyRegisteredTcpBridgeSocketsRef');
   });
 });
 

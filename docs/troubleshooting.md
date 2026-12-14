@@ -724,6 +724,16 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 
 **Codes:** Connection causes above; Analyze `log:meshtastic-tcp`, `log:meshcore-tcp`.
 
+### Radio IP on another subnet
+
+<!-- help-topics: tcp_subnet_mismatch -->
+
+**Symptoms:** Connect times out to a known radio IP, or a warning toast says this computer is not on the same network as the radio. Troubleshooter cause `tcp_subnet_mismatch`.
+
+**Cause:** This computer joined a different Wi-Fi or LAN (for example a neighbor network on `192.168.7.x` while the radio is at `192.168.1.172`). Mesh Client compares the radio address to each local interface prefix (IPv4 and IPv6 unique-local / global). Link-local `fe80::` is ignored because every attached network has that prefix.
+
+**What to do:** Rejoin the network the radio uses, or update the saved address to one reachable from the network you are on now.
+
 **`meshtastic.local` (or any `.local` hostname) not found on Windows:**
 
 Windows does not have built-in mDNS resolution. `.local` hostnames require **Bonjour** (installed with iTunes or Apple Devices). Install either:

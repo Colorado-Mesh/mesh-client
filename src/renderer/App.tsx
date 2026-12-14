@@ -839,6 +839,21 @@ function AppContent() {
   }, [addToast, t]);
 
   useEffect(() => {
+    return window.electronAPI.connectionPreflight.onSubnetMismatch((event) => {
+      const local =
+        event.localAddresses.length > 0
+          ? event.localAddresses.join(', ')
+          : t('connectionPanel.subnetMismatch.localUnknown');
+      addToast(
+        t('connectionPanel.subnetMismatch.toast', { target: event.target, local }),
+        'warning',
+        10_000,
+        { helpTopicId: 'tcp_subnet_mismatch', protocol: event.protocol },
+      );
+    });
+  }, [addToast, t]);
+
+  useEffect(() => {
     void loadNotificationSoundSettings().catch((error: unknown) => {
       console.warn('mcL0330 [App] notification sounds hydrate failed ' + errLikeToLogString(error));
     });
@@ -1396,13 +1411,17 @@ function AppContent() {
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
   const meshcoreRadioNodeId = meshcoreRuntime.state.myNodeNum;
+  /** Retained owner of MeshCore channel chips after disconnect (`myNodeNum` is 0 then). */
+  const meshcoreChannelListNodeId = meshcoreRuntime.channelListNodeId;
   const meshtasticRemapCtx = useRetainedChannelRemapContext(
     meshtasticChannelKeyByIndex,
     meshtasticRadioNodeId > 0 ? meshtasticRadioNodeId : null,
   );
   const meshcoreRemapCtx = useRetainedChannelRemapContext(
     meshcoreChannelKeyByIndex,
-    meshcoreRadioNodeId > 0 ? meshcoreRadioNodeId : null,
+    meshcoreChannelListNodeId != null && meshcoreChannelListNodeId > 0
+      ? meshcoreChannelListNodeId
+      : null,
   );
   useLiveChannelKeysSync({
     protocol: 'meshtastic',
@@ -1414,7 +1433,8 @@ function AppContent() {
     protocol: 'meshcore',
     identityId: meshcoreIdentityId,
     radioNodeId: meshcoreRadioNodeId,
-    keyByIndex: meshcoreChannelKeyByIndex,
+    // While disconnected, do not publish retained chips as a live radio (also backfills SQLite).
+    keyByIndex: meshcoreRadioNodeId > 0 ? meshcoreChannelKeyByIndex : {},
   });
   useMeshcoreChannelsDeviceSync({
     identityId: meshcoreIdentityId,

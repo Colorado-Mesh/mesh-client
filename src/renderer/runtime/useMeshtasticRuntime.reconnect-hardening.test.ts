@@ -646,18 +646,22 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     expect(cacheEffectIdx).toBeGreaterThan(resolvedChannelsIdx);
   });
 
-  it('clears the carried-forward channel list on explicit (user-initiated) disconnect only', () => {
-    // Bridging the reconnect gap is only correct while an auto-reconnect is actually
-    // in flight for the *same* device. A user-initiated disconnect (no reconnect
-    // planned) must not leave the disconnected device's channel list lingering
-    // indefinitely — cleanupSubscriptions() also runs mid-reconnect, where the flag
-    // is still false and the ref must be left alone.
+  it('keeps the carried-forward channel list across disconnect; clears only on profile-history rebind', () => {
+    // Unread channel chips must stay openable while disconnected. cleanupSubscriptions
+    // must not wipe lastKnownChannels (including on explicit disconnect). A newly
+    // bound identity refuses that cache via resolveMeshtasticChannels; only a
+    // mesh-profile history switch (disconnected) clears it so another profile
+    // cannot inherit the previous radio's chips.
     const cleanupIdx = SOURCE.indexOf('const cleanupSubscriptions = useCallback(');
     expect(cleanupIdx).toBeGreaterThan(-1);
     const cleanupBody = SOURCE.slice(cleanupIdx, cleanupIdx + 1200);
-    expect(cleanupBody).toMatch(
-      /meshtasticExplicitDisconnectRef\.current[\s\S]*?lastKnownChannelsRef\.current = \[\]/,
-    );
+    expect(cleanupBody).not.toContain('lastKnownChannelsRef.current = []');
+
+    const handlerIdx = SOURCE.indexOf('const onHistoryIdentity = (ev: Event) => {');
+    expect(handlerIdx).toBeGreaterThan(-1);
+    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 600);
+    expect(handlerWindow).toContain('lastKnownChannelsRef.current = []');
+    expect(handlerWindow).toContain('MESH_PROFILE_HISTORY_IDENTITY_EVENT');
   });
 
   it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {

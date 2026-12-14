@@ -39,6 +39,8 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     projectRoot,
     'dist-electron/main/connection-preflight-handlers.js',
   ),
+  tcpBridge: path.join(projectRoot, 'dist-electron/main/tcp-bridge.js'),
+  tcpBridgeLoader: path.join(projectRoot, 'dist-electron/main/loadTcpBridge.js'),
   beacon: path.join(projectRoot, 'dist-electron/main/beacon-handlers.js'),
   heapSnapshot: path.join(projectRoot, 'dist-electron/main/heap-snapshot-handlers.js'),
   satellitePanel: path.join(projectRoot, 'dist-electron/main/satellite-panel-handlers.js'),
