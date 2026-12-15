@@ -10435,7 +10435,11 @@
     "insightsHiddenHint": "Gráficos estão escondidos. Use gráficos de exibição para abrir o trilho de insights.",
     "pieLegendAria": "Legend da tabela",
     "pieOther": "Outro",
-    "peerCount": "Passeiros"
+    "peerCount": "Passeiros",
+    "rendererMemoryTitle": "Memória do renderizador",
+    "rendererMemoryAria": "Renderizador conjunto de trabalho e JS heap ao longo do tempo",
+    "rendererMemoryWorkingSet": "conjunto de trabalho",
+    "rendererMemoryJsHeap": "JS heap"
   },
   "sarneg": {
     "section": {

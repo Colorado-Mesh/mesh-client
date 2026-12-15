@@ -10588,7 +10588,11 @@
     "insightsHiddenHint": "Wykresy są ukryte. Użyj wykresów Pokaż, aby otworzyć kolej insightów.",
     "pieLegendAria": "Legenda wykresu",
     "pieOther": "Inne",
-    "peerCount": "Peers"
+    "peerCount": "Peers",
+    "rendererMemoryTitle": "Pamięć renderera",
+    "rendererMemoryAria": "Zestaw roboczy renderera i sterta JS w czasie",
+    "rendererMemoryWorkingSet": "Zestaw roboczy",
+    "rendererMemoryJsHeap": "JS hałda"
   },
   "sarneg": {
     "section": {

@@ -24,6 +24,7 @@ import type { HeapSnapshotFailureReason } from '@/shared/heapSnapshot';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
 import { MemoryGaugeTrendChart } from './charts/MemoryGaugeTrendChart';
+import { RendererMemoryTrendChart } from './charts/RendererMemoryTrendChart';
 import { buttonClassName } from './ui/Button';
 import { SettingsCollapsible } from './ui/SettingsSection';
 
@@ -454,6 +455,7 @@ export function AppSupportSection({ exporting, onExport }: AppSupportSectionProp
               ))}
             </svg>
           ) : null}
+          <RendererMemoryTrendChart samples={samples} />
           <MemoryGaugeTrendChart samples={samples} />
         </div>
         {latest && (

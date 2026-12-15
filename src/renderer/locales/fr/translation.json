@@ -10435,7 +10435,11 @@
     "insightsHiddenHint": "Les cartes sont cachées. Utilisez les graphiques Show pour ouvrir le rail d'information.",
     "pieLegendAria": "Légende de la",
     "pieOther": "Autre",
-    "peerCount": "pairs"
+    "peerCount": "pairs",
+    "rendererMemoryTitle": "Mémoire de rendu",
+    "rendererMemoryAria": "Renderer working set et JS s'assisse dans le temps",
+    "rendererMemoryWorkingSet": "Groupe de travail",
+    "rendererMemoryJsHeap": "JS tasse"
   },
   "sarneg": {
     "section": {

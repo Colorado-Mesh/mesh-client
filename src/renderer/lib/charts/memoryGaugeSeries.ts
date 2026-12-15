@@ -16,12 +16,29 @@ export interface MemoryGaugeSeries {
 }
 
 /** Max gauge lines drawn at once; more would be unreadable. */
-const MEMORY_GAUGE_SERIES_LIMIT = 6;
+const MEMORY_GAUGE_SERIES_LIMIT = 8;
 
 /**
- * Series for the gauge trend chart. Only keys whose value moved across the retained samples are
- * included, so a flat snapshot does not produce a useless flat chart. Sorted by range (largest
- * movement first), then by peak value.
+ * Core store metrics always charted (even when flat) so the trend shows the important stores
+ * alongside the largest relative movers.
+ */
+const CORE_MEMORY_GAUGE_KEYS = [
+  'node.total',
+  'msg.total',
+  'raw.device',
+  'rns.peers',
+  'rnsActivity.rows',
+  'meshcore.contacts',
+] as const;
+
+interface MemoryGaugeStat {
+  min: number;
+  max: number;
+}
+
+/**
+ * Series for the gauge trend chart. Core store gauges are always included; remaining slots go to
+ * non-core keys sorted by relative range (largest percentage movement first), then peak value.
  */
 export function buildMemoryGaugeSeries(
   samples: readonly MemoryGaugeSeriesSample[],
@@ -29,7 +46,7 @@ export function buildMemoryGaugeSeries(
 ): MemoryGaugeSeries {
   if (samples.length < 2) return { keys: [], rows: [] };
 
-  const stats = new Map<string, { min: number; max: number }>();
+  const stats = new Map<string, MemoryGaugeStat>();
   for (const sample of samples) {
     if (!sample.gauges) continue;
     for (const [key, value] of Object.entries(sample.gauges)) {
@@ -44,16 +61,21 @@ export function buildMemoryGaugeSeries(
     }
   }
 
-  const keys = [...stats.entries()]
-    .filter(([, stat]) => stat.max > stat.min)
+  const coreKeys = CORE_MEMORY_GAUGE_KEYS.filter((key) => stats.has(key));
+  const coreSet = new Set<string>(coreKeys);
+  const relativeRange = (stat: MemoryGaugeStat): number =>
+    (stat.max - stat.min) / Math.max(1, Math.abs(stat.max));
+  const movers = [...stats.entries()]
+    .filter(([key, stat]) => !coreSet.has(key) && stat.max > stat.min)
     .sort(
       (a, b) =>
-        b[1].max - b[1].min - (a[1].max - a[1].min) ||
+        relativeRange(b[1]) - relativeRange(a[1]) ||
         b[1].max - a[1].max ||
         a[0].localeCompare(b[0]),
     )
-    .slice(0, Math.max(0, limit))
     .map(([key]) => key);
+
+  const keys = [...coreKeys, ...movers].slice(0, Math.max(0, limit));
 
   if (keys.length === 0) return { keys: [], rows: [] };
 

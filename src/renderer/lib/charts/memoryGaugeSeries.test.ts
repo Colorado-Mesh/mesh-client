@@ -18,7 +18,7 @@ describe('buildMemoryGaugeSeries', () => {
     expect(series.keys).toEqual(['moving']);
   });
 
-  it('sorts by range, then peak, and caps the number of lines', () => {
+  it('sorts non-core movers by relative range, then peak, and caps lines', () => {
     const series = buildMemoryGaugeSeries(
       [
         { at: 1, gauges: { a: 1, b: 10, c: 20 } },
@@ -26,8 +26,19 @@ describe('buildMemoryGaugeSeries', () => {
       ],
       2,
     );
-    // a and b both move 4; b has the higher peak, so it is first.
-    expect(series.keys).toEqual(['b', 'a']);
+    // a grows 400% of its peak (4/5), b grows 29% (4/14), c is flat.
+    expect(series.keys).toEqual(['a', 'b']);
+  });
+
+  it('always includes core store gauges even when flat', () => {
+    const series = buildMemoryGaugeSeries(
+      [
+        { at: 1, gauges: { 'node.total': 10, 'msg.total': 5, noisy: 1 } },
+        { at: 2, gauges: { 'node.total': 10, 'msg.total': 5, noisy: 1000 } },
+      ],
+      3,
+    );
+    expect(series.keys).toEqual(['node.total', 'msg.total', 'noisy']);
   });
 
   it('aligns values by key and leaves gaps as null', () => {

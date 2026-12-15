@@ -10434,7 +10434,11 @@
     "insightsHiddenHint": "Grafieken zijn verborgen. Gebruik Show-grafieken om de insights rail te openen.",
     "pieLegendAria": "Grafieklegende",
     "pieOther": "Andere",
-    "peerCount": "Peers"
+    "peerCount": "Peers",
+    "rendererMemoryTitle": "Renderer geheugen",
+    "rendererMemoryAria": "Renderer werken set en JS hopen in de tijd",
+    "rendererMemoryWorkingSet": "Werkset",
+    "rendererMemoryJsHeap": "JS hoop"
   },
   "sarneg": {
     "section": {

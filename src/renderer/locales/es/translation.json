@@ -10433,7 +10433,11 @@
     "insightsHiddenHint": "Los gráficos están ocultos. Utilice Mostrar gráficos para abrir el carril de información.",
     "pieLegendAria": "Leyenda de gráficos",
     "pieOther": "Otros",
-    "peerCount": "Los pares"
+    "peerCount": "Los pares",
+    "rendererMemoryTitle": "Memoria del renderizador",
+    "rendererMemoryAria": "Conjunto de trabajo de render y pila JS a lo largo del tiempo",
+    "rendererMemoryWorkingSet": "Conjunto de trabajo",
+    "rendererMemoryJsHeap": "JS montón"
   },
   "sarneg": {
     "section": {
