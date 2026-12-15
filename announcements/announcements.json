@@ -11,6 +11,15 @@
       "startsAt": "2026-10-25T00:00:00Z",
       "expiresAt": "2026-11-22T00:00:00Z",
       "maxAppVersion": "6.4.0"
+    },
+    {
+      "id": "2026-update-6-17-1-renderer-memory",
+      "severity": "warning",
+      "title": "Update recommended: v6.17.1",
+      "body": "Mesh Client v6.17.1 includes fixes for renderer memory leaks that could cause the app to slow down or run out of memory during long sessions.\n\nIf you are running an older version, please update to v6.17.1 or later.",
+      "url": "https://github.com/Colorado-Mesh/mesh-client/releases/tag/v6.17.1",
+      "urlLabel": "Release notes",
+      "maxAppVersion": "6.17.0"
     }
   ]
 }
