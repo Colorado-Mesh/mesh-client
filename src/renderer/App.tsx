@@ -5230,13 +5230,13 @@ function AppContent() {
   });
   useEffect(() => {
     clearDmInputsRef.current = {
-      uiNodesByProtocol,
-      uiMessagesByProtocol,
-      friendsOwnNodeIdsByProtocol,
+      uiNodesByProtocol: latest_uiNodesByProtocolRef.current,
+      uiMessagesByProtocol: latest_uiMessagesByProtocolRef.current,
+      friendsOwnNodeIdsByProtocol: latest_friendsOwnNodeIdsByProtocolRef.current,
       reticulumIdentityId,
-      meshtasticPanelActions,
-      meshcorePanelActions,
-      reticulumPanelActions,
+      meshtasticPanelActions: latest_meshtasticPanelActionsRef.current,
+      meshcorePanelActions: latest_meshcorePanelActionsRef.current,
+      reticulumPanelActions: latest_reticulumPanelActionsRef.current,
       refreshMeshtasticMessagesInStore,
       refreshMeshcoreMessagesInStore,
       refreshMeshcomMessagesInStore,
