@@ -1507,10 +1507,16 @@ export function useMeshcoreRuntime() {
     res: number;
   } | null>(null);
   const [nodes, setNodes] = useState<Map<number, MeshNode>>(new Map());
+  const latest_nodesRef = useRef(nodes);
+  latest_nodesRef.current = nodes;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const latest_messagesRef = useRef(messages);
+  latest_messagesRef.current = messages;
   const [channels, setChannels] = useState<{ index: number; name: string; secret: Uint8Array }[]>(
     [],
   );
+  const latest_channelsRef = useRef(channels);
+  latest_channelsRef.current = channels;
   /**
    * Node id that owns `channels` after disconnect. Cleared only when a different
    * radio's self-info arrives or the mesh profile history rebinds — so Chat can
@@ -1522,21 +1528,29 @@ export function useMeshcoreRuntime() {
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
   >([]);
+  const latest_meshcoreContactsForTelemetryRef = useRef(meshcoreContactsForTelemetry);
+  latest_meshcoreContactsForTelemetryRef.current = meshcoreContactsForTelemetry;
   /** True once a contacts dump from the connected radio has been applied this session. */
   const [meshcoreRadioContactsLoaded, setMeshcoreRadioContactsLoaded] = useState(false);
   const meshcoreRadioContactsLoadedRef = useRef(false);
   const [meshcorePubKeyHexByNodeId, setMeshcorePubKeyHexByNodeId] = useState<Map<number, string>>(
     new Map(),
   );
+  const latest_meshcorePubKeyHexByNodeIdRef = useRef(meshcorePubKeyHexByNodeId);
+  latest_meshcorePubKeyHexByNodeIdRef.current = meshcorePubKeyHexByNodeId;
   const [meshcoreAutoadd, setMeshcoreAutoadd] = useState<MeshcoreAutoaddWireState | null>(null);
   const [ourPosition, setOurPosition] = useState<OurPosition | null>(null);
   const [deviceLogs, setDeviceLogs] = useState<DeviceLogEntry[]>([]);
   const [rawPackets, setRawPackets] = useState<RxPacketEntry[]>([]);
+  const latest_rawPacketsRef = useRef(rawPackets);
+  latest_rawPacketsRef.current = rawPackets;
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [meshcoreTraceResults, setMeshcoreTraceResults] = useState<
     Map<number, MeshcoreTraceResultEntry>
   >(new Map());
+  const latest_meshcoreTraceResultsRef = useRef(meshcoreTraceResults);
+  latest_meshcoreTraceResultsRef.current = meshcoreTraceResults;
   const meshcoreTraceResultsRef = useRef<Map<number, MeshcoreTraceResultEntry>>(new Map());
   const [meshcoreNodeStatus, setMeshcoreNodeStatus] = useState<Map<number, MeshCoreRepeaterStatus>>(
     new Map(),
@@ -1562,6 +1576,8 @@ export function useMeshcoreRuntime() {
   const [meshcoreOwnerInfo, setMeshcoreOwnerInfo] = useState<Map<number, MeshcoreOwnerInfoEntry>>(
     new Map(),
   );
+  const latest_meshcoreOwnerInfoRef = useRef(meshcoreOwnerInfo);
+  latest_meshcoreOwnerInfoRef.current = meshcoreOwnerInfo;
   const meshcoreOwnerInfoRef = useRef<Map<number, MeshcoreOwnerInfoEntry>>(new Map());
   const meshcoreOwnerInfoInFlightRef = useRef<Map<number, Promise<MeshcoreOwnerInfoEntry>>>(
     new Map(),
@@ -1572,6 +1588,8 @@ export function useMeshcoreRuntime() {
   const [meshcoreAnonBasic, setMeshcoreAnonBasic] = useState<Map<number, MeshcoreAnonBasicEntry>>(
     new Map(),
   );
+  const latest_meshcoreAnonBasicRef = useRef(meshcoreAnonBasic);
+  latest_meshcoreAnonBasicRef.current = meshcoreAnonBasic;
   const meshcoreAnonBasicRef = useRef<Map<number, MeshcoreAnonBasicEntry>>(new Map());
   const meshcoreAnonBasicInFlightRef = useRef<Map<number, Promise<MeshcoreAnonBasicEntry>>>(
     new Map(),
@@ -2105,13 +2123,13 @@ export function useMeshcoreRuntime() {
   }, [selfInfo]);
 
   useEffect(() => {
-    setMeshcoreHeardRepeatChannelSecrets(channels);
+    setMeshcoreHeardRepeatChannelSecrets(latest_channelsRef.current);
   }, [channels]);
 
   useEffect(() => clearMeshcoreHeardRepeatChannelSecrets, []);
 
   useEffect(() => {
-    setMeshcoreDiagnosticsNodes(nodes, myNodeNumRef.current);
+    setMeshcoreDiagnosticsNodes(latest_nodesRef.current, myNodeNumRef.current);
   }, [nodes, state.myNodeNum]);
 
   // Push runtime node map into identity-scoped Zustand after commit (mirrors Meshtastic #375 path).
@@ -2119,19 +2137,19 @@ export function useMeshcoreRuntime() {
     const storeId =
       meshcoreIdentityIdRef.current ?? meshcorePendingDriverIdentityRef.current ?? null;
     if (!storeId) return;
-    syncNodesMapToIdentityStore(storeId, nodes, { monotonicLastHeard: true });
+    syncNodesMapToIdentityStore(storeId, latest_nodesRef.current, { monotonicLastHeard: true });
   }, [nodes, meshcoreIdentityId]);
 
   useEffect(() => {
-    meshcoreTraceResultsRef.current = meshcoreTraceResults;
+    meshcoreTraceResultsRef.current = latest_meshcoreTraceResultsRef.current;
   }, [meshcoreTraceResults]);
 
   useEffect(() => {
-    meshcoreOwnerInfoRef.current = meshcoreOwnerInfo;
+    meshcoreOwnerInfoRef.current = latest_meshcoreOwnerInfoRef.current;
   }, [meshcoreOwnerInfo]);
 
   useEffect(() => {
-    meshcoreAnonBasicRef.current = meshcoreAnonBasic;
+    meshcoreAnonBasicRef.current = latest_meshcoreAnonBasicRef.current;
   }, [meshcoreAnonBasic]);
 
   useEffect(() => {
@@ -2144,9 +2162,9 @@ export function useMeshcoreRuntime() {
 
   useEffect(() => {
     setMeshcoreRuntimeMemorySnapshot({
-      contacts: meshcoreContactsForTelemetry.length,
+      contacts: latest_meshcoreContactsForTelemetryRef.current.length,
       waitingMessages: waitingMessagesCount,
-      pubKeyHexEntries: meshcorePubKeyHexByNodeId.size,
+      pubKeyHexEntries: latest_meshcorePubKeyHexByNodeIdRef.current.size,
     });
   }, [meshcoreContactsForTelemetry, waitingMessagesCount, meshcorePubKeyHexByNodeId]);
 
@@ -2156,7 +2174,7 @@ export function useMeshcoreRuntime() {
   }, [waitingMessagesSyncActive, waitingMessagesSilentDrainActive]);
 
   useEffect(() => {
-    rawPacketsRef.current = rawPackets;
+    rawPacketsRef.current = latest_rawPacketsRef.current;
   }, [rawPackets]);
 
   useEffect(() => {
@@ -6767,11 +6785,12 @@ export function useMeshcoreRuntime() {
     const { removedNodeIds, radioRemoveFailures } = await clearMeshcoreRepeaters({
       conn: connRef.current,
       selfNodeId: myNodeNumRef.current,
-      nodes,
+      nodes: latest_nodesRef.current,
       dbContacts,
       clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
     applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes]);
 
   const clearAllRooms = useCallback(async () => {
@@ -6803,7 +6822,7 @@ export function useMeshcoreRuntime() {
       const { removedNodeIds, radioRemoveFailures } = await clearMeshcoreRooms({
         conn: null,
         selfNodeId: myNodeNumRef.current,
-        nodes,
+        nodes: latest_nodesRef.current,
         dbContacts,
         clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
       });
@@ -6822,7 +6841,7 @@ export function useMeshcoreRuntime() {
         return clearMeshcoreRooms({
           conn: sessionConn,
           selfNodeId: myNodeNumRef.current,
-          nodes,
+          nodes: latest_nodesRef.current,
           dbContacts,
           clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
         });
@@ -6830,6 +6849,7 @@ export function useMeshcoreRuntime() {
     );
     if (!sessionStillCurrent()) return;
     applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes]);
 
   const clearStoredMeshcoreContacts = useCallback(async () => {
@@ -9222,7 +9242,7 @@ export function useMeshcoreRuntime() {
                 }
 
                 assertRequestCurrent();
-                const trace = meshcoreTraceResults.get(nodeId);
+                const trace = latest_meshcoreTraceResultsRef.current.get(nodeId);
                 const hopCount = computeRepeaterCliHopCount(
                   resolveAdminHopsForNode(nodeId),
                   trace != null ? meshcoreTracePathLenToHops(trace.pathLen) : null,
@@ -9400,6 +9420,7 @@ export function useMeshcoreRuntime() {
         }
       });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [
       addCliHistoryEntry,
       bumpMeshcoreNodeLastHeardFromRpc,
@@ -10348,9 +10369,11 @@ export function useMeshcoreRuntime() {
     () =>
       meshcoreRoomAutoLoginReadyKey(
         roomAutoLoginIds,
-        (id) => nodes.get(id)?.hw_model === 'Room',
-        (id) => Boolean(pubKeyMapRef.current.get(id) ?? nodes.get(id)?.public_key_hex),
+        (id) => latest_nodesRef.current.get(id)?.hw_model === 'Room',
+        (id) =>
+          Boolean(pubKeyMapRef.current.get(id) ?? latest_nodesRef.current.get(id)?.public_key_hex),
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [nodes, roomAutoLoginIds],
   );
 
@@ -10787,8 +10810,8 @@ export function useMeshcoreRuntime() {
   const meshcoreDeviceBackupBridge = useMemo(
     () =>
       createMeshcoreDeviceBackupBridge({
-        channels,
-        contacts: meshcoreContactsForTelemetry,
+        channels: latest_channelsRef.current,
+        contacts: latest_meshcoreContactsForTelemetryRef.current,
         selfName: selfInfo?.name,
         selfPublicKey: selfInfo?.publicKey instanceof Uint8Array ? selfInfo.publicKey : undefined,
         getNodeId: () => myNodeNumRef.current || null,
@@ -10875,6 +10898,7 @@ export function useMeshcoreRuntime() {
           await setOwner({ longName: name, shortName: '', isLicensed: false });
         },
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [
       channels,
       meshcoreContactsForTelemetry,
@@ -11164,7 +11188,7 @@ export function useMeshcoreRuntime() {
         resolveMeshcoreStoreIdentityId();
       const storeRecord = storeId ? useNodeStore.getState().nodes[storeId]?.[nodeId] : undefined;
       // Local nodes map can lead the identity store briefly after commit; don't no-op favoriting.
-      const localNode = nodes.get(nodeId);
+      const localNode = latest_nodesRef.current.get(nodeId);
       if (!storeRecord && !localNode) return;
 
       const prevFav = storeRecord?.favorited ?? localNode?.favorited ?? false;
@@ -11195,6 +11219,7 @@ export function useMeshcoreRuntime() {
         setNodes((prev) => patchNodeFavoritedInMap(prev, nodeId, prevFav, localNode));
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [nodes, resolveMeshcoreStoreIdentityId],
   );
 
@@ -11762,7 +11787,7 @@ export function useMeshcoreRuntime() {
     if (getStoredMeshProtocol() !== 'meshcore') return;
     const selfId = state.myNodeNum;
     if (selfId <= 0) return;
-    const alt = nodes.get(selfId)?.altitude;
+    const alt = latest_nodesRef.current.get(selfId)?.altitude;
     if (alt == null || !Number.isFinite(alt)) return;
     queueMicrotask(() => {
       setOurPosition((prev) => {
@@ -11773,13 +11798,16 @@ export function useMeshcoreRuntime() {
     });
   }, [nodes, state.myNodeNum]);
 
-  const getNodes = useCallback(() => nodes, [nodes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
+  const getNodes = useCallback(() => latest_nodesRef.current, [nodes]);
   const getFullNodeLabel = useCallback(
-    (id: number) => nodes.get(id)?.long_name ?? id.toString(16).toUpperCase(),
+    (id: number) => latest_nodesRef.current.get(id)?.long_name ?? id.toString(16).toUpperCase(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [nodes],
   );
   const getPickerStyleNodeLabel = useCallback(
-    (id: number) => nodes.get(id)?.long_name ?? id.toString(16).toUpperCase(),
+    (id: number) => latest_nodesRef.current.get(id)?.long_name ?? id.toString(16).toUpperCase(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [nodes],
   );
   const refreshNodesFromDb = useCallback(async () => {
@@ -11846,20 +11874,24 @@ export function useMeshcoreRuntime() {
   );
 
   const resolvedMessages = useMemo(() => {
-    if (!meshcoreIdentityId) return messages;
-    if (!meshcoreMessagesFromStore) return messages;
+    if (!meshcoreIdentityId) return latest_messagesRef.current;
+    if (!meshcoreMessagesFromStore) return latest_messagesRef.current;
     const repairOpts = { selfNodeId: state.myNodeNum };
     const fromStore = meshcoreChatMessagesForDisplay(
       messageRecordsToChatMessages(Object.values(meshcoreMessagesFromStore)),
       repairOpts,
     );
-    return fromStore.length > 0 ? fromStore : meshcoreChatMessagesForDisplay(messages, repairOpts);
+    return fromStore.length > 0
+      ? fromStore
+      : meshcoreChatMessagesForDisplay(latest_messagesRef.current, repairOpts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [meshcoreIdentityId, messages, meshcoreMessagesFromStore, state.myNodeNum]);
   const resolvedNodes = useMemo(() => {
-    if (!meshcoreIdentityId) return nodes;
-    if (!meshcoreNodesFromStore) return nodes;
+    if (!meshcoreIdentityId) return latest_nodesRef.current;
+    if (!meshcoreNodesFromStore) return latest_nodesRef.current;
     const fromStore = nodeRecordBucketToMeshNodeMap(meshcoreNodesFromStore);
-    return fromStore.size > 0 ? fromStore : nodes;
+    return fromStore.size > 0 ? fromStore : latest_nodesRef.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [meshcoreIdentityId, nodes, meshcoreNodesFromStore]);
 
   useEffect(() => {
@@ -12125,7 +12157,7 @@ export function useMeshcoreRuntime() {
       state,
       nodes: resolvedNodes,
       messages: resolvedMessages,
-      channels,
+      channels: latest_channelsRef.current,
       /** Owns `channels` across disconnect for Chat remap / unread chips. */
       channelListNodeId,
       selfInfo,
@@ -12173,9 +12205,9 @@ export function useMeshcoreRuntime() {
       setMeshcoreChannel,
       deleteMeshcoreChannel,
       deviceLogs,
-      rawPackets,
+      rawPackets: latest_rawPacketsRef.current,
       clearRawPackets,
-      meshcoreTraceResults,
+      meshcoreTraceResults: latest_meshcoreTraceResultsRef.current,
       meshcoreNodeStatus,
       meshcoreStatusErrors,
       meshcoreNodeTelemetry,
@@ -12184,9 +12216,9 @@ export function useMeshcoreRuntime() {
       meshcoreRepeaterRpcPending,
       meshcoreNeighbors,
       meshcoreNeighborErrors,
-      meshcoreOwnerInfo,
+      meshcoreOwnerInfo: latest_meshcoreOwnerInfoRef.current,
       requestNodeOwnerInfo,
-      meshcoreAnonBasic,
+      meshcoreAnonBasic: latest_meshcoreAnonBasicRef.current,
       requestNodeAnonBasic,
       queryAnonRegions,
       meshcoreCliHistories,
@@ -12214,7 +12246,7 @@ export function useMeshcoreRuntime() {
       getFullNodeLabel,
       getPickerStyleNodeLabel,
       traceRouteResults: new Map(
-        Array.from(meshcoreTraceResults.entries()).map(([id, res]) => [
+        Array.from(latest_meshcoreTraceResultsRef.current.entries()).map(([id, res]) => [
           id,
           { route: res.pathHashes, from: id, timestamp: Date.now() },
         ]),
@@ -12257,9 +12289,9 @@ export function useMeshcoreRuntime() {
       connectAutomatic,
       telemetryDeviceUpdateInterval: undefined as number | undefined,
       setRadioParams,
-      meshcoreContactsForTelemetry,
+      meshcoreContactsForTelemetry: latest_meshcoreContactsForTelemetryRef.current,
       meshcoreRadioContactsLoaded,
-      meshcorePubKeyHexByNodeId,
+      meshcorePubKeyHexByNodeId: latest_meshcorePubKeyHexByNodeIdRef.current,
       meshcoreAutoadd,
       applyMeshcoreContactAutoAdd,
       refreshMeshcoreAutoaddFromDevice,
@@ -12288,6 +12320,7 @@ export function useMeshcoreRuntime() {
       getRemoteAdminKeyForNode,
       setRemoteAdminKeyForNode,
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
     [
       state,
       resolvedNodes,

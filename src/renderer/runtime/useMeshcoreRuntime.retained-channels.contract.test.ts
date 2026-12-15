@@ -40,6 +40,8 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
   });
 
   it('exposes channelListNodeId on the runtime return for Chat remap', () => {
-    expect(SOURCE).toMatch(/channels,\s*\/\*\* Owns `channels`[\s\S]*?channelListNodeId,/);
+    expect(SOURCE).toMatch(
+      /channels:\s*latest_channelsRef\.current,\s*\/\*\* Owns `channels`[\s\S]*?channelListNodeId,/,
+    );
   });
 });
