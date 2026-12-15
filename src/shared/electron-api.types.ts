@@ -736,7 +736,7 @@ export interface ElectronAPI {
         gauges: Record<string, number> | null;
       }[];
     }>;
-    /** Main-owned start + 2h process working-set samples (already persisted in SQLite). */
+    /** Main-owned start + ~15 min process memory samples (already persisted in SQLite). */
     onRendererMemoryAutoSample: (
       callback: (sample: RendererMemoryAutoSamplePayload) => void,
     ) => () => void;

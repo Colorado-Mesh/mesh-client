@@ -32,12 +32,7 @@ export function useSatellitePanelWindow(slot: SatellitePanelSlot | null, snapsho
   const available = slot !== null && api.available;
   const [open, setOpen] = useState(false);
   const [readyRevision, setReadyRevision] = useState(0);
-  const openRef = useRef(false);
   const lastSent = useRef(0);
-
-  useEffect(() => {
-    openRef.current = open;
-  }, [open]);
 
   useEffect(() => {
     if (!available || slot === null) return;
@@ -63,14 +58,6 @@ export function useSatellitePanelWindow(slot: SatellitePanelSlot | null, snapsho
     return () => {
       cancelled = true;
       stopState();
-      if (openRef.current) {
-        api.close(slot).catch((cause: unknown) => {
-          console.warn(
-            'mcL1624 [satellite-panel] pop-out failed to close',
-            cause instanceof Error ? cause.message : String(cause),
-          );
-        });
-      }
     };
   }, [api, available, slot]);
 

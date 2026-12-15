@@ -14,7 +14,12 @@ import {
 import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
 /** Full Rooms panel. Login, leave, and posts are commands; windowActions sit in the panel chrome. */
-export function SatelliteRoomsHost({ snapshot, command, windowActions }: SatelliteHostProps) {
+export function SatelliteRoomsHost({
+  snapshot,
+  command,
+  commandWithAck,
+  windowActions,
+}: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readRoomsSnapshot(snapshot);
   const sessionKey = data
@@ -36,6 +41,10 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
     return <p className="text-muted p-4 text-sm">{t('satellitePanel.waiting')}</p>;
   }
   const identityId = data.identityId;
+  const runCommand = async (type: string, payload: unknown): Promise<void> => {
+    const res = await commandWithAck(type, payload);
+    if (!res.ok) throw new Error(res.error ?? 'unavailable');
+  };
   return (
     <div className="h-full min-h-0">
       <RoomsPanel
@@ -48,8 +57,8 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
         identityId={identityId}
         initialRoomTarget={data.selectedRoomId ?? undefined}
         windowActions={windowActions}
-        onLoginRoom={(nodeId, password, opts) => {
-          command('loginRoom', {
+        onLoginRoom={(nodeId, password, opts) =>
+          runCommand('loginRoom', {
             nodeId,
             password,
             rememberPassword: opts?.rememberPassword === true,
@@ -57,21 +66,17 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
             guestPassword: opts?.guestPassword,
             adminPassword: opts?.adminPassword,
             identityId,
-          });
-          return Promise.resolve();
-        }}
+          })
+        }
         onCancelRoomLogin={(nodeId) => {
           command('cancelRoomLogin', { nodeId, identityId });
         }}
-        onLeaveRoom={(nodeId) => {
-          command('leaveRoom', { nodeId, identityId });
-          return Promise.resolve();
+        onLeaveRoom={(nodeId) => runCommand('leaveRoom', { nodeId, identityId })}
+        onSendRoomPost={(nodeId, text) => runCommand('postRoom', { nodeId, text, identityId })}
+        onSelectedRoomIdChange={(roomId) => {
+          if (roomId === data.selectedRoomId) return;
+          command('selectRoom', { roomId, identityId });
         }}
-        onSendRoomPost={(nodeId, text) => {
-          command('postRoom', { nodeId, text, identityId });
-          return Promise.resolve();
-        }}
-        onSendRoomAdminCli={() => Promise.resolve('')}
         onOpenGlobalMessageSearch={() => {
           command('openGlobalSearch', { identityId });
         }}

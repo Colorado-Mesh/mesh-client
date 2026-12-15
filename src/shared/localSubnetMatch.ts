@@ -289,7 +289,14 @@ export function evaluateLocalSubnetMatch(
   const kind = classifyTarget(host);
   if (!kind || !isInScopeTarget(kind)) return { mismatched: false };
 
-  const sameFamily = localAddresses.filter((a) => a.family === kind.family);
+  // Point-to-point / single-host prefixes only contain the interface itself; comparing
+  // against them would warn on every reconnect. Ignore them unless a wider prefix exists.
+  const sameFamily = localAddresses.filter(
+    (a) =>
+      a.family === kind.family &&
+      (kind.family === 'ipv4' ? a.prefixLength < 31 : a.prefixLength < 127),
+  );
+  if (sameFamily.length === 0) return { mismatched: false };
   for (const local of sameFamily) {
     if (kind.family === 'ipv4') {
       if (prefixContainsIpv4(local, kind.octets)) return { mismatched: false };
@@ -298,7 +305,7 @@ export function evaluateLocalSubnetMatch(
     }
   }
 
-  // No same-family prefix matched (or no local addresses of that family).
+  // No same-family prefix matched.
   const physical = sameFamily
     .filter((a) => !isVirtualOrVpnInterfaceName(a.name) && !isLinkLocalIpv6(a.address))
     .map((a) => a.address);

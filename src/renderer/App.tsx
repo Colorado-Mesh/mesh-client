@@ -267,6 +267,7 @@ import { useRendererHeartbeat } from './hooks/useRendererHeartbeat';
 import type { useReticulumPanelActions } from './hooks/useReticulumPanelActions';
 import { useRrcStartupAutoConnect } from './hooks/useRrcStartupAutoConnect';
 import { useSatellitePanelCommandBridge } from './hooks/useSatellitePanelCommandBridge';
+import { useSatellitePanelOpenSlots } from './hooks/useSatellitePanelOpenSlots';
 import { useSendMessage } from './hooks/useSendMessage';
 import { useSerialServiceListeners } from './hooks/useSerialServiceListeners';
 import { useServiceAnnouncements } from './hooks/useServiceAnnouncements';
@@ -905,6 +906,7 @@ function AppContent() {
     [coiMemorySnapshot],
   );
   const releaseHeavyPanelsWhenParked = memoryProfile === 'constrained' && shellCompact;
+  const openSatelliteSlots = useSatellitePanelOpenSlots();
   const prevMemoryProfileRef = useRef(memoryProfile);
   useEffect(() => {
     if (prevMemoryProfileRef.current !== 'constrained' && memoryProfile === 'constrained') {
@@ -972,6 +974,7 @@ function AppContent() {
     null,
   );
   const [pendingRoomTarget, setPendingRoomTarget] = useState<number | null>(null);
+  const [roomsSelectedRoomId, setRoomsSelectedRoomId] = useState<number | null>(null);
   const [pendingRepeaterFocusNodeId, setPendingRepeaterFocusNodeId] = useState<number | null>(null);
   const [lastReadRevision, setLastReadRevision] = useState({
     meshtastic: 0,
@@ -6693,6 +6696,7 @@ function AppContent() {
     },
     openDm: handleOpenReticulumDmByHash,
     openMeshcoreDm: handleOpenMeshcoreDm,
+    selectRoom: setRoomsSelectedRoomId,
     openGlobalSearch: openGlobalMessageSearch,
     openRepeaterOps: handleOpenRepeaterOps,
     openRoomServers: handleOpenRoomServers,
@@ -7017,6 +7021,7 @@ function AppContent() {
     reticulumEnabled &&
     reticulumCapabilities.hasReticulumDiscoveryMap &&
     (activeOnReticulumMap ||
+      openSatelliteSlots.has('reticulumMap') ||
       (visitedMapProtocols.has('reticulum') && !releaseHeavyPanelsWhenParked));
 
   return (
@@ -7898,7 +7903,9 @@ function AppContent() {
                                         protocol === mapProtocol;
                                       const mapParkedKeepAlive =
                                         visitedMapProtocols.has(mapProtocol) &&
-                                        !releaseHeavyPanelsWhenParked;
+                                        (!releaseHeavyPanelsWhenParked ||
+                                          openSatelliteSlots.has(`mapOverview:${mapProtocol}`) ||
+                                          openSatelliteSlots.has(`mapRadar:${mapProtocol}`));
                                       if (
                                         !enabledProtocols.includes(mapProtocol) ||
                                         (!active && !mapParkedKeepAlive) ||
@@ -8600,6 +8607,8 @@ function AppContent() {
                                   connectionType={meshcoreConnectionView.state.connectionType}
                                   isActive={activePanelIndex === ROOMS_PANEL_INDEX}
                                   initialRoomTarget={pendingRoomTarget}
+                                  selectedRoomId={roomsSelectedRoomId}
+                                  onSelectedRoomIdChange={setRoomsSelectedRoomId}
                                   onInitialRoomConsumed={handleRoomTargetConsumed}
                                   onSyncRadioChats={meshcorePanelActions.syncRadioChats}
                                   onLoginRoom={meshcorePanelActions.loginRoom}

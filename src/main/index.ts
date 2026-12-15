@@ -2727,7 +2727,7 @@ function createWindow() {
       await win.loadURL(resolved.url);
     }
     if (win.isDestroyed()) return;
-    // One start baseline + 2h cadence after the trusted app URL (not about:blank repair loads).
+    // One start baseline + ~15 min cadence after the trusted app URL (not about:blank repair loads).
     const loadedUrl = win.webContents.getURL();
     if (loadedUrl && loadedUrl !== 'about:blank' && !loadedUrl.startsWith('data:')) {
       rendererMemoryAutoSampler?.stop();

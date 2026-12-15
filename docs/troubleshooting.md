@@ -98,7 +98,7 @@ Works on macOS, Windows, Linux (.deb / .rpm / AppImage), and Flatpak. Local data
 | `warnings`                                                              | `[]`                      | No stuck-chat signatures detected                                                                          |
 | `mainLiveness` (top-level)                                              | object                    | `mainUptimeSec`, `lastRendererHeartbeatAgeMs`, `rendererUnresponsiveSeen`, `rss`, `heapUsed` — hang triage |
 | `rendererMemory` (top-level)                                            | object                    | Isolation/API availability and up to 24 in-session timestamped renderer memory totals                      |
-| `rendererMemoryDurable` (top-level)                                     | object                    | SQLite summary plus retention-bounded timestamped samples (2h auto + manual); both export modes            |
+| `rendererMemoryDurable` (top-level)                                     | object                    | SQLite summary plus retention-bounded timestamped samples (~15 min auto + manual); both export modes       |
 | `meshcore.roomsUnreadEstimate`                                          | number                    | Computed Rooms tab badge (known room servers only)                                                         |
 | `meshcore.orphanRoomMessageCount`                                       | number                    | Room posts whose `room_server_id` is not in current contacts                                               |
 | `meshcore.roomNodeCount` / `roomMessageCount` / `roomsLastReadKeyCount` | numbers                   | Rooms triage counts                                                                                        |
@@ -847,18 +847,19 @@ If mesh-client stays open for **days** on a busy mesh (especially **MeshCore BLE
 - If the app crashes, save **`~/Library/Logs/DiagnosticReports/Mesh-client-*.ips`** (macOS) before relaunching; include the `.ips` and exported log when reporting.
 - **Reporting a crash or lockup:** Prefer **Export for Developer / GitHub before restart** if the UI still responds. After a forced restart, export anyway — startup preserves the previous session log as `mesh-client.log.1` (also included in support bundles). Note app version, OS, uptime (`[main] long-session health` / snapshot `mainLiveness`), whether MeshCore BLE was connected, and any `[main] renderer heartbeat stalled` / `webContents unresponsive` lines.
 
-**Renderer memory:** App → Support shows the latest working-set estimate, optional JS heap /
-DOM counts, and deltas vs the previous sample. Use **Sample now** for an immediate reading.
-The main process records one renderer process working-set sample shortly after start, then
-about every **two hours** whether or not the window is backgrounded; those rows are
-persisted in SQLite and included as `rendererMemoryDurable.samples` (plus a summary;
-heap/DOM when the renderer recorded them) in both GitHub and Developer support bundles and
-Copy Debug Snapshot. The live Support ring (`rendererMemory`) retains up to 24 session
-totals and draws a **time-scaled** sparkline that breaks across long gaps. Interpreting
-deltas:
+**Renderer memory:** App → Support shows the latest renderer process memory estimate, optional JS
+heap / DOM counts, and deltas vs the previous sample. Use **Sample now** for an immediate reading.
+The main process records one renderer process memory sample shortly after start, then about
+every **15 minutes** whether or not the window is backgrounded; those rows are persisted in
+SQLite and included as `rendererMemoryDurable.samples` (plus a summary; heap/DOM when the
+renderer recorded them) in both GitHub and Developer support bundles and Copy Debug Snapshot.
+The process total is the working set on Linux/macOS, or the larger of `workingSetSize` and
+committed `privateBytes` on Windows so minimized/occluded tray windows still report private
+memory growth. The live Support ring (`rendererMemory`) retains up to 24 session totals and
+draws a **time-scaled** sparkline that breaks across long gaps. Interpreting deltas:
 
-- Working set ↑ and JS heap ↑ together → likely retained JavaScript.
-- Working set ↑ while JS heap flat → non-JS (wasm, GPU/code cache, OS working-set high water).
+- Process memory ↑ and JS heap ↑ together → likely retained JavaScript.
+- Process memory ↑ while JS heap flat → non-JS (wasm, GPU/code cache, OS working-set high water).
 - Either ↓ after a long idle → often reclaim, not a leak.
 
 If isolation or the browser memory API is unavailable, the section explains why; on-demand

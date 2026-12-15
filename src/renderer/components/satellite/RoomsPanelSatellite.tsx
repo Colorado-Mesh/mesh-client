@@ -7,14 +7,29 @@ import { buildRoomsSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots'
 
 import { SatellitePanelSlot } from './SatellitePanelSlot';
 
+export interface RoomsPanelSatelliteProps extends ComponentProps<typeof RoomsPanel> {
+  /** Selection shared with the pop-out; falls back to local state when omitted. */
+  selectedRoomId?: number | null;
+}
+
 /** Keeps publishing room state while the rooms panel itself is docked in the pop-out. */
-export default function RoomsPanelSatellite(props: ComponentProps<typeof RoomsPanel>) {
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(
+export default function RoomsPanelSatellite({
+  selectedRoomId: sharedSelectedRoomId,
+  onSelectedRoomIdChange: externalOnSelectedRoomIdChange,
+  ...props
+}: RoomsPanelSatelliteProps) {
+  const [localSelectedRoomId, setLocalSelectedRoomId] = useState<number | null>(
     () => props.initialRoomTarget ?? null,
   );
-  const onSelectedRoomIdChange = useCallback((roomId: number | null) => {
-    setSelectedRoomId(roomId);
-  }, []);
+  const selectedRoomId =
+    sharedSelectedRoomId !== undefined ? sharedSelectedRoomId : localSelectedRoomId;
+  const onSelectedRoomIdChange = useCallback(
+    (roomId: number | null) => {
+      setLocalSelectedRoomId(roomId);
+      externalOnSelectedRoomIdChange?.(roomId);
+    },
+    [externalOnSelectedRoomIdChange],
+  );
   const roomSessionRevision = useMeshcoreRoomSessionRevision();
   const snapshot = useMemo(
     () =>
@@ -46,6 +61,7 @@ export default function RoomsPanelSatellite(props: ComponentProps<typeof RoomsPa
       {(windowActions) => (
         <RoomsPanel
           {...props}
+          initialRoomTarget={props.initialRoomTarget ?? selectedRoomId}
           windowActions={windowActions}
           onSelectedRoomIdChange={onSelectedRoomIdChange}
         />

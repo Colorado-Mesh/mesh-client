@@ -31,4 +31,11 @@ describe('App memory profile shell wiring (source contract)', () => {
       "visitedMapProtocols.has('reticulum') && !releaseHeavyPanelsWhenParked",
     );
   });
+
+  it('keeps parked map publishers mounted while their pop-out is open', () => {
+    expect(SOURCE).toContain('useSatellitePanelOpenSlots()');
+    expect(SOURCE).toContain("openSatelliteSlots.has('reticulumMap')");
+    expect(SOURCE).toContain('openSatelliteSlots.has(`mapOverview:${mapProtocol}`)');
+    expect(SOURCE).toContain('openSatelliteSlots.has(`mapRadar:${mapProtocol}`)');
+  });
 });

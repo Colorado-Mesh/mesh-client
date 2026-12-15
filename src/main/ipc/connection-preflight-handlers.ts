@@ -165,9 +165,13 @@ function checkSubnetMismatch(probes: ConnectionPreflightProbes, host: string): P
   if (!isSubnetLiteralCheckable(host)) {
     return { id: 'tcp_subnet', status: 'skipped', code: 'not_applicable' };
   }
-  const local = probes.listLocalAddresses
-    ? probes.listLocalAddresses()
-    : listLocalInterfaceAddresses();
+  let local: LocalInterfaceAddress[];
+  try {
+    local = probes.listLocalAddresses ? probes.listLocalAddresses() : listLocalInterfaceAddresses();
+  } catch (err) {
+    logCaughtDebug('connection-preflight subnet mismatch', err);
+    return { id: 'tcp_subnet', status: 'skipped', code: 'not_applicable' };
+  }
   const mismatch = evaluateSubnetMismatchForHost(host, local);
   if (!mismatch) {
     return { id: 'tcp_subnet', status: 'ok', code: 'tcp_subnet_ok' };

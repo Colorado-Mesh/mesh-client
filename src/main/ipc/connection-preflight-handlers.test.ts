@@ -170,6 +170,23 @@ describe('runConnectionPreflight network targets', () => {
     });
   });
 
+  it('skips the subnet check without failing preflight when local interface listing throws', async () => {
+    const report = await runConnectionPreflight(
+      { protocol: 'meshcore', transport: 'tcp', host: '10.0.0.5', port: 5000 },
+      baseProbes({
+        listLocalAddresses: () => {
+          throw new Error('ENXIO');
+        },
+      }),
+    );
+    expect(report.checks.find((c) => c.id === 'tcp_subnet')).toEqual({
+      id: 'tcp_subnet',
+      status: 'skipped',
+      code: 'not_applicable',
+    });
+    expect(report.checks.find((c) => c.id === 'tcp_port')).toMatchObject({ status: 'ok' });
+  });
+
   it('skips tcp_subnet for hostnames that cannot be prefix-checked', async () => {
     const report = await runConnectionPreflight(
       { protocol: 'meshcore', transport: 'tcp', host: 'meshcore.local', port: 5000 },

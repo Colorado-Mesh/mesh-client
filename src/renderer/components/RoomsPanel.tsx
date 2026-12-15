@@ -259,7 +259,7 @@ export interface Props {
   onCancelRoomLogin: (nodeId: number) => void;
   onLeaveRoom: (nodeId: number) => Promise<void>;
   onSendRoomPost: (nodeId: number, text: string) => Promise<void>;
-  onSendRoomAdminCli: (nodeId: number, command: string) => Promise<string>;
+  onSendRoomAdminCli?: (nodeId: number, command: string) => Promise<string>;
   /** Jump to Repeaters & Rooms ops for this room (infrastructure CLI / ACL). */
   onOpenRepeaterOps?: (nodeId: number) => void;
   /** Jump to Network → Room servers (discovered BBS directory). */
@@ -1209,7 +1209,9 @@ function RoomsPanel({
     if (consumedInitialRoomRef.current === initialRoomTarget) return;
     consumedInitialRoomRef.current = initialRoomTarget;
     queueMicrotask(() => {
-      handleSelectRoom(initialRoomTarget);
+      if (selectedRoomIdRef.current !== initialRoomTarget) {
+        handleSelectRoom(initialRoomTarget);
+      }
       onInitialRoomConsumed?.();
     });
   }, [initialRoomTarget, onInitialRoomConsumed, handleSelectRoom]);
@@ -1564,7 +1566,7 @@ function RoomsPanel({
   );
 
   const handleRefreshAcl = useCallback(async () => {
-    if (selectedRoomId == null || !canAdminRoom) return;
+    if (selectedRoomId == null || !canAdminRoom || !onSendRoomAdminCli) return;
     setAclLoading(true);
     setAclError(null);
     try {
@@ -2867,7 +2869,7 @@ function RoomsPanel({
                 </ul>
               )}
             </div>
-            {canAdminRoom && (
+            {canAdminRoom && onSendRoomAdminCli && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className={FIELD_LABEL_CLASS}>{t('roomsPanel.membersAclHeading')}</p>

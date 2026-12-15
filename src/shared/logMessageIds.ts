@@ -7,6 +7,7 @@
  *   0063, 0064, 0076-0079 (Chromium Bluetooth pairing handler / PIN IPC in main).
  *   0159-0163 (Linux BlueZ D-Bus bluetooth-* IPC; pairing now runs in the sidecar).
  *   0404-0406 (ConnectionPanel Linux bluetooth-pair / start-scan / manual pair).
+ *   1624 (satellite-panel pop-out cleanup close removed; park unmount no longer closes windows).
  *
  * @see scripts/check-log-ids.mjs
  */
@@ -1622,7 +1623,6 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1621: 'src/main/ipc/satellite-panel-handlers.ts:commandUnauthorized',
   mcL1622: 'src/main/ipc/satellite-panel-handlers.ts:commandRejected',
   mcL1623: 'src/renderer/hooks/useSatellitePanelWindow.ts:stateUnavailable',
-  mcL1624: 'src/renderer/hooks/useSatellitePanelWindow.ts:closeFailed',
   mcL1625: 'src/renderer/hooks/useSatellitePanelWindow.ts:openFailed',
   mcL1626: 'src/renderer/hooks/useSatellitePanelWindow.ts:dockFailed',
   mcL1627: 'src/renderer/components/satellite/SatellitePanelWindow.tsx:initFailed',

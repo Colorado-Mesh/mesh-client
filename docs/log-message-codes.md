@@ -1612,7 +1612,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1621` | src/main/ipc/satellite-panel-handlers.ts:commandUnauthorized                        |
 | `mcL1622` | src/main/ipc/satellite-panel-handlers.ts:commandRejected                            |
 | `mcL1623` | src/renderer/hooks/useSatellitePanelWindow.ts:stateUnavailable                      |
-| `mcL1624` | src/renderer/hooks/useSatellitePanelWindow.ts:closeFailed                           |
 | `mcL1625` | src/renderer/hooks/useSatellitePanelWindow.ts:openFailed                            |
 | `mcL1626` | src/renderer/hooks/useSatellitePanelWindow.ts:dockFailed                            |
 | `mcL1627` | src/renderer/components/satellite/SatellitePanelWindow.tsx:initFailed               |
