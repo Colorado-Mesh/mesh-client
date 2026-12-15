@@ -1309,8 +1309,14 @@ function AppContent() {
   }, []);
 
   const protocolConnect = useProtocolConnect();
+  const latest_protocolConnectRef = useRef(protocolConnect);
+  latest_protocolConnectRef.current = protocolConnect;
   const protocolDisconnect = useProtocolDisconnect();
+  const latest_protocolDisconnectRef = useRef(protocolDisconnect);
+  latest_protocolDisconnectRef.current = protocolDisconnect;
   const allConnectionActions = useAllProtocolConnectionActions();
+  const latest_allConnectionActionsRef = useRef(allConnectionActions);
+  latest_allConnectionActionsRef.current = allConnectionActions;
   const meshtasticConnection = allConnectionActions.meshtastic;
   const meshcoreConnection = allConnectionActions.meshcore;
   const reticulumConnection = allConnectionActions.reticulum;
@@ -2757,14 +2763,17 @@ function AppContent() {
       wrap(meshcomSendMessage),
     );
   }, [meshtasticSendMessage, meshcoreSendMessage, reticulumSendMessage, meshcomSendMessage]);
+  const latest_outboxSendFnByProtocolRef = useRef(outboxSendFnByProtocol);
+  latest_outboxSendFnByProtocolRef.current = outboxSendFnByProtocol;
   const emergencyOutboxDrains = useMemo(
     () =>
       REGISTERED_MESH_PROTOCOLS.map((p) => ({
         protocol: p,
         isSendAvailable: selectByProtocol(chatSendAvailableByProtocol, p),
-        sendFn: selectByProtocol(outboxSendFnByProtocol, p),
+        sendFn: selectByProtocol(latest_outboxSendFnByProtocolRef.current, p),
         connectedIdentityId: selectByProtocol(identityIdByProtocol, p) ?? null,
       })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [chatSendAvailableByProtocol, identityIdByProtocol, outboxSendFnByProtocol],
   );
   useEmergencyOutboxDrain({ drains: emergencyOutboxDrains });
@@ -2778,6 +2787,8 @@ function AppContent() {
       ),
     [meshtasticSendMessage, meshcoreSendMessage, reticulumSendMessage, meshcomSendMessage],
   );
+  const latest_autoResendSendByProtocolRef = useRef(autoResendSendByProtocol);
+  latest_autoResendSendByProtocolRef.current = autoResendSendByProtocol;
   useAutoResend(autoResendSendByProtocol);
 
   const incidentOwnSenderIds = useMemo(
@@ -2842,7 +2853,7 @@ function AppContent() {
         text,
         {
           isSendAvailable: selectByProtocol(chatSendAvailableByProtocol, route.protocol),
-          sendFn: selectByProtocol(outboxSendFnByProtocol, route.protocol),
+          sendFn: selectByProtocol(latest_outboxSendFnByProtocolRef.current, route.protocol),
           queueOutbox: async (entry) => {
             const row = await window.electronAPI.chat.outbox.add(
               withOutboxIdentity(
@@ -2881,6 +2892,7 @@ function AppContent() {
           addToast(t('incidentPanel.ackFailed'), 'error');
         });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       protocol,
       capabilitiesByProtocol,
@@ -2899,7 +2911,7 @@ function AppContent() {
         incidentOwnSenderIds,
         {
           isSendAvailable: (p) => selectByProtocol(chatSendAvailableByProtocol, p),
-          sendFn: (p) => selectByProtocol(outboxSendFnByProtocol, p),
+          sendFn: (p) => selectByProtocol(latest_outboxSendFnByProtocolRef.current, p),
           queueOutbox: (entry) => {
             const protocolName = entry.protocol;
             const identityId =
@@ -2932,6 +2944,7 @@ function AppContent() {
           addToast(t('incidentPanel.beaconCancelFailed'), 'error');
         });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       incidentOwnSenderIds,
       chatSendAvailableByProtocol,
@@ -3187,6 +3200,8 @@ function AppContent() {
       meshcomPanelActions.sendReaction,
     ],
   );
+  const latest_sendReactionByProtocolRef = useRef(sendReactionByProtocol);
+  latest_sendReactionByProtocolRef.current = sendReactionByProtocol;
 
   const activePanelIndex = tabIndexToPanelIndex[activeTab] ?? 0;
 
@@ -3934,7 +3949,7 @@ function AppContent() {
 
   const allConnectionActionsRef = useRef(allConnectionActions);
   useEffect(() => {
-    allConnectionActionsRef.current = allConnectionActions;
+    allConnectionActionsRef.current = latest_allConnectionActionsRef.current;
   }, [allConnectionActions]);
   const prevHiddenProtocolsRef = useRef(hiddenProtocols);
   const hiddenStopLatchedRef = useRef(new Set<MeshProtocol>());
@@ -4171,6 +4186,8 @@ function AppContent() {
     reticulumChatShareLocation,
     meshcomChatShareLocation,
   );
+  const latest_chatShareLocationByProtocolRef = useRef(chatShareLocationByProtocol);
+  latest_chatShareLocationByProtocolRef.current = chatShareLocationByProtocol;
 
   const hasLocalMeshtasticRadio =
     capabilities.hasRemoteAdmin &&
@@ -4343,6 +4360,8 @@ function AppContent() {
 
   const detailModalCapabilities = selectByProtocol(capabilitiesByProtocol, detailModalProtocol);
   const detailModalPanelActions = selectByProtocol(panelActionsByProtocol, detailModalProtocol);
+  const latest_detailModalPanelActionsRef = useRef(detailModalPanelActions);
+  latest_detailModalPanelActionsRef.current = detailModalPanelActions;
 
   const detailConnectionView = selectByProtocol(connectionViewByProtocol, detailModalProtocol);
   const detailIsOperational = useMemo(
@@ -4368,6 +4387,8 @@ function AppContent() {
           ? asNumericNodeId(reticulumRuntime.selfNodeId, reticulumRuntime.state.myNodeNum)
           : meshtasticConnectionView.state.myNodeNum;
   const detailHomeNode = detailModalNodes.get(detailMyNodeNum) ?? null;
+  const latest_detailHomeNodeRef = useRef(detailHomeNode);
+  latest_detailHomeNodeRef.current = detailHomeNode;
 
   const selectedNode = useMemo(() => {
     if (selectedNodeId == null) return null;
@@ -4872,7 +4893,7 @@ function AppContent() {
         }
       }
       try {
-        const send = selectByProtocol(autoResendSendByProtocol, args.protocol);
+        const send = selectByProtocol(latest_autoResendSendByProtocolRef.current, args.protocol);
         const storeId = send(args.text, 0, destination);
         if (storeId == null) {
           console.warn(
@@ -4891,6 +4912,7 @@ function AppContent() {
         return false;
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [autoResendSendByProtocol, chatSendAvailableByProtocol],
   );
 
@@ -5757,7 +5779,8 @@ function AppContent() {
       lastType = lastStored.type;
     }
 
-    void protocolDisconnect(protocol)
+    void latest_protocolDisconnectRef
+      .current(protocol)
       .then(() => {
         setTimeout(() => {
           const finish = () => {
@@ -5765,7 +5788,8 @@ function AppContent() {
           };
 
           if (serialNeedsReselect && lastType === 'serial') {
-            void protocolConnect(protocol, 'serial')
+            void latest_protocolConnectRef
+              .current(protocol, 'serial')
               .catch((err: unknown) => {
                 logRfReconnectFailure('[App] handleReconnect serial reselect failed', err);
               })
@@ -5777,12 +5801,15 @@ function AppContent() {
             connectBleAutomatic: (bleDeviceId) =>
               activeConnection.connectAutomatic('ble', undefined, undefined, bleDeviceId),
             connectBleDirect: (bleDeviceId) =>
-              protocolConnect(protocol, 'ble', undefined, bleDeviceId),
+              latest_protocolConnectRef.current(protocol, 'ble', undefined, bleDeviceId),
             connectSerialAutomatic: (serialPortId) =>
               activeConnection.connectAutomatic('serial', undefined, serialPortId),
-            connectHttp: (httpAddress) => protocolConnect(protocol, 'http', httpAddress),
-            connectTcp: (httpAddress) => protocolConnect(protocol, 'tcp', httpAddress),
-            connectUdp: (httpAddress) => protocolConnect(protocol, 'udp', httpAddress),
+            connectHttp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'http', httpAddress),
+            connectTcp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'tcp', httpAddress),
+            connectUdp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'udp', httpAddress),
           })
             .catch((err: unknown) => {
               logRfReconnectFailure('[App] handleReconnect failed', err);
@@ -5794,6 +5821,7 @@ function AppContent() {
         reconnectInFlightRef.current = false;
         logRfReconnectFailure('[App] handleReconnect disconnect failed', err);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     activeConnectionView.state.connectionType,
     activeConnectionView.state.serialNeedsReselect,
@@ -6565,6 +6593,8 @@ function AppContent() {
       handleSendMeshcomChat,
     ],
   );
+  const latest_chatOnSendByProtocolRef = useRef(chatOnSendByProtocol);
+  latest_chatOnSendByProtocolRef.current = chatOnSendByProtocol;
   const resendChatForProtocol = useCallback((targetProtocol: MeshProtocol, msg: ChatMessage) => {
     if (protocolRef.current === targetProtocol) {
       handleResendRef.current(msg);
@@ -6617,6 +6647,8 @@ function AppContent() {
       handleResendMeshcomChat,
     ],
   );
+  const latest_chatOnResendByProtocolRef = useRef(chatOnResendByProtocol);
+  latest_chatOnResendByProtocolRef.current = chatOnResendByProtocol;
   const getMeshcoreReceptionStats = useCallback(
     (message: ChatMessage) =>
       meshcoreMessageReceptionStats(
@@ -6858,6 +6890,8 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions, meshcorePanelActions, meshcomPanelActions],
   );
+  const latest_locateMeByProtocolRef = useRef(locateMeByProtocol);
+  latest_locateMeByProtocolRef.current = locateMeByProtocol;
   const handleMapForecastSenderClickFor = useCallback(
     (mapProtocol: MeshProtocol, senderProtocol: MeshProtocol, senderId: number) => {
       if (senderProtocol === mapProtocol || meshcoreUiNodesRef.current.has(senderId)) {
@@ -6897,6 +6931,8 @@ function AppContent() {
       handleMeshcomMapForecastSenderClick,
     ],
   );
+  const latest_mapForecastSenderClickByProtocolRef = useRef(mapForecastSenderClickByProtocol);
+  latest_mapForecastSenderClickByProtocolRef.current = mapForecastSenderClickByProtocol;
   const handleMapLiveWindowNodeClickFor = useCallback(
     (mapProtocol: MeshProtocol, nodeId: number) => {
       // The modal shows on any panel; the map pane would stay
@@ -6947,6 +6983,8 @@ function AppContent() {
       handleMeshcomMapLiveWindowNodeClick,
     ],
   );
+  const latest_mapLiveWindowNodeClickByProtocolRef = useRef(mapLiveWindowNodeClickByProtocol);
+  latest_mapLiveWindowNodeClickByProtocolRef.current = mapLiveWindowNodeClickByProtocol;
   useSatellitePanelCommandBridge({
     selectMapNode: handleMapLiveWindowNodeClickFor,
     selectPeer: (hash) => {
@@ -6965,7 +7003,11 @@ function AppContent() {
     leaveRoom: meshcorePanelActions.leaveRoom,
     postRoom: meshcorePanelActions.sendRoomPost,
     sendReaction: (targetProtocol, glyph, replyId, channel) =>
-      selectByProtocol(sendReactionByProtocol, targetProtocol)(glyph, replyId, channel),
+      selectByProtocol(latest_sendReactionByProtocolRef.current, targetProtocol)(
+        glyph,
+        replyId,
+        channel,
+      ),
     resendChat: (targetProtocol, hint) => {
       const list = selectByProtocol(latest_uiMessagesByProtocolRef.current, targetProtocol);
       const live = list.find(
@@ -6973,7 +7015,7 @@ function AppContent() {
           (hint.storeId != null && row.storeId === hint.storeId) ||
           (hint.id != null && row.id === hint.id),
       );
-      if (live) chatOnResendByProtocol[targetProtocol](live);
+      if (live) latest_chatOnResendByProtocolRef.current[targetProtocol](live);
     },
     openDm: handleOpenReticulumDmByHash,
     openMeshcoreDm: handleOpenMeshcoreDm,
@@ -7120,7 +7162,7 @@ function AppContent() {
             ? handleOpenRoom
             : undefined
         }
-        onToggleFavorite={detailModalPanelActions.setNodeFavorited}
+        onToggleFavorite={latest_detailModalPanelActionsRef.current.setNodeFavorited}
         remoteAdminKey={
           detailModalProtocol === 'meshtastic' && latest_selectedNodeRef.current != null
             ? latest_meshtasticRuntimeRef.current.getRemoteAdminKeyForNode(
@@ -7160,7 +7202,7 @@ function AppContent() {
         isConnected={detailIsOperational}
         mqttConnected={detailConnectionView.mqttStatus === 'connected'}
         radioConnected={detailIsConnectedOrOperational}
-        homeNode={detailHomeNode}
+        homeNode={latest_detailHomeNodeRef.current}
         neighborInfo={activeNeighborInfo}
         useFahrenheit={useFahrenheit}
         protocol={detailModalProtocol}
@@ -7694,7 +7736,7 @@ function AppContent() {
                               const chatActive =
                                 activePanelIndex === CHAT_PANEL_INDEX && protocol === chatProtocol;
                               const chatShareLocation = selectByProtocol(
-                                chatShareLocationByProtocol,
+                                latest_chatShareLocationByProtocolRef.current,
                                 chatProtocol,
                               );
                               return (
@@ -7792,10 +7834,15 @@ function AppContent() {
                                             ? meshtasticOwnNodeIdsForChat
                                             : meshcoreOwnNodeIdsForChat
                                     }
-                                    onSend={chatOnSendByProtocol[chatProtocol]}
+                                    onSend={latest_chatOnSendByProtocolRef.current[chatProtocol]}
                                     composerDisabled={protocolSwitchPending || !chatActive}
-                                    onReact={selectByProtocol(sendReactionByProtocol, chatProtocol)}
-                                    onResend={chatOnResendByProtocol[chatProtocol]}
+                                    onReact={selectByProtocol(
+                                      latest_sendReactionByProtocolRef.current,
+                                      chatProtocol,
+                                    )}
+                                    onResend={
+                                      latest_chatOnResendByProtocolRef.current[chatProtocol]
+                                    }
                                     onCancelPendingDmAck={
                                       chatCapabilities.hasCompanionCli
                                         ? latest_meshcorePanelActionsRef.current.cancelPendingDmAck
@@ -8303,7 +8350,7 @@ function AppContent() {
                                           locationFilter={locationFilter}
                                           ourPosition={asOurPosition(mapRuntime.ourPosition)}
                                           onLocateMe={selectByProtocol(
-                                            locateMeByProtocol,
+                                            latest_locateMeByProtocolRef.current,
                                             mapProtocol,
                                           )}
                                           waypoints={asWaypointMap(mapRuntime.waypoints)}
@@ -8321,10 +8368,14 @@ function AppContent() {
                                           }
                                           onNodeClick={handleMapNodeClick}
                                           onForecastSenderClick={
-                                            mapForecastSenderClickByProtocol[mapProtocol]
+                                            latest_mapForecastSenderClickByProtocolRef.current[
+                                              mapProtocol
+                                            ]
                                           }
                                           onLiveWindowNodeClick={
-                                            mapLiveWindowNodeClickByProtocol[mapProtocol]
+                                            latest_mapLiveWindowNodeClickByProtocolRef.current[
+                                              mapProtocol
+                                            ]
                                           }
                                           protocol={mapProtocol}
                                           useFahrenheit={useFahrenheit}
