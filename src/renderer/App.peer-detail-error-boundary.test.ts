@@ -25,7 +25,9 @@ describe('App ReticulumPeerDetailModal ErrorBoundary (regression)', () => {
     // The pane stays mounted while the list selection changes; without a key a half-typed
     // rename for peer A was saved to peer B.
     expect(SOURCE).toMatch(/<ReticulumPeerDetailModal[\s\S]*?key=\{selectedPeerHash\}/);
-    expect(SOURCE).toMatch(/<NodeDetailModal[\s\S]*?key=\{selectedNode\?\.node_id \?\? 'none'\}/);
+    expect(SOURCE).toMatch(
+      /<NodeDetailModal[\s\S]*?key=\{latest_selectedNodeRef\.current\?\.node_id \?\? 'none'\}/,
+    );
   });
 
   it('mounts the peer detail only through the boundary-wrapped helper', () => {
