@@ -641,21 +641,23 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     expect(resolvedChannelsBody).toContain('lastKnownChannels: lastKnownChannelsRef.current');
 
     const cacheEffectIdx = SOURCE.indexOf(
-      'useEffect(() => {\n    if (meshtasticDeviceRecord?.channels.length) {\n      lastKnownChannelsRef.current = meshtasticDeviceRecord.channels;',
+      'useEffect(() => {\n    if (!meshtasticIdentityId) return;\n    if (\n      lastKnownChannelsIdentityRef.current != null &&\n      lastKnownChannelsIdentityRef.current !== meshtasticIdentityId\n    ) {\n      lastKnownChannelsRef.current = [];',
     );
     expect(cacheEffectIdx).toBeGreaterThan(resolvedChannelsIdx);
   });
 
-  it('keeps the carried-forward channel list across disconnect; clears only on profile-history rebind', () => {
+  it('keeps the carried-forward channel list across disconnect; clears on a different radio identity or profile rebind', () => {
     // Unread channel chips must stay openable while disconnected. cleanupSubscriptions
-    // must not wipe lastKnownChannels (including on explicit disconnect). A newly
-    // bound identity refuses that cache via resolveMeshtasticChannels; only a
-    // mesh-profile history switch (disconnected) clears it so another profile
-    // cannot inherit the previous radio's chips.
+    // must not wipe lastKnownChannels (including on explicit disconnect), and a null
+    // identity gap keeps the cache. A different non-null identity drops the previous
+    // radio's cache so another radio cannot inherit its channels after disconnecting.
     const cleanupIdx = SOURCE.indexOf('const cleanupSubscriptions = useCallback(');
     expect(cleanupIdx).toBeGreaterThan(-1);
     const cleanupBody = SOURCE.slice(cleanupIdx, cleanupIdx + 1200);
     expect(cleanupBody).not.toContain('lastKnownChannelsRef.current = []');
+
+    expect(SOURCE).toContain('lastKnownChannelsIdentityRef.current !== meshtasticIdentityId');
+    expect(SOURCE).toContain('if (!meshtasticIdentityId) return;');
 
     const handlerIdx = SOURCE.indexOf('const onHistoryIdentity = (ev: Event) => {');
     expect(handlerIdx).toBeGreaterThan(-1);

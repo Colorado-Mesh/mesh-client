@@ -6,6 +6,7 @@ import {
   buildChatSnapshot,
   buildNomadSnapshot,
   buildRoomsSnapshot,
+  readChatSnapshot,
   readNomadSnapshot,
   readRoomsSnapshot,
   SATELLITE_CHAT_MESSAGE_LIMIT,
@@ -140,5 +141,19 @@ describe('buildChatSnapshot', () => {
     expect(snapshot.messages[0]?.id).toBe(25);
     expect(snapshot.messages[0]?.payload).toHaveLength(2_000);
     expect(snapshot.nodes.map((entry) => entry.node_id)).toContain(1);
+  });
+
+  it('does not carry the docked parked-tab composer flag into the pop-out', () => {
+    const snapshot = buildChatSnapshot({
+      protocol: 'meshcore',
+      myNodeNum: 1,
+      messages: [],
+      channels: [],
+      nodes: new Map(),
+      isConnected: false,
+    });
+    expect(snapshot).not.toHaveProperty('composerDisabled');
+    const read = readChatSnapshot({ ...snapshot, composerDisabled: true });
+    expect(read).not.toHaveProperty('composerDisabled');
   });
 });

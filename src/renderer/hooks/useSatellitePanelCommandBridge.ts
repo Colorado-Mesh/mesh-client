@@ -43,6 +43,7 @@ export interface SatellitePanelCommandHandlers {
   resendChat: (protocol: MeshProtocol, hint: SatelliteResendHint) => void;
   openDm: (destinationHash: string) => void;
   openMeshcoreDm: (nodeId: number) => void;
+  selectRoom?: (roomId: number | null) => void;
   openGlobalSearch?: () => void;
   openRepeaterOps?: (nodeId: number) => void;
   openRoomServers?: () => void;
@@ -90,6 +91,11 @@ function logFailure(cause: unknown): void {
     'mcL1631 [satellite-panel] command failed',
     cause instanceof Error ? cause.message : String(cause),
   );
+}
+
+function roomCommandError(cause: unknown): string {
+  const message = cause instanceof Error && cause.message ? cause.message.slice(0, 240) : '';
+  return message || 'command_failed';
 }
 
 async function refreshReticulumMap(): Promise<void> {
@@ -409,16 +415,20 @@ async function dispatchSatelliteCommand(
       const password = payload.password.slice(0, 256);
       const guestPassword =
         typeof payload.guestPassword === 'string' ? payload.guestPassword.slice(0, 256) : password;
-      void handlers
-        .loginRoom(nodeId, password || guestPassword, {
+      try {
+        await handlers.loginRoom(nodeId, password || guestPassword, {
           rememberPassword: payload.rememberPassword === true,
           forceRelogin: payload.forceRelogin === true,
           guestPassword,
           adminPassword:
             typeof payload.adminPassword === 'string' ? payload.adminPassword.slice(0, 256) : '',
-        })
-        .catch(logFailure);
-      return ackOk();
+        });
+        return ackOk();
+      } catch (cause: unknown) {
+        const message = roomCommandError(cause);
+        console.warn('mcL1631 [satellite-panel] command failed', message);
+        return ackFail(message);
+      }
     }
     case 'openMeshcoreDm': {
       const nodeId = positiveInt(payload.nodeId);
@@ -427,8 +437,16 @@ async function dispatchSatelliteCommand(
         event.slot !== 'rooms' ||
         !identityMatches('meshcore', payload.identityId)
       )
-        return ackOk();
+        return ackFail('invalid');
       handlers.openMeshcoreDm(nodeId);
+      return ackOk();
+    }
+    case 'selectRoom': {
+      if (event.slot !== 'rooms' || !identityMatches('meshcore', payload.identityId))
+        return ackFail('invalid');
+      const roomId = payload.roomId === null ? null : positiveInt(payload.roomId);
+      if (payload.roomId !== null && roomId == null) return ackFail('invalid');
+      handlers.selectRoom?.(roomId);
       return ackOk();
     }
     case 'cancelRoomLogin': {
@@ -439,17 +457,30 @@ async function dispatchSatelliteCommand(
     }
     case 'leaveRoom': {
       const nodeId = positiveInt(payload.nodeId);
-      if (nodeId == null || !identityMatches('meshcore', payload.identityId)) return ackOk();
-      void handlers.leaveRoom(nodeId).catch(logFailure);
-      return ackOk();
+      if (nodeId == null || !identityMatches('meshcore', payload.identityId))
+        return ackFail('invalid');
+      try {
+        await handlers.leaveRoom(nodeId);
+        return ackOk();
+      } catch (cause: unknown) {
+        const message = roomCommandError(cause);
+        console.warn('mcL1631 [satellite-panel] command failed', message);
+        return ackFail(message);
+      }
     }
     case 'postRoom': {
       const nodeId = positiveInt(payload.nodeId);
       const text = boundedText(payload.text, 4_000);
       if (nodeId == null || !text || !identityMatches('meshcore', payload.identityId))
+        return ackFail('invalid');
+      try {
+        await handlers.postRoom(nodeId, text);
         return ackOk();
-      void handlers.postRoom(nodeId, text).catch(logFailure);
-      return ackOk();
+      } catch (cause: unknown) {
+        const message = roomCommandError(cause);
+        console.warn('mcL1631 [satellite-panel] command failed', message);
+        return ackFail(message);
+      }
     }
     case 'rrcSend':
       void sendRrc(payload).catch(logFailure);

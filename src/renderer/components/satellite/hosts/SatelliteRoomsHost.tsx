@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import RoomsPanel from '@/renderer/components/RoomsPanel';
@@ -14,7 +14,12 @@ import {
 import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
 /** Full Rooms panel. Login, leave, and posts are commands; windowActions sit in the panel chrome. */
-export function SatelliteRoomsHost({ snapshot, command, windowActions }: SatelliteHostProps) {
+export function SatelliteRoomsHost({
+  snapshot,
+  command,
+  commandWithAck,
+  windowActions,
+}: SatelliteHostProps) {
   const { t } = useTranslation();
   const data = readRoomsSnapshot(snapshot);
   const sessionKey = data
@@ -32,10 +37,36 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
     if (appliedSessionKey === null) return;
     meshcoreNotifyRoomSessionChanged();
   }, [appliedSessionKey]);
+  const selectionRef = useRef<{ roomId: number | null; identityId: string | null }>({
+    roomId: null,
+    identityId: null,
+  });
+  const lastDispatchedSelectionRef = useRef<number | null | undefined>(undefined);
+  useLayoutEffect(() => {
+    selectionRef.current = {
+      roomId: data?.selectedRoomId ?? null,
+      identityId: data?.identityId ?? null,
+    };
+    lastDispatchedSelectionRef.current = undefined;
+  }, [data?.selectedRoomId, data?.identityId]);
+  const onSelectedRoomIdChange = useCallback(
+    (roomId: number | null) => {
+      const latest = selectionRef.current;
+      if (roomId === lastDispatchedSelectionRef.current) return;
+      if (roomId === latest.roomId && lastDispatchedSelectionRef.current === undefined) return;
+      lastDispatchedSelectionRef.current = roomId;
+      command('selectRoom', { roomId, identityId: latest.identityId });
+    },
+    [command],
+  );
   if (!data) {
     return <p className="text-muted p-4 text-sm">{t('satellitePanel.waiting')}</p>;
   }
   const identityId = data.identityId;
+  const runCommand = async (type: string, payload: unknown): Promise<void> => {
+    const res = await commandWithAck(type, payload);
+    if (!res.ok) throw new Error(res.error ?? 'unavailable');
+  };
   return (
     <div className="h-full min-h-0">
       <RoomsPanel
@@ -48,8 +79,8 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
         identityId={identityId}
         initialRoomTarget={data.selectedRoomId ?? undefined}
         windowActions={windowActions}
-        onLoginRoom={(nodeId, password, opts) => {
-          command('loginRoom', {
+        onLoginRoom={(nodeId, password, opts) =>
+          runCommand('loginRoom', {
             nodeId,
             password,
             rememberPassword: opts?.rememberPassword === true,
@@ -57,21 +88,14 @@ export function SatelliteRoomsHost({ snapshot, command, windowActions }: Satelli
             guestPassword: opts?.guestPassword,
             adminPassword: opts?.adminPassword,
             identityId,
-          });
-          return Promise.resolve();
-        }}
+          })
+        }
         onCancelRoomLogin={(nodeId) => {
           command('cancelRoomLogin', { nodeId, identityId });
         }}
-        onLeaveRoom={(nodeId) => {
-          command('leaveRoom', { nodeId, identityId });
-          return Promise.resolve();
-        }}
-        onSendRoomPost={(nodeId, text) => {
-          command('postRoom', { nodeId, text, identityId });
-          return Promise.resolve();
-        }}
-        onSendRoomAdminCli={() => Promise.resolve('')}
+        onLeaveRoom={(nodeId) => runCommand('leaveRoom', { nodeId, identityId })}
+        onSendRoomPost={(nodeId, text) => runCommand('postRoom', { nodeId, text, identityId })}
+        onSelectedRoomIdChange={onSelectedRoomIdChange}
         onOpenGlobalMessageSearch={() => {
           command('openGlobalSearch', { identityId });
         }}

@@ -259,7 +259,7 @@ export interface Props {
   onCancelRoomLogin: (nodeId: number) => void;
   onLeaveRoom: (nodeId: number) => Promise<void>;
   onSendRoomPost: (nodeId: number, text: string) => Promise<void>;
-  onSendRoomAdminCli: (nodeId: number, command: string) => Promise<string>;
+  onSendRoomAdminCli?: (nodeId: number, command: string) => Promise<string>;
   /** Jump to Repeaters & Rooms ops for this room (infrastructure CLI / ACL). */
   onOpenRepeaterOps?: (nodeId: number) => void;
   /** Jump to Network → Room servers (discovered BBS directory). */
@@ -407,6 +407,7 @@ function RoomsPanel({
   const loginAttemptGenRef = useRef<Map<number, number>>(new Map());
   const leaveAttemptGenRef = useRef<Map<number, number>>(new Map());
   const consumedInitialRoomRef = useRef<number | null>(null);
+  const loadedSyncConfigRoomRef = useRef<number | null>(null);
   const loginQueueRevision = useMeshcoreRoomLoginQueueRevision();
   const streamRef = useRef<HTMLDivElement>(null);
   const wordFilterDetailsRef = useRef<HTMLDetailsElement>(null);
@@ -1088,6 +1089,7 @@ function RoomsPanel({
     setSyncInterval(config.intervalMinutes);
     setAutoLoginOnConnect(config.autoLoginOnConnect ?? false);
     setSyncConfigDirty(false);
+    loadedSyncConfigRoomRef.current = nodeId;
   }, []);
 
   const syncConfigDirtyRef = useRef(syncConfigDirty);
@@ -1209,10 +1211,14 @@ function RoomsPanel({
     if (consumedInitialRoomRef.current === initialRoomTarget) return;
     consumedInitialRoomRef.current = initialRoomTarget;
     queueMicrotask(() => {
-      handleSelectRoom(initialRoomTarget);
+      if (selectedRoomIdRef.current !== initialRoomTarget) {
+        handleSelectRoom(initialRoomTarget);
+      } else if (loadedSyncConfigRoomRef.current !== initialRoomTarget) {
+        loadSyncConfig(initialRoomTarget);
+      }
       onInitialRoomConsumed?.();
     });
-  }, [initialRoomTarget, onInitialRoomConsumed, handleSelectRoom]);
+  }, [initialRoomTarget, loadSyncConfig, onInitialRoomConsumed, handleSelectRoom]);
 
   useEffect(() => {
     onSelectedRoomIdChange?.(selectedRoomId);
@@ -1273,6 +1279,7 @@ function RoomsPanel({
 
   const handleCancelLogin = useCallback(() => {
     if (loginQueueCount + localLoginRoomIds.size > 1) {
+      for (const nodeId of localLoginRoomIds) onCancelRoomLogin(nodeId);
       meshcoreCancelAllRoomLogins();
       for (const nodeId of [activeLoginRoomId, ...pendingLoginRoomIds, ...localLoginRoomIds]) {
         if (nodeId == null) continue;
@@ -1281,7 +1288,8 @@ function RoomsPanel({
       setLocalLoginRoomIds(new Set());
       return;
     }
-    const nodeId = activeLoginRoomId ?? selectedRoomId;
+    const localId = localLoginRoomIds.size === 1 ? [...localLoginRoomIds][0] : null;
+    const nodeId = activeLoginRoomId ?? localId;
     if (nodeId == null) return;
     onCancelRoomLogin(nodeId);
     loginAttemptGenRef.current.set(nodeId, (loginAttemptGenRef.current.get(nodeId) ?? 0) + 1);
@@ -1297,7 +1305,6 @@ function RoomsPanel({
     loginQueueCount,
     onCancelRoomLogin,
     pendingLoginRoomIds,
-    selectedRoomId,
   ]);
 
   const savedGuestRoomIds = useMemo(
@@ -1564,7 +1571,7 @@ function RoomsPanel({
   );
 
   const handleRefreshAcl = useCallback(async () => {
-    if (selectedRoomId == null || !canAdminRoom) return;
+    if (selectedRoomId == null || !canAdminRoom || !onSendRoomAdminCli) return;
     setAclLoading(true);
     setAclError(null);
     try {
@@ -2867,7 +2874,7 @@ function RoomsPanel({
                 </ul>
               )}
             </div>
-            {canAdminRoom && (
+            {canAdminRoom && onSendRoomAdminCli && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className={FIELD_LABEL_CLASS}>{t('roomsPanel.membersAclHeading')}</p>

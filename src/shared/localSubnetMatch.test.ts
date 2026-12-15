@@ -148,6 +148,39 @@ describe('evaluateLocalSubnetMatch IPv4', () => {
     ];
     expect(evaluateLocalSubnetMatch('192.168.1.172', vpnOnRadio)).toEqual({ mismatched: false });
   });
+
+  it('ignores point-to-point /31 and /32 prefixes when deciding a mismatch', () => {
+    for (const prefixLength of [31, 32]) {
+      const peerOnly = [iface({ name: 'wg0', address: '10.8.0.2', family: 'ipv4', prefixLength })];
+      expect(evaluateLocalSubnetMatch('10.8.0.99', peerOnly)).toEqual({ mismatched: false });
+    }
+  });
+
+  it('still warns when a wider prefix is present alongside a /32 peer', () => {
+    const mixed = [
+      iface({ name: 'wg0', address: '10.8.0.2', family: 'ipv4', prefixLength: 32 }),
+      iface({ name: 'en0', address: '192.168.1.20', family: 'ipv4', prefixLength: 24 }),
+    ];
+    expect(evaluateLocalSubnetMatch('10.8.0.99', mixed)).toMatchObject({ mismatched: true });
+  });
+
+  it('still warns when no interface of the target family exists', () => {
+    expect(evaluateLocalSubnetMatch('192.168.1.172', [])).toEqual({
+      mismatched: true,
+      target: '192.168.1.172',
+      family: 'ipv4',
+      localAddresses: [],
+    });
+    const ipv6Only = [
+      iface({ name: 'en0', address: 'fd94:3d47:91b3:1::1', family: 'ipv6', prefixLength: 64 }),
+    ];
+    expect(evaluateLocalSubnetMatch('192.168.1.172', ipv6Only)).toEqual({
+      mismatched: true,
+      target: '192.168.1.172',
+      family: 'ipv4',
+      localAddresses: [],
+    });
+  });
 });
 
 describe('evaluateLocalSubnetMatch IPv6', () => {
@@ -216,6 +249,30 @@ describe('evaluateLocalSubnetMatch IPv6', () => {
     ];
     expect(evaluateLocalSubnetMatch('[fd94:3d47:91b3:2::1]', local)).toMatchObject({
       mismatched: true,
+    });
+  });
+
+  it('ignores point-to-point /127 and /128 prefixes when deciding a mismatch', () => {
+    for (const prefixLength of [127, 128]) {
+      const peerOnly = [iface({ name: 'wg0', address: 'fd00::2', family: 'ipv6', prefixLength })];
+      expect(evaluateLocalSubnetMatch('fd00::99', peerOnly)).toEqual({ mismatched: false });
+    }
+  });
+
+  it('still warns when a wider IPv6 prefix is present alongside a /128 peer', () => {
+    const mixed = [
+      iface({ name: 'wg0', address: 'fd00::2', family: 'ipv6', prefixLength: 128 }),
+      iface({ name: 'en0', address: 'fd94:3d47:91b3:1::1', family: 'ipv6', prefixLength: 64 }),
+    ];
+    expect(evaluateLocalSubnetMatch('fd00::99', mixed)).toMatchObject({ mismatched: true });
+  });
+
+  it('still warns when no IPv6 interface exists', () => {
+    expect(evaluateLocalSubnetMatch('fd94:3d47:91b3:2::1', [])).toEqual({
+      mismatched: true,
+      target: 'fd94:3d47:91b3:2::1',
+      family: 'ipv6',
+      localAddresses: [],
     });
   });
 });

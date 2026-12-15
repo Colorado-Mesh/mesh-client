@@ -63,7 +63,7 @@ describe('COI renderer memory sampler', () => {
     vi.useRealTimers();
   });
 
-  it('does not arm an automatic timer; main owns the start + 2h cadence', () => {
+  it('does not arm an automatic timer; main owns the start + ~15 min cadence', () => {
     const { sampler, measure } = setup();
     const stop = sampler.start();
     expect(vi.getTimerCount()).toBe(0);

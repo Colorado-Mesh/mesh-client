@@ -40,7 +40,7 @@ export interface MemorySamplerEnvironment {
   getDomNodeCount?: () => number;
   getGauges?: () => Record<string, number>;
   isVisible: () => boolean;
-  /** Main-owned start + 2h process samples; do not re-persist (main already wrote SQLite). */
+  /** Main-owned start + ~15 min process samples; do not re-persist (main already wrote SQLite). */
   onAutoSample?: (listener: (sample: CoiMemorySample) => void) => () => void;
   now: () => number;
 }

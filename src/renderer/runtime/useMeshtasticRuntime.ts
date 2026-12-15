@@ -850,6 +850,7 @@ export function useMeshtasticRuntime() {
    * resolveMeshtasticChannels.
    */
   const lastKnownChannelsRef = useRef<{ index: number; name: string }[]>([]);
+  const lastKnownChannelsIdentityRef = useRef<string | null>(null);
   const virtualNodeIdRef = useRef<number>(getOrCreateVirtualNodeId());
   // MQTT-only fallback; RF sessions use the ingest session's shared RF/MQTT registry.
   const mqttOnlySeenPacketIdsRef = useRef<Map<string, number>>(new Map());
@@ -5551,12 +5552,21 @@ export function useMeshtasticRuntime() {
   );
   // Cache the last known real channel list post-commit — never mutate the ref
   // inside the useMemo above; React may replay or discard a render, which
-  // would leak an uncommitted device's channels into the cache.
+  // would leak an uncommitted device's channels into the cache. A different
+  // non-null identity drops the previous radio's cache; a null gap keeps it.
   useEffect(() => {
+    if (!meshtasticIdentityId) return;
+    if (
+      lastKnownChannelsIdentityRef.current != null &&
+      lastKnownChannelsIdentityRef.current !== meshtasticIdentityId
+    ) {
+      lastKnownChannelsRef.current = [];
+    }
+    lastKnownChannelsIdentityRef.current = meshtasticIdentityId;
     if (meshtasticDeviceRecord?.channels.length) {
       lastKnownChannelsRef.current = meshtasticDeviceRecord.channels;
     }
-  }, [meshtasticDeviceRecord]);
+  }, [meshtasticIdentityId, meshtasticDeviceRecord]);
 
   const resolvedChannelConfigs = useMemo(() => {
     if (!meshtasticIdentityId) return channelConfigs;

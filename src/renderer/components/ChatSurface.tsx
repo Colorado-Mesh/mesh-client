@@ -40,13 +40,11 @@ function ChatSurface(props: ChatSurfaceProps) {
         isMqttOnly: rest.isMqttOnly,
         connectionType: rest.connectionType,
         dmOnlyChat: rest.dmOnlyChat,
-        composerDisabled: rest.composerDisabled,
       }),
     [
       messages,
       protocol,
       rest.channels,
-      rest.composerDisabled,
       rest.connectionType,
       rest.dmOnlyChat,
       rest.identityId,

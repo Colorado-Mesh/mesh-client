@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getIdentityIdForProtocol } from '@/renderer/lib/identityByProtocol';
+
+import { useSatellitePanelWindow } from './useSatellitePanelWindow';
 
 vi.mock('@/renderer/lib/identityByProtocol', () => ({
   getIdentityIdForProtocol: vi.fn(() => 'live-identity'),
@@ -17,6 +20,14 @@ function withCapturedIdentity(slot: 'chat:meshtastic', snapshot: unknown): unkno
   };
 }
 
+beforeEach(() => {
+  vi.clearAllMocks();
+  const api = window.electronAPI.satellitePanel;
+  Object.defineProperty(api, 'available', { configurable: true, value: true });
+  vi.mocked(api.getOpen).mockResolvedValue([]);
+  vi.mocked(api.onState).mockReturnValue(() => {});
+});
+
 describe('withCapturedIdentity', () => {
   it('keeps a snapshot identityId captured when the pop-out was opened', () => {
     const snapshot = { kind: 'chat', identityId: 'captured-at-open', messages: [] };
@@ -31,5 +42,20 @@ describe('withCapturedIdentity', () => {
       messages: [],
       identityId: 'live-identity',
     });
+  });
+});
+
+describe('useSatellitePanelWindow', () => {
+  it('closes an open pop-out when its publisher unmounts and is removed', async () => {
+    const api = window.electronAPI.satellitePanel;
+    vi.mocked(api.getOpen).mockResolvedValue(['nomad']);
+    const { result, unmount } = renderHook(() =>
+      useSatellitePanelWindow('nomad', { kind: 'nomad' }),
+    );
+    await waitFor(() => {
+      expect(result.current.open).toBe(true);
+    });
+    unmount();
+    expect(api.close).toHaveBeenCalledWith('nomad');
   });
 });

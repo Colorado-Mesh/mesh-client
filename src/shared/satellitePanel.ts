@@ -1,6 +1,16 @@
 import type { MeshProtocol } from './meshProtocol';
+import { MS_PER_MINUTE, MS_PER_SECOND } from './timeConstants';
 
 export const SATELLITE_PANEL_MAX_JSON_BYTES = 2 * 1024 * 1024;
+
+const COMMAND_ACK_TIMEOUT_MS = 15 * MS_PER_SECOND;
+/** Covers MeshCore room login (120 s) and post (sent wait + hop-scaled wait + 120 s) budgets. */
+const ROOM_COMMAND_ACK_TIMEOUT_MS = 6 * MS_PER_MINUTE;
+const ROOM_ACK_COMMANDS = new Set(['leaveRoom', 'loginRoom', 'postRoom']);
+
+export function satellitePanelCommandAckTimeoutMs(commandType: string): number {
+  return ROOM_ACK_COMMANDS.has(commandType) ? ROOM_COMMAND_ACK_TIMEOUT_MS : COMMAND_ACK_TIMEOUT_MS;
+}
 
 export type SatellitePanelKind =
   'mapOverview' | 'mapRadar' | 'reticulumMap' | 'chat' | 'rooms' | 'rrc' | 'nomad';

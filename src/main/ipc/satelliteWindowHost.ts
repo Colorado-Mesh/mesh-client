@@ -121,7 +121,7 @@ export function writeSatelliteWindowState(
     fs.writeFileSync(statePath, JSON.stringify(state), 'utf-8');
   } catch (e: unknown) {
     console.warn(
-      'mcL0164 [live-map] window state save failed:',
+      'mcL0164 [satellite-window] window state save failed:',
       sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
     );
   }
