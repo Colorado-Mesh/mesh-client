@@ -424,14 +424,15 @@ describe('hostLink:getSessionMeter validation (source contract)', () => {
 });
 
 describe('tcp-bridge protocol wiring (source contract)', () => {
-  it('creates independent MeshCore and Meshtastic bridges with writeMissing flags', () => {
+  it('creates independent protocol bridges that resolve no-socket for missing writes', () => {
     expect(INDEX_SOURCE).toContain('loadTcpBridge');
     expect(INDEX_SOURCE).toContain('tcp-bridge.js');
     expect(INDEX_SOURCE).toContain('validateHost: validateHttpHost');
     expect(TCP_BRIDGE_SOURCE).toContain("protocol: 'meshcore'");
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'reject'");
     expect(TCP_BRIDGE_SOURCE).toContain("protocol: 'meshtastic'");
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'no-socket'");
+    expect(TCP_BRIDGE_SOURCE).toContain("protocol: 'meshcom'");
+    expect(TCP_BRIDGE_SOURCE.match(/writeMissing: 'no-socket'/g)).toHaveLength(3);
+    expect(TCP_BRIDGE_SOURCE).not.toContain("writeMissing: 'reject'");
     expect(TCP_BRIDGE_SOURCE).toContain('let activeSocket: net.Socket | null = null;');
     expect(TCP_BRIDGE_SOURCE).toMatch(/ipcMain\.handle\('meshcore:tcp-connect'/);
     expect(TCP_BRIDGE_SOURCE).toMatch(/ipcMain\.handle\('meshtastic:tcp-connect'/);

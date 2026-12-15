@@ -172,6 +172,19 @@ async function unwrapReticulumProxy<T = unknown>(result: Promise<unknown>): Prom
   return throwIfReticulumProxyIpcError(await result) as T;
 }
 
+/**
+ * Main resolves `'no-socket'` for expected disconnect races so Electron does not log handler
+ * [error]. Reject here so transports still see a failed write (never replay bytes).
+ */
+function resolveTcpWriteResult(channel: string, result: unknown): void {
+  if (result === 'no-socket') {
+    throw new Error(`${channel}: no active socket`);
+  }
+  if (result !== undefined) {
+    throw new Error(`${channel}: unexpected result`);
+  }
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   beacon: {
     connect: (request: BeaconConnectRequest) =>
@@ -1816,7 +1829,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     tcp: {
       connect: (host: string, port: number) =>
         ipcRenderer.invoke('meshcore:tcp-connect', host, port),
-      write: (bytes: number[]) => ipcRenderer.invoke('meshcore:tcp-write', bytes),
+      write: async (bytes: number[]) => {
+        const result: unknown = await ipcRenderer.invoke('meshcore:tcp-write', bytes);
+        resolveTcpWriteResult('meshcore:tcp-write', result);
+      },
       disconnect: () => ipcRenderer.invoke('meshcore:tcp-disconnect'),
       onData: (cb: (bytes: Uint8Array) => void) => {
         const handler = (_: unknown, bytes: Uint8Array) => {
@@ -1864,7 +1880,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     tcp: {
       connect: (host: string, port: number) =>
         ipcRenderer.invoke('meshcom:tcp-connect', host, port),
-      write: (bytes: number[]) => ipcRenderer.invoke('meshcom:tcp-write', bytes),
+      write: async (bytes: number[]) => {
+        const result: unknown = await ipcRenderer.invoke('meshcom:tcp-write', bytes);
+        resolveTcpWriteResult('meshcom:tcp-write', result);
+      },
       disconnect: () => ipcRenderer.invoke('meshcom:tcp-disconnect'),
       onData: (cb: (bytes: Uint8Array) => void) => {
         const handler = (_: unknown, bytes: Uint8Array) => {
@@ -1917,16 +1936,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     tcp: {
       connect: (host: string, port: number): Promise<void> =>
         ipcRenderer.invoke('meshtastic:tcp-connect', host, port),
-      write: async (bytes: number[]): Promise<void> => {
+      write: async (bytes: number[]) => {
         const result: unknown = await ipcRenderer.invoke('meshtastic:tcp-write', bytes);
-        // Main resolves 'no-socket' so Electron does not log handler [error].
-        // Reject here so TransportTcpIpc / the SDK see a failed write (do not replay bytes).
-        if (result === 'no-socket') {
-          throw new Error('meshtastic:tcp-write: no active socket');
-        }
-        if (result !== undefined) {
-          throw new Error('meshtastic:tcp-write: unexpected result');
-        }
+        resolveTcpWriteResult('meshtastic:tcp-write', result);
       },
       disconnect: (): Promise<void> => ipcRenderer.invoke('meshtastic:tcp-disconnect'),
       onData: (cb: (bytes: Uint8Array) => void): (() => void) => {

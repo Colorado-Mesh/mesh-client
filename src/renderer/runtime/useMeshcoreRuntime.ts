@@ -536,6 +536,7 @@ import {
   setMeshcoreRoomSyncConfig,
   touchMeshcoreRoomLastSyncAt,
 } from '../lib/meshcoreRoomSyncStorage';
+import { setMeshcoreRuntimeMemorySnapshot } from '../lib/meshcoreRuntimeMemoryGauges';
 import { runMeshcoreSelfTelemetryRequest } from '../lib/meshcoreSelfTelemetryRpc';
 import {
   meshcoreMessageStoreId,
@@ -2140,6 +2141,14 @@ export function useMeshcoreRuntime() {
   useEffect(() => {
     waitingMessagesCountRef.current = waitingMessagesCount;
   }, [waitingMessagesCount]);
+
+  useEffect(() => {
+    setMeshcoreRuntimeMemorySnapshot({
+      contacts: meshcoreContactsForTelemetry.length,
+      waitingMessages: waitingMessagesCount,
+      pubKeyHexEntries: meshcorePubKeyHexByNodeId.size,
+    });
+  }, [meshcoreContactsForTelemetry, waitingMessagesCount, meshcorePubKeyHexByNodeId]);
 
   useEffect(() => {
     waitingMessagesDrainBusyRef.current =

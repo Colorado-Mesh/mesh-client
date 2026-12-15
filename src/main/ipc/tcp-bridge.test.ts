@@ -432,8 +432,8 @@ describe('registerTcpBridgeIpcHandlers', () => {
       'meshcom:tcp-write',
       'meshcom:tcp-disconnect',
     ]);
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'reject'");
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'no-socket'");
+    expect(TCP_BRIDGE_SOURCE.match(/writeMissing: 'no-socket'/g)).toHaveLength(3);
+    expect(TCP_BRIDGE_SOURCE).not.toContain("writeMissing: 'reject'");
     expect(TCP_BRIDGE_SOURCE).toContain("protocol: 'meshcom'");
     expect(TCP_BRIDGE_SOURCE).toContain('assertIpcSender(event, connectChannel)');
     expect(TCP_BRIDGE_SOURCE).toContain('assertIpcSender(event, writeChannel)');

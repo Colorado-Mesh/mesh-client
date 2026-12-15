@@ -155,24 +155,31 @@ export class ReticulumSidecarStderrDedupe {
 }
 
 const TCP_READ_ERROR_MARKER = 'TCP read error';
-const TCP_READ_ERROR_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
+const TCP_CONNECT_FAILED_MARKER = 'TCP connect failed';
+const TCP_FAILURE_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
 const INTERFACE_ID_RE = /interface_id\s*=\s*(\d+)/i;
+const CONNECT_FAILED_RE = /TCP connect failed\s+name=(.+?)\s+error=(.*)$/i;
 
-interface TcpReadErrorWindow {
+interface TcpFailureWindow {
   lastWarnAt: number;
   suppressed: number;
 }
 
 /**
- * Rate-limits `TCP read error` lines per sidecar `interface_id`. A hub that accepts then
- * resets every connection makes rsReticulum retry every ~5s without backing off.
+ * Rate-limits repetitive `TCP read error` and `TCP connect failed` lines from rsReticulum.
+ * A hub that resets connections or refuses connects makes the stack retry every ~5s without
+ * backing off, which would otherwise flood mesh-client.log with one warning per retry.
  */
 export class ReticulumSidecarTcpReadErrorDedupe {
-  private windows = new Map<number, TcpReadErrorWindow>();
+  private windows = new Map<number, TcpFailureWindow>();
+  private connectWindows = new Map<string, TcpFailureWindow>();
 
   constructor(private readonly resolveName?: (interfaceId: number) => string | undefined) {}
 
   decide(text: string, nowMs = Date.now()): ReticulumSidecarStderrLogDecision {
+    if (text.includes(TCP_CONNECT_FAILED_MARKER)) {
+      return this.decideConnectFailure(text, nowMs);
+    }
     if (!text.includes(TCP_READ_ERROR_MARKER)) {
       return { level: 'warn', message: text };
     }
@@ -182,7 +189,7 @@ export class ReticulumSidecarTcpReadErrorDedupe {
       return { level: 'warn', message: text };
     }
     const window = this.windows.get(interfaceId);
-    if (window && nowMs - window.lastWarnAt < TCP_READ_ERROR_WARN_INTERVAL_MS) {
+    if (window && nowMs - window.lastWarnAt < TCP_FAILURE_WARN_INTERVAL_MS) {
       window.suppressed += 1;
       return { level: 'debug', message: text };
     }
@@ -195,9 +202,31 @@ export class ReticulumSidecarTcpReadErrorDedupe {
     return { level: 'warn', message };
   }
 
+  private decideConnectFailure(text: string, nowMs: number): ReticulumSidecarStderrLogDecision {
+    const match = CONNECT_FAILED_RE.exec(text);
+    const name = match?.[1]?.trim();
+    if (!name) {
+      return { level: 'warn', message: text };
+    }
+    const error = match?.[2]?.trim() ?? '';
+    const key = `${name}\0${error}`;
+    const window = this.connectWindows.get(key);
+    if (window && nowMs - window.lastWarnAt < TCP_FAILURE_WARN_INTERVAL_MS) {
+      window.suppressed += 1;
+      return { level: 'debug', message: text };
+    }
+    let message = text;
+    if (window && window.suppressed > 0) {
+      message += ` (suppressed ${window.suppressed} similar TCP connect failures for name=${name})`;
+    }
+    this.connectWindows.set(key, { lastWarnAt: nowMs, suppressed: 0 });
+    return { level: 'warn', message };
+  }
+
   /** Sidecar `interface_id`s are per process; call on each spawn. */
   reset(): void {
     this.windows.clear();
+    this.connectWindows.clear();
   }
 }
 

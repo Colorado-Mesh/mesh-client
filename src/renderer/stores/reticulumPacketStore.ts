@@ -50,6 +50,16 @@ function flushPendingPackets(): void {
   }));
 }
 
+/** Count-only pending batch sizes for memory gauges. */
+export function getReticulumPacketPendingSnapshot(): {
+  pendingPackets: number;
+  pendingPacketBytes: number;
+} {
+  let pendingPacketBytes = 0;
+  for (const entry of pendingPackets) pendingPacketBytes += entry.raw.byteLength;
+  return { pendingPackets: pendingPackets.length, pendingPacketBytes };
+}
+
 export function resetReticulumPacketBatchForTests(): void {
   pendingPackets = [];
   cancelScheduledPacketFlush();

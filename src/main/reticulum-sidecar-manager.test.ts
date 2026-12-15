@@ -435,6 +435,39 @@ describe('ReticulumSidecarManager', () => {
     }
   });
 
+  it('rate-limits repeated TCP connect failures on stderr', async () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const proc = mockSidecarProc();
+    proc.kill.mockImplementation(() => {
+      proc.emit('exit', 0, null);
+    });
+    spawnMock.mockReturnValue(proc);
+
+    const manager = new ReticulumSidecarManager();
+    try {
+      await manager.start();
+      const stderr = (proc as unknown as { stderr: EventEmitter }).stderr;
+      const failed =
+        'WARN rns_interface::tcp: TCP connect failed name=RMAP World error=Connection refused (os error 61)';
+      for (let i = 0; i < 3; i += 1) stderr.emit('data', Buffer.from(`${failed}\n`));
+
+      const failedWarns = warnSpy.mock.calls.filter(([, msg]) =>
+        String(msg).includes('TCP connect failed'),
+      );
+      expect(failedWarns).toEqual([['mcL0280 [ReticulumSidecar]', failed]]);
+      expect(debugSpy).toHaveBeenCalledWith('[ReticulumSidecar]', failed);
+    } finally {
+      await manager.stop();
+      warnSpy.mockRestore();
+      debugSpy.mockRestore();
+      existsSpy.mockRestore();
+      mkdirSpy.mockRestore();
+    }
+  });
+
   function getIssueTracker(manager: ReticulumSidecarManager): {
     recordLine: (line: string, nowMs?: number) => void;
   } {
