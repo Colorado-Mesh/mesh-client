@@ -5,6 +5,7 @@ import {
   parseSatellitePanelCommand,
   parseSatellitePanelSlot,
   SATELLITE_PANEL_MAX_JSON_BYTES,
+  satellitePanelCommandAckTimeoutMs,
   satellitePanelKind,
   satellitePanelProtocol,
 } from './satellitePanel';
@@ -82,5 +83,12 @@ describe('parseSatellitePanelCommand', () => {
     };
     expect(isSatelliteJsonWithinLimit(command)).toBe(false);
     expect(parseSatellitePanelCommand(command)).toBeNull();
+  });
+
+  it('gives room radio commands a deadline covering their login and post budgets', () => {
+    for (const type of ['loginRoom', 'leaveRoom', 'postRoom']) {
+      expect(satellitePanelCommandAckTimeoutMs(type)).toBe(6 * 60 * 1000);
+    }
+    expect(satellitePanelCommandAckTimeoutMs('sendChat')).toBe(15 * 1000);
   });
 });

@@ -13,12 +13,12 @@ import {
   parseSatellitePanelSlot,
   satelliteCommandRequestId,
   type SatellitePanelCommandAck,
+  satellitePanelCommandAckTimeoutMs,
   type SatellitePanelCommandEvent,
   type SatellitePanelInit,
   type SatellitePanelSlot,
   type SatellitePanelState,
 } from '../../shared/satellitePanel';
-import { MS_PER_SECOND } from '../../shared/timeConstants';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import {
   attachSatelliteNavigationGuards,
@@ -54,7 +54,6 @@ interface PopOut {
 }
 
 const FOCUS_COMMANDS = new Set(['selectNode', 'selectPeer']);
-const COMMAND_ACK_TIMEOUT_MS = 15 * MS_PER_SECOND;
 
 interface PendingCommandAck {
   resolve: (value: SatellitePanelCommandAck) => void;
@@ -257,7 +256,7 @@ export function registerSatellitePanelHandlers(deps: SatellitePanelWindowDeps): 
       const timer = setTimeout(() => {
         pendingAcks.delete(requestId);
         reject(new Error('satellitePanel:commandWithAck: timeout'));
-      }, COMMAND_ACK_TIMEOUT_MS);
+      }, satellitePanelCommandAckTimeoutMs(parsed.type));
       pendingAcks.set(requestId, {
         resolve: (ack) => {
           resolve({ ok: ack.ok, error: ack.error });

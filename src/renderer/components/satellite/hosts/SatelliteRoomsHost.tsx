@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import RoomsPanel from '@/renderer/components/RoomsPanel';
@@ -37,6 +37,24 @@ export function SatelliteRoomsHost({
     if (appliedSessionKey === null) return;
     meshcoreNotifyRoomSessionChanged();
   }, [appliedSessionKey]);
+  const selectionRef = useRef<{ roomId: number | null; identityId: string | null }>({
+    roomId: null,
+    identityId: null,
+  });
+  useLayoutEffect(() => {
+    selectionRef.current = {
+      roomId: data?.selectedRoomId ?? null,
+      identityId: data?.identityId ?? null,
+    };
+  }, [data?.selectedRoomId, data?.identityId]);
+  const onSelectedRoomIdChange = useCallback(
+    (roomId: number | null) => {
+      const latest = selectionRef.current;
+      if (roomId === latest.roomId) return;
+      command('selectRoom', { roomId, identityId: latest.identityId });
+    },
+    [command],
+  );
   if (!data) {
     return <p className="text-muted p-4 text-sm">{t('satellitePanel.waiting')}</p>;
   }
@@ -73,10 +91,7 @@ export function SatelliteRoomsHost({
         }}
         onLeaveRoom={(nodeId) => runCommand('leaveRoom', { nodeId, identityId })}
         onSendRoomPost={(nodeId, text) => runCommand('postRoom', { nodeId, text, identityId })}
-        onSelectedRoomIdChange={(roomId) => {
-          if (roomId === data.selectedRoomId) return;
-          command('selectRoom', { roomId, identityId });
-        }}
+        onSelectedRoomIdChange={onSelectedRoomIdChange}
         onOpenGlobalMessageSearch={() => {
           command('openGlobalSearch', { identityId });
         }}

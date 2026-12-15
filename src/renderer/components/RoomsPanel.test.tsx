@@ -459,6 +459,65 @@ describe('RoomsPanel', () => {
     });
   });
 
+  it('cancels the locally pending room even after selecting another room', () => {
+    meshcoreClearAllRoomSessions();
+    const roomA = makeRoom(0x1007, 'Pending Room A');
+    const roomB = makeRoom(0x1008, 'Selected Room B');
+    const nodes = new Map<number, MeshNode>([
+      [roomA.node_id, roomA],
+      [roomB.node_id, roomB],
+    ]);
+    const onLoginRoom = vi.fn(
+      () =>
+        new Promise<void>(() => {
+          /* hang */
+        }),
+    );
+    const onCancelRoomLogin = vi.fn();
+    renderRoomsPanel(nodes, {
+      initialRoomTarget: roomA.node_id,
+      onLoginRoom,
+      onCancelRoomLogin,
+    });
+    fireEvent.click(screen.getByText('roomsPanel.loginButton'));
+    fireEvent.click(screen.getByText('Selected Room B'));
+    fireEvent.click(screen.getByRole('button', { name: 'roomsPanel.cancelLogin' }));
+
+    expect(onCancelRoomLogin).toHaveBeenCalledTimes(1);
+    expect(onCancelRoomLogin).toHaveBeenCalledWith(roomA.node_id);
+    expect(onCancelRoomLogin).not.toHaveBeenCalledWith(roomB.node_id);
+  });
+
+  it('cancels every locally pending room before clearing loading state', () => {
+    meshcoreClearAllRoomSessions();
+    const roomA = makeRoom(0x1009, 'Multi Room A');
+    const roomB = makeRoom(0x100a, 'Multi Room B');
+    const nodes = new Map<number, MeshNode>([
+      [roomA.node_id, roomA],
+      [roomB.node_id, roomB],
+    ]);
+    const onLoginRoom = vi.fn(
+      () =>
+        new Promise<void>(() => {
+          /* hang */
+        }),
+    );
+    const onCancelRoomLogin = vi.fn();
+    renderRoomsPanel(nodes, {
+      initialRoomTarget: roomA.node_id,
+      onLoginRoom,
+      onCancelRoomLogin,
+    });
+    fireEvent.click(screen.getByText('roomsPanel.loginButton'));
+    fireEvent.click(screen.getByText('Multi Room B'));
+    fireEvent.click(screen.getByText('roomsPanel.loginButton'));
+    fireEvent.click(screen.getByRole('button', { name: 'roomsPanel.cancelLogin' }));
+
+    expect(onCancelRoomLogin).toHaveBeenCalledTimes(2);
+    expect(onCancelRoomLogin).toHaveBeenCalledWith(roomA.node_id);
+    expect(onCancelRoomLogin).toHaveBeenCalledWith(roomB.node_id);
+  });
+
   it('translates meshcore roomLogin.noRoute instead of showing the raw key', async () => {
     meshcoreClearAllRoomSessions();
     const room = makeRoom(0x1005, 'No Route Room');
@@ -1398,6 +1457,32 @@ describe('RoomsPanel', () => {
       warn.restore();
       setSpy.mockRestore();
     }
+  });
+
+  it('loads saved sync controls for a room opened directly as the initial target', async () => {
+    meshcoreClearAllRoomSessions();
+    const room = makeRoom(0x1027, 'Initial Sync Room');
+    const nodes = new Map<number, MeshNode>([[room.node_id, room]]);
+    await setMeshcoreRoomCredential(room.node_id, { guestPassword: 'hello' });
+    mergeAppSetting(
+      meshcoreRoomSyncSettingForNode(room.node_id),
+      JSON.stringify({ enabled: true, intervalMinutes: 240, autoLoginOnConnect: true }),
+      'RoomsPanel.test initial sync config',
+    );
+    renderRoomsPanel(nodes, { initialRoomTarget: room.node_id });
+    await act(async () => {});
+    if (!screen.queryByRole('switch', { name: 'roomsPanel.autoLoginOnConnect' })) {
+      fireEvent.click(screen.getByRole('button', { name: 'roomsPanel.details' }));
+    }
+    expect(screen.getByRole('switch', { name: 'roomsPanel.autoLoginOnConnect' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('switch', { name: 'roomsPanel.autoSync' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('combobox')).toHaveValue('240');
   });
 
   it('a failed auto-login save for one room does not reset the newly selected room switch', async () => {

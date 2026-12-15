@@ -407,6 +407,7 @@ function RoomsPanel({
   const loginAttemptGenRef = useRef<Map<number, number>>(new Map());
   const leaveAttemptGenRef = useRef<Map<number, number>>(new Map());
   const consumedInitialRoomRef = useRef<number | null>(null);
+  const loadedSyncConfigRoomRef = useRef<number | null>(null);
   const loginQueueRevision = useMeshcoreRoomLoginQueueRevision();
   const streamRef = useRef<HTMLDivElement>(null);
   const wordFilterDetailsRef = useRef<HTMLDetailsElement>(null);
@@ -1088,6 +1089,7 @@ function RoomsPanel({
     setSyncInterval(config.intervalMinutes);
     setAutoLoginOnConnect(config.autoLoginOnConnect ?? false);
     setSyncConfigDirty(false);
+    loadedSyncConfigRoomRef.current = nodeId;
   }, []);
 
   const syncConfigDirtyRef = useRef(syncConfigDirty);
@@ -1211,10 +1213,12 @@ function RoomsPanel({
     queueMicrotask(() => {
       if (selectedRoomIdRef.current !== initialRoomTarget) {
         handleSelectRoom(initialRoomTarget);
+      } else if (loadedSyncConfigRoomRef.current !== initialRoomTarget) {
+        loadSyncConfig(initialRoomTarget);
       }
       onInitialRoomConsumed?.();
     });
-  }, [initialRoomTarget, onInitialRoomConsumed, handleSelectRoom]);
+  }, [initialRoomTarget, loadSyncConfig, onInitialRoomConsumed, handleSelectRoom]);
 
   useEffect(() => {
     onSelectedRoomIdChange?.(selectedRoomId);
@@ -1275,6 +1279,7 @@ function RoomsPanel({
 
   const handleCancelLogin = useCallback(() => {
     if (loginQueueCount + localLoginRoomIds.size > 1) {
+      for (const nodeId of localLoginRoomIds) onCancelRoomLogin(nodeId);
       meshcoreCancelAllRoomLogins();
       for (const nodeId of [activeLoginRoomId, ...pendingLoginRoomIds, ...localLoginRoomIds]) {
         if (nodeId == null) continue;
@@ -1283,7 +1288,8 @@ function RoomsPanel({
       setLocalLoginRoomIds(new Set());
       return;
     }
-    const nodeId = activeLoginRoomId ?? selectedRoomId;
+    const localId = localLoginRoomIds.size === 1 ? [...localLoginRoomIds][0] : null;
+    const nodeId = activeLoginRoomId ?? localId;
     if (nodeId == null) return;
     onCancelRoomLogin(nodeId);
     loginAttemptGenRef.current.set(nodeId, (loginAttemptGenRef.current.get(nodeId) ?? 0) + 1);
@@ -1299,7 +1305,6 @@ function RoomsPanel({
     loginQueueCount,
     onCancelRoomLogin,
     pendingLoginRoomIds,
-    selectedRoomId,
   ]);
 
   const savedGuestRoomIds = useMemo(

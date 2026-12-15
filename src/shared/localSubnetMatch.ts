@@ -291,12 +291,12 @@ export function evaluateLocalSubnetMatch(
 
   // Point-to-point / single-host prefixes only contain the interface itself; comparing
   // against them would warn on every reconnect. Ignore them unless a wider prefix exists.
-  const sameFamily = localAddresses.filter(
-    (a) =>
-      a.family === kind.family &&
-      (kind.family === 'ipv4' ? a.prefixLength < 31 : a.prefixLength < 127),
+  // Keep the mismatch when no same-family interface exists at all.
+  const familyInterfaces = localAddresses.filter((a) => a.family === kind.family);
+  const sameFamily = familyInterfaces.filter((a) =>
+    kind.family === 'ipv4' ? a.prefixLength < 31 : a.prefixLength < 127,
   );
-  if (sameFamily.length === 0) return { mismatched: false };
+  if (familyInterfaces.length > 0 && sameFamily.length === 0) return { mismatched: false };
   for (const local of sameFamily) {
     if (kind.family === 'ipv4') {
       if (prefixContainsIpv4(local, kind.octets)) return { mismatched: false };

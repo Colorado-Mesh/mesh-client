@@ -99,9 +99,9 @@ describe('SatelliteRoomsHost room session', () => {
     expect(command).not.toHaveBeenCalled();
   });
 
-  it('sends selection changes back and does not stub admin CLI', () => {
+  it('sends user-driven selection changes once, ignores adopted snapshot values, and does not stub admin CLI', () => {
     const command = vi.fn();
-    render(
+    const { rerender } = render(
       <SatelliteRoomsHost
         snapshot={roomsSnapshot({ selectedRoomId: 42 })}
         command={command}
@@ -115,9 +115,37 @@ describe('SatelliteRoomsHost room session', () => {
     };
 
     expect(props.onSendRoomAdminCli).toBeUndefined();
-    props.onSelectedRoomIdChange(42);
+    expect(props.onSelectedRoomIdChange).toBeTypeOf('function');
+    const onChange = props.onSelectedRoomIdChange;
+    onChange(42);
     expect(command).not.toHaveBeenCalled();
-    props.onSelectedRoomIdChange(99);
-    expect(command).toHaveBeenCalledWith('selectRoom', { roomId: 99, identityId: 'mc-1' });
+
+    rerender(
+      <SatelliteRoomsHost
+        snapshot={roomsSnapshot({ selectedRoomId: 99 })}
+        command={command}
+        commandWithAck={() => Promise.resolve({ ok: true })}
+        windowActions={null}
+      />,
+    );
+    expect(roomsProbe.props.onSelectedRoomIdChange).toBe(onChange);
+    // Adopting the snapshot's new room must not echo a command back before it is applied.
+    onChange(99);
+    expect(command).not.toHaveBeenCalled();
+
+    onChange(100);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith('selectRoom', { roomId: 100, identityId: 'mc-1' });
+
+    rerender(
+      <SatelliteRoomsHost
+        snapshot={roomsSnapshot({ selectedRoomId: 100 })}
+        command={command}
+        commandWithAck={() => Promise.resolve({ ok: true })}
+        windowActions={null}
+      />,
+    );
+    onChange(100);
+    expect(command).toHaveBeenCalledTimes(1);
   });
 });

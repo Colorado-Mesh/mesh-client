@@ -163,6 +163,24 @@ describe('evaluateLocalSubnetMatch IPv4', () => {
     ];
     expect(evaluateLocalSubnetMatch('10.8.0.99', mixed)).toMatchObject({ mismatched: true });
   });
+
+  it('still warns when no interface of the target family exists', () => {
+    expect(evaluateLocalSubnetMatch('192.168.1.172', [])).toEqual({
+      mismatched: true,
+      target: '192.168.1.172',
+      family: 'ipv4',
+      localAddresses: [],
+    });
+    const ipv6Only = [
+      iface({ name: 'en0', address: 'fd94:3d47:91b3:1::1', family: 'ipv6', prefixLength: 64 }),
+    ];
+    expect(evaluateLocalSubnetMatch('192.168.1.172', ipv6Only)).toEqual({
+      mismatched: true,
+      target: '192.168.1.172',
+      family: 'ipv4',
+      localAddresses: [],
+    });
+  });
 });
 
 describe('evaluateLocalSubnetMatch IPv6', () => {
@@ -247,5 +265,14 @@ describe('evaluateLocalSubnetMatch IPv6', () => {
       iface({ name: 'en0', address: 'fd94:3d47:91b3:1::1', family: 'ipv6', prefixLength: 64 }),
     ];
     expect(evaluateLocalSubnetMatch('fd00::99', mixed)).toMatchObject({ mismatched: true });
+  });
+
+  it('still warns when no IPv6 interface exists', () => {
+    expect(evaluateLocalSubnetMatch('fd94:3d47:91b3:2::1', [])).toEqual({
+      mismatched: true,
+      target: 'fd94:3d47:91b3:2::1',
+      family: 'ipv6',
+      localAddresses: [],
+    });
   });
 });

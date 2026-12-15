@@ -46,16 +46,16 @@ describe('withCapturedIdentity', () => {
 });
 
 describe('useSatellitePanelWindow', () => {
-  it('does not close an open pop-out when its parked publisher unmounts', async () => {
+  it('closes an open pop-out when its publisher unmounts and is removed', async () => {
     const api = window.electronAPI.satellitePanel;
-    vi.mocked(api.getOpen).mockResolvedValue(['mapOverview:meshtastic']);
-    const { unmount } = renderHook(() =>
-      useSatellitePanelWindow('mapOverview:meshtastic', { kind: 'mapOverview' }),
+    vi.mocked(api.getOpen).mockResolvedValue(['nomad']);
+    const { result, unmount } = renderHook(() =>
+      useSatellitePanelWindow('nomad', { kind: 'nomad' }),
     );
     await waitFor(() => {
-      expect(api.getOpen).toHaveBeenCalled();
+      expect(result.current.open).toBe(true);
     });
     unmount();
-    expect(api.close).not.toHaveBeenCalled();
+    expect(api.close).toHaveBeenCalledWith('nomad');
   });
 });
