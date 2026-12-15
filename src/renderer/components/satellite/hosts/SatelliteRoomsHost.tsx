@@ -41,16 +41,20 @@ export function SatelliteRoomsHost({
     roomId: null,
     identityId: null,
   });
+  const lastDispatchedSelectionRef = useRef<number | null | undefined>(undefined);
   useLayoutEffect(() => {
     selectionRef.current = {
       roomId: data?.selectedRoomId ?? null,
       identityId: data?.identityId ?? null,
     };
+    lastDispatchedSelectionRef.current = undefined;
   }, [data?.selectedRoomId, data?.identityId]);
   const onSelectedRoomIdChange = useCallback(
     (roomId: number | null) => {
       const latest = selectionRef.current;
-      if (roomId === latest.roomId) return;
+      if (roomId === lastDispatchedSelectionRef.current) return;
+      if (roomId === latest.roomId && lastDispatchedSelectionRef.current === undefined) return;
+      lastDispatchedSelectionRef.current = roomId;
       command('selectRoom', { roomId, identityId: latest.identityId });
     },
     [command],

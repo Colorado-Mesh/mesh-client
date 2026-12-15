@@ -148,4 +148,25 @@ describe('SatelliteRoomsHost room session', () => {
     onChange(100);
     expect(command).toHaveBeenCalledTimes(1);
   });
+
+  it('dispatches both changes when selection flips back before a snapshot arrives', () => {
+    const command = vi.fn();
+    render(
+      <SatelliteRoomsHost
+        snapshot={roomsSnapshot({ selectedRoomId: 42 })}
+        command={command}
+        commandWithAck={() => Promise.resolve({ ok: true })}
+        windowActions={null}
+      />,
+    );
+    const onChange = roomsProbe.props.onSelectedRoomIdChange as (roomId: number | null) => void;
+
+    onChange(99);
+    onChange(42);
+
+    expect(command.mock.calls).toEqual([
+      ['selectRoom', { roomId: 99, identityId: 'mc-1' }],
+      ['selectRoom', { roomId: 42, identityId: 'mc-1' }],
+    ]);
+  });
 });
