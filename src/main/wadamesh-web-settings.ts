@@ -23,6 +23,10 @@ const CODE_AUTH_TIMEOUT_MS = 8_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 const APPROVAL_WAIT_TIMEOUT_MS = 45_000;
 const MAX_SETTINGS_CHANGES = 64;
+const MAX_SETTINGS_ITEMS = 2_000;
+const MAX_SETTINGS_ITEMS_BYTES = 512 * 1024;
+const STALE_SETTINGS_PAGE_RE =
+  /page changed|settings? changed|changed on the device|reloading|stale page|layout changed|invalid (?:settings )?page/i;
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i;
 const CLIENT_CODE_RE = /^\d{6}$/;
 
@@ -610,6 +614,35 @@ function parseItems(raw: unknown): WadameshWebSettingsItem[] | null {
   return items;
 }
 
+function appendSettingsItems(
+  items: WadameshWebSettingsItem[],
+  budget: { items: number; bytes: number },
+  raw: unknown,
+  fail: (err: Error) => void,
+): void {
+  if (!Array.isArray(raw)) {
+    fail(new Error('The device sent an invalid settings page.'));
+    return;
+  }
+  if (raw.length > MAX_SETTINGS_ITEMS - budget.items) {
+    fail(new Error('The device sent too many settings items.'));
+    return;
+  }
+  const parsedItems = parseItems(raw);
+  if (parsedItems === null) {
+    fail(new Error('The device sent an invalid settings page.'));
+    return;
+  }
+  const chunkBytes = Buffer.byteLength(JSON.stringify(raw), 'utf8');
+  if (chunkBytes > MAX_SETTINGS_ITEMS_BYTES - budget.bytes) {
+    fail(new Error('The device sent too many settings items.'));
+    return;
+  }
+  budget.items += parsedItems.length;
+  budget.bytes += chunkBytes;
+  for (const item of parsedItems) items.push(item);
+}
+
 async function sendSimpleOk(conn: Connection, build: (q: number) => string): Promise<void> {
   await sendCfgCommand<undefined>(conn, build, REQUEST_TIMEOUT_MS, (msg, controls) => {
     if (msg.k === 'ok') {
@@ -697,7 +730,8 @@ async function fetchView(
   path: string,
 ): Promise<{ view: WadameshWebSettingsViewInfo; items: WadameshWebSettingsItem[] }> {
   let view: WadameshWebSettingsViewInfo | null = null;
-  let items: WadameshWebSettingsItem[] = [];
+  const items: WadameshWebSettingsItem[] = [];
+  const itemBudget = { items: 0, bytes: 0 };
   return sendCfgCommand(
     conn,
     (q) => `@cfg view ${q} ${catId} ${path}`,
@@ -712,12 +746,7 @@ async function fetchView(
         return;
       }
       if (msg.k === 'items') {
-        const parsedItems = parseItems(msg.a);
-        if (parsedItems === null) {
-          controls.fail(new Error('The device sent an invalid settings page.'));
-          return;
-        }
-        items = items.concat(parsedItems);
+        appendSettingsItems(items, itemBudget, msg.a, controls.fail);
         return;
       }
       if (msg.k === 'end') {
@@ -741,7 +770,8 @@ async function runAction(
     await sendSimpleOk(conn, (q) => `@cfg set ${q} ${change.index} ${change.value}`);
   }
   let view: WadameshWebSettingsViewInfo | null = null;
-  let items: WadameshWebSettingsItem[] = [];
+  const items: WadameshWebSettingsItem[] = [];
+  const itemBudget = { items: 0, bytes: 0 };
   let askMessage: string | null = null;
   let askApplied = false;
   return sendCfgCommand<WadameshWebSettingsRunResponse>(
@@ -760,12 +790,7 @@ async function runAction(
         return;
       }
       if (kind === 'items') {
-        const parsedItems = parseItems(msg.a);
-        if (parsedItems === null) {
-          controls.fail(new Error('The device sent an invalid settings page.'));
-          return;
-        }
-        items = items.concat(parsedItems);
+        appendSettingsItems(items, itemBudget, msg.a, controls.fail);
         return;
       }
       if (kind === 'end') {
@@ -905,7 +930,7 @@ async function handleWebSettingsRequest(
     return {
       ok: false,
       error: message,
-      ...(/page changed|changed on the device|reloading/i.test(message) ? { stalePage: true } : {}),
+      ...(STALE_SETTINGS_PAGE_RE.test(message) ? { stalePage: true } : {}),
     };
   }
 }

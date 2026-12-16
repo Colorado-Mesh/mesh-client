@@ -478,4 +478,87 @@ describe('WADAMESH web settings main client', () => {
     })) as { ok: boolean; sessionLost?: boolean };
     expect(afterClose).toMatchObject({ ok: false, sessionLost: true });
   });
+
+  it('marks settings-changed device errors as stale pages', async () => {
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: (_client, command, reply) => {
+        const q = qOf(command);
+        if (command.startsWith('@cfg view ')) {
+          reply({ t: 'cfg', q, k: 'err', m: 'Settings changed' });
+        }
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const request = handlers.get('wadamesh:webSettingsRequest');
+    if (!connect || !request) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
+    const result = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'view',
+      catId: 1,
+      path: '-',
+    })) as { ok: boolean; error?: string; stalePage?: boolean };
+    expect(result).toMatchObject({ ok: false, error: 'Settings changed', stalePage: true });
+  });
+
+  it('bounds cumulative settings items across chunks in view and run replies', async () => {
+    const item = { i: 0, k: 'note', s: 'ok' };
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: (_client, command, reply) => {
+        const q = qOf(command);
+        if (command.startsWith('@cfg view ')) {
+          reply({ t: 'cfg', q, k: 'view', ti: 'Huge', p: '-', n: 2001 });
+          reply({ t: 'cfg', q, k: 'items', a: Array.from({ length: 2001 }, () => item) });
+          reply({ t: 'cfg', q, k: 'end' });
+          return;
+        }
+        if (command.startsWith('@cfg clr ')) {
+          reply({ t: 'cfg', q, k: 'ok' });
+          return;
+        }
+        if (command.includes(' run ')) {
+          reply({ t: 'cfg', q, k: 'view', ti: 'Huge', p: '-', n: 2001 });
+          reply({ t: 'cfg', q, k: 'items', a: Array.from({ length: 1001 }, () => item) });
+          reply({ t: 'cfg', q, k: 'items', a: Array.from({ length: 1001 }, () => item) });
+          reply({ t: 'cfg', q, k: 'end' });
+        }
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const request = handlers.get('wadamesh:webSettingsRequest');
+    if (!connect || !request) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
+    const view = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'view',
+      catId: 1,
+      path: '-',
+    })) as { ok: boolean; error?: string };
+    expect(view.ok).toBe(false);
+    expect(view.error).toMatch(/too many settings items/i);
+
+    const run = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'run',
+      catId: 1,
+      path: '-',
+      index: -1,
+      itemCount: 1,
+      confirm: false,
+      changes: [],
+    })) as { ok: boolean; error?: string };
+    expect(run.ok).toBe(false);
+    expect(run.error).toMatch(/too many settings items/i);
+  });
 });
