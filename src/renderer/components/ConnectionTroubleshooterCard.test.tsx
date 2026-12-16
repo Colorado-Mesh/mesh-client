@@ -38,7 +38,7 @@ function installPreflight(result: ConnectionPreflightResult): Mock {
     },
     log: {
       getRecentLines: vi.fn().mockResolvedValue([]),
-      getPreviousSessionLines: vi.fn().mockResolvedValue([]),
+      getBackupLogSummary: vi.fn().mockResolvedValue({ errors: 0, warnings: 0, mcLSamples: [] }),
       getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue({
         active: false,
         startedAtMs: null,

@@ -5,6 +5,7 @@ import { RETICULUM_BLE_CONNECT_GRACE_MS } from './reticulumLocalInterfaceRefresh
 import {
   awaitReticulumBleCoexistenceClear,
   awaitReticulumStartupAutostartSettled,
+  isReticulumStartupAutostartSettled,
   notifyReticulumStartupAutostartSettled,
   resetReticulumStartupAutostartGateForTests,
   RETICULUM_BLE_COEXISTENCE_CLEAR_MAX_MS,
@@ -23,7 +24,9 @@ describe('reticulumStartupAutostartGate', () => {
 
   it('unblocks waiters when notified', async () => {
     const wait = awaitReticulumStartupAutostartSettled(5_000);
+    expect(isReticulumStartupAutostartSettled()).toBe(false);
     notifyReticulumStartupAutostartSettled();
+    expect(isReticulumStartupAutostartSettled()).toBe(true);
     await expect(wait).resolves.toBeUndefined();
   });
 

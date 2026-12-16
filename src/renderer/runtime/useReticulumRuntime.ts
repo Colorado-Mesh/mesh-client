@@ -2484,10 +2484,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
           );
           return;
         }
-        recordConnectionTraceEvent('reticulum', {
-          kind: 'stage',
-          stage: 'identity_loaded',
-        });
+        if (lxmfHash) {
+          recordConnectionTraceEvent('reticulum', {
+            kind: 'stage',
+            stage: 'identity_loaded',
+          });
+        }
         setState({ status: 'configured', myNodeNum: connectedNodeId, connectionType: null });
         syncConnectionStore({
           status: 'configured',

@@ -34,6 +34,7 @@ describe('fetchReticulumDiagnosticSnapshot', () => {
     const snap = await fetchReticulumDiagnosticSnapshot();
 
     expect(snap.sidecar).toEqual({ running: false, port: 0, pid: null });
+    expect(snap.sidecarStatusKnown).toBe(false);
     expect(snap.stack).toBeNull();
     expect(snap.fetchErrors.getStatus).toBe('IPC failed');
     expect(snap.fetchErrors['/api/v1/status']).toBe('sidecar not running');
@@ -72,6 +73,7 @@ describe('fetchReticulumDiagnosticSnapshot', () => {
     const snap = await fetchReticulumDiagnosticSnapshot();
 
     expect(snap.sidecar.running).toBe(true);
+    expect(snap.sidecarStatusKnown).toBe(true);
     expect(snap.stack?.status?.rns_ready).toBe(true);
     expect(snap.stack?.identityStatus?.configured).toBe(true);
     expect(snap.fetchErrors['/api/v1/config/audit']).toBe('audit unavailable');

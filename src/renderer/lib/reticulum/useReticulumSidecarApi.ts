@@ -14,7 +14,10 @@ import {
   setReticulumManualStackStopSuppress,
 } from '@/renderer/lib/reticulum/reticulumManualStackStopSuppress';
 import { fetchReticulumIdentityStatus } from '@/renderer/lib/reticulum/reticulumSidecarReads';
-import { notifyReticulumStartupAutostartSettled } from '@/renderer/lib/reticulum/reticulumStartupAutostartGate';
+import {
+  isReticulumStartupAutostartSettled,
+  notifyReticulumStartupAutostartSettled,
+} from '@/renderer/lib/reticulum/reticulumStartupAutostartGate';
 import { tryGetReticulumSession } from '@/renderer/lib/sessions/reticulumSession';
 import {
   recordConnectionFailure,
@@ -83,6 +86,7 @@ export function useReticulumSidecarApi({
     };
   }, []);
   const autostartAttemptedRef = useRef(false);
+  const autostartExhaustedRef = useRef(false);
   const autostartAttemptsRef = useRef(0);
   const autostartRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disposedRef = useRef(false);
@@ -210,7 +214,8 @@ export function useReticulumSidecarApi({
         !status.running &&
         !isReticulumManualStackStopSuppress() &&
         !startInFlightRef.current &&
-        !autostartRetryTimerRef.current
+        !autostartRetryTimerRef.current &&
+        !autostartExhaustedRef.current
       ) {
         autostartAttemptedRef.current = false;
       }
@@ -229,6 +234,7 @@ export function useReticulumSidecarApi({
         autostartRetryTimerRef.current = null;
       }
       autostartAttemptsRef.current = 0;
+      autostartExhaustedRef.current = false;
       notifyReticulumStartupAutostartSettled();
     }
   }, [enableAutostart, autoStart]);
@@ -236,19 +242,28 @@ export function useReticulumSidecarApi({
   useEffect(() => {
     if (!sidecarStatus.running) return;
     autostartAttemptsRef.current = 0;
+    autostartExhaustedRef.current = false;
     if (autostartRetryTimerRef.current) {
       clearTimeout(autostartRetryTimerRef.current);
       autostartRetryTimerRef.current = null;
     }
+    notifyReticulumStartupAutostartSettled();
   }, [sidecarStatus.running]);
 
   useEffect(() => {
     if (!enableAutostart || !autoStart || autostartAttemptedRef.current) return;
     if (isReticulumManualStackStopSuppress()) return;
     if (sidecarStatus.running || connecting || startInFlightRef.current) return;
+    if (autostartExhaustedRef.current || autostartAttemptsRef.current >= AUTOSTART_MAX_ATTEMPTS) {
+      return;
+    }
+    const attempt = autostartAttemptsRef.current + 1;
+    if (attempt > 1 && isReticulumStartupAutostartSettled()) {
+      autostartAttemptedRef.current = true;
+      return;
+    }
     autostartAttemptedRef.current = true;
     startInFlightRef.current = true;
-    const attempt = autostartAttemptsRef.current + 1;
     autostartAttemptsRef.current = attempt;
     const maxAttempts = AUTOSTART_MAX_ATTEMPTS;
     recordConnectionTraceEvent('reticulum', {
@@ -279,6 +294,18 @@ export function useReticulumSidecarApi({
         finishAttempt();
         return;
       }
+      if (isReticulumStartupAutostartSettled()) {
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'autostart_skipped',
+          code: 'gate_released',
+          attempt,
+          maxAttempts,
+        });
+        autostartAttemptedRef.current = true;
+        finishAttempt();
+        return;
+      }
       if (attempt >= maxAttempts) {
         recordConnectionTraceEvent('reticulum', {
           kind: 'stage',
@@ -287,7 +314,8 @@ export function useReticulumSidecarApi({
           attempt,
           maxAttempts,
         });
-        autostartAttemptedRef.current = false;
+        autostartExhaustedRef.current = true;
+        autostartAttemptedRef.current = true;
         notifyReticulumStartupAutostartSettled();
         finishAttempt();
         return;
@@ -305,10 +333,14 @@ export function useReticulumSidecarApi({
       if (autostartRetryTimerRef.current) clearTimeout(autostartRetryTimerRef.current);
       autostartRetryTimerRef.current = setTimeout(() => {
         autostartRetryTimerRef.current = null;
-        if (disposedRef.current || sidecarRunningRef.current) return;
-        if (isReticulumManualStackStopSuppress()) {
+        if (disposedRef.current) return;
+        if (sidecarRunningRef.current) {
           autostartAttemptedRef.current = true;
           notifyReticulumStartupAutostartSettled();
+          return;
+        }
+        if (isReticulumManualStackStopSuppress() || isReticulumStartupAutostartSettled()) {
+          autostartAttemptedRef.current = true;
           return;
         }
         autostartAttemptedRef.current = false;
@@ -326,7 +358,7 @@ export function useReticulumSidecarApi({
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cancelled) {
         // Effect re-ran (unstable callback) before start — allow a fresh attempt unless Stop latched.
-        if (!isReticulumManualStackStopSuppress()) {
+        if (!isReticulumManualStackStopSuppress() && !autostartExhaustedRef.current) {
           autostartAttemptedRef.current = false;
         }
         finishAttempt();
@@ -391,6 +423,7 @@ export function useReticulumSidecarApi({
           }
         } else if (status) {
           autostartAttemptsRef.current = 0;
+          autostartExhaustedRef.current = false;
           applySidecarStatus(status);
           notifyReticulumStartupAutostartSettled();
         }
@@ -449,6 +482,7 @@ export function useReticulumSidecarApi({
       autostartRetryTimerRef.current = null;
     }
     autostartAttemptsRef.current = 0;
+    autostartExhaustedRef.current = false;
     autostartAttemptedRef.current = false;
   }, []);
 

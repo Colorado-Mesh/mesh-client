@@ -29,6 +29,8 @@ import { sanitizeReticulumAttachmentPathForDb } from '../reticulum-attachment-pa
 import { sanitizeLogMessage } from '../sanitize-log-message';
 
 export { isAllowedReticulumReceivedVia };
+// Backup-log summary shares the out-of-budget sibling so its parser stays off index.js.
+export { getBackupLogSummary } from '../log-backup';
 
 const REMOTE_ADDRESS_SERVICES = new Set<RemoteAddressService>(['rnsh', 'rncp']);
 const REMOTE_INBOUND_DECISIONS = new Set<RemoteInboundDecision>(['allow', 'block']);

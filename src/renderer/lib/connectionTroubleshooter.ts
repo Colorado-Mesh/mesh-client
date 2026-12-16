@@ -484,14 +484,11 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
     }
     if (host.previousLogErrors > 0 || host.previousLogWarnings > 0) {
       lines.push(
-        `Previous launch log: errors=${host.previousLogErrors} warnings=${host.previousLogWarnings}`,
+        `Backup log: errors=${host.previousLogErrors} warnings=${host.previousLogWarnings}`,
       );
     }
-    if (host.previousLogCategoryIds.length > 0) {
-      lines.push(`Previous launch Analyze findings: ${host.previousLogCategoryIds.join(', ')}`);
-    }
     if (host.previousMcLSamples.length > 0) {
-      lines.push(`Previous launch log codes: ${host.previousMcLSamples.join(', ')}`);
+      lines.push(`Backup log codes: ${host.previousMcLSamples.join(', ')}`);
     }
     if (host.snapshotWarningCodes.length > 0) {
       lines.push(`Snapshot warnings: ${host.snapshotWarningCodes.join(', ')}`);

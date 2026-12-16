@@ -62,8 +62,7 @@ import {
 } from '../shared/meshcoreContactSanitize';
 import { MESHCORE_CONTACTS_BATCH_MAX } from '../shared/meshcoreContactsBatchLimit';
 import { meshcoreMessageChannelIndex } from '../shared/meshcoreMessageChannel';
-import type { MeshProtocol } from '../shared/meshProtocol';
-import { isMeshProtocol, MESH_PROTOCOL_SET } from '../shared/meshProtocol';
+import { isMeshProtocol, MESH_PROTOCOL_SET, type MeshProtocol } from '../shared/meshProtocol';
 import {
   normalizeOptionalMeshtasticConnectionId,
   resolveMeshtasticConnectTarget,
@@ -265,7 +264,6 @@ import {
   forwardRendererConsoleMessage,
   getConnectionDebugCaptureStatus,
   getLogPath,
-  getPreviousSessionLines,
   getRecentLines,
   initLogFile,
   isVerboseLoggingEnabled,
@@ -5826,9 +5824,28 @@ ipcMain.handle('log:getRecentLines', (event) => {
   }
 });
 
-ipcMain.handle('log:getPreviousSessionLines', (event) => {
-  assertIpcSender(event, 'log:getPreviousSessionLines');
-  return getPreviousSessionLines();
+ipcMain.handle('log:getBackupLogSummary', async (event, protocol: unknown) => {
+  assertIpcSender(event, 'log:getBackupLogSummary');
+  if (typeof protocol !== 'string' || !isMeshProtocol(protocol)) {
+    return { errors: 0, warnings: 0, mcLSamples: [] };
+  }
+  try {
+    const mod = (await import(
+      pathToFileURL(path.join(__dirname, 'reticulum-db-handlers.js')).href
+    )) as {
+      getBackupLogSummary: (
+        protocol: MeshProtocol,
+        logPath: string,
+      ) => Promise<{ errors: number; warnings: number; mcLSamples: string[] }>;
+    };
+    return await mod.getBackupLogSummary(protocol, getLogPath());
+  } catch (err) {
+    console.debug(
+      '[IPC] log:getBackupLogSummary failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    return { errors: 0, warnings: 0, mcLSamples: [] };
+  }
 });
 
 ipcMain.handle('log:isVerboseEnabled', (event) => {

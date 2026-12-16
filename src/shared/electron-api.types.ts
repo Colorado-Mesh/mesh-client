@@ -350,6 +350,13 @@ export interface ContactGroup {
   member_count: number;
 }
 
+/** Aggregate-only warning/error summary of the rotated backup log (no raw messages). */
+export interface BackupLogSummary {
+  errors: number;
+  warnings: number;
+  mcLSamples: string[];
+}
+
 export interface LogEntry {
   ts: number;
   level: string;
@@ -2293,8 +2300,8 @@ export interface ElectronAPI {
   log: {
     getPath: () => Promise<string>;
     getRecentLines: () => Promise<LogEntry[]>;
-    /** Bounded, redacted entries from the previous launch's log (`mesh-client.log.1`). */
-    getPreviousSessionLines?: () => Promise<LogEntry[]>;
+    /** Aggregate-only summary of the rotated/backup log (`mesh-client.log.1`). */
+    getBackupLogSummary?: (protocol: MeshProtocol) => Promise<BackupLogSummary>;
     clear: () => Promise<void>;
     export: () => Promise<string | null>;
     onLine: (cb: (entry: LogEntry) => void) => () => void;

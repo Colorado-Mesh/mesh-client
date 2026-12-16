@@ -1,4 +1,5 @@
-import type { LogEntry } from '@/shared/electron-api.types';
+import type { BackupLogSummary, LogEntry } from '@/shared/electron-api.types';
+import { resolveLogProtocol } from '@/shared/logProtocolScope';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { ReticulumSidecarStatus } from '@/shared/reticulum-types';
 
@@ -37,10 +38,9 @@ export interface ConnectionHostContext {
   logCategoryIds: string[];
   /** Unique `mcL####` tokens from recent warn/error lines (no message bodies). */
   mcLSamples: string[];
-  /** Previous launch (`mesh-client.log.1`) analyzer counts for this protocol. */
+  /** Aggregate summary from the rotated/backup log (`mesh-client.log.1`). */
   previousLogErrors: number;
   previousLogWarnings: number;
-  previousLogCategoryIds: string[];
   previousMcLSamples: string[];
   /** Debug-snapshot warning codes that apply to this protocol (or are not protocol-scoped). */
   snapshotWarningCodes: string[];
@@ -66,7 +66,6 @@ function emptyConnectionHostContext(): ConnectionHostContext {
     mcLSamples: [],
     previousLogErrors: 0,
     previousLogWarnings: 0,
-    previousLogCategoryIds: [],
     previousMcLSamples: [],
     snapshotWarningCodes: [],
   };
@@ -209,23 +208,22 @@ export async function collectConnectionHostContext(
       .filter((c) => c.id !== 'unclassified')
       .slice(0, HOST_LOG_CATEGORY_CAP)
       .map((c) => c.id);
-    ctx.mcLSamples = collectMcLSamplesFromEntries(entries);
+    const ownedEntries = entries.filter((e) => {
+      const owner = e.protocol ?? resolveLogProtocol(e);
+      return owner == null || owner === protocol;
+    });
+    ctx.mcLSamples = collectMcLSamplesFromEntries(ownedEntries);
   }
 
-  const previousEntries = await probe<LogEntry[]>(
-    'previous session log lines',
-    () => window.electronAPI.log.getPreviousSessionLines?.() ?? Promise.resolve([]),
-    [],
+  const previousSummary = await probe<BackupLogSummary | null>(
+    'backup log summary',
+    () => window.electronAPI.log.getBackupLogSummary?.(protocol) ?? Promise.resolve(null),
+    null,
   );
-  if (previousEntries.length > 0) {
-    const analysis = analyzeLogs(previousEntries, protocol);
-    ctx.previousLogErrors = analysis.errorCount;
-    ctx.previousLogWarnings = analysis.warningCount;
-    ctx.previousLogCategoryIds = analysis.categories
-      .filter((c) => c.id !== 'unclassified')
-      .slice(0, HOST_LOG_CATEGORY_CAP)
-      .map((c) => c.id);
-    ctx.previousMcLSamples = collectMcLSamplesFromEntries(previousEntries);
+  if (previousSummary) {
+    ctx.previousLogErrors = previousSummary.errors;
+    ctx.previousLogWarnings = previousSummary.warnings;
+    ctx.previousMcLSamples = previousSummary.mcLSamples;
   }
 
   try {

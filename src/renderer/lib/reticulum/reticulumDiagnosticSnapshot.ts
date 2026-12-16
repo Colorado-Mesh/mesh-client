@@ -190,10 +190,12 @@ export function buildReticulumDiagnosticSnapshotSync(): ReticulumDiagnosticSidec
 export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagnosticSidecarSnapshot> {
   const fetchErrors: Partial<Record<ReticulumDiagnosticFetchErrorKey, string>> = {};
   let sidecar: ReticulumSidecarStatus;
+  let sidecarStatusKnown = true;
 
   try {
     sidecar = await window.electronAPI.reticulum.getStatus();
   } catch (e) {
+    sidecarStatusKnown = false;
     console.debug('[renderer/lib/reticulum/reticulumDiagnosticSnapshot] catch:', e);
 
     fetchErrors.getStatus = errLikeToLogString(e);
@@ -224,7 +226,7 @@ export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagn
 
   return {
     sidecar,
-    sidecarStatusKnown: true,
+    sidecarStatusKnown,
     stack: anyStackData ? stack : null,
     diagnosticRows,
     fetchErrors,
