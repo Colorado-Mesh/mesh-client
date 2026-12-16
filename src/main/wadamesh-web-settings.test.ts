@@ -561,4 +561,43 @@ describe('WADAMESH web settings main client', () => {
     expect(run.ok).toBe(false);
     expect(run.error).toMatch(/too many settings items/i);
   });
+
+  it('closes the settings socket when a reply exceeds the WebSocket payload cap', async () => {
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: (client, command, reply) => {
+        const q = qOf(command);
+        reply({ t: 'cfg', q, k: 'view', ti: 'Huge', p: '-', n: 1 });
+        client.send(
+          Buffer.concat([
+            Buffer.from([0x01]),
+            Buffer.from(
+              JSON.stringify({
+                t: 'cfg',
+                q,
+                k: 'items',
+                a: [{ i: 0, k: 'note', s: 'x'.repeat(1024 * 1024 + 100) }],
+              }),
+            ),
+          ]),
+        );
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const request = handlers.get('wadamesh:webSettingsRequest');
+    if (!connect || !request) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
+    const view = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'view',
+      catId: 1,
+      path: '-',
+    })) as { ok: boolean };
+    expect(view.ok).toBe(false);
+  });
 });

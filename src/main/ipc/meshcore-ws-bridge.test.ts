@@ -32,7 +32,7 @@ vi.mock('../localSubnetWarn', () => ({
   maybeWarnSubnetMismatch: vi.fn(),
 }));
 
-import { registerTcpBridgeIpcHandlers } from './tcp-bridge';
+import { registerTcpBridgeIpcHandlers, TCP_BRIDGE_DATA_MAX_BYTES } from './tcp-bridge';
 
 describe('MeshCore WebSocket companion IPC bridge', () => {
   const send = vi.fn();
@@ -92,6 +92,36 @@ describe('MeshCore WebSocket companion IPC bridge', () => {
       });
       await disconnect(event);
       expect(send).not.toHaveBeenCalledWith('meshcore:ws-disconnected');
+    } finally {
+      for (const client of server.clients) client.terminate();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  it('closes a companion socket when a frame exceeds maxPayload', async () => {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise<void>((resolve) => {
+      server.once('listening', () => {
+        resolve();
+      });
+    });
+    const address = server.address();
+    if (address == null || typeof address === 'string') throw new Error('missing address');
+    server.on('connection', (socket) => {
+      socket.send(Buffer.alloc(TCP_BRIDGE_DATA_MAX_BYTES + 1, 1));
+    });
+    try {
+      const connect = handlers.get('meshcore:ws-connect');
+      if (!connect) throw new Error('missing connect');
+      await connect(event, `ws://127.0.0.1:${address.port}`);
+      await vi.waitFor(() => {
+        expect(send).toHaveBeenCalledWith('meshcore:ws-disconnected');
+      });
+      expect(send).not.toHaveBeenCalledWith('meshcore:ws-data', expect.anything());
     } finally {
       for (const client of server.clients) client.terminate();
       await new Promise<void>((resolve) => {

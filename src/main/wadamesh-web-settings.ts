@@ -25,6 +25,8 @@ const APPROVAL_WAIT_TIMEOUT_MS = 45_000;
 const MAX_SETTINGS_CHANGES = 64;
 const MAX_SETTINGS_ITEMS = 2_000;
 const MAX_SETTINGS_ITEMS_BYTES = 512 * 1024;
+const MAX_SETTINGS_MESSAGE_BYTES = 1024 * 1024;
+const MAX_SETTINGS_ITEM_STRING_LENGTH = 64 * 1024;
 const STALE_SETTINGS_PAGE_RE =
   /page changed|settings? changed|changed on the device|reloading|stale page|layout changed|invalid (?:settings )?page/i;
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i;
@@ -198,6 +200,18 @@ function handleAuthText(conn: Connection, text: string): void {
 
 function handleSocketMessage(conn: Connection, data: unknown): void {
   const buf = toBuffer(data);
+  if (buf.length > MAX_SETTINGS_MESSAGE_BYTES) {
+    handleSocketFailure(conn, new Error('The device sent an oversized settings reply.'));
+    try {
+      conn.ws.terminate();
+    } catch (error: unknown) {
+      console.debug(
+        '[wadamesh-web-settings] oversized reply terminate failed: ' +
+          sanitizeLogMessage(errorMessage(error)),
+      );
+    }
+    return;
+  }
   if (!conn.authed) {
     const text = buf.toString('utf8').replace(/\0+$/g, '').trim();
     handleAuthText(conn, text);
@@ -255,7 +269,10 @@ function createConnection(url: string, termUrl: string, clientId: string): Conne
   const initial = new Promise<WadameshWebSettingsAuthResult>((resolve) => {
     resolveInitial = resolve;
   });
-  const ws = new WebSocket(termUrl, { handshakeTimeout: 5_000 });
+  const ws = new WebSocket(termUrl, {
+    handshakeTimeout: 5_000,
+    maxPayload: MAX_SETTINGS_MESSAGE_BYTES,
+  });
   const conn: Connection = {
     url,
     termUrl,
@@ -560,6 +577,10 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isBoundedString(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_SETTINGS_ITEM_STRING_LENGTH;
+}
+
 function parseItems(raw: unknown): WadameshWebSettingsItem[] | null {
   if (!Array.isArray(raw)) return [];
   const items: WadameshWebSettingsItem[] = [];
@@ -568,9 +589,12 @@ function parseItems(raw: unknown): WadameshWebSettingsItem[] | null {
     if (!isFiniteNumber(entry.i) || !Number.isInteger(entry.i) || entry.i < 0) return null;
     if (typeof entry.k !== 'string' || !ITEM_KINDS.has(entry.k)) return null;
     for (const key of ['t', 'h', 's', 'lo', 'hi', 'ph', 'm', 'p'] as const) {
-      if (entry[key] !== undefined && typeof entry[key] !== 'string') return null;
+      if (entry[key] !== undefined && !isBoundedString(entry[key])) return null;
     }
-    if (entry.v !== undefined && typeof entry.v !== 'string' && !isFiniteNumber(entry.v)) {
+    if (
+      entry.v !== undefined &&
+      !(typeof entry.v === 'string' ? isBoundedString(entry.v) : isFiniteNumber(entry.v))
+    ) {
       return null;
     }
     for (const key of [
@@ -597,15 +621,15 @@ function parseItems(raw: unknown): WadameshWebSettingsItem[] | null {
     }
     if (
       entry.o !== undefined &&
-      typeof entry.o !== 'string' &&
-      (!Array.isArray(entry.o) || !entry.o.every((part) => typeof part === 'string'))
+      !isBoundedString(entry.o) &&
+      (!Array.isArray(entry.o) || !entry.o.every((part) => isBoundedString(part)))
     ) {
       return null;
     }
     if (
       entry.c !== undefined &&
-      typeof entry.c !== 'string' &&
-      (!Array.isArray(entry.c) || !entry.c.every((part) => typeof part === 'string'))
+      !isBoundedString(entry.c) &&
+      (!Array.isArray(entry.c) || !entry.c.every((part) => isBoundedString(part)))
     ) {
       return null;
     }

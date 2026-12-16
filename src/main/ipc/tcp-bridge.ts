@@ -329,7 +329,10 @@ function createMeshcoreWsBridge(deps: {
           );
         }
       }
-      const socket = new WebSocket(url, { handshakeTimeout: MESHCORE_WS_CONNECT_TIMEOUT_MS });
+      const socket = new WebSocket(url, {
+        handshakeTimeout: MESHCORE_WS_CONNECT_TIMEOUT_MS,
+        maxPayload: TCP_BRIDGE_DATA_MAX_BYTES,
+      });
       activeWs = socket;
       let settled = false;
       const finishReject = (err: Error): void => {
