@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -17,20 +18,34 @@ export function RendererMemoryTrendChart({ samples }: RendererMemoryTrendChartPr
   const { t, i18n } = useTranslation();
   const use24Hour = useTimeFormatStore((s) => s.use24HourTime);
   const { theme, tooltip, tick } = useChartTheme();
+  const compactNumber = useMemo(
+    () =>
+      new Intl.NumberFormat(i18n.resolvedLanguage, {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }),
+    [i18n.resolvedLanguage],
+  );
+  const mbFormat = useMemo(
+    () =>
+      new Intl.NumberFormat(i18n.resolvedLanguage, {
+        style: 'unit',
+        unit: 'megabyte',
+        maximumFractionDigits: 1,
+      }),
+    [i18n.resolvedLanguage],
+  );
+  const data = useMemo(
+    () =>
+      samples.map((sample) => ({
+        label: formatDisplayTime(sample.at, { use24Hour }),
+        workingSetMb: sample.bytes / 1_000_000,
+        jsHeapMb: sample.jsHeapBytes != null ? sample.jsHeapBytes / 1_000_000 : null,
+      })),
+    [samples, use24Hour],
+  );
   if (samples.length < 2) return null;
-  const data = samples.map((sample) => ({
-    label: formatDisplayTime(sample.at, { use24Hour }),
-    workingSetMb: sample.bytes / 1_000_000,
-    jsHeapMb: sample.jsHeapBytes != null ? sample.jsHeapBytes / 1_000_000 : null,
-  }));
   const hasJsHeap = data.some((row) => row.jsHeapMb != null);
-
-  const compactNumber = new Intl.NumberFormat(i18n.resolvedLanguage, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  });
-  const formatMb = (value: number) =>
-    `${new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 }).format(value)} MB`;
 
   return (
     <ChartFrame
@@ -46,7 +61,7 @@ export function RendererMemoryTrendChart({ samples }: RendererMemoryTrendChartPr
           width={52}
           tickFormatter={(value: number) => compactNumber.format(value)}
         />
-        <Tooltip {...tooltip} formatter={(value, name) => [formatMb(Number(value)), name]} />
+        <Tooltip {...tooltip} formatter={(value, name) => [mbFormat.format(Number(value)), name]} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
         <Line
           type="monotone"

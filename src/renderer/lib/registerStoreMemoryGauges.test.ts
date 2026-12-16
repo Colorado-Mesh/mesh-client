@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { sanitizeMemoryGauges } from '@/shared/memoryGauges';
+
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useIdentityStore } from '../stores/identityStore';
@@ -123,6 +125,8 @@ describe('registerStoreMemoryGauges', () => {
     expect(gauges['rrc.nicks']).toBe(1);
     expect(gauges['coalesce.nodePending']).toBe(0);
     expect(gauges['coalesce.meshcoreMsgPending']).toBe(0);
+    // Main-process IPC persistence uses sanitizeMemoryGauges; every registered gauge must fit.
+    expect(sanitizeMemoryGauges(gauges)).toEqual(gauges);
   });
 
   it('reports payload bytes, nested elements, and per-protocol buckets', () => {

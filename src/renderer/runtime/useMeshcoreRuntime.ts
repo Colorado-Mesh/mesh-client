@@ -1541,11 +1541,17 @@ export function useMeshcoreRuntime() {
   const [meshcoreAutoadd, setMeshcoreAutoadd] = useState<MeshcoreAutoaddWireState | null>(null);
   const [ourPosition, setOurPosition] = useState<OurPosition | null>(null);
   const [deviceLogs, setDeviceLogs] = useState<DeviceLogEntry[]>([]);
+  const latest_deviceLogsRef = useRef(deviceLogs);
+  latest_deviceLogsRef.current = deviceLogs;
   const [rawPackets, setRawPackets] = useState<RxPacketEntry[]>([]);
   const latest_rawPacketsRef = useRef(rawPackets);
   latest_rawPacketsRef.current = rawPackets;
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
+  const latest_telemetryRef = useRef(telemetry);
+  latest_telemetryRef.current = telemetry;
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
+  const latest_signalTelemetryRef = useRef(signalTelemetry);
+  latest_signalTelemetryRef.current = signalTelemetry;
   const [meshcoreTraceResults, setMeshcoreTraceResults] = useState<
     Map<number, MeshcoreTraceResultEntry>
   >(new Map());
@@ -1555,9 +1561,13 @@ export function useMeshcoreRuntime() {
   const [meshcoreNodeStatus, setMeshcoreNodeStatus] = useState<Map<number, MeshCoreRepeaterStatus>>(
     new Map(),
   );
+  const latest_meshcoreNodeStatusRef = useRef(meshcoreNodeStatus);
+  latest_meshcoreNodeStatusRef.current = meshcoreNodeStatus;
   const [meshcoreNodeTelemetry, setMeshcoreNodeTelemetry] = useState<
     Map<number, MeshCoreNodeTelemetry>
   >(new Map());
+  const latest_meshcoreNodeTelemetryRef = useRef(meshcoreNodeTelemetry);
+  latest_meshcoreNodeTelemetryRef.current = meshcoreNodeTelemetry;
   const [meshcoreTelemetryErrors, setMeshcoreTelemetryErrors] = useState<Map<number, string>>(
     new Map(),
   );
@@ -1570,6 +1580,8 @@ export function useMeshcoreRuntime() {
   const [meshcoreNeighbors, setMeshcoreNeighbors] = useState<Map<number, MeshCoreNeighborResult>>(
     new Map(),
   );
+  const latest_meshcoreNeighborsRef = useRef(meshcoreNeighbors);
+  latest_meshcoreNeighborsRef.current = meshcoreNeighbors;
   const [meshcoreNeighborErrors, setMeshcoreNeighborErrors] = useState<Map<number, string>>(
     new Map(),
   );
@@ -1599,6 +1611,8 @@ export function useMeshcoreRuntime() {
   const [meshcoreCliHistories, setMeshcoreCliHistories] = useState<Map<number, CliHistoryEntry[]>>(
     new Map(),
   );
+  const latest_meshcoreCliHistoriesRef = useRef(meshcoreCliHistories);
+  latest_meshcoreCliHistoriesRef.current = meshcoreCliHistories;
   const [meshcoreCliErrors, setMeshcoreCliErrors] = useState<Map<number, string>>(new Map());
   const [manualAddContacts, setManualAddContacts] = useState<boolean>(() => {
     try {
@@ -1610,6 +1624,8 @@ export function useMeshcoreRuntime() {
     }
   });
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
+  const latest_environmentTelemetryRef = useRef(environmentTelemetry);
+  latest_environmentTelemetryRef.current = environmentTelemetry;
   const [mqttStatus, setMqttStatus] = useState<MQTTStatus>('disconnected');
   const [mqttConnectionLoss, setMqttConnectionLoss] = useState(false);
   const [waitingMessagesCount, setWaitingMessagesCount] = useState(0);
@@ -2167,6 +2183,13 @@ export function useMeshcoreRuntime() {
       pubKeyHexEntries: latest_meshcorePubKeyHexByNodeIdRef.current.size,
     });
   }, [meshcoreContactsForTelemetry, waitingMessagesCount, meshcorePubKeyHexByNodeId]);
+
+  useEffect(
+    () => () => {
+      setMeshcoreRuntimeMemorySnapshot({ contacts: 0, waitingMessages: 0, pubKeyHexEntries: 0 });
+    },
+    [],
+  );
 
   useEffect(() => {
     waitingMessagesDrainBusyRef.current =
@@ -11869,16 +11892,21 @@ export function useMeshcoreRuntime() {
   const meshcoreMessagesFromStore = useMessageStore((s) =>
     meshcoreIdentityId ? s.messages[meshcoreIdentityId] : undefined,
   );
+  const latest_meshcoreMessagesFromStoreRef = useRef(meshcoreMessagesFromStore);
+  latest_meshcoreMessagesFromStoreRef.current = meshcoreMessagesFromStore;
   const meshcoreNodesFromStore = useNodeStore((s) =>
     meshcoreIdentityId ? s.nodes[meshcoreIdentityId] : undefined,
   );
+  const latest_meshcoreNodesFromStoreRef = useRef(meshcoreNodesFromStore);
+  latest_meshcoreNodesFromStoreRef.current = meshcoreNodesFromStore;
 
   const resolvedMessages = useMemo(() => {
     if (!meshcoreIdentityId) return latest_messagesRef.current;
-    if (!meshcoreMessagesFromStore) return latest_messagesRef.current;
+    const storeMessages = latest_meshcoreMessagesFromStoreRef.current;
+    if (!storeMessages) return latest_messagesRef.current;
     const repairOpts = { selfNodeId: state.myNodeNum };
     const fromStore = meshcoreChatMessagesForDisplay(
-      messageRecordsToChatMessages(Object.values(meshcoreMessagesFromStore)),
+      messageRecordsToChatMessages(Object.values(storeMessages)),
       repairOpts,
     );
     return fromStore.length > 0
@@ -11886,13 +11914,18 @@ export function useMeshcoreRuntime() {
       : meshcoreChatMessagesForDisplay(latest_messagesRef.current, repairOpts);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [meshcoreIdentityId, messages, meshcoreMessagesFromStore, state.myNodeNum]);
+  const latest_resolvedMessagesRef = useRef(resolvedMessages);
+  latest_resolvedMessagesRef.current = resolvedMessages;
   const resolvedNodes = useMemo(() => {
     if (!meshcoreIdentityId) return latest_nodesRef.current;
-    if (!meshcoreNodesFromStore) return latest_nodesRef.current;
-    const fromStore = nodeRecordBucketToMeshNodeMap(meshcoreNodesFromStore);
+    const storeNodes = latest_meshcoreNodesFromStoreRef.current;
+    if (!storeNodes) return latest_nodesRef.current;
+    const fromStore = nodeRecordBucketToMeshNodeMap(storeNodes);
     return fromStore.size > 0 ? fromStore : latest_nodesRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [meshcoreIdentityId, nodes, meshcoreNodesFromStore]);
+  const latest_resolvedNodesRef = useRef(resolvedNodes);
+  latest_resolvedNodesRef.current = resolvedNodes;
 
   useEffect(() => {
     const identityId = getIdentityIdForProtocol('meshcore') ?? meshcoreIdentityId;
@@ -12155,8 +12188,8 @@ export function useMeshcoreRuntime() {
   return useMemo(
     () => ({
       state,
-      nodes: resolvedNodes,
-      messages: resolvedMessages,
+      nodes: latest_resolvedNodesRef.current,
+      messages: latest_resolvedMessagesRef.current,
       channels: latest_channelsRef.current,
       /** Owns `channels` across disconnect for Chat remap / unread chips. */
       channelListNodeId,
@@ -12204,24 +12237,24 @@ export function useMeshcoreRuntime() {
       toggleManualAddContacts,
       setMeshcoreChannel,
       deleteMeshcoreChannel,
-      deviceLogs,
+      deviceLogs: latest_deviceLogsRef.current,
       rawPackets: latest_rawPacketsRef.current,
       clearRawPackets,
       meshcoreTraceResults: latest_meshcoreTraceResultsRef.current,
-      meshcoreNodeStatus,
+      meshcoreNodeStatus: latest_meshcoreNodeStatusRef.current,
       meshcoreStatusErrors,
-      meshcoreNodeTelemetry,
+      meshcoreNodeTelemetry: latest_meshcoreNodeTelemetryRef.current,
       meshcoreTelemetryErrors,
       meshcorePingErrors,
       meshcoreRepeaterRpcPending,
-      meshcoreNeighbors,
+      meshcoreNeighbors: latest_meshcoreNeighborsRef.current,
       meshcoreNeighborErrors,
       meshcoreOwnerInfo: latest_meshcoreOwnerInfoRef.current,
       requestNodeOwnerInfo,
       meshcoreAnonBasic: latest_meshcoreAnonBasicRef.current,
       requestNodeAnonBasic,
       queryAnonRegions,
-      meshcoreCliHistories,
+      meshcoreCliHistories: latest_meshcoreCliHistoriesRef.current,
       meshcoreCliErrors,
       sendRepeaterCliCommand,
       loginRoom,
@@ -12254,9 +12287,9 @@ export function useMeshcoreRuntime() {
       queueStatus,
       neighborInfo: new Map<number, unknown>(),
       waypoints: [] as unknown[],
-      telemetry,
-      signalTelemetry,
-      environmentTelemetry,
+      telemetry: latest_telemetryRef.current,
+      signalTelemetry: latest_signalTelemetryRef.current,
+      environmentTelemetry: latest_environmentTelemetryRef.current,
       channelConfigs: [] as unknown[],
       moduleConfigs: {},
       deviceOwner: selfInfo ? { longName: selfInfo.name, shortName: '', isLicensed: false } : null,
