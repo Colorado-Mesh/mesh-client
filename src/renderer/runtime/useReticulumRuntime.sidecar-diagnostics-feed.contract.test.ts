@@ -22,4 +22,11 @@ describe('useReticulumRuntime sidecar diagnostics feed', () => {
     expect(statusIdx).toBeLessThan(allIdx);
     expect(body.match(/reticulumSidecarDiagnosticsFeed\.observe\(/g)).toHaveLength(1);
   });
+
+  it('also observes status updates pushed from the main process', () => {
+    const statusIdx = SOURCE.indexOf('window.electronAPI.reticulum.onStatus((status) => {');
+    expect(statusIdx).toBeGreaterThan(-1);
+    const slice = SOURCE.slice(statusIdx, statusIdx + 300);
+    expect(slice).toMatch(/reticulumSidecarDiagnosticsFeed\.observe\(status\);/);
+  });
 });

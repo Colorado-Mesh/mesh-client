@@ -198,6 +198,10 @@ import {
   subscribeVisibleMeshProtocol,
 } from '@/renderer/lib/visibleMeshProtocolStore';
 import {
+  recordConnectionFailure,
+  recordConnectionTraceEvent,
+} from '@/renderer/stores/connectionDiagnosticsStore';
+import {
   type ReticulumIdentityStatus,
   useReticulumIdentityStore,
 } from '@/renderer/stores/reticulumIdentityStore';
@@ -2177,6 +2181,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
 
   useEffect(() => {
     const unsubStatus = window.electronAPI.reticulum.onStatus((status) => {
+      reticulumSidecarDiagnosticsFeed.observe(status);
       const bondRemoved = status.interfaceIssueAlert?.bleBondRemoved ?? [];
       // Peer-removed recovery needs exclusive adapter time on macOS. Dual LoRa GATT
       // centrals in the same sidecar precipitate repeated CBError 14 — pause LoRa BLE
@@ -2350,6 +2355,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
         stateRef.current.status === 'connected' ||
         stateRef.current.status === 'stale';
       if (wasActive) {
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'sidecar_stopped',
+          code: status.lastError ? 'sidecar_error' : undefined,
+        });
         tearDownFromSidecarStop();
         // Sticky until intentional connect() — do not clear here or power-resume /
         // later stop events can restart after a manual Disconnect/Stop.
@@ -2398,6 +2408,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
 
   const connect = useCallback(
     async (opts?: { reuseIfRunning?: boolean }) => {
+      let startFailureRecorded = false;
       if (connectInFlightRef.current) {
         const pending = connectInFlightDoneRef.current;
         if (pending) {
@@ -2428,17 +2439,36 @@ export function useReticulumRuntime(): ProtocolRuntime {
       const generation = resumeGenerationRef.current;
       const reuseIfRunning = opts?.reuseIfRunning ?? true;
       const flight = (async () => {
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'sidecar_starting',
+        });
         setState((s) => ({ ...s, status: 'connecting', connectionType: null }));
         syncConnectionStore({ status: 'connecting', connectionType: null });
-        const started = await window.electronAPI.reticulum.start({ reuseIfRunning });
+        let started;
+        try {
+          started = await window.electronAPI.reticulum.start({ reuseIfRunning });
+        } catch (e: unknown) {
+          startFailureRecorded = true;
+          recordConnectionFailure('reticulum', 'sidecar_start_failed', errLikeToLogString(e));
+          throw e;
+        }
         if (!started.running) {
           // Stop/quit aborted the start before a child existed — main resolves the idle
           // status instead of rejecting, so exit is not reported as a connect failure.
           console.debug('[useReticulumRuntime] connect aborted before the sidecar started');
+          recordConnectionTraceEvent('reticulum', {
+            kind: 'stage',
+            stage: 'start_aborted',
+          });
           setState(INITIAL_STATE);
           syncConnectionStore(INITIAL_STATE);
           return;
         }
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'sidecar_started',
+        });
         subscribeSidecarEventBridges();
         const lxmfHash = await refreshIdentityFromSidecar();
         const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;
@@ -2454,6 +2484,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
           );
           return;
         }
+        if (lxmfHash) {
+          recordConnectionTraceEvent('reticulum', {
+            kind: 'stage',
+            stage: 'identity_loaded',
+          });
+        }
         setState({ status: 'configured', myNodeNum: connectedNodeId, connectionType: null });
         syncConnectionStore({
           status: 'configured',
@@ -2463,6 +2499,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
         scheduleLocalInterfaceStatusBurst();
         void reconcileRncpListenerFromSidecar().catch((e: unknown) => {
           console.debug('[useReticulumRuntime] rncp reconcile ' + errLikeToLogString(e));
+        });
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'configured',
         });
         window.dispatchEvent(new CustomEvent(RETICULUM_CONFIGURED_EVENT));
         void (async () => {
@@ -2496,6 +2536,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
       try {
         await flight;
       } catch (e) {
+        if (!startFailureRecorded) {
+          recordConnectionFailure('reticulum', 'connect_failed', errLikeToLogString(e));
+        }
         console.error('mcL1378 [useReticulumRuntime] connect failed ' + errLikeToLogString(e));
         setState(INITIAL_STATE);
         syncConnectionStore(INITIAL_STATE);
@@ -2573,6 +2616,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
     });
     setReticulumAnnounceBusPressureActive(false);
     reticulumSidecarDiagnosticsFeed.reset();
+    recordConnectionTraceEvent('reticulum', { kind: 'stage', stage: 'disconnected' });
     setState(INITIAL_STATE);
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);
@@ -2595,6 +2639,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
     }
     if (resumeGenerationRef.current !== generation) return;
     connectInFlightRef.current = true;
+    recordConnectionTraceEvent('reticulum', {
+      kind: 'stage',
+      stage: 'stack_restart_requested',
+    });
     console.warn(
       'mcL1380 [useReticulumRuntime] soft-restarting live RNS (HTTP + LoRa GATT preserved)',
     );
@@ -2639,6 +2687,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
         connectionType: null,
         myNodeNum: connectedNodeId,
       });
+      recordConnectionTraceEvent('reticulum', {
+        kind: 'stage',
+        stage: 'stack_restarted',
+      });
       scheduleLocalInterfaceStatusBurst();
       void reconcileRncpListenerFromSidecar().catch((e: unknown) => {
         console.debug('[useReticulumRuntime] rncp reconcile ' + errLikeToLogString(e));
@@ -2649,6 +2701,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       await flight;
     } catch (e) {
       if (resumeGenerationRef.current !== generation) return;
+      recordConnectionFailure('reticulum', 'stack_restart_failed', errLikeToLogString(e));
       console.error('mcL1381 [useReticulumRuntime] stack restart failed ' + errLikeToLogString(e));
       // Soft restart failed with process still up — do not tearDownFromSidecarStop
       // (that assumes a hard stop). Leave disconnected for a manual Start.

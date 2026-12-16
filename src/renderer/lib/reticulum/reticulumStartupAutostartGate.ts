@@ -23,6 +23,11 @@ export function skipReticulumStartupAutostartGate(): void {
   notifyReticulumStartupAutostartSettled();
 }
 
+/** True once the cold-start gate has released (autostart done, skipped, or timed out). */
+export function isReticulumStartupAutostartSettled(): boolean {
+  return settled;
+}
+
 /** Call after Reticulum stack autostart succeeds, fails, or is skipped. */
 export function notifyReticulumStartupAutostartSettled(): void {
   if (settled) return;

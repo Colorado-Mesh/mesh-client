@@ -34,9 +34,11 @@ function installPreflight(result: ConnectionPreflightResult): Mock {
     bleCoexistence: { getState: vi.fn().mockResolvedValue({ scanOwner: null }) },
     reticulum: {
       detectSystemInstance: vi.fn().mockResolvedValue({ running: false, serialPorts: [] }),
+      getStatus: vi.fn().mockResolvedValue({ running: false, port: 0, pid: null }),
     },
     log: {
       getRecentLines: vi.fn().mockResolvedValue([]),
+      getBackupLogSummary: vi.fn().mockResolvedValue({ errors: 0, warnings: 0, mcLSamples: [] }),
       getConnectionDebugCaptureStatus: vi.fn().mockResolvedValue({
         active: false,
         startedAtMs: null,

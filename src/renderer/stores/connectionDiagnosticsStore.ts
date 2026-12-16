@@ -165,6 +165,30 @@ export function recordConnectionFailure(
   recordFailureEvent(protocol, 'failure', code, message, at);
 }
 
+/**
+ * Append one bounded trace event without changing the current stage, last failure, or reconnect
+ * summary. For lifecycle/startup breadcrumbs that are not failures.
+ */
+export function recordConnectionTraceEvent(
+  protocol: MeshProtocol,
+  event: Omit<ConnectionTraceEvent, 'at'> & { at?: number },
+): void {
+  const { at = Date.now(), ...fields } = event;
+  const safeEvent: ConnectionTraceEvent = {
+    at,
+    kind: fields.kind,
+    ...(fields.code ? { code: truncateTraceMessage(fields.code).slice(0, 64) } : {}),
+    ...(fields.message ? { message: truncateTraceMessage(fields.message) } : {}),
+    ...(fields.stage ? { stage: fields.stage.slice(0, 64) } : {}),
+    ...(fields.attempt !== undefined ? { attempt: fields.attempt } : {}),
+    ...(fields.maxAttempts !== undefined ? { maxAttempts: fields.maxAttempts } : {}),
+  };
+  patchProtocol(protocol, (current) => ({
+    ...current,
+    trace: appendTraceEvent(current.trace, safeEvent),
+  }));
+}
+
 /** Set (or clear with null) the current connect stage for a protocol. */
 export function setConnectStage(
   protocol: MeshProtocol,

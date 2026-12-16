@@ -10,6 +10,7 @@ import {
   type ConnectionTraceEvent,
   protocolForGattSession,
   recordConnectionFailure,
+  recordConnectionTraceEvent,
   recordGattIssue,
   recordMqttError,
   resetProtocolConnectionDiagnostics,
@@ -60,6 +61,43 @@ describe('connectionDiagnosticsStore', () => {
     expect(trace).toHaveLength(CONNECTION_TRACE_MAX_EVENTS);
     expect(trace[0]?.message).toBe('attempt 25');
     expect(trace.at(-1)?.message).toBe(`attempt ${CONNECTION_TRACE_MAX_EVENTS + 24}`);
+  });
+
+  it('appends lifecycle trace events without changing stage or last failure', () => {
+    setConnectStage('reticulum', 'starting', 1);
+    recordConnectionFailure('reticulum', 'sidecar_start_failed', 'boom', 2);
+    recordConnectionTraceEvent('reticulum', {
+      kind: 'stage',
+      stage: 'sidecar_starting',
+      attempt: 1,
+      maxAttempts: 3,
+      at: 3,
+    });
+    const diag = selectProtocolConnectionDiagnostics(snapshot(), 'reticulum');
+    expect(diag.stage).toBe('starting');
+    expect(diag.lastFailure?.code).toBe('sidecar_start_failed');
+    expect(diag.trace.at(-1)).toEqual({
+      at: 3,
+      kind: 'stage',
+      stage: 'sidecar_starting',
+      attempt: 1,
+      maxAttempts: 3,
+    });
+  });
+
+  it('truncates lifecycle event codes and messages', () => {
+    const long = 'x'.repeat(CONNECTION_TRACE_MESSAGE_MAX_CHARS + 10);
+    recordConnectionTraceEvent('reticulum', {
+      kind: 'stage',
+      stage: `stage-${long}`,
+      code: `code-${long}`,
+      message: long,
+      at: 4,
+    });
+    const event = selectProtocolConnectionDiagnostics(snapshot(), 'reticulum').trace.at(-1);
+    expect(event?.stage).toHaveLength(64);
+    expect(event?.code).toHaveLength(64);
+    expect(event?.message).toHaveLength(CONNECTION_TRACE_MESSAGE_MAX_CHARS);
   });
 
   it('tracks the current stage and clears it with null', () => {

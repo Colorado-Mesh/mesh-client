@@ -156,6 +156,7 @@ vi.mock('fs', async (importOriginal) => {
       statSync: vi.fn().mockReturnValue({ size: 0 }),
       renameSync: vi.fn(),
       promises: {
+        open: vi.fn(),
         appendFile: vi.fn().mockResolvedValue(undefined),
         stat: vi.fn().mockResolvedValue({ size: 0 }),
         rename: vi.fn().mockResolvedValue(undefined),
@@ -1118,5 +1119,82 @@ describe('connection debug capture window', () => {
     const before = getRecentLines().length;
     appendLine('debug', 'chat', 'rendered 40 messages');
     expect(getRecentLines().length).toBe(before);
+  });
+});
+
+describe('getBackupLogSummary', () => {
+  function fakeHandle(text: string) {
+    const bytes = Buffer.from(text, 'utf8');
+    let closed = false;
+    return {
+      stat: vi.fn().mockResolvedValue({ isFile: () => true, size: bytes.length }),
+      read: vi
+        .fn()
+        .mockImplementation((buf: Buffer, offset: number, length: number, position: number) => {
+          const slice = bytes.subarray(position, position + length);
+          slice.copy(buf, offset);
+          return Promise.resolve({ bytesRead: slice.length });
+        }),
+      close: vi.fn().mockImplementation(() => {
+        closed = true;
+        return Promise.resolve();
+      }),
+      isClosed: () => closed,
+    };
+  }
+
+  it('aggregates warn/error counts and mcL codes for shared and owned entries only', async () => {
+    const text = [
+      '2026-12-15T21:00:00.000 [error] [renderer] mcL1378 [useReticulumRuntime] connect failed',
+      '2026-12-15T21:00:01.000 [warn] [renderer] mcL1086 [useReticulumSidecarApi] retry',
+      '2026-12-15T21:00:02.000 [warn] [renderer] mcL0962 [useMeshtasticRuntime] other stack',
+      '2026-12-15T21:00:03.000 [warn] [main] [proto=meshcore] mcL1111 other protocol',
+      '2026-12-15T21:00:04.000 [info] [main] mcL0001 ignored info',
+      '2026-12-15T21:00:05.000 [log] [main] mcL0002 ignored log',
+      'malformed line',
+      '',
+    ].join('\n');
+    vi.mocked(fs.promises.open).mockResolvedValue(fakeHandle(text) as never);
+    const { getBackupLogSummary } = await import('./log-backup');
+    const summary = await getBackupLogSummary('reticulum');
+    expect(summary).toEqual({
+      errors: 1,
+      warnings: 1,
+      mcLSamples: ['mcL1378', 'mcL1086'],
+    });
+  });
+
+  it('counts protocol-stamped entries only for the selected protocol', async () => {
+    const text = [
+      '2026-12-15T21:00:00.000 [error] [main] [proto=meshtastic] mcL0100 meshtastic only',
+      '2026-12-15T21:00:01.000 [warn] [main] [proto=reticulum] mcL0200 reticulum only',
+      '',
+    ].join('\n');
+    vi.mocked(fs.promises.open).mockResolvedValue(fakeHandle(text) as never);
+    const { getBackupLogSummary } = await import('./log-backup');
+    await expect(getBackupLogSummary('meshtastic')).resolves.toEqual({
+      errors: 1,
+      warnings: 0,
+      mcLSamples: ['mcL0100'],
+    });
+    await expect(getBackupLogSummary('reticulum')).resolves.toEqual({
+      errors: 0,
+      warnings: 1,
+      mcLSamples: ['mcL0200'],
+    });
+  });
+
+  it('reads bounded backup lines and returns zeros when the backup is missing', async () => {
+    vi.mocked(fs.promises.open).mockRejectedValue({ code: 'ENOENT' });
+    const { getBackupLogSummary } = await import('./log-backup');
+    await expect(getBackupLogSummary('reticulum')).resolves.toEqual({
+      errors: 0,
+      warnings: 0,
+      mcLSamples: [],
+    });
+    expect(fs.promises.open).toHaveBeenCalledWith(
+      expect.stringMatching(/mesh-client\.log\.1$/),
+      expect.any(Number),
+    );
   });
 });

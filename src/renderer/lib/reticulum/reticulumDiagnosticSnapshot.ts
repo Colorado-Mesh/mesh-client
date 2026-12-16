@@ -56,6 +56,11 @@ export interface ReticulumStackDiagnosticPayload {
 /** Sidecar + store diagnostic payload embedded in debug-snapshot.json. */
 export interface ReticulumDiagnosticSidecarSnapshot {
   sidecar: ReticulumSidecarStatus;
+  /**
+   * True when `sidecar` was sampled from the main process. False/omitted means the snapshot is
+   * the synchronous renderer slice where the sidecar status was not read (do not treat as down).
+   */
+  sidecarStatusKnown?: boolean;
   stack: ReticulumStackDiagnosticPayload | null;
   diagnosticRows: DiagnosticRow[];
   fetchErrors: Partial<Record<ReticulumDiagnosticFetchErrorKey, string>>;
@@ -172,6 +177,7 @@ function assignStackPayload(
 export function buildReticulumDiagnosticSnapshotSync(): ReticulumDiagnosticSidecarSnapshot {
   return {
     sidecar: { running: false, port: 0, pid: null },
+    sidecarStatusKnown: false,
     stack: null,
     diagnosticRows: selectReticulumDiagnosticRows(),
     fetchErrors: {},
@@ -184,10 +190,12 @@ export function buildReticulumDiagnosticSnapshotSync(): ReticulumDiagnosticSidec
 export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagnosticSidecarSnapshot> {
   const fetchErrors: Partial<Record<ReticulumDiagnosticFetchErrorKey, string>> = {};
   let sidecar: ReticulumSidecarStatus;
+  let sidecarStatusKnown = true;
 
   try {
     sidecar = await window.electronAPI.reticulum.getStatus();
   } catch (e) {
+    sidecarStatusKnown = false;
     console.debug('[renderer/lib/reticulum/reticulumDiagnosticSnapshot] catch:', e);
 
     fetchErrors.getStatus = errLikeToLogString(e);
@@ -212,12 +220,13 @@ export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagn
       assignStackPayload(stack, path, data);
       anyStackData = true;
     }
-  } else if (!sidecar.running) {
+  } else if (sidecarStatusKnown && !sidecar.running) {
     fetchErrors['/api/v1/status'] = sidecar.lastError ?? 'sidecar not running';
   }
 
   return {
     sidecar,
+    sidecarStatusKnown,
     stack: anyStackData ? stack : null,
     diagnosticRows,
     fetchErrors,

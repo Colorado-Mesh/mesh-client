@@ -36,7 +36,7 @@ Open the **Log** panel (right rail), enable **debug** if needed, reproduce the p
 
 When a radio will not connect, the **Connection** panel shows a troubleshooter card with the most likely cause from the recent connection trace (BLE, serial, TCP, UDP, MQTT, or Reticulum). **Troubleshoot** opens read-only host checks (serial port visible, BLE adapter, port reachable, mDNS, `rnsd` conflict) and **Copy Discord summary** for a support post. In the troubleshooter modal, press **Start connection capture** (10-minute connection-only debug capture that turns itself off) **before** you reproduce the failure so the trace includes connection debug lines—you do not need global debug logging enabled first.
 
-**Troubleshoot → Now** also runs Log **Analyze** on recent buffered lines and lists matching categories with suggested next steps and **Known solution** docs links when mapped. When the connection modal sees recent log errors or warnings, use **Open Troubleshoot findings** (or open **Log → Analyze**) before posting to Discord. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
+**Troubleshoot → Now** also runs Log **Analyze** on recent buffered lines and lists matching categories with suggested next steps and **Known solution** docs links when mapped. When the connection modal sees recent log errors or warnings, use **Open Troubleshoot findings** (or open **Log → Analyze**) before posting to Discord. The copied connection summary uses the live Reticulum sidecar status (running/healthy/error flag) instead of assuming the sidecar is down, and adds aggregate counts/codes from `mesh-client.log.1` (`Backup log`) so evidence survives a restart. That file is either the previous launch or, when the current log exceeded its size cap, a size-rotated backup of the current launch; the summary labels it as a backup rather than claiming a specific launch. Developer notes: [Connection panel](development/connection-panel.md#troubleshooter-and-debug-capture).
 
 ### Help-topic markers (maintainers)
 
@@ -123,7 +123,7 @@ The top-level **`legend`** explains that ids like `offline-meshcore` are **inter
 - `channelConfigsSummary` — index, name, role, `uplinkEnabled`, `isDefaultPublicPsk` (no PSK material).
 - `mqttChannelKeyEntryCount` — count of synced MQTT channel keys from radio config; `null` when empty.
 
-**Automatic warning codes** in `warnings[]`: `identitySplit`, `staleResolvedBucket`, `chatPanelFrozen` (legacy snapshots only; not emitted as a live freeze in current builds), `connectedNoPrimaryMessages`, `windowHiddenOnChat`, `sidecarNotRunning` (Reticulum stack expected but sidecar process down).
+**Automatic warning codes** in `warnings[]`: `identitySplit`, `staleResolvedBucket`, `chatPanelFrozen` (legacy snapshots only; not emitted as a live freeze in current builds), `connectedNoPrimaryMessages`, `windowHiddenOnChat`, `sidecarNotRunning` (Reticulum stack expected and a live status sample shows the sidecar process down; never emitted from a sync snapshot that did not sample sidecar status).
 
 **Reticulum-only fields** (under `reticulum`):
 

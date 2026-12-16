@@ -1,5 +1,7 @@
-import type { LogEntry } from '@/shared/electron-api.types';
+import type { BackupLogSummary, LogEntry } from '@/shared/electron-api.types';
+import { resolveLogProtocol } from '@/shared/logProtocolScope';
 import type { MeshProtocol } from '@/shared/meshProtocol';
+import type { ReticulumSidecarStatus } from '@/shared/reticulum-types';
 
 import { buildDebugSnapshot } from './debugSnapshot';
 import { analyzeLogs } from './logAnalyzer';
@@ -21,6 +23,12 @@ export interface ConnectionHostContext {
   windowsPairState: 'paired' | 'unpaired' | 'blocked' | null;
   /** Reticulum only: a system `rnsd` that may own the shared instance or the serial port. */
   externalRnsd: { running: boolean; serialPorts: string[] } | null;
+  /** Reticulum only: live sidecar status sampled for the summary (no raw error text). */
+  reticulumSidecar: {
+    running: boolean;
+    healthy: boolean | null;
+    hasError: boolean;
+  } | null;
   /** Two or more granted serial ports share one USB vendor/product id (dual-CDC adapters). */
   dualSerialPorts: boolean;
   /** Recent-log analyzer counts for this protocol. */
@@ -30,6 +38,10 @@ export interface ConnectionHostContext {
   logCategoryIds: string[];
   /** Unique `mcL####` tokens from recent warn/error lines (no message bodies). */
   mcLSamples: string[];
+  /** Aggregate summary from the rotated/backup log (`mesh-client.log.1`). */
+  previousLogErrors: number;
+  previousLogWarnings: number;
+  previousMcLSamples: string[];
   /** Debug-snapshot warning codes that apply to this protocol (or are not protocol-scoped). */
   snapshotWarningCodes: string[];
 }
@@ -46,11 +58,15 @@ function emptyConnectionHostContext(): ConnectionHostContext {
     bleScanOwner: null,
     windowsPairState: null,
     externalRnsd: null,
+    reticulumSidecar: null,
     dualSerialPorts: false,
     logErrors: 0,
     logWarnings: 0,
     logCategoryIds: [],
     mcLSamples: [],
+    previousLogErrors: 0,
+    previousLogWarnings: 0,
+    previousMcLSamples: [],
     snapshotWarningCodes: [],
   };
 }
@@ -152,6 +168,7 @@ export async function collectConnectionHostContext(
     }
   }
 
+  let reticulumSidecarStatus: ReticulumSidecarStatus | undefined;
   if (protocol === 'reticulum') {
     ctx.externalRnsd = await probe(
       'system rnsd',
@@ -161,6 +178,21 @@ export async function collectConnectionHostContext(
       },
       null,
     );
+    reticulumSidecarStatus = await probe<ReticulumSidecarStatus | undefined>(
+      'reticulum sidecar status',
+      () => window.electronAPI.reticulum.getStatus(),
+      undefined,
+    );
+    if (reticulumSidecarStatus) {
+      ctx.reticulumSidecar = {
+        running: reticulumSidecarStatus.running,
+        healthy:
+          typeof reticulumSidecarStatus.healthy === 'boolean'
+            ? reticulumSidecarStatus.healthy
+            : null,
+        hasError: Boolean(reticulumSidecarStatus.lastError?.trim()),
+      };
+    }
   }
 
   const entries = await probe<LogEntry[]>(
@@ -176,11 +208,28 @@ export async function collectConnectionHostContext(
       .filter((c) => c.id !== 'unclassified')
       .slice(0, HOST_LOG_CATEGORY_CAP)
       .map((c) => c.id);
-    ctx.mcLSamples = collectMcLSamplesFromEntries(entries);
+    const ownedEntries = entries.filter((e) => {
+      const owner = e.protocol ?? resolveLogProtocol(e);
+      return owner == null || owner === protocol;
+    });
+    ctx.mcLSamples = collectMcLSamplesFromEntries(ownedEntries);
+  }
+
+  const previousSummary = await probe<BackupLogSummary | null>(
+    'backup log summary',
+    () => window.electronAPI.log.getBackupLogSummary?.(protocol) ?? Promise.resolve(null),
+    null,
+  );
+  if (previousSummary) {
+    ctx.previousLogErrors = previousSummary.errors;
+    ctx.previousLogWarnings = previousSummary.warnings;
+    ctx.previousMcLSamples = previousSummary.mcLSamples;
   }
 
   try {
-    ctx.snapshotWarningCodes = buildDebugSnapshot()
+    ctx.snapshotWarningCodes = buildDebugSnapshot({
+      reticulumSidecarStatus,
+    })
       .warnings.filter((w) => w.protocol === undefined || w.protocol === protocol)
       .map((w) => w.code);
   } catch (err) {

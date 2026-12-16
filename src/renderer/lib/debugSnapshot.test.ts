@@ -731,6 +731,16 @@ describe('analyzeDebugSnapshot', () => {
     expect(snap.warnings.some((w) => w.code === 'connectedNoPrimaryMessages')).toBe(true);
   });
 
+  it('does not flag sidecarNotRunning when the sync snapshot did not sample sidecar status', () => {
+    const snap = makeSyntheticSnapshot();
+    snap.reticulum.sidecarStatusKnown = false;
+    snap.reticulum.bucket.hydrationSlotMessageCount = 3;
+    snap.reticulum.bucket.liveSession = true;
+    snap.reticulum.bucket.sessionState = 'live';
+
+    expect(analyzeDebugSnapshot(snap).some((w) => w.code === 'sidecarNotRunning')).toBe(false);
+  });
+
   it('flags sidecarNotRunning when identity is configured but sidecar is down', () => {
     const snap = makeSyntheticSnapshot({
       reticulum: makeReticulumSnapshot({
