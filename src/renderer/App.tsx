@@ -1322,13 +1322,15 @@ function AppContent() {
   const reticulumConnection = allConnectionActions.reticulum;
   const meshcomConnection = allConnectionActions.meshcom;
   const startReticulumStack = useCallback(
-    () => reticulumConnection.connectAutomatic('http'),
+    () => latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumConnection],
   );
   /** UI Start after Stop — clears shared suppress so connect() is allowed. Autostart must not use this. */
   const startReticulumStackManual = useCallback(() => {
     setReticulumManualStackStopSuppress(false);
-    return reticulumConnection.connectAutomatic('http');
+    return latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [reticulumConnection]);
 
   usePowerRecovery({
@@ -2124,6 +2126,8 @@ function AppContent() {
     [activeRuntime.traceRouteResults],
   );
   const activeNeighborInfo = asNeighborInfoMap(activeRuntime.neighborInfo);
+  const latest_activeNeighborInfoRef = useRef(activeNeighborInfo);
+  latest_activeNeighborInfoRef.current = activeNeighborInfo;
   const activeChannelPills = useMemo(
     () => asChannelIndexPills(latest_activeRuntimeRef.current.channels),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -4206,14 +4210,17 @@ function AppContent() {
       error: latest_meshtasticRuntimeRef.current.remoteAdminError,
       onRefresh:
         remote && latest_meshtasticRuntimeRef.current.configureTargetNodeNum != null
-          ? () =>
-              latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
-                latest_meshtasticRuntimeRef.current.configureTargetNodeNum!,
+          ? () => {
+              const target = latest_meshtasticRuntimeRef.current.configureTargetNodeNum;
+              if (target == null) return Promise.resolve();
+              return latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+                target,
                 'radio',
                 {
                   force: true,
                 },
-              )
+              );
+            }
           : undefined,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -4316,14 +4323,17 @@ function AppContent() {
               getNodeName={latest_meshtasticPanelActionsRef.current.getNodeName}
               onRefresh={
                 latest_meshtasticRuntimeRef.current.configureTargetNodeNum != null
-                  ? () =>
-                      latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
-                        latest_meshtasticRuntimeRef.current.configureTargetNodeNum!,
+                  ? () => {
+                      const target = latest_meshtasticRuntimeRef.current.configureTargetNodeNum;
+                      if (target == null) return Promise.resolve();
+                      return latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+                        target,
                         'radio',
                         {
                           force: true,
                         },
-                      )
+                      );
+                    }
                   : undefined
               }
             />
@@ -4339,9 +4349,15 @@ function AppContent() {
     if (!isRemoteConfigureTarget || configureTargetNodeNum == null) return;
     if (!hasLocalMeshtasticRadio) return;
     if (activePanelIndex === MODULES_PANEL_INDEX) {
-      void refreshRemoteConfigSnapshot(configureTargetNodeNum, 'modules');
+      void latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+        configureTargetNodeNum,
+        'modules',
+      );
     } else if (activePanelIndex === SECURITY_PANEL_INDEX) {
-      void refreshRemoteConfigSnapshot(configureTargetNodeNum, 'security');
+      void latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+        configureTargetNodeNum,
+        'security',
+      );
     }
   }, [
     activePanelIndex,
@@ -5058,7 +5074,7 @@ function AppContent() {
   const syncWaitingMessages = meshcoreRuntime.syncWaitingMessages;
   const handleMeshcoreSyncWaitingMessages = useCallback(async () => {
     try {
-      await syncWaitingMessages();
+      await latest_meshcoreRuntimeRef.current.syncWaitingMessages();
     } catch (err: unknown) {
       console.warn('mcL0344 [App] syncWaitingMessages failed ' + errLikeToLogString(err));
       addToast(
@@ -5068,6 +5084,7 @@ function AppContent() {
         'error',
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [syncWaitingMessages, addToast, t]);
 
   const meshcoreWaitingMessagesInput = useMemo(
@@ -5815,11 +5832,20 @@ function AppContent() {
 
           void reconnectRfFromLastConnection(protocol, lastType, {
             connectBleAutomatic: (bleDeviceId) =>
-              activeConnection.connectAutomatic('ble', undefined, undefined, bleDeviceId),
+              latest_allConnectionActionsRef.current[protocol].connectAutomatic(
+                'ble',
+                undefined,
+                undefined,
+                bleDeviceId,
+              ),
             connectBleDirect: (bleDeviceId) =>
               latest_protocolConnectRef.current(protocol, 'ble', undefined, bleDeviceId),
             connectSerialAutomatic: (serialPortId) =>
-              activeConnection.connectAutomatic('serial', undefined, serialPortId),
+              latest_allConnectionActionsRef.current[protocol].connectAutomatic(
+                'serial',
+                undefined,
+                serialPortId,
+              ),
             connectHttp: (httpAddress) =>
               latest_protocolConnectRef.current(protocol, 'http', httpAddress),
             connectTcp: (httpAddress) =>
@@ -7219,7 +7245,7 @@ function AppContent() {
         mqttConnected={detailConnectionView.mqttStatus === 'connected'}
         radioConnected={detailIsConnectedOrOperational}
         homeNode={latest_detailHomeNodeRef.current}
-        neighborInfo={activeNeighborInfo}
+        neighborInfo={latest_activeNeighborInfoRef.current}
         useFahrenheit={useFahrenheit}
         protocol={detailModalProtocol}
         meshcoreTraceResult={
