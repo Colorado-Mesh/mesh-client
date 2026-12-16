@@ -43,6 +43,15 @@ function intervalLabel(t: ReturnType<typeof useTranslation>['t'], ms: number): s
       : t('linkTest.interval5m');
 }
 
+function runErrorKey(meta: {
+  identityId: string;
+  radioId: number;
+  targetId: number;
+  startedAt: number;
+}): string {
+  return `${meta.identityId}:${meta.radioId}:${meta.targetId}:${meta.startedAt}`;
+}
+
 export function LinkTestPanel({
   identityId,
   radioId,
@@ -58,7 +67,7 @@ export function LinkTestPanel({
   const [savedRuns, setSavedRuns] = useState<LinkTestRun[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState<number | null>(null);
   const [waitingForResult, setWaitingForResult] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
 
   const runningRef = useRef(false);
   const generationRef = useRef(0);
@@ -81,6 +90,11 @@ export function LinkTestPanel({
   const persistRef = useRef<(status: 'completed' | 'cancelled', samples: LinkTestSample[]) => void>(
     () => {},
   );
+  const loadSeqRef = useRef(0);
+  const saveSeqRef = useRef(0);
+  const scopeRef = useRef({ identityId, targetId });
+  const displayedKeyRef = useRef<string | null>(null);
+  scopeRef.current = { identityId, targetId };
 
   useEffect(() => {
     requestTraceRef.current = requestTrace;
@@ -99,11 +113,20 @@ export function LinkTestPanel({
   }, []);
 
   const loadSaved = useCallback(() => {
-    if (!identityId) return;
+    const seq = ++loadSeqRef.current;
+    if (!identityId) {
+      setSavedRuns([]);
+      setSelectedSavedId(null);
+      return;
+    }
     const getRuns = window.electronAPI?.db?.getLinkTestRuns;
     if (!getRuns) return;
     void getRuns('meshcore', identityId, targetId)
       .then((rows) => {
+        if (loadSeqRef.current !== seq) return;
+        if (scopeRef.current.identityId !== identityId || scopeRef.current.targetId !== targetId) {
+          return;
+        }
         setSavedRuns(Array.isArray(rows) ? rows : []);
       })
       .catch((e: unknown) => {
@@ -112,8 +135,18 @@ export function LinkTestPanel({
   }, [identityId, targetId]);
 
   useEffect(() => {
-    loadSaved();
-  }, [loadSaved]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setSelectedSavedId(null);
+      setSaveErrorKey(null);
+      loadSaved();
+    });
+    return () => {
+      cancelled = true;
+      loadSeqRef.current += 1;
+    };
+  }, [identityId, loadSaved, targetId]);
 
   const persistRun = useCallback(
     (status: 'completed' | 'cancelled', samples: LinkTestSample[]) => {
@@ -121,6 +154,13 @@ export function LinkTestPanel({
       if (!meta) return;
       const save = window.electronAPI?.db?.saveLinkTestRun;
       if (!save) return;
+      const errorKey = runErrorKey(meta);
+      const saveSeq = ++saveSeqRef.current;
+      const isCurrentSave = (): boolean =>
+        saveSeqRef.current === saveSeq &&
+        displayedKeyRef.current === errorKey &&
+        scopeRef.current.identityId === meta.identityId &&
+        scopeRef.current.targetId === meta.targetId;
       void save({
         protocol: 'meshcore',
         identityId: meta.identityId,
@@ -134,16 +174,17 @@ export function LinkTestPanel({
         samples,
       })
         .then((saved) => {
+          if (!isCurrentSave()) return;
           if (saved?.id == null) {
-            setSaveError(true);
+            setSaveErrorKey(errorKey);
             return;
           }
-          setSaveError(false);
+          setSaveErrorKey((prev) => (prev === errorKey ? null : prev));
           loadSaved();
         })
         .catch((e: unknown) => {
           console.debug('[LinkTestPanel] failed to save run', e);
-          setSaveError(true);
+          if (isCurrentSave()) setSaveErrorKey(errorKey);
         });
     },
     [loadSaved],
@@ -310,10 +351,10 @@ export function LinkTestPanel({
       try {
         const saved = syncSave(payload);
         unloadSavedRef.current = saved?.id != null;
-        if (!unloadSavedRef.current) setSaveError(true);
+        if (!unloadSavedRef.current) setSaveErrorKey(runErrorKey(meta));
       } catch (e: unknown) {
         console.debug('[LinkTestPanel] sync save on unload failed', e);
-        setSaveError(true);
+        setSaveErrorKey(runErrorKey(meta));
       }
       return;
     }
@@ -340,6 +381,8 @@ export function LinkTestPanel({
   const startRun = () => {
     if (!canTrace || runningRef.current || !identityId || radioId <= 0) return;
     clearTimers();
+    saveSeqRef.current += 1;
+    setSaveErrorKey(null);
     const startedAt = Date.now();
     generationRef.current += 1;
     samplesRef.current = [];
@@ -363,6 +406,15 @@ export function LinkTestPanel({
     [savedRuns, selectedSavedId],
   );
   const displayed: ActiveRun | null = run ?? displayedSaved;
+  const activeMeta = metaRef.current;
+  const displayedKey = displayed
+    ? displayedSaved
+      ? `saved:${displayedSaved.id}`
+      : activeMeta?.startedAt === displayed.startedAt
+        ? runErrorKey(activeMeta)
+        : `run:${displayed.startedAt}`
+    : null;
+  displayedKeyRef.current = displayedKey;
   const samples = displayed?.samples ?? [];
   const answered = samples.filter((sample) => sample.ok).length;
   const lost = samples.length - answered;
@@ -481,7 +533,7 @@ export function LinkTestPanel({
                     : t('linkTest.statusCancelled')}
                 </p>
               )}
-              {saveError && (
+              {saveErrorKey && saveErrorKey === displayedKey && (
                 <p className="text-xs text-red-400" role="alert">
                   {t('linkTest.saveFailed')}
                 </p>
@@ -530,6 +582,8 @@ export function LinkTestPanel({
                       type="button"
                       onClick={() => {
                         if (isRunning) return;
+                        saveSeqRef.current += 1;
+                        setSaveErrorKey(null);
                         setRun(null);
                         setSelectedSavedId(entry.id);
                       }}

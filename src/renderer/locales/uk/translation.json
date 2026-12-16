@@ -9046,8 +9046,11 @@
       "passwordNotSet": "Не встановлено",
       "confirmTitle": "Підтвердити",
       "confirm": "Підтвердити",
-      "dangerConfirm": "Це не можна відкидати."
-    }
+      "dangerConfirm": "Це не можна відкидати.",
+      "secureIdUnavailable": "Безпечна генерація ідентифікаторів браузера недоступна; Налаштування WADAMESH не можуть бути завантажені безпечно.",
+      "parentRetryHint": "Дочірню сторінку закрито, але батьківську сторінку не вдалося перезавантажити."
+    },
+    "poweringOff": "Вимкнення радіо."
   },
   "meshcoreRemoteCli": {
     "summary": "Віддалений командний рядок",
@@ -11092,6 +11095,22 @@
     "routeFlap": "Відправники зі зміною шляхів",
     "signals": "Відерник SNR (вікно хв / макс)",
     "dx": "DX журнал (прямий, позиціонований)",
-    "dxUnavailable": "встановіть місце розташування та отримуйте пакети з прямим розташуванням на відстань ранжу."
+    "dxUnavailable": "встановіть місце розташування та отримуйте пакети з прямим розташуванням на відстань ранжу.",
+    "talkerSummary_one": "{{count}} пакет · {{flood}}",
+    "talkerSummary_other": "{{count}} пакети · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "floodCount_other": "{{count}} flood",
+    "hopsCount_one": "{{count}} стрибок",
+    "hopsCount_other": "{{count}} стрибки",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "talkerSummary_many": "{{count}} пакети · {{flood}}",
+    "talkerSummary_few": "{{count}} пакети · {{flood}}",
+    "floodCount_many": "{{count}} Повені",
+    "floodCount_few": "{{count}} Повені",
+    "hopsCount_many": "{{count}} стрибки",
+    "hopsCount_few": "{{count}} стрибки",
+    "advertSummary_many": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×"
   }
 }

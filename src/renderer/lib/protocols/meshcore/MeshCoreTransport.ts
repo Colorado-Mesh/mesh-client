@@ -7,6 +7,7 @@ import {
 
 import { formatHostForSocket } from '@/shared/connectHost';
 import type { GattBleSessionId } from '@/shared/electron-api.types';
+import { normalizeCompanionWsUrl } from '@/shared/wsEndpoint';
 
 import { withTimeout } from '../../../../shared/withTimeout';
 import { isMeshcoreRetryableBleErrorMessage } from '../../bleConnectErrors';
@@ -96,11 +97,9 @@ export function resolveMeshcoreCompanionEndpoint(input: string): MeshcoreCompani
       'Use the root WebSocket address (for example ws://192.168.1.193:8765), not a console path such as /term',
     );
   }
-  if (!parsed.port) parsed.port = '8765';
-  parsed.pathname = '/';
-  parsed.search = '';
-  parsed.hash = '';
-  return { kind: 'ws', url: parsed.toString() };
+  const url = normalizeCompanionWsUrl(raw, { defaultPort: '8765', requireRootPath: true });
+  if (!url) throw new Error('Invalid WebSocket companion address');
+  return { kind: 'ws', url };
 }
 
 export async function createMeshCoreConnection(
@@ -295,11 +294,15 @@ async function connectTcp(hostAddr: string): Promise<Connection> {
 const MESHCORE_WS_CONNECT_TIMEOUT_MS = 12_000;
 
 class WebSocketCompanionConnection extends MeshcoreConnectionBase {
-  private ws: WebSocket | null = null;
+  private cleanupFns: (() => void)[] = [];
   private closed = false;
 
   constructor(private readonly url: string) {
     super();
+  }
+
+  private releaseIpcCleanupFns(): void {
+    releaseIpcCleanupFns(this.cleanupFns);
   }
 
   /**
@@ -312,80 +315,31 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
   }
 
   async connect(): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
-      let ws: WebSocket;
-      try {
-        ws = new WebSocket(this.url);
-      } catch (e) {
-        // catch-no-log-ok constructor error is returned to the caller as a rejected connect
-        reject(e instanceof Error ? e : new Error('Could not open WebSocket companion address'));
-        return;
-      }
-      ws.binaryType = 'arraybuffer';
-      let opened = false;
-      const timeout = window.setTimeout(() => {
-        if (opened) return;
-        try {
-          ws.close();
-        } catch {
-          // catch-no-log-ok close during failed connect is best effort
-        }
-        reject(new Error(`WebSocket companion connection timed out: ${this.url}`));
-      }, MESHCORE_WS_CONNECT_TIMEOUT_MS);
-      ws.onopen = () => {
-        opened = true;
-        window.clearTimeout(timeout);
-        this.ws = ws;
-        ws.onmessage = (event: MessageEvent) => {
-          const data: unknown = event.data;
-          if (data instanceof ArrayBuffer) {
-            this.onSocketBytes(new Uint8Array(data));
-          } else if (ArrayBuffer.isView(data)) {
-            this.onSocketBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-          } else if (typeof Blob !== 'undefined' && data instanceof Blob) {
-            void data.arrayBuffer().then((buf) => {
-              this.onSocketBytes(new Uint8Array(buf));
-            });
-          }
-        };
-        ws.onclose = (event: CloseEvent) => {
-          const wasClosedByUs = this.closed;
-          this.closed = true;
-          if (!wasClosedByUs) {
-            const reason = event.reason.replace(/\s+/g, ' ').slice(0, 120);
-            console.warn(
-              `mcL1641 [WebSocketCompanionConnection] closed code=${event.code}${reason ? ` reason=${reason}` : ''}`,
-            );
-          }
-          this.onDisconnected();
-        };
-        ws.onerror = () => {
-          if (!opened) reject(new Error(`Could not open WebSocket companion: ${this.url}`));
-        };
-        resolve();
-      };
-      ws.onerror = () => {
-        if (opened) return;
-        window.clearTimeout(timeout);
-        reject(
-          new Error(
-            `Could not open WebSocket companion: ${this.url} (plain ws:// on the local network; wss:// only through a TLS proxy)`,
-          ),
-        );
-      };
-      ws.onclose = () => {
-        if (opened) return;
-        window.clearTimeout(timeout);
-        reject(new Error(`WebSocket companion closed during connect: ${this.url}`));
-      };
+    const offData = window.electronAPI.meshcore.ws.onData((bytes) => {
+      this.onSocketBytes(bytes);
     });
-    if (this.closed) return;
+    const offDisc = window.electronAPI.meshcore.ws.onDisconnected(() => {
+      if (this.closed) return;
+      this.closed = true;
+      this.releaseIpcCleanupFns();
+      this.onDisconnected();
+    });
+    this.cleanupFns.push(offData, offDisc);
+    try {
+      await window.electronAPI.meshcore.ws.connect(this.url);
+    } catch (e: unknown) {
+      this.releaseIpcCleanupFns();
+      throw e instanceof Error ? e : new Error('Could not open WebSocket companion address');
+    }
+    if (this.closed) {
+      await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
+      return;
+    }
     await this.onConnected();
   }
 
   sendToRadioFrame(data: Uint8Array): Promise<void> {
-    const ws = this.ws;
-    if (ws?.readyState !== WebSocket.OPEN) {
+    if (this.closed) {
       throw new Error('WebSocket companion is not connected');
     }
     this.emit('tx', data);
@@ -394,22 +348,13 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
     frame[1] = data.length & 0xff;
     frame[2] = (data.length >> 8) & 0xff;
     frame.set(data, 3);
-    ws.send(frame);
-    return Promise.resolve();
+    return window.electronAPI.meshcore.ws.write(Array.from(frame));
   }
 
   close(): Promise<void> {
     this.closed = true;
-    const ws = this.ws;
-    this.ws = null;
-    if (ws) {
-      try {
-        ws.close();
-      } catch {
-        // catch-no-log-ok closing an already-closed WebSocket is safe
-      }
-    }
-    return Promise.resolve();
+    this.releaseIpcCleanupFns();
+    return window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
   }
 }
 

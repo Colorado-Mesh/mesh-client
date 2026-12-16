@@ -8905,8 +8905,11 @@
       "passwordNotSet": "설정되지 않음",
       "confirmTitle": "확인",
       "confirm": "확인",
-      "dangerConfirm": "이것은 취소 될 수 없습니다."
-    }
+      "dangerConfirm": "이것은 취소 될 수 없습니다.",
+      "secureIdUnavailable": "안전한 브라우저 ID 생성 기능을 사용할 수 없어 WADAMESH 설정을 안전하게 불러올 수 없습니다.",
+      "parentRetryHint": "하위 페이지는 닫혔지만 상위 페이지를 다시 불러올 수 없습니다."
+    },
+    "poweringOff": "라디오 전원을 끄는 중입니다."
   },
   "meshcoreRemoteCli": {
     "summary": "원격 명령줄",
@@ -10929,6 +10932,14 @@
     "routeFlap": "변화하는 경로가 있는 발신자",
     "signals": "발신자 SNR (창 분/최대)",
     "dx": "DX 로그 (직접, 위치)",
-    "dxUnavailable": "위치를 설정하고 직접 배치된 패킷을 수신하여 거리 순위를 매깁니다."
+    "dxUnavailable": "위치를 설정하고 직접 배치된 패킷을 수신하여 거리 순위를 매깁니다.",
+    "talkerSummary_one": "{{count}} 패킷 · {{flood}}",
+    "talkerSummary_other": "{{count}} 패킷 · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} 홉",
+    "hopsCount_other": "{{count}} 홉",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

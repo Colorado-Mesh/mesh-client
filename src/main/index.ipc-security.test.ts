@@ -672,6 +672,9 @@ describe('privileged IPC sender validation (source contract)', () => {
     'meshcore:tcp-connect',
     'meshcore:tcp-write',
     'meshcore:tcp-disconnect',
+    'meshcore:ws-connect',
+    'meshcore:ws-write',
+    'meshcore:ws-disconnect',
     'meshtastic:tcp-connect',
     'meshtastic:tcp-write',
     'meshtastic:tcp-disconnect',
@@ -680,6 +683,14 @@ describe('privileged IPC sender validation (source contract)', () => {
     expect(TCP_BRIDGE_SOURCE).toContain('assertIpcSender(event, connectChannel)');
     expect(TCP_BRIDGE_SOURCE).toContain('assertIpcSender(event, writeChannel)');
     expect(TCP_BRIDGE_SOURCE).toContain('assertIpcSender(event, disconnectChannel)');
+  });
+
+  it('meshcore WebSocket companion channels validate the IPC sender', () => {
+    for (const channel of ['meshcore:ws-connect', 'meshcore:ws-write', 'meshcore:ws-disconnect']) {
+      expect(TCP_BRIDGE_SOURCE).toContain(`ipcMain.handle('${channel}'`);
+      expect(TCP_BRIDGE_SOURCE).toContain(`'${channel}'`);
+    }
+    expect(TCP_BRIDGE_SOURCE).toContain('deps.assertIpcSender(event,');
   });
 
   it.each(['device-connected', 'device-disconnected'] as const)(

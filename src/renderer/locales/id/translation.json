@@ -8907,8 +8907,11 @@
       "passwordNotSet": "Tidak diatur",
       "confirmTitle": "Konfirmasi",
       "confirm": "Konfirmasi",
-      "dangerConfirm": "Ini tidak bisa dibatalkan."
-    }
+      "dangerConfirm": "Ini tidak bisa dibatalkan.",
+      "secureIdUnavailable": "Generasi browser yang aman tidak tersedia; Pengaturan WADAMESH tidak dapat dimuat dengan aman.",
+      "parentRetryHint": "Halaman anak ditutup, tetapi halaman induk tidak dapat dimuat ulang."
+    },
+    "poweringOff": "Mematikan radio."
   },
   "meshcoreRemoteCli": {
     "summary": "Baris perintah jarak jauh",
@@ -10935,6 +10938,14 @@
     "routeFlap": "Pengirim dengan mengubah jalan",
     "signals": "Sender SNR (jendela min / maks)",
     "dx": "DX log (langsung, diposisikan)",
-    "dxUnavailable": "Atur lokasi dan menerima paket posisi langsung ke jarak peringkat."
+    "dxUnavailable": "Atur lokasi dan menerima paket posisi langsung ke jarak peringkat.",
+    "talkerSummary_one": "{{count}} paket · {{flood}}",
+    "talkerSummary_other": "{{count}} paket · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} hop",
+    "hopsCount_other": "{{count}} melompat",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

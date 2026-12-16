@@ -2366,6 +2366,16 @@ export default function RepeatersPanel({
         }
       />
       {RemoteAuthModal}
+      {repCheckOpen && (
+        <RepCheckDialog
+          repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
+          traceResults={meshcoreTraceResults}
+          onPing={onPing}
+          onClose={() => {
+            setRepCheckOpen(false);
+          }}
+        />
+      )}
       {cliDangerConfirm ? (
         <ConfirmModal
           title={t('repeatersPanel.cliDangerConfirmTitle')}

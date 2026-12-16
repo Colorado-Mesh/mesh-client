@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MeshcoreTraceResultEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
 import { meshcoreTracePathLenToHops } from '@/renderer/lib/meshcoreUtils';
 import type { MeshNode } from '@/renderer/lib/types';
+
+import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 
 const MAX_REP_CHECK = 20;
 const RESULT_SETTLE_MS = 1200;
@@ -26,7 +28,16 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
   const [running, setRunning] = useState(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [done, setDone] = useState(false);
+  const [attempts, setAttempts] = useState<Record<number, 'pending' | 'success' | 'failure'>>({});
   const cancelledRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+    },
+    [],
+  );
 
   const toggle = (nodeId: number) => {
     setSelected((prev) => {
@@ -46,14 +57,19 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
     cancelledRef.current = false;
     setRunning(true);
     setDone(false);
+    setAttempts({});
     for (const id of ids) {
       if (cancelledRef.current) break;
       setCurrentId(id);
+      setAttempts((prev) => ({ ...prev, [id]: 'pending' }));
+      let outcome: 'success' | 'failure' = 'failure';
       try {
-        await onPing(id);
+        const ok = await onPing(id);
+        if (ok === true) outcome = 'success';
       } catch {
         // catch-no-log-ok a failed trace is shown as missing/error in the result table
       }
+      setAttempts((prev) => ({ ...prev, [id]: outcome }));
       if (cancelledRef.current) break;
       await new Promise((resolve) => {
         window.setTimeout(resolve, RESULT_SETTLE_MS);
@@ -68,6 +84,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
     cancelledRef.current = true;
     onClose();
   };
+  useModalFocusTrap(panelRef, close);
 
   const label = (node: MeshNode) =>
     node.long_name?.trim() || node.short_name?.trim() || `0x${node.node_id.toString(16)}`;
@@ -80,6 +97,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
     >
       <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('repeatersPanel.repCheckHeading')}
@@ -150,16 +168,17 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
                   .slice(0, MAX_REP_CHECK)
                   .map((node) => {
                     const trace = traceResults?.get(node.node_id);
+                    const showTrace = attempts[node.node_id] === 'success' && trace != null;
                     return (
                       <tr key={node.node_id} className="border-ink-800 border-b last:border-b-0">
                         <td className="text-ink-200 max-w-[12rem] truncate px-2 py-1">
                           {label(node)}
                         </td>
                         <td className="text-ink-300 px-2 py-1 font-mono">
-                          {trace ? meshcoreTracePathLenToHops(trace.pathLen) : '—'}
+                          {showTrace ? meshcoreTracePathLenToHops(trace.pathLen) : '—'}
                         </td>
                         <td className="text-ink-300 px-2 py-1 font-mono">
-                          {trace ? `${trace.lastSnr.toFixed(1)} dB` : '—'}
+                          {showTrace ? `${trace.lastSnr.toFixed(1)} dB` : '—'}
                         </td>
                       </tr>
                     );

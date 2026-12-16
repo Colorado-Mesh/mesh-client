@@ -12,7 +12,7 @@ import type {
 
 import { WadameshWebSettings } from './WadameshWebSettings';
 
-const CONSOLE_URL = 'http://192.168.1.193:8765/';
+const CONSOLE_URL = 'https://192.168.1.193:8765/';
 const CATS = {
   dev: 'ThinkNode M9',
   g: [{ t: 'Radio', c: [{ id: 3, l: 'Display', e: 'display' }] }],
@@ -73,7 +73,7 @@ describe('WadameshWebSettings', () => {
     const { container } = renderWithToast(
       <WadameshWebSettings
         consoleUrl={CONSOLE_URL}
-        radioName="M9"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
         disabled={false}
         onToast={onToast}
       />,
@@ -166,16 +166,22 @@ describe('WadameshWebSettings', () => {
     fireEvent.click(await screen.findByRole('switch'));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Apply restart?');
+    const runCalls = () =>
+      request.mock.calls
+        .map((call) => call[2])
+        .filter((op): op is Extract<WadameshWebSettingsRequest, { op: 'run' }> => op.op === 'run');
+    const firstRun = runCalls()[0];
+    expect(firstRun).toMatchObject({ op: 'run', confirm: false, index: -1 });
+    expect(firstRun?.changes).toEqual([{ index: 0, value: '1' }]);
+    expect(runCalls().some((op) => op.confirm)).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       expect(onToast).toHaveBeenCalledWith('Device settings saved.', 'success');
     });
-    expect(request).toHaveBeenCalledWith(
-      CONSOLE_URL,
-      expect.any(String),
-      expect.objectContaining({ op: 'run', confirm: true, index: -1 }),
-    );
+    const confirmed = runCalls().find((op) => op.confirm);
+    expect(confirmed).toMatchObject({ op: 'run', confirm: true, index: -1 });
+    expect(confirmed?.changes).toEqual(firstRun?.changes);
   });
 
   it('shows an address field when no WADAMESH console URL is known', async () => {
@@ -198,5 +204,127 @@ describe('WadameshWebSettings', () => {
       );
     });
     expect(await screen.findByText('Display brightness')).toBeInTheDocument();
+  });
+
+  it('shows a rejected code error while approval is still pending', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: false,
+      status: 'waiting',
+      url: CONSOLE_URL,
+    });
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsCode).mockResolvedValue({
+      ok: false,
+      status: 'error',
+      error: 'ERR bad code',
+    });
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    expect(await screen.findByText(/Approve Mesh Client on the device screen/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('6-digit device code'), {
+      target: { value: '000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('ERR bad code');
+    expect(screen.getByLabelText('6-digit device code')).toBeInTheDocument();
+  });
+
+  it('clears index-based drafts when the device reports a stale page', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    const request = makeRequestHandler({
+      run: () => ({
+        ok: false,
+        error: 'Page changed on the device.',
+        stalePage: true,
+      }),
+    });
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(request);
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Page changed on the device.');
+  });
+
+  it('keeps the child page and Back control when Back navigation fails', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    let viewCount = 0;
+    const request = vi.fn(
+      (
+        _url: string,
+        _clientId: string,
+        op: WadameshWebSettingsRequest,
+      ): Promise<WadameshWebSettingsResponse> => {
+        if (op.op === 'cats') return Promise.resolve({ ok: true, kind: 'cats', data: CATS });
+        if (op.op === 'view') {
+          viewCount += 1;
+          if (viewCount === 2) return Promise.resolve({ ok: false, error: 'Load failed.' });
+          return Promise.resolve({ ok: true, kind: 'view', data: VIEW });
+        }
+        if (op.op === 'run') {
+          return Promise.resolve({
+            ok: true,
+            kind: 'run',
+            data: {
+              kind: 'view',
+              view: { ti: 'Nested', p: '0', n: 1 },
+              items: [{ i: 0, k: 'info', t: 'Child info' }],
+            },
+          });
+        }
+        return Promise.resolve({ ok: true, kind: 'close' });
+      },
+    );
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(request);
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Child info')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Load failed.');
+    expect(screen.getByText('Child info')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+  });
+
+  it('exposes the main-process value length limit on field inputs', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    const request = makeRequestHandler();
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(request);
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    expect(await screen.findByLabelText('Radio name')).toHaveAttribute('maxlength', '24');
+  });
+
+  it('shows reconnect after the settings session is lost during a request', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    const request = makeRequestHandler({
+      run: () => ({
+        ok: false,
+        error: 'The WADAMESH settings session ended. Reconnect to continue.',
+        sessionLost: true,
+      }),
+    });
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(request);
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('session ended');
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 });

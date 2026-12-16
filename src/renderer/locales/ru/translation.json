@@ -9046,8 +9046,11 @@
       "passwordNotSet": "Не установлен",
       "confirmTitle": "Подтвердение",
       "confirm": "Подтвердение",
-      "dangerConfirm": "Это нельзя снимать."
-    }
+      "dangerConfirm": "Это нельзя снимать.",
+      "secureIdUnavailable": "Безопасная генерация id браузера недоступна; настройки WADAMESH не могут быть безопасно загружены.",
+      "parentRetryHint": "Дочерняя страница закрыта, но родительскую страницу не удалось перезагрузить."
+    },
+    "poweringOff": "Выключение радио."
   },
   "meshcoreRemoteCli": {
     "summary": "Удалённая командная строка",
@@ -11090,6 +11093,20 @@
     "routeFlap": "Посаделки с меняющимися путями",
     "signals": "Сендер СНР (мин. винта / max)",
     "dx": "DX log (прямой, позиционный)",
-    "dxUnavailable": "Установите местоположение и получите прямые пакеты на расстояние ранга."
+    "dxUnavailable": "Установите местоположение и получите прямые пакеты на расстояние ранга.",
+    "talkerSummary_one": "{{count}} пакет · {{flood}}",
+    "talkerSummary_other": "{{count}} пакеты · {{flood}}",
+    "floodCount_one": "{{count}}flood",
+    "hopsCount_one": "{{count}} hop",
+    "advertSummary_one": "{{hops}} {{snr}} dB ·{{count}}×",
+    "advertSummary_other": "{{hops}} {{snr}} dB ·{{count}}×",
+    "talkerSummary_many": "{{count}} пакеты · {{flood}}",
+    "talkerSummary_few": "{{count}} пакеты · {{flood}}",
+    "floodCount_many": "{{count}}flood",
+    "floodCount_few": "{{count}}flood",
+    "hopsCount_many": "{{count}} hop",
+    "hopsCount_few": "{{count}} hop",
+    "advertSummary_many": "{{hops}} {{snr}} dB ·{{count}}×",
+    "advertSummary_few": "{{hops}} {{snr}} dB ·{{count}}×"
   }
 }

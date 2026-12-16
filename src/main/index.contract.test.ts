@@ -206,11 +206,13 @@ describe('IPC payload size limits (source contract)', () => {
     const clearSessionStart = INDEX_SOURCE.indexOf("ipcMain.handle('session:clearData'");
     const clearSessionBody = INDEX_SOURCE.slice(clearSessionStart, clearSessionStart + 2500);
     expect(clearSessionBody).toContain('beginRendererStorageReset');
-    expect(clearSessionBody).toContain('radio_health_samples');
-    expect(clearSessionBody).toContain('link_test_runs');
-    expect(clearSessionBody.indexOf('radio_health_samples')).toBeGreaterThan(
-      clearSessionBody.indexOf('beginRendererStorageReset'),
+    expect(clearSessionBody).not.toContain('radio_health_samples');
+    const durableResetSource = readFileSync(
+      joinUnderRoot(__dirname, 'durableRendererSettings.ts'),
+      'utf-8',
     );
+    expect(durableResetSource).toContain('radio_health_samples');
+    expect(durableResetSource).toContain('link_test_runs');
     expect(INDEX_SOURCE).toContain('if (!db) return { ok: false, changes: 0 }');
     expect(INDEX_SOURCE).toContain('event.returnValue = { ok: saved.ok, changes: saved.changes }');
     expect(INDEX_SOURCE).toContain("ipcMain.handle(\n  'db:deleteUnresolvedMeshcoreRoomMessage'");

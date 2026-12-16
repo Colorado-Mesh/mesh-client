@@ -33,6 +33,8 @@ interface TerminalEntry {
 export interface MeshCoreTerminalProps {
   cli: MeshcoreCompanionCliActions;
   disabled: boolean;
+  /** False while another panel is active; preserves transcript without stealing focus. */
+  active?: boolean;
   selfName?: string | null;
   firmwareVersion?: string | null;
 }
@@ -41,6 +43,7 @@ export interface MeshCoreTerminalProps {
 export function MeshCoreTerminal({
   cli,
   disabled,
+  active = true,
   selfName,
   firmwareVersion,
 }: MeshCoreTerminalProps) {
@@ -55,13 +58,22 @@ export function MeshCoreTerminal({
   const [rebootPending, setRebootPending] = useState(false);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const activeRef = useRef(active);
   const focusInput = () => {
-    queueMicrotask(() => inputRef.current?.focus());
+    if (!activeRef.current) return;
+    queueMicrotask(() => {
+      if (activeRef.current) inputRef.current?.focus();
+    });
   };
 
   useEffect(() => {
-    if (!disabled) inputRef.current?.focus();
-  }, [disabled]);
+    activeRef.current = active;
+    if (active && !disabled) {
+      inputRef.current?.focus();
+    } else if (document.activeElement === inputRef.current) {
+      inputRef.current?.blur();
+    }
+  }, [active, disabled]);
 
   const push = (kind: TerminalEntry['kind'], text: string) => {
     setEntries((prev) =>
@@ -153,9 +165,14 @@ export function MeshCoreTerminal({
     setBusy(true);
     push('sent', command);
     try {
-      const result = await cli.run(command);
-      push('received', result.reply);
-      if (meshcoreCliReplyNeedsReboot(result.reply)) setRebootPending(true);
+      if (action === 'reboot') {
+        await cli.rebootAndReconnect();
+        setRebootPending(false);
+        push('received', t('meshcoreCompanionCli.rebooting'));
+      } else {
+        await cli.powerOff();
+        push('received', t('meshcoreCompanionCli.poweringOff'));
+      }
     } catch (e: unknown) {
       console.debug('[MeshCoreTerminal] confirm command failed ' + errLikeToLogString(e));
       push('error', translateMeshcoreUserMessage(t, errLikeToLogString(e)));

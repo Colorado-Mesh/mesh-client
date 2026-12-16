@@ -51,15 +51,15 @@ function GroupFieldset({
 export interface MeshcoreCompanionCliSectionProps {
   cli: MeshcoreCompanionCliActions;
   disabled: boolean;
-  /** Connected MeshCore radio name; keys the saved WADAMESH web-console address. */
-  radioName?: string | null;
+  /** Connected MeshCore radio's stable key (public key hex); keys the saved console address. */
+  radioKey?: string | null;
   onToast?: (message: string, kind: 'success' | 'error') => void;
 }
 
 export default function MeshcoreCompanionCliSection({
   cli,
   disabled,
-  radioName,
+  radioKey,
   onToast,
 }: MeshcoreCompanionCliSectionProps) {
   const { t } = useTranslation();
@@ -455,11 +455,7 @@ export default function MeshcoreCompanionCliSection({
                   {renderGroupBody('wifi')}
                 </GroupFieldset>
                 {isWadameshFirmware ? (
-                  <WadameshWebSettings
-                    radioName={radioName}
-                    disabled={disabled}
-                    onToast={onToast}
-                  />
+                  <WadameshWebSettings radioKey={radioKey} disabled={disabled} onToast={onToast} />
                 ) : (
                   <>
                     <GroupFieldset

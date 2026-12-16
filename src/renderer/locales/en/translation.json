@@ -4614,9 +4614,9 @@
       "heading": "WADAMESH device settings",
       "description": "Display, GPS, notifications, message-retry and radio settings stored in WADAMESH firmware. Approve Mesh Client once on the device screen to load them from the device web console.",
       "addressRequired": "Enter the WADAMESH device web console address.",
-      "addressHint": "Enter the device web console address, or connect over Wi-Fi so mesh-client can find it automatically.",
+      "addressHint": "Enter the device web console address through a TLS proxy (https://), or use the on-device settings when the firmware only serves plain HTTP.",
       "addressLabel": "Device web console address",
-      "addressPlaceholder": "http://192.168.1.193:8765/",
+      "addressPlaceholder": "https://192.168.1.193:8765/",
       "connect": "Connect",
       "connecting": "Connecting to WADAMESH device settings…",
       "waiting": "Approve Mesh Client on the device screen. If the device shows a 6-digit code, enter it below instead.",
@@ -4648,8 +4648,11 @@
       "passwordNotSet": "Not set",
       "confirmTitle": "Confirm",
       "confirm": "Confirm",
-      "dangerConfirm": "This cannot be undone."
-    }
+      "dangerConfirm": "This cannot be undone.",
+      "secureIdUnavailable": "Secure browser id generation is unavailable; WADAMESH settings cannot be loaded safely.",
+      "parentRetryHint": "The child page closed, but the parent page could not be reloaded."
+    },
+    "poweringOff": "Powering off the radio."
   },
   "messageStatusBadge": {
     "queuedTooltip": "Queued — will send when connected",
@@ -10939,6 +10942,14 @@
     "routeFlap": "Senders with changing paths",
     "signals": "Sender SNR (window min / max)",
     "dx": "DX log (direct, positioned)",
-    "dxUnavailable": "Set a location and receive direct-positioned packets to rank distance."
+    "dxUnavailable": "Set a location and receive direct-positioned packets to rank distance.",
+    "talkerSummary_one": "{{count}} packet · {{flood}}",
+    "talkerSummary_other": "{{count}} packets · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "floodCount_other": "{{count}} floods",
+    "hopsCount_one": "{{count}} hop",
+    "hopsCount_other": "{{count}} hops",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×"
   }
 }

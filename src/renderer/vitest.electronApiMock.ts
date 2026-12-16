@@ -692,6 +692,13 @@ export function createElectronAPIMock(): ElectronAPI {
         onData: vi.fn().mockReturnValue(() => {}),
         onDisconnected: vi.fn().mockReturnValue(() => {}),
       },
+      ws: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        write: vi.fn().mockResolvedValue(undefined),
+        disconnect: vi.fn().mockResolvedValue(undefined),
+        onData: vi.fn().mockReturnValue(() => {}),
+        onDisconnected: vi.fn().mockReturnValue(() => {}),
+      },
       openJsonFile: vi.fn().mockResolvedValue(null),
     },
     meshcom: {

@@ -172,7 +172,7 @@ describe('run-dev', () => {
     ],
     ['src/main/ipc/mesh-profile-handlers.ts', 'mesh-profile-handlers.js', [], 'meshprofile'],
     ['src/main/ipc/local-api-handlers.ts', 'local-api-handlers.js', ['electron', 'ws'], 'localapi'],
-    ['src/main/ipc/tcp-bridge.ts', 'tcp-bridge.js', ['electron'], 'tcpbridge'],
+    ['src/main/ipc/tcp-bridge.ts', 'tcp-bridge.js', ['electron', 'ws'], 'tcpbridge'],
     ['src/main/ipc/loadTcpBridge.ts', 'loadTcpBridge.js', ['electron'], 'tcpbridgeloader'],
     ['src/main/ipc/tcp-bridge-fallback.ts', 'tcp-bridge-fallback.js', ['electron'], 'tcpbridgefb'],
     [

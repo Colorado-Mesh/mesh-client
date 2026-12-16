@@ -77,6 +77,53 @@ describe('revealSettingAnchor', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior, block: 'center' });
   });
 
+  it('routes companion CLI results through the shared section until firmware-specific anchors mount', () => {
+    mountPanels(`
+      <div id="panel-0">
+        <details open data-setting-anchor="radio.companionCli.section"></details>
+      </div>
+    `);
+    expect(
+      revealSettingAnchor('radio.companionCli.notify', { panelIndex: 0, focusFirstControl: true }),
+    ).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    // A previously loaded WADAMESH snapshot replaces stock group anchors.
+    mountPanels(`
+      <div id="panel-0">
+        <details data-setting-anchor="radio.companionCli.section"></details>
+        <fieldset data-setting-anchor="radio.companionCli.wadamesh"></fieldset>
+      </div>
+    `);
+    expect(revealSettingAnchor('radio.companionCli.notify', { panelIndex: 0 })).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('reveals only the WADAMESH anchor on WADAMESH and the shared section on stock firmware', () => {
+    mountPanels(`
+      <div id="panel-0">
+        <details data-setting-anchor="radio.companionCli.section"></details>
+        <fieldset data-setting-anchor="radio.companionCli.wadamesh"></fieldset>
+      </div>
+    `);
+    expect(revealSettingAnchor('radio.companionCli.wadamesh', { panelIndex: 0 })).toBe(true);
+    expect(
+      document
+        .querySelector<HTMLElement>('[data-setting-anchor="radio.companionCli.wadamesh"]')!
+        .hasAttribute(SETTING_ANCHOR_FLASH_ATTR),
+    ).toBe(true);
+    mountPanels(`
+      <div id="panel-0">
+        <details data-setting-anchor="radio.companionCli.section"></details>
+      </div>
+    `);
+    expect(revealSettingAnchor('radio.companionCli.wadamesh', { panelIndex: 0 })).toBe(true);
+    expect(
+      document
+        .querySelector<HTMLElement>('[data-setting-anchor="radio.companionCli.section"]')!
+        .hasAttribute(SETTING_ANCHOR_FLASH_ATTR),
+    ).toBe(true);
+  });
+
   it('moves focus only when asked, and to the anchor itself when it is a control', () => {
     mountPanels(`
       <div id="panel-0">

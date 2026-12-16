@@ -8906,8 +8906,11 @@
       "passwordNotSet": "Nicht gesetzt",
       "confirmTitle": "Bestätig",
       "confirm": "Bestätig",
-      "dangerConfirm": "Das kann nicht rückgängig gemacht werden."
-    }
+      "dangerConfirm": "Das kann nicht rückgängig gemacht werden.",
+      "secureIdUnavailable": "Sichere Browser-ID-Generierung ist nicht verfügbar; WADAMESH-Einstellungen können nicht sicher geladen werden.",
+      "parentRetryHint": "Die Unterseite wurde geschlossen, aber die übergeordnete Seite konnte nicht neu geladen werden."
+    },
+    "poweringOff": "Das Radio wird ausgeschaltet."
   },
   "meshcoreRemoteCli": {
     "summary": "Fern-Befehlszeile",
@@ -10931,6 +10934,14 @@
     "routeFlap": "Absender mit wechselnden Pfaden",
     "signals": "Sender SNR (Fenster min / max)",
     "dx": "DX-Log (direkt, positioniert)",
-    "dxUnavailable": "Legen Sie einen Standort ein und erhalten Sie direkt positionierte Pakete, um die Entfernung zu ordnen."
+    "dxUnavailable": "Legen Sie einen Standort ein und erhalten Sie direkt positionierte Pakete, um die Entfernung zu ordnen.",
+    "talkerSummary_one": "{{count}} Paket · {{flood}}",
+    "talkerSummary_other": "{{count}} Pakete · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} Hop",
+    "hopsCount_other": "{{count}} Hops",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

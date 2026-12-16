@@ -1,0 +1,104 @@
+// @vitest-environment node
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocketServer } from 'ws';
+
+const { handlers } = vi.hoisted(() => ({
+  handlers: new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>(),
+}));
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, fn: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown) => {
+      handlers.set(channel, fn);
+    },
+  },
+}));
+
+vi.mock('../log-service', () => ({
+  sanitizeLogMessage: (value: string) => value,
+  logDeviceConnection: vi.fn(),
+}));
+
+vi.mock('../live-session-meter', () => ({
+  clearLiveSessionMeter: vi.fn(),
+  noteLiveSessionData: vi.fn(),
+  noteLiveSessionWrite: vi.fn(),
+  resetLiveSessionMeter: vi.fn(),
+}));
+
+vi.mock('../localSubnetWarn', () => ({
+  clearSubnetMismatchLatch: vi.fn(),
+  maybeWarnSubnetMismatch: vi.fn(),
+}));
+
+import { registerTcpBridgeIpcHandlers } from './tcp-bridge';
+
+describe('MeshCore WebSocket companion IPC bridge', () => {
+  const send = vi.fn();
+  const assertIpcSender = vi.fn();
+  const event = {} as IpcMainInvokeEvent;
+
+  beforeEach(() => {
+    handlers.clear();
+    send.mockReset();
+    assertIpcSender.mockReset();
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    registerTcpBridgeIpcHandlers({
+      getMainWindow: () => ({ webContents: { send } }) as unknown as BrowserWindow,
+      validateHost: () => undefined,
+      assertIpcSender,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('bridges a root WebSocket companion through main and validates the sender', async () => {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise<void>((resolve) => {
+      server.once('listening', () => {
+        resolve();
+      });
+    });
+    const address = server.address();
+    if (address == null || typeof address === 'string') throw new Error('missing address');
+    server.on('connection', (socket) => {
+      socket.on('message', (data: unknown) => {
+        const bytes = Buffer.from(data as Uint8Array);
+        socket.send(Buffer.concat([Buffer.from('echo:'), bytes]));
+      });
+    });
+
+    try {
+      const connect = handlers.get('meshcore:ws-connect');
+      const write = handlers.get('meshcore:ws-write');
+      const disconnect = handlers.get('meshcore:ws-disconnect');
+      if (!connect || !write || !disconnect) throw new Error('missing handlers');
+
+      await expect(connect(event, 'ws://127.0.0.1:1/term')).rejects.toThrow(
+        /invalid companion WebSocket URL/,
+      );
+      expect(assertIpcSender).toHaveBeenCalledWith(event, 'meshcore:ws-connect');
+
+      await connect(event, `ws://127.0.0.1:${address.port}`);
+      await write(event, [1, 2, 3]);
+      await vi.waitFor(() => {
+        expect(send).toHaveBeenCalledWith(
+          'meshcore:ws-data',
+          new Uint8Array([101, 99, 104, 111, 58, 1, 2, 3]),
+        );
+      });
+      await disconnect(event);
+      expect(send).not.toHaveBeenCalledWith('meshcore:ws-disconnected');
+    } finally {
+      for (const client of server.clients) client.terminate();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+});

@@ -10,7 +10,7 @@ describe('WadameshDeviceCard', () => {
       <WadameshDeviceCard
         protocol="meshcore"
         connectionType="ble"
-        myNodeName="Wada Node"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
         isConnected
       />,
     );
@@ -30,7 +30,7 @@ describe('WadameshDeviceCard', () => {
         protocol="meshcore"
         connectionType="http"
         address="ws://192.168.1.193:8765"
-        myNodeName="Wada Node"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
         isConnected
       />,
     );
@@ -46,7 +46,7 @@ describe('WadameshDeviceCard', () => {
       <WadameshDeviceCard
         protocol="meshcore"
         connectionType="http"
-        myNodeName="Wada Node"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
         onConnectCompanion={onConnectCompanion}
       />,
     );
@@ -68,7 +68,7 @@ describe('WadameshDeviceCard', () => {
       <WadameshDeviceCard
         protocol="meshcore"
         connectionType="ble"
-        myNodeName="Other Node"
+        radioKey="11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"
         isConnected
         onConnectCompanion={onConnectCompanion}
       />,
@@ -85,6 +85,46 @@ describe('WadameshDeviceCard', () => {
     );
     expect(onConnectCompanion).not.toHaveBeenCalled();
     expect(screen.getAllByText(/Disconnect it first/).length).toBeGreaterThan(0);
+  });
+
+  it('invalidates a probe when the address changes and ignores stale completions', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    let resolveProbe!: (value: {
+      ok: boolean;
+      url?: string;
+      tabs?: Record<'dashboard' | 'mesh' | 'screen' | 'files' | 'settings', boolean>;
+    }) => void;
+    const probe = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveProbe = resolve;
+        }),
+    );
+    vi.mocked(window.electronAPI.db.probeWadameshConsole).mockImplementation(probe);
+    const onConnectCompanion = vi.fn();
+    render(
+      <WadameshDeviceCard
+        protocol="meshcore"
+        connectionType="http"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+        onConnectCompanion={onConnectCompanion}
+      />,
+    );
+    const input = screen.getByLabelText('WADAMESH web console address');
+    fireEvent.change(input, { target: { value: 'http://device-a.local:8765/' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check console' }));
+    fireEvent.change(input, { target: { value: 'http://device-b.local:8765/' } });
+    resolveProbe({
+      ok: true,
+      url: 'http://device-a.local:8765/',
+      tabs: { dashboard: true, mesh: false, screen: false, files: false, settings: false },
+    });
+    await Promise.resolve();
+    expect(input).toHaveValue('http://device-b.local:8765/');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect as MeshCore device (Wi-Fi companion)' }),
+    );
+    expect(onConnectCompanion).toHaveBeenCalledWith('ws://device-b.local:8765/');
   });
 
   it('renders nothing for non-MeshCore protocols', () => {

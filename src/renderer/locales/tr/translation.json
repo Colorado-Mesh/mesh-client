@@ -8908,8 +8908,11 @@
       "passwordNotSet": "Set değil",
       "confirmTitle": "Onay",
       "confirm": "Onay",
-      "dangerConfirm": "Bu çözülemez."
-    }
+      "dangerConfirm": "Bu çözülemez.",
+      "secureIdUnavailable": "Güvenli tarayıcı kimliği üretimi kullanılamaz; WADAMESH ayarları güvenli bir şekilde yüklenemez.",
+      "parentRetryHint": "Alt sayfa kapandı, ancak üst sayfa yeniden yüklenemedi."
+    },
+    "poweringOff": "Radyo kapatılıyor."
   },
   "meshcoreRemoteCli": {
     "summary": "Uzaktan komut satırı",
@@ -10931,6 +10934,14 @@
     "routeFlap": "Yolları değiştiren gönderenler",
     "signals": "Gönderen SNR (sin pencere min / max)",
     "dx": "DX log (doğruda, konumlandırılmış)",
-    "dxUnavailable": "Bir konum ayarlayın ve rütbe mesafesi için doğrudan konumlandırılmış paketler al."
+    "dxUnavailable": "Bir konum ayarlayın ve rütbe mesafesi için doğrudan konumlandırılmış paketler al.",
+    "talkerSummary_one": "{{count}} paket · {{flood}}",
+    "talkerSummary_other": "{{count}} paketler · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} hop",
+    "hopsCount_other": "{{count}} şerbetçiotları",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

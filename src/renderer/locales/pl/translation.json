@@ -9042,8 +9042,11 @@
       "passwordNotSet": "Nie ustaw",
       "confirmTitle": "Potwierdź",
       "confirm": "Potwierdź",
-      "dangerConfirm": "Tego nie da się cofnąć."
-    }
+      "dangerConfirm": "Tego nie da się cofnąć.",
+      "secureIdUnavailable": "Bezpieczne generowanie identyfikatora przeglądarki jest niedostępne; ustawienia WADAMESH nie mogą być ładowane bezpiecznie.",
+      "parentRetryHint": "Strona podrzędna została zamknięta, ale nie udało się ponownie wczytać strony nadrzędnej."
+    },
+    "poweringOff": "Wyłączanie radia."
   },
   "meshcoreRemoteCli": {
     "summary": "Zdalny wiersz poleceń",
@@ -11086,6 +11089,20 @@
     "routeFlap": "Sers ze zmieniającymi się ścieżkami",
     "signals": "Sender SNR (okno min / max)",
     "dx": "Dziennik DX (bezpozycyjny, pozycjonowany)",
-    "dxUnavailable": "Ustaw lokalizację i odbieraj bezpośrednio ustawione pakiety, aby ustawić odległość."
+    "dxUnavailable": "Ustaw lokalizację i odbieraj bezpośrednio ustawione pakiety, aby ustawić odległość.",
+    "talkerSummary_one": "Pakiet {{count}} · {{flood}}",
+    "talkerSummary_other": "{{count}} pakiety · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} hop",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "talkerSummary_many": "{{count}} pakiety · {{flood}}",
+    "talkerSummary_few": "{{count}} pakiety · {{flood}}",
+    "floodCount_many": "{{count}} flood",
+    "floodCount_few": "{{count}} flood",
+    "hopsCount_many": "{{count}} hop",
+    "hopsCount_few": "{{count}} hop",
+    "advertSummary_many": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×"
   }
 }

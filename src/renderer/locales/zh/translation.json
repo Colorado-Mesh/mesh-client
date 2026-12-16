@@ -8901,8 +8901,11 @@
       "passwordNotSet": "未设置",
       "confirmTitle": "确认",
       "confirm": "确认",
-      "dangerConfirm": "这无法撤销。"
-    }
+      "dangerConfirm": "这无法撤销。",
+      "secureIdUnavailable": "安全的浏览器 ID 生成不可用；无法安全加载 WADAMESH 设置。",
+      "parentRetryHint": "子页面已关闭，但无法重新加载父页面。"
+    },
+    "poweringOff": "正在关闭无线电电源。"
   },
   "meshcoreRemoteCli": {
     "summary": "远程命令行",
@@ -10918,6 +10921,12 @@
     "routeFlap": "路径变化的发件人",
     "signals": "发送者 SNR(窗口最小值 / 最大值)",
     "dx": "DX 日志(直接、定位)",
-    "dxUnavailable": "设置位置并接收直接定位的数据包以对距离进行排序。"
+    "dxUnavailable": "设置位置并接收直接定位的数据包以对距离进行排序。",
+    "talkerSummary_one": "{{count}} 包 · {{flood}}",
+    "talkerSummary_other": "{{count}} 数据包 · {{flood}}",
+    "floodCount_one": "{{count}}",
+    "advertSummary_one": "{{hops}} · {{snr}} 分贝 · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} 分贝 · {{count}}×",
+    "floodCount_other": "{{count}}"
   }
 }

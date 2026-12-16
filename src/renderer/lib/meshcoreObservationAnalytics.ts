@@ -141,13 +141,14 @@ export function resolveObservationRelays(
   packet: Pick<MeshcoreObservedPacket, 'pathBytes' | 'pathHashSizeBytes'>,
   candidates: readonly NodeHashCandidate[],
   pubKeyByNodeId: ReadonlyMap<number, Uint8Array>,
-): number[] {
+): (number | null)[] {
   const size = packet.pathHashSizeBytes;
-  const relays: number[] = [];
+  const relays: (number | null)[] = [];
   for (let offset = 0; offset + size <= packet.pathBytes.length; offset += size) {
     const segment = new Uint8Array(packet.pathBytes.slice(offset, offset + size));
     const matches = listMeshcorePathPrefixMatches(segment, candidates, pubKeyByNodeId);
-    if (matches.length > 0) relays.push(matches[0]);
+    // Keep an explicit gap so links are only inferred between adjacent original hops.
+    relays.push(matches.length > 0 ? matches[0] : null);
   }
   return relays;
 }
@@ -193,9 +194,11 @@ export function buildMeshcoreObservationAnalytics(input: {
     const size = packet.raw.length;
     const bucket = size < 32 ? '<32 B' : size < 64 ? '32–63 B' : size < 128 ? '64–127 B' : '128+ B';
     addCount(sizeCounts, bucket);
-    const flood = (packet.routeTypeString ?? '').toLowerCase().includes('flood');
+    const routeType = (packet.routeTypeString ?? '').trim().toLowerCase();
+    const flood = routeType.includes('flood');
+    const direct = routeType.includes('direct');
     if (flood) floodCount += 1;
-    else directCount += 1;
+    else if (direct) directCount += 1;
 
     if (packet.fromNodeId != null && packet.fromNodeId > 0) {
       const existing = talkerMap.get(packet.fromNodeId);
@@ -226,6 +229,7 @@ export function buildMeshcoreObservationAnalytics(input: {
 
     const relays = resolveObservationRelays(packet, candidates, pubKeyByNodeId);
     for (const relayId of relays) {
+      if (relayId == null) continue;
       const existing = repeaterMap.get(relayId);
       repeaterMap.set(relayId, {
         nodeId: relayId,
@@ -234,11 +238,14 @@ export function buildMeshcoreObservationAnalytics(input: {
       });
     }
     for (let i = 0; i < relays.length - 1; i += 1) {
-      const key = `${relays[i]}>${relays[i + 1]}`;
+      const from = relays[i];
+      const to = relays[i + 1];
+      if (from == null || to == null) continue;
+      const key = `${from}>${to}`;
       const existing = linkMap.get(key);
       linkMap.set(key, {
-        from: relays[i],
-        to: relays[i + 1],
+        from,
+        to,
         count: (existing?.count ?? 0) + 1,
       });
     }

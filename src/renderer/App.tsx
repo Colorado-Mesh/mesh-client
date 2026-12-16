@@ -193,7 +193,7 @@ import {
 import type { RrcChatMessage } from '@/shared/rrc-types';
 import { touch } from '@/shared/touch';
 
-import { hexToBytesExact } from '../shared/hexBytes';
+import { bytesToHex, hexToBytesExact } from '../shared/hexBytes';
 import { RadioChatSyncButton } from './components/chat/RadioChatSyncButton';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FirmwareUpdateNotifier } from './components/FirmwareUpdateNotifier';
@@ -3773,6 +3773,7 @@ function AppContent() {
       setPendingProtocolSelection(input.pending);
       timing.markUrgent();
       timing.markCommit(() => {
+        if (input.protocolChanged) useMapMessageRouteStore.getState().clear();
         setActiveTab(input.nextTab);
         if (input.nextProtocol !== 'reticulum') {
           setLastLoraProtocol(input.nextProtocol);
@@ -7742,6 +7743,11 @@ function AppContent() {
                                   : undefined
                               }
                               myNodeName={savedDeviceSelfName}
+                              radioKey={
+                                protocol === 'meshcore' && meshcoreRuntime.selfInfo?.publicKey
+                                  ? bytesToHex(meshcoreRuntime.selfInfo.publicKey)
+                                  : undefined
+                              }
                               protocol={protocol}
                               tak={connectionTakSummary}
                               firmwareCheckState={
@@ -9351,15 +9357,14 @@ function AppContent() {
                         hidden={activePanelIndex !== TERMINAL_PANEL_INDEX}
                         className="w-full min-w-0"
                       >
-                        {activePanelIndex === TERMINAL_PANEL_INDEX &&
-                        protocol === 'meshcore' &&
-                        capabilities.hasCompanionCli ? (
+                        {protocol === 'meshcore' && capabilities.hasCompanionCli ? (
                           <ErrorBoundary>
                             <Suspense fallback={<PanelSkeleton />}>
                               <div className="p-4">
                                 <MeshCoreTerminal
                                   cli={meshcorePanelActions.companionCli}
                                   disabled={!isConnectedOrOperational}
+                                  active={activePanelIndex === TERMINAL_PANEL_INDEX}
                                   selfName={meshcoreRuntime.selfInfo?.name}
                                   firmwareVersion={meshcoreConnectionView.state.firmwareVersion}
                                 />

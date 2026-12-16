@@ -381,6 +381,7 @@ import {
   type MeshcoreRadioContactPathSnapshot,
   meshcoreSnapshotContactPathFromContacts,
 } from '../lib/meshcoreRadioContactPath';
+import { MeshcoreRadioRejectedError } from '../lib/meshcoreRadioErr';
 import { waitForMeshcoreRadioSentAck } from '../lib/meshcoreRadioSentWait';
 import type { MeshcoreRegionDiscoveryCandidate } from '../lib/meshcoreRegionDiscovery';
 import {
@@ -7689,6 +7690,9 @@ export function useMeshcoreRuntime() {
                   hopsAway = 0;
                   break;
                 } catch (directErr: unknown) {
+                  if (directErr instanceof MeshcoreRadioRejectedError && outcomeRef) {
+                    outcomeRef.value = 'not-sent';
+                  }
                   directTrace.cancel('direct try not answered');
                   try {
                     await directTrace.promise;
@@ -7806,7 +7810,7 @@ export function useMeshcoreRuntime() {
                 outPathMapRef: outPathMapRef.current,
                 existingPath: routeStoredPath,
                 initialStrategy: primeStrategy,
-                isAborted: isTraceAborted,
+                isAborted: () => isTraceAborted() || isCancelled(),
                 hashSizeBytes: synthHashSizeBytes,
                 floodWhen: (metrics, hops) =>
                   meshcoreTracePrimeFloodWhenForPing(
@@ -7817,6 +7821,7 @@ export function useMeshcoreRuntime() {
                   ),
               });
               routePrimeMetrics = primed.metrics;
+              if (isCancelled()) return markCancelled();
               if (isTraceAborted()) return false;
               if (primed.metrics) {
                 console.debug(
@@ -8170,6 +8175,9 @@ export function useMeshcoreRuntime() {
             }
             // Callers (Repeaters panel CLI auto-ping) distinguish a busy CLI from a failed route.
             if (meshcoreTraceCancelledForCliPreempt(e)) throw e;
+            if (e instanceof MeshcoreRadioRejectedError && outcomeRef) {
+              outcomeRef.value = 'not-sent';
+            }
             const failedHops = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)?.hops_away;
             if ((failedHops ?? 0) >= 1) {
               outPathMapRef.current.delete(nodeId);

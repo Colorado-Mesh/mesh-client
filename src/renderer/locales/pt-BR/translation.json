@@ -8908,8 +8908,11 @@
       "passwordNotSet": "Não definido",
       "confirmTitle": "Confirm",
       "confirm": "Confirm",
-      "dangerConfirm": "Isso não pode ser desfeito."
-    }
+      "dangerConfirm": "Isso não pode ser desfeito.",
+      "secureIdUnavailable": "A geração segura de identificação do navegador não está disponível; as configurações do WADAMESH não podem ser carregadas com segurança.",
+      "parentRetryHint": "A página filha foi fechada, mas a página pai não pôde ser recarregada."
+    },
+    "poweringOff": "Desligando o rádio."
   },
   "meshcoreRemoteCli": {
     "summary": "Linha de comando remota",
@@ -10931,6 +10934,14 @@
     "routeFlap": "remetentes com mudança de caminho",
     "signals": "Remetente SNR (janela min / max)",
     "dx": "DX log (direto, posicionado)",
-    "dxUnavailable": "Defina um local e receba pacotes posicionados diretamente para classificar a distância."
+    "dxUnavailable": "Defina um local e receba pacotes posicionados diretamente para classificar a distância.",
+    "talkerSummary_one": "{{count}} pacote · {{flood}}",
+    "talkerSummary_other": "{{count}} pacotes · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} hop",
+    "hopsCount_other": "{{count}}s hops",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

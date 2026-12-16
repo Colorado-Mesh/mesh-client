@@ -1891,6 +1891,28 @@ contextBridge.exposeInMainWorld('electronAPI', {
         return () => ipcRenderer.off('meshcore:tcp-disconnected', handler);
       },
     },
+    ws: {
+      connect: (url: string) => ipcRenderer.invoke('meshcore:ws-connect', url),
+      write: async (bytes: number[]) => {
+        const result: unknown = await ipcRenderer.invoke('meshcore:ws-write', bytes);
+        resolveTcpWriteResult('meshcore:ws-write', result);
+      },
+      disconnect: () => ipcRenderer.invoke('meshcore:ws-disconnect'),
+      onData: (cb: (bytes: Uint8Array) => void) => {
+        const handler = (_: unknown, bytes: Uint8Array) => {
+          cb(bytes);
+        };
+        ipcRenderer.on('meshcore:ws-data', handler);
+        return () => ipcRenderer.off('meshcore:ws-data', handler);
+      },
+      onDisconnected: (cb: () => void) => {
+        const handler = () => {
+          cb();
+        };
+        ipcRenderer.on('meshcore:ws-disconnected', handler);
+        return () => ipcRenderer.off('meshcore:ws-disconnected', handler);
+      },
+    },
     openJsonFile: (): Promise<string | null> => ipcRenderer.invoke('meshcore:openJsonFile'),
   },
 

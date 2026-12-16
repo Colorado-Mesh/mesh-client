@@ -8987,8 +8987,11 @@
       "passwordNotSet": "Není nastaven",
       "confirmTitle": "Potvrďte",
       "confirm": "Potvrďte",
-      "dangerConfirm": "Tohle se nedá odčinou."
-    }
+      "dangerConfirm": "Tohle se nedá odčinou.",
+      "secureIdUnavailable": "Bezpečné generování id prohlížeče není k dispozici; nastavení WADAMESH nelze bezpečně načíst.",
+      "parentRetryHint": "Podřízená stránka se zavřela, ale nadřazenou stránku se nepodařilo znovu načíst."
+    },
+    "poweringOff": "Vypínání rádia."
   },
   "meshcoreRemoteCli": {
     "summary": "Vzdálený příkazový řádek",
@@ -11021,6 +11024,15 @@
     "routeFlap": "Odesílatelé s měnícími se cestami",
     "signals": "Odesílatel SNR (okéko min / max)",
     "dx": "Protokol DX (přímý, umístěný)",
-    "dxUnavailable": "Nastavte umístění a přistupte s přímou polohou paketů na vzdálenost hodnosti."
+    "dxUnavailable": "Nastavte umístění a přistupte s přímou polohou paketů na vzdálenost hodnosti.",
+    "talkerSummary_one": "{{count}} paket · {{flood}}",
+    "talkerSummary_other": "{{count}} pakety · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "talkerSummary_few": "{{count}} pakety · {{flood}}",
+    "floodCount_other": "{{count}} flood",
+    "floodCount_few": "{{count}} flood",
+    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×"
   }
 }

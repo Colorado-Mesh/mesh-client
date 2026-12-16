@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -33,7 +33,8 @@ export interface WadameshDeviceCardProps {
   protocol: MeshProtocol;
   connectionType: ConnectionType | null | undefined;
   address?: string | null;
-  myNodeName?: string;
+  /** Connected radio's stable key (public key hex); keys the saved console address. */
+  radioKey?: string | null;
   isConnected?: boolean;
   connecting?: boolean;
   onConnectCompanion?: (wsUrl: string) => Promise<void> | void;
@@ -44,19 +45,19 @@ export function WadameshDeviceCard({
   protocol,
   connectionType,
   address,
-  myNodeName,
+  radioKey,
   isConnected = false,
   connecting = false,
   onConnectCompanion,
 }: WadameshDeviceCardProps) {
   if (protocol !== 'meshcore') return null;
   const link = describeWadameshCompanionLink(connectionType, address);
-  const radioKey = myNodeName?.trim() || 'meshcore';
+  const stableKey = radioKey?.trim() || null;
   return (
     <WadameshDeviceCardInner
-      key={`${radioKey}:${address ?? ''}:${isConnected ? 'on' : 'off'}`}
+      key={`${stableKey ?? ''}:${address ?? ''}:${isConnected ? 'on' : 'off'}`}
       link={link}
-      radioKey={radioKey}
+      radioKey={stableKey}
       isConnected={isConnected}
       connecting={connecting}
       onConnectCompanion={onConnectCompanion}
@@ -72,42 +73,52 @@ function WadameshDeviceCardInner({
   onConnectCompanion,
 }: {
   link: ReturnType<typeof describeWadameshCompanionLink>;
-  radioKey: string;
+  radioKey: string | null;
   isConnected: boolean;
   connecting: boolean;
   onConnectCompanion?: (wsUrl: string) => Promise<void> | void;
 }) {
   const { t } = useTranslation();
   const [consoleInput, setConsoleInput] = useState(
-    () => link.consoleUrl ?? loadWadameshConsoleUrl(radioKey),
+    () => link.consoleUrl ?? (radioKey ? loadWadameshConsoleUrl(radioKey) : ''),
   );
   const [probe, setProbe] = useState<ConsoleProbe | null>(null);
+  const [probeInput, setProbeInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const probeSeqRef = useRef(0);
 
   const runProbe = useCallback(
     async (target: string) => {
       const trimmed = target.trim();
+      const seq = ++probeSeqRef.current;
+      setProbe(null);
+      setProbeInput('');
       if (!trimmed) {
         setProbe({ ok: false, error: t('wadameshDevice.enterConsoleAddress') });
+        setProbeInput('');
         return;
       }
       setBusy(true);
       setOpenError(null);
       try {
         const result = await window.electronAPI.db.probeWadameshConsole(trimmed);
+        if (probeSeqRef.current !== seq) return;
         setProbe(result);
+        setProbeInput(trimmed);
         if (result.ok && result.url) {
           saveWadameshConsoleUrl(radioKey, result.url);
           setConsoleInput(result.url);
         }
       } catch (e: unknown) {
+        if (probeSeqRef.current !== seq) return;
         console.debug('[WadameshDeviceCard] probe failed ' + errLikeToLogString(e));
         setProbe({ ok: false, error: t('wadameshDevice.probeFailed') });
+        setProbeInput(trimmed);
       } finally {
-        setBusy(false);
+        if (probeSeqRef.current === seq) setBusy(false);
       }
     },
     [radioKey, t],
@@ -122,8 +133,10 @@ function WadameshDeviceCardInner({
     });
   }, [derivedConsoleUrl, runProbe]);
 
+  const activeProbe = probeInput === consoleInput.trim() ? probe : null;
+
   const openConsole = async (tab: ConsoleTab) => {
-    const url = probe?.url ?? consoleInput.trim();
+    const url = activeProbe?.url ?? consoleInput.trim();
     if (!url) return;
     setOpenError(null);
     try {
@@ -153,8 +166,8 @@ function WadameshDeviceCardInner({
         : link.kind === 'usb'
           ? 'wadameshDevice.linkUsbDetail'
           : 'wadameshDevice.linkTcpDetail';
-  const tabs = probe?.ok ? probe.tabs : undefined;
-  const consoleOff = probe?.ok === true && !TABS.some((tab) => tabs?.[tab]);
+  const tabs = activeProbe?.ok ? activeProbe.tabs : undefined;
+  const consoleOff = activeProbe?.ok === true && !TABS.some((tab) => tabs?.[tab]);
 
   return (
     <section
@@ -189,7 +202,11 @@ function WadameshDeviceCardInner({
             type="text"
             value={consoleInput}
             onChange={(e) => {
+              probeSeqRef.current += 1;
               setConsoleInput(e.target.value);
+              setProbe(null);
+              setProbeInput('');
+              setBusy(false);
             }}
             placeholder={t('wadameshDevice.consolePlaceholder')}
             className={`${INPUT_CLASS} min-w-[14rem] flex-1 font-mono`}
@@ -208,15 +225,15 @@ function WadameshDeviceCardInner({
           </button>
         </div>
         {!derivedConsoleUrl && <p className="text-muted">{t('wadameshDevice.consoleNeedsWifi')}</p>}
-        {probe && (
+        {activeProbe && (
           <div role="status" className="text-ink-300">
-            {probe.ok
+            {activeProbe.ok
               ? consoleOff
                 ? t('wadameshDevice.consoleOff')
                 : t('wadameshDevice.consoleFound', {
-                    url: probe.url ?? consoleInput,
+                    url: activeProbe.url ?? consoleInput,
                   })
-              : (probe.error ?? t('wadameshDevice.probeFailed'))}
+              : (activeProbe.error ?? t('wadameshDevice.probeFailed'))}
           </div>
         )}
         {openError && (
@@ -232,7 +249,7 @@ function WadameshDeviceCardInner({
         {link.kind !== 'websocket' &&
           onConnectCompanion &&
           (() => {
-            const wsUrl = wadameshConsoleUrlToCompanionWs(probe?.url ?? consoleInput);
+            const wsUrl = wadameshConsoleUrlToCompanionWs(activeProbe?.url ?? consoleInput);
             if (!wsUrl) return null;
             const otherDeviceConnected = isConnected;
             return (
@@ -270,7 +287,7 @@ function WadameshDeviceCardInner({
             );
           })()}
         <p className="text-muted text-2xs">{t('wadameshDevice.consoleApprovalNote')}</p>
-        {probe?.ok && !consoleOff && (
+        {activeProbe?.ok && !consoleOff && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {TABS.filter((tab) => tabs?.[tab]).map((tab) => (
               <button

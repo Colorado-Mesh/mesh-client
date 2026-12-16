@@ -1,18 +1,19 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import WebSocket from 'ws';
 
-import type {
-  WadameshWebSettingsAuthResult,
-  WadameshWebSettingsAuthStatus,
-  WadameshWebSettingsCategory,
-  WadameshWebSettingsCats,
-  WadameshWebSettingsChange,
-  WadameshWebSettingsGroup,
-  WadameshWebSettingsItem,
-  WadameshWebSettingsRequest,
-  WadameshWebSettingsResponse,
-  WadameshWebSettingsRunResponse,
-  WadameshWebSettingsViewInfo,
+import {
+  WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH,
+  type WadameshWebSettingsAuthResult,
+  type WadameshWebSettingsAuthStatus,
+  type WadameshWebSettingsCategory,
+  type WadameshWebSettingsCats,
+  type WadameshWebSettingsChange,
+  type WadameshWebSettingsGroup,
+  type WadameshWebSettingsItem,
+  type WadameshWebSettingsRequest,
+  type WadameshWebSettingsResponse,
+  type WadameshWebSettingsRunResponse,
+  type WadameshWebSettingsViewInfo,
 } from '../shared/wadameshWebSettings';
 import { sanitizeLogMessage } from './log-service';
 import { normalizeWadameshConsoleUrl } from './wadamesh-console';
@@ -22,7 +23,6 @@ const CODE_AUTH_TIMEOUT_MS = 8_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 const APPROVAL_WAIT_TIMEOUT_MS = 45_000;
 const MAX_SETTINGS_CHANGES = 64;
-const MAX_SETTINGS_VALUE_LENGTH = 220;
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i;
 const CLIENT_CODE_RE = /^\d{6}$/;
 
@@ -105,6 +105,10 @@ function termUrlForConsole(consoleUrl: string): string | null {
   }
 }
 
+function isSecureConsoleUrl(consoleUrl: string): boolean {
+  return consoleUrl.startsWith('https://');
+}
+
 function authResultFor(conn: Connection): WadameshWebSettingsAuthResult {
   if (conn.status === 'ok') return { ok: true, status: 'ok', url: conn.url };
   if (conn.status === 'waiting') return { ok: false, status: 'waiting', url: conn.url };
@@ -142,7 +146,7 @@ function finishCodeWait(conn: Connection, result: WadameshWebSettingsAuthResult)
   wait.resolve({ ...result, url: conn.url });
 }
 
-function markAuthed(conn: Connection): void {
+function setSessionReady(conn: Connection): void {
   conn.authed = true;
   conn.status = 'ok';
   conn.error = undefined;
@@ -159,7 +163,7 @@ function dispatchCfg(conn: Connection, msg: Record<string, unknown>): void {
 function handleAuthText(conn: Connection, text: string): void {
   if (conn.codeWait) {
     if (text === 'AUTH OK') {
-      markAuthed(conn);
+      setSessionReady(conn);
       finishCodeWait(conn, { ok: true, status: 'ok' });
       return;
     }
@@ -170,7 +174,7 @@ function handleAuthText(conn: Connection, text: string): void {
     }
   }
   if (text === 'AUTH OK') {
-    markAuthed(conn);
+    setSessionReady(conn);
     settleInitial(conn, { ok: true, status: 'ok' });
     return;
   }
@@ -207,11 +211,7 @@ function handleSocketMessage(conn: Connection, data: unknown): void {
   }
 }
 
-function handleSocketFailure(conn: Connection, error: Error): void {
-  if (activeConnection === conn) {
-    conn.status = 'error';
-    conn.error = error.message;
-  }
+function failConnectionWork(conn: Connection, error: Error): void {
   settleInitial(conn, { ok: false, status: 'error', error: error.message });
   if (conn.pending) {
     const pending = conn.pending;
@@ -223,10 +223,21 @@ function handleSocketFailure(conn: Connection, error: Error): void {
   }
 }
 
+function handleSocketFailure(conn: Connection, error: Error): void {
+  if (activeConnection === conn) {
+    conn.status = 'error';
+    conn.error = error.message;
+  }
+  failConnectionWork(conn, error);
+}
+
 function closeConnection(conn: Connection): void {
   const ws = conn.ws;
+  failConnectionWork(conn, new Error('The WADAMESH settings session closed.'));
   try {
     ws.removeAllListeners();
+    // Keep an error listener so an in-progress handshake error cannot go unhandled after close.
+    ws.on('error', () => {});
     ws.close();
   } catch (error: unknown) {
     console.debug(
@@ -304,6 +315,14 @@ async function connectWadameshWebSettings(
   if (!clientId) {
     return { ok: false, status: 'error', error: 'Invalid settings browser id.' };
   }
+  if (!isSecureConsoleUrl(consoleUrl)) {
+    return {
+      ok: false,
+      status: 'error',
+      url: consoleUrl,
+      error: 'WADAMESH device settings require a TLS proxy (https://) address.',
+    };
+  }
   const termUrl = termUrlForConsole(consoleUrl);
   if (!termUrl) {
     return { ok: false, status: 'error', error: 'Invalid WADAMESH console address.' };
@@ -338,6 +357,14 @@ async function submitWadameshWebSettingsCode(
   const consoleUrl = normalizeWadameshConsoleUrl(rawUrl);
   if (!consoleUrl) {
     return { ok: false, status: 'error', error: 'Invalid WADAMESH console address.' };
+  }
+  if (!isSecureConsoleUrl(consoleUrl)) {
+    return {
+      ok: false,
+      status: 'error',
+      url: consoleUrl,
+      error: 'WADAMESH device settings require a TLS proxy (https://) address.',
+    };
   }
   const code = typeof rawCode === 'string' ? rawCode.trim() : '';
   if (!CLIENT_CODE_RE.test(code)) {
@@ -508,9 +535,79 @@ function parseViewInfo(
   };
 }
 
-function parseItems(raw: unknown): WadameshWebSettingsItem[] {
+const ITEM_KINDS = new Set<string>([
+  'card',
+  'switch',
+  'choice',
+  'drop',
+  'slider',
+  'field',
+  'step',
+  'swatch',
+  'action',
+  'button',
+  'info',
+  'note',
+  'tile',
+  'dot',
+]);
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function parseItems(raw: unknown): WadameshWebSettingsItem[] | null {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(isRecord) as unknown as WadameshWebSettingsItem[];
+  const items: WadameshWebSettingsItem[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) return null;
+    if (!isFiniteNumber(entry.i) || !Number.isInteger(entry.i) || entry.i < 0) return null;
+    if (typeof entry.k !== 'string' || !ITEM_KINDS.has(entry.k)) return null;
+    for (const key of ['t', 'h', 's', 'lo', 'hi', 'ph', 'm', 'p'] as const) {
+      if (entry[key] !== undefined && typeof entry[key] !== 'string') return null;
+    }
+    if (entry.v !== undefined && typeof entry.v !== 'string' && !isFiniteNumber(entry.v)) {
+      return null;
+    }
+    for (const key of [
+      'd',
+      'mn',
+      'mx',
+      'pw',
+      'set',
+      'ml',
+      'num',
+      'kd',
+      'ch',
+      'sv',
+      'g',
+      'on',
+      'tn',
+    ] as const) {
+      if (entry[key] !== undefined && !isFiniteNumber(entry[key])) return null;
+    }
+    for (const key of ['bw', 'en'] as const) {
+      if (entry[key] === undefined) continue;
+      const value = entry[key];
+      if (!Array.isArray(value) || !value.every(isFiniteNumber)) return null;
+    }
+    if (
+      entry.o !== undefined &&
+      typeof entry.o !== 'string' &&
+      (!Array.isArray(entry.o) || !entry.o.every((part) => typeof part === 'string'))
+    ) {
+      return null;
+    }
+    if (
+      entry.c !== undefined &&
+      typeof entry.c !== 'string' &&
+      (!Array.isArray(entry.c) || !entry.c.every((part) => typeof part === 'string'))
+    ) {
+      return null;
+    }
+    items.push(entry as unknown as WadameshWebSettingsItem);
+  }
+  return items;
 }
 
 async function sendSimpleOk(conn: Connection, build: (q: number) => string): Promise<void> {
@@ -525,12 +622,11 @@ async function sendSimpleOk(conn: Connection, build: (q: number) => string): Pro
   });
 }
 
-function sanitizeChangeValue(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/\0/g, '')
-    .replace(/[\r\n]+/g, ' ')
-    .slice(0, MAX_SETTINGS_VALUE_LENGTH);
+function sanitizeChangeValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  if (value.length > WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH) return null;
+  if (/[\0\r\n]/.test(value)) return null;
+  return value;
 }
 
 function validateRunRequest(request: Extract<WadameshWebSettingsRequest, { op: 'run' }>): {
@@ -559,7 +655,9 @@ function validateRunRequest(request: Extract<WadameshWebSettingsRequest, { op: '
     ) {
       return null;
     }
-    changes.push({ index: change.index, value: sanitizeChangeValue(change.value) });
+    const value = sanitizeChangeValue(change.value);
+    if (value === null) return null;
+    changes.push({ index: change.index, value });
   }
   const seen = new Set<number>();
   const deduped = changes.filter((change) => {
@@ -614,7 +712,12 @@ async function fetchView(
         return;
       }
       if (msg.k === 'items') {
-        items = items.concat(parseItems(msg.a));
+        const parsedItems = parseItems(msg.a);
+        if (parsedItems === null) {
+          controls.fail(new Error('The device sent an invalid settings page.'));
+          return;
+        }
+        items = items.concat(parsedItems);
         return;
       }
       if (msg.k === 'end') {
@@ -657,7 +760,12 @@ async function runAction(
         return;
       }
       if (kind === 'items') {
-        items = items.concat(parseItems(msg.a));
+        const parsedItems = parseItems(msg.a);
+        if (parsedItems === null) {
+          controls.fail(new Error('The device sent an invalid settings page.'));
+          return;
+        }
+        items = items.concat(parsedItems);
         return;
       }
       if (kind === 'end') {
@@ -712,6 +820,12 @@ async function handleWebSettingsRequest(
 ): Promise<WadameshWebSettingsResponse> {
   const consoleUrl = normalizeWadameshConsoleUrl(rawUrl);
   if (!consoleUrl) return { ok: false, error: 'Invalid WADAMESH console address.' };
+  if (!isSecureConsoleUrl(consoleUrl)) {
+    return {
+      ok: false,
+      error: 'WADAMESH device settings require a TLS proxy (https://) address.',
+    };
+  }
   const clientId = normalizeClientId(rawClientId);
   if (!clientId) return { ok: false, error: 'Invalid settings browser id.' };
   if (!isRecord(rawRequest) || typeof rawRequest.op !== 'string') {
@@ -734,7 +848,8 @@ async function handleWebSettingsRequest(
   ) {
     return {
       ok: false,
-      error: 'Approve this browser on the WADAMESH device to load its settings.',
+      error: 'The WADAMESH settings session ended. Reconnect to continue.',
+      sessionLost: true,
     };
   }
   try {
@@ -785,9 +900,13 @@ async function handleWebSettingsRequest(
   } catch (error: unknown) {
     const message = errorMessage(error);
     console.debug(
-      '[wadamesh-web-settings] settings request failed: ' + sanitizeLogMessage(errorMessage(error)),
+      '[wadamesh-web-settings] settings request failed: ' + sanitizeLogMessage(message),
     );
-    return { ok: false, error: message };
+    return {
+      ok: false,
+      error: message,
+      ...(/page changed|changed on the device|reloading/i.test(message) ? { stalePage: true } : {}),
+    };
   }
 }
 

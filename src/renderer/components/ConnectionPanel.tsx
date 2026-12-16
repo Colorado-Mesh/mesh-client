@@ -62,6 +62,7 @@ import {
   resolveBlePickerIdentity,
 } from '@/shared/normalizeBleMac';
 import { clampTcpPort, parseTcpPortFromString } from '@/shared/tcpPort';
+import { composeCompanionWsHostAddress, splitCompanionWsForForm } from '@/shared/wsEndpoint';
 
 import { useActiveMeshIdentity } from '../hooks/useActiveMeshIdentity';
 import { useHostLinkMeter } from '../hooks/useHostLinkMeter';
@@ -549,6 +550,8 @@ export interface Props {
   myNodeLabel?: string;
   /** Radio's own long name/callsign for Saved devices rows (serial / WiFi; BLE uses its own name). */
   myNodeName?: string;
+  /** Connected MeshCore radio's stable key (public key hex); keys the saved WADAMESH console address. */
+  radioKey?: string;
   protocol: MeshProtocol;
   manualAddContacts?: boolean;
   onToggleManualContacts?: (manual: boolean) => Promise<void>;
@@ -589,6 +592,7 @@ function LoraConnectionPanelImpl({
   mqttConnectionLoss = false,
   myNodeLabel,
   myNodeName,
+  radioKey,
   protocol,
   manualAddContacts,
   onToggleManualContacts,
@@ -635,13 +639,9 @@ function LoraConnectionPanelImpl({
       (protocol === 'meshcore' || protocol === 'meshcom') &&
       (last.type === 'http' || last.type === 'tcp' || last.type === 'udp')
     ) {
-      if (protocol === 'meshcore' && /^(?:wss?):\/\//i.test(last.httpAddress.trim())) {
-        try {
-          const wsUrl = new URL(last.httpAddress.trim());
-          return `${wsUrl.protocol}//${wsUrl.hostname}`;
-        } catch {
-          // catch-no-log-ok malformed saved URL falls through to TCP parsing
-        }
+      if (protocol === 'meshcore') {
+        const wsForm = splitCompanionWsForForm(last.httpAddress);
+        if (wsForm) return wsForm.host;
       }
       return parseTcpAddress(last.httpAddress).host;
     }
@@ -650,13 +650,8 @@ function LoraConnectionPanelImpl({
   const [tcpPortStr, setTcpPortStr] = useState<string>(() => {
     const last = loadLastConnection(protocol);
     if (last?.type === 'http' && last.httpAddress && protocol === 'meshcore') {
-      if (/^(?:wss?):\/\//i.test(last.httpAddress.trim())) {
-        try {
-          return new URL(last.httpAddress.trim()).port || '8765';
-        } catch {
-          // catch-no-log-ok malformed saved URL falls through to TCP parsing
-        }
-      }
+      const wsForm = splitCompanionWsForForm(last.httpAddress);
+      if (wsForm) return wsForm.port;
       return String(parseTcpAddress(last.httpAddress).port);
     }
     if (
@@ -668,22 +663,23 @@ function LoraConnectionPanelImpl({
     }
     return protocol === 'meshcom' ? '8001' : '5000';
   });
+  const [tcpPortTouched, setTcpPortTouched] = useState<boolean>(() => {
+    const last = loadLastConnection(protocol);
+    if (last?.type === 'http' && last.httpAddress && protocol === 'meshcore') {
+      if (splitCompanionWsForForm(last.httpAddress)) return true;
+      return parseTcpAddress(last.httpAddress).port !== 5000;
+    }
+    return false;
+  });
   const tcpPort = parseTcpPortFromString(tcpPortStr, protocol === 'meshcom' ? 8001 : 5000);
   // MeshCore accepts raw TCP (default 5000) or a WebSocket companion URL for WADAMESH/meshcomod.
   // Keep the host + port fields, but do not append a second port to a pasted ws:// URL.
-  const meshcoreHostAddress = (() => {
-    const raw = tcpHost.trim();
-    if (!/^(?:https?|wss?):\/\//i.test(raw)) return `${tcpHost}:${tcpPort}`;
-    try {
-      const normalized = raw.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
-      const parsed = new URL(normalized);
-      if (!parsed.port) parsed.port = tcpPortStr.trim() || '8765';
-      return parsed.toString().replace(/\/$/, '');
-    } catch {
-      // catch-no-log-ok malformed pasted URL falls back to raw input for validation/reporting
-      return raw;
-    }
-  })();
+  const meshcoreHostAddress = composeCompanionWsHostAddress(
+    tcpHost,
+    tcpPortStr,
+    tcpPortTouched,
+    tcpPort,
+  );
   const [error, setError] = useState<string | null>(null);
   const [errorHelpTopicId, setErrorHelpTopicId] = useState<string | null>(null);
   useEffect(() => {
@@ -1630,9 +1626,17 @@ function LoraConnectionPanelImpl({
     pendingHistoryRowIdRef.current = null;
     if (protocol === 'meshcore') {
       if (loaded?.type === 'http' && loaded.httpAddress) {
-        const { host, port } = parseTcpAddress(loaded.httpAddress);
-        setTcpHost(host);
-        setTcpPortStr(String(port));
+        const wsForm = splitCompanionWsForForm(loaded.httpAddress);
+        if (wsForm) {
+          setTcpHost(wsForm.host);
+          setTcpPortStr(wsForm.port);
+          setTcpPortTouched(true);
+        } else {
+          const { host, port } = parseTcpAddress(loaded.httpAddress);
+          setTcpHost(host);
+          setTcpPortStr(String(port));
+          setTcpPortTouched(port !== 5000);
+        }
         setConnectionType('http');
       } else if (loaded?.type === 'ble' || loaded?.type === 'serial') {
         setConnectionType(loaded.type);
@@ -2140,6 +2144,7 @@ function LoraConnectionPanelImpl({
           }
           if (savedHost) setTcpHost(savedHost);
           setTcpPortStr(String(port));
+          setTcpPortTouched(true);
           if (protocol === 'meshcore' && (last?.type === 'http' || last?.type === 'tcp')) {
             setConnectionType('http');
           }
@@ -2527,19 +2532,14 @@ function LoraConnectionPanelImpl({
       if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return;
       // Keep the visible MeshCore host/port fields in sync with the one-click action.
       setConnectionType('http');
-      setTcpHost(`${parsed.protocol}//${parsed.hostname}`);
-      setTcpPortStr(parsed.port || '8765');
-      // Point reconnect/auto-connect at this radio before opening, so a brief drop cannot fall
-      // back to an older saved Wi-Fi device while the React fields are still committing.
-      saveLastConnection('meshcore', {
-        type: 'http',
-        httpAddress: wsUrl,
-        ...(myNodeName ? { deviceName: myNodeName } : {}),
-      });
+      const wsForm = splitCompanionWsForForm(wsUrl);
+      setTcpHost(wsForm?.host ?? `${parsed.protocol}//${parsed.hostname}`);
+      setTcpPortStr(wsForm?.port ?? '8765');
+      setTcpPortTouched(true);
       cancelProtocolRfAutoConnect('meshcore');
       await handleConnect({ type: 'http', address: wsUrl });
     },
-    [handleConnect, myNodeName, state.status, t],
+    [handleConnect, state.status, t],
   );
 
   const handleCancelConnection = useCallback(() => {
@@ -2884,9 +2884,17 @@ function LoraConnectionPanelImpl({
         const fallbackAddress = protocol === 'meshcore' ? tcpHost : httpAddress;
         const addr = target.httpAddress ?? fallbackAddress;
         if (protocol === 'meshcore') {
-          const { host, port } = parseTcpAddress(addr);
-          setTcpHost(host);
-          setTcpPortStr(String(port));
+          const wsForm = splitCompanionWsForForm(addr);
+          if (wsForm) {
+            setTcpHost(wsForm.host);
+            setTcpPortStr(wsForm.port);
+            setTcpPortTouched(true);
+          } else {
+            const { host, port } = parseTcpAddress(addr);
+            setTcpHost(host);
+            setTcpPortStr(String(port));
+            setTcpPortTouched(port !== 5000);
+          }
         } else {
           setHttpAddress(addr);
         }
@@ -5263,7 +5271,7 @@ function LoraConnectionPanelImpl({
                   ? activeHostAddress
                   : undefined
               }
-              myNodeName={myNodeName}
+              radioKey={radioKey}
               isConnected={isConnected}
               connecting={connecting}
               onConnectCompanion={handleConnectWadameshCompanion}
@@ -5428,6 +5436,7 @@ function LoraConnectionPanelImpl({
                         value={tcpPortStr}
                         onChange={(e) => {
                           setTcpPortStr(e.target.value);
+                          setTcpPortTouched(true);
                         }}
                         className={INPUT_CLASS}
                         aria-label={t('connectionPanel.meshcorePort')}
@@ -5620,7 +5629,7 @@ function LoraConnectionPanelImpl({
             address={
               protocol === 'meshcore' && connectionType === 'http' ? activeHostAddress : undefined
             }
-            myNodeName={myNodeName}
+            radioKey={radioKey}
             isConnected={false}
             connecting={connecting}
             onConnectCompanion={handleConnectWadameshCompanion}

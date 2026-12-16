@@ -2,9 +2,24 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const { clearStorageData, clearCache, flushStorageData, fromPartition } = vi.hoisted(() => ({
+  clearStorageData: vi.fn().mockResolvedValue(undefined),
+  clearCache: vi.fn().mockResolvedValue(undefined),
+  flushStorageData: vi.fn(),
+  fromPartition: vi.fn(),
+}));
+
+vi.mock('electron', () => ({
+  BrowserWindow: vi.fn(),
+  shell: { openExternal: vi.fn() },
+  session: { fromPartition },
+}));
+
 import {
+  clearWadameshConsoleSession,
   normalizeWadameshConsoleUrl,
   registerWadameshConsoleIpcHandlers,
+  WADAMESH_CONSOLE_PARTITION,
 } from './wadamesh-console';
 
 describe('normalizeWadameshConsoleUrl', () => {
@@ -13,6 +28,7 @@ describe('normalizeWadameshConsoleUrl', () => {
       'http://192.168.1.193:8765/',
     );
     expect(normalizeWadameshConsoleUrl('https://mesh.local')).toBe('https://mesh.local:8765/');
+    expect(normalizeWadameshConsoleUrl('https://mesh.local:443')).toBe('https://mesh.local:443/');
   });
 
   it('rejects non-http schemes, credentials, and garbage', () => {
@@ -72,5 +88,16 @@ describe('probe console IPC handler', () => {
       'http://192.168.1.193:8765/api/info',
       expect.objectContaining({ method: 'GET', redirect: 'error' }),
     );
+  });
+});
+
+describe('clearWadameshConsoleSession', () => {
+  it('clears cookies/cache in the persistent WADAMESH console partition', async () => {
+    fromPartition.mockReturnValue({ clearStorageData, clearCache, flushStorageData });
+    await clearWadameshConsoleSession();
+    expect(fromPartition).toHaveBeenCalledWith(WADAMESH_CONSOLE_PARTITION);
+    expect(clearStorageData).toHaveBeenCalledTimes(1);
+    expect(clearCache).toHaveBeenCalledTimes(1);
+    expect(flushStorageData).toHaveBeenCalledTimes(1);
   });
 });

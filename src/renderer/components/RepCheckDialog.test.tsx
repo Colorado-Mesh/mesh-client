@@ -52,4 +52,62 @@ describe('RepCheckDialog', () => {
     });
     expect(onPing).toHaveBeenCalledTimes(2);
   });
+
+  it('ignores cached traces when the current attempt failed', async () => {
+    const onPing = vi.fn().mockResolvedValue(false);
+    render(
+      <RepCheckDialog
+        repeaters={[repeater(1, 'One', true)]}
+        traceResults={
+          new Map([
+            [
+              1,
+              {
+                pathLen: 2,
+                lastSnr: 5.5,
+                pathHashes: [1, 2],
+                hashSizeBytes: 1,
+                pathSnrs: [],
+                tag: 1,
+              },
+            ],
+          ])
+        }
+        onPing={onPing}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start Rep Check' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('5.5 dB')).not.toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('cancels remaining pings when the dialog unmounts and closes on Escape', async () => {
+    const onPing = vi.fn().mockResolvedValue(true);
+    const onClose = vi.fn();
+    const { unmount } = render(
+      <RepCheckDialog
+        repeaters={[repeater(1, 'One', true), repeater(2, 'Two')]}
+        onPing={onPing}
+        onClose={onClose}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start Rep Check' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onPing).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(onPing).toHaveBeenCalledTimes(1);
+
+    render(<RepCheckDialog repeaters={[repeater(1, 'One')]} onPing={onPing} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

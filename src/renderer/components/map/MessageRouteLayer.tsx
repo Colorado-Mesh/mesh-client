@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CircleMarker, Polyline, Popup, useMap } from 'react-leaflet';
 
 import type { ChatMessageRouteMapStep } from '@/renderer/lib/chatMessageRouteView';
+import { isDisplayableCoord } from '@/renderer/lib/coordUtils';
 import type { OurPosition } from '@/renderer/lib/gpsSource';
 import { useReduceMotion } from '@/renderer/lib/icons/iconMotionContext';
 import { buildMapMessageRouteOverlay } from '@/renderer/lib/mapMessageRouteOverlay';
@@ -67,9 +68,14 @@ export function MessageRouteLayer({
   const positions = useMemo(() => {
     const out = new Map<number, { lat: number; lon: number }>();
     for (const node of nodes.values()) {
-      const resolved = resolvePosition?.(node.node_id);
-      if (resolved) out.set(node.node_id, resolved);
-      else if (node.latitude != null && node.longitude != null) {
+      if (resolvePosition) {
+        const resolved = resolvePosition(node.node_id);
+        if (resolved) out.set(node.node_id, resolved);
+      } else if (
+        node.latitude != null &&
+        node.longitude != null &&
+        isDisplayableCoord(node.latitude, node.longitude)
+      ) {
         out.set(node.node_id, { lat: node.latitude, lon: node.longitude });
       }
     }
@@ -147,6 +153,7 @@ export function MessageRouteLayer({
   useEffect(() => {
     const el = drawerRef.current;
     if (!el) return;
+    DomEvent.disableClickPropagation(el);
     DomEvent.disableScrollPropagation(el);
     return () => {
       DomEvent.off(el);

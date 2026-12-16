@@ -7,12 +7,13 @@ import {
   resolveWadameshConsoleUrl,
   saveWadameshConsoleUrl,
 } from '@/renderer/lib/wadameshConsole';
-import type {
-  WadameshWebSettingsCategory,
-  WadameshWebSettingsCats,
-  WadameshWebSettingsChange,
-  WadameshWebSettingsItem,
-  WadameshWebSettingsViewInfo,
+import {
+  WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH,
+  type WadameshWebSettingsCategory,
+  type WadameshWebSettingsCats,
+  type WadameshWebSettingsChange,
+  type WadameshWebSettingsItem,
+  type WadameshWebSettingsViewInfo,
 } from '@/shared/wadameshWebSettings';
 
 import { ConfirmModal } from './ConfirmModal';
@@ -41,7 +42,8 @@ interface RunPayload {
 
 export interface WadameshWebSettingsProps {
   consoleUrl?: string | null;
-  radioName?: string | null;
+  /** Connected radio's stable key (public key hex); keys the saved console address. */
+  radioKey?: string | null;
   disabled: boolean;
   onToast?: (message: string, kind: 'success' | 'error') => void;
 }
@@ -135,15 +137,14 @@ function filterStepEdits(
 /** WADAMESH-native settings from its web console Settings protocol (`/term` `@cfg`). */
 export function WadameshWebSettings({
   consoleUrl,
-  radioName,
+  radioKey,
   disabled,
   onToast,
 }: WadameshWebSettingsProps) {
   const { t } = useTranslation();
-  const radioKey = radioName?.trim() || 'meshcore';
   const initialUrl = useMemo(
-    () => consoleUrl?.trim() || resolveWadameshConsoleUrl(radioName) || '',
-    [consoleUrl, radioName],
+    () => consoleUrl?.trim() || resolveWadameshConsoleUrl(radioKey) || '',
+    [consoleUrl, radioKey],
   );
   const clientId = useMemo(() => loadOrCreateWadameshWebSettingsId(), []);
   const startedUrlRef = useRef('');
@@ -163,13 +164,38 @@ export function WadameshWebSettings({
   const [items, setItems] = useState<WadameshWebSettingsItem[]>([]);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [pendingParent, setPendingParent] = useState<{
+    path: string;
+    nextHistory: CategoryLocation[];
+  } | null>(null);
 
   const request = useCallback(
     async (
       url: string,
       opRequest: Parameters<typeof window.electronAPI.db.wadameshWebSettingsRequest>[2],
-    ) => window.electronAPI.db.wadameshWebSettingsRequest(url, clientId, opRequest),
-    [clientId],
+    ) => {
+      if (!clientId) {
+        return {
+          ok: false as const,
+          error: t('meshcoreCompanionCli.wadamesh.secureIdUnavailable'),
+        };
+      }
+      return window.electronAPI.db.wadameshWebSettingsRequest(url, clientId, opRequest);
+    },
+    [clientId, t],
+  );
+
+  const handleRequestFailure = useCallback(
+    (res: { error: string; sessionLost?: boolean; stalePage?: boolean }): void => {
+      if (res.sessionLost) {
+        setAuthView('error');
+        setAuthError(res.error);
+        return;
+      }
+      setErrorText(res.error);
+      if (res.stalePage) setEdits({});
+    },
+    [],
   );
 
   const fetchViewInto = useCallback(
@@ -177,7 +203,7 @@ export function WadameshWebSettings({
       try {
         const res = await request(url, { op: 'view', catId: categoryId, path });
         if (!res.ok) {
-          setErrorText(res.error);
+          handleRequestFailure(res);
           return false;
         }
         if (res.kind !== 'view') {
@@ -186,6 +212,7 @@ export function WadameshWebSettings({
         }
         setView(res.data.view);
         setItems(res.data.items);
+        setEdits({});
         return true;
       } catch (e: unknown) {
         console.debug('[WadameshWebSettings] view failed ' + errLikeToLogString(e));
@@ -193,7 +220,7 @@ export function WadameshWebSettings({
         return false;
       }
     },
-    [request, t],
+    [handleRequestFailure, request, t],
   );
 
   const loadView = useCallback(
@@ -219,7 +246,7 @@ export function WadameshWebSettings({
       try {
         const res = await request(url, { op: 'cats' });
         if (!res.ok) {
-          setErrorText(res.error);
+          handleRequestFailure(res);
           return;
         }
         if (res.kind !== 'cats') {
@@ -250,7 +277,7 @@ export function WadameshWebSettings({
         setBusyLabel('');
       }
     },
-    [fetchViewInto, request, t],
+    [fetchViewInto, handleRequestFailure, request, t],
   );
 
   const authenticate = useCallback(
@@ -259,6 +286,11 @@ export function WadameshWebSettings({
       if (!trimmed) {
         setAuthView('error');
         setAuthError(t('meshcoreCompanionCli.wadamesh.addressRequired'));
+        return;
+      }
+      if (!clientId) {
+        setAuthView('error');
+        setAuthError(t('meshcoreCompanionCli.wadamesh.secureIdUnavailable'));
         return;
       }
       setAuthView('connecting');
@@ -299,23 +331,30 @@ export function WadameshWebSettings({
   );
 
   const retryConnect = useCallback(async (): Promise<void> => {
-    const trimmed = (activeUrl || address).trim();
-    if (!trimmed) {
+    const target = (address.trim() || activeUrl).trim();
+    if (!target) {
       await authenticate(address);
       return;
     }
-    try {
-      await request(trimmed, { op: 'close' });
-    } catch (e: unknown) {
-      console.debug('[WadameshWebSettings] close before retry failed ' + errLikeToLogString(e));
+    const previous = activeUrl.trim();
+    if (previous) {
+      try {
+        await request(previous, { op: 'close' });
+      } catch (e: unknown) {
+        console.debug('[WadameshWebSettings] close before retry failed ' + errLikeToLogString(e));
+      }
     }
-    startedUrlRef.current = trimmed;
-    await authenticate(trimmed);
+    startedUrlRef.current = target;
+    await authenticate(target);
   }, [activeUrl, address, authenticate, request]);
 
   const submitCode = useCallback(async (): Promise<void> => {
     const target = (activeUrl || address).trim();
     if (!target) return;
+    if (!clientId) {
+      setAuthError(t('meshcoreCompanionCli.wadamesh.secureIdUnavailable'));
+      return;
+    }
     setAuthError('');
     try {
       const res = await window.electronAPI.db.wadameshWebSettingsCode(
@@ -340,13 +379,20 @@ export function WadameshWebSettings({
     if (!initialUrl) return;
     if (startedUrlRef.current === initialUrl) return;
     startedUrlRef.current = initialUrl;
-    setAddress(initialUrl);
-    setActiveUrl(initialUrl);
-    void authenticate(initialUrl);
-  }, [authenticate, initialUrl]);
+    queueMicrotask(() => {
+      setAddress(initialUrl);
+      setActiveUrl(initialUrl);
+      if (!clientId) {
+        setAuthView('error');
+        setAuthError(t('meshcoreCompanionCli.wadamesh.secureIdUnavailable'));
+        return;
+      }
+      void authenticate(initialUrl);
+    });
+  }, [authenticate, clientId, initialUrl, t]);
 
   useEffect(() => {
-    if (authView !== 'waiting' || !activeUrl) return;
+    if (authView !== 'waiting' || !activeUrl || !clientId) return;
     let cancelled = false;
     const tick = async (): Promise<void> => {
       try {
@@ -399,6 +445,7 @@ export function WadameshWebSettings({
 
   const selectCategory = (nextId: number): void => {
     const category = categories.find((entry) => entry.id === nextId);
+    setPendingParent(null);
     setCatId(nextId);
     setHistory([{ path: '-', title: category?.l ?? '' }]);
     setEdits({});
@@ -411,9 +458,24 @@ export function WadameshWebSettings({
     if (history.length <= 1 || catId == null) return;
     const nextHistory = history.slice(0, -1);
     const target = nextHistory[nextHistory.length - 1];
-    setHistory(nextHistory);
     setEdits({});
-    void loadView(catId, target.path);
+    void (async () => {
+      const ok = await loadView(catId, target.path);
+      if (ok) setHistory(nextHistory);
+    })();
+  };
+
+  const retryParent = (): void => {
+    if (!pendingParent || catId == null) return;
+    const target = pendingParent;
+    setErrorText('');
+    void (async () => {
+      const ok = await fetchViewInto(activeUrl, catId, target.path);
+      if (ok) {
+        setPendingParent(null);
+        setHistory(target.nextHistory);
+      }
+    })();
   };
 
   const setEdit = (item: WadameshWebSettingsItem, value: string): void => {
@@ -443,7 +505,15 @@ export function WadameshWebSettings({
         changes: payload.changes,
       });
       if (!res.ok) {
+        if (res.sessionLost) {
+          handleRequestFailure(res);
+          return;
+        }
         setErrorText(res.error);
+        if (res.stalePage && catId != null) {
+          setEdits({});
+          await fetchViewInto(activeUrl, catId, path);
+        }
         return;
       }
       if (res.kind !== 'run') {
@@ -500,12 +570,14 @@ export function WadameshWebSettings({
         } else if (payload.index < 0)
           onToast?.(t('meshcoreCompanionCli.wadamesh.saved'), 'success');
         let nextHistory = history;
-        if (result.closed && history.length > 1) {
-          nextHistory = history.slice(0, -1);
-          setHistory(nextHistory);
-        }
+        const closedChild = result.closed && history.length > 1;
+        if (closedChild) nextHistory = history.slice(0, -1);
         const targetPath = nextHistory[nextHistory.length - 1]?.path ?? '-';
-        if (catId != null) await fetchViewInto(activeUrl, catId, targetPath);
+        if (catId != null) {
+          const ok = await fetchViewInto(activeUrl, catId, targetPath);
+          if (ok) setHistory(nextHistory);
+          else if (closedChild) setPendingParent({ path: targetPath, nextHistory });
+        }
       }
     } catch (e: unknown) {
       console.debug('[WadameshWebSettings] run failed ' + errLikeToLogString(e));
@@ -824,7 +896,10 @@ export function WadameshWebSettings({
               type={item.pw ? 'password' : 'text'}
               inputMode={item.num ? 'decimal' : undefined}
               autoComplete="off"
-              maxLength={item.ml && item.ml > 0 ? item.ml : undefined}
+              maxLength={Math.min(
+                item.ml && item.ml > 0 ? item.ml : WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH,
+                WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH,
+              )}
               value={value}
               placeholder={placeholder}
               disabled={itemDisabled}
@@ -1002,7 +1077,7 @@ export function WadameshWebSettings({
               ? t('meshcoreCompanionCli.wadamesh.waiting')
               : t('meshcoreCompanionCli.wadamesh.denied')}
           </p>
-          {authError && authView === 'denied' && (
+          {authError && (
             <p className="text-xs text-red-400" role="alert">
               {authError}
             </p>
@@ -1173,6 +1248,10 @@ export function WadameshWebSettings({
               type="button"
               disabled={busyOrDisabled || (catId == null && !activeUrl)}
               onClick={() => {
+                if (pendingParent) {
+                  retryParent();
+                  return;
+                }
                 if (catId != null) void loadView(catId, view?.p ?? '-');
                 else void loadCategories(activeUrl);
               }}
@@ -1189,7 +1268,22 @@ export function WadameshWebSettings({
           {categories.length === 0 && !busy && cats !== null && (
             <p className="text-muted text-xs">{t('meshcoreCompanionCli.wadamesh.noPages')}</p>
           )}
-          {view && (
+          {pendingParent && (
+            <div className="flex flex-wrap items-center gap-2" role="status">
+              <span className="text-muted text-xs">
+                {t('meshcoreCompanionCli.wadamesh.parentRetryHint')}
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={retryParent}
+                className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-3 py-1.5 text-xs disabled:opacity-50"
+              >
+                {t('meshcoreCompanionCli.wadamesh.retry')}
+              </button>
+            </div>
+          )}
+          {view && !pendingParent && (
             <div className="space-y-3">
               <div className="border-ink-800 space-y-3 border-t pt-2">{renderedItems}</div>
               <div className="border-ink-800 flex flex-wrap items-center justify-between gap-2 border-t pt-2">

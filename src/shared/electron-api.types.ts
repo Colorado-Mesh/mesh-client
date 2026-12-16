@@ -1922,6 +1922,13 @@ export interface ElectronAPI {
       onData: (cb: (bytes: Uint8Array) => void) => () => void;
       onDisconnected: (cb: () => void) => () => void;
     };
+    ws: {
+      connect: (url: string) => Promise<void>;
+      write: (bytes: number[]) => Promise<void>;
+      disconnect: () => Promise<void>;
+      onData: (cb: (bytes: Uint8Array) => void) => () => void;
+      onDisconnected: (cb: () => void) => () => void;
+    };
     openJsonFile: () => Promise<string | null>;
   };
 

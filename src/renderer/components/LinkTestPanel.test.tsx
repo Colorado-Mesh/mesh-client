@@ -211,6 +211,69 @@ describe('LinkTestPanel', () => {
     expect(screen.getByRole('button', { name: /Start link test/ })).toBeInTheDocument();
   });
 
+  it('clears a save failure when starting a new run and ignores stale save callbacks', async () => {
+    const pendingSave = deferred<{ id: number | null }>();
+    vi.mocked(window.electronAPI.db.saveLinkTestRun).mockReturnValueOnce(pendingSave.promise);
+    const requestTrace = vi
+      .fn<(signal: AbortSignal) => Promise<LinkTestTraceResult>>()
+      .mockResolvedValue({ outcome: 'lost' });
+    render(<LinkTestPanel {...PROPS} requestTrace={requestTrace} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Link Test' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start link test/ }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start link test/ }));
+    await act(async () => {
+      pendingSave.resolve({ id: null });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not show a failed run save on a different saved run', async () => {
+    const now = Date.now();
+    vi.mocked(window.electronAPI.db.getLinkTestRuns).mockResolvedValue([
+      {
+        id: 7,
+        protocol: 'meshcore',
+        identityId: 'identity-1',
+        radioId: 9,
+        targetId: 42,
+        startedAt: now - 60_000,
+        finishedAt: now,
+        intervalMs: 60_000,
+        maxSamples: 5,
+        status: 'completed',
+        samples: [{ at: now, ok: true, rttMs: null, forwardSnr: 4, returnSnr: 2 }],
+      },
+    ]);
+    vi.mocked(window.electronAPI.db.saveLinkTestRun).mockResolvedValue({ id: null });
+    const requestTrace = vi
+      .fn<(signal: AbortSignal) => Promise<LinkTestTraceResult>>()
+      .mockResolvedValue({ outcome: 'lost' });
+    render(<LinkTestPanel {...PROPS} requestTrace={requestTrace} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Link Test' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start link test/ }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('history was not saved');
+    fireEvent.click(screen.getByRole('button', { name: /1 answered, 0 lost/ }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('warns when the finished run was not saved to history', async () => {
     vi.mocked(window.electronAPI.db.saveLinkTestRun).mockResolvedValue({ id: null });
     const requestTrace = vi

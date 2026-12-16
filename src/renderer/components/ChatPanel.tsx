@@ -2035,12 +2035,21 @@ function ChatPanel({
   useEffect(() => {
     if (protocol !== 'meshcore') return;
     const isLocal = (id: number | null) => id != null && isMeshcoreLocalTerminalNode(nodes.get(id));
-    if (!isLocal(activeDmNode) && !openDmTabs.some((id) => isLocal(id))) return;
+    const activeIsLocal = isLocal(activeDmNode);
+    if (!activeIsLocal && !openDmTabs.some((id) => isLocal(id))) return;
     queueMicrotask(() => {
       setOpenDmTabs((prev) => prev.filter((id) => !isLocal(id)));
-      setActiveDmNode((prev) => (isLocal(prev) ? null : prev));
+      if (!activeIsLocal) return;
+      const remaining = visibleDmTabs.filter((id) => !isLocal(id));
+      if (remaining.length > 0) {
+        setActiveDmNode(remaining[remaining.length - 1]);
+        setViewMode('dm');
+      } else {
+        setActiveDmNode(null);
+        setViewMode(dmOnlyChat ? 'dm' : 'channels');
+      }
     });
-  }, [activeDmNode, nodes, openDmTabs, protocol]);
+  }, [activeDmNode, dmOnlyChat, nodes, openDmTabs, protocol, visibleDmTabs]);
 
   // Reticulum DM-only: when none selected, restore last-focused open tab (not
   // "most message history" — that jumped users to an older/busier peer).

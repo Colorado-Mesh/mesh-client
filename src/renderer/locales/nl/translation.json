@@ -8906,8 +8906,11 @@
       "passwordNotSet": "Niet ingesteld",
       "confirmTitle": "Bevestig",
       "confirm": "Bevestig",
-      "dangerConfirm": "Dit kan niet ongedaan worden gemaakt."
-    }
+      "dangerConfirm": "Dit kan niet ongedaan worden gemaakt.",
+      "secureIdUnavailable": "Veilige browser id generatie is niet beschikbaar; WADAMESH instellingen kunnen niet veilig worden geladen.",
+      "parentRetryHint": "De onderliggende pagina is gesloten, maar de bovenliggende pagina kon niet opnieuw worden geladen."
+    },
+    "poweringOff": "De radio uitschakelen."
   },
   "meshcoreRemoteCli": {
     "summary": "Externe opdrachtregel",
@@ -10930,6 +10933,14 @@
     "routeFlap": "Afzenders met veranderende paden",
     "signals": "Afzender SNR (venster min / max)",
     "dx": "DX-logboek (direct, gepositioneerd)",
-    "dxUnavailable": "Stel een locatie in en ontvang direct gepositioneerde pakketten om afstand te rangschikken."
+    "dxUnavailable": "Stel een locatie in en ontvang direct gepositioneerde pakketten om afstand te rangschikken.",
+    "talkerSummary_one": "{{count}} pakket · {{flood}}",
+    "talkerSummary_other": "{{count}} pakketten · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}} hop",
+    "hopsCount_other": "{{count}} hop",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood"
   }
 }

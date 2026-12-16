@@ -1,8 +1,11 @@
 // @vitest-environment node
+import https from 'node:https';
+
 import type { IpcMainInvokeEvent } from 'electron';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type WebSocket, WebSocketServer } from 'ws';
 
+import { WADAMESH_TEST_TLS_CERT, WADAMESH_TEST_TLS_KEY } from './fixtures/wadameshTestTls';
 import {
   registerWadameshWebSettingsHandlers,
   resetWadameshWebSettingsForTests,
@@ -32,12 +35,16 @@ function qOf(command: string): number {
 }
 
 async function startFakeDevice(hooks: FakeDeviceHooks): Promise<FakeDevice> {
-  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  const httpsServer = https.createServer({
+    key: WADAMESH_TEST_TLS_KEY,
+    cert: WADAMESH_TEST_TLS_CERT,
+  });
   await new Promise<void>((resolve) => {
-    server.once('listening', () => {
+    httpsServer.listen(0, '127.0.0.1', () => {
       resolve();
     });
   });
+  const server = new WebSocketServer({ server: httpsServer });
   server.on('connection', (client) => {
     client.on('message', (data: unknown) => {
       const text = Buffer.from(data as Uint8Array)
@@ -58,15 +65,17 @@ async function startFakeDevice(hooks: FakeDeviceHooks): Promise<FakeDevice> {
       }
     });
   });
-  const address = server.address();
+  const address = httpsServer.address();
   if (address == null || typeof address === 'string') throw new Error('server address missing');
   return {
-    url: `http://127.0.0.1:${address.port}`,
+    url: `https://127.0.0.1:${address.port}`,
     close: async () => {
       for (const client of server.clients) client.terminate();
       await new Promise<void>((resolve) => {
         server.close(() => {
-          resolve();
+          httpsServer.close(() => {
+            resolve();
+          });
         });
       });
     },
@@ -88,6 +97,16 @@ function registerHandlers(): Map<string, Handler> {
 
 describe('WADAMESH web settings main client', () => {
   const devices: FakeDevice[] = [];
+  const previousTlsReject = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+
+  beforeAll(() => {
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  });
+
+  afterAll(() => {
+    if (previousTlsReject === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    else process.env.NODE_TLS_REJECT_UNAUTHORIZED = previousTlsReject;
+  });
 
   afterEach(async () => {
     resetWadameshWebSettingsForTests();
@@ -294,25 +313,169 @@ describe('WADAMESH web settings main client', () => {
     });
   });
 
-  it('rejects malformed addresses, browser ids and run paths', async () => {
+  it('rejects plaintext addresses and malformed browser ids', async () => {
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    if (!connect) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, 'ws://host:8765', clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: false });
+    const plaintext = (await connect({} as IpcMainInvokeEvent, 'http://host:8765', clientId)) as {
+      ok: boolean;
+      error?: string;
+    };
+    expect(plaintext.ok).toBe(false);
+    expect(plaintext.error).toMatch(/TLS proxy/i);
+    expect(
+      (await connect({} as IpcMainInvokeEvent, 'https://host:8765', 'bad-id')) as {
+        ok: boolean;
+      },
+    ).toMatchObject({ ok: false });
+  });
+
+  it('rejects malformed run and view paths before sending @cfg commands', async () => {
+    const commands: string[] = [];
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: (_client, command, reply) => {
+        commands.push(command);
+        const q = qOf(command);
+        if (command.startsWith('@cfg view ')) {
+          reply({ t: 'cfg', q, k: 'view', ti: 'Display', p: '-', n: 0 });
+          reply({ t: 'cfg', q, k: 'end' });
+          return;
+        }
+        reply({ t: 'cfg', q, k: 'ok' });
+      },
+    });
+    devices.push(device);
     const handlers = registerHandlers();
     const connect = handlers.get('wadamesh:webSettingsConnect');
     const request = handlers.get('wadamesh:webSettingsRequest');
     if (!connect || !request) throw new Error('missing handlers');
     expect(
-      (await connect({} as IpcMainInvokeEvent, 'ws://host:8765', clientId)) as { ok: boolean },
-    ).toMatchObject({ ok: false });
-    expect(
-      (await connect({} as IpcMainInvokeEvent, 'http://host:8765', 'bad-id')) as {
-        ok: boolean;
-      },
-    ).toMatchObject({ ok: false });
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
 
-    const badView = (await request({} as IpcMainInvokeEvent, 'http://host:8765', clientId, {
+    const badView = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
       op: 'view',
       catId: 1,
       path: '../x',
     })) as { ok: boolean };
     expect(badView.ok).toBe(false);
+    const badRun = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'run',
+      catId: 1,
+      path: '../x',
+      index: -1,
+      itemCount: 1,
+      confirm: false,
+      changes: [],
+    })) as { ok: boolean; error?: string };
+    expect(badRun.ok).toBe(false);
+    expect(badRun.error).toMatch(/Invalid WADEMESH settings request/i);
+    expect(commands.some((command) => command.startsWith('@cfg clr '))).toBe(false);
+  });
+
+  it('validates device items and rejects over-limit values before @cfg clr', async () => {
+    const commands: string[] = [];
+    let returnInvalidItem = false;
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: (_client, command, reply) => {
+        commands.push(command);
+        const q = qOf(command);
+        if (command.startsWith('@cfg view ')) {
+          reply({ t: 'cfg', q, k: 'view', ti: 'Display', p: '-', n: 1 });
+          reply({
+            t: 'cfg',
+            q,
+            k: 'items',
+            a: [
+              returnInvalidItem
+                ? { i: 0, k: 'note', s: { bad: true } }
+                : { i: 0, k: 'note', s: 'ok' },
+            ],
+          });
+          reply({ t: 'cfg', q, k: 'end' });
+          return;
+        }
+        reply({ t: 'cfg', q, k: 'ok' });
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const request = handlers.get('wadamesh:webSettingsRequest');
+    if (!connect || !request) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
+
+    returnInvalidItem = true;
+    const badView = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'view',
+      catId: 1,
+      path: '-',
+    })) as { ok: boolean };
+    expect(badView.ok).toBe(false);
+
+    commands.length = 0;
+    const tooLong = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'run',
+      catId: 1,
+      path: '-',
+      index: -1,
+      itemCount: 1,
+      confirm: false,
+      changes: [{ index: 0, value: 'x'.repeat(221) }],
+    })) as { ok: boolean };
+    expect(tooLong.ok).toBe(false);
+    expect(commands.some((command) => command.startsWith('@cfg clr '))).toBe(false);
+  });
+
+  it('settles pending work when the settings session is closed or replaced', async () => {
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        client.send(Buffer.from('AUTH OK'));
+      },
+      onCfg: () => {
+        // Leave the view request pending until the client closes the socket.
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const request = handlers.get('wadamesh:webSettingsRequest');
+    if (!connect || !request) throw new Error('missing handlers');
+    expect(
+      (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+    ).toMatchObject({ ok: true });
+
+    const pending = request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'view',
+      catId: 1,
+      path: '-',
+    }) as Promise<{ ok: boolean; error?: string }>;
+    await vi.waitFor(async () => {
+      expect(
+        (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as { ok: boolean },
+      ).toBeTruthy();
+    });
+    const closed = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'close',
+    })) as { ok: boolean };
+    expect(closed.ok).toBe(true);
+    const settled = await pending;
+    expect(settled.ok).toBe(false);
+    expect(settled.error).toMatch(/closed/i);
+    const afterClose = (await request({} as IpcMainInvokeEvent, device.url, clientId, {
+      op: 'cats',
+    })) as { ok: boolean; sessionLost?: boolean };
+    expect(afterClose).toMatchObject({ ok: false, sessionLost: true });
   });
 });

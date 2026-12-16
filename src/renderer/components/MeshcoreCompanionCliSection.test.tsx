@@ -176,7 +176,13 @@ describe('MeshcoreCompanionCliSection', () => {
         return Promise.resolve({ kind: 'unsupported', reply: 'Unknown command' });
       }),
     });
-    renderWithToast(<MeshcoreCompanionCliSection cli={cli} disabled={false} radioName="M9" />);
+    renderWithToast(
+      <MeshcoreCompanionCliSection
+        cli={cli}
+        disabled={false}
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+      />,
+    );
     openSection();
     expect(await screen.findByText('WADAMESH device settings')).toBeInTheDocument();
     expect(screen.queryByText('Message retries')).not.toBeInTheDocument();

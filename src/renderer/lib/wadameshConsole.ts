@@ -1,5 +1,6 @@
 /** Helpers for the WADAMESH device card: companion-link wording and saved console URLs. */
-import { loadLastConnection } from './lastConnectionStorage';
+import { normalizeCompanionWsUrl, normalizeConsoleHttpUrl } from '@/shared/wsEndpoint';
+
 import type { ConnectionType } from './types';
 
 export type WadameshCompanionKind = 'websocket' | 'bluetooth' | 'usb' | 'tcp';
@@ -13,18 +14,12 @@ export interface WadameshCompanionLink {
 const STORAGE_PREFIX = 'mesh-client:wadameshConsole:v1:';
 
 function wsConsoleBase(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!/^(?:https?|wss?):\/\//i.test(trimmed)) return null;
-  try {
-    const normalized = trimmed.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
-    const parsed = new URL(normalized);
-    if (!parsed.port) parsed.port = '8765';
-    const scheme = parsed.protocol === 'wss:' ? 'https:' : 'http:';
-    return `${scheme}//${parsed.host}/`;
-  } catch {
-    // catch-no-log-ok invalid pasted console URL is rejected as null
-    return null;
-  }
+  const normalized = normalizeCompanionWsUrl(raw, {
+    defaultPort: '8765',
+    requireRootPath: true,
+  });
+  if (!normalized) return null;
+  return normalized.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
 }
 
 /**
@@ -56,10 +51,12 @@ export function loadWadameshConsoleUrl(radioKey: string): string {
   }
 }
 
-export function saveWadameshConsoleUrl(radioKey: string, url: string): void {
+export function saveWadameshConsoleUrl(radioKey: string | null | undefined, url: string): void {
+  const key = radioKey?.trim();
+  if (!key) return;
   try {
-    if (url.trim()) localStorage.setItem(wadameshConsoleStorageKey(radioKey), url.trim());
-    else localStorage.removeItem(wadameshConsoleStorageKey(radioKey));
+    if (url.trim()) localStorage.setItem(wadameshConsoleStorageKey(key), url.trim());
+    else localStorage.removeItem(wadameshConsoleStorageKey(key));
   } catch (e: unknown) {
     console.debug('[wadameshConsole] save failed', e);
   }
@@ -70,53 +67,51 @@ export function saveWadameshConsoleUrl(radioKey: string, url: string): void {
  * Console path (/term etc.) and credentials are rejected; stock console defaults to 8765.
  */
 export function wadameshConsoleUrlToCompanionWs(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-  const schemeNormalized = /^(?:https?|wss?):\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-  let parsed: URL;
-  try {
-    parsed = new URL(schemeNormalized.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:'));
-  } catch {
-    // catch-no-log-ok invalid pasted address is rejected with null
-    return null;
-  }
-  if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return null;
-  if (parsed.username || parsed.password) return null;
-  if (parsed.pathname && parsed.pathname !== '/' && parsed.pathname !== '') return null;
-  if (!parsed.port) parsed.port = '8765';
-  parsed.pathname = '/';
-  parsed.search = '';
-  parsed.hash = '';
-  return parsed.toString();
+  return normalizeCompanionWsUrl(input, {
+    allowBareHost: true,
+    defaultPort: '8765',
+    requireRootPath: true,
+  });
 }
 
-/** Resolve the saved WADAMESH console URL for this radio, or derive it from the last link. */
-export function resolveWadameshConsoleUrl(radioName?: string | null): string | null {
-  const saved = loadWadameshConsoleUrl(radioName?.trim() || 'meshcore').trim();
-  if (saved) return saved;
-  const last = loadLastConnection('meshcore');
-  if (last?.type !== 'http' || !last.httpAddress) return null;
-  return wsConsoleBase(last.httpAddress);
+/** Resolve the saved WADAMESH console URL for the connected radio's stable key. */
+export function resolveWadameshConsoleUrl(radioKey?: string | null): string | null {
+  const key = radioKey?.trim();
+  if (!key) return null;
+  const saved = loadWadameshConsoleUrl(key).trim();
+  if (saved) return normalizeConsoleHttpUrl(saved) ?? saved;
+  return null;
 }
 
 const WEB_SETTINGS_ID_KEY = 'mesh-client:wadameshWebSettingsId:v1';
 
+let sessionWadameshWebSettingsId: string | null = null;
+
 /** Stable browser id for WADAMESH's web-console approval list (persists across restarts). */
-export function loadOrCreateWadameshWebSettingsId(): string {
+export function loadOrCreateWadameshWebSettingsId(): string | null {
+  if (sessionWadameshWebSettingsId) return sessionWadameshWebSettingsId;
   try {
     const existing = localStorage.getItem(WEB_SETTINGS_ID_KEY);
-    if (existing && /^[0-9a-f]{32}$/.test(existing)) return existing;
-    const bytes = new Uint8Array(16);
-    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-      crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    if (existing && /^[0-9a-f]{32}$/.test(existing)) {
+      sessionWadameshWebSettingsId = existing;
+      return existing;
     }
-    const id = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-    localStorage.setItem(WEB_SETTINGS_ID_KEY, id);
-    return id;
   } catch (e: unknown) {
-    console.debug('[wadameshConsole] web settings id failed', e);
-    return '00000000000000000000000000000000';
+    console.debug('[wadameshConsole] load web settings id failed', e);
   }
+  // Never substitute a shared or predictable fallback id; approval is keyed on this value.
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    console.debug('[wadameshConsole] secure random unavailable for web settings id');
+    return null;
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const id = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+  sessionWadameshWebSettingsId = id;
+  try {
+    localStorage.setItem(WEB_SETTINGS_ID_KEY, id);
+  } catch (e: unknown) {
+    console.debug('[wadameshConsole] persist web settings id failed; keeping session id', e);
+  }
+  return id;
 }

@@ -1,5 +1,6 @@
-import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent, shell } from 'electron';
+import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent, session, shell } from 'electron';
 
+import { normalizeConsoleHttpUrl } from '../shared/wsEndpoint';
 import { sanitizeLogMessage } from './log-service';
 
 export type WadameshConsoleTab = 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings';
@@ -21,26 +22,12 @@ const CONSOLE_TABS = ['dashboard', 'mesh', 'screen', 'files', 'settings'] as con
 const CONSOLE_PROBE_TIMEOUT_MS = 2500;
 const CONSOLE_BODY_LIMIT = 4096;
 let consoleWindow: BrowserWindow | null = null;
+let consoleOrigin: string | null = null;
+export const WADAMESH_CONSOLE_PARTITION = 'persist:wadamesh-console';
 
 /** Normalize an http(s) WADAMESH console base URL; never accept credentials or other schemes. */
 export function normalizeWadameshConsoleUrl(input: unknown): string | null {
-  if (typeof input !== 'string') return null;
-  const raw = input.trim();
-  if (!raw) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    // catch-no-log-ok invalid user-entered URL is rejected with null
-    return null;
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  if (parsed.username || parsed.password) return null;
-  if (!parsed.port) parsed.port = '8765';
-  parsed.pathname = '/';
-  parsed.search = '';
-  parsed.hash = '';
-  return parsed.toString();
+  return normalizeConsoleHttpUrl(input, '8765');
 }
 
 function consoleBaseForWindow(url: string): string {
@@ -51,11 +38,13 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
   const base = consoleBaseForWindow(url);
   const origin = new URL(base).origin;
   if (consoleWindow && !consoleWindow.isDestroyed()) {
+    consoleOrigin = origin;
     void consoleWindow.loadURL(`${base}/#${tab}`);
     if (consoleWindow.isMinimized()) consoleWindow.restore();
     consoleWindow.focus();
     return true;
   }
+  consoleOrigin = origin;
   const win = new BrowserWindow({
     width: 1120,
     height: 820,
@@ -71,7 +60,7 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
       webSecurity: true,
       allowRunningInsecureContent: false,
       spellcheck: false,
-      partition: 'persist:wadamesh-console',
+      partition: WADAMESH_CONSOLE_PARTITION,
     },
   });
   consoleWindow = win;
@@ -89,15 +78,17 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
     openExternal(target);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (event, target) => {
+  const guardNavigation = (event: { preventDefault: () => void }, target: string): void => {
     try {
-      if (new URL(target).origin === origin) return;
+      if (consoleOrigin && new URL(target).origin === consoleOrigin) return;
     } catch {
       // catch-no-log-ok malformed navigation target is blocked below
     }
     event.preventDefault();
     openExternal(target);
-  });
+  };
+  win.webContents.on('will-navigate', guardNavigation);
+  win.webContents.on('will-redirect', guardNavigation);
   win.webContents.on('will-attach-webview', (event) => {
     event.preventDefault();
   });
@@ -105,10 +96,26 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
     win.show();
   });
   win.on('closed', () => {
-    if (consoleWindow === win) consoleWindow = null;
+    if (consoleWindow === win) {
+      consoleWindow = null;
+      consoleOrigin = null;
+    }
   });
   void win.loadURL(`${base}/#${tab}`);
   return true;
+}
+
+/** Clear the persistent console partition during an explicit data reset. */
+export async function clearWadameshConsoleSession(): Promise<void> {
+  if (consoleWindow && !consoleWindow.isDestroyed()) {
+    consoleWindow.destroy();
+  }
+  consoleWindow = null;
+  consoleOrigin = null;
+  const consoleSession = session.fromPartition(WADAMESH_CONSOLE_PARTITION);
+  await consoleSession.clearStorageData();
+  await consoleSession.clearCache();
+  consoleSession.flushStorageData();
 }
 
 export function registerWadameshConsoleIpcHandlers(

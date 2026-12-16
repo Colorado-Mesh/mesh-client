@@ -85,6 +85,8 @@ export interface WadameshWebSettingsView {
   items: WadameshWebSettingsItem[];
 }
 
+export const WADAMESH_WEB_SETTINGS_VALUE_MAX_LENGTH = 220;
+
 export type WadameshWebSettingsRunResponse =
   | { kind: 'view'; view: WadameshWebSettingsViewInfo; items: WadameshWebSettingsItem[] }
   | { kind: 'confirm'; message: string; applied: boolean }
@@ -124,4 +126,4 @@ export type WadameshWebSettingsResponse =
   | { ok: true; kind: 'clr' }
   | { ok: true; kind: 'close' }
   | { ok: true; kind: 'run'; data: WadameshWebSettingsRunResponse }
-  | { ok: false; error: string };
+  | { ok: false; error: string; sessionLost?: boolean; stalePage?: boolean };

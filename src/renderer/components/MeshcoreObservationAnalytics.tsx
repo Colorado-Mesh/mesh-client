@@ -162,7 +162,10 @@ export function MeshcoreObservationAnalytics({
                   <li key={row.nodeId} className="flex justify-between gap-2">
                     <span className="text-ink-200 truncate">{label(row.nodeId)}</span>
                     <span className="text-muted font-mono">
-                      {row.count} · {row.floodCount} flood
+                      {t('meshAnalytics.talkerSummary', {
+                        count: row.count,
+                        flood: t('meshAnalytics.floodCount', { count: row.floodCount }),
+                      })}
                     </span>
                   </li>
                 ))}
@@ -198,7 +201,11 @@ export function MeshcoreObservationAnalytics({
                   <li key={`${row.nodeId}:${row.name}`} className="flex justify-between gap-2">
                     <span className="text-ink-200 truncate">{row.name}</span>
                     <span className="text-muted shrink-0 font-mono">
-                      {row.hops} hops · {row.snr.toFixed(1)} dB · {row.count}×
+                      {t('meshAnalytics.advertSummary', {
+                        count: row.count,
+                        hops: t('meshAnalytics.hopsCount', { count: row.hops }),
+                        snr: row.snr.toFixed(1),
+                      })}
                     </span>
                   </li>
                 ))}

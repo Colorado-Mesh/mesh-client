@@ -8904,8 +8904,11 @@
       "passwordNotSet": "設定されていません",
       "confirmTitle": "を確認",
       "confirm": "を確認",
-      "dangerConfirm": "これは元に戻せない。"
-    }
+      "dangerConfirm": "これは元に戻せない。",
+      "secureIdUnavailable": "安全なブラウザ ID 生成が利用できないため、WADAMESH 設定を安全に読み込めません。",
+      "parentRetryHint": "子ページは閉じられましたが、親ページを再読み込みできませんでした。"
+    },
+    "poweringOff": "ラジオの電源を切っています。"
   },
   "meshcoreRemoteCli": {
     "summary": "遠隔コマンド",
@@ -10926,6 +10929,14 @@
     "routeFlap": "道を変える送信者",
     "signals": "送信者 SNR(ウィンドウ最小/最大)",
     "dx": "DXログ(直接、位置)",
-    "dxUnavailable": "位置を設定し、位置を配置して配置されたパケットを配置して距離をランク付けする。"
+    "dxUnavailable": "位置を設定し、位置を配置して配置されたパケットを配置して距離をランク付けする。",
+    "talkerSummary_one": "{{count}} パケット · {{flood}}",
+    "talkerSummary_other": "{{count}} パケット · {{flood}}",
+    "floodCount_one": "{{count}} flood",
+    "hopsCount_one": "{{count}}ホップ",
+    "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
+    "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
+    "floodCount_other": "{{count}} flood",
+    "hopsCount_other": "{{count}}ホップ"
   }
 }

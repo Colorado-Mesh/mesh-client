@@ -62,6 +62,25 @@ describe('resolveObservationRelays', () => {
     );
     expect(relays).toEqual([2, 3]);
   });
+
+  it('preserves gaps for unresolved hops so links are not invented across them', () => {
+    const keyA = new Uint8Array(32);
+    keyA[0] = 0xaa;
+    const keyB = new Uint8Array(32);
+    keyB[0] = 0xbb;
+    const relays = resolveObservationRelays(
+      { pathBytes: [0xaa, 0xcc, 0xbb], pathHashSizeBytes: 1 },
+      [
+        { node_id: 2, last_heard: 10 },
+        { node_id: 3, last_heard: 20 },
+      ],
+      new Map([
+        [2, keyA],
+        [3, keyB],
+      ]),
+    );
+    expect(relays).toEqual([2, null, 3]);
+  });
 });
 
 describe('buildMeshcoreObservationAnalytics', () => {
@@ -118,5 +137,17 @@ describe('buildMeshcoreObservationAnalytics', () => {
       ],
     });
     expect(result.routeFlap[0]).toMatchObject({ nodeId: 1, paths: 2, routeChanges: 1 });
+  });
+
+  it('does not count unknown route types as direct traffic', () => {
+    const result = buildMeshcoreObservationAnalytics({
+      nowMs: 1_000_000,
+      windowMs: 60 * 60_000,
+      nodes,
+      packets: [packet({ routeTypeString: null })],
+    });
+    expect(result.total).toBe(1);
+    expect(result.floodCount).toBe(0);
+    expect(result.directCount).toBe(0);
   });
 });

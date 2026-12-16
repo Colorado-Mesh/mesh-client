@@ -23,6 +23,10 @@ describe('resolveMeshcoreCompanionEndpoint', () => {
       kind: 'ws',
       url: 'wss://mesh.example:8765/',
     });
+    expect(resolveMeshcoreCompanionEndpoint('wss://mesh.example:443')).toEqual({
+      kind: 'ws',
+      url: 'wss://mesh.example:443/',
+    });
   });
 
   it('rejects console paths and credentials', () => {

@@ -380,6 +380,7 @@ import type { TakServerManager } from './tak-server-manager';
 import { updateUnreadAppBadge } from './unreadAppBadge';
 import { getCheckNowFromMenu, initUpdater } from './updater';
 import { assertIpcSender, suspendIpcSender, validateIpcSender } from './validate-ipc-sender';
+import { clearWadameshConsoleSession } from './wadamesh-console';
 import { createWeatherProtocolHandler } from './weather/weather-protocol';
 import {
   beginRendererStorageReset,
@@ -2683,6 +2684,7 @@ function createWindow() {
         });
         win.webContents.session.flushStorageData();
         await win.webContents.session.clearCache();
+        await clearWadameshConsoleSession();
       },
       resetDurableStorage: () => {
         resetDurableRendererData(getDatabase());
@@ -5778,19 +5780,6 @@ ipcMain.handle('session:clearData', async (event) => {
     // A rename may persist the intent even if its final directory fsync throws: stay fenced.
     resetStarted = true;
     beginRendererStorageReset({ userDataPath: app.getPath('userData') });
-    // Clear durable radio diagnostics while new IPC writes are fenced, so a stats poll or Link
-    // Test save that was already in flight cannot leave rows behind. Missing tables mean no
-    // module has created them yet; any other SQLite failure aborts the reset.
-    const resetDb = getDbForIpc('session:clearData');
-    if (resetDb) {
-      for (const table of ['radio_health_samples', 'link_test_runs'] as const) {
-        try {
-          resetDb.prepareOnce(`DELETE FROM ${table}`).run();
-        } catch (err: unknown) {
-          if (!/no such table/i.test(err instanceof Error ? err.message : String(err))) throw err;
-        }
-      }
-    }
     // Destroy React stores and their retry journals before clearing persistent data. Queued IPC
     // is fenced until reset and migration finish; branch-owned durable writes are synchronous.
     await win.loadURL('about:blank');

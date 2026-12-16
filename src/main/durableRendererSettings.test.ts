@@ -11,6 +11,13 @@ import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
 import { resetDurableRendererData, seedDurableRendererSettings } from './durableRendererSettings';
 import { getIncidentsOn, seedIncidentsOn } from './incident-database';
+import {
+  ensureRadioHealthTablesOn,
+  insertLinkTestRunOn,
+  insertRadioHealthSampleOn,
+  selectLinkTestRunsOn,
+  selectRadioHealthSamplesOn,
+} from './radio-health-db';
 
 describe('legacy renderer settings migration', () => {
   let db: NodeSqliteDB;
@@ -287,6 +294,42 @@ describe('explicit durable renderer data reset', () => {
     expect(db.prepareOnce('SELECT id, initialized FROM emergency_incident_storage').all()).toEqual([
       { id: 1, initialized: 1 },
     ]);
+  });
+
+  it('clears radio health samples and Link Test runs as part of the durable reset', () => {
+    ensureRadioHealthTablesOn(db);
+    insertRadioHealthSampleOn(
+      db,
+      {
+        protocol: 'meshcore',
+        identityId: 'identity-1',
+        radioId: 9,
+        recordedAt: 1000,
+        rxAirSecs: 10,
+        txAirSecs: 5,
+        recvPackets: 100,
+        recvErrors: 2,
+        noiseFloorDbm: -110,
+      },
+      2000,
+    );
+    insertLinkTestRunOn(db, {
+      protocol: 'meshcore',
+      identityId: 'identity-1',
+      radioId: 9,
+      targetId: 42,
+      startedAt: 1000,
+      finishedAt: 4000,
+      intervalMs: 60_000,
+      maxSamples: 5,
+      status: 'completed',
+      samples: [{ at: 1500, ok: true, rttMs: null, forwardSnr: 6.5, returnSnr: 2.25 }],
+    });
+
+    resetDurableRendererData(db);
+
+    expect(selectRadioHealthSamplesOn(db, 'meshcore', 'identity-1', 9, 0)).toEqual([]);
+    expect(selectLinkTestRunsOn(db, 'meshcore', 'identity-1', 42)).toEqual([]);
   });
 
   it('prevents preserved exports from resurrecting data after reset and repeated startup retries', () => {
