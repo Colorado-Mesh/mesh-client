@@ -107,6 +107,23 @@ export function appendMecpReceivedLog(entry: MecpReceivedLogEntry): Promise<void
   return write;
 }
 
+/** Delete the durable audit log and its rotated backup, serialized with pending appends. */
+export async function clearMecpReceivedLog(): Promise<void> {
+  const filePath = getMecpReceivedLogPath();
+  const backup = joinUnderRoot(path.dirname(filePath), MECP_RECEIVED_LOG_BACKUP_FILENAME);
+  const clear = appendChain.then(async () => {
+    await fs.promises.rm(backup, { force: true });
+    await fs.promises.rm(filePath, { force: true });
+  });
+  appendChain = clear.catch((e: unknown) => {
+    console.debug(
+      '[main/mecp-received-log] clear failed:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+  });
+  await clear;
+}
+
 export async function readMecpReceivedLogForExport(): Promise<string> {
   await appendChain.catch(() => undefined);
   const filePath = getMecpReceivedLogPath();

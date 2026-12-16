@@ -10663,5 +10663,68 @@
     "resetDefaults": "Réinitialiser par défaut",
     "showArchived": "Afficher les conversations archivées",
     "saveFailed": "Impossible d'enregistrer les préférences de la barre d'outils. Vérifiez la surface de stockage et essayez à nouveau."
+  },
+  "storageCleanup": {
+    "section": "Nettoyage de stockage",
+    "description": "Stimer le dossier de données de l'application en supprimant les anciens journaux, les caches et les fichiers restants.",
+    "intro": "Seuls les fichiers anciens ou reconstruits sont répertoriés. Les messages, les nœuds, les contacts, les paramètres, les clés et les données actives ne sont pas touchés. Le cache de carreaux, les packs de traduction et les modèles d'IA installés conservent leurs propres contrôles dans les cartes hors ligne, la traduction et l'IA.",
+    "scanning": "Numériser les données de l'application...",
+    "openHint": "Ouvrez cette section pour rechercher d'anciens fichiers.",
+    "loadFailed": "Impossible de scanner les données de l'application. Vérifiez le journal pour les détails.",
+    "empty": "Aucun fichier ancien ou inutilisé n'est trouvé.",
+    "summary": "Sélectionné {{selected}} de {{total}} de récupération.",
+    "cleanSelected": "Nettoyer sélectionné",
+    "cleaning": "Nettoyer...",
+    "confirmTitle": "Nettoyer les fichiers sélectionnés?",
+    "confirmMessage": "Supprimer définitivement {{count}} catégories sélectionnées ({{size}}): {{names}}? Cela ne peut pas être annulé.",
+    "confirmButton": "Supprimer sélectionné",
+    "done": "Libéré {{size}}.",
+    "partial": "Libéré {{size}}, mais {{count}} article(s) n'a pas pu être supprimé. Vérifiez le journal pour les détails.",
+    "failed": "Le nettoyage de stockage a échoué. Vérifiez le journal pour les détails.",
+    "includeAria": "Inclure {{label}} dans le nettoyage de stockage",
+    "sizeAndCount": "{{size}} · {{count}} article(s)",
+    "mecpConfirmWarning": "Le journal d'audit reçu par le MECP (sauvegarde en cours et en rotation) sera également supprimé de façon permanente.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Les snapshots de tas",
+        "desc": "Captures d'écran mémoire de rendu dans les diagnostics/ (renderer-*.heapsnapshot). Ils contiennent du texte de message et de la mémoire de rendu."
+      },
+      "oldAppLogs": {
+        "label": "Les anciens journaux de l'application",
+        "desc": "Sauvegarde du journal de session précédente (mesh-client.log.1) et fichiers de mise en scène restants. Le journal de session actif reste jusqu'à ce que vous le supprimiez dans le panneau Journal."
+      },
+      "crashDumps": {
+        "label": "Vieilles décharges de crash",
+        "desc": "Crash minidumps sous le dossier Crashpad qui ont au moins 7 jours."
+      },
+      "elevationCache": {
+        "label": "Cache d'élévation",
+        "desc": "Tiles de terrain HGT téléchargées et échantillons d'altitude en cache. Re-téléchargement quand les profils en ont besoin."
+      },
+      "browserCaches": {
+        "label": "Navigateur et caches de rendu",
+        "desc": "Électren HTTP cache, code cache, shader cache et cache de dictionnaire partagé. Reconstruite automatiquement."
+      },
+      "legacyDbBackups": {
+        "label": "Sauvegardes de base de données héritées",
+        "desc": "Ancien mesh-client.db.bak / pré-* copies de réparation et restes de dossiers de mise en scène de sauvegarde. La base de données active n'est jamais touchée."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Ancien Reticulum quarantaine de propagation",
+        "desc": "Les magasins de nœau de propagation pré-1.4 en quarantaine plus de 7 jours. Les fichiers de stockage et de migration Reticulum actifs ne sont pas touchés."
+      },
+      "retiredAiModels": {
+        "label": "Modèles d'IA à la retraite",
+        "desc": "Les modèles d’IA installés ne sont plus dans le catalogue (même liste que App → AI → Téléchargements inutilisés)."
+      },
+      "staleAiHelper": {
+        "label": "Fichiers d'aide d'IA Stale",
+        "desc": "Une ancienne copie de données utilisateur de l'aide MLX qui diffère de l'aide fournie avec cette application. L'aide groupée actuelle est utilisée à la place."
+      },
+      "mecpAuditLog": {
+        "label": "MECP a reçu le journal de vérification (facultatif)",
+        "desc": "Supprime définitivement le journal d'audit reçu d'urgence MECP (mecp-received.log) et la sauvegarde en rotation. Exportez-le d'abord à partir de l'application → MECP si vous en avez besoin."
+      }
+    }
   }
 }

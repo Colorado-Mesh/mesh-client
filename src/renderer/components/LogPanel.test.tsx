@@ -47,7 +47,7 @@ describe('LogPanel accessibility', () => {
     vi.mocked(window.electronAPI.log.clear).mockRejectedValueOnce(new Error('clear failed'));
     render(<LogPanel />);
     await act(async () => {});
-    await user.click(screen.getByRole('button', { name: 'Delete log' }));
+    await user.click(screen.getByRole('button', { name: 'Delete current log' }));
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('clear failed');
     expect(consoleWarnSpy).toHaveBeenCalledWith(

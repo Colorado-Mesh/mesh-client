@@ -10662,5 +10662,68 @@
     "resetDefaults": "Zurücksetzen auf Standardeinstellungen",
     "showArchived": "Archivierte Gespräche anzeigen",
     "saveFailed": "Sie konnten keine Symbolleisteneinstellungen speichern. Überprüfen Sie Speicherplatz und versuchen Sie es erneut."
+  },
+  "storageCleanup": {
+    "section": "Aufbewahrungsreinigung",
+    "description": "Verringern Sie den Anwendungsdatenordner, indem Sie alte Protokolle, Caches und übrig gebliebene Dateien entfernen.",
+    "intro": "Es werden nur alte oder neu erstellte Dateien aufgelistet. Nachrichten, Knoten, Kontakte, Einstellungen, Schlüssel und aktive Daten werden nicht berührt. Fliesen-Cache, Übersetzungspakete und installierte KI-Modelle behalten ihre eigenen Steuerelemente in Offline-Karten, Übersetzung und KI.",
+    "scanning": "Scannen von App-Daten...",
+    "openHint": "Öffnen Sie diesen Abschnitt, um nach alten Dateien zu suchen.",
+    "loadFailed": "App-Daten konnten nicht scannen. Überprüfen Sie das Protokoll für Details.",
+    "empty": "Alte oder unbenutzte Dateien wurden nicht gefunden.",
+    "summary": "Ausgewählt {{selected}} von {{total}} wiederclaimierbar.",
+    "cleanSelected": "Aufräumen ausgewählt",
+    "cleaning": "Aufräumen...",
+    "confirmTitle": "Ausgewählte Dateien aufräumen?",
+    "confirmMessage": "Dauerhaft gelöscht {{count}} ausgewählte Kategorien ({{size}}): {{names}}? Das kann nicht rückgängig gemacht werden.",
+    "confirmButton": "Ausgewählte löschen",
+    "done": "Befreit {{size}}.",
+    "partial": "Befreit {{size}}, aber {{count}} Item(s) konnte nicht entfernt werden. Überprüfen Sie das Protokoll für Details.",
+    "failed": "Die Speicherreinigung fehlgeschlagen. Überprüfen Sie das Protokoll für Details.",
+    "includeAria": "{{label}} in die Speicherreinigung einbinden",
+    "sizeAndCount": "{{size}} · {{count}} item(s)",
+    "mecpConfirmWarning": "Das erhaltene MECP-Audit-Protokoll (current und rotiertes Backup) wird ebenfalls dauerhaft gelöscht.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Schnappschüsse auf den Haufen",
+        "desc": "Renderer-Speicher-Schnappschüsse in der Diagnose/ (Renderer-*.heapsnapshot). Sie enthalten Nachrichtentext und Renderer-Speicher."
+      },
+      "oldAppLogs": {
+        "label": "Alte App-Logs",
+        "desc": "Frühere Sitzungsprotokollsicherung (mesh-client.log.1) und übrig gebliebene Staging-Dateien. Das aktive Sitzungsprotokoll bleibt so lange, bis Sie es im Protokollbedienfeld löschen."
+      },
+      "crashDumps": {
+        "label": "Alte Crash-Dumps",
+        "desc": "Crash-Minidumpfe unter dem Crashpad-Ordner, die mindestens 7 Tage alt sind."
+      },
+      "elevationCache": {
+        "label": "Höhen-Cache",
+        "desc": "HGT-Terrain-Terrain-Teer-Teer- und Cached-Höhenproben heruntergeladen. Er hat erneut heruntergeladen, wenn Profile sie benötigen."
+      },
+      "browserCaches": {
+        "label": "Browser und Rendering Caches",
+        "desc": "Electron HTTP Cache, Code Cache, Shader Cache und Shared Dictionary Cache. automatisch umgebaut."
+      },
+      "legacyDbBackups": {
+        "label": "Legacy-Datenbank-Backups",
+        "desc": "Alte mesh-client.db.bak / Pre-* Reparaturkopien und übrig gebliebene Backup-Staging-Ordner. Die aktive Datenbank wird nie berührt."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Alte Reticulum Propagation Quarantäne",
+        "desc": "Quarantänefertige Pre-1.4 Propagation-Node-Stores älter als 7 Tage. Die aktiven Reticulum-Speicher- und Migrationsdateien werden nicht berührt."
+      },
+      "retiredAiModels": {
+        "label": "Pensionierte KI-Modelle",
+        "desc": "Installierte KI-Modelle nicht mehr im Katalog (gleiche Liste wie App → AI → Nicht genutzte Downloads)."
+      },
+      "staleAiHelper": {
+        "label": "Stale AI-Hilfedateien",
+        "desc": "Eine ältere Benutzerdatenkopie des MLX-Helpers, die sich von dem mit dieser App gebündelten Helfer unterscheidet. Stattdessen wird der aktuelle gebündelte Helfer verwendet."
+      },
+      "mecpAuditLog": {
+        "label": "MECP erhaltenes Audit-Log (optional)",
+        "desc": "Löscht dauerhaft das von MECP erhaltene Audit-Protokoll (mecp-received.log) und ein gedrehtes Backup. Exportieren Sie es zuerst aus App → MECP, wenn Sie es benötigen."
+      }
+    }
   }
 }

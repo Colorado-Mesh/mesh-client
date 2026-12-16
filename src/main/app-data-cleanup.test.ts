@@ -1,0 +1,227 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { MS_PER_DAY } from '../shared/timeConstants';
+import { cleanAppDataCleanup, scanAppDataCleanup } from './app-data-cleanup';
+
+const NOW = Date.UTC(2026, 11, 15, 12, 0, 0);
+const OLD = new Date(NOW - 30 * MS_PER_DAY);
+const RECENT = new Date(NOW - 1 * MS_PER_DAY);
+
+function write(filePath: string, content = 'x', mtime?: Date): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content);
+  if (mtime) fs.utimesSync(filePath, mtime, mtime);
+}
+
+describe('app data cleanup', () => {
+  let userData: string;
+  let crashDumps: string;
+
+  beforeEach(() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-app-cleanup-'));
+    userData = path.join(root, 'userdata');
+    crashDumps = path.join(root, 'crashdumps');
+    fs.mkdirSync(userData, { recursive: true });
+    fs.mkdirSync(crashDumps, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(path.dirname(userData), { recursive: true, force: true });
+  });
+
+  function deps(overrides: Partial<Parameters<typeof scanAppDataCleanup>[0]> = {}) {
+    return {
+      getUserDataPath: () => userData,
+      getCrashDumpsPath: () => crashDumps,
+      now: () => NOW,
+      ...overrides,
+    };
+  }
+
+  it('scans and removes only known heap snapshots, old log copies, and old crash dumps', async () => {
+    const snapshot = path.join(
+      userData,
+      'diagnostics',
+      'renderer-2026-12-15T10-00-00-000Z.heapsnapshot',
+    );
+    const otherDiagnostic = path.join(userData, 'diagnostics', 'notes.txt');
+    write(snapshot, 'snapshot');
+    write(otherDiagnostic, 'keep');
+    const oldLog = path.join(userData, 'mesh-client.log.1');
+    const stagingLog = path.join(userData, 'mesh-client.log.1.staging-123-456');
+    const activeLog = path.join(userData, 'mesh-client.log');
+    write(oldLog, 'oldlog');
+    write(stagingLog, 'staging');
+    write(activeLog, 'active');
+    const oldDump = path.join(crashDumps, 'pending', 'old.dmp');
+    const recentDump = path.join(crashDumps, 'pending', 'recent.dmp');
+    const settings = path.join(crashDumps, 'settings.dat');
+    write(oldDump, 'old-dump', OLD);
+    write(recentDump, 'recent-dump', RECENT);
+    write(settings, 'settings', OLD);
+
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories.map((c) => c.id)).toEqual([
+      'heapSnapshots',
+      'oldAppLogs',
+      'crashDumps',
+    ]);
+
+    const result = await cleanAppDataCleanup(deps(), ['heapSnapshots', 'oldAppLogs', 'crashDumps']);
+    expect(result.totalBytesFreed).toBeGreaterThan(0);
+    expect(fs.existsSync(snapshot)).toBe(false);
+    expect(fs.existsSync(oldLog)).toBe(false);
+    expect(fs.existsSync(stagingLog)).toBe(false);
+    expect(fs.existsSync(oldDump)).toBe(false);
+    expect(fs.existsSync(otherDiagnostic)).toBe(true);
+    expect(fs.existsSync(activeLog)).toBe(true);
+    expect(fs.existsSync(recentDump)).toBe(true);
+    expect(fs.existsSync(settings)).toBe(true);
+  });
+
+  it('removes legacy DB backups without touching the live database or sidecars', async () => {
+    const bak = path.join(userData, 'mesh-client.db.bak');
+    const pre = path.join(userData, 'mesh-client.db.pre-channel-repair');
+    const stagingDir = path.join(userData, '.mesh-bak-stale');
+    const live = path.join(userData, 'mesh-client.db');
+    const wal = path.join(userData, 'mesh-client.db-wal');
+    const shm = path.join(userData, 'mesh-client.db-shm');
+    const journal = path.join(userData, 'mesh-client.db-journal');
+    const manual = path.join(userData, 'mesh-client.db.manual');
+    write(bak, 'backup');
+    write(pre, 'prepair');
+    write(path.join(stagingDir, 'snap.db'), 'staged');
+    write(live, 'main');
+    write(wal, 'wal');
+    write(shm, 'shm');
+    write(journal, 'journal');
+    write(manual, 'manual');
+
+    const diff = await scanAppDataCleanup(deps());
+    expect(diff.categories.find((c) => c.id === 'legacyDbBackups')).toMatchObject({
+      itemCount: 3,
+    });
+
+    await cleanAppDataCleanup(deps(), ['legacyDbBackups']);
+    expect(fs.existsSync(bak)).toBe(false);
+    expect(fs.existsSync(pre)).toBe(false);
+    expect(fs.existsSync(stagingDir)).toBe(false);
+    for (const kept of [live, wal, shm, journal, manual]) expect(fs.existsSync(kept)).toBe(true);
+  });
+
+  it('removes only old Reticulum oversized-legacy quarantine entries', async () => {
+    const storage = path.join(userData, 'reticulum', 'storage');
+    const oldQuarantine = path.join(storage, 'propagation.oversized-legacy-123');
+    const oldLock = path.join(storage, 'propagation.oversized-legacy-123.store-lock');
+    const recentQuarantine = path.join(storage, 'propagation.oversized-legacy-456');
+    const active = path.join(storage, 'propagation.v2');
+    const migration = path.join(storage, 'propagation.migration');
+    write(path.join(oldQuarantine, 'blob'), 'legacy');
+    fs.utimesSync(oldQuarantine, OLD, OLD);
+    write(oldLock, 'lock', OLD);
+    write(path.join(recentQuarantine, 'blob'), 'recent');
+    fs.utimesSync(recentQuarantine, RECENT, RECENT);
+    write(path.join(active, 'blob'), 'active', OLD);
+    write(migration, 'migration', OLD);
+
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories.find((c) => c.id === 'reticulumLegacyQuarantine')?.itemCount).toBe(2);
+
+    await cleanAppDataCleanup(deps(), ['reticulumLegacyQuarantine']);
+    expect(fs.existsSync(oldQuarantine)).toBe(false);
+    expect(fs.existsSync(oldLock)).toBe(false);
+    expect(fs.existsSync(recentQuarantine)).toBe(true);
+    expect(fs.existsSync(active)).toBe(true);
+    expect(fs.existsSync(migration)).toBe(true);
+  });
+
+  it('delegates elevation, browser, AI, and MECP cleanup to callbacks', async () => {
+    write(path.join(userData, 'elevation-cache', 'hgt', 'N39W105.hgt'), 'hgt');
+    write(path.join(userData, 'elevation-cache', 'samples.json'), '{}');
+    write(path.join(userData, 'Cache', 'data_0'), 'cache');
+    write(path.join(userData, 'Code Cache', 'js', 'index'), 'code');
+    write(path.join(userData, 'mecp-received.log'), 'mecp');
+    write(path.join(userData, 'mecp-received.log.1'), 'mecp-old');
+
+    const clearElevationCache = vi.fn().mockResolvedValue(undefined);
+    const clearBrowserCaches = vi.fn().mockResolvedValue(undefined);
+    const clearMecpAuditLog = vi.fn().mockResolvedValue(undefined);
+    const removeRetiredModels = vi.fn().mockResolvedValue(undefined);
+    const deleteStaleHelper = vi.fn().mockResolvedValue(undefined);
+    const aiCleanup = {
+      listRetiredModels: vi.fn().mockResolvedValue([
+        { id: 'old-model', diskBytes: 100 },
+        { id: 'older', diskBytes: 50 },
+      ]),
+      removeRetiredModels,
+      getStaleHelperSummary: vi.fn().mockResolvedValue({ stale: true, bytes: 200, itemCount: 1 }),
+      deleteStaleHelper,
+    };
+    const cleanupDeps = deps({
+      clearElevationCache,
+      clearBrowserCaches,
+      clearMecpAuditLog,
+      aiCleanup,
+    });
+
+    const summary = await scanAppDataCleanup(cleanupDeps);
+    expect(summary.categories.map((c) => c.id)).toEqual([
+      'elevationCache',
+      'browserCaches',
+      'retiredAiModels',
+      'staleAiHelper',
+      'mecpAuditLog',
+    ]);
+    expect(summary.categories.find((c) => c.id === 'mecpAuditLog')?.itemCount).toBe(2);
+    // Elevation and browser cleanup only run through callbacks, not raw deletion.
+    expect(fs.existsSync(path.join(userData, 'elevation-cache', 'samples.json'))).toBe(true);
+    expect(fs.existsSync(path.join(userData, 'Cache', 'data_0'))).toBe(true);
+
+    const result = await cleanAppDataCleanup(cleanupDeps, [
+      'elevationCache',
+      'browserCaches',
+      'retiredAiModels',
+      'staleAiHelper',
+      'mecpAuditLog',
+    ]);
+    expect(clearElevationCache).toHaveBeenCalledTimes(1);
+    expect(clearBrowserCaches).toHaveBeenCalledTimes(1);
+    expect(removeRetiredModels).toHaveBeenCalledWith(['old-model', 'older']);
+    expect(deleteStaleHelper).toHaveBeenCalledTimes(1);
+    expect(clearMecpAuditLog).toHaveBeenCalledTimes(1);
+    expect(result.categories.every((c) => c.failedCount === 0)).toBe(true);
+  });
+
+  it('omits callback categories when hooks are unavailable and reports callback failures', async () => {
+    write(path.join(userData, 'Cache', 'data_0'), 'cache');
+    write(path.join(userData, 'elevation-cache', 'hgt', 'N39W105.hgt'), 'hgt');
+    write(path.join(userData, 'mecp-received.log'), 'mecp');
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories).toEqual([]);
+
+    const failing = deps({
+      clearBrowserCaches: vi.fn().mockRejectedValue(new Error('session busy')),
+    });
+    const result = await cleanAppDataCleanup(failing, ['browserCaches']);
+    expect(result.categories).toEqual([
+      { id: 'browserCaches', bytesFreed: 0, itemsRemoved: 0, failedCount: 1 },
+    ]);
+    expect(result.totalBytesFreed).toBe(0);
+    // Nothing was deleted because the callback owns removal.
+    expect(fs.existsSync(path.join(userData, 'Cache', 'data_0'))).toBe(true);
+  });
+
+  it('skips a stale AI helper when it matches the bundled helper and ignores inactive AI hooks when disabled', async () => {
+    const aiCleanup = {
+      listRetiredModels: vi.fn().mockResolvedValue([]),
+      removeRetiredModels: vi.fn().mockResolvedValue(undefined),
+      getStaleHelperSummary: vi.fn().mockResolvedValue({ stale: false, bytes: 0, itemCount: 0 }),
+      deleteStaleHelper: vi.fn().mockResolvedValue(undefined),
+    };
+    const summary = await scanAppDataCleanup(deps({ aiCleanup }));
+    expect(summary.categories).toEqual([]);
+  });
+});

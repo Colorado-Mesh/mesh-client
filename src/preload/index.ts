@@ -10,6 +10,11 @@ import type {
   AiSummaryError,
   AiSummaryRequest,
 } from '../shared/ai-types';
+import type {
+  AppDataCleanupCategoryId,
+  AppDataCleanupResult,
+  AppDataCleanupSummary,
+} from '../shared/appDataCleanup';
 import type { BeaconConnectRequest, BeaconConnectResult, BeaconFeedUpdate } from '../shared/beacon';
 import type { ConnectionDebugCaptureStatus } from '../shared/connectionDebugCapture';
 import {
@@ -1802,6 +1807,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('app:captureRendererHeapSnapshot'),
     revealRendererHeapSnapshot: (): Promise<boolean> =>
       ipcRenderer.invoke('app:revealRendererHeapSnapshot'),
+  },
+  appData: {
+    cleanupSummary: (): Promise<AppDataCleanupSummary> =>
+      ipcRenderer.invoke('appData:cleanupSummary'),
+    cleanup: (categories: readonly AppDataCleanupCategoryId[]): Promise<AppDataCleanupResult> =>
+      ipcRenderer.invoke('appData:cleanup', { categories }),
   },
   onSpellcheckReplace: (cb: (payload: SpellcheckReplacePayload) => void) => {
     const handler = (_: unknown, payload: SpellcheckReplacePayload) => {

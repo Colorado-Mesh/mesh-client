@@ -666,6 +666,10 @@ export function createElectronAPIMock(): ElectronAPI {
         .mockResolvedValue({ ok: false, reason: 'unavailable' as const }),
       revealRendererHeapSnapshot: vi.fn().mockResolvedValue(false),
     },
+    appData: {
+      cleanupSummary: vi.fn().mockResolvedValue({ categories: [] }),
+      cleanup: vi.fn().mockResolvedValue({ categories: [], totalBytesFreed: 0 }),
+    },
     onSpellcheckReplace: vi.fn().mockReturnValue(() => {}),
     meshcore: {
       tcp: {

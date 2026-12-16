@@ -43,6 +43,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   tcpBridgeLoader: path.join(projectRoot, 'dist-electron/main/loadTcpBridge.js'),
   beacon: path.join(projectRoot, 'dist-electron/main/beacon-handlers.js'),
   heapSnapshot: path.join(projectRoot, 'dist-electron/main/heap-snapshot-handlers.js'),
+  appDataCleanup: path.join(projectRoot, 'dist-electron/main/app-data-cleanup-handlers.js'),
   satellitePanel: path.join(projectRoot, 'dist-electron/main/satellite-panel-handlers.js'),
   trayUnreadDot: path.join(projectRoot, 'dist-electron/main/tray-unread-dot.js'),
   scheduledBroadcastsRebuild: path.join(

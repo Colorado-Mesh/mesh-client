@@ -10661,5 +10661,68 @@
     "resetDefaults": "Reset naar standaarden",
     "showArchived": "Toon gearchieerde gesprekken",
     "saveFailed": "Kon de voorkeuren van de werkbalk niet opslaan. Controleer opslagruimte en probeer het opnieuw."
+  },
+  "storageCleanup": {
+    "section": "Opslag opruiming",
+    "description": "Slanke de map met toepassingsgegevens door oude logboeken, caches en overgebleven bestanden te verwijderen.",
+    "intro": "Alleen oude of herbouwde bestanden worden vermeld. Berichten, knooppunten, contacten, instellingen, sleutels en actieve gegevens worden niet aangeraakt. Tegelcache, vertaalpakketten en geïnstalleerde AI-modellen bewaren hun eigen besturingselementen in Offline-kaarten, vertaling en AI.",
+    "scanning": "Scannen van app-gegevens...",
+    "openHint": "Open deze sectie om te scannen op oude bestanden.",
+    "loadFailed": "Kon app-gegevens niet scannen. Controleer het logboek voor details.",
+    "empty": "Er werden geen oude of ongebruikte bestanden gevonden.",
+    "summary": "Geselecteerd {{selected}} van {{total}} terugwinnend.",
+    "cleanSelected": "Opruimen geselecteerd",
+    "cleaning": "Het opruimen...",
+    "confirmTitle": "geselecteerde bestanden opruimen?",
+    "confirmMessage": "Permanent verwijderen {{count}} geselecteerde categorieën ({{size}}): {{names}}? Dit kan niet ongedaan worden gemaakt.",
+    "confirmButton": "Geselecteee",
+    "done": "Bevrijd {{size}}.",
+    "partial": "Bevrijd {{size}}, maar {{count}} item(s) kon niet worden verwijderd. Controleer het logboek voor details.",
+    "failed": "Opslage opruiming mislukt. Controleer het logboek voor details.",
+    "includeAria": "Inclusief {{label}} in opslag opruimen",
+    "sizeAndCount": "{{size}} · {{count}} item(s)",
+    "mecpConfirmWarning": "Ook het MECP ontvangen auditlogboek (huidige en geroteerde back-up) wordt permanent verwijderd.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Heap snapshots",
+        "desc": "Renderer geheugen snapshots in diagnostiek/ (renderer-*.heapsnapshot). Ze bevatten berichttekst en renderergeheugen."
+      },
+      "oldAppLogs": {
+        "label": "Oude app-logboeken",
+        "desc": "Vorige sessie logboek back-up (mesh-client.log.1) en overgebleven ensceneringsbestanden. Het actieve sessielogboek blijft totdat u het in het deelvenster Log verwijderen."
+      },
+      "crashDumps": {
+        "label": "Oude crash dumps",
+        "desc": "Crash minidumps onder de Crashpad-map die minstens 7 dagen oud is."
+      },
+      "elevationCache": {
+        "label": "Hoogte cache",
+        "desc": "Gedownloade HGT terreintegels en in de cache opgeslagen hoogtemonsters. Opnieuw gedownload wanneer profielen ze nodig hebben."
+      },
+      "browserCaches": {
+        "label": "Browser en rendering caches",
+        "desc": "Elektronen HTTP cache, code cache, shader cache en gedeelde woordenboek cache. Automatisch opnieuw opgebouwd."
+      },
+      "legacyDbBackups": {
+        "label": "Legacy database back-ups",
+        "desc": "Oude mesh-client.db.bak / pre-* reparatie kopieën en overgebleven back-up enscenering mappen. De actieve database wordt nooit aangeraakt."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Oude Reticulum propagatie quarantaine",
+        "desc": "In quarantaine geplaatste pre-1.4 propagatie-node winkels ouder dan 7 dagen. De actieve Reticulum-opslag- en migratiebestanden worden niet aangeraakt."
+      },
+      "retiredAiModels": {
+        "label": "Gepensioneerde AI-modellen",
+        "desc": "Geïnstalleerde AI-modellen niet langer in de catalogus (dezelfde lijst als App → AI → Ongebruikte downloads)."
+      },
+      "staleAiHelper": {
+        "label": "Stale AI-helperbestanden",
+        "desc": "Een oudere gebruikers-data kopie van de MLX helper die verschilt van de helper gebundeld met deze app. De huidige gebundelde helper wordt in plaats daarvan gebruikt."
+      },
+      "mecpAuditLog": {
+        "label": "MECP ontvangen auditlogboek (optioneel)",
+        "desc": "Verwijdert permanent het MECP nood ontvangen auditlogboek (mecp-received.log) en roteerde back-up. Exporteer het eerst vanuit de app → MECP als u het nodig heeft."
+      }
+    }
   }
 }

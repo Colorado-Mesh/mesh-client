@@ -487,6 +487,15 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       }),
       focusWindow: noopAsync,
       requestAttention: noopAsync,
+      captureRendererHeapSnapshot: async () => ({
+        ok: false as const,
+        reason: 'unavailable' as const,
+      }),
+      revealRendererHeapSnapshot: async () => false,
+    },
+    appData: {
+      cleanupSummary: async () => ({ categories: [] }),
+      cleanup: async () => ({ categories: [], totalBytesFreed: 0 }),
     },
     onSpellcheckReplace: noopUnsub,
     meshcore: {

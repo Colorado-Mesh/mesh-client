@@ -1,6 +1,11 @@
 // Single source of truth for the Electron context bridge API surface.
 import type { MeshNode, MQTTSettings, MQTTStatus } from '../renderer/lib/types';
 import type { AiAPI } from './ai-types';
+import type {
+  AppDataCleanupCategoryId,
+  AppDataCleanupResult,
+  AppDataCleanupSummary,
+} from './appDataCleanup';
 import type { BeaconFeedApi } from './beacon';
 import type { ConnectionDebugCaptureStatus } from './connectionDebugCapture';
 import type { ConnectionPreflightApi } from './connectionPreflight';
@@ -1834,6 +1839,12 @@ export interface ElectronAPI {
     captureRendererHeapSnapshot: () => Promise<HeapSnapshotResult>;
     /** Reveal the last snapshot this session wrote in the OS file manager; false when none. */
     revealRendererHeapSnapshot: () => Promise<boolean>;
+  };
+
+  /** App-data storage cleanup (old logs, caches, snapshots, legacy leftovers). */
+  appData: {
+    cleanupSummary: () => Promise<AppDataCleanupSummary>;
+    cleanup: (categories: readonly AppDataCleanupCategoryId[]) => Promise<AppDataCleanupResult>;
   };
 
   // ─── MeshCore TCP bridge ─────────────────────────────────────────────────────

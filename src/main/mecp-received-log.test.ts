@@ -76,6 +76,30 @@ describe('mecp-received-log', () => {
     ).toBe(false);
   });
 
+  it('clears the current log and rotated backup, and later appends recreate the log', async () => {
+    const mod = await import('./mecp-received-log');
+    const logPath = path.join(workDir, 'mecp-received.log');
+    const backupPath = path.join(workDir, 'mecp-received.log.1');
+    mod.setMecpReceivedLogPathForTests(logPath);
+    await mod.appendMecpReceivedLog({
+      protocol: 'meshtastic',
+      severity: 0,
+      drill: false,
+      payload: 'MECP/0/M01',
+    });
+    fs.writeFileSync(backupPath, 'old backup');
+    await mod.clearMecpReceivedLog();
+    expect(fs.existsSync(logPath)).toBe(false);
+    expect(fs.existsSync(backupPath)).toBe(false);
+    await mod.appendMecpReceivedLog({
+      protocol: 'meshtastic',
+      severity: 0,
+      drill: false,
+      payload: 'MECP/0/M02',
+    });
+    expect(fs.readFileSync(logPath, 'utf8')).toContain('MECP/0/M02');
+  });
+
   it('records the blocked flag only when the sender is blocked', async () => {
     const { formatMecpReceivedLogLine } = await import('./mecp-received-log');
     const base = { protocol: 'meshtastic', severity: 0, drill: false, payload: 'MECP/0/M01' };

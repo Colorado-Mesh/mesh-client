@@ -133,6 +133,7 @@ import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { useScheduledBroadcastsStore } from '../stores/scheduledBroadcastsStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { AppAiSection } from './AppAiSection';
+import { AppStorageCleanupSection } from './AppStorageCleanupSection';
 import { AppSupportSection } from './AppSupportSection';
 import { AppTranslationSection } from './AppTranslationSection';
 import { AppUnitsSection } from './AppUnitsSection';
@@ -3179,6 +3180,7 @@ function AppPanel({
           <HelpTooltip text={t('appPanel.preventSleepHint')} />
         </div>
       </SettingsCollapsible>
+      <AppStorageCleanupSection />
       <SettingsCollapsible
         variant="danger"
         title={t('appPanel.dangerZoneSection')}

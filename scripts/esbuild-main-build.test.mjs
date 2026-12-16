@@ -266,6 +266,11 @@ describe('esbuild-main-build', () => {
       const heapSnapshotBytes = fs.readFileSync(path.join(tempDir, 'heap-snapshot-handlers.js'));
       expect(heapSnapshotBytes.length).toBeGreaterThan(500);
       expect(heapSnapshotBytes.toString('utf8')).toContain('registerHeapSnapshotIpcHandlers');
+      const appDataCleanupBytes = fs.readFileSync(
+        path.join(tempDir, 'app-data-cleanup-handlers.js'),
+      );
+      expect(appDataCleanupBytes.length).toBeGreaterThan(500);
+      expect(appDataCleanupBytes.toString('utf8')).toContain('registerAppDataCleanupIpcHandlers');
       const satellitePanelBytes = fs.readFileSync(
         path.join(tempDir, 'satellite-panel-handlers.js'),
       );

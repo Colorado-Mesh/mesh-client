@@ -10661,5 +10661,68 @@
     "resetDefaults": "Restablecer a los valores predeterminados",
     "showArchived": "Mostrar conversaciones archivadas",
     "saveFailed": "No se pudieron guardar las preferencias de la barra de herramientas. Compruebe el espacio de almacenamiento y vuelva a intentarlo."
+  },
+  "storageCleanup": {
+    "section": "Limpieza de almacenamiento",
+    "description": "Adelgazar la carpeta de datos de la aplicación mediante la eliminación de registros antiguos, cachés y archivos sobrantes.",
+    "intro": "Solo se enumeran los archivos antiguos o reconstruidos. No se tocan mensajes, nodos, contactos, configuraciones, teclas y datos activos. La caché de mosaicos, los paquetes de traducción y los modelos de IA instalados mantienen sus propios controles en mapas sin conexión, traducción e inteligencia artificial.",
+    "scanning": "Escanear datos de aplicaciones...",
+    "openHint": "Abra esta sección para buscar archivos antiguos.",
+    "loadFailed": "No se pudieron escanear los datos de la aplicación. Revisa el registro para ver los detalles.",
+    "empty": "No se encontraron archivos antiguos o no utilizados.",
+    "summary": "Seleccionado {{selected}} de {{total}} recuperable.",
+    "cleanSelected": "Limpiar seleccionado",
+    "cleaning": "Limpiando...",
+    "confirmTitle": "¿Desemperar archivos seleccionados?",
+    "confirmMessage": "Eliminar permanentemente {{count}} categorías seleccionadas ({{size}}): {{names}}? Esto no se puede deshacer.",
+    "confirmButton": "Eliminar seleccionado",
+    "done": "Liberado {{size}}.",
+    "partial": "Liberado {{size}}, pero {{count}} item(s) no se pudo eliminar. Revisa el registro para ver los detalles.",
+    "failed": "La limpieza del almacenamiento falló. Revisa el registro para ver los detalles.",
+    "includeAria": "Incluir {{label}} en la limpieza de almacenamiento",
+    "sizeAndCount": "{{size}} · {{count}} artículo(s)",
+    "mecpConfirmWarning": "El registro de auditoría recibido por MECP (colocina de seguridad actual y rotada) también se eliminará permanentemente.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Insaltaciones de pila",
+        "desc": "Renderizador de instantáneas de memoria en diagnóstico/ (renderizador-*.heapsnaptot). Contienen texto de mensaje y memoria de renderizador."
+      },
+      "oldAppLogs": {
+        "label": "Registros de aplicaciones antiguas",
+        "desc": "Copia de seguridad de registro de sesión anterior (mesh-client.log.1) y archivos de estada sobrantes. El registro de sesión activo permanece hasta que lo elimine en el panel Registro."
+      },
+      "crashDumps": {
+        "label": "Viejos basureros de choque",
+        "desc": "Minidumps de choque debajo de la carpeta Crashpad que tienen al menos 7 días de edad."
+      },
+      "elevationCache": {
+        "label": "Altoche de elevación",
+        "desc": "Se descargaron los azulejos del terreno de HGT y las muestras de elevación en caché. Se re-descarga cuando los perfiles los necesitan."
+      },
+      "browserCaches": {
+        "label": "Almacenes de navegador y renderización",
+        "desc": "Cacho electrónico HTTP, caché de código, caché de sombreador y caché de diccionario compartido. Reconstruido automáticamente."
+      },
+      "legacyDbBackups": {
+        "label": "Copios de base de datos heredados",
+        "desc": "Copias de reparación anteriores mesh-client.db.bak / pre-* y carpetas de estadificación de copia de seguridad sobrantes. La base de datos activa nunca se toca."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Cuarentena de propagación antigua Reticulum",
+        "desc": "Tiendas de nodos de propagación pre-1.4 en cuarentena mayores de 7 días. Los archivos activos Reticulum store y migration no se tocan."
+      },
+      "retiredAiModels": {
+        "label": "Modelos de IA jubilados",
+        "desc": "Los modelos de IA instalados ya no están en el catálogo (la mismo lista que la aplicación → AI → Descargas no utilizadas)."
+      },
+      "staleAiHelper": {
+        "label": "Archivos de ayuda de AI estantario",
+        "desc": "Una copia de datos de usuario anterior del ayudante de MLX que difiere del ayudante incluido con esta aplicación. En su lugar, se utiliza el ayudante agrupado actual."
+      },
+      "mecpAuditLog": {
+        "label": "Registro de auditoría recibido de MECP (opcional)",
+        "desc": "Elimina permanentemente el registro de auditoría de emergencia de MECP (mecp-received.log) y rota el registro de copia de seguridad rotado. Exportarlo primero desde la aplicación → MECP si lo necesita."
+      }
+    }
   }
 }

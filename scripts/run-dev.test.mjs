@@ -159,6 +159,12 @@ describe('run-dev', () => {
       'heapsnap',
     ],
     [
+      'src/main/ipc/app-data-cleanup-handlers.ts',
+      'app-data-cleanup-handlers.js',
+      ['electron'],
+      'appdatacleanup',
+    ],
+    [
       'src/main/ipc/satellite-panel-handlers.ts',
       'satellite-panel-handlers.js',
       ['electron'],

@@ -10664,5 +10664,67 @@
     "resetDefaults": "기본값으로 재설정",
     "showArchived": "보관된 대화 표시",
     "saveFailed": "도구 모음 환경 설정을 저장할 수 없습니다. 저장 공간을 확인하고 다시 시도하십시오."
+  },
+  "storageCleanup": {
+    "section": "스토리지 정리",
+    "description": "이전 로그, 캐시 및 남은 파일을 제거하여 응용 프로그램 데이터 폴더를 슬림합니다.",
+    "intro": "오래된 파일 또는 다시 빌드된 파일만 나열됩니다. 메시지, 노드, 연락처, 설정, 키 및 활성 데이터는 터치되지 않습니다. 타일 캐시, 번역 팩 및 설치된 AI 모델은 오프라인 맵, 번역 및 AI에서 자체 컨트롤을 유지합니다.",
+    "scanning": "앱 데이터 스캔...",
+    "openHint": "이 섹션을 열어 오래된 파일을 스캔합니다.",
+    "loadFailed": "앱 데이터를 스캔할 수 없습니다. 자세한 내용은 로그를 확인합니다.",
+    "empty": "오래되거나 사용되지 않은 파일은 발견되지 않았습니다.",
+    "cleanSelected": "선택된 정리",
+    "cleaning": "청소...",
+    "confirmTitle": "선택한 파일을 정리합니까?",
+    "confirmMessage": "영구적으로 삭제 {{count}} 선택한 카테고리 ({{size}}): {{names}}? 이것은 취소 될 수 없습니다.",
+    "confirmButton": "선택한 삭제",
+    "done": "해방된 {{size}}.",
+    "partial": "Freed {{size}}, but {{count}} item(s)를 제거할 수 없습니다. 자세한 내용은 로그를 확인합니다.",
+    "failed": "스토리지 정리가 실패했습니다. 자세한 내용은 로그를 확인합니다.",
+    "includeAria": "스토리지 정리에 {{label}}를 포함",
+    "sizeAndCount": "{{size}} · {{count}} 항목",
+    "mecpConfirmWarning": "MECP 수신 감사 로그(현재 및 회전 백업)도 영구적으로 삭제됩니다.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "힙 스냅샷",
+        "desc": "진단/(inderer-*.heapsnapshot)의 렌더링 메모리 스냅샷. 메시지 문자와 렌더러 메모리가 포함되어 있습니다."
+      },
+      "oldAppLogs": {
+        "label": "오래된 앱 로그",
+        "desc": "이전 세션 로그 백업(mesh-client.log.1) 및 남은 스테이징 파일. 활성 세션 로그는 로그 패널에서 삭제할 때까지 유지됩니다."
+      },
+      "crashDumps": {
+        "label": "오래된 충돌 덤프",
+        "desc": "최소 7 일 된 Crashpad 폴더 아래에 미니 덤프를 충돌합니다."
+      },
+      "elevationCache": {
+        "label": "고각 캐시",
+        "desc": "HGT 지형 타일 및 캐시 된 고도 샘플을 다운로드했습니다. 프로필이 필요할 때 다시 다운로드합니다."
+      },
+      "browserCaches": {
+        "label": "브라우저 및 렌더링 캐시",
+        "desc": "전자 HTTP 캐시, 코드 캐시, 셰이더 캐시 및 공유 사전 캐시. 자동으로 재건됩니다."
+      },
+      "legacyDbBackups": {
+        "label": "Legacy 데이터베이스 백업",
+        "desc": "이전 mesh-client.db.bak / 사전* 복구 사본 및 남은 백업 준비 폴더. 활성 데이터베이스는 결코 만져지지 않습니다."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "오래된 Reticulum 전파 검역",
+        "desc": "7 일 이상 구형 사전 1.4 전파 노드 저장소. 활성 Reticulum 스토어 및 마이그레이션 파일은 터치되지 않습니다."
+      },
+      "retiredAiModels": {
+        "label": "은퇴한 AI 모델",
+        "desc": "설치된 AI 모델은 더 이상 카탈로그에 없습니다(앱 → AI → 사용하지 않은 다운로드와 같은 목록)."
+      },
+      "staleAiHelper": {
+        "label": "Stale AI 도우미 파일",
+        "desc": "이 앱과 함께 번들로 제공되는 도우미와 다른 MLX 도우미의 이전 사용자 데이터 사본입니다. 현재 번들 도우미가 대신 사용됩니다."
+      },
+      "mecpAuditLog": {
+        "label": "MECP 수신 감사 로그 (선택 사항)",
+        "desc": "MECP 비상 수신 감사 로그(mcp-receed.log) 및 회전 백업을 영구적으로 삭제합니다. 필요할 경우 앱 → MECP에서 먼저 내보내십시오."
+      }
+    }
   }
 }

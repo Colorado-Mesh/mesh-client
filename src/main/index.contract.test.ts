@@ -1152,6 +1152,10 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     expect(INDEX_SOURCE).toContain('heap-snapshot-handlers.js');
     expect(INDEX_SOURCE).toContain('registerHeapSnapshotIpcHandlers');
     expect(INDEX_SOURCE).toContain('mcL1578 [main] heap snapshot IPC registration failed:');
+    // Storage cleanup scan/delete ships as sibling `app-data-cleanup-handlers.js`.
+    expect(INDEX_SOURCE).toContain('app-data-cleanup-handlers.js');
+    expect(INDEX_SOURCE).toContain('registerAppDataCleanupIpcHandlers');
+    expect(INDEX_SOURCE).toContain('mcL1640 [main] app data cleanup IPC registration failed:');
     // Meshtastic publish-only MQTT uplink feeds ship as sibling `meshtastic-mqtt-feed-pool.js`.
     expect(INDEX_SOURCE).toContain('loadMeshtasticFeedPoolClass');
     expect(INDEX_SOURCE).toMatch(/import type \{[^}]*\} from '\.\/meshtastic-mqtt-feed-pool'/);

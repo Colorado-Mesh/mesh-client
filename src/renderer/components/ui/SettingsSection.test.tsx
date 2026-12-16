@@ -72,6 +72,19 @@ describe('SettingsCollapsible', () => {
     expect(screen.getByText('Danger zone').closest('summary')?.className).toContain('text-red-300');
   });
 
+  it('uses orange warning chrome when variant is warning', () => {
+    const { container } = render(
+      <SettingsCollapsible title="Storage cleanup" variant="warning">
+        <button type="button">Clean up</button>
+      </SettingsCollapsible>,
+    );
+    const details = container.querySelector('details');
+    expect(details?.className).toContain('border-orange-900');
+    expect(screen.getByText('Storage cleanup').closest('summary')?.className).toContain(
+      'text-orange-300',
+    );
+  });
+
   it('notifies onToggle when opened', () => {
     const onToggle = vi.fn();
     const { container } = render(

@@ -10664,5 +10664,67 @@
     "resetDefaults": "Varsayılanlar için sıfır",
     "showArchived": "Arşivlenmiş konuşmaları göster",
     "saveFailed": "Araç çubuğu tercihleri kaydedemedi. Depolama alanını kontrol edin ve tekrar deneyin."
+  },
+  "storageCleanup": {
+    "section": "Depolama temizliği",
+    "description": "Uygulama veri klasörünüzü eski günlükleri, önbellekleri ve kalan dosyaları kaldırarak inceleyin.",
+    "intro": "Sadece eski veya yeniden inşa edilen dosyalar listelenmiştir. Mesajlar, düğümler, kişiler, ayarlar, tuşlar ve aktif veriler dokunulmuyor. Karın önbelleği, çeviri paketleri ve yüklü AI modelleri kendi kontrollerini Çevrimdışı haritalarda, Çeviri ve AI'da tutar.",
+    "scanning": "Uygulama verilerini tarama...",
+    "openHint": "Eski dosyaları taramak için bu bölümü açın.",
+    "loadFailed": "Uygulama verilerini tarayamadı. Detaylar için günlüğüne kontrol edin.",
+    "empty": "Yaşlı veya kullanılmayan dosyalar bulunamadı.",
+    "summary": "{{selected}}'nin {{total}} geri kazanılabilir.",
+    "cleanSelected": "Seçili temizleyin",
+    "cleaning": "Temizlik...",
+    "confirmTitle": "Seçilen dosyaları temizleyin?",
+    "confirmButton": "Seçilen silin",
+    "done": "Ücretsiz {{size}}.",
+    "partial": "Serbest {{size}}, ancak {{count}} öğeler) kaldırıyamadı. Detaylar için günlüğüne kontrol edin.",
+    "failed": "Depolama temizliği başarısız. Detaylar için günlüğüne kontrol edin.",
+    "includeAria": "Depolama temizliğinde {{label}}",
+    "sizeAndCount": "{{size}} · {{count}} öğeler(ler)",
+    "mecpConfirmWarning": "MEP'in denetim kütüğü (mevcut ve döndürülmiş yedekleme) da kalıcı olarak silineceği de.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Heap snapshots",
+        "desc": "Tesvirde render hafıza anlık görüntüleri / (renderer-*.heapsnapshot). Mesaj metni ve render hafızası içerirler."
+      },
+      "oldAppLogs": {
+        "label": "Eski uygulama günlükleri",
+        "desc": "Önceki oturum günlüğü yedekleme (mesh-client.log.1) ve artık sahneleme dosyaları. Aktif oturum kaydı, Log panelinde silene kadar kalır."
+      },
+      "crashDumps": {
+        "label": "Eski kaza dökümleri",
+        "desc": "Crashpad klasörünin altında en az 7 günlük olan kazak minidums."
+      },
+      "elevationCache": {
+        "label": "Yüksek önbellek",
+        "desc": "İndirilmiş HGT arazi karoları ve önbelleğe alınmış yükseklik örnekleri. Profillerin onlara ihtiyacı olduğunda yeniden indirildi."
+      },
+      "browserCaches": {
+        "label": "Tarayıcı ve render önbellekleri",
+        "desc": "Elektron HTTP önbellek, kod önbelleği, gölgelendirici önbelleği ve paylaşılan sözlük önbelleği. Otomatik olarak yeniden inşa edilmiştir."
+      },
+      "legacyDbBackups": {
+        "label": "Legacy veritabanı yedeklemeleri",
+        "desc": "Eski mesh-client.db.bak / ön * onarım kopyaları ve artık yedekleme evreleme klasörleri. Aktif veri tabanına hiç dokunulmama."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Eski Reticulum yayma karatina",
+        "desc": "7 günden daha eski 1,4 öncesi yayılma-node mağazaları karantinaya geldi. Aktif Reticulum mağaza ve geçiş dosyalarına dokunulma değildir."
+      },
+      "retiredAiModels": {
+        "label": "Emekli AI modelleri",
+        "desc": "Katalogda artık yüklü AI modelleri (uyadı App → AI → Kullanılmayan indirmeler ile bir liste)."
+      },
+      "staleAiHelper": {
+        "label": "Stale AI yardımcı dosyaları",
+        "desc": "MLX yardımcısının bu uygulamayla birlikte paketlenmiş yardımcıdan farklı olan eski bir kullanıcı-dada kopyası. Mevcut paketlenmiş yardımcı bunun yerine kullanılır."
+      },
+      "mecpAuditLog": {
+        "label": "MECP denetim kaydı aldı (isteğe bağlı)",
+        "desc": "MECP acil durum almış denetim günlüğünü kalıcı olarak siliyor (mcp-received.log) ve döndürülebilir yedekleme. İhtiyacınız olursa, ilk önce App → MECP'den ihraç et."
+      }
+    }
   }
 }
