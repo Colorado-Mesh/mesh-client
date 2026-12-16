@@ -3347,7 +3347,8 @@
       "previous": "Önceki rota durağı",
       "next": "Sonraki rota durağı",
       "play": "Oyun rotası durakları",
-      "pause": "Duranın rotası duraklar"
+      "pause": "Duranın rotası duraklar",
+      "earlierHopsUnknown": "Daha önceki şerbetçiotları rapor edilmemişti"
     }
   },
   "meshCongestion": {
@@ -4416,7 +4417,8 @@
       "seriesRx": "Alar",
       "seriesTx": "İletti",
       "seriesErrors": "Hasarlı çerçeveler",
-      "seriesNoise": "Gürültü zemin"
+      "seriesNoise": "Gürültü zemin",
+      "loadFailed": "Radyo sağlık geçmişini yüklememez."
     }
   },
   "nodeInfoBody": {
@@ -10822,7 +10824,8 @@
     "seriesDestination": "Destinasyon SNR",
     "seriesLastHop": "Sonhop SNR",
     "savedRuns": "Bu tekrarlayıcı için kurtarıldı",
-    "runSummary": "{{answered}} cevap verdi, {{lost}} kayboldu"
+    "runSummary": "{{answered}} cevap verdi, {{lost}} kayboldu",
+    "saveFailed": "Bu koşu bitti, ama tarihi kurtarılmadı. Sadece bu panel kapanana kadar görünür kalır."
   },
   "wadameshDevice": {
     "heading": "WADAMESH cihazı",

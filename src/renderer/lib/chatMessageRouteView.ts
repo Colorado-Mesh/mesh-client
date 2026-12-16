@@ -179,7 +179,18 @@ export function buildChatMessageRouteMapView(
       relaySteps = meshcomRouteMapRelaySteps(lookup.callsigns, nodes);
       break;
     case 'lastRelay':
-      relaySteps = [meshtasticRelayMapStep(lookup.relayByte, nodes, opts)];
+      relaySteps = [
+        // The radio reports only the final relay byte; earlier hops are unknown, so keep a
+        // deliberate break in the map instead of implying sender -> last relay adjacency.
+        {
+          key: 'unknown:before-relay',
+          kind: 'relay',
+          label: '',
+          hash: '?',
+          candidates: [],
+        },
+        meshtasticRelayMapStep(lookup.relayByte, nodes, opts),
+      ];
       break;
     case 'unavailable':
       return { kind: 'unavailable' };

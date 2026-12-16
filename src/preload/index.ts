@@ -1066,6 +1066,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pruneRadioHealth: () => ipcRenderer.invoke('db:pruneRadioHealth'),
     saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) =>
       ipcRenderer.invoke('db:saveLinkTestRun', run),
+    saveLinkTestRunSync: (run: Omit<LinkTestRun, 'id'>) =>
+      ipcRenderer.sendSync('db:saveLinkTestRunSync', run) as { id: number | null },
     getLinkTestRuns: (protocol: MeshProtocol, identityId: string, targetId: number | null) =>
       ipcRenderer.invoke('db:getLinkTestRuns', protocol, identityId, targetId),
     clearLinkTestRuns: () => ipcRenderer.invoke('db:clearLinkTestRuns'),

@@ -48,10 +48,26 @@ describe('buildRadioHealthSeries', () => {
   it('breaks the line on a sampling gap longer than five minutes', () => {
     const points = buildRadioHealthSeries([
       sample(0),
-      sample(RADIO_HEALTH_MAX_GAP_MS + 1, { rxAirSecs: 10, txAirSecs: 10, recvPackets: 10 }),
+      sample(RADIO_HEALTH_MAX_GAP_MS + 1, {
+        rxAirSecs: 10,
+        txAirSecs: 10,
+        recvPackets: 10,
+        noiseFloorDbm: -105,
+      }),
     ]);
-    expect(points[1]?.loadPct).toBeNull();
-    expect(points[1]?.noiseFloorDbm).toBe(-110);
+    expect(points).toHaveLength(3);
+    expect(points[1]?.noiseFloorDbm).toBeNull();
+    expect(points[2]?.loadPct).toBeNull();
+    expect(points[2]?.noiseFloorDbm).toBe(-105);
+    expect(latestDefinedValue(points, 'noiseFloorDbm')).toBe(-105);
+  });
+
+  it('breaks the noise line on a counter reset while keeping the post-reset reading', () => {
+    const points = buildRadioHealthSeries([
+      sample(0, { rxAirSecs: 100, txAirSecs: 100, noiseFloorDbm: -110 }),
+      sample(60_000, { rxAirSecs: 2, txAirSecs: 2, noiseFloorDbm: -104 }),
+    ]);
+    expect(points.map((point) => point.noiseFloorDbm)).toEqual([-110, null, -104]);
   });
 
   it('does not draw a negative rate after counters reset', () => {

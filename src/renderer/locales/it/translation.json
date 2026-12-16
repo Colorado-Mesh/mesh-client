@@ -3347,7 +3347,8 @@
       "previous": "Precedente fermata di percorso",
       "next": "Prossima fermata di percorso",
       "play": "Gioca percorso stop",
-      "pause": "Fermate di percorso di pausa"
+      "pause": "Fermate di percorso di pausa",
+      "earlierHopsUnknown": "Il hop precedente non è stato segnalato"
     }
   },
   "meshCongestion": {
@@ -4416,7 +4417,8 @@
       "seriesRx": "Ricevi",
       "seriesTx": "Trasmettere",
       "seriesErrors": "Cornici danneggiate",
-      "seriesNoise": "Pavimento a rumore"
+      "seriesNoise": "Pavimento a rumore",
+      "loadFailed": "Impossi"
     }
   },
   "nodeInfoBody": {
@@ -10823,7 +10825,8 @@
     "seriesDestination": "Desinzione SNR",
     "seriesLastHop": "SNR dell'ultimo hop",
     "savedRuns": "Funzionamento salvato per questo ripetitore",
-    "runSummary": "{{answered}} risposta, {{lost}} perso"
+    "runSummary": "{{answered}} risposta, {{lost}} perso",
+    "saveFailed": "Questa corsa è finita, ma la sua storia non è stata salvata. Rimane visibile solo fino alla chiusura di questo pannello."
   },
   "wadameshDevice": {
     "heading": "Dispositivo WADAMESH",

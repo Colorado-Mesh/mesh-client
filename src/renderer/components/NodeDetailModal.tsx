@@ -32,6 +32,7 @@ import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemot
 import { formatCoordPair } from '../lib/coordUtils';
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshtasticHwModelDisplay } from '../lib/hardwareModels';
+import type { LinkTestTraceResult } from '../lib/linkTestTrace';
 import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
 import { meshcomHwDisplay } from '../lib/meshcom/meshcomHwIds';
 import {
@@ -139,6 +140,7 @@ export interface NodeDetailModalProps {
   variant?: 'modal' | 'pane';
   onRequestPosition?: (nodeNum: number) => Promise<void>;
   onTraceRoute?: (nodeNum: number) => Promise<boolean | undefined>;
+  onTraceRouteOutcome?: (nodeNum: number, signal?: AbortSignal) => Promise<LinkTestTraceResult>;
   traceRouteHops?: string[];
   onDeleteNode?: (nodeNum: number) => Promise<void>;
   /** MeshCore: clear last advert timestamp in DB/UI (and radio contact when connected). */
@@ -236,6 +238,7 @@ export default function NodeDetailModal({
   variant = 'modal',
   onRequestPosition,
   onTraceRoute,
+  onTraceRouteOutcome,
   traceRouteHops,
   onDeleteNode,
   onForgetContactAdvert,
@@ -2202,8 +2205,13 @@ export default function NodeDetailModal({
                   radioId={homeNode.node_id}
                   targetId={node.node_id}
                   canTrace={isConnected && !traceRoutePending}
-                  requestTrace={() => onTraceRoute(node.node_id)}
-                  traceResult={meshcoreTraceResult}
+                  requestTrace={(signal) =>
+                    onTraceRouteOutcome
+                      ? onTraceRouteOutcome(node.node_id, signal)
+                      : onTraceRoute(node.node_id).then((ok) => ({
+                          outcome: ok === false ? ('not-sent' as const) : ('ok' as const),
+                        }))
+                  }
                 />
               </div>
             )}

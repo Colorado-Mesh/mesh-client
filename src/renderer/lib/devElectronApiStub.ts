@@ -321,6 +321,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       clearRadioHealth: async () => ({ changes: 0 }),
       pruneRadioHealth: async () => 0,
       saveLinkTestRun: async () => ({ id: 1 }),
+      saveLinkTestRunSync: () => ({ id: 1 }),
       getLinkTestRuns: async () => [],
       clearLinkTestRuns: async () => ({ changes: 0 }),
       probeWadameshConsole: async () => ({ ok: false }),

@@ -784,6 +784,10 @@ function MapPanel(props: MapPanelProps) {
       const mode = useMapViewportStore.getState().pendingMapMode;
       if (!mode) return;
       useMapViewportStore.getState().clearPendingMapMode();
+      if (mode === 'overview') {
+        setView('overview');
+        return;
+      }
       if (!supportsTraffic) return;
       if (mode === 'radar') {
         setView(radarAvailable ? 'radar' : 'overview');
@@ -967,6 +971,7 @@ export function OverviewMapPanel({
   showMapsDocs = true,
   onSendPositionOnAir,
   active = true,
+  isCurrentProtocol = true,
   neighborInfo,
   meshcoreNeighbors,
   meshcorePackets,
@@ -996,8 +1001,10 @@ export function OverviewMapPanel({
   // A route belongs to one protocol/identity; switching away drops it instead of restoring it
   // silently when the original radio is focused again.
   useEffect(() => {
-    if (mapMessageRoute && !scopedMapMessageRoute) clearMapMessageRoute();
-  }, [clearMapMessageRoute, mapMessageRoute, scopedMapMessageRoute]);
+    // Only the active protocol/identity map may invalidate a route. A parked foreign MapPanel
+    // must not clear a route owned by the protocol that is currently visible.
+    if (isCurrentProtocol && mapMessageRoute && !scopedMapMessageRoute) clearMapMessageRoute();
+  }, [clearMapMessageRoute, isCurrentProtocol, mapMessageRoute, scopedMapMessageRoute]);
   const toNodeRenderSignature = useCallback((node: MeshNode): string => {
     return [
       node.node_id,
@@ -1945,6 +1952,15 @@ export function OverviewMapPanel({
             steps={scopedMapMessageRoute.steps}
             nodes={nodes}
             ourPosition={ourPosition}
+            resolvePosition={(nodeId) => {
+              const node = nodes.get(nodeId);
+              return node
+                ? resolveNodeMapPosition(
+                    node,
+                    latestPositionHistoryPoint(positionHistory.get(nodeId)),
+                  )
+                : null;
+            }}
             onClose={clearMapMessageRoute}
           />
         ) : null}

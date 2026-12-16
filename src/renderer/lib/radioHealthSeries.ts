@@ -44,6 +44,7 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
       noiseFloorDbm: sample.noiseFloorDbm,
     };
     const previous = i > 0 ? ordered[i - 1] : null;
+    let breakNoise = false;
     if (previous) {
       const elapsedMs = sample.recordedAt - previous.recordedAt;
       if (elapsedMs > 0 && elapsedMs <= RADIO_HEALTH_MAX_GAP_MS) {
@@ -60,6 +61,7 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
             sample.txAirSecs < previous.txAirSecs)
         ) {
           countersReset = true;
+          breakNoise = true;
         }
         if (rx != null && tx != null) {
           const rxPct = clampPct((rx / elapsedSec) * 100);
@@ -76,6 +78,22 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
             if (total > 0) point.errorPct = clampPct((errors / total) * 100);
           }
         }
+      } else {
+        breakNoise = true;
+      }
+      if (breakNoise) {
+        // Null separator between samples across a gap or counter reset breaks the noise line
+        // without dropping the real post-gap reading from the latest-value summary.
+        const elapsedMs = sample.recordedAt - previous.recordedAt;
+        const separatorAt = previous.recordedAt + (elapsedMs > 1 ? Math.floor(elapsedMs / 2) : 0);
+        points.push({
+          at: separatorAt,
+          loadPct: null,
+          rxPct: null,
+          txPct: null,
+          errorPct: null,
+          noiseFloorDbm: null,
+        });
       }
     }
     points.push(point);

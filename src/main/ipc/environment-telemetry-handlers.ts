@@ -31,6 +31,7 @@ import {
   selectLinkTestRunsOn,
   selectRadioHealthSamplesOn,
 } from '../radio-health-db';
+import { sanitizeLogMessage } from '../sanitize-log-message';
 import { registerWadameshConsoleIpcHandlers } from '../wadamesh-console';
 
 export interface EnvironmentTelemetryIpcDeps {
@@ -51,6 +52,61 @@ function safeNodeId(value: unknown): number | null {
 
 function safeIdentityId(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 ? value : null;
+}
+
+function saveLinkTestRunForIpc(
+  input: unknown,
+  channel: string,
+  getDbForIpc: (channel: string) => NodeSqliteDB | null,
+): { id: number | null } {
+  if (typeof input !== 'object' || input === null) return { id: null };
+  const raw = input as Record<string, unknown>;
+  if (typeof raw.protocol !== 'string' || !isMeshProtocol(raw.protocol)) return { id: null };
+  const identityId = safeIdentityId(raw.identityId);
+  const radioId = safeNodeId(raw.radioId);
+  const targetId = safeNodeId(raw.targetId);
+  const startedAt =
+    typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt)
+      ? Math.floor(raw.startedAt)
+      : null;
+  const finishedAt =
+    typeof raw.finishedAt === 'number' && Number.isFinite(raw.finishedAt)
+      ? Math.floor(raw.finishedAt)
+      : null;
+  if (
+    identityId == null ||
+    radioId == null ||
+    targetId == null ||
+    startedAt == null ||
+    finishedAt == null ||
+    finishedAt < startedAt ||
+    !isLinkTestIntervalMs(raw.intervalMs) ||
+    typeof raw.maxSamples !== 'number' ||
+    !Number.isInteger(raw.maxSamples) ||
+    raw.maxSamples < 1 ||
+    raw.maxSamples > LINK_TEST_MAX_SAMPLES ||
+    (raw.status !== 'completed' && raw.status !== 'cancelled')
+  ) {
+    return { id: null };
+  }
+  const samples = sanitizeLinkTestSamples(raw.samples, raw.maxSamples);
+  if (!samples) return { id: null };
+  const db = getDbForIpc(channel);
+  if (!db) return { id: null };
+  return {
+    id: insertLinkTestRunOn(db, {
+      protocol: raw.protocol,
+      identityId,
+      radioId,
+      targetId,
+      startedAt,
+      finishedAt,
+      intervalMs: raw.intervalMs,
+      maxSamples: raw.maxSamples,
+      status: raw.status,
+      samples,
+    }),
+  };
 }
 
 /** Register `db:*EnvironmentTelemetry` handlers (per-node sensor history). */
@@ -233,57 +289,25 @@ export function registerEnvironmentTelemetryIpcHandlers({
   ipcMain.handle('db:saveLinkTestRun', (event, input: unknown) => {
     try {
       assertIpcSender(event, 'db:saveLinkTestRun');
-      if (typeof input !== 'object' || input === null) return { id: null };
-      const raw = input as Record<string, unknown>;
-      if (typeof raw.protocol !== 'string' || !isMeshProtocol(raw.protocol)) return { id: null };
-      const identityId = safeIdentityId(raw.identityId);
-      const radioId = safeNodeId(raw.radioId);
-      const targetId = safeNodeId(raw.targetId);
-      const startedAt =
-        typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt)
-          ? Math.floor(raw.startedAt)
-          : null;
-      const finishedAt =
-        typeof raw.finishedAt === 'number' && Number.isFinite(raw.finishedAt)
-          ? Math.floor(raw.finishedAt)
-          : null;
-      if (
-        identityId == null ||
-        radioId == null ||
-        targetId == null ||
-        startedAt == null ||
-        finishedAt == null ||
-        finishedAt < startedAt ||
-        !isLinkTestIntervalMs(raw.intervalMs) ||
-        typeof raw.maxSamples !== 'number' ||
-        !Number.isInteger(raw.maxSamples) ||
-        raw.maxSamples < 1 ||
-        raw.maxSamples > LINK_TEST_MAX_SAMPLES ||
-        (raw.status !== 'completed' && raw.status !== 'cancelled')
-      ) {
-        return { id: null };
-      }
-      const samples = sanitizeLinkTestSamples(raw.samples, raw.maxSamples);
-      if (!samples) return { id: null };
-      const db = getDbForIpc('db:saveLinkTestRun');
-      if (!db) return { id: null };
-      return {
-        id: insertLinkTestRunOn(db, {
-          protocol: raw.protocol,
-          identityId,
-          radioId,
-          targetId,
-          startedAt,
-          finishedAt,
-          intervalMs: raw.intervalMs,
-          maxSamples: raw.maxSamples,
-          status: raw.status,
-          samples,
-        }),
-      };
+      return saveLinkTestRunForIpc(input, 'db:saveLinkTestRun', getDbForIpc);
     } catch (err) {
       finishDbIpcHandler('db:saveLinkTestRun', err);
     }
+  });
+
+  /** Sync unload drain for an active Link Test run before the window/database closes. */
+  ipcMain.on('db:saveLinkTestRunSync', (event, input: unknown) => {
+    let response: { id: number | null } = { id: null };
+    try {
+      assertIpcSender(event, 'db:saveLinkTestRunSync');
+      response = saveLinkTestRunForIpc(input, 'db:saveLinkTestRunSync', getDbForIpc);
+    } catch (err) {
+      console.warn(
+        'mcL1642 [db:saveLinkTestRunSync] failed ' +
+          sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+    }
+    event.returnValue = response;
   });
 
   ipcMain.handle(

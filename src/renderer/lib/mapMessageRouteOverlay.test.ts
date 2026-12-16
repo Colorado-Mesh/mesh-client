@@ -134,4 +134,48 @@ describe('buildMapMessageRouteOverlay', () => {
     expect(overlay.hasKnownPositions).toBe(false);
     expect(overlay.steps[0].missingPositionCount).toBe(1);
   });
+
+  it('keeps a possible edge when an ambiguous stop has only one positioned candidate', () => {
+    const steps = [
+      step('sender', 'sender', [{ nodeId: 1, name: 'Sender' }], 1),
+      step(
+        'relay:0',
+        'relay',
+        [
+          { nodeId: 2, name: 'Positioned' },
+          { nodeId: 99, name: 'No position' },
+        ],
+        2,
+      ),
+      step('self', 'self', [{ nodeId: 3, name: '' }], 3),
+    ];
+    const overlay = buildMapMessageRouteOverlay({ steps, positions: POSITIONS });
+    expect(overlay.edges.every((edge) => edge.kind === 'possible')).toBe(true);
+    expect(overlay.edges).toHaveLength(2);
+  });
+
+  it('invents no edge between two ambiguous stops with one positioned candidate each', () => {
+    const steps = [
+      step(
+        'relay:0',
+        'relay',
+        [
+          { nodeId: 1, name: 'A' },
+          { nodeId: 99, name: 'A2' },
+        ],
+        1,
+      ),
+      step(
+        'relay:1',
+        'relay',
+        [
+          { nodeId: 2, name: 'B' },
+          { nodeId: 98, name: 'B2' },
+        ],
+        2,
+      ),
+    ];
+    const overlay = buildMapMessageRouteOverlay({ steps, positions: POSITIONS });
+    expect(overlay.edges).toEqual([]);
+  });
 });

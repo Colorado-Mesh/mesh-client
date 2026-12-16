@@ -1292,6 +1292,8 @@ export interface ElectronAPI {
     clearRadioHealth: () => Promise<{ changes: number } | undefined>;
     pruneRadioHealth: () => Promise<number | undefined>;
     saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) => Promise<{ id: number | null } | undefined>;
+    /** Sync pagehide/beforeunload drain for an active Link Test run. */
+    saveLinkTestRunSync: (run: Omit<LinkTestRun, 'id'>) => { id: number | null };
     getLinkTestRuns: (
       protocol: MeshProtocol,
       identityId: string,

@@ -4482,7 +4482,8 @@
       "seriesRx": "Odbierz",
       "seriesTx": "Prześlij",
       "seriesErrors": "Uszkodzenie ramek",
-      "seriesNoise": "Poseć hałasu"
+      "seriesNoise": "Poseć hałasu",
+      "loadFailed": "Nie można załadować historii zdrowia radia."
     }
   },
   "nodeInfoBody": {
@@ -10979,7 +10980,8 @@
     "seriesDestination": "Miejsce docelowe SNR",
     "seriesLastHop": "Ostatni hop SNR",
     "savedRuns": "Zapisane biegów dla tego repeatera",
-    "runSummary": "{{answered}} odpowiedział, {{lost}} przegrał"
+    "runSummary": "{{answered}} odpowiedział, {{lost}} przegrał",
+    "saveFailed": "Ten bieg się skończył, ale jego historia nie została zbawiona. Pozostaje widoczny tylko do momentu zamknięcia tego panelu."
   },
   "wadameshDevice": {
     "heading": "Urządzenie WADAMESH",

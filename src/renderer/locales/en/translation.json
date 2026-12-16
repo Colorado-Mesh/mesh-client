@@ -3989,7 +3989,8 @@
       "previous": "Previous route stop",
       "next": "Next route stop",
       "play": "Play route stops",
-      "pause": "Pause route stops"
+      "pause": "Pause route stops",
+      "earlierHopsUnknown": "Earlier hops not reported"
     },
     "showTraceRouteOnMap": "Show traceroute on map",
     "vectorOverlays": {
@@ -5572,7 +5573,8 @@
       "seriesRx": "Receive",
       "seriesTx": "Transmit",
       "seriesErrors": "Damaged frames",
-      "seriesNoise": "Noise floor"
+      "seriesNoise": "Noise floor",
+      "loadFailed": "Could not load radio health history."
     }
   },
   "linkTest": {
@@ -5597,7 +5599,8 @@
     "seriesDestination": "Destination SNR",
     "seriesLastHop": "Last-hop SNR",
     "savedRuns": "Saved runs for this repeater",
-    "runSummary": "{{answered}} answered, {{lost}} lost"
+    "runSummary": "{{answered}} answered, {{lost}} lost",
+    "saveFailed": "This run finished, but its history was not saved. It remains visible only until this panel closes."
   },
   "nodeInfoBody": {
     "longName": "Long Name",

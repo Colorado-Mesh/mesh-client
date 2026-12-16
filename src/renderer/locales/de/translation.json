@@ -4415,7 +4415,8 @@
       "seriesRx": "Empfang",
       "seriesTx": "Transmit",
       "seriesErrors": "Geschädigte Rahmen",
-      "seriesNoise": "Geräuschboden"
+      "seriesNoise": "Geräuschboden",
+      "loadFailed": "Konnte keine Radio-Gesundheitsgeschichte laden."
     }
   },
   "nodeInfoBody": {
@@ -10823,7 +10824,8 @@
     "seriesDestination": "Ziel SNR",
     "seriesLastHop": "Last-Hop SNR",
     "savedRuns": "Speicherläufe für diesen Repeater",
-    "runSummary": "{{answered}} antwortete, {{lost}} verloren"
+    "runSummary": "{{answered}} antwortete, {{lost}} verloren",
+    "saveFailed": "Dieser Lauf wurde beendet, aber seine Geschichte wurde nicht gerettet. Es bleibt nur sichtbar, bis dieses Panel schließt."
   },
   "wadameshDevice": {
     "heading": "WADAMESH-Gerät",

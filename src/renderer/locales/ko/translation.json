@@ -3347,7 +3347,8 @@
       "previous": "이전 경로 정지",
       "next": "다음 노선정지",
       "play": "플레이 경로 정지",
-      "pause": "일시 정지 경로 정지"
+      "pause": "일시 정지 경로 정지",
+      "earlierHopsUnknown": "이전 홉보고되지 않은"
     }
   },
   "meshCongestion": {
@@ -4416,7 +4417,8 @@
       "seriesRx": "받기",
       "seriesTx": "전송",
       "seriesErrors": "손상된 프레임",
-      "seriesNoise": "소음 바닥"
+      "seriesNoise": "소음 바닥",
+      "loadFailed": "라디오 건강 기록을로드 할 수 없습니다."
     }
   },
   "nodeInfoBody": {
@@ -10821,7 +10823,8 @@
     "seriesDestination": "목적지 SNR",
     "seriesLastHop": "마지막 홉 SNR",
     "savedRuns": "이 중계기에 대한 저장된 실행",
-    "runSummary": "{{answered}} 대답, {{lost}} 분실"
+    "runSummary": "{{answered}} 대답, {{lost}} 분실",
+    "saveFailed": "이 실행은 끝났지 만 그 역사는 구원받지 못했습니다. 이 패널이 닫을 때까지만 볼 수 있습니다."
   },
   "wadameshDevice": {
     "heading": "WADAMESH 장치",

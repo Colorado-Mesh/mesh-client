@@ -67,7 +67,8 @@ describe('buildChatMessageRouteMapView', () => {
     });
     expect(view.kind).toBe('route');
     if (view.kind !== 'route') return;
-    const relay = view.steps[1];
+    expect(view.steps.map((step) => step.kind)).toEqual(['sender', 'relay', 'relay', 'self']);
+    const relay = view.steps[2];
     expect(relay.candidates.map((candidate) => candidate.nodeId)).toEqual([0x12, 0x112]);
     expect(relay.preferredNodeId).toBe(0x12);
   });

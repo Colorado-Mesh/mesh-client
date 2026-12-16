@@ -164,6 +164,11 @@ import {
   meshcoreIdentityHasFullKeyPair,
   tryPersistMeshcorePublicKeyFromRadio,
 } from '../lib/letsMeshJwt';
+import type {
+  LinkTestTraceResult,
+  MeshcoreTraceRouteOptions,
+  MeshcoreTraceRouteOutcome,
+} from '../lib/linkTestTrace';
 import { createIdleLinkProbe, createInboundSilenceWatchdog } from '../lib/linkWatchdogs';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import { isMeshcoreChannelSenderBlocked } from '../lib/loraBlocklist';
@@ -1861,8 +1866,8 @@ export function useMeshcoreRuntime() {
   const prevTxAirSecsRef = useRef<number | null>(null);
   /** Previous timestamp for calculating channel utilization delta. */
   const prevStatsTimestampRef = useRef<number | null>(null);
-  /** Last time a local radio-health sample was written (persist at most once a minute). */
-  const lastRadioHealthPersistRef = useRef(0);
+  /** Last local radio-health sample write per identity+radio (persist at most once a minute). */
+  const lastRadioHealthPersistRef = useRef<Map<string, number>>(new Map());
   /** Periodic poll for local radio stats ({@link MESHCORE_STATS_POLL_MS}). */
   const meshcoreStatsPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /**
@@ -2062,12 +2067,24 @@ export function useMeshcoreRuntime() {
 
       const myNodeId = myNodeNumRef.current || state.myNodeNum;
       const healthIdentityId = meshcoreIdentityIdRef.current;
+      const healthThrottleKey =
+        myNodeId > 0 && healthIdentityId != null && healthIdentityId.length > 0
+          ? `${healthIdentityId}:${myNodeId}`
+          : '';
+      const lastHealthPersist =
+        healthThrottleKey.length > 0
+          ? (lastRadioHealthPersistRef.current.get(healthThrottleKey) ?? 0)
+          : 0;
       if (
         myNodeId > 0 &&
-        healthIdentityId &&
-        now - lastRadioHealthPersistRef.current >= RADIO_HEALTH_SAMPLE_INTERVAL_MS
+        healthIdentityId != null &&
+        healthIdentityId.length > 0 &&
+        healthThrottleKey.length > 0 &&
+        now - lastHealthPersist >= RADIO_HEALTH_SAMPLE_INTERVAL_MS
       ) {
-        lastRadioHealthPersistRef.current = now;
+        const persistedAt = lastRadioHealthPersistRef.current;
+        if (persistedAt.size > 128) persistedAt.clear();
+        persistedAt.set(healthThrottleKey, now);
         void window.electronAPI.db
           .saveRadioHealthSample({
             protocol: 'meshcore',
@@ -4999,7 +5016,8 @@ export function useMeshcoreRuntime() {
       }
       prevTxAirSecsRef.current = null;
       prevStatsTimestampRef.current = null;
-      lastRadioHealthPersistRef.current = 0;
+      // Keep per-radio sampling throttles across manual disconnect/reconnect.
+      if (lastRadioHealthPersistRef.current.size > 128) lastRadioHealthPersistRef.current.clear();
       bleConnectInProgressRef.current = false;
     },
     [teardownMeshcoreConnEventListeners, reloadMeshcoreNodesFromDb, stopMeshcoreSerialWatchdog],
@@ -7269,13 +7287,40 @@ export function useMeshcoreRuntime() {
   );
 
   const traceRoute = useCallback(
-    async (nodeId: number): Promise<boolean> => {
+    async (nodeId: number, options?: MeshcoreTraceRouteOptions): Promise<boolean> => {
+      const signal = options?.signal;
+      const outcomeRef = options?.outcomeRef;
+      const isCancelled = (): boolean => signal?.aborted === true;
+      const markCancelled = (): false => {
+        if (outcomeRef) outcomeRef.value = 'cancelled';
+        return false;
+      };
+      const awaitCancellableTrace = async <T>(
+        handle: { promise: Promise<T>; cancel: (reason?: string) => void },
+        timeoutMs: number,
+        label: string,
+      ): Promise<T> => {
+        const onAbort = (): void => {
+          handle.cancel('cancelled');
+        };
+        if (signal) {
+          if (signal.aborted) onAbort();
+          else signal.addEventListener('abort', onAbort, { once: true });
+        }
+        try {
+          return await withTimeout(handle.promise, timeoutMs, label);
+        } finally {
+          signal?.removeEventListener('abort', onAbort);
+        }
+      };
       setMeshcoreRepeaterRpcPending((prev) =>
         setRepeaterAdminRpcPending(prev, nodeId, 'ping', true),
       );
       try {
-        return await runMeshcoreRepeaterRpcOnce('trace', nodeId, async () => {
+        const runTraceOnce = async (): Promise<boolean> => {
+          if (isCancelled()) return markCancelled();
           const pubKey = await ensureNodePubKey(nodeId);
+          if (isCancelled()) return markCancelled();
           const connAtEntry = resolveMeshcoreConn();
           if (!pubKey) {
             clearMeshcorePingNoRouteExpiryTimer(nodeId);
@@ -7443,11 +7488,13 @@ export function useMeshcoreRuntime() {
                   next.set(nodeId, status);
                   return next;
                 });
+                if (isCancelled()) return markCancelled();
                 const traceEntry = meshcoreRoomStatusPingTraceResult({
                   destPubKey: pubKey,
                   pathHashSizeBytes: hashSizeBytes,
                   lastSnrDb,
                 });
+                if (outcomeRef) outcomeRef.result = traceEntry;
                 setMeshcoreTraceResults((prev) => {
                   const next = new Map(prev);
                   next.set(nodeId, traceEntry);
@@ -7492,8 +7539,10 @@ export function useMeshcoreRuntime() {
                   next.delete(nodeId);
                   return next;
                 });
+                if (outcomeRef) outcomeRef.value = 'ok';
                 return true;
               } catch (roomPingErr: unknown) {
+                if (isCancelled()) return markCancelled();
                 // Reconnect/supersede mid-Status: do not clear routes or publish Ping errors.
                 if (roomPingSessionStale()) return false;
                 if (meshcoreTraceCancelledForCliPreempt(roomPingErr)) throw roomPingErr;
@@ -7562,6 +7611,7 @@ export function useMeshcoreRuntime() {
               synthHashSizeBytes,
               recheckDirectContact,
             );
+            if (isCancelled()) return markCancelled();
             storedPath = contactSnap.path ?? storedPath;
             if (
               contactSnap.radioContactPathLen != null &&
@@ -7619,7 +7669,9 @@ export function useMeshcoreRuntime() {
                 }),
               ];
               for (let attempt = 0; attempt < directAttempts.length; attempt++) {
+                if (isCancelled()) return markCancelled();
                 const directWire = directAttempts[attempt];
+                if (outcomeRef) outcomeRef.value = 'lost';
                 const directTrace = startMeshcoreTracePathMultiplexed(
                   conn,
                   directWire.path,
@@ -7628,8 +7680,8 @@ export function useMeshcoreRuntime() {
                   directWire.flags,
                 );
                 try {
-                  const directResult = await withTimeout(
-                    directTrace.promise,
+                  const directResult = await awaitCancellableTrace(
+                    directTrace,
                     MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
                     'meshcoreTracePingDirectFirst',
                   );
@@ -7643,6 +7695,7 @@ export function useMeshcoreRuntime() {
                   } catch (e: unknown) {
                     console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
                   }
+                  if (isCancelled()) return markCancelled();
                   if (
                     meshcoreTraceCancelledForCliPreempt(directErr) ||
                     meshcoreCliReplyHoldActive()
@@ -7897,6 +7950,8 @@ export function useMeshcoreRuntime() {
               });
               return false;
             }
+            if (isCancelled()) return markCancelled();
+            if (outcomeRef) outcomeRef.value = 'lost';
             const attemptPathBytes = Array.from(pathResolved.storedPath ?? []);
             tracePathHash =
               attemptPathBytes.length > 0 ? computePathHash(attemptPathBytes) : undefined;
@@ -7927,9 +7982,11 @@ export function useMeshcoreRuntime() {
               // The direct try already answered; send nothing more. Planning since then may have
               // awaited path history: a reply from before a reconnect belongs to the old session.
               if (isTraceAborted()) return false;
+              if (isCancelled()) return markCancelled();
               result = directFirst.result;
               traceWire = directFirst.wire;
             } else {
+              if (isCancelled()) return markCancelled();
               traceWire = meshcoreTraceWirePath(tracePathInUse, traceWireOpts);
               console.debug(
                 `[useMeshcoreRuntime] traceRoute wire node=0x${nodeId.toString(16)} flags=${traceWire.flags} path=${Array.from(traceWire.path, (b) => b.toString(16).padStart(2, '0')).join('')}`,
@@ -7942,8 +7999,8 @@ export function useMeshcoreRuntime() {
                 traceWire.flags,
               );
               try {
-                result = await withTimeout(
-                  firstTrace.promise,
+                result = await awaitCancellableTrace(
+                  firstTrace,
                   MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
                   'meshcoreTracePing',
                 );
@@ -7954,6 +8011,7 @@ export function useMeshcoreRuntime() {
                 } catch (e: unknown) {
                   console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
                 }
+                if (isCancelled()) return markCancelled();
                 // CLI preempt / active CLI reply hold clears TraceData so waiting-message drain
                 // can deliver CLI replies. Do not escalate to a full-pubkey retry — that
                 // immediately re-blocks the radio.
@@ -7968,6 +8026,7 @@ export function useMeshcoreRuntime() {
                   tracePathInUse.length,
                 );
                 if (!directRetryEligible) throw firstTraceError;
+                if (isCancelled()) return markCancelled();
                 tracePathInUse = new Uint8Array(pubKey);
                 // The full key goes out as one 8-byte entry, the longest firmware matches.
                 traceWire = meshcoreTraceWirePath(tracePathInUse, traceWireOpts);
@@ -7979,8 +8038,8 @@ export function useMeshcoreRuntime() {
                   traceWire.flags,
                 );
                 try {
-                  result = await withTimeout(
-                    retryTrace.promise,
+                  result = await awaitCancellableTrace(
+                    retryTrace,
                     MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
                     'meshcoreTracePingDirectRetry',
                   );
@@ -7990,6 +8049,7 @@ export function useMeshcoreRuntime() {
                 }
               }
             }
+            if (isCancelled()) return markCancelled();
             const traceHops = meshcoreTracePathLenToHops(result.pathLen, traceAutoReturn);
             // An auto-return reply carries the round trip; keep the stored route as it was.
             const replyOutPath = traceAutoReturn
@@ -8034,19 +8094,21 @@ export function useMeshcoreRuntime() {
               : (result.pathHashes ?? []);
             // Store outbound segment count so UI hop math stays pathLen-1 without auto-return.
             const displayPathLen = traceHops + 1;
+            const traceResultEntry: MeshcoreTraceResultEntry = {
+              pathLen: displayPathLen,
+              pathHashes: displayPathHashes,
+              hashSizeBytes: meshcorePathHashSizeFromTraceFlags(result.flags),
+              pathSnrs: convertedSnrs,
+              lastSnr: convertedLastSnr,
+              tag: result.tag,
+            };
             setMeshcoreTraceResults((prev) => {
               const next = new Map(prev);
-              next.set(nodeId, {
-                pathLen: displayPathLen,
-                pathHashes: displayPathHashes,
-                hashSizeBytes: meshcorePathHashSizeFromTraceFlags(result.flags),
-                pathSnrs: convertedSnrs,
-                lastSnr: convertedLastSnr,
-                tag: result.tag,
-              });
+              next.set(nodeId, traceResultEntry);
               meshcoreTraceResultsRef.current = next;
               return next;
             });
+            if (outcomeRef) outcomeRef.result = traceResultEntry;
             void useDiagnosticsStore
               .getState()
               .saveMeshcoreTraceHistory(
@@ -8100,8 +8162,12 @@ export function useMeshcoreRuntime() {
               next.delete(nodeId);
               return next;
             });
+            if (outcomeRef) outcomeRef.value = 'ok';
             return true;
           } catch (e: unknown) {
+            if (isCancelled() || (e instanceof Error && e.name === 'AbortError')) {
+              return markCancelled();
+            }
             // Callers (Repeaters panel CLI auto-ping) distinguish a busy CLI from a failed route.
             if (meshcoreTraceCancelledForCliPreempt(e)) throw e;
             const failedHops = getIdentityNode(meshcoreIdentityIdRef.current, nodeId)?.hops_away;
@@ -8131,6 +8197,9 @@ export function useMeshcoreRuntime() {
             console.warn('mcL1272 [useMeshcoreRuntime] traceRoute error ' + errLikeToLogString(e));
             return false;
           }
+        };
+        return await runMeshcoreRepeaterRpcOnce('trace', nodeId, runTraceOnce, {
+          coalesceKey: options?.coalesceKey,
         });
       } finally {
         setMeshcoreRepeaterRpcPending((prev) =>
@@ -8154,6 +8223,23 @@ export function useMeshcoreRuntime() {
       outPathMapRef.current.get(nodeId),
     );
   }, []);
+
+  const traceRouteAttemptCounterRef = useRef(0);
+  const traceRouteOutcome = useCallback(
+    async (nodeId: number, signal?: AbortSignal): Promise<LinkTestTraceResult> => {
+      const outcomeRef: { value: MeshcoreTraceRouteOutcome; result?: MeshcoreTraceResultEntry } = {
+        value: 'not-sent',
+      };
+      traceRouteAttemptCounterRef.current += 1;
+      const ok = await traceRoute(nodeId, {
+        signal,
+        coalesceKey: `link-test:${traceRouteAttemptCounterRef.current}`,
+        outcomeRef,
+      });
+      return { outcome: ok ? 'ok' : outcomeRef.value, result: outcomeRef.result };
+    },
+    [traceRoute],
+  );
 
   const resolveAdminRouteKindForNode = useCallback((nodeId: number): MeshcoreRepeaterRouteKind => {
     const id = nodeId >>> 0;
@@ -12255,6 +12341,7 @@ export function useMeshcoreRuntime() {
       offloadContactsFromRadio,
       setOwner,
       traceRoute,
+      traceRouteOutcome,
       meshcoreCanPingTrace,
       repeaterAdminRouting: { resolveHopsAway: resolveAdminHopsForNode },
       meshcorePingRouteReadyEpoch,
@@ -12425,6 +12512,7 @@ export function useMeshcoreRuntime() {
       offloadContactsFromRadio,
       setOwner,
       traceRoute,
+      traceRouteOutcome,
       meshcoreCanPingTrace,
       resolveAdminHopsForNode,
       meshcorePingRouteReadyEpoch,

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
-import type { MeshcoreTraceResultEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import type { LinkTestTraceResult } from '@/renderer/lib/linkTestTrace';
 import {
   LINK_TEST_ALLOWED_INTERVALS_MS,
   LINK_TEST_MAX_SAMPLES,
@@ -24,7 +24,7 @@ interface ActiveRun {
   samples: LinkTestSample[];
 }
 
-const TRACE_RESULT_TIMEOUT_MS = 27_000;
+const RESULT_GRACE_AFTER_REQUEST_MS = 2_000;
 const SAMPLE_LIMIT_OPTIONS = [5, 10, 20, LINK_TEST_MAX_SAMPLES] as const;
 
 export interface LinkTestPanelProps {
@@ -32,8 +32,7 @@ export interface LinkTestPanelProps {
   radioId: number;
   targetId: number;
   canTrace: boolean;
-  requestTrace: () => Promise<boolean | undefined>;
-  traceResult?: MeshcoreTraceResultEntry;
+  requestTrace: (signal: AbortSignal) => Promise<LinkTestTraceResult>;
 }
 
 function intervalLabel(t: ReturnType<typeof useTranslation>['t'], ms: number): string {
@@ -50,7 +49,6 @@ export function LinkTestPanel({
   targetId,
   canTrace,
   requestTrace,
-  traceResult,
 }: LinkTestPanelProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -60,6 +58,7 @@ export function LinkTestPanel({
   const [savedRuns, setSavedRuns] = useState<LinkTestRun[]>([]);
   const [selectedSavedId, setSelectedSavedId] = useState<number | null>(null);
   const [waitingForResult, setWaitingForResult] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const runningRef = useRef(false);
   const generationRef = useRef(0);
@@ -72,11 +71,9 @@ export function LinkTestPanel({
     intervalMs: LinkTestIntervalMs;
     maxSamples: number;
   } | null>(null);
-  const awaitingRef = useRef<{
-    generation: number;
-    previous: MeshcoreTraceResultEntry | undefined;
-  } | null>(null);
-  const traceResultRef = useRef(traceResult);
+  const awaitingRef = useRef<{ generation: number } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const unloadSavedRef = useRef(false);
   const resultTimerRef = useRef<number | null>(null);
   const nextTimerRef = useRef<number | null>(null);
   const requestTraceRef = useRef(requestTrace);
@@ -136,11 +133,17 @@ export function LinkTestPanel({
         status,
         samples,
       })
-        .then(() => {
+        .then((saved) => {
+          if (saved?.id == null) {
+            setSaveError(true);
+            return;
+          }
+          setSaveError(false);
           loadSaved();
         })
         .catch((e: unknown) => {
           console.debug('[LinkTestPanel] failed to save run', e);
+          setSaveError(true);
         });
     },
     [loadSaved],
@@ -154,6 +157,8 @@ export function LinkTestPanel({
     runningRef.current = false;
     generationRef.current += 1;
     awaitingRef.current = null;
+    abortRef.current?.abort();
+    abortRef.current = null;
     setWaitingForResult(false);
     clearTimers();
     const finishedAt = Date.now();
@@ -188,20 +193,57 @@ export function LinkTestPanel({
   function beginSample() {
     if (!runningRef.current || !canTraceRef.current) return;
     const generation = generationRef.current;
-    awaitingRef.current = { generation, previous: traceResultRef.current };
+    awaitingRef.current = { generation };
     setWaitingForResult(true);
-    resultTimerRef.current = window.setTimeout(() => {
-      resultTimerRef.current = null;
-      if (!runningRef.current || awaitingRef.current?.generation !== generation) return;
-      recordSample({ at: Date.now(), ok: false, rttMs: null, forwardSnr: null, returnSnr: null });
-    }, TRACE_RESULT_TIMEOUT_MS);
-    void Promise.resolve(requestTraceRef.current())
-      .then((ok) => {
-        if (ok === false && runningRef.current && awaitingRef.current?.generation === generation) {
-          // The radio could not issue the trace (no route, disconnected, or busy). End the
-          // run as cancelled rather than counting a sample that was never transmitted.
-          finishRun('cancelled');
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    // Wait for the runtime request to settle before deciding the outcome. Each attempt carries
+    // its own result and abort signal, so a reply cannot be attributed to a later run.
+    void Promise.resolve(requestTraceRef.current(controller.signal))
+      .then(({ outcome, result }) => {
+        if (!runningRef.current || awaitingRef.current?.generation !== generation) return;
+        if (abortRef.current === controller) abortRef.current = null;
+        if (outcome === 'ok' && result) {
+          const lastHopSnr =
+            result.pathSnrs.length > 0 ? result.pathSnrs[result.pathSnrs.length - 1] : null;
+          recordSample({
+            at: Date.now(),
+            ok: true,
+            rttMs: null,
+            forwardSnr: Number.isFinite(result.lastSnr) ? result.lastSnr : null,
+            returnSnr: lastHopSnr != null && Number.isFinite(lastHopSnr) ? lastHopSnr : null,
+          });
+          return;
         }
+        if (outcome === 'ok') {
+          // Legacy fallback without an attached result: wait a short grace window, then record a
+          // lost attempt.
+          resultTimerRef.current = window.setTimeout(() => {
+            resultTimerRef.current = null;
+            if (!runningRef.current || awaitingRef.current?.generation !== generation) return;
+            recordSample({
+              at: Date.now(),
+              ok: false,
+              rttMs: null,
+              forwardSnr: null,
+              returnSnr: null,
+            });
+          }, RESULT_GRACE_AFTER_REQUEST_MS);
+          return;
+        }
+        if (outcome === 'lost') {
+          recordSample({
+            at: Date.now(),
+            ok: false,
+            rttMs: null,
+            forwardSnr: null,
+            returnSnr: null,
+          });
+          return;
+        }
+        // Never transmitted or cancelled: end the run as cancelled rather than counting a loss.
+        finishRun('cancelled');
       })
       .catch((e: unknown) => {
         console.debug('[LinkTestPanel] trace request failed', e);
@@ -210,27 +252,6 @@ export function LinkTestPanel({
         }
       });
   }
-
-  // A changed trace result answers the one outstanding probe. Coalesce a result that arrived
-  // before the request callback resolved: it still matches the object we snapshotted.
-  const handleTraceResultChange = useEffectEvent((result: MeshcoreTraceResultEntry | undefined) => {
-    const awaiting = awaitingRef.current;
-    if (!awaiting || !result || result === awaiting.previous) return;
-    if (awaiting.generation !== generationRef.current) return;
-    const lastHopSnr =
-      result.pathSnrs.length > 0 ? result.pathSnrs[result.pathSnrs.length - 1] : null;
-    recordSample({
-      at: Date.now(),
-      ok: true,
-      rttMs: null,
-      forwardSnr: Number.isFinite(result.lastSnr) ? result.lastSnr : null,
-      returnSnr: lastHopSnr != null && Number.isFinite(lastHopSnr) ? lastHopSnr : null,
-    });
-  });
-  useEffect(() => {
-    traceResultRef.current = traceResult;
-    handleTraceResultChange(traceResult);
-  }, [traceResult]);
 
   // Stop when the radio disconnects or the target/identity changes. The cleanup also records
   // an interrupted run when the panel unmounts (closing Node Detail, leaving the app).
@@ -246,12 +267,75 @@ export function LinkTestPanel({
         runningRef.current = false;
         generationRef.current += 1;
         awaitingRef.current = null;
+        abortRef.current?.abort();
+        abortRef.current = null;
         clearTimers();
-        persistRef.current('cancelled', [...samplesRef.current]);
+        const samples = [...samplesRef.current];
+        const finishedAt = Date.now();
+        persistRef.current('cancelled', samples);
+        setWaitingForResult(false);
+        setRun((prev) => (prev ? { ...prev, status: 'cancelled', finishedAt, samples } : prev));
       }
     },
     [clearTimers, identityId, targetId],
   );
+
+  const saveActiveRunOnUnload = useEffectEvent(() => {
+    if (!runningRef.current || !metaRef.current) return;
+    const meta = metaRef.current;
+    const samples = [...samplesRef.current];
+    const finishedAt = Date.now();
+    const payload = {
+      protocol: 'meshcore' as const,
+      identityId: meta.identityId,
+      radioId: meta.radioId,
+      targetId: meta.targetId,
+      startedAt: meta.startedAt,
+      finishedAt,
+      intervalMs: meta.intervalMs,
+      maxSamples: meta.maxSamples,
+      status: 'cancelled' as const,
+      samples,
+    };
+    runningRef.current = false;
+    generationRef.current += 1;
+    awaitingRef.current = null;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    clearTimers();
+    setWaitingForResult(false);
+    setRun((prev) => (prev ? { ...prev, status: 'cancelled', finishedAt, samples } : prev));
+    const syncSave = window.electronAPI?.db?.saveLinkTestRunSync;
+    if (syncSave) {
+      try {
+        const saved = syncSave(payload);
+        unloadSavedRef.current = saved?.id != null;
+        if (!unloadSavedRef.current) setSaveError(true);
+      } catch (e: unknown) {
+        console.debug('[LinkTestPanel] sync save on unload failed', e);
+        setSaveError(true);
+      }
+      return;
+    }
+    const asyncSave = window.electronAPI?.db?.saveLinkTestRun;
+    if (asyncSave) {
+      void asyncSave(payload).catch((e: unknown) => {
+        console.debug('[LinkTestPanel] save on unload failed', e);
+      });
+    }
+  });
+
+  useEffect(() => {
+    const onUnload = (): void => {
+      saveActiveRunOnUnload();
+    };
+    window.addEventListener('pagehide', onUnload);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('pagehide', onUnload);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, []);
 
   const startRun = () => {
     if (!canTrace || runningRef.current || !identityId || radioId <= 0) return;
@@ -261,6 +345,7 @@ export function LinkTestPanel({
     samplesRef.current = [];
     metaRef.current = { identityId, radioId, targetId, startedAt, intervalMs, maxSamples };
     runningRef.current = true;
+    unloadSavedRef.current = false;
     setSelectedSavedId(null);
     setRun({
       startedAt,
@@ -396,6 +481,11 @@ export function LinkTestPanel({
                     : t('linkTest.statusCancelled')}
                 </p>
               )}
+              {saveError && (
+                <p className="text-xs text-red-400" role="alert">
+                  {t('linkTest.saveFailed')}
+                </p>
+              )}
               <ChartFrame
                 ariaLabel={t('linkTest.chartAria')}
                 size="compact"
@@ -430,7 +520,7 @@ export function LinkTestPanel({
               </ChartFrame>
             </div>
           )}
-          {savedRuns.length > 1 && (
+          {savedRuns.length > 0 && (
             <div className="space-y-1">
               <h5 className="text-muted font-medium">{t('linkTest.savedRuns')}</h5>
               <ul className="max-h-24 space-y-0.5 overflow-y-auto">

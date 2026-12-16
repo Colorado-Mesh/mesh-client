@@ -49,8 +49,9 @@ export function RadioHealthCharts({
     key: string;
     samples: RadioHealthSample[];
     loaded: boolean;
+    loadError: boolean;
     now: number;
-  }>({ key: '', samples: [], loaded: false, now: 0 });
+  }>({ key: '', samples: [], loaded: false, loadError: false, now: 0 });
   const queryKey = `${protocol}:${identityId ?? ''}:${radioId}`;
 
   useEffect(() => {
@@ -66,13 +67,18 @@ export function RadioHealthCharts({
           key: queryKey,
           samples: Array.isArray(rows) ? rows : [],
           loaded: true,
+          loadError: false,
           now: Date.now(),
         });
       })
       .catch((e: unknown) => {
         console.debug('[RadioHealthCharts] load failed ' + errLikeToLogString(e));
         if (cancelled) return;
-        setLoadedState({ key: queryKey, samples: [], loaded: true, now: Date.now() });
+        setLoadedState((prev) =>
+          prev.key === queryKey && prev.loaded
+            ? { ...prev, loadError: true }
+            : { key: queryKey, samples: [], loaded: true, loadError: true, now: Date.now() },
+        );
       });
     return () => {
       cancelled = true;
@@ -84,6 +90,7 @@ export function RadioHealthCharts({
     [loadedState.key, loadedState.samples, queryKey],
   );
   const loaded = loadedState.key === queryKey && loadedState.loaded;
+  const loadError = loadedState.key === queryKey && loadedState.loadError;
   const points = useMemo(() => buildRadioHealthSeries(samples), [samples]);
   const visiblePoints = useMemo(() => {
     const cutoff = loadedState.now - RANGE_MS[range];
@@ -98,7 +105,7 @@ export function RadioHealthCharts({
   const latestLoad = latestDefinedValue(points, 'loadPct');
   const latestError = latestDefinedValue(points, 'errorPct');
   const latestNoise = latestDefinedValue(points, 'noiseFloorDbm');
-  const hasErrorData = points.some((point) => point.errorPct != null);
+  const hasErrorData = samples.some((sample) => sample.recvErrors != null);
   const hasRateData = visiblePoints.some((point) => point.loadPct != null);
   const hasNoiseData = visiblePoints.some((point) => point.noiseFloorDbm != null);
 
@@ -138,12 +145,21 @@ export function RadioHealthCharts({
         <p className="text-muted text-xs" role="status">
           {t('nodeDetailModal.radioHealth.loading')}
         </p>
-      ) : samples.length === 0 ? (
+      ) : samples.length === 0 && !loadError ? (
         <p className="text-muted text-xs" role="status">
           {t('nodeDetailModal.radioHealth.empty')}
         </p>
+      ) : loadError && samples.length === 0 ? (
+        <p className="text-xs text-red-400" role="alert">
+          {t('nodeDetailModal.radioHealth.loadFailed')}
+        </p>
       ) : (
         <>
+          {loadError && (
+            <p className="text-xs text-red-400" role="alert">
+              {t('nodeDetailModal.radioHealth.loadFailed')}
+            </p>
+          )}
           <dl className="text-ink-200 grid grid-cols-3 gap-2 font-mono text-xs">
             <div>
               <dt className="text-muted font-sans">

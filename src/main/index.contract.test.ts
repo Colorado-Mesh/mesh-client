@@ -12,6 +12,10 @@ const PRELOAD_SOURCE = readFileSync(
 );
 const TCP_BRIDGE_SOURCE = readFileSync(joinUnderRoot(__dirname, 'ipc', 'tcp-bridge.ts'), 'utf-8');
 const HTTP_BRIDGE_SOURCE = readFileSync(joinUnderRoot(__dirname, 'http-bridge.ts'), 'utf-8');
+const ENV_TELEMETRY_HANDLERS_SOURCE = readFileSync(
+  joinUnderRoot(__dirname, 'ipc', 'environment-telemetry-handlers.ts'),
+  'utf-8',
+);
 const MESHTASTIC_MESSAGE_ROW_SOURCE = readFileSync(
   joinUnderRoot(__dirname, 'meshtasticMessageRow.ts'),
   'utf-8',
@@ -197,6 +201,16 @@ describe('IPC payload size limits (source contract)', () => {
     );
     expect(INDEX_SOURCE).toContain("ipcMain.on('db:saveMeshcoreMessagesSync'");
     expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveMeshcoreMessagesSync'");
+    expect(ENV_TELEMETRY_HANDLERS_SOURCE).toContain("ipcMain.on('db:saveLinkTestRunSync'");
+    expect(PRELOAD_SOURCE).toContain("ipcRenderer.sendSync('db:saveLinkTestRunSync'");
+    const clearSessionStart = INDEX_SOURCE.indexOf("ipcMain.handle('session:clearData'");
+    const clearSessionBody = INDEX_SOURCE.slice(clearSessionStart, clearSessionStart + 2500);
+    expect(clearSessionBody).toContain('beginRendererStorageReset');
+    expect(clearSessionBody).toContain('radio_health_samples');
+    expect(clearSessionBody).toContain('link_test_runs');
+    expect(clearSessionBody.indexOf('radio_health_samples')).toBeGreaterThan(
+      clearSessionBody.indexOf('beginRendererStorageReset'),
+    );
     expect(INDEX_SOURCE).toContain('if (!db) return { ok: false, changes: 0 }');
     expect(INDEX_SOURCE).toContain('event.returnValue = { ok: saved.ok, changes: saved.changes }');
     expect(INDEX_SOURCE).toContain("ipcMain.handle(\n  'db:deleteUnresolvedMeshcoreRoomMessage'");

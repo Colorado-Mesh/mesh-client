@@ -29,6 +29,7 @@ const assertIpcSender = vi.fn();
 
 describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
   const handlers = new Map<string, IpcHandler>();
+  const syncHandlers = new Map<string, IpcHandler>();
   const event = {} as IpcMainInvokeEvent;
   let db: NodeSqliteDB;
 
@@ -43,6 +44,9 @@ describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
       ipcMain: {
         handle(channel: string, fn: IpcHandler) {
           handlers.set(channel, fn);
+        },
+        on(channel: string, fn: IpcHandler) {
+          syncHandlers.set(channel, fn);
         },
       } as unknown as IpcMain,
       assertIpcSender,
@@ -130,6 +134,24 @@ describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
       }),
     ).toEqual({ id: null });
     expect(call('db:clearLinkTestRuns')).toEqual({ changes: 1 });
+
+    const syncEvent = { returnValue: undefined } as unknown as IpcMainInvokeEvent;
+    syncHandlers.get('db:saveLinkTestRunSync')?.(syncEvent, {
+      protocol: 'meshcore',
+      identityId: ID_MC,
+      radioId: 9,
+      targetId: 42,
+      startedAt: now,
+      finishedAt: now + 2000,
+      intervalMs: 60_000,
+      maxSamples: 5,
+      status: 'cancelled',
+      samples: [],
+    });
+    expect(
+      (syncEvent as unknown as { returnValue: { id: number | null } }).returnValue.id,
+    ).toBeGreaterThan(0);
+    expect(call('db:getLinkTestRuns', 'meshcore', ID_MC, 42)).toHaveLength(1);
   });
 
   it('saves a sanitized reading and reads it back', () => {

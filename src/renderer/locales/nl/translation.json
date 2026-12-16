@@ -3347,7 +3347,8 @@
       "previous": "Vorige route stop",
       "next": "Volgende route stop",
       "play": "Speelroute stops",
-      "pause": "Pauzeer route stopt"
+      "pause": "Pauzeer route stopt",
+      "earlierHopsUnknown": "Eerder hop niet gemeld"
     }
   },
   "meshCongestion": {
@@ -4415,7 +4416,8 @@
       "seriesRx": "Ontvang",
       "seriesTx": "Verzending",
       "seriesErrors": "Beschadigde frames",
-      "seriesNoise": "Geluidsvloer"
+      "seriesNoise": "Geluidsvloer",
+      "loadFailed": "Kon radiogezondheidsgeschiedenis niet laden."
     }
   },
   "nodeInfoBody": {
@@ -10821,7 +10823,8 @@
     "seriesDestination": "Bestemming SNR",
     "seriesLastHop": "Laatste-hop SNR",
     "savedRuns": "Opgeslagen runs voor deze repeater",
-    "runSummary": "{{answered}} beantwoord, {{lost}} verloren"
+    "runSummary": "{{answered}} beantwoord, {{lost}} verloren",
+    "saveFailed": "Deze run eindigde, maar de geschiedenis ervan werd niet gered. Het blijft alleen zichtbaar totdat dit paneel sluit."
   },
   "wadameshDevice": {
     "heading": "WADAMESH apparaat",

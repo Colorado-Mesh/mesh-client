@@ -3347,7 +3347,8 @@
       "previous": "Parada de rota anterior",
       "next": "Próximta paragem de rota",
       "play": "Play route stops",
-      "pause": "Paradas de rota de pausa"
+      "pause": "Paradas de rota de pausa",
+      "earlierHopsUnknown": "Hops anteriores não relatados"
     }
   },
   "meshCongestion": {
@@ -4416,7 +4417,8 @@
       "seriesRx": "Receba",
       "seriesTx": "Transmitir",
       "seriesErrors": "Quadros danificados",
-      "seriesNoise": "Piso de ruído"
+      "seriesNoise": "Piso de ruído",
+      "loadFailed": "Não conseguiu carregar o histórico de saúde do rádio."
     }
   },
   "nodeInfoBody": {
@@ -10823,7 +10825,8 @@
     "seriesDestination": "Destino SNR",
     "seriesLastHop": "Último-hop SNR",
     "savedRuns": "Saved corre para este repetidor",
-    "runSummary": "{{answered}} respondeu, {{lost}} perdeu"
+    "runSummary": "{{answered}} respondeu, {{lost}} perdeu",
+    "saveFailed": "Esta corrida terminou, mas sua história não foi salva. Permante visível apenas até que este painel se feche."
   },
   "wadameshDevice": {
     "heading": "Dispositivo WADAMESH",

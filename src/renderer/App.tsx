@@ -4051,6 +4051,18 @@ function AppContent() {
         protocol,
         identityId: selectByProtocol(identityIdByProtocol, protocol) ?? null,
       });
+      // The route drawer renders in Overview: dock a popped-out Overview and request that mode
+      // so a retained MapPanel sitting on Traffic/Radar switches back to the route.
+      useMapViewportStore.getState().requestMapMode('overview');
+      void window.electronAPI.satellitePanel
+        .close(
+          `mapOverview:${protocol}` as Parameters<
+            typeof window.electronAPI.satellitePanel.close
+          >[0],
+        )
+        .catch((e: unknown) => {
+          console.debug('[App] dock map overview for route failed', e);
+        });
       setSelectedNodeId(null);
       const mapTabIndex = findFilteredTabIndexForPanel(
         selectByProtocol(tabsByProtocol, protocol),
@@ -7189,6 +7201,11 @@ function AppContent() {
             : undefined
         }
         traceRouteHops={traceRouteHops}
+        onTraceRouteOutcome={
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current.traceRouteOutcome
+            : undefined
+        }
         onShowTraceRouteOnMap={handleShowTraceRouteOnMap}
         onDeleteNode={
           detailModalProtocol === 'meshcore' ||

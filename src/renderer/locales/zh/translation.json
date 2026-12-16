@@ -4411,7 +4411,8 @@
       "seriesRx": "接收",
       "seriesTx": "传输",
       "seriesErrors": "损坏的帧",
-      "seriesNoise": "噪音地板"
+      "seriesNoise": "噪音地板",
+      "loadFailed": "无法加载无线电健康史。"
     }
   },
   "nodeInfoBody": {
@@ -10813,7 +10814,8 @@
     "seriesDestination": "目的地 SNR",
     "seriesLastHop": "最后购物 SNR",
     "savedRuns": "此中继器的保存运行",
-    "runSummary": "{{answered}} 回答,{{lost}} 输了"
+    "runSummary": "{{answered}} 回答,{{lost}} 输了",
+    "saveFailed": "这次跑完了,但它的历史没有被保存。只有在此面板关闭之前,它才可见。"
   },
   "wadameshDevice": {
     "heading": "WADAMESH 设备",

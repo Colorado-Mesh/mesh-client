@@ -4452,7 +4452,8 @@
       "seriesRx": "Přijmout",
       "seriesTx": "Přenos",
       "seriesErrors": "Poškozené rámy",
-      "seriesNoise": "Hněv podlaha"
+      "seriesNoise": "Hněv podlaha",
+      "loadFailed": "Nemohla načíst historii zdravotního stavu rádia."
     }
   },
   "nodeInfoBody": {
@@ -10913,7 +10914,8 @@
     "seriesDestination": "Cíl SNR",
     "seriesLastHop": "Poslední hop SNR",
     "savedRuns": "Ušetřené běhy pro tento opakovač",
-    "runSummary": "{{answered}} odpověděl, {{lost}} prohrál"
+    "runSummary": "{{answered}} odpověděl, {{lost}} prohrál",
+    "saveFailed": "Tento běh skončil, ale jeho historie nebyla zachráněna. Zůstává viditelný pouze do doby, než se tento panel zavře."
   },
   "wadameshDevice": {
     "heading": "WADAMESH zařízení",

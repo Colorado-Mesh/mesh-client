@@ -98,6 +98,8 @@ export function buildMapMessageRouteOverlay(
     const a = current.positioned;
     const b = next.positioned;
     if (a.length === 0 || b.length === 0) continue;
+    const aAmbiguous = current.totalCandidates > 1;
+    const bAmbiguous = next.totalCandidates > 1;
     const selected = current.selected || next.selected;
     const add = (
       from: MapMessageRouteCandidate,
@@ -111,13 +113,14 @@ export function buildMapMessageRouteOverlay(
         selected,
       });
     };
-    if (a.length === 1 && b.length === 1) {
+    if (!aAmbiguous && !bAmbiguous) {
       add(a[0], b[0], 'confirmed');
-    } else if (a.length === 1 && b.length > 1) {
+    } else if (!aAmbiguous && bAmbiguous) {
       for (const candidate of b) add(a[0], candidate, 'possible');
-    } else if (a.length > 1 && b.length === 1) {
+    } else if (aAmbiguous && !bAmbiguous) {
       for (const candidate of a) add(candidate, b[0], 'possible');
     }
+    // Both stops ambiguous: no edge, even if only one candidate on each side has coordinates.
   }
 
   return {

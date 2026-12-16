@@ -3347,7 +3347,8 @@
       "previous": "Pemberhentian rute sebelumnya",
       "next": "Perhentian rute berikutnya",
       "play": "Bermain rute berhenti",
-      "pause": "Jeda rute berhenti"
+      "pause": "Jeda rute berhenti",
+      "earlierHopsUnknown": "Hop sebelumnya tidak dilaporkan"
     }
   },
   "meshCongestion": {
@@ -4415,7 +4416,8 @@
       "seriesRx": "Penerimaan",
       "seriesTx": "Transmit",
       "seriesErrors": "Bingkai yang rusak",
-      "seriesNoise": "Lantai suara"
+      "seriesNoise": "Lantai suara",
+      "loadFailed": "Tidak bisa memuat riwayat kesehatan radio."
     }
   },
   "nodeInfoBody": {
@@ -10827,7 +10829,8 @@
     "seriesDestination": "Tujuan SNR",
     "seriesLastHop": "SNR Terakhir",
     "savedRuns": "Disimpan berjalan untuk repeater ini",
-    "runSummary": "{{answered}} menjawab, {{lost}} hilang"
+    "runSummary": "{{answered}} menjawab, {{lost}} hilang",
+    "saveFailed": "Lari ini selesai, tetapi sejarahnya tidak diselamatkan. Ini tetap terlihat hanya sampai panel ini ditutup."
   },
   "wadameshDevice": {
     "heading": "Perangkat WADAMESH",

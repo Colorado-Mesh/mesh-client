@@ -442,6 +442,7 @@ export function createElectronAPIMock(): ElectronAPI {
       clearRadioHealth: vi.fn().mockResolvedValue({ changes: 0 }),
       pruneRadioHealth: vi.fn().mockResolvedValue(0),
       saveLinkTestRun: vi.fn().mockResolvedValue({ id: 1 }),
+      saveLinkTestRunSync: vi.fn().mockReturnValue({ id: 1 }),
       getLinkTestRuns: vi.fn().mockResolvedValue([]),
       clearLinkTestRuns: vi.fn().mockResolvedValue({ changes: 0 }),
       probeWadameshConsole: vi.fn().mockResolvedValue({ ok: false }),

@@ -3346,7 +3346,8 @@
       "previous": "前のルートストップ",
       "next": "次のルートが停止",
       "play": "Playルートストップ",
-      "pause": "一時停止ルートの停留所"
+      "pause": "一時停止ルートの停留所",
+      "earlierHopsUnknown": "以前のホップは報告されていません"
     }
   },
   "meshCongestion": {
@@ -4414,7 +4415,8 @@
       "seriesRx": "受信",
       "seriesTx": "Transmit",
       "seriesErrors": "破損したフレーム",
-      "seriesNoise": "ノイズフロア"
+      "seriesNoise": "ノイズフロア",
+      "loadFailed": "ラジオの健康履歴を読み込むことはできなかった。"
     }
   },
   "nodeInfoBody": {
@@ -10818,7 +10820,8 @@
     "seriesDestination": "目的地SNR",
     "seriesLastHop": "ラストホップ SNR",
     "savedRuns": "このリピーター用に保存されたラン",
-    "runSummary": "{{answered}} に返信、{{lost}} が負けました"
+    "runSummary": "{{answered}} に返信、{{lost}} が負けました",
+    "saveFailed": "この走りは終わったが、その歴史は救われなかった。このパネルが閉会するまで、その状態は見え続ける。"
   },
   "wadameshDevice": {
     "heading": "ワダメシュの装置",

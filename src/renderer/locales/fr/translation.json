@@ -3347,7 +3347,8 @@
       "previous": "Arrêt de route précédent",
       "next": "Prochain arrêt de route",
       "play": "Arrêts de route de jeu",
-      "pause": "Arrêts de route de pause"
+      "pause": "Arrêts de route de pause",
+      "earlierHopsUnknown": "Le saut plus précoce n'a pas été signalé"
     }
   },
   "meshCongestion": {
@@ -4415,7 +4416,8 @@
       "seriesRx": "Recevoir",
       "seriesTx": "Transmettre",
       "seriesErrors": "Cadres endommagés",
-      "seriesNoise": "Plancher de bruit"
+      "seriesNoise": "Plancher de bruit",
+      "loadFailed": "Impossible de charger les antécédents de santé radio."
     }
   },
   "nodeInfoBody": {
@@ -10824,7 +10826,8 @@
     "seriesDestination": "Destination SNR",
     "seriesLastHop": "Dernier-sautre SNR",
     "savedRuns": "Sauvé runs pour ce répéteur",
-    "runSummary": "{{answered}} répondit, {{lost}} perdu"
+    "runSummary": "{{answered}} répondit, {{lost}} perdu",
+    "saveFailed": "Cette course s'est terminée, mais son histoire n'a pas été sauvée. Il ne reste visible que jusqu'à ce que ce panneau se ferme."
   },
   "wadameshDevice": {
     "heading": "Appareil WADAMESH",

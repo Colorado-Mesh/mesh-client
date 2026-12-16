@@ -170,7 +170,11 @@ export function MeshCoreTerminal({
   );
 
   return (
-    <section aria-label={t('meshcoreCompanionCli.terminalHeading')} className="space-y-3">
+    <section
+      data-panel-anchor="Terminal"
+      aria-label={t('meshcoreCompanionCli.terminalHeading')}
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-ink-100 text-base font-semibold">
           {t('meshcoreCompanionCli.terminalHeading')}

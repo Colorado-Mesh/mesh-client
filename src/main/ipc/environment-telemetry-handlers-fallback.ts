@@ -1,7 +1,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
 export interface EnvironmentTelemetryIpcFallbackDeps {
-  ipcMain: Pick<IpcMain, 'handle'>;
+  ipcMain: Pick<IpcMain, 'handle' | 'on'>;
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }
 
@@ -45,4 +45,12 @@ export function registerEnvironmentTelemetryIpcFallbackHandlers(
       return { changes: 0 };
     });
   }
+  ipcMain.on('db:saveLinkTestRunSync', (event) => {
+    try {
+      assertIpcSender(event, 'db:saveLinkTestRunSync');
+    } catch {
+      // catch-no-log-ok fallback sync handler must always reply before unload
+    }
+    event.returnValue = { id: null };
+  });
 }

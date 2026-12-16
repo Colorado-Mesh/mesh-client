@@ -4414,7 +4414,8 @@
       "seriesRx": "Recibi",
       "seriesTx": "Transmisión",
       "seriesErrors": "Marcos dañados",
-      "seriesNoise": "Suelo de ruido"
+      "seriesNoise": "Suelo de ruido",
+      "loadFailed": "No se pudo cargar el historial de salud de radio."
     }
   },
   "nodeInfoBody": {
@@ -10820,7 +10821,8 @@
     "seriesDestination": "Destino SNR",
     "seriesLastHop": "SNR de último salto",
     "savedRuns": "Corres guardadas para este repetidor",
-    "runSummary": "{{answered}} respondido, {{lost}} perdido"
+    "runSummary": "{{answered}} respondido, {{lost}} perdido",
+    "saveFailed": "Esta carrera terminó, pero su historia no se salvó. Solo permanece visible hasta que se cierra este panel."
   },
   "wadameshDevice": {
     "heading": "Dispositivo WADAMESH",

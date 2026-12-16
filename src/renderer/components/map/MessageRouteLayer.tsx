@@ -1,4 +1,4 @@
-import L from 'leaflet';
+import L, { DomEvent } from 'leaflet';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ export interface MessageRouteLayerProps {
   steps: readonly ChatMessageRouteMapStep[];
   nodes: ReadonlyMap<number, MeshNode>;
   ourPosition?: OurPosition | null;
+  resolvePosition?: (nodeId: number) => { lat: number; lon: number } | null;
   onClose: () => void;
 }
 
@@ -28,6 +29,9 @@ function stepTitle(
   if (step.kind === 'self') return t('chatPanel.messageRoute.toYou');
   if (step.kind === 'sender') return step.label || t('common.unknown');
   const hash = step.hash ?? '';
+  if (hash.length === 1 && hash.charCodeAt(0) === 63) {
+    return t('mapPanel.messageRoute.earlierHopsUnknown');
+  }
   if (step.candidates.length === 0) {
     return t('mapPanel.messageRoute.unknownRepeater', { hash });
   }
@@ -45,18 +49,27 @@ function stepTitle(
     : t('mapPanel.messageRoute.unknownRepeater', { hash });
 }
 
-export function MessageRouteLayer({ steps, nodes, ourPosition, onClose }: MessageRouteLayerProps) {
+export function MessageRouteLayer({
+  steps,
+  nodes,
+  ourPosition,
+  resolvePosition,
+  onClose,
+}: MessageRouteLayerProps) {
   const { t } = useTranslation();
   const map = useMap();
   const reduceMotion = useReduceMotion();
   const [selectedKey, setSelectedKey] = useState<string>(steps[0]?.key ?? '');
   const [playing, setPlaying] = useState(false);
   const fitSignatureRef = useRef<string>('');
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   const positions = useMemo(() => {
     const out = new Map<number, { lat: number; lon: number }>();
     for (const node of nodes.values()) {
-      if (node.latitude != null && node.longitude != null) {
+      const resolved = resolvePosition?.(node.node_id);
+      if (resolved) out.set(node.node_id, resolved);
+      else if (node.latitude != null && node.longitude != null) {
         out.set(node.node_id, { lat: node.latitude, lon: node.longitude });
       }
     }
@@ -66,7 +79,7 @@ export function MessageRouteLayer({ steps, nodes, ourPosition, onClose }: Messag
       if (selfId != null) out.set(selfId, { lat: ourPosition.lat, lon: ourPosition.lon });
     }
     return out;
-  }, [nodes, ourPosition, steps]);
+  }, [nodes, ourPosition, resolvePosition, steps]);
 
   const overlay = useMemo(
     () =>
@@ -131,6 +144,15 @@ export function MessageRouteLayer({ steps, nodes, ourPosition, onClose }: Messag
     (key: string) => overlay.steps.find((step) => step.key === key),
     [overlay.steps],
   );
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    DomEvent.disableScrollPropagation(el);
+    return () => {
+      DomEvent.off(el);
+    };
+  }, []);
+
   const selectedOverlay = stepByKey(selectedKey);
 
   return (
@@ -187,6 +209,7 @@ export function MessageRouteLayer({ steps, nodes, ourPosition, onClose }: Messag
         )),
       )}
       <div
+        ref={drawerRef}
         role="region"
         aria-label={t('mapPanel.messageRoute.heading')}
         style={{ zIndex: 600 }}
