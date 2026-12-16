@@ -4397,7 +4397,6 @@
     "ipCopied": "IP address copied.",
     "wifiTcpHint": "To connect over WiFi, choose TCP/IP in Connection and enter {{ip}}.",
     "wifiUnsupported": "This radio's firmware was built without WiFi.",
-    "consoleHint": "Companion Terminal: run any companion command, including board-specific ones. Replies and commands are redacted for secrets before appearing or being exported. Local commands: .help, .clear, .export.",
     "consoleLog": "Companion command history",
     "consoleInput": "Companion command",
     "consolePlaceholder": "e.g. get radio",
@@ -4413,7 +4412,6 @@
       "notify": "Notifications",
       "retry": "Message retries",
       "power": "Power",
-      "console": "Terminal",
       "ui": "Device display",
       "gps": "GPS"
     },

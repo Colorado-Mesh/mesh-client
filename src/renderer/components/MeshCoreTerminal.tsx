@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MeshcoreCompanionCliActions } from '@/renderer/hooks/meshcore/useMeshcoreCompanionCli';
@@ -54,6 +54,14 @@ export function MeshCoreTerminal({
   const [pendingConfirm, setPendingConfirm] = useState<'reboot' | 'poweroff' | null>(null);
   const [rebootPending, setRebootPending] = useState(false);
   const nextId = useRef(1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusInput = () => {
+    queueMicrotask(() => inputRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!disabled) inputRef.current?.focus();
+  }, [disabled]);
 
   const push = (kind: TerminalEntry['kind'], text: string) => {
     setEntries((prev) =>
@@ -86,20 +94,24 @@ export function MeshCoreTerminal({
     if (lower === '.clear') {
       setEntries([]);
       setInput('');
+      focusInput();
       return;
     }
-    if (lower === '.help') {
+    if (lower === '.help' || lower === 'help') {
       push('received', t('meshcoreCompanionCli.terminalLocalHelp'));
       setInput('');
+      focusInput();
       return;
     }
     if (lower === '.export') {
       exportTranscript();
       setInput('');
+      focusInput();
       return;
     }
     if (command.startsWith('.')) {
       push('error', t('meshcoreCompanionCli.terminalUnknownLocal', { command }));
+      focusInput();
       return;
     }
     if (lower === 'reboot') {
@@ -129,6 +141,7 @@ export function MeshCoreTerminal({
       push('error', message);
     } finally {
       setBusy(false);
+      focusInput();
     }
   };
 
@@ -148,6 +161,7 @@ export function MeshCoreTerminal({
       push('error', translateMeshcoreUserMessage(t, errLikeToLogString(e)));
     } finally {
       setBusy(false);
+      focusInput();
     }
   };
 
@@ -256,13 +270,15 @@ export function MeshCoreTerminal({
             }}
           >
             <input
+              ref={inputRef}
               type="text"
               autoComplete="off"
               spellCheck={false}
               aria-label={t('meshcoreCompanionCli.consoleInput')}
               placeholder={t('meshcoreCompanionCli.consolePlaceholder')}
               value={input}
-              disabled={disabled || busy}
+              disabled={disabled}
+              readOnly={busy}
               onChange={(e) => {
                 setInput(e.target.value);
               }}

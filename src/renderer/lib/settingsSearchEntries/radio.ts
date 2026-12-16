@@ -852,14 +852,6 @@ const radioEntries: readonly SettingSearchEntry[] = [
     keywords: ['reboot', 'restart', 'power off', 'shutdown'],
     visible: hasCompanionCli,
   },
-  {
-    id: 'radio.companionCli.console',
-    slot: 'Radio',
-    labelKey: 'meshcoreCompanionCli.groups.console',
-    sectionKey: COMPANION_CLI,
-    keywords: ['cli', 'console', 'terminal', 'command'],
-    visible: hasCompanionCli,
-  },
 
   // MeshCom ICSSW node commands
   {
@@ -1423,9 +1415,6 @@ export const radioSurface: SettingsSearchSurface = {
     'meshcoreCompanionCli.clearWifi': 'clear-credentials button inside the indexed WiFi group',
     'meshcoreCompanionCli.copyIp': 'copy-IP button inside the indexed WiFi group',
     'meshcoreCompanionCli.ipCopied': 'copy-IP toast, not a control',
-    'meshcoreCompanionCli.console*': 'console log, input and send inside the indexed Console group',
-    'meshcoreCompanionCli.terminal*':
-      'dedicated MeshCore Terminal tab labels, quick commands, and transcript controls',
     'meshcomDeviceCommands.loadingConfig': 'Suspense fallback while MeshCom config chunks load',
     'meshcomDeviceCommands.description': 'intro text above MeshCom device configuration sections',
     'meshcomDeviceCommands.autoSettime': 'switch label inside the indexed clock section',
