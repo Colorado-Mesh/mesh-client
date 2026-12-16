@@ -3704,8 +3704,12 @@
 <td>Chat buttons, Incident Command station, blocked senders, audit export, bridge</td>
 </tr>
 <tr>
+<td><strong>Storage cleanup</strong></td>
+<td>Orange warning section above Danger Zone. Opt-in checks for old/unused files: heap snapshots in <code>diagnostics/</code>, old <code>mesh-client.log.1</code> backups, old Crashpad dumps, elevation cache, browser/rendering caches, legacy database backups, old Reticulum propagation quarantine, retired AI models, stale user-data AI helper copies, and an optional unchecked MECP received audit log clear. Tile cache, translation packs, and installed AI models keep their own controls in Offline maps, Translation, and AI.</td>
+</tr>
+<tr>
 <td><strong>Danger Zone</strong></td>
-<td>Destructive clears (diagnostics, GPS, nodes, messages, environment sensor history, delete-stale-nodes age, MeshCore/Reticulum, everything). For Reticulum <strong>Clear all local data</strong>, contacts are deleted on the sidecar before the SQLite wipe; if the sidecar is <strong>not running</strong>, the local wipe still continues (nothing remote to clear). Any other sidecar failure aborts so sources stay aligned.</td>
+<td>Destructive clears (diagnostic rows and saved restoration state, GPS, nodes, messages, environment sensor history, delete-stale-nodes age, MeshCore/Reticulum, everything). <strong>Reset In-Memory Diagnostics</strong> clears diagnostic rows and their saved restoration state (routing anomalies, hop history, packet stats); saved heap-snapshot files in the app data folder are removed from Storage cleanup. <strong>Clear All Local Data &amp; Browser Session</strong> clears local messages/nodes/wardrive plus browser session data, not map/elevation caches, translation packs, AI models, heap snapshots, or old logs. For Reticulum <strong>Clear all local data</strong>, contacts are deleted on the sidecar before the SQLite wipe; if the sidecar is <strong>not running</strong>, the local wipe still continues (nothing remote to clear). Any other sidecar failure aborts so sources stay aligned.</td>
 </tr>
 </tbody>
 </table>
@@ -3849,9 +3853,14 @@
 <td>Map → Offline maps → <strong>Clear tile cache</strong></td>
 </tr>
 <tr>
+<td>Heap snapshots, old logs, caches, legacy leftovers</td>
+<td><code>diagnostics/</code>, <code>Crashpad/</code>, caches, legacy backups/quarantine under userData</td>
+<td>App → <strong>Storage cleanup</strong> (optional MECP audit log checkbox); safety exclusions apply</td>
+</tr>
+<tr>
 <td>MECP audit</td>
 <td><code>mecp-received.log</code></td>
-<td><strong>App → MECP → Export MECP log</strong></td>
+<td><strong>App → MECP → Export MECP log</strong>; optional <strong>Storage cleanup</strong> checkbox</td>
 </tr>
 </tbody>
 </table>
@@ -3888,7 +3897,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 16, 2026 03:04:32 UTC">December 16, 2026</span>
   </span>
 
     
