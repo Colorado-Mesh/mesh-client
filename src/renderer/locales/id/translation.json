@@ -10441,7 +10441,12 @@
     "insightsHiddenHint": "Grafik disembunyikan. Gunakan grafik Show untuk membuka rel wawasan.",
     "pieLegendAria": "Legenda bagan",
     "pieOther": "Lainnya",
-    "peerCount": "Peers"
+    "peerCount": "Peers",
+    "rendererMemoryTitle": "Memori renderer",
+    "rendererMemoryAria": "Renderer bekerja set dan JS tumpukan dari waktu ke waktu",
+    "rendererMemoryWorkingSet": "Set kerja",
+    "rendererMemoryJsHeap": "JS tumpukan",
+    "memoryGaugeAbsolute": "{{name}} (benar-benar)"
   },
   "sarneg": {
     "section": {

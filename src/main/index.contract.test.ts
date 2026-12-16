@@ -247,16 +247,20 @@ describe('GATT BLE disconnect handling (source contract)', () => {
     expect(handler).toContain('showCrashReportDialog');
   });
 
-  it('resolves meshtastic:tcp-write with no-socket instead of rejecting when the socket is gone', () => {
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'no-socket'");
-    expect(TCP_BRIDGE_SOURCE).toContain("writeMissing: 'reject'");
+  it('resolves tcp-write with no-socket for all TCP bridges instead of rejecting when the socket is gone', () => {
+    expect(TCP_BRIDGE_SOURCE.match(/writeMissing: 'no-socket'/g)).toHaveLength(3);
+    expect(TCP_BRIDGE_SOURCE).not.toContain("writeMissing: 'reject'");
     expect(TCP_BRIDGE_SOURCE).toMatch(
       /writeMissing === 'no-socket'[\s\S]{0,200}console\.debug\('\[IPC]', writeChannel \+ ': no active socket'\)[\s\S]{0,80}return 'no-socket'/,
     );
     expect(TCP_BRIDGE_SOURCE).toContain('meshtasticTcpWriteErrorIsNoSocket');
     expect(TCP_BRIDGE_SOURCE).toMatch(/sock\.destroyed \|\| sock\.writableEnded/);
     expect(PRELOAD_SOURCE).toMatch(/result === 'no-socket'/);
-    expect(PRELOAD_SOURCE).toMatch(/throw new Error\('meshtastic:tcp-write: no active socket'\)/);
+    expect(PRELOAD_SOURCE).toContain('throw new Error(`${channel}: no active socket`)');
+    for (const channel of ['meshcore:tcp-write', 'meshcom:tcp-write', 'meshtastic:tcp-write']) {
+      expect(PRELOAD_SOURCE).toContain(`ipcRenderer.invoke('${channel}', bytes)`);
+      expect(PRELOAD_SOURCE).toContain(`resolveTcpWriteResult('${channel}', result)`);
+    }
   });
 
   it('returns scan_busy from gattSidecarProxy.startScan without throwing', () => {

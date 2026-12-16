@@ -2,8 +2,9 @@
  * Shared MeshCore / Meshtastic / MeshCom TCP socket bridge.
  *
  * Separate `createTcpBridge` instances keep independent sockets so stacks can
- * stay connected. The only intentional protocol fork is `writeMissing`:
- * MeshCore/MeshCom reject a missing socket; Meshtastic resolves `'no-socket'`.
+ * stay connected. Production bridges resolve `'no-socket'` for an expected missing-socket
+ * write race; preload maps that sentinel to the renderer's rejection so Electron does not log
+ * a handler error.
  *
  * Production ships this as sibling `tcp-bridge.js` so subnet-mismatch warn and the
  * socket machinery stay out of measured index.js.
@@ -291,7 +292,7 @@ const registeredBridges: TcpBridgeHandlers[] = [];
 export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void {
   const meshcore = createTcpBridge({
     protocol: 'meshcore',
-    writeMissing: 'reject',
+    writeMissing: 'no-socket',
     getMainWindow: deps.getMainWindow,
     validateHost: deps.validateHost,
     assertIpcSender: deps.assertIpcSender,
@@ -313,7 +314,7 @@ export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void 
 
   const meshcom = createTcpBridge({
     protocol: 'meshcom',
-    writeMissing: 'reject',
+    writeMissing: 'no-socket',
     getMainWindow: deps.getMainWindow,
     validateHost: deps.validateHost,
     assertIpcSender: deps.assertIpcSender,

@@ -144,6 +144,21 @@ function scheduleActivityFlush(): void {
   }, ACTIVITY_BATCH_FLUSH_MS);
 }
 
+/** Count-only pending overlay sizes for memory gauges (no row content). */
+export function getReticulumIdentityActivityPendingSnapshot(): {
+  pendingStoreDestinations: number;
+  pendingStoreRows: number;
+  pendingActivityRows: number;
+} {
+  let pendingStoreRowsCount = 0;
+  for (const rows of pendingStoreRows.values()) pendingStoreRowsCount += rows.length;
+  return {
+    pendingStoreDestinations: pendingStoreRows.size,
+    pendingStoreRows: pendingStoreRowsCount,
+    pendingActivityRows: pendingActivityByKey.size,
+  };
+}
+
 /** Test helper — reset activity IPC batch buffer. */
 export function resetReticulumIdentityActivityBatchForTests(): void {
   pendingActivityByKey = new Map();

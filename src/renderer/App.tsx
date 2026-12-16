@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- latest refs keep App memoized callbacks from retaining historical node/message snapshots (memory leak fix). */
 /**
  * App mount effect graph (order-sensitive):
  * 1. Identity / connection hydration and startup DB prune (`useAppStartupDbPrune`)
@@ -864,10 +865,20 @@ function AppContent() {
   }, []);
 
   const runtimes = useAllRuntimes();
+  const latest_runtimesRef = useRef(runtimes);
+  latest_runtimesRef.current = runtimes;
   const meshtasticRuntime = runtimes.meshtastic;
+  const latest_meshtasticRuntimeRef = useRef(meshtasticRuntime);
+  latest_meshtasticRuntimeRef.current = meshtasticRuntime;
   const meshcoreRuntime = runtimes.meshcore;
+  const latest_meshcoreRuntimeRef = useRef(meshcoreRuntime);
+  latest_meshcoreRuntimeRef.current = meshcoreRuntime;
   const reticulumRuntime = runtimes.reticulum;
+  const latest_reticulumRuntimeRef = useRef(reticulumRuntime);
+  latest_reticulumRuntimeRef.current = reticulumRuntime;
   const meshcomRuntime = runtimes.meshcom;
+  const latest_meshcomRuntimeRef = useRef(meshcomRuntime);
+  latest_meshcomRuntimeRef.current = meshcomRuntime;
   const [activeTab, setActiveTab] = useState(0);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [launcherPins, setLauncherPins] = useState(readLauncherPins);
@@ -928,6 +939,8 @@ function AppContent() {
       [selectedNodeId],
     ),
   );
+  const latest_selectedNodeHistoryPointsRef = useRef(selectedNodeHistoryPoints);
+  latest_selectedNodeHistoryPointsRef.current = selectedNodeHistoryPoints;
   const [locationFilterBase, setLocationFilter] = useState<LocationFilter>(() => {
     const s =
       parseStoredJson<Record<string, unknown>>(
@@ -1296,20 +1309,28 @@ function AppContent() {
   }, []);
 
   const protocolConnect = useProtocolConnect();
+  const latest_protocolConnectRef = useRef(protocolConnect);
+  latest_protocolConnectRef.current = protocolConnect;
   const protocolDisconnect = useProtocolDisconnect();
+  const latest_protocolDisconnectRef = useRef(protocolDisconnect);
+  latest_protocolDisconnectRef.current = protocolDisconnect;
   const allConnectionActions = useAllProtocolConnectionActions();
+  const latest_allConnectionActionsRef = useRef(allConnectionActions);
+  latest_allConnectionActionsRef.current = allConnectionActions;
   const meshtasticConnection = allConnectionActions.meshtastic;
   const meshcoreConnection = allConnectionActions.meshcore;
   const reticulumConnection = allConnectionActions.reticulum;
   const meshcomConnection = allConnectionActions.meshcom;
   const startReticulumStack = useCallback(
-    () => reticulumConnection.connectAutomatic('http'),
+    () => latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumConnection],
   );
   /** UI Start after Stop — clears shared suppress so connect() is allowed. Autostart must not use this. */
   const startReticulumStackManual = useCallback(() => {
     setReticulumManualStackStopSuppress(false);
-    return reticulumConnection.connectAutomatic('http');
+    return latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [reticulumConnection]);
 
   usePowerRecovery({
@@ -1353,19 +1374,31 @@ function AppContent() {
     reticulum: reticulumRuntime,
     meshcom: meshcomRuntime,
   });
+  const latest_allPanelActionsRef = useRef(allPanelActions);
+  latest_allPanelActionsRef.current = allPanelActions;
   const meshtasticPanelActions = allPanelActions.meshtastic as ReturnType<
     typeof useMeshtasticPanelActions
   >;
+  const latest_meshtasticPanelActionsRef = useRef(meshtasticPanelActions);
+  latest_meshtasticPanelActionsRef.current = meshtasticPanelActions;
   const meshcorePanelActions = allPanelActions.meshcore as ReturnType<
     typeof useMeshcorePanelActions
   >;
+  const latest_meshcorePanelActionsRef = useRef(meshcorePanelActions);
+  latest_meshcorePanelActionsRef.current = meshcorePanelActions;
   const meshcomPanelActions = allPanelActions.meshcom as ReturnType<typeof useMeshcomPanelActions>;
+  const latest_meshcomPanelActionsRef = useRef(meshcomPanelActions);
+  latest_meshcomPanelActionsRef.current = meshcomPanelActions;
   const reticulumPanelActions = allPanelActions.reticulum as ReturnType<
     typeof useReticulumPanelActions
   >;
+  const latest_reticulumPanelActionsRef = useRef(reticulumPanelActions);
+  latest_reticulumPanelActionsRef.current = reticulumPanelActions;
   useScheduledBroadcastScheduler({ sendRoomPost: meshcorePanelActions.sendRoomPost });
   const activeFacade = useProtocolFacade(protocol, allPanelActions, allConnectionActions);
   const panelActions = activeFacade.panel.actions;
+  const latest_panelActionsRef = useRef(panelActions);
+  latest_panelActionsRef.current = panelActions;
   const {
     identityIdByProtocol,
     focusedIdentityId,
@@ -1380,36 +1413,59 @@ function AppContent() {
   const meshtasticNodesById = useNodeStore((s) =>
     meshtasticIdentityId ? s.nodes[meshtasticIdentityId] : undefined,
   );
+  const latest_meshtasticNodesByIdRef = useRef(meshtasticNodesById);
+  latest_meshtasticNodesByIdRef.current = meshtasticNodesById;
   const meshcoreNodesById = useNodeStore((s) =>
     meshcoreIdentityId ? s.nodes[meshcoreIdentityId] : undefined,
   );
+  const latest_meshcoreNodesByIdRef = useRef(meshcoreNodesById);
+  latest_meshcoreNodesByIdRef.current = meshcoreNodesById;
   const meshcomNodesById = useNodeStore((s) =>
     meshcomIdentityId ? s.nodes[meshcomIdentityId] : undefined,
   );
+  const latest_meshcomNodesByIdRef = useRef(meshcomNodesById);
+  latest_meshcomNodesByIdRef.current = meshcomNodesById;
   /** Raw store rows for MECP watchers (not the Chat UI pipeline). */
   const meshtasticStoreMessages = useMessages(meshtasticIdentityId);
+  const latest_meshtasticStoreMessagesRef = useRef(meshtasticStoreMessages);
+  latest_meshtasticStoreMessagesRef.current = meshtasticStoreMessages;
   const meshcoreStoreMessages = useMessages(meshcoreIdentityId);
+  const latest_meshcoreStoreMessagesRef = useRef(meshcoreStoreMessages);
+  latest_meshcoreStoreMessagesRef.current = meshcoreStoreMessages;
   const reticulumStoreMessages = useMessages(reticulumIdentityId);
+  const latest_reticulumStoreMessagesRef = useRef(reticulumStoreMessages);
+  latest_reticulumStoreMessagesRef.current = reticulumStoreMessages;
   // Persist slot holds hydrated history; ConnectionDriver may also write live rows under id-*.
   const meshcomPersistId = meshcomPersistIdentityId();
   const meshcomPersistStoreMessages = useMessages(meshcomPersistId);
+  const latest_meshcomPersistStoreMessagesRef = useRef(meshcomPersistStoreMessages);
+  latest_meshcomPersistStoreMessagesRef.current = meshcomPersistStoreMessages;
   const meshcomLiveStoreMessages = useMessages(
     meshcomIdentityId && meshcomIdentityId !== meshcomPersistId ? meshcomIdentityId : null,
   );
+  const latest_meshcomLiveStoreMessagesRef = useRef(meshcomLiveStoreMessages);
+  latest_meshcomLiveStoreMessagesRef.current = meshcomLiveStoreMessages;
   const meshcomStoreMessages = useMemo(() => {
-    if (meshcomLiveStoreMessages.length === 0) return meshcomPersistStoreMessages;
-    if (meshcomPersistStoreMessages.length === 0) return meshcomLiveStoreMessages;
+    if (latest_meshcomLiveStoreMessagesRef.current.length === 0)
+      return latest_meshcomPersistStoreMessagesRef.current;
+    if (latest_meshcomPersistStoreMessagesRef.current.length === 0)
+      return latest_meshcomLiveStoreMessagesRef.current;
     const byId = new Map<string, (typeof meshcomPersistStoreMessages)[number]>();
-    for (const msg of meshcomPersistStoreMessages) byId.set(msg.id, msg);
-    for (const msg of meshcomLiveStoreMessages) byId.set(msg.id, msg);
+    for (const msg of latest_meshcomPersistStoreMessagesRef.current) byId.set(msg.id, msg);
+    for (const msg of latest_meshcomLiveStoreMessagesRef.current) byId.set(msg.id, msg);
     return [...byId.values()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcomPersistStoreMessages, meshcomLiveStoreMessages]);
+  const latest_meshcomStoreMessagesRef = useRef(meshcomStoreMessages);
+  latest_meshcomStoreMessagesRef.current = meshcomStoreMessages;
   const meshtasticChannelKeyByIndex = useMemo(
-    () => buildMeshtasticChannelKeyByIndex(meshtasticRuntime.channelConfigs),
+    () => buildMeshtasticChannelKeyByIndex(latest_meshtasticRuntimeRef.current.channelConfigs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticRuntime.channelConfigs],
   );
   const meshcoreChannelKeyByIndex = useMemo(
-    () => buildMeshcoreChannelKeyByIndex(meshcoreRuntime.channels),
+    () => buildMeshcoreChannelKeyByIndex(latest_meshcoreRuntimeRef.current.channels),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.channels],
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
@@ -1446,24 +1502,41 @@ function AppContent() {
   const meshtasticUiMessages = useProtocolChatMessages('meshtastic', meshtasticIdentityId, {
     remap: meshtasticRemapCtx,
   });
+  const latest_meshtasticUiMessagesRef = useRef(meshtasticUiMessages);
+  latest_meshtasticUiMessagesRef.current = meshtasticUiMessages;
   const meshcoreUiMessages = useProtocolChatMessages('meshcore', meshcoreIdentityId, {
     remap: meshcoreRemapCtx,
     meshcoreSelfNodeId: meshcoreRuntime.selfNodeId,
   });
+  const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
+  latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
+  const latest_reticulumUiMessagesRef = useRef(reticulumUiMessages);
+  latest_reticulumUiMessagesRef.current = reticulumUiMessages;
   const meshcomUiMessages = useProtocolChatMessages('meshcom', meshcomIdentityId);
+  const latest_meshcomUiMessagesRef = useRef(meshcomUiMessages);
+  latest_meshcomUiMessagesRef.current = meshcomUiMessages;
   const meshtasticUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(meshtasticNodesById),
+    () => nodeRecordBucketToMeshNodeMap(latest_meshtasticNodesByIdRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticNodesById],
   );
+  const latest_meshtasticUiNodesRef = useRef(meshtasticUiNodes);
+  latest_meshtasticUiNodesRef.current = meshtasticUiNodes;
   const meshcoreUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(meshcoreNodesById),
+    () => nodeRecordBucketToMeshNodeMap(latest_meshcoreNodesByIdRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreNodesById],
   );
+  const latest_meshcoreUiNodesRef = useRef(meshcoreUiNodes);
+  latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
   const meshcomUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(meshcomNodesById),
+    () => nodeRecordBucketToMeshNodeMap(latest_meshcomNodesByIdRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcomNodesById],
   );
+  const latest_meshcomUiNodesRef = useRef(meshcomUiNodes);
+  latest_meshcomUiNodesRef.current = meshcomUiNodes;
   const meshcoreRadioSignature = useIdentityStore((s) =>
     meshcoreIdentityId ? s.identities[meshcoreIdentityId]?.signature : undefined,
   );
@@ -1496,7 +1569,7 @@ function AppContent() {
   useEffect(() => {
     meshcoreDiscoveredRegionsRef.current = meshcoreDiscoveredRegions;
     meshcoreDiscoveredRegionsReadAtRef.current = meshcoreDiscoveredRegionsReadAt;
-    meshcoreConnectionStatusRef.current = meshcoreRuntime.state.status;
+    meshcoreConnectionStatusRef.current = latest_meshcoreRuntimeRef.current.state.status;
     meshcoreIdentityIdRef.current = meshcoreIdentityId;
   }, [
     meshcoreDiscoveredRegions,
@@ -1533,19 +1606,22 @@ function AppContent() {
         isMeshcoreRegionDiscoveryStatusCurrent(meshcoreConnectionStatusRef.current);
       try {
         const { candidates, skipped } = selectMeshcoreRegionDiscoveryCandidates(
-          meshcoreUiNodes.values(),
+          latest_meshcoreUiNodesRef.current.values(),
           {
             selfNodeId: meshcoreRadioNodeId > 0 ? meshcoreRadioNodeId : null,
             resolvePublicKey: (nodeId) =>
               hexToBytesExact(
-                meshcoreUiNodes.get(nodeId)?.public_key_hex?.replace(/\s/g, '').toLowerCase(),
+                latest_meshcoreUiNodesRef.current
+                  .get(nodeId)
+                  ?.public_key_hex?.replace(/\s/g, '')
+                  .toLowerCase(),
                 32,
               ) ?? null,
           },
         );
         const run = await discoverMeshcoreRegions({
           candidates,
-          query: meshcoreRuntime.queryAnonRegions,
+          query: latest_meshcoreRuntimeRef.current.queryAnonRegions,
           isCurrent,
           signal,
           onProgress,
@@ -1573,6 +1649,7 @@ function AppContent() {
         meshcoreDiscoveryInFlightRef.current = false;
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshcoreRadioNodeId,
       meshcoreRadioSignature,
@@ -1583,10 +1660,15 @@ function AppContent() {
   const reticulumNodesById = useNodeStore((s) =>
     reticulumIdentityId ? s.nodes[reticulumIdentityId] : undefined,
   );
+  const latest_reticulumNodesByIdRef = useRef(reticulumNodesById);
+  latest_reticulumNodesByIdRef.current = reticulumNodesById;
   const reticulumUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(reticulumNodesById),
+    () => nodeRecordBucketToMeshNodeMap(latest_reticulumNodesByIdRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumNodesById],
   );
+  const latest_reticulumUiNodesRef = useRef(reticulumUiNodes);
+  latest_reticulumUiNodesRef.current = reticulumUiNodes;
   const reticulumPathPeerCount = useReticulumPeerStore((s) =>
     protocol === 'reticulum' ? s.peers.size : 0,
   );
@@ -1795,19 +1877,31 @@ function AppContent() {
     [t, meshtasticCapabilities, meshcoreCapabilities, reticulumCapabilities, meshcomCapabilities],
   );
   const uiNodesByProtocol = useMemo(
-    () => protocolRecord(meshtasticUiNodes, meshcoreUiNodes, reticulumUiNodes, meshcomUiNodes),
+    () =>
+      protocolRecord(
+        latest_meshtasticUiNodesRef.current,
+        latest_meshcoreUiNodesRef.current,
+        latest_reticulumUiNodesRef.current,
+        latest_meshcomUiNodesRef.current,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticUiNodes, meshcoreUiNodes, reticulumUiNodes, meshcomUiNodes],
   );
+  const latest_uiNodesByProtocolRef = useRef(uiNodesByProtocol);
+  latest_uiNodesByProtocolRef.current = uiNodesByProtocol;
   const uiMessagesByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticUiMessages,
-        meshcoreUiMessages,
-        reticulumUiMessages,
-        meshcomUiMessages,
+        latest_meshtasticUiMessagesRef.current,
+        latest_meshcoreUiMessagesRef.current,
+        latest_reticulumUiMessagesRef.current,
+        latest_meshcomUiMessagesRef.current,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticUiMessages, meshcoreUiMessages, reticulumUiMessages, meshcomUiMessages],
   );
+  const latest_uiMessagesByProtocolRef = useRef(uiMessagesByProtocol);
+  latest_uiMessagesByProtocolRef.current = uiMessagesByProtocol;
   const connectionViewByProtocol = useMemo(
     () =>
       protocolRecord(
@@ -1826,31 +1920,38 @@ function AppContent() {
   const panelActionsByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticPanelActions,
-        meshcorePanelActions,
-        reticulumPanelActions,
-        meshcomPanelActions,
+        latest_meshtasticPanelActionsRef.current,
+        latest_meshcorePanelActionsRef.current,
+        latest_reticulumPanelActionsRef.current,
+        latest_meshcomPanelActionsRef.current,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions, meshcorePanelActions, reticulumPanelActions, meshcomPanelActions],
   );
   const deviceStateByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticRuntime.state,
-        meshcoreRuntime.state,
-        reticulumRuntime.state,
-        meshcomRuntime.state,
+        latest_meshtasticRuntimeRef.current.state,
+        latest_meshcoreRuntimeRef.current.state,
+        latest_reticulumRuntimeRef.current.state,
+        latest_meshcomRuntimeRef.current.state,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticRuntime.state, meshcoreRuntime.state, reticulumRuntime.state, meshcomRuntime.state],
   );
   const selfNodeIdByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticRuntime.selfNodeId,
-        meshcoreRuntime.selfNodeId,
-        typeof reticulumRuntime.selfNodeId === 'number' ? reticulumRuntime.selfNodeId : null,
-        typeof meshcomRuntime.selfNodeId === 'number' ? meshcomRuntime.selfNodeId : null,
+        latest_meshtasticRuntimeRef.current.selfNodeId,
+        latest_meshcoreRuntimeRef.current.selfNodeId,
+        typeof latest_reticulumRuntimeRef.current.selfNodeId === 'number'
+          ? latest_reticulumRuntimeRef.current.selfNodeId
+          : null,
+        typeof latest_meshcomRuntimeRef.current.selfNodeId === 'number'
+          ? latest_meshcomRuntimeRef.current.selfNodeId
+          : null,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticRuntime.selfNodeId,
       meshcoreRuntime.selfNodeId,
@@ -1866,9 +1967,11 @@ function AppContent() {
   const securityLocalNodeLabelByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticUiNodes.get(meshtasticConnectionView.state.myNodeNum)?.long_name ?? undefined,
-        meshcoreRuntime.selfInfo?.name,
+        latest_meshtasticUiNodesRef.current.get(meshtasticConnectionView.state.myNodeNum)
+          ?.long_name ?? undefined,
+        latest_meshcoreRuntimeRef.current.selfInfo?.name,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticUiNodes, meshtasticConnectionView.state.myNodeNum, meshcoreRuntime.selfInfo?.name],
   );
   const securityMeshcoreNodeIdByProtocol = useMemo(
@@ -1877,7 +1980,7 @@ function AppContent() {
   );
   const normalizedMeshtasticDeviceLogs = useMemo(
     () =>
-      meshtasticRuntime.deviceLogs.map((d) => ({
+      latest_meshtasticRuntimeRef.current.deviceLogs.map((d) => ({
         ts: d.time,
         level:
           d.level >= 40
@@ -1893,17 +1996,35 @@ function AppContent() {
         message: d.message,
         protocol: 'meshtastic' as const,
       })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticRuntime.deviceLogs],
   );
+  const latest_normalizedMeshtasticDeviceLogsRef = useRef(normalizedMeshtasticDeviceLogs);
+  latest_normalizedMeshtasticDeviceLogsRef.current = normalizedMeshtasticDeviceLogs;
   const normalizedMeshcoreDeviceLogs = useMemo(
-    () => (meshcoreRuntime.deviceLogs ?? []).map((e) => ({ ...e, protocol: 'meshcore' as const })),
+    () =>
+      (latest_meshcoreRuntimeRef.current.deviceLogs ?? []).map((e) => ({
+        ...e,
+        protocol: 'meshcore' as const,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.deviceLogs],
   );
+  const latest_normalizedMeshcoreDeviceLogsRef = useRef(normalizedMeshcoreDeviceLogs);
+  latest_normalizedMeshcoreDeviceLogsRef.current = normalizedMeshcoreDeviceLogs;
   const deviceLogsByProtocol = useMemo(
-    () => protocolRecord(normalizedMeshtasticDeviceLogs, normalizedMeshcoreDeviceLogs, []),
+    () =>
+      protocolRecord(
+        latest_normalizedMeshtasticDeviceLogsRef.current,
+        latest_normalizedMeshcoreDeviceLogsRef.current,
+        [],
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [normalizedMeshtasticDeviceLogs, normalizedMeshcoreDeviceLogs],
   );
   const nodesForUi = selectByProtocol(uiNodesByProtocol, protocol);
+  const latest_nodesForUiRef = useRef(nodesForUi);
+  latest_nodesForUiRef.current = nodesForUi;
   const activeMessageCount = useMessageCount(focusedIdentityId);
   const meshtasticMessageCount = useMessageCount(meshtasticIdentityId);
   const meshcoreMessageCount = useMessageCount(meshcoreIdentityId);
@@ -1978,12 +2099,15 @@ function AppContent() {
     reticulumSelf: takReticulumSelf,
   });
   const activeRuntime = useRuntime(protocol);
+  const latest_activeRuntimeRef = useRef(activeRuntime);
+  latest_activeRuntimeRef.current = activeRuntime;
   const activeSelfNodeNum = asNumericNodeId(
     activeRuntime.selfNodeId,
     activeRuntime.state.myNodeNum,
   );
   const activeOurPosition = useMemo(
-    () => asOurPosition(activeRuntime.ourPosition),
+    () => asOurPosition(latest_activeRuntimeRef.current.ourPosition),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [activeRuntime.ourPosition],
   );
   useWardriveIngest({
@@ -1997,12 +2121,16 @@ function AppContent() {
     activeRuntime.environmentTelemetry,
   );
   const activeTraceRouteResults = useMemo(
-    () => asTraceRouteResultsMap(activeRuntime.traceRouteResults),
+    () => asTraceRouteResultsMap(latest_activeRuntimeRef.current.traceRouteResults),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [activeRuntime.traceRouteResults],
   );
   const activeNeighborInfo = asNeighborInfoMap(activeRuntime.neighborInfo);
+  const latest_activeNeighborInfoRef = useRef(activeNeighborInfo);
+  latest_activeNeighborInfoRef.current = activeNeighborInfo;
   const activeChannelPills = useMemo(
-    () => asChannelIndexPills(activeRuntime.channels),
+    () => asChannelIndexPills(latest_activeRuntimeRef.current.channels),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [activeRuntime.channels],
   );
   const contactGroupsSelfId =
@@ -2055,10 +2183,9 @@ function AppContent() {
       meshcoreLastReadSanitizedRef.current = true;
       return;
     }
-    if (meshcoreUiMessages.length === 0) return;
-    ensureMeshcoreChatLastReadSanitized(meshcoreUiMessages);
+    if (latest_meshcoreUiMessagesRef.current.length === 0) return;
+    ensureMeshcoreChatLastReadSanitized(latest_meshcoreUiMessagesRef.current);
     meshcoreLastReadSanitizedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
     setLastReadRevision((prev) => ({ ...prev, meshcore: prev.meshcore + 1 }));
   }, [meshcoreIdentityId, meshcoreUiMessages]);
 
@@ -2075,12 +2202,13 @@ function AppContent() {
 
   const meshtasticOwnNodeIdSet = useMemo(() => {
     const ids = meshtasticMqttOwnNodeIds(
-      meshtasticRuntime.selfNodeId,
-      meshtasticRuntime.virtualNodeId,
-      meshtasticRuntime.lastRfSelfNodeId,
+      latest_meshtasticRuntimeRef.current.selfNodeId,
+      latest_meshtasticRuntimeRef.current.virtualNodeId,
+      latest_meshtasticRuntimeRef.current.lastRfSelfNodeId,
       ownNodeNumsForPublicKey(meshtasticOwnNodeHistory, meshtasticSelfPublicKeyHex),
     );
     return new Set(ids.filter((id) => id > 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshtasticRuntime.selfNodeId,
     meshtasticRuntime.virtualNodeId,
@@ -2099,15 +2227,20 @@ function AppContent() {
     const connectionMyNodeNum =
       meshcoreIdentityId != null ? meshcoreConnectionView.state.myNodeNum : undefined;
     return resolveMeshcoreOwnNodeIdSet({
-      runtimeSelfNodeId: meshcoreRuntime.selfNodeId,
+      runtimeSelfNodeId: latest_meshcoreRuntimeRef.current.selfNodeId,
       identitySelfNodeNum,
       connectionMyNodeNum,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcoreConnectionView.state.myNodeNum, meshcoreIdentityId, meshcoreRuntime.selfNodeId]);
 
   const meshcomOwnNodeIdSet = useMemo(() => {
-    const selfId = asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum);
+    const selfId = asNumericNodeId(
+      latest_meshcomRuntimeRef.current.selfNodeId,
+      latest_meshcomRuntimeRef.current.state.myNodeNum,
+    );
     return selfId > 0 ? new Set([selfId]) : new Set<number>();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum]);
 
   const reticulumIdentity = useReticulumIdentityStore((s) => s.identity);
@@ -2121,30 +2254,36 @@ function AppContent() {
     () =>
       resolveReticulumOwnNodeIdSet({
         runtimeSelfNodeId:
-          typeof reticulumRuntime.selfNodeId === 'number' ? reticulumRuntime.selfNodeId : null,
-        connectionMyNodeNum: reticulumRuntime.state.myNodeNum,
+          typeof latest_reticulumRuntimeRef.current.selfNodeId === 'number'
+            ? latest_reticulumRuntimeRef.current.selfNodeId
+            : null,
+        connectionMyNodeNum: latest_reticulumRuntimeRef.current.state.myNodeNum,
         lxmfHash: reticulumIdentity?.lxmf_hash,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumIdentity, reticulumRuntime.selfNodeId, reticulumRuntime.state.myNodeNum],
   );
 
   const mecpMeshtasticSlice = useMemo(
     () => ({
       protocol: 'meshtastic' as const,
-      messages: meshtasticStoreMessages,
+      messages: latest_meshtasticStoreMessagesRef.current,
       ownNodeIds: meshtasticOwnNodeIdSet,
-      ownSenderId: meshtasticRuntime.state.myNodeNum,
+      ownSenderId: latest_meshtasticRuntimeRef.current.state.myNodeNum,
       resolveLastKnown: (senderId: string) => {
         const hex = senderId.startsWith('!') ? senderId.slice(1) : senderId;
         const asNum = senderId.startsWith('!')
           ? Number.parseInt(hex, 16)
           : Number.parseInt(senderId, 10);
-        const node = Number.isFinite(asNum) ? meshtasticUiNodes.get(asNum) : undefined;
+        const node = Number.isFinite(asNum)
+          ? latest_meshtasticUiNodesRef.current.get(asNum)
+          : undefined;
         if (node?.latitude == null || node.longitude == null) return null;
         if (!Number.isFinite(node.latitude) || !Number.isFinite(node.longitude)) return null;
         return { lat: node.latitude, lon: node.longitude };
       },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticStoreMessages,
       meshtasticOwnNodeIdSet,
@@ -2155,15 +2294,17 @@ function AppContent() {
   const mecpMeshcoreSlice = useMemo(
     () => ({
       protocol: 'meshcore' as const,
-      messages: meshcoreStoreMessages,
+      messages: latest_meshcoreStoreMessagesRef.current,
       ownNodeIds: meshcoreOwnNodeIdSet,
-      ownSenderId: meshcoreRuntime.selfNodeId,
+      ownSenderId: latest_meshcoreRuntimeRef.current.selfNodeId,
       resolveLastKnown: (senderId: string) => {
         const asNum = Number.parseInt(senderId, 10);
-        const byId = Number.isFinite(asNum) ? meshcoreUiNodes.get(asNum) : undefined;
+        const byId = Number.isFinite(asNum)
+          ? latest_meshcoreUiNodesRef.current.get(asNum)
+          : undefined;
         const node =
           byId ??
-          [...meshcoreUiNodes.values()].find(
+          [...latest_meshcoreUiNodesRef.current.values()].find(
             (n) =>
               String(n.node_id) === senderId ||
               (typeof n.public_key_hex === 'string' &&
@@ -2174,29 +2315,35 @@ function AppContent() {
         return { lat: node.latitude, lon: node.longitude };
       },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreStoreMessages, meshcoreOwnNodeIdSet, meshcoreRuntime.selfNodeId, meshcoreUiNodes],
   );
   const mecpReticulumSlice = useMemo(
     () => ({
       protocol: 'reticulum' as const,
-      messages: reticulumStoreMessages,
+      messages: latest_reticulumStoreMessagesRef.current,
       ownNodeIds: reticulumOwnNodeIdSet,
-      ownSenderId: reticulumRuntime.state.myNodeNum,
+      ownSenderId: latest_reticulumRuntimeRef.current.state.myNodeNum,
       resolveLastKnown: () => null,
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumStoreMessages, reticulumOwnNodeIdSet, reticulumRuntime.state.myNodeNum],
   );
   const mecpMeshcomSlice = useMemo(() => {
-    const selfNum = asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum);
+    const selfNum = asNumericNodeId(
+      latest_meshcomRuntimeRef.current.selfNodeId,
+      latest_meshcomRuntimeRef.current.state.myNodeNum,
+    );
     return {
       protocol: 'meshcom' as const,
-      messages: meshcomStoreMessages,
+      messages: latest_meshcomStoreMessagesRef.current,
       ownNodeIds: meshcomOwnNodeIdSet,
       // Keep a positive self id when known; never publish 0 as ownSenderId (remote from:0).
       ownSenderId: selfNum > 0 ? selfNum : null,
       // Local sends stamp senderName even when from stays 0 until callsign repair.
       zeroFromNamedSenderIsOwn: true,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcomStoreMessages,
     meshcomOwnNodeIdSet,
@@ -2211,10 +2358,12 @@ function AppContent() {
       reticulumLastReadSanitizedRef.current = true;
       return;
     }
-    if (reticulumUiMessages.length === 0) return;
-    ensureReticulumChatLastReadSanitized(reticulumUiMessages, reticulumOwnNodeIdSet);
+    if (latest_reticulumUiMessagesRef.current.length === 0) return;
+    ensureReticulumChatLastReadSanitized(
+      latest_reticulumUiMessagesRef.current,
+      reticulumOwnNodeIdSet,
+    );
     reticulumLastReadSanitizedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
     setLastReadRevision((prev) => ({ ...prev, reticulum: prev.reticulum + 1 }));
   }, [reticulumIdentityId, reticulumOwnNodeIdSet, reticulumUiMessages]);
 
@@ -2225,15 +2374,15 @@ function AppContent() {
       meshcomLastReadSanitizedRef.current = true;
       return;
     }
-    if (meshcomUiMessages.length === 0) return;
-    ensureMeshcomChatLastReadSanitized(meshcomUiMessages, meshcomOwnNodeIdSet);
+    if (latest_meshcomUiMessagesRef.current.length === 0) return;
+    ensureMeshcomChatLastReadSanitized(latest_meshcomUiMessagesRef.current, meshcomOwnNodeIdSet);
     meshcomLastReadSanitizedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time migration bumps last-read revision after sanitize
     setLastReadRevision((prev) => ({ ...prev, meshcom: prev.meshcom + 1 }));
   }, [meshcomIdentityId, meshcomOwnNodeIdSet, meshcomUiMessages]);
 
   const meshtasticConfiguredChannelIndices = useMemo(
-    () => new Set(meshtasticRuntime.channels.map((c) => c.index)),
+    () => new Set(latest_meshtasticRuntimeRef.current.channels.map((c) => c.index)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticRuntime.channels],
   );
 
@@ -2251,17 +2400,18 @@ function AppContent() {
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
     const lastRead = getSanitizedMeshtasticChatLastRead(
-      meshtasticUiMessages,
+      latest_meshtasticUiMessagesRef.current,
       meshtasticOwnNodeIdSet,
     );
     return totalUnreadCount(
-      meshtasticUiMessages,
+      latest_meshtasticUiMessagesRef.current,
       lastRead,
       meshtasticOwnNodeIdSet,
       'meshtastic',
       undefined,
       { configuredChannelIndices: meshtasticConfiguredChannelIndices },
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     lastReadRevision.meshtastic,
     meshtasticConfiguredChannelIndices,
@@ -2276,21 +2426,24 @@ function AppContent() {
 
   const meshcoreChatLastRead = useMemo(() => {
     touch(lastReadRevision.meshcore);
-    return getSanitizedMeshcoreChatLastRead(meshcoreUiMessages);
+    return getSanitizedMeshcoreChatLastRead(latest_meshcoreUiMessagesRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [lastReadRevision.meshcore, meshcoreUiMessages]);
 
   const meshcoreChatUnreadDmOptions = useMemo(
     () => ({
       excludeDmPeer: (peer: number) =>
-        isMeshcoreDmExcludedHwModel(meshcoreUiNodes.get(peer)?.hw_model),
+        isMeshcoreDmExcludedHwModel(latest_meshcoreUiNodesRef.current.get(peer)?.hw_model),
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreUiNodes],
   );
   const meshcoreOwnNodeIdSetRef = useRef(meshcoreOwnNodeIdSet);
   const meshcoreChatUnreadDmOptionsRef = useRef<ChatUnreadDmOptions>(meshcoreChatUnreadDmOptions);
 
   const meshcoreConfiguredChannelIndices = useMemo(
-    () => meshcoreConfiguredChannelIndexSet(meshcoreRuntime.channels),
+    () => meshcoreConfiguredChannelIndexSet(latest_meshcoreRuntimeRef.current.channels),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.channels],
   );
 
@@ -2301,13 +2454,14 @@ function AppContent() {
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
     return totalUnreadCount(
-      meshcoreUiMessages,
+      latest_meshcoreUiMessagesRef.current,
       meshcoreChatLastRead,
       meshcoreOwnNodeIdSet,
       'meshcore',
       meshcoreChatUnreadDmOptions,
       { configuredChannelIndices: meshcoreConfiguredChannelIndices },
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcoreChatLastRead,
     meshcoreChatUnreadDmOptions,
@@ -2328,8 +2482,17 @@ function AppContent() {
     touch(wordFilterEnabled);
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
-    const lastRead = getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet);
-    return totalUnreadCount(meshcomUiMessages, lastRead, meshcomOwnNodeIdSet, 'meshcom');
+    const lastRead = getSanitizedMeshcomChatLastRead(
+      latest_meshcomUiMessagesRef.current,
+      meshcomOwnNodeIdSet,
+    );
+    return totalUnreadCount(
+      latest_meshcomUiMessagesRef.current,
+      lastRead,
+      meshcomOwnNodeIdSet,
+      'meshcom',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     lastReadRevision.meshcom,
     meshcomOwnNodeIdSet,
@@ -2346,13 +2509,17 @@ function AppContent() {
     touch(wordFilterEnabled);
     touch(wordFilterWords);
     touch(wordFilterDisabledConversations);
-    const lastRead = getSanitizedReticulumChatLastRead(reticulumUiMessages, reticulumOwnNodeIdSet);
+    const lastRead = getSanitizedReticulumChatLastRead(
+      latest_reticulumUiMessagesRef.current,
+      reticulumOwnNodeIdSet,
+    );
     return computeReticulumChatUnread(
-      reticulumUiMessages,
+      latest_reticulumUiMessagesRef.current,
       reticulumConnectionView.state.status,
       lastRead,
       reticulumOwnNodeIdSet,
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     lastReadRevision.reticulum,
     reticulumConnectionView.state.status,
@@ -2367,6 +2534,8 @@ function AppContent() {
   const rrcUnreadByHub = useRrcSessionStore((s) => s.unreadByHub);
   const rrcSessionsByHub = useRrcSessionStore((s) => s.sessionsByHub);
   const rrcMessages = useRrcSessionStore((s) => s.messages);
+  const latest_rrcMessagesRef = useRef(rrcMessages);
+  latest_rrcMessagesRef.current = rrcMessages;
   const rrcNickname = useRrcSessionStore((s) => s.nickname);
   const rrcHubDestHash = useRrcSessionStore((s) => s.hubDestHash);
   const rrcLocalIdentityHash = useRrcSessionStore((s) => s.localIdentityHash);
@@ -2382,42 +2551,49 @@ function AppContent() {
   const gamesUnread = useMemo(() => totalGamesUnread(gamesSessions), [gamesSessions]);
   const rrcMessageFlat = useMemo(() => {
     const out: RrcChatMessage[] = [];
-    for (const list of rrcMessages.values()) out.push(...list);
+    for (const list of latest_rrcMessagesRef.current.values()) out.push(...list);
     return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [rrcMessages]);
+  const latest_rrcMessageFlatRef = useRef(rrcMessageFlat);
+  latest_rrcMessageFlatRef.current = rrcMessageFlat;
 
   const meshcoreRoomsUnread = useMemo(() => {
     touch(roomsLastReadRevision);
     touch(meshcoreMutedViewsRevision);
-    const roomsLastRead = getSanitizedMeshcoreRoomsLastRead(meshcoreUiMessages);
+    const roomsLastRead = getSanitizedMeshcoreRoomsLastRead(latest_meshcoreUiMessagesRef.current);
     const membershipCtx = buildMeshcoreRoomMembershipContext({
-      nodes: meshcoreUiNodes.values(),
-      messages: meshcoreUiMessages,
+      nodes: latest_meshcoreUiNodesRef.current.values(),
+      messages: latest_meshcoreUiMessagesRef.current,
       roomsLastRead,
     });
     // Prefer live Room contacts; also keep engaged room ids from messages when the
     // node map is empty (startup hydrate) or the contact briefly dropped.
     const knownRoomServerIds = new Set(
-      [...meshcoreRoomServerIdsFromNodes(meshcoreUiNodes.values())].filter((id) =>
+      [...meshcoreRoomServerIdsFromNodes(latest_meshcoreUiNodesRef.current.values())].filter((id) =>
         isMeshcoreRoomJoined(id, membershipCtx),
       ),
     );
-    for (const msg of meshcoreUiMessages) {
+    for (const msg of latest_meshcoreUiMessagesRef.current) {
       const id = msg.roomServerId;
       if (id != null && isMeshcoreRoomJoined(id, membershipCtx)) {
         knownRoomServerIds.add(id);
       }
     }
     const rawCount = totalRoomsUnreadCount(
-      meshcoreUiMessages,
+      latest_meshcoreUiMessagesRef.current,
       roomsLastRead,
       meshcoreOwnNodeIdSet,
       loadMutedViews('meshcore'),
       knownRoomServerIds,
     );
     const count =
-      meshcoreRuntime.state.status === 'configured' || meshcoreOwnNodeIdSet.size > 0 ? rawCount : 0;
+      latest_meshcoreRuntimeRef.current.state.status === 'configured' ||
+      meshcoreOwnNodeIdSet.size > 0
+        ? rawCount
+        : 0;
     return count;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcoreMutedViewsRevision,
     roomsLastReadRevision,
@@ -2430,25 +2606,29 @@ function AppContent() {
   /** Protocol-scoped nodes for Diagnostics (Meshtastic merges MeshCore for foreign-LoRa labels). */
   const nodesForDiagnostics = useMemo(() => {
     if (protocol === 'meshtastic') {
-      const merged = new Map(meshtasticUiNodes);
-      for (const [id, node] of meshcoreUiNodes) {
+      const merged = new Map(latest_meshtasticUiNodesRef.current);
+      for (const [id, node] of latest_meshcoreUiNodesRef.current) {
         merged.set(id, node);
       }
       return merged;
     }
-    return nodesForUi;
+    return latest_nodesForUiRef.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [protocol, meshtasticUiNodes, meshcoreUiNodes, nodesForUi]);
   const rawPacketGetNodeLabel = useCallback(
-    (id: number) => nodeLabelForRawPacket(nodesForUi.get(id), id, protocol),
+    (id: number) => nodeLabelForRawPacket(latest_nodesForUiRef.current.get(id), id, protocol),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [nodesForUi, protocol],
   );
   const rawPacketGetNodeHwModel = useCallback(
-    (id: number) => nodesForUi.get(id)?.hw_model,
+    (id: number) => latest_nodesForUiRef.current.get(id)?.hw_model,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [nodesForUi],
   );
   const meshcorePublicKeyHexByNodeId = useMemo(() => {
     if (!meshcoreCapabilities.hasContactImportExport) return new Map<number, string>();
-    return meshcoreRuntime.meshcorePubKeyHexByNodeId;
+    return latest_meshcoreRuntimeRef.current.meshcorePubKeyHexByNodeId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcoreCapabilities.hasContactImportExport, meshcoreRuntime.meshcorePubKeyHexByNodeId]);
 
   const capabilities = activeProtocolCapabilities;
@@ -2587,14 +2767,17 @@ function AppContent() {
       wrap(meshcomSendMessage),
     );
   }, [meshtasticSendMessage, meshcoreSendMessage, reticulumSendMessage, meshcomSendMessage]);
+  const latest_outboxSendFnByProtocolRef = useRef(outboxSendFnByProtocol);
+  latest_outboxSendFnByProtocolRef.current = outboxSendFnByProtocol;
   const emergencyOutboxDrains = useMemo(
     () =>
       REGISTERED_MESH_PROTOCOLS.map((p) => ({
         protocol: p,
         isSendAvailable: selectByProtocol(chatSendAvailableByProtocol, p),
-        sendFn: selectByProtocol(outboxSendFnByProtocol, p),
+        sendFn: selectByProtocol(latest_outboxSendFnByProtocolRef.current, p),
         connectedIdentityId: selectByProtocol(identityIdByProtocol, p) ?? null,
       })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [chatSendAvailableByProtocol, identityIdByProtocol, outboxSendFnByProtocol],
   );
   useEmergencyOutboxDrain({ drains: emergencyOutboxDrains });
@@ -2608,6 +2791,8 @@ function AppContent() {
       ),
     [meshtasticSendMessage, meshcoreSendMessage, reticulumSendMessage, meshcomSendMessage],
   );
+  const latest_autoResendSendByProtocolRef = useRef(autoResendSendByProtocol);
+  latest_autoResendSendByProtocolRef.current = autoResendSendByProtocol;
   useAutoResend(autoResendSendByProtocol);
 
   const incidentOwnSenderIds = useMemo(
@@ -2617,11 +2802,15 @@ function AppContent() {
         ...meshcoreOwnNodeIdSet,
         ...reticulumOwnNodeIdSet,
         ...meshcomOwnNodeIdSet,
-        meshtasticRuntime.state.myNodeNum,
-        meshcoreRuntime.selfNodeId,
-        reticulumRuntime.state.myNodeNum,
-        asNumericNodeId(meshcomRuntime.selfNodeId, meshcomRuntime.state.myNodeNum),
+        latest_meshtasticRuntimeRef.current.state.myNodeNum,
+        latest_meshcoreRuntimeRef.current.selfNodeId,
+        latest_reticulumRuntimeRef.current.state.myNodeNum,
+        asNumericNodeId(
+          latest_meshcomRuntimeRef.current.selfNodeId,
+          latest_meshcomRuntimeRef.current.state.myNodeNum,
+        ),
       ]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticOwnNodeIdSet,
       meshcoreOwnNodeIdSet,
@@ -2636,6 +2825,7 @@ function AppContent() {
   );
 
   /** Stable across App re-renders so search/inbox effects do not restart on unrelated updates. */
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const ownNodeIdsByProtocol = useMemo(
     () => ({
       meshtastic: meshtasticOwnNodeIdSet,
@@ -2667,7 +2857,7 @@ function AppContent() {
         text,
         {
           isSendAvailable: selectByProtocol(chatSendAvailableByProtocol, route.protocol),
-          sendFn: selectByProtocol(outboxSendFnByProtocol, route.protocol),
+          sendFn: selectByProtocol(latest_outboxSendFnByProtocolRef.current, route.protocol),
           queueOutbox: async (entry) => {
             const row = await window.electronAPI.chat.outbox.add(
               withOutboxIdentity(
@@ -2706,6 +2896,7 @@ function AppContent() {
           addToast(t('incidentPanel.ackFailed'), 'error');
         });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       protocol,
       capabilitiesByProtocol,
@@ -2724,7 +2915,7 @@ function AppContent() {
         incidentOwnSenderIds,
         {
           isSendAvailable: (p) => selectByProtocol(chatSendAvailableByProtocol, p),
-          sendFn: (p) => selectByProtocol(outboxSendFnByProtocol, p),
+          sendFn: (p) => selectByProtocol(latest_outboxSendFnByProtocolRef.current, p),
           queueOutbox: (entry) => {
             const protocolName = entry.protocol;
             const identityId =
@@ -2757,6 +2948,7 @@ function AppContent() {
           addToast(t('incidentPanel.beaconCancelFailed'), 'error');
         });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       incidentOwnSenderIds,
       chatSendAvailableByProtocol,
@@ -2822,13 +3014,17 @@ function AppContent() {
   const friendsMessagesByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticUiMessages,
-        meshcoreUiMessages,
-        reticulumUiMessages,
-        meshcomUiMessages,
+        latest_meshtasticUiMessagesRef.current,
+        latest_meshcoreUiMessagesRef.current,
+        latest_reticulumUiMessagesRef.current,
+        latest_meshcomUiMessagesRef.current,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticUiMessages, meshcoreUiMessages, reticulumUiMessages, meshcomUiMessages],
   );
+  const latest_friendsMessagesByProtocolRef = useRef(friendsMessagesByProtocol);
+  latest_friendsMessagesByProtocolRef.current = friendsMessagesByProtocol;
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const friendsOwnNodeIdsByProtocol = useMemo(
     () =>
       protocolRecord(
@@ -2839,10 +3035,12 @@ function AppContent() {
       ),
     [meshtasticOwnNodeIdSet, meshcoreOwnNodeIdSet, reticulumOwnNodeIdSet, meshcomOwnNodeIdSet],
   );
+  const latest_friendsOwnNodeIdsByProtocolRef = useRef(friendsOwnNodeIdsByProtocol);
+  latest_friendsOwnNodeIdsByProtocolRef.current = friendsOwnNodeIdsByProtocol;
   const friendsUnread = useMemo(() => {
     if (activeFriendNodeIds.size === 0) return 0;
-    const messages = selectByProtocol(friendsMessagesByProtocol, protocol);
-    const own = selectByProtocol(friendsOwnNodeIdsByProtocol, protocol);
+    const messages = selectByProtocol(latest_friendsMessagesByProtocolRef.current, protocol);
+    const own = selectByProtocol(latest_friendsOwnNodeIdsByProtocolRef.current, protocol);
     touch(lastReadRevision.meshtastic);
     touch(lastReadRevision.meshcore);
     touch(lastReadRevision.reticulum);
@@ -2852,12 +3050,21 @@ function AppContent() {
     touch(wordFilterDisabledConversations);
     const persisted =
       protocol === 'meshtastic'
-        ? getSanitizedMeshtasticChatLastRead(meshtasticUiMessages, meshtasticOwnNodeIdSet)
+        ? getSanitizedMeshtasticChatLastRead(
+            latest_meshtasticUiMessagesRef.current,
+            meshtasticOwnNodeIdSet,
+          )
         : protocol === 'meshcore'
           ? meshcoreChatLastRead
           : protocol === 'meshcom'
-            ? getSanitizedMeshcomChatLastRead(meshcomUiMessages, meshcomOwnNodeIdSet)
-            : getSanitizedReticulumChatLastRead(reticulumUiMessages, reticulumOwnNodeIdSet);
+            ? getSanitizedMeshcomChatLastRead(
+                latest_meshcomUiMessagesRef.current,
+                meshcomOwnNodeIdSet,
+              )
+            : getSanitizedReticulumChatLastRead(
+                latest_reticulumUiMessagesRef.current,
+                reticulumOwnNodeIdSet,
+              );
     const dm = computeDmUnreadCounts(
       messages,
       persisted,
@@ -2866,6 +3073,7 @@ function AppContent() {
       protocol === 'meshcore' ? meshcoreChatUnreadDmOptions : undefined,
     );
     return partitionDmUnreadByFriends(dm, activeFriendNodeIds).friendsUnread;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     activeFriendNodeIds,
     friendsMessagesByProtocol,
@@ -2901,11 +3109,12 @@ function AppContent() {
   const meshtasticOwnNodeIdsForChat = useMemo(
     () =>
       meshtasticMqttOwnNodeIds(
-        asNumericNodeId(meshtasticRuntime.selfNodeId),
-        meshtasticRuntime.virtualNodeId,
-        meshtasticRuntime.lastRfSelfNodeId,
+        asNumericNodeId(latest_meshtasticRuntimeRef.current.selfNodeId),
+        latest_meshtasticRuntimeRef.current.virtualNodeId,
+        latest_meshtasticRuntimeRef.current.lastRfSelfNodeId,
         ownNodeNumsForPublicKey(meshtasticOwnNodeHistory, meshtasticSelfPublicKeyHex),
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticRuntime.selfNodeId,
       meshtasticRuntime.virtualNodeId,
@@ -2925,7 +3134,9 @@ function AppContent() {
   const headerMyNodeNum = (() => {
     if (protocol !== 'reticulum') return activeConnectionView.state.myNodeNum;
     const fromRuntime =
-      typeof reticulumRuntime.selfNodeId === 'number' ? reticulumRuntime.selfNodeId : 0;
+      typeof latest_reticulumRuntimeRef.current.selfNodeId === 'number'
+        ? latest_reticulumRuntimeRef.current.selfNodeId
+        : 0;
     const fromIdentity = reticulumIdentity?.lxmf_hash
       ? reticulumHashToNodeId(reticulumIdentity.lxmf_hash)
       : 0;
@@ -2945,9 +3156,13 @@ function AppContent() {
       });
     }
     return capabilities.prefersDeviceOwnerLongNameInHeader
-      ? meshcoreRuntime.deviceOwner?.longName?.trim() ||
-          panelActions.getPickerStyleNodeLabel(activeConnectionView.state.myNodeNum)
-      : panelActions.getPickerStyleNodeLabel(activeConnectionView.state.myNodeNum);
+      ? latest_meshcoreRuntimeRef.current.deviceOwner?.longName?.trim() ||
+          latest_panelActionsRef.current.getPickerStyleNodeLabel(
+            activeConnectionView.state.myNodeNum,
+          )
+      : latest_panelActionsRef.current.getPickerStyleNodeLabel(
+          activeConnectionView.state.myNodeNum,
+        );
   })();
   /**
    * Radio's own name for Saved devices rows on serial / WiFi transports. BLE rows keep the
@@ -2958,17 +3173,17 @@ function AppContent() {
     const selfNum = headerMyNodeNum;
     const nodesById =
       protocol === 'meshtastic'
-        ? meshtasticNodesById
+        ? latest_meshtasticNodesByIdRef.current
         : protocol === 'meshcore'
-          ? meshcoreNodesById
-          : meshcomNodesById;
+          ? latest_meshcoreNodesByIdRef.current
+          : latest_meshcomNodesByIdRef.current;
     const fromNode = usableRadioLongName(
       selfNum > 0 ? nodesById?.[selfNum]?.longName : undefined,
       selfNum,
       protocol,
     );
     if (protocol === 'meshcore') {
-      return meshcoreRuntime.deviceOwner?.longName?.trim() || fromNode;
+      return latest_meshcoreRuntimeRef.current.deviceOwner?.longName?.trim() || fromNode;
     }
     return fromNode;
   })();
@@ -2976,11 +3191,12 @@ function AppContent() {
   const sendReactionByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticPanelActions.sendReaction,
-        meshcoreRuntime.sendReaction,
-        reticulumPanelActions.sendReaction,
-        meshcomPanelActions.sendReaction,
+        latest_meshtasticPanelActionsRef.current.sendReaction,
+        latest_meshcoreRuntimeRef.current.sendReaction,
+        latest_reticulumPanelActionsRef.current.sendReaction,
+        latest_meshcomPanelActionsRef.current.sendReaction,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticPanelActions.sendReaction,
       meshcoreRuntime.sendReaction,
@@ -2988,6 +3204,8 @@ function AppContent() {
       meshcomPanelActions.sendReaction,
     ],
   );
+  const latest_sendReactionByProtocolRef = useRef(sendReactionByProtocol);
+  latest_sendReactionByProtocolRef.current = sendReactionByProtocol;
 
   const activePanelIndex = tabIndexToPanelIndex[activeTab] ?? 0;
 
@@ -3006,27 +3224,33 @@ function AppContent() {
       }
       m.set(nodeId, bytes);
     };
-    for (const [id, node] of meshcoreUiNodes) {
+    for (const [id, node] of latest_meshcoreUiNodesRef.current) {
       addHex(id, node.public_key_hex);
     }
-    const self = meshcoreRuntime.selfInfo;
+    const self = latest_meshcoreRuntimeRef.current.selfInfo;
     if (self?.publicKey?.length === 32) {
       m.set(pubkeyToNodeId(self.publicKey), self.publicKey);
     }
     return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcoreSnifferPubKeyActive, meshcoreUiNodes, meshcoreRuntime.selfInfo]);
+  const latest_meshcoreSnifferPubKeyByNodeIdRef = useRef(meshcoreSnifferPubKeyByNodeId);
+  latest_meshcoreSnifferPubKeyByNodeIdRef.current = meshcoreSnifferPubKeyByNodeId;
   const meshcoreSnifferPathCandidatesActive =
     activePanelIndex === SNIFFER_PANEL_INDEX && protocol === 'meshcore';
   const meshcoreSnifferPathCandidates = useMemo(
     () =>
       meshcoreSnifferPathCandidatesActive
-        ? Array.from(meshcoreUiNodes.values()).map((n) => ({
+        ? Array.from(latest_meshcoreUiNodesRef.current.values()).map((n) => ({
             node_id: n.node_id,
             last_heard: n.last_heard ?? 0,
           }))
         : EMPTY_PATH_CANDIDATES,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreSnifferPathCandidatesActive, meshcoreUiNodes],
   );
+  const latest_meshcoreSnifferPathCandidatesRef = useRef(meshcoreSnifferPathCandidates);
+  latest_meshcoreSnifferPathCandidatesRef.current = meshcoreSnifferPathCandidates;
 
   // Two-level navigation (issue #1062): rail sections over the same capability-gated tab list.
   const activeTabMappings = selectByProtocol(tabsByProtocol, protocol);
@@ -3209,7 +3433,7 @@ function AppContent() {
   const buildLauncherContacts = useCallback((): LauncherContactItem[] => {
     const items: LauncherContactItem[] = [];
     if (capabilities.hasReticulumPeersList) {
-      for (const node of reticulumUiNodes.values()) {
+      for (const node of latest_reticulumUiNodesRef.current.values()) {
         const hash = node.reticulum_destination_hash;
         if (!hash) continue;
         const name = nodeDisplayName(node, 'reticulum') || hash.slice(0, 8);
@@ -3222,7 +3446,7 @@ function AppContent() {
       }
       return items;
     }
-    for (const node of nodesForUi.values()) {
+    for (const node of latest_nodesForUiRef.current.values()) {
       if (node.node_id === activeSelfNodeNum) continue;
       const name = nodeDisplayName(node, protocol);
       const hex = (node.node_id >>> 0).toString(16).padStart(8, '0');
@@ -3235,6 +3459,7 @@ function AppContent() {
       });
     }
     return items;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     capabilities.hasReticulumPeersList,
     reticulumUiNodes,
@@ -3408,7 +3633,8 @@ function AppContent() {
         reticulumRuntime.state.status === 'connected' ||
         reticulumRuntime.state.status === 'stale' ||
         reticulumRuntime.state.status === 'connecting'),
-    hydrateRawPackets: () => reticulumRuntime.hydrateRawPackets?.() ?? Promise.resolve(),
+    hydrateRawPackets: () =>
+      latest_reticulumRuntimeRef.current.hydrateRawPackets?.() ?? Promise.resolve(),
   });
 
   useEffect(() => {
@@ -3418,13 +3644,13 @@ function AppContent() {
   useEffect(() => {
     activeTabRef.current = activeTab;
     protocolRef.current = protocol;
-    meshtasticMsgsRef.current = meshtasticUiMessages;
-    meshcoreMsgsRef.current = meshcoreUiMessages;
-    reticulumMsgsRef.current = reticulumUiMessages;
-    rrcMsgsRef.current = rrcMessageFlat;
-    meshtasticMyNodeNumRef.current = meshtasticRuntime.state.myNodeNum;
+    meshtasticMsgsRef.current = latest_meshtasticUiMessagesRef.current;
+    meshcoreMsgsRef.current = latest_meshcoreUiMessagesRef.current;
+    reticulumMsgsRef.current = latest_reticulumUiMessagesRef.current;
+    rrcMsgsRef.current = latest_rrcMessageFlatRef.current;
+    meshtasticMyNodeNumRef.current = latest_meshtasticRuntimeRef.current.state.myNodeNum;
     meshtasticOwnNodeIdSetRef.current = meshtasticOwnNodeIdSet;
-    meshcoreSelfIdRef.current = meshcoreRuntime.selfNodeId;
+    meshcoreSelfIdRef.current = latest_meshcoreRuntimeRef.current.selfNodeId;
     meshcoreOwnNodeIdSetRef.current = meshcoreOwnNodeIdSet;
     reticulumOwnNodeIdSetRef.current = reticulumOwnNodeIdSet;
     meshcoreChatUnreadDmOptionsRef.current = meshcoreChatUnreadDmOptions;
@@ -3727,7 +3953,7 @@ function AppContent() {
 
   const allConnectionActionsRef = useRef(allConnectionActions);
   useEffect(() => {
-    allConnectionActionsRef.current = allConnectionActions;
+    allConnectionActionsRef.current = latest_allConnectionActionsRef.current;
   }, [allConnectionActions]);
   const prevHiddenProtocolsRef = useRef(hiddenProtocols);
   const hiddenStopLatchedRef = useRef(new Set<MeshProtocol>());
@@ -3844,7 +4070,8 @@ function AppContent() {
   }, [handleOpenReticulumPropagationSettings]);
 
   const handleRefreshReticulumDiagnostics = useCallback(() => {
-    void reticulumRuntime.syncDiagnostics?.();
+    void latest_reticulumRuntimeRef.current.syncDiagnostics?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [reticulumRuntime]);
 
   const runReanalysis = useDiagnosticsStore((s) => s.runReanalysis);
@@ -3853,7 +4080,11 @@ function AppContent() {
   const ourPositionReference = useDiagnosticsStore((s) => s.ourPositionReference);
 
   useEffect(() => {
-    runReanalysis(() => nodesForUi, activeConnectionView.state.myNodeNum, capabilities);
+    runReanalysis(
+      () => latest_nodesForUiRef.current,
+      activeConnectionView.state.myNodeNum,
+      capabilities,
+    );
   }, [
     nodesForUi,
     activeConnectionView.state.myNodeNum,
@@ -3869,16 +4100,17 @@ function AppContent() {
     // prefersDeviceOwnerLongNameInHeader and must not call MeshCore's refresh.
     const refresh =
       protocol === 'meshtastic'
-        ? meshtasticPanelActions.refreshOurPosition
+        ? latest_meshtasticPanelActionsRef.current.refreshOurPosition
         : protocol === 'meshcore'
-          ? meshcorePanelActions.refreshOurPosition
+          ? latest_meshcorePanelActionsRef.current.refreshOurPosition
           : protocol === 'meshcom'
-            ? meshcomPanelActions.refreshOurPosition
+            ? latest_meshcomPanelActionsRef.current.refreshOurPosition
             : null;
     if (!refresh) return;
     void refresh().catch((e: unknown) => {
       console.debug('[App] refreshOurPosition after location change ' + errLikeToLogString(e));
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [protocol, meshtasticPanelActions, meshcorePanelActions, meshcomPanelActions]);
 
   useRefreshPositionOnProtocolSwitch(protocol, refreshActiveOurPosition);
@@ -3916,12 +4148,14 @@ function AppContent() {
     meshtasticUiNodes.get(meshtasticConnectionView.state.myNodeNum)?.role ?? null,
   );
   const shareLocationMeshtastic = useCallback(async () => {
-    const pos = await meshtasticPanelActions.refreshOurPosition();
+    const pos = await latest_meshtasticPanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshtasticPanelActions]);
   const shareLocationMeshcore = useCallback(async () => {
-    const pos = await meshcorePanelActions.refreshOurPosition();
+    const pos = await latest_meshcorePanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcorePanelActions]);
   const shareLocationReticulum = useCallback(async () => {
     const stored = readStoredStaticGps();
@@ -3929,8 +4163,9 @@ function AppContent() {
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
   }, []);
   const shareLocationMeshcom = useCallback(async () => {
-    const pos = await meshcomPanelActions.refreshOurPosition();
+    const pos = await latest_meshcomPanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcomPanelActions]);
   // Recompute each render so isShareMyLocationEnabled() / role changes apply immediately,
   // while keeping stable callback references so parked ChatSurface instances stay memoized.
@@ -3955,6 +4190,8 @@ function AppContent() {
     reticulumChatShareLocation,
     meshcomChatShareLocation,
   );
+  const latest_chatShareLocationByProtocolRef = useRef(chatShareLocationByProtocol);
+  latest_chatShareLocationByProtocolRef.current = chatShareLocationByProtocol;
 
   const hasLocalMeshtasticRadio =
     capabilities.hasRemoteAdmin &&
@@ -3967,22 +4204,26 @@ function AppContent() {
     const remote = isRemoteConfigureTarget;
     return {
       mode: remote ? 'remote' : 'local',
-      nodeNum: meshtasticRuntime.configureTargetNodeNum,
-      isReady: !remote || meshtasticRuntime.remoteAdminStatus === 'ready',
-      isLoading: meshtasticRuntime.remoteAdminStatus === 'loading',
-      error: meshtasticRuntime.remoteAdminError,
+      nodeNum: latest_meshtasticRuntimeRef.current.configureTargetNodeNum,
+      isReady: !remote || latest_meshtasticRuntimeRef.current.remoteAdminStatus === 'ready',
+      isLoading: latest_meshtasticRuntimeRef.current.remoteAdminStatus === 'loading',
+      error: latest_meshtasticRuntimeRef.current.remoteAdminError,
       onRefresh:
-        remote && meshtasticRuntime.configureTargetNodeNum != null
-          ? () =>
-              meshtasticPanelActions.refreshRemoteConfigSnapshot(
-                meshtasticRuntime.configureTargetNodeNum!,
+        remote && latest_meshtasticRuntimeRef.current.configureTargetNodeNum != null
+          ? () => {
+              const target = latest_meshtasticRuntimeRef.current.configureTargetNodeNum;
+              if (target == null) return Promise.resolve();
+              return latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+                target,
                 'radio',
                 {
                   force: true,
                 },
-              )
+              );
+            }
           : undefined,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [isRemoteConfigureTarget, meshtasticRuntime, meshtasticPanelActions]);
   const effectiveChannelConfigs = isRemoteConfigureTarget
     ? (meshtasticRuntime.remoteConfigSnapshot?.channelConfigs ?? [])
@@ -4044,15 +4285,18 @@ function AppContent() {
     ? (meshtasticRuntime.remoteConfigSnapshot?.failedChannelIndices ?? [])
     : undefined;
   const handleRetryRemoteChannelsTail = useCallback(() => {
-    if (meshtasticRuntime.configureTargetNodeNum == null) return;
-    const route = remoteConfigChannelRetryRoute(meshtasticRuntime.remoteConfigSnapshot ?? {});
-    void meshtasticPanelActions.refreshRemoteConfigSnapshot(
-      meshtasticRuntime.configureTargetNodeNum,
+    if (latest_meshtasticRuntimeRef.current.configureTargetNodeNum == null) return;
+    const route = remoteConfigChannelRetryRoute(
+      latest_meshtasticRuntimeRef.current.remoteConfigSnapshot ?? {},
+    );
+    void latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+      latest_meshtasticRuntimeRef.current.configureTargetNodeNum,
       route,
       {
         force: true,
       },
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshtasticRuntime, meshtasticPanelActions]);
   const configureNodeSelector =
     capabilities.hasRemoteAdmin && hasLocalMeshtasticRadio ? (
@@ -4060,31 +4304,36 @@ function AppContent() {
         <RetryableLazy loader={loadConfigureNodeSelector} fallback={null} errorVariant="strip">
           {(ConfigureNodeSelector) => (
             <ConfigureNodeSelector
-              nodes={nodesForUi}
+              nodes={latest_nodesForUiRef.current}
               myNodeNum={meshtasticConnectionView.state.myNodeNum}
-              configureTargetNodeNum={meshtasticRuntime.configureTargetNodeNum}
-              onConfigureTargetChange={meshtasticPanelActions.setConfigureTargetNodeNum}
-              remoteAdminStatus={meshtasticRuntime.remoteAdminStatus}
-              remoteAdminError={meshtasticRuntime.remoteAdminError}
+              configureTargetNodeNum={latest_meshtasticRuntimeRef.current.configureTargetNodeNum}
+              onConfigureTargetChange={
+                latest_meshtasticPanelActionsRef.current.setConfigureTargetNodeNum
+              }
+              remoteAdminStatus={latest_meshtasticRuntimeRef.current.remoteAdminStatus}
+              remoteAdminError={latest_meshtasticRuntimeRef.current.remoteAdminError}
               remoteAdminSessionStatus={
-                meshtasticRuntime.configureTargetNodeNum != null
-                  ? meshtasticPanelActions.getRemoteAdminSessionStatus(
-                      meshtasticRuntime.configureTargetNodeNum,
+                latest_meshtasticRuntimeRef.current.configureTargetNodeNum != null
+                  ? latest_meshtasticPanelActionsRef.current.getRemoteAdminSessionStatus(
+                      latest_meshtasticRuntimeRef.current.configureTargetNodeNum,
                     )
                   : 'none'
               }
               isLocalRadioConnected={hasLocalMeshtasticRadio}
-              getNodeName={meshtasticPanelActions.getNodeName}
+              getNodeName={latest_meshtasticPanelActionsRef.current.getNodeName}
               onRefresh={
-                meshtasticRuntime.configureTargetNodeNum != null
-                  ? () =>
-                      meshtasticPanelActions.refreshRemoteConfigSnapshot(
-                        meshtasticRuntime.configureTargetNodeNum!,
+                latest_meshtasticRuntimeRef.current.configureTargetNodeNum != null
+                  ? () => {
+                      const target = latest_meshtasticRuntimeRef.current.configureTargetNodeNum;
+                      if (target == null) return Promise.resolve();
+                      return latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+                        target,
                         'radio',
                         {
                           force: true,
                         },
-                      )
+                      );
+                    }
                   : undefined
               }
             />
@@ -4100,9 +4349,15 @@ function AppContent() {
     if (!isRemoteConfigureTarget || configureTargetNodeNum == null) return;
     if (!hasLocalMeshtasticRadio) return;
     if (activePanelIndex === MODULES_PANEL_INDEX) {
-      void refreshRemoteConfigSnapshot(configureTargetNodeNum, 'modules');
+      void latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+        configureTargetNodeNum,
+        'modules',
+      );
     } else if (activePanelIndex === SECURITY_PANEL_INDEX) {
-      void refreshRemoteConfigSnapshot(configureTargetNodeNum, 'security');
+      void latest_meshtasticPanelActionsRef.current.refreshRemoteConfigSnapshot(
+        configureTargetNodeNum,
+        'security',
+      );
     }
   }, [
     activePanelIndex,
@@ -4114,12 +4369,15 @@ function AppContent() {
 
   const detailModalProtocol = useMemo((): MeshProtocol => {
     return resolveDetailModalProtocol(selectedNodeId, protocol, (p, nodeId) =>
-      selectByProtocol(uiNodesByProtocol, p).has(nodeId),
+      selectByProtocol(latest_uiNodesByProtocolRef.current, p).has(nodeId),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [selectedNodeId, protocol, uiNodesByProtocol]);
 
   const detailModalCapabilities = selectByProtocol(capabilitiesByProtocol, detailModalProtocol);
   const detailModalPanelActions = selectByProtocol(panelActionsByProtocol, detailModalProtocol);
+  const latest_detailModalPanelActionsRef = useRef(detailModalPanelActions);
+  latest_detailModalPanelActionsRef.current = detailModalPanelActions;
 
   const detailConnectionView = selectByProtocol(connectionViewByProtocol, detailModalProtocol);
   const detailIsOperational = useMemo(
@@ -4134,6 +4392,8 @@ function AppContent() {
   );
 
   const detailModalNodes = selectByProtocol(uiNodesByProtocol, detailModalProtocol);
+  const latest_detailModalNodesRef = useRef(detailModalNodes);
+  latest_detailModalNodesRef.current = detailModalNodes;
   const detailMyNodeNum =
     detailModalProtocol === 'meshcore'
       ? meshcoreRuntime.selfNodeId
@@ -4143,14 +4403,16 @@ function AppContent() {
           ? asNumericNodeId(reticulumRuntime.selfNodeId, reticulumRuntime.state.myNodeNum)
           : meshtasticConnectionView.state.myNodeNum;
   const detailHomeNode = detailModalNodes.get(detailMyNodeNum) ?? null;
+  const latest_detailHomeNodeRef = useRef(detailHomeNode);
+  latest_detailHomeNodeRef.current = detailHomeNode;
 
   const selectedNode = useMemo(() => {
     if (selectedNodeId == null) return null;
-    const liveNode = detailModalNodes.get(selectedNodeId);
+    const liveNode = latest_detailModalNodesRef.current.get(selectedNodeId);
     if (liveNode) return liveNode;
 
     const fallback = meshNodeStubForDetailModal(selectedNodeId);
-    const historyPoints = selectedNodeHistoryPoints;
+    const historyPoints = latest_selectedNodeHistoryPointsRef.current;
     if (!historyPoints || historyPoints.length === 0) return fallback;
 
     let latest = historyPoints[0];
@@ -4164,12 +4426,15 @@ function AppContent() {
       longitude: latest.lon,
       last_heard: Math.max(fallback.last_heard, Math.floor(latest.t / 1000)),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [selectedNodeId, detailModalNodes, selectedNodeHistoryPoints]);
+  const latest_selectedNodeRef = useRef(selectedNode);
+  latest_selectedNodeRef.current = selectedNode;
 
   // Staged hydrate may omit older nodes; lazy-load when opening detail for a miss.
   useEffect(() => {
     if (selectedNodeId == null) return;
-    if (detailModalNodes.has(selectedNodeId)) return;
+    if (latest_detailModalNodesRef.current.has(selectedNodeId)) return;
     const identityId =
       detailModalProtocol === 'meshcore'
         ? meshcoreIdentityId
@@ -4194,9 +4459,12 @@ function AppContent() {
   ]);
 
   const selectedNodeHistory = useMemo(() => {
-    if (selectedNodeId == null || !selectedNodeHistoryPoints) return undefined;
-    return new Map([[selectedNodeId, selectedNodeHistoryPoints]]);
+    if (selectedNodeId == null || !latest_selectedNodeHistoryPointsRef.current) return undefined;
+    return new Map([[selectedNodeId, latest_selectedNodeHistoryPointsRef.current]]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [selectedNodeId, selectedNodeHistoryPoints]);
+  const latest_selectedNodeHistoryRef = useRef(selectedNodeHistory);
+  latest_selectedNodeHistoryRef.current = selectedNodeHistory;
 
   const handleResend = useCallback(
     (msg: ChatMessage) => {
@@ -4214,14 +4482,17 @@ function AppContent() {
   );
 
   const traceRouteHops = useMemo(() => {
-    if (!selectedNode) return undefined;
+    if (!latest_selectedNodeRef.current) return undefined;
     // MeshCore traceroute works without hasNeighborInfo; Meshtastic keeps the historical gate.
     if (protocol === 'meshtastic' && !capabilities.hasNeighborInfo) return undefined;
     return traceRouteHopLabels(
-      asTraceRouteResultsMap(activeRuntime.traceRouteResults).get(selectedNode.node_id),
+      asTraceRouteResultsMap(latest_activeRuntimeRef.current.traceRouteResults).get(
+        latest_selectedNodeRef.current.node_id,
+      ),
       activeConnectionView.state.myNodeNum,
-      panelActions.getFullNodeLabel,
+      latest_panelActionsRef.current.getFullNodeLabel,
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     selectedNode,
     panelActions,
@@ -4233,9 +4504,14 @@ function AppContent() {
 
   const handleShowTraceRouteOnMap = useCallback(
     (nodeId: number) => {
-      const result = asTraceRouteResultsMap(activeRuntime.traceRouteResults).get(nodeId);
+      const result = asTraceRouteResultsMap(latest_activeRuntimeRef.current.traceRouteResults).get(
+        nodeId,
+      );
       if (!result) return;
-      const myNum = asNumericNodeId(activeRuntime.selfNodeId, activeConnectionView.state.myNodeNum);
+      const myNum = asNumericNodeId(
+        latest_activeRuntimeRef.current.selfNodeId,
+        activeConnectionView.state.myNodeNum,
+      );
       const nodeIds = [myNum, ...result.route, result.from];
       useMapTraceRouteStore
         .getState()
@@ -4252,6 +4528,7 @@ function AppContent() {
       const mapTab = findTabIndexForSlot(activeTabMappings, 'Map');
       if (mapTab >= 0) setActiveTab(mapTab);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       activeRuntime.traceRouteResults,
       activeRuntime.selfNodeId,
@@ -4280,14 +4557,14 @@ function AppContent() {
   const meshcomChatChannels = useMemo(() => {
     const historyIds: number[] = [];
     const seenHist = new Set<number>();
-    for (const msg of meshcomUiMessages) {
+    for (const msg of latest_meshcomUiMessagesRef.current) {
       const ch = msg.channel;
       if (typeof ch !== 'number' || ch <= 0 || seenHist.has(ch)) continue;
       seenHist.add(ch);
       historyIds.push(ch);
     }
     const listenGroupIds = meshcomListenGroupIdsFromSnapshot(
-      meshcomPanelActions.deviceCommands.settings,
+      latest_meshcomPanelActionsRef.current.deviceCommands.settings,
     );
     return buildMeshcomChatChannels({
       listenGroupIds,
@@ -4298,6 +4575,7 @@ function AppContent() {
       labelAll: t('meshcom.channelAll'),
       labelGroup: (id) => t('meshcom.channelGroup', { id }),
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcomGrcHiddenEpoch,
     meshcomGrcLocalEpoch,
@@ -4310,7 +4588,9 @@ function AppContent() {
   // that list MeshCom channels without access to the runtime settings object.
   useEffect(() => {
     setMeshcomListenGroupIds(
-      meshcomListenGroupIdsFromSnapshot(meshcomPanelActions.deviceCommands.settings),
+      meshcomListenGroupIdsFromSnapshot(
+        latest_meshcomPanelActionsRef.current.deviceCommands.settings,
+      ),
     );
   }, [meshcomPanelActions.deviceCommands.settings]);
 
@@ -4318,23 +4598,24 @@ function AppContent() {
   const chatChannelsByProtocol = useMemo(
     () =>
       protocolRecord(
-        chatChannelsFromRuntimeChannels(meshtasticRuntime.channels, {
+        chatChannelsFromRuntimeChannels(latest_meshtasticRuntimeRef.current.channels, {
           hasReticulumInterfaceConfig: meshtasticCapabilities.hasReticulumInterfaceConfig,
           hasCompanionContactManagementConfig:
             meshtasticCapabilities.hasCompanionContactManagementConfig,
         }),
-        chatChannelsFromRuntimeChannels(meshcoreRuntime.channels, {
+        chatChannelsFromRuntimeChannels(latest_meshcoreRuntimeRef.current.channels, {
           hasReticulumInterfaceConfig: meshcoreCapabilities.hasReticulumInterfaceConfig,
           hasCompanionContactManagementConfig:
             meshcoreCapabilities.hasCompanionContactManagementConfig,
         }),
-        chatChannelsFromRuntimeChannels(reticulumRuntime.channels, {
+        chatChannelsFromRuntimeChannels(latest_reticulumRuntimeRef.current.channels, {
           hasReticulumInterfaceConfig: reticulumCapabilities.hasReticulumInterfaceConfig,
           hasCompanionContactManagementConfig:
             reticulumCapabilities.hasCompanionContactManagementConfig,
         }),
         meshcomChatChannels,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshcomChatChannels,
       meshtasticCapabilities.hasCompanionContactManagementConfig,
@@ -4628,7 +4909,7 @@ function AppContent() {
         }
       }
       try {
-        const send = selectByProtocol(autoResendSendByProtocol, args.protocol);
+        const send = selectByProtocol(latest_autoResendSendByProtocolRef.current, args.protocol);
         const storeId = send(args.text, 0, destination);
         if (storeId == null) {
           console.warn(
@@ -4647,6 +4928,7 @@ function AppContent() {
         return false;
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [autoResendSendByProtocol, chatSendAvailableByProtocol],
   );
 
@@ -4740,8 +5022,9 @@ function AppContent() {
       activeProtocol: protocol,
       appLocale: i18n.language,
       storedLocaleValid: storedLocale === undefined || isSupportedLocale(storedLocale),
-      waitingMessagesSilentDrainActive: meshcoreRuntime.waitingMessagesSilentDrainActive,
-      waitingMessagesDrainDeferred: meshcoreRuntime.waitingMessagesDrainDeferred,
+      waitingMessagesSilentDrainActive:
+        latest_meshcoreRuntimeRef.current.waitingMessagesSilentDrainActive,
+      waitingMessagesDrainDeferred: latest_meshcoreRuntimeRef.current.waitingMessagesDrainDeferred,
       meshcoreDrain: {
         meshcoreCompanionRepeaterRfBusy: rfBusy.repeaterRfBusy,
         meshcoreCliReplyHoldCount: rfBusy.cliReplyHoldCount,
@@ -4765,8 +5048,8 @@ function AppContent() {
   useEffect(() => {
     setDebugSnapshotMeshtasticContext(
       buildDebugSnapshotMeshtasticContextFromRuntime(
-        meshtasticRuntime.channels,
-        meshtasticRuntime.channelConfigs,
+        latest_meshtasticRuntimeRef.current.channels,
+        latest_meshtasticRuntimeRef.current.channelConfigs,
       ),
     );
   }, [meshtasticRuntime.channels, meshtasticRuntime.channelConfigs]);
@@ -4774,10 +5057,10 @@ function AppContent() {
   useEffect(() => {
     setDebugSnapshotMeshcoreRadioLive(
       buildDebugSnapshotMeshcoreRadioLive(
-        meshcoreRuntime.selfInfo,
-        meshcoreRuntime.state,
-        meshcoreRuntime.meshcoreRadioContactsLoaded
-          ? meshcoreRuntime.meshcoreContactsForTelemetry.length
+        latest_meshcoreRuntimeRef.current.selfInfo,
+        latest_meshcoreRuntimeRef.current.state,
+        latest_meshcoreRuntimeRef.current.meshcoreRadioContactsLoaded
+          ? latest_meshcoreRuntimeRef.current.meshcoreContactsForTelemetry.length
           : null,
       ),
     );
@@ -4791,7 +5074,7 @@ function AppContent() {
   const syncWaitingMessages = meshcoreRuntime.syncWaitingMessages;
   const handleMeshcoreSyncWaitingMessages = useCallback(async () => {
     try {
-      await syncWaitingMessages();
+      await latest_meshcoreRuntimeRef.current.syncWaitingMessages();
     } catch (err: unknown) {
       console.warn('mcL0344 [App] syncWaitingMessages failed ' + errLikeToLogString(err));
       addToast(
@@ -4801,17 +5084,20 @@ function AppContent() {
         'error',
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [syncWaitingMessages, addToast, t]);
 
   const meshcoreWaitingMessagesInput = useMemo(
     () => ({
-      waitingMessagesCount: meshcoreRuntime.waitingMessagesCount,
-      waitingMessagesSyncActive: meshcoreRuntime.waitingMessagesSyncActive,
-      waitingMessagesSyncProgress: meshcoreRuntime.waitingMessagesSyncProgress,
-      waitingMessagesSilentDrainActive: meshcoreRuntime.waitingMessagesSilentDrainActive,
-      waitingMessagesDrainDeferred: meshcoreRuntime.waitingMessagesDrainDeferred,
+      waitingMessagesCount: latest_meshcoreRuntimeRef.current.waitingMessagesCount,
+      waitingMessagesSyncActive: latest_meshcoreRuntimeRef.current.waitingMessagesSyncActive,
+      waitingMessagesSyncProgress: latest_meshcoreRuntimeRef.current.waitingMessagesSyncProgress,
+      waitingMessagesSilentDrainActive:
+        latest_meshcoreRuntimeRef.current.waitingMessagesSilentDrainActive,
+      waitingMessagesDrainDeferred: latest_meshcoreRuntimeRef.current.waitingMessagesDrainDeferred,
       connectionType: meshcoreConnectionView.state.connectionType,
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshcoreRuntime.waitingMessagesCount,
       meshcoreRuntime.waitingMessagesSyncActive,
@@ -4835,6 +5121,7 @@ function AppContent() {
   const handleMessageFocusConsumed = useCallback(() => {
     setPendingMessageFocus(null);
   }, []);
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const openGlobalMessageSearch = useCallback(() => {
     setGlobalMessageSearchOpen(true);
   }, []);
@@ -4883,16 +5170,25 @@ function AppContent() {
   } = meshcomDbRefresh;
 
   const refreshNodesFromDb = useCallback(() => {
+    const protocolPanelActions =
+      protocol === 'meshtastic'
+        ? latest_meshtasticPanelActionsRef.current
+        : protocol === 'meshcore'
+          ? latest_meshcorePanelActionsRef.current
+          : protocol === 'reticulum'
+            ? latest_reticulumPanelActionsRef.current
+            : latest_meshcomPanelActionsRef.current;
     if (protocol === 'meshcom') {
       // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
       void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
     } else if (capabilities.hasRemoteAdmin) {
       // Meshtastic runtime refresh already replace-syncs the identity node store.
-      void panelActions.refreshNodesFromDb();
+      void protocolPanelActions.refreshNodesFromDb();
     } else {
-      void panelActions.refreshNodesFromDb();
+      void protocolPanelActions.refreshNodesFromDb();
       void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     capabilities.hasRemoteAdmin,
     panelActions,
@@ -4911,13 +5207,21 @@ function AppContent() {
       const messagesMode = replace ? 'replace' : 'upsert';
       const replaceFromDb = replace;
 
+      const protocolPanelActions =
+        protocol === 'meshtastic'
+          ? latest_meshtasticPanelActionsRef.current
+          : protocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current
+            : protocol === 'reticulum'
+              ? latest_reticulumPanelActionsRef.current
+              : latest_meshcomPanelActionsRef.current;
       if (protocol === 'meshcom') {
         void refreshMeshcomMessagesInStore({ messagesMode });
       } else if (capabilities.hasRemoteAdmin) {
-        void panelActions.refreshMessagesFromDb({ replaceFromDb });
+        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshtasticMessagesInStore({ messagesMode });
       } else {
-        void panelActions.refreshMessagesFromDb({ replaceFromDb });
+        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshcoreMessagesInStore({ messagesMode });
       }
 
@@ -4936,6 +5240,7 @@ function AppContent() {
         }
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       protocol,
       panelActions,
@@ -4980,13 +5285,13 @@ function AppContent() {
   });
   useEffect(() => {
     clearDmInputsRef.current = {
-      uiNodesByProtocol,
-      uiMessagesByProtocol,
-      friendsOwnNodeIdsByProtocol,
+      uiNodesByProtocol: latest_uiNodesByProtocolRef.current,
+      uiMessagesByProtocol: latest_uiMessagesByProtocolRef.current,
+      friendsOwnNodeIdsByProtocol: latest_friendsOwnNodeIdsByProtocolRef.current,
       reticulumIdentityId,
-      meshtasticPanelActions,
-      meshcorePanelActions,
-      reticulumPanelActions,
+      meshtasticPanelActions: latest_meshtasticPanelActionsRef.current,
+      meshcorePanelActions: latest_meshcorePanelActionsRef.current,
+      reticulumPanelActions: latest_reticulumPanelActionsRef.current,
       refreshMeshtasticMessagesInStore,
       refreshMeshcoreMessagesInStore,
       refreshMeshcomMessagesInStore,
@@ -5260,7 +5565,7 @@ function AppContent() {
 
   // ─── Track Meshtastic messages arriving while inactive ──────────
   useEffect(() => {
-    const count = meshtasticUiMessages.length;
+    const count = latest_meshtasticUiMessagesRef.current.length;
     if (isMeshtasticInitialRef.current) {
       prevMeshtasticMsgCountRef.current = count;
       if (count > 0) isMeshtasticInitialRef.current = false;
@@ -5298,7 +5603,7 @@ function AppContent() {
 
   // ─── Track MeshCore messages arriving while inactive ─────────────
   useEffect(() => {
-    const count = meshcoreUiMessages.length;
+    const count = latest_meshcoreUiMessagesRef.current.length;
     if (isMeshcoreInitialRef.current) {
       prevMeshcoreMsgCountRef.current = count;
       if (count > 0) isMeshcoreInitialRef.current = false;
@@ -5337,7 +5642,7 @@ function AppContent() {
 
   // ─── Track Reticulum LXMF Chat messages arriving while inactive ──
   useEffect(() => {
-    const count = reticulumUiMessages.length;
+    const count = latest_reticulumUiMessagesRef.current.length;
     if (isReticulumInitialRef.current) {
       prevReticulumMsgCountRef.current = count;
       if (count > 0) isReticulumInitialRef.current = false;
@@ -5376,7 +5681,7 @@ function AppContent() {
 
   // ─── Track RRC messages arriving while inactive ──────────────────
   useEffect(() => {
-    const count = rrcMessageFlat.length;
+    const count = latest_rrcMessageFlatRef.current.length;
     if (isRrcInitialRef.current) {
       prevRrcMsgCountRef.current = count;
       if (count > 0) isRrcInitialRef.current = false;
@@ -5457,8 +5762,8 @@ function AppContent() {
       }
       const action =
         autoFloodAdvertType === 'zeroHop'
-          ? meshcorePanelActions.sendZeroHopAdvert
-          : meshcorePanelActions.sendAdvert;
+          ? latest_meshcorePanelActionsRef.current.sendZeroHopAdvert
+          : latest_meshcorePanelActionsRef.current.sendAdvert;
       void action().catch((e: unknown) => {
         console.warn('mcL0351 [App] auto flood advert failed', e instanceof Error ? e.message : e);
       });
@@ -5507,7 +5812,8 @@ function AppContent() {
       lastType = lastStored.type;
     }
 
-    void protocolDisconnect(protocol)
+    void latest_protocolDisconnectRef
+      .current(protocol)
       .then(() => {
         setTimeout(() => {
           const finish = () => {
@@ -5515,7 +5821,8 @@ function AppContent() {
           };
 
           if (serialNeedsReselect && lastType === 'serial') {
-            void protocolConnect(protocol, 'serial')
+            void latest_protocolConnectRef
+              .current(protocol, 'serial')
               .catch((err: unknown) => {
                 logRfReconnectFailure('[App] handleReconnect serial reselect failed', err);
               })
@@ -5525,14 +5832,26 @@ function AppContent() {
 
           void reconnectRfFromLastConnection(protocol, lastType, {
             connectBleAutomatic: (bleDeviceId) =>
-              activeConnection.connectAutomatic('ble', undefined, undefined, bleDeviceId),
+              latest_allConnectionActionsRef.current[protocol].connectAutomatic(
+                'ble',
+                undefined,
+                undefined,
+                bleDeviceId,
+              ),
             connectBleDirect: (bleDeviceId) =>
-              protocolConnect(protocol, 'ble', undefined, bleDeviceId),
+              latest_protocolConnectRef.current(protocol, 'ble', undefined, bleDeviceId),
             connectSerialAutomatic: (serialPortId) =>
-              activeConnection.connectAutomatic('serial', undefined, serialPortId),
-            connectHttp: (httpAddress) => protocolConnect(protocol, 'http', httpAddress),
-            connectTcp: (httpAddress) => protocolConnect(protocol, 'tcp', httpAddress),
-            connectUdp: (httpAddress) => protocolConnect(protocol, 'udp', httpAddress),
+              latest_allConnectionActionsRef.current[protocol].connectAutomatic(
+                'serial',
+                undefined,
+                serialPortId,
+              ),
+            connectHttp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'http', httpAddress),
+            connectTcp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'tcp', httpAddress),
+            connectUdp: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'udp', httpAddress),
           })
             .catch((err: unknown) => {
               logRfReconnectFailure('[App] handleReconnect failed', err);
@@ -5544,6 +5863,7 @@ function AppContent() {
         reconnectInFlightRef.current = false;
         logRfReconnectFailure('[App] handleReconnect disconnect failed', err);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     activeConnectionView.state.connectionType,
     activeConnectionView.state.serialNeedsReselect,
@@ -5590,14 +5910,15 @@ function AppContent() {
   const handleDeleteNode = useCallback(
     async (nodeNum: number) => {
       if (detailModalProtocol === 'meshcore') {
-        await meshcorePanelActions.deleteNode(nodeNum);
+        await latest_meshcorePanelActionsRef.current.deleteNode(nodeNum);
       } else if (detailModalProtocol === 'meshcom') {
-        await meshcomPanelActions.deleteNode(nodeNum);
+        await latest_meshcomPanelActionsRef.current.deleteNode(nodeNum);
       } else {
-        await meshtasticPanelActions.deleteNode(nodeNum);
+        await latest_meshtasticPanelActionsRef.current.deleteNode(nodeNum);
       }
       setSelectedNodeId(null);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       detailModalProtocol,
       meshcomPanelActions,
@@ -5913,7 +6234,9 @@ function AppContent() {
             deviceConnectionLoss: meshtasticConnectionView.state.connectionLoss ?? false,
             hasMqtt: meshtasticCapabilities.hasMqttConnectionPanel,
             mqttStatus: meshtasticConnectionView.mqttStatus ?? 'disconnected',
-            mqttConnectionLoss: asMqttConnectionLoss(meshtasticRuntime.mqttConnectionLoss),
+            mqttConnectionLoss: asMqttConnectionLoss(
+              latest_meshtasticRuntimeRef.current.mqttConnectionLoss,
+            ),
             hasTak: meshtasticCapabilities.hasTakPanel,
           },
           {
@@ -5922,7 +6245,9 @@ function AppContent() {
             deviceConnectionLoss: meshcoreConnectionView.state.connectionLoss ?? false,
             hasMqtt: meshcoreCapabilities.hasMqttConnectionPanel,
             mqttStatus: meshcoreConnectionView.mqttStatus ?? 'disconnected',
-            mqttConnectionLoss: asMqttConnectionLoss(meshcoreRuntime.mqttConnectionLoss),
+            mqttConnectionLoss: asMqttConnectionLoss(
+              latest_meshcoreRuntimeRef.current.mqttConnectionLoss,
+            ),
             hasTak: meshcoreCapabilities.hasTakPanel,
           },
           {
@@ -5931,7 +6256,9 @@ function AppContent() {
             deviceConnectionLoss: meshcomConnectionView.state.connectionLoss ?? false,
             hasMqtt: meshcomCapabilities.hasMqttConnectionPanel,
             mqttStatus: meshcomConnectionView.mqttStatus ?? 'disconnected',
-            mqttConnectionLoss: asMqttConnectionLoss(meshcomRuntime.mqttConnectionLoss),
+            mqttConnectionLoss: asMqttConnectionLoss(
+              latest_meshcomRuntimeRef.current.mqttConnectionLoss,
+            ),
             hasTak: meshcomCapabilities.hasTakPanel,
           },
           {
@@ -5940,11 +6267,13 @@ function AppContent() {
             deviceConnectionLoss: reticulumConnectionView.state.connectionLoss ?? false,
             hasMqtt: reticulumCapabilities.hasMqttConnectionPanel,
             mqttStatus: reticulumConnectionView.mqttStatus ?? 'disconnected',
-            mqttConnectionLoss: asMqttConnectionLoss(reticulumRuntime.mqttConnectionLoss),
+            mqttConnectionLoss: asMqttConnectionLoss(
+              latest_reticulumRuntimeRef.current.mqttConnectionLoss,
+            ),
             hasTak: reticulumCapabilities.hasTakPanel,
             reticulumInterfaceAttention:
-              reticulumRuntime.localInterfaceNeedsAttention === true ||
-              reticulumRuntime.sidecarIssueNeedsAttention === true,
+              latest_reticulumRuntimeRef.current.localInterfaceNeedsAttention === true ||
+              latest_reticulumRuntimeRef.current.sidecarIssueNeedsAttention === true,
           },
         ],
         takRunning: takStatus.running,
@@ -5952,6 +6281,7 @@ function AppContent() {
         takClientLoss,
         takRemoteStatus,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       enabledProtocols,
       meshtasticConnectionView,
@@ -6235,9 +6565,9 @@ function AppContent() {
       reticulum: sendReticulumMessage,
       meshcom: sendMeshcomMessage,
     };
-    meshcomDeviceCommandsRef.current = meshcomPanelActions.deviceCommands;
-    meshcomOurPositionRef.current = meshcomRuntime.ourPosition;
-    meshcoreUiNodesRef.current = meshcoreUiNodes;
+    meshcomDeviceCommandsRef.current = latest_meshcomPanelActionsRef.current.deviceCommands;
+    meshcomOurPositionRef.current = latest_meshcomRuntimeRef.current.ourPosition;
+    meshcoreUiNodesRef.current = latest_meshcoreUiNodesRef.current;
     meshcomSelfNodeNumRef.current = meshcomSelfNodeNum;
   }, [
     handleSend,
@@ -6305,6 +6635,8 @@ function AppContent() {
       handleSendMeshcomChat,
     ],
   );
+  const latest_chatOnSendByProtocolRef = useRef(chatOnSendByProtocol);
+  latest_chatOnSendByProtocolRef.current = chatOnSendByProtocol;
   const resendChatForProtocol = useCallback((targetProtocol: MeshProtocol, msg: ChatMessage) => {
     if (protocolRef.current === targetProtocol) {
       handleResendRef.current(msg);
@@ -6357,14 +6689,26 @@ function AppContent() {
       handleResendMeshcomChat,
     ],
   );
+  const latest_chatOnResendByProtocolRef = useRef(chatOnResendByProtocol);
+  latest_chatOnResendByProtocolRef.current = chatOnResendByProtocol;
   const getMeshcoreReceptionStats = useCallback(
     (message: ChatMessage) =>
-      meshcoreMessageReceptionStats(message, meshcoreRuntime.rawPackets, meshcoreRuntime.channels),
+      meshcoreMessageReceptionStats(
+        message,
+        latest_meshcoreRuntimeRef.current.rawPackets,
+        latest_meshcoreRuntimeRef.current.channels,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
   const getMeshcoreMessageRoute = useCallback(
     (message: ChatMessage) =>
-      meshcoreChatMessageRoute(message, meshcoreRuntime.rawPackets, meshcoreRuntime.channels),
+      meshcoreChatMessageRoute(
+        message,
+        latest_meshcoreRuntimeRef.current.rawPackets,
+        latest_meshcoreRuntimeRef.current.channels,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
   const getMeshcomMessageRoute = useCallback(
@@ -6372,7 +6716,9 @@ function AppContent() {
     [],
   );
   const getMeshtasticMessageRoute = useCallback(
-    (message: ChatMessage) => meshtasticChatMessageRoute(message, meshtasticRuntime.rawPackets),
+    (message: ChatMessage) =>
+      meshtasticChatMessageRoute(message, latest_meshtasticRuntimeRef.current.rawPackets),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticRuntime.rawPackets],
   );
   const meshtasticChannelSecurityByIndex = useMemo(() => {
@@ -6384,7 +6730,7 @@ function AppContent() {
         positionPrecision: number;
       }
     >();
-    for (const cfg of meshtasticRuntime.channelConfigs ?? []) {
+    for (const cfg of latest_meshtasticRuntimeRef.current.channelConfigs ?? []) {
       map.set(cfg.index, {
         psk: cfg.psk,
         uplinkEnabled: cfg.uplinkEnabled,
@@ -6392,9 +6738,14 @@ function AppContent() {
       });
     }
     return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshtasticRuntime.channelConfigs]);
   const meshcomGrcListenIds = useMemo(
-    () => meshcomListenGroupIdsFromSnapshot(meshcomPanelActions.deviceCommands.settings),
+    () =>
+      meshcomListenGroupIdsFromSnapshot(
+        latest_meshcomPanelActionsRef.current.deviceCommands.settings,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcomPanelActions.deviceCommands.settings],
   );
   const meshcomOwnNodeIdsForChat = useMemo(
@@ -6519,15 +6870,16 @@ function AppContent() {
   }, []);
   const handleFetchMeshtasticStoreForwardHistory = useCallback(
     () =>
-      meshtasticPanelActions.requestStoreForwardHistory({
+      latest_meshtasticPanelActionsRef.current.requestStoreForwardHistory({
         manual: true,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions],
   );
   const handleSendMeshtasticLocationWaypoint = useCallback(
     async (lat: number, lon: number, channel: number) => {
       const id = crypto.getRandomValues(new Uint32Array(1))[0] >>> 0 || 1;
-      await meshtasticPanelActions.sendWaypoint(
+      await latest_meshtasticPanelActionsRef.current.sendWaypoint(
         {
           id,
           latitude: lat,
@@ -6541,16 +6893,18 @@ function AppContent() {
         channel,
       );
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions, t],
   );
   const onToggleFavoriteByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticPanelActions.setNodeFavorited,
-        meshcorePanelActions.setNodeFavorited,
-        reticulumPanelActions.setNodeFavorited,
-        meshcomPanelActions.setNodeFavorited,
+        latest_meshtasticPanelActionsRef.current.setNodeFavorited,
+        latest_meshcorePanelActionsRef.current.setNodeFavorited,
+        latest_reticulumPanelActionsRef.current.setNodeFavorited,
+        latest_meshcomPanelActionsRef.current.setNodeFavorited,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       meshtasticPanelActions.setNodeFavorited,
       meshcorePanelActions.setNodeFavorited,
@@ -6562,21 +6916,24 @@ function AppContent() {
     () =>
       protocolRecord(
         () =>
-          meshtasticPanelActions
+          latest_meshtasticPanelActionsRef.current
             .refreshOurPosition()
             .then((p) => (p ? { lat: p.lat, lon: p.lon } : null)),
         () =>
-          meshcorePanelActions
+          latest_meshcorePanelActionsRef.current
             .refreshOurPosition()
             .then((p) => (p ? { lat: p.lat, lon: p.lon } : null)),
         undefined,
         () =>
-          meshcomPanelActions
+          latest_meshcomPanelActionsRef.current
             .refreshOurPosition()
             .then((p) => (p ? { lat: p.lat, lon: p.lon } : null)),
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions, meshcorePanelActions, meshcomPanelActions],
   );
+  const latest_locateMeByProtocolRef = useRef(locateMeByProtocol);
+  latest_locateMeByProtocolRef.current = locateMeByProtocol;
   const handleMapForecastSenderClickFor = useCallback(
     (mapProtocol: MeshProtocol, senderProtocol: MeshProtocol, senderId: number) => {
       if (senderProtocol === mapProtocol || meshcoreUiNodesRef.current.has(senderId)) {
@@ -6616,6 +6973,8 @@ function AppContent() {
       handleMeshcomMapForecastSenderClick,
     ],
   );
+  const latest_mapForecastSenderClickByProtocolRef = useRef(mapForecastSenderClickByProtocol);
+  latest_mapForecastSenderClickByProtocolRef.current = mapForecastSenderClickByProtocol;
   const handleMapLiveWindowNodeClickFor = useCallback(
     (mapProtocol: MeshProtocol, nodeId: number) => {
       // The modal shows on any panel; the map pane would stay
@@ -6666,6 +7025,8 @@ function AppContent() {
       handleMeshcomMapLiveWindowNodeClick,
     ],
   );
+  const latest_mapLiveWindowNodeClickByProtocolRef = useRef(mapLiveWindowNodeClickByProtocol);
+  latest_mapLiveWindowNodeClickByProtocolRef.current = mapLiveWindowNodeClickByProtocol;
   useSatellitePanelCommandBridge({
     selectMapNode: handleMapLiveWindowNodeClickFor,
     selectPeer: (hash) => {
@@ -6684,15 +7045,19 @@ function AppContent() {
     leaveRoom: meshcorePanelActions.leaveRoom,
     postRoom: meshcorePanelActions.sendRoomPost,
     sendReaction: (targetProtocol, glyph, replyId, channel) =>
-      selectByProtocol(sendReactionByProtocol, targetProtocol)(glyph, replyId, channel),
+      selectByProtocol(latest_sendReactionByProtocolRef.current, targetProtocol)(
+        glyph,
+        replyId,
+        channel,
+      ),
     resendChat: (targetProtocol, hint) => {
-      const list = selectByProtocol(uiMessagesByProtocol, targetProtocol);
+      const list = selectByProtocol(latest_uiMessagesByProtocolRef.current, targetProtocol);
       const live = list.find(
         (row) =>
           (hint.storeId != null && row.storeId === hint.storeId) ||
           (hint.id != null && row.id === hint.id),
       );
-      if (live) chatOnResendByProtocol[targetProtocol](live);
+      if (live) latest_chatOnResendByProtocolRef.current[targetProtocol](live);
     },
     openDm: handleOpenReticulumDmByHash,
     openMeshcoreDm: handleOpenMeshcoreDm,
@@ -6719,13 +7084,18 @@ function AppContent() {
     const startSelfNodeNum = meshcomSelfNodeNumRef.current;
     const pos = asOurPosition(meshcomOurPositionRef.current);
     if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {
-      await meshcomPanelActions.sendPositionToDevice(pos.lat, pos.lon, pos.altitudeMeters);
+      await latest_meshcomPanelActionsRef.current.sendPositionToDevice(
+        pos.lat,
+        pos.lon,
+        pos.altitudeMeters,
+      );
     }
     // Never transmit --sendpos on a different MeshCom radio if the active radio changed mid-write.
     if (meshcomSelfNodeNumRef.current !== startSelfNodeNum) {
       return;
     }
     await meshcomDeviceCommandsRef.current.run('--sendpos');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcomPanelActions]);
 
   const renderPeerDetail = (variant: 'modal' | 'pane') =>
@@ -6756,26 +7126,26 @@ function AppContent() {
       <NodeDetailModal
         // One instance per node, like the peer pane: an admin key draft or an open delete confirm
         // must not carry over to the next node selected in the list.
-        key={selectedNode?.node_id ?? 'none'}
+        key={latest_selectedNodeRef.current?.node_id ?? 'none'}
         variant={variant}
-        nodes={detailModalNodes}
-        node={selectedNode}
+        nodes={latest_detailModalNodesRef.current}
+        node={latest_selectedNodeRef.current}
         onClose={() => {
           setSelectedNodeId(null);
         }}
         onRequestPosition={
           detailModalCapabilities.hasTraceRoute
             ? detailModalProtocol === 'meshcore'
-              ? meshcorePanelActions.requestPosition
-              : meshtasticPanelActions.requestPosition
+              ? latest_meshcorePanelActionsRef.current.requestPosition
+              : latest_meshtasticPanelActionsRef.current.requestPosition
             : undefined
         }
         onTraceRoute={
           detailModalCapabilities.hasTraceRoute
             ? detailModalProtocol === 'meshcore'
-              ? meshcorePanelActions.traceRoute
+              ? latest_meshcorePanelActionsRef.current.traceRoute
               : async (nodeNum: number) => {
-                  await meshtasticPanelActions.traceRoute(nodeNum);
+                  await latest_meshtasticPanelActionsRef.current.traceRoute(nodeNum);
                   return undefined;
                 }
             : undefined
@@ -6791,33 +7161,33 @@ function AppContent() {
         }
         onForgetContactAdvert={
           detailModalCapabilities.hasCompanionContactManagementConfig
-            ? meshcorePanelActions.forgetContactAdvert
+            ? latest_meshcorePanelActionsRef.current.forgetContactAdvert
             : undefined
         }
         onMessageNode={
-          selectedNode?.node_id !== detailMyNodeNum &&
+          latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(selectedNode?.hw_model)
+            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
           )
             ? handleMessageNode
             : undefined
         }
         isFriend={Boolean(
-          selectedNode &&
+          latest_selectedNodeRef.current &&
           (() => {
             const identityId = selectByProtocol(friendsIdentityByProtocol, detailModalProtocol);
             return (
               identityId != null &&
-              (friendsByIdentity[identityId] ?? []).includes(selectedNode.node_id)
+              (friendsByIdentity[identityId] ?? []).includes(latest_selectedNodeRef.current.node_id)
             );
           })(),
         )}
         onToggleFriend={
-          selectedNode?.node_id !== detailMyNodeNum &&
+          latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(selectedNode?.hw_model)
+            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
           )
             ? (nodeNum, next) => {
                 const identityId = selectByProtocol(friendsIdentityByProtocol, detailModalProtocol);
@@ -6829,31 +7199,37 @@ function AppContent() {
         }
         onOpenRoom={
           detailModalProtocol === 'meshcore' &&
-          selectedNode?.hw_model === 'Room' &&
-          selectedNode.node_id !== detailMyNodeNum
+          latest_selectedNodeRef.current?.hw_model === 'Room' &&
+          latest_selectedNodeRef.current.node_id !== detailMyNodeNum
             ? handleOpenRoom
             : undefined
         }
-        onToggleFavorite={detailModalPanelActions.setNodeFavorited}
+        onToggleFavorite={latest_detailModalPanelActionsRef.current.setNodeFavorited}
         remoteAdminKey={
-          detailModalProtocol === 'meshtastic' && selectedNode != null
-            ? meshtasticRuntime.getRemoteAdminKeyForNode(selectedNode.node_id)
+          detailModalProtocol === 'meshtastic' && latest_selectedNodeRef.current != null
+            ? latest_meshtasticRuntimeRef.current.getRemoteAdminKeyForNode(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onSaveRemoteAdminKey={
           detailModalProtocol === 'meshtastic' && hasLocalMeshtasticRadio
-            ? meshtasticRuntime.setRemoteAdminKeyForNode
+            ? latest_meshtasticRuntimeRef.current.setRemoteAdminKeyForNode
             : undefined
         }
         hasRemoteAdminKey={
-          detailModalProtocol === 'meshtastic' && selectedNode != null
-            ? Boolean(meshtasticRuntime.getRemoteAdminKeyForNode(selectedNode.node_id))
+          detailModalProtocol === 'meshtastic' && latest_selectedNodeRef.current != null
+            ? Boolean(
+                latest_meshtasticRuntimeRef.current.getRemoteAdminKeyForNode(
+                  latest_selectedNodeRef.current.node_id,
+                ),
+              )
             : false
         }
         onConfigureRemotely={
           detailModalProtocol === 'meshtastic' && hasLocalMeshtasticRadio
             ? (nodeNum) => {
-                meshtasticPanelActions.setConfigureTargetNodeNum(nodeNum);
+                latest_meshtasticPanelActionsRef.current.setConfigureTargetNodeNum(nodeNum);
                 setSelectedNodeId(null);
                 const radioTabIndex = findFilteredTabIndexForPanel(
                   tabsByProtocol.meshtastic,
@@ -6868,125 +7244,174 @@ function AppContent() {
         isConnected={detailIsOperational}
         mqttConnected={detailConnectionView.mqttStatus === 'connected'}
         radioConnected={detailIsConnectedOrOperational}
-        homeNode={detailHomeNode}
-        neighborInfo={activeNeighborInfo}
+        homeNode={latest_detailHomeNodeRef.current}
+        neighborInfo={latest_activeNeighborInfoRef.current}
         useFahrenheit={useFahrenheit}
         protocol={detailModalProtocol}
         meshcoreTraceResult={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreTraceResults.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreTraceResults.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         meshcorePingError={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcorePingErrors.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcorePingErrors.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         meshcoreRepeaterStatus={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreNodeStatus.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreNodeStatus.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         meshcoreStatusError={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreStatusErrors.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreStatusErrors.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onRequestRepeaterStatus={
           detailModalProtocol === 'meshcom' && detailModalCapabilities.hasOnDemandNodeStatus
-            ? meshcomRuntime.requestMeshcomMheard
+            ? latest_meshcomRuntimeRef.current.requestMeshcomMheard
             : detailModalProtocol === 'meshcore' && detailModalCapabilities.hasOnDemandNodeStatus
-              ? meshcorePanelActions.requestRepeaterStatus
+              ? latest_meshcorePanelActionsRef.current.requestRepeaterStatus
               : undefined
         }
         meshcoreNodeTelemetry={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreNodeTelemetry.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreNodeTelemetry.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         meshcoreTelemetryError={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreTelemetryErrors.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreTelemetryErrors.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onRequestTelemetry={
-          detailModalProtocol === 'meshcore' ? meshcorePanelActions.requestTelemetry : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current.requestTelemetry
+            : undefined
         }
         meshcoreNeighbors={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreNeighbors.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreNeighbors.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onRequestNeighbors={
-          detailModalProtocol === 'meshcore' ? meshcorePanelActions.requestNeighbors : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current.requestNeighbors
+            : undefined
         }
         meshcoreNeighborError={
-          detailModalProtocol === 'meshcore' && selectedNode
-            ? meshcoreRuntime.meshcoreNeighborErrors.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current
+            ? latest_meshcoreRuntimeRef.current.meshcoreNeighborErrors.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         meshcoreOwnerInfo={
-          detailModalProtocol === 'meshcore' && selectedNode != null
-            ? meshcoreRuntime.meshcoreOwnerInfo.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current != null
+            ? latest_meshcoreRuntimeRef.current.meshcoreOwnerInfo.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onRequestMeshcoreOwnerInfo={
-          detailModalProtocol === 'meshcore' ? meshcoreRuntime.requestNodeOwnerInfo : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcoreRuntimeRef.current.requestNodeOwnerInfo
+            : undefined
         }
         meshcoreAnonBasic={
-          detailModalProtocol === 'meshcore' && selectedNode != null
-            ? meshcoreRuntime.meshcoreAnonBasic.get(selectedNode.node_id)
+          detailModalProtocol === 'meshcore' && latest_selectedNodeRef.current != null
+            ? latest_meshcoreRuntimeRef.current.meshcoreAnonBasic.get(
+                latest_selectedNodeRef.current.node_id,
+              )
             : undefined
         }
         onRequestMeshcoreAnonBasic={
-          detailModalProtocol === 'meshcore' ? meshcoreRuntime.requestNodeAnonBasic : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcoreRuntimeRef.current.requestNodeAnonBasic
+            : undefined
         }
         paxCounterData={
-          detailModalCapabilities.hasPaxCounter ? meshtasticRuntime.paxCounterData : undefined
+          detailModalCapabilities.hasPaxCounter
+            ? latest_meshtasticRuntimeRef.current.paxCounterData
+            : undefined
         }
         nodeStatuses={
-          detailModalCapabilities.hasNodeStatusMessage ? meshtasticRuntime.nodeStatuses : undefined
+          detailModalCapabilities.hasNodeStatusMessage
+            ? latest_meshtasticRuntimeRef.current.nodeStatuses
+            : undefined
         }
         detectionSensorEvents={
           detailModalCapabilities.hasDetectionSensor
-            ? meshtasticRuntime.detectionSensorEvents
+            ? latest_meshtasticRuntimeRef.current.detectionSensorEvents
             : undefined
         }
         rangeTestPackets={
-          detailModalCapabilities.hasRangeTest ? meshtasticRuntime.rangeTestPackets : undefined
+          detailModalCapabilities.hasRangeTest
+            ? latest_meshtasticRuntimeRef.current.rangeTestPackets
+            : undefined
         }
-        mapReports={detailModalCapabilities.hasMapReport ? meshtasticRuntime.mapReports : undefined}
+        mapReports={
+          detailModalCapabilities.hasMapReport
+            ? latest_meshtasticRuntimeRef.current.mapReports
+            : undefined
+        }
         onExportContact={
-          detailModalProtocol === 'meshcore' ? meshcoreRuntime.exportContact : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcoreRuntimeRef.current.exportContact
+            : undefined
         }
         onShareContact={
-          detailModalProtocol === 'meshcore' ? meshcoreRuntime.shareContact : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcoreRuntimeRef.current.shareContact
+            : undefined
         }
         meshcoreLocalStats={
           detailModalProtocol === 'meshcore' &&
-          selectedNode?.node_id === meshcoreRuntime.state.myNodeNum
-            ? meshcoreRuntime.meshcoreLocalStats
+          latest_selectedNodeRef.current?.node_id ===
+            latest_meshcoreRuntimeRef.current.state.myNodeNum
+            ? latest_meshcoreRuntimeRef.current.meshcoreLocalStats
             : null
         }
         meshcoreManufacturerModel={
-          detailModalProtocol === 'meshcore' ? meshcoreRuntime.state.manufacturerModel : undefined
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcoreRuntimeRef.current.state.manufacturerModel
+            : undefined
         }
-        positionHistory={selectedNodeHistory}
+        positionHistory={latest_selectedNodeHistoryRef.current}
         onShowOnMap={handleShowOnMap}
         meshcoreRemoteCli={
           detailModalCapabilities.hasCompanionCli &&
-          meshcorePanelActions.companionCli.available &&
-          selectedNode
+          latest_meshcorePanelActionsRef.current.companionCli.available &&
+          latest_selectedNodeRef.current
             ? {
-                remote: meshcorePanelActions.companionRemote,
-                history: meshcoreRuntime.meshcoreCliHistories.get(selectedNode.node_id) ?? [],
-                onClearHistory: meshcorePanelActions.clearCliHistory,
+                remote: latest_meshcorePanelActionsRef.current.companionRemote,
+                history:
+                  latest_meshcoreRuntimeRef.current.meshcoreCliHistories.get(
+                    latest_selectedNodeRef.current.node_id,
+                  ) ?? [],
+                onClearHistory: latest_meshcorePanelActionsRef.current.clearCliHistory,
               }
             : undefined
         }
         meshcoreTelemetryPush={
-          detailModalCapabilities.hasCompanionCli && meshcorePanelActions.companionCli.available
-            ? meshcorePanelActions.telemetryPush
+          detailModalCapabilities.hasCompanionCli &&
+          latest_meshcorePanelActionsRef.current.companionCli.available
+            ? latest_meshcorePanelActionsRef.current.telemetryPush
             : undefined
         }
       />
@@ -7326,7 +7751,10 @@ function AppContent() {
                                 capabilitiesByProtocol,
                                 chatProtocol,
                               );
-                              const chatNodes = selectByProtocol(uiNodesByProtocol, chatProtocol);
+                              const chatNodes = selectByProtocol(
+                                latest_uiNodesByProtocolRef.current,
+                                chatProtocol,
+                              );
                               const chatIdentityId = selectByProtocol(
                                 identityIdByProtocol,
                                 chatProtocol,
@@ -7339,7 +7767,7 @@ function AppContent() {
                                 connectionViewByProtocol,
                                 chatProtocol,
                               );
-                              const chatRuntime = runtimes[chatProtocol];
+                              const chatRuntime = latest_runtimesRef.current[chatProtocol];
                               const chatSelfNodeNum = asNumericNodeId(
                                 chatRuntime.selfNodeId,
                                 chatRuntime.state.myNodeNum,
@@ -7350,7 +7778,7 @@ function AppContent() {
                               const chatActive =
                                 activePanelIndex === CHAT_PANEL_INDEX && protocol === chatProtocol;
                               const chatShareLocation = selectByProtocol(
-                                chatShareLocationByProtocol,
+                                latest_chatShareLocationByProtocolRef.current,
                                 chatProtocol,
                               );
                               return (
@@ -7362,7 +7790,10 @@ function AppContent() {
                                   <ChatSurface
                                     protocol={chatProtocol}
                                     identityId={chatIdentityId}
-                                    messages={selectByProtocol(uiMessagesByProtocol, chatProtocol)}
+                                    messages={selectByProtocol(
+                                      latest_uiMessagesByProtocolRef.current,
+                                      chatProtocol,
+                                    )}
                                     getReceptionStats={
                                       chatProtocol === 'meshcore'
                                         ? getMeshcoreReceptionStats
@@ -7388,12 +7819,12 @@ function AppContent() {
                                     }
                                     meshcoreChannelSources={
                                       chatCapabilities.hasCompanionContactManagementConfig
-                                        ? meshcoreRuntime.channels
+                                        ? latest_meshcoreRuntimeRef.current.channels
                                         : undefined
                                     }
                                     onSetMeshcoreChannel={
                                       chatCapabilities.hasCompanionContactManagementConfig
-                                        ? meshcorePanelActions.meshcoreSetChannel
+                                        ? latest_meshcorePanelActionsRef.current.meshcoreSetChannel
                                         : undefined
                                     }
                                     reachCheckAvailable={
@@ -7401,7 +7832,8 @@ function AppContent() {
                                     }
                                     onDeleteMeshcoreChannel={
                                       chatCapabilities.hasCompanionContactManagementConfig
-                                        ? meshcorePanelActions.meshcoreDeleteChannel
+                                        ? latest_meshcorePanelActionsRef.current
+                                            .meshcoreDeleteChannel
                                         : undefined
                                     }
                                     meshcomGrcListenIds={
@@ -7409,11 +7841,11 @@ function AppContent() {
                                     }
                                     meshcomGrcCanApplyToDevice={
                                       chatProtocol === 'meshcom' &&
-                                      meshcomPanelActions.deviceCommands.available
+                                      latest_meshcomPanelActionsRef.current.deviceCommands.available
                                     }
                                     onMeshcomBookGrc={
                                       chatProtocol === 'meshcom' &&
-                                      meshcomPanelActions.deviceCommands.available
+                                      latest_meshcomPanelActionsRef.current.deviceCommands.available
                                         ? handleMeshcomBookGrc
                                         : undefined
                                     }
@@ -7424,7 +7856,7 @@ function AppContent() {
                                     }
                                     onImportContactFromQr={
                                       chatCapabilities.hasContactImportExport
-                                        ? meshcorePanelActions.importContactFromQr
+                                        ? latest_meshcorePanelActionsRef.current.importContactFromQr
                                         : undefined
                                     }
                                     onClearChannelMessages={
@@ -7444,13 +7876,18 @@ function AppContent() {
                                             ? meshtasticOwnNodeIdsForChat
                                             : meshcoreOwnNodeIdsForChat
                                     }
-                                    onSend={chatOnSendByProtocol[chatProtocol]}
+                                    onSend={latest_chatOnSendByProtocolRef.current[chatProtocol]}
                                     composerDisabled={protocolSwitchPending || !chatActive}
-                                    onReact={selectByProtocol(sendReactionByProtocol, chatProtocol)}
-                                    onResend={chatOnResendByProtocol[chatProtocol]}
+                                    onReact={selectByProtocol(
+                                      latest_sendReactionByProtocolRef.current,
+                                      chatProtocol,
+                                    )}
+                                    onResend={
+                                      latest_chatOnResendByProtocolRef.current[chatProtocol]
+                                    }
                                     onCancelPendingDmAck={
                                       chatCapabilities.hasCompanionCli
-                                        ? meshcorePanelActions.cancelPendingDmAck
+                                        ? latest_meshcorePanelActionsRef.current.cancelPendingDmAck
                                         : undefined
                                     }
                                     onNodeClick={setSelectedNodeId}
@@ -7541,7 +7978,8 @@ function AppContent() {
                                     }
                                     applyMeshcoreFloodScopeHashtag={
                                       chatCapabilities.modulesTabUsesRepeatersLabel
-                                        ? meshcorePanelActions.applyMeshcoreFloodScopeHashtag
+                                        ? latest_meshcorePanelActionsRef.current
+                                            .applyMeshcoreFloodScopeHashtag
                                         : undefined
                                     }
                                     onFetchStoreForwardHistory={
@@ -7915,13 +8353,16 @@ function AppContent() {
                                         )
                                       )
                                         return null;
-                                      const mapRuntime = runtimes[mapProtocol];
+                                      const mapRuntime = latest_runtimesRef.current[mapProtocol];
                                       return (
                                         <MapPanel
                                           key={mapProtocol}
                                           active={active}
                                           isCurrentProtocol={protocol === mapProtocol}
-                                          nodes={selectByProtocol(uiNodesByProtocol, mapProtocol)}
+                                          nodes={selectByProtocol(
+                                            latest_uiNodesByProtocolRef.current,
+                                            mapProtocol,
+                                          )}
                                           hasMeshRadar={mapCapabilities.hasMeshRadar}
                                           myNodeNum={asNumericNodeId(
                                             mapRuntime.selfNodeId,
@@ -7929,65 +8370,75 @@ function AppContent() {
                                           )}
                                           meshcorePackets={
                                             mapProtocol === 'meshcore'
-                                              ? meshcoreRuntime.rawPackets
+                                              ? latest_meshcoreRuntimeRef.current.rawPackets
                                               : undefined
                                           }
                                           meshtasticPackets={
                                             mapProtocol === 'meshtastic'
-                                              ? meshtasticRuntime.rawPackets
+                                              ? latest_meshtasticRuntimeRef.current.rawPackets
                                               : undefined
                                           }
                                           meshcomPackets={
                                             mapProtocol === 'meshcom'
-                                              ? (meshcomRuntime.rawPackets as MeshcomRawPacketEntry[])
+                                              ? (latest_meshcomRuntimeRef.current
+                                                  .rawPackets as MeshcomRawPacketEntry[])
                                               : undefined
                                           }
                                           pubKeyByNodeId={
                                             mapProtocol === 'meshcore'
-                                              ? meshcoreSnifferPubKeyByNodeId
+                                              ? latest_meshcoreSnifferPubKeyByNodeIdRef.current
                                               : undefined
                                           }
                                           locationFilter={locationFilter}
                                           ourPosition={asOurPosition(mapRuntime.ourPosition)}
                                           onLocateMe={selectByProtocol(
-                                            locateMeByProtocol,
+                                            latest_locateMeByProtocolRef.current,
                                             mapProtocol,
                                           )}
                                           waypoints={asWaypointMap(mapRuntime.waypoints)}
                                           onSendWaypoint={
                                             mapCapabilities.hasFullPositionConfig
-                                              ? meshtasticPanelActions.sendWaypoint
+                                              ? latest_meshtasticPanelActionsRef.current
+                                                  .sendWaypoint
                                               : undefined
                                           }
                                           onDeleteWaypoint={
                                             mapCapabilities.hasFullPositionConfig
-                                              ? meshtasticPanelActions.deleteWaypoint
+                                              ? latest_meshtasticPanelActionsRef.current
+                                                  .deleteWaypoint
                                               : undefined
                                           }
                                           onNodeClick={handleMapNodeClick}
                                           onForecastSenderClick={
-                                            mapForecastSenderClickByProtocol[mapProtocol]
+                                            latest_mapForecastSenderClickByProtocolRef.current[
+                                              mapProtocol
+                                            ]
                                           }
                                           onLiveWindowNodeClick={
-                                            mapLiveWindowNodeClickByProtocol[mapProtocol]
+                                            latest_mapLiveWindowNodeClickByProtocolRef.current[
+                                              mapProtocol
+                                            ]
                                           }
                                           protocol={mapProtocol}
                                           useFahrenheit={useFahrenheit}
                                           onSendPositionOnAir={
                                             mapProtocol === 'meshcom' &&
-                                            meshcomPanelActions.deviceCommands.available &&
+                                            latest_meshcomPanelActionsRef.current.deviceCommands
+                                              .available &&
                                             canTransmitLocation({ protocol: 'meshcom' })
                                               ? handleMeshcomSendPositionOnAir
                                               : undefined
                                           }
                                           neighborInfo={
                                             mapProtocol === 'meshtastic'
-                                              ? asNeighborInfoMap(meshtasticRuntime.neighborInfo)
+                                              ? asNeighborInfoMap(
+                                                  latest_meshtasticRuntimeRef.current.neighborInfo,
+                                                )
                                               : undefined
                                           }
                                           meshcoreNeighbors={
                                             mapProtocol === 'meshcore'
-                                              ? meshcoreRuntime.meshcoreNeighbors
+                                              ? latest_meshcoreRuntimeRef.current.meshcoreNeighbors
                                               : undefined
                                           }
                                         />
@@ -8943,7 +9394,9 @@ function AppContent() {
                                     ? meshcorePanelActions.traceRoute
                                     : capabilities.hasChannelConfig
                                       ? async (nodeNum: number) => {
-                                          await meshtasticPanelActions.traceRoute(nodeNum);
+                                          await latest_meshtasticPanelActionsRef.current.traceRoute(
+                                            nodeNum,
+                                          );
                                           return undefined;
                                         }
                                       : () => Promise.resolve(undefined)
@@ -9044,7 +9497,7 @@ function AppContent() {
                                       reticulumRuntime.rawPackets as ReticulumRawPacketEntry[]
                                     }
                                     onClear={() => {
-                                      void reticulumPanelActions.clearRawPackets?.();
+                                      void latest_reticulumPanelActionsRef.current.clearRawPackets?.();
                                     }}
                                     getNodeLabel={rawPacketGetNodeLabel}
                                   />
@@ -9053,7 +9506,7 @@ function AppContent() {
                                     variant="meshcom"
                                     packets={meshcomRuntime.rawPackets as MeshcomRawPacketEntry[]}
                                     onClear={() => {
-                                      void meshcomRuntime.clearRawPackets?.();
+                                      void latest_meshcomRuntimeRef.current.clearRawPackets?.();
                                     }}
                                     getNodeLabel={rawPacketGetNodeLabel}
                                     onNodeClick={setSelectedNodeId}
@@ -9366,7 +9819,7 @@ function AppContent() {
                 <GlobalScanQrControl
                   importMeshcoreContactFromQr={
                     capabilities.hasContactImportExport
-                      ? meshcorePanelActions.importContactFromQr
+                      ? latest_meshcorePanelActionsRef.current.importContactFromQr
                       : undefined
                   }
                   onHandled={closeLauncher}
@@ -9524,7 +9977,7 @@ function AppContent() {
                 setUnifiedInboxOpen(false);
               }}
               enabledProtocols={enabledProtocols}
-              messagesByProtocol={uiMessagesByProtocol}
+              messagesByProtocol={latest_uiMessagesByProtocolRef.current}
               ownNodeIdsByProtocol={ownNodeIdsByProtocol}
               ownReticulumHashes={ownReticulumHashes}
               reticulumIdentityId={reticulumIdentityId}

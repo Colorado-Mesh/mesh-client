@@ -5,6 +5,9 @@ import {
   MAX_MEMORY_GAUGES,
   registerMemoryGaugeProvider,
   resetMemoryGaugeProvidersForTests,
+  sumArrayLengths,
+  sumByteLengths,
+  sumStringChars,
 } from './memoryGaugeRegistry';
 
 describe('memoryGaugeRegistry', () => {
@@ -36,6 +39,13 @@ describe('memoryGaugeRegistry', () => {
       return out;
     });
     expect(Object.keys(collectMemoryGauges())).toHaveLength(MAX_MEMORY_GAUGES);
+  });
+
+  it('sums nested array elements, binary bytes, and string chars with guards', () => {
+    expect(sumArrayLengths([[1, 2], undefined, [], [3]])).toBe(3);
+    expect(sumByteLengths([new Uint8Array([1, 2, 3]), null, { byteLength: 4 }])).toBe(7);
+    expect(sumStringChars(['ab', null, 'cde'])).toBe(5);
+    expect(sumArrayLengths([{ length: Number.NaN } as unknown as unknown[]])).toBe(0);
   });
 
   it('unregister removes only the matching provider', () => {

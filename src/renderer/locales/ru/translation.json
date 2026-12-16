@@ -10591,7 +10591,12 @@
     "insightsHiddenHint": "Графики скрыты. Используйте графики Show, чтобы открыть интейлинго-рельс.",
     "pieLegendAria": "Легенда чарта",
     "pieOther": "Прочее",
-    "peerCount": "Пэнерс"
+    "peerCount": "Пэнерс",
+    "rendererMemoryTitle": "Память редерена",
+    "rendererMemoryAria": "Рабочий набор Renderer и JS куча с течением времени",
+    "rendererMemoryWorkingSet": "Рабочее набор",
+    "rendererMemoryJsHeap": "Дж.С. ку.",
+    "memoryGaugeAbsolute": "{{name}} (абсолютный)"
   },
   "sarneg": {
     "section": {

@@ -1,3 +1,5 @@
+import { MAX_MEMORY_GAUGE_ENTRIES } from '@/shared/memoryGauges';
+
 import { errLikeToLogString } from './errLikeToLogString';
 
 /**
@@ -11,7 +13,7 @@ import { errLikeToLogString } from './errLikeToLogString';
 export type MemoryGaugeProvider = () => Record<string, number>;
 
 /** Hard ceiling so a buggy provider cannot bloat persisted samples. */
-export const MAX_MEMORY_GAUGES = 64;
+export const MAX_MEMORY_GAUGES = MAX_MEMORY_GAUGE_ENTRIES;
 const MAX_GAUGE_KEY_LENGTH = 64;
 
 const providers = new Map<string, MemoryGaugeProvider>();
@@ -50,6 +52,41 @@ export function collectMemoryGauges(): Record<string, number> {
 export function sumLengths(collections: Iterable<{ length: number }>): number {
   let total = 0;
   for (const c of collections) total += c.length;
+  return total;
+}
+
+function finiteNonNegative(value: number): number {
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return Math.trunc(value);
+}
+
+/** Sum `.length` across nested array values (null/undefined entries contribute 0). */
+export function sumArrayLengths(arrays: Iterable<readonly unknown[] | null | undefined>): number {
+  let total = 0;
+  for (const array of arrays) {
+    if (Array.isArray(array)) total += finiteNonNegative(array.length);
+  }
+  return total;
+}
+
+/** Sum `byteLength` across binary values (Uint8Array / Buffer / ArrayBuffer-like). */
+export function sumByteLengths(
+  values: Iterable<{ byteLength?: number } | null | undefined>,
+): number {
+  let total = 0;
+  for (const value of values) {
+    const length = value?.byteLength;
+    if (typeof length === 'number') total += finiteNonNegative(length);
+  }
+  return total;
+}
+
+/** Sum character counts across strings (null/undefined entries contribute 0). */
+export function sumStringChars(values: Iterable<string | null | undefined>): number {
+  let total = 0;
+  for (const value of values) {
+    if (typeof value === 'string') total += finiteNonNegative(value.length);
+  }
   return total;
 }
 

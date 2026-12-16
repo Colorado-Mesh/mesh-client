@@ -10436,7 +10436,12 @@
     "insightsHiddenHint": "Grafikler gizli. İçgörü raylarını açmak için Show çizelgelerini kullanın.",
     "pieLegendAria": "Grafik efsanesi",
     "pieOther": "Bir diğer",
-    "peerCount": "Akciler"
+    "peerCount": "Akciler",
+    "rendererMemoryTitle": "Render'in hafızası",
+    "rendererMemoryAria": "Zaman içinde render çalışma seti ve JS yığını",
+    "rendererMemoryWorkingSet": "çalışma set",
+    "rendererMemoryJsHeap": "JS yığını",
+    "memoryGaugeAbsolute": "{{name}} (mutlak)"
   },
   "sarneg": {
     "section": {

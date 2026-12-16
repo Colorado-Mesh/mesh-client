@@ -10431,7 +10431,12 @@
     "insightsHiddenHint": "图表被隐藏了。使用显示图表来打开洞察栏。",
     "pieLegendAria": "图表传说",
     "pieOther": "其他",
-    "peerCount": "同行"
+    "peerCount": "同行",
+    "rendererMemoryTitle": "渲染器记忆",
+    "rendererMemoryAria": "渲染器工作集和JS 堆叠时间",
+    "rendererMemoryWorkingSet": "工作集",
+    "rendererMemoryJsHeap": "JS堆",
+    "memoryGaugeAbsolute": "{{name}}(绝对)"
   },
   "sarneg": {
     "section": {

@@ -41,7 +41,7 @@ describe('App device attention ZapOff wiring (source contract)', () => {
 
   it('folds the Reticulum sidecar issue / shared-instance conflict into Reticulum attention', () => {
     expect(APP_SOURCE).toMatch(
-      /reticulumInterfaceAttention:\s*reticulumRuntime\.localInterfaceNeedsAttention === true \|\|\s*reticulumRuntime\.sidecarIssueNeedsAttention === true/,
+      /reticulumInterfaceAttention:\s*latest_reticulumRuntimeRef\.current\.localInterfaceNeedsAttention === true \|\|\s*latest_reticulumRuntimeRef\.current\.sidecarIssueNeedsAttention === true/,
     );
   });
 

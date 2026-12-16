@@ -10524,7 +10524,12 @@
     "insightsHiddenHint": "Grafy jsou skryté. Pomocí Ukázat grafy otevřete posouvací lišu.",
     "pieLegendAria": "Legenda grafu",
     "pieOther": "Ostatní",
-    "peerCount": "Naléky"
+    "peerCount": "Naléky",
+    "rendererMemoryTitle": "Renderer paměť",
+    "rendererMemoryAria": "Renderer pracovní sada a JS haldy v průběhu času",
+    "rendererMemoryWorkingSet": "Pracovní sada",
+    "rendererMemoryJsHeap": "JS haldy",
+    "memoryGaugeAbsolute": "{{name}} (absolutní)"
   },
   "sarneg": {
     "section": {

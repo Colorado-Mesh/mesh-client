@@ -737,8 +737,13 @@
     "siteRangeAria": "Estimated max range by site",
     "wardriveRfMqttTitle": "RF vs MQTT",
     "wardriveRfMqttAria": "Wardrive packets by source",
-    "memoryGaugesTitle": "Store memory",
-    "memoryGaugesAria": "Renderer store memory gauges"
+    "rendererMemoryTitle": "Renderer memory",
+    "rendererMemoryAria": "Renderer working set and JS heap over time",
+    "rendererMemoryWorkingSet": "Working set",
+    "rendererMemoryJsHeap": "JS heap",
+    "memoryGaugesTitle": "Store metrics (% change from first sample)",
+    "memoryGaugesAria": "Renderer store metrics trend",
+    "memoryGaugeAbsolute": "{{name}} (absolute)"
   },
   "chatMacros": {
     "toolbarAria": "Message macros",

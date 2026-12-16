@@ -155,24 +155,67 @@ export class ReticulumSidecarStderrDedupe {
 }
 
 const TCP_READ_ERROR_MARKER = 'TCP read error';
-const TCP_READ_ERROR_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
+const TCP_CONNECT_FAILED_MARKER = 'TCP connect failed';
+const TCP_FAILURE_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
+const MAX_CONNECT_FAILURE_WINDOWS = 128;
 const INTERFACE_ID_RE = /interface_id\s*=\s*(\d+)/i;
 
-interface TcpReadErrorWindow {
+function findKeywordEquals(
+  lower: string,
+  keyword: string,
+  start: number,
+): { keyStart: number; valueStart: number } | null {
+  let pos = start;
+  while (pos < lower.length) {
+    const idx = lower.indexOf(keyword, pos);
+    if (idx < 0) return null;
+    if (idx > start && /\s/.test(lower[idx - 1] ?? '')) {
+      let cursor = idx + keyword.length;
+      while (cursor < lower.length && /\s/.test(lower[cursor] ?? '')) cursor += 1;
+      if (lower[cursor] === '=') {
+        return { keyStart: idx, valueStart: cursor + 1 };
+      }
+    }
+    pos = idx + 1;
+  }
+  return null;
+}
+
+function parseTcpConnectFailedFields(text: string): { name: string; error: string } | null {
+  const lower = text.toLowerCase();
+  const marker = 'tcp connect failed';
+  const markerIdx = lower.indexOf(marker);
+  if (markerIdx < 0) return null;
+  const nameField = findKeywordEquals(lower, 'name', markerIdx + marker.length);
+  if (!nameField) return null;
+  const errorField = findKeywordEquals(lower, 'error', nameField.valueStart);
+  if (!errorField) return null;
+  const name = text.slice(nameField.valueStart, errorField.keyStart).trim();
+  if (!name) return null;
+  const error = text.slice(errorField.valueStart).trim();
+  return { name, error };
+}
+
+interface TcpFailureWindow {
   lastWarnAt: number;
   suppressed: number;
 }
 
 /**
- * Rate-limits `TCP read error` lines per sidecar `interface_id`. A hub that accepts then
- * resets every connection makes rsReticulum retry every ~5s without backing off.
+ * Rate-limits repetitive `TCP read error` and `TCP connect failed` lines from rsReticulum.
+ * A hub that resets connections or refuses connects makes the stack retry every ~5s without
+ * backing off, which would otherwise flood mesh-client.log with one warning per retry.
  */
 export class ReticulumSidecarTcpReadErrorDedupe {
-  private windows = new Map<number, TcpReadErrorWindow>();
+  private windows = new Map<number, TcpFailureWindow>();
+  private connectWindows = new Map<string, TcpFailureWindow>();
 
   constructor(private readonly resolveName?: (interfaceId: number) => string | undefined) {}
 
   decide(text: string, nowMs = Date.now()): ReticulumSidecarStderrLogDecision {
+    if (text.includes(TCP_CONNECT_FAILED_MARKER)) {
+      return this.decideConnectFailure(text, nowMs);
+    }
     if (!text.includes(TCP_READ_ERROR_MARKER)) {
       return { level: 'warn', message: text };
     }
@@ -182,7 +225,7 @@ export class ReticulumSidecarTcpReadErrorDedupe {
       return { level: 'warn', message: text };
     }
     const window = this.windows.get(interfaceId);
-    if (window && nowMs - window.lastWarnAt < TCP_READ_ERROR_WARN_INTERVAL_MS) {
+    if (window && nowMs - window.lastWarnAt < TCP_FAILURE_WARN_INTERVAL_MS) {
       window.suppressed += 1;
       return { level: 'debug', message: text };
     }
@@ -195,9 +238,44 @@ export class ReticulumSidecarTcpReadErrorDedupe {
     return { level: 'warn', message };
   }
 
+  private decideConnectFailure(text: string, nowMs: number): ReticulumSidecarStderrLogDecision {
+    const parsed = parseTcpConnectFailedFields(text);
+    if (!parsed) {
+      return { level: 'warn', message: text };
+    }
+    const { name, error } = parsed;
+    const key = `${name}\0${error}`;
+    const window = this.connectWindows.get(key);
+    if (window && nowMs - window.lastWarnAt < TCP_FAILURE_WARN_INTERVAL_MS) {
+      window.suppressed += 1;
+      return { level: 'debug', message: text };
+    }
+    let message = text;
+    if (window && window.suppressed > 0) {
+      message += ` (suppressed ${window.suppressed} similar TCP connect failures for name=${name})`;
+    }
+    if (this.connectWindows.has(key)) {
+      this.connectWindows.delete(key);
+    } else if (this.connectWindows.size >= MAX_CONNECT_FAILURE_WINDOWS) {
+      for (const [existingKey, existingWindow] of this.connectWindows) {
+        if (nowMs - existingWindow.lastWarnAt >= TCP_FAILURE_WARN_INTERVAL_MS) {
+          this.connectWindows.delete(existingKey);
+        }
+      }
+      while (this.connectWindows.size >= MAX_CONNECT_FAILURE_WINDOWS) {
+        const oldestKey = this.connectWindows.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.connectWindows.delete(oldestKey);
+      }
+    }
+    this.connectWindows.set(key, { lastWarnAt: nowMs, suppressed: 0 });
+    return { level: 'warn', message };
+  }
+
   /** Sidecar `interface_id`s are per process; call on each spawn. */
   reset(): void {
     this.windows.clear();
+    this.connectWindows.clear();
   }
 }
 

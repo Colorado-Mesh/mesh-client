@@ -29,6 +29,13 @@ describe('sanitizeMemoryGauges', () => {
     expect(sanitizeMemoryGauges({ bad: -5 })).toBeNull();
   });
 
+  it('preserves all currently registered gauge entries (including beyond 64)', () => {
+    const gauges: Record<string, number> = {};
+    for (let i = 0; i < 72; i += 1) gauges[`g${i}`] = i;
+    expect(MAX_MEMORY_GAUGE_ENTRIES).toBeGreaterThanOrEqual(72);
+    expect(Object.keys(sanitizeMemoryGauges(gauges) ?? {})).toHaveLength(72);
+  });
+
   it('bounds entry count and key length', () => {
     const many: Record<string, number> = {};
     for (let i = 0; i < MAX_MEMORY_GAUGE_ENTRIES + 20; i += 1) many[`k${i}`] = i;

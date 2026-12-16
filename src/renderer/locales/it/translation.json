@@ -10436,7 +10436,12 @@
     "insightsHiddenHint": "I grafici sono nascosti. Utilizzare i grafici Mostra per aprire la guida di insight.",
     "pieLegendAria": "Leggenda del grafico",
     "pieOther": "Altro",
-    "peerCount": "i pari"
+    "peerCount": "i pari",
+    "rendererMemoryTitle": "Rimedro memoria",
+    "rendererMemoryAria": "Renderer set di lavoro e JS heap nel tempo",
+    "rendererMemoryWorkingSet": "Gruppo di lavoro",
+    "rendererMemoryJsHeap": "JS mucchio",
+    "memoryGaugeAbsolute": "{{name}} (assoluto)"
   },
   "sarneg": {
     "section": {

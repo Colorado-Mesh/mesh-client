@@ -1840,6 +1840,11 @@ export interface ElectronAPI {
   meshcore: {
     tcp: {
       connect: (host: string, port: number) => Promise<void>;
+      /**
+       * Write one companion frame. Rejects with `meshcore:tcp-write: no active socket` when main
+       * has no socket (reconnect race); main resolves a sentinel so Electron does not log a
+       * handler error. Do not replay the payload on a later socket.
+       */
       write: (bytes: number[]) => Promise<void>;
       disconnect: () => Promise<void>;
       onData: (cb: (bytes: Uint8Array) => void) => () => void;
@@ -1862,6 +1867,11 @@ export interface ElectronAPI {
     };
     tcp: {
       connect: (host: string, port: number) => Promise<void>;
+      /**
+       * Write one KISS/TCP frame. Rejects with `meshcom:tcp-write: no active socket` when main
+       * has no socket (reconnect race); main resolves a sentinel so Electron does not log a
+       * handler error. Do not replay the payload on a later socket.
+       */
       write: (bytes: number[]) => Promise<void>;
       disconnect: () => Promise<void>;
       onData: (cb: (bytes: Uint8Array) => void) => () => void;

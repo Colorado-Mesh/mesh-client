@@ -270,4 +270,49 @@ describe('ReticulumSidecarTcpReadErrorDedupe', () => {
     dedupe.reset();
     expect(dedupe.decide(TCP_RST_ID4, 1_000)).toEqual({ level: 'warn', message: TCP_RST_ID4 });
   });
+
+  it('rate-limits repeated TCP connect failures per hub/error with a suppressed summary', () => {
+    const dedupe = new ReticulumSidecarTcpReadErrorDedupe();
+    const refused =
+      '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name=RMAP World error=Connection refused (os error 61)';
+    const spaced =
+      '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name = RMAP World error = Connection refused (os error 61)';
+    const other =
+      '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name=Ratspeak error=Connection refused (os error 61)';
+    expect(dedupe.decide(refused, 0)).toEqual({ level: 'warn', message: refused });
+    expect(dedupe.decide(other, 1_000)).toEqual({ level: 'warn', message: other });
+    expect(dedupe.decide(spaced, 4_000).level).toBe('debug');
+    expect(dedupe.decide(refused, 5_000).level).toBe('debug');
+    expect(dedupe.decide(refused, 10_000).level).toBe('debug');
+    const summary = dedupe.decide(refused, 60_000);
+    expect(summary.level).toBe('warn');
+    expect(summary.message).toContain(
+      '(suppressed 3 similar TCP connect failures for name=RMAP World)',
+    );
+    expect(dedupe.decide(refused, 65_000).level).toBe('debug');
+    dedupe.reset();
+    expect(dedupe.decide(refused, 1_000)).toEqual({ level: 'warn', message: refused });
+  });
+
+  it('passes malformed TCP connect failure lines through as warn without stalling', () => {
+    const dedupe = new ReticulumSidecarTcpReadErrorDedupe();
+    const missingError = `WARN rns_interface::tcp: TCP connect failed name=${' '.repeat(5_000)}`;
+    const emptyName =
+      'WARN rns_interface::tcp: TCP connect failed name=   error=Connection refused';
+    expect(dedupe.decide(missingError, 0)).toEqual({ level: 'warn', message: missingError });
+    expect(dedupe.decide(emptyName, 1_000)).toEqual({ level: 'warn', message: emptyName });
+  });
+
+  it('bounds tracked TCP connect failure windows to avoid unbounded map growth', () => {
+    const dedupe = new ReticulumSidecarTcpReadErrorDedupe();
+    const first =
+      'WARN rns_interface::tcp: TCP connect failed name=Hub0 error=Connection refused (os error 61)';
+    expect(dedupe.decide(first, 0).level).toBe('warn');
+    for (let i = 1; i <= 140; i += 1) {
+      const line = `WARN rns_interface::tcp: TCP connect failed name=Hub${i} error=Connection refused`;
+      expect(dedupe.decide(line, i * 100).level).toBe('warn');
+    }
+    // Hub0 was evicted once the cap was exceeded, so repeating it warns again instead of growing unbounded.
+    expect(dedupe.decide(first, 15_000).level).toBe('warn');
+  });
 });

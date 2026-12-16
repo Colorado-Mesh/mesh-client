@@ -11,7 +11,11 @@ export { chartTooltipStyles, truncateChartAxisLabel } from './chartTheme';
 export { downsample } from './downsample';
 export { appendHostLinkSample, type HostLinkPoint } from './hostLinkSamples';
 export { hourlyForecastSeries } from './hourlyForecastSeries';
-export { buildMemoryGaugeSeries, type MemoryGaugeSeriesSample } from './memoryGaugeSeries';
+export {
+  buildMemoryGaugeSeries,
+  buildMemoryGaugeTrendRows,
+  type MemoryGaugeSeriesSample,
+} from './memoryGaugeSeries';
 export {
   channelNameForIndex,
   type DeliveryStatusKey,

@@ -17,7 +17,7 @@ function sliceFrom(marker: string, length = 4000): string {
 describe('useMeshcoreRuntime last-heard monotonic store sync', () => {
   it('runtime nodes effect syncs with monotonicLastHeard', () => {
     expect(SRC).toContain(
-      'syncNodesMapToIdentityStore(storeId, nodes, { monotonicLastHeard: true })',
+      'syncNodesMapToIdentityStore(storeId, latest_nodesRef.current, { monotonicLastHeard: true })',
     );
   });
 

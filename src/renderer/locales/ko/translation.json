@@ -10436,7 +10436,12 @@
     "insightsHiddenHint": "차트가 숨겨져 있습니다. Show 차트를 사용하여 통찰력 레일을 엽니다.",
     "pieLegendAria": "차트 전설",
     "pieOther": "다른",
-    "peerCount": "피어스"
+    "peerCount": "피어스",
+    "rendererMemoryTitle": "렌더러 메모리",
+    "rendererMemoryAria": "시간이 지남에 시가 넘는 Renderer 작업 세트 및 JS 힙",
+    "rendererMemoryWorkingSet": "작업 세트",
+    "rendererMemoryJsHeap": "JS 힙",
+    "memoryGaugeAbsolute": "{{name}}(절대)"
   },
   "sarneg": {
     "section": {
