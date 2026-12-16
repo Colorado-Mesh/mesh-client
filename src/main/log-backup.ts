@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import type { BackupLogSummary, LogEntry } from '../shared/electron-api.types';
-import { resolveLogProtocolFromChannel } from '../shared/logProtocolChannelResolve';
+import { resolveLogProtocol } from '../shared/logProtocolScope';
 import type { MeshProtocol } from '../shared/meshProtocol';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
@@ -63,23 +63,6 @@ function parseLogFileLine(line: string): LogEntry | null {
   return { ts, level, source, message: line.slice(pos + 1), ...(protocol ? { protocol } : {}) };
 }
 
-/** Conservative main-process protocol ownership (full tag registry stays out of the main bundle). */
-function backupLineProtocol(entry: LogEntry): MeshProtocol | undefined {
-  if (entry.protocol) return entry.protocol;
-  const fromChannel = resolveLogProtocolFromChannel(entry);
-  if (fromChannel) return fromChannel;
-  const open = entry.message.indexOf('[');
-  if (open < 0 || open > 24) return undefined;
-  const close = entry.message.indexOf(']', open + 1);
-  if (close < 0 || close - open > 80) return undefined;
-  const tag = entry.message.slice(open + 1, close).toLowerCase();
-  if (tag.includes('reticulum')) return 'reticulum';
-  if (tag.includes('meshtastic')) return 'meshtastic';
-  if (tag.includes('meshcom')) return 'meshcom';
-  if (tag.includes('meshcore')) return 'meshcore';
-  return undefined;
-}
-
 /**
  * Aggregate-only summary of the rotated/backup log (`mesh-client.log.1`). Never returns raw
  * message text; only warn/error counts and bounded `mcL####` codes for entries shared with or
@@ -121,7 +104,7 @@ export async function getBackupLogSummary(
     let warnings = 0;
     const samples = new Set<string>();
     for (const entry of parsed) {
-      const owner = backupLineProtocol(entry);
+      const owner = entry.protocol ?? resolveLogProtocol(entry);
       if (owner != null && owner !== protocol) continue;
       if (entry.level === 'error') errors += 1;
       else warnings += 1;
