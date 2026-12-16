@@ -10595,7 +10595,8 @@
     "rendererMemoryTitle": "Пам'ять рендерера",
     "rendererMemoryAria": "Роборний набір рендерів і JS купа з часом",
     "rendererMemoryWorkingSet": "Робочий набір",
-    "rendererMemoryJsHeap": "JS купа"
+    "rendererMemoryJsHeap": "JS купа",
+    "memoryGaugeAbsolute": "{{name}} (абсолютний)"
   },
   "sarneg": {
     "section": {

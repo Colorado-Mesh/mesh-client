@@ -10595,7 +10595,8 @@
     "rendererMemoryTitle": "Память редерена",
     "rendererMemoryAria": "Рабочий набор Renderer и JS куча с течением времени",
     "rendererMemoryWorkingSet": "Рабочее набор",
-    "rendererMemoryJsHeap": "Дж.С. ку."
+    "rendererMemoryJsHeap": "Дж.С. ку.",
+    "memoryGaugeAbsolute": "{{name}} (абсолютный)"
   },
   "sarneg": {
     "section": {

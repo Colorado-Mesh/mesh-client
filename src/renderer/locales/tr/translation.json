@@ -10440,7 +10440,8 @@
     "rendererMemoryTitle": "Render'in hafızası",
     "rendererMemoryAria": "Zaman içinde render çalışma seti ve JS yığını",
     "rendererMemoryWorkingSet": "çalışma set",
-    "rendererMemoryJsHeap": "JS yığını"
+    "rendererMemoryJsHeap": "JS yığını",
+    "memoryGaugeAbsolute": "{{name}} (mutlak)"
   },
   "sarneg": {
     "section": {

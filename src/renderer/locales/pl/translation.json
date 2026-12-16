@@ -10592,7 +10592,8 @@
     "rendererMemoryTitle": "Pamięć renderera",
     "rendererMemoryAria": "Zestaw roboczy renderera i sterta JS w czasie",
     "rendererMemoryWorkingSet": "Zestaw roboczy",
-    "rendererMemoryJsHeap": "JS hałda"
+    "rendererMemoryJsHeap": "JS hałda",
+    "memoryGaugeAbsolute": "{{name}} (absolutne)"
   },
   "sarneg": {
     "section": {

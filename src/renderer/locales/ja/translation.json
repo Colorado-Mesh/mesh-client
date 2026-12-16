@@ -10437,7 +10437,8 @@
     "rendererMemoryTitle": "Rendererメモリ",
     "rendererMemoryAria": "Rendererの動作セットとJSのヒープが時間の経過とともに",
     "rendererMemoryWorkingSet": "作業セット",
-    "rendererMemoryJsHeap": "JSBヒープ"
+    "rendererMemoryJsHeap": "JSBヒープ",
+    "memoryGaugeAbsolute": "{{name}}(絶対)"
   },
   "sarneg": {
     "section": {

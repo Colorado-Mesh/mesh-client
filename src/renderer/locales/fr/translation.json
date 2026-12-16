@@ -10439,7 +10439,8 @@
     "rendererMemoryTitle": "Mémoire de rendu",
     "rendererMemoryAria": "Renderer working set et JS s'assisse dans le temps",
     "rendererMemoryWorkingSet": "Groupe de travail",
-    "rendererMemoryJsHeap": "JS tasse"
+    "rendererMemoryJsHeap": "JS tasse",
+    "memoryGaugeAbsolute": "{{name}} (absolu)"
   },
   "sarneg": {
     "section": {

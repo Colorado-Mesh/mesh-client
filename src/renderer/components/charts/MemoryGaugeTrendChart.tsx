@@ -117,7 +117,7 @@ export function MemoryGaugeTrendChart({ samples }: MemoryGaugeTrendChartProps) {
               type="monotone"
               yAxisId={absolute ? 'absolute' : 'percent'}
               dataKey={`s${index}`}
-              name={absolute ? `${key} (absolute)` : key}
+              name={absolute ? t('charts.memoryGaugeAbsolute', { name: key }) : key}
               stroke={palette[index] ?? theme.accent}
               dot={false}
               activeDot={false}

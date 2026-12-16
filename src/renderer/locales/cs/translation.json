@@ -10528,7 +10528,8 @@
     "rendererMemoryTitle": "Renderer paměť",
     "rendererMemoryAria": "Renderer pracovní sada a JS haldy v průběhu času",
     "rendererMemoryWorkingSet": "Pracovní sada",
-    "rendererMemoryJsHeap": "JS haldy"
+    "rendererMemoryJsHeap": "JS haldy",
+    "memoryGaugeAbsolute": "{{name}} (absolutní)"
   },
   "sarneg": {
     "section": {

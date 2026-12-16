@@ -10438,7 +10438,8 @@
     "rendererMemoryTitle": "Renderer geheugen",
     "rendererMemoryAria": "Renderer werken set en JS hopen in de tijd",
     "rendererMemoryWorkingSet": "Werkset",
-    "rendererMemoryJsHeap": "JS hoop"
+    "rendererMemoryJsHeap": "JS hoop",
+    "memoryGaugeAbsolute": "{{name}} (absoluut)"
   },
   "sarneg": {
     "section": {

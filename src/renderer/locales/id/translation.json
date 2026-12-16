@@ -10445,7 +10445,8 @@
     "rendererMemoryTitle": "Memori renderer",
     "rendererMemoryAria": "Renderer bekerja set dan JS tumpukan dari waktu ke waktu",
     "rendererMemoryWorkingSet": "Set kerja",
-    "rendererMemoryJsHeap": "JS tumpukan"
+    "rendererMemoryJsHeap": "JS tumpukan",
+    "memoryGaugeAbsolute": "{{name}} (benar-benar)"
   },
   "sarneg": {
     "section": {

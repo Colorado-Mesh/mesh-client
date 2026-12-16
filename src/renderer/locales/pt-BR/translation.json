@@ -10439,7 +10439,8 @@
     "rendererMemoryTitle": "Memória do renderizador",
     "rendererMemoryAria": "Renderizador conjunto de trabalho e JS heap ao longo do tempo",
     "rendererMemoryWorkingSet": "conjunto de trabalho",
-    "rendererMemoryJsHeap": "JS heap"
+    "rendererMemoryJsHeap": "JS heap",
+    "memoryGaugeAbsolute": "{{name}} (absoluto)"
   },
   "sarneg": {
     "section": {

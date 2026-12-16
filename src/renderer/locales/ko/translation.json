@@ -10440,7 +10440,8 @@
     "rendererMemoryTitle": "렌더러 메모리",
     "rendererMemoryAria": "시간이 지남에 시가 넘는 Renderer 작업 세트 및 JS 힙",
     "rendererMemoryWorkingSet": "작업 세트",
-    "rendererMemoryJsHeap": "JS 힙"
+    "rendererMemoryJsHeap": "JS 힙",
+    "memoryGaugeAbsolute": "{{name}}(절대)"
   },
   "sarneg": {
     "section": {

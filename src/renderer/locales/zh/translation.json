@@ -10435,7 +10435,8 @@
     "rendererMemoryTitle": "渲染器记忆",
     "rendererMemoryAria": "渲染器工作集和JS 堆叠时间",
     "rendererMemoryWorkingSet": "工作集",
-    "rendererMemoryJsHeap": "JS堆"
+    "rendererMemoryJsHeap": "JS堆",
+    "memoryGaugeAbsolute": "{{name}}(绝对)"
   },
   "sarneg": {
     "section": {

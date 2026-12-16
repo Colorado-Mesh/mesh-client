@@ -742,7 +742,8 @@
     "rendererMemoryWorkingSet": "Working set",
     "rendererMemoryJsHeap": "JS heap",
     "memoryGaugesTitle": "Store metrics (% change from first sample)",
-    "memoryGaugesAria": "Renderer store metrics trend"
+    "memoryGaugesAria": "Renderer store metrics trend",
+    "memoryGaugeAbsolute": "{{name}} (absolute)"
   },
   "chatMacros": {
     "toolbarAria": "Message macros",
