@@ -5153,14 +5153,22 @@ function AppContent() {
   } = meshcomDbRefresh;
 
   const refreshNodesFromDb = useCallback(() => {
+    const protocolPanelActions =
+      protocol === 'meshtastic'
+        ? latest_meshtasticPanelActionsRef.current
+        : protocol === 'meshcore'
+          ? latest_meshcorePanelActionsRef.current
+          : protocol === 'reticulum'
+            ? latest_reticulumPanelActionsRef.current
+            : latest_meshcomPanelActionsRef.current;
     if (protocol === 'meshcom') {
       // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
       void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
     } else if (capabilities.hasRemoteAdmin) {
       // Meshtastic runtime refresh already replace-syncs the identity node store.
-      void latest_panelActionsRef.current.refreshNodesFromDb();
+      void protocolPanelActions.refreshNodesFromDb();
     } else {
-      void latest_panelActionsRef.current.refreshNodesFromDb();
+      void protocolPanelActions.refreshNodesFromDb();
       void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -5182,13 +5190,21 @@ function AppContent() {
       const messagesMode = replace ? 'replace' : 'upsert';
       const replaceFromDb = replace;
 
+      const protocolPanelActions =
+        protocol === 'meshtastic'
+          ? latest_meshtasticPanelActionsRef.current
+          : protocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current
+            : protocol === 'reticulum'
+              ? latest_reticulumPanelActionsRef.current
+              : latest_meshcomPanelActionsRef.current;
       if (protocol === 'meshcom') {
         void refreshMeshcomMessagesInStore({ messagesMode });
       } else if (capabilities.hasRemoteAdmin) {
-        void latest_panelActionsRef.current.refreshMessagesFromDb({ replaceFromDb });
+        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshtasticMessagesInStore({ messagesMode });
       } else {
-        void latest_panelActionsRef.current.refreshMessagesFromDb({ replaceFromDb });
+        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
         void refreshMeshcoreMessagesInStore({ messagesMode });
       }
 

@@ -1,3 +1,5 @@
+import { MAX_MEMORY_GAUGE_ENTRIES } from '@/shared/memoryGauges';
+
 import { errLikeToLogString } from './errLikeToLogString';
 
 /**
@@ -11,7 +13,7 @@ import { errLikeToLogString } from './errLikeToLogString';
 export type MemoryGaugeProvider = () => Record<string, number>;
 
 /** Hard ceiling so a buggy provider cannot bloat persisted samples. */
-export const MAX_MEMORY_GAUGES = 96;
+export const MAX_MEMORY_GAUGES = MAX_MEMORY_GAUGE_ENTRIES;
 const MAX_GAUGE_KEY_LENGTH = 64;
 
 const providers = new Map<string, MemoryGaugeProvider>();

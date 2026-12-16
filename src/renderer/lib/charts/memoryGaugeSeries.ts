@@ -89,3 +89,44 @@ export function buildMemoryGaugeSeries(
 
   return { keys, rows };
 }
+
+export type MemoryGaugeTrendMode = 'percent' | 'absolute';
+
+export interface MemoryGaugeTrendPoint {
+  at: number;
+  values: (number | null)[];
+  rawValues: (number | null)[];
+}
+
+export interface MemoryGaugeTrendRows {
+  modes: MemoryGaugeTrendMode[];
+  rows: MemoryGaugeTrendPoint[];
+}
+
+/**
+ * Chart-ready rows: positive-baseline gauges plot % change from their first sample;
+ * zero/non-positive-baseline gauges fall back to absolute values so growth stays visible.
+ */
+export function buildMemoryGaugeTrendRows(series: MemoryGaugeSeries): MemoryGaugeTrendRows {
+  const baselines = series.keys.map((_, index) => {
+    for (const row of series.rows) {
+      const value = row.values[index];
+      if (value != null) return value;
+    }
+    return null;
+  });
+  const modes: MemoryGaugeTrendMode[] = baselines.map((baseline) =>
+    baseline != null && baseline > 0 ? 'percent' : 'absolute',
+  );
+  const rows = series.rows.map((row) => ({
+    at: row.at,
+    rawValues: [...row.values],
+    values: row.values.map((value, index) => {
+      if (value == null) return null;
+      if (modes[index] === 'absolute') return value;
+      const baseline = baselines[index];
+      return baseline != null && baseline > 0 ? ((value - baseline) / baseline) * 100 : null;
+    }),
+  }));
+  return { modes, rows };
+}

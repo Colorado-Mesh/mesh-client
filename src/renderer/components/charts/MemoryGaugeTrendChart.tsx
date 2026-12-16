@@ -4,6 +4,7 @@ import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'r
 
 import {
   buildMemoryGaugeSeries,
+  buildMemoryGaugeTrendRows,
   type MemoryGaugeSeriesSample,
   useChartTheme,
 } from '@/renderer/lib/charts';
@@ -34,30 +35,23 @@ export function MemoryGaugeTrendChart({ samples }: MemoryGaugeTrendChartProps) {
       }),
     [i18n.resolvedLanguage],
   );
-  const data = useMemo(() => {
-    const baselines = series.keys.map((_, index) => {
-      for (const row of series.rows) {
-        const value = row.values[index];
-        if (value != null) return value;
-      }
-      return null;
-    });
-    return series.rows.map((row) => {
-      const entry: Record<string, number | string | null> = {
-        label: formatDisplayTime(row.at, { use24Hour }),
-      };
-      row.values.forEach((value, index) => {
-        const baseline = baselines[index];
-        const pct =
-          value != null && baseline != null && baseline > 0
-            ? ((value - baseline) / baseline) * 100
-            : null;
-        entry[`s${index}`] = pct;
-        entry[`r${index}`] = value;
-      });
-      return entry;
-    });
-  }, [series, use24Hour]);
+  const trend = useMemo(() => buildMemoryGaugeTrendRows(series), [series]);
+  const data = useMemo(
+    () =>
+      trend.rows.map((row) => {
+        const entry: Record<string, number | string | null> = {
+          label: formatDisplayTime(row.at, { use24Hour }),
+        };
+        row.values.forEach((value, index) => {
+          entry[`s${index}`] = value;
+          entry[`r${index}`] = row.rawValues[index];
+          entry[`m${index}`] = trend.modes[index] ?? 'percent';
+        });
+        return entry;
+      }),
+    [trend, use24Hour],
+  );
+  const hasAbsoluteSeries = trend.modes.includes('absolute');
 
   if (series.keys.length === 0) return null;
 
@@ -80,16 +74,32 @@ export function MemoryGaugeTrendChart({ samples }: MemoryGaugeTrendChartProps) {
         <CartesianGrid strokeDasharray="3 3" stroke={theme.border} />
         <XAxis dataKey="label" tick={tick} minTickGap={24} interval="preserveStartEnd" />
         <YAxis
+          yAxisId="percent"
           tick={tick}
           width={56}
           tickFormatter={(value: number) => `${compactNumber.format(value)}%`}
         />
+        {hasAbsoluteSeries ? (
+          <YAxis
+            yAxisId="absolute"
+            orientation="right"
+            tick={tick}
+            width={56}
+            tickFormatter={(value: number) => compactNumber.format(value)}
+          />
+        ) : null}
         <Tooltip
           {...tooltip}
-          formatter={(value, name, item, _index, payload) => {
+          formatter={(value, name, item) => {
+            const dataKey = String(item?.dataKey ?? '');
+            const index = Number(dataKey.replace(/^s/, ''));
+            const row = item?.payload as Record<string, unknown> | undefined;
+            const rawValue = row?.[`r${index}`];
+            if (row?.[`m${index}`] === 'absolute') {
+              const absoluteValue = typeof rawValue === 'number' ? rawValue : Number(value);
+              return [numberFormat.format(absoluteValue), name];
+            }
             const pct = Number(value);
-            const rawKey = String(item.dataKey ?? '').replace(/^s/, 'r');
-            const rawValue = (payload as unknown as Record<string, unknown> | undefined)?.[rawKey];
             const rawText =
               typeof rawValue === 'number'
                 ? numberFormat.format(rawValue)
@@ -99,19 +109,23 @@ export function MemoryGaugeTrendChart({ samples }: MemoryGaugeTrendChartProps) {
           }}
         />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        {series.keys.map((key, index) => (
-          <Line
-            key={key}
-            type="monotone"
-            dataKey={`s${index}`}
-            name={key}
-            stroke={palette[index] ?? theme.accent}
-            dot={false}
-            activeDot={false}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
-        ))}
+        {series.keys.map((key, index) => {
+          const absolute = trend.modes[index] === 'absolute';
+          return (
+            <Line
+              key={key}
+              type="monotone"
+              yAxisId={absolute ? 'absolute' : 'percent'}
+              dataKey={`s${index}`}
+              name={absolute ? `${key} (absolute)` : key}
+              stroke={palette[index] ?? theme.accent}
+              dot={false}
+              activeDot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          );
+        })}
       </LineChart>
     </ChartFrame>
   );

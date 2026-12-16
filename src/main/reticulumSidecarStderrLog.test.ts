@@ -275,16 +275,19 @@ describe('ReticulumSidecarTcpReadErrorDedupe', () => {
     const dedupe = new ReticulumSidecarTcpReadErrorDedupe();
     const refused =
       '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name=RMAP World error=Connection refused (os error 61)';
+    const spaced =
+      '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name = RMAP World error = Connection refused (os error 61)';
     const other =
       '2026-12-15T13:29:06.686406Z WARN rns_interface::tcp: TCP connect failed name=Ratspeak error=Connection refused (os error 61)';
     expect(dedupe.decide(refused, 0)).toEqual({ level: 'warn', message: refused });
     expect(dedupe.decide(other, 1_000)).toEqual({ level: 'warn', message: other });
+    expect(dedupe.decide(spaced, 4_000).level).toBe('debug');
     expect(dedupe.decide(refused, 5_000).level).toBe('debug');
     expect(dedupe.decide(refused, 10_000).level).toBe('debug');
     const summary = dedupe.decide(refused, 60_000);
     expect(summary.level).toBe('warn');
     expect(summary.message).toContain(
-      '(suppressed 2 similar TCP connect failures for name=RMAP World)',
+      '(suppressed 3 similar TCP connect failures for name=RMAP World)',
     );
     expect(dedupe.decide(refused, 65_000).level).toBe('debug');
     dedupe.reset();

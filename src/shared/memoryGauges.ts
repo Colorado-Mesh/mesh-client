@@ -1,7 +1,7 @@
 /** Count-only renderer collection gauges persisted beside memory samples. */
 export type MemoryGauges = Record<string, number>;
 
-export const MAX_MEMORY_GAUGE_ENTRIES = 64;
+export const MAX_MEMORY_GAUGE_ENTRIES = 96;
 export const MAX_MEMORY_GAUGE_KEY_LENGTH = 64;
 
 /**

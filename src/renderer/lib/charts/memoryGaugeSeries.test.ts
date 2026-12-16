@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMemoryGaugeSeries } from './memoryGaugeSeries';
+import { buildMemoryGaugeSeries, buildMemoryGaugeTrendRows } from './memoryGaugeSeries';
 
 describe('buildMemoryGaugeSeries', () => {
   it('returns no series with fewer than two samples', () => {
@@ -53,5 +53,28 @@ describe('buildMemoryGaugeSeries', () => {
       { at: 2, values: [null] },
       { at: 3, values: [8] },
     ]);
+  });
+});
+
+describe('buildMemoryGaugeTrendRows', () => {
+  it('plots percent change when the baseline is positive', () => {
+    const series = buildMemoryGaugeSeries([
+      { at: 1, gauges: { a: 10 } },
+      { at: 2, gauges: { a: 15 } },
+    ]);
+    const trend = buildMemoryGaugeTrendRows(series);
+    expect(trend.modes).toEqual(['percent']);
+    expect(trend.rows.map((row) => row.values)).toEqual([[0], [50]]);
+    expect(trend.rows.map((row) => row.rawValues)).toEqual([[10], [15]]);
+  });
+
+  it('falls back to absolute values when the baseline is zero', () => {
+    const series = buildMemoryGaugeSeries([
+      { at: 1, gauges: { a: 0 } },
+      { at: 2, gauges: { a: 5 } },
+    ]);
+    const trend = buildMemoryGaugeTrendRows(series);
+    expect(trend.modes).toEqual(['absolute']);
+    expect(trend.rows.map((row) => row.values)).toEqual([[0], [5]]);
   });
 });

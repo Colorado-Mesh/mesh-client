@@ -158,7 +158,7 @@ const TCP_READ_ERROR_MARKER = 'TCP read error';
 const TCP_CONNECT_FAILED_MARKER = 'TCP connect failed';
 const TCP_FAILURE_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
 const INTERFACE_ID_RE = /interface_id\s*=\s*(\d+)/i;
-const CONNECT_FAILED_RE = /TCP connect failed\s+name=(.+?)\s+error=(.*)$/i;
+const CONNECT_FAILED_RE = /TCP connect failed\s+name\s*=\s*(.+?)\s+error\s*=\s*(.*)$/i;
 
 interface TcpFailureWindow {
   lastWarnAt: number;
