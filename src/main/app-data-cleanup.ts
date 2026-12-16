@@ -9,7 +9,7 @@ import type {
   AppDataCleanupResult,
   AppDataCleanupSummary,
 } from '../shared/appDataCleanup';
-import { joinUnderRoot } from '../shared/pathUnderRoot';
+import { isPathInsideRoot, joinUnderRoot } from '../shared/pathUnderRoot';
 import { MS_PER_DAY } from '../shared/timeConstants';
 import { AiModelPackManager } from './ai/local/modelPackManager';
 import { fingerprintMlxHelperInstall, measureHelperDirectory } from './ai/os/helperStaleness';
@@ -20,6 +20,12 @@ export type BrowserSession = Pick<
   'clearCache' | 'clearCodeCaches' | 'clearStorageData' | 'clearSharedDictionaryCache'
 >;
 
+export interface CleanupProgress {
+  bytesFreed: number;
+  itemsRemoved: number;
+  failedCount: number;
+}
+
 export interface AppDataCleanupDeps {
   getUserDataPath: () => string;
   getCrashDumpsPath?: () => string | null | undefined;
@@ -28,13 +34,14 @@ export interface AppDataCleanupDeps {
   getResourcesPath?: () => string;
   isPackaged?: () => boolean;
   stopAiHelpers?: () => void;
+  notifyAiChanged?: () => void;
   clearElevationCache?: () => Promise<void>;
-  clearMecpAuditLog?: () => Promise<void>;
+  clearMecpAuditLog?: () => Promise<CleanupProgress | undefined>;
   now?: () => number;
 }
 
 const OLD_FILE_AGE_MS = 7 * MS_PER_DAY;
-const MAX_SCAN_ENTRIES = 50_000;
+const MAX_SCAN_WORK = 50_000;
 
 const HEAP_SNAPSHOT_NAME_RE = /^renderer-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.heapsnapshot$/;
 const LOG_STAGING_NAME_RE = /^mesh-client\.log\.1\.staging-\d+-\d+$/;
@@ -82,6 +89,8 @@ interface PlannedItem {
   path: string;
   bytes: number;
   recursive?: boolean;
+  /** Base directory under which this path was enumerated for delete-time containment checks. */
+  root?: string;
 }
 
 interface CategoryPlan {
@@ -89,7 +98,32 @@ interface CategoryPlan {
   bytes: number;
   itemCount: number;
   items: PlannedItem[];
-  run?: () => Promise<void>;
+  run?: (progress: CleanupProgress) => Promise<void>;
+}
+
+interface WorkBudget {
+  remaining: number;
+}
+
+interface ScanContext {
+  deps: AppDataCleanupDeps;
+  profileRoot: string;
+  budget: WorkBudget;
+}
+
+interface PlanBuildResult {
+  plans: CategoryPlan[];
+  failures: Map<AppDataCleanupCategoryId, number>;
+  profileRoot: string | null;
+}
+
+function newBudget(): WorkBudget {
+  return { remaining: MAX_SCAN_WORK };
+}
+
+function consumeWork(budget: WorkBudget): void {
+  if (budget.remaining <= 0) throw new Error('cleanup scan work budget exceeded');
+  budget.remaining -= 1;
 }
 
 function errorCode(err: unknown): string | undefined {
@@ -98,43 +132,95 @@ function errorCode(err: unknown): string | undefined {
     : undefined;
 }
 
-async function lstatSafe(target: string): Promise<fs.Stats | null> {
+function isMissingPathError(err: unknown): boolean {
+  const code = errorCode(err);
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+async function lstatOrNull(target: string): Promise<fs.Stats | null> {
   try {
     return await fs.promises.lstat(target);
   } catch (err: unknown) {
-    if (errorCode(err) === 'ENOENT' || errorCode(err) === 'ENOTDIR') return null;
-    logCaughtDebug('app-data-cleanup:lstat failed', err);
-    return null;
+    if (isMissingPathError(err)) return null;
+    throw err;
   }
 }
 
-async function readDirSafe(target: string): Promise<fs.Dirent[]> {
+async function readDirBounded(dir: string, budget: WorkBudget): Promise<string[]> {
+  const handle = await fs.promises.opendir(dir).catch((err: unknown) => {
+    if (isMissingPathError(err)) return null;
+    throw err;
+  });
+  if (!handle) return [];
+  const names: string[] = [];
   try {
-    return await fs.promises.readdir(target, { withFileTypes: true });
+    for await (const entry of handle) {
+      consumeWork(budget);
+      names.push(entry.name);
+    }
+  } finally {
+    await handle.close().catch(() => {
+      // catch-no-log-ok directory stream already closed by iterator completion/error
+    });
+  }
+  return names;
+}
+
+async function resolveProfileRoot(userDataPath: string): Promise<string | null> {
+  try {
+    return await fs.promises.realpath(userDataPath);
   } catch (err: unknown) {
-    if (errorCode(err) === 'ENOENT' || errorCode(err) === 'ENOTDIR') return [];
-    logCaughtDebug('app-data-cleanup:readdir failed', err);
-    return [];
+    if (isMissingPathError(err)) return null;
+    throw err;
   }
 }
 
-async function measurePath(target: string): Promise<{ bytes: number; files: number }> {
+/** Resolve a directory below a real base while rejecting symlinked ancestors or leaves. */
+async function resolveContainedDirectory(
+  baseDir: string,
+  ...segments: string[]
+): Promise<string | null> {
+  let current = baseDir;
+  for (const segment of segments) {
+    const next = joinUnderRoot(current, segment);
+    const stat = await lstatOrNull(next);
+    if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) return null;
+    current = next;
+  }
+  return current;
+}
+
+async function verifyContainedAncestors(profileRoot: string, target: string): Promise<void> {
+  if (!isPathInsideRoot(profileRoot, target)) throw new Error('cleanup target outside profile');
+  const relative = path.relative(profileRoot, target);
+  const parts = relative.split(path.sep).filter((part) => part.length > 0);
+  let current = profileRoot;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    current = joinUnderRoot(current, parts[index]);
+    const stat = await lstatOrNull(current);
+    if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
+      throw new Error('unsafe cleanup ancestor');
+    }
+  }
+}
+
+async function measurePath(
+  target: string,
+  budget: WorkBudget,
+): Promise<{ bytes: number; files: number }> {
   let bytes = 0;
   let files = 0;
-  let visited = 0;
   const stack = [target];
   while (stack.length > 0) {
-    if (visited >= MAX_SCAN_ENTRIES) {
-      logCaughtDebug('app-data-cleanup:scan-entry-cap', new Error(`cap=${MAX_SCAN_ENTRIES}`));
-      break;
-    }
-    visited += 1;
+    consumeWork(budget);
     const current = stack.pop();
     if (!current) break;
-    const stat = await lstatSafe(current);
+    const stat = await lstatOrNull(current);
     if (!stat || stat.isSymbolicLink()) continue;
     if (stat.isDirectory()) {
-      for (const entry of await readDirSafe(current)) stack.push(path.join(current, entry.name));
+      for (const entry of await readDirBounded(current, budget)) {
+        stack.push(joinUnderRoot(current, entry));
+      }
       continue;
     }
     if (!stat.isFile()) continue;
@@ -147,31 +233,34 @@ async function measurePath(target: string): Promise<{ bytes: number; files: numb
 async function scanDirectFiles(
   root: string,
   matches: (name: string, stat: fs.Stats) => boolean,
-  opts?: { recursive?: boolean; minAgeMs?: number; now?: number },
+  opts: {
+    budget: WorkBudget;
+    recursive?: boolean;
+    minAgeMs?: number;
+    now?: number;
+    itemRoot?: string;
+  },
 ): Promise<PlannedItem[]> {
   const items: PlannedItem[] = [];
-  const cutoff = opts?.minAgeMs != null && opts.now != null ? opts.now - opts.minAgeMs : undefined;
-  let visited = 0;
+  const cutoff = opts.minAgeMs != null && opts.now != null ? opts.now - opts.minAgeMs : undefined;
   const stack = [root];
   while (stack.length > 0) {
-    if (visited >= MAX_SCAN_ENTRIES) {
-      logCaughtDebug('app-data-cleanup:scan-entry-cap', new Error(`cap=${MAX_SCAN_ENTRIES}`));
-      break;
-    }
-    visited += 1;
+    consumeWork(opts.budget);
     const current = stack.pop();
     if (!current) break;
-    const stat = await lstatSafe(current);
+    const stat = await lstatOrNull(current);
     if (!stat || stat.isSymbolicLink()) continue;
     if (stat.isDirectory()) {
-      if (!opts?.recursive) continue;
-      for (const entry of await readDirSafe(current)) stack.push(path.join(current, entry.name));
+      if (!opts.recursive) continue;
+      for (const entry of await readDirBounded(current, opts.budget)) {
+        stack.push(joinUnderRoot(current, entry));
+      }
       continue;
     }
     if (!stat.isFile()) continue;
     if (!matches(path.basename(current), stat)) continue;
     if (cutoff != null && stat.mtimeMs > cutoff) continue;
-    items.push({ path: current, bytes: stat.size });
+    items.push({ path: current, bytes: stat.size, root: opts.itemRoot ?? root });
   }
   return items;
 }
@@ -179,18 +268,17 @@ async function scanDirectFiles(
 async function scanFilesInRoot(
   root: string,
   names: (name: string, stat: fs.Stats) => boolean,
-): Promise<{ items: PlannedItem[]; bytes: number }> {
+  budget: WorkBudget,
+): Promise<PlannedItem[]> {
   const items: PlannedItem[] = [];
-  let bytes = 0;
-  for (const entry of await readDirSafe(root)) {
-    const target = joinUnderRoot(root, entry.name);
-    const stat = await lstatSafe(target);
+  for (const entry of await readDirBounded(root, budget)) {
+    const target = joinUnderRoot(root, entry);
+    const stat = await lstatOrNull(target);
     if (!stat || stat.isSymbolicLink()) continue;
-    if (!names(entry.name, stat)) continue;
+    if (!names(entry, stat)) continue;
     items.push({ path: target, bytes: stat.size });
-    bytes += stat.size;
   }
-  return { items, bytes };
+  return items;
 }
 
 function makePlan(id: AppDataCleanupCategoryId, items: PlannedItem[]): CategoryPlan {
@@ -206,143 +294,214 @@ function makeCallbackPlan(
   id: AppDataCleanupCategoryId,
   bytes: number,
   itemCount: number,
-  run: () => Promise<void>,
+  run: (progress: CleanupProgress) => Promise<void>,
 ): CategoryPlan {
   return { id, bytes, itemCount, items: [], run };
 }
 
-async function scanHeapSnapshots(userDataPath: string): Promise<CategoryPlan> {
-  const root = joinUnderRoot(userDataPath, 'diagnostics');
-  const result = await scanFilesInRoot(root, (name, stat) => {
-    return stat.isFile() && HEAP_SNAPSHOT_NAME_RE.test(name);
-  });
-  return makePlan('heapSnapshots', result.items);
+function recordDelta(
+  progress: CleanupProgress,
+  before: { bytes: number; files: number },
+  after: { bytes: number; files: number },
+): void {
+  progress.bytesFreed += Math.max(0, before.bytes - after.bytes);
+  progress.itemsRemoved += Math.max(0, before.files - after.files);
 }
 
-async function scanOldAppLogs(userDataPath: string): Promise<CategoryPlan> {
+async function scanHeapSnapshots(ctx: ScanContext): Promise<CategoryPlan> {
+  const root = await resolveContainedDirectory(ctx.profileRoot, 'diagnostics');
+  if (!root) return makePlan('heapSnapshots', []);
+  const items = await scanFilesInRoot(
+    root,
+    (name, stat) => stat.isFile() && HEAP_SNAPSHOT_NAME_RE.test(name),
+    ctx.budget,
+  );
+  return makePlan('heapSnapshots', items);
+}
+
+async function scanOldAppLogs(ctx: ScanContext): Promise<CategoryPlan> {
   const items: PlannedItem[] = [];
-  const backup = path.join(userDataPath, 'mesh-client.log.1');
-  const backupStat = await lstatSafe(backup);
+  const backup = joinUnderRoot(ctx.profileRoot, 'mesh-client.log.1');
+  const backupStat = await lstatOrNull(backup);
   if (backupStat?.isFile() && !backupStat.isSymbolicLink()) {
     items.push({ path: backup, bytes: backupStat.size });
   }
-  for (const entry of await readDirSafe(userDataPath)) {
-    if (!LOG_STAGING_NAME_RE.test(entry.name)) continue;
-    const target = path.join(userDataPath, entry.name);
-    const stat = await lstatSafe(target);
+  for (const entry of await readDirBounded(ctx.profileRoot, ctx.budget)) {
+    if (!LOG_STAGING_NAME_RE.test(entry)) continue;
+    const target = joinUnderRoot(ctx.profileRoot, entry);
+    const stat = await lstatOrNull(target);
     if (!stat?.isFile() || stat.isSymbolicLink()) continue;
     items.push({ path: target, bytes: stat.size });
   }
   return makePlan('oldAppLogs', items);
 }
 
-async function scanCrashDumps(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  let root: string | null | undefined;
-  try {
-    root = deps.getCrashDumpsPath?.();
-  } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:crashDumps path unavailable', err);
-    return makePlan('crashDumps', []);
+async function resolveCrashDumpRoot(ctx: ScanContext): Promise<string | null> {
+  const root = ctx.deps.getCrashDumpsPath?.();
+  if (!root) return null;
+  if (isPathInsideRoot(ctx.profileRoot, root)) {
+    const relative = path.relative(ctx.profileRoot, root);
+    const parts = relative.split(path.sep).filter((part) => part.length > 0);
+    if (parts.length === 0) return ctx.profileRoot;
+    return resolveContainedDirectory(ctx.profileRoot, ...parts);
   }
+  const stat = await lstatOrNull(root);
+  if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) return null;
+  return root;
+}
+
+async function scanCrashDumps(ctx: ScanContext): Promise<CategoryPlan> {
+  const root = await resolveCrashDumpRoot(ctx);
   if (!root) return makePlan('crashDumps', []);
-  const now = deps.now?.() ?? Date.now();
+  const now = ctx.deps.now?.() ?? Date.now();
   const items = await scanDirectFiles(
     root,
     (name, stat) => stat.isFile() && name.toLowerCase().endsWith('.dmp'),
-    { recursive: true, minAgeMs: OLD_FILE_AGE_MS, now },
+    {
+      budget: ctx.budget,
+      recursive: true,
+      minAgeMs: OLD_FILE_AGE_MS,
+      now,
+      itemRoot: root,
+    },
   );
   return makePlan('crashDumps', items);
 }
 
-async function scanElevationCache(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.clearElevationCache) return makePlan('elevationCache', []);
-  const root = joinUnderRoot(deps.getUserDataPath(), 'elevation-cache');
-  const measured = await measurePath(root);
-  if (measured.bytes <= 0) return makePlan('elevationCache', []);
-  return makeCallbackPlan(
-    'elevationCache',
-    measured.bytes,
-    measured.files,
-    deps.clearElevationCache,
-  );
+async function measureElevationCacheFiles(
+  profileRoot: string,
+  budget: WorkBudget,
+): Promise<{ bytes: number; files: number }> {
+  const root = await resolveContainedDirectory(profileRoot, 'elevation-cache');
+  if (!root) return { bytes: 0, files: 0 };
+  let bytes = 0;
+  let files = 0;
+  const samples = joinUnderRoot(root, 'samples.json');
+  const samplesStat = await lstatOrNull(samples);
+  if (samplesStat?.isFile() && !samplesStat.isSymbolicLink()) {
+    bytes += samplesStat.size;
+    files += 1;
+  }
+  const hgtRoot = await resolveContainedDirectory(root, 'hgt');
+  if (!hgtRoot) return { bytes, files };
+  for (const name of await readDirBounded(hgtRoot, budget)) {
+    if (!name.endsWith('.hgt')) continue;
+    const target = joinUnderRoot(hgtRoot, name);
+    const stat = await lstatOrNull(target);
+    if (!stat?.isFile() || stat.isSymbolicLink()) continue;
+    bytes += stat.size;
+    files += 1;
+  }
+  return { bytes, files };
 }
 
-async function clearBrowserCaches(deps: AppDataCleanupDeps): Promise<void> {
-  const session = deps.getBrowserSession?.();
-  if (!session) throw new Error('Browser session unavailable');
-  await session.clearCache();
-  await session.clearCodeCaches({ urls: [] });
-  await session.clearStorageData({ storages: ['shadercache'] });
-  await session.clearSharedDictionaryCache();
+async function scanElevationCache(ctx: ScanContext): Promise<CategoryPlan> {
+  if (!ctx.deps.clearElevationCache) return makePlan('elevationCache', []);
+  const measured = await measureElevationCacheFiles(ctx.profileRoot, ctx.budget);
+  if (measured.files <= 0) return makePlan('elevationCache', []);
+  const profileRoot = ctx.profileRoot;
+  const clear = ctx.deps.clearElevationCache;
+  return makeCallbackPlan('elevationCache', measured.bytes, measured.files, async (progress) => {
+    const before = await measureElevationCacheFiles(profileRoot, newBudget());
+    try {
+      await clear();
+    } finally {
+      const after = await measureElevationCacheFiles(profileRoot, newBudget());
+      recordDelta(progress, before, after);
+    }
+  });
 }
 
-async function scanBrowserCaches(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.getBrowserSession) return makePlan('browserCaches', []);
-  const userDataPath = deps.getUserDataPath();
+async function measureBrowserCacheDirs(
+  profileRoot: string,
+  budget: WorkBudget,
+): Promise<{ bytes: number; files: number }> {
   let bytes = 0;
   let files = 0;
   for (const dir of BROWSER_CACHE_DIRS) {
-    const measured = await measurePath(joinUnderRoot(userDataPath, dir));
+    const root = await resolveContainedDirectory(profileRoot, dir);
+    if (!root) continue;
+    const measured = await measurePath(root, budget);
     bytes += measured.bytes;
     files += measured.files;
   }
-  if (files <= 0) return makePlan('browserCaches', []);
-  return makeCallbackPlan('browserCaches', bytes, files, () => clearBrowserCaches(deps));
+  return { bytes, files };
 }
 
-async function scanLegacyDbBackups(userDataPath: string): Promise<CategoryPlan> {
+async function scanBrowserCaches(ctx: ScanContext): Promise<CategoryPlan> {
+  if (!ctx.deps.getBrowserSession) return makePlan('browserCaches', []);
+  const measured = await measureBrowserCacheDirs(ctx.profileRoot, ctx.budget);
+  if (measured.files <= 0) return makePlan('browserCaches', []);
+  const profileRoot = ctx.profileRoot;
+  const deps = ctx.deps;
+  return makeCallbackPlan('browserCaches', measured.bytes, measured.files, async (progress) => {
+    const session = deps.getBrowserSession?.();
+    if (!session) throw new Error('browser session unavailable');
+    let remaining = await measureBrowserCacheDirs(profileRoot, newBudget());
+    const steps: (() => Promise<void>)[] = [
+      () => session.clearCache(),
+      () => session.clearCodeCaches({ urls: [] }),
+      () => session.clearStorageData({ storages: ['shadercache'] }),
+      () => session.clearSharedDictionaryCache(),
+    ];
+    for (const step of steps) {
+      try {
+        await step();
+      } catch (err: unknown) {
+        progress.failedCount += 1;
+        logCaughtDebug('app-data-cleanup:browser cache clear failed', err);
+      }
+      const after = await measureBrowserCacheDirs(profileRoot, newBudget());
+      recordDelta(progress, remaining, after);
+      remaining = after;
+    }
+  });
+}
+
+async function scanLegacyDbBackups(ctx: ScanContext): Promise<CategoryPlan> {
   const items: PlannedItem[] = [];
-  for (const entry of await readDirSafe(userDataPath)) {
-    const target = joinUnderRoot(userDataPath, entry.name);
-    const stat = await lstatSafe(target);
+  for (const entry of await readDirBounded(ctx.profileRoot, ctx.budget)) {
+    const target = joinUnderRoot(ctx.profileRoot, entry);
+    const stat = await lstatOrNull(target);
     if (!stat || stat.isSymbolicLink()) continue;
-    if (
-      stat.isFile() &&
-      (LEGACY_DB_BACKUP_RE.test(entry.name) || entry.name.startsWith('.mesh-bak-'))
-    ) {
+    if (stat.isFile() && (LEGACY_DB_BACKUP_RE.test(entry) || entry.startsWith('.mesh-bak-'))) {
       items.push({ path: target, bytes: stat.size });
       continue;
     }
-    if (entry.name.startsWith('.mesh-bak-') && stat.isDirectory()) {
-      const measured = await measurePath(target);
+    if (entry.startsWith('.mesh-bak-') && stat.isDirectory()) {
+      const measured = await measurePath(target, ctx.budget);
       items.push({ path: target, bytes: measured.bytes, recursive: true });
     }
   }
   return makePlan('legacyDbBackups', items);
 }
 
-async function scanReticulumLegacyQuarantine(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  const userDataPath = deps.getUserDataPath();
-  const now = deps.now?.() ?? Date.now();
+async function scanReticulumLegacyQuarantine(ctx: ScanContext): Promise<CategoryPlan> {
+  const root = await resolveContainedDirectory(ctx.profileRoot, 'reticulum', 'storage');
+  if (!root) return makePlan('reticulumLegacyQuarantine', []);
+  const now = ctx.deps.now?.() ?? Date.now();
   const cutoff = now - OLD_FILE_AGE_MS;
-  let root: string;
-  try {
-    root = joinUnderRoot(userDataPath, 'reticulum', 'storage');
-  } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:reticulum storage root invalid', err);
-    return makePlan('reticulumLegacyQuarantine', []);
-  }
   const items: PlannedItem[] = [];
-  for (const entry of await readDirSafe(root)) {
-    const isDir = isQuarantineDirName(entry.name);
-    const isSibling = isQuarantineSiblingName(entry.name);
-    if (!isDir && !isSibling) continue;
-    const target = joinUnderRoot(root, entry.name);
-    const stat = await lstatSafe(target);
+  for (const entry of await readDirBounded(root, ctx.budget)) {
+    const isDirName = isQuarantineDirName(entry);
+    const isSiblingName = isQuarantineSiblingName(entry);
+    if (!isDirName && !isSiblingName) continue;
+    const target = joinUnderRoot(root, entry);
+    const stat = await lstatOrNull(target);
     if (!stat || stat.isSymbolicLink()) continue;
-    if (isDir && !stat.isDirectory()) continue;
-    if (isSibling && !stat.isFile()) continue;
+    if (isDirName && !stat.isDirectory()) continue;
+    if (isSiblingName && !stat.isDirectory() && !stat.isFile()) continue;
     if (stat.mtimeMs > cutoff) continue;
-    const measured = isDir ? await measurePath(target) : { bytes: stat.size };
-    items.push({ path: target, bytes: measured.bytes, recursive: isDir });
+    const recursive = stat.isDirectory();
+    const measured = recursive ? await measurePath(target, ctx.budget) : { bytes: stat.size };
+    items.push({ path: target, bytes: measured.bytes, recursive });
   }
   return makePlan('reticulumLegacyQuarantine', items);
 }
 
-function createAiModelPackManager(deps: AppDataCleanupDeps): AiModelPackManager {
-  const directory = path.join(deps.getUserDataPath(), 'ai-models');
+function createAiModelPackManager(modelsDir: string): AiModelPackManager {
   return new AiModelPackManager({
-    directory: () => directory,
+    directory: () => modelsDir,
     enabled: () => true,
     fetch: globalThis.fetch,
     onProgress: () => {
@@ -351,132 +510,161 @@ function createAiModelPackManager(deps: AppDataCleanupDeps): AiModelPackManager 
   });
 }
 
-async function scanRetiredAiModels(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  try {
-    const modelsDir = path.join(deps.getUserDataPath(), 'ai-models');
-    const stat = await lstatSafe(modelsDir);
-    if (!stat?.isDirectory() || stat.isSymbolicLink()) return makePlan('retiredAiModels', []);
-    const packs = createAiModelPackManager(deps);
-    const models = await packs.list();
-    const orphans = models.filter((model) => model.orphan === true && model.installed);
-    if (orphans.length === 0) return makePlan('retiredAiModels', []);
-    const ids = orphans.map((model) => model.id);
-    const bytes = orphans.reduce((sum, model) => sum + Math.max(0, model.diskBytes), 0);
-    return makeCallbackPlan('retiredAiModels', bytes, orphans.length, async () => {
-      deps.stopAiHelpers?.();
+async function scanRetiredAiModels(ctx: ScanContext): Promise<CategoryPlan> {
+  const modelsDir = await resolveContainedDirectory(ctx.profileRoot, 'ai-models');
+  if (!modelsDir) return makePlan('retiredAiModels', []);
+  const packs = createAiModelPackManager(modelsDir);
+  const models = await packs.list();
+  const orphans = models.filter((model) => model.orphan === true && model.installed);
+  if (orphans.length === 0) return makePlan('retiredAiModels', []);
+  const ids = orphans.map((model) => model.id);
+  const bytes = orphans.reduce((sum, model) => sum + Math.max(0, model.diskBytes), 0);
+  return makeCallbackPlan('retiredAiModels', bytes, orphans.length, async (progress) => {
+    try {
+      ctx.deps.stopAiHelpers?.();
       const current = await packs.list();
-      const orphanIds = new Set(
+      const currentOrphans = new Map(
         current
           .filter((model) => model.orphan === true && model.installed)
-          .map((model) => model.id),
+          .map((model) => [model.id, Math.max(0, model.diskBytes)]),
       );
       for (const id of ids) {
-        if (orphanIds.has(id)) await packs.delete(id);
+        const diskBytes = currentOrphans.get(id);
+        if (diskBytes === undefined) continue;
+        try {
+          await packs.delete(id);
+          progress.bytesFreed += diskBytes;
+          progress.itemsRemoved += 1;
+        } catch (err: unknown) {
+          progress.failedCount += 1;
+          logCaughtDebug('app-data-cleanup:retired AI model delete failed', err);
+        }
       }
-    });
-  } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:retired AI models', err);
-    return makePlan('retiredAiModels', []);
-  }
+    } finally {
+      ctx.deps.notifyAiChanged?.();
+    }
+  });
 }
 
-function getAiHelperPaths(deps: AppDataCleanupDeps): {
-  userDir: string;
-  userBinary: string;
-  candidates: string[];
-} {
-  const userDir = path.join(deps.getUserDataPath(), 'ai-helper');
+function getAiHelperCandidatePaths(deps: AppDataCleanupDeps): string[] {
   const appPath = deps.getAppPath?.() ?? '';
-  if (!appPath && !deps.isPackaged?.()) {
-    return { userDir, userBinary: path.join(userDir, 'mesh-ai-mlx'), candidates: [] };
-  }
+  if (!appPath && !deps.isPackaged?.()) return [];
   const helperRoot = deps.isPackaged?.()
     ? path.join(deps.getResourcesPath?.() ?? '', 'ai-helper')
     : path.join(appPath, 'resources', 'ai-helper', 'active');
-  return {
-    userDir,
-    userBinary: path.join(userDir, 'mesh-ai-mlx'),
-    candidates: [
-      path.join(helperRoot, 'mesh-ai-mlx'),
-      path.join(appPath, 'resources', 'ai-helper', 'staged', 'darwin', 'mesh-ai-mlx'),
-      path.join(appPath, 'resources', 'ai-helper', 'mesh-ai-mlx'),
-    ],
-  };
+  return [
+    path.join(helperRoot, 'mesh-ai-mlx'),
+    path.join(appPath, 'resources', 'ai-helper', 'staged', 'darwin', 'mesh-ai-mlx'),
+    path.join(appPath, 'resources', 'ai-helper', 'mesh-ai-mlx'),
+  ];
 }
 
-async function scanStaleAiHelper(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  try {
-    const paths = getAiHelperPaths(deps);
-    if (paths.candidates.length === 0) return makePlan('staleAiHelper', []);
-    const dirStat = await lstatSafe(paths.userDir);
-    if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) return makePlan('staleAiHelper', []);
-    let bundledFingerprint: string | null = null;
-    for (const candidate of paths.candidates) {
-      const fingerprint = await fingerprintMlxHelperInstall(candidate);
-      if (fingerprint) {
-        bundledFingerprint = fingerprint;
-        break;
-      }
+async function scanStaleAiHelper(ctx: ScanContext): Promise<CategoryPlan> {
+  const userDir = await resolveContainedDirectory(ctx.profileRoot, 'ai-helper');
+  if (!userDir) return makePlan('staleAiHelper', []);
+  const userBinary = joinUnderRoot(userDir, 'mesh-ai-mlx');
+  const candidates = getAiHelperCandidatePaths(ctx.deps);
+  if (candidates.length === 0) return makePlan('staleAiHelper', []);
+  let bundledFingerprint: string | null = null;
+  for (const candidate of candidates) {
+    const fingerprint = await fingerprintMlxHelperInstall(candidate);
+    if (fingerprint) {
+      bundledFingerprint = fingerprint;
+      break;
     }
-    if (!bundledFingerprint) return makePlan('staleAiHelper', []);
-    const userFingerprint = await fingerprintMlxHelperInstall(paths.userBinary);
-    if (userFingerprint === bundledFingerprint) return makePlan('staleAiHelper', []);
-    const measured = await measureHelperDirectory(paths.userDir);
-    if (measured.files <= 0) return makePlan('staleAiHelper', []);
-    return makeCallbackPlan('staleAiHelper', measured.bytes, 1, async () => {
-      deps.stopAiHelpers?.();
-      await fs.promises.rm(paths.userDir, { recursive: true, force: true });
-    });
-  } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:stale AI helper', err);
-    return makePlan('staleAiHelper', []);
   }
+  if (!bundledFingerprint) return makePlan('staleAiHelper', []);
+  const userFingerprint = await fingerprintMlxHelperInstall(userBinary);
+  if (userFingerprint === bundledFingerprint) return makePlan('staleAiHelper', []);
+  const measured = await measureHelperDirectory(userDir);
+  if (measured.files <= 0) return makePlan('staleAiHelper', []);
+  return makeCallbackPlan('staleAiHelper', measured.bytes, measured.files, async (progress) => {
+    try {
+      const before = await measureHelperDirectory(userDir);
+      try {
+        ctx.deps.stopAiHelpers?.();
+        await fs.promises.rm(userDir, { recursive: true, force: true });
+      } finally {
+        const after = await measureHelperDirectory(userDir);
+        recordDelta(progress, before, after);
+      }
+    } finally {
+      ctx.deps.notifyAiChanged?.();
+    }
+  });
 }
 
-async function scanMecpAuditLog(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.clearMecpAuditLog) return makePlan('mecpAuditLog', []);
-  const userDataPath = deps.getUserDataPath();
+async function scanMecpAuditLog(ctx: ScanContext): Promise<CategoryPlan> {
+  if (!ctx.deps.clearMecpAuditLog) return makePlan('mecpAuditLog', []);
   const items: PlannedItem[] = [];
   for (const name of MECP_AUDIT_LOG_FILES) {
-    const target = joinUnderRoot(userDataPath, name);
-    const stat = await lstatSafe(target);
+    const target = joinUnderRoot(ctx.profileRoot, name);
+    const stat = await lstatOrNull(target);
     if (!stat?.isFile() || stat.isSymbolicLink()) continue;
     items.push({ path: target, bytes: stat.size });
   }
   if (items.length === 0) return makePlan('mecpAuditLog', []);
   const bytes = items.reduce((sum, item) => sum + item.bytes, 0);
-  return makeCallbackPlan('mecpAuditLog', bytes, items.length, deps.clearMecpAuditLog);
+  const clear = ctx.deps.clearMecpAuditLog;
+  return makeCallbackPlan('mecpAuditLog', bytes, items.length, async (progress) => {
+    const result = await clear();
+    if (!result) return;
+    progress.bytesFreed += Math.max(0, result.bytesFreed);
+    progress.itemsRemoved += Math.max(0, result.itemsRemoved);
+    progress.failedCount += Math.max(0, result.failedCount);
+  });
 }
 
-async function buildPlans(deps: AppDataCleanupDeps): Promise<CategoryPlan[]> {
-  const userDataPath = deps.getUserDataPath();
-  const scans: (() => Promise<CategoryPlan>)[] = [
-    () => scanHeapSnapshots(userDataPath),
-    () => scanOldAppLogs(userDataPath),
-    () => scanCrashDumps(deps),
-    () => scanElevationCache(deps),
-    () => scanBrowserCaches(deps),
-    () => scanLegacyDbBackups(userDataPath),
-    () => scanReticulumLegacyQuarantine(deps),
-    () => scanRetiredAiModels(deps),
-    () => scanStaleAiHelper(deps),
-    () => scanMecpAuditLog(deps),
-  ];
+const SCAN_SPECS: {
+  id: AppDataCleanupCategoryId;
+  scan: (ctx: ScanContext) => Promise<CategoryPlan>;
+}[] = [
+  { id: 'heapSnapshots', scan: scanHeapSnapshots },
+  { id: 'oldAppLogs', scan: scanOldAppLogs },
+  { id: 'crashDumps', scan: scanCrashDumps },
+  { id: 'elevationCache', scan: scanElevationCache },
+  { id: 'browserCaches', scan: scanBrowserCaches },
+  { id: 'legacyDbBackups', scan: scanLegacyDbBackups },
+  { id: 'reticulumLegacyQuarantine', scan: scanReticulumLegacyQuarantine },
+  { id: 'retiredAiModels', scan: scanRetiredAiModels },
+  { id: 'staleAiHelper', scan: scanStaleAiHelper },
+  { id: 'mecpAuditLog', scan: scanMecpAuditLog },
+];
+
+async function buildPlans(deps: AppDataCleanupDeps): Promise<PlanBuildResult> {
+  let profileRoot: string | null;
+  try {
+    profileRoot = await resolveProfileRoot(deps.getUserDataPath());
+  } catch (err: unknown) {
+    logCaughtDebug('app-data-cleanup:profile path failed', err);
+    return {
+      plans: [],
+      failures: new Map(SCAN_SPECS.map((spec) => [spec.id, 1])),
+      profileRoot: null,
+    };
+  }
+  if (!profileRoot) return { plans: [], failures: new Map(), profileRoot: null };
   const plans: CategoryPlan[] = [];
-  for (const scan of scans) {
+  const failures = new Map<AppDataCleanupCategoryId, number>();
+  for (const spec of SCAN_SPECS) {
     try {
-      const plan = await scan();
+      const plan = await spec.scan({
+        deps,
+        profileRoot,
+        budget: newBudget(),
+      });
       if (plan.itemCount > 0) plans.push(plan);
     } catch (err: unknown) {
-      logCaughtDebug('app-data-cleanup:category scan failed', err);
+      failures.set(spec.id, 1);
+      logCaughtDebug(`app-data-cleanup:${spec.id} scan failed`, err);
     }
   }
-  return plans;
+  return { plans, failures, profileRoot };
 }
 
 /** Read-only scan of known app-data cleanup candidates. Never throws for missing paths. */
 export async function scanAppDataCleanup(deps: AppDataCleanupDeps): Promise<AppDataCleanupSummary> {
-  const plans = await buildPlans(deps);
+  const { plans } = await buildPlans(deps);
   const categories: AppDataCleanupCategorySummary[] = plans.map((plan) => ({
     id: plan.id,
     bytes: plan.bytes,
@@ -485,25 +673,44 @@ export async function scanAppDataCleanup(deps: AppDataCleanupDeps): Promise<AppD
   return { categories };
 }
 
-async function deletePlanItems(items: readonly PlannedItem[]): Promise<{
-  bytesFreed: number;
-  itemsRemoved: number;
-  failedCount: number;
-}> {
-  let bytesFreed = 0;
-  let itemsRemoved = 0;
-  let failedCount = 0;
+async function deletePlanItems(
+  profileRoot: string,
+  items: readonly PlannedItem[],
+): Promise<CleanupProgress> {
+  const progress: CleanupProgress = { bytesFreed: 0, itemsRemoved: 0, failedCount: 0 };
   for (const item of items) {
     try {
+      await verifyContainedAncestors(item.root ?? profileRoot, item.path);
+      const stat = await lstatOrNull(item.path);
+      if (!stat) continue;
+      if (stat.isSymbolicLink()) {
+        progress.failedCount += 1;
+        continue;
+      }
+      let bytes = 0;
+      if (item.recursive === true) {
+        if (!stat.isDirectory()) {
+          progress.failedCount += 1;
+          continue;
+        }
+        const measured = await measurePath(item.path, newBudget());
+        bytes = measured.bytes;
+      } else {
+        if (!stat.isFile()) {
+          progress.failedCount += 1;
+          continue;
+        }
+        bytes = stat.size;
+      }
       await fs.promises.rm(item.path, { recursive: item.recursive === true, force: true });
-      bytesFreed += item.bytes;
-      itemsRemoved += 1;
+      progress.bytesFreed += bytes;
+      progress.itemsRemoved += 1;
     } catch (err: unknown) {
-      failedCount += 1;
+      progress.failedCount += 1;
       logCaughtDebug('app-data-cleanup:delete failed', err);
     }
   }
-  return { bytesFreed, itemsRemoved, failedCount };
+  return progress;
 }
 
 /** Delete selected cleanup categories after a fresh eligibility scan. */
@@ -512,36 +719,39 @@ export async function cleanAppDataCleanup(
   categoryIds: readonly AppDataCleanupCategoryId[],
 ): Promise<AppDataCleanupResult> {
   const requested = new Set(categoryIds);
-  const plans = await buildPlans(deps);
+  const { plans, failures, profileRoot } = await buildPlans(deps);
   const categories: AppDataCleanupCategoryResult[] = [];
   let totalBytesFreed = 0;
   for (const plan of plans) {
     if (!requested.has(plan.id)) continue;
-    let result: AppDataCleanupCategoryResult;
+    let progress: CleanupProgress;
     if (plan.run) {
+      progress = { bytesFreed: 0, itemsRemoved: 0, failedCount: 0 };
       try {
-        await plan.run();
-        result = {
-          id: plan.id,
-          bytesFreed: plan.bytes,
-          itemsRemoved: plan.itemCount,
-          failedCount: 0,
-        };
+        await plan.run(progress);
       } catch (err: unknown) {
+        progress.failedCount += 1;
         logCaughtDebug('app-data-cleanup:callback failed', err);
-        result = {
-          id: plan.id,
-          bytesFreed: 0,
-          itemsRemoved: 0,
-          failedCount: 1,
-        };
       }
+    } else if (profileRoot) {
+      progress = await deletePlanItems(profileRoot, plan.items);
     } else {
-      const deleted = await deletePlanItems(plan.items);
-      result = { id: plan.id, ...deleted };
+      progress = { bytesFreed: 0, itemsRemoved: 0, failedCount: 0 };
     }
+    const result: AppDataCleanupCategoryResult = { id: plan.id, ...progress };
     totalBytesFreed += result.bytesFreed;
     categories.push(result);
+  }
+  for (const spec of SCAN_SPECS) {
+    if (!requested.has(spec.id)) continue;
+    const failedCount = failures.get(spec.id);
+    if (failedCount === undefined) continue;
+    categories.push({
+      id: spec.id,
+      bytesFreed: 0,
+      itemsRemoved: 0,
+      failedCount,
+    });
   }
   return { categories, totalBytesFreed };
 }

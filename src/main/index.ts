@@ -217,7 +217,7 @@ import { probeHttpRttMs, probeTcpRttMs } from './host-link-rtt';
 import { createMeshtasticHttpBridge, httpPreflight } from './http-bridge';
 import { isValidHttpHostname } from './httpHostValidation';
 import { seedIncidentsOn } from './incident-database';
-import { registerAiHandlers, stopAiForCleanup } from './ipc/ai-handlers';
+import { notifyAiStatusForCleanup, registerAiHandlers, stopAiForCleanup } from './ipc/ai-handlers';
 import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
 import {
   clearRegisteredElevationCache,
@@ -8393,6 +8393,7 @@ async function registerAppDataCleanupIpc(): Promise<void> {
         getResourcesPath: () => process.resourcesPath,
         isPackaged: () => app.isPackaged,
         stopAiHelpers: stopAiForCleanup,
+        notifyAiChanged: notifyAiStatusForCleanup,
         clearElevationCache: clearRegisteredElevationCache,
         clearMecpAuditLog: clearMecpReceivedLog,
       },

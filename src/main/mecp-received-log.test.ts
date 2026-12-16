@@ -88,7 +88,14 @@ describe('mecp-received-log', () => {
       payload: 'MECP/0/M01',
     });
     fs.writeFileSync(backupPath, 'old backup');
-    await mod.clearMecpReceivedLog();
+    const expectedLogBytes = fs.statSync(logPath).size;
+    const expectedBackupBytes = fs.statSync(backupPath).size;
+    const result = await mod.clearMecpReceivedLog();
+    expect(result).toEqual({
+      bytesFreed: expectedLogBytes + expectedBackupBytes,
+      itemsRemoved: 2,
+      failedCount: 0,
+    });
     expect(fs.existsSync(logPath)).toBe(false);
     expect(fs.existsSync(backupPath)).toBe(false);
     await mod.appendMecpReceivedLog({
@@ -98,6 +105,22 @@ describe('mecp-received-log', () => {
       payload: 'MECP/0/M02',
     });
     expect(fs.readFileSync(logPath, 'utf8')).toContain('MECP/0/M02');
+  });
+
+  it('keeps partial clear progress when removing one path fails', async () => {
+    const mod = await import('./mecp-received-log');
+    const logPath = path.join(workDir, 'mecp-received.log');
+    const backupPath = path.join(workDir, 'mecp-received.log.1');
+    mod.setMecpReceivedLogPathForTests(logPath);
+    fs.writeFileSync(backupPath, 'old backup');
+    fs.mkdirSync(logPath);
+    const result = await mod.clearMecpReceivedLog();
+    expect(result).toEqual({
+      bytesFreed: Buffer.byteLength('old backup'),
+      itemsRemoved: 1,
+      failedCount: 1,
+    });
+    expect(fs.existsSync(backupPath)).toBe(false);
   });
 
   it('records the blocked flag only when the sender is blocked', async () => {

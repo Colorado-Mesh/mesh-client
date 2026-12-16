@@ -251,4 +251,133 @@ describe('app data cleanup', () => {
     const summary = await scanAppDataCleanup(deps());
     expect(summary.categories).toEqual([]);
   });
+
+  it('rejects symlinked cleanup ancestors under the profile and leaves outside files intact', async () => {
+    if (process.platform === 'win32') return;
+    const outside = path.join(path.dirname(userData), 'outside');
+    const outsideSnapshot = path.join(
+      outside,
+      'diagnostics',
+      'renderer-2026-12-15T10-00-00-000Z.heapsnapshot',
+    );
+    const outsideQuarantine = path.join(
+      outside,
+      'reticulum',
+      'storage',
+      'propagation.oversized-legacy-777',
+      'blob',
+    );
+    write(outsideSnapshot, 'secret');
+    write(outsideQuarantine, 'secret');
+    fs.symlinkSync(path.join(outside, 'diagnostics'), path.join(userData, 'diagnostics'));
+    fs.symlinkSync(path.join(outside, 'reticulum'), path.join(userData, 'reticulum'));
+
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories).toEqual([]);
+    const result = await cleanAppDataCleanup(deps(), [
+      'heapSnapshots',
+      'reticulumLegacyQuarantine',
+    ]);
+    expect(result.categories).toEqual([]);
+    expect(fs.existsSync(outsideSnapshot)).toBe(true);
+    expect(fs.existsSync(outsideQuarantine)).toBe(true);
+  });
+
+  it('removes old quarantine sibling directories recursively without touching live stores', async () => {
+    const storage = path.join(userData, 'reticulum', 'storage');
+    const siblingDir = path.join(storage, 'propagation.oversized-legacy-999.migration');
+    const live = path.join(storage, 'propagation.v2');
+    write(path.join(siblingDir, 'nested', 'journal'), 'journal');
+    fs.utimesSync(siblingDir, OLD, OLD);
+    write(path.join(live, 'blob'), 'live');
+
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories.find((c) => c.id === 'reticulumLegacyQuarantine')).toMatchObject({
+      itemCount: 1,
+    });
+    await cleanAppDataCleanup(deps(), ['reticulumLegacyQuarantine']);
+    expect(fs.existsSync(siblingDir)).toBe(false);
+    expect(fs.existsSync(live)).toBe(true);
+  });
+
+  it('measures only elevation cache files the cleanup removes and ignores leftover temp files', async () => {
+    const cacheRoot = path.join(userData, 'elevation-cache');
+    const samples = path.join(cacheRoot, 'samples.json');
+    const hgt = path.join(cacheRoot, 'hgt', 'N39W105.hgt');
+    const temp = path.join(cacheRoot, 'samples.123.456.tmp');
+    write(samples, '{}');
+    write(hgt, 'hgt');
+    write(temp, 'partial');
+    const clearElevationCache = vi.fn(() => {
+      fs.rmSync(samples, { force: true });
+      fs.rmSync(hgt, { force: true });
+      return Promise.resolve();
+    });
+    const cleanupDeps = deps({ clearElevationCache });
+    const summary = await scanAppDataCleanup(cleanupDeps);
+    expect(summary.categories.find((c) => c.id === 'elevationCache')).toEqual({
+      id: 'elevationCache',
+      bytes: 5,
+      itemCount: 2,
+    });
+    const result = await cleanAppDataCleanup(cleanupDeps, ['elevationCache']);
+    expect(result.categories).toEqual([
+      { id: 'elevationCache', bytesFreed: 5, itemsRemoved: 2, failedCount: 0 },
+    ]);
+    expect(fs.existsSync(temp)).toBe(true);
+    const rescan = await scanAppDataCleanup(cleanupDeps);
+    expect(rescan.categories).toEqual([]);
+  });
+
+  it('treats skipped callbacks as zero removals and preserves partial progress on failure', async () => {
+    write(path.join(userData, 'elevation-cache', 'samples.json'), '{}');
+    const skipped = await cleanAppDataCleanup(deps({ clearElevationCache: vi.fn() }), [
+      'elevationCache',
+    ]);
+    expect(skipped.categories).toEqual([
+      { id: 'elevationCache', bytesFreed: 0, itemsRemoved: 0, failedCount: 0 },
+    ]);
+    expect(skipped.totalBytesFreed).toBe(0);
+
+    write(path.join(userData, 'mecp-received.log'), 'mecp');
+    const partial = await cleanAppDataCleanup(
+      deps({
+        clearMecpAuditLog: () =>
+          Promise.resolve({ bytesFreed: 4, itemsRemoved: 1, failedCount: 1 }),
+      }),
+      ['mecpAuditLog'],
+    );
+    expect(partial.categories).toEqual([
+      { id: 'mecpAuditLog', bytesFreed: 4, itemsRemoved: 1, failedCount: 1 },
+    ]);
+    expect(partial.totalBytesFreed).toBe(4);
+  });
+
+  it('reports category scan failures during cleanup instead of treating them as empty', async () => {
+    const failing = deps({
+      getCrashDumpsPath: () => {
+        throw new Error('crash dump path unavailable');
+      },
+    });
+    const result = await cleanAppDataCleanup(failing, ['crashDumps']);
+    expect(result.categories).toEqual([
+      { id: 'crashDumps', bytesFreed: 0, itemsRemoved: 0, failedCount: 1 },
+    ]);
+  });
+
+  it('preserves partial browser cache progress when a later clear step fails', async () => {
+    write(path.join(userData, 'Cache', 'data_0'), 'cache');
+    const session = fakeBrowserSession();
+    session.clearCache.mockImplementation(() => {
+      fs.rmSync(path.join(userData, 'Cache', 'data_0'), { force: true });
+      return Promise.resolve();
+    });
+    session.clearCodeCaches.mockRejectedValue(new Error('code cache busy'));
+    const result = await cleanAppDataCleanup(deps({ getBrowserSession: () => session }), [
+      'browserCaches',
+    ]);
+    expect(result.categories).toEqual([
+      { id: 'browserCaches', bytesFreed: 5, itemsRemoved: 1, failedCount: 1 },
+    ]);
+  });
 });

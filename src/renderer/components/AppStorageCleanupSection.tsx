@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -67,6 +67,7 @@ export function AppStorageCleanupSection() {
   const [cleaning, setCleaning] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const scanRequestRef = useRef(0);
 
   const formatSize = useCallback(
     (bytes: number) =>
@@ -79,10 +80,13 @@ export function AppStorageCleanupSection() {
   );
 
   const loadSummary = useCallback(async (): Promise<void> => {
+    const requestId = scanRequestRef.current + 1;
+    scanRequestRef.current = requestId;
     setLoading(true);
     setLoadError(false);
     try {
       const next = await window.electronAPI.appData.cleanupSummary();
+      if (requestId !== scanRequestRef.current) return;
       setSummary(next);
       setSelected(
         new Set(
@@ -90,12 +94,13 @@ export function AppStorageCleanupSection() {
         ),
       );
     } catch (err: unknown) {
+      if (requestId !== scanRequestRef.current) return;
       console.debug('[AppStorageCleanupSection] cleanup summary failed ' + errLikeToLogString(err));
       setSummary(null);
       setSelected(new Set());
       setLoadError(true);
     } finally {
-      setLoading(false);
+      if (requestId === scanRequestRef.current) setLoading(false);
     }
   }, []);
 
@@ -210,6 +215,7 @@ export function AppStorageCleanupSection() {
     <>
       <SettingsCollapsible
         variant="warning"
+        anchorId="app.storageCleanup.clean"
         title={t('storageCleanup.section')}
         description={t('storageCleanup.description')}
         onToggle={(open) => {
@@ -242,7 +248,6 @@ export function AppStorageCleanupSection() {
             <div className="space-y-3">{categories.map(renderCategoryRow)}</div>
             <button
               type="button"
-              data-setting-anchor="app.storageCleanup.clean"
               aria-label={t('storageCleanup.cleanSelected')}
               disabled={selectedCategories.length === 0 || cleaning}
               onClick={() => {
