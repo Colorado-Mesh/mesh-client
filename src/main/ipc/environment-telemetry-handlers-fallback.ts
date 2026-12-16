@@ -21,6 +21,9 @@ const ENVIRONMENT_TELEMETRY_IPC_CHANNELS = [
   'db:clearLinkTestRuns',
   'wadamesh:probeConsole',
   'wadamesh:openConsole',
+  'wadamesh:webSettingsCode',
+  'wadamesh:webSettingsConnect',
+  'wadamesh:webSettingsRequest',
 ] as const;
 
 /**
@@ -42,6 +45,16 @@ export function registerEnvironmentTelemetryIpcFallbackHandlers(
         return { ok: false, error: 'Device console integration is unavailable.' };
       }
       if (channel === 'wadamesh:openConsole') return { ok: false };
+      if (channel === 'wadamesh:webSettingsCode' || channel === 'wadamesh:webSettingsConnect') {
+        return {
+          ok: false,
+          status: 'error',
+          error: 'Device settings integration is unavailable.',
+        };
+      }
+      if (channel === 'wadamesh:webSettingsRequest') {
+        return { ok: false, error: 'Device settings integration is unavailable.' };
+      }
       return { changes: 0 };
     });
   }

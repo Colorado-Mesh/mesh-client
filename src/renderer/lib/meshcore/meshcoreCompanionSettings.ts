@@ -555,6 +555,14 @@ export function getMeshcoreCompanionSetting(
   return MESHCORE_COMPANION_SETTINGS.find((s) => s.key === key);
 }
 
+/** WADAMESH / meshcomod companion firmware reports its own `ver` prefix. */
+export function isWadameshFirmwareSnapshot(
+  snapshot: Pick<MeshcoreCompanionSettingsSnapshot, 'values'>,
+): boolean {
+  const ver = ('ver' in snapshot.values ? snapshot.values.ver : '').trim().toLowerCase();
+  return /^(?:wadamesh|meshcomod)\b/.test(ver);
+}
+
 export interface MeshcoreCompanionSettingsSnapshot {
   values: Record<string, string>;
   /** Keys the radio answered `Unknown command` for (e.g. no WiFi in this build). */

@@ -3502,6 +3502,7 @@ export default function RadioPanel({
           key={identityId ?? 'meshcore-companion-cli'}
           cli={meshcoreCompanionCli}
           disabled={disabled}
+          radioName={meshcoreSelfInfo?.name}
           onToast={addToast}
         />
       )}

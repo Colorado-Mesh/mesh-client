@@ -161,6 +161,7 @@ import type {
   TranslationProgress,
   TranslationRequest,
 } from '../shared/translation-types';
+import type { WadameshWebSettingsRequest } from '../shared/wadameshWebSettings';
 import type {
   RadarFrames,
   WeatherGrid,
@@ -1074,6 +1075,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     probeWadameshConsole: (url: string) => ipcRenderer.invoke('wadamesh:probeConsole', url), // ipc-contract-ok wadamesh-console.ts
     openWadameshConsole: (url: string, tab: string) =>
       ipcRenderer.invoke('wadamesh:openConsole', url, tab), // ipc-contract-ok wadamesh-console.ts
+    wadameshWebSettingsConnect: (url: string, clientId: string) =>
+      ipcRenderer.invoke('wadamesh:webSettingsConnect', url, clientId),
+    wadameshWebSettingsCode: (url: string, clientId: string, code: string) =>
+      ipcRenderer.invoke('wadamesh:webSettingsCode', url, clientId, code),
+    wadameshWebSettingsRequest: (
+      url: string,
+      clientId: string,
+      request: WadameshWebSettingsRequest,
+    ) => ipcRenderer.invoke('wadamesh:webSettingsRequest', url, clientId, request),
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,

@@ -173,6 +173,11 @@ import type {
   VoiceStatusResponse,
 } from './voice-types';
 import type {
+  WadameshWebSettingsAuthResult,
+  WadameshWebSettingsRequest,
+  WadameshWebSettingsResponse,
+} from './wadameshWebSettings';
+import type {
   RadarFrames,
   WeatherGrid,
   WeatherGridRequest,
@@ -1316,6 +1321,20 @@ export interface ElectronAPI {
       url: string,
       tab: 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings',
     ) => Promise<{ ok: boolean; error?: string }>;
+    wadameshWebSettingsConnect: (
+      url: string,
+      clientId: string,
+    ) => Promise<WadameshWebSettingsAuthResult>;
+    wadameshWebSettingsCode: (
+      url: string,
+      clientId: string,
+      code: string,
+    ) => Promise<WadameshWebSettingsAuthResult>;
+    wadameshWebSettingsRequest: (
+      url: string,
+      clientId: string,
+      request: WadameshWebSettingsRequest,
+    ) => Promise<WadameshWebSettingsResponse>;
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,

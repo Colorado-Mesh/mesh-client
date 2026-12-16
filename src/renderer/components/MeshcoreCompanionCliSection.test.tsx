@@ -160,4 +160,26 @@ describe('MeshcoreCompanionCliSection', () => {
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
+
+  it('shows WADAMESH-native web settings instead of stock MeshCore v1.19 groups', async () => {
+    const cli = makeCli({
+      run: vi.fn((command: string): Promise<MeshcoreCompanionCliResult> => {
+        if (command === 'ver') {
+          return Promise.resolve({
+            kind: 'ok',
+            reply: 'wadamesh beta_112 (Build: 07-Dec-2026)',
+          });
+        }
+        if (command === 'board') {
+          return Promise.resolve({ kind: 'ok', reply: 'Elecrow ThinkNode M9' });
+        }
+        return Promise.resolve({ kind: 'unsupported', reply: 'Unknown command' });
+      }),
+    });
+    renderWithToast(<MeshcoreCompanionCliSection cli={cli} disabled={false} radioName="M9" />);
+    openSection();
+    expect(await screen.findByText('WADAMESH device settings')).toBeInTheDocument();
+    expect(screen.queryByText('Message retries')).not.toBeInTheDocument();
+    expect(screen.getByText('Device web console address')).toBeInTheDocument();
+  });
 });

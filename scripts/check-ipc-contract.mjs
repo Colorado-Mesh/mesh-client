@@ -31,6 +31,8 @@ const MAIN_FILES = [
   joinUnderRoot(ROOT, 'src', 'main', 'identityHydrationSnapshot.ts'),
   // Sibling-loaded Windows notification SoundPlayer IPC (built as notification-sound-play-wav.js).
   joinUnderRoot(ROOT, 'src', 'main', 'notificationSoundPlayWav.ts'),
+  // Sibling-loaded WADAMESH web-console settings bridge (bundled with environment-telemetry-handlers.js).
+  joinUnderRoot(ROOT, 'src', 'main', 'wadamesh-web-settings.ts'),
   ...collectIpcHandlerFiles(joinUnderRoot(ROOT, 'src', 'main', 'ipc')),
 ];
 

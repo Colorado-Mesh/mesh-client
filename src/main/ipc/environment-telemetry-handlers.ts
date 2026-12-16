@@ -33,6 +33,7 @@ import {
 } from '../radio-health-db';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import { registerWadameshConsoleIpcHandlers } from '../wadamesh-console';
+import { registerWadameshWebSettingsHandlers } from '../wadamesh-web-settings';
 
 export interface EnvironmentTelemetryIpcDeps {
   ipcMain: IpcMain;
@@ -330,6 +331,7 @@ export function registerEnvironmentTelemetryIpcHandlers({
   );
 
   registerWadameshConsoleIpcHandlers(ipcMain, assertIpcSender);
+  registerWadameshWebSettingsHandlers(ipcMain, assertIpcSender);
 
   ipcMain.handle('db:clearLinkTestRuns', (event) => {
     try {

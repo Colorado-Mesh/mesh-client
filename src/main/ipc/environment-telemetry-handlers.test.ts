@@ -82,6 +82,9 @@ describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
       'db:saveRadioHealthSample',
       'wadamesh:openConsole',
       'wadamesh:probeConsole',
+      'wadamesh:webSettingsCode',
+      'wadamesh:webSettingsConnect',
+      'wadamesh:webSettingsRequest',
     ]);
   });
 

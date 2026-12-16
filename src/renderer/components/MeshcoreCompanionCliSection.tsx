@@ -7,6 +7,7 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import type { MeshcoreCompanionCliActions } from '../hooks/meshcore/useMeshcoreCompanionCli';
 import {
   applyMeshcoreCompanionSetting,
+  isWadameshFirmwareSnapshot,
   MESHCORE_COMPANION_SECRET_GET_COMMANDS,
   MESHCORE_COMPANION_SETTINGS,
   MESHCORE_COMPANION_WIFI_CLEAR_COMMAND,
@@ -18,6 +19,7 @@ import {
 import { ConfirmModal } from './ConfirmModal';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Switch } from './ui/Switch';
+import { WadameshWebSettings } from './WadameshWebSettings';
 
 type PendingConfirm = 'reboot' | 'poweroff' | 'clearWifi' | null;
 
@@ -49,12 +51,15 @@ function GroupFieldset({
 export interface MeshcoreCompanionCliSectionProps {
   cli: MeshcoreCompanionCliActions;
   disabled: boolean;
+  /** Connected MeshCore radio name; keys the saved WADAMESH web-console address. */
+  radioName?: string | null;
   onToast?: (message: string, kind: 'success' | 'error') => void;
 }
 
 export default function MeshcoreCompanionCliSection({
   cli,
   disabled,
+  radioName,
   onToast,
 }: MeshcoreCompanionCliSectionProps) {
   const { t } = useTranslation();
@@ -339,6 +344,8 @@ export default function MeshcoreCompanionCliSection({
     </div>
   );
 
+  const isWadameshFirmware = snapshot ? isWadameshFirmwareSnapshot(snapshot) : false;
+
   const renderGroupBody = (group: MeshcoreCompanionSettingGroup) => {
     if (group === 'wifi' && snapshot && !snapshot.wifiSupported) {
       return <p className="text-muted text-xs">{t('meshcoreCompanionCli.wifiUnsupported')}</p>;
@@ -447,30 +454,40 @@ export default function MeshcoreCompanionCliSection({
                 >
                   {renderGroupBody('wifi')}
                 </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.notify"
-                  legend={t('meshcoreCompanionCli.groups.notify')}
-                >
-                  {renderGroupBody('notify')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.retry"
-                  legend={t('meshcoreCompanionCli.groups.retry')}
-                >
-                  {renderGroupBody('retry')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.ui"
-                  legend={t('meshcoreCompanionCli.groups.ui')}
-                >
-                  {renderGroupBody('ui')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.gps"
-                  legend={t('meshcoreCompanionCli.groups.gps')}
-                >
-                  {renderGroupBody('gps')}
-                </GroupFieldset>
+                {isWadameshFirmware ? (
+                  <WadameshWebSettings
+                    radioName={radioName}
+                    disabled={disabled}
+                    onToast={onToast}
+                  />
+                ) : (
+                  <>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.notify"
+                      legend={t('meshcoreCompanionCli.groups.notify')}
+                    >
+                      {renderGroupBody('notify')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.retry"
+                      legend={t('meshcoreCompanionCli.groups.retry')}
+                    >
+                      {renderGroupBody('retry')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.ui"
+                      legend={t('meshcoreCompanionCli.groups.ui')}
+                    >
+                      {renderGroupBody('ui')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.gps"
+                      legend={t('meshcoreCompanionCli.groups.gps')}
+                    >
+                      {renderGroupBody('gps')}
+                    </GroupFieldset>
+                  </>
+                )}
               </>
             )}
 
