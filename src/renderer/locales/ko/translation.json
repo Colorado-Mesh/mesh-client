@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "SARNEG로 인코딩할 수 없습니다. 코드 단어를 확인하고 다시 시도하십시오.",
     "sarnegDecodedBadge": "SARNEG는",
     "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —",
-    "sarnegMissingWord": "코드 단어 누락 - 디코딩 할 수 없습니다"
+    "sarnegMissingWord": "코드 단어 누락 - 디코딩 할 수 없습니다",
+    "showMessageRouteOnMap": "지도에 경로 표시",
+    "messageRouteUnavailable": "이 메시지에 대해 경로 세부 정보를 사용할 수 없습니다."
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",
@@ -3331,6 +3333,21 @@
       "invalid": "해당 파일은 유효한 경계 팩이 아닙니다.",
       "features": "{{count}} 특징",
       "note": "전 세계 지방 자치 단체 경계는 사용자 공급입니다. 팩은 자체 라이센스와 귀속을 가지고 있습니다. 경계 데이터가 앱과 함께 번들로 제공되지 않습니다."
+    },
+    "messageRoute": {
+      "heading": "메시지 경로",
+      "close": "메시지 경로 닫기",
+      "unknownRepeater": "알 수 없는 중계기 ({{hash}})",
+      "possibleRepeaters": "{{count}} 가능한 중계기 ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "대시된 줄은 동일한 경로 해시와 일치하는 연락처를 표시합니다. 그들은 가능성이며, 확인 된 릴레이가 아닙니다.",
+      "noPositions": "이 경로의 요점은 아직 지도 위치가 없습니다.",
+      "selectedMissingPosition": "이 정류장은 알려진 위치가 없으므로 선이 그 위에 그려져 있지 않습니다.",
+      "positionUnknown": "위치 불명",
+      "previous": "이전 경로 정지",
+      "next": "다음 노선정지",
+      "play": "플레이 경로 정지",
+      "pause": "일시 정지 경로 정지"
     }
   },
   "meshCongestion": {
@@ -4374,7 +4391,33 @@
     "unblockSenderName": "이 이름 차단 해제",
     "blockSenderNameAria": "{{name}}(이)라는 이름을 쓰는 모든 사람의 채널 게시물 차단",
     "unblockSenderNameAria": "{{name}}(이)라는 이름을 쓰는 모든 사람의 채널 게시물 차단 해제",
-    "blockSenderNameHint": "다른 사람들을 포함하여 \"{{name}}\"이라는 이름을 사용하는 사람의 MeshCore 채널 게시물을 숨깁니다. 이름은 확인되지 않으므로 이름을 변경하면이 필터 주위에 이름이 지정됩니다."
+    "blockSenderNameHint": "다른 사람들을 포함하여 \"{{name}}\"이라는 이름을 사용하는 사람의 MeshCore 채널 게시물을 숨깁니다. 이름은 확인되지 않으므로 이름을 변경하면이 필터 주위에 이름이 지정됩니다.",
+    "radioHealth": {
+      "heading": "라디오 건강 역사",
+      "rangeAria": "라디오 건강 시간 범위",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 D"
+      },
+      "note": "라디오의 누적 카운터에서 추정되며, 연결되는 동안 1 분에 한 번 샘플링합니다. 역사는이 버전이 라디오를 처음 샘플링 할 때 시작되며 최대 7 일입니다.",
+      "loading": "라디오 건강 기록 로드...",
+      "empty": "아직 무선 건강 샘플이 없습니다. 라디오를 연결하면 mesh-client는 1분에 하나의 샘플을 녹음합니다.",
+      "latestLoad": "샘플드로드",
+      "latestErrors": "손상된 프레임",
+      "latestNoise": "소음 바닥",
+      "errorsUnsupported": "이 무선/펌웨어는 수신 오류 카운터를 보고하지 않으므로 손상된 프레임 공유가 숨겨져 있습니다.",
+      "loadChartTitle": "샘플 채널로드 및 손상된 프레임",
+      "loadChartAria": "샘플링된 채널 로드, 수신 및 전송 방송 시간 및 선택한 범위 상에 대한 손상된 프레임 점유율의 라인 차트. 간격은 라디오가 연결 해제되었거나 카운터가 재설정되었다는 것을 의미합니다.",
+      "noiseChartTitle": "소음 바닥",
+      "noiseChartAria": "선택한 범위 위에 dBm의 라디오보고 된 소음 바닥의 라인 차트.",
+      "needMoreSamples": "이 범위의 적어도 두 샘플은 추세를 그리기 위해 필요합니다.",
+      "seriesLoad": "총 부하",
+      "seriesRx": "받기",
+      "seriesTx": "전송",
+      "seriesErrors": "손상된 프레임",
+      "seriesNoise": "소음 바닥"
+    }
   },
   "nodeInfoBody": {
     "longName": "긴 이름",
@@ -6098,7 +6141,12 @@
     "gpsCliDiag": "GPS 진단 정보 읽기",
     "gpsCliRef": "GPS 가드 참조 읽기",
     "gpsCliFixStats": "GPS 최초 위치 확인 시간 통계 읽기",
-    "gpsCliGuard": "GPS 가드 상태 읽기"
+    "gpsCliGuard": "GPS 가드 상태 읽기",
+    "hashCollisionsTitle": "경로-해시 충돌",
+    "hashCollisionsHint": "MeshCore 경로 해시는 공개 키의 몇 가지 주요 바이트로 중계기의 이름을 지정합니다. 이 중계기와 방 연락처는 표시된 너비에서 접두사를 공유하므로 너비가 구별할 수 없습니다.",
+    "hashCollisionsNone": "알려진 공개 키와의 {{count}} 접촉 중 경로-해시 충돌이 없습니다.",
+    "hashCollisionsUniqueAt": "{{bytes}}바이트에서 고유",
+    "hashCollisionsNeedsMore": "4 바이트 내에서 고유하지 않습니다."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "발표 간격 (초)",
@@ -10731,5 +10779,29 @@
         "desc": "MECP 비상 수신 감사 로그(mcp-receed.log) 및 회전 백업을 영구적으로 삭제합니다. 필요할 경우 앱 → MECP에서 먼저 내보내십시오."
       }
     }
+  },
+  "linkTest": {
+    "heading": "링크 테스트",
+    "description": "링크가 안정적인지 확인하기 위해 하나의 MeshCore 흔적을이 중계기로 보냅니다. 시작이 필요합니다. 백그라운드에서 실행되는 것은 없습니다. 테스트는 샘플 캡에서 중지, 정지를 누를 때, 이 패널이 닫히거나 라디오가 끊기면 중지됩니다.",
+    "intervalLabel": "추적 간격",
+    "interval20s": "20 초",
+    "interval1m": "1분",
+    "interval5m": "5 분",
+    "samplesLabel": "이 실행의 흔적",
+    "start": "링크 테스트 시작",
+    "stop": "정지",
+    "waiting": "추적 응답 대기 ({{count}}/{{max}} 녹음)...",
+    "nextSample": "{{interval}}({{count}}/{{max}})의 다음 추적.",
+    "preflight": "시작은 {{count}} 흔적을 보냅니다. 하나는 모든 {{interval}}입니다. 배경에서 달리는 것은 없다.",
+    "summary": "{{answered}} 응답 · {{lost}} 분실 · {{total}} 보낸",
+    "statusCompleted": "완료되었습니다.",
+    "statusCancelled": "일찍 멈췄다.",
+    "chartTitle": "시도당 추적 신호",
+    "chartAria": "이 실행에서 각 추적에 대한 대상 SNR 및 마지막 홉 SNR의 라인 차트. 누락 된 시도가 손실되었거나 응답되지 않았습니다.",
+    "noAnswers": "이 실행에서 어떤 흔적도 대답하지 않았습니다.",
+    "seriesDestination": "목적지 SNR",
+    "seriesLastHop": "마지막 홉 SNR",
+    "savedRuns": "이 중계기에 대한 저장된 실행",
+    "runSummary": "{{answered}} 대답, {{lost}} 분실"
   }
 }

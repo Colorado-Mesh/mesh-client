@@ -19,6 +19,7 @@ import {
   FunnelX,
   ListFilter,
   Mail,
+  MapPin,
   PARENT_HOVER_ATTR,
   Pin,
   PinOff,
@@ -84,7 +85,11 @@ import {
   getComposerWireOverhead,
 } from '@/renderer/lib/chatComposerLimits';
 import type { ChatMessageRouteLookup } from '@/renderer/lib/chatMessageRoute';
-import { buildChatMessageRouteView } from '@/renderer/lib/chatMessageRouteView';
+import {
+  buildChatMessageRouteMapView,
+  buildChatMessageRouteView,
+  type ChatMessageRouteMapView,
+} from '@/renderer/lib/chatMessageRouteView';
 import { protocolMqttProvidesChatSend } from '@/renderer/lib/chatMqttHybridSend';
 import { migrateLegacyChatOrderScope } from '@/renderer/lib/chatOrderScope';
 import {
@@ -811,6 +816,8 @@ export interface ChatPanelProps {
   getReceptionStats?: (message: ChatMessage) => MessageReceptionStats | undefined;
   /** Find the relay route of a received message in local packet captures, on hover. */
   getMessageRoute?: (message: ChatMessage) => ChatMessageRouteLookup | undefined;
+  /** Open the Map with a captured message route (sender → relays → this radio). */
+  onShowMessageRouteOnMap?: (route: ChatMessageRouteMapView) => void;
   /** Live message list for unread badges when `messages` is frozen (leaving Chat tab). */
   messagesForUnread?: ChatMessage[];
   channels: { index: number; name: string }[];
@@ -958,6 +965,7 @@ function ChatPanel({
   messages,
   getReceptionStats,
   getMessageRoute,
+  onShowMessageRouteOnMap,
   messagesForUnread,
   channels,
   channelSecurityByIndex,
@@ -2531,6 +2539,26 @@ function ChatPanel({
         : undefined;
     },
     [getMessageRoute, nodes, myNodeNum],
+  );
+  const showMessageRouteOnMap = useCallback(
+    (message: ChatMessage): boolean => {
+      if (!onShowMessageRouteOnMap) return false;
+      const lookup = getMessageRoute?.(message);
+      const view = lookup
+        ? buildChatMessageRouteMapView(lookup, nodes, {
+            myNodeNum,
+            senderId: message.sender_id,
+            senderName: message.sender_name,
+          })
+        : { kind: 'unavailable' as const };
+      if (view.kind !== 'route') {
+        setChatActionError({ message: t('chatPanel.messageRouteUnavailable'), viewKey });
+        return false;
+      }
+      onShowMessageRouteOnMap(view);
+      return true;
+    },
+    [getMessageRoute, nodes, myNodeNum, onShowMessageRouteOnMap, setChatActionError, t, viewKey],
   );
   const sendSignalReport = async (message: ChatMessage): Promise<void> => {
     if (
@@ -5942,6 +5970,30 @@ function ChatPanel({
                                 size={14}
                               />
                             </button>
+                            {!isOwn &&
+                              showRfHops &&
+                              getMessageRoute &&
+                              onShowMessageRouteOnMap &&
+                              capabilities.messageRouteDetail !== 'none' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    showMessageRouteOnMap(msg);
+                                  }}
+                                  {...{ [PARENT_HOVER_ATTR]: '' }}
+                                  className="message-action text-muted rounded p-1 text-xs"
+                                  aria-label={t('chatPanel.showMessageRouteOnMap')}
+                                  title={t('chatPanel.showMessageRouteOnMap')}
+                                >
+                                  <MapPin
+                                    aria-hidden
+                                    className="h-3.5 w-3.5"
+                                    trigger={parentIconTrigger}
+                                    size={14}
+                                  />
+                                </button>
+                              )}
                             <button
                               type="button"
                               onClick={(e) => {

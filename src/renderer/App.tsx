@@ -381,6 +381,7 @@ import {
   meshcoreChatMessageRoute,
   meshtasticChatMessageRoute,
 } from './lib/chatMessageRoute';
+import type { ChatMessageRouteMapView } from './lib/chatMessageRouteView';
 import { protocolMqttProvidesChatSend } from './lib/chatMqttHybridSend';
 import { playMessageNotification } from './lib/chatNotifications';
 import { meshcoreMessageReceptionStats } from './lib/chatSignalReport';
@@ -580,6 +581,7 @@ import { useFirstRunWizardStore } from './stores/firstRunWizardStore';
 import { useFriendsStore } from './stores/friendsStore';
 import { setActiveIdentity, useIdentityStore } from './stores/identityStore';
 import { useMapLayerStore } from './stores/mapLayerStore';
+import { useMapMessageRouteStore } from './stores/mapMessageRouteStore';
 import { useMapTraceRouteStore } from './stores/mapTraceRouteStore';
 import { useMapViewportStore } from './stores/mapViewportStore';
 import { useNodeStore } from './stores/nodeStore';
@@ -4023,6 +4025,23 @@ function AppContent() {
     [protocol, setSelectedNodeId, tabsByProtocol],
   );
 
+  const handleShowMessageRouteOnMap = useCallback(
+    (route: ChatMessageRouteMapView) => {
+      useMapTraceRouteStore.getState().clear();
+      useMapMessageRouteStore.getState().setRoute(route, {
+        protocol,
+        identityId: selectByProtocol(identityIdByProtocol, protocol) ?? null,
+      });
+      setSelectedNodeId(null);
+      const mapTabIndex = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, protocol),
+        MAP_TAB_PANEL_INDEX,
+      );
+      if (mapTabIndex >= 0) setActiveTab(mapTabIndex);
+    },
+    [identityIdByProtocol, protocol, setSelectedNodeId, tabsByProtocol],
+  );
+
   const handleNavigateToReticulumConnection = useCallback(() => {
     const connectionTabIndex = findFilteredTabIndexForPanel(
       selectByProtocol(tabsByProtocol, 'reticulum'),
@@ -7387,6 +7406,7 @@ function AppContent() {
             ? latest_meshcoreRuntimeRef.current.meshcoreLocalStats
             : null
         }
+        identityId={selectByProtocol(identityIdByProtocol, detailModalProtocol) ?? null}
         meshcoreManufacturerModel={
           detailModalProtocol === 'meshcore'
             ? latest_meshcoreRuntimeRef.current.state.manufacturerModel
@@ -7799,6 +7819,7 @@ function AppContent() {
                                         ? getMeshcoreReceptionStats
                                         : undefined
                                     }
+                                    onShowMessageRouteOnMap={handleShowMessageRouteOnMap}
                                     getMessageRoute={
                                       chatProtocol === 'meshcore' &&
                                       chatCapabilities.messageRouteDetail === 'floodPath'

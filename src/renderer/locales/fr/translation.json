@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "Impossible d'encoder avec SARNEG — vérifiez le mot de code et essayez à nouveau",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}} chiffres encodés — les mots restent lisibles",
-    "sarnegMissingWord": "Mot de code manquant — ne peut pas décode"
+    "sarnegMissingWord": "Mot de code manquant — ne peut pas décode",
+    "showMessageRouteOnMap": "Afficher le parcours sur la carte",
+    "messageRouteUnavailable": "les détails de l'itinéraire ne sont pas disponibles pour ce message."
   },
   "chatPayload": {
     "mention": "Mention {{label}}",
@@ -3331,6 +3333,21 @@
       "invalid": "Ce fichier n'est pas un pack de limites valide.",
       "features": "{{count}} caractéristiques",
       "note": "Les limites municipales mondiales sont fournies par les utilisateurs. Les packs portent leur propre licence et attribution; aucune donnée de limite n'est regroupée avec l'application."
+    },
+    "messageRoute": {
+      "heading": "Route de message",
+      "close": "Fermer un itinéraire de message",
+      "unknownRepeater": "Répéteur inconnu ({{hash}})",
+      "possibleRepeaters": "{{count}} répéteurs possibles ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Les lignes dashed montrent les contacts qui correspondent au même hachage de chemin. Ce sont des possibilités, pas des relais confirmés.",
+      "noPositions": "Aucun point sur cette route n'a encore une position de carte.",
+      "selectedMissingPosition": "Cette butée n'a pas de position connue, de sorte que la ligne n'est pas tracée à travers elle.",
+      "positionUnknown": "position inconnue",
+      "previous": "Arrêt de route précédent",
+      "next": "Prochain arrêt de route",
+      "play": "Arrêts de route de jeu",
+      "pause": "Arrêts de route de pause"
     }
   },
   "meshCongestion": {
@@ -4373,7 +4390,33 @@
     "unblockSenderName": "Débloquer ce nom",
     "blockSenderNameAria": "Bloquer les messages de canal de toute personne nommée {{name}}",
     "unblockSenderNameAria": "Débloquer les messages de canal de toute personne nommée {{name}}",
-    "blockSenderNameHint": "Masse MeshCore chaînes de messages de toute personne qui utilise le nom \"{{name}}\", y compris d'autres personnes. Les noms ne sont pas vérifiés, donc le renommage fait le tour de ce filtre."
+    "blockSenderNameHint": "Masse MeshCore chaînes de messages de toute personne qui utilise le nom \"{{name}}\", y compris d'autres personnes. Les noms ne sont pas vérifiés, donc le renommage fait le tour de ce filtre.",
+    "radioHealth": {
+      "heading": "Historique de la santé radio",
+      "rangeAria": "Plage de temps de santé radio",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 d"
+      },
+      "note": "Estimé à partir des compteurs cumulatifs de la radio, échantillonnés au plus une fois par minute pendant la connexion. L'historique commence lorsque cette version échantillonne la radio pour la première fois, jusqu'à sept jours.",
+      "loading": "Chargement de l'historique de santé radio...",
+      "empty": "Pas encore d'échantillons de radio santé. Laissez la radio connectée et mesh-client enregistrera un échantillon par minute.",
+      "latestLoad": "Charge échantillonnée",
+      "latestErrors": "Cadres endommagés",
+      "latestNoise": "Plancher de bruit",
+      "errorsUnsupported": "Ce radio/firmware ne signale pas de compteur d'erreur de réception, de sorte que le partage de trame endommagé est caché.",
+      "loadChartTitle": "Charge de canal échantillonné et cadres endommagés",
+      "loadChartAria": "Graphique linéaire de la charge de canal échantillonnée, de la réception et de la transmission du temps d'antenne, et de la part de trame endommagée sur la plage sélectionnée. Les lacunes signifie que la radio a été déconnectée ou que les compteurs ont été réinitialisés.",
+      "noiseChartTitle": "Plancher de bruit",
+      "noiseChartAria": "Graphique linéaire du plancher de bruit signalé par la radio dans dBm sur la plage sélectionnée.",
+      "needMoreSamples": "Au moins deux échantillons dans cette gamme sont nécessaires pour dessiner une tendance.",
+      "seriesLoad": "Charge totale",
+      "seriesRx": "Recevoir",
+      "seriesTx": "Transmettre",
+      "seriesErrors": "Cadres endommagés",
+      "seriesNoise": "Plancher de bruit"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nom long",
@@ -6097,7 +6140,15 @@
     "gpsCliFixStats": "Lire les statistiques de temps jusqu’à la première localisation GPS",
     "gpsCliDiag": "Lire les diagnostics GPS",
     "gpsCliRef": "Lire la référence du GPS Guard",
-    "gpsCliGuard": "Lire l’état de la protection GPS"
+    "gpsCliGuard": "Lire l’état de la protection GPS",
+    "hashCollisionsTitle": "collisions de hash-path",
+    "hashCollisionsHint": "MeshCore chemin haches nomment un répéteur par seulement quelques octets principaux de sa clé publique. Ces contacts répéteurs et salles partagent un préfixe à la largeur affichée, de sorte que la largeur ne peut pas les distinguer.",
+    "hashCollisionsMissingKeys": "{{count}} de {{total}} les contacts répéteurs/salle n'ont pas de clé publique et ne sont pas vérifiés.",
+    "hashCollisionsNone": "Aucune collision de hash-chemin entre {{count}} contacts avec des clés publiques connues.",
+    "hashCollisionsLength_one": "{{count}} collision à {{bytes}}-octet hachages",
+    "hashCollisionsLength_other": "{{count}} collisions à {{bytes}}-octet haches",
+    "hashCollisionsUniqueAt": "unique à {{bytes}} octets",
+    "hashCollisionsNeedsMore": "pas unique dans 4 octets"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalle d'annonce (secondes)",
@@ -10731,5 +10782,29 @@
         "desc": "Supprime définitivement le journal d'audit reçu d'urgence MECP (mecp-received.log) et la sauvegarde en rotation. Exportez-le d'abord à partir de l'application → MECP si vous en avez besoin."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Test de lien",
+    "description": "Envoyez une trace MeshCore à ce répéteur après l'autre pour voir si le lien est stable. Le démarrage est nécessaire; rien ne fonctionne en arrière-plan. Le test s'arrête au plafond de l'échantillon, lorsque vous appuyez sur Arrêter, lorsque ce panneau se ferme ou si la radio se déconnecte.",
+    "intervalLabel": "Intervale de trace",
+    "interval20s": "20 secondes",
+    "interval1m": "1 minute",
+    "interval5m": "5 minutes",
+    "samplesLabel": "Des traces dans cette course",
+    "start": "Démarrer le test de lien",
+    "stop": "Arrête",
+    "waiting": "Vous attendez la réponse de trace ({{count}}/{{max}} enregistré)...",
+    "nextSample": "Trace suivante dans {{interval}} ({{count}}/{{max}} enregistré).",
+    "preflight": "Start envoie {{count}} traces, une toutes {{interval}}. Rien ne tourne en arrière-plan.",
+    "summary": "{{answered}} répondu · {{lost}} perdu · {{total}} envoyé",
+    "statusCompleted": "Termidé.",
+    "statusCancelled": "Arrêté tôt.",
+    "chartTitle": "Signal de trace par tentative",
+    "chartAria": "Graphie linéaire de destination SNR et dernier-hop SNR pour chaque trace dans cette course. Les tentatives manquantes ont été perdues ou n'ont pas répondu.",
+    "noAnswers": "Aucune trace n'est répondue dans cette course.",
+    "seriesDestination": "Destination SNR",
+    "seriesLastHop": "Dernier-sautre SNR",
+    "savedRuns": "Sauvé runs pour ce répéteur",
+    "runSummary": "{{answered}} répondit, {{lost}} perdu"
   }
 }

@@ -77,6 +77,7 @@ import { routingRowToNodeAnomaly } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useMapLayerStore } from '../stores/mapLayerStore';
+import { useMapMessageRouteStore } from '../stores/mapMessageRouteStore';
 import { useMapToolStore } from '../stores/mapToolStore';
 import { useMapTraceRouteStore } from '../stores/mapTraceRouteStore';
 import { useMapViewportStore } from '../stores/mapViewportStore';
@@ -92,6 +93,7 @@ import { MapPlaceChip } from './map/MapPlaceChip';
 import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { MeshRadarView } from './map/MeshRadarView';
+import { MessageRouteLayer } from './map/MessageRouteLayer';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { isValidWaypointBoundingBox, WaypointEditorDialog } from './map/WaypointEditorDialog';
@@ -985,6 +987,17 @@ export function OverviewMapPanel({
     mapTraceRoute?.protocol === protocol && mapTraceRoute.identityId === mapIdentityId
       ? mapTraceRoute
       : null;
+  const mapMessageRoute = useMapMessageRouteStore((s) => s.route);
+  const clearMapMessageRoute = useMapMessageRouteStore((s) => s.clear);
+  const scopedMapMessageRoute =
+    mapMessageRoute?.protocol === protocol && mapMessageRoute.identityId === mapIdentityId
+      ? mapMessageRoute
+      : null;
+  // A route belongs to one protocol/identity; switching away drops it instead of restoring it
+  // silently when the original radio is focused again.
+  useEffect(() => {
+    if (mapMessageRoute && !scopedMapMessageRoute) clearMapMessageRoute();
+  }, [clearMapMessageRoute, mapMessageRoute, scopedMapMessageRoute]);
   const toNodeRenderSignature = useCallback((node: MeshNode): string => {
     return [
       node.node_id,
@@ -1924,6 +1937,17 @@ export function OverviewMapPanel({
           hearabilityObservations={hearabilityObservations}
           onNodeClick={onNodeClick}
         />
+        {scopedMapMessageRoute && scopedMapMessageRoute.steps.length > 0 ? (
+          <MessageRouteLayer
+            key={scopedMapMessageRoute.steps
+              .map((step) => `${step.key}:${step.candidates.map((c) => c.nodeId).join(',')}`)
+              .join('|')}
+            steps={scopedMapMessageRoute.steps}
+            nodes={nodes}
+            ourPosition={ourPosition}
+            onClose={clearMapMessageRoute}
+          />
+        ) : null}
       </MeshMapShell>
       {/* Outside MeshMapShell so map z-[1000] controls cannot cover the modal. */}
       {waypointEditor && onSendWaypoint ? (

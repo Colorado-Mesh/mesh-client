@@ -3910,6 +3910,8 @@ function AppPanel({
                     advanceReticulumInboundCatchUpWatermark(Date.now());
                   }
                   await window.electronAPI.db.clearNodes();
+                  await window.electronAPI.db.clearRadioHealth();
+                  await window.electronAPI.db.clearLinkTestRuns();
                   // Before clearSessionData, which fences IPC. Wardrive is optional: when its
                   // handlers failed to load, the reset still runs and the failure is logged.
                   try {

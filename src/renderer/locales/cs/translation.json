@@ -1140,7 +1140,9 @@
     "sarnegEncodeFailed": "Nelze kódovat pomocí SARNEGu - zkontrolujte kód slovo a zkuste to znovu",
     "sarnegDecodedBadge": "SARNEGOVÁ",
     "sarnegEncodedSummary": "{{count}} číslice kódované — slova zůstávají čitelná",
-    "sarnegMissingWord": "Kódové slovo chybí – nelze dekódovat"
+    "sarnegMissingWord": "Kódové slovo chybí – nelze dekódovat",
+    "showMessageRouteOnMap": "Zobrazit trasu na mapě",
+    "messageRouteUnavailable": "Podrobnosti o trase nejsou pro tuto zprávu k dispozici."
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
@@ -3363,6 +3365,21 @@
       "invalid": "Tento soubor není platným hraničním balíčkum.",
       "features": "{{count}} funkce",
       "note": "Celosvětové městské hranice jsou zásobovány uživateli. Balíčky nesou vlastní licenci a atribuci; žádná hraniční data nejsou součástí aplikace."
+    },
+    "messageRoute": {
+      "heading": "Trasa zprávy",
+      "close": "Zavřít trasu zprávy",
+      "unknownRepeater": "Neznámý opakovač ({{hash}})",
+      "possibleRepeaters": "{{count}} možné opakovače ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Rozmáchlé čáry ukazují kontakty, které odpovídají stejné cestě hash. Jsou to možnosti, ne potvrzené štafety.",
+      "noPositions": "Žádný bod na této trase nemá ještě mapou pozici.",
+      "selectedMissingPosition": "Tato zastávka nemá žádnou známou polohu, takže čára není nakreslena přes ni.",
+      "positionUnknown": "pozice neznámá",
+      "previous": "Předchozí zastávka trasy",
+      "next": "Další zastávka trasy",
+      "play": "Přehrát trasy zastávky",
+      "pause": "Pozastavit zastávky trasy"
     }
   },
   "meshCongestion": {
@@ -4410,7 +4427,33 @@
     "unblockSenderName": "Odblokovat toto jméno",
     "blockSenderNameAria": "Blokovat příspěvky v kanálech od kohokoli se jménem {{name}}",
     "unblockSenderNameAria": "Odblokovat příspěvky v kanálech od kohokoli se jménem {{name}}",
-    "blockSenderNameHint": "Skrývá příspěvky MeshCore kanálu od každého, kdo používá jméno \"{{name}}\", včetně jiných lidí. Názvy nejsou ověřeny, takže přejmenování se dostane kolem tohoto filtru."
+    "blockSenderNameHint": "Skrývá příspěvky MeshCore kanálu od každého, kdo používá jméno \"{{name}}\", včetně jiných lidí. Názvy nejsou ověřeny, takže přejmenování se dostane kolem tohoto filtru.",
+    "radioHealth": {
+      "heading": "Historie zdraví rádiu",
+      "rangeAria": "Čas Radio zdraví časové rozpětí",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 d"
+      },
+      "note": "Odhaduje se z kumulativních čítačů rádia, které jsou odebrány maximálně jednou za minutu, zatímco jsou připojeny. Historie začíná, když tato verze poprvé ochutná rádio, a to až sedm dní.",
+      "loading": "Načítání historie zdraví rádia...",
+      "empty": "Zatím žádné vzorky rádiového zdraví. Nechte rádio připojeno a mesh-client nahrává jeden vzorek za minutu.",
+      "latestLoad": "Vzorované zatížení",
+      "latestErrors": "Poškozené rámy",
+      "latestNoise": "Hněv podlaha",
+      "errorsUnsupported": "Toto rádio/firmware nenahlásí čítač s ochazením, takže je skrytý podíl poškozených snímků.",
+      "loadChartTitle": "Vzorované zatížení kanálu a poškozené rámy",
+      "loadChartAria": "Graf čáry vzorovaného zatížení kanálu, přijímání a přenosu vysílacího času a sdílení poškozeného rámu ve vybraném rozsahu. Mezery znamenají, že rádio bylo odpojeno nebo se resetovaly čítače.",
+      "noiseChartTitle": "Hněv podlaha",
+      "noiseChartAria": "Řádek hlášeného šumového patra rádia v dBm ve vybraném rozsahu.",
+      "needMoreSamples": "K načerpaní trendu jsou zapotřebí nejméně dva vzorky v tomto rozsahu.",
+      "seriesLoad": "Celkovální zatížení",
+      "seriesRx": "Přijmout",
+      "seriesTx": "Přenos",
+      "seriesErrors": "Poškozené rámy",
+      "seriesNoise": "Hněv podlaha"
+    }
   },
   "nodeInfoBody": {
     "longName": "Dlouhé jméno",
@@ -6145,7 +6188,16 @@
     "gpsCliGuard": "Čtení stavu ochrany GPS",
     "gpsCliRef": "Přečtěte si referenční informace o funkci GPS Guard",
     "gpsCliDiag": "Přečíst diagnostiku GPS",
-    "gpsCliFixStats": "Čtení statistik času do prvního zjištění polohy GPS"
+    "gpsCliFixStats": "Čtení statistik času do prvního zjištění polohy GPS",
+    "hashCollisionsTitle": "Srážky s hashem cesty",
+    "hashCollisionsHint": "MeshCore cesta hashes jméno repeater jen několika předními bytys svého veřejného klíče. Tyto opakovač a kontakty místnosti sdílejí předponu na zobrazené šířce, takže šířka je nemůže rozeznat.",
+    "hashCollisionsMissingKeys": "{{count}} kontaktů {{total}} repeater/room nemá žádný veřejný klíč a nejsou kontrolovány.",
+    "hashCollisionsNone": "Žádné srážky mezi {{count}} kontakty se známými veřejnými klíči.",
+    "hashCollisionsLength_one": "{{count}} srážka na {{bytes}}-bajtovém hashi",
+    "hashCollisionsLength_few": "{{count}} srážky na {{bytes}}-bajtových hashech",
+    "hashCollisionsLength_other": "{{count}} srážek na {{bytes}}-bajtových hashech",
+    "hashCollisionsUniqueAt": "unikátní na {{bytes}} bytes",
+    "hashCollisionsNeedsMore": "není jedinečný v rámci 4 majetů"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval oznamování (sekundy)",
@@ -10819,5 +10871,29 @@
         "desc": "Trvale odstraní protokol auditu přijatý při mimořádných událostech MECP (mecp-received.log) a otočenou zálohu. Exportovat ji nejprve z aplikace → MECP, pokud ji budete potřebovat."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Test propojení",
+    "description": "Pošlete jednu MeshCore stopu do tohoto opakovače za druhým, abyste zjistili, zda je odkaz stabilní. Start je vyžadován; nic neběží na pozadí. Test se zastaví na víčku vzorku, když stisknete tlačítko Zastavit, když se tento panel zavře, nebo pokud se rádio odpojí.",
+    "intervalLabel": "Trasové interval",
+    "interval20s": "20 sekund",
+    "interval1m": "1 minutu",
+    "interval5m": "5 minut",
+    "samplesLabel": "Stopy v tomto běhu",
+    "start": "Start link test",
+    "stop": "Přestaň",
+    "waiting": "Čekání na stopovací odpověď ({{count}}/{{max}} zaznamenáno)...",
+    "nextSample": "Další stopa v {{interval}} ({{count}}/{{max}} zaznamenané).",
+    "preflight": "Start posílá {{count}} stopy, jeden každý {{interval}}. V pozadí nic neběhá.",
+    "summary": "{{answered}} odpověděl · {{lost}} ztratil · {{total}} poslal",
+    "statusCompleted": "Dokončeno.",
+    "statusCancelled": "Zastavil se dřív.",
+    "chartTitle": "Stopa signál na pokus",
+    "chartAria": "Řádkový graf cíle SNR a poslední hop SNR pro každou stopu v tomto běhu. Chybějící pokusy byly ztraceny nebo nebyly zodpovězeny.",
+    "noAnswers": "V tomto běhu se neodpověděla žádná stopa.",
+    "seriesDestination": "Cíl SNR",
+    "seriesLastHop": "Poslední hop SNR",
+    "savedRuns": "Ušetřené běhy pro tento opakovač",
+    "runSummary": "{{answered}} odpověděl, {{lost}} prohrál"
   }
 }

@@ -34,6 +34,7 @@ import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/retic
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MAX_MESH_ENTITY_CAP, trimMapToMaxSizeKeeping } from '@/renderer/lib/sessionMemoryCaps';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
+import { RADIO_HEALTH_SAMPLE_INTERVAL_MS } from '@/shared/radioHealth';
 import { touch } from '@/shared/touch';
 import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
@@ -1860,6 +1861,8 @@ export function useMeshcoreRuntime() {
   const prevTxAirSecsRef = useRef<number | null>(null);
   /** Previous timestamp for calculating channel utilization delta. */
   const prevStatsTimestampRef = useRef<number | null>(null);
+  /** Last time a local radio-health sample was written (persist at most once a minute). */
+  const lastRadioHealthPersistRef = useRef(0);
   /** Periodic poll for local radio stats ({@link MESHCORE_STATS_POLL_MS}). */
   const meshcoreStatsPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   /**
@@ -2058,6 +2061,31 @@ export function useMeshcoreRuntime() {
       });
 
       const myNodeId = myNodeNumRef.current || state.myNodeNum;
+      const healthIdentityId = meshcoreIdentityIdRef.current;
+      if (
+        myNodeId > 0 &&
+        healthIdentityId &&
+        now - lastRadioHealthPersistRef.current >= RADIO_HEALTH_SAMPLE_INTERVAL_MS
+      ) {
+        lastRadioHealthPersistRef.current = now;
+        void window.electronAPI.db
+          .saveRadioHealthSample({
+            protocol: 'meshcore',
+            identityId: healthIdentityId,
+            radioId: myNodeId,
+            recordedAt: now,
+            rxAirSecs: radio.rxAirSecs,
+            txAirSecs: radio.txAirSecs,
+            recvPackets: packet.recv,
+            recvErrors: packet.nRecvErrors ?? null,
+            noiseFloorDbm: radio.noiseFloor,
+          })
+          .catch((e: unknown) => {
+            console.debug(
+              '[useMeshcoreRuntime] save radio health sample failed ' + errLikeToLogString(e),
+            );
+          });
+      }
       if (myNodeId > 0) {
         applyMeshcoreSelfLocalStats({
           myNodeId,
@@ -4971,6 +4999,7 @@ export function useMeshcoreRuntime() {
       }
       prevTxAirSecsRef.current = null;
       prevStatsTimestampRef.current = null;
+      lastRadioHealthPersistRef.current = 0;
       bleConnectInProgressRef.current = false;
     },
     [teardownMeshcoreConnEventListeners, reloadMeshcoreNodesFromDb, stopMeshcoreSerialWatchdog],

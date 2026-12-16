@@ -104,8 +104,10 @@ import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { NeighborSnrChart } from './charts/NeighborSnrChart';
+import { RadioHealthCharts } from './charts/RadioHealthCharts';
 import { TraceSnrChart } from './charts/TraceSnrChart';
 import { HelpTooltip } from './HelpTooltip';
+import { LinkTestPanel } from './LinkTestPanel';
 import MeshcoreRemoteCliSection from './MeshcoreRemoteCliSection';
 import { MeshcoreRepeaterPasswordControls } from './MeshcoreRepeaterPasswordControls';
 import { MeshcoreRouteChain } from './MeshcoreRouteChain';
@@ -182,6 +184,8 @@ export interface NodeDetailModalProps {
   onShareContact?: (nodeId: number) => Promise<boolean>;
   /** Local stats for MeshCore connected node (Type 1 & 2) */
   meshcoreLocalStats?: MeshCoreLocalStats | null;
+  /** Identity bucket for this radio's persisted local health history. */
+  identityId?: string | null;
   /** MeshCore: local radio manufacturer/model from `deviceQuery` (our node only in body). */
   meshcoreManufacturerModel?: string;
   /** GPS position history (tracking path) for mobile nodes */
@@ -266,6 +270,7 @@ export default function NodeDetailModal({
   onExportContact,
   onShareContact,
   meshcoreLocalStats,
+  identityId,
   meshcoreManufacturerModel,
   positionHistory,
   onShowOnMap,
@@ -2184,6 +2189,25 @@ export default function NodeDetailModal({
               );
             })()}
 
+          {protocol === 'meshcore' &&
+            !isOurNode &&
+            node.hw_model === 'Repeater' &&
+            identityId &&
+            onTraceRoute &&
+            homeNode &&
+            homeNode.node_id > 0 && (
+              <div className="px-5 pb-2">
+                <LinkTestPanel
+                  identityId={identityId}
+                  radioId={homeNode.node_id}
+                  targetId={node.node_id}
+                  canTrace={isConnected && !traceRoutePending}
+                  requestTrace={() => onTraceRoute(node.node_id)}
+                  traceResult={meshcoreTraceResult}
+                />
+              </div>
+            )}
+
           {/* MeshCore Local Stats section (for connected node only) */}
           {protocol === 'meshcore' && meshcoreLocalStats && (
             <div className="space-y-2 pb-2">
@@ -2210,6 +2234,14 @@ export default function NodeDetailModal({
                 </div>
               </div>
               <NoiseFloorTrendChart nodeId={node.node_id} />
+              {identityId && (
+                <RadioHealthCharts
+                  protocol={protocol ?? 'meshcore'}
+                  identityId={identityId}
+                  radioId={node.node_id}
+                  refreshToken={meshcoreLocalStats.fetchedAt}
+                />
+              )}
 
               <h4 className="text-ink-300 text-xs font-semibold">
                 {t('nodeDetailModal.packetsLocalHeading')}

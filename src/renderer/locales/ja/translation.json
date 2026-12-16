@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "SARNEGでエンコードできなかったので、コードワードを確認して再挑戦してみてください",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま",
-    "sarnegMissingWord": "「コードワードが欠落」—デコードできません"
+    "sarnegMissingWord": "「コードワードが欠落」—デコードできません",
+    "showMessageRouteOnMap": "地図上でルートを表示します",
+    "messageRouteUnavailable": "このメッセージのルート情報は利用できません。"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",
@@ -3330,6 +3332,21 @@
       "invalid": "そのファイルは有効な境界パックではありません。",
       "features": "{{count}} 機能",
       "note": "世界中の地方自治体の境界線はユーザーによって供給されています。パックには独自のライセンスと帰属情報が付属しており、境界データはアプリに同梱されていません。"
+    },
+    "messageRoute": {
+      "heading": "メッセージルート",
+      "close": "メッセージルートを閉じる",
+      "unknownRepeater": "不明なリピーター({{hash}})",
+      "possibleRepeaters": "{{count}} 可能なリピーター({{hash}})",
+      "namedRepeater": "{{name}}({{hash}})",
+      "possibleNote": "ダッシュされた行は、同じパスハッシュに一致する連絡先を示しています。それらは確認されたリレーではなく、可能性である。",
+      "noPositions": "このルートのポイントにはまだ地図の位置はありません。",
+      "selectedMissingPosition": "この停止地点には位置が確認されていないため、線が引かれることはない。",
+      "positionUnknown": "の位置は不明",
+      "previous": "前のルートストップ",
+      "next": "次のルートが停止",
+      "play": "Playルートストップ",
+      "pause": "一時停止ルートの停留所"
     }
   },
   "meshCongestion": {
@@ -4372,7 +4389,33 @@
     "unblockSenderName": "この名前のブロックを解除",
     "blockSenderNameAria": "{{name}}という名前の人からのチャンネル投稿をブロック",
     "unblockSenderNameAria": "{{name}}という名前の人からのチャンネル投稿のブロックを解除",
-    "blockSenderNameHint": "MeshCore チャンネルの投稿を、他の人を含む「{{name}}」という名前で使用している人から非表示にする。名前は認証されていないため、名前変更はこのフィルターの周囲に伝わる。"
+    "blockSenderNameHint": "MeshCore チャンネルの投稿を、他の人を含む「{{name}}」という名前で使用している人から非表示にする。名前は認証されていないため、名前変更はこのフィルターの周囲に伝わる。",
+    "radioHealth": {
+      "heading": "ラジオの健康史",
+      "rangeAria": "無線の健康に関する時間帯",
+      "range": {
+        "1h": "1時間",
+        "24h": "24時間",
+        "7d": "7D"
+      },
+      "note": "無線の累積カウンターから推定され、接続中に最大で1分に1回サンプリングされる。歴史は、このバージョンがラジオを初めてサンプリングし、最大7日間の経過から始まる。",
+      "loading": "ラジオの健康履歴を読み込み...",
+      "empty": "ラジオの健康サンプルはまだありません。ラジオを接続した状態にすると、mesh-client が1分間に1つのサンプルを録画します。",
+      "latestLoad": "サンプル負荷",
+      "latestErrors": "破損したフレーム",
+      "latestNoise": "ノイズフロア",
+      "errorsUnsupported": "この無線/ファームウェアは受信エラーのカウンターを報告しないため、フレームシェアが損傷したため非表示にされています。",
+      "loadChartTitle": "サンプルチャネル負荷および損傷したフレーム",
+      "loadChartAria": "サンプリングされたチャネル負荷、受信および送信時の放送時間、および選択した範囲における破損したフレーム共有の行図。隙間が空いたため、無線機が切断されたり、カウンターがリセットされたりしました。",
+      "noiseChartTitle": "ノイズフロア",
+      "noiseChartAria": "ラジオの報告されたノイズフロアのラインチャートは、選択した範囲にわたってdBmで記録された。",
+      "needMoreSamples": "この範囲の少なくとも2つのサンプルが、トレンドを描画するために必要である。",
+      "seriesLoad": "総負荷",
+      "seriesRx": "受信",
+      "seriesTx": "Transmit",
+      "seriesErrors": "破損したフレーム",
+      "seriesNoise": "ノイズフロア"
+    }
   },
   "nodeInfoBody": {
     "longName": "長い名前",
@@ -6096,7 +6139,13 @@
     "gpsCliDiag": "GPS診断情報を読み取る",
     "gpsCliRef": "GPSガードのリファレンスを読む",
     "gpsCliGuard": "GPSガードのステータスを読み取る",
-    "gpsCliFixStats": "GPSの初回測位時間統計を読み取る"
+    "gpsCliFixStats": "GPSの初回測位時間統計を読み取る",
+    "hashCollisionsTitle": "パスハッシュ衝突事故",
+    "hashCollisionsHint": "MeshCore パスは、公開鍵のわずか数バイトでリピーターの名前をハッシュします。これらのリピーターおよびルーム接点は、表示幅でプレフィックスを共有しているため、幅がそれらを離して表示できない。",
+    "hashCollisionsMissingKeys": "{{count}} の {{total}} リピーター/ルーム連絡先には公開鍵がなく、チェックされていません。",
+    "hashCollisionsNone": "{{count}} の連絡先と既知の公開鍵間でパスとハッシュの衝突はありません。",
+    "hashCollisionsUniqueAt": "{{bytes}}バイトでユニーク",
+    "hashCollisionsNeedsMore": "4バイト以内に一意ではない"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "アナウンス間隔(秒)",
@@ -10727,5 +10776,29 @@
         "desc": "MECP緊急受信監査ログ(mecp-ecroceed.log)およびローテーションバックアップを永久に削除します。必要であれば、まずApp → MECPからエクスポートしてください。"
       }
     }
+  },
+  "linkTest": {
+    "heading": "リンクテスト",
+    "description": "リンクが安定しているかどうかを確認するために、このリピーターに1つのMeshCoreトレースを次の次のリンクに送信してください。開始が必要です。背景には何も動作しない。テストは、停止時、このパネルが閉まるとき、または無線が切断された場合に、サンプルキャップで停止します。",
+    "intervalLabel": "Traceインターバル",
+    "interval20s": "20秒",
+    "interval1m": "1分",
+    "interval5m": "5分",
+    "samplesLabel": "この走りの痕跡",
+    "start": "リンクテストを開始",
+    "stop": "ちょっとやめろ",
+    "waiting": "トレース返信を待っています({{count}}/{{max}} 記録)...",
+    "nextSample": "{{interval}} の次のトレース({{count}}/{{max}} 記録)。",
+    "preflight": "{{count}} のトレースを送信します。{{interval}} は1つ1つです。背景には何も流れない。",
+    "summary": "{{answered}} 応答 ・ {{lost}} 紛失 · {{total}} 送信",
+    "statusCompleted": "完了。",
+    "statusCancelled": "早く立ち止まって。",
+    "chartTitle": "1試行あたりのトレース信号",
+    "chartAria": "この実行における各トレースの宛先SNRおよび最終ホップSNRの行図。失敗した試みは失われたか、あるいは答えなかった。",
+    "noAnswers": "この実行では、痕跡が答えらなかった。",
+    "seriesDestination": "目的地SNR",
+    "seriesLastHop": "ラストホップ SNR",
+    "savedRuns": "このリピーター用に保存されたラン",
+    "runSummary": "{{answered}} に返信、{{lost}} が負けました"
   }
 }

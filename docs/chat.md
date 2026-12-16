@@ -227,16 +227,19 @@ MeshCore MQTT-only caveat: a MeshCore connection that is MQTT-only has no radio 
 
 Hover or focus a message to reveal its action row (or turn on **Always show message actions** under **App → Appearance**). Which buttons appear depends on the protocol and the message.
 
-| Action                 | Where it applies                                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Reply**              | Quotes the message and sends your text as a reply (requires the message's packet id on Meshtastic).            |
-| **React**              | Emoji reaction (tapback) on Meshtastic, MeshCore, and Reticulum (`hasTapbackReactions`; MeshCom is text-only). |
-| **Copy message**       | Copies the text.                                                                                               |
-| **Star message**       | Adds to Starred.                                                                                               |
-| **Filter by sender**   | Filters the conversation to that sender.                                                                       |
-| **Resend message**     | Retries a message that failed.                                                                                 |
-| **Send signal report** | Replies with reception stats for messages heard over RF or Bluetooth; unavailable otherwise.                   |
-| Translate              | Appears when offline translation is enabled in **App → Translation**.                                          |
+| Action                 | Where it applies                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Reply**              | Quotes the message and sends your text as a reply (requires the message's packet id on Meshtastic).             |
+| **React**              | Emoji reaction (tapback) on Meshtastic, MeshCore, and Reticulum (`hasTapbackReactions`; MeshCom is text-only).  |
+| **Copy message**       | Copies the text.                                                                                                |
+| **Star message**       | Adds to Starred.                                                                                                |
+| **Filter by sender**   | Filters the conversation to that sender.                                                                        |
+| **Resend message**     | Retries a message that failed.                                                                                  |
+| **Send signal report** | Replies with reception stats for messages heard over RF or Bluetooth; unavailable otherwise.                    |
+| **Show route on map**  | Opens the Map with the captured sender → relays → this radio path. Available for RF messages with route detail. |
+| Translate              | Appears when offline translation is enabled in **App → Translation**.                                           |
+
+**Show route on map** draws only positions that are known: a relay without a position breaks the line rather than connecting across it. When a path hash matches several contacts, every plausible relay is shown and the connecting segments are dashed; the drawer lets you step through the stops. The route comes from the current session's local packet captures, so restored history or an evicted capture shows the same “not available” explanation as the hop tooltip.
 
 Other bubble features: hop badges, link previews (HTTPS only), inline images, structured cards for signal reports, and weather posts. A toolbar toggle shows only weather posts in the selected channel, and its inline settings can hide them from the normal channel view, add a pattern, or mark a sender as a weather sender. Hidden weather posts do not add unread badges or play sounds. DMs are never filtered, and Reticulum (DM-only) has no weather view.
 

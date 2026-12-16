@@ -76,6 +76,7 @@ import type {
   PmtilesPickResult,
   SetAllowOfflineDownloadRequest,
 } from './offlineMaps/customMapSources';
+import type { LinkTestRun, RadioHealthSample } from './radioHealth';
 import type { ReachCheckApi } from './reachCheck';
 import type {
   PathCapability,
@@ -1281,6 +1282,22 @@ export interface ElectronAPI {
     ) => Promise<{ changes: number } | undefined>;
     clearEnvironmentTelemetry: () => Promise<{ changes: number } | undefined>;
     pruneEnvironmentTelemetry: () => Promise<number | undefined>;
+    saveRadioHealthSample: (sample: RadioHealthSample) => Promise<{ changes: number } | undefined>;
+    getRadioHealthSamples: (
+      protocol: MeshProtocol,
+      identityId: string,
+      radioId: number,
+      sinceMs: number,
+    ) => Promise<RadioHealthSample[]>;
+    clearRadioHealth: () => Promise<{ changes: number } | undefined>;
+    pruneRadioHealth: () => Promise<number | undefined>;
+    saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) => Promise<{ id: number | null } | undefined>;
+    getLinkTestRuns: (
+      protocol: MeshProtocol,
+      identityId: string,
+      targetId: number | null,
+    ) => Promise<LinkTestRun[]>;
+    clearLinkTestRuns: () => Promise<{ changes: number } | undefined>;
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,

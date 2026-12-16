@@ -456,6 +456,12 @@ async function executeRetentionDbPrune(
     }),
   );
 
+  tasks.push(() =>
+    window.electronAPI.db.pruneRadioHealth().catch((e: unknown) => {
+      console.debug(`[App] ${label} pruneRadioHealth failed ` + errLikeToLogString(e));
+    }),
+  );
+
   if (tasks.length > 0) {
     await runPacedPruneTasks(tasks);
   }

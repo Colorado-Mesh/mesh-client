@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "Kon niet coderen met SARNEG — controleer het codewoord en probeer het opnieuw",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar",
-    "sarnegMissingWord": "Codewoord ontbreekt — kan niet decoderen"
+    "sarnegMissingWord": "Codewoord ontbreekt — kan niet decoderen",
+    "showMessageRouteOnMap": "Route op kaart weergeven",
+    "messageRouteUnavailable": "Routegegevens zijn niet beschikbaar voor dit bericht."
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",
@@ -3331,6 +3333,21 @@
       "invalid": "Dat bestand is geen geldig grenspakket.",
       "features": "{{count}} functies",
       "note": "Wereldwijde gemeentegrenzen zijn door de gebruiker geleverd. Pakketten hebben een eigen licentie en naamsvermelding; er worden geen grensgegevens gebundeld met de app."
+    },
+    "messageRoute": {
+      "heading": "Berichtroute",
+      "close": "Sluit berichtroute",
+      "unknownRepeater": "Onbekende repeater ({{hash}})",
+      "possibleRepeaters": "{{count}} mogelijke repeaters ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Dashed lijnen tonen contacten die overeenkomen met hetzelfde pad hash. Het zijn mogelijkheden, geen bevestigde relais.",
+      "noPositions": "Geen enkel punt op deze route heeft nog een kaartpositie.",
+      "selectedMissingPosition": "Deze stop heeft geen bekende positie, dus de lijn wordt er niet overheen getrokken.",
+      "positionUnknown": "positie onbekend",
+      "previous": "Vorige route stop",
+      "next": "Volgende route stop",
+      "play": "Speelroute stops",
+      "pause": "Pauzeer route stopt"
     }
   },
   "meshCongestion": {
@@ -4373,7 +4390,33 @@
     "unblockSenderName": "Deblokkeer deze naam",
     "blockSenderNameAria": "Blokkeer kanaalberichten van iedereen met de naam {{name}}",
     "unblockSenderNameAria": "Deblokkeer kanaalberichten van iedereen met de naam {{name}}",
-    "blockSenderNameHint": "Verbergt MeshCore kanaalberichten van iedereen die de naam \"{{name}}\" gebruikt, inclusief andere mensen. Namen zijn niet geverifieerd, dus hernoemen komt rond dit filter."
+    "blockSenderNameHint": "Verbergt MeshCore kanaalberichten van iedereen die de naam \"{{name}}\" gebruikt, inclusief andere mensen. Namen zijn niet geverifieerd, dus hernoemen komt rond dit filter.",
+    "radioHealth": {
+      "heading": "Radio gezondheidsgeschiedenis",
+      "rangeAria": "Radio gezondheid tijdbereik",
+      "range": {
+        "1h": "1 uur",
+        "24h": "24 uur",
+        "7d": "7 d"
+      },
+      "note": "Geschat van de cumulatieve tellers van de radio, maximaal één keer per minuut gesampled terwijl aangesloten. De geschiedenis begint wanneer deze versie voor het eerst de radio samplet, tot zeven dagen.",
+      "loading": "Het laden van radio gezondheid geschiedenis...",
+      "empty": "Nog geen radio gezondheidsmonsters. Laat de radio aangesloten en mesh-client zal één sample per minuut opnemen.",
+      "latestLoad": "Samspled load",
+      "latestErrors": "Beschadigde frames",
+      "latestNoise": "Geluidsvloer",
+      "errorsUnsupported": "Deze radio/firmware meldt geen receive-error counter, dus beschadigd-frame aandeel is verborgen.",
+      "loadChartTitle": "Gesampelde kanaalbelasting en beschadigde frames",
+      "loadChartAria": "Lijngrafiek van bemonsterde kanaalbelasting, ontvangen en verzenden van zendtijd en beschadigd framedeel over het geselecteerde bereik. Hiaten betekenen dat de radio werd losgekoppeld of tellers gereset.",
+      "noiseChartTitle": "Geluidsvloer",
+      "noiseChartAria": "Lijnkaart van de gerapporteerde geluidsvloer van de radio in dBm over het geselecteerde bereik.",
+      "needMoreSamples": "Ten minste twee monsters in dit bereik zijn nodig om een trend te trekken.",
+      "seriesLoad": "Total load",
+      "seriesRx": "Ontvang",
+      "seriesTx": "Verzending",
+      "seriesErrors": "Beschadigde frames",
+      "seriesNoise": "Geluidsvloer"
+    }
   },
   "nodeInfoBody": {
     "longName": "Lange naam",
@@ -6097,7 +6140,14 @@
     "gpsCliDiag": "GPS-diagnostiek lezen",
     "gpsCliFixStats": "GPS-statistieken voor tijd tot eerste fix lezen",
     "gpsCliGuard": "GPS-beveiligingsstatus lezen",
-    "gpsCliRef": "GPS-beveiligingsreferentie lezen"
+    "gpsCliRef": "GPS-beveiligingsreferentie lezen",
+    "hashCollisionsTitle": "Pad-hash botsingen",
+    "hashCollisionsMissingKeys": "{{count}} van {{total}} repeater/room contacten hebben geen publieke sleutel en worden niet gecontroleerd.",
+    "hashCollisionsNone": "Geen pad-hash botsingen tussen {{count}} contacten met bekende openbare sleutels.",
+    "hashCollisionsLength_one": "{{count}} botsing bij {{bytes}}-byte hashes",
+    "hashCollisionsLength_other": "{{count}} botsingen bij {{bytes}}-byte hashes",
+    "hashCollisionsUniqueAt": "uniek bij {{bytes}} bytes",
+    "hashCollisionsNeedsMore": "niet uniek binnen 4 bytes"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Aankondigingsinterval (seconden)",
@@ -10729,5 +10779,29 @@
         "desc": "Verwijdert permanent het MECP nood ontvangen auditlogboek (mecp-received.log) en roteerde back-up. Exporteer het eerst vanuit de app → MECP als u het nodig heeft."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Link Test",
+    "description": "Stuur het ene MeshCore-spoor naar deze repeater na de andere om te zien of de koppeling stabiel is. Start is vereist; niets loopt op de achtergrond. De test stopt bij de sample cap, wanneer u op Stop drukt, wanneer dit paneel sluit, of als de radio loskoppelt.",
+    "intervalLabel": "Sporeninterval",
+    "interval20s": "20 seconden",
+    "interval1m": "1 minuut",
+    "interval5m": "5 minuten",
+    "samplesLabel": "Sporen in deze run",
+    "start": "Start link test",
+    "stop": "Stop",
+    "waiting": "Wachten op trace reply ({{count}}/{{max}} opgenomen)...",
+    "nextSample": "Volgende trace in {{interval}} ({{count}}{{max}} opgenomen).",
+    "preflight": "Start stuurt {{count}} traces, één per {{interval}}. Niets loopt op de achtergrond.",
+    "summary": "{{answered}} beantwoord · {{lost}} verloren · {{total}} verzonden",
+    "statusCompleted": "Voltooid.",
+    "statusCancelled": "Vroeg gestopt.",
+    "chartTitle": "Sporensignaal per poging",
+    "chartAria": "Lijngrafiek van bestemming SNR en last-hop SNR voor elk spoor in deze run. Vermiste pogingen werden verloren of niet beantwoord.",
+    "noAnswers": "Geen spoor beantwoord in deze run.",
+    "seriesDestination": "Bestemming SNR",
+    "seriesLastHop": "Laatste-hop SNR",
+    "savedRuns": "Opgeslagen runs voor deze repeater",
+    "runSummary": "{{answered}} beantwoord, {{lost}} verloren"
   }
 }

@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "No se pudo codificar con SARNEG — comprobar la palabra código y volver a intentarlo",
     "sarnegDecodedBadge": "SARNAG",
     "sarnegEncodedSummary": "{{count}}dígitos codificados — palabras mantenerse legible",
-    "sarnegMissingWord": "Palabra de código que falta — no puede decodificar"
+    "sarnegMissingWord": "Palabra de código que falta — no puede decodificar",
+    "showMessageRouteOnMap": "Mostrar la ruta en el mapa",
+    "messageRouteUnavailable": "Para este mensaje no se dispone de detalles de la ruta."
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",
@@ -3330,6 +3332,21 @@
       "invalid": "Ese archivo no es un paquete de límites válido.",
       "features": "{{count}} características",
       "note": "Los límites municipales en todo el mundo se suministran a los usuarios. Los paquetes llevan su propia licencia y atribución; no se incluyen datos de límite con la aplicación."
+    },
+    "messageRoute": {
+      "heading": "Ruta de mensajes",
+      "close": "Cerrar la ruta de mensaje",
+      "unknownRepeater": "Repetición desconocida ({{hash}})",
+      "possibleRepeaters": "{{count}} posibles repetidores ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Las líneas discontinuas muestran contactos que coinciden con el mismo hash de ruta. Son posibilidades, no relés confirmados.",
+      "noPositions": "Ningún punto en esta ruta tiene una posición de mapa todavía.",
+      "selectedMissingPosition": "Esta parada no tiene una posición conocida, por lo que la línea no se dibuja a través de ella.",
+      "positionUnknown": "Posición desconocida",
+      "previous": "Parada de ruta anterior",
+      "next": "Siguiente parada de ruta",
+      "play": "Juega a las paradas de ruta",
+      "pause": "Pausas de ruta de pausa"
     }
   },
   "meshCongestion": {
@@ -4372,7 +4389,33 @@
     "unblockSenderName": "Desbloquear este nombre",
     "blockSenderNameAria": "Bloquear publicaciones de canal de cualquier persona llamada {{name}}",
     "unblockSenderNameAria": "Desbloquear publicaciones de canal de cualquier persona llamada {{name}}",
-    "blockSenderNameHint": "Oculta las publicaciones de canal MeshCore de cualquier persona que use el nombre \"{{name}}\", incluyendo a otras personas. Los nombres no se verifican, por lo que el renombrado se electa este filtro."
+    "blockSenderNameHint": "Oculta las publicaciones de canal MeshCore de cualquier persona que use el nombre \"{{name}}\", incluyendo a otras personas. Los nombres no se verifican, por lo que el renombrado se electa este filtro.",
+    "radioHealth": {
+      "heading": "Historial de salud radio",
+      "rangeAria": "Rango de tiempo de salud de radio",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 d"
+      },
+      "note": "Estimado a partir de los contadores acumulativos de la radio, muestreado como máximo una vez por minuto mientras está conectado. La historia comienza cuando esta versión muestra por primera vez la radio, hasta siete días.",
+      "loading": "Cargando el historial de salud de la radio...",
+      "empty": "No hay muestras de salud de radio todavía. Deje la radio conectada y mesh-client grabará una muestra por minuto.",
+      "latestLoad": "Carga muestreada",
+      "latestErrors": "Marcos dañados",
+      "latestNoise": "Suelo de ruido",
+      "errorsUnsupported": "Este radio/firmware no reporta un contador de receptor-error, por lo que se oculta el recurso compartido de trama dañado.",
+      "loadChartTitle": "Carga de canal muestreada y marcos dañados",
+      "loadChartAria": "Gráfico de líneas de carga de canal muestreado, recepción y transmisión de tiempo de aire, y compartición de marco dañado en el rango seleccionado. Los huecos significan que la radio estaba desconectada o los contadores se reiniciaron.",
+      "noiseChartTitle": "Suelo de ruido",
+      "noiseChartAria": "Gráfico de líneas del piso de ruido reportado de la radio en dBm sobre el rango seleccionado.",
+      "needMoreSamples": "Se necesitan al menos dos muestras en este rango para dibujar una tendencia.",
+      "seriesLoad": "Carga total",
+      "seriesRx": "Recibi",
+      "seriesTx": "Transmisión",
+      "seriesErrors": "Marcos dañados",
+      "seriesNoise": "Suelo de ruido"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nombre largo",
@@ -6096,7 +6139,13 @@
     "gpsCliDiag": "Leer diagnósticos del GPS",
     "gpsCliGuard": "Leer el estado de GPS Guard",
     "gpsCliFixStats": "Leer las estadísticas de tiempo hasta la primera fijación del GPS",
-    "gpsCliRef": "Leer la referencia del GPS Guard"
+    "gpsCliRef": "Leer la referencia del GPS Guard",
+    "hashCollisionsTitle": "Colisiones de path-hash",
+    "hashCollisionsNone": "No hay colisiones de path-hash entre contactos {{count}} con claves públicas conocidas.",
+    "hashCollisionsLength_one": "{{count}} colisión en {{bytes}}-byte hashes",
+    "hashCollisionsLength_other": "{{count}} colisiones en {{bytes}}-byte hashes",
+    "hashCollisionsUniqueAt": "Único en {{bytes}} bytes",
+    "hashCollisionsNeedsMore": "No es único dentro de 4 bytes"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalo de anuncio (segundos)",
@@ -10729,5 +10778,29 @@
         "desc": "Elimina permanentemente el registro de auditoría de emergencia de MECP (mecp-received.log) y rota el registro de copia de seguridad rotado. Exportarlo primero desde la aplicación → MECP si lo necesita."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Prueba de enlace",
+    "description": "Envíe un rastro MeshCore a este repetidor tras otro para ver si el enlace es constante. Se requiere comenzar; nada se ejecuta en segundo plano. La prueba se detiene en la tapa de la muestra, cuando presiona Stop, cuando se cierra este panel, o si la radio se desconecta.",
+    "intervalLabel": "Intervalo de traza",
+    "interval20s": "20 segundos",
+    "interval1m": "1 minuto",
+    "interval5m": "5 minutos",
+    "samplesLabel": "Rastras en esta carrera",
+    "start": "Inicia iniciar prueba de enlace",
+    "stop": "¡Para",
+    "waiting": "Esperando la respuesta de la traza ({{count}}/{{max}} grabado)...",
+    "nextSample": "Siguiente traza en {{interval}} ({{count}}/{{max}} grabada).",
+    "preflight": "Inicio envía {{count}} trazas, una cada {{interval}}. Nada corre en el fondo.",
+    "summary": "{{answered}} respondió · {{lost}} perdido · {{total}} enviado",
+    "statusCompleted": "Completado.",
+    "statusCancelled": "Detunó temprano.",
+    "chartTitle": "Señal de rastreo por intento",
+    "chartAria": "Gráfico de líneas de SNR de destino y SNR de último salto para cada traza en esta carrera. Los intentos perdidos se perdieron o no respondieron.",
+    "noAnswers": "No hay rastros respondidos en esta carrera.",
+    "seriesDestination": "Destino SNR",
+    "seriesLastHop": "SNR de último salto",
+    "savedRuns": "Corres guardadas para este repetidor",
+    "runSummary": "{{answered}} respondido, {{lost}} perdido"
   }
 }

@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "SARNEG ile kod alayı değil - kod kelimesini kontrol edin ve tekrar deneyin",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir",
-    "sarnegMissingWord": "Kod kelimesi eksik - çözemez"
+    "sarnegMissingWord": "Kod kelimesi eksik - çözemez",
+    "showMessageRouteOnMap": "Haritada rota göster",
+    "messageRouteUnavailable": "Rota detayları bu mesaj için mevcut değildir."
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",
@@ -3331,6 +3333,21 @@
       "invalid": "Bu dosya geçerli bir sınır paketi değildir.",
       "features": "{{count}} özellikleri",
       "note": "Dünya çapında belediye sınırları kullanıcı tarafından tedarik edilir. Paketler kendi lisanslarını ve atıfele taşır; hiçbir sınır verisi uygulama ile birlikte değildir."
+    },
+    "messageRoute": {
+      "heading": "Mesaj yolu",
+      "close": "Mesaj yolu kapatın",
+      "unknownRepeater": "Bilinmeyen tekrarlayıcı ({{hash}})",
+      "possibleRepeaters": "{{count}} olası tekrarlayıcılar ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Kesilmiş çizgiler, aynı yol hash ile eşleşen temasları gösterir. Bunlar olasılıklar, doğrulanmış röleler değil.",
+      "noPositions": "Bu rotada henüz bir harita pozisyonu yok.",
+      "selectedMissingPosition": "Bu durağın bilinen bir pozisyonu yoktur, bu yüzden çizginin üzerinden çizilmiş değildir.",
+      "positionUnknown": "Pozisyon bilinmiyor",
+      "previous": "Önceki rota durağı",
+      "next": "Sonraki rota durağı",
+      "play": "Oyun rotası durakları",
+      "pause": "Duranın rotası duraklar"
     }
   },
   "meshCongestion": {
@@ -4374,7 +4391,33 @@
     "unblockSenderName": "Bu adın engelini kaldır",
     "blockSenderNameAria": "{{name}} adını kullanan herkesin kanal gönderilerini engelle",
     "unblockSenderNameAria": "{{name}} adını kullanan herkesin kanal gönderilerinin engelini kaldır",
-    "blockSenderNameHint": "Hides MeshCore kanal gönderileri, diğer insanlar da dahil olmak üzere \"{{name}}\" adını kullanan herkesten. İsimler doğrulanmamış, bu nedenle yeniden adlandırma bu filtrenin etrafından geçer."
+    "blockSenderNameHint": "Hides MeshCore kanal gönderileri, diğer insanlar da dahil olmak üzere \"{{name}}\" adını kullanan herkesten. İsimler doğrulanmamış, bu nedenle yeniden adlandırma bu filtrenin etrafından geçer.",
+    "radioHealth": {
+      "heading": "Radyo sağlık geçmişi",
+      "rangeAria": "Radyo sağlık zaman aralığı",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 d"
+      },
+      "note": "Radyonun kümülatif sayaçlarından tahmin, bağlanınca dakikada en çok bir kez örneklenmiş. Tarih, bu versiyonun radyoya ilk örneklediğinde başlar, yedi güne kadar.",
+      "loading": "Radyo sağlık geçmişi yükleme...",
+      "empty": "Henüz radyo sağlığı örneği yok. Radyoya bağlı bırakın ve mesh-client dakikada bir örnek kaydedecektir.",
+      "latestLoad": "Örneklenmiş yük",
+      "latestErrors": "Hasarlı çerçeveler",
+      "latestNoise": "Gürültü zemin",
+      "errorsUnsupported": "Bu radyo / firma bir alıcı-devir sayacı bildirme, bu nedenle hasarlı çerçeve payı gizlidir.",
+      "loadChartTitle": "Örneklenmiş kanal yükü ve hasarlı çerçeveler",
+      "loadChartAria": "Örneklenmiş kanal yükünün çizgi çizelgesi, hava süresini alır ve iletir ve seçilen aralık üzerinde hasarlı çerçeve payı. Boşlar, radyonun bağlantısının kesildiği veya sayaçların sıfırlanmış olduğunu anlamına gelir.",
+      "noiseChartTitle": "Gürültü zemin",
+      "noiseChartAria": "Radyonun bildirilen gürültü tabanının liste, seçilen aralık üzerinde dBm'de bildirilen gürültü zemini.",
+      "needMoreSamples": "Bir trend çizmek için bu aralıktaki en az iki numuneye ihtiyaç vardır.",
+      "seriesLoad": "Toplam yük",
+      "seriesRx": "Alar",
+      "seriesTx": "İletti",
+      "seriesErrors": "Hasarlı çerçeveler",
+      "seriesNoise": "Gürültü zemin"
+    }
   },
   "nodeInfoBody": {
     "longName": "Uzun Ad",
@@ -6098,7 +6141,14 @@
     "gpsCliDiag": "GPS tanılamasını okuyun",
     "gpsCliFixStats": "İlk konum belirleme süresine ilişkin GPS istatistiklerini okuma",
     "gpsCliRef": "GPS koruması referansını okuyun",
-    "gpsCliGuard": "GPS koruma durumunu okuma"
+    "gpsCliGuard": "GPS koruma durumunu okuma",
+    "hashCollisionsTitle": "Path-hash çarpışmaları",
+    "hashCollisionsHint": "MeshCore yolu, halka açtığı anahtarın sadece birkaç önde gelen baytını bir tekrarlayan olarak adlandırın. Bu tekrarlayıcı ve oda bağlantıları, görüntülenen genişlikte bir ön ekiyi paylaşır, böylece genişlik onları ayırt edemez.",
+    "hashCollisionsNone": "Bilindi halka anahtarlarla temaslar arasında {{count}} yol çarpışması yok.",
+    "hashCollisionsLength_one": "{{count}} çarpışma {{bytes}}-byte hashes",
+    "hashCollisionsLength_other": "{{count}} çarpışmalar {{bytes}}-bayt hashes",
+    "hashCollisionsUniqueAt": "benzersiz {{bytes}} baytlar",
+    "hashCollisionsNeedsMore": "4 bytes içinde benzersiz değil"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Anons aralığı (saniye)",
@@ -10731,5 +10781,28 @@
         "desc": "MECP acil durum almış denetim günlüğünü kalıcı olarak siliyor (mcp-received.log) ve döndürülebilir yedekleme. İhtiyacınız olursa, ilk önce App → MECP'den ihraç et."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Bağlantı Testi",
+    "description": "Bağlantının sabit olup olup olupı görmek için bir MeshCore iz başka bir tekrarlayıcıya gönderin. Başlangıç gereklidir; arka planda hiçbir şey çalışır. Test örnek kapağında durur, Stop'a bastığında, bu panel kapandığında veya radyonun bağlantı kesip kesip kesip kesip kesip kesip kesmesi.",
+    "intervalLabel": "İz aralığı",
+    "interval20s": "20 saniye",
+    "interval1m": "1 dakika",
+    "interval5m": "5 dakika",
+    "samplesLabel": "Bu koşuda izleri",
+    "start": "Bağlantı test başlat",
+    "stop": "Durdurun",
+    "nextSample": "{{interval}}'daki bir sonraki iz ({{count}}/{{max}} kaydedildi).",
+    "preflight": "Başlat {{count}} izler, her {{interval}}. Arka planda hiçbir şey yok.",
+    "summary": "{{answered}} yanıtladı · {{lost}} kayıp · {{total}} gönderildi",
+    "statusCompleted": "Tamamlandı.",
+    "statusCancelled": "Erkenden durdu.",
+    "chartTitle": "Deneme başına izleme sinyali",
+    "chartAria": "Bu koşuda her iz için hedef SNR ve son dükkan SNR'nin hat haritası. Kayıp girişimler kayboldu ya da cevap verilmedi.",
+    "noAnswers": "Bu koşuda hiçbir iz cevap verilmedi.",
+    "seriesDestination": "Destinasyon SNR",
+    "seriesLastHop": "Sonhop SNR",
+    "savedRuns": "Bu tekrarlayıcı için kurtarıldı",
+    "runSummary": "{{answered}} cevap verdi, {{lost}} kayboldu"
   }
 }

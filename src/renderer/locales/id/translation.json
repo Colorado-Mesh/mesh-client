@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "Tidak bisa berkode dengan SARNEG – periksa kata kode dan coba lagi",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}} digit dikodekan - kata tetap dapat dibaca",
-    "sarnegMissingWord": "Kode kata hilang - tidak dapat memecahkan kode"
+    "sarnegMissingWord": "Kode kata hilang - tidak dapat memecahkan kode",
+    "showMessageRouteOnMap": "Tampilkan rute di peta",
+    "messageRouteUnavailable": "Detail rute tidak tersedia untuk pesan ini."
   },
   "chatPayload": {
     "mention": "Sebutkan {{label}}",
@@ -3331,6 +3333,21 @@
       "invalid": "File itu bukan paket batas yang valid.",
       "features": "{{count}} fitur",
       "note": "Batas-batas kota di seluruh dunia disediakan pengguna. Paket membawa lisensi dan atribusi mereka sendiri; tidak ada data batas yang dibundel dengan aplikasi."
+    },
+    "messageRoute": {
+      "heading": "Rute pesan",
+      "close": "Menutute rute pesan",
+      "unknownRepeater": "Pengulang yang tidak diketahui ({{hash}})",
+      "possibleRepeaters": "{{count}} kemungkinan repeater ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Garis putus-putus menunjukkan kontak yang cocok dengan hash jalan yang sama. Mereka adalah kemungkinan, bukan relay yang dikonfirmasi.",
+      "noPositions": "Tidak ada titik pada rute ini memiliki posisi peta belum.",
+      "selectedMissingPosition": "Pemberhentian ini tidak memiliki posisi yang diketahui, sehingga garis tidak ditarik di atasnya.",
+      "positionUnknown": "posisi tidak diketahui",
+      "previous": "Pemberhentian rute sebelumnya",
+      "next": "Perhentian rute berikutnya",
+      "play": "Bermain rute berhenti",
+      "pause": "Jeda rute berhenti"
     }
   },
   "meshCongestion": {
@@ -4373,7 +4390,33 @@
     "unblockSenderName": "Buka blokir nama ini",
     "blockSenderNameAria": "Blokir kiriman saluran dari siapa pun yang bernama {{name}}",
     "unblockSenderNameAria": "Buka blokir kiriman saluran dari siapa pun yang bernama {{name}}",
-    "blockSenderNameHint": "Hides MeshCore posting saluran dari siapa saja yang menggunakan nama \"{{name}}\", termasuk orang lain. Nama tidak diverifikasi, jadi penggantian nama mendapatkan sekitar filter ini."
+    "blockSenderNameHint": "Hides MeshCore posting saluran dari siapa saja yang menggunakan nama \"{{name}}\", termasuk orang lain. Nama tidak diverifikasi, jadi penggantian nama mendapatkan sekitar filter ini.",
+    "radioHealth": {
+      "heading": "Sejarah kesehatan radio",
+      "rangeAria": "Rentang waktu kesehatan radio",
+      "range": {
+        "1h": "1h",
+        "24h": "24 jam",
+        "7d": "7 d"
+      },
+      "note": "Diperkirakan dari counter kumulatif radio, sampel paling banyak sekali dalam satu menit saat terhubung. Sejarah dimulai ketika versi ini pertama kali mengambil sampel radio, hingga tujuh hari.",
+      "loading": "Memuat riwayat kesehatan radio ...",
+      "empty": "Belum ada sampel kesehatan radio. Biarkan radio terhubung dan mesh-client akan merekam satu sampel per menit.",
+      "latestLoad": "Beban sampel",
+      "latestErrors": "Bingkai yang rusak",
+      "latestNoise": "Lantai suara",
+      "errorsUnsupported": "Radio / firmware ini tidak melaporkan counter menerima-error, sehingga bagian bingkai yang rusak disembunyikan.",
+      "loadChartTitle": "Sampel beban saluran dan bingkai yang rusak",
+      "loadChartAria": "Bagan garis beban saluran sampel, menerima dan mengirimkan airtime, dan berbagi bingkai yang rusak di atas jangkauan yang dipilih. Kesenjangan berarti radio terputus atau counter reset.",
+      "noiseChartTitle": "Lantai suara",
+      "noiseChartAria": "Bagan garis dari lantai kebisingan yang dilaporkan radio di dBm di atas kisaran yang dipilih.",
+      "needMoreSamples": "Setidaknya dua sampel dalam kisaran ini diperlukan untuk menarik tren.",
+      "seriesLoad": "Beban total",
+      "seriesRx": "Penerimaan",
+      "seriesTx": "Transmit",
+      "seriesErrors": "Bingkai yang rusak",
+      "seriesNoise": "Lantai suara"
+    }
   },
   "nodeInfoBody": {
     "longName": "Nama Panjang",
@@ -6097,7 +6140,14 @@
     "gpsCliRef": "Baca referensi GPS Guard",
     "gpsCliDiag": "Baca diagnostik GPS",
     "gpsCliFixStats": "Membaca statistik waktu GPS hingga penentuan posisi pertama",
-    "gpsCliGuard": "Baca status GPS Guard"
+    "gpsCliGuard": "Baca status GPS Guard",
+    "hashCollisionsTitle": "Tabrakan Path-hash",
+    "hashCollisionsMissingKeys": "{{count}} dari kontak repeater/room {{total}} tidak memiliki kunci publik dan tidak diperiksa.",
+    "hashCollisionsNone": "Tidak ada tabrakan path-hash di antara kontak {{count}} dengan kunci publik yang diketahui.",
+    "hashCollisionsLength_one": "{{count}} tabrakan di hashe {{bytes}}-byte",
+    "hashCollisionsLength_other": "{{count}} tabrakan pada hashe {{bytes}}-byte",
+    "hashCollisionsUniqueAt": "unik di {{bytes}} byte",
+    "hashCollisionsNeedsMore": "tidak unik dalam 4 byte"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval pengumuman (detik)",
@@ -10737,5 +10787,27 @@
         "desc": "Secara permanen menghapus darurat MECP menerima log audit (mecp-received.log) dan memutar cadangan. Ekspor dulu dari App → MECP jika Anda membutuhkannya."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Uji Tautan",
+    "description": "Kirim satu MeshCore jejak ke repeater ini setelah yang lain untuk melihat apakah tautannya stabil. Mulai diperlukan; tidak ada yang berjalan di latar belakang. Tes berhenti di tutup sampel, ketika Anda menekan Stop, ketika panel ini menutup, atau jika radio terputus.",
+    "intervalLabel": "Interval jejak",
+    "interval20s": "20 detik",
+    "interval1m": "1 menit",
+    "interval5m": "5 menit",
+    "samplesLabel": "Jejak dalam lari ini",
+    "start": "Mulai tes link",
+    "stop": "Berhenti",
+    "preflight": "Mulai mengirim jejak {{count}}, satu setiap {{interval}}. Tidak ada yang berjalan di latar belakang.",
+    "summary": "{{answered}} menjawab · {{lost}} hilang · {{total}} dikirim",
+    "statusCompleted": "Selesai.",
+    "statusCancelled": "Berhenti lebih awal.",
+    "chartTitle": "Sinyal jejak per upaya",
+    "chartAria": "Baris grafik tujuan SNR dan SNR terakhir-hop untuk setiap jejak dalam menjalankan ini. Upaya yang hilang hilang atau tidak dijawab.",
+    "noAnswers": "Tidak ada jejak yang terjawab dalam lari ini.",
+    "seriesDestination": "Tujuan SNR",
+    "seriesLastHop": "SNR Terakhir",
+    "savedRuns": "Disimpan berjalan untuk repeater ini",
+    "runSummary": "{{answered}} menjawab, {{lost}} hilang"
   }
 }

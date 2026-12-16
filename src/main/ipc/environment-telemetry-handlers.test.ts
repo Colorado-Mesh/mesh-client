@@ -66,10 +66,68 @@ describe('environment-telemetry-handlers', { timeout: 30_000 }, () => {
     expect([...handlers.keys()].sort()).toEqual([
       'db:claimLegacyEnvironmentTelemetryIdentity',
       'db:clearEnvironmentTelemetry',
+      'db:clearLinkTestRuns',
+      'db:clearRadioHealth',
       'db:getEnvironmentTelemetry',
+      'db:getLinkTestRuns',
+      'db:getRadioHealthSamples',
       'db:pruneEnvironmentTelemetry',
+      'db:pruneRadioHealth',
       'db:saveEnvironmentTelemetry',
+      'db:saveLinkTestRun',
+      'db:saveRadioHealthSample',
     ]);
+  });
+
+  it('validates and stores radio health samples and Link Test runs', () => {
+    const now = Date.now();
+    expect(
+      call('db:saveRadioHealthSample', {
+        protocol: 'meshcore',
+        identityId: ID_MC,
+        radioId: 9,
+        recordedAt: now,
+        rxAirSecs: 12,
+        txAirSecs: 4,
+        recvPackets: 100,
+        recvErrors: 3,
+        noiseFloorDbm: -108,
+      }),
+    ).toEqual({ changes: 1 });
+    expect(call('db:saveRadioHealthSample', { protocol: 'meshcore', radioId: 9 })).toEqual({
+      changes: 0,
+    });
+    expect(call('db:getRadioHealthSamples', 'meshcore', ID_MC, 9, now - 1)).toHaveLength(1);
+
+    const saved = call('db:saveLinkTestRun', {
+      protocol: 'meshcore',
+      identityId: ID_MC,
+      radioId: 9,
+      targetId: 42,
+      startedAt: now,
+      finishedAt: now + 1000,
+      intervalMs: 60_000,
+      maxSamples: 5,
+      status: 'cancelled',
+      samples: [{ at: now + 500, ok: true, rttMs: null, forwardSnr: 4, returnSnr: 2 }],
+    }) as { id: number | null };
+    expect(saved.id).toBeGreaterThan(0);
+    expect(call('db:getLinkTestRuns', 'meshcore', ID_MC, 42)).toHaveLength(1);
+    expect(
+      call('db:saveLinkTestRun', {
+        protocol: 'meshcore',
+        identityId: ID_MC,
+        radioId: 9,
+        targetId: 42,
+        startedAt: now,
+        finishedAt: now + 1000,
+        intervalMs: 1,
+        maxSamples: 5,
+        status: 'completed',
+        samples: [],
+      }),
+    ).toEqual({ id: null });
+    expect(call('db:clearLinkTestRuns')).toEqual({ changes: 1 });
   });
 
   it('saves a sanitized reading and reads it back', () => {

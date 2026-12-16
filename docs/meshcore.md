@@ -88,6 +88,12 @@ Open a DM from a Chat contact or from Chat’s DM list.
 
 The **Repeaters** tab is MeshCore repeater (and room-row) administration: status, sensors/telemetry, neighbors, ping/trace, and an expandable CLI. Prefer **Contacts** search for day-to-day lookup on large meshes; open Repeaters when you need bulk admin.
 
+**Path-hash collisions:** the Repeaters toolbar has a collapsible **Path-hash collisions** report. It groups Repeater and Room contacts with known public keys by shared 1–4 byte key prefixes and, for each colliding member, shows the shortest prefix that tells it apart. A collision only causes ambiguity at the hash width it lists; the report is read-only and never changes radio settings.
+
+**Radio health history:** on the connected MeshCore node's detail, **Radio health history** charts sampled channel load, receive/transmit split, noise floor, and — when the firmware reports a receive-error counter — the share of frames reported damaged. Samples are derived from the existing local stats poll, stored at most once a minute per identity and radio for seven days, and gaps or counter resets break the line rather than showing a value. No duty-cycle ceiling is assumed when the radio does not report one.
+
+**Link Test:** a MeshCore **Repeater** detail has a collapsible Link Test that sends a user-started, bounded sequence of traces (20 s, 1 min, or 5 min intervals; at most 60 samples). It shows destination SNR and last-hop SNR per attempt, counts lost attempts, and saves completed/cancelled runs per identity and target. Nothing runs until **Start**; it stops on **Stop**, sample cap, panel close, protocol/identity change, disconnect, or app exit, and never resumes after restart. Round-trip time is not reported by this companion trace and is not invented.
+
 Operator summary only — do not treat this page as the zero-hop / multi-hop RPC contract. Full behaviour, timeouts, and path rules: [MeshCore Repeaters (developer)](development/meshcore-repeaters.md). Field failures: [MeshCore troubleshooting](troubleshooting-meshcore.md).
 
 ---

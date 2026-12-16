@@ -8,6 +8,12 @@ import {
   sanitizeEnvironmentReading,
 } from '../../shared/environmentTelemetry';
 import { isMeshProtocol } from '../../shared/meshProtocol';
+import {
+  isLinkTestIntervalMs,
+  LINK_TEST_MAX_SAMPLES,
+  sanitizeLinkTestSamples,
+  sanitizeRadioHealthSample,
+} from '../../shared/radioHealth';
 import type { NodeSqliteDB } from '../db-compat';
 import {
   claimLegacyEnvironmentTelemetryIdentityOn,
@@ -16,6 +22,15 @@ import {
   pruneEnvironmentTelemetryOn,
   selectEnvironmentTelemetrySinceOn,
 } from '../environment-telemetry-db';
+import {
+  clearLinkTestRunsOn,
+  clearRadioHealthOn,
+  insertLinkTestRunOn,
+  insertRadioHealthSampleOn,
+  pruneRadioHealthOn,
+  selectLinkTestRunsOn,
+  selectRadioHealthSamplesOn,
+} from '../radio-health-db';
 
 export interface EnvironmentTelemetryIpcDeps {
   ipcMain: IpcMain;
@@ -156,6 +171,147 @@ export function registerEnvironmentTelemetryIpcHandlers({
       return changes;
     } catch (err) {
       finishDbIpcHandler('db:pruneEnvironmentTelemetry', err);
+    }
+  });
+
+  ipcMain.handle('db:saveRadioHealthSample', (event, sample: unknown) => {
+    try {
+      assertIpcSender(event, 'db:saveRadioHealthSample');
+      const sanitized = sanitizeRadioHealthSample(sample);
+      if (!sanitized) return { changes: 0 };
+      const db = getDbForIpc('db:saveRadioHealthSample');
+      if (!db) return { changes: 0 };
+      return { changes: insertRadioHealthSampleOn(db, sanitized) ? 1 : 0 };
+    } catch (err) {
+      finishDbIpcHandler('db:saveRadioHealthSample', err);
+    }
+  });
+
+  ipcMain.handle(
+    'db:getRadioHealthSamples',
+    (event, protocol: unknown, identityId: unknown, radioId: unknown, sinceMs: unknown) => {
+      try {
+        assertIpcSender(event, 'db:getRadioHealthSamples');
+        const db = getDbForIpc('db:getRadioHealthSamples');
+        if (!db) return [];
+        if (typeof protocol !== 'string' || !isMeshProtocol(protocol)) return [];
+        const identity = safeIdentityId(identityId);
+        const id = safeNodeId(radioId);
+        if (identity == null || id == null) return [];
+        const since =
+          typeof sinceMs === 'number' && Number.isFinite(sinceMs) ? Math.floor(sinceMs) : 0;
+        return selectRadioHealthSamplesOn(db, protocol, identity, id, since);
+      } catch (err) {
+        return finishDbIpcReadHandler('db:getRadioHealthSamples', err, []);
+      }
+    },
+  );
+
+  ipcMain.handle('db:clearRadioHealth', (event) => {
+    try {
+      assertIpcSender(event, 'db:clearRadioHealth');
+      const db = getDbForIpc('db:clearRadioHealth');
+      if (!db) return { changes: 0 };
+      return { changes: clearRadioHealthOn(db) };
+    } catch (err) {
+      finishDbIpcHandler('db:clearRadioHealth', err);
+    }
+  });
+
+  ipcMain.handle('db:pruneRadioHealth', (event) => {
+    try {
+      assertIpcSender(event, 'db:pruneRadioHealth');
+      const db = getDbForIpc('db:pruneRadioHealth');
+      if (!db) return 0;
+      return pruneRadioHealthOn(db);
+    } catch (err) {
+      finishDbIpcHandler('db:pruneRadioHealth', err);
+    }
+  });
+
+  ipcMain.handle('db:saveLinkTestRun', (event, input: unknown) => {
+    try {
+      assertIpcSender(event, 'db:saveLinkTestRun');
+      if (typeof input !== 'object' || input === null) return { id: null };
+      const raw = input as Record<string, unknown>;
+      if (typeof raw.protocol !== 'string' || !isMeshProtocol(raw.protocol)) return { id: null };
+      const identityId = safeIdentityId(raw.identityId);
+      const radioId = safeNodeId(raw.radioId);
+      const targetId = safeNodeId(raw.targetId);
+      const startedAt =
+        typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt)
+          ? Math.floor(raw.startedAt)
+          : null;
+      const finishedAt =
+        typeof raw.finishedAt === 'number' && Number.isFinite(raw.finishedAt)
+          ? Math.floor(raw.finishedAt)
+          : null;
+      if (
+        identityId == null ||
+        radioId == null ||
+        targetId == null ||
+        startedAt == null ||
+        finishedAt == null ||
+        finishedAt < startedAt ||
+        !isLinkTestIntervalMs(raw.intervalMs) ||
+        typeof raw.maxSamples !== 'number' ||
+        !Number.isInteger(raw.maxSamples) ||
+        raw.maxSamples < 1 ||
+        raw.maxSamples > LINK_TEST_MAX_SAMPLES ||
+        (raw.status !== 'completed' && raw.status !== 'cancelled')
+      ) {
+        return { id: null };
+      }
+      const samples = sanitizeLinkTestSamples(raw.samples, raw.maxSamples);
+      if (!samples) return { id: null };
+      const db = getDbForIpc('db:saveLinkTestRun');
+      if (!db) return { id: null };
+      return {
+        id: insertLinkTestRunOn(db, {
+          protocol: raw.protocol,
+          identityId,
+          radioId,
+          targetId,
+          startedAt,
+          finishedAt,
+          intervalMs: raw.intervalMs,
+          maxSamples: raw.maxSamples,
+          status: raw.status,
+          samples,
+        }),
+      };
+    } catch (err) {
+      finishDbIpcHandler('db:saveLinkTestRun', err);
+    }
+  });
+
+  ipcMain.handle(
+    'db:getLinkTestRuns',
+    (event, protocol: unknown, identityId: unknown, targetId: unknown) => {
+      try {
+        assertIpcSender(event, 'db:getLinkTestRuns');
+        const db = getDbForIpc('db:getLinkTestRuns');
+        if (!db) return [];
+        if (typeof protocol !== 'string' || !isMeshProtocol(protocol)) return [];
+        const identity = safeIdentityId(identityId);
+        if (identity == null) return [];
+        const target = targetId == null ? null : safeNodeId(targetId);
+        if (targetId != null && target == null) return [];
+        return selectLinkTestRunsOn(db, protocol, identity, target);
+      } catch (err) {
+        return finishDbIpcReadHandler('db:getLinkTestRuns', err, []);
+      }
+    },
+  );
+
+  ipcMain.handle('db:clearLinkTestRuns', (event) => {
+    try {
+      assertIpcSender(event, 'db:clearLinkTestRuns');
+      const db = getDbForIpc('db:clearLinkTestRuns');
+      if (!db) return { changes: 0 };
+      return { changes: clearLinkTestRunsOn(db) };
+    } catch (err) {
+      finishDbIpcHandler('db:clearLinkTestRuns', err);
     }
   });
 }

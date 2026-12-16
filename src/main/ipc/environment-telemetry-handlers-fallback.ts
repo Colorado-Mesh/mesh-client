@@ -12,6 +12,13 @@ const ENVIRONMENT_TELEMETRY_IPC_CHANNELS = [
   'db:claimLegacyEnvironmentTelemetryIdentity',
   'db:clearEnvironmentTelemetry',
   'db:pruneEnvironmentTelemetry',
+  'db:saveRadioHealthSample',
+  'db:getRadioHealthSamples',
+  'db:clearRadioHealth',
+  'db:pruneRadioHealth',
+  'db:saveLinkTestRun',
+  'db:getLinkTestRuns',
+  'db:clearLinkTestRuns',
 ] as const;
 
 /**
@@ -26,7 +33,9 @@ export function registerEnvironmentTelemetryIpcFallbackHandlers(
     ipcMain.handle(channel, (event) => {
       assertIpcSender(event, channel);
       if (channel === 'db:getEnvironmentTelemetry') return [];
-      if (channel === 'db:pruneEnvironmentTelemetry') return 0;
+      if (channel === 'db:getRadioHealthSamples' || channel === 'db:getLinkTestRuns') return [];
+      if (channel === 'db:pruneEnvironmentTelemetry' || channel === 'db:pruneRadioHealth') return 0;
+      if (channel === 'db:saveLinkTestRun') return { id: null };
       return { changes: 0 };
     });
   }

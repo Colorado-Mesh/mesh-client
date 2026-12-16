@@ -1,0 +1,468 @@
+import { ChevronDown, ChevronRight, Play, Square } from 'lucide-react-motion';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
+
+import { ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
+import type { MeshcoreTraceResultEntry } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import {
+  LINK_TEST_ALLOWED_INTERVALS_MS,
+  LINK_TEST_MAX_SAMPLES,
+  type LinkTestIntervalMs,
+  type LinkTestRun,
+  type LinkTestSample,
+} from '@/shared/radioHealth';
+
+import { ChartFrame } from './charts/ChartFrame';
+
+interface ActiveRun {
+  startedAt: number;
+  finishedAt: number | null;
+  intervalMs: LinkTestIntervalMs;
+  maxSamples: number;
+  status: 'running' | 'completed' | 'cancelled';
+  samples: LinkTestSample[];
+}
+
+const TRACE_RESULT_TIMEOUT_MS = 27_000;
+const SAMPLE_LIMIT_OPTIONS = [5, 10, 20, LINK_TEST_MAX_SAMPLES] as const;
+
+export interface LinkTestPanelProps {
+  identityId: string | null;
+  radioId: number;
+  targetId: number;
+  canTrace: boolean;
+  requestTrace: () => Promise<boolean | undefined>;
+  traceResult?: MeshcoreTraceResultEntry;
+}
+
+function intervalLabel(t: ReturnType<typeof useTranslation>['t'], ms: number): string {
+  return ms === 20_000
+    ? t('linkTest.interval20s')
+    : ms === 60_000
+      ? t('linkTest.interval1m')
+      : t('linkTest.interval5m');
+}
+
+export function LinkTestPanel({
+  identityId,
+  radioId,
+  targetId,
+  canTrace,
+  requestTrace,
+  traceResult,
+}: LinkTestPanelProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [intervalMs, setIntervalMs] = useState<LinkTestIntervalMs>(60_000);
+  const [maxSamples, setMaxSamples] = useState<number>(10);
+  const [run, setRun] = useState<ActiveRun | null>(null);
+  const [savedRuns, setSavedRuns] = useState<LinkTestRun[]>([]);
+  const [selectedSavedId, setSelectedSavedId] = useState<number | null>(null);
+  const [waitingForResult, setWaitingForResult] = useState(false);
+
+  const runningRef = useRef(false);
+  const generationRef = useRef(0);
+  const samplesRef = useRef<LinkTestSample[]>([]);
+  const metaRef = useRef<{
+    identityId: string;
+    radioId: number;
+    targetId: number;
+    startedAt: number;
+    intervalMs: LinkTestIntervalMs;
+    maxSamples: number;
+  } | null>(null);
+  const awaitingRef = useRef<{
+    generation: number;
+    previous: MeshcoreTraceResultEntry | undefined;
+  } | null>(null);
+  const traceResultRef = useRef(traceResult);
+  const resultTimerRef = useRef<number | null>(null);
+  const nextTimerRef = useRef<number | null>(null);
+  const requestTraceRef = useRef(requestTrace);
+  const canTraceRef = useRef(canTrace);
+  const persistRef = useRef<(status: 'completed' | 'cancelled', samples: LinkTestSample[]) => void>(
+    () => {},
+  );
+
+  useEffect(() => {
+    requestTraceRef.current = requestTrace;
+    canTraceRef.current = canTrace;
+  }, [canTrace, requestTrace]);
+
+  const clearTimers = useCallback(() => {
+    if (resultTimerRef.current != null) {
+      window.clearTimeout(resultTimerRef.current);
+      resultTimerRef.current = null;
+    }
+    if (nextTimerRef.current != null) {
+      window.clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+  }, []);
+
+  const loadSaved = useCallback(() => {
+    if (!identityId) return;
+    const getRuns = window.electronAPI?.db?.getLinkTestRuns;
+    if (!getRuns) return;
+    void getRuns('meshcore', identityId, targetId)
+      .then((rows) => {
+        setSavedRuns(Array.isArray(rows) ? rows : []);
+      })
+      .catch((e: unknown) => {
+        console.debug('[LinkTestPanel] failed to load saved runs', e);
+      });
+  }, [identityId, targetId]);
+
+  useEffect(() => {
+    loadSaved();
+  }, [loadSaved]);
+
+  const persistRun = useCallback(
+    (status: 'completed' | 'cancelled', samples: LinkTestSample[]) => {
+      const meta = metaRef.current;
+      if (!meta) return;
+      const save = window.electronAPI?.db?.saveLinkTestRun;
+      if (!save) return;
+      void save({
+        protocol: 'meshcore',
+        identityId: meta.identityId,
+        radioId: meta.radioId,
+        targetId: meta.targetId,
+        startedAt: meta.startedAt,
+        finishedAt: Date.now(),
+        intervalMs: meta.intervalMs,
+        maxSamples: meta.maxSamples,
+        status,
+        samples,
+      })
+        .then(() => {
+          loadSaved();
+        })
+        .catch((e: unknown) => {
+          console.debug('[LinkTestPanel] failed to save run', e);
+        });
+    },
+    [loadSaved],
+  );
+  useEffect(() => {
+    persistRef.current = persistRun;
+  }, [persistRun]);
+
+  function finishRun(status: 'completed' | 'cancelled') {
+    if (!runningRef.current) return;
+    runningRef.current = false;
+    generationRef.current += 1;
+    awaitingRef.current = null;
+    setWaitingForResult(false);
+    clearTimers();
+    const finishedAt = Date.now();
+    const samples = [...samplesRef.current];
+    persistRef.current(status, samples);
+    setRun((prev) => (prev ? { ...prev, status, finishedAt, samples } : prev));
+  }
+
+  function recordSample(sample: LinkTestSample) {
+    if (!runningRef.current || !metaRef.current) return;
+    awaitingRef.current = null;
+    setWaitingForResult(false);
+    if (resultTimerRef.current != null) {
+      window.clearTimeout(resultTimerRef.current);
+      resultTimerRef.current = null;
+    }
+    const samples = [...samplesRef.current, sample];
+    samplesRef.current = samples;
+    setRun((prev) => (prev ? { ...prev, samples } : prev));
+    if (samples.length >= metaRef.current.maxSamples) {
+      finishRun('completed');
+      return;
+    }
+    const generation = generationRef.current;
+    nextTimerRef.current = window.setTimeout(() => {
+      nextTimerRef.current = null;
+      if (!runningRef.current || generation !== generationRef.current) return;
+      beginSample();
+    }, metaRef.current.intervalMs);
+  }
+
+  function beginSample() {
+    if (!runningRef.current || !canTraceRef.current) return;
+    const generation = generationRef.current;
+    awaitingRef.current = { generation, previous: traceResultRef.current };
+    setWaitingForResult(true);
+    resultTimerRef.current = window.setTimeout(() => {
+      resultTimerRef.current = null;
+      if (!runningRef.current || awaitingRef.current?.generation !== generation) return;
+      recordSample({ at: Date.now(), ok: false, rttMs: null, forwardSnr: null, returnSnr: null });
+    }, TRACE_RESULT_TIMEOUT_MS);
+    void Promise.resolve(requestTraceRef.current())
+      .then((ok) => {
+        if (ok === false && runningRef.current && awaitingRef.current?.generation === generation) {
+          // The radio could not issue the trace (no route, disconnected, or busy). End the
+          // run as cancelled rather than counting a sample that was never transmitted.
+          finishRun('cancelled');
+        }
+      })
+      .catch((e: unknown) => {
+        console.debug('[LinkTestPanel] trace request failed', e);
+        if (runningRef.current && awaitingRef.current?.generation === generation) {
+          finishRun('cancelled');
+        }
+      });
+  }
+
+  // A changed trace result answers the one outstanding probe. Coalesce a result that arrived
+  // before the request callback resolved: it still matches the object we snapshotted.
+  const handleTraceResultChange = useEffectEvent((result: MeshcoreTraceResultEntry | undefined) => {
+    const awaiting = awaitingRef.current;
+    if (!awaiting || !result || result === awaiting.previous) return;
+    if (awaiting.generation !== generationRef.current) return;
+    const lastHopSnr =
+      result.pathSnrs.length > 0 ? result.pathSnrs[result.pathSnrs.length - 1] : null;
+    recordSample({
+      at: Date.now(),
+      ok: true,
+      rttMs: null,
+      forwardSnr: Number.isFinite(result.lastSnr) ? result.lastSnr : null,
+      returnSnr: lastHopSnr != null && Number.isFinite(lastHopSnr) ? lastHopSnr : null,
+    });
+  });
+  useEffect(() => {
+    traceResultRef.current = traceResult;
+    handleTraceResultChange(traceResult);
+  }, [traceResult]);
+
+  // Stop when the radio disconnects or the target/identity changes. The cleanup also records
+  // an interrupted run when the panel unmounts (closing Node Detail, leaving the app).
+  const handleCanTraceChange = useEffectEvent(() => {
+    if (!canTrace && runningRef.current) finishRun('cancelled');
+  });
+  useEffect(() => {
+    handleCanTraceChange();
+  }, [canTrace]);
+  useEffect(
+    () => () => {
+      if (runningRef.current) {
+        runningRef.current = false;
+        generationRef.current += 1;
+        awaitingRef.current = null;
+        clearTimers();
+        persistRef.current('cancelled', [...samplesRef.current]);
+      }
+    },
+    [clearTimers, identityId, targetId],
+  );
+
+  const startRun = () => {
+    if (!canTrace || runningRef.current || !identityId || radioId <= 0) return;
+    clearTimers();
+    const startedAt = Date.now();
+    generationRef.current += 1;
+    samplesRef.current = [];
+    metaRef.current = { identityId, radioId, targetId, startedAt, intervalMs, maxSamples };
+    runningRef.current = true;
+    setSelectedSavedId(null);
+    setRun({
+      startedAt,
+      finishedAt: null,
+      intervalMs,
+      maxSamples,
+      status: 'running',
+      samples: [],
+    });
+    beginSample();
+  };
+
+  const displayedSaved = useMemo(
+    () => savedRuns.find((entry) => entry.id === selectedSavedId) ?? null,
+    [savedRuns, selectedSavedId],
+  );
+  const displayed: ActiveRun | null = run ?? displayedSaved;
+  const samples = displayed?.samples ?? [];
+  const answered = samples.filter((sample) => sample.ok).length;
+  const lost = samples.length - answered;
+  const isRunning = run?.status === 'running';
+  const chartData = samples.map((sample, index) => ({
+    index: index + 1,
+    destination: sample.ok ? sample.forwardSnr : null,
+    lastHop: sample.ok ? sample.returnSnr : null,
+  }));
+
+  return (
+    <div className="bg-deep-black border-ink-800 mt-3 rounded-xl border">
+      <button
+        type="button"
+        onClick={() => {
+          if (open && runningRef.current) finishRun('cancelled');
+          setOpen((value) => !value);
+        }}
+        aria-expanded={open}
+        className="hover:bg-sidebar-active-bg/60 text-ink-300 flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left text-xs font-medium"
+      >
+        {open ? (
+          <ChevronDown aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
+        ) : (
+          <ChevronRight aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
+        )}
+        {t('linkTest.heading')}
+      </button>
+      {open && (
+        <div className="border-ink-800 space-y-2 border-t px-3 py-2 text-xs">
+          <p className="text-muted">{t('linkTest.description')}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-muted">{t('linkTest.intervalLabel')}</span>
+              <select
+                value={intervalMs}
+                disabled={isRunning}
+                onChange={(event) => {
+                  setIntervalMs(Number(event.target.value) as LinkTestIntervalMs);
+                }}
+                className="border-ink-700 bg-ink-900 text-ink-100 rounded border px-2 py-1"
+              >
+                {LINK_TEST_ALLOWED_INTERVALS_MS.map((value) => (
+                  <option key={value} value={value}>
+                    {intervalLabel(t, value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-muted">{t('linkTest.samplesLabel')}</span>
+              <select
+                value={maxSamples}
+                disabled={isRunning}
+                onChange={(event) => {
+                  setMaxSamples(Number(event.target.value));
+                }}
+                className="border-ink-700 bg-ink-900 text-ink-100 rounded border px-2 py-1"
+              >
+                {SAMPLE_LIMIT_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={() => {
+                  finishRun('cancelled');
+                }}
+                className="border-ink-700 text-ink-100 hover:bg-ink-800 inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5"
+              >
+                <Square aria-hidden size={12} />
+                {t('linkTest.stop')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!canTrace}
+                onClick={startRun}
+                className="bg-brand-green text-app-bg hover:bg-brand-green/90 inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-medium disabled:opacity-40"
+              >
+                <Play aria-hidden size={12} />
+                {t('linkTest.start')}
+              </button>
+            )}
+          </div>
+          <p className="text-muted" role="status">
+            {isRunning
+              ? waitingForResult
+                ? t('linkTest.waiting', {
+                    count: samples.length,
+                    max: run?.maxSamples ?? maxSamples,
+                  })
+                : t('linkTest.nextSample', {
+                    interval: intervalLabel(t, run?.intervalMs ?? intervalMs),
+                    count: samples.length,
+                    max: run?.maxSamples ?? maxSamples,
+                  })
+              : t('linkTest.preflight', {
+                  count: maxSamples,
+                  interval: intervalLabel(t, intervalMs),
+                })}
+          </p>
+          {displayed && samples.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-ink-200">
+                {t('linkTest.summary', { answered, lost, total: samples.length })}
+              </p>
+              {displayed.status !== 'running' && (
+                <p className="text-muted">
+                  {displayed.status === 'completed'
+                    ? t('linkTest.statusCompleted')
+                    : t('linkTest.statusCancelled')}
+                </p>
+              )}
+              <ChartFrame
+                ariaLabel={t('linkTest.chartAria')}
+                size="compact"
+                empty={answered === 0}
+                emptyMessage={t('linkTest.noAnswers')}
+                title={t('linkTest.chartTitle')}
+              >
+                <LineChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                  <XAxis dataKey="index" tick={{ fontSize: 10 }} />
+                  <YAxis width={38} tick={{ fontSize: 10 }} unit=" dB" domain={['auto', 'auto']} />
+                  <Tooltip />
+                  <Line
+                    type="monotone"
+                    dataKey="destination"
+                    name={t('linkTest.seriesDestination')}
+                    stroke="#38bdf8"
+                    dot={{ r: 3 }}
+                    connectNulls={false}
+                    strokeWidth={2}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="lastHop"
+                    name={t('linkTest.seriesLastHop')}
+                    stroke="#f59e0b"
+                    dot={{ r: 3 }}
+                    connectNulls={false}
+                    strokeWidth={2}
+                  />
+                </LineChart>
+              </ChartFrame>
+            </div>
+          )}
+          {savedRuns.length > 1 && (
+            <div className="space-y-1">
+              <h5 className="text-muted font-medium">{t('linkTest.savedRuns')}</h5>
+              <ul className="max-h-24 space-y-0.5 overflow-y-auto">
+                {savedRuns.slice(0, 10).map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isRunning) return;
+                        setRun(null);
+                        setSelectedSavedId(entry.id);
+                      }}
+                      disabled={isRunning}
+                      className={`w-full rounded px-1.5 py-0.5 text-left ${
+                        selectedSavedId === entry.id
+                          ? 'bg-ink-700 text-ink-100'
+                          : 'text-muted hover:bg-ink-800 hover:text-ink-100'
+                      }`}
+                    >
+                      {new Date(entry.startedAt).toLocaleString()} —{' '}
+                      {t('linkTest.runSummary', {
+                        answered: entry.samples.filter((sample) => sample.ok).length,
+                        lost: entry.samples.filter((sample) => !sample.ok).length,
+                      })}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

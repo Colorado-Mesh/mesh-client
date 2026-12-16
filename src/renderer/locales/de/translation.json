@@ -1116,7 +1116,9 @@
     "sarnegEncodeFailed": "Konnte nicht mit SARNEG kodieren - überprüfen Sie das Codewort und versuchen Sie es erneut",
     "sarnegDecodedBadge": "SARNEG",
     "sarnegEncodedSummary": "{{count}} Ziffern kodiert — Wörter bleiben lesbar",
-    "sarnegMissingWord": "Code-Wort fehlt — kann nicht entschlüsseln"
+    "sarnegMissingWord": "Code-Wort fehlt — kann nicht entschlüsseln",
+    "showMessageRouteOnMap": "Route auf Karte anzeigen",
+    "messageRouteUnavailable": "Routendetails sind für diese Nachricht nicht verfügbar."
   },
   "chatPayload": {
     "mention": "Erwähne {{label}}",
@@ -3330,6 +3332,21 @@
       "invalid": "Diese Datei ist kein gültiges Grenzpaket.",
       "features": "{{count}} Funktionen",
       "note": "Weltweite Gemeindegrenzen werden vom Benutzer bereitgestellt. Packs tragen ihre eigene Lizenz und Attribution; keine Grenzdaten werden mit der App gebündelt."
+    },
+    "messageRoute": {
+      "heading": "Nachrichtenroute",
+      "close": "Nachrichtenroute schließen",
+      "unknownRepeater": "Unbekannter Repeater ({{hash}})",
+      "possibleRepeaters": "{{count}} mögliche Repeater ({{hash}})",
+      "namedRepeater": "{{name}} ({{hash}})",
+      "possibleNote": "Gestrichelte Linien zeigen Kontakte, die dem gleichen Pfad-Hadsch entsprechen. Es sind Möglichkeiten, keine bestätigten Relais.",
+      "noPositions": "Kein Punkt auf dieser Strecke hat noch eine Kartenposition.",
+      "selectedMissingPosition": "Dieser Anschlag hat keine bekannte Position, so dass die Linie nicht über sie gezogen wird.",
+      "positionUnknown": "Position unbekannt",
+      "previous": "Vorherige Route Haltestelle",
+      "next": "Nächster Route Stopp",
+      "play": "Routenstoppen spielen",
+      "pause": "Pause Route stoppt"
     }
   },
   "meshCongestion": {
@@ -4373,7 +4390,33 @@
     "unblockSenderName": "Diesen Namen entsperren",
     "blockSenderNameAria": "Kanalbeiträge von allen mit dem Namen {{name}} blockieren",
     "unblockSenderNameAria": "Kanalbeiträge von allen mit dem Namen {{name}} entsperren",
-    "blockSenderNameHint": "Verneidet MeshCore Kanalposts von jedem, der den Namen \"{{name}}\" verwendet, einschließlich anderer Personen. Namen werden nicht verifiziert, so dass die Umbenennung um diesen Filter herum geht."
+    "blockSenderNameHint": "Verneidet MeshCore Kanalposts von jedem, der den Namen \"{{name}}\" verwendet, einschließlich anderer Personen. Namen werden nicht verifiziert, so dass die Umbenennung um diesen Filter herum geht.",
+    "radioHealth": {
+      "heading": "Radio Gesundheitsgeschichte",
+      "rangeAria": "Radio-Health-Zeit-Bereich",
+      "range": {
+        "1h": "1 h",
+        "24h": "24 h",
+        "7d": "7 d"
+      },
+      "note": "Geschätzt von den kumulativen Zählern des Radios, die höchstens einmal pro Minute in Verbindung getastet werden. Die Geschichte beginnt, wenn diese Version das Radio zum ersten Mal bis zu sieben Tage abtastet.",
+      "loading": "Laden der Radio-Health-Verlauf...",
+      "empty": "Noch keine Radio-Gesundheitsproben. Lassen Sie das Radio angeschlossen und mesh-client wird eine Probe pro Minute aufzeichnen.",
+      "latestLoad": "Probenlast",
+      "latestErrors": "Geschädigte Rahmen",
+      "latestNoise": "Geräuschboden",
+      "errorsUnsupported": "Dieses Radio/Firmware meldet keinen Empfangs-Beirr-Gegenzähler, daher ist beschädigte Frame-Share versteckt.",
+      "loadChartTitle": "Gemusterte Kanallast und beschädigte Rahmen",
+      "loadChartAria": "Liniendiagramm der Abtastkanallast, Empfangs- und Sendeluftzeit und beschädigter Frame-Share über den ausgewählten Bereich. Lücken bedeuten, dass das Radio getrennt wurde oder Zähler zurückgesetzt wurden.",
+      "noiseChartTitle": "Geräuschboden",
+      "noiseChartAria": "Liniendiagramm des vom Radio gemeldeten Geräuschbodens in dBm über den gewählten Bereich.",
+      "needMoreSamples": "Mindestens zwei Proben in diesem Bereich sind erforderlich, um einen Trend zu zeichnen.",
+      "seriesLoad": "Gesamtlast",
+      "seriesRx": "Empfang",
+      "seriesTx": "Transmit",
+      "seriesErrors": "Geschädigte Rahmen",
+      "seriesNoise": "Geräuschboden"
+    }
   },
   "nodeInfoBody": {
     "longName": "Langer Name",
@@ -6097,7 +6140,15 @@
     "gpsCliDiag": "GPS-Diagnose",
     "gpsCliFixStats": "Statistiken zur GPS-Zeit bis zur ersten Positionsbestimmung lesen",
     "gpsCliRef": "GPS-Schutzreferenz lesen",
-    "gpsCliGuard": "GPS-Schutzstatus lesen"
+    "gpsCliGuard": "GPS-Schutzstatus lesen",
+    "hashCollisionsTitle": "Path-Hash-Kollisionen",
+    "hashCollisionsHint": "MeshCore Pfad hashes nennt einen Repeater von nur wenigen führenden Bytes seines öffentlichen Schlüssels. Diese Repeater- und Raumkontakte teilen sich ein Präfix in der angezeigten Breite, so dass die Breite sie nicht voneinander unterscheiden kann.",
+    "hashCollisionsMissingKeys": "{{count}} von {{total}} Repeater/Room-Kontakte haben keinen öffentlichen Schlüssel und werden nicht überprüft.",
+    "hashCollisionsNone": "Keine Pfad-Hash-Kollisionen zwischen {{count}}-Kontakten mit bekannten öffentlichen Schlüsseln.",
+    "hashCollisionsLength_one": "{{count}} Kollision bei {{bytes}}-Byte-Häschen",
+    "hashCollisionsLength_other": "{{count}} Kollisionen bei {{bytes}}-Byte-Häschen",
+    "hashCollisionsUniqueAt": "Einzigartig bei {{bytes}} Bytes",
+    "hashCollisionsNeedsMore": "nicht einzigartig innerhalb von 4 Bytes"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Ankündigungsintervall (Sekunden)",
@@ -10730,5 +10781,29 @@
         "desc": "Löscht dauerhaft das von MECP erhaltene Audit-Protokoll (mecp-received.log) und ein gedrehtes Backup. Exportieren Sie es zuerst aus App → MECP, wenn Sie es benötigen."
       }
     }
+  },
+  "linkTest": {
+    "heading": "Link-Test",
+    "description": "Senden Sie eine MeshCore-Spur an diesen Repeater nach dem anderen, um zu sehen, ob der Link stabil ist. Der Start ist erforderlich; im Hintergrund läuft nichts. Der Test stoppt an der Probenkappe, wenn Sie Stop drücken, wenn dieses Bedienfeld schließt oder wenn das Funkgerät abgeschaltet wird.",
+    "intervalLabel": "Spurenintervall",
+    "interval20s": "20 Sekunden",
+    "interval1m": "1 Minute",
+    "interval5m": "5 Minuten",
+    "samplesLabel": "Spuren in diesem Lauf",
+    "start": "Linktest starten",
+    "stop": "Stopp",
+    "waiting": "Warten auf Trace-Antwort ({{count}}/{{max}} aufgezeichnet)...",
+    "nextSample": "Nächste Spur in {{interval}} ({{count}}/{{max}} aufgezeichnet).",
+    "preflight": "Start sendet {{count}} Traces, eine jede {{interval}}. Im Hintergrund läuft nichts.",
+    "summary": "{{answered}} beantwortet · {{lost}} verloren · {{total}} gesendet",
+    "statusCompleted": "Abgeschlossen.",
+    "statusCancelled": "Früh aufgehört.",
+    "chartTitle": "Spurensignal pro Versuch",
+    "chartAria": "Liniendiagramm von Ziel-SNR und Last-Hop-SNR für jede Spur in diesem Lauf. Fehlende Versuche wurden verloren oder nicht beantwortet.",
+    "noAnswers": "Keine Spur beantwortet in diesem Lauf.",
+    "seriesDestination": "Ziel SNR",
+    "seriesLastHop": "Last-Hop SNR",
+    "savedRuns": "Speicherläufe für diesen Repeater",
+    "runSummary": "{{answered}} antwortete, {{lost}} verloren"
   }
 }

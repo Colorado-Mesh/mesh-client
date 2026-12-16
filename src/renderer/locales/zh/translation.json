@@ -1115,7 +1115,9 @@
     "sarnegEncodeFailed": "无法使用 SARNEG 进行编码——检查代码词并重试",
     "sarnegDecodedBadge": "萨内格",
     "sarnegEncodedSummary": "{{count}} 编码——单词保持可读性",
-    "sarnegMissingWord": "代码字缺失——无法解码"
+    "sarnegMissingWord": "代码字缺失——无法解码",
+    "showMessageRouteOnMap": "在地图上显示路线",
+    "messageRouteUnavailable": "此消息不提供路线详情。"
   },
   "chatPayload": {
     "mention": "提及{{label}}",
@@ -3326,6 +3328,21 @@
       "invalid": "该文件不是有效的边界包。",
       "features": "{{count}} 功能",
       "note": "全球市政边界是用户提供的。包自带许可证和归因;没有边界数据与应用程序捆绑在一起。"
+    },
+    "messageRoute": {
+      "heading": "消息路线",
+      "close": "近距离消息路线",
+      "unknownRepeater": "未知中继器 ({{hash}})",
+      "possibleRepeaters": "{{count}} 可能的中继器 ({{hash}})",
+      "namedRepeater": "{{name}}({{hash}})",
+      "possibleNote": "显示与相同路径哈希值匹配的联系人。它们是可能性,而不是经过确认的接力。",
+      "noPositions": "这条路线上还没有一个位置。",
+      "selectedMissingPosition": "此站没有已知位置,因此不会划过该位置。",
+      "positionUnknown": "位置未知",
+      "previous": "先前的路线停靠站",
+      "next": "下一站",
+      "play": "游戏路线停止",
+      "pause": "暂停路线停止"
     }
   },
   "meshCongestion": {
@@ -4369,7 +4386,33 @@
     "unblockSenderName": "取消屏蔽此名称",
     "blockSenderNameAria": "屏蔽所有名为 {{name}} 的人的频道帖子",
     "unblockSenderNameAria": "取消屏蔽所有名为 {{name}} 的人的频道帖子",
-    "blockSenderNameHint": "将MeshCore频道的帖子从使用“{{name}}”这个名字的人中隐藏起来,包括其他人。名称未被验证,因此此筛选器会进行更名。"
+    "blockSenderNameHint": "将MeshCore频道的帖子从使用“{{name}}”这个名字的人中隐藏起来,包括其他人。名称未被验证,因此此筛选器会进行更名。",
+    "radioHealth": {
+      "heading": "无线电健康史",
+      "rangeAria": "无线电健康时间范围",
+      "range": {
+        "1h": "1小时",
+        "24h": "24小时",
+        "7d": "7 d"
+      },
+      "note": "从收音机的累积计数器中估计,连接时每分钟最多采样一次。历史始于此版本首次采样无线电,最多为七天。",
+      "loading": "加载无线电健康史......",
+      "empty": "目前还没有无线电健康样本。将无线电连接,mesh-client 将每分钟记录一个样本。",
+      "latestLoad": "样品负载",
+      "latestErrors": "损坏的帧",
+      "latestNoise": "噪音地板",
+      "errorsUnsupported": "此无线电/固件不报告接收错误计数器,因此损坏的帧共享被隐藏。",
+      "loadChartTitle": "采样通道负载和损坏的帧",
+      "loadChartAria": "所选范围内采样通道负载、接收和传输的线型,以及受损帧率。间隙意味着收音机断开或反转。",
+      "noiseChartTitle": "噪音地板",
+      "noiseChartAria": "无线电报告噪声底线在选定范围内以dBm为单位。",
+      "needMoreSamples": "需要至少两个样本来得出一个趋势。",
+      "seriesLoad": "总负载",
+      "seriesRx": "接收",
+      "seriesTx": "传输",
+      "seriesErrors": "损坏的帧",
+      "seriesNoise": "噪音地板"
+    }
   },
   "nodeInfoBody": {
     "longName": "长名称",
@@ -6093,7 +6136,15 @@
     "gpsCliDiag": "读取 GPS 诊断信息",
     "gpsCliFixStats": "读取 GPS 首次定位时间统计数据",
     "gpsCliRef": "阅读 GPS 防护参考资料",
-    "gpsCliGuard": "读取 GPS 防护状态"
+    "gpsCliGuard": "读取 GPS 防护状态",
+    "hashCollisionsTitle": "路径哈希碰撞",
+    "hashCollisionsHint": "MeshCore 路径仅由其公钥中的几个主要字节命名为中继器。这些中继器和房间联系人在显示的宽度处共用一个前缀,因此宽度无法区分。",
+    "hashCollisionsMissingKeys": "{{count}} 的 {{total}} 中继器/房间联系人没有公钥,且未进行检查。",
+    "hashCollisionsNone": "与已知公钥的 {{count}} 联系人之间无路径碰撞。",
+    "hashCollisionsLength_one": "{{count}} 碰撞 {{bytes}}-字节 hashes",
+    "hashCollisionsLength_other": "{{count}} 碰撞在 {{bytes}}-字节 的 hashes",
+    "hashCollisionsUniqueAt": "以 {{bytes}} 字节为唯一",
+    "hashCollisionsNeedsMore": "在4字节内并非唯一"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "公告间隔（秒）",
@@ -10722,5 +10773,29 @@
         "desc": "永久删除收到的MECP紧急审计日志(mecp-receamed.log)和旋转备份。先从App → MECP导出,如果可能需要的话。"
       }
     }
+  },
+  "linkTest": {
+    "heading": "链接测试",
+    "description": "将一个MeshCore的跟踪链接发送到另一个中继器,以查看该链接是否稳定。需要启动;背景中无需任何内容。测试在样品上限处停止,当按下停止时,当该面板关闭时,或者无线电断开时。",
+    "intervalLabel": "微量间隔",
+    "interval20s": "20秒",
+    "interval1m": "1分钟",
+    "interval5m": "5分钟",
+    "samplesLabel": "此运行中的痕迹",
+    "start": "开始链接测试",
+    "stop": "停止",
+    "waiting": "等待微量回复({{count}}/{{max}} 录制)......",
+    "nextSample": "下一个 {{interval}}(记录在案的 {{count}}{{max}})中的痕迹。",
+    "preflight": "开始发送{{count}}的痕迹,每一条{{interval}}。背景中没有任何东西。",
+    "summary": "{{answered}} 回答 · {{lost}} 丢失 · 发送 {{total}}",
+    "statusCompleted": "已完成。",
+    "statusCancelled": "早早停止了。",
+    "chartTitle": "每次尝试跟踪信号",
+    "chartAria": "此次运行中每个痕迹的目的地SNR和上次跳点SNR的线图。失踪的尝试丢失或未得到回应。",
+    "noAnswers": "这次运行中没有任何痕迹得到回应。",
+    "seriesDestination": "目的地 SNR",
+    "seriesLastHop": "最后购物 SNR",
+    "savedRuns": "此中继器的保存运行",
+    "runSummary": "{{answered}} 回答,{{lost}} 输了"
   }
 }

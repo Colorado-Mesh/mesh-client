@@ -99,6 +99,7 @@ import type {
   ImportPmtilesRequest,
   SetAllowOfflineDownloadRequest,
 } from '../shared/offlineMaps/customMapSources';
+import type { LinkTestRun, RadioHealthSample } from '../shared/radioHealth';
 import type {
   ReachCheckResult,
   ReachCheckServerInfo,
@@ -1053,6 +1054,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:claimLegacyEnvironmentTelemetryIdentity', protocol, identityId),
     clearEnvironmentTelemetry: () => ipcRenderer.invoke('db:clearEnvironmentTelemetry'),
     pruneEnvironmentTelemetry: () => ipcRenderer.invoke('db:pruneEnvironmentTelemetry'),
+    saveRadioHealthSample: (sample: RadioHealthSample) =>
+      ipcRenderer.invoke('db:saveRadioHealthSample', sample),
+    getRadioHealthSamples: (
+      protocol: MeshProtocol,
+      identityId: string,
+      radioId: number,
+      sinceMs: number,
+    ) => ipcRenderer.invoke('db:getRadioHealthSamples', protocol, identityId, radioId, sinceMs),
+    clearRadioHealth: () => ipcRenderer.invoke('db:clearRadioHealth'),
+    pruneRadioHealth: () => ipcRenderer.invoke('db:pruneRadioHealth'),
+    saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) =>
+      ipcRenderer.invoke('db:saveLinkTestRun', run),
+    getLinkTestRuns: (protocol: MeshProtocol, identityId: string, targetId: number | null) =>
+      ipcRenderer.invoke('db:getLinkTestRuns', protocol, identityId, targetId),
+    clearLinkTestRuns: () => ipcRenderer.invoke('db:clearLinkTestRuns'),
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,
