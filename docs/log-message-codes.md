@@ -1627,3 +1627,4 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1637` | src/main/localSubnetWarn.ts:subnetMismatch                                          |
 | `mcL1638` | src/main/ipc/loadTcpBridge.ts:registrationFailed                                    |
 | `mcL1639` | src/main/renderer-memory-auto-sampler.ts:highRendererMemory                         |
+| `mcL1640` | src/main/index.ts:appDataCleanupRegistrationFailed                                  |

@@ -149,7 +149,7 @@
     "saveTheme": "Save current colors as a checkpoint",
     "restoreTheme": "Restore saved color checkpoint",
     "noSavedThemeTooltip": "No saved colors yet — use Save to create a checkpoint",
-    "resetDiagnostics": "Reset Diagnostics",
+    "resetDiagnostics": "Reset In-Memory Diagnostics",
     "clearGpsData": "Clear GPS Data",
     "clearPositionHistory": "Clear Position History",
     "clearEnvironmentHistory": "Clear Environment History",
@@ -165,7 +165,7 @@
     "deleteNodesWithoutPubkeys": "Delete All Nodes Without Pubkeys",
     "clearAllRepeaters": "Clear All Repeaters",
     "clearAllRooms": "Clear All Rooms",
-    "clearAllLocalData": "Clear All Local Data & Cache",
+    "clearAllLocalData": "Clear All Local Data & Browser Session",
     "title": "App Settings",
     "logPanelSection": "Log panel",
     "floodAdvertSection": "Flood Advert",
@@ -321,8 +321,8 @@
     "saveThemeButton": "Save",
     "restoreThemeButton": "Restore",
     "dangerZoneIntro": "These actions are permanent and cannot be undone. Confirm each step carefully.",
-    "dangerZoneDiagnosticsHeading": "Diagnostics",
-    "dangerZoneDiagnosticsDesc": "Clears in-memory routing anomalies, hop history, and packet stats. Rebuilds from new packets.",
+    "dangerZoneDiagnosticsHeading": "In-memory routing diagnostics",
+    "dangerZoneDiagnosticsDesc": "Clears diagnostic rows and their saved restoration state (routing anomalies, hop history, packet stats). Rebuilds from new packets. Saved heap snapshots in the app data folder are not deleted; use Storage cleanup for those.",
     "dangerZoneGpsHeading": "GPS positions",
     "dangerZoneGpsDesc": "Removes stored GPS coordinates from all nodes without deleting nodes. Positions repopulate as new data arrives.",
     "dangerZonePositionHistoryHeading": "Position History",
@@ -435,7 +435,7 @@
     "rrcUnreadAllRoomMessages": "RRC unread for all room messages",
     "rrcUnreadAllRoomMessagesHint": "When on, any new RRC room message marks unread and can play a channel sound. Turn off for IRC-style alerts: only direct messages and @mentions.",
     "unknownError": "Unknown error",
-    "resetDiagnosticsConfirm": "This will clear all routing anomalies, hop history, and packet stats. The engine will rebuild from new incoming packets. Continue?",
+    "resetDiagnosticsConfirm": "This will clear all diagnostic rows, their saved restoration state, routing anomalies, hop history, and packet stats. The engine will rebuild from new incoming packets. Saved heap snapshots are not deleted. Continue?",
     "clearGpsDataConfirm": "This will remove stored GPS coordinates from all nodes. Nodes will remain but their positions will be blank until new data is received. Continue?",
     "clearPositionHistoryConfirm": "This will permanently delete all stored position history from the database. Movement trails will no longer be shown for past sessions. Continue?",
     "deleteOldNodesConfirm_one": "This will permanently delete all nodes that haven't been heard in the last {{days}} day. They will be re-discovered when they broadcast again.",
@@ -468,7 +468,7 @@
     "clearAllRepeatersConfirm": "This removes all non-favorited MeshCore repeaters from the connected radio and the local database. Repeaters reappear when they advertise again. This cannot be undone.",
     "clearAllRoomsConfirm": "This removes all non-favorited MeshCore room servers from the connected radio and the local database. Rooms reappear when they advertise again. This cannot be undone.",
     "clearAllLocalDataTitle": "Clear All Local Data",
-    "clearAllLocalDataConfirmEveryProfile": "This will permanently delete ALL local messages in every mesh profile, plus nodes, wardrive sessions, and cached session data. This action CANNOT be undone.",
+    "clearAllLocalDataConfirmEveryProfile": "This will permanently delete ALL local messages in every mesh profile, plus nodes, wardrive sessions, and browser session data. Map tiles, elevation caches, translation packs, AI models, heap snapshots, and old logs are not deleted (use Storage cleanup). This action CANNOT be undone.",
     "clearEverythingConfirmButton": "Clear Everything",
     "dangerZoneMeshcoreHeading": "MeshCore",
     "dangerZoneEverythingHeading": "Everything",
@@ -3533,14 +3533,14 @@
     "source": "Source",
     "analyze": "Analyze",
     "export": "Export",
-    "delete": "Delete",
+    "delete": "Delete current log",
     "close": "Close",
     "writtenToFile": "Warn and error are always written to the log file. Debug and info need Write debug and info to the log file under App → Log panel. Filters only affect this panel.",
     "verboseLoggingOn": "Verbose logging on — debug and info are being written to the log file.",
     "dragToResize": "Drag to resize log panel",
     "analyzeLog": "Analyze log",
     "exportLog": "Export log…",
-    "deleteLog": "Delete log",
+    "deleteLog": "Delete current log",
     "appSource": "App ({{count}})",
     "deviceSource": "Device ({{count}})",
     "narrowLogPanel": "Narrow log panel",
@@ -10667,5 +10667,68 @@
     "resetDefaults": "Reset to defaults",
     "showArchived": "Show archived conversations",
     "saveFailed": "Could not save toolbar preferences. Check storage space and try again."
+  },
+  "storageCleanup": {
+    "section": "Storage cleanup",
+    "description": "Slim the application data folder by removing old logs, caches, and leftover files.",
+    "intro": "Only old or rebuilt files are listed. Messages, nodes, contacts, settings, keys, and active data are not touched. Tile cache, translation packs, and installed AI models keep their own controls in Offline maps, Translation, and AI.",
+    "scanning": "Scanning app data…",
+    "openHint": "Open this section to scan for old files.",
+    "loadFailed": "Could not scan app data. Check the log for details.",
+    "empty": "No old or unused files were found.",
+    "summary": "Selected {{selected}} of {{total}} reclaimable.",
+    "cleanSelected": "Clean up selected",
+    "cleaning": "Cleaning up…",
+    "confirmTitle": "Clean up selected files?",
+    "confirmMessage": "Permanently delete {{count}} selected categories ({{size}}): {{names}}? This cannot be undone.",
+    "confirmButton": "Delete selected",
+    "done": "Freed {{size}}.",
+    "partial": "Freed {{size}}, but {{count}} item(s) could not be removed. Check the log for details.",
+    "failed": "Storage cleanup failed. Check the log for details.",
+    "includeAria": "Include {{label}} in storage cleanup",
+    "sizeAndCount": "{{size}} · {{count}} item(s)",
+    "mecpConfirmWarning": "The MECP received audit log (current and rotated backup) will also be permanently deleted.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Heap snapshots",
+        "desc": "Renderer memory snapshots in diagnostics/ (renderer-*.heapsnapshot). They contain message text and renderer memory."
+      },
+      "oldAppLogs": {
+        "label": "Old app logs",
+        "desc": "Previous session log backup (mesh-client.log.1) and leftover staging files. The active session log stays until you delete it in the Log panel."
+      },
+      "crashDumps": {
+        "label": "Old crash dumps",
+        "desc": "Crash minidumps under the Crashpad folder that are at least 7 days old."
+      },
+      "elevationCache": {
+        "label": "Elevation cache",
+        "desc": "Downloaded HGT terrain tiles and cached elevation samples. Re-downloaded when profiles need them."
+      },
+      "browserCaches": {
+        "label": "Browser and rendering caches",
+        "desc": "Electron HTTP cache, code cache, shader cache, and shared dictionary cache. Rebuilt automatically."
+      },
+      "legacyDbBackups": {
+        "label": "Legacy database backups",
+        "desc": "Old mesh-client.db.bak / pre-* repair copies and leftover backup staging folders. The active database is never touched."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Old Reticulum propagation quarantine",
+        "desc": "Quarantined pre-1.4 propagation-node stores older than 7 days. The active Reticulum store and migration files are not touched."
+      },
+      "retiredAiModels": {
+        "label": "Retired AI models",
+        "desc": "Installed AI models no longer in the catalog (same list as App → AI → Unused downloads)."
+      },
+      "staleAiHelper": {
+        "label": "Stale AI helper files",
+        "desc": "An older user-data copy of the MLX helper that differs from the helper bundled with this app. The current bundled helper is used instead."
+      },
+      "mecpAuditLog": {
+        "label": "MECP received audit log (optional)",
+        "desc": "Permanently deletes the MECP emergency received audit log (mecp-received.log) and rotated backup. Export it first from App → MECP if you may need it."
+      }
+    }
   }
 }

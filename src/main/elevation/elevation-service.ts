@@ -352,8 +352,7 @@ export function createElevationService(deps: ElevationServiceDeps): ElevationSer
     async clearCache() {
       await ensureLoaded();
       await sampleCache.clear();
-      // Leave HGT tiles; operator can clear via dedicated path later if needed.
-      // Clearing HGT is expensive to re-download — expose via clearHgt in same clear for now.
+      // Clear the downloaded HGT tiles too; terrain profiles re-download on demand.
       const hgt = await listHgtTiles(cacheDir);
       const fs = await import('fs/promises');
       for (const name of hgt.names) {

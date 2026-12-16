@@ -9,14 +9,18 @@ const STATIC_CARD_CLASS = 'bg-deep-black border-ink-800 rounded-xl border p-4';
 
 const COLLAPSIBLE_DEFAULT_CLASS = 'group bg-deep-black border-secondary-dark rounded-lg border';
 const COLLAPSIBLE_DANGER_CLASS = 'group rounded-lg border border-red-900 bg-red-950/20';
+const COLLAPSIBLE_WARNING_CLASS = 'group rounded-lg border border-orange-900 bg-orange-950/20';
 
 const SUMMARY_DEFAULT_CLASS =
   'text-muted hover:bg-ink-800/40 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden';
 const SUMMARY_DANGER_CLASS =
   'flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-red-300 hover:bg-red-950/40 [&::-webkit-details-marker]:hidden';
+const SUMMARY_WARNING_CLASS =
+  'flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-orange-300 hover:bg-orange-950/40 [&::-webkit-details-marker]:hidden';
 
 const BODY_DEFAULT_CLASS = 'border-ink-700 space-y-3 border-t px-4 pt-3 pb-4';
 const BODY_DANGER_CLASS = 'space-y-4 border-t border-red-900/50 px-4 pt-3 pb-4';
+const BODY_WARNING_CLASS = 'space-y-4 border-t border-orange-900/50 px-4 pt-3 pb-4';
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   if (typeof ref === 'function') {
@@ -76,7 +80,7 @@ export interface SettingsCollapsibleProps {
   children: ReactNode;
   /** Initial open state for the uncontrolled `<details>`; default collapsed. */
   defaultOpen?: boolean;
-  variant?: 'default' | 'danger';
+  variant?: 'default' | 'danger' | 'warning';
   /** Settings-search anchor on the `<details>` element. */
   anchorId?: string;
   className?: string;
@@ -117,6 +121,23 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
   ) {
     const TitleTag = titleAs;
     const isDanger = variant === 'danger';
+    const isWarning = variant === 'warning';
+    const collapsibleClass = isDanger
+      ? COLLAPSIBLE_DANGER_CLASS
+      : isWarning
+        ? COLLAPSIBLE_WARNING_CLASS
+        : COLLAPSIBLE_DEFAULT_CLASS;
+    const summaryClass = isDanger
+      ? SUMMARY_DANGER_CLASS
+      : isWarning
+        ? SUMMARY_WARNING_CLASS
+        : SUMMARY_DEFAULT_CLASS;
+    const bodyClass = isDanger
+      ? BODY_DANGER_CLASS
+      : isWarning
+        ? BODY_WARNING_CLASS
+        : BODY_DEFAULT_CLASS;
+    const chevronClass = isDanger ? 'text-red-400' : isWarning ? 'text-orange-400' : 'text-muted';
     const localRef = useRef<HTMLDetailsElement>(null);
 
     useLayoutEffect(() => {
@@ -136,16 +157,11 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
             assignRef(ref, node);
           }}
           data-setting-anchor={anchorId}
-          className={`${isDanger ? COLLAPSIBLE_DANGER_CLASS : COLLAPSIBLE_DEFAULT_CLASS}${className ? ` ${className}` : ''}`}
+          className={`${collapsibleClass}${className ? ` ${className}` : ''}`}
           onToggle={onToggle ? handleToggle : undefined}
         >
           <summary
-            className={[
-              isDanger ? SUMMARY_DANGER_CLASS : SUMMARY_DEFAULT_CLASS,
-              docsHref != null ? 'pr-24' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
+            className={[summaryClass, docsHref != null ? 'pr-24' : ''].filter(Boolean).join(' ')}
           >
             <span className="flex min-w-0 items-center gap-1">
               <TitleTag>{title}</TitleTag>
@@ -164,12 +180,10 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
               )}
             </span>
             <DetailsChevron
-              className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${isDanger ? 'text-red-400' : 'text-muted'}`}
+              className={`h-4 w-4 shrink-0 transition-transform group-open:rotate-180 ${chevronClass}`}
             />
           </summary>
-          <div
-            className={`${isDanger ? BODY_DANGER_CLASS : BODY_DEFAULT_CLASS}${bodyClassName ? ` ${bodyClassName}` : ''}`}
-          >
+          <div className={`${bodyClass}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
             {description != null && <p className="text-muted text-xs">{description}</p>}
             {children}
           </div>

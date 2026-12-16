@@ -361,6 +361,19 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // App-data storage cleanup scan/delete IPC — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/app-data-cleanup-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'app-data-cleanup-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
   // MeshCore reach check IPC + HTTPS client — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

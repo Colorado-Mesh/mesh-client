@@ -10821,5 +10821,68 @@
     "resetDefaults": "Zresetuje się na domyślnych",
     "showArchived": "Pokaż archiwalne rozmowy",
     "saveFailed": "Nie można zapisać preferencji paska narzędzi. Sprawdź miejsce do przechowywania i spróbuj ponownie."
+  },
+  "storageCleanup": {
+    "section": "Czyszczenie przechowywania",
+    "description": "Wyszczupli folder danych aplikacji, usuwając stare dzienniki, pamięci podręcznych i resztki plików.",
+    "intro": "Wymienione są tylko stare lub przebudowane pliki. Wiadomości, węzły, kontakty, ustawienia, klucze i aktywne dane nie są dotykane. Pamięć podręczna płytek, pakiety tłumaczeń i zainstalowane modele sztucznej inteligencji utrzymują własne kontrole w mapach offline, tłumaczeniach i sztucznej inteligencji.",
+    "scanning": "Skanowanie danych aplikacji...",
+    "openHint": "Otwórz tę sekcję, aby skanować w poszukie",
+    "loadFailed": "Nie można zeskanować danych aplikacji. Sprawdź dziennik, aby uzyskać szczegółowe informacje.",
+    "empty": "Nie znaleziono starych ani nieużyjnych plików.",
+    "summary": "Wybrany {{selected}} z {{total}} do odzyskania.",
+    "cleanSelected": "Wyczyść wybrane",
+    "cleaning": "Sprzącie...",
+    "confirmTitle": "Wyczyść wybrane pliki?",
+    "confirmMessage": "Trwałe usuwanie {{count}} wybranych kategorii ({{size}}): {{names}}? Tego nie da się cofnąć.",
+    "confirmButton": "Usuń wybrane",
+    "done": "Zwolniony {{size}}.",
+    "partial": "Zwolniony {{size}}, ale {{count}} przedmiot(y) nie mógł(-ją) zostać usunięty. Sprawdź dziennik, aby uzyskać szczegółowe informacje.",
+    "failed": "Porządki magazynowe nie powiodły się. Sprawdź dziennik, aby uzyskać szczegółowe informacje.",
+    "includeAria": "Uwzględnij {{label}} w czyszczeniu magazynowym",
+    "sizeAndCount": "{{size}} · {{count}} przedmiot(y)",
+    "mecpConfirmWarning": "Otrzymany dziennik audytu MECP (bieżąca i obrócona kopia zapasowa) zostanie również trwale usunięty.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Migawki sterty",
+        "desc": "Migawki pamięci renderera w diagnostyce/ (renderer-*.heapsnapshot). Zawierają one tekst wiadomości i pamięć renderera."
+      },
+      "oldAppLogs": {
+        "label": "Stare dzienniki aplikacji",
+        "desc": "Poprzednia kopia zapasowa dziennika sesji (mesh-client.log.1) i resztki plików inscenizacji. Aktywny dziennik sesji pozostaje do momentu usunięcia go w panelu Dziennik."
+      },
+      "crashDumps": {
+        "label": "Stare zrzuty z katastrofy",
+        "desc": "Crash minidumps pod folderem Crashpad, który ma co najmniej 7 dni."
+      },
+      "elevationCache": {
+        "label": "Podręczne podwyższenie",
+        "desc": "Pobrane płytki terenu HGT i próbki podwyższenia. Ponownie pobrane, gdy profile ich potrzebują."
+      },
+      "browserCaches": {
+        "label": "Przeglądarka i bufory renderujące",
+        "desc": "Elektron HTTP pamięci podręcznej, pamięć podręczna kodu, pamięć podręczna shadera i współdzielona pamięć podręczna słownika. Przebudowana automatycznie."
+      },
+      "legacyDbBackups": {
+        "label": "Kopie zapasowe bazy danych Legacy",
+        "desc": "Stare kopie naprawcze mesh-client.db.bak / pre-* i resztki folderów do inscenizacji kopii zapasowych. Aktywna baza danych nigdy nie jest dotknięta."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Stara kwarantanna propagacyjna Reticulum",
+        "desc": "Kwarantanna przed 1,4 propagacji-node przechowuje się w wieku powyżej 7 dni. Aktywy sklep Reticulum i pliki migracji nie są dotykane."
+      },
+      "retiredAiModels": {
+        "label": "Emerytowane modele AI",
+        "desc": "Zainstalowane modele AI nie są już w katalogu (ta sama lista co aplikacja → AI → Nieużywane pliki do pobrania)."
+      },
+      "staleAiHelper": {
+        "label": "�zamowe pliki pomocnika AI",
+        "desc": "Starsza kopia danych użytkownika pomocnika MLX, która różni się od pomocnika w pakiecie z tą aplikacją. Zamiast tego używany jest obecny pomocnik wiązany."
+      },
+      "mecpAuditLog": {
+        "label": "MECP otrzymał dziennik audytu (opcjonalnie)",
+        "desc": "Trwało usuwa rejestr audytu Awaryjnego MECP (mecp-receid.log) i obracanej kopii zapasowej. Wyeksportuj go najpierw z aplikacji → MECP, jeśli możesz go potrzebować."
+      }
+    }
   }
 }

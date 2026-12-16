@@ -50,6 +50,17 @@ export interface Dependencies {
   setSetting: (key: string, value: string) => void;
   getWebContents: () => WebContents | undefined;
 }
+let cleanupStop: (() => void) | null = null;
+let cleanupNotifyStatus: (() => void) | null = null;
+/** Stop in-flight AI work and kill helper processes before storage cleanup deletes AI files. */
+export function stopAiForCleanup(): void {
+  cleanupStop?.();
+}
+/** Push a fresh AI status snapshot after storage cleanup changed model/helper files. */
+export function notifyAiStatusForCleanup(): void {
+  cleanupNotifyStatus?.();
+}
+
 /** Registration has no disk, network, model or subprocess side effects. */
 export function registerAiHandlers(deps: Dependencies): () => void {
   const enabled = () => deps.getSetting('aiEnabled') === '1';
@@ -727,7 +738,16 @@ export function registerAiHandlers(deps: Dependencies): () => void {
         sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
     });
+  const cleanupStatus = () => {
+    void statusSnapshot().then((next) => {
+      send('ai:statusChanged', next);
+    });
+  };
+  cleanupStop = stop;
+  cleanupNotifyStatus = cleanupStatus;
   return () => {
+    if (cleanupStop === stop) cleanupStop = null;
+    if (cleanupNotifyStatus === cleanupStatus) cleanupNotifyStatus = null;
     stop();
     void packs.cancelAll();
   };

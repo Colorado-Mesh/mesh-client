@@ -19,6 +19,7 @@ export type ElevationHandlerDeps = ElevationServiceDeps & {
 };
 
 let service: ElevationService | null = null;
+let registeredDeps: ElevationHandlerDeps | null = null;
 
 function getService(deps: ElevationHandlerDeps): ElevationService {
   service ??= createElevationService(deps);
@@ -28,9 +29,17 @@ function getService(deps: ElevationHandlerDeps): ElevationService {
 /** Test seam. */
 export function resetElevationServiceForTests(): void {
   service = null;
+  registeredDeps = null;
+}
+
+/** Clear the active elevation cache (samples + HGT tiles) through the service instance. */
+export async function clearRegisteredElevationCache(): Promise<void> {
+  if (!registeredDeps) return;
+  await getService(registeredDeps).clearCache();
 }
 
 export function registerElevationIpcHandlers(deps: ElevationHandlerDeps): void {
+  registeredDeps = deps;
   ipcMain.handle('elevation:sampleProfile', (event, raw: unknown) => {
     assertIpcSender(event, 'elevation:sampleProfile');
     const req = parseElevationProfileRequest(raw);

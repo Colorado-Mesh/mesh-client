@@ -10756,5 +10756,68 @@
     "resetDefaults": "Obnovit výchozí nastavení",
     "showArchived": "Zobrazit archivované konverzace",
     "saveFailed": "Nelze uložit předvolby panelu nástrojů. Zkontrolujte úložiště a zkuste to znovu."
+  },
+  "storageCleanup": {
+    "section": "Úložný úklid",
+    "description": "Složka dat aplikace zaštítí tím, že odstraní staré protokoly, mezipaměti a zbytky souborů.",
+    "intro": "Jsou uvedeny pouze staré nebo přebudované soubory. Zprávy, uzly, kontakty, nastavení, klíče a aktivní data nejsou dotčeny. Mezipaměť dlaždic, překladové balíčky a nainstalované modely AI mají své vlastní ovládací prvky v Offline mapách, překladu a umělé inteligenci.",
+    "scanning": "Skenování dat aplikace...",
+    "openHint": "Otevřete tuto část pro skenování starých souborů.",
+    "loadFailed": "Nelze naskenovat data aplikace. Podívejte se na protokol pro podrobnosti.",
+    "empty": "Žádné staré ani nepoužívané soubory nebyly nalezeny.",
+    "summary": "Vybrané {{selected}} {{total}} rekultivacelné.",
+    "cleanSelected": "Vyčistěte vybrané",
+    "cleaning": "Úklid...",
+    "confirmTitle": "Vyčistit vybrané soubory?",
+    "confirmMessage": "Trvalé odstranění {{count}} vybrané kategorie ({{size}}): {{names}}? Tohle se nedá odčinit.",
+    "confirmButton": "Odstranit vybrané",
+    "done": "Svobodný {{size}}.",
+    "partial": "Freed {{size}}, ale {{count}} položky nelze odstranit. Podívejte se na protokol pro podrobnosti.",
+    "failed": "Úklid úložiště selhal. Podívejte se na protokol pro podrobnosti.",
+    "includeAria": "Zahrnout {{label}} do úložného čištění",
+    "sizeAndCount": "{{size}} · {{count}} položka (y)",
+    "mecpConfirmWarning": "Protokol auditu přijatý MECP (aktuální a otočená záloha) bude také trvale odstraněn.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Hupas snapshots",
+        "desc": "Vykreslit snímky paměti v diagnostice/ (renderer-*.heapsnapshot). Obsahují text zprávy a paměť rendereru."
+      },
+      "oldAppLogs": {
+        "label": "Staré protokoly aplikací",
+        "desc": "Předchozí zálohování protokolu relace (mesh-client.log.1) a zbývající stagingové soubory. Aktivní protokol relace zůstane, dokud jej neodstraníte v panelu Protokol."
+      },
+      "crashDumps": {
+        "label": "Staré skládky",
+        "desc": "Minidumpy nárazu pod složkou Crashpad, které jsou staré nejméně 7 dní."
+      },
+      "elevationCache": {
+        "label": "Elevation cache",
+        "desc": "Stažené terénní dlaždice HGT a vzorky výšky v mezipaměti. Znovu staženo, když je profily potřebují."
+      },
+      "browserCaches": {
+        "label": "Procházka a vykreslování mezipaměti",
+        "desc": "Elektronová mezipaměť HTTP, mezipaměť kódu, mezipaměť shaderu a mezipaměť sdíleného slovníku. Přestavěno automaticky."
+      },
+      "legacyDbBackups": {
+        "label": "Starší zálohy databáze",
+        "desc": "Staré mesh-client.db.bak / pre-* opravné kopie a zbytky záložních stádovacích složek. Aktivní databáze se nikdy nedotýká."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Stará Reticulum propagační karanténa",
+        "desc": "Karanténní obchody s propagačními uzlimi před 1,4 staršími než 7 dní. Aktivní soubory úložiště a migrace Reticulum nejsou dotčeny."
+      },
+      "retiredAiModels": {
+        "label": "Vysloužilé modely AI",
+        "desc": "Nainstalované modely AI již nejsou v katalogu (stejný seznam jako App → AI → Nepoužívané stahování)."
+      },
+      "staleAiHelper": {
+        "label": "Soubory pomocníka zatuchlé AI",
+        "desc": "Starší uživatelská datová kopie pomocníka MLX, která se liší od pomocníka připojeného k této aplikaci. Místo toho se používá současný přibalený pomocník."
+      },
+      "mecpAuditLog": {
+        "label": "Protokol auditu přijatý MECP (nepovinné)",
+        "desc": "Trvale odstraní protokol auditu přijatý při mimořádných událostech MECP (mecp-received.log) a otočenou zálohu. Exportovat ji nejprve z aplikace → MECP, pokud ji budete potřebovat."
+      }
+    }
   }
 }

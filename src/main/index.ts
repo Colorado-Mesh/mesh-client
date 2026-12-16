@@ -96,6 +96,7 @@ import {
 import type { ReticulumSidecarStatus } from '../shared/reticulum-types';
 import type { TAKServerStatus, TAKSettings } from '../shared/tak-types';
 import { MS_PER_MINUTE } from '../shared/timeConstants';
+import type { AppDataCleanupDeps } from './app-data-cleanup';
 import {
   bleCoexistenceCoordinator,
   BlePeripheralConflictError,
@@ -216,9 +217,12 @@ import { probeHttpRttMs, probeTcpRttMs } from './host-link-rtt';
 import { createMeshtasticHttpBridge, httpPreflight } from './http-bridge';
 import { isValidHttpHostname } from './httpHostValidation';
 import { seedIncidentsOn } from './incident-database';
-import { registerAiHandlers } from './ipc/ai-handlers';
+import { notifyAiStatusForCleanup, registerAiHandlers, stopAiForCleanup } from './ipc/ai-handlers';
 import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
-import { registerElevationIpcHandlers } from './ipc/elevation-handlers';
+import {
+  clearRegisteredElevationCache,
+  registerElevationIpcHandlers,
+} from './ipc/elevation-handlers';
 import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
@@ -275,6 +279,7 @@ import {
 import { adjustLogLineInterest, resetLogLineInterest } from './logLineInterest';
 import {
   appendMecpReceivedLog,
+  clearMecpReceivedLog,
   isValidMecpAppendPayload,
   readMecpReceivedLogForExport,
 } from './mecp-received-log';
@@ -8359,6 +8364,48 @@ async function registerHeapSnapshotIpc(): Promise<void> {
   }
 }
 
+/**
+ * Storage-cleanup scan/delete IPC. Ships as sibling `app-data-cleanup-handlers.js` to stay out
+ * of the measured main bundle.
+ */
+async function registerAppDataCleanupIpc(): Promise<void> {
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/app-data-cleanup-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'app-data-cleanup-handlers.js')).href)
+    ) as {
+      registerAppDataCleanupIpcHandlers: (deps: {
+        ipcMain: typeof ipcMain;
+        assertIpcSender: typeof assertIpcSender;
+        cleanup: AppDataCleanupDeps;
+      }) => void;
+    };
+    mod.registerAppDataCleanupIpcHandlers({
+      ipcMain,
+      assertIpcSender,
+      cleanup: {
+        getUserDataPath: () => app.getPath('userData'),
+        getCrashDumpsPath: () => app.getPath('crashDumps'),
+        getBrowserSession: () =>
+          mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.session : null,
+        getAppPath: () => app.getAppPath(),
+        getResourcesPath: () => process.resourcesPath,
+        isPackaged: () => app.isPackaged,
+        stopAiHelpers: stopAiForCleanup,
+        notifyAiChanged: notifyAiStatusForCleanup,
+        clearElevationCache: clearRegisteredElevationCache,
+        clearMecpAuditLog: clearMecpReceivedLog,
+      },
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1640 [main] app data cleanup IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
 async function registerReachCheckIpc(): Promise<void> {
   // Production ships `reach-check-handlers.js` beside index.js (out of measured budget). No fallback:
   // if it fails to load, renderer invokes reject and the reach check reports the server unreachable.
@@ -8489,6 +8536,7 @@ void app
         registerConnectionPreflightIpc(),
         registerBeaconIpc(),
         registerHeapSnapshotIpc(),
+        registerAppDataCleanupIpc(),
         (
           (process.env.VITEST
             ? import('./ipc/loadTcpBridge')

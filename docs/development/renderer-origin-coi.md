@@ -105,7 +105,7 @@ hydration, and write-through behavior.
 
 ## Explicit data reset
 
-**Clear All Local Data & Cache** intentionally replaces the retained recovery baseline. Before
+**Clear All Local Data & Browser Session** intentionally replaces the retained recovery baseline. Before
 clearing anything, main atomically records a pending `migration/renderer-storage-reset.json`.
 It fences renderer IPC and unloads the old document so in-memory persistence retries cannot
 recreate cleared values. It clears Chromium storage for both origins, resets the newly durable

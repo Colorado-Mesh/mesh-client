@@ -10660,5 +10660,67 @@
     "resetDefaults": "重设为默认值",
     "showArchived": "显示存档对话",
     "saveFailed": "无法保存工具栏偏好设置。检查存储空间并重试。"
+  },
+  "storageCleanup": {
+    "section": "存储清理",
+    "description": "通过删除旧日志、缓存和剩余文件来清除应用程序数据文件夹。",
+    "intro": "仅列出旧文件或重建文件。消息、节点、联系人、设置、密钥和活动数据均未被触碰。磁贴缓存、翻译包和已安装的人工智能模型在离线地图、翻译和人工智能中保留自身的控制功能。",
+    "scanning": "扫描应用程序数据......",
+    "openHint": "打开此部分以扫描旧文件。",
+    "loadFailed": "无法扫描应用程序数据。请查看日志以获取详细信息。",
+    "empty": "未发现旧文件或未使用的文件。",
+    "summary": "选择 {{selected}} 的 {{total}} 可回收。",
+    "cleanSelected": "清理选定的",
+    "cleaning": "清理干净......",
+    "confirmTitle": "清理选定的文件?",
+    "confirmMessage": "永久删除 {{count}} 选定的类别({{size}}):{{names}}?这无法撤销。",
+    "confirmButton": "删除所选内容",
+    "done": "释放了{{size}}。",
+    "partial": "释放了{{size}},但无法删除{{count}}项。请查看日志以获取详细信息。",
+    "failed": "存储清理失败了。请查看日志以获取详细信息。",
+    "sizeAndCount": "{{size}} · {{count}} 项",
+    "mecpConfirmWarning": "收到的审核日志(当前备份和旋转备份)也将永久删除。",
+    "categories": {
+      "heapSnapshots": {
+        "label": "堆拍快照",
+        "desc": "诊断/(renderer-*.heapsnapshot)中的渲染器记忆快照。它们包含消息文本和渲染器内存。"
+      },
+      "oldAppLogs": {
+        "label": "旧应用日志",
+        "desc": "先前的会话日志备份(mesh-client.log.1)和剩余的暂存文件。活动会话日志将一直保留,直到在日志面板中将其删除。"
+      },
+      "crashDumps": {
+        "label": "旧的碰撞垃圾",
+        "desc": "在至少7天前的Crashpad文件夹下进行重击。"
+      },
+      "elevationCache": {
+        "label": "电梯缓存",
+        "desc": "下载HGT地形图和缓存的高程样本。需要配置文件时重新下载。"
+      },
+      "browserCaches": {
+        "label": "浏览器和渲染缓存",
+        "desc": "电子 HTTP 缓存、代码缓存、着色器缓存和共享字典缓存。自动重建。"
+      },
+      "legacyDbBackups": {
+        "label": "传统数据库备份",
+        "desc": "旧的mesh-client.db.bak/预修复副本及剩余的备份分期文件夹。活跃数据库从未被触及。"
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "旧的Reticulum传播检疫",
+        "desc": "隔离的1.4年前传播节点商店,时间超过7天。正在激活的Reticulum存储和迁移文件不会被触碰。"
+      },
+      "retiredAiModels": {
+        "label": "退休人工智能模型",
+        "desc": "已安装的AI模型已不在目录中(与App → AI →未使用的下载列表相同)。"
+      },
+      "staleAiHelper": {
+        "label": "陈旧的AI助手文件",
+        "desc": "MLX 助手的旧用户数据副本,与该应用捆绑的助手不同。使用当前捆绑的助手。"
+      },
+      "mecpAuditLog": {
+        "label": "MECP收到审计日志(可选)",
+        "desc": "永久删除收到的MECP紧急审计日志(mecp-receamed.log)和旋转备份。先从App → MECP导出,如果可能需要的话。"
+      }
+    }
   }
 }

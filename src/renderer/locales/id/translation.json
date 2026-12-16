@@ -10674,5 +10674,68 @@
     "resetDefaults": "Reset ke default",
     "showArchived": "Tampilkan percakapan yang diarsipkan",
     "saveFailed": "Tidak bisa menyimpan preferensi toolbar. Periksa ruang penyimpanan dan coba lagi."
+  },
+  "storageCleanup": {
+    "section": "Pembersih penyimpanan",
+    "description": "Langsing folder data aplikasi dengan menghapus log lama, cache, dan file sisa.",
+    "intro": "Hanya file lama atau yang dibangun kembali yang terdaftar. Pesan, node, kontak, pengaturan, kunci, dan data aktif tidak disentuh. Cache ubin, paket terjemahan, dan model AI yang terpasang menjaga kontrol mereka sendiri di peta Offline, Translation, dan AI.",
+    "scanning": "Pemindaian data aplikasi ...",
+    "openHint": "Buka bagian ini untuk memindai file lama.",
+    "loadFailed": "Tidak bisa memindai data aplikasi. Periksa log untuk detailnya.",
+    "empty": "Tidak ada file lama atau yang tidak terpakai yang ditemukan.",
+    "summary": "Dipilih {{selected}} dari {{total}} reklamasi.",
+    "cleanSelected": "Bersihkan yang dipilih",
+    "cleaning": "Membersihkan ...",
+    "confirmTitle": "Bersihkan file yang dipilih?",
+    "confirmMessage": "Secara permanen menghapus {{count}} kategori yang dipilih ({{size}}): {{names}}? Ini tidak bisa dibatalkan.",
+    "confirmButton": "Hapus yang dipilih",
+    "done": "Dibebaskan {{size}}.",
+    "partial": "Dibebaskan {{size}}, tetapi item {{count}} tidak dapat dihapus. Periksa log untuk detailnya.",
+    "failed": "Pembersihan penyimpanan gagal. Periksa log untuk detailnya.",
+    "includeAria": "Termasuk {{label}} dalam pembersihan penyimpanan",
+    "sizeAndCount": "{{size}} · item {{count}} (s)",
+    "mecpConfirmWarning": "MECP menerima log audit (backus saat ini dan diputar) juga akan dihapus secara permanen.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Heap snapshots",
+        "desc": "Renderer memory snapshots dalam diagnostik / (renderer-*.heapsnapshot). Mereka berisi pesan teks dan memori renderer."
+      },
+      "oldAppLogs": {
+        "label": "Log aplikasi lama",
+        "desc": "Sesi sebelumnya pencadangan log (mesh-client.log.1) dan file pementasan sisa. Log sesi aktif tetap ada sampai Anda menghapusnya di panel Log."
+      },
+      "crashDumps": {
+        "label": "dump kecelakaan lama",
+        "desc": "Kecelakaan minidumps di bawah folder Crashpad yang setidaknya berusia 7 hari."
+      },
+      "elevationCache": {
+        "label": "Cachetasi cache",
+        "desc": "Mengunduh ubin medan HGT dan sampel elevasi cache. Diunduh kembali ketika profil membutuhkannya."
+      },
+      "browserCaches": {
+        "label": "Browser dan rendering cache",
+        "desc": "Electron HTTP cache, kode cache, shader cache, dan cache kamus bersama. Dibangun kembali secara otomatis."
+      },
+      "legacyDbBackups": {
+        "label": "Pencadangan basis data warisan",
+        "desc": "Old mesh-client.db.bak / pra-* perbaikan salinan dan folder pementasan cadangan sisa. Database aktif tidak pernah disentuh."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Karantina propagasi lama Reticulum",
+        "desc": "Dikarantina pra-1.14 toko propagarasi-node lebih tua dari 7 hari. File toko dan migrasi aktif Reticulum tidak disentuh."
+      },
+      "retiredAiModels": {
+        "label": "Pensiunan model AI",
+        "desc": "Model AI yang diinstal tidak lagi dalam katalog (daftar yang sama dengan App → AI → Unused download)."
+      },
+      "staleAiHelper": {
+        "label": "File pembantu AI yang basi",
+        "desc": "Salinan data pengguna yang lebih tua dari pembantu MLX yang berbeda dari pembantu yang dibundel dengan aplikasi ini. Pembantu paket saat ini digunakan sebagai gantinya."
+      },
+      "mecpAuditLog": {
+        "label": "MECP menerima log audit (opsional)",
+        "desc": "Secara permanen menghapus darurat MECP menerima log audit (mecp-received.log) dan memutar cadangan. Ekspor dulu dari App → MECP jika Anda membutuhkannya."
+      }
+    }
   }
 }

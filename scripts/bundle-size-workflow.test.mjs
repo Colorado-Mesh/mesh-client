@@ -351,6 +351,16 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const appDataCleanupPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/app-data-cleanup-handlers.ts'),
+            [
+              'export function registerAppDataCleanupIpcHandlers() {',
+              `  return 'appData:cleanupSummary ${appDataCleanupPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const satellitePanelPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/satellite-panel-handlers.ts'),

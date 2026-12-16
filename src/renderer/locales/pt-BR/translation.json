@@ -10668,5 +10668,68 @@
     "resetDefaults": "Redefinir para padrões",
     "showArchived": "Mostrar conversas arquivadas",
     "saveFailed": "Não consegui salvar preferências da barra de ferramentas. Verifique o espaço de armazenamento e tente novamente."
+  },
+  "storageCleanup": {
+    "section": "Limpeza de armazenamento",
+    "description": "Emagrecer a pasta de dados do aplicativo removendo logs antigos, caches e arquivos que sobram.",
+    "intro": "Apenas arquivos antigos ou reconstruídos são listados. Mensagens, nós, contatos, configurações, chaves e dados ativos não são tocados. O cache de azulejos, os pacotes de tradução e os modelos de IA instalados mantêm seus próprios controles em mapas, tradução e IA off-line.",
+    "scanning": "Digitalização de dados do aplicativo...",
+    "openHint": "Abra esta seção para verificar arquivos antigos.",
+    "loadFailed": "Não consegui digitalizar dados do aplicativo. Verifique o log para detalhes.",
+    "empty": "Nenhum arquivo antigo ou não utilizado foi encontrado.",
+    "summary": "Selecionado {{selected}} de {{total}} reclaimable.",
+    "cleanSelected": "Limpe selecionado",
+    "cleaning": "A limpar...",
+    "confirmTitle": "Limpar arquivos selecionados?",
+    "confirmMessage": "Excluir permanentemente {{count}} categorias selecionadas ({{size}}): {{names}}? Isso não pode ser desfeito.",
+    "confirmButton": "Excluir selecionado",
+    "done": "Libertado {{size}}.",
+    "partial": "Freed {{size}}, mas {{count}} item(s) não pôde ser removido. Verifique o log para detalhes.",
+    "failed": "A limpeza do armazenamento falhou. Verifique o log para detalhes.",
+    "includeAria": "Incluir {{label}} na limpeza de armazenamento",
+    "sizeAndCount": "{{size}} · {{count}} item(s)",
+    "mecpConfirmWarning": "O log de auditoria recebido pelo MECP (backup atual e rotacionado) também será excluído permanentemente.",
+    "categories": {
+      "heapSnapshots": {
+        "label": "Heap snapshots",
+        "desc": "Renderizador de imagens de memória em diagnósticos/ (renderer-*.heapsnapshot). Eles contêm texto de mensagem e memória do renderizador."
+      },
+      "oldAppLogs": {
+        "label": "Registros de aplicativos antigos",
+        "desc": "Backup de log de sessão anterior (mesh-client.log.1) e arquivos de estadiamento restantes. O log de sessão ativo permanece até que você o exclua no painel Log."
+      },
+      "crashDumps": {
+        "label": "Old crash dumps",
+        "desc": "Crash minidumps sob a pasta Crashpad que têm pelo menos 7 dias de idade."
+      },
+      "elevationCache": {
+        "label": "Cache de elevação",
+        "desc": "Baixar HGT telhas de terreno e amostras de elevação em cache. Downloaded quando os perfis precisam deles."
+      },
+      "browserCaches": {
+        "label": "Caches de navegador e renderização",
+        "desc": "Elétron HTTP cache, cache de código, cache de shader e cache de dicionário compartilhado. Reconstruído automaticamente."
+      },
+      "legacyDbBackups": {
+        "label": "Backups de banco de dados legados",
+        "desc": "Antigas mesh-client.db.bak / cópias de reparo pré-* e pastas de encenação de backup restantes. A base de dados ativa nunca é tocada."
+      },
+      "reticulumLegacyQuarantine": {
+        "label": "Quarentena de propagação antiga Reticulum",
+        "desc": "Lojas de nó de propagação pré-1.4 em quarentena com mais de 7 dias. Os arquivos ativos Reticulum de armazenamento e migração não são tocados."
+      },
+      "retiredAiModels": {
+        "label": "Modelos de IA aposentados",
+        "desc": "Modelos de IA instalados não mais no catálogo (a mesma lista que App → AI → Downloads não utilizados)."
+      },
+      "staleAiHelper": {
+        "label": "Arquivos de ajudante de IA osto",
+        "desc": "Uma cópia de dados de usuário mais antiga do ajudante MLX que difere do ajudante empacotado com este aplicativo. O ajudante atual é usado em vez disso."
+      },
+      "mecpAuditLog": {
+        "label": "MECP recebeu registro de auditoria (opcional)",
+        "desc": "Exclui permanentemente o log de auditoria recebido por emergência do MECP (mecp-received.log) e o backup rotacionado. Exporte-o primeiro do aplicativo → MECP, se você precisar."
+      }
+    }
   }
 }

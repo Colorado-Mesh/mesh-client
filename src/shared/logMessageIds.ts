@@ -1637,6 +1637,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1637: 'src/main/localSubnetWarn.ts:subnetMismatch',
   mcL1638: 'src/main/ipc/loadTcpBridge.ts:registrationFailed',
   mcL1639: 'src/main/renderer-memory-auto-sampler.ts:highRendererMemory',
+  mcL1640: 'src/main/index.ts:appDataCleanupRegistrationFailed',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

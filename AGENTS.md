@@ -149,10 +149,11 @@ Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`).
 
 ### Agent worktree / checkout isolation
 
-- Prefer the workspace/worktree the user already opened. Do not create a new branch unless the user asks, or a parallel write-capable agent needs isolation.
-- When a new branch _is_ required, create it with `git worktree add -b <branch> <path> <start-point>` and do all subsequent edits, builds, and commits in that worktree path. Do **not** use `git checkout -b` / `git switch -c` (or otherwise switch the shared checkout to a new branch) to start that work.
+- Prefer the workspace the user already opened. Do not create a new branch unless the user asks, or a parallel write-capable agent needs isolation.
+- Normal branch work (create branch, edit, build, test, commit) stays in the current checkout, including the primary `/Users/joey/repos/mesh-client` checkout. Create the branch there with `git checkout -b <branch>` / `git switch -c <branch>` when no other write-capable agent is using that working tree.
+- Use `git worktree add -b <branch> <path> <start-point>` only when the user explicitly asks for a worktree, or when a parallel write-capable agent needs a separate working tree for isolation. In that case do all subsequent edits, builds, and commits in that worktree path.
+- Never move a shared dirty checkout’s branch out from under the user: do not `git switch` / `git checkout <branch>` or create a new branch there while another agent is using it. Use a linked worktree for that isolation instead.
 - Base `<start-point>` on the user’s current branch or an explicit base they named — not silently `main`, unless they asked for main.
-- Never `git switch` / `git checkout <branch>` in a shared dirty checkout to move the user’s branch out from under them.
 - Read-only sub-agents may share the current workspace. Parallel agents that edit, build, or commit must not share one dirty working directory.
 - A new worktree does not install deps for you; run setup in that tree before typecheck/tests.
 

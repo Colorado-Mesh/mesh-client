@@ -2027,7 +2027,7 @@ describe('AppPanel: clears without a protocol identity', () => {
 
   function confirmClearAll(): void {
     fireEvent.click(screen.getByText('Destructive actions'));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear All Local Data & Cache' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Local Data & Browser Session' }));
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear Everything' }),
     );

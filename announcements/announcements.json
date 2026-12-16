@@ -20,6 +20,15 @@
       "url": "https://github.com/Colorado-Mesh/mesh-client/releases/tag/v6.17.1",
       "urlLabel": "Release notes",
       "maxAppVersion": "6.17.0"
+    },
+    {
+      "id": "2026-update-6-17-2-renderer-memory",
+      "severity": "warning",
+      "title": "Update recommended: v6.17.2",
+      "body": "Mesh Client v6.17.2 includes additional renderer memory-leak and rendering fixes that reduce slowdowns and memory growth during long sessions.\n\nIf you are running an older version, please update to v6.17.2 or later.",
+      "url": "https://github.com/Colorado-Mesh/mesh-client/releases/tag/v6.17.2",
+      "urlLabel": "Release notes",
+      "maxAppVersion": "6.17.1"
     }
   ]
 }
