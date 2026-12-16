@@ -1,5 +1,6 @@
 // @vitest-environment node
 import https from 'node:https';
+import tls from 'node:tls';
 
 import type { IpcMainInvokeEvent } from 'electron';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -97,15 +98,14 @@ function registerHandlers(): Map<string, Handler> {
 
 describe('WADAMESH web settings main client', () => {
   const devices: FakeDevice[] = [];
-  const previousTlsReject = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+  const previousCaCertificates = tls.getCACertificates('default');
 
   beforeAll(() => {
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    tls.setDefaultCACertificates([...previousCaCertificates, WADAMESH_TEST_TLS_CERT]);
   });
 
   afterAll(() => {
-    if (previousTlsReject === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    else process.env.NODE_TLS_REJECT_UNAUTHORIZED = previousTlsReject;
+    tls.setDefaultCACertificates(previousCaCertificates);
   });
 
   afterEach(async () => {
