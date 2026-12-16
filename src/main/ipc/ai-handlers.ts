@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -36,13 +35,11 @@ import { loadNativeAiRuntime } from '../ai/loadNativeAiRuntime';
 import { isAppleSiliconMac, isCatalogPackAvailable } from '../ai/local/modelManifest';
 import { AiModelPackManager, isValidAiPackDirectoryId } from '../ai/local/modelPackManager';
 import { createAiModelProtocol } from '../ai/local/protocol';
-import { fingerprintMlxHelperInstall, measureHelperDirectory } from '../ai/os/helperStaleness';
 import type { MlxAiHelper } from '../ai/os/mlxAiHelper';
 import { isMlxHelperInstallComplete, resolveMlxBinaryPath } from '../ai/os/mlxHelperInstall';
 import type { OsAiHelper } from '../ai/os/osAiHelper';
 import { classifyEndpoint, validateAiEndpointUrl } from '../ai/urlPolicy';
 import { validateAiConfig, validateAiRequest } from '../ai/validation';
-import type { AiCleanupHooks, StaleAiHelperSummary } from '../app-data-cleanup';
 import { getDbForIpc } from '../db-ipc-lifecycle';
 import { createIpcRateLimiter } from '../ipcRateLimit';
 import { sanitizeLogMessage } from '../sanitize-log-message';
@@ -53,10 +50,10 @@ export interface Dependencies {
   setSetting: (key: string, value: string) => void;
   getWebContents: () => WebContents | undefined;
 }
-let cleanupHooks: AiCleanupHooks | null = null;
-/** App-data cleanup hooks for retired models and a stale user-data MLX helper copy. */
-export function getAiCleanupHooks(): AiCleanupHooks | null {
-  return cleanupHooks;
+let cleanupStop: (() => void) | null = null;
+/** Stop in-flight AI work and kill helper processes before storage cleanup deletes AI files. */
+export function stopAiForCleanup(): void {
+  cleanupStop?.();
 }
 
 /** Registration has no disk, network, model or subprocess side effects. */
@@ -736,78 +733,9 @@ export function registerAiHandlers(deps: Dependencies): () => void {
         sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
     });
-  const aiHelperDir = () => path.join(app.getPath('userData'), 'ai-helper');
-  const findBundledHelper = (): string | null => {
-    for (const candidate of mlxBundledCandidates()) {
-      if (isMlxHelperInstallComplete(candidate)) return candidate;
-    }
-    return null;
-  };
-  const getStaleHelperSummary = async (): Promise<StaleAiHelperSummary> => {
-    const empty: StaleAiHelperSummary = { stale: false, bytes: 0, itemCount: 0 };
-    if (!isAppleSiliconMac()) return empty;
-    const dir = aiHelperDir();
-    let dirStat: fs.Stats;
-    try {
-      dirStat = await fs.promises.lstat(dir);
-    } catch {
-      // catch-no-log-ok missing user AI helper directory is the normal first-run state
-      return empty;
-    }
-    if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) return empty;
-    const bundled = findBundledHelper();
-    if (!bundled) return empty;
-    const bundledFingerprint = await fingerprintMlxHelperInstall(bundled);
-    if (!bundledFingerprint) return empty;
-    const userFingerprint = await fingerprintMlxHelperInstall(mlxUserBinary());
-    if (userFingerprint === bundledFingerprint) return empty;
-    const measured = await measureHelperDirectory(dir);
-    if (measured.files <= 0) return empty;
-    return { stale: true, bytes: measured.bytes, itemCount: 1 };
-  };
-  const hooks: AiCleanupHooks = {
-    listRetiredModels: async () => {
-      if (!enabled()) return [];
-      const models = await packs.list();
-      return models
-        .filter((model) => model.orphan === true && model.installed)
-        .map((model) => ({ id: model.id, diskBytes: model.diskBytes }));
-    },
-    removeRetiredModels: async (ids) => {
-      if (!enabled()) return;
-      const current = await packs.list();
-      const orphanIds = new Set(
-        current
-          .filter((model) => model.orphan === true && model.installed)
-          .map((model) => model.id),
-      );
-      const toRemove = ids.filter((id) => orphanIds.has(id));
-      if (toRemove.length === 0) return;
-      stop();
-      for (const id of toRemove) {
-        await packs.delete(id);
-        const stored = config.read();
-        if (stored.localModelId === id) config.clearLocalModelSelection();
-      }
-      const next = await status();
-      send('ai:statusChanged', next);
-    },
-    getStaleHelperSummary,
-    deleteStaleHelper: async () => {
-      const summary = await getStaleHelperSummary();
-      if (!summary.stale) return;
-      stop();
-      mlxHelper = null;
-      await fs.promises.rm(aiHelperDir(), { recursive: true, force: true });
-      mlxHelperStatus = isAppleSiliconMac() ? 'unavailable' : 'unsupported';
-      mlxHelperReason = isAppleSiliconMac() ? 'helperMissing' : null;
-      syncMlxHelperFlagsFromDisk();
-      send('ai:statusChanged', await statusSnapshot());
-    },
-  };
-  cleanupHooks = hooks;
+  cleanupStop = stop;
   return () => {
-    if (cleanupHooks === hooks) cleanupHooks = null;
+    if (cleanupStop === stop) cleanupStop = null;
     stop();
     void packs.cancelAll();
   };

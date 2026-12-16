@@ -1,3 +1,4 @@
+import type { Session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
@@ -10,33 +11,25 @@ import type {
 } from '../shared/appDataCleanup';
 import { joinUnderRoot } from '../shared/pathUnderRoot';
 import { MS_PER_DAY } from '../shared/timeConstants';
+import { AiModelPackManager } from './ai/local/modelPackManager';
+import { fingerprintMlxHelperInstall, measureHelperDirectory } from './ai/os/helperStaleness';
 import { logCaughtDebug } from './caughtDebugLog';
 
-export interface AiCleanupModel {
-  id: string;
-  diskBytes: number;
-}
-
-export interface StaleAiHelperSummary {
-  stale: boolean;
-  bytes: number;
-  itemCount: number;
-}
-
-export interface AiCleanupHooks {
-  listRetiredModels: () => Promise<AiCleanupModel[]>;
-  removeRetiredModels: (ids: readonly string[]) => Promise<void>;
-  getStaleHelperSummary: () => Promise<StaleAiHelperSummary>;
-  deleteStaleHelper: () => Promise<void>;
-}
+export type BrowserSession = Pick<
+  Session,
+  'clearCache' | 'clearCodeCaches' | 'clearStorageData' | 'clearSharedDictionaryCache'
+>;
 
 export interface AppDataCleanupDeps {
   getUserDataPath: () => string;
   getCrashDumpsPath?: () => string | null | undefined;
+  getBrowserSession?: () => BrowserSession | null;
+  getAppPath?: () => string;
+  getResourcesPath?: () => string;
+  isPackaged?: () => boolean;
+  stopAiHelpers?: () => void;
   clearElevationCache?: () => Promise<void>;
-  clearBrowserCaches?: () => Promise<void>;
   clearMecpAuditLog?: () => Promise<void>;
-  aiCleanup?: AiCleanupHooks;
   now?: () => number;
 }
 
@@ -274,8 +267,17 @@ async function scanElevationCache(deps: AppDataCleanupDeps): Promise<CategoryPla
   );
 }
 
+async function clearBrowserCaches(deps: AppDataCleanupDeps): Promise<void> {
+  const session = deps.getBrowserSession?.();
+  if (!session) throw new Error('Browser session unavailable');
+  await session.clearCache();
+  await session.clearCodeCaches({ urls: [] });
+  await session.clearStorageData({ storages: ['shadercache'] });
+  await session.clearSharedDictionaryCache();
+}
+
 async function scanBrowserCaches(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.clearBrowserCaches) return makePlan('browserCaches', []);
+  if (!deps.getBrowserSession) return makePlan('browserCaches', []);
   const userDataPath = deps.getUserDataPath();
   let bytes = 0;
   let files = 0;
@@ -285,7 +287,7 @@ async function scanBrowserCaches(deps: AppDataCleanupDeps): Promise<CategoryPlan
     files += measured.files;
   }
   if (files <= 0) return makePlan('browserCaches', []);
-  return makeCallbackPlan('browserCaches', bytes, files, deps.clearBrowserCaches);
+  return makeCallbackPlan('browserCaches', bytes, files, () => clearBrowserCaches(deps));
 }
 
 async function scanLegacyDbBackups(userDataPath: string): Promise<CategoryPlan> {
@@ -337,35 +339,96 @@ async function scanReticulumLegacyQuarantine(deps: AppDataCleanupDeps): Promise<
   return makePlan('reticulumLegacyQuarantine', items);
 }
 
+function createAiModelPackManager(deps: AppDataCleanupDeps): AiModelPackManager {
+  const directory = path.join(deps.getUserDataPath(), 'ai-models');
+  return new AiModelPackManager({
+    directory: () => directory,
+    enabled: () => true,
+    fetch: globalThis.fetch,
+    onProgress: () => {
+      // Scan/delete does not emit install progress.
+    },
+  });
+}
+
 async function scanRetiredAiModels(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.aiCleanup) return makePlan('retiredAiModels', []);
   try {
-    const models = await deps.aiCleanup.listRetiredModels();
-    if (models.length === 0) return makePlan('retiredAiModels', []);
-    const ids = models.map((model) => model.id);
-    const bytes = models.reduce((sum, model) => sum + Math.max(0, model.diskBytes), 0);
-    return makeCallbackPlan('retiredAiModels', bytes, models.length, () =>
-      deps.aiCleanup!.removeRetiredModels(ids),
-    );
+    const modelsDir = path.join(deps.getUserDataPath(), 'ai-models');
+    const stat = await lstatSafe(modelsDir);
+    if (!stat?.isDirectory() || stat.isSymbolicLink()) return makePlan('retiredAiModels', []);
+    const packs = createAiModelPackManager(deps);
+    const models = await packs.list();
+    const orphans = models.filter((model) => model.orphan === true && model.installed);
+    if (orphans.length === 0) return makePlan('retiredAiModels', []);
+    const ids = orphans.map((model) => model.id);
+    const bytes = orphans.reduce((sum, model) => sum + Math.max(0, model.diskBytes), 0);
+    return makeCallbackPlan('retiredAiModels', bytes, orphans.length, async () => {
+      deps.stopAiHelpers?.();
+      const current = await packs.list();
+      const orphanIds = new Set(
+        current
+          .filter((model) => model.orphan === true && model.installed)
+          .map((model) => model.id),
+      );
+      for (const id of ids) {
+        if (orphanIds.has(id)) await packs.delete(id);
+      }
+    });
   } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:list retired AI models failed', err);
+    logCaughtDebug('app-data-cleanup:retired AI models', err);
     return makePlan('retiredAiModels', []);
   }
 }
 
+function getAiHelperPaths(deps: AppDataCleanupDeps): {
+  userDir: string;
+  userBinary: string;
+  candidates: string[];
+} {
+  const userDir = path.join(deps.getUserDataPath(), 'ai-helper');
+  const appPath = deps.getAppPath?.() ?? '';
+  if (!appPath && !deps.isPackaged?.()) {
+    return { userDir, userBinary: path.join(userDir, 'mesh-ai-mlx'), candidates: [] };
+  }
+  const helperRoot = deps.isPackaged?.()
+    ? path.join(deps.getResourcesPath?.() ?? '', 'ai-helper')
+    : path.join(appPath, 'resources', 'ai-helper', 'active');
+  return {
+    userDir,
+    userBinary: path.join(userDir, 'mesh-ai-mlx'),
+    candidates: [
+      path.join(helperRoot, 'mesh-ai-mlx'),
+      path.join(appPath, 'resources', 'ai-helper', 'staged', 'darwin', 'mesh-ai-mlx'),
+      path.join(appPath, 'resources', 'ai-helper', 'mesh-ai-mlx'),
+    ],
+  };
+}
+
 async function scanStaleAiHelper(deps: AppDataCleanupDeps): Promise<CategoryPlan> {
-  if (!deps.aiCleanup) return makePlan('staleAiHelper', []);
   try {
-    const helper = await deps.aiCleanup.getStaleHelperSummary();
-    if (!helper.stale || helper.itemCount <= 0) return makePlan('staleAiHelper', []);
-    return makeCallbackPlan(
-      'staleAiHelper',
-      helper.bytes,
-      helper.itemCount,
-      deps.aiCleanup.deleteStaleHelper,
-    );
+    const paths = getAiHelperPaths(deps);
+    if (paths.candidates.length === 0) return makePlan('staleAiHelper', []);
+    const dirStat = await lstatSafe(paths.userDir);
+    if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) return makePlan('staleAiHelper', []);
+    let bundledFingerprint: string | null = null;
+    for (const candidate of paths.candidates) {
+      const fingerprint = await fingerprintMlxHelperInstall(candidate);
+      if (fingerprint) {
+        bundledFingerprint = fingerprint;
+        break;
+      }
+    }
+    if (!bundledFingerprint) return makePlan('staleAiHelper', []);
+    const userFingerprint = await fingerprintMlxHelperInstall(paths.userBinary);
+    if (userFingerprint === bundledFingerprint) return makePlan('staleAiHelper', []);
+    const measured = await measureHelperDirectory(paths.userDir);
+    if (measured.files <= 0) return makePlan('staleAiHelper', []);
+    return makeCallbackPlan('staleAiHelper', measured.bytes, 1, async () => {
+      deps.stopAiHelpers?.();
+      await fs.promises.rm(paths.userDir, { recursive: true, force: true });
+    });
   } catch (err: unknown) {
-    logCaughtDebug('app-data-cleanup:stale AI helper summary failed', err);
+    logCaughtDebug('app-data-cleanup:stale AI helper', err);
     return makePlan('staleAiHelper', []);
   }
 }

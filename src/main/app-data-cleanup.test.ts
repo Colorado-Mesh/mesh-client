@@ -16,16 +16,39 @@ function write(filePath: string, content = 'x', mtime?: Date): void {
   if (mtime) fs.utimesSync(filePath, mtime, mtime);
 }
 
+function makeHelper(dir: string, binaryContent: string): void {
+  write(path.join(dir, 'mesh-ai-mlx'), binaryContent);
+  write(
+    path.join(dir, 'mlx-swift_Cmlx.bundle', 'Contents', 'Resources', 'default.metallib'),
+    'bundle',
+  );
+}
+
+function fakeBrowserSession() {
+  return {
+    clearCache: vi.fn().mockResolvedValue(undefined),
+    clearCodeCaches: vi.fn().mockResolvedValue(undefined),
+    clearStorageData: vi.fn().mockResolvedValue(undefined),
+    clearSharedDictionaryCache: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
 describe('app data cleanup', () => {
   let userData: string;
   let crashDumps: string;
+  let appPath: string;
+  let resourcesPath: string;
 
   beforeEach(() => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-app-cleanup-'));
     userData = path.join(root, 'userdata');
     crashDumps = path.join(root, 'crashdumps');
+    appPath = path.join(root, 'app');
+    resourcesPath = path.join(root, 'resources');
     fs.mkdirSync(userData, { recursive: true });
     fs.mkdirSync(crashDumps, { recursive: true });
+    fs.mkdirSync(appPath, { recursive: true });
+    fs.mkdirSync(resourcesPath, { recursive: true });
   });
 
   afterEach(() => {
@@ -36,6 +59,9 @@ describe('app data cleanup', () => {
     return {
       getUserDataPath: () => userData,
       getCrashDumpsPath: () => crashDumps,
+      getAppPath: () => appPath,
+      getResourcesPath: () => resourcesPath,
+      isPackaged: () => false,
       now: () => NOW,
       ...overrides,
     };
@@ -138,33 +164,26 @@ describe('app data cleanup', () => {
     expect(fs.existsSync(migration)).toBe(true);
   });
 
-  it('delegates elevation, browser, AI, and MECP cleanup to callbacks', async () => {
+  it('cleans elevation, browser, retired AI, stale helper, and MECP categories', async () => {
     write(path.join(userData, 'elevation-cache', 'hgt', 'N39W105.hgt'), 'hgt');
     write(path.join(userData, 'elevation-cache', 'samples.json'), '{}');
     write(path.join(userData, 'Cache', 'data_0'), 'cache');
     write(path.join(userData, 'Code Cache', 'js', 'index'), 'code');
     write(path.join(userData, 'mecp-received.log'), 'mecp');
     write(path.join(userData, 'mecp-received.log.1'), 'mecp-old');
+    write(path.join(userData, 'ai-models', 'old-model', 'model.bin'), 'old');
+    makeHelper(path.join(appPath, 'resources', 'ai-helper', 'active'), 'new-helper');
+    makeHelper(path.join(userData, 'ai-helper'), 'old-helper');
 
     const clearElevationCache = vi.fn().mockResolvedValue(undefined);
-    const clearBrowserCaches = vi.fn().mockResolvedValue(undefined);
     const clearMecpAuditLog = vi.fn().mockResolvedValue(undefined);
-    const removeRetiredModels = vi.fn().mockResolvedValue(undefined);
-    const deleteStaleHelper = vi.fn().mockResolvedValue(undefined);
-    const aiCleanup = {
-      listRetiredModels: vi.fn().mockResolvedValue([
-        { id: 'old-model', diskBytes: 100 },
-        { id: 'older', diskBytes: 50 },
-      ]),
-      removeRetiredModels,
-      getStaleHelperSummary: vi.fn().mockResolvedValue({ stale: true, bytes: 200, itemCount: 1 }),
-      deleteStaleHelper,
-    };
+    const stopAiHelpers = vi.fn();
+    const session = fakeBrowserSession();
     const cleanupDeps = deps({
       clearElevationCache,
-      clearBrowserCaches,
       clearMecpAuditLog,
-      aiCleanup,
+      stopAiHelpers,
+      getBrowserSession: () => session,
     });
 
     const summary = await scanAppDataCleanup(cleanupDeps);
@@ -176,6 +195,7 @@ describe('app data cleanup', () => {
       'mecpAuditLog',
     ]);
     expect(summary.categories.find((c) => c.id === 'mecpAuditLog')?.itemCount).toBe(2);
+    expect(summary.categories.find((c) => c.id === 'retiredAiModels')?.itemCount).toBe(1);
     // Elevation and browser cleanup only run through callbacks, not raw deletion.
     expect(fs.existsSync(path.join(userData, 'elevation-cache', 'samples.json'))).toBe(true);
     expect(fs.existsSync(path.join(userData, 'Cache', 'data_0'))).toBe(true);
@@ -188,22 +208,33 @@ describe('app data cleanup', () => {
       'mecpAuditLog',
     ]);
     expect(clearElevationCache).toHaveBeenCalledTimes(1);
-    expect(clearBrowserCaches).toHaveBeenCalledTimes(1);
-    expect(removeRetiredModels).toHaveBeenCalledWith(['old-model', 'older']);
-    expect(deleteStaleHelper).toHaveBeenCalledTimes(1);
+    expect(session.clearCache).toHaveBeenCalledTimes(1);
+    expect(session.clearCodeCaches).toHaveBeenCalledWith({ urls: [] });
+    expect(session.clearStorageData).toHaveBeenCalledWith({ storages: ['shadercache'] });
+    expect(session.clearSharedDictionaryCache).toHaveBeenCalledTimes(1);
     expect(clearMecpAuditLog).toHaveBeenCalledTimes(1);
+    expect(stopAiHelpers).toHaveBeenCalled();
+    expect(fs.existsSync(path.join(userData, 'ai-models', 'old-model'))).toBe(false);
+    expect(fs.existsSync(path.join(userData, 'ai-helper'))).toBe(false);
+    expect(
+      fs.existsSync(path.join(appPath, 'resources', 'ai-helper', 'active', 'mesh-ai-mlx')),
+    ).toBe(true);
     expect(result.categories.every((c) => c.failedCount === 0)).toBe(true);
   });
 
-  it('omits callback categories when hooks are unavailable and reports callback failures', async () => {
+  it('omits unavailable callback categories and reports callback failures', async () => {
     write(path.join(userData, 'Cache', 'data_0'), 'cache');
     write(path.join(userData, 'elevation-cache', 'hgt', 'N39W105.hgt'), 'hgt');
     write(path.join(userData, 'mecp-received.log'), 'mecp');
     const summary = await scanAppDataCleanup(deps());
     expect(summary.categories).toEqual([]);
 
+    const failingSession = {
+      ...fakeBrowserSession(),
+      clearCache: vi.fn().mockRejectedValue(new Error('session busy')),
+    };
     const failing = deps({
-      clearBrowserCaches: vi.fn().mockRejectedValue(new Error('session busy')),
+      getBrowserSession: () => failingSession,
     });
     const result = await cleanAppDataCleanup(failing, ['browserCaches']);
     expect(result.categories).toEqual([
@@ -214,14 +245,10 @@ describe('app data cleanup', () => {
     expect(fs.existsSync(path.join(userData, 'Cache', 'data_0'))).toBe(true);
   });
 
-  it('skips a stale AI helper when it matches the bundled helper and ignores inactive AI hooks when disabled', async () => {
-    const aiCleanup = {
-      listRetiredModels: vi.fn().mockResolvedValue([]),
-      removeRetiredModels: vi.fn().mockResolvedValue(undefined),
-      getStaleHelperSummary: vi.fn().mockResolvedValue({ stale: false, bytes: 0, itemCount: 0 }),
-      deleteStaleHelper: vi.fn().mockResolvedValue(undefined),
-    };
-    const summary = await scanAppDataCleanup(deps({ aiCleanup }));
+  it('skips a stale AI helper when it matches the bundled helper', async () => {
+    makeHelper(path.join(appPath, 'resources', 'ai-helper', 'active'), 'same-helper');
+    makeHelper(path.join(userData, 'ai-helper'), 'same-helper');
+    const summary = await scanAppDataCleanup(deps());
     expect(summary.categories).toEqual([]);
   });
 });

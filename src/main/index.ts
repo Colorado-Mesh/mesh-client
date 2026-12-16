@@ -217,7 +217,7 @@ import { probeHttpRttMs, probeTcpRttMs } from './host-link-rtt';
 import { createMeshtasticHttpBridge, httpPreflight } from './http-bridge';
 import { isValidHttpHostname } from './httpHostValidation';
 import { seedIncidentsOn } from './incident-database';
-import { getAiCleanupHooks, registerAiHandlers } from './ipc/ai-handlers';
+import { registerAiHandlers, stopAiForCleanup } from './ipc/ai-handlers';
 import { registerDeviceBackupHandlers } from './ipc/device-backup-handlers';
 import {
   clearRegisteredElevationCache,
@@ -8387,18 +8387,14 @@ async function registerAppDataCleanupIpc(): Promise<void> {
       cleanup: {
         getUserDataPath: () => app.getPath('userData'),
         getCrashDumpsPath: () => app.getPath('crashDumps'),
+        getBrowserSession: () =>
+          mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.session : null,
+        getAppPath: () => app.getAppPath(),
+        getResourcesPath: () => process.resourcesPath,
+        isPackaged: () => app.isPackaged,
+        stopAiHelpers: stopAiForCleanup,
         clearElevationCache: clearRegisteredElevationCache,
-        clearBrowserCaches: async () => {
-          const win = mainWindow;
-          if (!win || win.isDestroyed()) throw new Error('Main window unavailable');
-          const session = win.webContents.session;
-          await session.clearCache();
-          await session.clearCodeCaches({ urls: [] });
-          await session.clearStorageData({ storages: ['shadercache'] });
-          await session.clearSharedDictionaryCache();
-        },
         clearMecpAuditLog: clearMecpReceivedLog,
-        aiCleanup: getAiCleanupHooks() ?? undefined,
       },
     });
   } catch (err: unknown) {

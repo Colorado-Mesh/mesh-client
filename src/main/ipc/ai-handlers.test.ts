@@ -11,7 +11,7 @@ import * as ensureMlxHelperModule from '../ai/os/ensureMlxHelper';
 import { MlxAiHelper } from '../ai/os/mlxAiHelper';
 import * as mlxHelperInstall from '../ai/os/mlxHelperInstall';
 import { assertIpcSender } from '../validate-ipc-sender';
-import { getAiCleanupHooks, registerAiHandlers } from './ai-handlers';
+import { registerAiHandlers } from './ai-handlers';
 
 const fixture = vi.hoisted(() => ({ directory: '', fetch: vi.fn() }));
 vi.mock('electron', () => ({
@@ -78,13 +78,6 @@ afterEach(async () => {
   await fs.rm(fixture.directory, { recursive: true, force: true });
 });
 describe('AI IPC lifecycle and opt-in', () => {
-  it('exposes inert cleanup hooks while AI is disabled and has no stale helper dir', async () => {
-    const hooks = getAiCleanupHooks();
-    expect(hooks).not.toBeNull();
-    expect(await hooks!.listRetiredModels()).toEqual([]);
-    expect(await hooks!.getStaleHelperSummary()).toEqual({ stale: false, bytes: 0, itemCount: 0 });
-  });
-
   it('counts a multi-pass job once without rate-limiting its child map steps', async () => {
     settings.set('aiEnabled', '1');
     settings.set(
