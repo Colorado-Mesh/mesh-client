@@ -34,7 +34,68 @@ function consoleBaseForWindow(url: string): string {
   return url.endsWith('/') ? url.slice(0, -1) : url;
 }
 
+function installConsoleSessionPolicy(): void {
+  const consoleSession = session.fromPartition(WADAMESH_CONSOLE_PARTITION);
+  // Device-supplied console pages are untrusted: deny every permission request/check
+  // (media, geolocation, notifications, serial, HID, USB) instead of Electron's default allow.
+  consoleSession.setPermissionCheckHandler(() => false);
+  consoleSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+  consoleSession.setDevicePermissionHandler(() => false);
+}
+
+async function cancelReaderQuietly(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  try {
+    await reader.cancel();
+  } catch (error: unknown) {
+    console.debug(
+      '[wadamesh-console] body cancel failed: ' +
+        sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+    );
+  }
+}
+
+async function readLimitedResponseText(
+  response: Response,
+  limitBytes: number,
+): Promise<string | null> {
+  const contentLength = response.headers.get('content-length');
+  if (contentLength != null) {
+    const declaredBytes = Number(contentLength);
+    if (Number.isFinite(declaredBytes) && declaredBytes > limitBytes) return null;
+  }
+  const body = response.body;
+  if (!body) {
+    const text = await response.text();
+    return new TextEncoder().encode(text).byteLength > limitBytes ? null : text;
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > limitBytes) {
+        await cancelReaderQuietly(reader);
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } catch (error: unknown) {
+    await cancelReaderQuietly(reader);
+    throw error;
+  }
+}
+
 function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
+  installConsoleSessionPolicy();
   const base = consoleBaseForWindow(url);
   const origin = new URL(base).origin;
   if (consoleWindow && !consoleWindow.isDestroyed()) {
@@ -136,8 +197,8 @@ export function registerWadameshConsoleIpcHandlers(
       if (!response.ok) {
         return { ok: false, error: `Console answered HTTP ${response.status}.` };
       }
-      const text = await response.text();
-      if (text.length > CONSOLE_BODY_LIMIT) {
+      const text = await readLimitedResponseText(response, CONSOLE_BODY_LIMIT);
+      if (text === null) {
         return { ok: false, error: 'Console response was too large.' };
       }
       const parsed: unknown = JSON.parse(text);
