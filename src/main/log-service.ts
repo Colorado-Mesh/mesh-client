@@ -12,7 +12,8 @@ import {
 import type { LogEntry } from '../shared/electron-api.types';
 import { formatLogFileTimestamp } from '../shared/formatLogTimestamp';
 import { resolveLogProtocolFromChannel } from '../shared/logProtocolChannelResolve';
-import type { MeshProtocol } from '../shared/meshProtocol';
+import { redactMeshcoreCliSecretsInText } from '../shared/meshcoreCliSecrets';
+import { isMeshProtocol, type MeshProtocol } from '../shared/meshProtocol';
 import { getLogLineInterest } from './logLineInterest';
 import { resolveOsReleaseTag } from './osReleaseTag';
 import {
@@ -52,6 +53,9 @@ const LOG_MAX_BYTES = 100 * 1024 * 1024; // 100 MB
 const MAX_LINE_LENGTH = 8192;
 const MAX_IPC_MESSAGE_LENGTH = 4096;
 const RECENT_MAX = 1500;
+/** Tail cap for the previous-session log read (one launch's evidence, never the whole file). */
+const PREVIOUS_SESSION_MAX_BYTES = 512 * 1024;
+const LOG_LEVELS: readonly LogLevel[] = ['log', 'info', 'warn', 'error', 'debug'];
 
 /**
  * Strip console %c style directives and their trailing CSS argument strings from messages
@@ -271,6 +275,89 @@ function pushRecent(
  */
 export function getRecentLines(): LogEntry[] {
   return recentEntries.slice();
+}
+
+/** Parse one on-disk log line produced by {@link formatLine}; malformed lines return null. */
+export function parseLogFileLine(line: string): LogEntry | null {
+  const firstSpace = line.indexOf(' ');
+  if (firstSpace <= 0) return null;
+  const tsToken = line.slice(0, firstSpace);
+  if (tsToken.length !== 23 || tsToken[10] !== 'T') return null;
+  const ts = Date.parse(tsToken);
+  if (!Number.isFinite(ts)) return null;
+  let pos = firstSpace + 1;
+  if (line[pos] !== '[') return null;
+  const levelEnd = line.indexOf(']', pos + 1);
+  if (levelEnd < 0) return null;
+  const level = line.slice(pos + 1, levelEnd) as LogLevel;
+  if (!LOG_LEVELS.includes(level)) return null;
+  pos = levelEnd + 1;
+  if (line[pos] !== ' ') return null;
+  pos += 1;
+  if (line[pos] !== '[') return null;
+  const sourceClose = line.indexOf(']', pos + 1);
+  if (sourceClose < 0) return null;
+  const source = sanitizeLogMessage(line.slice(pos + 1, sourceClose));
+  pos = sourceClose + 1;
+  let protocol: MeshProtocol | undefined;
+  if (line.startsWith(' [proto=', pos)) {
+    const protoStart = pos + ' [proto='.length;
+    const protoClose = line.indexOf(']', protoStart);
+    if (protoClose < 0) return null;
+    const rawProtocol = line.slice(protoStart, protoClose);
+    if (isMeshProtocol(rawProtocol)) protocol = rawProtocol;
+    pos = protoClose + 1;
+  }
+  if (line[pos] !== ' ') return null;
+  const rawMessage = line.slice(pos + 1);
+  let message = sanitizeLogMessage(redactMeshcoreCliSecretsInText(rawMessage));
+  if (message.length > MAX_IPC_MESSAGE_LENGTH) {
+    message = message.slice(0, MAX_IPC_MESSAGE_LENGTH) + '…';
+  }
+  return { ts, level, source, message, ...(protocol ? { protocol } : {}) };
+}
+
+/**
+ * Read a bounded tail of the previous launch's log (`mesh-client.log.1`) as parsed entries.
+ * Used by the troubleshooter summary so evidence from a failed launch survives restart; raw
+ * debug/info lines are not included beyond the analyzed tail cap, and secrets are redacted.
+ */
+export async function getPreviousSessionLines(): Promise<LogEntry[]> {
+  const dir = path.dirname(getLogFilePath());
+  const backupPath = path.join(dir, LOG_BACKUP_FILENAME);
+  let handle: fs.promises.FileHandle | null = null;
+  try {
+    handle = await fs.promises.open(
+      backupPath,
+      fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0),
+    );
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size === 0) return [];
+    const readSize = Math.min(stat.size, PREVIOUS_SESSION_MAX_BYTES);
+    const offset = stat.size - readSize;
+    const buf = Buffer.alloc(readSize);
+    const { bytesRead } = await handle.read(buf, 0, readSize, offset);
+    let text = buf.subarray(0, bytesRead).toString('utf8');
+    if (offset > 0) {
+      const firstNewline = text.indexOf('\n');
+      text = firstNewline >= 0 ? text.slice(firstNewline + 1) : '';
+    }
+    const lines = text.split(/\r?\n/);
+    const parsed: LogEntry[] = [];
+    for (const line of lines) {
+      if (!line) continue;
+      const entry = parseLogFileLine(line);
+      if (entry) parsed.push(entry);
+    }
+    return parsed.length > RECENT_MAX ? parsed.slice(-RECENT_MAX) : parsed;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
+      debugLogService('[log-service] getPreviousSessionLines failed', e);
+    }
+    return [];
+  } finally {
+    if (handle) await handle.close().catch(() => undefined);
+  }
 }
 
 /** Re-entrancy guard preventing recursive appendLine calls from internal rotation/error paths. */

@@ -462,12 +462,36 @@ export function buildConnectionDiscordSummary(input: DiscordSummaryInput): strin
         }`,
       );
     }
+    if (host.reticulumSidecar) {
+      const healthy =
+        host.reticulumSidecar.healthy === null
+          ? 'unknown'
+          : host.reticulumSidecar.healthy
+            ? 'healthy'
+            : 'unhealthy';
+      lines.push(
+        `Reticulum sidecar: ${host.reticulumSidecar.running ? 'running' : 'stopped'}, ${healthy}, error=${
+          host.reticulumSidecar.hasError ? 'yes' : 'no'
+        }`,
+      );
+    }
     lines.push(`Recent log: errors=${host.logErrors} warnings=${host.logWarnings}`);
     if (host.logCategoryIds.length > 0) {
       lines.push(`Analyze findings: ${host.logCategoryIds.join(', ')}`);
     }
     if (host.mcLSamples.length > 0) {
       lines.push(`Log codes: ${host.mcLSamples.join(', ')}`);
+    }
+    if (host.previousLogErrors > 0 || host.previousLogWarnings > 0) {
+      lines.push(
+        `Previous launch log: errors=${host.previousLogErrors} warnings=${host.previousLogWarnings}`,
+      );
+    }
+    if (host.previousLogCategoryIds.length > 0) {
+      lines.push(`Previous launch Analyze findings: ${host.previousLogCategoryIds.join(', ')}`);
+    }
+    if (host.previousMcLSamples.length > 0) {
+      lines.push(`Previous launch log codes: ${host.previousMcLSamples.join(', ')}`);
     }
     if (host.snapshotWarningCodes.length > 0) {
       lines.push(`Snapshot warnings: ${host.snapshotWarningCodes.join(', ')}`);

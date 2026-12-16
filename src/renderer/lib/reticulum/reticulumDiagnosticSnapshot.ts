@@ -56,6 +56,11 @@ export interface ReticulumStackDiagnosticPayload {
 /** Sidecar + store diagnostic payload embedded in debug-snapshot.json. */
 export interface ReticulumDiagnosticSidecarSnapshot {
   sidecar: ReticulumSidecarStatus;
+  /**
+   * True when `sidecar` was sampled from the main process. False/omitted means the snapshot is
+   * the synchronous renderer slice where the sidecar status was not read (do not treat as down).
+   */
+  sidecarStatusKnown?: boolean;
   stack: ReticulumStackDiagnosticPayload | null;
   diagnosticRows: DiagnosticRow[];
   fetchErrors: Partial<Record<ReticulumDiagnosticFetchErrorKey, string>>;
@@ -172,6 +177,7 @@ function assignStackPayload(
 export function buildReticulumDiagnosticSnapshotSync(): ReticulumDiagnosticSidecarSnapshot {
   return {
     sidecar: { running: false, port: 0, pid: null },
+    sidecarStatusKnown: false,
     stack: null,
     diagnosticRows: selectReticulumDiagnosticRows(),
     fetchErrors: {},
@@ -218,6 +224,7 @@ export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagn
 
   return {
     sidecar,
+    sidecarStatusKnown: true,
     stack: anyStackData ? stack : null,
     diagnosticRows,
     fetchErrors,

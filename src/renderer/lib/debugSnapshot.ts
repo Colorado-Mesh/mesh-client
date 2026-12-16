@@ -1,4 +1,5 @@
 import type { RendererLivenessSnapshot } from '@/shared/electron-api.types';
+import type { ReticulumSidecarStatus } from '@/shared/reticulum-types';
 
 import { isMeshcoreRoomChatMessage } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useConnectionDiagnosticsStore } from '../stores/connectionDiagnosticsStore';
@@ -649,7 +650,7 @@ function analyzeReticulumSnapshot(reticulum: DebugReticulumSnapshot): DebugSnaps
     reticulum.bucket.hydrationSlotMessageCount > 0 || reticulum.bucket.uiStoreMessageCount > 0;
   const expectsSidecar = identityConfigured || hasLocalData || reticulum.bucket.liveSession;
 
-  if (!reticulum.sidecar.running && expectsSidecar) {
+  if (reticulum.sidecarStatusKnown !== false && !reticulum.sidecar.running && expectsSidecar) {
     warnings.push({
       code: 'sidecarNotRunning',
       protocol: 'reticulum',
@@ -799,9 +800,22 @@ export function analyzeDebugSnapshot(
   return warnings;
 }
 
+export interface BuildDebugSnapshotOptions {
+  /**
+   * Live sidecar status from the main process. When present, snapshot warnings can truthfully
+   * evaluate Reticulum sidecar health without doing the full async proxy fetch.
+   */
+  reticulumSidecarStatus?: ReticulumSidecarStatus;
+}
+
 /** Renderer-side support snapshot (sync — sidecar APIs omitted; use buildDebugSnapshotAsync for exports). */
-export function buildDebugSnapshot(): DebugSnapshot {
-  const base = buildDebugSnapshotBase(buildReticulumDiagnosticSnapshotSync());
+export function buildDebugSnapshot(opts?: BuildDebugSnapshotOptions): DebugSnapshot {
+  const sidecarSnapshot = buildReticulumDiagnosticSnapshotSync();
+  if (opts?.reticulumSidecarStatus) {
+    sidecarSnapshot.sidecar = opts.reticulumSidecarStatus;
+    sidecarSnapshot.sidecarStatusKnown = true;
+  }
+  const base = buildDebugSnapshotBase(sidecarSnapshot);
   return {
     ...base,
     warnings: analyzeDebugSnapshot(base),

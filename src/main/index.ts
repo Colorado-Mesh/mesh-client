@@ -265,6 +265,7 @@ import {
   forwardRendererConsoleMessage,
   getConnectionDebugCaptureStatus,
   getLogPath,
+  getPreviousSessionLines,
   getRecentLines,
   initLogFile,
   isVerboseLoggingEnabled,
@@ -5823,6 +5824,11 @@ ipcMain.handle('log:getRecentLines', (event) => {
     );
     throw err;
   }
+});
+
+ipcMain.handle('log:getPreviousSessionLines', (event) => {
+  assertIpcSender(event, 'log:getPreviousSessionLines');
+  return getPreviousSessionLines();
 });
 
 ipcMain.handle('log:isVerboseEnabled', (event) => {

@@ -22,12 +22,16 @@ vi.mock('@/renderer/lib/sessions/reticulumSession', () => ({
 
 import { isReticulumAutostartEnabled } from '@/renderer/lib/appSettingsStorage';
 import { refreshGamesSessions } from '@/renderer/lib/reticulum/reticulumGamesSession';
+import { useConnectionDiagnosticsStore } from '@/renderer/stores/connectionDiagnosticsStore';
 import {
   resetReticulumIdentityStoreForTests,
   useReticulumIdentityStore,
 } from '@/renderer/stores/reticulumIdentityStore';
 
-import { resetReticulumManualStackStopSuppressForTests } from './reticulumManualStackStopSuppress';
+import {
+  resetReticulumManualStackStopSuppressForTests,
+  setReticulumManualStackStopSuppress,
+} from './reticulumManualStackStopSuppress';
 import { useReticulumSidecarApi } from './useReticulumSidecarApi';
 
 describe('useReticulumSidecarApi', () => {
@@ -401,6 +405,95 @@ describe('useReticulumSidecarApi', () => {
     await waitFor(() => {
       expect(onStartStack).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('retries a not-running sidecar a bounded number of times and records trace events', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(isReticulumAutostartEnabled).mockReturnValue(true);
+      const { resetProtocolConnectionDiagnostics } =
+        await import('@/renderer/stores/connectionDiagnosticsStore');
+      resetProtocolConnectionDiagnostics('reticulum');
+      getStatus.mockResolvedValue({ running: false, port: 0, pid: null });
+      onStartStack.mockResolvedValue(undefined);
+      const { unmount } = renderHook(() =>
+        useReticulumSidecarApi({
+          connecting: false,
+          enableAutostart: true,
+          onStartStack,
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_600);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_100);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(3);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(3);
+      const trace = useConnectionDiagnosticsStore.getState().byProtocol.reticulum.trace;
+      expect(trace.filter((e) => e.stage === 'autostart_start_requested')).toHaveLength(3);
+      expect(trace.some((e) => e.stage === 'autostart_retry_scheduled')).toBe(true);
+      expect(trace.at(-1)).toMatchObject({
+        kind: 'stage',
+        stage: 'autostart_skipped',
+        code: 'sidecar_not_running',
+      });
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels a pending autostart retry when the user manually stops the stack', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(isReticulumAutostartEnabled).mockReturnValue(true);
+      getStatus.mockResolvedValue({ running: false, port: 0, pid: null });
+      onStartStack.mockResolvedValue(undefined);
+      const { unmount } = renderHook(() =>
+        useReticulumSidecarApi({
+          connecting: false,
+          enableAutostart: true,
+          onStartStack,
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        setReticulumManualStackStopSuppress(true);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onStartStack).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      setReticulumManualStackStopSuppress(false);
+      vi.useRealTimers();
+    }
   });
 
   it('panel notifyManualStackStop suppresses AutostartCoordinator restart', async () => {

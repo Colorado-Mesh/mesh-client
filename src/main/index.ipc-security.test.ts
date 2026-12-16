@@ -649,6 +649,7 @@ describe('privileged IPC sender validation (source contract)', () => {
     'db:getAllMeshcorePathHistory',
     'db:getMeshcorePathHistory',
     'log:getPath',
+    'log:getPreviousSessionLines',
     'log:getRecentLines',
     'log:setLineInterest',
     'mqtt:getCachedNodes',

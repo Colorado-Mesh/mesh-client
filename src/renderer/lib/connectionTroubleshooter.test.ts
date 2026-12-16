@@ -248,11 +248,16 @@ describe('host-context findings and one-click actions', () => {
     bleScanOwner: null,
     windowsPairState: null,
     externalRnsd: null,
+    reticulumSidecar: null,
     dualSerialPorts: false,
     logErrors: 0,
     logWarnings: 0,
     logCategoryIds: [],
     mcLSamples: [],
+    previousLogErrors: 0,
+    previousLogWarnings: 0,
+    previousLogCategoryIds: [],
+    previousMcLSamples: [],
     snapshotWarningCodes: [],
     ...patch,
   });
@@ -393,6 +398,22 @@ describe('host-context findings and one-click actions', () => {
     expect(ended).toContain('Log codes: mcL0962, mcL1131');
     expect(ended).toContain('Snapshot warnings: sidecarNotRunning');
     expect(ended).toContain('Before posting:');
+    expect(ended).not.toContain('Reticulum sidecar:');
+    const reticulum = buildConnectionDiscordSummary({
+      ...base,
+      protocol: 'reticulum',
+      host: host({
+        reticulumSidecar: { running: false, healthy: false, hasError: true },
+        previousLogErrors: 2,
+        previousLogWarnings: 1,
+        previousLogCategoryIds: ['sidecar-start'],
+        previousMcLSamples: ['mcL1085'],
+      }),
+    });
+    expect(reticulum).toContain('Reticulum sidecar: stopped, unhealthy, error=yes');
+    expect(reticulum).toContain('Previous launch log: errors=2 warnings=1');
+    expect(reticulum).toContain('Previous launch Analyze findings: sidecar-start');
+    expect(reticulum).toContain('Previous launch log codes: mcL1085');
     expect(ended).toContain('Opened Troubleshoot → Now');
     expect(ended).toContain('Ran Log Analyze');
   });

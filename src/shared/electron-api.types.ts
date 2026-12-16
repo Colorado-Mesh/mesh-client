@@ -2293,6 +2293,8 @@ export interface ElectronAPI {
   log: {
     getPath: () => Promise<string>;
     getRecentLines: () => Promise<LogEntry[]>;
+    /** Bounded, redacted entries from the previous launch's log (`mesh-client.log.1`). */
+    getPreviousSessionLines?: () => Promise<LogEntry[]>;
     clear: () => Promise<void>;
     export: () => Promise<string | null>;
     onLine: (cb: (entry: LogEntry) => void) => () => void;

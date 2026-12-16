@@ -156,6 +156,7 @@ vi.mock('fs', async (importOriginal) => {
       statSync: vi.fn().mockReturnValue({ size: 0 }),
       renameSync: vi.fn(),
       promises: {
+        open: vi.fn(),
         appendFile: vi.fn().mockResolvedValue(undefined),
         stat: vi.fn().mockResolvedValue({ size: 0 }),
         rename: vi.fn().mockResolvedValue(undefined),
@@ -1118,5 +1119,78 @@ describe('connection debug capture window', () => {
     const before = getRecentLines().length;
     appendLine('debug', 'chat', 'rendered 40 messages');
     expect(getRecentLines().length).toBe(before);
+  });
+});
+
+describe('parseLogFileLine and getPreviousSessionLines', () => {
+  function fakeHandle(text: string) {
+    const bytes = Buffer.from(text, 'utf8');
+    let closed = false;
+    return {
+      stat: vi.fn().mockResolvedValue({ isFile: () => true, size: bytes.length }),
+      read: vi
+        .fn()
+        .mockImplementation((buf: Buffer, offset: number, length: number, position: number) => {
+          const slice = bytes.subarray(position, position + length);
+          slice.copy(buf, offset);
+          return Promise.resolve({ bytesRead: slice.length });
+        }),
+      close: vi.fn().mockImplementation(() => {
+        closed = true;
+        return Promise.resolve();
+      }),
+      isClosed: () => closed,
+    };
+  }
+
+  it('parses formatted lines and skips malformed ones', async () => {
+    const { parseLogFileLine } = await import('./log-service');
+    const parsed = parseLogFileLine(
+      '2026-12-15T21:46:22.845 [warn] [main] [proto=reticulum] mcL0280 [ReticulumSidecar] boom',
+    );
+    expect(parsed).toMatchObject({
+      level: 'warn',
+      source: 'main',
+      protocol: 'reticulum',
+      message: 'mcL0280 [ReticulumSidecar] boom',
+    });
+    expect(parsed?.ts).toBe(Date.parse('2026-12-15T21:46:22.845'));
+    expect(parseLogFileLine('garbage')).toBeNull();
+    expect(parseLogFileLine('2026-12-15T21:46:22.845 [warn] no source')).toBeNull();
+  });
+
+  it('redacts secrets and caps message length', async () => {
+    const { parseLogFileLine } = await import('./log-service');
+    const parsed = parseLogFileLine('2026-12-15T21:46:22.845 [warn] [main] ' + 'y'.repeat(5000));
+    expect(parsed?.message.length).toBeLessThanOrEqual(4097);
+    const secret = parseLogFileLine(
+      '2026-12-15T21:46:22.845 [log] [main] password hikerbiker12345',
+    );
+    expect(secret?.message).not.toContain('hikerbiker12345');
+  });
+
+  it('reads bounded previous-session lines and drops a partial first line', async () => {
+    const text = [
+      'partial-first-line',
+      '2026-12-15T21:00:00.000 [error] [renderer] mcL1378 connect failed',
+      '2026-12-15T21:00:01.000 [warn] [renderer] mcL1085 retry',
+      '',
+    ].join('\n');
+    vi.mocked(fs.promises.open).mockResolvedValue(fakeHandle(text) as never);
+    const { getPreviousSessionLines } = await import('./log-service');
+    const lines = await getPreviousSessionLines();
+    expect(lines).toHaveLength(2);
+    expect(lines.map((l) => l.level)).toEqual(['error', 'warn']);
+    expect(lines[0]?.message).toContain('mcL1378');
+    expect(fs.promises.open).toHaveBeenCalledWith(
+      expect.stringMatching(/mesh-client\.log\.1$/),
+      expect.any(Number),
+    );
+  });
+
+  it('returns [] when the previous-session log is missing', async () => {
+    vi.mocked(fs.promises.open).mockRejectedValue({ code: 'ENOENT' });
+    const { getPreviousSessionLines } = await import('./log-service');
+    await expect(getPreviousSessionLines()).resolves.toEqual([]);
   });
 });

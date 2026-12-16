@@ -2485,6 +2485,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getPath: (): Promise<string> => ipcRenderer.invoke('log:getPath'),
     getRecentLines: (): Promise<{ ts: number; level: string; source: string; message: string }[]> =>
       ipcRenderer.invoke('log:getRecentLines'),
+    getPreviousSessionLines: (): Promise<
+      { ts: number; level: string; source: string; message: string }[]
+    > => ipcRenderer.invoke('log:getPreviousSessionLines'),
     clear: () => ipcRenderer.invoke('log:clear'),
     export: (): Promise<string | null> => ipcRenderer.invoke('log:export'),
     onLine: (
