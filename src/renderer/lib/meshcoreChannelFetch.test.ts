@@ -82,10 +82,12 @@ describe('fetchMeshcoreInitChannels', () => {
     expect(getChannels).not.toHaveBeenCalled();
   });
 
-  it('falls back to the SDK scan when indexed dump reports unsupported capacity', async () => {
-    vi.mocked(readRadioChannels).mockRejectedValue(
-      new Error('Radio did not report a supported channel capacity'),
-    );
+  it.each([
+    'Radio did not report a supported channel capacity',
+    'Radio chat read timed out',
+    'Radio chat read failed',
+  ])('falls back to the SDK scan when indexed dump fails: %s', async (message) => {
+    vi.mocked(readRadioChannels).mockRejectedValue(new Error(message));
     const fromSdk = [{ channelIdx: 0, name: 'Public', secret }];
     const conn = mockConn(() => Promise.resolve(fromSdk));
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual(
@@ -93,11 +95,11 @@ describe('fetchMeshcoreInitChannels', () => {
     );
   });
 
-  it('rethrows non-capacity indexed failures', async () => {
+  it('rethrows when both the indexed read and the SDK scan fail', async () => {
     vi.mocked(readRadioChannels).mockRejectedValue(new Error('Radio chat read timed out'));
-    const conn = mockConn(() => Promise.resolve([]));
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).rejects.toThrow(
-      'Radio chat read timed out',
+    const conn = mockConn(() => Promise.reject(new Error('SDK channels unavailable')));
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).rejects.toThrow(
+      'SDK channels unavailable',
     );
   });
 });
