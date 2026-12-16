@@ -10861,7 +10861,14 @@
     "compareWifiBody": "Full MeshCore data and controls without Bluetooth pairing. Needs 2.4 GHz Wi-Fi and TCP enabled; faster and longer range, but plain ws:// is unencrypted on the LAN.",
     "compareConsoleTitle": "Wi-Fi web console — separate device UI",
     "compareConsoleBody": "Use for device-only settings, Lua apps, the live screen, and files. It needs on-device approval, is not used for this app's data, and opens in its own window.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "linkDisconnected": "No companion link connected",
+    "linkDisconnectedDetail": "Use the MeshCore connection controls, or connect directly to the Wi-Fi companion (WebSocket) from the console address below.",
+    "connectHint": "Use this address as the MeshCore companion over Wi-Fi.",
+    "connectCompanion": "Connect as MeshCore device (Wi-Fi companion)",
+    "connecting": "Connecting…",
+    "connectFailed": "Could not start the WebSocket companion connection. Check the address, or use the MeshCore TCP/IP controls.",
+    "connectNote": "Connects to {{url}} as a full MeshCore companion. This is the Wi-Fi companion link, not the web console."
   },
   "meshAnalytics": {
     "heading": "Mesh observations",

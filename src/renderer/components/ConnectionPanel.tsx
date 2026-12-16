@@ -635,6 +635,14 @@ function LoraConnectionPanelImpl({
       (protocol === 'meshcore' || protocol === 'meshcom') &&
       (last.type === 'http' || last.type === 'tcp' || last.type === 'udp')
     ) {
+      if (protocol === 'meshcore' && /^(?:wss?):\/\//i.test(last.httpAddress.trim())) {
+        try {
+          const wsUrl = new URL(last.httpAddress.trim());
+          return `${wsUrl.protocol}//${wsUrl.hostname}`;
+        } catch {
+          // catch-no-log-ok malformed saved URL falls through to TCP parsing
+        }
+      }
       return parseTcpAddress(last.httpAddress).host;
     }
     return 'localhost';
@@ -642,6 +650,13 @@ function LoraConnectionPanelImpl({
   const [tcpPortStr, setTcpPortStr] = useState<string>(() => {
     const last = loadLastConnection(protocol);
     if (last?.type === 'http' && last.httpAddress && protocol === 'meshcore') {
+      if (/^(?:wss?):\/\//i.test(last.httpAddress.trim())) {
+        try {
+          return new URL(last.httpAddress.trim()).port || '8765';
+        } catch {
+          // catch-no-log-ok malformed saved URL falls through to TCP parsing
+        }
+      }
       return String(parseTcpAddress(last.httpAddress).port);
     }
     if (
@@ -2350,141 +2365,165 @@ function LoraConnectionPanelImpl({
     });
   }, [isAutoConnecting, lastConnection, protocol]);
 
-  const handleConnect = useCallback(async () => {
-    connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
-    clearPendingHistoryReplace();
-    // Cancel deferred dual-Noble BLE auto-connect so it cannot race prepareRfConnect against
-    // a manual TCP/serial/HTTP connect (orphan TCP socket + connectType flip).
-    // Mount auto-connect lives in ProtocolAutoConnectCoordinator — cancel that gate too.
-    // Serial: cancel every LoRa protocol so a background Meshtastic serial auto-connect cannot
-    // re-grab the port while the MeshCore/MeshCom picker is open.
-    if (connectionType === 'serial') {
-      cancelAllLoraRfAutoConnect();
-    } else {
-      cancelProtocolRfAutoConnect(protocol);
-    }
-    if (isAutoConnectingRef.current) {
-      console.debug('[ConnectionPanel] cancelling in-flight BLE auto-connect for manual connect');
-    }
-    isAutoConnectingRef.current = false;
-    setIsAutoConnecting(false);
-    setAutoConnectBleTarget(null);
-    if (autoConnectTimeoutRef.current) {
-      clearTimeout(autoConnectTimeoutRef.current);
-      autoConnectTimeoutRef.current = null;
-    }
-    setError(null);
-    setConnecting(true);
-    setBleDevices([]);
-    setSerialPorts([]);
-    setShowBlePicker(false);
-    setBleScanFinished(false);
-    setShowSerialPicker(false);
-    setShowPinPrompt(false);
-    pendingPairBleDeviceRef.current = null;
-    manualBleScanAttemptRef.current = 0;
-    setConnectionStage('connectionPanel.stagePleaseWait');
+  const handleConnect = useCallback(
+    async (override?: { type: ConnectionType; address: string }) => {
+      const selectedType = override?.type ?? connectionType;
+      const hostAddress = override?.address ?? activeHostAddress;
+      connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
+      clearPendingHistoryReplace();
+      // Cancel deferred dual-Noble BLE auto-connect so it cannot race prepareRfConnect against
+      // a manual TCP/serial/HTTP connect (orphan TCP socket + connectType flip).
+      // Mount auto-connect lives in ProtocolAutoConnectCoordinator — cancel that gate too.
+      // Serial: cancel every LoRa protocol so a background Meshtastic serial auto-connect cannot
+      // re-grab the port while the MeshCore/MeshCom picker is open.
+      if (selectedType === 'serial') {
+        cancelAllLoraRfAutoConnect();
+      } else {
+        cancelProtocolRfAutoConnect(protocol);
+      }
+      if (isAutoConnectingRef.current) {
+        console.debug('[ConnectionPanel] cancelling in-flight BLE auto-connect for manual connect');
+      }
+      isAutoConnectingRef.current = false;
+      setIsAutoConnecting(false);
+      setAutoConnectBleTarget(null);
+      if (autoConnectTimeoutRef.current) {
+        clearTimeout(autoConnectTimeoutRef.current);
+        autoConnectTimeoutRef.current = null;
+      }
+      setError(null);
+      setConnecting(true);
+      setBleDevices([]);
+      setSerialPorts([]);
+      setShowBlePicker(false);
+      setBleScanFinished(false);
+      setShowSerialPicker(false);
+      setShowPinPrompt(false);
+      pendingPairBleDeviceRef.current = null;
+      manualBleScanAttemptRef.current = 0;
+      setConnectionStage('connectionPanel.stagePleaseWait');
 
-    if (connectionType === 'ble') {
-      // Manual Connect always scans so users can choose another radio.
-      const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
-      manualBleScanAttemptRef.current = bleScanAttempt;
-      setConnectionStage('connectionPanel.stageScanning');
-      try {
-        await startGattScanningWithRetry(protocol, {
-          shouldAbort: () => manualBleScanAttemptRef.current !== bleScanAttempt,
-        });
-        // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
-        // result is not an indefinite "Scanning" lockup with no list UI.
-        if (manualBleScanAttemptRef.current !== bleScanAttempt) return;
-        setBleScanFinished(true);
-        setShowBlePicker(true);
-        setConnectionStage('connectionPanel.stageSelectDevice');
-      } catch (err) {
-        if (isGattScanCancelledError(err) || manualBleScanAttemptRef.current !== bleScanAttempt) {
-          return;
-        }
-        manualBleScanAttemptRef.current = 0;
-        setBleScanFinished(false);
-        clearPendingHistoryReplace();
-        console.warn(
-          'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
-        );
-        const bleErrMsg = humanizeBleError(err, t);
-        if (bleErrMsg) {
-          setError(bleErrMsg);
-          setErrorHelpTopicId(
-            helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+      if (selectedType === 'ble') {
+        // Manual Connect always scans so users can choose another radio.
+        const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
+        manualBleScanAttemptRef.current = bleScanAttempt;
+        setConnectionStage('connectionPanel.stageScanning');
+        try {
+          await startGattScanningWithRetry(protocol, {
+            shouldAbort: () => manualBleScanAttemptRef.current !== bleScanAttempt,
+          });
+          // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
+          // result is not an indefinite "Scanning" lockup with no list UI.
+          if (manualBleScanAttemptRef.current !== bleScanAttempt) return;
+          setBleScanFinished(true);
+          setShowBlePicker(true);
+          setConnectionStage('connectionPanel.stageSelectDevice');
+        } catch (err) {
+          if (isGattScanCancelledError(err) || manualBleScanAttemptRef.current !== bleScanAttempt) {
+            return;
+          }
+          manualBleScanAttemptRef.current = 0;
+          setBleScanFinished(false);
+          clearPendingHistoryReplace();
+          console.warn(
+            'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
           );
+          const bleErrMsg = humanizeBleError(err, t);
+          if (bleErrMsg) {
+            setError(bleErrMsg);
+            setErrorHelpTopicId(
+              helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+            );
+          }
+          setConnecting(false);
+          setConnectionStage('');
+          setShowBlePicker(false);
         }
+        return;
+      }
+
+      try {
+        console.debug('[ConnectionPanel] handleConnect', selectedType, hostAddress);
+        if (protocol === 'meshcom' && (selectedType === 'http' || selectedType === 'netconsole')) {
+          const authTransport = meshcomAuthTransportFromConnectionType(selectedType);
+          if (authTransport) {
+            void setMeshcomNodePasswd(authTransport, hostAddress, meshcomNodePassword).catch(
+              (err: unknown) => {
+                console.warn(
+                  'mcL0413 [ConnectionPanel] MeshCom node password persist failed ' +
+                    errLikeToLogString(err),
+                );
+              },
+            );
+          }
+        }
+        if (selectedType === 'http') {
+          await onConnect('http', hostAddress);
+        } else if (selectedType === 'tcp') {
+          await onConnect('tcp', hostAddress);
+        } else if (selectedType === 'udp') {
+          await onConnect('udp', hostAddress);
+        } else if (selectedType === 'netconsole') {
+          await onConnect('netconsole', hostAddress);
+        } else {
+          await onConnect('serial');
+        }
+      } catch (err) {
+        clearPendingHistoryReplace();
+        console.warn('mcL0408 [ConnectionPanel] handleConnect failed ' + errLikeToLogString(err));
+        let errorMsg: string;
+        if (selectedType === 'serial') {
+          errorMsg = humanizeSerialError(err, t, {
+            inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
+          });
+        } else if (
+          selectedType === 'http' ||
+          selectedType === 'tcp' ||
+          selectedType === 'udp' ||
+          selectedType === 'netconsole'
+        ) {
+          errorMsg = humanizeHttpError(hostAddress, err, t);
+        } else {
+          errorMsg =
+            err instanceof Error ? err.message : t('connectionPanel.error.connectionFailed');
+        }
+        // Empty humanize = MeshCore setup AbortError (supersede/cancel); do not setError('').
+        if (errorMsg) setError(errorMsg);
         setConnecting(false);
         setConnectionStage('');
-        setShowBlePicker(false);
       }
-      return;
-    }
+    },
+    [
+      clearPendingHistoryReplace,
+      connectionType,
+      activeHostAddress,
+      meshcomNodePassword,
+      onConnect,
+      protocol,
+      t,
+    ],
+  );
 
-    try {
-      console.debug('[ConnectionPanel] handleConnect', connectionType, activeHostAddress);
-      if (
-        protocol === 'meshcom' &&
-        (connectionType === 'http' || connectionType === 'netconsole')
-      ) {
-        const authTransport = meshcomAuthTransportFromConnectionType(connectionType);
-        if (authTransport) {
-          void setMeshcomNodePasswd(authTransport, activeHostAddress, meshcomNodePassword).catch(
-            (err: unknown) => {
-              console.warn(
-                'mcL0413 [ConnectionPanel] MeshCom node password persist failed ' +
-                  errLikeToLogString(err),
-              );
-            },
-          );
-        }
+  const handleConnectWadameshCompanion = useCallback(
+    async (wsUrl: string) => {
+      let parsed: URL;
+      try {
+        parsed = new URL(wsUrl);
+      } catch (e: unknown) {
+        console.warn(
+          'mcL0410 [ConnectionPanel] invalid WADAMESH companion URL ' + errLikeToLogString(e),
+        );
+        return;
       }
-      if (connectionType === 'http') {
-        await onConnect('http', activeHostAddress);
-      } else if (connectionType === 'tcp') {
-        await onConnect('tcp', activeHostAddress);
-      } else if (connectionType === 'udp') {
-        await onConnect('udp', activeHostAddress);
-      } else if (connectionType === 'netconsole') {
-        await onConnect('netconsole', activeHostAddress);
-      } else {
-        await onConnect('serial');
-      }
-    } catch (err) {
-      clearPendingHistoryReplace();
-      console.warn('mcL0408 [ConnectionPanel] handleConnect failed ' + errLikeToLogString(err));
-      let errorMsg: string;
-      if (connectionType === 'serial') {
-        errorMsg = humanizeSerialError(err, t, {
-          inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
-        });
-      } else if (
-        connectionType === 'http' ||
-        connectionType === 'tcp' ||
-        connectionType === 'udp' ||
-        connectionType === 'netconsole'
-      ) {
-        errorMsg = humanizeHttpError(activeHostAddress, err, t);
-      } else {
-        errorMsg = err instanceof Error ? err.message : t('connectionPanel.error.connectionFailed');
-      }
-      // Empty humanize = MeshCore setup AbortError (supersede/cancel); do not setError('').
-      if (errorMsg) setError(errorMsg);
-      setConnecting(false);
-      setConnectionStage('');
-    }
-  }, [
-    clearPendingHistoryReplace,
-    connectionType,
-    activeHostAddress,
-    meshcomNodePassword,
-    onConnect,
-    protocol,
-    t,
-  ]);
+      if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return;
+      // Keep the visible MeshCore host/port fields in sync with the one-click action.
+      setConnectionType('http');
+      setTcpHost(`${parsed.protocol}//${parsed.hostname}`);
+      setTcpPortStr(parsed.port || '8765');
+      await handleConnect({ type: 'http', address: wsUrl });
+    },
+    [handleConnect],
+  );
 
   const handleCancelConnection = useCallback(() => {
     connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
@@ -5075,6 +5114,9 @@ function LoraConnectionPanelImpl({
               : undefined
           }
           myNodeName={myNodeName}
+          isConnected={isConnected}
+          connecting={connecting}
+          onConnectCompanion={handleConnectWadameshCompanion}
         />
 
         {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
@@ -5240,6 +5282,9 @@ function LoraConnectionPanelImpl({
           protocol === 'meshcore' && connectionType === 'http' ? activeHostAddress : undefined
         }
         myNodeName={myNodeName}
+        isConnected={false}
+        connecting={connecting}
+        onConnectCompanion={handleConnectWadameshCompanion}
       />
 
       {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
@@ -5535,7 +5580,9 @@ function LoraConnectionPanelImpl({
               <Button
                 data-setting-anchor="connection.radio.connect"
                 variant={showSavedDevices ? 'secondary' : 'primary'}
-                onClick={handleConnect}
+                onClick={() => {
+                  void handleConnect();
+                }}
                 disabled={
                   connecting ||
                   state.status === 'connecting' ||

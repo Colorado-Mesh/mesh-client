@@ -63,3 +63,28 @@ export function saveWadameshConsoleUrl(radioKey: string, url: string): void {
     console.debug('[wadameshConsole] save failed', e);
   }
 }
+
+/**
+ * Convert a WADAMESH console/http address into the root companion WebSocket URL.
+ * Console path (/term etc.) and credentials are rejected; stock console defaults to 8765.
+ */
+export function wadameshConsoleUrlToCompanionWs(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const schemeNormalized = /^(?:https?|wss?):\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(schemeNormalized.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:'));
+  } catch {
+    // catch-no-log-ok invalid pasted address is rejected with null
+    return null;
+  }
+  if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.pathname && parsed.pathname !== '/' && parsed.pathname !== '') return null;
+  if (!parsed.port) parsed.port = '8765';
+  parsed.pathname = '/';
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+}

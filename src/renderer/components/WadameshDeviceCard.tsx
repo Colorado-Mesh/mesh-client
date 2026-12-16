@@ -7,6 +7,7 @@ import {
   describeWadameshCompanionLink,
   loadWadameshConsoleUrl,
   saveWadameshConsoleUrl,
+  wadameshConsoleUrlToCompanionWs,
 } from '@/renderer/lib/wadameshConsole';
 
 import { INPUT_CLASS } from './ui/formClasses';
@@ -33,6 +34,9 @@ export interface WadameshDeviceCardProps {
   connectionType: ConnectionType | null | undefined;
   address?: string | null;
   myNodeName?: string;
+  isConnected?: boolean;
+  connecting?: boolean;
+  onConnectCompanion?: (wsUrl: string) => Promise<void> | void;
 }
 
 /** WADAMESH-specific desktop bridge card: full companion link vs separate Wi-Fi web console. */
@@ -41,21 +45,37 @@ export function WadameshDeviceCard({
   connectionType,
   address,
   myNodeName,
+  isConnected = false,
+  connecting = false,
+  onConnectCompanion,
 }: WadameshDeviceCardProps) {
   if (protocol !== 'meshcore') return null;
   const link = describeWadameshCompanionLink(connectionType, address);
   const radioKey = myNodeName?.trim() || 'meshcore';
   return (
-    <WadameshDeviceCardInner key={`${radioKey}:${address ?? ''}`} link={link} radioKey={radioKey} />
+    <WadameshDeviceCardInner
+      key={`${radioKey}:${address ?? ''}:${isConnected ? 'on' : 'off'}`}
+      link={link}
+      radioKey={radioKey}
+      isConnected={isConnected}
+      connecting={connecting}
+      onConnectCompanion={onConnectCompanion}
+    />
   );
 }
 
 function WadameshDeviceCardInner({
   link,
   radioKey,
+  isConnected,
+  connecting,
+  onConnectCompanion,
 }: {
   link: ReturnType<typeof describeWadameshCompanionLink>;
   radioKey: string;
+  isConnected: boolean;
+  connecting: boolean;
+  onConnectCompanion?: (wsUrl: string) => Promise<void> | void;
 }) {
   const { t } = useTranslation();
   const [consoleInput, setConsoleInput] = useState(
@@ -65,6 +85,7 @@ function WadameshDeviceCardInner({
   const [busy, setBusy] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
 
   const runProbe = useCallback(
     async (target: string) => {
@@ -114,16 +135,18 @@ function WadameshDeviceCardInner({
     }
   };
 
-  const linkLabelKey =
-    link.kind === 'websocket'
+  const linkLabelKey = !isConnected
+    ? 'wadameshDevice.linkDisconnected'
+    : link.kind === 'websocket'
       ? 'wadameshDevice.linkWebsocket'
       : link.kind === 'bluetooth'
         ? 'wadameshDevice.linkBluetooth'
         : link.kind === 'usb'
           ? 'wadameshDevice.linkUsb'
           : 'wadameshDevice.linkTcp';
-  const linkDescriptionKey =
-    link.kind === 'websocket'
+  const linkDescriptionKey = !isConnected
+    ? 'wadameshDevice.linkDisconnectedDetail'
+    : link.kind === 'websocket'
       ? 'wadameshDevice.linkWebsocketDetail'
       : link.kind === 'bluetooth'
         ? 'wadameshDevice.linkBluetoothDetail'
@@ -201,6 +224,41 @@ function WadameshDeviceCardInner({
             {openError}
           </div>
         )}
+        {connectError && (
+          <div role="alert" className="text-red-400">
+            {connectError}
+          </div>
+        )}
+        {!isConnected &&
+          onConnectCompanion &&
+          (() => {
+            const wsUrl = wadameshConsoleUrlToCompanionWs(probe?.url ?? consoleInput);
+            if (!wsUrl) return null;
+            return (
+              <div className="border-ink-700 bg-ink-900/60 rounded-control border p-2">
+                <p className="text-ink-200">{t('wadameshDevice.connectHint')}</p>
+                <button
+                  type="button"
+                  disabled={connecting || busy}
+                  onClick={() => {
+                    setConnectError(null);
+                    void Promise.resolve(onConnectCompanion(wsUrl)).catch((e: unknown) => {
+                      console.debug('[WadameshDeviceCard] connect failed ' + errLikeToLogString(e));
+                      setConnectError(t('wadameshDevice.connectFailed'));
+                    });
+                  }}
+                  className="bg-brand-green text-app-bg hover:bg-brand-green/90 mt-1.5 rounded px-3 py-1.5 font-medium disabled:opacity-50"
+                >
+                  {connecting
+                    ? t('wadameshDevice.connecting')
+                    : t('wadameshDevice.connectCompanion')}
+                </button>
+                <p className="text-muted text-2xs mt-1">
+                  {t('wadameshDevice.connectNote', { url: wsUrl })}
+                </p>
+              </div>
+            );
+          })()}
         <p className="text-muted text-2xs">{t('wadameshDevice.consoleApprovalNote')}</p>
         {probe?.ok && !consoleOff && (
           <div className="flex flex-wrap gap-1.5 pt-1">
