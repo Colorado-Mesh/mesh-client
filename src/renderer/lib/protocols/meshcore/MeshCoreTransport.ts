@@ -348,8 +348,15 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
             });
           }
         };
-        ws.onclose = () => {
+        ws.onclose = (event: CloseEvent) => {
+          const wasClosedByUs = this.closed;
           this.closed = true;
+          if (!wasClosedByUs) {
+            const reason = event.reason.replace(/\s+/g, ' ').slice(0, 120);
+            console.warn(
+              `mcL1641 [WebSocketCompanionConnection] closed code=${event.code}${reason ? ` reason=${reason}` : ''}`,
+            );
+          }
           this.onDisconnected();
         };
         ws.onerror = () => {

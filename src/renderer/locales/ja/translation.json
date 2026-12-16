@@ -6702,7 +6702,8 @@
     "teamcontacts": "チームの連絡先",
     "teamroster": "チーム名簿",
     "friends": "友人",
-    "roomServers": "ルームサーバー"
+    "roomServers": "ルームサーバー",
+    "terminal": "ターミナル"
   },
   "takServerPanel": {
     "title": "TAKサーバー",
@@ -8860,7 +8861,11 @@
     "terminalSearchPlaceholder": "フィルター文字起こ器",
     "terminalSearchAria": "フィルタ端子の文字起こ器",
     "terminalExport": "エクスポートトランスクリプト",
-    "terminalClear": "明確な記録"
+    "terminalClear": "明確な記録",
+    "terminalHeading": "MeshCore ターミナル",
+    "terminalDescription": "{{radio}} のコンパニオンコマンドライン。コマンドと返信はこのタブに留まり、秘密が暗化され、危険な行動が最初に問いかける。",
+    "terminalUnknownRadio": "接続された MeshCore ラジオ",
+    "terminalEmpty": "端末出力はまだありません。クイックコマンドを使用するか、以下のコマンドを入力してください。ローカルコマンド: .help、.clear、.export。"
   },
   "meshcoreRemoteCli": {
     "summary": "遠隔コマンド",
@@ -10855,7 +10860,8 @@
     "compareWifiBody": "Bluetoothペアリングなしで完全なMeshCoreデータとコントロール。2.4GHz Wi-Fi と TCP を有効にする必要がある。より高速で長い範囲であるが、LAN 上では ws:// は暗号化されていない。",
     "compareConsoleTitle": "Wi-Fi ウェブコンソール — 別個のデバイスUI",
     "compareConsoleBody": "デバイスのみの設定、Luaアプリ、ライブ画面、ファイルなどに使用。デバイス上での承認が必要であり、このアプリのデータには使用せず、独自のウィンドウで開きます。",
-    "consolePlaceholder": "http://192.168.1.1.93:8765/"
+    "consolePlaceholder": "http://192.168.1.1.93:8765/",
+    "disconnectFirst": "もう1つのMeshCoreデバイスが既に接続されています。まず切断し、次にWi-Fiのコンパニオン(WebSocket)でこのWADAMESHデバイスに接続します。"
   },
   "meshAnalytics": {
     "heading": "Mesh観測",

@@ -6705,7 +6705,8 @@
     "teamcontacts": "Kontak Tim",
     "teamroster": "Daftar Tim",
     "friends": "Teman",
-    "roomServers": "Server ruangan"
+    "roomServers": "Server ruangan",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -8863,7 +8864,11 @@
     "terminalSearchPlaceholder": "Transkrip filter",
     "terminalSearchAria": "Transkrip terminal filter",
     "terminalExport": "Transkrip ekspor",
-    "terminalClear": "Transkrip yang jelas"
+    "terminalClear": "Transkrip yang jelas",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Baris perintah pendamun untuk {{radio}}. Perintah dan balasan tetap di tab ini; rahasia disunting, dan tindakan berbahaya bertanya terlebih dahulu.",
+    "terminalUnknownRadio": "radio MeshCore yang terhubung",
+    "terminalEmpty": "Belum ada output terminal. Gunakan perintah cepat atau ketik perintah di bawah ini. Perintah lokal: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Baris perintah jarak jauh",
@@ -10865,7 +10870,8 @@
     "compareWifiBody": "Data dan kontrol penuh MeshCore tanpa pasangan Bluetooth. Perlu 2,4 GHz Wi-Fi diaktifkan; rentang yang lebih cepat dan lebih panjang, tetapi polos:// tidak terenkripsi pada LAN.",
     "compareConsoleTitle": "Wi-Fi web konsol - perangkat terpisah UI",
     "compareConsoleBody": "Gunakan untuk pengaturan perangkat saja, aplikasi Lua, layar langsung, dan file. Perlu persetujuan on-device, tidak digunakan untuk data aplikasi ini, dan terbuka di jendelanya sendiri.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Perangkat MeshCore lainnya sudah terhubung. Putuskan terlebih dahulu, lalu sambungkan ke perangkat WADAMESH ini di atas pendamping Wi-Fi (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Pengamatan mesh",

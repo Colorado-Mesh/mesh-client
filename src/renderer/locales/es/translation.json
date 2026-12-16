@@ -6702,7 +6702,8 @@
     "teamcontacts": "Contactos del equipo",
     "teamroster": "Lista del equipo",
     "friends": "Amigos",
-    "roomServers": "Servidores de sala"
+    "roomServers": "Servidores de sala",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "Servidor TAK",
@@ -8860,7 +8861,11 @@
     "terminalSearchPlaceholder": "Transcripción de filtro",
     "terminalSearchAria": "Transcripción de terminal de filtro",
     "terminalExport": "Transcripción de exportación",
-    "terminalClear": "Transcripción clara"
+    "terminalClear": "Transcripción clara",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Línea de comandos complementaria para {{radio}}. Los comandos y las respuestas permanecen en esta pestaña; los secretos se redactan y las acciones peligrosas se preguntan primero.",
+    "terminalUnknownRadio": "La radio MeshCore conectada",
+    "terminalEmpty": "Aún no hay salida de terminal. Utilice un comando rápido o escriba un comando a continuación. Comandos locales: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Línea de comandos remota",
@@ -10858,7 +10863,8 @@
     "compareWifiBody": "Datos y controles completos MeshCore sin emparejamiento Bluetooth. Necesita 2.4 GHz Wi-Fi y TCP habilitado; más rápido y de mayor alcance, pero Plain ws:// no está cifrado en la LAN.",
     "compareConsoleTitle": "Wi-Fi consola web — interfaz de usuario de dispositivo independiente",
     "compareConsoleBody": "Utilizar para la configuración de solo dispositivo, aplicaciones de Lua, la pantalla en vivo y archivos. Necesita aprobación en el dispositivo, no se utiliza para los datos de esta aplicación y se abre en su propia ventana.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Otro dispositivo MeshCore ya está conectado. Desconéctelo primero, luego conéctese a este dispositivo WADAMESH sobre el compañero Wi-Fi (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Observaciones de malla",

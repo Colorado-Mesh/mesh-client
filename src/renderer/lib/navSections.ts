@@ -69,7 +69,7 @@ const SECTION_SLOT_ORDER: Record<NavSectionId, readonly TabSlotId[]> = {
   // Reticulum only: Nomad Network gets its own rail entry so it is not buried under Network.
   nomad: ['NomadNetwork'],
   monitor: ['Diagnostics', 'Stats', 'Sniffer', 'RF', 'Graph'],
-  device: ['Connection', 'Radio', 'Modules', 'Telemetry', 'Admin', 'Security'],
+  device: ['Connection', 'Radio', 'Terminal', 'Modules', 'Telemetry', 'Admin', 'Security'],
   incident: ['Incident'],
   app: ['App'],
 };

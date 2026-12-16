@@ -4606,7 +4606,11 @@
     "terminalSearchPlaceholder": "Filter transcript",
     "terminalSearchAria": "Filter terminal transcript",
     "terminalExport": "Export transcript",
-    "terminalClear": "Clear transcript"
+    "terminalClear": "Clear transcript",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Companion command line for {{radio}}. Commands and replies stay in this tab; secrets are redacted, and dangerous actions ask first.",
+    "terminalUnknownRadio": "the connected MeshCore radio",
+    "terminalEmpty": "No terminal output yet. Use a quick command or type a command below. Local commands: .help, .clear, .export."
   },
   "messageStatusBadge": {
     "queuedTooltip": "Queued — will send when connected",
@@ -8850,7 +8854,8 @@
     "admin": "Administration",
     "scheduledbroadcasts": "Broadcasts",
     "teamcontacts": "Contact Cards",
-    "teamroster": "Team Roster"
+    "teamroster": "Team Roster",
+    "terminal": "Terminal"
   },
   "teamRoster": {
     "contactsTitle": "Contact Cards",
@@ -10868,7 +10873,8 @@
     "connectCompanion": "Connect as MeshCore device (Wi-Fi companion)",
     "connecting": "Connecting…",
     "connectFailed": "Could not start the WebSocket companion connection. Check the address, or use the MeshCore TCP/IP controls.",
-    "connectNote": "Connects to {{url}} as a full MeshCore companion. This is the Wi-Fi companion link, not the web console."
+    "connectNote": "Connects to {{url}} as a full MeshCore companion. This is the Wi-Fi companion link, not the web console.",
+    "disconnectFirst": "Another MeshCore device is already connected. Disconnect it first, then connect to this WADAMESH device over the Wi-Fi companion (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Mesh observations",

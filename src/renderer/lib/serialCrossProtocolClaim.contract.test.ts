@@ -76,7 +76,7 @@ describe('cross-protocol serial claim contracts', () => {
     expect(CONNECTION_PANEL).toContain('cancelAllLoraRfAutoConnect');
     expect(CONNECTION_PANEL).toMatch(/from ['"]@\/renderer\/lib\/serialPortClaim['"]/);
     expect(CONNECTION_PANEL).toMatch(
-      /if \(connectionType === 'serial'\) \{\s*cancelAllLoraRfAutoConnect\(\);/,
+      /if \(selectedType === 'serial'\) \{\s*cancelAllLoraRfAutoConnect\(\);/,
     );
   });
 

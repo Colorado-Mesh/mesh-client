@@ -6755,7 +6755,8 @@
     "teamcontacts": "Týmové kontakty",
     "teamroster": "Soupiska týmu",
     "friends": "Přátelé",
-    "roomServers": "Pokojové servery"
+    "roomServers": "Pokojové servery",
+    "terminal": "Terminál"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -8944,7 +8945,11 @@
     "terminalSearchPlaceholder": "Přepis filtru",
     "terminalSearchAria": "Přepis filtračního terminálu",
     "terminalExport": "Exportní přepis",
-    "terminalClear": "Přehledné přepis"
+    "terminalClear": "Přehledné přepis",
+    "terminalHeading": "MeshCore Terminál",
+    "terminalDescription": "Příkazová linka pro {{radio}}. Příkazy a odpovědi zůstávají v této záložce; tajemství jsou redigována a nebezpečné akce se ptají nejprve.",
+    "terminalUnknownRadio": "připojená MeshCore rádia",
+    "terminalEmpty": "Zatím žádný terminálový výstup. Použijte rychlý příkaz nebo zadejte příkaz níže. Místní příkazy: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Vzdálený příkazový řádek",
@@ -10951,7 +10956,8 @@
     "compareWifiBody": "Plná data a ovládací prvky MeshCore bez párování Bluetooth. Potřebuje 2,4 GHz Wi-Fi a TCP; rychlejší a delší dosah, ale prostý Ws:// je na LAN nešifrovaný.",
     "compareConsoleTitle": "Wi-Fi webová konzole — samostatné uživatelské rozhraní zařízení",
     "compareConsoleBody": "Použití pro nastavení pouze zařízení, aplikace Lua, živou obrazovku a soubory. Potřebuje schválení na zařízení, nepoužívá se pro data této aplikace a otevírá se ve svém vlastním okně.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Další zařízení MeshCore je již připojeno. Nejprve jej odpojte a poté se připojte k tomuto zařízení WADAMESH přes Wi-Fi společníka (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Pozorování pletiva",

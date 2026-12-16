@@ -6704,7 +6704,8 @@
     "teamcontacts": "Teamcontacten",
     "teamroster": "Teamrooster",
     "friends": "Vrienden",
-    "roomServers": "Roomservers"
+    "roomServers": "Roomservers",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "TAK-server",
@@ -8862,7 +8863,11 @@
     "terminalSearchPlaceholder": "Filter transcript",
     "terminalSearchAria": "Filter terminal transcript",
     "terminalExport": "Het transcript exporteren",
-    "terminalClear": "Duidelijk transcript"
+    "terminalClear": "Duidelijk transcript",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Companion commandoregel voor {{radio}}. Commando's en antwoorden blijven in dit tabblad; geheimen worden bewerkt en gevaarlijke acties vragen eerst.",
+    "terminalUnknownRadio": "de aangesloten MeshCore radio",
+    "terminalEmpty": "Nog geen terminaluitgang. Gebruik een snel commando of typ een opdracht hieronder. Lokale commando's: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Externe opdrachtregel",
@@ -10859,7 +10864,8 @@
     "compareWifiBody": "Volledige MeshCore gegevens en besturingselementen zonder Bluetooth-koppeling. Heeft 2,4 GHz Wi-Fi en TCP ingeschakeld; sneller en langer bereik nodig, maar plain ws:// is onversleuteld op het LAN.",
     "compareConsoleTitle": "Wi-Fi webconsole — afzonderlijke apparaat-UI",
     "compareConsoleBody": "Gebruik voor apparaatinstellingen, Lua-apps, het livescherm en bestanden. Het heeft goedkeuring op het apparaat nodig, wordt niet gebruikt voor de gegevens van deze app en wordt in een eigen venster geopend.",
-    "consolePlaceholder": "http:/192.168.1.193:8765/"
+    "consolePlaceholder": "http:/192.168.1.193:8765/",
+    "disconnectFirst": "Een ander MeshCore apparaat is al aangesloten. Koppel het eerst los en maak vervolgens verbinding met dit WADAMESH-apparaat via de Wi-Fi-gezel (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Mesh waarnemingen",

@@ -6706,7 +6706,8 @@
     "teamcontacts": "Ekip İrtibat Kişileri",
     "teamroster": "Takım Kadrosu",
     "friends": "Arkadaşlar",
-    "roomServers": "Oda sunucuları"
+    "roomServers": "Oda sunucuları",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "TAK Sunucusu",
@@ -8864,7 +8865,11 @@
     "terminalSearchPlaceholder": "Filtre transkript",
     "terminalSearchAria": "Filtre terminal transkript",
     "terminalExport": "İhracat transkript",
-    "terminalClear": "Net bir transkript"
+    "terminalClear": "Net bir transkript",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "{{radio}} için karşılaştırma komut satırı. Komutlar ve cevaplar bu sekmede kalır; sırlar yeniden düzenlenmiş ve tehlikeli eylemler önce sorar.",
+    "terminalUnknownRadio": "Bağ bağlantılı MeshCore radyo",
+    "terminalEmpty": "Henüz terminal çıktı yok. Hızlı bir komut kullanın veya aşağıdaki bir komut yazın. Yerel komutlar: .yard, .cler, .erak."
   },
   "meshcoreRemoteCli": {
     "summary": "Uzaktan komut satırı",
@@ -10860,7 +10865,8 @@
     "compareWifiBody": "Bluetooth eşleştirme olmadan tam MeshCore veri ve kontroller. İhtiyaç 2,2 GHz Wi-Fi ve TCP etkin; daha hızlı ve daha uzun menzil, ancak LAN'da düz ws:// şifrelenmemiş.",
     "compareConsoleTitle": "Wi-Fi web konsol — ayrı cihaz UI",
     "compareConsoleBody": "Cihaza sadece ayarlar, Lua uygulamaları, canlı ekran ve dosyalar için kullanın. Cihazda onay ihtiyacı var, bu uygulamanın verileri için kullanılmıyor ve kendi penceresinde açılıyor.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Başka bir MeshCore cihazı zaten bağlı. Önce bağlantıyı kurun, ardından Wi-Fi arkadaşı (WebSocket) üzerinden bu WADAMESH cihazına bağlanın."
   },
   "meshAnalytics": {
     "heading": "Mesh gözlemleri",

@@ -6706,7 +6706,8 @@
     "teamcontacts": "Contacts de l'équipe",
     "teamroster": "Composition de l'équipe",
     "friends": "Amis",
-    "roomServers": "Serveurs de salle"
+    "roomServers": "Serveurs de salle",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "Serveur TAK",
@@ -8864,7 +8865,11 @@
     "terminalSearchPlaceholder": "Transcription de filtre",
     "terminalSearchAria": "Transcription de terminal de filtre",
     "terminalExport": "Transcription d'exportation",
-    "terminalClear": "Transcription claire"
+    "terminalClear": "Transcription claire",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Ligne de commande de compagnon pour {{radio}}. Les commandes et les réponses restent dans cet onglet; les secrets sont expurgés, et les actions dangereuses demandent d'abord.",
+    "terminalUnknownRadio": "la radio connectée MeshCore",
+    "terminalEmpty": "Pas encore de sortie de terminal. Utilisez une commande rapide ou tapez une commande ci-dessous. Commandes locales: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Ligne de commande à distance",
@@ -10862,7 +10867,8 @@
     "compareWifiBody": "Données et contrôles complets MeshCore sans appairage Bluetooth. Besoin de 2,4 GHz Wi-Fi et TCP activés; plus rapide et plus longue portée, mais simple ws:// n'est pas chiffré sur le LAN.",
     "compareConsoleTitle": "Wi-Fi console web — appareil séparé UI",
     "compareConsoleBody": "Utilisez pour les paramètres de l'appareil, les applications Lua, l'écran en direct et les fichiers. Il a besoin d'une approbation sur l'appareil, n'est pas utilisé pour les données de cette application et s'ouvre dans sa propre fenêtre.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Un autre appareil MeshCore est déjà connecté. Déconnectez-le d'abord, puis connectez-le à ce périphérique WADAMESH sur le compagnon Wi-Fi (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Observations de maillage",

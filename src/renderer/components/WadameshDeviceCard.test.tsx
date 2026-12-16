@@ -62,6 +62,31 @@ describe('WadameshDeviceCard', () => {
     expect(onConnectCompanion).toHaveBeenCalledWith('ws://192.168.1.193:8765/');
   });
 
+  it('refuses WebSocket connect while another MeshCore device is connected', async () => {
+    const onConnectCompanion = vi.fn();
+    render(
+      <WadameshDeviceCard
+        protocol="meshcore"
+        connectionType="ble"
+        myNodeName="Other Node"
+        isConnected
+        onConnectCompanion={onConnectCompanion}
+      />,
+    );
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.change(screen.getByLabelText('WADAMESH web console address'), {
+      target: { value: 'http://192.168.1.193:8765/' },
+    });
+    expect(
+      await screen.findByText(/Another MeshCore device is already connected/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect as MeshCore device (Wi-Fi companion)' }),
+    );
+    expect(onConnectCompanion).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/Disconnect it first/).length).toBeGreaterThan(0);
+  });
+
   it('renders nothing for non-MeshCore protocols', () => {
     const { container } = render(<WadameshDeviceCard protocol="meshtastic" connectionType="ble" />);
     expect(container).toBeEmptyDOMElement();

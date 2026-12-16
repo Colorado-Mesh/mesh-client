@@ -6706,7 +6706,8 @@
     "teamcontacts": "Contatti della squadra",
     "teamroster": "Elenco delle squadre",
     "friends": "Amici",
-    "roomServers": "Camerieri di sala"
+    "roomServers": "Camerieri di sala",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "TAK Server",
@@ -8864,7 +8865,11 @@
     "terminalSearchPlaceholder": "Trascrizione filtrante",
     "terminalSearchAria": "Trascrizione terminale di filtro",
     "terminalExport": "Trascrizione dell'esportazione",
-    "terminalClear": "Trascrizione chiara"
+    "terminalClear": "Trascrizione chiara",
+    "terminalHeading": "MeshCore Terminale",
+    "terminalDescription": "Rista di comando del compagno per {{radio}}. I comandi e le risposte rimangono in questa scheda; i segreti vengono redatti e le azioni pericolose chiedono prima.",
+    "terminalUnknownRadio": "la radio connessa MeshCore",
+    "terminalEmpty": "Ancora nessuna uscita terminale. Utilizzare un comando rapido o digitare un comando qui sotto. Comandi locali: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Riga di comando remota",
@@ -10861,7 +10866,8 @@
     "compareWifiBody": "Dati e controlli completi MeshCore senza l'associazione Bluetooth. Necessità di 2,4 GHz Wi-Fi e TCP abilitato; più veloce e più lungo raggio, ma plain ws:// non è crittografato sulla LAN.",
     "compareConsoleTitle": "Wi-Fi web console — interfaccia utente separata del dispositivo",
     "compareConsoleBody": "Utilizzare per le impostazioni di sola dispositivo, le app Lua, lo schermo live e i file. Ha bisogno di approvazione sul dispositivo, non viene utilizzato per i dati di questa app e si apre nella propria finestra.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Un altro dispositivo MeshCore è già connesso. Scollegare prima, quindi connettersi a questo dispositivo WADAMESH sul compagno Wi-Fi (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Osservazioni mesh",

@@ -6700,7 +6700,8 @@
     "teamcontacts": "团队联系方式",
     "teamroster": "团队名单",
     "friends": "同舟同济",
-    "roomServers": "客房服务员"
+    "roomServers": "客房服务员",
+    "terminal": "终端"
   },
   "takServerPanel": {
     "title": "TAK服务器",
@@ -8858,7 +8859,11 @@
     "terminalSearchPlaceholder": "筛选文字",
     "terminalSearchAria": "筛选终端文字记录",
     "terminalExport": "出口文字记录",
-    "terminalClear": "清晰的文字记录"
+    "terminalClear": "清晰的文字记录",
+    "terminalHeading": "MeshCore终端",
+    "terminalDescription": "{{radio}} 的 Companion 命令行。命令和回复会留在此选项卡中;秘密会被修改,危险行为会首先被要求。",
+    "terminalUnknownRadio": "连接的MeshCore无线电",
+    "terminalEmpty": "目前还没有终端输出。使用快速命令或在下方输入命令。本地命令:.help、.clear、.export。"
   },
   "meshcoreRemoteCli": {
     "summary": "远程命令行",
@@ -10849,7 +10854,8 @@
     "compareWifiTitle": "Wi-Fi 配套(WebSocket)— 完整应用链接",
     "compareConsoleTitle": "Wi-Fi 网页控制台 — 独立设备用户界面",
     "compareConsoleBody": "适用于仅限设备的设置、Lua 应用程序、实时屏幕和文件。需要设备上的审批,不用于此应用的数据,并在自有窗口中打开。",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "另一台MeshCore设备已经连接。先断开连接,然后通过Wi-Fi伙伴(WebSocket)连接到此WADAMESH设备。"
   },
   "meshAnalytics": {
     "heading": "网格观测",

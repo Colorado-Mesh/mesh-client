@@ -152,10 +152,10 @@ describe('PanelLauncher', () => {
     );
   });
 
-  it('lists all 23 MeshCore panels grouped by section', () => {
+  it('lists all 24 MeshCore panels grouped by section', () => {
     renderLauncher();
     const dialog = screen.getByRole('dialog', { name: 'All panels' });
-    expect(within(dialog).getByText('23 panels')).toBeInTheDocument();
+    expect(within(dialog).getByText('24 panels')).toBeInTheDocument();
     for (const group of ['Chat', 'Network', 'Monitor', 'Device', 'Other']) {
       expect(within(dialog).getByRole('region', { name: group })).toBeInTheDocument();
     }

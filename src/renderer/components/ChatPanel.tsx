@@ -120,6 +120,7 @@ import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrI
 import { meshcoreChannelScopeKey } from '@/renderer/lib/meshcoreChannelScope';
 import { MESHCORE_PUBLIC_CHANNEL_INDEX } from '@/renderer/lib/meshcoreConfiguredChatChannels';
 import { withMeshcoreFloodScopeOverride } from '@/renderer/lib/meshcoreFloodScopeSend';
+import { isMeshcoreLocalTerminalNode } from '@/renderer/lib/meshcoreLocalTerminal';
 import { recordMeshcoreSend } from '@/renderer/lib/meshcoreSendRateNotice';
 import {
   isMeshcoreDmExcludedHwModel,
@@ -2002,6 +2003,7 @@ function ChatPanel({
     }
     return Array.from(all).filter((nodeNum) => {
       if (protocol === 'meshtastic' && isMeshtasticBroadcastNodeNum(nodeNum)) return false;
+      if (protocol === 'meshcore' && isMeshcoreLocalTerminalNode(nodes.get(nodeNum))) return false;
       if (protocol === 'reticulum' && isOwnNode(nodeNum)) return false;
       return true;
     });
@@ -2011,6 +2013,7 @@ function ChatPanel({
     dmUnreadCounts,
     inferredDmTabs,
     isOwnNode,
+    nodes,
     openDmTabs,
     ownNodeIdSet,
     protocol,
@@ -2027,6 +2030,17 @@ function ChatPanel({
       return next.length === prev.length ? prev : next;
     });
   }, [activeDmNode, isOwnNode, ownNodeIdSet, protocol]);
+
+  // Device-local Meshcomod terminal traffic belongs in the Terminal tab, not a Chat DM.
+  useEffect(() => {
+    if (protocol !== 'meshcore') return;
+    const isLocal = (id: number | null) => id != null && isMeshcoreLocalTerminalNode(nodes.get(id));
+    if (!isLocal(activeDmNode) && !openDmTabs.some((id) => isLocal(id))) return;
+    queueMicrotask(() => {
+      setOpenDmTabs((prev) => prev.filter((id) => !isLocal(id)));
+      setActiveDmNode((prev) => (isLocal(prev) ? null : prev));
+    });
+  }, [activeDmNode, nodes, openDmTabs, protocol]);
 
   // Reticulum DM-only: when none selected, restore last-focused open tab (not
   // "most message history" — that jumped users to an older/busier peer).

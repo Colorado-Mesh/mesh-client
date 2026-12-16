@@ -1424,6 +1424,8 @@ export const radioSurface: SettingsSearchSurface = {
     'meshcoreCompanionCli.copyIp': 'copy-IP button inside the indexed WiFi group',
     'meshcoreCompanionCli.ipCopied': 'copy-IP toast, not a control',
     'meshcoreCompanionCli.console*': 'console log, input and send inside the indexed Console group',
+    'meshcoreCompanionCli.terminal*':
+      'dedicated MeshCore Terminal tab labels, quick commands, and transcript controls',
     'meshcomDeviceCommands.loadingConfig': 'Suspense fallback while MeshCom config chunks load',
     'meshcomDeviceCommands.description': 'intro text above MeshCom device configuration sections',
     'meshcomDeviceCommands.autoSettime': 'switch label inside the indexed clock section',

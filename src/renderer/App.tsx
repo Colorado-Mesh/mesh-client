@@ -207,6 +207,7 @@ import { UnseenEmergencyBanner } from './components/incident/UnseenEmergencyBann
 import LanguageSelector from './components/LanguageSelector';
 import { MeshcoreFloodAdvertHeaderButton } from './components/MeshcoreFloodAdvertHeaderButton';
 import { MeshcoreObservationAnalytics } from './components/MeshcoreObservationAnalytics';
+import { MeshCoreTerminal } from './components/MeshCoreTerminal';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
 import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
 import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
@@ -374,6 +375,7 @@ import {
   TEAM_CONTACTS_PANEL_INDEX,
   TEAM_ROSTER_PANEL_INDEX,
   TELEMETRY_PANEL_INDEX,
+  TERMINAL_PANEL_INDEX,
   TOPOLOGY_PANEL_INDEX,
 } from './lib/appTabMappings';
 import { SHELL_COMPACT_QUERY } from './lib/bottomNav';
@@ -463,6 +465,7 @@ import {
   rememberMeshcoreFloodScopePreset,
   saveMeshcoreFloodScopePresets,
 } from './lib/meshcoreFloodScopePresetsStorage';
+import { filterMeshcoreLocalTerminalMessages } from './lib/meshcoreLocalTerminal';
 import {
   type DiscoveredMeshcoreRegion,
   discoverMeshcoreRegions,
@@ -1507,12 +1510,10 @@ function AppContent() {
   });
   const latest_meshtasticUiMessagesRef = useRef(meshtasticUiMessages);
   latest_meshtasticUiMessagesRef.current = meshtasticUiMessages;
-  const meshcoreUiMessages = useProtocolChatMessages('meshcore', meshcoreIdentityId, {
+  const meshcoreUiMessagesRaw = useProtocolChatMessages('meshcore', meshcoreIdentityId, {
     remap: meshcoreRemapCtx,
     meshcoreSelfNodeId: meshcoreRuntime.selfNodeId,
   });
-  const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
-  latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
   const latest_reticulumUiMessagesRef = useRef(reticulumUiMessages);
   latest_reticulumUiMessagesRef.current = reticulumUiMessages;
@@ -1533,6 +1534,23 @@ function AppContent() {
   );
   const latest_meshcoreUiNodesRef = useRef(meshcoreUiNodes);
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
+  // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
+  const meshcoreUiMessages = useMemo(
+    () =>
+      filterMeshcoreLocalTerminalMessages(
+        meshcoreUiMessagesRaw,
+        meshcoreUiNodes,
+        asNumericNodeId(meshcoreRuntime.selfNodeId, meshcoreRuntime.state.myNodeNum),
+      ),
+    [
+      meshcoreRuntime.selfNodeId,
+      meshcoreRuntime.state.myNodeNum,
+      meshcoreUiMessagesRaw,
+      meshcoreUiNodes,
+    ],
+  );
+  const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
+  latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
   const meshcomUiNodes = useMemo(
     () => nodeRecordBucketToMeshNodeMap(latest_meshcomNodesByIdRef.current),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -9305,6 +9323,30 @@ function AppContent() {
                                 onResolve={handleIncidentResolve}
                                 ownSenderIds={incidentOwnSenderIds}
                               />
+                            </Suspense>
+                          </ErrorBoundary>
+                        ) : null}
+                      </div>
+                      <div
+                        id={`panel-${TERMINAL_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), TERMINAL_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== TERMINAL_PANEL_INDEX}
+                        className="w-full min-w-0"
+                      >
+                        {activePanelIndex === TERMINAL_PANEL_INDEX &&
+                        protocol === 'meshcore' &&
+                        capabilities.hasCompanionCli ? (
+                          <ErrorBoundary>
+                            <Suspense fallback={<PanelSkeleton />}>
+                              <div className="p-4">
+                                <MeshCoreTerminal
+                                  cli={meshcorePanelActions.companionCli}
+                                  disabled={!isConnectedOrOperational}
+                                  selfName={meshcoreRuntime.selfInfo?.name}
+                                  firmwareVersion={meshcoreConnectionView.state.firmwareVersion}
+                                />
+                              </div>
                             </Suspense>
                           </ErrorBoundary>
                         ) : null}

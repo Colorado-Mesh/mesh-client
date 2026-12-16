@@ -79,7 +79,7 @@ describe('computeNavSections', () => {
       ],
       map: ['Map'],
       monitor: ['Diagnostics', 'Stats', 'Sniffer', 'RF', 'Graph'],
-      device: ['Connection', 'Radio', 'Telemetry', 'Admin', 'Security'],
+      device: ['Connection', 'Radio', 'Terminal', 'Telemetry', 'Admin', 'Security'],
       incident: ['Incident'],
       app: ['App'],
     });

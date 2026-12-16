@@ -2506,6 +2506,15 @@ function LoraConnectionPanelImpl({
 
   const handleConnectWadameshCompanion = useCallback(
     async (wsUrl: string) => {
+      const alreadyConnected =
+        state.status === 'connected' ||
+        state.status === 'configured' ||
+        state.status === 'stale' ||
+        state.status === 'reconnecting';
+      if (alreadyConnected) {
+        setError(t('wadameshDevice.disconnectFirst'));
+        return;
+      }
       let parsed: URL;
       try {
         parsed = new URL(wsUrl);
@@ -2520,9 +2529,17 @@ function LoraConnectionPanelImpl({
       setConnectionType('http');
       setTcpHost(`${parsed.protocol}//${parsed.hostname}`);
       setTcpPortStr(parsed.port || '8765');
+      // Point reconnect/auto-connect at this radio before opening, so a brief drop cannot fall
+      // back to an older saved Wi-Fi device while the React fields are still committing.
+      saveLastConnection('meshcore', {
+        type: 'http',
+        httpAddress: wsUrl,
+        ...(myNodeName ? { deviceName: myNodeName } : {}),
+      });
+      cancelProtocolRfAutoConnect('meshcore');
       await handleConnect({ type: 'http', address: wsUrl });
     },
-    [handleConnect],
+    [handleConnect, myNodeName, state.status, t],
   );
 
   const handleCancelConnection = useCallback(() => {

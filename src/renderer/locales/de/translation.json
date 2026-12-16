@@ -6705,7 +6705,8 @@
     "teamcontacts": "Teamkontakte",
     "teamroster": "Teamliste",
     "friends": "Freunde",
-    "roomServers": "Raumserver"
+    "roomServers": "Raumserver",
+    "terminal": "Terminal"
   },
   "takServerPanel": {
     "title": "TAK-Server",
@@ -8863,7 +8864,11 @@
     "terminalSearchPlaceholder": "Filter-Transkript",
     "terminalSearchAria": "Filterterminal-Transkript",
     "terminalExport": "Export-Traskript",
-    "terminalClear": "Klarsabschrift"
+    "terminalClear": "Klarsabschrift",
+    "terminalHeading": "MeshCore Terminal",
+    "terminalDescription": "Kommandozeile für {{radio}}. Befehle und Antworten bleiben in dieser Registerkarte; Geheimnisse werden geschwärzt, und gefährliche Handlungen fragen zuerst.",
+    "terminalUnknownRadio": "das angeschlossene MeshCore Radio",
+    "terminalEmpty": "Noch kein Klemmenausgang. Verwenden Sie einen schnellen Befehl oder geben Sie unten einen Befehl ein. Lokale Kommandos: .help, .clear, .export."
   },
   "meshcoreRemoteCli": {
     "summary": "Fern-Befehlszeile",
@@ -10861,7 +10866,8 @@
     "compareWifiBody": "Vollständige MeshCore Daten und Steuerelemente ohne Bluetooth-Paarung. Benötigt 2,4 GHz Wi-Fi und TCP aktiviert; schneller und größere Reichweite, aber einfach ws:// ist unverschlüsselt im LAN.",
     "compareConsoleTitle": "Wi-Fi Web-Konsole — separate Geräteoberfläche",
     "compareConsoleBody": "Verwenden Sie nur für Geräteeinstellungen, Lua-Apps, den Live-Bildschirm und Dateien. Es muss auf dem Gerät genehmigt werden, wird nicht für die Daten dieser App verwendet und öffnet sich in einem eigenen Fenster.",
-    "consolePlaceholder": "http://192.168.1.193:8765/"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "Ein anderes MeshCore Gerät ist bereits angeschlossen. Trennen Sie es zuerst und verbinden Sie es dann mit diesem WADAMESH-Gerät über den Wi-Fi-Begleiter (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Mesh-Sensionen",

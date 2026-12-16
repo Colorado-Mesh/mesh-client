@@ -229,18 +229,28 @@ function WadameshDeviceCardInner({
             {connectError}
           </div>
         )}
-        {!isConnected &&
+        {link.kind !== 'websocket' &&
           onConnectCompanion &&
           (() => {
             const wsUrl = wadameshConsoleUrlToCompanionWs(probe?.url ?? consoleInput);
             if (!wsUrl) return null;
+            const otherDeviceConnected = isConnected;
             return (
               <div className="border-ink-700 bg-ink-900/60 rounded-control border p-2">
                 <p className="text-ink-200">{t('wadameshDevice.connectHint')}</p>
+                {otherDeviceConnected && (
+                  <p className="mt-1 text-orange-400" role="status">
+                    {t('wadameshDevice.disconnectFirst')}
+                  </p>
+                )}
                 <button
                   type="button"
                   disabled={connecting || busy}
                   onClick={() => {
+                    if (otherDeviceConnected) {
+                      setConnectError(t('wadameshDevice.disconnectFirst'));
+                      return;
+                    }
                     setConnectError(null);
                     void Promise.resolve(onConnectCompanion(wsUrl)).catch((e: unknown) => {
                       console.debug('[WadameshDeviceCard] connect failed ' + errLikeToLogString(e));
