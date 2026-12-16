@@ -88,7 +88,7 @@ describe('mecp-received-log', () => {
       payload: 'MECP/0/M01',
     });
     fs.writeFileSync(backupPath, 'old backup');
-    const expectedLogBytes = fs.statSync(logPath).size;
+    const expectedLogBytes = Buffer.byteLength(fs.readFileSync(logPath, 'utf8'));
     const expectedBackupBytes = fs.statSync(backupPath).size;
     const result = await mod.clearMecpReceivedLog();
     expect(result).toEqual({
@@ -104,7 +104,7 @@ describe('mecp-received-log', () => {
       drill: false,
       payload: 'MECP/0/M02',
     });
-    expect(fs.readFileSync(logPath, 'utf8')).toContain('MECP/0/M02');
+    expect(await mod.readMecpReceivedLogForExport()).toContain('MECP/0/M02');
   });
 
   it('keeps partial clear progress when removing one path fails', async () => {
