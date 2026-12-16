@@ -206,6 +206,7 @@ import { InactiveProtocolNotifier } from './components/InactiveProtocolNotifier'
 import { UnseenEmergencyBanner } from './components/incident/UnseenEmergencyBanner';
 import LanguageSelector from './components/LanguageSelector';
 import { MeshcoreFloodAdvertHeaderButton } from './components/MeshcoreFloodAdvertHeaderButton';
+import { MeshcoreObservationAnalytics } from './components/MeshcoreObservationAnalytics';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
 import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
 import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
@@ -9483,6 +9484,17 @@ function AppContent() {
                                     variant="meshtastic"
                                     packets={meshtasticRuntime.rawPackets}
                                     getNodeLabel={rawPacketGetNodeLabel}
+                                  />
+                                )}
+                                {protocol === 'meshcore' && (
+                                  <MeshcoreObservationAnalytics
+                                    packets={meshcoreRuntime.rawPackets}
+                                    nodes={nodesForUi}
+                                    ourPosition={
+                                      activeOurPosition
+                                        ? { lat: activeOurPosition.lat, lon: activeOurPosition.lon }
+                                        : null
+                                    }
                                   />
                                 )}
                                 {capabilities.hasRfStats &&

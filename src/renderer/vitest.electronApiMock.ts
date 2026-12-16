@@ -444,6 +444,8 @@ export function createElectronAPIMock(): ElectronAPI {
       saveLinkTestRun: vi.fn().mockResolvedValue({ id: 1 }),
       getLinkTestRuns: vi.fn().mockResolvedValue([]),
       clearLinkTestRuns: vi.fn().mockResolvedValue({ changes: 0 }),
+      probeWadameshConsole: vi.fn().mockResolvedValue({ ok: false }),
+      openWadameshConsole: vi.fn().mockResolvedValue({ ok: false }),
       saveMeshcoreHopHistory: vi.fn().mockResolvedValue(true),
       getMeshcoreHopHistory: vi.fn().mockResolvedValue(null),
       getAllMeshcoreHopHistory: vi.fn().mockResolvedValue([]),

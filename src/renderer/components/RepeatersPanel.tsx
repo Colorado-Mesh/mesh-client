@@ -106,6 +106,7 @@ import { MeshcoreRepeaterSavedPasswordIndicator } from './MeshcoreRepeaterPasswo
 import { MeshcoreRoomAclControls } from './MeshcoreRoomAclControls';
 import { MeshcoreRouteChain } from './MeshcoreRouteChain';
 import { formatSecondsAgo } from './NodeInfoBody';
+import { RepCheckDialog } from './RepCheckDialog';
 import SnrIndicator from './SnrIndicator';
 import { useToast } from './Toast';
 import { Button, buttonClassName } from './ui/Button';
@@ -533,6 +534,7 @@ export default function RepeatersPanel({
   );
   const [savedPasswordsOpen, setSavedPasswordsOpen] = useState(false);
   const [hashCollisionsOpen, setHashCollisionsOpen] = useState(false);
+  const [repCheckOpen, setRepCheckOpen] = useState(false);
   const [forgetConfirmKey, setForgetConfirmKey] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [sortPref, setSortPref] = useState(DEFAULT_REPEATER_SORT);
@@ -1150,6 +1152,16 @@ export default function RepeatersPanel({
           />
         </div>
         {RemoteAuthModal}
+        {repCheckOpen && (
+          <RepCheckDialog
+            repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
+            traceResults={meshcoreTraceResults}
+            onPing={onPing}
+            onClose={() => {
+              setRepCheckOpen(false);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -1189,6 +1201,16 @@ export default function RepeatersPanel({
                   className={`${INPUT_CLASS} pl-8`}
                 />
               </div>
+              <button
+                type="button"
+                disabled={!isConnected || !infraNodes.some((n) => n.hw_model === 'Repeater')}
+                onClick={() => {
+                  setRepCheckOpen(true);
+                }}
+                className={buttonClassName('secondary', 'sm')}
+              >
+                {t('repeatersPanel.repCheckButton')}
+              </button>
               <ListInsightsToggle />
               <DocsSiteLink href={MESHCORE_REPEATERS_DOCS_URL} />
             </div>

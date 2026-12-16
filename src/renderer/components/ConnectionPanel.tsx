@@ -305,6 +305,7 @@ import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Stepper } from './ui/Stepper';
 import { Switch } from './ui/Switch';
+import { WadameshDeviceCard } from './WadameshDeviceCard';
 // ─── Last Connection (localStorage) ───────────────────────────────
 interface LastConnection {
   type: ConnectionType;
@@ -653,6 +654,21 @@ function LoraConnectionPanelImpl({
     return protocol === 'meshcom' ? '8001' : '5000';
   });
   const tcpPort = parseTcpPortFromString(tcpPortStr, protocol === 'meshcom' ? 8001 : 5000);
+  // MeshCore accepts raw TCP (default 5000) or a WebSocket companion URL for WADAMESH/meshcomod.
+  // Keep the host + port fields, but do not append a second port to a pasted ws:// URL.
+  const meshcoreHostAddress = (() => {
+    const raw = tcpHost.trim();
+    if (!/^(?:https?|wss?):\/\//i.test(raw)) return `${tcpHost}:${tcpPort}`;
+    try {
+      const normalized = raw.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
+      const parsed = new URL(normalized);
+      if (!parsed.port) parsed.port = tcpPortStr.trim() || '8765';
+      return parsed.toString().replace(/\/$/, '');
+    } catch {
+      // catch-no-log-ok malformed pasted URL falls back to raw input for validation/reporting
+      return raw;
+    }
+  })();
   const [error, setError] = useState<string | null>(null);
   const [errorHelpTopicId, setErrorHelpTopicId] = useState<string | null>(null);
   useEffect(() => {
@@ -672,7 +688,7 @@ function LoraConnectionPanelImpl({
   const [pinInputValue, setPinInputValue] = useState('');
   const activeHostAddress =
     protocol === 'meshcore'
-      ? `${tcpHost}:${tcpPort}`
+      ? meshcoreHostAddress
       : protocol === 'meshcom'
         ? httpAddress
         : connectionType === 'tcp' || state.connectionType === 'tcp'
@@ -1457,7 +1473,7 @@ function LoraConnectionPanelImpl({
         ? tcpAddress
         : state.connectionType === 'http'
           ? protocol === 'meshcore'
-            ? `${tcpHost}:${tcpPort}`
+            ? meshcoreHostAddress
             : httpAddress
           : activeHostAddress,
     platform: window.electronAPI.getPlatform() as NodeJS.Platform,
@@ -1752,7 +1768,7 @@ function LoraConnectionPanelImpl({
           // MeshCom KISS/EXTUDP/NET Console never use Meshtastic native TCP (`tcpAddress` / :4403).
           conn.httpAddress =
             protocol === 'meshcore'
-              ? `${tcpHost}:${tcpPort}`
+              ? meshcoreHostAddress
               : protocol === 'meshcom'
                 ? httpAddress
                 : state.connectionType === 'tcp'
@@ -1847,6 +1863,7 @@ function LoraConnectionPanelImpl({
     tcpAddress,
     tcpHost,
     tcpPort,
+    meshcoreHostAddress,
     connectionType,
     connecting,
     protocol,
@@ -5049,6 +5066,16 @@ function LoraConnectionPanelImpl({
         {renderSerialHeldByOtherBanner()}
         {protocol === 'meshcom' ? <MeshComConnectionHints /> : null}
         {savedDevicesSection}
+        <WadameshDeviceCard
+          protocol={protocol}
+          connectionType={state.connectionType ?? connectionType}
+          address={
+            protocol === 'meshcore' && (state.connectionType ?? connectionType) === 'http'
+              ? activeHostAddress
+              : undefined
+          }
+          myNodeName={myNodeName}
+        />
 
         {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
         <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -5206,6 +5233,14 @@ function LoraConnectionPanelImpl({
       {renderSerialHeldByOtherBanner()}
       {protocol === 'meshcom' ? <MeshComConnectionHints /> : null}
       {savedDevicesSection}
+      <WadameshDeviceCard
+        protocol={protocol}
+        connectionType={state.connectionType ?? connectionType}
+        address={
+          protocol === 'meshcore' && connectionType === 'http' ? activeHostAddress : undefined
+        }
+        myNodeName={myNodeName}
+      />
 
       {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
       <div className="grid items-start gap-4 xl:grid-cols-2">

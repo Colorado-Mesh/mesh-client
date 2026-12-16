@@ -1298,6 +1298,22 @@ export interface ElectronAPI {
       targetId: number | null,
     ) => Promise<LinkTestRun[]>;
     clearLinkTestRuns: () => Promise<{ changes: number } | undefined>;
+    probeWadameshConsole: (url: string) => Promise<{
+      ok: boolean;
+      url?: string;
+      tabs?: {
+        dashboard: boolean;
+        mesh: boolean;
+        screen: boolean;
+        files: boolean;
+        settings: boolean;
+      };
+      error?: string;
+    }>;
+    openWadameshConsole: (
+      url: string,
+      tab: 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings',
+    ) => Promise<{ ok: boolean; error?: string }>;
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,

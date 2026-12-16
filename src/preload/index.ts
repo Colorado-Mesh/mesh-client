@@ -1069,6 +1069,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getLinkTestRuns: (protocol: MeshProtocol, identityId: string, targetId: number | null) =>
       ipcRenderer.invoke('db:getLinkTestRuns', protocol, identityId, targetId),
     clearLinkTestRuns: () => ipcRenderer.invoke('db:clearLinkTestRuns'),
+    probeWadameshConsole: (url: string) => ipcRenderer.invoke('wadamesh:probeConsole', url), // ipc-contract-ok wadamesh-console.ts
+    openWadameshConsole: (url: string, tab: string) =>
+      ipcRenderer.invoke('wadamesh:openConsole', url, tab), // ipc-contract-ok wadamesh-console.ts
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,

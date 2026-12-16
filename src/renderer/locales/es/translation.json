@@ -6145,7 +6145,16 @@
     "hashCollisionsLength_one": "{{count}} colisión en {{bytes}}-byte hashes",
     "hashCollisionsLength_other": "{{count}} colisiones en {{bytes}}-byte hashes",
     "hashCollisionsUniqueAt": "Único en {{bytes}} bytes",
-    "hashCollisionsNeedsMore": "No es único dentro de 4 bytes"
+    "hashCollisionsNeedsMore": "No es único dentro de 4 bytes",
+    "repCheckButton": "Rep Check",
+    "repCheckHeading": "Rep Check",
+    "repCheckIntro": "Trazar repetidores seleccionados una vez, uno tras otro. Nada se ejecuta hasta Inicio; Detener termina la carrera después del rastro actual.",
+    "repCheckPreflight": "{{count}} de hasta {{max}} repetidores seleccionados. Start envía un trazo por repetidor seleccionado.",
+    "repCheckRunning": "Rastreo {{current}} ({{count}} seleccionado)...",
+    "repCheckDone": "Repetidores seleccionados {{count}} seleccionados.",
+    "repCheckTracing": "Rastrando...",
+    "repCheckStart": "Comienzar Rep Check",
+    "repCheckStop": "¡Para"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalo de anuncio (segundos)",
@@ -8844,7 +8853,14 @@
         "message": "El nombre de red y la contraseña guardados se borran. El wifi se detiene después del próximo reinicio.",
         "confirm": "Borrar"
       }
-    }
+    },
+    "terminalLocalHelp": "Comandos locales: .help muestra esta lista, .clear borra la transcripción, .export guarda un archivo de texto. Todo lo demás se envía a la radio acompañante conectada.",
+    "terminalUnknownLocal": "Comando local desconocido {{command}}. Utilice .help para comandos locales.",
+    "terminalQuickAria": "Ejecute el comando de solo lectura {{command}}",
+    "terminalSearchPlaceholder": "Transcripción de filtro",
+    "terminalSearchAria": "Transcripción de terminal de filtro",
+    "terminalExport": "Transcripción de exportación",
+    "terminalClear": "Transcripción clara"
   },
   "meshcoreRemoteCli": {
     "summary": "Línea de comandos remota",
@@ -10802,5 +10818,68 @@
     "seriesLastHop": "SNR de último salto",
     "savedRuns": "Corres guardadas para este repetidor",
     "runSummary": "{{answered}} respondido, {{lost}} perdido"
+  },
+  "wadameshDevice": {
+    "heading": "Dispositivo WADAMESH",
+    "intro": "Vea qué conexión de dispositivo está utilizando esta aplicación y abra la consola web WADAMESH separada para herramientas solo para dispositivos.",
+    "appLinkLabel": "Esta aplicación está conectada a través de",
+    "consoleLabel": "Consolera web de dispositivo",
+    "consoleSeparate": "La consola es una interfaz de navegador independiente. No es el enlace complementario que esta aplicación utiliza para chat, configuración de radio, historial o diagnósticos.",
+    "linkWebsocket": "Wi-Fi compañero (WebSocket) — completo MeshCore enlace",
+    "linkWebsocketDetail": "Los mismos datos y controles complementarios completos que Bluetooth, a través de la red local. Sin código de emparejamiento; plain ws:// en el firmware de stock.",
+    "linkBluetooth": "Compañero Bluetooth — enlace completo MeshCore",
+    "linkBluetoothDetail": "Datos y controles completos del acompañante sin Wi-Fi. Combinar con el PIN del dispositivo; menor alcance y menor rendimiento que Wi-Fi.",
+    "linkUsb": "USB compañero serial — enlace completo MeshCore",
+    "linkUsbDetail": "Datos completos y controles complementarios sobre el cable. El dispositivo necesita Wi-Fi por separado para su consola web.",
+    "linkTcp": "TCP compañero — completo MeshCore link",
+    "linkTcpDetail": "Datos y controles complementarios completos a través de la red local (puerto predeterminado 5000).",
+    "consoleAddressLabel": "Dirección de la consola web del dispositivo (Wi-Fi)",
+    "consoleAddressAria": "Dirección de la consola web de WADAMESH",
+    "consoleNeedsWifi": "Con Bluetooth o USB, introduzca la dirección Wi-Fi del dispositivo para usar la consola. La consola no está disponible mientras el dispositivo no tenga conexión Wi-Fi.",
+    "check": "Comprueba consola",
+    "checking": "Comprobación...",
+    "enterConsoleAddress": "Ingrese la dirección de la consola Wi-Fi del dispositivo primero.",
+    "probeFailed": "No se pudo llegar a la consola del dispositivo.",
+    "openFailed": "No se pudo abrir la ventana de la consola del dispositivo.",
+    "consoleOff": "La consola web está apagada en el dispositivo.",
+    "consoleFound": "Consola accesible en {{url}}",
+    "consoleApprovalNote": "El dispositivo le pide que apruebe este navegador de la consola (o introduzca su código de seis dígitos). Las acciones irreversibles del dispositivo se confirman en el dispositivo. El transporte de la consola de stock es simple HTTP en la red local.",
+    "tab": {
+      "dashboard": "Dashboard",
+      "mesh": "Malla",
+      "screen": "Pantalla",
+      "files": "Archivos",
+      "settings": "Configuración"
+    },
+    "compareHeading": "¿Qué conexión debo usar?",
+    "compareBluetoothTitle": "Compañes de Bluetooth — enlace completo de la aplicación",
+    "compareBluetoothBody": "Mejor fuera de la red: no Wi-Fi necesitado y completo MeshCore datos y controles. El emparejamiento puede variar según el sistema operativo y el rango/rendimiento son menores que Wi-Fi.",
+    "compareWifiTitle": "Wi-Fi companion (WebSocket) — enlace completo de la aplicación",
+    "compareWifiBody": "Datos y controles completos MeshCore sin emparejamiento Bluetooth. Necesita 2.4 GHz Wi-Fi y TCP habilitado; más rápido y de mayor alcance, pero Plain ws:// no está cifrado en la LAN.",
+    "compareConsoleTitle": "Wi-Fi consola web — interfaz de usuario de dispositivo independiente",
+    "compareConsoleBody": "Utilizar para la configuración de solo dispositivo, aplicaciones de Lua, la pantalla en vivo y archivos. Necesita aprobación en el dispositivo, no se utiliza para los datos de esta aplicación y se abre en su propia ventana.",
+    "consolePlaceholder": "http://192.168.1.193:8765/"
+  },
+  "meshAnalytics": {
+    "heading": "Observaciones de malla",
+    "windowAria": "Ventana de tiempo de observación",
+    "window5m": "5 min",
+    "window15m": "15 min",
+    "window60m": "60 min",
+    "summary": "{{total}} paquetes en ventana · {{flood}} flood · {{direct}} directamente",
+    "empty": "No se observan paquetes en esta ventana.",
+    "trafficMix": "Mezcla de tráfico por tipo de carga útil",
+    "hashSizes": "Anchos de path-hash",
+    "packetSizes": "Tamaños de paquetes",
+    "talkers": "Los principales remites",
+    "repeatersHeard": "Repetidores escuchados en los caminos",
+    "repeatersNeedKeys": "No se han resuelto todavía las claves repetidoras conocidas a partir de las rutas de paquetes.",
+    "adverts": "Reciente adverts",
+    "links": "Enlaces repetidores inferidos",
+    "backbone": "Repetientes de la columna vertebral",
+    "routeFlap": "Los remitentes con rutas cambiantes",
+    "signals": "Reminador SNR (ventana min / max)",
+    "dx": "Registro DX (directo, posicionado)",
+    "dxUnavailable": "Establezca una ubicación y reciba paquetes posicionados directamente para clasificar la distancia."
   }
 }

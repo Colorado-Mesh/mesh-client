@@ -19,6 +19,8 @@ const ENVIRONMENT_TELEMETRY_IPC_CHANNELS = [
   'db:saveLinkTestRun',
   'db:getLinkTestRuns',
   'db:clearLinkTestRuns',
+  'wadamesh:probeConsole',
+  'wadamesh:openConsole',
 ] as const;
 
 /**
@@ -36,6 +38,10 @@ export function registerEnvironmentTelemetryIpcFallbackHandlers(
       if (channel === 'db:getRadioHealthSamples' || channel === 'db:getLinkTestRuns') return [];
       if (channel === 'db:pruneEnvironmentTelemetry' || channel === 'db:pruneRadioHealth') return 0;
       if (channel === 'db:saveLinkTestRun') return { id: null };
+      if (channel === 'wadamesh:probeConsole') {
+        return { ok: false, error: 'Device console integration is unavailable.' };
+      }
+      if (channel === 'wadamesh:openConsole') return { ok: false };
       return { changes: 0 };
     });
   }

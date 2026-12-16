@@ -6147,7 +6147,16 @@
     "hashCollisionsLength_one": "{{count}} tabrakan di hashe {{bytes}}-byte",
     "hashCollisionsLength_other": "{{count}} tabrakan pada hashe {{bytes}}-byte",
     "hashCollisionsUniqueAt": "unik di {{bytes}} byte",
-    "hashCollisionsNeedsMore": "tidak unik dalam 4 byte"
+    "hashCollisionsNeedsMore": "tidak unik dalam 4 byte",
+    "repCheckButton": "Periksa Rep",
+    "repCheckHeading": "Periksa Rep",
+    "repCheckIntro": "Jejak repeater yang dipilih sekali, satu demi satu. Tidak ada yang berjalan sampai Start; Berhenti mengakhiri lari setelah jejak saat ini.",
+    "repCheckPreflight": "{{count}} hingga repeater {{max}} dipilih. Mulai mengirimkan satu jejak per repeater yang dipilih.",
+    "repCheckRunning": "Pelacak {{current}} ({{count}} dipilih) ...",
+    "repCheckDone": "Selesai {{count}} repeater yang dipilih.",
+    "repCheckTracing": "Mendarukan ...",
+    "repCheckStart": "Mulai Periksa Rep",
+    "repCheckStop": "Berhenti"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval pengumuman (detik)",
@@ -8847,7 +8856,14 @@
         "message": "Nama jaringan dan kata sandi yang disimpan dihapus. WiFi berhenti setelah reboot berikutnya.",
         "confirm": "Kosongkan"
       }
-    }
+    },
+    "terminalLocalHelp": "Perintah lokal: .help menunjukkan daftar ini, .clear membersihkan transkrip, .export menyimpan file teks. Segala sesuatu yang lain dikirim ke radio pendamping yang terhubung.",
+    "terminalUnknownLocal": "Perintah lokal yang tidak diketahui {{command}}. Gunakan .help untuk perintah lokal.",
+    "terminalQuickAria": "Jalankan perintah baca-hanya {{command}}",
+    "terminalSearchPlaceholder": "Transkrip filter",
+    "terminalSearchAria": "Transkrip terminal filter",
+    "terminalExport": "Transkrip ekspor",
+    "terminalClear": "Transkrip yang jelas"
   },
   "meshcoreRemoteCli": {
     "summary": "Baris perintah jarak jauh",
@@ -10809,5 +10825,69 @@
     "seriesLastHop": "SNR Terakhir",
     "savedRuns": "Disimpan berjalan untuk repeater ini",
     "runSummary": "{{answered}} menjawab, {{lost}} hilang"
+  },
+  "wadameshDevice": {
+    "heading": "Perangkat WADAMESH",
+    "intro": "Lihat koneksi perangkat mana yang digunakan aplikasi ini dan buka konsol web WADAMESH yang terpisah untuk alat khusus perangkat.",
+    "appLinkLabel": "Aplikasi ini terhubung melalui",
+    "consoleLabel": "Konsol web perangkat",
+    "consoleSeparate": "Konsol adalah antarmuka browser yang terpisah. Ini bukan tautan pendamping yang digunakan aplikasi ini untuk obrolan, pengaturan radio, riwayat, atau diagnostik.",
+    "linkWebsocket": "Wi-Fi pendamping (WebSocket) — tautan MeshCore penuh",
+    "linkWebsocketDetail": "Data dan kontrol pendamping lengkap yang sama dengan Bluetooth, melalui jaringan lokal. Tidak ada kode pasangan; polos ws:// pada firmware saham.",
+    "linkBluetooth": "Rekan Bluetooth — tautan MeshCore penuh",
+    "linkBluetoothDetail": "Data dan kontrol pendamping lengkap tanpa Wi-Fi. Pasangkan dengan PIN perangkat; rentang yang lebih pendek dan throughput yang lebih rendah dari Wi-Fi.",
+    "linkUsb": "USB rekan serial — tautan MeshCore penuh",
+    "linkUsbDetail": "Data pendamping lengkap dan kontrol melalui kabel. Perangkat ini membutuhkan Wi-Fi secara terpisah untuk konsol webnya.",
+    "linkTcp": "TCP pendamping — tautan MeshCore penuh",
+    "linkTcpDetail": "Data dan kontrol pendamping penuh atas jaringan lokal (port default 5000).",
+    "consoleAddressLabel": "Alamat konsol web perangkat (Wi-Fi)",
+    "consoleAddressAria": "Alamat konsol web WADAMESH",
+    "consoleNeedsWifi": "Dengan Bluetooth atau USB, masukkan alamat perangkat Wi-Fi untuk menggunakan konsol. Konsol tidak tersedia sementara perangkat tidak memiliki koneksi Wi-Fi.",
+    "check": "Periksa konsol",
+    "checking": "Memeriksa ...",
+    "enterConsoleAddress": "Masukkan alamat konsol perangkat Wi-Fi terlebih dahulu.",
+    "probeFailed": "Tidak bisa mencapai konsol perangkat.",
+    "openFailed": "Tidak bisa membuka jendela konsol perangkat.",
+    "consoleOff": "Konsol web tidak aktif di perangkat.",
+    "consoleFound": "Konsol dapat dijangkau di {{url}}",
+    "consoleApprovalNote": "Perangkat meminta Anda untuk menyetujui browser konsol ini (atau memasukkan kode enam digitnya). Tindakan perangkat yang tidak dapat dibalik adalah pada perangkat. Transportasi konsol saham adalah polos HTTP pada jaringan lokal.",
+    "tab": {
+      "dashboard": "Dasbor",
+      "mesh": "Mesh",
+      "screen": "Layar",
+      "files": "Berkas",
+      "settings": "Pengaturan"
+    },
+    "compareHeading": "Koneksi apa yang harus saya gunakan?",
+    "compareBluetoothTitle": "Mitra Bluetooth — tautan aplikasi lengkap",
+    "compareBluetoothBody": "Terbaik off-grid: tidak ada Wi-Fi yang diperlukan dan penuh MeshCore data dan kontrol. Pasangkan dapat bervariasi menurut OS dan range/throughput lebih rendah dari Wi-Fi.",
+    "compareWifiTitle": "Wi-Fi pendamping (WebSocket) - link aplikasi lengkap",
+    "compareWifiBody": "Data dan kontrol penuh MeshCore tanpa pasangan Bluetooth. Perlu 2,4 GHz Wi-Fi diaktifkan; rentang yang lebih cepat dan lebih panjang, tetapi polos:// tidak terenkripsi pada LAN.",
+    "compareConsoleTitle": "Wi-Fi web konsol - perangkat terpisah UI",
+    "compareConsoleBody": "Gunakan untuk pengaturan perangkat saja, aplikasi Lua, layar langsung, dan file. Perlu persetujuan on-device, tidak digunakan untuk data aplikasi ini, dan terbuka di jendelanya sendiri.",
+    "consolePlaceholder": "http://192.168.1.193:8765/"
+  },
+  "meshAnalytics": {
+    "heading": "Pengamatan mesh",
+    "intro": "Jumlah berjendik dari paket yang diterima sesi saat ini dan jalur yang diamati. Tidak ada teks pesan yang disimpan; relay dan link inferensi menggunakan tombol publik Repeater / Room yang diketahui dan merupakan upaya terbaik.",
+    "windowAria": "Jendela waktu pengamatan",
+    "window5m": "5 menit",
+    "window15m": "15 menit",
+    "window60m": "60 menit",
+    "summary": "{{total}} paket di jendela · {{flood}} flood · {{direct}} langsung",
+    "empty": "Tidak ada paket yang diamati di jendela ini.",
+    "trafficMix": "Campuran lalu lintas dengan jenis muatan",
+    "hops": "Hop menghitung",
+    "hashSizes": "Lebar Path-hash",
+    "packetSizes": "Ukuran paket",
+    "talkers": "Pengirim atas",
+    "repeatersHeard": "Repeater terdengar di jalan",
+    "repeatersNeedKeys": "Belum ada tombol repeater yang diketahui diselesaikan dari jalur paket.",
+    "adverts": "Terbaru adverts",
+    "links": "Tautan repeater yang disimpulkan",
+    "routeFlap": "Pengirim dengan mengubah jalan",
+    "signals": "Sender SNR (jendela min / maks)",
+    "dx": "DX log (langsung, diposisikan)",
+    "dxUnavailable": "Atur lokasi dan menerima paket posisi langsung ke jarak peringkat."
   }
 }

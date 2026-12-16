@@ -6145,7 +6145,16 @@
     "hashCollisionsMissingKeys": "{{count}} の {{total}} リピーター/ルーム連絡先には公開鍵がなく、チェックされていません。",
     "hashCollisionsNone": "{{count}} の連絡先と既知の公開鍵間でパスとハッシュの衝突はありません。",
     "hashCollisionsUniqueAt": "{{bytes}}バイトでユニーク",
-    "hashCollisionsNeedsMore": "4バイト以内に一意ではない"
+    "hashCollisionsNeedsMore": "4バイト以内に一意ではない",
+    "repCheckButton": "議員の小切手",
+    "repCheckHeading": "議員の小切手",
+    "repCheckIntro": "選択したリピーターを、一から、互いに追跡する。何も動作しないのは、現在のトレースの後に「スタート (Stark);停止(停止) が実行終了するまで",
+    "repCheckPreflight": "{{count}} 選択された {{max}} リピーターまで。選択したリピーターごとに1つのトレースを送信します。",
+    "repCheckRunning": "{{current}}({{count}} 選択)を追跡...",
+    "repCheckDone": "選択されたリピーターが{{count}} 終了しました。",
+    "repCheckTracing": "追跡...",
+    "repCheckStart": "議員の小切手を始めましょう",
+    "repCheckStop": "ちょっとやめろ"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "アナウンス間隔(秒)",
@@ -8844,7 +8853,14 @@
         "message": "保存されたネットワーク名とパスワードは消去されます。次回の再起動後、Wi-Fiが停止します。",
         "confirm": "クリア"
       }
-    }
+    },
+    "terminalLocalHelp": "ローカルコマンド: .help がこのリストを表示します。.clear は文字起こしを消去し、.export はテキストファイルを保存します。その他はすべて接続されたコンパニオンラジオに送信されます。",
+    "terminalUnknownLocal": "不明なローカルコマンド {{command}}。ローカルコマンドには .help を使用してください。",
+    "terminalQuickAria": "読み取り専用コマンド {{command}} を実行します",
+    "terminalSearchPlaceholder": "フィルター文字起こ器",
+    "terminalSearchAria": "フィルタ端子の文字起こ器",
+    "terminalExport": "エクスポートトランスクリプト",
+    "terminalClear": "明確な記録"
   },
   "meshcoreRemoteCli": {
     "summary": "遠隔コマンド",
@@ -10800,5 +10816,69 @@
     "seriesLastHop": "ラストホップ SNR",
     "savedRuns": "このリピーター用に保存されたラン",
     "runSummary": "{{answered}} に返信、{{lost}} が負けました"
+  },
+  "wadameshDevice": {
+    "heading": "ワダメシュの装置",
+    "intro": "このアプリが使用しているデバイス接続を確認し、デバイス専用ツール用に別のWADAMESHウェブコンソールを開きます。",
+    "appLinkLabel": "このアプリは接続されています",
+    "consoleLabel": "Webコンソールデバイス",
+    "consoleSeparate": "コンソールは独立したブラウザインターフェースです。このアプリがチャット、ラジオ設定、履歴、診断用に使用するコンパニオンリンクではありません。",
+    "linkWebsocket": "Wi-Fi 伴侶(WebSocket) — 完全なMeshCoreリンク",
+    "linkWebsocketDetail": "ローカルネットワーク上で、Bluetoothと同じ完全なコンパニオンデータとコントロール。ペアリングコードなし。ストックファームウェアでは、わかりやすい ws:// 。",
+    "linkBluetooth": "Bluetoothのコンパニオン — 完全なMeshCoreリンク",
+    "linkBluetoothDetail": "完全なコンパニオンデータおよびコントロールなし Wi-Fi。デバイスのPINと組み合わせ、範囲が短く、スループットもWi-Fiより低くなります。",
+    "linkUsb": "USB シリアルコンパニオン — 完全リンク MeshCore",
+    "linkUsbDetail": "ケーブルの完全なコンパニオンデータと制御。デバイスはWebコンソールで別途Wi-Fiが必要です。",
+    "linkTcp": "TCP 伴侶 — 完全なリンク MeshCore",
+    "linkTcpDetail": "ローカルネットワーク(デフォルトポート5000)における完全なコンパニオンデータと制御。",
+    "consoleAddressLabel": "デバイス用Webコンソールアドレス(Wi-Fi)",
+    "consoleAddressAria": "WADAMESHのWebコンソールアドレス",
+    "consoleNeedsWifi": "BluetoothまたはUSBを使用して、コンソールを使用するためにデバイスのWi-Fiアドレスを入力してください。コンソールは利用できませんが、デバイスにはWi-Fi接続がありません。",
+    "check": "コンソールを確認する",
+    "checking": "を確認...",
+    "enterConsoleAddress": "まず、デバイスのWi-Fiコンソールアドレスを入力してください。",
+    "probeFailed": "デバイスコンソールに到達できなかった。",
+    "openFailed": "デバイスコンソールウィンドウを開くことができなかった。",
+    "consoleOff": "デバイス上でWebコンソールがオフにしています。",
+    "consoleFound": "コンソールに{{url}}で到達可能",
+    "consoleApprovalNote": "このデバイスは、このコンソールブラウザの承認(または6桁のコードの入力)を求めます。デバイス上では、非逆動作が確認されています。ストックコンソールの輸送は、ローカルネットワーク上では明らかにHTTPです。",
+    "tab": {
+      "dashboard": "ダッシュボード",
+      "mesh": "Mesh",
+      "screen": "映画",
+      "files": "ファイル",
+      "settings": "設定"
+    },
+    "compareHeading": "どの接続を使うべきですか?",
+    "compareBluetoothTitle": "Bluetoothのパートナー — 完全アプリリンク",
+    "compareWifiTitle": "Wi-Fi 伴侶(WebSocket) — 完全なアプリリンク",
+    "compareWifiBody": "Bluetoothペアリングなしで完全なMeshCoreデータとコントロール。2.4GHz Wi-Fi と TCP を有効にする必要がある。より高速で長い範囲であるが、LAN 上では ws:// は暗号化されていない。",
+    "compareConsoleTitle": "Wi-Fi ウェブコンソール — 別個のデバイスUI",
+    "compareConsoleBody": "デバイスのみの設定、Luaアプリ、ライブ画面、ファイルなどに使用。デバイス上での承認が必要であり、このアプリのデータには使用せず、独自のウィンドウで開きます。",
+    "consolePlaceholder": "http://192.168.1.1.93:8765/"
+  },
+  "meshAnalytics": {
+    "heading": "Mesh観測",
+    "intro": "現在のセッションの受信パケットおよび観察されたパスから、ウィンドウがカウントされます。メッセージのテキストは保存されません。リレーおよびリンクの推論は既知の繰り返し/ルームの公開鍵を使用し、最も手間がかかります。",
+    "windowAria": "展望時間",
+    "window5m": "5分",
+    "window15m": "15分",
+    "window60m": "60分",
+    "summary": "ウィンドウ内の{{total}}パケット · {{flood}} flood ・ {{direct}} 直接",
+    "empty": "このウィンドウにはパケットは確認されていません。",
+    "trafficMix": "ペイロードタイプ別のトラフィック構成",
+    "hops": "Hopカウント",
+    "hashSizes": "パスハッシュ幅",
+    "packetSizes": "Packetサイズ",
+    "talkers": "トップ送信者",
+    "repeatersHeard": "経路で繰り返しの声が聞こえた",
+    "repeatersNeedKeys": "パケットパスからまだ既知のリピーターキーが解決されていません。",
+    "adverts": "最近の__PHP__",
+    "links": "繰り返しのリンク",
+    "backbone": "Backbononeリピーター",
+    "routeFlap": "道を変える送信者",
+    "signals": "送信者 SNR(ウィンドウ最小/最大)",
+    "dx": "DXログ(直接、位置)",
+    "dxUnavailable": "位置を設定し、位置を配置して配置されたパケットを配置して距離をランク付けする。"
   }
 }

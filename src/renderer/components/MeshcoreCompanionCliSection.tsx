@@ -22,6 +22,7 @@ import {
 } from '../lib/meshcore/meshcoreCompanionSettings';
 import { translateMeshcoreUserMessage } from '../lib/meshcore/meshcoreMessageI18n';
 import { ConfirmModal } from './ConfirmModal';
+import { INPUT_CLASS } from './ui/formClasses';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Switch } from './ui/Switch';
 
@@ -33,7 +34,16 @@ interface ConsoleEntry {
   text: string;
 }
 
-const MAX_CONSOLE_ENTRIES = 100;
+const MAX_CONSOLE_ENTRIES = 500;
+const TERMINAL_QUICK_COMMANDS = [
+  'ver',
+  'board',
+  'get name',
+  'get radio',
+  'get dutycycle',
+  'get agc.reset.interval',
+  'get path.hash.mode',
+] as const;
 
 /** i18n segment for a setting key (`wifi.ssid` → `wifi_ssid`). */
 function i18nKey(key: string): string {
@@ -92,6 +102,9 @@ export default function MeshcoreCompanionCliSection({
   const [consoleInput, setConsoleInput] = useState('');
   const [consoleLog, setConsoleLog] = useState<ConsoleEntry[]>([]);
   const [consoleBusy, setConsoleBusy] = useState(false);
+  const [consoleHistory, setConsoleHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [consoleSearch, setConsoleSearch] = useState('');
 
   const busy = disabled || loading || applyingGroup !== null;
 
@@ -221,10 +234,45 @@ export default function MeshcoreCompanionCliSection({
     );
   };
 
-  const runConsole = async (): Promise<void> => {
-    const command = consoleInput.trim();
+  const exportConsoleTranscript = (): void => {
+    const body = consoleLog
+      .map((entry) => (entry.kind === 'sent' ? `> ${entry.text}` : entry.text))
+      .join('\n');
+    const blob = new Blob([body + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `meshcore-terminal-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const runConsole = async (override?: string): Promise<void> => {
+    const explicit = override != null;
+    const command = (override ?? consoleInput).trim();
     if (!command) return;
     const lower = command.toLowerCase();
+    if (lower === '.clear') {
+      setConsoleLog([]);
+      setConsoleInput('');
+      return;
+    }
+    if (lower === '.help') {
+      pushConsole('received', t('meshcoreCompanionCli.terminalLocalHelp'));
+      setConsoleInput('');
+      return;
+    }
+    if (lower === '.export') {
+      exportConsoleTranscript();
+      setConsoleInput('');
+      return;
+    }
+    if (command.startsWith('.')) {
+      pushConsole('error', t('meshcoreCompanionCli.terminalUnknownLocal', { command }));
+      return;
+    }
     if (lower === 'reboot') {
       setConfirm('reboot');
       return;
@@ -234,6 +282,11 @@ export default function MeshcoreCompanionCliSection({
       return;
     }
     setConsoleBusy(true);
+    setConsoleHistory((prev) => {
+      const next = prev[prev.length - 1] === command ? prev : [...prev, command].slice(-200);
+      return next;
+    });
+    setHistoryIndex(-1);
     pushConsole('sent', consoleDisplay(command));
     try {
       const res = await cli.run(command);
@@ -245,7 +298,7 @@ export default function MeshcoreCompanionCliSection({
         setRebootPending(true);
         setRebootGroup(null);
       }
-      setConsoleInput('');
+      if (!explicit) setConsoleInput('');
     } catch (e) {
       // errLikeToLogString strips the i18n marker. Translation needs the original message.
       const raw =
@@ -579,24 +632,75 @@ export default function MeshcoreCompanionCliSection({
               legend={t('meshcoreCompanionCli.groups.console')}
             >
               <p className="text-muted text-xs">{t('meshcoreCompanionCli.consoleHint')}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {TERMINAL_QUICK_COMMANDS.map((command) => (
+                  <button
+                    key={command}
+                    type="button"
+                    disabled={busy || consoleBusy}
+                    onClick={() => {
+                      setConsoleInput(command);
+                      void runConsole(command);
+                    }}
+                    className="border-ink-700 text-ink-200 hover:bg-ink-800 text-2xs rounded border px-2 py-0.5 font-mono disabled:opacity-50"
+                    aria-label={t('meshcoreCompanionCli.terminalQuickAria', { command })}
+                  >
+                    {command}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={consoleSearch}
+                  onChange={(e) => {
+                    setConsoleSearch(e.target.value);
+                  }}
+                  placeholder={t('meshcoreCompanionCli.terminalSearchPlaceholder')}
+                  aria-label={t('meshcoreCompanionCli.terminalSearchAria')}
+                  className={`${INPUT_CLASS} max-w-xs flex-1`}
+                />
+                <button
+                  type="button"
+                  disabled={consoleLog.length === 0}
+                  onClick={exportConsoleTranscript}
+                  className="border-ink-700 text-ink-200 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-50"
+                >
+                  {t('meshcoreCompanionCli.terminalExport')}
+                </button>
+                <button
+                  type="button"
+                  disabled={consoleLog.length === 0}
+                  onClick={() => {
+                    setConsoleLog([]);
+                  }}
+                  className="border-ink-700 text-ink-200 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-50"
+                >
+                  {t('meshcoreCompanionCli.terminalClear')}
+                </button>
+              </div>
               <ol
                 aria-label={t('meshcoreCompanionCli.consoleLog')}
-                className="bg-app-bg border-ink-700 rounded-control max-h-48 space-y-0.5 overflow-y-auto border p-2 font-mono text-xs"
+                className="bg-app-bg border-ink-700 rounded-control max-h-72 space-y-0.5 overflow-y-auto border p-2 font-mono text-xs"
               >
-                {consoleLog.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className={
-                      entry.kind === 'sent'
-                        ? 'text-ink-300'
-                        : entry.kind === 'error'
-                          ? 'text-red-400'
-                          : 'text-ink-100'
-                    }
-                  >
-                    {entry.kind === 'sent' ? `> ${entry.text}` : entry.text}
-                  </li>
-                ))}
+                {consoleLog
+                  .filter((entry) =>
+                    entry.text.toLowerCase().includes(consoleSearch.trim().toLowerCase()),
+                  )
+                  .map((entry) => (
+                    <li
+                      key={entry.id}
+                      className={
+                        entry.kind === 'sent'
+                          ? 'text-ink-300'
+                          : entry.kind === 'error'
+                            ? 'text-red-400'
+                            : 'text-ink-100'
+                      }
+                    >
+                      {entry.kind === 'sent' ? `> ${entry.text}` : entry.text}
+                    </li>
+                  ))}
               </ol>
               <form
                 className="flex gap-2"
@@ -615,6 +719,19 @@ export default function MeshcoreCompanionCliSection({
                   disabled={busy || consoleBusy}
                   onChange={(e) => {
                     setConsoleInput(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                    if (consoleHistory.length === 0) return;
+                    e.preventDefault();
+                    const nextIndex =
+                      e.key === 'ArrowUp'
+                        ? Math.min(consoleHistory.length - 1, historyIndex + 1)
+                        : Math.max(-1, historyIndex - 1);
+                    setHistoryIndex(nextIndex);
+                    setConsoleInput(
+                      nextIndex < 0 ? '' : consoleHistory[consoleHistory.length - 1 - nextIndex],
+                    );
                   }}
                   className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control min-w-0 flex-1 border px-3 py-1.5 font-mono text-sm"
                 />

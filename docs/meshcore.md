@@ -84,6 +84,24 @@ Open a DM from a Chat contact or from Chat’s DM list.
 
 ---
 
+## WADAMESH and meshcomod devices
+
+WADAMESH firmware exposes three separate things that the UI names explicitly:
+
+- **Bluetooth companion** — the full MeshCore companion link over BLE. No Wi-Fi needed; pair with the device PIN.
+- **Wi-Fi companion (WebSocket)** — the same full MeshCore link over plain WebSocket on port 8765. In Connection → TCP/IP, enter `ws://<device-ip>:8765` (a pasted `http://<device-ip>:8765` is normalized; `wss://` is accepted for a TLS proxy). The root path is the companion protocol; `/term`, `/screen`, `/files`, and `/mirror` are browser console paths and are rejected. Stock firmware is plain `ws://`, with the same LAN trust model as TCP 5000.
+- **Device web console** — the separate browser UI served over HTTP on the same port. It needs on-device approval or a six-digit code, handles device-only settings, Lua apps, live screen, and files, and is not the app's data connection.
+
+The **WADAMESH device** card on Connection shows the current companion link separately from the console, includes the Bluetooth / Wi-Fi companion / console trade-offs, probes `/api/info` on a user-entered or derived address, and opens enabled console tabs in a separate sandboxed window (no preload or Node integration; same-origin navigation only). With Bluetooth or USB, enter the device's Wi-Fi address to check the console.
+
+The MeshCore companion settings section includes a desktop **Terminal**: arbitrary companion CLI commands, read-only quick probes, command history with Up/Down, transcript filtering, `.help` / `.clear` / `.export` local commands, secret redaction, and the existing dangerous-command confirmations. Firmware-specific commands the companion CLI does not support should be run from the device web console.
+
+**Observation analytics:** the MeshCore **Stats** panel adds windowed 5 / 15 / 60 minute views over the current session's RX observations and known repeater keys: payload-type traffic mix, hop counts, path-hash widths, packet sizes, top senders, recent adverts, repeaters heard in paths, inferred repeater links/backbone, senders with changing paths, sender SNR, and a direct-positioned DX log. Counts only; message text is never read or stored, and relay inference is best effort.
+
+**Rep Check:** the Repeaters toolbar opens a bounded batch dialog (up to 20 repeaters, one explicit trace each, sequential, Stop ends after the current trace).
+
+**From the WADAMESH apps catalog:** MECP (mesh-client is at 1.5.0), contact cards, weather posts, reactions, and repeater tools already have desktop equivalents. The **Compress** app is a manual base64/SMAZ text tool, not an automatic companion message flag; mesh-client does not silently compress or guess-decode chat from it. Active **Discover** relies on firmware-side mesh APIs that are not exposed by stock companion commands, so it stays in the device app/console. Games, media, ebooks, device-sensor tools, and the Lua Store are intentionally not ported.
+
 ## Repeaters
 
 The **Repeaters** tab is MeshCore repeater (and room-row) administration: status, sensors/telemetry, neighbors, ping/trace, and an expandable CLI. Prefer **Contacts** search for day-to-day lookup on large meshes; open Repeaters when you need bulk admin.

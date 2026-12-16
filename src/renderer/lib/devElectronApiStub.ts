@@ -323,6 +323,8 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       saveLinkTestRun: async () => ({ id: 1 }),
       getLinkTestRuns: async () => [],
       clearLinkTestRuns: async () => ({ changes: 0 }),
+      probeWadameshConsole: async () => ({ ok: false }),
+      openWadameshConsole: async () => ({ ok: false }),
       saveMeshcoreHopHistory: async () => true,
       getMeshcoreHopHistory: async () => null,
       getAllMeshcoreHopHistory: async () => [],

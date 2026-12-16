@@ -31,6 +31,7 @@ import {
   selectLinkTestRunsOn,
   selectRadioHealthSamplesOn,
 } from '../radio-health-db';
+import { registerWadameshConsoleIpcHandlers } from '../wadamesh-console';
 
 export interface EnvironmentTelemetryIpcDeps {
   ipcMain: IpcMain;
@@ -303,6 +304,8 @@ export function registerEnvironmentTelemetryIpcHandlers({
       }
     },
   );
+
+  registerWadameshConsoleIpcHandlers(ipcMain, assertIpcSender);
 
   ipcMain.handle('db:clearLinkTestRuns', (event) => {
     try {

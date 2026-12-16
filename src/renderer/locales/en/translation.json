@@ -2183,8 +2183,8 @@
     "tcpAddressHint": "Enter hostname or IP address; port defaults to 4403 if omitted",
     "windowsMdnsNote": "On Windows, meshtastic.local may not resolve — use the device's IP address instead.",
     "meshcoreHost": "Host",
-    "meshcoreHostHint": "MeshCore companion radio TCP host and port",
-    "meshcoreHostPlaceholder": "localhost, 192.168.1.x, or [fd00::1]",
+    "meshcoreHostHint": "MeshCore companion TCP host (default port 5000), or a WADAMESH/meshcomod WebSocket URL such as ws://192.168.1.193:8765 for full companion access over Wi-Fi",
+    "meshcoreHostPlaceholder": "192.168.1.193 or ws://192.168.1.193:8765",
     "meshcorePort": "Port",
     "meshcoreBlePairingHint": "Pair your MeshCore device in <strong>system Bluetooth settings</strong> before connecting. Use a PIN code if prompted — if your system does not ask for a PIN, the connection will fail and you may need to remove the pairing and re-pair with a PIN.",
     "meshcoreBleWindowsInAppPairingHint": "On Windows, select the radio here and enter the PIN shown on its screen. mesh-client pairs it for you, so you do not need to pair it in Windows Settings. Close the MeshCore app on your phone first; the radio accepts only one Bluetooth connection at a time.",
@@ -4397,7 +4397,7 @@
     "ipCopied": "IP address copied.",
     "wifiTcpHint": "To connect over WiFi, choose TCP/IP in Connection and enter {{ip}}.",
     "wifiUnsupported": "This radio's firmware was built without WiFi.",
-    "consoleHint": "Run any companion command, including board-specific ones. Replies appear below.",
+    "consoleHint": "Companion Terminal: run any companion command, including board-specific ones. Replies and commands are redacted for secrets before appearing or being exported. Local commands: .help, .clear, .export.",
     "consoleLog": "Companion command history",
     "consoleInput": "Companion command",
     "consolePlaceholder": "e.g. get radio",
@@ -4413,7 +4413,7 @@
       "notify": "Notifications",
       "retry": "Message retries",
       "power": "Power",
-      "console": "Command console",
+      "console": "Terminal",
       "ui": "Device display",
       "gps": "GPS"
     },
@@ -4599,7 +4599,14 @@
         "message": "The saved network name and password are erased. WiFi stops after the next reboot.",
         "confirm": "Clear"
       }
-    }
+    },
+    "terminalLocalHelp": "Local commands: .help shows this list, .clear clears the transcript, .export saves a text file. Everything else is sent to the connected companion radio.",
+    "terminalUnknownLocal": "Unknown local command {{command}}. Use .help for local commands.",
+    "terminalQuickAria": "Run read-only command {{command}}",
+    "terminalSearchPlaceholder": "Filter transcript",
+    "terminalSearchAria": "Filter terminal transcript",
+    "terminalExport": "Export transcript",
+    "terminalClear": "Clear transcript"
   },
   "messageStatusBadge": {
     "queuedTooltip": "Queued — will send when connected",
@@ -7661,7 +7668,16 @@
     "gpsCliFixStats": "Read GPS time-to-first-fix stats",
     "gpsCliDiag": "Read GPS diagnostics",
     "gpsCliRef": "Read GPS guard reference",
-    "gpsCliGuard": "Read GPS guard status"
+    "gpsCliGuard": "Read GPS guard status",
+    "repCheckButton": "Rep Check",
+    "repCheckHeading": "Rep Check",
+    "repCheckIntro": "Trace selected repeaters once, one after another. Nothing runs until Start; Stop ends the run after the current trace.",
+    "repCheckPreflight": "{{count}} of up to {{max}} repeaters selected. Start sends one trace per selected repeater.",
+    "repCheckRunning": "Tracing {{current}} ({{count}} selected)…",
+    "repCheckDone": "Finished {{count}} selected repeaters.",
+    "repCheckTracing": "tracing…",
+    "repCheckStart": "Start Rep Check",
+    "repCheckStop": "Stop"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Announce interval (seconds)",
@@ -10805,5 +10821,70 @@
         "desc": "Permanently deletes the MECP emergency received audit log (mecp-received.log) and rotated backup. Export it first from App → MECP if you may need it."
       }
     }
+  },
+  "wadameshDevice": {
+    "heading": "WADAMESH device",
+    "intro": "See which device connection this app is using and open the separate WADAMESH web console for device-only tools.",
+    "appLinkLabel": "This app is connected through",
+    "consoleLabel": "Device web console",
+    "consoleSeparate": "The console is a separate browser interface. It is not the companion link this app uses for chat, radio settings, history, or diagnostics.",
+    "linkWebsocket": "Wi-Fi companion (WebSocket) — full MeshCore link",
+    "linkWebsocketDetail": "Same full companion data and controls as Bluetooth, over the local network. No pairing code; plain ws:// on stock firmware.",
+    "linkBluetooth": "Bluetooth companion — full MeshCore link",
+    "linkBluetoothDetail": "Full companion data and controls without Wi-Fi. Pair with the device PIN; shorter range and lower throughput than Wi-Fi.",
+    "linkUsb": "USB serial companion — full MeshCore link",
+    "linkUsbDetail": "Full companion data and controls over the cable. The device needs Wi-Fi separately for its web console.",
+    "linkTcp": "TCP companion — full MeshCore link",
+    "linkTcpDetail": "Full companion data and controls over the local network (default port 5000).",
+    "consoleAddressLabel": "Device web console address (Wi-Fi)",
+    "consoleAddressAria": "WADAMESH web console address",
+    "consoleNeedsWifi": "With Bluetooth or USB, enter the device's Wi-Fi address to use the console. The console is not available while the device has no Wi-Fi connection.",
+    "check": "Check console",
+    "checking": "Checking…",
+    "enterConsoleAddress": "Enter the device's Wi-Fi console address first.",
+    "probeFailed": "Could not reach the device console.",
+    "openFailed": "Could not open the device console window.",
+    "consoleOff": "The web console is off on the device.",
+    "consoleFound": "Console reachable at {{url}}",
+    "consoleApprovalNote": "The device asks you to approve this console browser (or enter its six-digit code). Irreversible device actions are confirmed on the device. Stock console transport is plain HTTP on the local network.",
+    "tab": {
+      "dashboard": "Dashboard",
+      "mesh": "Mesh",
+      "screen": "Screen",
+      "files": "Files",
+      "settings": "Settings"
+    },
+    "compareHeading": "Which connection should I use?",
+    "compareBluetoothTitle": "Bluetooth companion — full app link",
+    "compareBluetoothBody": "Best off-grid: no Wi-Fi needed and full MeshCore data and controls. Pairing can vary by OS and range/throughput are lower than Wi-Fi.",
+    "compareWifiTitle": "Wi-Fi companion (WebSocket) — full app link",
+    "compareWifiBody": "Full MeshCore data and controls without Bluetooth pairing. Needs 2.4 GHz Wi-Fi and TCP enabled; faster and longer range, but plain ws:// is unencrypted on the LAN.",
+    "compareConsoleTitle": "Wi-Fi web console — separate device UI",
+    "compareConsoleBody": "Use for device-only settings, Lua apps, the live screen, and files. It needs on-device approval, is not used for this app's data, and opens in its own window.",
+    "consolePlaceholder": "http://192.168.1.193:8765/"
+  },
+  "meshAnalytics": {
+    "heading": "Mesh observations",
+    "intro": "Windowed counts from the current session's received packets and observed paths. No message text is stored; relay and link inference uses known Repeater/Room public keys and is best effort.",
+    "windowAria": "Observation time window",
+    "window5m": "5 min",
+    "window15m": "15 min",
+    "window60m": "60 min",
+    "summary": "{{total}} packets in window · {{flood}} flood · {{direct}} direct",
+    "empty": "No packets observed in this window.",
+    "trafficMix": "Traffic mix by payload type",
+    "hops": "Hop counts",
+    "hashSizes": "Path-hash widths",
+    "packetSizes": "Packet sizes",
+    "talkers": "Top senders",
+    "repeatersHeard": "Repeaters heard in paths",
+    "repeatersNeedKeys": "No known repeater keys resolved from packet paths yet.",
+    "adverts": "Recent adverts",
+    "links": "Inferred repeater links",
+    "backbone": "Backbone repeaters",
+    "routeFlap": "Senders with changing paths",
+    "signals": "Sender SNR (window min / max)",
+    "dx": "DX log (direct, positioned)",
+    "dxUnavailable": "Set a location and receive direct-positioned packets to rank distance."
   }
 }

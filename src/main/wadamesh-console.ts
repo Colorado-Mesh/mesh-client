@@ -1,0 +1,184 @@
+import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent, shell } from 'electron';
+
+import { sanitizeLogMessage } from './log-service';
+
+export type WadameshConsoleTab = 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings';
+
+export interface WadameshConsoleProbeResult {
+  ok: boolean;
+  url?: string;
+  tabs?: {
+    dashboard: boolean;
+    mesh: boolean;
+    screen: boolean;
+    files: boolean;
+    settings: boolean;
+  };
+  error?: string;
+}
+
+const CONSOLE_TABS = ['dashboard', 'mesh', 'screen', 'files', 'settings'] as const;
+const CONSOLE_PROBE_TIMEOUT_MS = 2500;
+const CONSOLE_BODY_LIMIT = 4096;
+let consoleWindow: BrowserWindow | null = null;
+
+/** Normalize an http(s) WADAMESH console base URL; never accept credentials or other schemes. */
+export function normalizeWadameshConsoleUrl(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const raw = input.trim();
+  if (!raw) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    // catch-no-log-ok invalid user-entered URL is rejected with null
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  if (!parsed.port) parsed.port = '8765';
+  parsed.pathname = '/';
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+}
+
+function consoleBaseForWindow(url: string): string {
+  return url.endsWith('/') ? url.slice(0, -1) : url;
+}
+
+function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
+  const base = consoleBaseForWindow(url);
+  const origin = new URL(base).origin;
+  if (consoleWindow && !consoleWindow.isDestroyed()) {
+    void consoleWindow.loadURL(`${base}/#${tab}`);
+    if (consoleWindow.isMinimized()) consoleWindow.restore();
+    consoleWindow.focus();
+    return true;
+  }
+  const win = new BrowserWindow({
+    width: 1120,
+    height: 820,
+    minWidth: 380,
+    minHeight: 520,
+    show: false,
+    title: 'WADAMESH device console',
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webviewTag: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      spellcheck: false,
+      partition: 'persist:wadamesh-console',
+    },
+  });
+  consoleWindow = win;
+  const openExternal = (target: string): void => {
+    try {
+      const parsed = new URL(target);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        void shell.openExternal(target);
+      }
+    } catch {
+      // catch-no-log-ok malformed external URL is not opened
+    }
+  };
+  win.webContents.setWindowOpenHandler(({ url: target }) => {
+    openExternal(target);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, target) => {
+    try {
+      if (new URL(target).origin === origin) return;
+    } catch {
+      // catch-no-log-ok malformed navigation target is blocked below
+    }
+    event.preventDefault();
+    openExternal(target);
+  });
+  win.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
+  win.once('ready-to-show', () => {
+    win.show();
+  });
+  win.on('closed', () => {
+    if (consoleWindow === win) consoleWindow = null;
+  });
+  void win.loadURL(`${base}/#${tab}`);
+  return true;
+}
+
+export function registerWadameshConsoleIpcHandlers(
+  ipcMain: Pick<IpcMain, 'handle'>,
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void,
+): void {
+  ipcMain.handle('wadamesh:probeConsole', async (event, rawUrl: unknown) => {
+    assertIpcSender(event, 'wadamesh:probeConsole');
+    const url = normalizeWadameshConsoleUrl(rawUrl);
+    if (!url) return { ok: false, error: 'Enter an http:// or https:// console address.' };
+    try {
+      const response = await fetch(`${consoleBaseForWindow(url)}/api/info`, {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(CONSOLE_PROBE_TIMEOUT_MS),
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        return { ok: false, error: `Console answered HTTP ${response.status}.` };
+      }
+      const text = await response.text();
+      if (text.length > CONSOLE_BODY_LIMIT) {
+        return { ok: false, error: 'Console response was too large.' };
+      }
+      const parsed: unknown = JSON.parse(text);
+      if (typeof parsed !== 'object' || parsed == null) {
+        return { ok: false, error: 'Console did not return WADAMESH capabilities.' };
+      }
+      const raw = parsed as Record<string, unknown>;
+      const tabs = {
+        dashboard: raw.dashboard === true,
+        mesh: raw.mesh === true,
+        screen: raw.screen === true,
+        files: raw.files === true,
+        settings: raw.settings === true,
+      };
+      if (!CONSOLE_TABS.some((tab) => tabs[tab])) {
+        return {
+          ok: true,
+          url,
+          tabs,
+          error: 'The web console is off on the device.',
+        };
+      }
+      return { ok: true, url, tabs };
+    } catch (e: unknown) {
+      console.debug(
+        '[wadamesh-console] probe failed: ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      return {
+        ok: false,
+        error: 'Could not reach the device console on that address.',
+      };
+    }
+  });
+
+  ipcMain.handle('wadamesh:openConsole', (event, rawUrl: unknown, rawTab: unknown) => {
+    assertIpcSender(event, 'wadamesh:openConsole');
+    const url = normalizeWadameshConsoleUrl(rawUrl);
+    const tab = CONSOLE_TABS.find((value) => value === rawTab) ?? 'dashboard';
+    if (!url) return { ok: false, error: 'Invalid console address.' };
+    try {
+      return { ok: openConsoleWindow(url, tab) };
+    } catch (e: unknown) {
+      console.debug(
+        '[wadamesh-console] open failed: ' +
+          sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      return { ok: false, error: 'Could not open the device console window.' };
+    }
+  });
+}

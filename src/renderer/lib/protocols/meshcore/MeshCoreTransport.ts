@@ -71,10 +71,46 @@ export function retireMeshcoreConnectionInbound(conn: unknown): boolean {
  * Create and open a raw MeshCore `Connection` for the given transport.
  * The caller is responsible for calling `conn.close()` when done.
  */
+export type MeshcoreCompanionEndpoint = { kind: 'tcp'; host: string } | { kind: 'ws'; url: string };
+
+/**
+ * MeshCore companion addresses accept raw TCP (`host[:port]`, default 5000) or a
+ * WADAMESH/meshcomod WebSocket URL (`ws://host:8765`, also pasted `http://host:8765`).
+ * Console paths (/term, /screen, /files, /mirror) are browser protocols, not companions.
+ */
+export function resolveMeshcoreCompanionEndpoint(input: string): MeshcoreCompanionEndpoint {
+  const raw = input.trim();
+  if (!/^(?:https?|wss?):\/\//i.test(raw)) return { kind: 'tcp', host: raw };
+  const wsScheme = raw.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
+  let parsed: URL;
+  try {
+    parsed = new URL(wsScheme);
+  } catch {
+    throw new Error('Invalid WebSocket companion address');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('WebSocket companion address must not include credentials');
+  }
+  if (parsed.pathname && parsed.pathname !== '/' && parsed.pathname !== '') {
+    throw new Error(
+      'Use the root WebSocket address (for example ws://192.168.1.193:8765), not a console path such as /term',
+    );
+  }
+  if (!parsed.port) parsed.port = '8765';
+  parsed.pathname = '/';
+  parsed.search = '';
+  parsed.hash = '';
+  return { kind: 'ws', url: parsed.toString() };
+}
+
 export async function createMeshCoreConnection(
   params: MeshCoreTransportParams,
 ): Promise<Connection> {
-  if (params.transport === 'tcp') return connectTcp(params.host);
+  if (params.transport === 'tcp') {
+    const endpoint = resolveMeshcoreCompanionEndpoint(params.host);
+    if (endpoint.kind === 'ws') return connectWebSocket(endpoint.url);
+    return connectTcp(endpoint.host);
+  }
   if (params.transport === 'serial') return connectSerial();
   if (!params.blePeripheralId) throw new Error('BLE peripheral ID required');
   return connectBleGatt(params.blePeripheralId);
@@ -252,6 +288,137 @@ async function connectTcp(hostAddr: string): Promise<Connection> {
   const tcp = new IpcTcpConnection(socketHost, port);
   await tcp.connect();
   return tcp.connection;
+}
+
+// ─── WebSocket companion (WADAMESH / meshcomod) ───────────────────────────────
+
+const MESHCORE_WS_CONNECT_TIMEOUT_MS = 12_000;
+
+class WebSocketCompanionConnection extends MeshcoreConnectionBase {
+  private ws: WebSocket | null = null;
+  private closed = false;
+
+  constructor(private readonly url: string) {
+    super();
+  }
+
+  /**
+   * WADAMESH writes each companion frame as one binary WebSocket message (no serial header).
+   * Client-to-device messages still use the '<' + 16-bit length serial framing below.
+   */
+  private onSocketBytes(bytes: Uint8Array): void {
+    if (this.closed) return;
+    this.onFrameReceived(bytes);
+  }
+
+  async connect(): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(this.url);
+      } catch (e) {
+        // catch-no-log-ok constructor error is returned to the caller as a rejected connect
+        reject(e instanceof Error ? e : new Error('Could not open WebSocket companion address'));
+        return;
+      }
+      ws.binaryType = 'arraybuffer';
+      let opened = false;
+      const timeout = window.setTimeout(() => {
+        if (opened) return;
+        try {
+          ws.close();
+        } catch {
+          // catch-no-log-ok close during failed connect is best effort
+        }
+        reject(new Error(`WebSocket companion connection timed out: ${this.url}`));
+      }, MESHCORE_WS_CONNECT_TIMEOUT_MS);
+      ws.onopen = () => {
+        opened = true;
+        window.clearTimeout(timeout);
+        this.ws = ws;
+        ws.onmessage = (event: MessageEvent) => {
+          const data: unknown = event.data;
+          if (data instanceof ArrayBuffer) {
+            this.onSocketBytes(new Uint8Array(data));
+          } else if (ArrayBuffer.isView(data)) {
+            this.onSocketBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+          } else if (typeof Blob !== 'undefined' && data instanceof Blob) {
+            void data.arrayBuffer().then((buf) => {
+              this.onSocketBytes(new Uint8Array(buf));
+            });
+          }
+        };
+        ws.onclose = () => {
+          this.closed = true;
+          this.onDisconnected();
+        };
+        ws.onerror = () => {
+          if (!opened) reject(new Error(`Could not open WebSocket companion: ${this.url}`));
+        };
+        resolve();
+      };
+      ws.onerror = () => {
+        if (opened) return;
+        window.clearTimeout(timeout);
+        reject(
+          new Error(
+            `Could not open WebSocket companion: ${this.url} (plain ws:// on the local network; wss:// only through a TLS proxy)`,
+          ),
+        );
+      };
+      ws.onclose = () => {
+        if (opened) return;
+        window.clearTimeout(timeout);
+        reject(new Error(`WebSocket companion closed during connect: ${this.url}`));
+      };
+    });
+    if (this.closed) return;
+    await this.onConnected();
+  }
+
+  sendToRadioFrame(data: Uint8Array): Promise<void> {
+    const ws = this.ws;
+    if (ws?.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket companion is not connected');
+    }
+    this.emit('tx', data);
+    const frame = new Uint8Array(3 + data.length);
+    frame[0] = Constants.SerialFrameTypes.Outgoing;
+    frame[1] = data.length & 0xff;
+    frame[2] = (data.length >> 8) & 0xff;
+    frame.set(data, 3);
+    ws.send(frame);
+    return Promise.resolve();
+  }
+
+  close(): Promise<void> {
+    this.closed = true;
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      try {
+        ws.close();
+      } catch {
+        // catch-no-log-ok closing an already-closed WebSocket is safe
+      }
+    }
+    return Promise.resolve();
+  }
+}
+
+async function connectWebSocket(url: string): Promise<Connection> {
+  const conn = new WebSocketCompanionConnection(url);
+  try {
+    await withTimeout(
+      conn.connect(),
+      MESHCORE_WS_CONNECT_TIMEOUT_MS,
+      `WebSocket companion connection timed out: ${url}`,
+    );
+    return conn as unknown as Connection;
+  } catch (e) {
+    await conn.close().catch(() => undefined);
+    throw e;
+  }
 }
 
 // ─── Serial ───────────────────────────────────────────────────────────────────

@@ -6144,7 +6144,14 @@
     "hashCollisionsLength_one": "{{count}} 碰撞 {{bytes}}-字节 hashes",
     "hashCollisionsLength_other": "{{count}} 碰撞在 {{bytes}}-字节 的 hashes",
     "hashCollisionsUniqueAt": "以 {{bytes}} 字节为唯一",
-    "hashCollisionsNeedsMore": "在4字节内并非唯一"
+    "hashCollisionsNeedsMore": "在4字节内并非唯一",
+    "repCheckButton": "众议员检查",
+    "repCheckHeading": "众议员检查",
+    "repCheckIntro": "一次又一次地追踪选定的中继器。在开始之前什么都不会运行;停止在当前痕迹之后停止运行。",
+    "repCheckDone": "完成 {{count}} 选定的中继器。",
+    "repCheckTracing": "追踪......",
+    "repCheckStart": "开始 Rep 检查",
+    "repCheckStop": "停止"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "公告间隔（秒）",
@@ -8844,7 +8851,14 @@
         "message": "已保存的网络名称和密码将被清除。下次重新启动后，无线网络将停止。",
         "confirm": "清空"
       }
-    }
+    },
+    "terminalLocalHelp": "本地命令:.help 显示此列表,.clear 清除文字记录,.export 保存文本文件。其他所有内容都会发送到连接的配套收音机。",
+    "terminalUnknownLocal": "未知本地命令 {{command}}。使用 .help 进行本地命令。",
+    "terminalQuickAria": "运行只读命令 {{command}}",
+    "terminalSearchPlaceholder": "筛选文字",
+    "terminalSearchAria": "筛选终端文字记录",
+    "terminalExport": "出口文字记录",
+    "terminalClear": "清晰的文字记录"
   },
   "meshcoreRemoteCli": {
     "summary": "远程命令行",
@@ -10797,5 +10811,67 @@
     "seriesLastHop": "最后购物 SNR",
     "savedRuns": "此中继器的保存运行",
     "runSummary": "{{answered}} 回答,{{lost}} 输了"
+  },
+  "wadameshDevice": {
+    "heading": "WADAMESH 设备",
+    "intro": "查看该应用使用哪个设备连接,并打开单独的WADAMESH网页控制台,用于仅使用设备的工具。",
+    "appLinkLabel": "此应用程序通过",
+    "consoleLabel": "设备网络控制台",
+    "consoleSeparate": "控制台是一个独立的浏览器界面。它并非此应用用于聊天、广播设置、历史记录或诊断的配套链接。",
+    "linkWebsocketDetail": "与蓝牙相同的完整配套数据和控件,通过本地网络进行。无配对代码;在库存固件上使用纯版本。",
+    "linkBluetooth": "蓝牙配套——完整MeshCore链接",
+    "linkBluetoothDetail": "没有Wi-Fi的完整配套数据和控件。与设备PIN码配对;范围比Wi-Fi更短,吞吐量更低。",
+    "linkUsb": "USB 串行配套——完整 MeshCore 链接",
+    "linkUsbDetail": "完整的配套数据和对电缆的控制。该设备需要单独使用 Wi-Fi 进行网络控制台。",
+    "linkTcp": "TCP 配套——完整 MeshCore 链接",
+    "linkTcpDetail": "对本地网络(默认端口5000)进行完整的配套数据和控制。",
+    "consoleAddressLabel": "设备网络控制台地址(Wi-Fi)",
+    "consoleAddressAria": "WADAMESH 网络控制台地址",
+    "consoleNeedsWifi": "使用蓝牙或USB,输入设备的Wi-Fi地址以使用控制台。控制台不可用,而设备没有 Wi-Fi 连接。",
+    "check": "检查控制台",
+    "checking": "检查......",
+    "enterConsoleAddress": "先输入设备的 Wi-Fi 控制台地址。",
+    "probeFailed": "无法到达设备控制台。",
+    "openFailed": "无法打开设备控制台窗口。",
+    "consoleOff": "设备上的网络控制台已经关闭。",
+    "consoleFound": "可在 {{url}} 处到达控制台",
+    "consoleApprovalNote": "该设备要求您批准此控制台浏览器(或输入其六位数代码)。设备上确认不可逆的设备操作。主机传输在本地网络上是普通的 HTTP。",
+    "tab": {
+      "dashboard": "仪表板",
+      "mesh": "网状",
+      "screen": "屏幕",
+      "files": "文件",
+      "settings": "设置"
+    },
+    "compareHeading": "我应该使用哪种连接?",
+    "compareBluetoothTitle": "蓝牙配套——完整应用链接",
+    "compareBluetoothBody": "最佳离网:无需 Wi-Fi,且需要完整的 MeshCore 数据和控件。配对因操作系统而异,且范围/吞吐量低于 Wi-Fi。",
+    "compareWifiTitle": "Wi-Fi 配套(WebSocket)— 完整应用链接",
+    "compareConsoleTitle": "Wi-Fi 网页控制台 — 独立设备用户界面",
+    "compareConsoleBody": "适用于仅限设备的设置、Lua 应用程序、实时屏幕和文件。需要设备上的审批,不用于此应用的数据,并在自有窗口中打开。",
+    "consolePlaceholder": "http://192.168.1.193:8765/"
+  },
+  "meshAnalytics": {
+    "heading": "网格观测",
+    "intro": "窗口计数来自当前会话接收的数据包和观测路径。不存储任何消息文本;中继和链接推断使用已知的“重复”/“房间”公钥,是最佳的操作。",
+    "windowAria": "观测时间窗口",
+    "window5m": "5分钟",
+    "window15m": "15分钟",
+    "window60m": "60分钟",
+    "empty": "此窗口中没有观察到任何数据包。",
+    "trafficMix": "按有效载荷类型的流量混合",
+    "hops": "跳跃计数",
+    "hashSizes": "路径哈希宽度",
+    "packetSizes": "包尺寸",
+    "talkers": "顶级发送者",
+    "repeatersHeard": "路径中听到的重复者",
+    "repeatersNeedKeys": "尚未从数据包路径解决已知的中继器密钥。",
+    "adverts": "近期 adverts",
+    "links": "推断的中继器链接",
+    "backbone": "骨干中继器",
+    "routeFlap": "路径变化的发件人",
+    "signals": "发送者 SNR(窗口最小值 / 最大值)",
+    "dx": "DX 日志(直接、定位)",
+    "dxUnavailable": "设置位置并接收直接定位的数据包以对距离进行排序。"
   }
 }
