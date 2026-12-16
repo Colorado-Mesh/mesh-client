@@ -5835,10 +5835,9 @@ ipcMain.handle('log:getBackupLogSummary', async (event, protocol: unknown) => {
     )) as {
       getBackupLogSummary: (
         protocol: MeshProtocol,
-        logPath: string,
       ) => Promise<{ errors: number; warnings: number; mcLSamples: string[] }>;
     };
-    return await mod.getBackupLogSummary(protocol, getLogPath());
+    return await mod.getBackupLogSummary(protocol);
   } catch (err) {
     console.debug(
       '[IPC] log:getBackupLogSummary failed:',

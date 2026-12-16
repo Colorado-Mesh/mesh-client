@@ -4,6 +4,7 @@ import path from 'path';
 import type { BackupLogSummary, LogEntry } from '../shared/electron-api.types';
 import { resolveLogProtocol } from '../shared/logProtocolScope';
 import type { MeshProtocol } from '../shared/meshProtocol';
+import { getLogPath } from './log-service';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
 /** Tail cap for the rotated/backup log summary read (never the whole file). */
@@ -69,11 +70,8 @@ function parseLogFileLine(line: string): LogEntry | null {
  * owned by the selected protocol. The backup may be from the previous launch or a size rotation
  * of the current launch.
  */
-export async function getBackupLogSummary(
-  protocol: MeshProtocol,
-  logPath: string,
-): Promise<BackupLogSummary> {
-  const backupPath = path.join(path.dirname(logPath), 'mesh-client.log.1');
+export async function getBackupLogSummary(protocol: MeshProtocol): Promise<BackupLogSummary> {
+  const backupPath = path.join(path.dirname(getLogPath()), 'mesh-client.log.1');
   let handle: fs.promises.FileHandle | null = null;
   try {
     handle = await fs.promises.open(

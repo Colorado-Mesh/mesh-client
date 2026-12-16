@@ -37,7 +37,7 @@ describe('fetchReticulumDiagnosticSnapshot', () => {
     expect(snap.sidecarStatusKnown).toBe(false);
     expect(snap.stack).toBeNull();
     expect(snap.fetchErrors.getStatus).toBe('IPC failed');
-    expect(snap.fetchErrors['/api/v1/status']).toBe('sidecar not running');
+    expect(snap.fetchErrors['/api/v1/status']).toBeUndefined();
     expect(snap.diagnosticRows).toHaveLength(1);
     expect(window.electronAPI.reticulum.proxyGet).not.toHaveBeenCalled();
   });

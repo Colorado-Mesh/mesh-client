@@ -220,7 +220,7 @@ export async function fetchReticulumDiagnosticSnapshot(): Promise<ReticulumDiagn
       assignStackPayload(stack, path, data);
       anyStackData = true;
     }
-  } else if (!sidecar.running) {
+  } else if (sidecarStatusKnown && !sidecar.running) {
     fetchErrors['/api/v1/status'] = sidecar.lastError ?? 'sidecar not running';
   }
 

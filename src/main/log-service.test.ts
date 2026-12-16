@@ -1156,7 +1156,7 @@ describe('getBackupLogSummary', () => {
     ].join('\n');
     vi.mocked(fs.promises.open).mockResolvedValue(fakeHandle(text) as never);
     const { getBackupLogSummary } = await import('./log-backup');
-    const summary = await getBackupLogSummary('reticulum', '/tmp/test-mesh-logs/mesh-client.log');
+    const summary = await getBackupLogSummary('reticulum');
     expect(summary).toEqual({
       errors: 1,
       warnings: 1,
@@ -1172,16 +1172,12 @@ describe('getBackupLogSummary', () => {
     ].join('\n');
     vi.mocked(fs.promises.open).mockResolvedValue(fakeHandle(text) as never);
     const { getBackupLogSummary } = await import('./log-backup');
-    await expect(
-      getBackupLogSummary('meshtastic', '/tmp/test-mesh-logs/mesh-client.log'),
-    ).resolves.toEqual({
+    await expect(getBackupLogSummary('meshtastic')).resolves.toEqual({
       errors: 1,
       warnings: 0,
       mcLSamples: ['mcL0100'],
     });
-    await expect(
-      getBackupLogSummary('reticulum', '/tmp/test-mesh-logs/mesh-client.log'),
-    ).resolves.toEqual({
+    await expect(getBackupLogSummary('reticulum')).resolves.toEqual({
       errors: 0,
       warnings: 1,
       mcLSamples: ['mcL0200'],
@@ -1191,9 +1187,7 @@ describe('getBackupLogSummary', () => {
   it('reads bounded backup lines and returns zeros when the backup is missing', async () => {
     vi.mocked(fs.promises.open).mockRejectedValue({ code: 'ENOENT' });
     const { getBackupLogSummary } = await import('./log-backup');
-    await expect(
-      getBackupLogSummary('reticulum', '/tmp/test-mesh-logs/mesh-client.log'),
-    ).resolves.toEqual({
+    await expect(getBackupLogSummary('reticulum')).resolves.toEqual({
       errors: 0,
       warnings: 0,
       mcLSamples: [],

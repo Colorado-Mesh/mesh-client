@@ -235,6 +235,9 @@ export function useReticulumSidecarApi({
       }
       autostartAttemptsRef.current = 0;
       autostartExhaustedRef.current = false;
+      if (!startInFlightRef.current) {
+        autostartAttemptedRef.current = false;
+      }
       notifyReticulumStartupAutostartSettled();
     }
   }, [enableAutostart, autoStart]);
@@ -339,7 +342,12 @@ export function useReticulumSidecarApi({
           notifyReticulumStartupAutostartSettled();
           return;
         }
-        if (isReticulumManualStackStopSuppress() || isReticulumStartupAutostartSettled()) {
+        if (isReticulumManualStackStopSuppress()) {
+          autostartAttemptedRef.current = true;
+          notifyReticulumStartupAutostartSettled();
+          return;
+        }
+        if (isReticulumStartupAutostartSettled()) {
           autostartAttemptedRef.current = true;
           return;
         }
