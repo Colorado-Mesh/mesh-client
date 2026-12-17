@@ -43,8 +43,10 @@ function wadameshConsoleStorageKey(radioKey: string): string {
 }
 
 export function loadWadameshConsoleUrl(radioKey: string): string {
+  const key = radioKey.trim();
+  if (!key) return '';
   try {
-    return localStorage.getItem(wadameshConsoleStorageKey(radioKey)) ?? '';
+    return localStorage.getItem(wadameshConsoleStorageKey(key)) ?? '';
   } catch (e: unknown) {
     console.debug('[wadameshConsole] load failed', e);
     return '';

@@ -1060,7 +1060,10 @@ function ChatPanel({
 
   const meshcoreExcludeDmPeer = useMemo((): ChatUnreadDmOptions['excludeDmPeer'] | undefined => {
     if (protocol !== 'meshcore') return undefined;
-    return (peer: number) => isMeshcoreDmExcludedHwModel(nodes.get(peer)?.hw_model);
+    return (peer: number) => {
+      const node = nodes.get(peer);
+      return isMeshcoreDmExcludedHwModel(node?.hw_model) || isMeshcoreLocalTerminalNode(node);
+    };
   }, [nodes, protocol]);
 
   const chatUnreadDmOptions = useMemo(
@@ -2037,7 +2040,9 @@ function ChatPanel({
     const isLocal = (id: number | null) => id != null && isMeshcoreLocalTerminalNode(nodes.get(id));
     const activeIsLocal = isLocal(activeDmNode);
     if (!activeIsLocal && !openDmTabs.some((id) => isLocal(id))) return;
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       setOpenDmTabs((prev) => prev.filter((id) => !isLocal(id)));
       if (!activeIsLocal) return;
       const remaining = visibleDmTabs.filter((id) => !isLocal(id));
@@ -2049,6 +2054,9 @@ function ChatPanel({
         setViewMode(dmOnlyChat ? 'dm' : 'channels');
       }
     });
+    return () => {
+      cancelled = true;
+    };
   }, [activeDmNode, dmOnlyChat, nodes, openDmTabs, protocol, visibleDmTabs]);
 
   // Reticulum DM-only: when none selected, restore last-focused open tab (not
@@ -6195,6 +6203,7 @@ function ChatPanel({
                                     (isMeshcoreDmExcludedHwModel(
                                       nodes.get(msg.sender_id)?.hw_model,
                                     ) ||
+                                      isMeshcoreLocalTerminalNode(nodes.get(msg.sender_id)) ||
                                       meshcoreIsChatStubNodeId(msg.sender_id) ||
                                       (identityId != null &&
                                         !hasMeshcoreDestinationPubKey(identityId, msg.sender_id)))

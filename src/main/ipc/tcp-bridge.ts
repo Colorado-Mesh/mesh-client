@@ -306,6 +306,30 @@ function createMeshcoreWsBridge(deps: {
   assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
 }): MeshcoreWsBridgeHandlers {
   let activeWs: WebSocket | null = null;
+  let rejectPendingConnect: ((err: Error) => void) | null = null;
+
+  const teardownSocket = (
+    socket: WebSocket,
+    reason: string,
+    mode: 'close' | 'terminate',
+    logLabel: string,
+  ): void => {
+    const rejectPending = rejectPendingConnect;
+    rejectPendingConnect = null;
+    rejectPending?.(new Error(reason));
+    clearLiveSessionMeter('meshcore');
+    try {
+      socket.removeAllListeners();
+      socket.on('error', () => {});
+      if (mode === 'close' && socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      } else {
+        socket.terminate();
+      }
+    } catch (err: unknown) {
+      console.debug(logLabel, sanitizeLogMessage(err instanceof Error ? err.message : String(err)));
+    }
+  };
 
   const connect = (event: IpcMainInvokeEvent, rawUrl: string): Promise<void> => {
     deps.assertIpcSender(event, 'meshcore:ws-connect');
@@ -318,16 +342,12 @@ function createMeshcoreWsBridge(deps: {
       if (activeWs) {
         const prev = activeWs;
         activeWs = null;
-        try {
-          prev.removeAllListeners();
-          prev.on('error', () => {});
-          prev.terminate();
-        } catch (e: unknown) {
-          console.debug(
-            '[IPC] meshcore:ws-connect replace failed:',
-            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-          );
-        }
+        teardownSocket(
+          prev,
+          'meshcore:ws-connect: superseded by a newer connection',
+          'terminate',
+          '[IPC] meshcore:ws-connect replace failed:',
+        );
       }
       const socket = new WebSocket(url, {
         handshakeTimeout: MESHCORE_WS_CONNECT_TIMEOUT_MS,
@@ -338,13 +358,25 @@ function createMeshcoreWsBridge(deps: {
       const finishReject = (err: Error): void => {
         if (settled) return;
         settled = true;
-        if (activeWs === socket) activeWs = null;
+        if (rejectPendingConnect === finishReject) rejectPendingConnect = null;
+        if (activeWs === socket) {
+          activeWs = null;
+          clearLiveSessionMeter('meshcore');
+        }
         reject(err);
       };
+      rejectPendingConnect = finishReject;
       socket.on('open', () => {
         if (settled) return;
         settled = true;
+        if (rejectPendingConnect === finishReject) rejectPendingConnect = null;
+        const parsed = new URL(url);
         console.debug('[IPC] meshcore:ws-connect connected');
+        logDeviceConnection(
+          `transport=ws stack=meshcore host=${sanitizeLogMessage(parsed.hostname)} port=${parsed.port || '8765'}`,
+          'meshcore',
+        );
+        resetLiveSessionMeter('meshcore');
         resolve();
       });
       socket.on('message', (data: unknown) => {
@@ -358,7 +390,6 @@ function createMeshcoreWsBridge(deps: {
         else buf = Buffer.from(String(data), 'utf8');
         if (buf.length > TCP_BRIDGE_DATA_MAX_BYTES) {
           console.debug('[IPC] meshcore:ws message oversized; dropping socket');
-          if (activeWs === socket) activeWs = null;
           try {
             socket.terminate();
           } catch (e: unknown) {
@@ -369,13 +400,16 @@ function createMeshcoreWsBridge(deps: {
           }
           return;
         }
-        if (activeWs === socket)
+        if (activeWs === socket) {
+          noteLiveSessionData('meshcore');
           deps.getMainWindow()?.webContents.send('meshcore:ws-data', new Uint8Array(buf));
+        }
       });
       socket.on('close', () => {
         if (!settled) finishReject(new Error('meshcore:ws-connect: closed before open'));
         if (activeWs === socket) {
           activeWs = null;
+          clearLiveSessionMeter('meshcore');
           deps.getMainWindow()?.webContents.send('meshcore:ws-disconnected');
         }
       });
@@ -407,7 +441,10 @@ function createMeshcoreWsBridge(deps: {
         if (err) {
           console.debug('[IPC] meshcore:ws-write error:', sanitizeLogMessage(err.message));
           reject(err);
-        } else resolve(undefined);
+        } else {
+          if (activeWs === socket) noteLiveSessionWrite('meshcore');
+          resolve(undefined);
+        }
       });
     });
   };
@@ -417,33 +454,24 @@ function createMeshcoreWsBridge(deps: {
     const socket = activeWs;
     if (!socket) return;
     activeWs = null;
-    try {
-      socket.removeAllListeners();
-      socket.on('error', () => {});
-      socket.close();
-    } catch (e: unknown) {
-      console.debug(
-        '[IPC] meshcore:ws-disconnect failed:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-    }
+    teardownSocket(
+      socket,
+      'meshcore:ws-connect: disconnected before open',
+      'close',
+      '[IPC] meshcore:ws-disconnect failed:',
+    );
   };
 
   const destroyForQuit = (logLabel: string): void => {
     const socket = activeWs;
     if (!socket) return;
     activeWs = null;
-    try {
-      socket.removeAllListeners();
-      socket.on('error', () => {});
-      socket.terminate();
-    } catch (err: unknown) {
-      console.debug(
-        '[main]',
-        logLabel + ':',
-        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
-      );
-    }
+    teardownSocket(
+      socket,
+      'meshcore:ws-connect: closed for quit',
+      'terminate',
+      `[main] ${logLabel}:`,
+    );
   };
 
   return { connect, write, disconnect, destroyForQuit };

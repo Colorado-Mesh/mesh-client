@@ -455,7 +455,12 @@ export default function MeshcoreCompanionCliSection({
                   {renderGroupBody('wifi')}
                 </GroupFieldset>
                 {isWadameshFirmware ? (
-                  <WadameshWebSettings radioKey={radioKey} disabled={disabled} onToast={onToast} />
+                  <WadameshWebSettings
+                    key={radioKey ?? 'wadamesh'}
+                    radioKey={radioKey}
+                    disabled={disabled}
+                    onToast={onToast}
+                  />
                 ) : (
                   <>
                     <GroupFieldset

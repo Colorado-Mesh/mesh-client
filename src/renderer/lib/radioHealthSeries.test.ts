@@ -97,4 +97,20 @@ describe('buildRadioHealthSeries', () => {
     expect(latestDefinedValue(points, 'loadPct')).toBeCloseTo(10);
     expect(latestDefinedValue(points, 'noiseFloorDbm')).toBe(-105);
   });
+
+  it('treats recvPackets drop as a counter reset and merges duplicate timestamps cleanly', () => {
+    const resetPoints = buildRadioHealthSeries([
+      sample(0, { rxAirSecs: 5, txAirSecs: 5, recvPackets: 500, noiseFloorDbm: -110 }),
+      sample(60_000, { rxAirSecs: 6, txAirSecs: 6, recvPackets: 10, noiseFloorDbm: -104 }),
+    ]);
+    expect(resetPoints.map((point) => point.noiseFloorDbm)).toEqual([-110, null, -104]);
+    expect(resetPoints[2]?.loadPct).toBeNull();
+
+    const dupPoints = buildRadioHealthSeries([
+      sample(1000, { noiseFloorDbm: -110 }),
+      sample(1000, { noiseFloorDbm: -106 }),
+    ]);
+    expect(dupPoints).toHaveLength(1);
+    expect(dupPoints[0]?.noiseFloorDbm).toBe(-106);
+  });
 });

@@ -10,6 +10,7 @@ import {
   getIdentityIdForProtocol,
   resolveMtMcDbIdentityId,
 } from '@/renderer/lib/identityByProtocol';
+import { isMeshcoreLocalTerminalNode } from '@/renderer/lib/meshcoreLocalTerminal';
 import {
   isValidMeshtasticAdminKeyBase64,
   normalizeMeshtasticAdminKeyInput,
@@ -1150,7 +1151,10 @@ export default function NodeDetailModal({
         </button>
       )}
       {onMessageNode &&
-        !(protocol === 'meshcore' && isMeshcoreDmExcludedHwModel(node.hw_model)) && (
+        !(
+          protocol === 'meshcore' &&
+          (isMeshcoreDmExcludedHwModel(node.hw_model) || isMeshcoreLocalTerminalNode(node))
+        ) && (
           <button
             type="button"
             onClick={() => {
@@ -1170,7 +1174,10 @@ export default function NodeDetailModal({
         )}
       {onToggleFriend &&
         onMessageNode &&
-        !(protocol === 'meshcore' && isMeshcoreDmExcludedHwModel(node.hw_model)) && (
+        !(
+          protocol === 'meshcore' &&
+          (isMeshcoreDmExcludedHwModel(node.hw_model) || isMeshcoreLocalTerminalNode(node))
+        ) && (
           <button
             type="button"
             onClick={() => {

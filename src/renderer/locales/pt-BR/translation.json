@@ -8912,7 +8912,8 @@
       "secureIdUnavailable": "A geração segura de identificação do navegador não está disponível; as configurações do WADAMESH não podem ser carregadas com segurança.",
       "parentRetryHint": "A página filha foi fechada, mas a página pai não pôde ser recarregada."
     },
-    "poweringOff": "Desligando o rádio."
+    "poweringOff": "Desligando o rádio.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Linha de comando remota",
@@ -10869,7 +10870,8 @@
     "seriesLastHop": "Último-hop SNR",
     "savedRuns": "Saved corre para este repetidor",
     "runSummary": "{{answered}} respondeu, {{lost}} perdeu",
-    "saveFailed": "Esta corrida terminou, mas sua história não foi salva. Permante visível apenas até que este painel se feche."
+    "saveFailed": "Esta corrida terminou, mas sua história não foi salva. Permante visível apenas até que este painel se feche.",
+    "nextSample": "Próximo rastreamento em {{interval}} ({{count}}/{{max}} registrados)."
   },
   "wadameshDevice": {
     "heading": "Dispositivo WADAMESH",
@@ -10911,7 +10913,14 @@
     "compareConsoleTitle": "Wi-Fi web console — interface separada do dispositivo",
     "compareConsoleBody": "Use para configurações somente de dispositivos, aplicativos Lua, a tela ao vivo e arquivos. Ele precisa de aprovação no dispositivo, não é usado para os dados deste aplicativo e abre em sua própria janela.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Outro dispositivo MeshCore já está conectado. Desligue-o primeiro e, em seguida, conecte-se a este dispositivo WADAMESH sobre o companheiro Wi-Fi (WebSocket)."
+    "disconnectFirst": "Outro dispositivo MeshCore já está conectado. Desligue-o primeiro e, em seguida, conecte-se a este dispositivo WADAMESH sobre o companheiro Wi-Fi (WebSocket).",
+    "connectCompanion": "Conectar como dispositivo MeshCore (companion Wi-Fi)",
+    "connectFailed": "Não foi possível iniciar a conexão companion WebSocket. Verifique o endereço ou use os controles TCP/IP do MeshCore.",
+    "connectHint": "Usar este endereço como companion MeshCore via Wi-Fi.",
+    "connectNote": "Conecta a {{url}} como companion MeshCore completo. Este é o link companion Wi-Fi, não o console web.",
+    "connecting": "Conectando…",
+    "linkDisconnected": "Nenhum link companion conectado",
+    "linkDisconnectedDetail": "Use os controles de conexão do MeshCore ou conecte-se diretamente ao companion Wi-Fi (WebSocket) pelo endereço do console abaixo."
   },
   "meshAnalytics": {
     "heading": "Observações de malha",
@@ -10942,6 +10951,7 @@
     "hopsCount_other": "{{count}}s hops",
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
-    "floodCount_other": "{{count}} flood"
+    "floodCount_other": "{{count}} flood",
+    "hops": "Contagem de saltos"
   }
 }

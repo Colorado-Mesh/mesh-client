@@ -192,5 +192,8 @@ describe('RadioHealthCharts', () => {
       />,
     );
     expect(await screen.findByText(/does not report a receive-error counter/)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/At least two samples in this range are needed to draw a trend/i).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 });

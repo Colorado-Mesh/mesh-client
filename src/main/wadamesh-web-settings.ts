@@ -294,6 +294,8 @@ function createConnection(url: string, termUrl: string, clientId: string): Conne
     conn.status = 'error';
     conn.error = 'The WADAMESH settings console did not answer.';
     settleInitial(conn, { ok: false, status: 'error', error: conn.error });
+    if (activeConnection === conn) activeConnection = null;
+    closeConnection(conn);
   }, CONNECT_AUTH_TIMEOUT_MS);
   ws.on('open', () => {
     try {
@@ -351,9 +353,10 @@ async function connectWadameshWebSettings(
   if (
     activeConnection?.url === consoleUrl &&
     activeConnection.clientId === clientId &&
-    activeConnection.ws.readyState === WebSocket.OPEN
+    (activeConnection.ws.readyState === WebSocket.OPEN ||
+      activeConnection.ws.readyState === WebSocket.CONNECTING)
   ) {
-    if (activeConnection.status === 'error') {
+    if (activeConnection.status === 'error' || activeConnection.status === 'denied') {
       closeConnection(activeConnection);
       activeConnection = null;
     } else if (activeConnection.status === 'connecting') {
@@ -387,12 +390,16 @@ async function submitWadameshWebSettingsCode(
       error: 'WADAMESH device settings require a TLS proxy (https://) address.',
     };
   }
+  const clientId = normalizeClientId(rawClientId);
+  if (!clientId) {
+    return { ok: false, status: 'error', error: 'Invalid settings browser id.' };
+  }
   const code = typeof rawCode === 'string' ? rawCode.trim() : '';
   if (!CLIENT_CODE_RE.test(code)) {
     return { ok: false, status: 'error', error: 'Enter the 6-digit code shown on the device.' };
   }
   const conn = activeConnection;
-  if (conn?.url !== consoleUrl) {
+  if (conn?.url !== consoleUrl || conn.clientId !== clientId) {
     return { ok: false, status: 'error', error: 'Connect to the WADAMESH console first.' };
   }
   if (conn.authed) return authResultFor(conn);
@@ -788,7 +795,7 @@ async function runAction(
   request: Extract<WadameshWebSettingsRequest, { op: 'run' }>,
 ): Promise<WadameshWebSettingsRunResponse> {
   const validated = validateRunRequest(request);
-  if (!validated) throw new Error('Invalid WADEMESH settings request.');
+  if (!validated) throw new Error('Invalid WADAMESH settings request.');
   await sendSimpleOk(conn, (q) => `@cfg clr ${q}`);
   for (const change of validated.changes) {
     await sendSimpleOk(conn, (q) => `@cfg set ${q} ${change.index} ${change.value}`);
@@ -951,9 +958,12 @@ async function handleWebSettingsRequest(
     console.debug(
       '[wadamesh-web-settings] settings request failed: ' + sanitizeLogMessage(message),
     );
+    const sessionLost =
+      activeConnection !== conn || !conn.authed || conn.ws.readyState !== WebSocket.OPEN;
     return {
       ok: false,
       error: message,
+      ...(sessionLost ? { sessionLost: true } : {}),
       ...(STALE_SETTINGS_PAGE_RE.test(message) ? { stalePage: true } : {}),
     };
   }
@@ -986,10 +996,15 @@ export function registerWadameshWebSettingsHandlers(
   );
 }
 
-/** @internal test hook */
-export function resetWadameshWebSettingsForTests(): void {
+/** Close any open WADAMESH settings WebSocket (used on data reset and app quit). */
+export function closeWadameshWebSettingsSession(): void {
   if (activeConnection) {
     closeConnection(activeConnection);
     activeConnection = null;
   }
+}
+
+/** @internal test hook */
+export function resetWadameshWebSettingsForTests(): void {
+  closeWadameshWebSettingsSession();
 }

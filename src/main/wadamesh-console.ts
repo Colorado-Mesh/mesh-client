@@ -102,6 +102,7 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
     consoleOrigin = origin;
     void consoleWindow.loadURL(`${base}/#${tab}`);
     if (consoleWindow.isMinimized()) consoleWindow.restore();
+    consoleWindow.show();
     consoleWindow.focus();
     return true;
   }
@@ -139,17 +140,30 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
     openExternal(target);
     return { action: 'deny' };
   });
-  const guardNavigation = (event: { preventDefault: () => void }, target: string): void => {
+  const isSameConsoleOrigin = (target: string): boolean => {
     try {
-      if (consoleOrigin && new URL(target).origin === consoleOrigin) return;
+      return Boolean(consoleOrigin && new URL(target).origin === consoleOrigin);
     } catch {
-      // catch-no-log-ok malformed navigation target is blocked below
+      // catch-no-log-ok malformed navigation target is blocked
+      return false;
     }
+  };
+  win.webContents.on('will-navigate', (event, target) => {
+    if (isSameConsoleOrigin(target)) return;
     event.preventDefault();
     openExternal(target);
-  };
-  win.webContents.on('will-navigate', guardNavigation);
-  win.webContents.on('will-redirect', guardNavigation);
+  });
+  win.webContents.on('will-frame-navigate', (event) => {
+    if (!event.isMainFrame && !isSameConsoleOrigin(event.url)) {
+      event.preventDefault();
+    }
+  });
+  win.webContents.on('will-redirect', (event, target) => {
+    // Untrusted device redirects must never auto-launch the system browser without a user gesture.
+    if (!isSameConsoleOrigin(target)) {
+      event.preventDefault();
+    }
+  });
   win.webContents.on('will-attach-webview', (event) => {
     event.preventDefault();
   });
@@ -168,12 +182,19 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
 
 /** Clear the persistent console partition during an explicit data reset. */
 export async function clearWadameshConsoleSession(): Promise<void> {
+  const consoleSession = session.fromPartition(WADAMESH_CONSOLE_PARTITION);
   if (consoleWindow && !consoleWindow.isDestroyed()) {
     consoleWindow.destroy();
   }
+  const allWindows =
+    typeof BrowserWindow.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : [];
+  for (const win of allWindows) {
+    if (!win.isDestroyed() && win.webContents.session === consoleSession) {
+      win.destroy();
+    }
+  }
   consoleWindow = null;
   consoleOrigin = null;
-  const consoleSession = session.fromPartition(WADAMESH_CONSOLE_PARTITION);
   await consoleSession.clearStorageData();
   await consoleSession.clearCache();
   consoleSession.flushStorageData();

@@ -63,11 +63,11 @@ export function findMeshcorePathHashCollisions(input: {
     if (!byNode.has(contact.nodeId)) byNode.set(contact.nodeId, contact);
   }
   const contacts = [...byNode.values()];
-  const lengths = [...new Set(input.lengths ?? MESHCORE_PATH_HASH_LENGTHS)].filter(
-    (length) => Number.isInteger(length) && length >= 1 && length <= 4,
-  );
+  const lengths = [...new Set(input.lengths ?? MESHCORE_PATH_HASH_LENGTHS)]
+    .filter((length) => Number.isInteger(length) && length >= 1 && length <= 4)
+    .toSorted((a, b) => a - b);
   const countsByLength = new Map<number, Map<string, number>>();
-  for (const length of lengths) {
+  for (const length of MESHCORE_PATH_HASH_LENGTHS) {
     const counts = new Map<string, number>();
     for (const contact of contacts) {
       const prefix = hexPrefix(contact.publicKey, length);

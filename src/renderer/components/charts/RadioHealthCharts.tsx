@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 
+import { useChartTheme } from '@/renderer/lib/charts';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { buildRadioHealthSeries, latestDefinedValue } from '@/renderer/lib/radioHealthSeries';
 import type { MeshProtocol } from '@/renderer/lib/types';
+import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { RADIO_HEALTH_RETENTION_MS, type RadioHealthSample } from '@/shared/radioHealth';
 
 import { ChartFrame } from './ChartFrame';
@@ -29,12 +31,25 @@ export interface RadioHealthChartsProps {
   refreshToken?: number | null;
 }
 
-function formatTime(at: number, range: RangeKey): string {
+function formatTime(at: number, range: RangeKey, use24HourTime: boolean): string {
   const date = new Date(at);
+  const time = date.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: !use24HourTime,
+  });
   if (range === '7d') {
-    return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} ${time}`;
   }
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return time;
+}
+
+function formatPctTooltip(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(1)}%` : '—';
+}
+
+function formatDbmTooltip(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(0)} dBm` : '—';
 }
 
 export function RadioHealthCharts({
@@ -44,6 +59,8 @@ export function RadioHealthCharts({
   refreshToken,
 }: RadioHealthChartsProps) {
   const { t } = useTranslation();
+  const { theme, tooltip, tick } = useChartTheme();
+  const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
   const [range, setRange] = useState<RangeKey>('24h');
   const [loadedState, setLoadedState] = useState<{
     key: string;
@@ -56,9 +73,23 @@ export function RadioHealthCharts({
 
   useEffect(() => {
     if (!identityId || radioId <= 0) return;
-    const load = window.electronAPI?.db?.getRadioHealthSamples;
-    if (!load) return;
     let cancelled = false;
+    const load = window.electronAPI?.db?.getRadioHealthSamples;
+    if (!load) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setLoadedState({
+          key: queryKey,
+          samples: [],
+          loaded: true,
+          loadError: false,
+          now: Date.now(),
+        });
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     const since = Date.now() - RADIO_HEALTH_RETENTION_MS;
     void load(protocol, identityId, radioId, since)
       .then((rows) => {
@@ -98,16 +129,18 @@ export function RadioHealthCharts({
       .filter((point) => point.at >= cutoff)
       .map((point) => ({
         ...point,
-        time: formatTime(point.at, range),
+        time: formatTime(point.at, range, use24HourTime),
       }));
-  }, [loadedState.now, points, range]);
+  }, [loadedState.now, points, range, use24HourTime]);
   if (!identityId || radioId <= 0) return null;
   const latestLoad = latestDefinedValue(points, 'loadPct');
   const latestError = latestDefinedValue(points, 'errorPct');
   const latestNoise = latestDefinedValue(points, 'noiseFloorDbm');
   const hasErrorData = samples.some((sample) => sample.recvErrors != null);
-  const hasRateData = visiblePoints.some((point) => point.loadPct != null);
-  const hasNoiseData = visiblePoints.some((point) => point.noiseFloorDbm != null);
+  // Require at least two non-null points to draw a line trend; a single point with dot={false}
+  // renders an empty SVG grid instead of the `needMoreSamples` guidance.
+  const hasRateData = visiblePoints.filter((point) => point.loadPct != null).length >= 2;
+  const hasNoiseData = visiblePoints.filter((point) => point.noiseFloorDbm != null).length >= 2;
 
   return (
     <div className="border-ink-800 mt-3 space-y-2 border-t pt-2">
@@ -193,16 +226,16 @@ export function RadioHealthCharts({
             title={t('nodeDetailModal.radioHealth.loadChartTitle')}
           >
             <LineChart data={visiblePoints} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-              <XAxis dataKey="time" minTickGap={24} tick={{ fontSize: 10 }} />
-              <YAxis domain={[0, 100]} width={34} tick={{ fontSize: 10 }} unit="%" />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" stroke={theme.border} opacity={0.4} />
+              <XAxis dataKey="time" minTickGap={24} tick={tick} />
+              <YAxis domain={[0, 100]} width={34} tick={tick} unit="%" />
+              <Tooltip {...tooltip} formatter={formatPctTooltip} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Line
                 type="monotone"
                 dataKey="loadPct"
                 name={t('nodeDetailModal.radioHealth.seriesLoad')}
-                stroke="#38bdf8"
+                stroke={theme.accent}
                 dot={false}
                 connectNulls={false}
                 strokeWidth={2}
@@ -211,7 +244,7 @@ export function RadioHealthCharts({
                 type="monotone"
                 dataKey="rxPct"
                 name={t('nodeDetailModal.radioHealth.seriesRx')}
-                stroke="#4ade80"
+                stroke={theme.success}
                 dot={false}
                 connectNulls={false}
               />
@@ -219,7 +252,7 @@ export function RadioHealthCharts({
                 type="monotone"
                 dataKey="txPct"
                 name={t('nodeDetailModal.radioHealth.seriesTx')}
-                stroke="#f59e0b"
+                stroke={theme.warning}
                 dot={false}
                 connectNulls={false}
               />
@@ -228,7 +261,7 @@ export function RadioHealthCharts({
                   type="monotone"
                   dataKey="errorPct"
                   name={t('nodeDetailModal.radioHealth.seriesErrors')}
-                  stroke="#f87171"
+                  stroke={theme.danger}
                   dot={false}
                   connectNulls={false}
                 />
@@ -243,15 +276,15 @@ export function RadioHealthCharts({
             title={t('nodeDetailModal.radioHealth.noiseChartTitle')}
           >
             <LineChart data={visiblePoints} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-              <XAxis dataKey="time" minTickGap={24} tick={{ fontSize: 10 }} />
-              <YAxis width={42} tick={{ fontSize: 10 }} domain={['auto', 'auto']} unit=" dBm" />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" stroke={theme.border} opacity={0.4} />
+              <XAxis dataKey="time" minTickGap={24} tick={tick} />
+              <YAxis width={42} tick={tick} domain={['auto', 'auto']} unit=" dBm" />
+              <Tooltip {...tooltip} formatter={formatDbmTooltip} />
               <Line
                 type="monotone"
                 dataKey="noiseFloorDbm"
                 name={t('nodeDetailModal.radioHealth.seriesNoise')}
-                stroke="#a78bfa"
+                stroke={theme.indigo}
                 dot={false}
                 connectNulls={false}
                 strokeWidth={2}

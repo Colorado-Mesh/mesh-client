@@ -9050,7 +9050,8 @@
       "secureIdUnavailable": "Безопасная генерация id браузера недоступна; настройки WADAMESH не могут быть безопасно загружены.",
       "parentRetryHint": "Дочерняя страница закрыта, но родительскую страницу не удалось перезагрузить."
     },
-    "poweringOff": "Выключение радио."
+    "poweringOff": "Выключение радио.",
+    "terminalFirmwareBadge": "прошивка {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Удалённая командная строка",
@@ -11069,7 +11070,14 @@
     "compareConsoleTitle": "Wi-Fi веб-консоль — отдельное устройство UI",
     "compareConsoleBody": "Использование для настроек только для устройств, приложений Lua, живого экрана и файлов. Он нуждается в одобрении на устройстве, не используется для данных этого приложения и открывается в своем собственном окне.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Еще MeshCore устройство уже подключено. Сначала отключите его, а затем подключите к этому устройству WADAMESH через компаньон (WebSocket)."
+    "disconnectFirst": "Еще MeshCore устройство уже подключено. Сначала отключите его, а затем подключите к этому устройству WADAMESH через компаньон (WebSocket).",
+    "connectCompanion": "Подключить как устройство MeshCore (Wi-Fi компаньон)",
+    "connectFailed": "Не удалось запустить подключение Wi-Fi компаньона WebSocket. Проверьте адрес или используйте настройки TCP/IP MeshCore.",
+    "connectHint": "Использовать этот адрес как компаньон MeshCore по Wi-Fi.",
+    "connectNote": "Подключается к {{url}} как полноценный компаньон MeshCore. Это соединение Wi-Fi компаньона, а не веб-консоль.",
+    "connecting": "Подключение…",
+    "linkDisconnected": "Канал компаньона не подключён",
+    "linkDisconnectedDetail": "Используйте настройки подключения MeshCore или подключитесь напрямую к Wi-Fi компаньону (WebSocket) по адресу консоли ниже."
   },
   "meshAnalytics": {
     "heading": "Мета наблюдения",
@@ -11107,6 +11115,8 @@
     "hopsCount_many": "{{count}} hop",
     "hopsCount_few": "{{count}} hop",
     "advertSummary_many": "{{hops}} {{snr}} dB ·{{count}}×",
-    "advertSummary_few": "{{hops}} {{snr}} dB ·{{count}}×"
+    "advertSummary_few": "{{hops}} {{snr}} dB ·{{count}}×",
+    "floodCount_other": "{{count}} флудов",
+    "hopsCount_other": "{{count}} хопов"
   }
 }

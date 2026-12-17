@@ -39,19 +39,23 @@ function dm(overrides: Partial<ChatMessage> = {}): ChatMessage {
 }
 
 describe('Meshcore local terminal traffic', () => {
-  it('identifies device-local Meshcomod DMs in both directions', () => {
-    expect(isMeshcomodLocalCommandMessage(dm(), nodes, 9)).toBe(true);
+  it('identifies device-local Meshcomod DMs in both directions without needing selfNodeId', () => {
+    expect(isMeshcomodLocalCommandMessage(dm(), nodes)).toBe(true);
     expect(
-      isMeshcomodLocalCommandMessage(dm({ sender_id: 9, sender_name: 'Me', to: 77 }), nodes, 9),
+      isMeshcomodLocalCommandMessage(dm({ sender_id: 9, sender_name: 'Me', to: 77 }), nodes),
     ).toBe(true);
-    expect(
-      isMeshcomodLocalCommandMessage(dm({ channel: 0, sender_name: 'Someone' }), nodes, 9),
-    ).toBe(false);
+    expect(isMeshcomodLocalCommandMessage(dm({ channel: 0, sender_name: 'Someone' }), nodes)).toBe(
+      false,
+    );
   });
 
   it('filters local terminal DMs out of Chat while keeping ordinary DMs', () => {
-    const messages = [dm(), dm({ sender_id: 12, sender_name: 'Alex', payload: 'hi' })];
-    expect(filterMeshcoreLocalTerminalMessages(messages, nodes, 9)).toEqual([messages[1]]);
+    const messages = [
+      dm(),
+      dm({ sender_id: 9, sender_name: 'Me', to: 77 }),
+      dm({ sender_id: 12, sender_name: 'Alex', payload: 'hi' }),
+    ];
+    expect(filterMeshcoreLocalTerminalMessages(messages, nodes)).toEqual([messages[2]]);
   });
 
   it('does not classify a remote contact by display name alone', () => {
@@ -73,7 +77,7 @@ describe('Meshcore local terminal traffic', () => {
         },
       ],
     ]);
-    expect(isMeshcomodLocalCommandMessage(dm({ sender_id: 78 }), remoteNodes, 9)).toBe(false);
-    expect(isMeshcomodLocalCommandMessage(dm({ sender_id: 12 }), remoteNodes, 9)).toBe(false);
+    expect(isMeshcomodLocalCommandMessage(dm({ sender_id: 78 }), remoteNodes)).toBe(false);
+    expect(isMeshcomodLocalCommandMessage(dm({ sender_id: 12 }), remoteNodes)).toBe(false);
   });
 });

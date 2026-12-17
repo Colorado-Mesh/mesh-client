@@ -6157,7 +6157,10 @@
     "repCheckDone": "완료 {{count}} 선택한 중계기.",
     "repCheckTracing": "추적...",
     "repCheckStart": "Rept Check 시작",
-    "repCheckStop": "정지"
+    "repCheckStop": "정지",
+    "hashCollisionsLength_one": "{{bytes}}바이트 해시 충돌 {{count}}건",
+    "hashCollisionsLength_other": "{{bytes}}바이트 해시 충돌 {{count}}건",
+    "hashCollisionsMissingKeys": "리피터/룸 연락처 {{total}}개 중 {{count}}개에 공개 키가 없어 검사하지 않았습니다."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "발표 간격 (초)",
@@ -8907,9 +8910,11 @@
       "confirm": "확인",
       "dangerConfirm": "이것은 취소 될 수 없습니다.",
       "secureIdUnavailable": "안전한 브라우저 ID 생성 기능을 사용할 수 없어 WADAMESH 설정을 안전하게 불러올 수 없습니다.",
-      "parentRetryHint": "하위 페이지는 닫혔지만 상위 페이지를 다시 불러올 수 없습니다."
+      "parentRetryHint": "하위 페이지는 닫혔지만 상위 페이지를 다시 불러올 수 없습니다.",
+      "addressHint": "TLS 프록시(https://)를 통한 기기 웹 콘솔 주소를 입력하거나, 펌웨어가 일반 HTTP만 제공하는 경우 기기 내 설정을 사용하세요."
     },
-    "poweringOff": "라디오 전원을 끄는 중입니다."
+    "poweringOff": "라디오 전원을 끄는 중입니다.",
+    "terminalFirmwareBadge": "펌웨어 {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "원격 명령줄",
@@ -10908,7 +10913,14 @@
     "compareConsoleTitle": "Wi-Fi 웹 콘솔 — 별도의 장치 UI",
     "compareConsoleBody": "장치 전용 설정, Lua 앱, 라이브 화면 및 파일에 사용합니다. 장치 내 승인이 필요하고 이 앱의 데이터에 사용되지 않으며 자체 창에서 열립니다.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "또 다른 MeshCore 장치가 이미 연결되어 있습니다. 먼저 분리한 다음 Wi-Fi companion(WebSocket)을 통해 이 WADAMESH 장치에 연결합니다."
+    "disconnectFirst": "또 다른 MeshCore 장치가 이미 연결되어 있습니다. 먼저 분리한 다음 Wi-Fi companion(WebSocket)을 통해 이 WADAMESH 장치에 연결합니다.",
+    "connectCompanion": "MeshCore 기기로 연결 (Wi-Fi 컴패니언)",
+    "connectFailed": "WebSocket 컴패니언 연결을 시작할 수 없습니다. 주소를 확인하거나 MeshCore TCP/IP 컨트롤을 사용하세요.",
+    "connectHint": "이 주소를 Wi-Fi MeshCore 컴패니언으로 사용합니다.",
+    "connectNote": "완전한 MeshCore 컴패니언으로 {{url}}에 연결합니다. 이것은 웹 콘솔이 아니라 Wi-Fi 컴패니언 링크입니다.",
+    "connecting": "연결 중…",
+    "linkDisconnected": "연결된 컴패니언 링크 없음",
+    "linkDisconnectedDetail": "MeshCore 연결 컨트롤을 사용하거나 아래 콘솔 주소에서 Wi-Fi 컴패니언(WebSocket)으로 바로 연결하세요."
   },
   "meshAnalytics": {
     "heading": "메쉬 관측",

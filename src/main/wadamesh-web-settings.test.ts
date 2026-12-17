@@ -375,7 +375,7 @@ describe('WADAMESH web settings main client', () => {
       changes: [],
     })) as { ok: boolean; error?: string };
     expect(badRun.ok).toBe(false);
-    expect(badRun.error).toMatch(/Invalid WADEMESH settings request/i);
+    expect(badRun.error).toMatch(/Invalid WADAMESH settings request/i);
     expect(commands.some((command) => command.startsWith('@cfg clr '))).toBe(false);
   });
 
@@ -597,7 +597,56 @@ describe('WADAMESH web settings main client', () => {
       op: 'view',
       catId: 1,
       path: '-',
-    })) as { ok: boolean };
+    })) as { ok: boolean; sessionLost?: boolean };
     expect(view.ok).toBe(false);
+    expect(view.sessionLost).toBe(true);
+  });
+
+  it('rejects mismatched clientId on code submit and reconnects after denied on open socket', async () => {
+    let helloCount = 0;
+    const device = await startFakeDevice({
+      onHello: (client) => {
+        helloCount += 1;
+        if (helloCount === 1) {
+          client.send(Buffer.from('ERR denied'));
+          return;
+        }
+        client.send(Buffer.from('WAIT'));
+      },
+      onCode: (client, text) => {
+        if (text === `CODE ${clientId} 123456`) client.send(Buffer.from('AUTH OK'));
+      },
+    });
+    devices.push(device);
+    const handlers = registerHandlers();
+    const connect = handlers.get('wadamesh:webSettingsConnect');
+    const code = handlers.get('wadamesh:webSettingsCode');
+    if (!connect || !code) throw new Error('missing handlers');
+
+    const denied = (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as {
+      ok: boolean;
+      status: string;
+    };
+    expect(denied).toMatchObject({ ok: false, status: 'denied' });
+
+    const retry = (await connect({} as IpcMainInvokeEvent, device.url, clientId)) as {
+      ok: boolean;
+      status: string;
+    };
+    expect(retry).toMatchObject({ ok: false, status: 'waiting' });
+    expect(helloCount).toBe(2);
+
+    const wrongClient = (await code(
+      {} as IpcMainInvokeEvent,
+      device.url,
+      'fedcba9876543210fedcba9876543210',
+      '123456',
+    )) as { ok: boolean };
+    expect(wrongClient.ok).toBe(false);
+
+    const good = (await code({} as IpcMainInvokeEvent, device.url, clientId, '123456')) as {
+      ok: boolean;
+    };
+    expect(good.ok).toBe(true);
   });
 });

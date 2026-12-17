@@ -70,6 +70,7 @@ import {
   MESHCORE_BUILTIN_CONTACT_TYPE_REPEATER,
   MESHCORE_BUILTIN_CONTACT_TYPE_ROOM,
 } from '../lib/meshcoreContactGroupUtils';
+import { isMeshcoreLocalTerminalNode } from '../lib/meshcoreLocalTerminal';
 import {
   isMeshcoreOffloadAbortError,
   meshcoreOffloadAbortRemovedCount,
@@ -570,7 +571,9 @@ function NodeListPanel({
     if (mode !== 'meshcore') return null;
     const excludedIds = new Set<number>();
     for (const [peerId, node] of nodes) {
-      if (isMeshcoreDmExcludedHwModel(node.hw_model)) excludedIds.add(peerId);
+      if (isMeshcoreDmExcludedHwModel(node.hw_model) || isMeshcoreLocalTerminalNode(node)) {
+        excludedIds.add(peerId);
+      }
     }
     return excludedIds;
   }, [mode, nodes]);

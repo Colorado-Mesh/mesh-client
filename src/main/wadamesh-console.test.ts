@@ -11,10 +11,15 @@ const { clearStorageData, clearCache, flushStorageData, fromPartition } = vi.hoi
 
 vi.mock('electron', () => ({
   BrowserWindow: class {
+    static all: unknown[] = [];
+    static getAllWindows() {
+      return this.all;
+    }
     private destroyed = false;
     webContents = {
       on: vi.fn(),
       setWindowOpenHandler: vi.fn(),
+      session: null as unknown,
     };
     on = vi.fn();
     once = vi.fn();
@@ -27,6 +32,9 @@ vi.mock('electron', () => ({
     destroy = () => {
       this.destroyed = true;
     };
+    constructor() {
+      (this.constructor as unknown as { all: unknown[] }).all.push(this);
+    }
   },
   shell: { openExternal: vi.fn() },
   session: { fromPartition },
@@ -213,12 +221,68 @@ describe('openConsole IPC handler', () => {
     const device = setDevicePermissionHandler.mock.calls[0]?.[0] as (...args: unknown[]) => boolean;
     expect(device({})).toBe(false);
   });
+
+  it('blocks cross-origin will-redirect without calling shell.openExternal', async () => {
+    const { BrowserWindow, shell } = await import('electron');
+    vi.mocked(shell.openExternal).mockClear();
+    const setPermissionCheckHandler = vi.fn();
+    const setPermissionRequestHandler = vi.fn();
+    const setDevicePermissionHandler = vi.fn();
+    fromPartition.mockReturnValue({
+      clearStorageData,
+      clearCache,
+      flushStorageData,
+      setPermissionCheckHandler,
+      setPermissionRequestHandler,
+      setDevicePermissionHandler,
+    });
+    const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+    registerWadameshConsoleIpcHandlers(
+      {
+        handle(channel: string, fn: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown) {
+          handlers.set(channel, fn);
+        },
+      },
+      () => undefined,
+    );
+    await clearWadameshConsoleSession();
+    (BrowserWindow as unknown as { all: unknown[] }).all.length = 0;
+    handlers.get('wadamesh:openConsole')?.(
+      {} as IpcMainInvokeEvent,
+      'https://mesh.local:443/',
+      'settings',
+    );
+    const created = (
+      BrowserWindow as unknown as { all: { webContents: { on: ReturnType<typeof vi.fn> } }[] }
+    ).all[0];
+    expect(created).toBeDefined();
+    const redirectCall = created.webContents.on.mock.calls.find(
+      (call: unknown[]) => call[0] === 'will-redirect',
+    );
+    expect(redirectCall).toBeDefined();
+    const preventDefault = vi.fn();
+    (redirectCall?.[1] as (ev: { preventDefault: () => void }, target: string) => void)(
+      { preventDefault },
+      'https://attacker.example/phish',
+    );
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(shell.openExternal).not.toHaveBeenCalled();
+  });
 });
 
 describe('clearWadameshConsoleSession', () => {
-  it('clears cookies/cache in the persistent WADAMESH console partition', async () => {
-    fromPartition.mockReturnValue({ clearStorageData, clearCache, flushStorageData });
+  it('clears cookies/cache and destroys windows sharing the console partition', async () => {
+    const { BrowserWindow } = await import('electron');
+    const consoleSession = { clearStorageData, clearCache, flushStorageData };
+    fromPartition.mockReturnValue(consoleSession);
+    const otherWindow = {
+      isDestroyed: () => false,
+      webContents: { session: consoleSession },
+      destroy: vi.fn(),
+    };
+    (BrowserWindow as unknown as { all: unknown[] }).all = [otherWindow];
     await clearWadameshConsoleSession();
+    expect(otherWindow.destroy).toHaveBeenCalledTimes(1);
     expect(fromPartition).toHaveBeenCalledWith(WADAMESH_CONSOLE_PARTITION);
     expect(clearStorageData).toHaveBeenCalledTimes(1);
     expect(clearCache).toHaveBeenCalledTimes(1);

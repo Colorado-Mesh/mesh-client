@@ -1,4 +1,5 @@
 /** WADAMESH / meshcomod exposes a built-in "Meshcomod" chat contact for local device commands. */
+import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
 import type { ChatMessage, MeshNode } from './types';
 
 /**
@@ -8,28 +9,56 @@ import type { ChatMessage, MeshNode } from './types';
  */
 export const MESHCORE_MESHCOMOD_LOCAL_KEY_HEX = `4d455348434d${'00'.repeat(26)}`;
 
+function pubKeyHexForNode(
+  node: (Pick<MeshNode, 'public_key_hex'> & { node_id?: number }) | null | undefined,
+): string | null {
+  const fromRow = node?.public_key_hex?.trim().toLowerCase();
+  if (fromRow) return fromRow;
+  if (node?.node_id != null) {
+    const bytes = getMeshcorePubKey(node.node_id);
+    if (bytes?.length === 32) {
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  }
+  return null;
+}
+
 export function isMeshcoreLocalTerminalNode(
-  node: Pick<MeshNode, 'public_key_hex'> | undefined,
+  node: (Pick<MeshNode, 'public_key_hex'> & { node_id?: number }) | null | undefined,
 ): boolean {
-  const key = node?.public_key_hex?.trim().toLowerCase();
-  return key === MESHCORE_MESHCOMOD_LOCAL_KEY_HEX;
+  return pubKeyHexForNode(node) === MESHCORE_MESHCOMOD_LOCAL_KEY_HEX;
+}
+
+function isLocalTerminalPeerId(
+  peerId: number | null | undefined,
+  nodes: ReadonlyMap<number, MeshNode>,
+): boolean {
+  if (peerId == null) return false;
+  const node = nodes.get(peerId);
+  if (isMeshcoreLocalTerminalNode(node)) return true;
+  const bytes = getMeshcorePubKey(peerId);
+  if (bytes?.length !== 32) return false;
+  return (
+    Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') ===
+    MESHCORE_MESHCOMOD_LOCAL_KEY_HEX
+  );
 }
 
 export function isMeshcomodLocalCommandMessage(
   message: Pick<ChatMessage, 'channel' | 'sender_id' | 'to'>,
   nodes: ReadonlyMap<number, MeshNode>,
-  selfNodeId: number | null | undefined,
 ): boolean {
   if (message.channel !== -1) return false;
-  const outgoing = selfNodeId != null && message.sender_id === selfNodeId;
-  const peerId = outgoing ? message.to : message.sender_id;
-  return peerId != null && isMeshcoreLocalTerminalNode(nodes.get(peerId));
+  // Neither endpoint of a real user DM can hold the synthetic MESHCM key; check both
+  // endpoints directly so persisted outgoing DMs stay hidden even while offline (selfNodeId=0).
+  return (
+    isLocalTerminalPeerId(message.sender_id, nodes) || isLocalTerminalPeerId(message.to, nodes)
+  );
 }
 
 export function filterMeshcoreLocalTerminalMessages(
   messages: readonly ChatMessage[],
   nodes: ReadonlyMap<number, MeshNode>,
-  selfNodeId: number | null | undefined,
 ): ChatMessage[] {
-  return messages.filter((message) => !isMeshcomodLocalCommandMessage(message, nodes, selfNodeId));
+  return messages.filter((message) => !isMeshcomodLocalCommandMessage(message, nodes));
 }

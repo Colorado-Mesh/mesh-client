@@ -293,4 +293,26 @@ describe('LinkTestPanel', () => {
     });
     expect(screen.getByRole('alert')).toHaveTextContent('history was not saved');
   });
+
+  it('clears the displayed run when switching targets or radios and shows save errors for 0-sample runs', async () => {
+    vi.mocked(window.electronAPI.db.saveLinkTestRun).mockResolvedValue({ id: null });
+    const requestTrace = vi
+      .fn<(signal: AbortSignal) => Promise<LinkTestTraceResult>>()
+      .mockResolvedValue({ outcome: 'not-sent' });
+    const { rerender } = render(<LinkTestPanel {...PROPS} requestTrace={requestTrace} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Link Test' }));
+    fireEvent.click(screen.getByRole('button', { name: /Start link test/ }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('history was not saved');
+
+    rerender(<LinkTestPanel {...PROPS} targetId={99} requestTrace={requestTrace} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stopped early.')).not.toBeInTheDocument();
+  });
 });

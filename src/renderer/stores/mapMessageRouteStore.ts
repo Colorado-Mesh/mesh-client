@@ -7,6 +7,7 @@ import type {
 import type { IdentityId, MeshProtocol } from '@/renderer/lib/types';
 
 interface MapMessageRoute {
+  id: number;
   steps: ChatMessageRouteMapStep[];
   protocol: MeshProtocol;
   identityId: IdentityId | null;
@@ -21,6 +22,8 @@ interface MapMessageRouteState {
   clear: () => void;
 }
 
+let nextRouteId = 1;
+
 /** Session-only message route selected from Chat → Show route on map. */
 export const useMapMessageRouteStore = create<MapMessageRouteState>()((set) => ({
   route: null,
@@ -31,6 +34,7 @@ export const useMapMessageRouteStore = create<MapMessageRouteState>()((set) => (
     }
     set({
       route: {
+        id: nextRouteId++,
         steps: view.steps,
         protocol: scope.protocol,
         identityId: scope.identityId,

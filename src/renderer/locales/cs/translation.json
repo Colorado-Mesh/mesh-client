@@ -3379,7 +3379,8 @@
       "previous": "Předchozí zastávka trasy",
       "next": "Další zastávka trasy",
       "play": "Přehrát trasy zastávky",
-      "pause": "Pozastavit zastávky trasy"
+      "pause": "Pozastavit zastávky trasy",
+      "earlierHopsUnknown": "Dřívější skoky nebyly nahlášeny"
     }
   },
   "meshCongestion": {
@@ -8991,7 +8992,8 @@
       "secureIdUnavailable": "Bezpečné generování id prohlížeče není k dispozici; nastavení WADAMESH nelze bezpečně načíst.",
       "parentRetryHint": "Podřízená stránka se zavřela, ale nadřazenou stránku se nepodařilo znovu načíst."
     },
-    "poweringOff": "Vypínání rádia."
+    "poweringOff": "Vypínání rádia.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Vzdálený příkazový řádek",
@@ -11000,7 +11002,14 @@
     "compareConsoleTitle": "Wi-Fi webová konzole — samostatné uživatelské rozhraní zařízení",
     "compareConsoleBody": "Použití pro nastavení pouze zařízení, aplikace Lua, živou obrazovku a soubory. Potřebuje schválení na zařízení, nepoužívá se pro data této aplikace a otevírá se ve svém vlastním okně.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Další zařízení MeshCore je již připojeno. Nejprve jej odpojte a poté se připojte k tomuto zařízení WADAMESH přes Wi-Fi společníka (WebSocket)."
+    "disconnectFirst": "Další zařízení MeshCore je již připojeno. Nejprve jej odpojte a poté se připojte k tomuto zařízení WADAMESH přes Wi-Fi společníka (WebSocket).",
+    "connectCompanion": "Připojit jako zařízení MeshCore (Wi-Fi companion)",
+    "connectFailed": "Nepodařilo se spustit připojení WebSocket companion. Zkontrolujte adresu nebo použijte ovládání MeshCore TCP/IP.",
+    "connectHint": "Použít tuto adresu jako MeshCore companion přes Wi-Fi.",
+    "connectNote": "Připojí se k {{url}} jako plnohodnotný MeshCore companion. Toto je Wi-Fi spojení companion, nikoli webová konzole.",
+    "connecting": "Připojování…",
+    "linkDisconnected": "Není připojeno žádné spojení companion",
+    "linkDisconnectedDetail": "Použijte ovládání připojení MeshCore nebo se připojte přímo k Wi-Fi companion (WebSocket) z adresy konzole níže."
   },
   "meshAnalytics": {
     "heading": "Pozorování pletiva",
@@ -11033,6 +11042,9 @@
     "talkerSummary_few": "{{count}} pakety · {{flood}}",
     "floodCount_other": "{{count}} flood",
     "floodCount_few": "{{count}} flood",
-    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×"
+    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×",
+    "hopsCount_one": "{{count}} skok",
+    "hopsCount_few": "{{count}} skoky",
+    "hopsCount_other": "{{count}} skoků"
   }
 }

@@ -150,4 +150,31 @@ describe('buildMeshcoreObservationAnalytics', () => {
     expect(result.floodCount).toBe(0);
     expect(result.directCount).toBe(0);
   });
+
+  it('buckets 7+ hops, skips self-links, guards DX against multi-hop direct packets, and counts chronological route flaps', () => {
+    const result = buildMeshcoreObservationAnalytics({
+      nowMs: 1_000_000,
+      windowMs: 60 * 60_000,
+      nodes,
+      ourPosition: { lat: 39.7, lon: -105 },
+      packets: [
+        packet({ ts: 900_000, hopCount: 8, pathBytes: [0xaa, 0xaa], fromNodeId: 1 }),
+        packet({ ts: 910_000, hopCount: 1, pathBytes: [0xbb], fromNodeId: 1 }),
+        packet({ ts: 920_000, hopCount: 2, pathBytes: [0xaa, 0xaa], fromNodeId: 1 }),
+        // Direct-routed non-advert with hopCount=0 must not be logged as direct RF DX.
+        packet({
+          ts: 930_000,
+          routeTypeString: 'Direct',
+          payloadTypeString: 'TXT_MSG',
+          hopCount: 0,
+          fromNodeId: 1,
+        }),
+      ],
+    });
+    expect(result.hops.find((row) => row.key === '7+')?.count).toBe(1);
+    expect(result.links).toEqual([]);
+    expect(result.dx).toEqual([]);
+    // 900k (aa.aa) -> 910k (bb) -> 920k (aa.aa) -> 930k () = 3 chronological transitions
+    expect(result.routeFlap[0]).toMatchObject({ nodeId: 1, paths: 3, routeChanges: 3 });
+  });
 });

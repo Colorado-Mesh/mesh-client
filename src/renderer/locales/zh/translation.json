@@ -3342,7 +3342,8 @@
       "previous": "先前的路线停靠站",
       "next": "下一站",
       "play": "游戏路线停止",
-      "pause": "暂停路线停止"
+      "pause": "暂停路线停止",
+      "earlierHopsUnknown": "更早的跳点未上报"
     }
   },
   "meshCongestion": {
@@ -6152,7 +6153,9 @@
     "repCheckDone": "完成 {{count}} 选定的中继器。",
     "repCheckTracing": "追踪......",
     "repCheckStart": "开始 Rep 检查",
-    "repCheckStop": "停止"
+    "repCheckStop": "停止",
+    "repCheckPreflight": "已选择 {{count}} 个中继（最多 {{max}} 个）。点击开始将向每个选中的中继发送一次追踪。",
+    "repCheckRunning": "正在追踪 {{current}}（已选 {{count}} 个）…"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "公告间隔（秒）",
@@ -8905,7 +8908,8 @@
       "secureIdUnavailable": "安全的浏览器 ID 生成不可用；无法安全加载 WADAMESH 设置。",
       "parentRetryHint": "子页面已关闭，但无法重新加载父页面。"
     },
-    "poweringOff": "正在关闭无线电电源。"
+    "poweringOff": "正在关闭无线电电源。",
+    "terminalFirmwareBadge": "固件 {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "远程命令行",
@@ -10898,7 +10902,16 @@
     "compareConsoleTitle": "Wi-Fi 网页控制台 — 独立设备用户界面",
     "compareConsoleBody": "适用于仅限设备的设置、Lua 应用程序、实时屏幕和文件。需要设备上的审批,不用于此应用的数据,并在自有窗口中打开。",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "另一台MeshCore设备已经连接。先断开连接,然后通过Wi-Fi伙伴(WebSocket)连接到此WADAMESH设备。"
+    "disconnectFirst": "另一台MeshCore设备已经连接。先断开连接,然后通过Wi-Fi伙伴(WebSocket)连接到此WADAMESH设备。",
+    "compareWifiBody": "无需蓝牙配对即可获得完整的 MeshCore 数据和控制。需要 2.4 GHz Wi-Fi 并启用 TCP；速度更快、距离更远，但明文 ws:// 在局域网内未加密。",
+    "connectCompanion": "作为 MeshCore 设备连接（Wi-Fi 伴侣）",
+    "connectFailed": "无法启动 WebSocket 伴侣连接。请检查地址，或使用 MeshCore TCP/IP 控制。",
+    "connectHint": "将此地址用作通过 Wi-Fi 连接的 MeshCore 伴侣。",
+    "connectNote": "作为完整的 MeshCore 伴侣连接到 {{url}}。这是 Wi-Fi 伴侣链路，而非 Web 控制台。",
+    "connecting": "正在连接…",
+    "linkDisconnected": "未连接伴侣链路",
+    "linkDisconnectedDetail": "请使用 MeshCore 连接控制，或直接通过下方的控制台地址连接到 Wi-Fi 伴侣（WebSocket）。",
+    "linkWebsocket": "Wi-Fi 伴侣（WebSocket）— 完整 MeshCore 链路"
   },
   "meshAnalytics": {
     "heading": "网格观测",
@@ -10927,6 +10940,9 @@
     "floodCount_one": "{{count}}",
     "advertSummary_one": "{{hops}} · {{snr}} 分贝 · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} 分贝 · {{count}}×",
-    "floodCount_other": "{{count}}"
+    "floodCount_other": "{{count}}",
+    "hopsCount_one": "{{count}} 跳",
+    "hopsCount_other": "{{count}} 跳",
+    "summary": "时间窗口内共 {{total}} 个数据包 · {{flood}} 个泛洪 · {{direct}} 个直连"
   }
 }

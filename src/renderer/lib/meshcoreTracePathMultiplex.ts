@@ -238,6 +238,8 @@ export function startMeshcoreTracePathMultiplexed(
   runSerialized: <T>(fn: () => Promise<T>) => Promise<T>,
   /** Trace entry size flags from {@link meshcoreTraceWirePath}; 0 means 1-byte hops. */
   flags = 0,
+  /** Invoked once the companion acknowledges transmitting the trace frame on air. */
+  onTransmitted?: () => void,
 ): MeshcoreTracePathHandle {
   let cancelFn: ((reason?: string) => void) | undefined;
   const promise = new Promise<MeshcoreTracePathResult>((resolve, reject) => {
@@ -321,6 +323,7 @@ export function startMeshcoreTracePathMultiplexed(
         // Cancel during idle wait / SENT must not increment — fail() already ran with
         // awaitingResponse false, so a later increment would leak forever.
         if (isSettled()) return;
+        onTransmitted?.();
         traceTimeoutId = setTimeout(() => {
           fail(new Error('timeout'));
         }, estTimeoutMs + extraTimeoutMillis);

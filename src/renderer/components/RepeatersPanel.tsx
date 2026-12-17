@@ -68,7 +68,10 @@ import {
   meshcoreCliReplyHoldActive,
 } from '../lib/meshcoreRepeaterRpcInFlight';
 import { meshcoreTraceCancelledForCliPreempt } from '../lib/meshcoreRepeaterTracePath';
-import { meshcoreTracePathLenToHops } from '../lib/meshcoreUtils';
+import {
+  meshcoreIsSyntheticPlaceholderPubKeyHex,
+  meshcoreTracePathLenToHops,
+} from '../lib/meshcoreUtils';
 import { subscribeMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { effectiveLastHeardMs, getNodeStatus } from '../lib/nodeStatus';
 import type { PathRecord } from '../lib/pathHistoryTypes';
@@ -556,7 +559,11 @@ export default function RepeatersPanel({
     for (const node of nodes.values()) {
       if (node.hw_model !== 'Repeater' && node.hw_model !== 'Room') continue;
       infraCount += 1;
-      const publicKey = getMeshcorePubKey(node.node_id) ?? hexToBytesExact(node.public_key_hex, 32);
+      const persistedKey =
+        node.public_key_hex && !meshcoreIsSyntheticPlaceholderPubKeyHex(node.public_key_hex)
+          ? hexToBytesExact(node.public_key_hex, 32)
+          : null;
+      const publicKey = getMeshcorePubKey(node.node_id) ?? persistedKey;
       if (!publicKey) {
         withoutKey += 1;
         continue;
@@ -1156,6 +1163,7 @@ export default function RepeatersPanel({
           <RepCheckDialog
             repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
             traceResults={meshcoreTraceResults}
+            isConnected={isConnected}
             onPing={onPing}
             onClose={() => {
               setRepCheckOpen(false);
@@ -2370,6 +2378,7 @@ export default function RepeatersPanel({
         <RepCheckDialog
           repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
           traceResults={meshcoreTraceResults}
+          isConnected={isConnected}
           onPing={onPing}
           onClose={() => {
             setRepCheckOpen(false);

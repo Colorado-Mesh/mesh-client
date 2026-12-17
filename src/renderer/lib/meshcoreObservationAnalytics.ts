@@ -6,6 +6,7 @@ import {
   listMeshcorePathPrefixMatches,
 } from './meshcore/heardRepeatTracker';
 import { getMeshcorePubKey } from './meshcore/meshcorePubKeyRegistry';
+import { meshcoreIsSyntheticPlaceholderPubKeyHex } from './meshcoreUtils';
 import { haversineDistanceKm } from './nodeStatus';
 import type { MeshNode } from './types';
 
@@ -14,6 +15,7 @@ export interface MeshcoreObservedPacket {
   snr: number;
   rssi: number;
   raw: Uint8Array;
+  parseOk?: boolean;
   routeTypeString: string | null;
   payloadTypeString: string | null;
   hopCount: number;
@@ -120,21 +122,63 @@ function bytesFromHex(hex: string): Uint8Array | null {
   return out;
 }
 
+function isValidPosition(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180 &&
+    !(lat === 0 && lon === 0)
+  );
+}
+
+function prefixKeyFromBytes(
+  bytes: readonly number[] | Uint8Array,
+  offset: number,
+  size: number,
+): string {
+  let out = `${size}:`;
+  for (let i = 0; i < size; i += 1) {
+    out += (bytes[offset + i] ?? 0).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
 function relayCandidates(nodes: ReadonlyMap<number, MeshNode>): {
   candidates: NodeHashCandidate[];
   pubKeyByNodeId: Map<number, Uint8Array>;
+  bestByPrefix: Map<string, number>;
 } {
   const candidates: NodeHashCandidate[] = [];
   const pubKeyByNodeId = new Map<number, Uint8Array>();
   for (const [nodeId, node] of nodes) {
     if (!isMeshcoreHeardRepeatRole(node.hw_model)) continue;
-    const key =
-      getMeshcorePubKey(nodeId) ?? (node.public_key_hex ? bytesFromHex(node.public_key_hex) : null);
+    const persistedHex =
+      node.public_key_hex && !meshcoreIsSyntheticPlaceholderPubKeyHex(node.public_key_hex)
+        ? node.public_key_hex
+        : null;
+    const key = getMeshcorePubKey(nodeId) ?? (persistedHex ? bytesFromHex(persistedHex) : null);
     if (key?.length !== 32) continue;
     candidates.push({ node_id: nodeId, last_heard: node.last_heard });
     pubKeyByNodeId.set(nodeId, key);
   }
-  return { candidates, pubKeyByNodeId };
+  // Pre-index best candidate per 1/2/3-byte prefix (highest last_heard, then lowest node_id)
+  // matching listMeshcorePathPrefixMatches without O(P * H * C) linear scans.
+  const ordered = [...candidates].toSorted(
+    (a, b) => b.last_heard - a.last_heard || a.node_id - b.node_id,
+  );
+  const bestByPrefix = new Map<string, number>();
+  for (const candidate of ordered) {
+    const key = pubKeyByNodeId.get(candidate.node_id);
+    if (!key) continue;
+    for (const size of [1, 2, 3] as const) {
+      const prefix = prefixKeyFromBytes(key, 0, size);
+      if (!bestByPrefix.has(prefix)) bestByPrefix.set(prefix, candidate.node_id);
+    }
+  }
+  return { candidates, pubKeyByNodeId, bestByPrefix };
 }
 
 export function resolveObservationRelays(
@@ -164,10 +208,14 @@ export function buildMeshcoreObservationAnalytics(input: {
   windowMs: number;
   nodes: ReadonlyMap<number, MeshNode>;
   ourPosition?: { lat: number; lon: number } | null;
+  unknownTypeLabel?: string;
 }): MeshcoreObservationAnalytics {
   const fromTs = input.nowMs - input.windowMs;
-  const packets = input.packets.filter((packet) => packet.ts >= fromTs && packet.ts <= input.nowMs);
+  const packets = input.packets.filter(
+    (packet) => packet.parseOk !== false && packet.ts >= fromTs && packet.ts <= input.nowMs,
+  );
   const total = packets.length;
+  const unknownType = input.unknownTypeLabel?.trim() || 'Unknown';
   const typeCounts = new Map<string, number>();
   const hopCounts = new Map<string, number>();
   const hashCounts = new Map<string, number>();
@@ -176,20 +224,27 @@ export function buildMeshcoreObservationAnalytics(input: {
   const advertMap = new Map<string, MeshcoreObservationAdvert & { paths: Set<string> }>();
   const repeaterMap = new Map<number, MeshcoreObservationRepeater>();
   const linkMap = new Map<string, MeshcoreObservationLink>();
-  const routePaths = new Map<number, Set<string>>();
+  const routeEvents = new Map<number, { ts: number; pathSig: string }[]>();
   const signalMap = new Map<
     number,
     { min: number; max: number; latest: number; count: number; lastTs: number }
   >();
   const dxMap = new Map<number, MeshcoreObservationDx>();
-  const { candidates, pubKeyByNodeId } = relayCandidates(input.nodes);
+  const { bestByPrefix } = relayCandidates(input.nodes);
+  const validOurPosition =
+    input.ourPosition && isValidPosition(input.ourPosition.lat, input.ourPosition.lon)
+      ? input.ourPosition
+      : null;
   let floodCount = 0;
   let directCount = 0;
 
   for (const packet of packets) {
-    const type = packet.payloadTypeString?.trim() || 'Unknown';
+    const type = packet.payloadTypeString?.trim() || unknownType;
     addCount(typeCounts, type);
-    addCount(hopCounts, String(packet.hopCount));
+    if (Number.isFinite(packet.hopCount) && packet.hopCount >= 0) {
+      const hopInt = Math.floor(packet.hopCount);
+      addCount(hopCounts, hopInt >= 7 ? '7+' : String(hopInt));
+    }
     addCount(hashCounts, `${packet.pathHashSizeBytes} B`);
     const size = packet.raw.length;
     const bucket = size < 32 ? '<32 B' : size < 64 ? '32–63 B' : size < 128 ? '64–127 B' : '128+ B';
@@ -199,6 +254,7 @@ export function buildMeshcoreObservationAnalytics(input: {
     const direct = routeType.includes('direct');
     if (flood) floodCount += 1;
     else if (direct) directCount += 1;
+    const pathSig = `${packet.pathHashSizeBytes}:${packet.pathBytes.join('.')}`;
 
     if (packet.fromNodeId != null && packet.fromNodeId > 0) {
       const existing = talkerMap.get(packet.fromNodeId);
@@ -219,15 +275,17 @@ export function buildMeshcoreObservationAnalytics(input: {
           lastTs: isLatest ? packet.ts : sig.lastTs,
         });
       }
-      let paths = routePaths.get(packet.fromNodeId);
-      if (!paths) {
-        paths = new Set();
-        routePaths.set(packet.fromNodeId, paths);
-      }
-      paths.add(`${packet.pathHashSizeBytes}:${packet.pathBytes.join('.')}`);
+      const events = routeEvents.get(packet.fromNodeId);
+      if (events) events.push({ ts: packet.ts, pathSig });
+      else routeEvents.set(packet.fromNodeId, [{ ts: packet.ts, pathSig }]);
     }
 
-    const relays = resolveObservationRelays(packet, candidates, pubKeyByNodeId);
+    const hashSize = packet.pathHashSizeBytes;
+    const relays: (number | null)[] = [];
+    for (let offset = 0; offset + hashSize <= packet.pathBytes.length; offset += hashSize) {
+      const match = bestByPrefix.get(prefixKeyFromBytes(packet.pathBytes, offset, hashSize));
+      relays.push(match ?? null);
+    }
     for (const relayId of relays) {
       if (relayId == null) continue;
       const existing = repeaterMap.get(relayId);
@@ -240,7 +298,7 @@ export function buildMeshcoreObservationAnalytics(input: {
     for (let i = 0; i < relays.length - 1; i += 1) {
       const from = relays[i];
       const to = relays[i + 1];
-      if (from == null || to == null) continue;
+      if (from == null || to == null || from === to) continue;
       const key = `${from}>${to}`;
       const existing = linkMap.get(key);
       linkMap.set(key, {
@@ -252,14 +310,14 @@ export function buildMeshcoreObservationAnalytics(input: {
     if (packet.advertName?.trim()) {
       const key = `${packet.fromNodeId ?? 'unknown'}:${packet.advertName.trim()}`;
       const existing = advertMap.get(key);
-      const pathSig = `${packet.pathHashSizeBytes}:${packet.pathBytes.join('.')}`;
+      const safeSnr = Number.isFinite(packet.snr) ? packet.snr : Number.NaN;
       if (!existing) {
         advertMap.set(key, {
           nodeId: packet.fromNodeId,
           name: packet.advertName.trim(),
           count: 1,
           lastTs: packet.ts,
-          snr: packet.snr,
+          snr: safeSnr,
           hops: packet.hopCount,
           pathSignatures: 1,
           paths: new Set([pathSig]),
@@ -270,15 +328,18 @@ export function buildMeshcoreObservationAnalytics(input: {
         existing.pathSignatures = existing.paths.size;
         if (packet.ts >= existing.lastTs) {
           existing.lastTs = packet.ts;
-          existing.snr = packet.snr;
+          if (Number.isFinite(packet.snr)) existing.snr = packet.snr;
           existing.hops = packet.hopCount;
         }
       }
     }
 
+    // Only zero-hop Flood packets or zero-hop ADVERTs prove direct RF reception; DIRECT-routed
+    // multi-hop packets pop hops along the way and arrive at the destination with hopCount === 0.
+    const directRfEligible = packet.hopCount === 0 && (flood || type.toUpperCase() === 'ADVERT');
     if (
-      input.ourPosition &&
-      packet.hopCount === 0 &&
+      validOurPosition &&
+      directRfEligible &&
       packet.fromNodeId != null &&
       packet.fromNodeId > 0
     ) {
@@ -286,42 +347,64 @@ export function buildMeshcoreObservationAnalytics(input: {
       if (
         node?.latitude != null &&
         node.longitude != null &&
-        !(node.latitude === 0 && node.longitude === 0)
+        isValidPosition(node.latitude, node.longitude)
       ) {
         const distanceKm = haversineDistanceKm(
-          input.ourPosition.lat,
-          input.ourPosition.lon,
+          validOurPosition.lat,
+          validOurPosition.lon,
           node.latitude,
           node.longitude,
         );
-        const existing = dxMap.get(packet.fromNodeId);
-        if (!existing || distanceKm > existing.distanceKm) {
-          dxMap.set(packet.fromNodeId, {
-            nodeId: packet.fromNodeId,
-            distanceKm,
-            snr: packet.snr,
-            lastTs: packet.ts,
-          });
+        if (Number.isFinite(distanceKm)) {
+          const existing = dxMap.get(packet.fromNodeId);
+          const safeSnr = Number.isFinite(packet.snr) ? packet.snr : (existing?.snr ?? Number.NaN);
+          if (
+            !existing ||
+            distanceKm > existing.distanceKm ||
+            (distanceKm === existing.distanceKm && packet.ts >= existing.lastTs)
+          ) {
+            dxMap.set(packet.fromNodeId, {
+              nodeId: packet.fromNodeId,
+              distanceKm,
+              snr: safeSnr,
+              lastTs: packet.ts,
+            });
+          }
         }
       }
     }
   }
 
   const repeatersHeard = [...repeaterMap.values()].toSorted((a, b) => b.count - a.count);
-  const backbone = [...repeatersHeard]
-    .toSorted((a, b) => b.count - a.count)
+  const backboneTraffic = new Map<number, { count: number; peers: Set<number> }>();
+  for (const link of linkMap.values()) {
+    for (const [nodeId, peerId] of [
+      [link.from, link.to],
+      [link.to, link.from],
+    ] as const) {
+      const entry = backboneTraffic.get(nodeId) ?? { count: 0, peers: new Set<number>() };
+      entry.count += link.count;
+      entry.peers.add(peerId);
+      backboneTraffic.set(nodeId, entry);
+    }
+  }
+  const backbone: MeshcoreObservationRepeater[] = [...backboneTraffic.entries()]
+    .map(([nodeId, info]) => ({
+      nodeId,
+      count: info.count,
+      peers: info.peers.size,
+      lastTs: repeaterMap.get(nodeId)?.lastTs ?? 0,
+    }))
+    .toSorted((a, b) => b.peers - a.peers || b.count - a.count || a.nodeId - b.nodeId)
     .slice(0, 10)
-    .map((row) => ({ ...row }));
+    .map(({ nodeId, count, lastTs }) => ({ nodeId, count, lastTs }));
+
   return {
     total,
     floodCount,
     directCount,
     trafficMix: countRows(typeCounts, total).toSorted((a, b) => b.count - a.count),
-    hops: countRows(hopCounts, total, ['0', '1', '2', '3', '4', '5', '6', '7+']).concat(
-      [...hopCounts.entries()]
-        .filter(([key]) => !['0', '1', '2', '3', '4', '5', '6'].includes(key))
-        .map(([key, count]) => ({ key, count, share: total > 0 ? (count / total) * 100 : 0 })),
-    ),
+    hops: countRows(hopCounts, total, ['0', '1', '2', '3', '4', '5', '6', '7+']),
     hashSizes: countRows(hashCounts, total, ['1 B', '2 B', '3 B']),
     packetSizes: countRows(sizeCounts, total, ['<32 B', '32–63 B', '64–127 B', '128+ B']),
     talkers: [...talkerMap.values()].toSorted((a, b) => b.count - a.count).slice(0, 12),
@@ -340,12 +423,19 @@ export function buildMeshcoreObservationAnalytics(input: {
     repeatersHeard: repeatersHeard.slice(0, 12),
     links: [...linkMap.values()].toSorted((a, b) => b.count - a.count).slice(0, 12),
     backbone,
-    routeFlap: [...routePaths.entries()]
-      .map(([nodeId, paths]) => ({
-        nodeId,
-        paths: paths.size,
-        routeChanges: Math.max(0, paths.size - 1),
-      }))
+    routeFlap: [...routeEvents.entries()]
+      .map(([nodeId, events]) => {
+        const ordered = events.toSorted((a, b) => a.ts - b.ts);
+        const paths = new Set<string>();
+        let changes = 0;
+        let lastPath: string | null = null;
+        for (const ev of ordered) {
+          paths.add(ev.pathSig);
+          if (lastPath !== null && lastPath !== ev.pathSig) changes += 1;
+          lastPath = ev.pathSig;
+        }
+        return { nodeId, paths: paths.size, routeChanges: changes };
+      })
       .filter((row) => row.routeChanges > 0)
       .toSorted((a, b) => b.routeChanges - a.routeChanges)
       .slice(0, 12),

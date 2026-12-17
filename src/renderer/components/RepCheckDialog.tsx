@@ -13,12 +13,19 @@ const RESULT_SETTLE_MS = 1200;
 export interface RepCheckDialogProps {
   repeaters: readonly MeshNode[];
   traceResults?: ReadonlyMap<number, MeshcoreTraceResultEntry>;
+  isConnected?: boolean;
   onPing: (nodeId: number) => Promise<boolean | undefined>;
   onClose: () => void;
 }
 
 /** Bounded batch Rep Check: one explicit trace per selected repeater, sequential, no background run. */
-export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: RepCheckDialogProps) {
+export function RepCheckDialog({
+  repeaters,
+  traceResults,
+  isConnected = true,
+  onPing,
+  onClose,
+}: RepCheckDialogProps) {
   const { t } = useTranslation();
   const initial = repeaters.filter((node) => node.favorited).slice(0, 5);
   const pool = initial.length > 0 ? initial : repeaters.slice(0, 5);
@@ -28,60 +35,107 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
   const [running, setRunning] = useState(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [done, setDone] = useState(false);
+  const [stoppedEarly, setStoppedEarly] = useState(false);
   const [attempts, setAttempts] = useState<Record<number, 'pending' | 'success' | 'failure'>>({});
+  const runningRef = useRef(false);
   const cancelledRef = useRef(false);
+  const settleTimerRef = useRef<number | null>(null);
+  const settleResolveRef = useRef<(() => void) | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  const cancelPendingSettle = () => {
+    if (settleTimerRef.current != null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    const resolve = settleResolveRef.current;
+    settleResolveRef.current = null;
+    resolve?.();
+  };
 
   useEffect(
     () => () => {
       cancelledRef.current = true;
+      cancelPendingSettle();
     },
     [],
   );
+
+  useEffect(() => {
+    if (!isConnected && runningRef.current) {
+      cancelledRef.current = true;
+      cancelPendingSettle();
+    }
+  }, [isConnected]);
+
+  const selectedRepeaters = repeaters
+    .filter((node) => selected.has(node.node_id))
+    .slice(0, MAX_REP_CHECK);
+  const selectedCount = selectedRepeaters.length;
 
   const toggle = (nodeId: number) => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(nodeId)) next.delete(nodeId);
-      else if (next.size < MAX_REP_CHECK) next.add(nodeId);
+      else if (selectedCount < MAX_REP_CHECK) next.add(nodeId);
       return next;
     });
   };
 
   const start = async () => {
-    const ids = repeaters
-      .filter((node) => selected.has(node.node_id))
-      .slice(0, MAX_REP_CHECK)
-      .map((node) => node.node_id);
+    if (runningRef.current || !isConnected) return;
+    const ids = selectedRepeaters.map((node) => node.node_id);
     if (ids.length === 0) return;
+    runningRef.current = true;
     cancelledRef.current = false;
     setRunning(true);
     setDone(false);
+    setStoppedEarly(false);
     setAttempts({});
-    for (const id of ids) {
-      if (cancelledRef.current) break;
-      setCurrentId(id);
-      setAttempts((prev) => ({ ...prev, [id]: 'pending' }));
-      let outcome: 'success' | 'failure' = 'failure';
-      try {
-        const ok = await onPing(id);
-        if (ok === true) outcome = 'success';
-      } catch {
-        // catch-no-log-ok a failed trace is shown as missing/error in the result table
+    try {
+      for (const id of ids) {
+        if (cancelledRef.current) break;
+        setCurrentId(id);
+        setAttempts((prev) => ({ ...prev, [id]: 'pending' }));
+        let outcome: 'success' | 'failure' = 'failure';
+        try {
+          const ok = await onPing(id);
+          if (ok === true) outcome = 'success';
+        } catch {
+          // catch-no-log-ok a failed trace is shown as missing/error in the result table
+        }
+        setAttempts((prev) => ({ ...prev, [id]: outcome }));
+        if (cancelledRef.current) break;
+        await new Promise<void>((resolve) => {
+          settleResolveRef.current = resolve;
+          settleTimerRef.current = window.setTimeout(() => {
+            settleTimerRef.current = null;
+            settleResolveRef.current = null;
+            resolve();
+          }, RESULT_SETTLE_MS);
+        });
       }
-      setAttempts((prev) => ({ ...prev, [id]: outcome }));
-      if (cancelledRef.current) break;
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, RESULT_SETTLE_MS);
-      });
+    } finally {
+      cancelPendingSettle();
+      runningRef.current = false;
+      setCurrentId(null);
+      setRunning(false);
+      if (cancelledRef.current) {
+        setStoppedEarly(true);
+        setDone(false);
+      } else {
+        setDone(true);
+      }
     }
-    setCurrentId(null);
-    setRunning(false);
-    setDone(true);
+  };
+
+  const stop = () => {
+    cancelledRef.current = true;
+    cancelPendingSettle();
   };
 
   const close = () => {
-    cancelledRef.current = true;
+    stop();
     onClose();
   };
   useModalFocusTrap(panelRef, close);
@@ -122,11 +176,16 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
           {running
             ? t('repeatersPanel.repCheckRunning', {
                 current: currentId != null ? selectedLabel(repeaters, currentId) : '',
-                count: selected.size,
+                count: selectedCount,
               })
-            : done
-              ? t('repeatersPanel.repCheckDone', { count: selected.size })
-              : t('repeatersPanel.repCheckPreflight', { count: selected.size, max: MAX_REP_CHECK })}
+            : stoppedEarly
+              ? t('linkTest.statusCancelled')
+              : done
+                ? t('repeatersPanel.repCheckDone', { count: selectedCount })
+                : t('repeatersPanel.repCheckPreflight', {
+                    count: selectedCount,
+                    max: MAX_REP_CHECK,
+                  })}
         </p>
         <ul className="border-ink-800 max-h-56 overflow-y-auto rounded border p-2">
           {repeaters.map((node) => (
@@ -136,7 +195,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
                   type="checkbox"
                   checked={selected.has(node.node_id)}
                   disabled={
-                    running || (!selected.has(node.node_id) && selected.size >= MAX_REP_CHECK)
+                    running || (!selected.has(node.node_id) && selectedCount >= MAX_REP_CHECK)
                   }
                   onChange={() => {
                     toggle(node.node_id);
@@ -152,7 +211,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
             </li>
           ))}
         </ul>
-        {selected.size > 0 && (
+        {selectedCount > 0 && (
           <div className="border-ink-800 max-h-44 overflow-y-auto rounded border">
             <table className="w-full text-xs">
               <thead className="text-muted border-ink-800 border-b text-left">
@@ -163,26 +222,25 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
                 </tr>
               </thead>
               <tbody>
-                {repeaters
-                  .filter((node) => selected.has(node.node_id))
-                  .slice(0, MAX_REP_CHECK)
-                  .map((node) => {
-                    const trace = traceResults?.get(node.node_id);
-                    const showTrace = attempts[node.node_id] === 'success' && trace != null;
-                    return (
-                      <tr key={node.node_id} className="border-ink-800 border-b last:border-b-0">
-                        <td className="text-ink-200 max-w-[12rem] truncate px-2 py-1">
-                          {label(node)}
-                        </td>
-                        <td className="text-ink-300 px-2 py-1 font-mono">
-                          {showTrace ? meshcoreTracePathLenToHops(trace.pathLen) : '—'}
-                        </td>
-                        <td className="text-ink-300 px-2 py-1 font-mono">
-                          {showTrace ? `${trace.lastSnr.toFixed(1)} dB` : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                {selectedRepeaters.map((node) => {
+                  const trace = traceResults?.get(node.node_id);
+                  const showTrace = attempts[node.node_id] === 'success' && trace != null;
+                  return (
+                    <tr key={node.node_id} className="border-ink-800 border-b last:border-b-0">
+                      <td className="text-ink-200 max-w-[12rem] truncate px-2 py-1">
+                        {label(node)}
+                      </td>
+                      <td className="text-ink-300 px-2 py-1 font-mono">
+                        {showTrace ? meshcoreTracePathLenToHops(trace.pathLen) : '—'}
+                      </td>
+                      <td className="text-ink-300 px-2 py-1 font-mono">
+                        {showTrace && Number.isFinite(trace.lastSnr)
+                          ? `${trace.lastSnr.toFixed(1)} dB`
+                          : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -191,9 +249,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
           {running ? (
             <button
               type="button"
-              onClick={() => {
-                cancelledRef.current = true;
-              }}
+              onClick={stop}
               className="border-ink-700 text-ink-100 hover:bg-ink-800 rounded border px-3 py-1.5 text-xs"
             >
               {t('repeatersPanel.repCheckStop')}
@@ -201,7 +257,7 @@ export function RepCheckDialog({ repeaters, traceResults, onPing, onClose }: Rep
           ) : (
             <button
               type="button"
-              disabled={selected.size === 0}
+              disabled={!isConnected || selectedCount === 0}
               onClick={() => {
                 void start();
               }}

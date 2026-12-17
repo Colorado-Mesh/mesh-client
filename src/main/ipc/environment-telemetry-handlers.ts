@@ -32,8 +32,19 @@ import {
   selectRadioHealthSamplesOn,
 } from '../radio-health-db';
 import { sanitizeLogMessage } from '../sanitize-log-message';
-import { registerWadameshConsoleIpcHandlers } from '../wadamesh-console';
-import { registerWadameshWebSettingsHandlers } from '../wadamesh-web-settings';
+import {
+  clearWadameshConsoleSession,
+  registerWadameshConsoleIpcHandlers,
+} from '../wadamesh-console';
+import {
+  closeWadameshWebSettingsSession,
+  registerWadameshWebSettingsHandlers,
+} from '../wadamesh-web-settings';
+
+export interface EnvironmentTelemetryIpcHandles {
+  clearWadameshSessions: () => Promise<void>;
+  closeWadameshSessionsForQuit: () => void;
+}
 
 export interface EnvironmentTelemetryIpcDeps {
   ipcMain: IpcMain;
@@ -117,7 +128,7 @@ export function registerEnvironmentTelemetryIpcHandlers({
   getDbForIpc,
   finishDbIpcHandler,
   finishDbIpcReadHandler,
-}: EnvironmentTelemetryIpcDeps): void {
+}: EnvironmentTelemetryIpcDeps): EnvironmentTelemetryIpcHandles {
   const dbForIndex = getDbForIpc('db:ensureEnvironmentTelemetryNodeTimeIndex');
   if (dbForIndex) ensureEnvironmentTelemetryNodeTimeIndexOn(dbForIndex);
 
@@ -343,4 +354,14 @@ export function registerEnvironmentTelemetryIpcHandlers({
       finishDbIpcHandler('db:clearLinkTestRuns', err);
     }
   });
+
+  return {
+    clearWadameshSessions: async () => {
+      closeWadameshWebSettingsSession();
+      await clearWadameshConsoleSession();
+    },
+    closeWadameshSessionsForQuit: () => {
+      closeWadameshWebSettingsSession();
+    },
+  };
 }

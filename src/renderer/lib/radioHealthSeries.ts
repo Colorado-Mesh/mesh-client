@@ -41,12 +41,24 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
       rxPct: null,
       txPct: null,
       errorPct: null,
-      noiseFloorDbm: sample.noiseFloorDbm,
+      noiseFloorDbm:
+        sample.noiseFloorDbm != null && Number.isFinite(sample.noiseFloorDbm)
+          ? sample.noiseFloorDbm
+          : null,
     };
     const previous = i > 0 ? ordered[i - 1] : null;
     let breakNoise = false;
     if (previous) {
       const elapsedMs = sample.recordedAt - previous.recordedAt;
+      if (elapsedMs === 0) {
+        // Duplicate timestamp: replace the previous sample's noise reading in place without
+        // inventing a zero-width gap separator or dividing by zero.
+        points[points.length - 1] = {
+          ...points[points.length - 1],
+          noiseFloorDbm: point.noiseFloorDbm ?? points[points.length - 1].noiseFloorDbm,
+        };
+        continue;
+      }
       if (elapsedMs > 0 && elapsedMs <= RADIO_HEALTH_MAX_GAP_MS) {
         const elapsedSec = elapsedMs / 1000;
         const rx = safeDelta(sample.rxAirSecs, previous.rxAirSecs);
@@ -58,12 +70,18 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
             sample.rxAirSecs < previous.rxAirSecs) ||
           (sample.txAirSecs != null &&
             previous.txAirSecs != null &&
-            sample.txAirSecs < previous.txAirSecs)
+            sample.txAirSecs < previous.txAirSecs) ||
+          (sample.recvPackets != null &&
+            previous.recvPackets != null &&
+            sample.recvPackets < previous.recvPackets) ||
+          (sample.recvErrors != null &&
+            previous.recvErrors != null &&
+            sample.recvErrors < previous.recvErrors)
         ) {
           countersReset = true;
           breakNoise = true;
         }
-        if (rx != null && tx != null) {
+        if (!countersReset && rx != null && tx != null) {
           const rxPct = clampPct((rx / elapsedSec) * 100);
           const txPct = clampPct((tx / elapsedSec) * 100);
           point.rxPct = rxPct;
@@ -84,7 +102,6 @@ export function buildRadioHealthSeries(samples: readonly RadioHealthSample[]): R
       if (breakNoise) {
         // Null separator between samples across a gap or counter reset breaks the noise line
         // without dropping the real post-gap reading from the latest-value summary.
-        const elapsedMs = sample.recordedAt - previous.recordedAt;
         const separatorAt = previous.recordedAt + (elapsedMs > 1 ? Math.floor(elapsedMs / 2) : 0);
         points.push({
           at: separatorAt,

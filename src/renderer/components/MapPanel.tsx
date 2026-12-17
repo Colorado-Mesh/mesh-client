@@ -43,7 +43,7 @@ import {
 import { isMapSensorMetric } from '../lib/environmentSensorDisplay';
 import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { resolveIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
 import {
   collectLocalRxHearabilityObservations,
@@ -76,6 +76,7 @@ import type {
 import { routingRowToNodeAnomaly } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
+import { useIdentityStore } from '../stores/identityStore';
 import { useMapLayerStore } from '../stores/mapLayerStore';
 import { useMapMessageRouteStore } from '../stores/mapMessageRouteStore';
 import { useMapToolStore } from '../stores/mapToolStore';
@@ -987,7 +988,9 @@ export function OverviewMapPanel({
   } | null>(null);
   const mapTraceRoute = useMapTraceRouteStore((s) => s.route);
   const clearMapTraceRoute = useMapTraceRouteStore((s) => s.clear);
-  const mapIdentityId: IdentityId | null = getIdentityIdForProtocol(protocol);
+  const mapIdentityId: IdentityId | null = useIdentityStore((s) =>
+    resolveIdentityIdForProtocol(s.identities, s.activeIdentityId, protocol),
+  );
   const scopedMapTraceRoute =
     mapTraceRoute?.protocol === protocol && mapTraceRoute.identityId === mapIdentityId
       ? mapTraceRoute
@@ -1058,6 +1061,15 @@ export function OverviewMapPanel({
 
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
   const positionHistory = usePositionHistoryStore((s) => s.history);
+  const resolveRouteNodePosition = useCallback(
+    (nodeId: number) => {
+      const node = nodes.get(nodeId);
+      return node
+        ? resolveNodeMapPosition(node, latestPositionHistoryPoint(positionHistory.get(nodeId)))
+        : null;
+    },
+    [nodes, positionHistory],
+  );
   const pathRecords = usePathHistoryStore((s) => s.records);
   const loadPathHistoryForNode = usePathHistoryStore((s) => s.loadForNode);
   const showPaths = usePositionHistoryStore((s) => s.showPaths);
@@ -1946,21 +1958,12 @@ export function OverviewMapPanel({
         />
         {scopedMapMessageRoute && scopedMapMessageRoute.steps.length > 0 ? (
           <MessageRouteLayer
-            key={scopedMapMessageRoute.steps
-              .map((step) => `${step.key}:${step.candidates.map((c) => c.nodeId).join(',')}`)
-              .join('|')}
+            key={scopedMapMessageRoute.id}
             steps={scopedMapMessageRoute.steps}
             nodes={nodes}
             ourPosition={ourPosition}
-            resolvePosition={(nodeId) => {
-              const node = nodes.get(nodeId);
-              return node
-                ? resolveNodeMapPosition(
-                    node,
-                    latestPositionHistoryPoint(positionHistory.get(nodeId)),
-                  )
-                : null;
-            }}
+            resolvePosition={resolveRouteNodePosition}
+            active={active}
             onClose={clearMapMessageRoute}
           />
         ) : null}

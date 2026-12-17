@@ -76,4 +76,15 @@ describe('findMeshcorePathHashCollisions', () => {
     expect(report.ignoredInvalidKey).toBe(1);
     expect(report.lengths.every((entry) => entry.groups.length === 0)).toBe(true);
   });
+
+  it('computes shortestUnique across all widths even when custom lengths are requested', () => {
+    const report = findMeshcorePathHashCollisions({
+      contacts: [contact(1, 'A', [0xaa, 0xbb, 0x01]), contact(2, 'B', [0xaa, 0xbb, 0x02])],
+      lengths: [2, 1],
+    });
+    expect(report.lengths.map((entry) => entry.length)).toEqual([1, 2]);
+    expect(report.lengths[1]?.groups[0]?.members.map((m) => m.shortestUniquePrefixLength)).toEqual([
+      3, 3,
+    ]);
+  });
 });

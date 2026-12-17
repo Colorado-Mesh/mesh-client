@@ -3346,7 +3346,8 @@
       "previous": "Vorherige Route Haltestelle",
       "next": "Nächster Route Stopp",
       "play": "Routenstoppen spielen",
-      "pause": "Pause Route stoppt"
+      "pause": "Pause Route stoppt",
+      "earlierHopsUnknown": "Frühere Hops nicht gemeldet"
     }
   },
   "meshCongestion": {
@@ -8910,7 +8911,8 @@
       "secureIdUnavailable": "Sichere Browser-ID-Generierung ist nicht verfügbar; WADAMESH-Einstellungen können nicht sicher geladen werden.",
       "parentRetryHint": "Die Unterseite wurde geschlossen, aber die übergeordnete Seite konnte nicht neu geladen werden."
     },
-    "poweringOff": "Das Radio wird ausgeschaltet."
+    "poweringOff": "Das Radio wird ausgeschaltet.",
+    "terminalFirmwareBadge": "Firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Fern-Befehlszeile",
@@ -10910,7 +10912,14 @@
     "compareConsoleTitle": "Wi-Fi Web-Konsole — separate Geräteoberfläche",
     "compareConsoleBody": "Verwenden Sie nur für Geräteeinstellungen, Lua-Apps, den Live-Bildschirm und Dateien. Es muss auf dem Gerät genehmigt werden, wird nicht für die Daten dieser App verwendet und öffnet sich in einem eigenen Fenster.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Ein anderes MeshCore Gerät ist bereits angeschlossen. Trennen Sie es zuerst und verbinden Sie es dann mit diesem WADAMESH-Gerät über den Wi-Fi-Begleiter (WebSocket)."
+    "disconnectFirst": "Ein anderes MeshCore Gerät ist bereits angeschlossen. Trennen Sie es zuerst und verbinden Sie es dann mit diesem WADAMESH-Gerät über den Wi-Fi-Begleiter (WebSocket).",
+    "connectCompanion": "Als MeshCore-Gerät verbinden (WLAN-Companion)",
+    "connectFailed": "WebSocket-Companion-Verbindung konnte nicht gestartet werden. Prüfen Sie die Adresse oder nutzen Sie die MeshCore-TCP/IP-Steuerung.",
+    "connectHint": "Diese Adresse als MeshCore-Companion über WLAN verwenden.",
+    "connectNote": "Verbindet mit {{url}} als vollwertiger MeshCore-Companion. Dies ist die WLAN-Companion-Verbindung, nicht die Webkonsole.",
+    "connecting": "Verbinde…",
+    "linkDisconnected": "Kein Companion-Link verbunden",
+    "linkDisconnectedDetail": "Verwenden Sie die MeshCore-Verbindungssteuerung oder verbinden Sie sich über die Konsolenadresse unten direkt mit dem WLAN-Companion (WebSocket)."
   },
   "meshAnalytics": {
     "heading": "Mesh-Sensionen",

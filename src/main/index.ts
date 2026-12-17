@@ -222,7 +222,10 @@ import {
   clearRegisteredElevationCache,
   registerElevationIpcHandlers,
 } from './ipc/elevation-handlers';
-import type { EnvironmentTelemetryIpcDeps } from './ipc/environment-telemetry-handlers';
+import type {
+  EnvironmentTelemetryIpcDeps,
+  EnvironmentTelemetryIpcHandles,
+} from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
 import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-ipc-loader';
@@ -380,7 +383,6 @@ import type { TakServerManager } from './tak-server-manager';
 import { updateUnreadAppBadge } from './unreadAppBadge';
 import { getCheckNowFromMenu, initUpdater } from './updater';
 import { assertIpcSender, suspendIpcSender, validateIpcSender } from './validate-ipc-sender';
-import { clearWadameshConsoleSession } from './wadamesh-console';
 import { createWeatherProtocolHandler } from './weather/weather-protocol';
 import {
   beginRendererStorageReset,
@@ -623,6 +625,7 @@ let mainWindow: BrowserWindow | null = null;
 /** Set when MeshCom UDP bridge sibling chunk loads (out of measured main budget). */
 let destroyRegisteredTcpBridgeSocketsRef: ((reason: string) => void) | null = null;
 let destroyRegisteredUdpBridgeSocketsRef: ((reason: string) => void) | null = null;
+let wadameshSessionsRef: EnvironmentTelemetryIpcHandles | null = null;
 let reloadMainRenderer: ((beforeLoad?: () => void) => Promise<void>) | null = null;
 let rendererLoadPromise: Promise<void> | null = null;
 let rendererMemoryAutoSampler: ReturnType<typeof createRendererMemoryAutoSampler> | null = null;
@@ -691,6 +694,7 @@ async function quitMainProcess(opts: { relaunch?: boolean } = {}): Promise<void>
     httpBridge.disconnect();
     destroyRegisteredTcpBridgeSocketsRef?.('quitMainProcess TCP socket destroy (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('quitMainProcess UDP socket destroy (ignored)');
+    wadameshSessionsRef?.closeWadameshSessionsForQuit();
     stopPowerSaveBlocker();
 
     tray?.destroy();
@@ -2684,7 +2688,7 @@ function createWindow() {
         });
         win.webContents.session.flushStorageData();
         await win.webContents.session.clearCache();
-        await clearWadameshConsoleSession();
+        await wadameshSessionsRef?.clearWadameshSessions();
       },
       resetDurableStorage: () => {
         resetDurableRendererData(getDatabase());
@@ -8464,10 +8468,12 @@ async function registerEnvironmentTelemetryIpcWithFallback(): Promise<void> {
             pathToFileURL(path.join(__dirname, 'environment-telemetry-handlers.js')).href
           )
     ) as {
-      registerEnvironmentTelemetryIpcHandlers: (deps: EnvironmentTelemetryIpcDeps) => void;
+      registerEnvironmentTelemetryIpcHandlers: (
+        deps: EnvironmentTelemetryIpcDeps,
+      ) => EnvironmentTelemetryIpcHandles;
     };
     // Main's guard + DB lifecycle: sibling must not bundle its own SQLite singleton.
-    envTelMod.registerEnvironmentTelemetryIpcHandlers({
+    wadameshSessionsRef = envTelMod.registerEnvironmentTelemetryIpcHandlers({
       ipcMain,
       assertIpcSender,
       getDbForIpc,
@@ -8489,9 +8495,9 @@ async function registerEnvironmentTelemetryIpcWithFallback(): Promise<void> {
       registerEnvironmentTelemetryIpcFallbackHandlers: (deps: {
         ipcMain: typeof ipcMain;
         assertIpcSender: typeof assertIpcSender;
-      }) => void;
+      }) => EnvironmentTelemetryIpcHandles;
     };
-    envTelFallbackMod.registerEnvironmentTelemetryIpcFallbackHandlers({
+    wadameshSessionsRef = envTelFallbackMod.registerEnvironmentTelemetryIpcFallbackHandlers({
       ipcMain,
       assertIpcSender,
     });
@@ -8865,6 +8871,7 @@ app.on('will-quit', (event) => {
     httpBridge.disconnect();
     destroyRegisteredTcpBridgeSocketsRef?.('TCP socket destroy during will-quit (ignored)');
     destroyRegisteredUdpBridgeSocketsRef?.('UDP socket destroy during will-quit (ignored)');
+    wadameshSessionsRef?.closeWadameshSessionsForQuit();
     stopPowerSaveBlocker();
     tray?.destroy();
     tray = null;

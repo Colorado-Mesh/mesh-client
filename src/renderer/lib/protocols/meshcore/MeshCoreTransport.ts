@@ -294,8 +294,11 @@ async function connectTcp(hostAddr: string): Promise<Connection> {
 const MESHCORE_WS_CONNECT_TIMEOUT_MS = 12_000;
 
 class WebSocketCompanionConnection extends MeshcoreConnectionBase {
+  private static meshcoreWsConnectChain: Promise<void> = Promise.resolve();
   private cleanupFns: (() => void)[] = [];
   private closed = false;
+  private ownsBridge = false;
+  private notifiedDisconnect = false;
 
   constructor(private readonly url: string) {
     super();
@@ -303,6 +306,16 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
 
   private releaseIpcCleanupFns(): void {
     releaseIpcCleanupFns(this.cleanupFns);
+  }
+
+  private notifyDisconnectedOnce(): void {
+    if (this.notifiedDisconnect) return;
+    this.notifiedDisconnect = true;
+    this.closed = true;
+    this.ownsBridge = false;
+    inboundRetireByConn.delete(this);
+    this.releaseIpcCleanupFns();
+    this.onDisconnected();
   }
 
   /**
@@ -314,33 +327,79 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
     this.onFrameReceived(bytes);
   }
 
-  async connect(): Promise<void> {
-    const offData = window.electronAPI.meshcore.ws.onData((bytes) => {
-      this.onSocketBytes(bytes);
-    });
-    const offDisc = window.electronAPI.meshcore.ws.onDisconnected(() => {
-      if (this.closed) return;
-      this.closed = true;
-      this.releaseIpcCleanupFns();
-      this.onDisconnected();
-    });
-    this.cleanupFns.push(offData, offDisc);
-    try {
-      await window.electronAPI.meshcore.ws.connect(this.url);
-    } catch (e: unknown) {
-      this.releaseIpcCleanupFns();
-      throw e instanceof Error ? e : new Error('Could not open WebSocket companion address');
-    }
-    if (this.closed) {
-      await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
-      return;
-    }
-    await this.onConnected();
+  private isClosed(): boolean {
+    return this.closed;
   }
 
-  sendToRadioFrame(data: Uint8Array): Promise<void> {
+  private hasBridge(): boolean {
+    return this.ownsBridge;
+  }
+
+  async connect(): Promise<void> {
+    const runConnect = async (): Promise<void> => {
+      if (this.isClosed()) {
+        throw new Error('WebSocket companion closed before connect');
+      }
+      let rejectDisconnect!: (err: Error) => void;
+      const disconnectedDuringConnect = new Promise<never>((_resolve, reject) => {
+        rejectDisconnect = reject;
+      });
+      // Prevent unhandled rejection if disconnect happens after onConnected resolves.
+      void disconnectedDuringConnect.catch(() => undefined);
+
+      inboundRetireByConn.set(this, () => {
+        this.ownsBridge = false;
+        this.closed = true;
+        this.releaseIpcCleanupFns();
+      });
+      const offData = window.electronAPI.meshcore.ws.onData((bytes) => {
+        this.onSocketBytes(bytes);
+      });
+      const offDisc = window.electronAPI.meshcore.ws.onDisconnected(() => {
+        this.notifyDisconnectedOnce();
+        rejectDisconnect(new Error('WebSocket companion disconnected during connect'));
+      });
+      this.cleanupFns = [offData, offDisc];
+      this.ownsBridge = true;
+      try {
+        await window.electronAPI.meshcore.ws.connect(this.url);
+        if (this.isClosed()) {
+          throw new Error('WebSocket companion closed during connect');
+        }
+        await Promise.race([this.onConnected(), disconnectedDuringConnect]);
+        if (this.isClosed()) {
+          throw new Error('WebSocket companion closed during connect');
+        }
+      } catch (e: unknown) {
+        inboundRetireByConn.delete(this);
+        this.releaseIpcCleanupFns();
+        if (this.hasBridge()) {
+          this.ownsBridge = false;
+          await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
+        }
+        throw e instanceof Error ? e : new Error('Could not open WebSocket companion address');
+      }
+    };
+
+    const prev = WebSocketCompanionConnection.meshcoreWsConnectChain;
+    let releaseChain!: () => void;
+    WebSocketCompanionConnection.meshcoreWsConnectChain = new Promise<void>((resolve) => {
+      releaseChain = resolve;
+    });
+    await prev;
+    try {
+      await runConnect();
+    } finally {
+      releaseChain();
+    }
+  }
+
+  async sendToRadioFrame(data: Uint8Array): Promise<void> {
     if (this.closed) {
       throw new Error('WebSocket companion is not connected');
+    }
+    if (data.length > 0xffff) {
+      throw new Error(`WebSocket companion frame too large (${data.length} bytes)`);
     }
     this.emit('tx', data);
     const frame = new Uint8Array(3 + data.length);
@@ -348,13 +407,28 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
     frame[1] = data.length & 0xff;
     frame[2] = (data.length >> 8) & 0xff;
     frame.set(data, 3);
-    return window.electronAPI.meshcore.ws.write(Array.from(frame));
+    try {
+      await window.electronAPI.meshcore.ws.write(Array.from(frame));
+    } catch (e: unknown) {
+      if (isMeshcoreTcpOpenHopDeadAccepted()) {
+        console.debug('[WebSocketCompanionConnection] write on closed bridge', e);
+      } else {
+        console.warn('mcL1641 [WebSocketCompanionConnection] write failed', e);
+      }
+      this.notifyDisconnectedOnce();
+      notifyMeshcoreTcpWriteDead();
+      throw e;
+    }
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
+    const shouldDisconnectBridge = this.ownsBridge;
     this.closed = true;
+    this.ownsBridge = false;
+    inboundRetireByConn.delete(this);
     this.releaseIpcCleanupFns();
-    return window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
+    if (!shouldDisconnectBridge) return;
+    await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
   }
 }
 

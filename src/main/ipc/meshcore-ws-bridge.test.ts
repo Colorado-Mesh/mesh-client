@@ -131,4 +131,30 @@ describe('MeshCore WebSocket companion IPC bridge', () => {
       });
     }
   });
+
+  it('rejects an in-flight connect when superseded by disconnect or a newer connect', async () => {
+    const net = await import('node:net');
+    const silentServer = net.createServer();
+    await new Promise<void>((resolve) => {
+      silentServer.listen(0, '127.0.0.1', () => {
+        resolve();
+      });
+    });
+    const addr = silentServer.address();
+    if (addr == null || typeof addr === 'string') throw new Error('missing address');
+    try {
+      const connect = handlers.get('meshcore:ws-connect');
+      const disconnect = handlers.get('meshcore:ws-disconnect');
+      if (!connect || !disconnect) throw new Error('missing handlers');
+      const pending = connect(event, `ws://127.0.0.1:${addr.port}`) as Promise<void>;
+      await disconnect(event);
+      await expect(pending).rejects.toThrow(/disconnected before open/i);
+    } finally {
+      await new Promise<void>((resolve) => {
+        silentServer.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
 });

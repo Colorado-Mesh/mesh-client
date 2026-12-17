@@ -6156,7 +6156,9 @@
     "repCheckDone": "選択されたリピーターが{{count}} 終了しました。",
     "repCheckTracing": "追跡...",
     "repCheckStart": "議員の小切手を始めましょう",
-    "repCheckStop": "ちょっとやめろ"
+    "repCheckStop": "ちょっとやめろ",
+    "hashCollisionsLength_one": "{{bytes}} バイトハッシュで {{count}} 件の衝突",
+    "hashCollisionsLength_other": "{{bytes}} バイトハッシュで {{count}} 件の衝突"
   },
   "reticulumIdentity": {
     "announceIntervalSec": "アナウンス間隔(秒)",
@@ -8908,7 +8910,8 @@
       "secureIdUnavailable": "安全なブラウザ ID 生成が利用できないため、WADAMESH 設定を安全に読み込めません。",
       "parentRetryHint": "子ページは閉じられましたが、親ページを再読み込みできませんでした。"
     },
-    "poweringOff": "ラジオの電源を切っています。"
+    "poweringOff": "ラジオの電源を切っています。",
+    "terminalFirmwareBadge": "ファームウェア {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "遠隔コマンド",
@@ -10904,8 +10907,16 @@
     "compareWifiBody": "Bluetoothペアリングなしで完全なMeshCoreデータとコントロール。2.4GHz Wi-Fi と TCP を有効にする必要がある。より高速で長い範囲であるが、LAN 上では ws:// は暗号化されていない。",
     "compareConsoleTitle": "Wi-Fi ウェブコンソール — 別個のデバイスUI",
     "compareConsoleBody": "デバイスのみの設定、Luaアプリ、ライブ画面、ファイルなどに使用。デバイス上での承認が必要であり、このアプリのデータには使用せず、独自のウィンドウで開きます。",
-    "consolePlaceholder": "http://192.168.1.1.93:8765/",
-    "disconnectFirst": "もう1つのMeshCoreデバイスが既に接続されています。まず切断し、次にWi-Fiのコンパニオン(WebSocket)でこのWADAMESHデバイスに接続します。"
+    "consolePlaceholder": "http://192.168.1.193:8765/",
+    "disconnectFirst": "もう1つのMeshCoreデバイスが既に接続されています。まず切断し、次にWi-Fiのコンパニオン(WebSocket)でこのWADAMESHデバイスに接続します。",
+    "compareBluetoothBody": "オフグリッドに最適：Wi-Fi 不要で MeshCore の全データと操作が利用できます。ペアリングは OS により異なり、到達距離とスループットは Wi-Fi より低めです。",
+    "connectCompanion": "MeshCore デバイスとして接続（Wi-Fi コンパニオン）",
+    "connectFailed": "WebSocket コンパニオン接続を開始できませんでした。アドレスを確認するか、MeshCore TCP/IP コントロールを使用してください。",
+    "connectHint": "このアドレスを Wi-Fi 経由の MeshCore コンパニオンとして使用します。",
+    "connectNote": "完全な MeshCore コンパニオンとして {{url}} に接続します。これは Web コンソールではなく Wi-Fi コンパニオンリンクです。",
+    "connecting": "接続中…",
+    "linkDisconnected": "コンパニオンリンク未接続",
+    "linkDisconnectedDetail": "MeshCore 接続コントロールを使用するか、下のコンソールアドレスから Wi-Fi コンパニオン（WebSocket）へ直接接続してください。"
   },
   "meshAnalytics": {
     "heading": "Mesh観測",

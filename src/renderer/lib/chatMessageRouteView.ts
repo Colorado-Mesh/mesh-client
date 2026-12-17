@@ -131,8 +131,9 @@ function meshcomRouteMapRelaySteps(
     byCall.set(key, existing);
   };
   for (const node of nodes.values()) {
-    const longName = node.long_name.trim().toUpperCase();
-    const shortName = node.short_name.trim().toUpperCase();
+    const raw = node as { long_name?: string | null; short_name?: string | null };
+    const longName = (raw.long_name ?? '').trim().toUpperCase();
+    const shortName = (raw.short_name ?? '').trim().toUpperCase();
     if (longName) add(longName, node);
     if (shortName) add(shortName, node);
   }

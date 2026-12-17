@@ -110,4 +110,27 @@ describe('RepCheckDialog', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('cancels the settle wait immediately on Stop and reports cancelled rather than finished', async () => {
+    const onPing = vi.fn().mockResolvedValue(true);
+    render(
+      <RepCheckDialog
+        repeaters={[repeater(1, 'One', true), repeater(2, 'Two', true)]}
+        onPing={onPing}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start Rep Check' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onPing).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('button', { name: 'Start Rep Check' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Stopped early.');
+    expect(onPing).toHaveBeenCalledTimes(1);
+  });
 });

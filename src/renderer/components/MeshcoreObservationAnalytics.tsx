@@ -70,17 +70,20 @@ export function MeshcoreObservationAnalytics({
       window.clearInterval(timer);
     };
   }, []);
-  const analytics = useMemo(
-    () =>
-      buildMeshcoreObservationAnalytics({
-        packets,
-        nowMs: now,
-        windowMs: WINDOW_MS[windowKey],
-        nodes,
-        ourPosition,
-      }),
-    [nodes, now, ourPosition, packets, windowKey],
-  );
+  const analytics = useMemo(() => {
+    let latestPacketTs = now;
+    for (const packet of packets) {
+      if (packet.ts > latestPacketTs) latestPacketTs = packet.ts;
+    }
+    return buildMeshcoreObservationAnalytics({
+      packets,
+      nowMs: latestPacketTs,
+      windowMs: WINDOW_MS[windowKey],
+      nodes,
+      ourPosition,
+      unknownTypeLabel: t('common.unknown'),
+    });
+  }, [nodes, now, ourPosition, packets, t, windowKey]);
   const label = (nodeId: number): string => {
     const node = nodes.get(nodeId);
     return node?.long_name?.trim() || node?.short_name?.trim() || `0x${nodeId.toString(16)}`;
@@ -204,7 +207,7 @@ export function MeshcoreObservationAnalytics({
                       {t('meshAnalytics.advertSummary', {
                         count: row.count,
                         hops: t('meshAnalytics.hopsCount', { count: row.hops }),
-                        snr: row.snr.toFixed(1),
+                        snr: Number.isFinite(row.snr) ? row.snr.toFixed(1) : '—',
                       })}
                     </span>
                   </li>
@@ -292,7 +295,8 @@ export function MeshcoreObservationAnalytics({
                   <li key={row.nodeId} className="flex justify-between gap-2">
                     <span className="text-ink-200 truncate">{label(row.nodeId)}</span>
                     <span className="text-muted font-mono">
-                      {row.distanceKm.toFixed(1)} km · {row.snr.toFixed(1)} dB
+                      {row.distanceKm.toFixed(1)} km ·{' '}
+                      {Number.isFinite(row.snr) ? `${row.snr.toFixed(1)} dB` : '—'}
                     </span>
                   </li>
                 ))}

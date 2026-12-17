@@ -3346,7 +3346,8 @@
       "previous": "Parada de ruta anterior",
       "next": "Siguiente parada de ruta",
       "play": "Juega a las paradas de ruta",
-      "pause": "Pausas de ruta de pausa"
+      "pause": "Pausas de ruta de pausa",
+      "earlierHopsUnknown": "Saltos anteriores no reportados"
     }
   },
   "meshCongestion": {
@@ -6155,7 +6156,9 @@
     "repCheckDone": "Repetidores seleccionados {{count}} seleccionados.",
     "repCheckTracing": "Rastrando...",
     "repCheckStart": "Comienzar Rep Check",
-    "repCheckStop": "¡Para"
+    "repCheckStop": "¡Para",
+    "hashCollisionsHint": "Los hashes de ruta de MeshCore identifican un repetidor solo con unos pocos bytes iniciales de su clave pública. Estos contactos de repetidor y sala comparten un prefijo en el ancho mostrado, por lo que ese ancho no puede distinguirlos.",
+    "hashCollisionsMissingKeys": "{{count}} de {{total}} contactos de repetidor/sala no tienen clave pública y no se comprueban."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Intervalo de anuncio (segundos)",
@@ -8907,7 +8910,8 @@
       "secureIdUnavailable": "La generación segura de id del navegador no está disponible; la configuración de WADAMESH no se puede cargar de forma segura.",
       "parentRetryHint": "La página secundaria se cerró, pero no se pudo recargar la página principal."
     },
-    "poweringOff": "Apagando la radio."
+    "poweringOff": "Apagando la radio.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Línea de comandos remota",
@@ -10907,7 +10911,14 @@
     "compareConsoleTitle": "Wi-Fi consola web — interfaz de usuario de dispositivo independiente",
     "compareConsoleBody": "Utilizar para la configuración de solo dispositivo, aplicaciones de Lua, la pantalla en vivo y archivos. Necesita aprobación en el dispositivo, no se utiliza para los datos de esta aplicación y se abre en su propia ventana.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Otro dispositivo MeshCore ya está conectado. Desconéctelo primero, luego conéctese a este dispositivo WADAMESH sobre el compañero Wi-Fi (WebSocket)."
+    "disconnectFirst": "Otro dispositivo MeshCore ya está conectado. Desconéctelo primero, luego conéctese a este dispositivo WADAMESH sobre el compañero Wi-Fi (WebSocket).",
+    "connectCompanion": "Conectar como dispositivo MeshCore (companion Wi-Fi)",
+    "connectFailed": "No se pudo iniciar la conexión companion WebSocket. Revisa la dirección o usa los controles TCP/IP de MeshCore.",
+    "connectHint": "Usa esta dirección como companion MeshCore por Wi-Fi.",
+    "connectNote": "Conecta a {{url}} como companion MeshCore completo. Este es el enlace companion Wi-Fi, no la consola web.",
+    "connecting": "Conectando…",
+    "linkDisconnected": "Sin enlace companion conectado",
+    "linkDisconnectedDetail": "Usa los controles de conexión de MeshCore o conéctate directamente al companion Wi-Fi (WebSocket) desde la dirección de consola de abajo."
   },
   "meshAnalytics": {
     "heading": "Observaciones de malla",
@@ -10937,6 +10948,8 @@
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood",
-    "hopsCount_other": "{{count}} hop"
+    "hopsCount_other": "{{count}} hop",
+    "hops": "Conteo de saltos",
+    "intro": "Conteos por ventana de los paquetes recibidos y rutas observadas en esta sesión. No se guarda texto de mensajes; la inferencia de repetidores y enlaces usa claves públicas conocidas de Repetidor/Sala y es aproximada."
   }
 }

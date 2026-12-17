@@ -6158,7 +6158,8 @@
     "repCheckDone": "Selesai {{count}} repeater yang dipilih.",
     "repCheckTracing": "Mendarukan ...",
     "repCheckStart": "Mulai Periksa Rep",
-    "repCheckStop": "Berhenti"
+    "repCheckStop": "Berhenti",
+    "hashCollisionsHint": "Hash jalur MeshCore menamai repeater hanya dengan beberapa byte awal kunci publiknya. Kontak repeater dan room ini berbagi awalan pada lebar yang ditampilkan sehingga lebar tersebut tidak dapat membedakannya."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Interval pengumuman (detik)",
@@ -8911,7 +8912,8 @@
       "secureIdUnavailable": "Generasi browser yang aman tidak tersedia; Pengaturan WADAMESH tidak dapat dimuat dengan aman.",
       "parentRetryHint": "Halaman anak ditutup, tetapi halaman induk tidak dapat dimuat ulang."
     },
-    "poweringOff": "Mematikan radio."
+    "poweringOff": "Mematikan radio.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Baris perintah jarak jauh",
@@ -10873,7 +10875,9 @@
     "seriesLastHop": "SNR Terakhir",
     "savedRuns": "Disimpan berjalan untuk repeater ini",
     "runSummary": "{{answered}} menjawab, {{lost}} hilang",
-    "saveFailed": "Lari ini selesai, tetapi sejarahnya tidak diselamatkan. Ini tetap terlihat hanya sampai panel ini ditutup."
+    "saveFailed": "Lari ini selesai, tetapi sejarahnya tidak diselamatkan. Ini tetap terlihat hanya sampai panel ini ditutup.",
+    "nextSample": "Pelacakan berikutnya dalam {{interval}} ({{count}}/{{max}} tercatat).",
+    "waiting": "Menunggu balasan pelacakan ({{count}}/{{max}} tercatat)…"
   },
   "wadameshDevice": {
     "heading": "Perangkat WADAMESH",
@@ -10915,7 +10919,14 @@
     "compareConsoleTitle": "Wi-Fi web konsol - perangkat terpisah UI",
     "compareConsoleBody": "Gunakan untuk pengaturan perangkat saja, aplikasi Lua, layar langsung, dan file. Perlu persetujuan on-device, tidak digunakan untuk data aplikasi ini, dan terbuka di jendelanya sendiri.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Perangkat MeshCore lainnya sudah terhubung. Putuskan terlebih dahulu, lalu sambungkan ke perangkat WADAMESH ini di atas pendamping Wi-Fi (WebSocket)."
+    "disconnectFirst": "Perangkat MeshCore lainnya sudah terhubung. Putuskan terlebih dahulu, lalu sambungkan ke perangkat WADAMESH ini di atas pendamping Wi-Fi (WebSocket).",
+    "connectCompanion": "Hubungkan sebagai perangkat MeshCore (pendamping Wi-Fi)",
+    "connectFailed": "Tidak dapat memulai koneksi pendamping WebSocket. Periksa alamat, atau gunakan kontrol TCP/IP MeshCore.",
+    "connectHint": "Gunakan alamat ini sebagai pendamping MeshCore melalui Wi-Fi.",
+    "connectNote": "Menghubungkan ke {{url}} sebagai pendamping MeshCore penuh. Ini adalah tautan pendamping Wi-Fi, bukan konsol web.",
+    "connecting": "Menghubungkan…",
+    "linkDisconnected": "Tidak ada tautan pendamping yang terhubung",
+    "linkDisconnectedDetail": "Gunakan kontrol koneksi MeshCore, atau hubungkan langsung ke pendamping Wi-Fi (WebSocket) dari alamat konsol di bawah."
   },
   "meshAnalytics": {
     "heading": "Pengamatan mesh",
@@ -10946,6 +10957,7 @@
     "hopsCount_other": "{{count}} melompat",
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
-    "floodCount_other": "{{count}} flood"
+    "floodCount_other": "{{count}} flood",
+    "backbone": "Repeater backbone"
   }
 }

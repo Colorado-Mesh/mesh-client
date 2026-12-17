@@ -20,6 +20,8 @@ export interface MessageRouteLayerProps {
   nodes: ReadonlyMap<number, MeshNode>;
   ourPosition?: OurPosition | null;
   resolvePosition?: (nodeId: number) => { lat: number; lon: number } | null;
+  /** False while the map panel is parked/hidden; gates Escape handling and map camera fitting. */
+  active?: boolean;
   onClose: () => void;
 }
 
@@ -55,6 +57,7 @@ export function MessageRouteLayer({
   nodes,
   ourPosition,
   resolvePosition,
+  active = true,
   onClose,
 }: MessageRouteLayerProps) {
   const { t } = useTranslation();
@@ -67,19 +70,28 @@ export function MessageRouteLayer({
 
   const positions = useMemo(() => {
     const out = new Map<number, { lat: number; lon: number }>();
-    for (const node of nodes.values()) {
-      if (resolvePosition) {
-        const resolved = resolvePosition(node.node_id);
-        if (resolved) out.set(node.node_id, resolved);
-      } else if (
-        node.latitude != null &&
-        node.longitude != null &&
-        isDisplayableCoord(node.latitude, node.longitude)
-      ) {
-        out.set(node.node_id, { lat: node.latitude, lon: node.longitude });
+    const candidateIds = new Set<number>();
+    for (const step of steps) {
+      for (const candidate of step.candidates) {
+        candidateIds.add(candidate.nodeId);
       }
     }
-    if (ourPosition) {
+    for (const nodeId of candidateIds) {
+      if (resolvePosition) {
+        const resolved = resolvePosition(nodeId);
+        if (resolved) out.set(nodeId, resolved);
+      } else {
+        const node = nodes.get(nodeId);
+        if (
+          node?.latitude != null &&
+          node.longitude != null &&
+          isDisplayableCoord(node.latitude, node.longitude)
+        ) {
+          out.set(nodeId, { lat: node.latitude, lon: node.longitude });
+        }
+      }
+    }
+    if (ourPosition && isDisplayableCoord(ourPosition.lat, ourPosition.lon)) {
       const self = steps.find((step) => step.kind === 'self');
       const selfId = self?.candidates[0]?.nodeId;
       if (selfId != null) out.set(selfId, { lat: ourPosition.lat, lon: ourPosition.lon });
@@ -102,30 +114,44 @@ export function MessageRouteLayer({
     .map((candidate) => `${candidate.lat},${candidate.lon}`)
     .join(';');
   useEffect(() => {
+    if (!active) return;
     if (fitSignatureRef.current === fitPointsSignature) return;
     fitSignatureRef.current = fitPointsSignature;
     const points = overlay.steps.flatMap((step) =>
       step.positioned.map((candidate) => [candidate.lat, candidate.lon] as [number, number]),
     );
     if (points.length === 0) return;
+    if (typeof map.invalidateSize === 'function') map.invalidateSize(false);
     if (points.length === 1) {
-      if (typeof map.flyTo === 'function') map.flyTo(points[0], 14, { duration: 0.35 });
+      if (typeof map.flyTo === 'function') {
+        map.flyTo(points[0], 14, {
+          animate: !reduceMotion,
+          duration: reduceMotion ? 0 : 0.35,
+        });
+      }
       return;
     }
     if (typeof map.fitBounds === 'function') {
-      map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 14 });
+      map.fitBounds(L.latLngBounds(points), {
+        padding: [48, 48],
+        maxZoom: 14,
+        animate: !reduceMotion,
+      });
     }
-  }, [fitPointsSignature, map, overlay.steps]);
+  }, [active, fitPointsSignature, map, overlay.steps, reduceMotion]);
 
   useEffect(() => {
+    if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
+  }, [active, onClose]);
 
   const selectedIndex = Math.max(
     0,
@@ -274,13 +300,16 @@ export function MessageRouteLayer({
           })}
         </ol>
         <div className="text-muted text-2xs mt-2 space-y-0.5">
-          {overlay.steps.some((step) => step.positioned.length > 1) && (
+          {(overlay.steps.some((step) => step.totalCandidates > 1) ||
+            overlay.edges.some((edge) => edge.kind === 'possible')) && (
             <p>{t('mapPanel.messageRoute.possibleNote')}</p>
           )}
           {!overlay.hasKnownPositions && (
             <p role="status">{t('mapPanel.messageRoute.noPositions')}</p>
           )}
-          {selectedOverlay?.missingPositionCount ? (
+          {selectedOverlay &&
+          selectedOverlay.totalCandidates > 0 &&
+          selectedOverlay.positioned.length === 0 ? (
             <p role="status">{t('mapPanel.messageRoute.selectedMissingPosition')}</p>
           ) : null}
         </div>

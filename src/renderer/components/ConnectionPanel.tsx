@@ -2512,6 +2512,7 @@ function LoraConnectionPanelImpl({
   const handleConnectWadameshCompanion = useCallback(
     async (wsUrl: string) => {
       const alreadyConnected =
+        state.status === 'connecting' ||
         state.status === 'connected' ||
         state.status === 'configured' ||
         state.status === 'stale' ||
@@ -5273,7 +5274,7 @@ function LoraConnectionPanelImpl({
               }
               radioKey={radioKey}
               isConnected={isConnected}
-              connecting={connecting}
+              connecting={connecting || state.status === 'connecting'}
               onConnectCompanion={handleConnectWadameshCompanion}
             />
           </div>
@@ -5626,12 +5627,10 @@ function LoraConnectionPanelImpl({
           <WadameshDeviceCard
             protocol={protocol}
             connectionType={state.connectionType ?? connectionType}
-            address={
-              protocol === 'meshcore' && connectionType === 'http' ? activeHostAddress : undefined
-            }
+            address={undefined}
             radioKey={radioKey}
             isConnected={false}
-            connecting={connecting}
+            connecting={connecting || state.status === 'connecting'}
             onConnectCompanion={handleConnectWadameshCompanion}
           />
         </div>

@@ -6159,7 +6159,8 @@
     "repCheckDone": "Bittir {{count}} seçilmiş tekrarlayıcılar.",
     "repCheckTracing": "Tracing...",
     "repCheckStart": "Start Rep Check",
-    "repCheckStop": "Durdurun"
+    "repCheckStop": "Durdurun",
+    "hashCollisionsMissingKeys": "{{total}} tekrarlayıcı/oda kişisinden {{count}} tanesinin açık anahtarı yok ve kontrol edilmedi."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Anons aralığı (saniye)",
@@ -8912,7 +8913,8 @@
       "secureIdUnavailable": "Güvenli tarayıcı kimliği üretimi kullanılamaz; WADAMESH ayarları güvenli bir şekilde yüklenemez.",
       "parentRetryHint": "Alt sayfa kapandı, ancak üst sayfa yeniden yüklenemedi."
     },
-    "poweringOff": "Radyo kapatılıyor."
+    "poweringOff": "Radyo kapatılıyor.",
+    "terminalFirmwareBadge": "donanım yazılımı {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Uzaktan komut satırı",
@@ -10868,7 +10870,8 @@
     "seriesLastHop": "Sonhop SNR",
     "savedRuns": "Bu tekrarlayıcı için kurtarıldı",
     "runSummary": "{{answered}} cevap verdi, {{lost}} kayboldu",
-    "saveFailed": "Bu koşu bitti, ama tarihi kurtarılmadı. Sadece bu panel kapanana kadar görünür kalır."
+    "saveFailed": "Bu koşu bitti, ama tarihi kurtarılmadı. Sadece bu panel kapanana kadar görünür kalır.",
+    "waiting": "İzleme yanıtı bekleniyor ({{count}}/{{max}} kaydedildi)…"
   },
   "wadameshDevice": {
     "heading": "WADAMESH cihazı",
@@ -10910,7 +10913,14 @@
     "compareConsoleTitle": "Wi-Fi web konsol — ayrı cihaz UI",
     "compareConsoleBody": "Cihaza sadece ayarlar, Lua uygulamaları, canlı ekran ve dosyalar için kullanın. Cihazda onay ihtiyacı var, bu uygulamanın verileri için kullanılmıyor ve kendi penceresinde açılıyor.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Başka bir MeshCore cihazı zaten bağlı. Önce bağlantıyı kurun, ardından Wi-Fi arkadaşı (WebSocket) üzerinden bu WADAMESH cihazına bağlanın."
+    "disconnectFirst": "Başka bir MeshCore cihazı zaten bağlı. Önce bağlantıyı kurun, ardından Wi-Fi arkadaşı (WebSocket) üzerinden bu WADAMESH cihazına bağlanın.",
+    "connectCompanion": "MeshCore cihazı olarak bağlan (Wi-Fi yardımcısı)",
+    "connectFailed": "WebSocket yardımcı bağlantısı başlatılamadı. Adresi kontrol edin veya MeshCore TCP/IP kontrollerini kullanın.",
+    "connectHint": "Bu adresi Wi-Fi üzerinden MeshCore yardımcısı olarak kullanın.",
+    "connectNote": "Tam MeshCore yardımcısı olarak {{url}} adresine bağlanır. Bu web konsolu değil, Wi-Fi yardımcı bağlantısıdır.",
+    "connecting": "Bağlanıyor…",
+    "linkDisconnected": "Bağlı yardımcı bağlantı yok",
+    "linkDisconnectedDetail": "MeshCore bağlantı kontrollerini kullanın veya aşağıdaki konsol adresinden Wi-Fi yardımcısına (WebSocket) doğrudan bağlanın."
   },
   "meshAnalytics": {
     "heading": "Mesh gözlemleri",

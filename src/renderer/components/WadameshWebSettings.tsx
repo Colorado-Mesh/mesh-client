@@ -30,6 +30,7 @@ interface CategoryLocation {
 interface PendingConfirm {
   message: string;
   applied: boolean;
+  danger: boolean;
   request: RunPayload;
   items: WadameshWebSettingsItem[];
 }
@@ -83,9 +84,15 @@ function defaultItemValue(item: WadameshWebSettingsItem): string {
     case 'swatch':
       return String(maxBorderIndex(item.bw));
     case 'drop':
-      return String(Number.isFinite(Number(item.v)) ? Number(item.v) : 0);
+      return String(
+        item.v !== '' && item.v != null && Number.isFinite(Number(item.v)) ? Number(item.v) : 0,
+      );
     case 'slider':
-      return String(Number.isFinite(Number(item.v)) ? Number(item.v) : (item.mn ?? 0));
+      return String(
+        item.v !== '' && item.v != null && Number.isFinite(Number(item.v))
+          ? Number(item.v)
+          : (item.mn ?? 0),
+      );
     case 'field':
       return item.pw ? '' : String(item.v ?? '');
     case 'step':
@@ -149,8 +156,11 @@ export function WadameshWebSettings({
   const clientId = useMemo(() => loadOrCreateWadameshWebSettingsId(), []);
   const startedUrlRef = useRef('');
   const loadedCatsUrlRef = useRef('');
+  const sessionSeqRef = useRef(0);
+  const requestSeqRef = useRef(0);
   const [address, setAddress] = useState(initialUrl);
   const [activeUrl, setActiveUrl] = useState(initialUrl);
+  const activeUrlRef = useRef(initialUrl);
   const [authView, setAuthView] = useState<AuthView>('idle');
   const [authError, setAuthError] = useState('');
   const [code, setCode] = useState('');
@@ -168,6 +178,25 @@ export function WadameshWebSettings({
     path: string;
     nextHistory: CategoryLocation[];
   } | null>(null);
+
+  useEffect(() => {
+    activeUrlRef.current = activeUrl;
+  }, [activeUrl]);
+
+  useEffect(() => {
+    return () => {
+      sessionSeqRef.current += 1;
+      requestSeqRef.current += 1;
+      const urlToClose = activeUrlRef.current.trim();
+      if (urlToClose && clientId) {
+        void Promise.resolve(
+          window.electronAPI.db.wadameshWebSettingsRequest(urlToClose, clientId, { op: 'close' }),
+        ).catch((e: unknown) => {
+          console.debug('[WadameshWebSettings] unmount close failed ' + errLikeToLogString(e));
+        });
+      }
+    };
+  }, [clientId]);
 
   const request = useCallback(
     async (
@@ -190,6 +219,9 @@ export function WadameshWebSettings({
       if (res.sessionLost) {
         setAuthView('error');
         setAuthError(res.error);
+        setPendingParent(null);
+        setPendingConfirm(null);
+        setEdits({});
         return;
       }
       setErrorText(res.error);
@@ -199,9 +231,16 @@ export function WadameshWebSettings({
   );
 
   const fetchViewInto = useCallback(
-    async (url: string, categoryId: number, path: string): Promise<boolean> => {
+    async (
+      url: string,
+      categoryId: number,
+      path: string,
+      reqSeq: number,
+      sessSeq: number,
+    ): Promise<boolean> => {
       try {
         const res = await request(url, { op: 'view', catId: categoryId, path });
+        if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return false;
         if (!res.ok) {
           handleRequestFailure(res);
           return false;
@@ -215,6 +254,7 @@ export function WadameshWebSettings({
         setEdits({});
         return true;
       } catch (e: unknown) {
+        if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return false;
         console.debug('[WadameshWebSettings] view failed ' + errLikeToLogString(e));
         setErrorText(t('meshcoreCompanionCli.wadamesh.loadFailed'));
         return false;
@@ -225,14 +265,18 @@ export function WadameshWebSettings({
 
   const loadView = useCallback(
     async (categoryId: number, path: string): Promise<boolean> => {
+      const sessSeq = sessionSeqRef.current;
+      const reqSeq = ++requestSeqRef.current;
       setBusy(true);
       setBusyLabel(t('meshcoreCompanionCli.wadamesh.loading'));
       setErrorText('');
       try {
-        return await fetchViewInto(activeUrl, categoryId, path);
+        return await fetchViewInto(activeUrl, categoryId, path, reqSeq, sessSeq);
       } finally {
-        setBusy(false);
-        setBusyLabel('');
+        if (requestSeqRef.current === reqSeq && sessionSeqRef.current === sessSeq) {
+          setBusy(false);
+          setBusyLabel('');
+        }
       }
     },
     [activeUrl, fetchViewInto, t],
@@ -240,11 +284,16 @@ export function WadameshWebSettings({
 
   const loadCategories = useCallback(
     async (url: string): Promise<void> => {
+      const sessSeq = sessionSeqRef.current;
+      const reqSeq = ++requestSeqRef.current;
       setBusy(true);
       setBusyLabel(t('meshcoreCompanionCli.wadamesh.loading'));
       setErrorText('');
+      setPendingParent(null);
+      setPendingConfirm(null);
       try {
         const res = await request(url, { op: 'cats' });
+        if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return;
         if (!res.ok) {
           handleRequestFailure(res);
           return;
@@ -268,13 +317,16 @@ export function WadameshWebSettings({
         setEdits({});
         setView(null);
         setItems([]);
-        await fetchViewInto(url, first.id, '-');
+        await fetchViewInto(url, first.id, '-', reqSeq, sessSeq);
       } catch (e: unknown) {
+        if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return;
         console.debug('[WadameshWebSettings] cats failed ' + errLikeToLogString(e));
         setErrorText(t('meshcoreCompanionCli.wadamesh.loadFailed'));
       } finally {
-        setBusy(false);
-        setBusyLabel('');
+        if (requestSeqRef.current === reqSeq && sessionSeqRef.current === sessSeq) {
+          setBusy(false);
+          setBusyLabel('');
+        }
       }
     },
     [fetchViewInto, handleRequestFailure, request, t],
@@ -282,6 +334,8 @@ export function WadameshWebSettings({
 
   const authenticate = useCallback(
     async (rawUrl: string): Promise<void> => {
+      const sessSeq = ++sessionSeqRef.current;
+      requestSeqRef.current += 1;
       const trimmed = rawUrl.trim();
       if (!trimmed) {
         setAuthView('error');
@@ -297,9 +351,17 @@ export function WadameshWebSettings({
       setAuthError('');
       setErrorText('');
       setCats(null);
+      setCatId(null);
+      setHistory([]);
+      setView(null);
+      setItems([]);
+      setEdits({});
+      setPendingConfirm(null);
+      setPendingParent(null);
       loadedCatsUrlRef.current = '';
       try {
         const res = await window.electronAPI.db.wadameshWebSettingsConnect(trimmed, clientId);
+        if (sessionSeqRef.current !== sessSeq) return;
         const resolvedUrl = res.url ?? trimmed;
         setActiveUrl(resolvedUrl);
         setAddress(resolvedUrl);
@@ -322,6 +384,7 @@ export function WadameshWebSettings({
         setAuthView('error');
         setAuthError(res.error ?? t('meshcoreCompanionCli.wadamesh.connectFailed'));
       } catch (e: unknown) {
+        if (sessionSeqRef.current !== sessSeq) return;
         console.debug('[WadameshWebSettings] connect failed ' + errLikeToLogString(e));
         setAuthView('error');
         setAuthError(t('meshcoreCompanionCli.wadamesh.connectFailed'));
@@ -331,6 +394,7 @@ export function WadameshWebSettings({
   );
 
   const retryConnect = useCallback(async (): Promise<void> => {
+    if (busy) return;
     const target = (address.trim() || activeUrl).trim();
     if (!target) {
       await authenticate(address);
@@ -346,15 +410,18 @@ export function WadameshWebSettings({
     }
     startedUrlRef.current = target;
     await authenticate(target);
-  }, [activeUrl, address, authenticate, request]);
+  }, [activeUrl, address, authenticate, busy, request]);
 
   const submitCode = useCallback(async (): Promise<void> => {
+    if (busy) return;
     const target = (activeUrl || address).trim();
     if (!target) return;
     if (!clientId) {
       setAuthError(t('meshcoreCompanionCli.wadamesh.secureIdUnavailable'));
       return;
     }
+    const sessSeq = sessionSeqRef.current;
+    setBusy(true);
     setAuthError('');
     try {
       const res = await window.electronAPI.db.wadameshWebSettingsCode(
@@ -362,24 +429,70 @@ export function WadameshWebSettings({
         clientId,
         code.trim(),
       );
+      if (sessionSeqRef.current !== sessSeq) return;
       if (res.ok) {
-        saveWadameshConsoleUrl(radioKey, res.url ?? target);
+        const resolvedUrl = res.url ?? target;
+        setActiveUrl(resolvedUrl);
+        setAddress(resolvedUrl);
+        setCode('');
+        saveWadameshConsoleUrl(radioKey, resolvedUrl);
         setAuthView('ready');
         return;
       }
       if (res.status === 'denied') setAuthView('denied');
       setAuthError(res.error ?? t('meshcoreCompanionCli.wadamesh.codeFailed'));
     } catch (e: unknown) {
+      if (sessionSeqRef.current !== sessSeq) return;
       console.debug('[WadameshWebSettings] code failed ' + errLikeToLogString(e));
       setAuthError(t('meshcoreCompanionCli.wadamesh.codeFailed'));
+    } finally {
+      if (sessionSeqRef.current === sessSeq) setBusy(false);
     }
-  }, [activeUrl, address, clientId, code, radioKey, t]);
+  }, [activeUrl, address, busy, clientId, code, radioKey, t]);
 
   useEffect(() => {
-    if (!initialUrl) return;
+    if (!initialUrl) {
+      const previous = activeUrlRef.current.trim();
+      if (previous && clientId) {
+        void Promise.resolve(
+          window.electronAPI.db.wadameshWebSettingsRequest(previous, clientId, { op: 'close' }),
+        ).catch((e: unknown) => {
+          console.debug('[WadameshWebSettings] radio reset close failed ' + errLikeToLogString(e));
+        });
+      }
+      sessionSeqRef.current += 1;
+      requestSeqRef.current += 1;
+      startedUrlRef.current = '';
+      loadedCatsUrlRef.current = '';
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setAddress('');
+        setActiveUrl('');
+        setAuthView('idle');
+        setAuthError('');
+        setErrorText('');
+        setCode('');
+        setCats(null);
+        setCatId(null);
+        setHistory([]);
+        setView(null);
+        setItems([]);
+        setEdits({});
+        setPendingConfirm(null);
+        setPendingParent(null);
+        setBusy(false);
+        setBusyLabel('');
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     if (startedUrlRef.current === initialUrl) return;
     startedUrlRef.current = initialUrl;
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       setAddress(initialUrl);
       setActiveUrl(initialUrl);
       if (!clientId) {
@@ -389,15 +502,26 @@ export function WadameshWebSettings({
       }
       void authenticate(initialUrl);
     });
-  }, [authenticate, clientId, initialUrl, t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticate, clientId, initialUrl, radioKey, t]);
 
   useEffect(() => {
     if (authView !== 'waiting' || !activeUrl || !clientId) return;
     let cancelled = false;
+    let timer: number | null = null;
+    const sessSeq = sessionSeqRef.current;
+    const schedule = (): void => {
+      if (cancelled) return;
+      timer = window.setTimeout(() => {
+        void tick();
+      }, 1000);
+    };
     const tick = async (): Promise<void> => {
       try {
         const res = await window.electronAPI.db.wadameshWebSettingsConnect(activeUrl, clientId);
-        if (cancelled) return;
+        if (cancelled || sessionSeqRef.current !== sessSeq) return;
         if (res.ok) {
           setAuthView('ready');
           setAuthError('');
@@ -410,17 +534,17 @@ export function WadameshWebSettings({
               ? ''
               : (res.error ?? ''),
           );
+          return;
         }
       } catch (e: unknown) {
         console.debug('[WadameshWebSettings] approval poll failed ' + errLikeToLogString(e));
       }
+      schedule();
     };
-    const timer = window.setInterval(() => {
-      void tick();
-    }, 1000);
+    schedule();
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer != null) window.clearTimeout(timer);
     };
   }, [activeUrl, authView, clientId]);
 
@@ -455,10 +579,9 @@ export function WadameshWebSettings({
   };
 
   const goBack = (): void => {
-    if (history.length <= 1 || catId == null) return;
+    if (busy || disabled || history.length <= 1 || catId == null) return;
     const nextHistory = history.slice(0, -1);
     const target = nextHistory[nextHistory.length - 1];
-    setEdits({});
     void (async () => {
       const ok = await loadView(catId, target.path);
       if (ok) setHistory(nextHistory);
@@ -466,11 +589,11 @@ export function WadameshWebSettings({
   };
 
   const retryParent = (): void => {
-    if (!pendingParent || catId == null) return;
+    if (busy || disabled || !pendingParent || catId == null) return;
     const target = pendingParent;
-    setErrorText('');
+    const targetCatId = catId;
     void (async () => {
-      const ok = await fetchViewInto(activeUrl, catId, target.path);
+      const ok = await loadView(targetCatId, target.path);
       if (ok) {
         setPendingParent(null);
         setHistory(target.nextHistory);
@@ -487,8 +610,15 @@ export function WadameshWebSettings({
     });
   };
 
-  async function runWith(payload: RunPayload, itemList: WadameshWebSettingsItem[]): Promise<void> {
+  async function runWith(
+    payload: RunPayload,
+    itemList: WadameshWebSettingsItem[],
+    askDepth = 0,
+  ): Promise<void> {
     if (catId == null) return;
+    const targetCatId = catId;
+    const sessSeq = sessionSeqRef.current;
+    const reqSeq = ++requestSeqRef.current;
     const path = view?.p ?? history[history.length - 1]?.path ?? '-';
     const itemCount = view?.n ?? itemList.length;
     setBusy(true);
@@ -497,22 +627,23 @@ export function WadameshWebSettings({
     try {
       const res = await request(activeUrl, {
         op: 'run',
-        catId,
+        catId: targetCatId,
         path,
         index: payload.index,
         itemCount,
         confirm: payload.confirm,
         changes: payload.changes,
       });
+      if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return;
       if (!res.ok) {
         if (res.sessionLost) {
           handleRequestFailure(res);
           return;
         }
         setErrorText(res.error);
-        if (res.stalePage && catId != null) {
+        if (res.stalePage) {
           setEdits({});
-          await fetchViewInto(activeUrl, catId, path);
+          await fetchViewInto(activeUrl, targetCatId, path, reqSeq, sessSeq);
         }
         return;
       }
@@ -530,32 +661,38 @@ export function WadameshWebSettings({
       }
       if (result.kind === 'err') {
         setErrorText(result.message);
-        if (/chang/i.test(result.message) && catId != null) {
+        if (/chang/i.test(result.message)) {
           setEdits({});
-          await fetchViewInto(activeUrl, catId, path);
+          await fetchViewInto(activeUrl, targetCatId, path, reqSeq, sessSeq);
         }
         return;
       }
       if (result.kind === 'ask') {
         if (!result.granted) {
           setErrorText(t('meshcoreCompanionCli.wadamesh.notAllowed'));
-          if (result.applied && catId != null) {
+          if (result.applied) {
             setEdits({});
-            await fetchViewInto(activeUrl, catId, path);
+            await fetchViewInto(activeUrl, targetCatId, path, reqSeq, sessSeq);
           }
+          return;
+        }
+        if (askDepth >= 1) {
+          setErrorText(t('meshcoreCompanionCli.wadamesh.requestFailed'));
           return;
         }
         const changes = result.applied
           ? filterStepChanges(payload.changes, itemList)
           : payload.changes;
         if (result.applied) setEdits((prev) => filterStepEdits(prev, itemList));
-        await runWith({ ...payload, confirm: true, changes }, itemList);
+        await runWith({ ...payload, confirm: true, changes }, itemList, askDepth + 1);
         return;
       }
       if (result.kind === 'confirm') {
+        const targetItem = itemList.find((entry) => entry.i === payload.index);
         setPendingConfirm({
           message: result.message,
           applied: result.applied,
+          danger: targetItem?.kd === 2,
           request: payload,
           items: itemList,
         });
@@ -573,18 +710,20 @@ export function WadameshWebSettings({
         const closedChild = result.closed && history.length > 1;
         if (closedChild) nextHistory = history.slice(0, -1);
         const targetPath = nextHistory[nextHistory.length - 1]?.path ?? '-';
-        if (catId != null) {
-          const ok = await fetchViewInto(activeUrl, catId, targetPath);
-          if (ok) setHistory(nextHistory);
-          else if (closedChild) setPendingParent({ path: targetPath, nextHistory });
-        }
+        const ok = await fetchViewInto(activeUrl, targetCatId, targetPath, reqSeq, sessSeq);
+        if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return;
+        if (ok) setHistory(nextHistory);
+        else if (closedChild) setPendingParent({ path: targetPath, nextHistory });
       }
     } catch (e: unknown) {
+      if (requestSeqRef.current !== reqSeq || sessionSeqRef.current !== sessSeq) return;
       console.debug('[WadameshWebSettings] run failed ' + errLikeToLogString(e));
       setErrorText(t('meshcoreCompanionCli.wadamesh.requestFailed'));
     } finally {
-      setBusy(false);
-      setBusyLabel('');
+      if (requestSeqRef.current === reqSeq && sessionSeqRef.current === sessSeq) {
+        setBusy(false);
+        setBusyLabel('');
+      }
     }
   }
 
@@ -595,6 +734,7 @@ export function WadameshWebSettings({
       setPendingConfirm({
         message: t('meshcoreCompanionCli.wadamesh.dangerConfirm'),
         applied: false,
+        danger: true,
         request: { index: item.i, confirm: true, changes },
         items,
       });
@@ -609,7 +749,7 @@ export function WadameshWebSettings({
   };
 
   const handleConfirmAccept = (): void => {
-    if (!pendingConfirm) return;
+    if (!pendingConfirm || busy || disabled) return;
     const pending = pendingConfirm;
     setPendingConfirm(null);
     const changes = pending.applied
@@ -634,7 +774,7 @@ export function WadameshWebSettings({
     setEdits((prev) => {
       const groupIndexes = new Set(group.map((entry) => entry.i));
       const entries = Object.entries(prev).filter(([index]) => !groupIndexes.has(Number(index)));
-      if (prev[item.i] === undefined && item.i !== defaultSelectedTileId(group)) {
+      if (item.i !== defaultSelectedTileId(group)) {
         entries.push([String(item.i), '1']);
       }
       return Object.fromEntries(entries);
@@ -694,13 +834,13 @@ export function WadameshWebSettings({
               <button
                 key={item.i}
                 type="button"
-                disabled={busyOrDisabled}
+                disabled={busyOrDisabled || item.d === 1}
                 aria-label={t('meshcoreCompanionCli.wadamesh.swatchOption', { color })}
                 aria-pressed={isSelected}
                 onClick={() => {
                   chooseTile(group, item);
                 }}
-                className={`h-7 w-7 rounded-full border-2 ${
+                className={`h-7 w-7 rounded-full border-2 disabled:opacity-40 ${
                   isSelected ? 'border-brand-green' : 'border-ink-600'
                 }`}
                 style={{ backgroundColor: color.startsWith('#') ? color : `#${color}` }}
@@ -848,33 +988,35 @@ export function WadameshWebSettings({
         );
       }
       case 'slider': {
+        const inputId = `wadamesh-web-slider-${item.i}`;
         const min = item.mn ?? 0;
         const max = item.mx ?? 100;
         const current = Number(edits[item.i] ?? defaultItemValue(item));
         return (
           <div key={`slider-${item.i}`} className="space-y-1">
-            <label className="text-ink-200 block text-xs">
+            <label htmlFor={inputId} className="text-ink-200 block text-xs">
               {label}
-              <div className="mt-1 flex items-center gap-2">
-                {item.lo && <span className="text-muted text-2xs">{item.lo}</span>}
-                <input
-                  type="range"
-                  min={min}
-                  max={max}
-                  value={current}
-                  disabled={itemDisabled}
-                  aria-label={label || undefined}
-                  onChange={(event) => {
-                    setEdit(item, event.target.value);
-                  }}
-                  className="accent-brand-green min-w-0 flex-1"
-                />
-                {item.hi && <span className="text-muted text-2xs">{item.hi}</span>}
-                <output className="text-ink-300 w-14 text-right font-mono text-xs">
-                  {edits[item.i] ?? item.s ?? String(current)}
-                </output>
-              </div>
             </label>
+            <div className="mt-1 flex items-center gap-2">
+              {item.lo && <span className="text-muted text-2xs">{item.lo}</span>}
+              <input
+                id={inputId}
+                type="range"
+                min={min}
+                max={max}
+                value={current}
+                disabled={itemDisabled}
+                aria-label={label || undefined}
+                onChange={(event) => {
+                  setEdit(item, event.target.value);
+                }}
+                className="accent-brand-green min-w-0 flex-1"
+              />
+              {item.hi && <span className="text-muted text-2xs">{item.hi}</span>}
+              <output htmlFor={inputId} className="text-ink-300 w-14 text-right font-mono text-xs">
+                {edits[item.i] ?? item.s ?? String(current)}
+              </output>
+            </div>
           </div>
         );
       }
@@ -1108,8 +1250,9 @@ export function WadameshWebSettings({
             {authView === 'denied' && (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => void retryConnect()}
-                className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-3 py-1.5 text-xs"
+                className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-3 py-1.5 text-xs disabled:opacity-50"
               >
                 {t('meshcoreCompanionCli.wadamesh.retry')}
               </button>
@@ -1223,8 +1366,8 @@ export function WadameshWebSettings({
                 }}
                 className="border-ink-700 bg-ink-900 text-ink-100 rounded border px-2 py-1 text-xs"
               >
-                {categoryGroups.map((group) => (
-                  <optgroup key={group.t} label={group.t || undefined}>
+                {categoryGroups.map((group, groupIndex) => (
+                  <optgroup key={`${groupIndex}-${group.t}`} label={group.t || undefined}>
                     {group.c.map((category) => (
                       <option key={category.id} value={String(category.id)}>
                         {category.l}
@@ -1237,7 +1380,7 @@ export function WadameshWebSettings({
             {history.length > 1 && (
               <button
                 type="button"
-                disabled={busy}
+                disabled={busyOrDisabled}
                 onClick={goBack}
                 className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-3 py-1.5 text-xs disabled:opacity-50"
               >
@@ -1275,7 +1418,7 @@ export function WadameshWebSettings({
               </span>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busyOrDisabled}
                 onClick={retryParent}
                 className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded-control border px-3 py-1.5 text-xs disabled:opacity-50"
               >
@@ -1306,6 +1449,8 @@ export function WadameshWebSettings({
           title={t('meshcoreCompanionCli.wadamesh.confirmTitle')}
           message={pendingConfirm.message}
           confirmLabel={t('meshcoreCompanionCli.wadamesh.confirm')}
+          danger={pendingConfirm.danger}
+          confirmDisabled={busyOrDisabled}
           onConfirm={handleConfirmAccept}
           onCancel={handleConfirmCancel}
         />

@@ -49,6 +49,7 @@ function usablePosition(
   pos: MapMessageRoutePosition | null | undefined,
 ): pos is MapMessageRoutePosition {
   if (pos == null || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lon)) return false;
+  if (pos.lat < -90 || pos.lat > 90 || pos.lon < -180 || pos.lon > 180) return false;
   return !(pos.lat === 0 && pos.lon === 0);
 }
 

@@ -3405,7 +3405,8 @@
       "previous": "Poprzedni przystanek trasy",
       "next": "Następny przystanek trasy",
       "play": "Play routes stops",
-      "pause": "Zatrzymaj się na trasach"
+      "pause": "Zatrzymaj się na trasach",
+      "earlierHopsUnknown": "Wcześniejsze skoki nie zostały zgłoszone"
     }
   },
   "meshCongestion": {
@@ -9046,7 +9047,8 @@
       "secureIdUnavailable": "Bezpieczne generowanie identyfikatora przeglądarki jest niedostępne; ustawienia WADAMESH nie mogą być ładowane bezpiecznie.",
       "parentRetryHint": "Strona podrzędna została zamknięta, ale nie udało się ponownie wczytać strony nadrzędnej."
     },
-    "poweringOff": "Wyłączanie radia."
+    "poweringOff": "Wyłączanie radia.",
+    "terminalFirmwareBadge": "oprogramowanie {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Zdalny wiersz poleceń",
@@ -11066,7 +11068,14 @@
     "compareConsoleTitle": "Wi-Fi konsola internetowa — oddzielna interfejs użytkownika urządzenia",
     "compareConsoleBody": "Używaj ustawień tylko dla urządzeń, aplikacji Lua, ekranu na żywo i plików. Wymaga zatwierdzenia na urządzeniu, nie jest używany do danych tej aplikacji i otwiera się w swoim oknie.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Kolejne urządzenie MeshCore jest już podłączone. Najpierw odłącz go, a następnie podłącz do tego urządzenia WADAMESH przez towarzysza Wi-Fi (WebSocket)."
+    "disconnectFirst": "Kolejne urządzenie MeshCore jest już podłączone. Najpierw odłącz go, a następnie podłącz do tego urządzenia WADAMESH przez towarzysza Wi-Fi (WebSocket).",
+    "connectCompanion": "Połącz jako urządzenie MeshCore (towarzysz Wi-Fi)",
+    "connectFailed": "Nie udało się uruchomić połączenia towarzysza WebSocket. Sprawdź adres lub użyj ustawień MeshCore TCP/IP.",
+    "connectHint": "Użyj tego adresu jako towarzysza MeshCore przez Wi-Fi.",
+    "connectNote": "Łączy z {{url}} jako pełny towarzysz MeshCore. To połączenie towarzysza Wi-Fi, a nie konsola webowa.",
+    "connecting": "Łączenie…",
+    "linkDisconnected": "Brak połączonego łącza towarzysza",
+    "linkDisconnectedDetail": "Użyj ustawień połączenia MeshCore lub połącz się bezpośrednio z towarzyszem Wi-Fi (WebSocket) z adresu konsoli poniżej."
   },
   "meshAnalytics": {
     "heading": "Obserwacje siatki",
@@ -11103,6 +11112,9 @@
     "hopsCount_many": "{{count}} hop",
     "hopsCount_few": "{{count}} hop",
     "advertSummary_many": "{{hops}} · {{snr}} dB · {{count}}×",
-    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×"
+    "advertSummary_few": "{{hops}} · {{snr}} dB · {{count}}×",
+    "backbone": "Przemienniki szkieletowe",
+    "floodCount_other": "{{count}} rozgłoszeń",
+    "hopsCount_other": "{{count}} skoków"
   }
 }

@@ -44,4 +44,12 @@ describe('wsEndpoint normalization', () => {
       'ws://radio.local:443',
     );
   });
+
+  it('rejects invalid explicit ports instead of silently rewriting to 8765', () => {
+    expect(normalizeCompanionWsUrl('ws://192.168.1.193:0')).toBeNull();
+    expect(normalizeCompanionWsUrl('ws://192.168.1.193:000080')).toBeNull();
+    expect(normalizeConsoleHttpUrl('https://mesh.local:0')).toBeNull();
+    expect(normalizeConsoleHttpUrl('https://mesh.local:000443')).toBeNull();
+    expect(splitCompanionWsForForm('ws://192.168.1.193:0')).toBeNull();
+  });
 });

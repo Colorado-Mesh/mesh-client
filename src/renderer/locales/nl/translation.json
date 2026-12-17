@@ -6158,7 +6158,8 @@
     "repCheckDone": "Afgewerkt {{count}} geselecteerde repeaters.",
     "repCheckTracing": "tracing...",
     "repCheckStart": "Start Rep Control",
-    "repCheckStop": "Stop"
+    "repCheckStop": "Stop",
+    "hashCollisionsHint": "MeshCore-padhashes benoemen een repeater met slechts enkele voorste bytes van de publieke sleutel. Deze repeater- en roomcontacten delen een prefix op de weergegeven breedte, waardoor die breedte ze niet kan onderscheiden."
   },
   "reticulumIdentity": {
     "announceIntervalSec": "Aankondigingsinterval (seconden)",
@@ -8910,7 +8911,8 @@
       "secureIdUnavailable": "Veilige browser id generatie is niet beschikbaar; WADAMESH instellingen kunnen niet veilig worden geladen.",
       "parentRetryHint": "De onderliggende pagina is gesloten, maar de bovenliggende pagina kon niet opnieuw worden geladen."
     },
-    "poweringOff": "De radio uitschakelen."
+    "poweringOff": "De radio uitschakelen.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Externe opdrachtregel",
@@ -10909,7 +10911,14 @@
     "compareConsoleTitle": "Wi-Fi webconsole — afzonderlijke apparaat-UI",
     "compareConsoleBody": "Gebruik voor apparaatinstellingen, Lua-apps, het livescherm en bestanden. Het heeft goedkeuring op het apparaat nodig, wordt niet gebruikt voor de gegevens van deze app en wordt in een eigen venster geopend.",
     "consolePlaceholder": "http:/192.168.1.193:8765/",
-    "disconnectFirst": "Een ander MeshCore apparaat is al aangesloten. Koppel het eerst los en maak vervolgens verbinding met dit WADAMESH-apparaat via de Wi-Fi-gezel (WebSocket)."
+    "disconnectFirst": "Een ander MeshCore apparaat is al aangesloten. Koppel het eerst los en maak vervolgens verbinding met dit WADAMESH-apparaat via de Wi-Fi-gezel (WebSocket).",
+    "connectCompanion": "Verbinden als MeshCore-apparaat (Wi-Fi-companion)",
+    "connectFailed": "Kan de WebSocket-companionverbinding niet starten. Controleer het adres of gebruik de MeshCore TCP/IP-bediening.",
+    "connectHint": "Gebruik dit adres als MeshCore-companion via Wi-Fi.",
+    "connectNote": "Verbindt met {{url}} als volledige MeshCore-companion. Dit is de Wi-Fi-companionkoppeling, niet de webconsole.",
+    "connecting": "Verbinden…",
+    "linkDisconnected": "Geen companionkoppeling verbonden",
+    "linkDisconnectedDetail": "Gebruik de MeshCore-verbindingsbediening of verbind rechtstreeks met de Wi-Fi-companion (WebSocket) vanaf het console-adres hieronder."
   },
   "meshAnalytics": {
     "heading": "Mesh waarnemingen",

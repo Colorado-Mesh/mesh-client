@@ -127,6 +127,65 @@ describe('WadameshDeviceCard', () => {
     expect(onConnectCompanion).toHaveBeenCalledWith('ws://device-b.local:8765/');
   });
 
+  it('keeps probe results visible when main normalizes a URL without a trailing slash', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    vi.mocked(window.electronAPI.db.probeWadameshConsole).mockResolvedValue({
+      ok: true,
+      url: 'http://192.168.1.193:8765/',
+      tabs: { dashboard: true, mesh: false, screen: false, files: false, settings: true },
+    });
+    render(
+      <WadameshDeviceCard
+        protocol="meshcore"
+        connectionType="http"
+        radioKey="aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('WADAMESH web console address'), {
+      target: { value: 'http://192.168.1.193:8765' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check console' }));
+    expect(await screen.findByRole('button', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('does not auto-probe while disconnected or clobber a saved https:// TLS proxy URL', async () => {
+    localStorage.clear();
+    const key = 'aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899';
+    localStorage.setItem(`mesh-client:wadameshConsole:v1:${key}`, 'https://wadamesh.local:8443/');
+    const probe = vi.mocked(window.electronAPI.db.probeWadameshConsole);
+    probe.mockClear();
+    probe.mockResolvedValue({
+      ok: true,
+      url: 'http://192.168.1.193:8765/',
+      tabs: { dashboard: true, mesh: false, screen: false, files: false, settings: true },
+    });
+    const { rerender } = render(
+      <WadameshDeviceCard
+        protocol="meshcore"
+        connectionType="http"
+        address="ws://192.168.1.193:8765"
+        radioKey={key}
+        isConnected={false}
+      />,
+    );
+    await Promise.resolve();
+    expect(probe).not.toHaveBeenCalled();
+
+    rerender(
+      <WadameshDeviceCard
+        protocol="meshcore"
+        connectionType="http"
+        address="ws://192.168.1.193:8765"
+        radioKey={key}
+        isConnected
+      />,
+    );
+    expect(await screen.findByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(localStorage.getItem(`mesh-client:wadameshConsole:v1:${key}`)).toBe(
+      'https://wadamesh.local:8443/',
+    );
+  });
+
   it('renders nothing for non-MeshCore protocols', () => {
     const { container } = render(<WadameshDeviceCard protocol="meshtastic" connectionType="ble" />);
     expect(container).toBeEmptyDOMElement();

@@ -8912,7 +8912,8 @@
       "secureIdUnavailable": "La génération d'id de navigateur sécurisée n'est pas disponible; les paramètres WADAMESH ne peuvent pas être chargés en toute sécurité.",
       "parentRetryHint": "La page enfant s'est fermée, mais la page parente n'a pas pu être rechargée."
     },
-    "poweringOff": "Extinction de la radio."
+    "poweringOff": "Extinction de la radio.",
+    "terminalFirmwareBadge": "firmware {{version}}"
   },
   "meshcoreRemoteCli": {
     "summary": "Ligne de commande à distance",
@@ -10912,7 +10913,14 @@
     "compareConsoleTitle": "Wi-Fi console web — appareil séparé UI",
     "compareConsoleBody": "Utilisez pour les paramètres de l'appareil, les applications Lua, l'écran en direct et les fichiers. Il a besoin d'une approbation sur l'appareil, n'est pas utilisé pour les données de cette application et s'ouvre dans sa propre fenêtre.",
     "consolePlaceholder": "http://192.168.1.193:8765/",
-    "disconnectFirst": "Un autre appareil MeshCore est déjà connecté. Déconnectez-le d'abord, puis connectez-le à ce périphérique WADAMESH sur le compagnon Wi-Fi (WebSocket)."
+    "disconnectFirst": "Un autre appareil MeshCore est déjà connecté. Déconnectez-le d'abord, puis connectez-le à ce périphérique WADAMESH sur le compagnon Wi-Fi (WebSocket).",
+    "connectCompanion": "Connecter comme appareil MeshCore (compagnon Wi-Fi)",
+    "connectFailed": "Impossible de démarrer la connexion compagnon WebSocket. Vérifiez l’adresse ou utilisez les contrôles TCP/IP MeshCore.",
+    "connectHint": "Utiliser cette adresse comme compagnon MeshCore en Wi-Fi.",
+    "connectNote": "Se connecte à {{url}} comme compagnon MeshCore complet. Il s’agit du lien compagnon Wi-Fi, pas de la console web.",
+    "connecting": "Connexion…",
+    "linkDisconnected": "Aucun lien compagnon connecté",
+    "linkDisconnectedDetail": "Utilisez les contrôles de connexion MeshCore ou connectez-vous directement au compagnon Wi-Fi (WebSocket) depuis l’adresse de console ci-dessous."
   },
   "meshAnalytics": {
     "heading": "Observations de maillage",
@@ -10943,6 +10951,7 @@
     "hopsCount_other": "{{count}} hops",
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
-    "floodCount_other": "{{count}} flood"
+    "floodCount_other": "{{count}} flood",
+    "backbone": "Répéteurs dorsaux"
   }
 }

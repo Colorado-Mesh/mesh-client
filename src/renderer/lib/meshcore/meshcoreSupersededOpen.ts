@@ -40,6 +40,9 @@ export async function retireSupersededMeshcoreOpen(
     await window.electronAPI.meshcore.tcp.disconnect().catch((e: unknown) => {
       console.debug('[meshcoreSupersededOpen] tcp.disconnect ' + errLikeToLogString(e));
     });
+    await window.electronAPI.meshcore.ws.disconnect().catch((e: unknown) => {
+      console.debug('[meshcoreSupersededOpen] ws.disconnect ' + errLikeToLogString(e));
+    });
   }
   return liveSibling;
 }

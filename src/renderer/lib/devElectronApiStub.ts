@@ -519,6 +519,13 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         onData: noopUnsub,
         onDisconnected: noopUnsub,
       },
+      ws: {
+        connect: noopAsync,
+        write: noopAsync,
+        disconnect: noopAsync,
+        onData: noopUnsub,
+        onDisconnected: noopUnsub,
+      },
       openJsonFile: async () => null,
     },
     meshcom: {

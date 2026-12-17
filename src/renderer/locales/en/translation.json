@@ -4608,6 +4608,7 @@
     "terminalClear": "Clear transcript",
     "terminalHeading": "MeshCore Terminal",
     "terminalDescription": "Companion command line for {{radio}}. Commands and replies stay in this tab; secrets are redacted, and dangerous actions ask first.",
+    "terminalFirmwareBadge": "firmware {{version}}",
     "terminalUnknownRadio": "the connected MeshCore radio",
     "terminalEmpty": "No terminal output yet. Use a quick command or type a command below. Local commands: .help, .clear, .export.",
     "wadamesh": {

@@ -9,6 +9,7 @@ import {
 } from '@/renderer/lib/meshcore/meshcoreCompanionCli';
 import { meshcoreCliReplyNeedsReboot } from '@/renderer/lib/meshcore/meshcoreCompanionSettings';
 import { translateMeshcoreUserMessage } from '@/renderer/lib/meshcore/meshcoreMessageI18n';
+import { redactMeshcoreCliSecretsInText } from '@/shared/meshcoreCliSecrets';
 
 import { ConfirmModal } from './ConfirmModal';
 import { INPUT_CLASS } from './ui/formClasses';
@@ -54,11 +55,14 @@ export function MeshCoreTerminal({
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [busy, setBusy] = useState(false);
-  const [pendingConfirm, setPendingConfirm] = useState<'reboot' | 'poweroff' | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { kind: 'reboot' | 'poweroff' } | { kind: 'danger'; command: string } | null
+  >(null);
   const [rebootPending, setRebootPending] = useState(false);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef(active);
+  const busyRef = useRef(false);
   const focusInput = () => {
     if (!activeRef.current) return;
     queueMicrotask(() => {
@@ -68,12 +72,12 @@ export function MeshCoreTerminal({
 
   useEffect(() => {
     activeRef.current = active;
-    if (active && !disabled) {
+    if (active && !disabled && cli.available) {
       inputRef.current?.focus();
     } else if (document.activeElement === inputRef.current) {
       inputRef.current?.blur();
     }
-  }, [active, disabled]);
+  }, [active, cli.available, disabled]);
 
   const push = (kind: TerminalEntry['kind'], text: string) => {
     setEntries((prev) =>
@@ -83,11 +87,12 @@ export function MeshCoreTerminal({
   const display = (command: string) =>
     isMeshcoreCompanionSensitiveCommand(command)
       ? formatMeshcoreCompanionCliForLog(command)
-      : command;
+      : redactMeshcoreCliSecretsInText(command);
   const exportTranscript = () => {
-    const body = entries
-      .map((entry) => (entry.kind === 'sent' ? `> ${entry.text}` : entry.text))
-      .join('\n');
+    if (entries.length === 0) return;
+    const body = redactMeshcoreCliSecretsInText(
+      entries.map((entry) => (entry.kind === 'sent' ? `> ${entry.text}` : entry.text)).join('\n'),
+    );
     const blob = new Blob([body + '\n'], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -99,10 +104,50 @@ export function MeshCoreTerminal({
     URL.revokeObjectURL(url);
   };
 
+  const executeRemoteCommand = async (command: string, clearInputOnFinish: boolean) => {
+    const sensitive = isMeshcoreCompanionSensitiveCommand(command);
+    busyRef.current = true;
+    setBusy(true);
+    if (!sensitive) {
+      setHistory((prev) => (prev.at(-1) === command ? prev : [...prev, command].slice(-200)));
+    }
+    setHistoryIndex(-1);
+    push('sent', display(command));
+    try {
+      const result = await cli.run(command);
+      push('received', sensitive ? '[redacted]' : redactMeshcoreCliSecretsInText(result.reply));
+      if (meshcoreCliReplyNeedsReboot(result.reply)) setRebootPending(true);
+      if (clearInputOnFinish) setInput('');
+    } catch (e: unknown) {
+      const raw =
+        e instanceof Error ? e.message : typeof e === 'string' ? e : errLikeToLogString(e);
+      const message = sensitive
+        ? t('meshcoreCompanionCli.actionFailed')
+        : redactMeshcoreCliSecretsInText(translateMeshcoreUserMessage(t, raw));
+      console.warn(
+        'mcL0452 [MeshCoreTerminal] terminal command failed ' +
+          (sensitive ? '[redacted]' : redactMeshcoreCliSecretsInText(errLikeToLogString(e))),
+      );
+      push('error', message);
+      if (sensitive && clearInputOnFinish) setInput('');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      focusInput();
+    }
+  };
+
   const runCommand = async (override?: string) => {
-    const command = (override ?? input).trim();
-    if (!command || busy || disabled) return;
-    const lower = command.toLowerCase();
+    const rawCommand = (override ?? input).replace(/^\s+/, '');
+    const trimmed = rawCommand.trim();
+    if (!trimmed || busyRef.current || busy || disabled || !cli.available) return;
+    if (/[\r\n]/.test(rawCommand)) {
+      push('error', t('meshcoreCompanionCli.actionFailed'));
+      if (override == null && isMeshcoreCompanionSensitiveCommand(rawCommand)) setInput('');
+      focusInput();
+      return;
+    }
+    const lower = trimmed.toLowerCase();
     if (lower === '.clear') {
       setEntries([]);
       setInput('');
@@ -121,51 +166,42 @@ export function MeshCoreTerminal({
       focusInput();
       return;
     }
-    if (command.startsWith('.')) {
-      push('error', t('meshcoreCompanionCli.terminalUnknownLocal', { command }));
+    if (trimmed.startsWith('.')) {
+      push('error', t('meshcoreCompanionCli.terminalUnknownLocal', { command: trimmed }));
       focusInput();
       return;
     }
-    if (lower === 'reboot') {
-      setPendingConfirm('reboot');
+    const normalizedHead = trimmed.replace(/^[0-9a-z]{2}\|/i, '').toLowerCase();
+    if (/^reboot(?:\s|$)/.test(normalizedHead)) {
+      setPendingConfirm({ kind: 'reboot' });
       return;
     }
-    if (lower === 'poweroff' || lower === 'shutdown') {
-      setPendingConfirm('poweroff');
+    if (/^(?:poweroff|shutdown)(?:\s|$)/.test(normalizedHead)) {
+      setPendingConfirm({ kind: 'poweroff' });
       return;
     }
-    setBusy(true);
-    setHistory((prev) => (prev.at(-1) === command ? prev : [...prev, command].slice(-200)));
-    setHistoryIndex(-1);
-    push('sent', display(command));
-    try {
-      const result = await cli.run(command);
-      push('received', isMeshcoreCompanionSensitiveCommand(command) ? '[redacted]' : result.reply);
-      if (meshcoreCliReplyNeedsReboot(result.reply)) setRebootPending(true);
-      if (override == null) setInput('');
-    } catch (e: unknown) {
-      const raw =
-        e instanceof Error ? e.message : typeof e === 'string' ? e : errLikeToLogString(e);
-      const message = isMeshcoreCompanionSensitiveCommand(command)
-        ? t('meshcoreCompanionCli.actionFailed')
-        : translateMeshcoreUserMessage(t, raw);
-      console.warn('mcL0452 [MeshCoreTerminal] terminal command failed ' + errLikeToLogString(e));
-      push('error', message);
-    } finally {
-      setBusy(false);
-      focusInput();
+    if (/^(?:clkreboot|erase|factory|set\s+wifi\.clear)(?:\s|$)/.test(normalizedHead)) {
+      setPendingConfirm({ kind: 'danger', command: rawCommand });
+      return;
     }
+    await executeRemoteCommand(rawCommand, override == null);
   };
 
   const confirmPending = async () => {
     const action = pendingConfirm;
-    if (!action) return;
+    if (!action || busyRef.current || busy) return;
     setPendingConfirm(null);
-    const command = action === 'reboot' ? 'reboot' : 'poweroff';
+    if (action.kind === 'danger') {
+      await executeRemoteCommand(action.command, true);
+      return;
+    }
+    const command = action.kind === 'reboot' ? 'reboot' : 'poweroff';
+    busyRef.current = true;
     setBusy(true);
+    setInput('');
     push('sent', command);
     try {
-      if (action === 'reboot') {
+      if (action.kind === 'reboot') {
         await cli.rebootAndReconnect();
         setRebootPending(false);
         push('received', t('meshcoreCompanionCli.rebooting'));
@@ -174,9 +210,12 @@ export function MeshCoreTerminal({
         push('received', t('meshcoreCompanionCli.poweringOff'));
       }
     } catch (e: unknown) {
+      const raw =
+        e instanceof Error ? e.message : typeof e === 'string' ? e : errLikeToLogString(e);
       console.debug('[MeshCoreTerminal] confirm command failed ' + errLikeToLogString(e));
-      push('error', translateMeshcoreUserMessage(t, errLikeToLogString(e)));
+      push('error', translateMeshcoreUserMessage(t, raw));
     } finally {
+      busyRef.current = false;
       setBusy(false);
       focusInput();
     }
@@ -185,6 +224,7 @@ export function MeshCoreTerminal({
   const visibleEntries = entries.filter((entry) =>
     entry.text.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const commandsDisabled = disabled || !cli.available;
 
   return (
     <section
@@ -200,21 +240,28 @@ export function MeshCoreTerminal({
           {t('meshcoreCompanionCli.terminalDescription', {
             radio: selfName || t('meshcoreCompanionCli.terminalUnknownRadio'),
           })}
-          {firmwareVersion ? ` · firmware ${firmwareVersion}` : ''}
+          {firmwareVersion
+            ? ` · ${t('meshcoreCompanionCli.terminalFirmwareBadge', { version: firmwareVersion })}`
+            : ''}
         </p>
       </div>
-      {disabled ? (
+      {!disabled && !cli.available ? (
         <p className="text-muted text-sm" role="status">
           {t('meshcoreCompanionCli.requiresCliFirmware')}
         </p>
       ) : (
         <>
+          {disabled && (
+            <p className="text-muted text-xs" role="status">
+              {t('meshcoreCompanionCli.notConnected')}
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {QUICK_COMMANDS.map((command) => (
               <button
                 key={command}
                 type="button"
-                disabled={busy}
+                disabled={busy || commandsDisabled}
                 onClick={() => {
                   void runCommand(command);
                 }}
@@ -298,7 +345,7 @@ export function MeshCoreTerminal({
               aria-label={t('meshcoreCompanionCli.consoleInput')}
               placeholder={t('meshcoreCompanionCli.consolePlaceholder')}
               value={input}
-              disabled={disabled}
+              disabled={commandsDisabled}
               readOnly={busy}
               onChange={(e) => {
                 setInput(e.target.value);
@@ -318,7 +365,7 @@ export function MeshCoreTerminal({
             />
             <button
               type="submit"
-              disabled={disabled || busy || input.trim() === ''}
+              disabled={commandsDisabled || busy || input.trim() === ''}
               className="bg-brand-green text-app-bg rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
             >
               {busy ? t('meshcoreCompanionCli.applying') : t('meshcoreCompanionCli.consoleSend')}
@@ -329,21 +376,31 @@ export function MeshCoreTerminal({
       {pendingConfirm && (
         <ConfirmModal
           title={t(
-            pendingConfirm === 'reboot'
+            pendingConfirm.kind === 'reboot'
               ? 'meshcoreCompanionCli.confirm.reboot.title'
-              : 'meshcoreCompanionCli.confirm.poweroff.title',
+              : pendingConfirm.kind === 'poweroff'
+                ? 'meshcoreCompanionCli.confirm.poweroff.title'
+                : 'repeatersPanel.cliDangerConfirmTitle',
           )}
-          message={t(
-            pendingConfirm === 'reboot'
-              ? 'meshcoreCompanionCli.confirm.reboot.message'
-              : 'meshcoreCompanionCli.confirm.poweroff.message',
-          )}
+          message={
+            pendingConfirm.kind === 'danger'
+              ? t('repeatersPanel.cliDangerConfirmMessage', {
+                  command: display(pendingConfirm.command),
+                })
+              : t(
+                  pendingConfirm.kind === 'reboot'
+                    ? 'meshcoreCompanionCli.confirm.reboot.message'
+                    : 'meshcoreCompanionCli.confirm.poweroff.message',
+                )
+          }
           confirmLabel={t(
-            pendingConfirm === 'reboot'
+            pendingConfirm.kind === 'reboot'
               ? 'meshcoreCompanionCli.confirm.reboot.confirm'
-              : 'meshcoreCompanionCli.confirm.poweroff.confirm',
+              : pendingConfirm.kind === 'poweroff'
+                ? 'meshcoreCompanionCli.confirm.poweroff.confirm'
+                : 'repeatersPanel.cliDangerConfirmAction',
           )}
-          danger={pendingConfirm === 'poweroff'}
+          danger={pendingConfirm.kind !== 'reboot'}
           onConfirm={() => {
             void confirmPending();
           }}

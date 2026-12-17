@@ -327,4 +327,55 @@ describe('WadameshWebSettings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('session ended');
     expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
+
+  it('closes the active session on unmount and resets state when switching to a radio without a saved URL', async () => {
+    localStorage.setItem('mesh-client:wadameshConsole:v1:radio-a', CONSOLE_URL);
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    const request = makeRequestHandler();
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(request);
+    const { rerender, unmount } = renderWithToast(
+      <WadameshWebSettings radioKey="radio-a" disabled={false} />,
+    );
+    expect(await screen.findByText('Display brightness')).toBeInTheDocument();
+
+    rerender(<WadameshWebSettings radioKey="radio-b" disabled={false} />);
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(CONSOLE_URL, expect.any(String), { op: 'close' });
+    });
+    expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument();
+    expect(screen.queryByText('Display brightness')).not.toBeInTheDocument();
+    unmount();
+  });
+
+  it('keeps a non-default tile selected when clicked a second time', async () => {
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsConnect).mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      url: CONSOLE_URL,
+    });
+    const tileView = {
+      view: { ti: 'Theme', p: '-', n: 2 },
+      items: [
+        { i: 0, k: 'tile' as const, s: 'Light', g: 1, on: 1 },
+        { i: 1, k: 'tile' as const, s: 'Dark', g: 1, on: 0 },
+      ],
+    };
+    vi.mocked(window.electronAPI.db.wadameshWebSettingsRequest).mockImplementation(
+      (_url, _clientId, op) => {
+        if (op.op === 'cats') return Promise.resolve({ ok: true, kind: 'cats', data: CATS });
+        if (op.op === 'view') return Promise.resolve({ ok: true, kind: 'view', data: tileView });
+        return Promise.resolve({ ok: true, kind: 'close' });
+      },
+    );
+    renderWithToast(<WadameshWebSettings consoleUrl={CONSOLE_URL} disabled={false} />);
+    const dark = await screen.findByRole('button', { name: 'Dark' });
+    fireEvent.click(dark);
+    expect(dark).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(dark);
+    expect(dark).toHaveAttribute('aria-pressed', 'true');
+  });
 });

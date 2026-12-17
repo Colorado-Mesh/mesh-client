@@ -10,29 +10,35 @@ function authorityOf(raw: string): string {
   return rest.split(/[/?#]/, 1)[0] ?? '';
 }
 
-/** Extract an explicitly written port, including scheme-default ports URL drops (e.g. :443). */
-function explicitPortFromRawUrl(rawInput: string): string | null {
+type ExplicitPortResult =
+  { present: false } | { present: true; port: string } | { present: true; port: null };
+
+/** Extract an explicitly written port, distinguishing absent vs invalid (e.g. :0, :000080). */
+function parseExplicitPortFromRawUrl(rawInput: string): ExplicitPortResult {
   const raw = rawInput.trim();
   const authority = authorityOf(raw);
-  if (!authority) return null;
+  if (!authority) return { present: false };
   const hostPart = authority.includes('@')
     ? authority.slice(authority.lastIndexOf('@') + 1)
     : authority;
   let portText: string;
   if (hostPart.startsWith('[')) {
     const close = hostPart.indexOf(']');
-    if (close < 0) return null;
+    if (close < 0) return { present: false };
     const tail = hostPart.slice(close + 1);
-    if (!tail.startsWith(':')) return null;
+    if (!tail.startsWith(':')) return { present: false };
     portText = tail.slice(1);
   } else {
     const colon = hostPart.lastIndexOf(':');
-    if (colon < 0) return null;
+    if (colon < 0) return { present: false };
     portText = hostPart.slice(colon + 1);
   }
-  if (!PORT_RE.test(portText)) return null;
+  if (!portText) return { present: false };
+  if (!PORT_RE.test(portText)) return { present: true, port: null };
   const port = Number(portText);
-  return port >= 1 && port <= 65535 ? String(port) : null;
+  return port >= 1 && port <= 65535
+    ? { present: true, port: String(port) }
+    : { present: true, port: null };
 }
 
 function mappedWsScheme(scheme: string): 'ws:' | 'wss:' | null {
@@ -89,8 +95,9 @@ export function normalizeCompanionWsUrl(
   ) {
     return null;
   }
-  const explicitPort = explicitPortFromRawUrl(raw);
-  const port = explicitPort ?? opts.defaultPort ?? '8765';
+  const explicitPort = parseExplicitPortFromRawUrl(raw);
+  if (explicitPort.present && explicitPort.port === null) return null;
+  const port = explicitPort.present ? explicitPort.port : (opts.defaultPort ?? '8765');
   if (!PORT_RE.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
   return `${mappedScheme}//${parsed.hostname}:${port}/`;
 }
@@ -111,7 +118,9 @@ export function normalizeConsoleHttpUrl(input: unknown, defaultPort = '8765'): s
     return null;
   }
   if (parsed.username || parsed.password) return null;
-  const port = explicitPortFromRawUrl(raw) ?? defaultPort;
+  const explicitPort = parseExplicitPortFromRawUrl(raw);
+  if (explicitPort.present && explicitPort.port === null) return null;
+  const port = explicitPort.present ? explicitPort.port : defaultPort;
   if (!PORT_RE.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
   return `${scheme}://${parsed.hostname}:${port}/`;
 }
@@ -131,9 +140,11 @@ export function splitCompanionWsForForm(rawInput: string): CompanionFormEndpoint
   try {
     const parsed = new URL(`${mapped}//${raw.slice(SCHEME_RE.exec(raw)?.[0]?.length ?? 0)}`);
     if (parsed.username || parsed.password) return null;
+    const explicitPort = parseExplicitPortFromRawUrl(raw);
+    if (explicitPort.present && explicitPort.port === null) return null;
     return {
       host: `${mapped}//${parsed.hostname}`,
-      port: explicitPortFromRawUrl(raw) ?? '8765',
+      port: explicitPort.present ? explicitPort.port : '8765',
     };
   } catch {
     return null;
@@ -164,9 +175,14 @@ export function composeCompanionWsHostAddress(
     return raw;
   }
   if (parsed.username || parsed.password) return raw;
-  const explicitPort = explicitPortFromRawUrl(raw);
+  const explicitPort = parseExplicitPortFromRawUrl(raw);
+  if (explicitPort.present && explicitPort.port === null) return raw;
   const editedPort = portStr.trim();
-  const port = explicitPort ?? (portTouched ? editedPort || '8765' : '8765');
+  const port = explicitPort.present
+    ? explicitPort.port
+    : portTouched
+      ? editedPort || '8765'
+      : '8765';
   if (!PORT_RE.test(port) || Number(port) < 1 || Number(port) > 65535) return raw;
   const path = parsed.pathname === '/' ? '' : parsed.pathname;
   return `${mapped}//${parsed.hostname}:${port}${path}${parsed.search}${parsed.hash}`;

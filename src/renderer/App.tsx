@@ -465,7 +465,10 @@ import {
   rememberMeshcoreFloodScopePreset,
   saveMeshcoreFloodScopePresets,
 } from './lib/meshcoreFloodScopePresetsStorage';
-import { filterMeshcoreLocalTerminalMessages } from './lib/meshcoreLocalTerminal';
+import {
+  filterMeshcoreLocalTerminalMessages,
+  isMeshcoreLocalTerminalNode,
+} from './lib/meshcoreLocalTerminal';
 import {
   type DiscoveredMeshcoreRegion,
   discoverMeshcoreRegions,
@@ -1536,18 +1539,8 @@ function AppContent() {
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
   // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
   const meshcoreUiMessages = useMemo(
-    () =>
-      filterMeshcoreLocalTerminalMessages(
-        meshcoreUiMessagesRaw,
-        meshcoreUiNodes,
-        asNumericNodeId(meshcoreRuntime.selfNodeId, meshcoreRuntime.state.myNodeNum),
-      ),
-    [
-      meshcoreRuntime.selfNodeId,
-      meshcoreRuntime.state.myNodeNum,
-      meshcoreUiMessagesRaw,
-      meshcoreUiNodes,
-    ],
+    () => filterMeshcoreLocalTerminalMessages(meshcoreUiMessagesRaw, meshcoreUiNodes),
+    [meshcoreUiMessagesRaw, meshcoreUiNodes],
   );
   const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
   latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
@@ -2453,8 +2446,10 @@ function AppContent() {
 
   const meshcoreChatUnreadDmOptions = useMemo(
     () => ({
-      excludeDmPeer: (peer: number) =>
-        isMeshcoreDmExcludedHwModel(latest_meshcoreUiNodesRef.current.get(peer)?.hw_model),
+      excludeDmPeer: (peer: number) => {
+        const node = latest_meshcoreUiNodesRef.current.get(peer);
+        return isMeshcoreDmExcludedHwModel(node?.hw_model) || isMeshcoreLocalTerminalNode(node);
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreUiNodes],
@@ -4045,6 +4040,16 @@ function AppContent() {
     [protocol, setSelectedNodeId, tabsByProtocol],
   );
 
+  // Drop a message route when the owning protocol switches to another identity (even if Map is unmounted or on Traffic/Radar).
+  useEffect(() => {
+    const route = useMapMessageRouteStore.getState().route;
+    if (!route) return;
+    const currentId = selectByProtocol(identityIdByProtocol, route.protocol) ?? null;
+    if (route.identityId !== currentId) {
+      useMapMessageRouteStore.getState().clear();
+    }
+  }, [identityIdByProtocol]);
+
   const handleShowMessageRouteOnMap = useCallback(
     (route: ChatMessageRouteMapView) => {
       useMapTraceRouteStore.getState().clear();
@@ -4564,6 +4569,7 @@ function AppContent() {
         activeConnectionView.state.myNodeNum,
       );
       const nodeIds = [myNum, ...result.route, result.from];
+      useMapMessageRouteStore.getState().clear();
       useMapTraceRouteStore
         .getState()
         .setRoute(
@@ -4574,6 +4580,7 @@ function AppContent() {
             identityId: selectByProtocol(identityIdByProtocol, protocol) ?? null,
           },
         );
+      useMapViewportStore.getState().requestMapMode('overview');
       // Match handleShowOnMap: close node detail when switching to Map.
       setSelectedNodeId(null);
       const mapTab = findTabIndexForSlot(activeTabMappings, 'Map');
@@ -7224,7 +7231,8 @@ function AppContent() {
           latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
+            (isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model) ||
+              isMeshcoreLocalTerminalNode(latest_selectedNodeRef.current))
           )
             ? handleMessageNode
             : undefined
@@ -7243,7 +7251,8 @@ function AppContent() {
           latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
+            (isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model) ||
+              isMeshcoreLocalTerminalNode(latest_selectedNodeRef.current))
           )
             ? (nodeNum, next) => {
                 const identityId = selectByProtocol(friendsIdentityByProtocol, detailModalProtocol);
@@ -9357,11 +9366,12 @@ function AppContent() {
                         hidden={activePanelIndex !== TERMINAL_PANEL_INDEX}
                         className="w-full min-w-0"
                       >
-                        {protocol === 'meshcore' && capabilities.hasCompanionCli ? (
+                        {capabilities.hasCompanionCli ? (
                           <ErrorBoundary>
                             <Suspense fallback={<PanelSkeleton />}>
                               <div className="p-4">
                                 <MeshCoreTerminal
+                                  key={meshcoreIdentityId ?? 'meshcore-terminal'}
                                   cli={meshcorePanelActions.companionCli}
                                   disabled={!isConnectedOrOperational}
                                   active={activePanelIndex === TERMINAL_PANEL_INDEX}

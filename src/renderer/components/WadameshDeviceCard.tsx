@@ -51,11 +51,12 @@ export function WadameshDeviceCard({
   onConnectCompanion,
 }: WadameshDeviceCardProps) {
   if (protocol !== 'meshcore') return null;
-  const link = describeWadameshCompanionLink(connectionType, address);
+  const connectedAddress = isConnected ? address : undefined;
+  const link = describeWadameshCompanionLink(connectionType, connectedAddress);
   const stableKey = radioKey?.trim() || null;
   return (
     <WadameshDeviceCardInner
-      key={`${stableKey ?? ''}:${address ?? ''}:${isConnected ? 'on' : 'off'}`}
+      key={`${stableKey ?? ''}:${connectedAddress ?? ''}:${isConnected ? 'on' : 'off'}`}
       link={link}
       radioKey={stableKey}
       isConnected={isConnected}
@@ -91,7 +92,7 @@ function WadameshDeviceCardInner({
   const probeSeqRef = useRef(0);
 
   const runProbe = useCallback(
-    async (target: string) => {
+    async (target: string, opts?: { automatic?: boolean }) => {
       const trimmed = target.trim();
       const seq = ++probeSeqRef.current;
       setProbe(null);
@@ -106,10 +107,18 @@ function WadameshDeviceCardInner({
       try {
         const result = await window.electronAPI.db.probeWadameshConsole(trimmed);
         if (probeSeqRef.current !== seq) return;
+        const resolvedUrl = result.ok && result.url ? result.url : trimmed;
         setProbe(result);
-        setProbeInput(trimmed);
+        setProbeInput(resolvedUrl);
         if (result.ok && result.url) {
-          saveWadameshConsoleUrl(radioKey, result.url);
+          const existingSaved = radioKey ? loadWadameshConsoleUrl(radioKey).trim() : '';
+          const preserveHttpsOverride =
+            opts?.automatic === true &&
+            existingSaved.startsWith('https://') &&
+            result.url.startsWith('http://');
+          if (!preserveHttpsOverride) {
+            saveWadameshConsoleUrl(radioKey, result.url);
+          }
           setConsoleInput(result.url);
         }
       } catch (e: unknown) {
@@ -125,12 +134,18 @@ function WadameshDeviceCardInner({
   );
 
   // A WebSocket companion address already tells us where its HTTP console lives.
-  const derivedConsoleUrl = link.consoleUrl;
+  const derivedConsoleUrl = isConnected ? link.consoleUrl : null;
   useEffect(() => {
     if (!derivedConsoleUrl) return;
+    let cancelled = false;
     queueMicrotask(() => {
-      void runProbe(derivedConsoleUrl);
+      if (cancelled) return;
+      void runProbe(derivedConsoleUrl, { automatic: true });
     });
+    return () => {
+      cancelled = true;
+      probeSeqRef.current += 1;
+    };
   }, [derivedConsoleUrl, runProbe]);
 
   const activeProbe = probeInput === consoleInput.trim() ? probe : null;
@@ -246,7 +261,7 @@ function WadameshDeviceCardInner({
             {connectError}
           </div>
         )}
-        {link.kind !== 'websocket' &&
+        {(!isConnected || link.kind !== 'websocket') &&
           onConnectCompanion &&
           (() => {
             const wsUrl = wadameshConsoleUrlToCompanionWs(activeProbe?.url ?? consoleInput);

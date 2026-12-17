@@ -101,4 +101,59 @@ describe('MeshCoreTerminal', () => {
       expect(input).toHaveFocus();
     });
   });
+
+  it('never stores sensitive commands in ArrowUp history, clears input on failure, and redacts console.warn', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const run = vi.fn().mockRejectedValueOnce(new Error('rejected set wifi.pwd hunter2'));
+    try {
+      render(
+        <MeshCoreTerminal
+          cli={{ available: true, run, rebootAndReconnect: vi.fn(), powerOff: vi.fn() }}
+          disabled={false}
+        />,
+      );
+      const input = screen.getByLabelText('Companion command');
+      fireEvent.change(input, { target: { value: 'set wifi.pwd hunter2' } });
+      fireEvent.submit(input.closest('form')!);
+      await vi.waitFor(() => {
+        expect(input).toHaveValue('');
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      expect(input).toHaveValue('');
+      expect(warnSpy).toHaveBeenCalledWith(expect.not.stringContaining('hunter2'));
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('keeps transcript visible when disconnected and shows firmware notice only when cli.available is false', async () => {
+    const run = vi.fn().mockResolvedValue({ reply: 'meshcore 1.19' });
+    const { rerender } = render(
+      <MeshCoreTerminal
+        cli={{ available: true, run, rebootAndReconnect: vi.fn(), powerOff: vi.fn() }}
+        disabled={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Run read-only command ver' }));
+    expect(await screen.findByText('meshcore 1.19')).toBeInTheDocument();
+
+    rerender(
+      <MeshCoreTerminal
+        cli={{ available: true, run, rebootAndReconnect: vi.fn(), powerOff: vi.fn() }}
+        disabled
+      />,
+    );
+    expect(screen.getByText('meshcore 1.19')).toBeInTheDocument();
+    expect(screen.getByText('Not connected to a MeshCore radio.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Companion command')).toBeDisabled();
+
+    rerender(
+      <MeshCoreTerminal
+        cli={{ available: false, run, rebootAndReconnect: vi.fn(), powerOff: vi.fn() }}
+        disabled={false}
+      />,
+    );
+    expect(screen.getByText(/requires MeshCore companion firmware v1\.18/i)).toBeInTheDocument();
+  });
 });

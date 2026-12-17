@@ -82,7 +82,6 @@ export function LinkTestPanel({
   } | null>(null);
   const awaitingRef = useRef<{ generation: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const unloadSavedRef = useRef(false);
   const resultTimerRef = useRef<number | null>(null);
   const nextTimerRef = useRef<number | null>(null);
   const requestTraceRef = useRef(requestTrace);
@@ -92,9 +91,10 @@ export function LinkTestPanel({
   );
   const loadSeqRef = useRef(0);
   const saveSeqRef = useRef(0);
-  const scopeRef = useRef({ identityId, targetId });
+  const scopeRef = useRef({ identityId, radioId, targetId });
+  const prevScopeKeyRef = useRef(`${identityId}:${radioId}:${targetId}`);
   const displayedKeyRef = useRef<string | null>(null);
-  scopeRef.current = { identityId, targetId };
+  scopeRef.current = { identityId, radioId, targetId };
 
   useEffect(() => {
     requestTraceRef.current = requestTrace;
@@ -136,8 +136,13 @@ export function LinkTestPanel({
 
   useEffect(() => {
     let cancelled = false;
+    const nextScopeKey = `${identityId}:${radioId}:${targetId}`;
+    const scopeChanged = prevScopeKeyRef.current !== nextScopeKey;
+    prevScopeKeyRef.current = nextScopeKey;
+    if (scopeChanged) metaRef.current = null;
     queueMicrotask(() => {
       if (cancelled) return;
+      if (scopeChanged) setRun(null);
       setSelectedSavedId(null);
       setSaveErrorKey(null);
       loadSaved();
@@ -146,7 +151,7 @@ export function LinkTestPanel({
       cancelled = true;
       loadSeqRef.current += 1;
     };
-  }, [identityId, loadSaved, targetId]);
+  }, [identityId, loadSaved, radioId, targetId]);
 
   const persistRun = useCallback(
     (status: 'completed' | 'cancelled', samples: LinkTestSample[]) => {
@@ -156,31 +161,35 @@ export function LinkTestPanel({
       if (!save) return;
       const errorKey = runErrorKey(meta);
       const saveSeq = ++saveSeqRef.current;
+      const isSameScope = (): boolean =>
+        scopeRef.current.identityId === meta.identityId &&
+        scopeRef.current.targetId === meta.targetId;
       const isCurrentSave = (): boolean =>
         saveSeqRef.current === saveSeq &&
         displayedKeyRef.current === errorKey &&
-        scopeRef.current.identityId === meta.identityId &&
-        scopeRef.current.targetId === meta.targetId;
+        isSameScope() &&
+        scopeRef.current.radioId === meta.radioId;
       void save({
         protocol: 'meshcore',
         identityId: meta.identityId,
         radioId: meta.radioId,
         targetId: meta.targetId,
         startedAt: meta.startedAt,
-        finishedAt: Date.now(),
+        finishedAt: Math.max(meta.startedAt, Date.now()),
         intervalMs: meta.intervalMs,
         maxSamples: meta.maxSamples,
         status,
         samples,
       })
         .then((saved) => {
-          if (!isCurrentSave()) return;
           if (saved?.id == null) {
-            setSaveErrorKey(errorKey);
+            if (isCurrentSave()) setSaveErrorKey(errorKey);
             return;
           }
-          setSaveErrorKey((prev) => (prev === errorKey ? null : prev));
-          loadSaved();
+          if (isCurrentSave()) {
+            setSaveErrorKey((prev) => (prev === errorKey ? null : prev));
+          }
+          if (isSameScope()) loadSaved();
         })
         .catch((e: unknown) => {
           console.debug('[LinkTestPanel] failed to save run', e);
@@ -202,7 +211,9 @@ export function LinkTestPanel({
     abortRef.current = null;
     setWaitingForResult(false);
     clearTimers();
-    const finishedAt = Date.now();
+    const finishedAt = metaRef.current
+      ? Math.max(metaRef.current.startedAt, Date.now())
+      : Date.now();
     const samples = [...samplesRef.current];
     persistRef.current(status, samples);
     setRun((prev) => (prev ? { ...prev, status, finishedAt, samples } : prev));
@@ -312,20 +323,19 @@ export function LinkTestPanel({
         abortRef.current = null;
         clearTimers();
         const samples = [...samplesRef.current];
-        const finishedAt = Date.now();
         persistRef.current('cancelled', samples);
         setWaitingForResult(false);
-        setRun((prev) => (prev ? { ...prev, status: 'cancelled', finishedAt, samples } : prev));
+        setRun(null);
       }
     },
-    [clearTimers, identityId, targetId],
+    [clearTimers, identityId, radioId, targetId],
   );
 
   const saveActiveRunOnUnload = useEffectEvent(() => {
     if (!runningRef.current || !metaRef.current) return;
     const meta = metaRef.current;
     const samples = [...samplesRef.current];
-    const finishedAt = Date.now();
+    const finishedAt = Math.max(meta.startedAt, Date.now());
     const payload = {
       protocol: 'meshcore' as const,
       identityId: meta.identityId,
@@ -350,8 +360,7 @@ export function LinkTestPanel({
     if (syncSave) {
       try {
         const saved = syncSave(payload);
-        unloadSavedRef.current = saved?.id != null;
-        if (!unloadSavedRef.current) setSaveErrorKey(runErrorKey(meta));
+        if (saved?.id == null) setSaveErrorKey(runErrorKey(meta));
       } catch (e: unknown) {
         console.debug('[LinkTestPanel] sync save on unload failed', e);
         setSaveErrorKey(runErrorKey(meta));
@@ -388,7 +397,6 @@ export function LinkTestPanel({
     samplesRef.current = [];
     metaRef.current = { identityId, radioId, targetId, startedAt, intervalMs, maxSamples };
     runningRef.current = true;
-    unloadSavedRef.current = false;
     setSelectedSavedId(null);
     setRun({
       startedAt,
@@ -408,10 +416,12 @@ export function LinkTestPanel({
   const displayed: ActiveRun | null = run ?? displayedSaved;
   const activeMeta = metaRef.current;
   const displayedKey = displayed
-    ? displayedSaved
-      ? `saved:${displayedSaved.id}`
-      : activeMeta?.startedAt === displayed.startedAt
+    ? run
+      ? activeMeta?.startedAt === run.startedAt
         ? runErrorKey(activeMeta)
+        : `run:${run.startedAt}`
+      : displayedSaved
+        ? `saved:${displayedSaved.id}`
         : `run:${displayed.startedAt}`
     : null;
   displayedKeyRef.current = displayedKey;
@@ -495,7 +505,7 @@ export function LinkTestPanel({
             ) : (
               <button
                 type="button"
-                disabled={!canTrace}
+                disabled={!canTrace || !identityId || radioId <= 0}
                 onClick={startRun}
                 className="bg-brand-green text-app-bg hover:bg-brand-green/90 inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-medium disabled:opacity-40"
               >
@@ -521,6 +531,18 @@ export function LinkTestPanel({
                   interval: intervalLabel(t, intervalMs),
                 })}
           </p>
+          {displayed && displayed.status !== 'running' && samples.length === 0 && (
+            <p className="text-muted">
+              {displayed.status === 'completed'
+                ? t('linkTest.statusCompleted')
+                : t('linkTest.statusCancelled')}
+            </p>
+          )}
+          {saveErrorKey && saveErrorKey === displayedKey && samples.length === 0 && (
+            <p className="text-xs text-red-400" role="alert">
+              {t('linkTest.saveFailed')}
+            </p>
+          )}
           {displayed && samples.length > 0 && (
             <div className="space-y-2">
               <p className="text-ink-200">
