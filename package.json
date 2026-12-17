@@ -64,6 +64,7 @@
     "check:actions": "github-actionlint",
     "check:audit-ignores": "node scripts/check-audit-ignores.mjs",
     "check:changed": "node scripts/prepush-check.mjs",
+    "check:ci-apt-install": "vitest run scripts/ci-apt-install.test.mjs --coverage.enabled=false",
     "check:codeql-extensions": "node scripts/check-codeql-extensions.mjs",
     "check:connection-parity": "vitest run src/renderer/lib/connectionParityMatrix.test.ts --coverage.enabled=false",
     "check:console-log": "node scripts/check-console-log.mjs",

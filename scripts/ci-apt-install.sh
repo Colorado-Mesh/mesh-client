@@ -19,8 +19,15 @@ else
   exit 1
 fi
 
-tmp_source="$(mktemp)"
-trap 'rm -f "${tmp_source}"' EXIT
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "${tmp_dir}"' EXIT
+if [[ "${official_source}" == */ubuntu.sources ]]; then
+  # Apt selects the deb822 parser from the .sources suffix; a bare temp file is
+  # parsed as legacy one-line format and fails on "Types:" lines.
+  tmp_source="${tmp_dir}/ubuntu.sources"
+else
+  tmp_source="${tmp_dir}/sources.list"
+fi
 cp "${official_source}" "${tmp_source}"
 chmod 0644 "${tmp_source}"
 

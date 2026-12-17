@@ -213,6 +213,15 @@ else
   pnpm run check:licenses || fail 'pnpm run check:licenses'
 fi
 
+# CI apt bootstrap: catch format/path regressions in the official-Ubuntu-only
+# helper before pushes; GitHub-hosted workflow failures are otherwise only
+# visible after the PR is opened.
+if staged_match '^(scripts/ci-apt-install\.(sh|test\.mjs)|\.github/actions/setup-release-toolchain/action\.yaml|\.github/workflows/(e2e[^/]*|tests|reticulum-sidecar|flatpak|cut-release)\.ya?ml)$'; then
+  pnpm run check:ci-apt-install || fail 'pnpm run check:ci-apt-install'
+else
+  printf 'pre-commit: skip check:ci-apt-install (no CI apt/install workflow paths staged)\n' >&2
+fi
+
 if staged_match '^(flatpak/|org\.coloradomesh\.MeshClient\.yml|\.github/workflows/flatpak\.yaml|package\.json|scripts/check-flatpak\.mjs|scripts/sync-flatpak-electron)'; then
   # Bumping packageManager without the vendored pnpm pin fails the offline Flatpak
   # build, so re-pin from package.json and re-stage before verifying.

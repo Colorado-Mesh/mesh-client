@@ -16,6 +16,8 @@ describe('CI apt install policy', () => {
     const script = readFileSync('scripts/ci-apt-install.sh', 'utf8');
     expect(script).toContain('Dir::Etc::sourceparts=-');
     expect(script).toContain('ubuntu.sources');
+    expect(script).toContain('tmp_source="${tmp_dir}/ubuntu.sources"');
+    expect(script).toContain('tmp_source="${tmp_dir}/sources.list"');
     for (const workflow of workflows) {
       const text = readFileSync(workflow, 'utf8');
       expect(text, workflow).not.toMatch(/apt-get update/);
@@ -28,5 +30,13 @@ describe('CI apt install policy', () => {
     const cut = readFileSync('.github/workflows/cut-release.yaml', 'utf8');
     expect(e2e.slice(e2e.indexOf('\n  release-preflight:'))).toContain('runs-on: ubuntu-24.04');
     expect(cut).toContain('runs-on: ubuntu-24.04');
+  });
+
+  it('runs this regression test locally from pre-commit for CI install changes', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+    expect(pkg.scripts['check:ci-apt-install']).toContain('scripts/ci-apt-install.test.mjs');
+    const hook = readFileSync('.githooks/pre-commit', 'utf8');
+    expect(hook).toContain('pnpm run check:ci-apt-install');
+    expect(hook).toContain('scripts/ci-apt-install\\.(sh|test\\.mjs)');
   });
 });
