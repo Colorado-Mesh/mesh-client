@@ -11125,7 +11125,9 @@
       "identityIsRoomBanned": "Tidak melarang identitas ini dari ruangan sebelum menjadikannya operator ruangan.",
       "banReasonInvalid": "Alasan larangan itu tidak valid.",
       "banDurationInvalid": "Durasi larangan tidak valid.",
-      "unknownModerationAction": "Tindakan moderasi yang tidak diketahui."
+      "unknownModerationAction": "Tindakan moderasi yang tidak diketahui.",
+      "bansFailed": "Tidak bisa memuat larangan aktif.",
+      "auditFailed": "Tidak bisa memuat log moderasi."
     },
     "moderation": {
       "peopleTitle": "Orang yang terhubung",
@@ -11167,7 +11169,8 @@
       "auditCleared": "Moderasi log dihapus.",
       "clearAudit": "Hapus log audit",
       "clearAuditTitle": "Hapus log audit moderasi?",
-      "noAudit": "Tidak ada tindakan moderasi yang tercatat."
+      "noAudit": "Tidak ada tindakan moderasi yang tercatat.",
+      "liveWarning": "Tindakan diselamatkan, tetapi efek hub langsung tidak dapat dikonfirmasi: {{error}}"
     }
   }
 }

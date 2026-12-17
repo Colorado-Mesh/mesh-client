@@ -11118,7 +11118,9 @@
       "identityIsServerOperator": "このIDを禁止する前に、サーバーのオペレーターステータスを削除します。",
       "banReasonInvalid": "禁止の理由は無効です。",
       "banDurationInvalid": "禁止期間は無効です。",
-      "unknownModerationAction": "不明なモデレーションアクション。"
+      "unknownModerationAction": "不明なモデレーションアクション。",
+      "bansFailed": "アクティブな禁止を積めることはできなかった。",
+      "auditFailed": "モデレーションログを読み込むことはできなかった。"
     },
     "moderation": {
       "peopleTitle": "Connectを持つ人々",
@@ -11160,7 +11162,8 @@
       "auditCleared": "モデレーションログを削除。",
       "clearAudit": "監査ログを削除する",
       "clearAuditTitle": "モデレーション監査ログを削除しますか?",
-      "noAudit": "モデレーションアクションは記録されていません。"
+      "noAudit": "モデレーションアクションは記録されていません。",
+      "liveWarning": "アクションは保存されましたが、ライブハブ効果は確認できません:{{error}}"
     }
   }
 }

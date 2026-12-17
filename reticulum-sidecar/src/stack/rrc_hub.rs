@@ -212,8 +212,23 @@ impl RrcHubHandle {
     async fn start_locked(
         &self,
         mut config: RrcHubConfig,
-        registry: RrcHubRoomRegistry,
+        mut registry: RrcHubRoomRegistry,
     ) -> Result<RrcHubStatus, String> {
+        let caller_enabled = config.enabled;
+        let mut moderation = super::rrc_hub_state::RrcHubModerationState::default();
+        if super::rrc_hub_state::rrc_hub_state_path(&self.storage_dir).exists() {
+            let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+            persisted.config.enabled = caller_enabled;
+            persisted.config.validate_and_normalize()?;
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+                .unwrap_or(0);
+            persisted.normalize_moderation(now_ms)?;
+            config = persisted.config;
+            registry = persisted.rooms;
+            moderation = persisted.moderation;
+        }
         config.validate_and_normalize()?;
         {
             let inner = self.inner.lock().await;
@@ -244,9 +259,7 @@ impl RrcHubHandle {
             started_monotonic,
             started_wall_unix,
         );
-        if let Ok(persisted) = RrcHubStore::load_for_update(&self.storage_dir) {
-            core.set_moderation_state(persisted.moderation);
-        }
+        core.set_moderation_state(moderation);
         let core = Arc::new(StdMutex::new(core));
 
         let accept_core = Arc::clone(&core);
@@ -345,10 +358,13 @@ impl RrcHubHandle {
                         }
                     }
                     packet = registration.events.link_packets.recv() => {
-                        if let Some((data, link_id)) = packet
-                            && let Ok(mut core) = core.lock()
-                        {
-                            actions = core.on_packet(link_id, &data, Instant::now());
+                        if let Some((data, link_id)) = packet {
+                            // Serialize wire policy commands with persisted REST moderation
+                            // writes/flush so an older snapshot cannot replace a newer command.
+                            let _store_guard = store_lock.lock().await;
+                            if let Ok(mut core) = core.lock() {
+                                actions = core.on_packet(link_id, &data, Instant::now());
+                            }
                         }
                     }
                     closed = registration.events.links_closed.recv() => {
@@ -639,7 +655,7 @@ impl RrcHubHandle {
         let Some(running) = inner.as_ref() else {
             return Err("RRC hub is not running".into());
         };
-        let link_ids: Vec<[u8; 16]> = {
+        let (link_ids, actions) = {
             let mut core = running
                 .core
                 .lock()
@@ -651,13 +667,24 @@ impl RrcHubHandle {
                     (session.peer_identity == Some(identity)).then_some(*link_id)
                 })
                 .collect();
+            let mut actions = Vec::new();
             for link_id in &ids {
-                let mut actions = Vec::new();
                 core.emit_error(&mut actions, *link_id, None, reason);
-                core.on_link_closed(*link_id);
+                actions.extend(core.on_link_closed(*link_id));
             }
-            ids
+            (ids, actions)
         };
+        if !actions.is_empty() {
+            let mut pending = actions;
+            execute_actions(
+                &mut pending,
+                &running.core,
+                &running.destination,
+                &self.storage_dir,
+                &self.store_lock,
+            )
+            .await;
+        }
         for link_id in &link_ids {
             let _ = running
                 .destination

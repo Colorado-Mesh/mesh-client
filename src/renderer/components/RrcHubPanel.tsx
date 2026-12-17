@@ -207,6 +207,20 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
     );
   };
 
+  const syncModerationPolicyIntoDraft = useCallback(async () => {
+    await refresh();
+    const latest = useRrcHubHostStore.getState().status;
+    setDraftOverride((prev) =>
+      prev && latest
+        ? {
+            ...prev,
+            trusted_identities: [...latest.config.trusted_identities],
+            banned_identities: [...latest.config.banned_identities],
+          }
+        : prev,
+    );
+  }, [refresh]);
+
   const toggleEnabled = (enabled: boolean) => {
     void runStatusAction(() => setRrcHubEnabled(enabled), 'rrcHub.errors.toggleFailed');
   };
@@ -861,7 +875,11 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
           </div>
         </SettingsSection>
 
-        <RrcHubModerationSection running={running} rooms={rooms} />
+        <RrcHubModerationSection
+          running={running}
+          rooms={rooms}
+          onPolicyChanged={syncModerationPolicyIntoDraft}
+        />
 
         {activeRooms.length > 0 ? (
           <SettingsSection title={t('rrcHub.activeRooms.title')}>

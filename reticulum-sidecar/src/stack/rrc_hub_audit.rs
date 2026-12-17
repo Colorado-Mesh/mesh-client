@@ -17,26 +17,17 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-pub fn load(storage_dir: &Path) -> Vec<RrcHubAuditEntry> {
+pub fn load_result(storage_dir: &Path) -> Result<Vec<RrcHubAuditEntry>, String> {
     let path = rrc_hub_audit_path(storage_dir);
     let raw = match fs::read_to_string(&path) {
         Ok(raw) => raw,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(error) => {
-            tracing::warn!(%error, path = %path.display(), "RRC hub audit read failed");
-            return Vec::new();
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("read RRC hub audit: {error}")),
     };
-    match serde_json::from_str::<RrcHubAuditFile>(&raw) {
-        Ok(mut file) => {
-            file.entries.truncate(RRC_HUB_AUDIT_MAX_ENTRIES);
-            file.entries
-        }
-        Err(error) => {
-            tracing::warn!(%error, path = %path.display(), "RRC hub audit parse failed");
-            Vec::new()
-        }
-    }
+    let mut file: RrcHubAuditFile =
+        serde_json::from_str(&raw).map_err(|error| format!("parse RRC hub audit: {error}"))?;
+    file.entries.truncate(RRC_HUB_AUDIT_MAX_ENTRIES);
+    Ok(file.entries)
 }
 
 fn save(storage_dir: &Path, entries: &[RrcHubAuditEntry]) -> Result<(), String> {
@@ -72,7 +63,7 @@ fn save(storage_dir: &Path, entries: &[RrcHubAuditEntry]) -> Result<(), String> 
 }
 
 pub fn append(storage_dir: &Path, mut entry: RrcHubAuditEntry) -> Result<RrcHubAuditEntry, String> {
-    let mut entries = load(storage_dir);
+    let mut entries = load_result(storage_dir)?;
     let next_id = entries
         .iter()
         .map(|item| item.id)
@@ -119,13 +110,23 @@ mod tests {
             )
             .unwrap();
         }
-        let entries = load(dir.path());
+        let entries = load_result(dir.path()).unwrap();
         assert_eq!(entries.len(), RRC_HUB_AUDIT_MAX_ENTRIES);
         assert_eq!(entries[0].action, "action-2");
         assert_eq!(entries.last().unwrap().action, "action-1001");
         clear(dir.path()).unwrap();
-        assert_eq!(load(dir.path()).len(), 0);
+        assert_eq!(load_result(dir.path()).unwrap().len(), 0);
         assert!(!rrc_hub_audit_path(dir.path()).exists());
         assert!(clear(dir.path()).is_ok());
+    }
+
+    #[test]
+    fn corrupt_audit_file_is_preserved_and_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = rrc_hub_audit_path(dir.path());
+        fs::write(&path, "{broken").unwrap();
+        assert!(load_result(dir.path()).is_err());
+        assert!(append(dir.path(), RrcHubAuditEntry::default()).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{broken");
     }
 }

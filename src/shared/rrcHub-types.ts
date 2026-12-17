@@ -193,5 +193,6 @@ export interface RrcHubModerationResponse {
   ok: boolean;
   bans?: RrcHubBanRecord[];
   audit_error?: string | null;
+  live_error?: string | null;
   error?: string;
 }

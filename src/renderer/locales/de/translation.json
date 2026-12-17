@@ -11129,7 +11129,9 @@
       "cannotBanFounder": "Der Raumgründer kann nicht getreten oder verboten werden.",
       "banReasonInvalid": "Der Verbotsgrund ist ungültig.",
       "banDurationInvalid": "Die Sperrdauer ist ungültig.",
-      "unknownModerationAction": "Unbekannte Mäßigungsaktion."
+      "unknownModerationAction": "Unbekannte Mäßigungsaktion.",
+      "bansFailed": "Aktive Verbote konnten nicht geladen sein.",
+      "auditFailed": "Das Moderationsprotokoll konnte nicht geladen sein."
     },
     "moderation": {
       "peopleTitle": "Verbundene Menschen",
@@ -11173,7 +11175,8 @@
       "clearAudit": "Audit-Protokoll löschen",
       "clearAuditTitle": "Das Moderations-Audit-Protokoll löschen?",
       "clearAuditConfirm": "Dadurch wird der gesamte lokale RRC-Hub-Moderationsverlauf dauerhaft gelöscht. Hub-Einstellungen, Sperren, Räume und Identität werden nicht geändert.",
-      "noAudit": "Keine Moderationsaktionen aufgezeichnet."
+      "noAudit": "Keine Moderationsaktionen aufgezeichnet.",
+      "liveWarning": "Aktion gespeichert, aber der Live-Hub-Effekt konnte nicht bestätigt werden: {{error}}"
     }
   }
 }

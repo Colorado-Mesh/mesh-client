@@ -208,8 +208,10 @@ pub async fn rrc_hub_bans(State(stack): State<Arc<StackHandle>>) -> Json<serde_j
 }
 
 pub async fn rrc_hub_audit(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
-    let entries = stack.rrc_hub_audit_list();
-    Json(serde_json::json!({ "ok": true, "entries": entries }))
+    match stack.rrc_hub_audit_list() {
+        Ok(entries) => Json(serde_json::json!({ "ok": true, "entries": entries })),
+        Err(error) => error_response(error),
+    }
 }
 
 pub async fn rrc_hub_audit_clear(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
@@ -232,10 +234,11 @@ pub async fn rrc_hub_moderate(
         return error_response(err);
     }
     match stack.rrc_hub_moderate(body).await {
-        Ok((bans, audit_error)) => Json(serde_json::json!({
+        Ok((bans, audit_error, live_error)) => Json(serde_json::json!({
             "ok": true,
             "bans": bans,
             "audit_error": audit_error,
+            "live_error": live_error,
         })),
         Err(error) => error_response(error),
     }

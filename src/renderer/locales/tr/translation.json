@@ -11147,7 +11147,9 @@
       "cannotBanFounder": "Oda kurucusu tekme atılamaz veya yasaklanamaz.",
       "banReasonInvalid": "Yasak nedeni geçersizdir.",
       "banDurationInvalid": "Yasak süresi geçersizdir.",
-      "unknownModerationAction": "Bilinmeyen ılımlı hareket."
+      "unknownModerationAction": "Bilinmeyen ılımlı hareket.",
+      "bansFailed": "Aktif yasaklar yüklenemez.",
+      "auditFailed": "ılımlı kayıt yükleyemedi."
     },
     "moderation": {
       "peopleTitle": "Bağlantılı insanlar",
@@ -11196,7 +11198,8 @@
       "clearAudit": "Denetim günlüğünü silme",
       "clearAuditTitle": "Moderasyon denetim günlüğünü silmek?",
       "clearAuditConfirm": "Bu, tüm yerel RRC hub ılımlılığını kalıcı olarak siliyor. Hub ayarları, yasaklar, odalar ve kimlik değişmez.",
-      "noAudit": "ılımlı bir eylem kaydedilmiyor."
+      "noAudit": "ılımlı bir eylem kaydedilmiyor.",
+      "liveWarning": "Eylem kaydedildi, ancak canlı hub efekti doğrulanmadı: {{error}}"
     }
   }
 }

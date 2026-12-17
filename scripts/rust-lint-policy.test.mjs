@@ -16,8 +16,19 @@ describe('Rust lint policy', () => {
     expect(cargo).toContain('pedantic = { level = "warn", priority = -1 }');
     expect(sidecarGate).toContain('cargo clippy --all-targets --locked -- -D warnings');
     expect(sidecarGate).toContain('--features "${RNS_FEATURES}" -- -D warnings');
-    expect(sidecarCi).toContain('cargo clippy --all-targets --locked -- -D warnings');
-    expect(sidecarCi).toContain('--features rns-stack,rns-ble,rns-rnode-tcp');
+    const clippyStep = (name) => {
+      const start = sidecarCi.indexOf(`- name: ${name}`);
+      expect(start, `${name} step`).toBeGreaterThanOrEqual(0);
+      const next = sidecarCi.indexOf('\n      - name:', start + 1);
+      return sidecarCi.slice(start, next === -1 ? undefined : next);
+    };
+    const stubStep = clippyStep('cargo clippy (stub)');
+    expect(stubStep).toContain('cargo clippy --all-targets --locked -- -D warnings');
+    expect(stubStep).not.toContain('--features');
+    const fullStep = clippyStep('cargo clippy (rns-stack)');
+    expect(fullStep).toContain('cargo clippy --all-targets --locked');
+    expect(fullStep).toContain('--features rns-stack,rns-ble,rns-rnode-tcp');
+    expect(fullStep).toContain('-- -D warnings');
   });
 
   it('routes staged Rust through Semgrep and ast-grep and enables Rust rules', () => {

@@ -3,7 +3,7 @@
 //! Behavior parity with `kc1awv/rrcd` (MIT), adapted to mesh-client's sidecar
 //! store layout (`storage_dir/rrc_hub.json` + dedicated identity file).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -611,17 +611,20 @@ impl RrcHubPersisted {
             }
             normalized.push(record);
         }
+        let mut index: HashMap<(Option<String>, String), RrcHubBanRecord> = HashMap::new();
+        for record in normalized {
+            index
+                .entry((record.room.clone(), record.identity_hash.clone()))
+                .or_insert(record);
+        }
         let mut result = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for hash in &self.config.banned_identities {
             let key = (None::<String>, hash.clone());
-            if !seen.insert(key) {
+            if !seen.insert(key.clone()) {
                 continue;
             }
-            if let Some(record) = normalized
-                .iter()
-                .find(|record| record.room.is_none() && record.identity_hash == *hash)
-            {
+            if let Some(record) = index.get(&key) {
                 result.push(record.clone());
             } else {
                 result.push(RrcHubBanRecord {
@@ -637,13 +640,10 @@ impl RrcHubPersisted {
         for (room_name, room_cfg) in &self.rooms {
             for hash in &room_cfg.bans {
                 let key = (Some(room_name.clone()), hash.clone());
-                if !seen.insert(key) {
+                if !seen.insert(key.clone()) {
                     continue;
                 }
-                if let Some(record) = normalized.iter().find(|record| {
-                    record.room.as_deref() == Some(room_name.as_str())
-                        && record.identity_hash == *hash
-                }) {
+                if let Some(record) = index.get(&key) {
                     result.push(record.clone());
                 } else {
                     result.push(RrcHubBanRecord {

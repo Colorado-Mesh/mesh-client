@@ -9050,7 +9050,9 @@
       "cannotBanFounder": "The room founder cannot be kicked or banned.",
       "banReasonInvalid": "The ban reason is invalid.",
       "banDurationInvalid": "The ban duration is invalid.",
-      "unknownModerationAction": "Unknown moderation action."
+      "unknownModerationAction": "Unknown moderation action.",
+      "bansFailed": "Could not load active bans.",
+      "auditFailed": "Could not load the moderation log."
     },
     "moderation": {
       "peopleTitle": "Connected people",
@@ -9099,7 +9101,8 @@
       "clearAudit": "Delete audit log",
       "clearAuditTitle": "Delete the moderation audit log?",
       "clearAuditConfirm": "This permanently deletes all local RRC hub moderation history. Hub settings, bans, rooms, and identity are not changed.",
-      "noAudit": "No moderation actions recorded."
+      "noAudit": "No moderation actions recorded.",
+      "liveWarning": "Action saved, but the live hub effect could not be confirmed: {{error}}"
     }
   },
   "tabs": {

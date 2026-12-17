@@ -11109,7 +11109,9 @@
       "identityIsServerOperator": "Verwijder de status van de serveroperator voordat u deze identiteit verbiedt.",
       "banReasonInvalid": "De verbod reden is ongeldig.",
       "banDurationInvalid": "De verbodsduur is ongeldig.",
-      "unknownModerationAction": "Onbekende moderatie actie."
+      "unknownModerationAction": "Onbekende moderatie actie.",
+      "bansFailed": "Kon geen actieve verboden laden.",
+      "auditFailed": "Kon het moderatielogboek niet laden."
     },
     "moderation": {
       "peopleTitle": "verbonden mensen",
@@ -11150,7 +11152,8 @@
       "auditCleared": "Moderatie log verwijderen.",
       "clearAudit": "Auditlogboek verwijderen",
       "clearAuditTitle": "Verwijder het moderatie audit log?",
-      "noAudit": "Geen moderatie acties geregistreerd."
+      "noAudit": "Geen moderatie acties geregistreerd.",
+      "liveWarning": "Actie opgeslagen, maar het live hub-effect kon niet worden bevestigd: {{error}}"
     }
   }
 }

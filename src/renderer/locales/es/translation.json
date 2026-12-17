@@ -11113,7 +11113,9 @@
       "cannotBanFounder": "El fundador de la sala no puede ser pateado o prohibido.",
       "banReasonInvalid": "La razón de la prohibición es inválido.",
       "banDurationInvalid": "La duración de la prohibición no es válida.",
-      "unknownModerationAction": "Acción de moderación desconocida."
+      "unknownModerationAction": "Acción de moderación desconocida.",
+      "bansFailed": "No se pueden cargar prohibiciones activas.",
+      "auditFailed": "No se pudo cargar el registro de moderación."
     },
     "moderation": {
       "peopleTitle": "Personas conectadas",
@@ -11156,7 +11158,8 @@
       "auditCleared": "Registro de moderación eliminado.",
       "clearAudit": "Borrar el registro de auditoría",
       "clearAuditTitle": "¿Eliminar el registro de auditoría de moderación?",
-      "noAudit": "No se registra ninguna acción de moderación."
+      "noAudit": "No se registra ninguna acción de moderación.",
+      "liveWarning": "La acción se guarda, pero el efecto hub en vivo no se pudo confirmar: {{error}}"
     }
   }
 }

@@ -11123,7 +11123,9 @@
       "cannotBanFounder": "Le fondateur de la salle ne peut pas être frappé ou banni.",
       "banReasonInvalid": "La raison de l'interdiction est invalide.",
       "banDurationInvalid": "La durée de l'interdiction est invalide.",
-      "unknownModerationAction": "Action de modération inconnue."
+      "unknownModerationAction": "Action de modération inconnue.",
+      "bansFailed": "Impossible de charger des interdictions actives.",
+      "auditFailed": "Impossible de charger le journal de modération."
     },
     "moderation": {
       "peopleTitle": "Personnes connectées",
@@ -11166,7 +11168,8 @@
       "auditCleared": "Journal de modération supprimé.",
       "clearAudit": "Supprimer le journal d'audit",
       "clearAuditTitle": "Supprimer le journal d'audit de modération ?",
-      "noAudit": "Aucune action de modération enregistrée."
+      "noAudit": "Aucune action de modération enregistrée.",
+      "liveWarning": "Action sauvegardée, mais l'effet de hub en direct n'a pas pu être confirmé: {{error}}"
     }
   }
 }

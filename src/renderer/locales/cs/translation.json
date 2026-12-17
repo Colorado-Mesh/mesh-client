@@ -11240,7 +11240,9 @@
       "cannotBanFounder": "Zakladatele místnosti nelze nakopnout ani zakázat.",
       "banReasonInvalid": "Důvod zákazu je neplatný.",
       "banDurationInvalid": "Doba trvání zákazu je neplatné.",
-      "unknownModerationAction": "Neznámá akce moderování."
+      "unknownModerationAction": "Neznámá akce moderování.",
+      "bansFailed": "Nelze načíst aktivní zákazy.",
+      "auditFailed": "Nelze načíst protokol moderování."
     },
     "moderation": {
       "peopleTitle": "Propojené lidi",
@@ -11289,7 +11291,8 @@
       "clearAudit": "Odstranění protokolu auditu",
       "clearAuditTitle": "Odstranit protokol auditu moderování?",
       "clearAuditConfirm": "Tím se trvale odstraní veškerá místní historie moderování rozbočovače RRC. Nastavení rozbočovače, zákazy, místnosti a identita se nemění.",
-      "noAudit": "Žádné akce moderování zaznamenány."
+      "noAudit": "Žádné akce moderování zaznamenány.",
+      "liveWarning": "Akce byla uložena, ale efekt živého rozbočovače nemohl být potvrzen: {{error}}"
     }
   }
 }

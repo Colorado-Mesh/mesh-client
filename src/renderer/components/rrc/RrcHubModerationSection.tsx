@@ -1,5 +1,5 @@
 import { Ban, RefreshCw, Search, Shield, UserMinus, Users } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -45,7 +45,12 @@ function formatRemaining(expiresAt: number | null, now: number, permanent: strin
 export function RrcHubModerationSection({
   running,
   rooms,
-}: Readonly<{ running: boolean; rooms: RrcHubRoomRow[] }>) {
+  onPolicyChanged,
+}: Readonly<{
+  running: boolean;
+  rooms: RrcHubRoomRow[];
+  onPolicyChanged?: () => Promise<void> | void;
+}>) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<RrcHubPerson[]>([]);
@@ -57,9 +62,14 @@ export function RrcHubModerationSection({
   const [audit, setAudit] = useState<RrcHubAuditEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [bansError, setBansError] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmClearAudit, setConfirmClearAudit] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const peopleRequestRef = useRef(0);
+  const auditRequestRef = useRef(0);
 
   const roomNames = useMemo(() => rooms.map((room) => room.name), [rooms]);
   const selected = useMemo(
@@ -68,25 +78,41 @@ export function RrcHubModerationSection({
   );
 
   const loadPeople = useCallback(async () => {
-    if (!running) return;
+    const requestId = peopleRequestRef.current + 1;
+    peopleRequestRef.current = requestId;
+    if (!running) {
+      setPeople([]);
+      setPeopleError(null);
+      return;
+    }
     const result = await listRrcHubPeople(query);
+    if (requestId !== peopleRequestRef.current) return;
     if (result.ok && result.people) {
       setPeople(result.people);
-    } else if (!result.ok) {
-      setError(rrcHubErrorKey(result.error, 'rrcHub.errors.peopleFailed'));
+      setPeopleError(null);
+    } else {
+      setPeopleError(rrcHubErrorKey(result.error, 'rrcHub.errors.peopleFailed'));
     }
   }, [query, running]);
 
   const refreshLists = useCallback(async () => {
-    const [peopleRes, bansRes, auditRes] = await Promise.all([
-      running ? listRrcHubPeople(query) : Promise.resolve({ ok: true, people: [] }),
-      listRrcHubBans(),
-      listRrcHubAudit(),
-    ]);
-    if (peopleRes.ok && peopleRes.people) setPeople(peopleRes.people);
-    if (bansRes.ok && bansRes.bans) setBans(bansRes.bans);
-    if (auditRes.ok && auditRes.entries) setAudit(auditRes.entries);
-  }, [query, running]);
+    const auditRequestId = auditRequestRef.current + 1;
+    auditRequestRef.current = auditRequestId;
+    const [bansRes, auditRes] = await Promise.all([listRrcHubBans(), listRrcHubAudit()]);
+    if (bansRes.ok && bansRes.bans) {
+      setBans(bansRes.bans);
+      setBansError(null);
+    } else {
+      setBansError(rrcHubErrorKey(bansRes.error, 'rrcHub.errors.bansFailed'));
+    }
+    if (auditRequestId !== auditRequestRef.current) return;
+    if (auditRes.ok && auditRes.entries) {
+      setAudit(auditRes.entries);
+      setAuditError(null);
+    } else {
+      setAuditError(rrcHubErrorKey(auditRes.error, 'rrcHub.errors.auditFailed'));
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -100,17 +126,19 @@ export function RrcHubModerationSection({
   useEffect(() => {
     const initialTimer = window.setTimeout(() => {
       void refreshLists();
+      void loadPeople();
       if (!running) setPeople([]);
     }, 0);
     const timer = window.setInterval(() => {
       void refreshLists();
+      void loadPeople();
       setNow(Date.now());
     }, 30000);
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(timer);
     };
-  }, [refreshLists, running]);
+  }, [loadPeople, refreshLists, running]);
 
   const moderate = async (request: RrcHubModerationRequest) => {
     setBusy(true);
@@ -122,13 +150,18 @@ export function RrcHubModerationSection({
         setError(rrcHubErrorKey(result.error, 'rrcHub.errors.moderationFailed'));
         return;
       }
-      if (result.bans) setBans(result.bans);
+      if (result.bans) {
+        setBans(result.bans);
+        setBansError(null);
+      }
       setNotice(
-        result.audit_error
-          ? t('rrcHub.moderation.auditWarning', { error: result.audit_error })
-          : t('rrcHub.moderation.actionDone'),
+        result.live_error
+          ? t('rrcHub.moderation.liveWarning', { error: result.live_error })
+          : result.audit_error
+            ? t('rrcHub.moderation.auditWarning', { error: result.audit_error })
+            : t('rrcHub.moderation.actionDone'),
       );
-      await refreshLists();
+      await Promise.all([refreshLists(), loadPeople(), onPolicyChanged?.()]);
     } finally {
       setBusy(false);
     }
@@ -138,13 +171,17 @@ export function RrcHubModerationSection({
     setConfirmClearAudit(false);
     setBusy(true);
     setError(null);
+    auditRequestRef.current += 1;
     try {
       const result = await clearRrcHubAudit();
       if (!result.ok) {
         setError(rrcHubErrorKey(result.error, 'rrcHub.errors.auditClearFailed'));
+        await refreshLists();
         return;
       }
+      auditRequestRef.current += 1;
       setAudit([]);
+      setAuditError(null);
       setNotice(t('rrcHub.moderation.auditCleared'));
     } finally {
       setBusy(false);
@@ -188,7 +225,8 @@ export function RrcHubModerationSection({
               {t('rrcHub.refresh')}
             </Button>
           </div>
-          {error ? <p className={NOTICE_CLASS.error}>{error}</p> : null}
+          {error ? <p className={NOTICE_CLASS.error}>{t(error)}</p> : null}
+          {peopleError ? <p className={NOTICE_CLASS.error}>{t(peopleError)}</p> : null}
           {notice ? <p className={NOTICE_CLASS.info}>{notice}</p> : null}
           {!running ? (
             <p className="text-muted text-sm">{t('rrcHub.moderation.notRunning')}</p>
@@ -402,6 +440,7 @@ export function RrcHubModerationSection({
       </SettingsSection>
 
       <SettingsSection title={t('rrcHub.moderation.bansTitle')}>
+        {bansError ? <p className={NOTICE_CLASS.error}>{t(bansError)}</p> : null}
         {bans.length === 0 ? (
           <p className="text-muted text-sm">{t('rrcHub.moderation.noBans')}</p>
         ) : (
@@ -465,6 +504,7 @@ export function RrcHubModerationSection({
               {t('rrcHub.moderation.clearAudit')}
             </Button>
           </div>
+          {auditError ? <p className={NOTICE_CLASS.error}>{t(auditError)}</p> : null}
           {audit.length === 0 ? (
             <p className="text-muted text-sm">{t('rrcHub.moderation.noAudit')}</p>
           ) : (

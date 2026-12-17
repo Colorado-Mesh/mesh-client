@@ -11137,7 +11137,9 @@
       "cannotBanFounder": "房间创始人不能被踢或封禁。",
       "banReasonInvalid": "禁令理由无效。",
       "banDurationInvalid": "禁令期限无效。",
-      "unknownModerationAction": "未知的适度行动。"
+      "unknownModerationAction": "未知的适度行动。",
+      "bansFailed": "无法实施现行禁令。",
+      "auditFailed": "无法加载审核日志。"
     },
     "moderation": {
       "peopleTitle": "联网人员",
@@ -11186,7 +11188,8 @@
       "clearAudit": "删除审计日志",
       "clearAuditTitle": "删除审核审核日志?",
       "clearAuditConfirm": "此内容可永久删除所有本地 RRC 轮毂审核历史记录。集线器设置、禁房、房间和身份均未更改。",
-      "noAudit": "没有记录到节制行为。"
+      "noAudit": "没有记录到节制行为。",
+      "liveWarning": "已保存了操作,但无法确认实时集线器效应:{{error}}"
     }
   }
 }

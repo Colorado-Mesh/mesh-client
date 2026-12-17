@@ -11310,7 +11310,9 @@
       "cannotBanFounder": "Założyciel pokoju nie może zostać kopnięty ani zakazany.",
       "banReasonInvalid": "Powód zakazu jest nieważny.",
       "banDurationInvalid": "Czas trwania zakazu jest nieważny.",
-      "unknownModerationAction": "Nieznane działanie moderacji."
+      "unknownModerationAction": "Nieznane działanie moderacji.",
+      "bansFailed": "Nie można załadować aktywnych zakazów.",
+      "auditFailed": "Nie można załadować dziennika moderacji."
     },
     "moderation": {
       "peopleTitle": "Połączeni ludzie",
@@ -11359,7 +11361,8 @@
       "clearAudit": "Usunąć dziennik audytu",
       "clearAuditTitle": "Usunąć dziennik audytu moderacji?",
       "clearAuditConfirm": "To trwale usuwa całą lokalną historię moderacji koncentratora RRC. Ustawienia koncentratora, zakazy, pokoje i tożsamość nie są zmieniana.",
-      "noAudit": "Brak zarejestrowanych działań moderacyjnych."
+      "noAudit": "Brak zarejestrowanych działań moderacyjnych.",
+      "liveWarning": "Akcja zapisała, ale efektu koncentratora na żywo nie udało się potwierdzić: {{error}}"
     }
   }
 }

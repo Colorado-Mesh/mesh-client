@@ -3365,14 +3365,25 @@ impl StackHandle {
         Ok(persisted.moderation.bans)
     }
 
-    pub fn rrc_hub_audit_list(&self) -> Vec<RrcHubAuditEntry> {
-        rrc_hub_audit::load(&self.storage_dir)
+    pub fn rrc_hub_audit_list(&self) -> Result<Vec<RrcHubAuditEntry>, String> {
+        rrc_hub_audit::load_result(&self.storage_dir)
     }
 
     pub async fn rrc_hub_audit_clear(&self) -> Result<(), String> {
         let _op = self.rrc_hub_op_lock.lock().await;
         let _store = self.rrc_hub_store_lock.lock().await;
         rrc_hub_audit::clear(&self.storage_dir)
+    }
+
+    fn validate_rrc_hub_policy_snapshot(
+        persisted: &mut RrcHubPersisted,
+        now_ms: u64,
+    ) -> Result<(), String> {
+        persisted.config.validate_and_normalize()?;
+        for room_cfg in persisted.rooms.values_mut() {
+            room_cfg.validate_and_normalize()?;
+        }
+        persisted.normalize_moderation(now_ms)
     }
 
     fn rrc_hub_now_ms() -> u64 {
@@ -3385,7 +3396,7 @@ impl StackHandle {
     pub async fn rrc_hub_moderate(
         &self,
         request: RrcHubModerationRequest,
-    ) -> Result<(Vec<RrcHubBanRecord>, Option<String>), String> {
+    ) -> Result<(Vec<RrcHubBanRecord>, Option<String>, Option<String>), String> {
         let _op = self.rrc_hub_op_lock.lock().await;
         let _store = self.rrc_hub_store_lock.lock().await;
         self.flush_pending_rrc_hub_snapshot()?;
@@ -3432,14 +3443,33 @@ impl StackHandle {
                     .ok_or_else(|| "ban_duration_invalid".to_string())?,
             ),
         };
+        let live_only = action == "disconnect" || action == "room_kick";
+        #[cfg(feature = "rns-stack")]
+        let live_handle = self.live_opt().map(|live| live.rrc_hub_handle());
+        #[cfg(feature = "rns-stack")]
+        let hub_running = match live_handle.as_ref() {
+            Some(handle) => handle.is_running().await,
+            None => false,
+        };
+        #[cfg(not(feature = "rns-stack"))]
+        let hub_running = false;
+        if live_only && !hub_running {
+            #[cfg(feature = "rns-stack")]
+            return Err("RRC hub is not running".into());
+            #[cfg(not(feature = "rns-stack"))]
+            return Err("RRC hub requires live rns-stack sidecar".into());
+        }
         let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
         persisted.normalize_moderation(now_ms)?;
         let previous = persisted.clone();
         let mut needs_save = true;
         let mut disconnect_after = false;
-        let mut kick_after = false;
         let audit_room = room.clone();
-        let audit_expires = expires_at_ms;
+        let audit_expires = if matches!(action.as_str(), "hub_ban_add" | "room_ban_add") {
+            expires_at_ms
+        } else {
+            None
+        };
 
         match action.as_str() {
             "hub_op_add" => {
@@ -3547,7 +3577,6 @@ impl StackHandle {
                             expires_at_ms,
                             created_by: Some("local-admin".into()),
                         });
-                        kick_after = true;
                     }
                     "room_ban_remove" => {
                         cfg.bans.retain(|item| item != &identity_hex);
@@ -3561,32 +3590,16 @@ impl StackHandle {
             }
             "disconnect" | "room_kick" => {
                 needs_save = false;
-                if action == "room_kick" {
-                    if room.is_none() {
-                        return Err("room_name_required".into());
-                    }
-                    kick_after = true;
-                } else {
-                    disconnect_after = true;
+                if action == "room_kick" && room.is_none() {
+                    return Err("room_name_required".into());
                 }
             }
             _ => return Err("unknown_moderation_action".into()),
         }
 
         if needs_save {
-            persisted.normalize_moderation(now_ms)?;
+            Self::validate_rrc_hub_policy_snapshot(&mut persisted, now_ms)?;
             RrcHubStore::save(&self.storage_dir, &persisted)?;
-        }
-
-        #[cfg(feature = "rns-stack")]
-        if needs_save && let Some(live) = self.live_opt() {
-            let handle = live.rrc_hub_handle();
-            if let Err(error) = handle.apply_persisted_store(&persisted).await {
-                if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
-                    tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                }
-                return Err(error);
-            }
         }
 
         let default_reason = if action == "room_kick" {
@@ -3594,36 +3607,68 @@ impl StackHandle {
         } else {
             "disconnected by hub owner"
         };
+        let live_reason = reason.as_deref().unwrap_or(default_reason);
+        let mut live_error = None;
         #[cfg(feature = "rns-stack")]
-        if let Some(live) = self.live_opt() {
-            let handle = live.rrc_hub_handle();
-            let running = handle.is_running().await;
-            if !running && (action == "disconnect" || action == "room_kick") {
-                return Err("RRC hub is not running".into());
-            }
-            if running {
-                if disconnect_after {
-                    handle
-                        .disconnect_identity(identity, reason.as_deref().unwrap_or(default_reason))
-                        .await?;
+        if let Some(handle) = live_handle.as_ref()
+            && hub_running
+        {
+            {
+                if live_only {
+                    let live_result = if action == "disconnect" {
+                        handle
+                            .disconnect_identity(identity, live_reason)
+                            .await
+                            .map(|_| ())
+                    } else {
+                        let room_name = room
+                            .as_deref()
+                            .ok_or_else(|| "room_name_required".to_string())?;
+                        handle
+                            .kick_identity_from_room(identity, room_name, live_reason)
+                            .await
+                            .map(|_| ())
+                    };
+                    live_result?;
+                } else {
+                    // Room bans must notify/depart current members before the
+                    // persisted snapshot enforces the ban and clears membership.
+                    if needs_save && action == "room_ban_add" {
+                        let room_name = room
+                            .as_deref()
+                            .ok_or_else(|| "room_name_required".to_string())?;
+                        if let Err(error) = handle
+                            .kick_identity_from_room(identity, room_name, live_reason)
+                            .await
+                        {
+                            if let Err(rollback_err) =
+                                RrcHubStore::save(&self.storage_dir, &previous)
+                            {
+                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                            }
+                            return Err(error);
+                        }
+                    }
+                    if needs_save {
+                        if let Err(error) = handle.apply_persisted_store(&persisted).await {
+                            if let Err(rollback_err) =
+                                RrcHubStore::save(&self.storage_dir, &previous)
+                            {
+                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                            }
+                            let _ = handle.apply_persisted_store(&previous).await;
+                            return Err(error);
+                        }
+                        if disconnect_after
+                            && let Err(error) =
+                                handle.disconnect_identity(identity, live_reason).await
+                        {
+                            tracing::warn!(%error, "RRC hub ban persisted but live disconnect failed");
+                            live_error = Some(format!("live disconnect failed: {error}"));
+                        }
+                    }
                 }
-                if kick_after {
-                    let room_name = room
-                        .as_deref()
-                        .ok_or_else(|| "room_name_required".to_string())?;
-                    handle
-                        .kick_identity_from_room(
-                            identity,
-                            room_name,
-                            reason.as_deref().unwrap_or(default_reason),
-                        )
-                        .await?;
-                }
             }
-        }
-        #[cfg(not(feature = "rns-stack"))]
-        if disconnect_after || kick_after {
-            return Err("RRC hub requires live rns-stack sidecar".into());
         }
 
         let mut audit_error = None;
@@ -3648,7 +3693,7 @@ impl StackHandle {
                 .cmp(&b.room)
                 .then_with(|| a.identity_hash.cmp(&b.identity_hash))
         });
-        Ok((bans, audit_error))
+        Ok((bans, audit_error, live_error))
     }
 
     pub async fn rnsh_connect(&self, destination_hash: &str) -> serde_json::Value {
@@ -5289,6 +5334,28 @@ fn with_rncp_listener_ok(mut status: serde_json::Value) -> serde_json::Value {
 mod tests {
     use super::*;
     use tokio::sync::broadcast;
+
+    #[test]
+    fn policy_snapshot_validation_rejects_growth_over_limit_but_accepts_duplicates() {
+        let mut persisted = RrcHubPersisted::default();
+        for index in 0..=super::rrc_hub_state::MAX_RRC_HUB_HASH_LIST {
+            persisted
+                .config
+                .trusted_identities
+                .push(format!("{index:032x}"));
+        }
+        assert_eq!(
+            StackHandle::validate_rrc_hub_policy_snapshot(&mut persisted, 1_000).unwrap_err(),
+            "too_many_entries: trusted"
+        );
+        persisted.config.trusted_identities.pop();
+        persisted.config.trusted_identities.push("0".repeat(32));
+        StackHandle::validate_rrc_hub_policy_snapshot(&mut persisted, 1_000).unwrap();
+        assert_eq!(
+            persisted.config.trusted_identities.len(),
+            super::rrc_hub_state::MAX_RRC_HUB_HASH_LIST
+        );
+    }
 
     #[test]
     fn serial_port_options_natural_sort_and_sanitize_labels() {
