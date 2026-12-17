@@ -2821,6 +2821,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Local companion CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wadamesh-web-console-settings-bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WADAMESH web-console settings bridge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3430,6 +3447,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Local companion CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wadamesh-web-console-settings-bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WADAMESH web-console settings bridge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3546,6 +3580,8 @@
 </table>
 <p><code>secret</code> settings are never part of bulk reads; <code>wifi.pwd</code> is read only on an explicit reveal (<code>MESHCORE_COMPANION_SECRET_GET_COMMANDS</code>). All group fields are read sequentially on open, so v1.18 radios mark the new v1.19 keys <code>unsupported</code> and the UI hides them; <code>ui</code>/<code>gps</code> collapse to a single "Not supported" line when every key is unknown.</p>
 <p><strong>Reboot and reconnect:</strong> <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/hooks/meshcore/useMeshcoreCompanionCli.ts"><code>useMeshcoreCompanionCli.ts</code></a> <code>rebootAndReconnect</code> sets <code>meshcorePlannedRebootRef</code>, writes <code>reboot</code> without waiting for a reply, waits <code>MESHCORE_PLANNED_REBOOT_FLUSH_MS</code> (500 ms) for the frame to flush, then calls the runtime connection-lost handler so the single-owner reconnect cycle starts. While the flag is set the reconnect UI shows the planned-reboot banner instead of a connection-loss state, and the first attempt waits at least <code>MESHCORE_PLANNED_REBOOT_RECONNECT_DELAY_MS</code> (8 s) for boot and BLE re-advertising. <code>powerOff</code> writes <code>poweroff</code> and then performs a manual disconnect (no auto-reconnect).</p>
+<h3 id="wadamesh-web-console-settings-bridge">WADAMESH web-console settings bridge<a class="headerlink" href="#wadamesh-web-console-settings-bridge" title="Permanent link">&para;</a></h3>
+<p>WADAMESH / meshcomod firmware (<code>ver</code> starts with <code>wadamesh</code> or <code>meshcomod</code>) implements only a subset of the stock companion CLI commands. Its touch UI settings (display, GPS, notifications, retry sends, etc.) are driven by the web-console Settings protocol over the <code>/term</code> WebSocket: text <code>HELLO &lt;32-hex browser id&gt; &lt;label&gt;</code> authenticates (binary text replies <code>AUTH OK</code>, <code>WAIT</code>, <code>ERR ...</code>; <code>CODE &lt;id&gt; &lt;6 digits&gt;</code> is the fallback), then complete JSON messages framed as <code>[0x01][json]</code> carry <code>@cfg cats|view|clr|set|run</code> requests and replies. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/wadamesh-web-settings.ts"><code>wadamesh-web-settings.ts</code></a> owns the main-process WebSocket (no browser <code>Origin</code>, one request in flight) and requires an <code>https://</code> console address so the browser approval id and code travel only over TLS (<code>wss:///term</code>); plain-HTTP stock firmware settings stay on-device or behind a TLS proxy. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/WadameshWebSettings.tsx"><code>WadameshWebSettings.tsx</code></a> renders the device-described pages inside the Radio tab for WADAMESH firmware instead of the stock <code>notify</code>/<code>retry</code>/<code>ui</code>/<code>gps</code> command groups. The browser id is generated with <code>crypto.getRandomValues()</code> and persists in renderer localStorage (kept in memory for the session if storage fails) so an <strong>Always allow</strong> approval on the device is reused across restarts. Saved console addresses are keyed by the connected radio's public key, not its display name.</p>
 <h2 id="remote-cli-on-other-companions">Remote CLI on other companions<a class="headerlink" href="#remote-cli-on-other-companions" title="Permanent link">&para;</a></h2>
 <p><strong>Wire:</strong> the repeater CLI path (<code>sendRepeaterCliCommand</code>) with <code>target: 'companion'</code> sends <code>MESHCORE_TXT_TYPE_CLI_COMMAND</code> (txt_type 3) instead of CLI data (1), skips server login (companions have no ACL), and does not schedule the repeater post-reboot status poll. Replies come back as txt_type 1 with the same token and use the normal <code>RepeaterCommandService</code> correlation and history.</p>
 <p><strong>Permission:</strong> the target runs the command only if its contact entry for the sender has flag <code>0x10</code> (<code>MESHCORE_CONTACT_FLAG_REMOTE_CLI</code>). Our own permission for a peer is the same flag on our radio's contact for them; <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/meshcore/meshcoreContactFlags.ts"><code>meshcoreContactFlags.ts</code></a> reads and writes it with <code>addOrUpdateContact</code>, keeping <code>outPathLen ?? -1</code> so an unknown path stays flood. When a peer is refused, its companion forwards the command to its app as an inbound txt_type 3 message; mesh-client logs a <code>[remote-cli] refused command from &lt;prefix&gt;</code> device-log line and never shows it as chat.</p>
@@ -3588,7 +3624,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 02:03:34 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 00:47:04 UTC">December 17, 2026</span>
   </span>
 
     

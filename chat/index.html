@@ -4555,11 +4555,16 @@
 <td>Replies with reception stats for messages heard over RF or Bluetooth; unavailable otherwise.</td>
 </tr>
 <tr>
+<td><strong>Show route on map</strong></td>
+<td>Opens the Map with the captured sender → relays → this radio path. Available for RF messages with route detail.</td>
+</tr>
+<tr>
 <td>Translate</td>
 <td>Appears when offline translation is enabled in <strong>App → Translation</strong>.</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Show route on map</strong> draws only positions that are known: a relay without a position breaks the line rather than connecting across it. When a path hash matches several contacts, every plausible relay is shown and the connecting segments are dashed; the drawer lets you step through the stops. The route comes from the current session's local packet captures, so restored history or an evicted capture shows the same “not available” explanation as the hop tooltip.</p>
 <p>Other bubble features: hop badges, link previews (HTTPS only), inline images, structured cards for signal reports, and weather posts. A toolbar toggle shows only weather posts in the selected channel, and its inline settings can hide them from the normal channel view, add a pattern, or mark a sender as a weather sender. Hidden weather posts do not add unread badges or play sounds. DMs are never filtered, and Reticulum (DM-only) has no weather view.</p>
 <p><strong>Export chat</strong> in the toolbar saves the current conversation as a <code>.txt</code> file through a Save dialog.</p>
 <hr />
@@ -4730,7 +4735,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 15:33:08 UTC">December 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 00:47:04 UTC">December 17, 2026</span>
   </span>
 
     

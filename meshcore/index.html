@@ -1149,6 +1149,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wadamesh-and-meshcomod-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WADAMESH and meshcomod devices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repeaters" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3599,6 +3610,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wadamesh-and-meshcomod-devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WADAMESH and meshcomod devices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repeaters" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3802,8 +3824,24 @@
 <li>Optional <strong>MeshCore Open wire (experimental)</strong> under App enables keyed replies, compact <code>r:</code> reactions, and <code>g:</code> GIFs for Open-aware peers; default remains official companion keyless wire. See parity doc emoji / GIF sections.</li>
 </ul>
 <hr />
+<h2 id="wadamesh-and-meshcomod-devices">WADAMESH and meshcomod devices<a class="headerlink" href="#wadamesh-and-meshcomod-devices" title="Permanent link">&para;</a></h2>
+<p>WADAMESH firmware exposes three separate things that the UI names explicitly:</p>
+<ul>
+<li><strong>Bluetooth companion</strong> — the full MeshCore companion link over BLE. No Wi-Fi needed; pair with the device PIN.</li>
+<li><strong>Wi-Fi companion (WebSocket)</strong> — the same full MeshCore link over plain WebSocket on port 8765. In Connection → TCP/IP, enter <code>ws://&lt;device-ip&gt;:8765</code> (a pasted <code>http://&lt;device-ip&gt;:8765</code> is normalized; <code>wss://</code> is accepted for a TLS proxy). The root path is the companion protocol; <code>/term</code>, <code>/screen</code>, <code>/files</code>, and <code>/mirror</code> are browser console paths and are rejected. Stock firmware is plain <code>ws://</code>, with the same LAN trust model as TCP 5000.</li>
+<li><strong>Device web console</strong> — the separate browser UI served over HTTP on the same port. It needs on-device approval or a six-digit code, handles device-only settings, Lua apps, live screen, and files, and is not the app's data connection.</li>
+</ul>
+<p>The <strong>WADAMESH device</strong> card on Connection shows the current companion link separately from the console (or <strong>No companion link connected</strong> while disconnected), includes the Bluetooth / Wi-Fi companion / console trade-offs, probes <code>/api/info</code> on a user-entered or derived address, and offers <strong>Connect as MeshCore device (Wi-Fi companion)</strong> from that address (converted to the root <code>ws://</code> companion URL) when disconnected. Enabled console tabs open in a separate sandboxed window (no preload or Node integration; same-origin navigation only). With Bluetooth or USB, enter the device's Wi-Fi address to check the console.</p>
+<p>For WADAMESH firmware the Radio tab's <strong>Companion device settings</strong> section loads the device's own Settings pages through the WADAMESH web-console <code>/term</code> Settings protocol (<code>@cfg</code>), so display, GPS, notification, retry and other WADAMESH-native pages stay available even though the firmware's companion CLI omits MeshCore v1.19's stock aliases. The first connection asks you to approve <strong>Mesh Client</strong> on the device screen (or enter the 6-digit device code); approval can be remembered on the device. The settings bridge requires an <code>https://</code> TLS proxy address because it carries the browser approval id and six-digit code; stock firmware that only serves plain HTTP <code>/term</code> stays available through the on-device settings or a TLS proxy, while the separate console window still probes and opens the plain HTTP console. Saved console addresses are keyed to the connected radio's public key (if the key is not known yet, enter the address manually).</p>
+<p>The Device section includes a dedicated <strong>Terminal</strong> tab for MeshCore (when companion CLI is supported): arbitrary companion CLI commands, read-only quick probes, command history with Up/Down, transcript filtering, <code>.help</code> / <code>.clear</code> / <code>.export</code> local commands, secret redaction, and dangerous-command confirmations. WADAMESH/meshcomod's built-in <code>Meshcomod</code> device-local command contact is filtered out of Chat DMs and its open tabs, so terminal traffic never appears as a conversation. Firmware-specific commands the companion CLI does not support should be run from the device web console.</p>
+<p><strong>Observation analytics:</strong> the MeshCore <strong>Stats</strong> panel adds windowed 5 / 15 / 60 minute views over the current session's RX observations and known repeater keys: payload-type traffic mix, hop counts, path-hash widths, packet sizes, top senders, recent adverts, repeaters heard in paths, inferred repeater links/backbone, senders with changing paths, sender SNR, and a direct-positioned DX log. Counts only; message text is never read or stored, and relay inference is best effort.</p>
+<p><strong>Rep Check:</strong> the Repeaters toolbar opens a bounded batch dialog (up to 20 repeaters, one explicit trace each, sequential, Stop ends after the current trace).</p>
+<p><strong>From the WADAMESH apps catalog:</strong> MECP (mesh-client is at 1.5.0), contact cards, weather posts, reactions, and repeater tools already have desktop equivalents. The <strong>Compress</strong> app is a manual base64/SMAZ text tool, not an automatic companion message flag; mesh-client does not silently compress or guess-decode chat from it. Active <strong>Discover</strong> relies on firmware-side mesh APIs that are not exposed by stock companion commands, so it stays in the device app/console. Games, media, ebooks, device-sensor tools, and the Lua Store are intentionally not ported.</p>
 <h2 id="repeaters">Repeaters<a class="headerlink" href="#repeaters" title="Permanent link">&para;</a></h2>
 <p>The <strong>Repeaters</strong> tab is MeshCore repeater (and room-row) administration: status, sensors/telemetry, neighbors, ping/trace, and an expandable CLI. Prefer <strong>Contacts</strong> search for day-to-day lookup on large meshes; open Repeaters when you need bulk admin.</p>
+<p><strong>Path-hash collisions:</strong> the Repeaters toolbar has a collapsible <strong>Path-hash collisions</strong> report. It groups Repeater and Room contacts with known public keys by shared 1–4 byte key prefixes and, for each colliding member, shows the shortest prefix that tells it apart. A collision only causes ambiguity at the hash width it lists; the report is read-only and never changes radio settings.</p>
+<p><strong>Radio health history:</strong> on the connected MeshCore node's detail, <strong>Radio health history</strong> charts sampled channel load, receive/transmit split, noise floor, and — when the firmware reports a receive-error counter — the share of frames reported damaged. Samples are derived from the existing local stats poll, stored at most once a minute per identity and radio for seven days, and gaps or counter resets break the line rather than showing a value. No duty-cycle ceiling is assumed when the radio does not report one.</p>
+<p><strong>Link Test:</strong> a MeshCore <strong>Repeater</strong> detail has a collapsible Link Test that sends a user-started, bounded sequence of traces (20 s, 1 min, or 5 min intervals; at most 60 samples). It shows destination SNR and last-hop SNR per attempt, counts lost attempts, and saves completed/cancelled runs per identity and target. Nothing runs until <strong>Start</strong>; it stops on <strong>Stop</strong>, sample cap, panel close, protocol/identity change, disconnect, or app exit, and never resumes after restart. Round-trip time is not reported by this companion trace and is not invented.</p>
 <p>Operator summary only — do not treat this page as the zero-hop / multi-hop RPC contract. Full behaviour, timeouts, and path rules: <a href="../development/meshcore-repeaters/">MeshCore Repeaters (developer)</a>. Field failures: <a href="../troubleshooting-meshcore/">MeshCore troubleshooting</a>.</p>
 <hr />
 <h2 id="rooms-bbs">Rooms (BBS)<a class="headerlink" href="#rooms-bbs" title="Permanent link">&para;</a></h2>
@@ -3898,7 +3936,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 00:47:04 UTC">December 17, 2026</span>
   </span>
 
     
