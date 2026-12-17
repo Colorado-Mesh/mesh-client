@@ -124,3 +124,74 @@ export interface RrcHubRoomsResponse {
   rooms?: RrcHubRoomRow[];
   error?: string;
 }
+
+export interface RrcHubBanRecord {
+  identity_hash: string;
+  room: string | null;
+  reason: string | null;
+  created_at_ms: number;
+  expires_at_ms: number | null;
+  created_by: string | null;
+}
+
+export interface RrcHubAuditEntry {
+  id: number;
+  timestamp_ms: number;
+  actor: string;
+  action: string;
+  target_hash: string | null;
+  room: string | null;
+  reason: string | null;
+  expires_at_ms: number | null;
+}
+
+export interface RrcHubPersonRoomRole {
+  room: string;
+  founder: boolean;
+  operator: boolean;
+  voiced: boolean;
+  member: boolean;
+}
+
+export interface RrcHubPerson {
+  identity_hash: string;
+  nickname: string | null;
+  nicknames: string[];
+  rooms: string[];
+  server_operator: boolean;
+  session_count: number;
+  roles: RrcHubPersonRoomRole[];
+}
+
+export interface RrcHubPeopleResponse {
+  ok: boolean;
+  people?: RrcHubPerson[];
+  error?: string;
+}
+
+export interface RrcHubBansResponse {
+  ok: boolean;
+  bans?: RrcHubBanRecord[];
+  error?: string;
+}
+
+export interface RrcHubAuditResponse {
+  ok: boolean;
+  entries?: RrcHubAuditEntry[];
+  error?: string;
+}
+
+export interface RrcHubModerationRequest {
+  action: string;
+  identity_hash: string;
+  room?: string | null;
+  duration_seconds?: number | null;
+  reason?: string | null;
+}
+
+export interface RrcHubModerationResponse {
+  ok: boolean;
+  bans?: RrcHubBanRecord[];
+  audit_error?: string | null;
+  error?: string;
+}

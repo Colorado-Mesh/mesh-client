@@ -18,6 +18,7 @@ import type { RrcHubConfig, RrcHubRoomRow, RrcHubStatus } from '@/shared/rrcHub-
 
 import { ConfirmModal } from './ConfirmModal';
 import { RrcHubHashListEditor } from './rrc/RrcHubHashListEditor';
+import { RrcHubModerationSection } from './rrc/RrcHubModerationSection';
 import { emptyRrcHubRoomRow, RrcHubRoomDialog, type RrcHubRoomPatch } from './rrc/RrcHubRoomDialog';
 import { Button, IconButton } from './ui/Button';
 import { CopyField } from './ui/CopyField';
@@ -859,6 +860,8 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
             )}
           </div>
         </SettingsSection>
+
+        <RrcHubModerationSection running={running} rooms={rooms} />
 
         {activeRooms.length > 0 ? (
           <SettingsSection title={t('rrcHub.activeRooms.title')}>

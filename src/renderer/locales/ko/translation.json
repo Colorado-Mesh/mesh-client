@@ -10853,8 +10853,13 @@
       "mecpAuditLog": {
         "label": "MECP 수신 감사 로그 (선택 사항)",
         "desc": "MECP 비상 수신 감사 로그(mcp-receed.log) 및 회전 백업을 영구적으로 삭제합니다. 필요할 경우 앱 → MECP에서 먼저 내보내십시오."
+      },
+      "rrcHubAuditLog": {
+        "label": "RRC 허브 중재 감사 로그(옵션)",
+        "desc": "로컬 RRC 허브 중재 기록(rrc_hub_audit.json)을 영구적으로 삭제합니다. 허브 설정, 금지, 방 및 ID는 만지지 않습니다."
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "로컬 RRC 허브 중재 감사 로그(rrc_hub_audit.json)도 영구적으로 삭제됩니다."
   },
   "linkTest": {
     "heading": "링크 테스트",
@@ -11124,7 +11129,66 @@
       "numberOutOfRange": "숫자 설정은 범위를 벗어났습니다.",
       "inviteMinutesInvalid": "몇 분 안에 긍정적 인 초대 시간을 입력하십시오.",
       "roomsFailed": "RRC 허브 방을 불러오지 못했습니다.",
-      "roomExists": "이 이름의 방이 이미 존재합니다."
+      "roomExists": "이 이름의 방이 이미 존재합니다.",
+      "peopleFailed": "연결된 사람들을 로드할 수 없습니다.",
+      "moderationFailed": "중재 조치를 적용 할 수 없습니다.",
+      "auditClearFailed": "중재 감사 로그를 삭제할 수 없습니다.",
+      "identityIsBanned": "서버 연산자로 만들기 전에 이 ID를 금지합니다.",
+      "identityIsServerOperator": "이 ID를 금지하기 전에 서버 연산자 상태를 제거합니다.",
+      "identityIsRoomBanned": "방 운영자로 만들기 전에 방에서이 신원을 금지하십시오.",
+      "cannotDeopFounder": "방 설립자는 운영자로 제거 할 수 없습니다.",
+      "cannotBanFounder": "방 설립자는 걷어차거나 금지 할 수 없습니다.",
+      "banReasonInvalid": "금지 사유는 무효입니다.",
+      "banDurationInvalid": "금지 기간은 유효하지 않습니다.",
+      "unknownModerationAction": "알 수 없는 절제 동작"
+    },
+    "moderation": {
+      "peopleTitle": "연결된 사람들",
+      "peopleDescription": "닉네임 또는 ID 해시로 연결된 클라이언트를 찾은 다음 액세스를 관리합니다.",
+      "searchPlaceholder": "닉네임 또는 신분 해시 검색",
+      "searchAria": "연결된 사람 검색",
+      "notRunning": "RRC 허브가 실행되지 않습니다.",
+      "noPeople": "연결된 사람이 일치하지 않습니다.",
+      "unnamed": "이름 없음",
+      "serverOp": "서버 연산자",
+      "sessions": "{{count}} 세션",
+      "manage": "관리",
+      "manageAria": "관리 {{name}}",
+      "actionsAria": "{{name}}에 대한 중재 동작",
+      "roomLabel": "방",
+      "chooseRoom": "방을 선택하세요",
+      "durationLabel": "금지 기간",
+      "durationPermanent": "영구",
+      "duration1h": "1 시간",
+      "duration24h": "24 시간",
+      "duration7d": "7 일",
+      "duration30d": "30 일",
+      "reasonLabel": "이유 (선택 사항)",
+      "reasonPlaceholder": "로컬 감사 로그 및 금지 관리자에만 표시",
+      "makeServerOp": "서버 연산자 만들기",
+      "removeServerOp": "서버 연산자 제거",
+      "disconnect": "연결 해제",
+      "banHub": "허브에서 금지",
+      "removeRoomOp": "방 연산자 제거",
+      "voice": "목소리",
+      "devoice": "음성 제거",
+      "kick": "방에서 걷어차기",
+      "banRoom": "방에서 금지",
+      "bansTitle": "활성 금지",
+      "noBans": "활성 금지 없음.",
+      "scopeHub": "허브 전체",
+      "scopeRoom": "방 {{room}}",
+      "unban": "언밴",
+      "unbanAria": "금지 없음 {{hash}}",
+      "auditTitle": "중재 로그",
+      "auditDescription": "Hub 탭에서 성공적인 중재 작업. 로컬에 보관되어 있습니다.",
+      "auditWarning": "Action applied, but the audit log could be saved: {{error}}(액션이 적용되었지만 감사 로그를 저장할 수는 없었다",
+      "actionDone": "절제 조치가 적용됩니다.",
+      "auditCleared": "중재 로그가 삭제되었습니다.",
+      "clearAudit": "감사 로그 삭제",
+      "clearAuditTitle": "중재 감사 로그를 삭제하시겠습니까?",
+      "clearAuditConfirm": "이것은 모든 로컬 RRC 허브 중재 기록을 영구적으로 삭제합니다. 허브 설정, 금지, 방 및 ID는 변경되지 않습니다.",
+      "noAudit": "중재 동작은 기록되지 않습니다."
     }
   }
 }

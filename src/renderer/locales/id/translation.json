@@ -10859,8 +10859,12 @@
       "mecpAuditLog": {
         "label": "MECP menerima log audit (opsional)",
         "desc": "Secara permanen menghapus darurat MECP menerima log audit (mecp-received.log) dan memutar cadangan. Ekspor dulu dari App → MECP jika Anda membutuhkannya."
+      },
+      "rrcHubAuditLog": {
+        "label": "RRC hub moderasi audit log (opsional)"
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Log audit moderasi hub RRC lokal (rrc_hub_audit.json) juga akan dihapus secara permanen."
   },
   "linkTest": {
     "heading": "Uji Tautan",
@@ -11112,7 +11116,58 @@
       "numberOutOfRange": "Pengaturan numerik adalah di luar jangkauan.",
       "inviteMinutesInvalid": "Masukkan durasi undangan positif dalam hitungan menit.",
       "roomsFailed": "Tidak dapat memuat ruang hub RRC.",
-      "roomExists": "Ruang dengan nama ini sudah ada."
+      "roomExists": "Ruang dengan nama ini sudah ada.",
+      "peopleFailed": "Tidak bisa memuat orang yang terhubung.",
+      "moderationFailed": "Tidak bisa menerapkan tindakan moderasi.",
+      "auditClearFailed": "Tidak bisa menghapus log audit moderasi.",
+      "identityIsBanned": "Unban identitas ini sebelum menjadikannya operator server.",
+      "identityIsServerOperator": "Hapus status operator server sebelum melarang identitas ini.",
+      "identityIsRoomBanned": "Tidak melarang identitas ini dari ruangan sebelum menjadikannya operator ruangan.",
+      "banReasonInvalid": "Alasan larangan itu tidak valid.",
+      "banDurationInvalid": "Durasi larangan tidak valid.",
+      "unknownModerationAction": "Tindakan moderasi yang tidak diketahui."
+    },
+    "moderation": {
+      "peopleTitle": "Orang yang terhubung",
+      "peopleDescription": "Temukan klien yang terhubung dengan nama panggilan atau hash identitas, lalu kelola akses mereka.",
+      "searchPlaceholder": "Telusuri nama panggilan atau identitas hash",
+      "searchAria": "Pencarian menghubungkan orang-orang",
+      "notRunning": "Hub RRC tidak berjalan.",
+      "noPeople": "Tidak ada orang yang terhubung cocok.",
+      "unnamed": "Tidak disebutkan namanya",
+      "serverOp": "Operator server",
+      "sessions": "{{count}} sesi",
+      "manage": "Berkelola",
+      "manageAria": "Mengelola {{name}}",
+      "actionsAria": "Tindakan moderasi untuk {{name}}",
+      "roomLabel": "Ruang",
+      "durationLabel": "Durasi larangan",
+      "durationPermanent": "Permanen",
+      "duration1h": "1 jam",
+      "duration24h": "24 jam",
+      "duration7d": "7 hari",
+      "duration30d": "30 hari",
+      "reasonLabel": "Alasan (opsional)",
+      "reasonPlaceholder": "Hanya ditampilkan di log audit lokal dan manajer larangan",
+      "makeServerOp": "Membuat operator server",
+      "removeServerOp": "Menghapus operator server",
+      "disconnect": "Putuskan",
+      "banHub": "Larangan dari hub",
+      "voice": "Suara",
+      "devoice": "Menghapus suara",
+      "bansTitle": "Larangan aktif",
+      "noBans": "Tidak ada larangan aktif.",
+      "scopeHub": "Hub-lebar",
+      "unban": "Tidak dilarang",
+      "unbanAria": "Tidak dilarang {{hash}}",
+      "auditTitle": "Log moderasi",
+      "auditDescription": "Tindakan moderasi yang sukses dari tab Hub. Disimpan secara lokal.",
+      "auditWarning": "Tindakan diterapkan, tetapi log audit tidak dapat disimpan: {{error}}",
+      "actionDone": "Tindakan moderasi diterapkan.",
+      "auditCleared": "Moderasi log dihapus.",
+      "clearAudit": "Hapus log audit",
+      "clearAuditTitle": "Hapus log audit moderasi?",
+      "noAudit": "Tidak ada tindakan moderasi yang tercatat."
     }
   }
 }

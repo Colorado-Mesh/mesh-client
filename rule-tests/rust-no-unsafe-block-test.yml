@@ -1,0 +1,7 @@
+id: rust-no-unsafe-block
+valid:
+  - |
+    fn safe_value() -> u32 { 42 }
+invalid:
+  - |
+    fn bad() -> u32 { unsafe { 1 } }

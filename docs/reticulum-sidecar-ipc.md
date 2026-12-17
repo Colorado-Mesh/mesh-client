@@ -284,18 +284,25 @@ Typed renderer wrappers: `electronAPI.reticulum.rrc.*` (`listHubs`, `upsertHub`,
 
 Routes under `/api/v1/rrc/hub/*` control the built-in RRC hub (`stack/rrc_hub.rs`, `rrc_hub_protocol.rs`, `rrc_hub_commands.rs`, `rrc_hub_state.rs`). Dedicated identity lives in `storage_dir/rrc_hub_identity`; config + registered rooms persist atomically in `storage_dir/rrc_hub.json`. Starting requires the live rns-stack bridge.
 
-| Method | Path                                  | Body / notes                                                     | Response                               |
-| ------ | ------------------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
-| GET    | `/api/v1/rrc/hub/status`              |                                                                  | `{ ok, hub: RrcHubStatus }`            |
-| PUT    | `/api/v1/rrc/hub/config`              | Full `RrcHubConfig` (except `enabled` is managed by `/enabled`)  | `{ ok, hub }` / `{ ok: false, error }` |
-| PUT    | `/api/v1/rrc/hub/enabled`             | `{ enabled }` — start/stop; enabling fails without a live stack  | `{ ok, hub }`                          |
-| POST   | `/api/v1/rrc/hub/announce`            | `{}`                                                             | `{ ok, hub }`                          |
-| POST   | `/api/v1/rrc/hub/identity/regenerate` | `{}` — stops, replaces dedicated identity, restarts when running | `{ ok, hub }`                          |
-| GET    | `/api/v1/rrc/hub/rooms`               |                                                                  | `{ ok, rooms: RrcHubRoomRow[] }`       |
-| PUT    | `/api/v1/rrc/hub/rooms`               | `{ name, ...RrcHubRoomConfig }` — upsert registered room         | `{ ok, rooms }`                        |
-| DELETE | `/api/v1/rrc/hub/rooms?name=<room>`   | unregister room                                                  | `{ ok, rooms }`                        |
+| Method | Path                                  | Body / notes                                                      | Response                               |
+| ------ | ------------------------------------- | ----------------------------------------------------------------- | -------------------------------------- |
+| GET    | `/api/v1/rrc/hub/status`              |                                                                   | `{ ok, hub: RrcHubStatus }`            |
+| PUT    | `/api/v1/rrc/hub/config`              | Full `RrcHubConfig` (except `enabled` is managed by `/enabled`)   | `{ ok, hub }` / `{ ok: false, error }` |
+| PUT    | `/api/v1/rrc/hub/enabled`             | `{ enabled }` — start/stop; enabling fails without a live stack   | `{ ok, hub }`                          |
+| POST   | `/api/v1/rrc/hub/announce`            | `{}`                                                              | `{ ok, hub }`                          |
+| POST   | `/api/v1/rrc/hub/identity/regenerate` | `{}` — stops, replaces dedicated identity, restarts when running  | `{ ok, hub }`                          |
+| GET    | `/api/v1/rrc/hub/rooms`               |                                                                   | `{ ok, rooms: RrcHubRoomRow[] }`       |
+| PUT    | `/api/v1/rrc/hub/rooms`               | `{ name, ...RrcHubRoomConfig }` — upsert registered room          | `{ ok, rooms }`                        |
+| DELETE | `/api/v1/rrc/hub/rooms?name=<room>`   | unregister room                                                   | `{ ok, rooms }`                        |
+| GET    | `/api/v1/rrc/hub/people?q=`           | Filtered live connected people grouped by identity                | `{ ok, people }`                       |
+| GET    | `/api/v1/rrc/hub/bans`                | Active enriched hub and room ban records (expired pruned in view) | `{ ok, bans }`                         |
+| POST   | `/api/v1/rrc/hub/moderate`            | `{ action, identity_hash, room?, duration_seconds?, reason? }`    | `{ ok, bans?, audit_error? }`          |
+| GET    | `/api/v1/rrc/hub/audit`               | Bounded local moderation audit history                            | `{ ok, entries }`                      |
+| DELETE | `/api/v1/rrc/hub/audit`               | Permanently delete the moderation audit file                      | `{ ok, entries: [] }`                  |
 
-`RrcHubStatus` includes `enabled`, `running`, `destination_hash`, `identity_hash`, `hub_name`, `started_at_ms`, `last_error`, `config`, rrcd counter `stats`, `clients`, and active `rooms` summary. Typed renderer wrappers: `electronAPI.reticulum.rrcHub.*` (`getStatus`, `updateConfig`, `setEnabled`, `announceNow`, `regenerateIdentity`, `listRooms`, `upsertRoom`, `deleteRoom`).
+Moderation actions: `hub_op_add`, `hub_op_remove`, `hub_ban_add`, `hub_ban_remove`, `disconnect`, `room_op_add`, `room_op_remove`, `room_voice_add`, `room_voice_remove`, `room_kick`, `room_ban_add`, and `room_ban_remove`. Timed bans persist `expires_at_ms` metadata in `rrc_hub.json`; the live hub tick removes expired entries from the protocol enforcement lists. Audit entries live separately in `rrc_hub_audit.json` (0600, atomic replace, capped at 1,000 entries) so cleanup/delete never touches hub config, rooms, bans, or identity.
+
+`RrcHubStatus` includes `enabled`, `running`, `destination_hash`, `identity_hash`, `hub_name`, `started_at_ms`, `last_error`, `config`, rrcd counter `stats`, `clients`, and active `rooms` summary. Typed renderer wrappers: `electronAPI.reticulum.rrcHub.*` (`getStatus`, `updateConfig`, `setEnabled`, `announceNow`, `regenerateIdentity`, `listRooms`, `upsertRoom`, `deleteRoom`, `listPeople`, `listBans`, `listAudit`, `clearAudit`, `moderate`).
 
 **Reactions** follow the RRC extension keys in [rrc-extensions.md](https://github.com/thatSFguy/reticulum-relay-chat/blob/master/docs/rrc-extensions.md) v1: `K_REACT_TO` (65, the 8-byte `K_ID` reacted to) and `K_REACT_OP` (66, sent only as `1` to retract). On `/rrc/send`, `react_to` is that target as 16 hex characters and `body` is the emoji (at most 64 bytes). A room reaction must use `type: "msg"`. In a DM tab the same keys ride the direct NOTICE (`dst_hash` set), which is a mesh-client addition: the extension document only defines them on MSG. `react_op` without `react_to`, or any value other than 0 or 1, is refused. Inbound `rrc.message` payloads add `react_to` (hex) and `react_op` on MSG and direct NOTICE lines and leave both null on ACTION and hub NOTICE lines. A `K_REPLY_TO` (64) on the same envelope drops the reaction, as the extension requires. rrcd forwards every envelope key unchanged on MSG and direct NOTICE fan-out; a hub that rebuilds envelopes and drops unknown keys turns a reaction into a plain emoji line.
 

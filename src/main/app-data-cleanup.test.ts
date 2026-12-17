@@ -380,4 +380,17 @@ describe('app data cleanup', () => {
       { id: 'browserCaches', bytesFreed: 5, itemsRemoved: 1, failedCount: 1 },
     ]);
   });
+  it('cleans the RRC hub moderation audit without touching hub state', async () => {
+    const storage = path.join(userData, 'reticulum', 'storage');
+    write(path.join(storage, 'rrc_hub.json'), '{"rooms":{},"config":{}}');
+    write(path.join(storage, 'rrc_hub_identity'), 'identity');
+    write(path.join(storage, 'rrc_hub_audit.json'), '{"version":1,"entries":[1]}');
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories.find((c) => c.id === 'rrcHubAuditLog')?.itemCount).toBe(1);
+    const result = await cleanAppDataCleanup(deps(), ['rrcHubAuditLog']);
+    expect(result.categories[0]?.failedCount).toBe(0);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub_audit.json'))).toBe(false);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub.json'))).toBe(true);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub_identity'))).toBe(true);
+  });
 });

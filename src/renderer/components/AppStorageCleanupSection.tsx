@@ -56,6 +56,10 @@ const CATEGORY_KEYS: Record<AppDataCleanupCategoryId, { label: string; desc: str
     label: 'storageCleanup.categories.mecpAuditLog.label',
     desc: 'storageCleanup.categories.mecpAuditLog.desc',
   },
+  rrcHubAuditLog: {
+    label: 'storageCleanup.categories.rrcHubAuditLog.label',
+    desc: 'storageCleanup.categories.rrcHubAuditLog.desc',
+  },
 };
 
 export function AppStorageCleanupSection() {
@@ -90,7 +94,9 @@ export function AppStorageCleanupSection() {
       setSummary(next);
       setSelected(
         new Set(
-          next.categories.map((category) => category.id).filter((id) => id !== 'mecpAuditLog'),
+          next.categories
+            .map((category) => category.id)
+            .filter((id) => id !== 'mecpAuditLog' && id !== 'rrcHubAuditLog'),
         ),
       );
     } catch (err: unknown) {
@@ -166,8 +172,14 @@ export function AppStorageCleanupSection() {
       count: selectedCategories.length,
       names,
     });
+    if (selected.has('mecpAuditLog') && selected.has('rrcHubAuditLog')) {
+      return `${base} ${t('storageCleanup.mecpConfirmWarning')} ${t('storageCleanup.rrcHubAuditConfirmWarning')}`;
+    }
     if (selected.has('mecpAuditLog')) {
       return `${base} ${t('storageCleanup.mecpConfirmWarning')}`;
+    }
+    if (selected.has('rrcHubAuditLog')) {
+      return `${base} ${t('storageCleanup.rrcHubAuditConfirmWarning')}`;
     }
     return base;
   }, [formatSize, selected, selectedBytes, selectedCategories, t]);

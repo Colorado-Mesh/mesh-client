@@ -2,13 +2,25 @@
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import type {
+  RrcHubAuditResponse,
+  RrcHubBansResponse,
   RrcHubConfig,
+  RrcHubModerationRequest,
+  RrcHubModerationResponse,
+  RrcHubPeopleResponse,
   RrcHubRoomRow,
   RrcHubRoomsResponse,
   RrcHubStatusResponse,
 } from '@/shared/rrcHub-types';
 
-function failed(e: unknown): RrcHubStatusResponse & RrcHubRoomsResponse {
+function failed(
+  e: unknown,
+): RrcHubStatusResponse &
+  RrcHubRoomsResponse &
+  RrcHubPeopleResponse &
+  RrcHubBansResponse &
+  RrcHubAuditResponse &
+  RrcHubModerationResponse {
   return { ok: false, error: errLikeToLogString(e) };
 }
 
@@ -131,6 +143,15 @@ export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: st
     max_pending_resource_expectations_out_of_range: 'rrcHub.errors.numberOutOfRange',
     'RRC hub is not running': 'rrcHub.errors.notRunning',
     'RRC hub is already running': 'rrcHub.errors.alreadyRunning',
+    identity_is_banned: 'rrcHub.errors.identityIsBanned',
+    identity_is_server_operator: 'rrcHub.errors.identityIsServerOperator',
+    identity_is_room_banned: 'rrcHub.errors.identityIsRoomBanned',
+    cannot_deop_founder: 'rrcHub.errors.cannotDeopFounder',
+    cannot_ban_founder: 'rrcHub.errors.cannotBanFounder',
+    room_name_required: 'rrcHub.errors.roomNameRequired',
+    ban_reason_invalid: 'rrcHub.errors.banReasonInvalid',
+    ban_duration_invalid: 'rrcHub.errors.banDurationInvalid',
+    unknown_moderation_action: 'rrcHub.errors.unknownModerationAction',
   };
   if (known[raw]) return known[raw];
   if (raw.endsWith('_out_of_range')) return 'rrcHub.errors.numberOutOfRange';
@@ -139,4 +160,51 @@ export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: st
   }
   if (raw.startsWith('room name too long')) return 'rrcHub.errors.roomNameTooLong';
   return fallbackKey;
+}
+
+export async function listRrcHubPeople(query: string): Promise<RrcHubPeopleResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.listPeople(query);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] people catch:', e);
+    return failed(e);
+  }
+}
+
+export async function listRrcHubBans(): Promise<RrcHubBansResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.listBans();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] bans catch:', e);
+    return failed(e);
+  }
+}
+
+export async function listRrcHubAudit(): Promise<RrcHubAuditResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.listAudit();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] audit catch:', e);
+    return failed(e);
+  }
+}
+
+export async function clearRrcHubAudit(): Promise<RrcHubAuditResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.clearAudit();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] audit clear catch:', e);
+    return failed(e);
+  }
+}
+
+export async function moderateRrcHub(
+  request: RrcHubModerationRequest,
+): Promise<RrcHubModerationResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.moderate(request);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] moderate catch:', e);
+    return failed(e);
+  }
 }

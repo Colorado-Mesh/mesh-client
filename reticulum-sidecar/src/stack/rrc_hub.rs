@@ -237,13 +237,17 @@ impl RrcHubHandle {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let core = Arc::new(StdMutex::new(RrcHubCore::new(
+        let mut core = RrcHubCore::new(
             config,
             registry,
             hub_identity_hash,
             started_monotonic,
             started_wall_unix,
-        )));
+        );
+        if let Ok(persisted) = RrcHubStore::load_for_update(&self.storage_dir) {
+            core.set_moderation_state(persisted.moderation);
+        }
+        let core = Arc::new(StdMutex::new(core));
 
         let accept_core = Arc::clone(&core);
         let resource_accept = ResourceAcceptPolicy::new(move |link_id, adv| {
@@ -382,6 +386,11 @@ impl RrcHubHandle {
                                 core.tick_prune(RrcHubCore::now_unix());
                                 last_prune = now;
                             }
+                            let now_ms = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+                                .unwrap_or(0);
+                            core.tick_expired_bans(now_ms);
                             let announce_due = core.config.announce_period_s > 0.0
                                 && now.saturating_duration_since(last_announce).as_secs_f64()
                                     >= core.config.announce_period_s;
@@ -603,6 +612,107 @@ impl RrcHubHandle {
             core.delete_registered_room(name)?;
         }
         Ok(())
+    }
+
+    pub async fn people(
+        &self,
+        query: &str,
+    ) -> Result<Vec<crate::stack::rrc_hub_state::RrcHubPerson>, String> {
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return Err("RRC hub is not running".into());
+        };
+        let core = running
+            .core
+            .lock()
+            .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+        Ok(core.people_snapshot(query))
+    }
+
+    /// Close every live link belonging to an identity. Returns how many links were closed.
+    pub async fn disconnect_identity(
+        &self,
+        identity: [u8; 16],
+        reason: &str,
+    ) -> Result<usize, String> {
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return Err("RRC hub is not running".into());
+        };
+        let link_ids: Vec<[u8; 16]> = {
+            let mut core = running
+                .core
+                .lock()
+                .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+            let ids: Vec<[u8; 16]> = core
+                .sessions
+                .iter()
+                .filter_map(|(link_id, session)| {
+                    (session.peer_identity == Some(identity)).then_some(*link_id)
+                })
+                .collect();
+            for link_id in &ids {
+                let mut actions = Vec::new();
+                core.emit_error(&mut actions, *link_id, None, reason);
+                core.on_link_closed(*link_id);
+            }
+            ids
+        };
+        for link_id in &link_ids {
+            let _ = running
+                .destination
+                .close_link(*link_id, CloseReason::DestinationClosed, true)
+                .await;
+        }
+        Ok(link_ids.len())
+    }
+
+    /// Remove every session belonging to an identity from one room.
+    pub async fn kick_identity_from_room(
+        &self,
+        identity: [u8; 16],
+        room: &str,
+        reason: &str,
+    ) -> Result<usize, String> {
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return Err("RRC hub is not running".into());
+        };
+        let storage_dir = self.storage_dir.clone();
+        let store_lock = Arc::clone(&self.store_lock);
+        let mut removed = 0usize;
+        let actions = {
+            let mut core = running
+                .core
+                .lock()
+                .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+            let link_ids: Vec<[u8; 16]> = core
+                .sessions
+                .iter()
+                .filter_map(|(link_id, session)| {
+                    (session.peer_identity == Some(identity) && session.rooms.contains(room))
+                        .then_some(*link_id)
+                })
+                .collect();
+            let mut actions = Vec::new();
+            for link_id in &link_ids {
+                core.remove_link_from_room(room, *link_id, Some(reason), &mut actions);
+                removed += 1;
+            }
+            actions
+        };
+        if !actions.is_empty() {
+            let mut pending = actions;
+            execute_actions(
+                &mut pending,
+                &running.core,
+                &running.destination,
+                &storage_dir,
+                &store_lock,
+            )
+            .await;
+        }
+        Ok(removed)
     }
 
     pub async fn rooms_snapshot(&self) -> Option<RrcHubRoomRegistry> {

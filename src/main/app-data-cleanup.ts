@@ -84,6 +84,7 @@ const BROWSER_CACHE_DIRS = [
 ] as const;
 
 const MECP_AUDIT_LOG_FILES = ['mecp-received.log', 'mecp-received.log.1'] as const;
+const RRC_HUB_AUDIT_FILE = 'rrc_hub_audit.json';
 
 interface PlannedItem {
   path: string;
@@ -615,6 +616,17 @@ async function scanMecpAuditLog(ctx: ScanContext): Promise<CategoryPlan> {
   });
 }
 
+async function scanRrcHubAuditLog(ctx: ScanContext): Promise<CategoryPlan> {
+  const root = await resolveContainedDirectory(ctx.profileRoot, 'reticulum', 'storage');
+  if (!root) return makePlan('rrcHubAuditLog', []);
+  const target = joinUnderRoot(root, RRC_HUB_AUDIT_FILE);
+  const stat = await lstatOrNull(target);
+  if (!stat?.isFile() || stat.isSymbolicLink() || stat.size === 0) {
+    return makePlan('rrcHubAuditLog', []);
+  }
+  return makePlan('rrcHubAuditLog', [{ path: target, bytes: stat.size, root }]);
+}
+
 const SCAN_SPECS: {
   id: AppDataCleanupCategoryId;
   scan: (ctx: ScanContext) => Promise<CategoryPlan>;
@@ -629,6 +641,7 @@ const SCAN_SPECS: {
   { id: 'retiredAiModels', scan: scanRetiredAiModels },
   { id: 'staleAiHelper', scan: scanStaleAiHelper },
   { id: 'mecpAuditLog', scan: scanMecpAuditLog },
+  { id: 'rrcHubAuditLog', scan: scanRrcHubAuditLog },
 ];
 
 async function buildPlans(deps: AppDataCleanupDeps): Promise<PlanBuildResult> {

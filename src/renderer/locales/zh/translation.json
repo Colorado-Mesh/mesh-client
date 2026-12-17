@@ -10844,8 +10844,13 @@
       "mecpAuditLog": {
         "label": "MECP收到审计日志(可选)",
         "desc": "永久删除收到的MECP紧急审计日志(mecp-receamed.log)和旋转备份。先从App → MECP导出,如果可能需要的话。"
+      },
+      "rrcHubAuditLog": {
+        "label": "RRC 轮毂审核审核日志(可选)",
+        "desc": "永久删除本地的 RRC 轮毂审核历史记录(rrc_hub_audit.json)。不涉及集线器设置、禁闭、房间和身份。"
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "本地RRC轮毂审核审核日志(rrc_hub_audit.json)也将永久删除。"
   },
   "linkTest": {
     "heading": "链接测试",
@@ -11121,7 +11126,67 @@
       "numberOutOfRange": "数值设置范围之外。",
       "inviteMinutesInvalid": "几分钟内输入正值邀请期。",
       "roomsFailed": "无法加载 RRC 中心房间。",
-      "roomExists": "已存在同名房间。"
+      "roomExists": "已存在同名房间。",
+      "peopleFailed": "无法加载联网人员。",
+      "moderationFailed": "无法实施审核操作。",
+      "auditClearFailed": "无法删除审核审核日志。",
+      "identityIsBanned": "在将其作为服务器操作员之前,先解禁此身份。",
+      "identityIsServerOperator": "在禁用此身份之前,请先移除服务器操作员状态。",
+      "identityIsRoomBanned": "在将其作为房间操作员之前,先将这一身份从房间中取消。",
+      "cannotDeopFounder": "房间创始人不能作为操作员被移除。",
+      "cannotBanFounder": "房间创始人不能被踢或封禁。",
+      "banReasonInvalid": "禁令理由无效。",
+      "banDurationInvalid": "禁令期限无效。",
+      "unknownModerationAction": "未知的适度行动。"
+    },
+    "moderation": {
+      "peopleTitle": "联网人员",
+      "peopleDescription": "通过昵称或身份哈希查找连接客户端,然后管理其访问权限。",
+      "searchPlaceholder": "搜索昵称或身份哈希",
+      "searchAria": "搜索联网人员",
+      "notRunning": "RRC 集线器不运行。",
+      "noPeople": "没有关联的人匹配。",
+      "unnamed": "未具名",
+      "serverOp": "服务器操作员",
+      "sessions": "{{count}} 会话",
+      "manage": "管理",
+      "manageAria": "管理 {{name}}",
+      "actionsAria": "对 {{name}} 进行调节操作",
+      "roomLabel": "房间",
+      "chooseRoom": "选择一个房间",
+      "durationLabel": "禁止持续时间",
+      "durationPermanent": "永久",
+      "duration1h": "1小时",
+      "duration24h": "24小时",
+      "duration7d": "7天",
+      "duration30d": "30天",
+      "reasonLabel": "原因(可选)",
+      "reasonPlaceholder": "仅在本地审计日志和禁令管理器中显示",
+      "makeServerOp": "让服务器操作员",
+      "removeServerOp": "移除服务器操作员",
+      "disconnect": "断开",
+      "banHub": "禁止从中心",
+      "makeRoomOp": "制作房间操作员",
+      "removeRoomOp": "移除房间操作员",
+      "voice": "声音",
+      "devoice": "删除语音",
+      "kick": "从房间开始",
+      "banRoom": "禁止房间",
+      "bansTitle": "实施禁令",
+      "noBans": "无现行禁令。",
+      "scopeHub": "全集中",
+      "scopeRoom": "房间 {{room}}",
+      "unban": "禁止",
+      "unbanAria": "取消 {{hash}}",
+      "auditTitle": "调节日志",
+      "auditDescription": "从“中心”选项卡中成功进行审核操作。本地存储。",
+      "auditWarning": "操作被应用,但无法保存审计日志:{{error}}",
+      "actionDone": "采用了适度的操作。",
+      "auditCleared": "已删除 mod 调节日志。",
+      "clearAudit": "删除审计日志",
+      "clearAuditTitle": "删除审核审核日志?",
+      "clearAuditConfirm": "此内容可永久删除所有本地 RRC 轮毂审核历史记录。集线器设置、禁房、房间和身份均未更改。",
+      "noAudit": "没有记录到节制行为。"
     }
   }
 }

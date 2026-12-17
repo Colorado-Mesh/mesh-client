@@ -91,7 +91,7 @@ jobs:
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
 
       - name: Install Reticulum sidecar Linux build deps
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: bash scripts/ci-apt-install.sh libdbus-1-dev pkg-config
 
       - name: Build Reticulum sidecar for Flatpak payload
         working-directory: reticulum-sidecar

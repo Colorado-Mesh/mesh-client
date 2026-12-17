@@ -10852,8 +10852,13 @@
       "mecpAuditLog": {
         "label": "MECP erhaltenes Audit-Log (optional)",
         "desc": "Löscht dauerhaft das von MECP erhaltene Audit-Protokoll (mecp-received.log) und ein gedrehtes Backup. Exportieren Sie es zuerst aus App → MECP, wenn Sie es benötigen."
+      },
+      "rrcHubAuditLog": {
+        "label": "RRC Hub Moderation Audit-Protokoll (optional)",
+        "desc": "Die lokale RRC-Hub-Moderationshistorie (rrc_hub_audit.json) wird dauerhaft gelöscht. Hub-Einstellungen, Verbote, Räume und Identität werden nicht berührt."
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Das lokale RRC Hub Moderation Auditlog (rrc_hub_audit.json) wird ebenfalls dauerhaft gelöscht."
   },
   "linkTest": {
     "heading": "Link-Test",
@@ -11113,7 +11118,62 @@
       "numberOutOfRange": "Eine numerische Einstellung ist außer Reichweite.",
       "inviteMinutesInvalid": "Geben Sie in wenigen Minuten eine positive Einladungsdauer ein.",
       "roomsFailed": "RRC-Hub-Räume konnten nicht geladen werden.",
-      "roomExists": "Ein Raum mit diesem Namen existiert bereits."
+      "roomExists": "Ein Raum mit diesem Namen existiert bereits.",
+      "peopleFailed": "Konnte keine verbundenen Personen laden.",
+      "moderationFailed": "Die Moderationsaktion konnte nicht angewendet werten.",
+      "auditClearFailed": "Das Moderations-Audit-Protokoll konnte nicht gelöscht sein.",
+      "identityIsBanned": "Entbannen Sie diese Identität, bevor Sie sie zu einem Serveroperator machen.",
+      "identityIsServerOperator": "Entfernen Sie den Status des Serverbetreibers, bevor Sie diese Identität verbieten.",
+      "identityIsRoomBanned": "Entbannen Sie diese Identität aus dem Raum, bevor Sie sie zu einem Raumbetreiber machen.",
+      "cannotDeopFounder": "Der Raumgründer kann nicht als Betreiber entfernt werden.",
+      "cannotBanFounder": "Der Raumgründer kann nicht getreten oder verboten werden.",
+      "banReasonInvalid": "Der Verbotsgrund ist ungültig.",
+      "banDurationInvalid": "Die Sperrdauer ist ungültig.",
+      "unknownModerationAction": "Unbekannte Mäßigungsaktion."
+    },
+    "moderation": {
+      "peopleTitle": "Verbundene Menschen",
+      "peopleDescription": "Finden Sie verknüpfte Clients durch Spitznamen oder Identitäts-Hah und verwalten Sie dann ihren Zugriff.",
+      "searchPlaceholder": "Suche Spitzname oder Identitäts-Hahs",
+      "searchAria": "Suche verbundene Personen",
+      "notRunning": "Der RRC-Hub läuft nicht.",
+      "noPeople": "Keine verbundenen Menschen stimmen überein.",
+      "unnamed": "Unbenannt",
+      "serverOp": "Server-Operator",
+      "sessions": "{{count}} Sitzungen",
+      "manage": "Verwalten",
+      "manageAria": "Verwalten {{name}}",
+      "actionsAria": "Moderationsaktionen für {{name}}",
+      "durationLabel": "Verbotsdauer",
+      "durationPermanent": "Dauerhaft",
+      "duration1h": "1 Stunde",
+      "duration24h": "24 Stunden",
+      "duration7d": "7 Tage",
+      "duration30d": "30 Tage",
+      "reasonLabel": "Vernunft (optional)",
+      "reasonPlaceholder": "Nur im lokalen Audit-Log und Ban Manager angezeigt",
+      "makeServerOp": "Server-Operator erstellen",
+      "removeServerOp": "Server-Operator entfernen",
+      "disconnect": "Trennen",
+      "banHub": "Verbot vom Hub",
+      "makeRoomOp": "Raumbetreiber machen",
+      "removeRoomOp": "Raumbetreiber entfernen",
+      "voice": "Stimme",
+      "devoice": "Stimme entfernen",
+      "bansTitle": "Aktive Verbote",
+      "noBans": "Keine aktiven Verbote.",
+      "scopeHub": "Hub-weit",
+      "unban": "Unban",
+      "unbanAria": "Unban {{hash}}",
+      "auditTitle": "Moderationsprotokoll",
+      "auditDescription": "Erfolgreiche Moderationsaktionen auf der Registerkarte Hub. lokal gelagert.",
+      "auditWarning": "Aktion angewendet, aber das Audit-Protokoll konnte nicht gespeichert werden: {{error}}",
+      "actionDone": "Moderationsaktion angewendet.",
+      "auditCleared": "Moderationsprotokoll gelöscht.",
+      "clearAudit": "Audit-Protokoll löschen",
+      "clearAuditTitle": "Das Moderations-Audit-Protokoll löschen?",
+      "clearAuditConfirm": "Dadurch wird der gesamte lokale RRC-Hub-Moderationsverlauf dauerhaft gelöscht. Hub-Einstellungen, Sperren, Räume und Identität werden nicht geändert.",
+      "noAudit": "Keine Moderationsaktionen aufgezeichnet."
     }
   }
 }

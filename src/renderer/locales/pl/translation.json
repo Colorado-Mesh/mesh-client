@@ -11008,8 +11008,13 @@
       "mecpAuditLog": {
         "label": "MECP otrzymał dziennik audytu (opcjonalnie)",
         "desc": "Trwało usuwa rejestr audytu Awaryjnego MECP (mecp-receid.log) i obracanej kopii zapasowej. Wyeksportuj go najpierw z aplikacji → MECP, jeśli możesz go potrzebować."
+      },
+      "rrcHubAuditLog": {
+        "label": "Dziennik audytu moderacji koncentratora RRC (opcjonalnie)",
+        "desc": "Trwale usuwa historię moderacji lokalnego koncentratora RRC (rrc_hub_audit.json). Ustawienia centrum, zakazy, pokoje i tożsamość nie są dotykane."
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Lokalne dziennik audytu moderacji koncentratora RRC (rrc_hub_audit.json) również zostanie trwale usunięty."
   },
   "linkTest": {
     "heading": "Test link",
@@ -11294,7 +11299,67 @@
       "numberOutOfRange": "Ustawienie numeryczne jest poza zasięgiem.",
       "inviteMinutesInvalid": "Wprowadź pozytywny czas trwania zaproszenia w ciągu kilku minut.",
       "roomsFailed": "Nie udało się wczytać pokoi centrum RRC.",
-      "roomExists": "Pokój o tej nazwie już istnieje."
+      "roomExists": "Pokój o tej nazwie już istnieje.",
+      "peopleFailed": "Nie można załadować połączonych ludzi.",
+      "moderationFailed": "Nie można zastosować działania umiarkowania.",
+      "auditClearFailed": "Nie można usunąć dziennika audytu moderacji.",
+      "identityIsBanned": "Odkazać tę tożsamość przed uczynieniem z niej operatora serwera.",
+      "identityIsServerOperator": "Usuń status operatora serwera przed zakazem tej tożsamości.",
+      "identityIsRoomBanned": "Odwełnić tę tożsamość z pokoju, zanim uczyni się z niej operatora pokoju.",
+      "cannotDeopFounder": "Założyciel pokoju nie może zostać usunięty jako operator.",
+      "cannotBanFounder": "Założyciel pokoju nie może zostać kopnięty ani zakazany.",
+      "banReasonInvalid": "Powód zakazu jest nieważny.",
+      "banDurationInvalid": "Czas trwania zakazu jest nieważny.",
+      "unknownModerationAction": "Nieznane działanie moderacji."
+    },
+    "moderation": {
+      "peopleTitle": "Połączeni ludzie",
+      "peopleDescription": "Znajdź połączonych klientów za pomocą hashu pseudonimu lub tożsamości, a następnie zarządzaj ich dostępem.",
+      "searchPlaceholder": "Wyszukiwanie pseudonimu lub hash tożsamości",
+      "searchAria": "Wyszukiwanie osób połączonych",
+      "notRunning": "Węzeł RRC nie działa.",
+      "noPeople": "Żadnych połączonych ludzi się nie zgadza.",
+      "unnamed": "Nienazwany",
+      "serverOp": "Operator serwera",
+      "sessions": "{{count}} sesje",
+      "manage": "Zarządza",
+      "manageAria": "Zarządzanie {{name}}",
+      "actionsAria": "Działania moderacyjne dla {{name}}",
+      "roomLabel": "Pokój",
+      "chooseRoom": "Wybierz pokój",
+      "durationLabel": "Czas trwania zakazu",
+      "durationPermanent": "Stałe",
+      "duration1h": "1 godzina",
+      "duration24h": "24 godziny",
+      "duration7d": "7 dni",
+      "duration30d": "30 dni",
+      "reasonLabel": "Rozum (opcjonalnie)",
+      "reasonPlaceholder": "Pokazane tylko w lokalnym dzienniku audytu i menedżera zakazu",
+      "makeServerOp": "Zrób operatora serwera",
+      "removeServerOp": "Usuń operatora serwera",
+      "disconnect": "Odłącz",
+      "banHub": "Zakaz z hubu",
+      "makeRoomOp": "Zrób operatora pokoju",
+      "removeRoomOp": "Usuń operatora pokoju",
+      "voice": "Głos",
+      "devoice": "Usuń głos",
+      "kick": "Kopnij z pokoju",
+      "banRoom": "Ban z pokoju",
+      "bansTitle": "Aktywność zakazów",
+      "noBans": "Żadnych aktywnych zakazów.",
+      "scopeHub": "Hub-wide",
+      "scopeRoom": "Pokój {{room}}",
+      "unban": "Od zakazu",
+      "unbanAria": "Uniemachanie {{hash}}",
+      "auditTitle": "Dziennik umiarkowania",
+      "auditDescription": "Pomyślne działania moderacji z karty Hub. Przechowywane lokalnie.",
+      "auditWarning": "Zastosowane działanie, ale dziennika audytu nie można było zapisać: {{error}}",
+      "actionDone": "Zastosowana akcja umiarkowania.",
+      "auditCleared": "Dziennik moderacji usunięty.",
+      "clearAudit": "Usunąć dziennik audytu",
+      "clearAuditTitle": "Usunąć dziennik audytu moderacji?",
+      "clearAuditConfirm": "To trwale usuwa całą lokalną historię moderacji koncentratora RRC. Ustawienia koncentratora, zakazy, pokoje i tożsamość nie są zmieniana.",
+      "noAudit": "Brak zarejestrowanych działań moderacyjnych."
     }
   }
 }

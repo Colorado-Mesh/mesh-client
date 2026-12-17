@@ -359,6 +359,13 @@ pub fn router(
                 .put(rrc_hub::rrc_hub_upsert_room)
                 .delete(rrc_hub::rrc_hub_delete_room),
         )
+        .route("/api/v1/rrc/hub/people", get(rrc_hub::rrc_hub_people))
+        .route("/api/v1/rrc/hub/bans", get(rrc_hub::rrc_hub_bans))
+        .route(
+            "/api/v1/rrc/hub/audit",
+            get(rrc_hub::rrc_hub_audit).delete(rrc_hub::rrc_hub_audit_clear),
+        )
+        .route("/api/v1/rrc/hub/moderate", post(rrc_hub::rrc_hub_moderate))
         .route("/api/v1/rnsh/connect", post(rnsh::rnsh_connect))
         .route("/api/v1/rnsh/input", post(rnsh::rnsh_input))
         .route("/api/v1/rnsh/resize", post(rnsh::rnsh_resize))

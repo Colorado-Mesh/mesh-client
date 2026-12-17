@@ -130,7 +130,12 @@ import type {
   RrcUpsertHubRequest,
 } from './rrc-types';
 import type {
+  RrcHubAuditResponse,
+  RrcHubBansResponse,
   RrcHubConfig,
+  RrcHubModerationRequest,
+  RrcHubModerationResponse,
+  RrcHubPeopleResponse,
   RrcHubRoomRow,
   RrcHubRoomsResponse,
   RrcHubStatusResponse,
@@ -2264,6 +2269,11 @@ export interface ElectronAPI {
       listRooms: () => Promise<RrcHubRoomsResponse>;
       upsertRoom: (room: RrcHubRoomRow & { create_only?: boolean }) => Promise<RrcHubRoomsResponse>;
       deleteRoom: (name: string) => Promise<RrcHubRoomsResponse>;
+      listPeople: (query: string) => Promise<RrcHubPeopleResponse>;
+      listBans: () => Promise<RrcHubBansResponse>;
+      listAudit: () => Promise<RrcHubAuditResponse>;
+      clearAudit: () => Promise<RrcHubAuditResponse>;
+      moderate: (request: RrcHubModerationRequest) => Promise<RrcHubModerationResponse>;
     };
     /** Thin typed wrappers over proxyGet/proxyPost for RRC. */
     rrc: {

@@ -40,7 +40,7 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: Install Linux BLE build deps
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: bash scripts/ci-apt-install.sh libdbus-1-dev pkg-config
       - name: cargo fmt --check (rsNomad)
         working-directory: ${{ github.workspace }}/.rsstack/rsNomad
         # Format only workspace members — `--all` also walks path deps into rsReticulum.
@@ -51,10 +51,13 @@ jobs:
       - name: cargo fmt --check
         working-directory: reticulum-sidecar
         run: cargo fmt --check
+      - name: cargo clippy (stub)
+        working-directory: reticulum-sidecar
+        run: cargo clippy --all-targets --locked -- -D warnings
       - name: cargo clippy (rns-stack)
         working-directory: reticulum-sidecar
         run: >-
-          cargo clippy --all-targets
+          cargo clippy --all-targets --locked
           --features rns-stack,rns-ble,rns-rnode-tcp
           -- -D warnings
       # Overlay workspaces are path dependencies above, so their cfg(test)
@@ -130,7 +133,7 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Install Linux BLE build deps
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: bash scripts/ci-apt-install.sh libdbus-1-dev pkg-config
       # Swatinem/rust-cache v2.9.2; keep target triples separate within this matrix.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:

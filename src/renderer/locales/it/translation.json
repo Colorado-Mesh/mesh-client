@@ -10853,8 +10853,13 @@
       "mecpAuditLog": {
         "label": "MECP ha ricevuto il registro di audit (opzionale)",
         "desc": "Elimina in modo permanente il registro di audit ricevuto di emergenza MECP (mecp-received.log) e il backup ruotato. Esportalo prima da App → MECP se ne hai bisogno."
+      },
+      "rrcHubAuditLog": {
+        "label": "Registro di audit di moderazione del hub RRC (opzionale)",
+        "desc": "Elimina definitivamente la cronologia di moderazione dell'hub RRC locale (rrc_hub_audit.json). Le impostazioni del mozzo, i divieti, le stanze e l'identità non vengono toccati."
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Anche il registro di audit di moderazione dell'hub RRC locale (rrc_hub_audit.json) sarà eliminato in modo permanente."
   },
   "linkTest": {
     "heading": "Test di collegamento",
@@ -11117,7 +11122,66 @@
       "numberOutOfRange": "Un’impostazione numerica è fuori portata.",
       "inviteMinutesInvalid": "Inserisci una durata positiva dell'invito in minuti.",
       "roomsFailed": "Impossibile caricare le stanze dell'hub RRC.",
-      "roomExists": "Esiste già una stanza con questo nome."
+      "roomExists": "Esiste già una stanza con questo nome.",
+      "peopleFailed": "Impossite a caricare persone connesse.",
+      "moderationFailed": "Impossita applicata l'azione di moderazione.",
+      "auditClearFailed": "Impossite a non eliminare il registro di audit di moderazione.",
+      "identityIsBanned": "Svieni questa identità prima di renderla un operatore di server.",
+      "identityIsServerOperator": "Rimuovere lo stato dell'operatore del server prima di vietare questa identità.",
+      "identityIsRoomBanned": "Svieni questa identità dalla stanza prima di renderla un operatore di stanza.",
+      "cannotDeopFounder": "Il fondatore della stanza non può essere rimosso come operatore.",
+      "cannotBanFounder": "Il fondatore della stanza non può essere preso a calci o vietato.",
+      "banReasonInvalid": "Il motivo del divieto non è valido.",
+      "banDurationInvalid": "La durata del divieto non è valida.",
+      "unknownModerationAction": "azione di moderazione sconosciuta."
+    },
+    "moderation": {
+      "peopleTitle": "Persone connesse",
+      "peopleDescription": "Trova i client collegati tramite nickname o hash di identità, quindi gestisci il loro accesso.",
+      "searchPlaceholder": "Ricerca nickname o hash di identità",
+      "searchAria": "Cerca persone collegate",
+      "notRunning": "L'hub RRC non è in funzione.",
+      "noPeople": "Nessuna persona connessa corrisponde.",
+      "unnamed": "Senza nome",
+      "serverOp": "Operatore di server",
+      "sessions": "{{count}} sessioni",
+      "manage": "Gestire",
+      "manageAria": "Gestire {{name}}",
+      "actionsAria": "Azioni di moderazione per {{name}}",
+      "roomLabel": "Stanza",
+      "chooseRoom": "Scegli una stanza",
+      "durationLabel": "Durata di divieto",
+      "durationPermanent": "permanente",
+      "duration1h": "1 ora",
+      "duration24h": "24 ore",
+      "duration7d": "7 giorni",
+      "duration30d": "30 giorni",
+      "reasonLabel": "Motivo (facoltiva)",
+      "reasonPlaceholder": "Mostrato solo nel registro di audit locale e nel gestore del divieto",
+      "makeServerOp": "Rendi operatore server",
+      "removeServerOp": "Rimuovere l'operatore server",
+      "disconnect": "Scollegare",
+      "banHub": "Ban da hub",
+      "makeRoomOp": "Fare operatore di stanza",
+      "removeRoomOp": "Rimuovere l'operatore di stanza",
+      "voice": "Voce",
+      "devoice": "Rimuovere la voce",
+      "kick": "Calcio dalla stanza",
+      "banRoom": "Ban dalla stanza",
+      "bansTitle": "divieti attivi",
+      "noBans": "Niente divieti attivi.",
+      "scopeHub": "Hub-wide",
+      "unban": "Unban",
+      "unbanAria": "Unban {{hash}}",
+      "auditTitle": "Registro di moderazione",
+      "auditDescription": "azioni di moderazione di successo dalla scheda Hub. Conservato localmente.",
+      "auditWarning": "Azione applicata, ma il registro di audit non può essere salvato: {{error}}",
+      "actionDone": "azione di moderazione applicata.",
+      "auditCleared": "Registro di moderazione eliminato.",
+      "clearAudit": "Elimina registro di controllo",
+      "clearAuditTitle": "Elimina il registro di audit di moderazione?",
+      "clearAuditConfirm": "Questo elimina in modo permanente tutta la cronologia di moderazione dell'hub RRC locale. Le impostazioni del mozzo, i divieti, le stanze e l'identità non vengono modificate.",
+      "noAudit": "Nessuna azione di moderazione registrata."
     }
   }
 }

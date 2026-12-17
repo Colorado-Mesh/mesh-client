@@ -55,8 +55,7 @@ jobs:
       # Same runtime libraries as the ubuntu-24.04 leg of e2e.yaml (t64 package names).
       - name: Install Linux Electron runtime libs + xvfb
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          bash scripts/ci-apt-install.sh \
             xvfb \
             libnss3 \
             libatk-bridge2.0-0t64 \

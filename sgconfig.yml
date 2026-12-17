@@ -4,7 +4,8 @@ testConfigs:
   - testDir: rule-tests
 utilDirs:
   - utils
-# TypeScript rules should also scan .tsx (default language map is .ts-only).
+# Language globs explicitly include every supported extension; add new
+# languages here alongside their rules.
 languageGlobs:
   TypeScript:
     - '*.ts'
@@ -15,3 +16,8 @@ languageGlobs:
     - '*.js'
     - '*.mjs'
     - '*.cjs'
+  Rust:
+    - '*.rs'
+ignores:
+  - '.rsstack/**'
+  - 'reticulum-sidecar/target/**'

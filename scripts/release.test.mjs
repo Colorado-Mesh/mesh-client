@@ -190,7 +190,7 @@ describe('release.sh full-suite gate', () => {
       expect(command, `package.json is missing script ${name}`).toBeTypeOf('string');
       if (command.startsWith('bash scripts/clone-ratspeak-stack.sh')) continue;
       const nodeScript = /^node (scripts\/[\w.-]+\.mjs)/.exec(command)?.[1];
-      if (!nodeScript) continue;
+      if (!nodeScript || nodeScript === 'scripts/check-semgrep.mjs') continue;
       const source = fs.readFileSync(path.join(ROOT, nodeScript), 'utf8');
       if (source.includes("'.rsstack'")) consumers.push({ name, index: match.index });
     }
