@@ -11129,7 +11129,8 @@
       "roomKeyInvalid": "Oda anahtarı geçersiz.",
       "topicInvalid": "Oda konusu geçersizdir.",
       "numberOutOfRange": "Sayıda bir ortam menzil dışındadır.",
-      "inviteMinutesInvalid": "Dakikalar içinde pozitif davet süresi girin."
+      "inviteMinutesInvalid": "Dakikalar içinde pozitif davet süresi girin.",
+      "roomsFailed": "RRC hub odaları yüklenemedi."
     }
   }
 }

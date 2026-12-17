@@ -11110,7 +11110,8 @@
       "roomKeyInvalid": "Kunci ruangan itu tidak valid.",
       "topicInvalid": "Topik ruangan itu tidak valid.",
       "numberOutOfRange": "Pengaturan numerik adalah di luar jangkauan.",
-      "inviteMinutesInvalid": "Masukkan durasi undangan positif dalam hitungan menit."
+      "inviteMinutesInvalid": "Masukkan durasi undangan positif dalam hitungan menit.",
+      "roomsFailed": "Tidak dapat memuat ruang hub RRC."
     }
   }
 }

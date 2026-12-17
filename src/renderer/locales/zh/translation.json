@@ -11119,7 +11119,8 @@
       "roomKeyInvalid": "房间钥匙无效。",
       "topicInvalid": "房间主题无效。",
       "numberOutOfRange": "数值设置范围之外。",
-      "inviteMinutesInvalid": "几分钟内输入正值邀请期。"
+      "inviteMinutesInvalid": "几分钟内输入正值邀请期。",
+      "roomsFailed": "无法加载 RRC 中心房间。"
     }
   }
 }

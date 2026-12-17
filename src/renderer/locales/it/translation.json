@@ -11115,7 +11115,8 @@
       "roomKeyInvalid": "La chiave della stanza non è valida.",
       "topicInvalid": "L'argomento della stanza non è valido.",
       "numberOutOfRange": "Un’impostazione numerica è fuori portata.",
-      "inviteMinutesInvalid": "Inserisci una durata positiva dell'invito in minuti."
+      "inviteMinutesInvalid": "Inserisci una durata positiva dell'invito in minuti.",
+      "roomsFailed": "Impossibile caricare le stanze dell'hub RRC."
     }
   }
 }

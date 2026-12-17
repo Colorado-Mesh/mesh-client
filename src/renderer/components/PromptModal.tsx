@@ -18,7 +18,11 @@ export interface PromptModalProps {
   validate?: (value: string) => string | null | undefined;
   /** Optional stacking override when opened over another modal (defaults to `z-50`). */
   zIndexClass?: string;
-  onSubmit: (value: string) => void;
+  /**
+   * Submit handler. Return an error string (or resolve to one) to keep the dialog open and
+   * display inline feedback; the draft is retained for editing/retry.
+   */
+  onSubmit: (value: string) => unknown;
   onCancel: () => void;
 }
 
@@ -49,6 +53,7 @@ export function PromptModal({
   const errorId = useId();
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -119,8 +124,9 @@ export function PromptModal({
     };
   }, []);
 
-  const handleSubmit = (e: SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     const validationError = validate?.(value);
     if (validationError) {
       setError(validationError);
@@ -128,7 +134,19 @@ export function PromptModal({
       return;
     }
     setError(null);
-    onSubmit(value);
+    setSubmitting(true);
+    try {
+      const submissionError = await onSubmit(value);
+      if (typeof submissionError === 'string' && submissionError) {
+        setError(submissionError);
+        inputRef.current?.focus();
+      }
+    } catch (e: unknown) {
+      console.debug('[renderer/components/PromptModal] catch:', e);
+      setError(t('common.error'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const describedBy =
@@ -195,7 +213,8 @@ export function PromptModal({
             <button
               type="submit"
               aria-label={confirmLabel}
-              className="bg-brand-green text-app-bg hover:bg-bright-green flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors"
+              disabled={submitting}
+              className="bg-brand-green text-app-bg hover:bg-bright-green flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               {confirmLabel}
             </button>

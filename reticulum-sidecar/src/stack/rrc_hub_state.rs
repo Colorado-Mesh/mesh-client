@@ -59,6 +59,24 @@ pub fn normalize_room_name(raw: &str) -> Result<String, String> {
     Ok(trimmed)
 }
 
+/// Normalize and validate a room topic using the persisted room limits.
+pub fn normalize_room_topic(raw: &str) -> Result<Option<String>, String> {
+    if raw.chars().count() > MAX_RRC_HUB_TOPIC_CHARS || raw.chars().any(|c| c == '\0') {
+        return Err("topic_invalid".into());
+    }
+    let trimmed = raw.trim();
+    Ok((!trimmed.is_empty()).then(|| trimmed.to_string()))
+}
+
+/// Normalize and validate a room key using the persisted room limits.
+pub fn normalize_room_key(raw: &str) -> Result<Option<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > MAX_RRC_HUB_KEY_CHARS || trimmed.contains('\0') {
+        return Err("room_key_invalid".into());
+    }
+    Ok((!trimmed.is_empty()).then(|| trimmed.to_string()))
+}
+
 fn normalize_hash_list(values: &[String], label: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for raw in values {
@@ -286,20 +304,10 @@ impl RrcHubRoomConfig {
     pub fn validate_and_normalize(&mut self) -> Result<(), String> {
         self.founder = normalize_optional_hash(self.founder.take(), "founder")?;
         if let Some(topic) = self.topic.take() {
-            if topic.chars().count() > MAX_RRC_HUB_TOPIC_CHARS || topic.chars().any(|c| c == '\0') {
-                return Err("topic_invalid".into());
-            }
-            self.topic = if topic.trim().is_empty() {
-                None
-            } else {
-                Some(topic.trim().to_string())
-            };
+            self.topic = normalize_room_topic(&topic)?;
         }
         if let Some(key) = self.key.take() {
-            if key.chars().count() > MAX_RRC_HUB_KEY_CHARS || key.contains('\0') {
-                return Err("room_key_invalid".into());
-            }
-            self.key = if key.is_empty() { None } else { Some(key) };
+            self.key = normalize_room_key(&key)?;
         }
         self.operators = normalize_hash_list(&self.operators, "operators")?;
         self.voiced = normalize_hash_list(&self.voiced, "voiced")?;
@@ -475,43 +483,64 @@ impl Default for RrcHubPersisted {
 pub struct RrcHubStore;
 
 impl RrcHubStore {
-    /// Failure point: unreadable/corrupt JSON. Fallback: log + defaults (manual re-save).
-    pub fn load(storage_dir: &Path) -> RrcHubPersisted {
+    /// Strict fallible load for atomic update/reload paths.
+    ///
+    /// Missing state is not an error for `load_for_update`; an existing file
+    /// that cannot be read, parsed, or validated is an error so callers never
+    /// replace an unreadable policy snapshot with defaults.
+    pub fn load_strict(storage_dir: &Path) -> Result<RrcHubPersisted, String> {
         let path = rrc_hub_state_path(storage_dir);
-        let Ok(raw) = fs::read_to_string(&path) else {
-            return RrcHubPersisted::default();
-        };
-        let Ok(mut persisted) = serde_json::from_str::<RrcHubPersisted>(&raw) else {
-            tracing::warn!(
-                path = %path.display(),
-                "RRC hub state file is invalid; starting with defaults"
-            );
-            return RrcHubPersisted::default();
-        };
-        if let Err(error) = persisted.config.validate_and_normalize() {
-            tracing::warn!(%error, "RRC hub config invalid on load; using defaults");
-            let enabled = persisted.config.enabled;
-            persisted.config = RrcHubConfig {
-                enabled,
-                ..RrcHubConfig::default()
-            };
-        }
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("read RRC hub state {}: {e}", path.display()))?;
+        let mut persisted: RrcHubPersisted = serde_json::from_str(&raw)
+            .map_err(|e| format!("parse RRC hub state {}: {e}", path.display()))?;
+        persisted
+            .config
+            .validate_and_normalize()
+            .map_err(|e| format!("validate RRC hub config: {e}"))?;
         let mut rooms = BTreeMap::new();
         for (raw_name, mut room) in std::mem::take(&mut persisted.rooms) {
-            let Ok(name) = normalize_room_name(&raw_name) else {
-                continue;
-            };
-            if room.validate_and_normalize().is_err() {
-                tracing::warn!(room = %name, "dropping invalid RRC hub room entry");
-                continue;
-            }
+            let name = normalize_room_name(&raw_name)
+                .map_err(|e| format!("validate RRC hub room name: {e}"))?;
+            room.validate_and_normalize()
+                .map_err(|e| format!("validate RRC hub room {name}: {e}"))?;
             if rooms.len() >= MAX_RRC_HUB_ROOMS {
-                break;
+                return Err("validate RRC hub rooms: too_many_rooms".into());
             }
-            rooms.insert(name, room);
+            if rooms.insert(name.clone(), room).is_some() {
+                return Err(format!("validate RRC hub rooms: duplicate room {name}"));
+            }
         }
         persisted.rooms = rooms;
-        persisted
+        Ok(persisted)
+    }
+
+    /// Fallible load for management updates: missing file means default state;
+    /// an unreadable or invalid existing file is an error.
+    pub fn load_for_update(storage_dir: &Path) -> Result<RrcHubPersisted, String> {
+        let path = rrc_hub_state_path(storage_dir);
+        match fs::read_to_string(&path) {
+            Ok(_) => Self::load_strict(storage_dir),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(RrcHubPersisted::default())
+            }
+            Err(error) => Err(format!("read RRC hub state {}: {error}", path.display())),
+        }
+    }
+
+    /// Startup fallback: unreadable/corrupt JSON logs and uses defaults.
+    pub fn load(storage_dir: &Path) -> RrcHubPersisted {
+        match Self::load_for_update(storage_dir) {
+            Ok(persisted) => persisted,
+            Err(error) => {
+                tracing::warn!(
+                    path = %rrc_hub_state_path(storage_dir).display(),
+                    %error,
+                    "RRC hub state is invalid; starting with defaults"
+                );
+                RrcHubPersisted::default()
+            }
+        }
     }
 
     /// Atomic replace: temp file (0600) -> fsync -> rename -> best-effort dir sync.
@@ -611,5 +640,25 @@ mod tests {
         let fallback = RrcHubStore::load(dir.path());
         assert_eq!(fallback.config.hub_name, "rrc");
         assert!(fallback.rooms.is_empty());
+        assert!(RrcHubStore::load_strict(dir.path()).is_err());
+        assert!(RrcHubStore::load_for_update(dir.path()).is_err());
+        fs::write(rrc_hub_state_path(dir.path()), "").unwrap();
+        assert!(RrcHubStore::load_strict(dir.path()).is_err());
+    }
+
+    #[test]
+    fn room_key_is_trimmed_on_validation() {
+        let mut room = RrcHubRoomConfig {
+            key: Some("  secret  ".into()),
+            ..RrcHubRoomConfig::default()
+        };
+        room.validate_and_normalize().unwrap();
+        assert_eq!(room.key.as_deref(), Some("secret"));
+        let mut blank = RrcHubRoomConfig {
+            key: Some("   ".into()),
+            ..RrcHubRoomConfig::default()
+        };
+        blank.validate_and_normalize().unwrap();
+        assert_eq!(blank.key, None);
     }
 }

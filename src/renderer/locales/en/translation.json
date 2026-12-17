@@ -9037,7 +9037,8 @@
       "roomKeyInvalid": "The room key is invalid.",
       "topicInvalid": "The room topic is invalid.",
       "numberOutOfRange": "A numeric setting is out of range.",
-      "inviteMinutesInvalid": "Enter a positive invite duration in minutes."
+      "inviteMinutesInvalid": "Enter a positive invite duration in minutes.",
+      "roomsFailed": "Could not load RRC hub rooms."
     }
   },
   "tabs": {

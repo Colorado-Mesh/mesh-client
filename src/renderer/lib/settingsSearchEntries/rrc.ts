@@ -11,7 +11,7 @@ const rrcEntries: readonly SettingSearchEntry[] = [
   {
     id: 'rrc.hubs.connectManual',
     slot: 'RRC',
-    labelKey: 'rrc.connectManual',
+    labelKey: 'rrc.connectManualLabel',
     sectionKey: 'rrc.hubsTitle',
     keywords: ['hub hash', 'manual', 'connect', 'irc'],
   },
@@ -37,6 +37,7 @@ export const rrcSurface: SettingsSearchSurface = {
     'rrc.manualHashInputPlaceholder':
       'shorter visible placeholder for the indexed manual connect input',
     'rrc.connectManualLabel': 'visible label of the indexed manual connect input',
+    'rrc.connectManual': 'submit button of the indexed manual connect control',
     'connectionPanel.reticulumIdentity.startStackFirst': 'status hint while the stack is stopped',
   },
 };

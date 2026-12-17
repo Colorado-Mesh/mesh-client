@@ -16,6 +16,12 @@ export interface RrcHubHostState {
 }
 
 let refreshPromise: Promise<void> | null = null;
+let stateRevision = 0;
+let refreshQueued = false;
+
+function markStateChanged(): void {
+  stateRevision += 1;
+}
 
 export const useRrcHubHostStore = create<RrcHubHostState>((set, get) => ({
   status: null,
@@ -23,15 +29,18 @@ export const useRrcHubHostStore = create<RrcHubHostState>((set, get) => ({
   loading: false,
   error: null,
   applyStatus: (status) => {
+    markStateChanged();
     set({ status, error: null });
   },
   applyRooms: (rooms) => {
-    set({ rooms });
+    markStateChanged();
+    set({ rooms, error: null });
   },
   setError: (error) => {
     set({ error });
   },
   noteHostEvent: (eventType) => {
+    markStateChanged();
     if (eventType === 'rrc.host.stopped') {
       const current = get().status;
       if (current) {
@@ -41,26 +50,45 @@ export const useRrcHubHostStore = create<RrcHubHostState>((set, get) => ({
     void get().refresh();
   },
   refresh: () => {
-    if (refreshPromise) return refreshPromise;
-    refreshPromise = (async () => {
-      set({ loading: true });
-      const statusRes = await getRrcHubStatus();
-      if (!statusRes.ok || !statusRes.hub) {
-        set({
-          error: rrcHubErrorKey(statusRes.error, 'rrcHub.errors.statusFailed'),
-        });
+    if (refreshPromise) {
+      refreshQueued = true;
+      return refreshPromise;
+    }
+    const run = (async () => {
+      for (;;) {
+        refreshQueued = false;
+        const revision = stateRevision;
+        set({ loading: true });
+        const statusRes = await getRrcHubStatus();
+        if (revision !== stateRevision) {
+          refreshQueued = true;
+          continue;
+        }
+        if (!statusRes.ok || !statusRes.hub) {
+          set({
+            error: rrcHubErrorKey(statusRes.error, 'rrcHub.errors.statusFailed'),
+            loading: false,
+          });
+          return;
+        }
+        set({ status: statusRes.hub, error: null });
+        const roomsRes = await listRrcHubRooms();
+        if (revision !== stateRevision) {
+          refreshQueued = true;
+          continue;
+        }
+        if (roomsRes.ok && roomsRes.rooms) {
+          set({ rooms: roomsRes.rooms, error: null });
+        } else {
+          set({ error: rrcHubErrorKey(roomsRes.error, 'rrcHub.errors.roomsFailed') });
+        }
         set({ loading: false });
-        return;
+        if (!refreshQueued) return;
       }
-      set({ status: statusRes.hub, error: null });
-      const roomsRes = await listRrcHubRooms();
-      if (roomsRes.ok && roomsRes.rooms) {
-        set({ rooms: roomsRes.rooms });
-      }
-      set({ loading: false });
     })().finally(() => {
       refreshPromise = null;
     });
-    return refreshPromise;
+    refreshPromise = run;
+    return run;
   },
 }));

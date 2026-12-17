@@ -476,6 +476,7 @@ impl LiveBridge {
         packet_log: Arc<PacketLogBuffer>,
         inbound_lxmf: Arc<super::lxmf_inbound_log::LxmfInboundBuffer>,
         inner: Arc<RwLock<PersistedState>>,
+        rrc_hub_store_lock: Arc<tokio::sync::Mutex<()>>,
     ) -> Result<Self, String> {
         let config_str = config_dir
             .to_str()
@@ -815,6 +816,7 @@ impl LiveBridge {
                 handle.transport_tx.clone(),
                 event_tx.clone(),
                 inner.clone(),
+                rrc_hub_store_lock,
             )),
             rrc_session: Arc::new(RrcSessionManager::spawn(
                 handle.transport_tx.clone(),

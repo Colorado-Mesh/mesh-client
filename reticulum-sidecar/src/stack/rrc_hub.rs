@@ -2,6 +2,7 @@
 //! announce/ping/prune timers, and dedicated hub identity lifecycle.
 
 use std::collections::VecDeque;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant};
@@ -36,7 +37,7 @@ struct RunningHub {
     core: Arc<StdMutex<RrcHubCore>>,
     destination: DestinationHandle,
     stop_tx: watch::Sender<bool>,
-    task: JoinHandle<()>,
+    task: JoinHandle<Result<(), String>>,
     destination_hash: [u8; 16],
     hub_public_key: [u8; 64],
     started_at_ms: u64,
@@ -48,7 +49,9 @@ pub struct RrcHubHandle {
     transport_tx: mpsc::Sender<TransportMessage>,
     event_tx: broadcast::Sender<String>,
     persisted: Arc<tokio::sync::RwLock<super::persistence::PersistedState>>,
+    store_lock: Arc<tokio::sync::Mutex<()>>,
     lifecycle: tokio::sync::Mutex<()>,
+    pending_stop: tokio::sync::Mutex<Option<JoinHandle<Result<(), String>>>>,
     inner: tokio::sync::Mutex<Option<RunningHub>>,
     last_error: StdMutex<Option<String>>,
 }
@@ -60,6 +63,7 @@ impl RrcHubHandle {
         transport_tx: mpsc::Sender<TransportMessage>,
         event_tx: broadcast::Sender<String>,
         persisted: Arc<tokio::sync::RwLock<super::persistence::PersistedState>>,
+        store_lock: Arc<tokio::sync::Mutex<()>>,
     ) -> Self {
         Self {
             config_dir,
@@ -67,7 +71,9 @@ impl RrcHubHandle {
             transport_tx,
             event_tx,
             persisted,
+            store_lock,
             lifecycle: tokio::sync::Mutex::new(()),
+            pending_stop: tokio::sync::Mutex::new(None),
             inner: tokio::sync::Mutex::new(None),
             last_error: StdMutex::new(None),
         }
@@ -162,10 +168,21 @@ impl RrcHubHandle {
 
     pub async fn start(
         &self,
-        mut config: RrcHubConfig,
+        config: RrcHubConfig,
         registry: RrcHubRoomRegistry,
     ) -> Result<RrcHubStatus, String> {
         let _lifecycle = self.lifecycle.lock().await;
+        if let Some(pending) = self.pending_stop.lock().await.take() {
+            let _ = pending.await;
+        }
+        self.start_locked(config, registry).await
+    }
+
+    async fn start_locked(
+        &self,
+        mut config: RrcHubConfig,
+        registry: RrcHubRoomRegistry,
+    ) -> Result<RrcHubStatus, String> {
         config.validate_and_normalize()?;
         {
             let inner = self.inner.lock().await;
@@ -247,6 +264,7 @@ impl RrcHubHandle {
         self.register_local_hub(destination_hash, hub_identity_hash, &hub_name)
             .await;
         let storage_dir = self.storage_dir.clone();
+        let store_lock = Arc::clone(&self.store_lock);
         let (stop_tx, mut stop_rx) = watch::channel(false);
         let loop_core = Arc::clone(&core);
         let loop_destination = destination.clone();
@@ -263,6 +281,8 @@ impl RrcHubHandle {
             let mut last_ping = Instant::now();
             let mut last_prune = Instant::now();
             let mut last_announce = Instant::now();
+            let mut persist_retry_delay = Duration::from_millis(500);
+            let mut next_persist_attempt = Instant::now();
             loop {
                 let mut actions: Vec<HubAction> = Vec::new();
                 let mut announce_requested = false;
@@ -339,16 +359,54 @@ impl RrcHubHandle {
                         }
                     }
                 }
-                if !actions.is_empty() {
-                    execute_actions(&mut actions, &core, &destination, &storage_dir).await;
+                if Instant::now() >= next_persist_attempt {
+                    match persist_if_dirty(&core, &storage_dir, &store_lock).await {
+                        Ok(()) => {
+                            persist_retry_delay = Duration::from_millis(500);
+                            next_persist_attempt = Instant::now();
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                %error,
+                                retry_ms = persist_retry_delay.as_millis() as u64,
+                                "RRC hub state persist failed; retrying"
+                            );
+                            next_persist_attempt = Instant::now() + persist_retry_delay;
+                            persist_retry_delay =
+                                (persist_retry_delay * 2).min(Duration::from_secs(30));
+                        }
+                    }
                 }
-                persist_if_dirty(&core, &storage_dir);
+                if !actions.is_empty() {
+                    tokio::select! {
+                        biased;
+                        changed = stop_rx.changed() => {
+                            if changed.is_err() || *stop_rx.borrow() {
+                                break;
+                            }
+                        }
+                        () = execute_actions(
+                            &mut actions,
+                            &core,
+                            &destination,
+                            &storage_dir,
+                            &store_lock,
+                        ) => {}
+                    }
+                }
                 if announce_requested && let Err(error) = announce_hub(&core, &destination).await {
                     tracing::warn!(%error, "RRC hub periodic announce failed");
                 }
             }
-            let _ = registration.close().await;
+            let close_result = registration
+                .close()
+                .await
+                .map_err(|error| format!("close RRC hub destination: {error}"));
+            if let Err(ref error) = close_result {
+                tracing::warn!(%error, "RRC hub destination close failed");
+            }
             tracing::info!(hub = %task_hub_name, "RRC hub runtime stopped");
+            close_result
         });
         let running = RunningHub {
             core,
@@ -392,26 +450,40 @@ impl RrcHubHandle {
 
     pub async fn stop(&self) -> Result<(), String> {
         let _lifecycle = self.lifecycle.lock().await;
+        self.stop_locked().await
+    }
+
+    async fn stop_locked(&self) -> Result<(), String> {
         let running = self.inner.lock().await.take();
+        let mut pending = self.pending_stop.lock().await;
+        if let Some(previous) = pending.take() {
+            let _ = previous.await;
+        }
         let Some(running) = running else {
             return Ok(());
         };
-        let _ = running.stop_tx.send(true);
-        let abort = running.task.abort_handle();
-        if tokio::time::timeout(Duration::from_secs(5), running.task)
-            .await
-            .is_err()
+        let event_tx = self.event_tx.clone();
+        let handle = tokio::spawn(shutdown_running_hub(running, event_tx));
+        *pending = Some(handle);
+        let result = match tokio::time::timeout(
+            Duration::from_secs(3),
+            pending.as_mut().expect("pending shutdown handle"),
+        )
+        .await
         {
-            abort.abort();
-            self.set_last_error(Some("RRC hub stop timed out".into()));
-            tracing::warn!("RRC hub runtime stop timed out; task aborted");
+            Ok(joined) => {
+                *pending = None;
+                match joined {
+                    Ok(result) => result,
+                    Err(error) => Err(format!("RRC hub shutdown task failed: {error}")),
+                }
+            }
+            Err(_) => Err("RRC hub stop timed out".into()),
+        };
+        if let Err(ref error) = result {
+            self.set_last_error(Some(error.clone()));
         }
-        let msg = serde_json::json!({
-            "type": "rrc.host.stopped",
-            "payload": {}
-        });
-        let _ = self.event_tx.send(msg.to_string());
-        Ok(())
+        result
     }
 
     pub async fn apply_config(&self, config: RrcHubConfig) -> Result<(), String> {
@@ -422,6 +494,22 @@ impl RrcHubHandle {
                 .lock()
                 .map_err(|_| "RRC hub state lock poisoned".to_string())?;
             core.set_config(config);
+        }
+        Ok(())
+    }
+
+    /// Sync a live core with a freshly loaded persisted store (attach reconcile / reload).
+    pub async fn apply_persisted_store(
+        &self,
+        persisted: &super::RrcHubPersisted,
+    ) -> Result<(), String> {
+        let inner = self.inner.lock().await;
+        if let Some(running) = inner.as_ref() {
+            let mut core = running
+                .core
+                .lock()
+                .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+            core.apply_reloaded_store(persisted.clone());
         }
         Ok(())
     }
@@ -478,29 +566,121 @@ impl RrcHubHandle {
         config: RrcHubConfig,
         registry: RrcHubRoomRegistry,
     ) -> Result<RrcHubStatus, String> {
-        {
-            let _lifecycle = self.lifecycle.lock().await;
-            if !self.is_running().await {
-                return Err("RRC hub is not running".into());
-            }
-            let running = self.inner.lock().await.take();
-            if let Some(running) = running {
-                let _ = running.stop_tx.send(true);
-                let abort = running.task.abort_handle();
-                if tokio::time::timeout(Duration::from_secs(5), running.task)
-                    .await
-                    .is_err()
-                {
-                    abort.abort();
+        let _lifecycle = self.lifecycle.lock().await;
+        if !self.is_running().await {
+            return Err("RRC hub is not running".into());
+        }
+        let path = rrc_hub_identity_path(&self.storage_dir);
+        let old_identity = std::fs::read(&path)
+            .map_err(|error| format!("read current RRC hub identity: {error}"))?;
+        std::fs::create_dir_all(&self.storage_dir)
+            .map_err(|error| format!("create hub storage dir: {error}"))?;
+        let staged = tempfile::Builder::new()
+            .prefix("rrc_hub_identity.stage.")
+            .tempfile_in(&self.storage_dir)
+            .map_err(|error| format!("stage RRC hub identity: {error}"))?;
+        let staged_path = staged.path().to_path_buf();
+        drop(staged);
+        let new_identity = Identity::new();
+        if let Err(error) = new_identity.to_file(&staged_path) {
+            let _ = std::fs::remove_file(&staged_path);
+            return Err(format!("save staged RRC hub identity: {error}"));
+        }
+        if let Err(error) = identity_apply::load_identity_from_path(&staged_path) {
+            let _ = std::fs::remove_file(&staged_path);
+            return Err(format!("validate staged RRC hub identity: {error}"));
+        }
+
+        let old_config = config.clone();
+        let old_registry = registry.clone();
+        if let Err(error) = self.stop_locked().await {
+            let _ = std::fs::remove_file(&staged_path);
+            let _ = self.start_locked(old_config, old_registry).await;
+            return Err(error);
+        }
+        if let Err(error) = std::fs::rename(&staged_path, &path) {
+            let _ = std::fs::remove_file(&staged_path);
+            let resumed = self.start_locked(old_config, old_registry).await;
+            return Err(match resumed {
+                Ok(_) => format!("replace RRC hub identity: {error}; previous hub restored"),
+                Err(resume_error) => format!(
+                    "replace RRC hub identity: {error}; restore previous hub failed: {resume_error}"
+                ),
+            });
+        }
+
+        match self.start_locked(config, registry).await {
+            Ok(status) => Ok(status),
+            Err(error) => {
+                if self.is_running().await {
+                    let _ = self.stop_locked().await;
                 }
-            }
-            let path = rrc_hub_identity_path(&self.storage_dir);
-            if path.exists() {
-                std::fs::remove_file(&path).map_err(|e| format!("remove RRC hub identity: {e}"))?;
+                let restore = write_private_file_atomic(&path, &old_identity);
+                let resumed = match restore {
+                    Ok(()) => self
+                        .start_locked(old_config, old_registry)
+                        .await
+                        .map(|_| ()),
+                    Err(restore_error) => Err(format!(
+                        "restore previous RRC hub identity: {restore_error}"
+                    )),
+                };
+                Err(match resumed {
+                    Ok(()) => {
+                        format!("rotate RRC hub identity failed: {error}; previous hub restored")
+                    }
+                    Err(resume_error) => format!(
+                        "rotate RRC hub identity failed: {error}; restore previous hub failed: {resume_error}"
+                    ),
+                })
             }
         }
-        self.start(config, registry).await
     }
+}
+
+async fn shutdown_running_hub(
+    running: RunningHub,
+    event_tx: broadcast::Sender<String>,
+) -> Result<(), String> {
+    let RunningHub {
+        stop_tx, mut task, ..
+    } = running;
+    let _ = stop_tx.send(true);
+    let result = match tokio::time::timeout(Duration::from_secs(2), &mut task).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(error)) => Err(format!("RRC hub task join failed: {error}")),
+        Err(_) => {
+            task.abort();
+            let _ = task.await;
+            Err("RRC hub stop timed out; task aborted".into())
+        }
+    };
+    if result.is_ok() {
+        let msg = serde_json::json!({
+            "type": "rrc.host.stopped",
+            "payload": {}
+        });
+        let _ = event_tx.send(msg.to_string());
+    }
+    result
+}
+
+fn write_private_file_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "RRC hub identity path has no parent".to_string())?;
+    let mut file = tempfile::Builder::new()
+        .prefix(".rrc-hub-identity-")
+        .tempfile_in(parent)
+        .map_err(|error| format!("stage file: {error}"))?;
+    file.write_all(bytes)
+        .map_err(|error| format!("write staging file: {error}"))?;
+    file.as_file()
+        .sync_all()
+        .map_err(|error| format!("sync staging file: {error}"))?;
+    file.persist(path)
+        .map_err(|error| format!("replace file: {}", error.error))?;
+    Ok(())
 }
 
 async fn announce_hub(
@@ -535,6 +715,7 @@ async fn execute_actions(
     core: &Arc<StdMutex<RrcHubCore>>,
     destination: &DestinationHandle,
     storage_dir: &Path,
+    store_lock: &Arc<tokio::sync::Mutex<()>>,
 ) {
     let mut queue: VecDeque<HubAction> = std::mem::take(actions).into();
     while let Some(action) = queue.pop_front() {
@@ -635,14 +816,38 @@ async fn execute_actions(
                     .await;
             }
             HubAction::ReloadStore { link_id } => {
-                let persisted = RrcHubStore::load(storage_dir);
-                if let Ok(mut core) = core.lock() {
-                    core.apply_reloaded_store(persisted);
-                    let mut extra = Vec::new();
-                    core.emit_notice(&mut extra, link_id, None, "reloaded config and rooms");
-                    let _ = core.take_persist_dirty();
-                    for action in extra {
-                        queue.push_front(action);
+                let _store_guard = store_lock.lock().await;
+                match RrcHubStore::load_strict(storage_dir) {
+                    Ok(persisted) => {
+                        if let Ok(mut core) = core.lock() {
+                            core.apply_reloaded_store(persisted);
+                            let mut extra = Vec::new();
+                            core.emit_notice(
+                                &mut extra,
+                                link_id,
+                                None,
+                                "reloaded config and rooms",
+                            );
+                            let _ = core.take_persist_dirty();
+                            for action in extra {
+                                queue.push_front(action);
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "RRC hub reload rejected");
+                        if let Ok(mut core) = core.lock() {
+                            let mut extra = Vec::new();
+                            core.emit_error(
+                                &mut extra,
+                                link_id,
+                                None,
+                                &format!("reload failed: {error}"),
+                            );
+                            for action in extra {
+                                queue.push_front(action);
+                            }
+                        }
                     }
                 }
             }
@@ -650,19 +855,28 @@ async fn execute_actions(
     }
 }
 
-fn persist_if_dirty(core: &Arc<StdMutex<RrcHubCore>>, storage_dir: &Path) {
+async fn persist_if_dirty(
+    core: &Arc<StdMutex<RrcHubCore>>,
+    storage_dir: &Path,
+    store_lock: &Arc<tokio::sync::Mutex<()>>,
+) -> Result<(), String> {
+    let _store_guard = store_lock.lock().await;
     let snapshot = {
         let Ok(mut core) = core.lock() else {
-            return;
+            return Ok(());
         };
         if !core.take_persist_dirty() {
-            return;
+            return Ok(());
         }
         core.persisted_snapshot()
     };
     if let Err(error) = RrcHubStore::save(storage_dir, &snapshot) {
-        tracing::warn!(%error, "RRC hub state persist failed");
+        if let Ok(mut core) = core.lock() {
+            core.mark_persist_dirty();
+        }
+        return Err(error);
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -709,6 +923,7 @@ mod tests {
             transport_tx.clone(),
             event_tx,
             persisted,
+            Arc::new(tokio::sync::Mutex::new(())),
         );
         let mut config = RrcHubConfig {
             enabled: true,
@@ -830,6 +1045,7 @@ mod tests {
             transport_tx.clone(),
             event_tx.clone(),
             persisted.clone(),
+            Arc::new(tokio::sync::Mutex::new(())),
         );
         let config = RrcHubConfig {
             enabled: true,

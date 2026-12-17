@@ -11292,7 +11292,8 @@
       "roomKeyInvalid": "Klucz do pokoju jest nieważny.",
       "topicInvalid": "Temat pokoju jest nieprawidłowa.",
       "numberOutOfRange": "Ustawienie numeryczne jest poza zasięgiem.",
-      "inviteMinutesInvalid": "Wprowadź pozytywny czas trwania zaproszenia w ciągu kilku minut."
+      "inviteMinutesInvalid": "Wprowadź pozytywny czas trwania zaproszenia w ciągu kilku minut.",
+      "roomsFailed": "Nie udało się wczytać pokoi centrum RRC."
     }
   }
 }

@@ -11104,7 +11104,8 @@
       "roomKeyInvalid": "ルームキーが無効です。",
       "topicInvalid": "ルームトピックは無効です。",
       "numberOutOfRange": "ある数値設定は範囲外である。",
-      "inviteMinutesInvalid": "数分でポジティブな招待時間を入力してください。"
+      "inviteMinutesInvalid": "数分でポジティブな招待時間を入力してください。",
+      "roomsFailed": "RRCハブのルームを読み込めませんでした。"
     }
   }
 }

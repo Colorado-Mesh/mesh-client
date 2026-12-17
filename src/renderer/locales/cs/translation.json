@@ -11222,7 +11222,8 @@
       "roomKeyInvalid": "Klíč pokoje je neplatný.",
       "topicInvalid": "Téma místnosti je neplatné.",
       "numberOutOfRange": "Číslové nastavení je mimo dosah.",
-      "inviteMinutesInvalid": "Zadejte pozitivní dobu trvání pozvání během několika minut."
+      "inviteMinutesInvalid": "Zadejte pozitivní dobu trvání pozvání během několika minut.",
+      "roomsFailed": "Nepodařilo se načíst místnosti RRC hubu."
     }
   }
 }

@@ -34,7 +34,6 @@ test.describe('protocol switch', () => {
     );
     await openSection('Chat');
     await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
-    await expect(header.getByRole('tab', { name: navName('Chat') })).toHaveCount(0);
     await expect(header.getByRole('tab', { name: navName('Rooms') })).toHaveCount(0);
     // RRC Chat and RRC Hub tabs are named Chat and Hub under their own rail section.
     await openSection('RRC');
@@ -57,6 +56,6 @@ test.describe('protocol switch', () => {
     await openSection('Monitor');
     await expect(header.getByRole('tab', { name: 'Diagnostics' })).toBeVisible();
     await openSection('Chat');
-    await expect(header.getByRole('tab', { name: navName('Chat') })).toHaveCount(0);
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
   });
 });

@@ -1,7 +1,32 @@
 //! rrcd-compatible RRC hub slash commands and moderation.
 
-use super::rrc_hub_protocol::{HubAction, RrcHubCore};
-use super::rrc_hub_state::DEFAULT_RRC_HUB_VERSION;
+use std::collections::HashSet;
+
+use super::rrc_hub_protocol::{HubAction, HubRoomState, RrcHubCore};
+use super::rrc_hub_state::{
+    DEFAULT_RRC_HUB_VERSION, MAX_RRC_HUB_HASH_LIST, MAX_RRC_HUB_ROOMS, normalize_room_key,
+    normalize_room_topic,
+};
+
+fn room_hash_set_can_add(
+    core: &RrcHubCore,
+    room: &str,
+    hash: [u8; 16],
+    select: impl Fn(&HubRoomState) -> &HashSet<[u8; 16]>,
+) -> bool {
+    let Some(state) = core.room_state_snapshot(room) else {
+        return true;
+    };
+    let set = select(&state);
+    set.contains(&hash) || set.len() < MAX_RRC_HUB_HASH_LIST
+}
+
+fn room_invites_can_add(core: &RrcHubCore, room: &str, hash: [u8; 16]) -> bool {
+    let Some(state) = core.room_state_snapshot(room) else {
+        return true;
+    };
+    state.invited.contains_key(&hash) || state.invited.len() < MAX_RRC_HUB_HASH_LIST
+}
 
 fn emit_notice(
     core: &mut RrcHubCore,
@@ -188,20 +213,8 @@ pub fn handle_operator_command(
                 emit_notice(core, actions, link_id, room, "target not in room");
                 return true;
             }
-            if let Some(session) = core.sessions.get_mut(&target_link) {
-                session.rooms.remove(&r);
-            }
-            if let Some(state) = core.rooms.get_mut(&r) {
-                state.members.remove(&target_link);
-            }
-            core.remove_ephemeral_room_if_empty(&r);
-            emit_error(
-                core,
-                actions,
-                target_link,
-                Some(&r),
-                &format!("kicked from {r}"),
-            );
+            let kick_error = format!("kicked from {r}");
+            core.remove_link_from_room(&r, target_link, Some(&kick_error), actions);
             emit_notice(
                 core,
                 actions,
@@ -268,6 +281,10 @@ pub fn handle_operator_command(
                         .get(&target_link)
                         .and_then(|session| session.peer_identity)
                     {
+                        if !core.can_add_ban(ph) {
+                            emit_error(core, actions, link_id, None, "too_many_entries: banned");
+                            return true;
+                        }
                         core.add_ban(ph);
                     }
                     actions.push(HubAction::CloseLink {
@@ -301,6 +318,10 @@ pub fn handle_operator_command(
                 if let Ok(bytes) = hex::decode(&hash)
                     && let Ok(peer_hash) = <[u8; 16]>::try_from(bytes.as_slice())
                 {
+                    if !core.can_add_ban(peer_hash) {
+                        emit_error(core, actions, link_id, None, "too_many_entries: banned");
+                        return true;
+                    }
                     core.add_ban(peer_hash);
                     emit_notice(
                         core,
@@ -376,6 +397,10 @@ pub fn handle_operator_command(
                     Some(&r),
                     "only the room founder can register",
                 );
+                return true;
+            }
+            if !core.registry.contains_key(&r) && core.registry.len() >= MAX_RRC_HUB_ROOMS {
+                emit_error(core, actions, link_id, Some(&r), "too_many_rooms");
                 return true;
             }
             {
@@ -475,6 +500,16 @@ pub fn handle_operator_command(
                 }
             };
             if parts.len() == 2 {
+                if !core.room_read_allowed(&r, link_id, peer) {
+                    emit_notice(
+                        core,
+                        actions,
+                        link_id,
+                        None,
+                        &format!("room {r} is private"),
+                    );
+                    return true;
+                }
                 let topic = core.room_topic(&r).unwrap_or_else(|| "(none)".into());
                 emit_notice(
                     core,
@@ -497,22 +532,20 @@ pub fn handle_operator_command(
                 emit_error(core, actions, link_id, Some(&r), "not authorized (+t)");
                 return true;
             }
-            let topic = parts[2..].join(" ").trim().to_string();
+            let topic = match normalize_room_topic(&parts[2..].join(" ")) {
+                Ok(topic) => topic,
+                Err(error) => {
+                    emit_error(core, actions, link_id, Some(&r), &error);
+                    return true;
+                }
+            };
             {
                 let state = core.room_state_ensure(&r);
-                state.topic = if topic.is_empty() {
-                    None
-                } else {
-                    Some(topic.clone())
-                };
+                state.topic = topic.clone();
             }
             core.room_touch(&r);
             core.room_persist_state(&r);
-            let shown = if topic.is_empty() {
-                "(cleared)"
-            } else {
-                topic.as_str()
-            };
+            let shown = topic.as_deref().unwrap_or("(cleared)");
             for other in core.room_members(&r) {
                 emit_notice(
                     core,
@@ -557,6 +590,15 @@ pub fn handle_operator_command(
                 emit_notice(core, actions, link_id, room, &text);
                 return true;
             };
+            let capacity_ok = match cmd.as_str() {
+                "op" => room_hash_set_can_add(core, &r, target_hash, |s| &s.ops),
+                "voice" => room_hash_set_can_add(core, &r, target_hash, |s| &s.voiced),
+                _ => true,
+            };
+            if !capacity_ok {
+                emit_error(core, actions, link_id, Some(&r), "too_many_entries");
+                return true;
+            }
             let founder = core.room_state_ensure(&r).founder;
             let notice = match cmd.as_str() {
                 "op" => {
@@ -648,11 +690,17 @@ fn handle_mode(
                     emit_notice(core, actions, link_id, room, "usage: /mode <room> +k <key>");
                     return;
                 }
-                let key = parts[3..].join(" ").trim().to_string();
-                if key.is_empty() {
-                    emit_notice(core, actions, link_id, room, "key must not be empty");
-                    return;
-                }
+                let key = match normalize_room_key(&parts[3..].join(" ")) {
+                    Ok(Some(key)) => key,
+                    Ok(None) => {
+                        emit_notice(core, actions, link_id, room, "key must not be empty");
+                        return;
+                    }
+                    Err(error) => {
+                        emit_error(core, actions, link_id, Some(&r), &error);
+                        return;
+                    }
+                };
                 core.room_state_ensure(&r).key = Some(key);
             } else {
                 core.room_state_ensure(&r).key = None;
@@ -687,6 +735,15 @@ fn handle_mode(
                 emit_notice(core, actions, link_id, room, &text);
                 return;
             };
+            let capacity_ok = match flag.as_str() {
+                "+o" => room_hash_set_can_add(core, &r, target_hash, |s| &s.ops),
+                "+v" => room_hash_set_can_add(core, &r, target_hash, |s| &s.voiced),
+                _ => true,
+            };
+            if !capacity_ok {
+                emit_error(core, actions, link_id, Some(&r), "too_many_entries");
+                return;
+            }
             let founder = core.room_state_ensure(&r).founder;
             if flag == "+o" || flag == "-o" {
                 if flag == "-o" && founder == Some(target_hash) {
@@ -756,6 +813,16 @@ fn handle_ban(
     };
     let op = parts[2].trim().to_ascii_lowercase();
     if op == "list" {
+        if !core.room_read_allowed(&r, link_id, peer) {
+            emit_notice(
+                core,
+                actions,
+                link_id,
+                room,
+                &format!("room {r} is private"),
+            );
+            return;
+        }
         let mut items: Vec<String> = core.room_bans(&r).into_iter().map(hex::encode).collect();
         items.sort();
         let body = if items.is_empty() {
@@ -801,10 +868,15 @@ fn handle_ban(
         return;
     };
     if op == "add" {
+        if !room_hash_set_can_add(core, &r, target_hash, |s| &s.bans) {
+            emit_error(core, actions, link_id, Some(&r), "too_many_entries");
+            return;
+        }
         core.room_state_ensure(&r).bans.insert(target_hash);
         core.room_touch(&r);
         core.room_persist_state(&r);
         let members = core.room_members(&r);
+        let ban_error = format!("banned from {r}");
         for other in members {
             let same_peer = core
                 .sessions
@@ -812,16 +884,9 @@ fn handle_ban(
                 .and_then(|session| session.peer_identity)
                 == Some(target_hash);
             if same_peer {
-                if let Some(session) = core.sessions.get_mut(&other) {
-                    session.rooms.remove(&r);
-                }
-                if let Some(state) = core.rooms.get_mut(&r) {
-                    state.members.remove(&other);
-                }
-                emit_error(core, actions, other, Some(&r), &format!("banned from {r}"));
+                core.remove_link_from_room(&r, other, Some(&ban_error), actions);
             }
         }
-        core.remove_ephemeral_room_if_empty(&r);
         emit_notice(core, actions, link_id, room, &format!("ban added in {r}"));
     } else {
         core.room_state_ensure(&r).bans.remove(&target_hash);
@@ -947,6 +1012,10 @@ fn handle_invite(
                 state.invite_only,
             )
         };
+        if (is_keyed || is_invite_only) && !room_invites_can_add(core, &r, target_hash) {
+            emit_error(core, actions, link_id, Some(&r), "too_many_entries");
+            return;
+        }
         let invite_text = if is_keyed {
             format!(
                 "You have been invited to join {r}. This invite allows joining without the key (+k)."

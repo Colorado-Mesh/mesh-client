@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   announceRrcHubNow,
   deleteRrcHubRoom,
+  listRrcHubRooms,
   regenerateRrcHubIdentity,
   rrcHubErrorKey,
   setRrcHubEnabled,
@@ -17,7 +18,7 @@ import type { RrcHubConfig, RrcHubRoomRow, RrcHubStatus } from '@/shared/rrcHub-
 
 import { ConfirmModal } from './ConfirmModal';
 import { RrcHubHashListEditor } from './rrc/RrcHubHashListEditor';
-import { emptyRrcHubRoomRow, RrcHubRoomDialog } from './rrc/RrcHubRoomDialog';
+import { emptyRrcHubRoomRow, RrcHubRoomDialog, type RrcHubRoomPatch } from './rrc/RrcHubRoomDialog';
 import { Button, IconButton } from './ui/Button';
 import { CopyField } from './ui/CopyField';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -218,19 +219,46 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
     void runStatusAction(regenerateRrcHubIdentity, 'rrcHub.errors.regenerateFailed');
   };
 
-  const saveRoom = (room: RrcHubRoomRow) => {
+  const saveRoom = (patch: RrcHubRoomPatch) => {
+    const editor = roomEditor;
+    if (!editor) return;
     setBusy(true);
     setActionError(null);
     setRoomEditorError(null);
-    void upsertRrcHubRoom(room)
-      .then((result) => {
-        if (!result.ok) {
-          setRoomEditorError(rrcHubErrorKey(result.error, 'rrcHub.errors.roomSaveFailed'));
+    void (async () => {
+      let base: RrcHubRoomRow;
+      if (editor.existing) {
+        const latestRes = await listRrcHubRooms();
+        if (!latestRes.ok || !latestRes.rooms) {
+          setRoomEditorError(rrcHubErrorKey(latestRes.error, 'rrcHub.errors.roomSaveFailed'));
           return;
         }
-        if (result.rooms) applyRooms(result.rooms);
-        setRoomEditor(null);
-        return refresh();
+        const latest = latestRes.rooms.find((row) => row.name === editor.row.name);
+        if (!latest) {
+          setRoomEditorError(rrcHubErrorKey('room_not_found', 'rrcHub.errors.roomSaveFailed'));
+          return;
+        }
+        base = latest;
+      } else {
+        base = emptyRrcHubRoomRow();
+      }
+      const merged: RrcHubRoomRow = {
+        ...base,
+        ...patch,
+        name: editor.existing ? base.name : patch.name,
+      };
+      const result = await upsertRrcHubRoom(merged);
+      if (!result.ok) {
+        setRoomEditorError(rrcHubErrorKey(result.error, 'rrcHub.errors.roomSaveFailed'));
+        return;
+      }
+      if (result.rooms) applyRooms(result.rooms);
+      setRoomEditor(null);
+      await refresh();
+    })()
+      .catch((e: unknown) => {
+        console.debug('[renderer/components/RrcHubPanel] room save catch:', e);
+        setRoomEditorError('rrcHub.errors.roomSaveFailed');
       })
       .finally(() => {
         setBusy(false);
@@ -390,7 +418,7 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
               className="flex flex-wrap items-center gap-2"
             >
               <Switch
-                checked={running}
+                checked={status?.enabled === true}
                 disabled={busy}
                 busy={busy}
                 onChange={toggleEnabled}

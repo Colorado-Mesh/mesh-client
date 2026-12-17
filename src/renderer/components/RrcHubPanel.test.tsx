@@ -145,6 +145,49 @@ describe('RrcHubPanel', () => {
     expect(screen.getByText('rrcHub.status.running')).toBeInTheDocument();
   });
 
+  it('shows hosting enabled in the switch even when the sidecar is stopped', async () => {
+    rrcHubMock.getStatus.mockResolvedValue({
+      ok: true,
+      hub: { ...status, running: false, enabled: true },
+    });
+    render(<RrcHubPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Test Hub')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('switch', { name: 'rrcHub.hosting.enable' })).toBeChecked();
+  });
+
+  it('preserves newer room moderation state when saving an edited field', async () => {
+    const user = userEvent.setup();
+    const latestRoom: RrcHubRoomRow = {
+      ...room,
+      bans: ['abababababababababababababababab'],
+      moderated: true,
+    };
+    rrcHubMock.listRooms
+      .mockResolvedValueOnce({ ok: true, rooms: [room] })
+      .mockResolvedValue({ ok: true, rooms: [latestRoom] });
+    render(<RrcHubPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByText('lobby')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'rrcHub.rooms.editAria' }));
+    const topicInput = screen.getByLabelText('rrcHub.roomDialog.topic');
+    await user.clear(topicInput);
+    await user.type(topicInput, 'Updated topic');
+    await user.click(screen.getByRole('button', { name: 'rrcHub.roomDialog.save' }));
+    await waitFor(() => {
+      expect(rrcHubMock.upsertRoom).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'lobby',
+          topic: 'Updated topic',
+          moderated: true,
+          bans: ['abababababababababababababababab'],
+        }),
+      );
+    });
+  });
+
   it('toggles hosting, saves config, announces, and resets identity', async () => {
     const user = userEvent.setup();
     render(<RrcHubPanel isActive />);

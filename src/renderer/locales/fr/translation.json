@@ -11107,7 +11107,8 @@
       "roomNameInvalid": "Le nom de la salle est invalide.",
       "topicInvalid": "Le sujet de la salle est invalide.",
       "numberOutOfRange": "Un cadre numérique est hors de portée.",
-      "inviteMinutesInvalid": "Entrez une durée d'invitation positive en quelques minutes."
+      "inviteMinutesInvalid": "Entrez une durée d'invitation positive en quelques minutes.",
+      "roomsFailed": "Impossible de charger les salons du hub RRC."
     }
   }
 }

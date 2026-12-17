@@ -426,10 +426,11 @@ impl RrcHubCore {
         let ts = Self::now_unix();
         if let Some(state) = self.rooms.get_mut(room) {
             state.last_used_ts = Some(ts);
-            if state.registered
-                && let Some(reg) = self.registry.get_mut(room)
-            {
-                reg.last_used_ts = Some(ts);
+            if state.registered {
+                if let Some(reg) = self.registry.get_mut(room) {
+                    reg.last_used_ts = Some(ts);
+                }
+                self.persist_dirty = true;
             }
         }
     }
@@ -475,6 +476,89 @@ impl RrcHubCore {
         };
         bans.sort_unstable();
         bans
+    }
+
+    pub fn room_read_allowed(&self, room: &str, link_id: [u8; 16], peer: [u8; 16]) -> bool {
+        let Some(snapshot) = self.room_state_snapshot(room) else {
+            return true;
+        };
+        if !snapshot.private {
+            return true;
+        }
+        if self
+            .sessions
+            .get(&link_id)
+            .is_some_and(|session| session.rooms.contains(room))
+        {
+            return true;
+        }
+        self.trusted.contains(&peer)
+            || snapshot.founder == Some(peer)
+            || snapshot.ops.contains(&peer)
+    }
+
+    pub fn can_add_ban(&self, peer: [u8; 16]) -> bool {
+        self.banned.contains(&peer)
+            || self.banned.len() < super::rrc_hub_state::MAX_RRC_HUB_HASH_LIST
+    }
+
+    /// Remove one link from a room, update persistent timestamps, notify remaining
+    /// members with the departing identity, and optionally send the target a
+    /// moderation outcome (kick/ban) that clears its room membership.
+    pub fn remove_link_from_room(
+        &mut self,
+        room: &str,
+        link_id: [u8; 16],
+        moderation_error: Option<&str>,
+        actions: &mut Vec<HubAction>,
+    ) {
+        let Some(session) = self.sessions.get_mut(&link_id) else {
+            return;
+        };
+        let removed = session.rooms.remove(room);
+        let peer = session.peer_identity;
+        let nick = session.nickname.clone();
+        if removed {
+            let mut remaining: Vec<[u8; 16]> = Vec::new();
+            let mut was_registered = false;
+            let mut became_empty = false;
+            if let Some(state) = self.rooms.get_mut(room) {
+                was_registered = state.registered;
+                state.members.remove(&link_id);
+                remaining = state.members.iter().copied().collect();
+                remaining.sort_unstable();
+                became_empty = state.members.is_empty();
+            }
+            if became_empty {
+                self.touch_room(room);
+                if was_registered {
+                    self.persist_room_state(room);
+                }
+            }
+            self.remove_ephemeral_room_if_empty(room);
+            let peer_still_in_room = peer.is_some_and(|peer| {
+                remaining.iter().any(|other_link| {
+                    self.sessions.get(other_link).and_then(|s| s.peer_identity) == Some(peer)
+                })
+            });
+            if !remaining.is_empty() && !peer_still_in_room {
+                let body = peer.map(|peer| joined_members_body(&[peer]));
+                for other_link in remaining {
+                    let env = make_server_envelope(
+                        msg_type::PARTED,
+                        self.hub_identity_hash,
+                        Some(room),
+                        body.clone(),
+                        nick.as_deref(),
+                        None,
+                    );
+                    self.queue_server_envelope(actions, other_link, &env);
+                }
+            }
+        }
+        if let Some(error) = moderation_error {
+            self.emit_error(actions, link_id, Some(room), error);
+        }
     }
 
     fn prune_empty_ephemeral_rooms(&mut self) -> bool {
@@ -782,18 +866,25 @@ impl RrcHubCore {
                 })
                 .unwrap_or_default();
             remaining.sort_unstable();
+            let mut was_registered = false;
+            let mut became_empty = false;
             if let Some(state) = self.rooms.get_mut(&room) {
+                was_registered = state.registered;
                 state.members.remove(&link_id);
+                became_empty = state.members.is_empty();
+            }
+            if became_empty {
+                self.touch_room(&room);
+                if was_registered {
+                    self.persist_room_state(&room);
+                }
             }
             self.remove_ephemeral_room_if_empty(&room);
             let peer_still_in_room = remaining.iter().any(|other_link| {
                 self.sessions.get(other_link).and_then(|s| s.peer_identity) == Some(peer)
             });
             if !remaining.is_empty() && !peer_still_in_room {
-                let body = self
-                    .config
-                    .include_joined_member_list
-                    .then(|| joined_members_body(&[peer]));
+                let body = Some(joined_members_body(&[peer]));
                 for other_link in remaining {
                     let env = make_server_envelope(
                         msg_type::PARTED,
@@ -934,17 +1025,16 @@ impl RrcHubCore {
         actions: &mut Vec<HubAction>,
     ) {
         let old_nick = self.sessions.get(&link_id).and_then(|s| s.nickname.clone());
-        let old_rooms: Vec<String> = self
+        let mut old_rooms: Vec<String> = self
             .sessions
             .get(&link_id)
             .map(|s| s.rooms.iter().cloned().collect())
             .unwrap_or_default();
+        old_rooms.sort_unstable();
         for room in old_rooms {
-            if let Some(state) = self.rooms.get_mut(&room) {
-                state.members.remove(&link_id);
-            }
-            self.remove_ephemeral_room_if_empty(&room);
+            self.remove_link_from_room(&room, link_id, None, actions);
         }
+        self.update_nick_index(link_id, old_nick.as_deref(), None);
         if let Some(session) = self.sessions.get_mut(&link_id) {
             session.welcomed = false;
             session.rooms.clear();
@@ -1048,7 +1138,7 @@ impl RrcHubCore {
             && !invited
         {
             let provided = match env.body() {
-                Some(Value::Text(t)) => Some(t.as_str()),
+                Some(Value::Text(t)) => Some(t.trim()),
                 _ => None,
             };
             if provided != Some(key.as_str()) {
@@ -1181,7 +1271,7 @@ impl RrcHubCore {
             self.emit_error(actions, link_id, None, "PART requires room name");
             return;
         }
-        let room = match self.normalize_room(room_raw) {
+        let room = match normalize_room_name(room_raw) {
             Ok(r) => r,
             Err(error) => {
                 self.emit_error(actions, link_id, None, &error);
@@ -1191,45 +1281,7 @@ impl RrcHubCore {
         let Some(peer) = self.sessions.get(&link_id).and_then(|s| s.peer_identity) else {
             return;
         };
-        let session_nick = self.sessions.get(&link_id).and_then(|s| s.nickname.clone());
-        if let Some(session) = self.sessions.get_mut(&link_id) {
-            session.rooms.remove(&room);
-        }
-        let mut remaining: Vec<[u8; 16]> = Vec::new();
-        let mut was_registered = false;
-        if let Some(state) = self.rooms.get_mut(&room) {
-            was_registered = state.registered;
-            state.members.remove(&link_id);
-            remaining = state.members.iter().copied().collect();
-            remaining.sort_unstable();
-            if state.members.is_empty() {
-                self.touch_room(&room);
-            }
-        }
-        if was_registered {
-            self.persist_room_state(&room);
-        }
-        self.remove_ephemeral_room_if_empty(&room);
-        let peer_still_in_room = remaining
-            .iter()
-            .any(|other| self.sessions.get(other).and_then(|s| s.peer_identity) == Some(peer));
-        if !remaining.is_empty() && !peer_still_in_room {
-            let body = self
-                .config
-                .include_joined_member_list
-                .then(|| joined_members_body(&[peer]));
-            for other in &remaining {
-                let notification = make_server_envelope(
-                    msg_type::PARTED,
-                    self.hub_identity_hash,
-                    Some(&room),
-                    body.clone(),
-                    session_nick.as_deref(),
-                    None,
-                );
-                self.queue_server_envelope(actions, *other, &notification);
-            }
-        }
+        self.remove_link_from_room(&room, link_id, None, actions);
         let parted_body = self
             .config
             .include_joined_member_list
@@ -1634,6 +1686,20 @@ impl RrcHubCore {
                 if let Some(denial) = self.room_message_denial(link_id, peer, &room) {
                     self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
                     self.emit_error(&mut actions, link_id, Some(&room), denial);
+                    return actions;
+                }
+                if text.len() > self.config.max_msg_body_bytes as usize {
+                    self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
+                    self.emit_error(
+                        &mut actions,
+                        link_id,
+                        Some(&room),
+                        &format!(
+                            "message too large: {} bytes > {} bytes",
+                            text.len(),
+                            self.config.max_msg_body_bytes
+                        ),
+                    );
                     return actions;
                 }
                 let env = make_server_envelope(
@@ -2066,8 +2132,8 @@ fn chunk_notice_text(text: &str, max_bytes: usize) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::stack::rrc_codec::{
-        RRC_MSG_ID_LEN, ext_key, hello_body, parse_welcome_hub_name, parse_welcome_limits,
-        resource_envelope_body,
+        RRC_MSG_ID_LEN, ext_key, hello_body, parse_joined_members, parse_welcome_hub_name,
+        parse_welcome_limits, resource_envelope_body,
     };
     use crate::stack::rrc_hub_state::{RrcHubConfig, RrcHubRoomRegistry};
 
@@ -2465,6 +2531,7 @@ mod tests {
         let mut core = RrcHubCore::new(
             RrcHubConfig {
                 include_joined_member_list: true,
+                max_msg_body_bytes: 1024,
                 ..RrcHubConfig::default()
             },
             RrcHubRoomRegistry::new(),
@@ -2709,5 +2776,252 @@ mod tests {
             Some("banned from room")
         );
         assert!(!core.resource_accept_allowed(link_c, payload_len, now));
+    }
+
+    #[test]
+    fn oversized_resource_notice_is_rejected_before_fanout() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "lobby", None);
+        let _ = join(&mut core, link_b, peer_b, "lobby", None);
+        let now = Instant::now();
+        let payload = vec![b'x'; core.config.max_msg_body_bytes as usize + 1];
+        let digest: [u8; 32] = Sha256::digest(&payload).into();
+        let env = make_server_envelope(
+            msg_type::RESOURCE_ENVELOPE,
+            peer_a,
+            Some("lobby"),
+            Some(resource_envelope_body(
+                &[6u8; 8],
+                "notice",
+                payload.len() as u64,
+                digest,
+                Some("utf-8"),
+            )),
+            None,
+            None,
+        );
+        let _ = core.on_packet(link_a, &env.encode().unwrap(), now);
+        assert!(core.resource_accept_allowed(link_a, payload.len(), now));
+        let forwarded = core.on_resource_completed(link_a, payload, now);
+        let sent = packets(&forwarded);
+        assert!(sent.iter().all(|(link, _)| *link != link_b));
+        assert_eq!(sent[0].1.msg_type(), Some(msg_type::ERROR));
+        assert_eq!(core.stats.notices_forwarded, 0);
+    }
+
+    #[test]
+    fn rehello_parts_old_rooms_and_refreshes_nickname_index() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "lobby", None);
+        let _ = join(&mut core, link_b, peer_b, "lobby", None);
+        let rehello = make_server_envelope(
+            msg_type::HELLO,
+            peer_a,
+            None,
+            Some(hello_body("test-client", "1.0")),
+            Some("alice2"),
+            None,
+        );
+        let actions = core.on_packet(link_a, &rehello.encode().unwrap(), Instant::now());
+        let sent = packets(&actions);
+        let parted = sent
+            .iter()
+            .find(|(link, env)| *link == link_b && env.msg_type() == Some(msg_type::PARTED))
+            .expect("peer PARTED on re-HELLO");
+        assert_eq!(
+            parse_joined_members(parted.1.body()),
+            vec![(hex::encode(peer_a), None)]
+        );
+        assert!(
+            !core.index_by_nick.contains_key("alice"),
+            "old nick index must be cleared"
+        );
+        assert!(
+            core.index_by_nick
+                .get("alice2")
+                .is_some_and(|links| links.contains(&link_a))
+        );
+    }
+
+    #[test]
+    fn kick_and_ban_notify_remaining_members_and_clear_membership() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let (link_c, peer_c) = add_link(&mut core, 3);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = hello(&mut core, link_c, peer_c, "carol");
+        for (link, peer) in [(link_a, peer_a), (link_b, peer_b), (link_c, peer_c)] {
+            let _ = join(&mut core, link, peer, "lobby", None);
+        }
+        let actions = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/kick lobby bob",
+        );
+        let sent = packets(&actions);
+        assert!(sent.iter().any(|(link, env)| {
+            *link == link_b
+                && env.msg_type() == Some(msg_type::ERROR)
+                && body_as_text(env.body()).as_deref() == Some("kicked from lobby")
+        }));
+        assert!(sent.iter().any(|(link, env)| {
+            *link == link_c
+                && env.msg_type() == Some(msg_type::PARTED)
+                && parse_joined_members(env.body()).contains(&(hex::encode(peer_b), None))
+        }));
+        assert!(!core.sessions[&link_b].rooms.contains("lobby"));
+        assert!(!core.rooms["lobby"].members.contains(&link_b));
+
+        let actions = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/ban lobby add carol",
+        );
+        let sent = packets(&actions);
+        assert!(sent.iter().any(|(link, env)| {
+            *link == link_c
+                && env.msg_type() == Some(msg_type::ERROR)
+                && body_as_text(env.body()).as_deref() == Some("banned from lobby")
+        }));
+        assert!(!core.sessions[&link_c].rooms.contains("lobby"));
+        assert!(!core.rooms["lobby"].members.contains(&link_c));
+    }
+
+    #[test]
+    fn private_room_topic_and_ban_queries_require_access() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "secret", None);
+        for command in [
+            "/topic secret Hidden",
+            "/mode secret +p",
+            "/ban secret add abababababababababababababababab",
+        ] {
+            let _ = room_msg(&mut core, link_a, peer_a, "secret", msg_type::MSG, command);
+        }
+        let topic = room_msg(
+            &mut core,
+            link_b,
+            peer_b,
+            "secret",
+            msg_type::MSG,
+            "/topic secret",
+        );
+        let sent = packets(&topic);
+        assert_eq!(
+            body_as_text(sent[0].1.body()).as_deref(),
+            Some("room secret is private")
+        );
+        assert!(
+            body_as_text(sent[0].1.body())
+                .unwrap()
+                .find("Hidden")
+                .is_none()
+        );
+        let bans = room_msg(
+            &mut core,
+            link_b,
+            peer_b,
+            "secret",
+            msg_type::MSG,
+            "/ban secret list",
+        );
+        let sent = packets(&bans);
+        assert_eq!(
+            body_as_text(sent[0].1.body()).as_deref(),
+            Some("room secret is private")
+        );
+    }
+
+    #[test]
+    fn part_removes_membership_after_room_name_limit_shrinks() {
+        let mut core = test_core();
+        let (link, peer) = add_link(&mut core, 1);
+        let _ = hello(&mut core, link, peer, "alice");
+        let long_room = "a".repeat(core.config.max_room_name_bytes as usize);
+        let _ = join(&mut core, link, peer, &long_room, None);
+        core.config.max_room_name_bytes = 1;
+        let part = make_server_envelope(msg_type::PART, peer, Some(&long_room), None, None, None);
+        let _ = core.on_packet(link, &part.encode().unwrap(), Instant::now());
+        assert!(!core.sessions[&link].rooms.contains(&long_room));
+        assert!(!core.rooms.contains_key(&long_room));
+    }
+
+    #[test]
+    fn command_limits_reject_without_mutating_live_or_registry_state() {
+        let mut core = test_core();
+        let (link, peer) = add_link(&mut core, 1);
+        let _ = hello(&mut core, link, peer, "alice");
+        let _ = join(&mut core, link, peer, "lobby", None);
+        let too_long_topic = "x".repeat(600);
+        let actions = room_msg(
+            &mut core,
+            link,
+            peer,
+            "lobby",
+            msg_type::MSG,
+            &format!("/topic lobby {too_long_topic}"),
+        );
+        assert!(
+            packets(&actions)
+                .iter()
+                .any(|(_, env)| env.msg_type() == Some(msg_type::ERROR))
+        );
+        assert!(core.rooms["lobby"].topic.is_none());
+
+        let too_long_key = "k".repeat(200);
+        let actions = room_msg(
+            &mut core,
+            link,
+            peer,
+            "lobby",
+            msg_type::MSG,
+            &format!("/mode lobby +k {too_long_key}"),
+        );
+        assert!(
+            packets(&actions)
+                .iter()
+                .any(|(_, env)| env.msg_type() == Some(msg_type::ERROR))
+        );
+        assert!(core.rooms["lobby"].key.is_none());
+
+        let mut full_registry = RrcHubRoomRegistry::new();
+        for i in 0..super::super::rrc_hub_state::MAX_RRC_HUB_ROOMS {
+            full_registry.insert(format!("filled-{i}"), RrcHubRoomConfig::default());
+        }
+        core.registry = full_registry;
+        let actions = room_msg(
+            &mut core,
+            link,
+            peer,
+            "lobby",
+            msg_type::MSG,
+            "/register lobby",
+        );
+        assert!(
+            packets(&actions)
+                .iter()
+                .any(|(_, env)| { body_as_text(env.body()).as_deref() == Some("too_many_rooms") })
+        );
+        assert!(!core.rooms["lobby"].registered);
     }
 }

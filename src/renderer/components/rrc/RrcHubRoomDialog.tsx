@@ -1,7 +1,8 @@
 import { Plus, X } from 'lucide-react-motion';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import { normalizeRrcHubHash } from '@/renderer/lib/rrc/rrcHubHash';
 import type { RrcHubRoomRow } from '@/shared/rrcHub-types';
 
@@ -10,12 +11,14 @@ import { INPUT_BOX_SM_CLASS, INPUT_CLASS, TEXTAREA_CLASS } from '../ui/formClass
 import { Switch } from '../ui/Switch';
 import { RrcHubHashListEditor } from './RrcHubHashListEditor';
 
+export type RrcHubRoomPatch = Partial<Omit<RrcHubRoomRow, 'name'>> & { name: string };
+
 export interface RrcHubRoomDialogProps {
   initial: RrcHubRoomRow;
   existing: boolean;
   busy: boolean;
   error?: string | null;
-  onSave: (room: RrcHubRoomRow) => void;
+  onSave: (patch: RrcHubRoomPatch) => void;
   onCancel: () => void;
 }
 
@@ -48,6 +51,8 @@ export function RrcHubRoomDialog({
 }: RrcHubRoomDialogProps) {
   const { t } = useTranslation();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocusTrap(dialogRef, onCancel);
   const [name, setName] = useState(initial.name);
   const [topic, setTopic] = useState(initial.topic ?? '');
   const [founder, setFounder] = useState(initial.founder ?? '');
@@ -61,30 +66,21 @@ export function RrcHubRoomDialog({
   const [voiced, setVoiced] = useState(initial.voiced);
   const [bans, setBans] = useState(initial.bans);
   const [invited, setInvited] = useState(initial.invited);
+  const [invitedTouched, setInvitedTouched] = useState(false);
   const [inviteHash, setInviteHash] = useState('');
   const [inviteMinutes, setInviteMinutes] = useState('15');
   const [error, setError] = useState<string | null>(null);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [onCancel]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const update = () => {
       setNowSec(Math.floor(Date.now() / 1000));
-    }, 0);
+    };
+    const initial = window.setTimeout(update, 0);
+    const timer = window.setInterval(update, 1000);
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -105,6 +101,7 @@ export function RrcHubRoomDialog({
     }
     const expiry = Date.now() / 1000 + minutes * 60;
     setInvited((prev) => ({ ...prev, [hash]: expiry }));
+    setInvitedTouched(true);
     setInviteHash('');
     setError(null);
   };
@@ -122,7 +119,7 @@ export function RrcHubRoomDialog({
     const cleanInvited = Object.fromEntries(
       Object.entries(invited).filter(([, expiry]) => Number.isFinite(expiry) && expiry > now),
     );
-    onSave({
+    const next: RrcHubRoomRow = {
       ...initial,
       name: name.trim().toLowerCase(),
       topic: topic.trim() || null,
@@ -137,7 +134,30 @@ export function RrcHubRoomDialog({
       voiced,
       bans,
       invited: cleanInvited,
-    });
+    };
+    const patch: RrcHubRoomPatch = { name: next.name };
+    const fields = [
+      'founder',
+      'topic',
+      'moderated',
+      'invite_only',
+      'topic_ops_only',
+      'no_outside_msgs',
+      'private',
+      'key',
+      'operators',
+      'voiced',
+      'bans',
+    ] as const;
+    for (const field of fields) {
+      if (JSON.stringify(next[field]) !== JSON.stringify(initial[field])) {
+        Object.assign(patch, { [field]: next[field] });
+      }
+    }
+    if (invitedTouched && JSON.stringify(next.invited) !== JSON.stringify(initial.invited)) {
+      patch.invited = next.invited;
+    }
+    onSave(patch);
   };
 
   const inviteEntries = useMemo(
@@ -154,6 +174,7 @@ export function RrcHubRoomDialog({
         onClick={onCancel}
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -338,6 +359,7 @@ export function RrcHubRoomDialog({
                           Object.entries(prev).filter(([entryHash]) => entryHash !== hash),
                         ),
                       );
+                      setInvitedTouched(true);
                     }}
                   />
                 </li>

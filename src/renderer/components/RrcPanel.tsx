@@ -42,6 +42,7 @@ import {
 } from '@/renderer/lib/openRrcHubFromLink';
 import { reconcileRrcHubAfterDeadSend } from '@/renderer/lib/reconcileRrcSessionsFromSnapshot';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
+import { normalizeRrcHubHash } from '@/renderer/lib/rrc/rrcHubHash';
 import { rrcSendBounded, type RrcSendResult } from '@/renderer/lib/rrc/rrcSendBounded';
 import { filterBlockedRrcMessages } from '@/renderer/lib/rrcBlocklist';
 import {
@@ -841,14 +842,22 @@ function RrcPanel({
   }, [clearHubSession, hubDestHash, remoteSession, setDisconnectIntent, setError, t]);
 
   const connectManualHash = useCallback(
-    async (rawHash: string) => {
-      const hub = await upsertManual(rawHash);
+    async (rawHash: string): Promise<string | null> => {
+      const clean = normalizeRrcHubHash(rawHash);
+      if (!clean) {
+        const message = t('rrc.invalidHubHash');
+        setError(message);
+        return message;
+      }
+      const hub = await upsertManual(clean);
       if (!hub) {
-        setError(t('rrc.invalidHubHash'));
-        return;
+        const message = t('rrc.connectFailed');
+        setError(message);
+        return message;
       }
       setManualHash('');
       await handleConnect(hub.destination_hash);
+      return null;
     },
     [upsertManual, handleConnect, setError, t],
   );
@@ -1971,12 +1980,14 @@ function RrcPanel({
           placeholder={t('rrc.manualHashPlaceholder')}
           confirmLabel={t('rrc.connectManual')}
           validate={(value) => {
-            const clean = value.trim().toLowerCase().replace(/:/g, '');
-            return /^[0-9a-f]{32}$/.test(clean) ? null : t('rrc.invalidHubHash');
+            return normalizeRrcHubHash(value) ? null : t('rrc.invalidHubHash');
           }}
-          onSubmit={(value) => {
+          onSubmit={async (value) => {
+            const submissionError = await connectManualHash(value);
+            if (submissionError) return submissionError;
             setManualHashModalOpen(false);
-            void connectManualHash(value);
+            setCompactPane('conversation');
+            return null;
           }}
           onCancel={() => {
             setManualHashModalOpen(false);

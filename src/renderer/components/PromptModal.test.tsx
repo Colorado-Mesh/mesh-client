@@ -85,6 +85,38 @@ describe('PromptModal', () => {
     expect(onSubmit).toHaveBeenCalledWith('about');
   });
 
+  it('keeps the draft and shows async submit errors until edited or retried', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi
+      .fn()
+      .mockResolvedValueOnce('Could not register hub.')
+      .mockResolvedValueOnce(null);
+    render(
+      <PromptModal
+        title="Connect"
+        label="Hub hash"
+        confirmLabel="Connect"
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Hub hash' });
+    await user.type(input, 'abcd');
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    await vi.waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not register hub.');
+    });
+    expect(input).toHaveValue('abcd');
+
+    await user.type(input, 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+    });
+    expect(onSubmit).toHaveBeenLastCalledWith('abcde');
+  });
+
   it('cancels on Escape, Cancel button, and backdrop click', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
