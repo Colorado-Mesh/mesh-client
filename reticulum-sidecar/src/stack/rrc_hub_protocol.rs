@@ -3193,4 +3193,77 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn register_enforces_reclaimable_per_identity_room_quota() {
+        let mut core = test_core();
+        let (link, peer) = add_link(&mut core, 1);
+        let _ = hello(&mut core, link, peer, "alice");
+        let quota = super::super::rrc_hub_state::MAX_RRC_HUB_ROOMS_PER_IDENTITY;
+        for i in 0..quota {
+            let room = format!("room-{i}");
+            let _ = join(&mut core, link, peer, &room, None);
+            let actions = room_msg(
+                &mut core,
+                link,
+                peer,
+                &room,
+                msg_type::MSG,
+                &format!("/register {room}"),
+            );
+            assert!(
+                packets(&actions)
+                    .iter()
+                    .any(|(_, env)| env.msg_type() == Some(msg_type::NOTICE))
+            );
+            let part = make_server_envelope(msg_type::PART, peer, Some(&room), None, None, None);
+            let _ = core.on_packet(link, &part.encode().unwrap(), Instant::now());
+        }
+        assert_eq!(core.registry.len(), quota);
+
+        let overflow = format!("room-{quota}");
+        let _ = join(&mut core, link, peer, &overflow, None);
+        let actions = room_msg(
+            &mut core,
+            link,
+            peer,
+            &overflow,
+            msg_type::MSG,
+            &format!("/register {overflow}"),
+        );
+        assert!(packets(&actions).iter().any(|(_, env)| {
+            env.msg_type() == Some(msg_type::ERROR)
+                && body_as_text(env.body()).as_deref() == Some("too_many_rooms")
+        }));
+        assert!(!core.registry.contains_key(&overflow));
+        let part = make_server_envelope(msg_type::PART, peer, Some(&overflow), None, None, None);
+        let _ = core.on_packet(link, &part.encode().unwrap(), Instant::now());
+
+        let first = "room-0";
+        let _ = join(&mut core, link, peer, first, None);
+        let _ = room_msg(
+            &mut core,
+            link,
+            peer,
+            first,
+            msg_type::MSG,
+            &format!("/unregister {first}"),
+        );
+        assert!(!core.registry.contains_key(first));
+        let _ = join(&mut core, link, peer, &overflow, None);
+        let actions = room_msg(
+            &mut core,
+            link,
+            peer,
+            &overflow,
+            msg_type::MSG,
+            &format!("/register {overflow}"),
+        );
+        assert!(
+            packets(&actions)
+                .iter()
+                .any(|(_, env)| env.msg_type() == Some(msg_type::NOTICE))
+        );
+        assert!(core.registry.contains_key(&overflow));
+    }
 }

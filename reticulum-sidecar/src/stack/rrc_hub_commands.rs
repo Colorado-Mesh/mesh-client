@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use super::rrc_hub_protocol::{HubAction, HubRoomState, RrcHubCore};
 use super::rrc_hub_state::{
-    DEFAULT_RRC_HUB_VERSION, MAX_RRC_HUB_HASH_LIST, MAX_RRC_HUB_ROOMS, normalize_room_key,
-    normalize_room_topic,
+    DEFAULT_RRC_HUB_VERSION, MAX_RRC_HUB_HASH_LIST, MAX_RRC_HUB_ROOMS,
+    MAX_RRC_HUB_ROOMS_PER_IDENTITY, normalize_room_key, normalize_room_topic,
 };
 
 fn emit_room_notice_with_issuer(
@@ -428,6 +428,22 @@ pub fn handle_operator_command(
             if !core.registry.contains_key(&r) && core.registry.len() >= MAX_RRC_HUB_ROOMS {
                 emit_error(core, actions, link_id, Some(&r), "too_many_rooms");
                 return true;
+            }
+            if !core.registry.contains_key(&r) {
+                let peer_hex = hex::encode(peer);
+                let registration_count = core
+                    .registry
+                    .values()
+                    .filter(|cfg| {
+                        cfg.founder
+                            .as_deref()
+                            .is_some_and(|founder| founder.eq_ignore_ascii_case(&peer_hex))
+                    })
+                    .count();
+                if registration_count >= MAX_RRC_HUB_ROOMS_PER_IDENTITY {
+                    emit_error(core, actions, link_id, Some(&r), "too_many_rooms");
+                    return true;
+                }
             }
             {
                 let state = core.room_state_ensure(&r);

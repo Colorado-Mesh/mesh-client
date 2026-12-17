@@ -14,6 +14,8 @@ pub const RRC_HUB_STATE_FILE: &str = "rrc_hub.json";
 pub const RRC_HUB_IDENTITY_FILE: &str = "rrc_hub_identity";
 pub const RRC_HUB_STATE_VERSION: u32 = 1;
 pub const MAX_RRC_HUB_ROOMS: usize = 512;
+/// Per-founder quota so one identity cannot fill the persistent room registry.
+pub const MAX_RRC_HUB_ROOMS_PER_IDENTITY: usize = 16;
 pub const MAX_RRC_HUB_HASH_LIST: usize = 256;
 pub const MAX_RRC_HUB_HUB_NAME_CHARS: usize = 128;
 pub const MAX_RRC_HUB_GREETING_BYTES: usize = 16 * 1024;
