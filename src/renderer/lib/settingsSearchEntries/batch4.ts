@@ -6,6 +6,7 @@ import { reticulumConnectionSurface } from './reticulumConnection';
 import { reticulumRadioSurface } from './reticulumRadio';
 import { roomsSurface } from './rooms';
 import { rrcSurface } from './rrc';
+import { rrcHubSurface } from './rrcHub';
 
 export const batch4Surfaces: readonly SettingsSearchSurface[] = [
   reticulumConnectionSurface,
@@ -13,6 +14,7 @@ export const batch4Surfaces: readonly SettingsSearchSurface[] = [
   reticulumAdminSurface,
   remoteSurface,
   nomadNetworkSurface,
+  rrcHubSurface,
   rrcSurface,
   roomsSurface,
 ];

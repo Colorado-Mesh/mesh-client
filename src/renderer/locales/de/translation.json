@@ -6699,7 +6699,7 @@
     "nomadShort": "Nomad",
     "topology": "Netzwerk-Topologie",
     "network": "Netzwerk",
-    "rrc": "RRC",
+    "rrc": "Chat",
     "remote": "Fernbedienung",
     "games": "Spiele",
     "incident": "Vorfall",
@@ -6708,7 +6708,8 @@
     "teamroster": "Teamliste",
     "friends": "Freunde",
     "roomServers": "Raumserver",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK-Server",
@@ -7273,7 +7274,13 @@
     "unblockMember": "Entblocken",
     "blockMemberAria": "{{name}} blockieren",
     "unblockMemberAria": "{{name}} entblocken",
-    "blockMemberFailed": "Die Blockierung für dieses Mitglied konnte nicht aktualisiert werden."
+    "blockMemberFailed": "Die Blockierung für dieses Mitglied konnte nicht aktualisiert werden.",
+    "connectManualLabel": "Verbinden Sie sich mit einem Hub durch Hash",
+    "connectByHash": "Verbinden Sie sich durch Hash",
+    "connectByHashTitle": "Verbinden Sie sich mit einem Hub durch Hash",
+    "connectByHashHint": "Geben Sie den 32-stelligen Ziel-Habs des Hubs ein, um sich mit ihm zu verbinden.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",
@@ -8042,7 +8049,8 @@
       "monitor": "Monitor",
       "device": "Gerät",
       "deviceNeedsAttention": "Verbindung braucht Aufmerksamkeit",
-      "firmwareUpdateAvailable": "Firmware-Update verfügbar"
+      "firmwareUpdateAvailable": "Firmware-Update verfügbar",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "Panels in {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10952,5 +10960,160 @@
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood"
+  },
+  "rrcHub": {
+    "title": "RRC-Hub",
+    "refresh": "RRC-Hub-Status aktualisieren",
+    "docsAria": "Offene RRC-Hub-Dokumentation",
+    "loading": "Hub-Status laden...",
+    "none": "Keine",
+    "add": "Hinzufügen",
+    "addHashAria": "Identitäts-Hahs hinzufügen zu {{label}}",
+    "removeHashAria": "Identitäts-Hah {{hash}} entfernen",
+    "identityHashPlaceholder": "32-Zeichen-Hex-Identitäts-Habs",
+    "lastError": "Hubfehler: {{error}}",
+    "unsavedChanges": "Unersette Änderungen",
+    "saveConfig": "Einstellungen speichern",
+    "resetConfig": "Zurücksetzen",
+    "status": {
+      "running": "Laufen",
+      "stopped": "Aufgehört",
+      "disabled": "Aus"
+    },
+    "hosting": {
+      "title": "Hosting",
+      "description": "Führen Sie einen RRC-Hub und Host-Räume für andere Reticulum-Clients. Der Hub verwendet eine dedizierte persistente Identität.",
+      "enable": "Host RRC Hub",
+      "enableHint": "Starten Sie den Hub, wenn der Reticulum-Stack live ist; er stoppt, wenn Sie dies deaktivieren.",
+      "announceNow": "Jetzt ankünden",
+      "destinationHash": "Hub Destination Hash",
+      "identityHash": "Dedicated Hub Identity Hash",
+      "notStarted": "Noch nicht gestartet",
+      "copyDestinationHash": "Kopieren Hub-Ziel-Hah",
+      "copyIdentityHash": "Kopieren von Hub-Identitäts-Hah",
+      "identityHint": "Die Hub-Identität ist von Ihrer Chat-Identität getrennt und wird im Sidecar-Speicherverzeichnis gespeichert."
+    },
+    "identity": {
+      "regenerate": "Zurücksetzen der Hub-Identität",
+      "regenerateTitle": "RRC-Hub-Identität zurücksetzen?",
+      "regenerateConfirm": "Eine neue Hub-Identität erhält einen neuen Ziel-Hash. Verbundene Clients müssen sich wieder mit der neuen Adresse verbinden, und Lesezeichen mit der alten Hub-Adresse funktionieren nicht mehr.",
+      "regenerateAction": "Identität zurücksetzen"
+    },
+    "stats": {
+      "title": "Aktivität",
+      "uptime": "Verfügbarkeit {{uptime}}",
+      "clients": "Kunden",
+      "welcomed": "Willkommen",
+      "memberships": "Mitgliedschaften",
+      "msgsForwarded": "übermittelte Nachrichten",
+      "noticesForwarded": "Mitteilungen weitergeleitet",
+      "actionsForwarded": "Aktionen weitergeleitet",
+      "packetsIn": "Pakete in",
+      "rateLimited": "Preis begrenzt",
+      "errorsSent": "Fehler gesendet",
+      "resourcesSent": "Ressourcen gesendet",
+      "resourcesReceived": "Ressourcen erhalten",
+      "bytesOut": "Bytes raus",
+      "announces": "Ankündigungen"
+    },
+    "general": {
+      "title": "Allgemein",
+      "hubName": "Hub-Name",
+      "greeting": "Gruß / MTD",
+      "greetingHint": "Gesendet als Hinweis nach WILLKOMMEN; große Begrüßungen verwenden Ressourcentransfer, wenn der Client sie unterstützt.",
+      "announceOnStart": "Ankündigung am Anfang",
+      "includeJoinedMemberList": "Fügen Sie die gemeinsame Mitgliederliste ein",
+      "includeJoinedMemberListHint": "Mitglieder-Hashes in JOINED- und PARTED-Gremien (Beratung) einschließen.",
+      "announcePeriod": "Ankündigungszeitraum (Sekunden)",
+      "inviteTimeout": "Einladen Timeout (Sekunden)",
+      "pingInterval": "Pingintervall (Sekunden)",
+      "pingTimeout": "Ping Timeout (Sekunden)",
+      "pruneInterval": "Prnenintervall (Sekunden)"
+    },
+    "limits": {
+      "title": "Grenzen",
+      "maxNickBytes": "Max Spitzname Bytes",
+      "maxMsgBodyBytes": "Max Message Body Bytes",
+      "rateLimit": "Meldungen pro Minutenlimit"
+    },
+    "resources": {
+      "title": "Ressourcentransfer",
+      "enable": "Ressourcentransfer aktivieren",
+      "enableHint": "Lassen Sie große Hinweise und Begrüßungen als Reticulum Ressourcen verschieben.",
+      "maxResourceBytes": "Max Ressourcenbytes",
+      "maxPending": "Maximal ausstehende Ressourcen pro Link",
+      "ttlSeconds": "Erwartung TTL (Sekunden)"
+    },
+    "access": {
+      "title": "Betreiber und Verbote",
+      "trusted": "Server-Betreiber",
+      "trustedHint": "Vertrauenswürdige Identitäts-Habes können Hub- und Moderationsbefehle ausführen.",
+      "banned": "Verbotene Identitäten (K-Linien)",
+      "bannedHint": "Verbotene Identitäten werden getrennt, wenn sie sich für den Hub identifizieren."
+    },
+    "rooms": {
+      "description": "Dauerhafte Räume, Modi, Themen, Operatoren, Verbote und Einladungen. Nicht registrierte Räume existieren nur, während Mitglieder anwesend sind.",
+      "add": "Raum hinzufügen",
+      "noModes": "Keine Modi",
+      "opsCount": "{{count}} ops",
+      "editAria": "Bearbeiten von Raum {{name}}",
+      "deleteTitle": "Eingetragenen Raum löschen?",
+      "deleteConfirm": "Löschen Sie die registrierten Raumeinstellungen für {{name}}? Aktuelle mitglieder chatten in einem nicht registrierten raum, bis sie gehen.",
+      "deleteAction": "Raum löschen"
+    },
+    "activeRooms": {
+      "memberCount_one": "{{count}} Mitglied",
+      "memberCount_other": "{{count}} Mitglieder",
+      "memberCount": "Mitglieder: {{members}}"
+    },
+    "roomDialog": {
+      "newTitle": "Eingetragenen Raum hinzufügen",
+      "editTitle": "Bearbeiten von Raum {{name}}",
+      "topic": "Thema",
+      "founder": "Gründer Identität Hash",
+      "moderated": "Moderiert (+m)",
+      "moderatedHint": "Nur Bediener und sprachgesteinte Benutzer können Nachrichten senden.",
+      "inviteOnly": "Nur einladen (+i)",
+      "inviteOnlyHint": "Nur eingeladene Benutzer und Operatoren können beitreten.",
+      "topicOpsOnly": "Themageschützt (+t)",
+      "topicOpsOnlyHint": "Nur Operatoren können das Thema ändern.",
+      "noOutsideMsgs": "Keine Nachrichten von außen (+n)",
+      "private": "Privatzimmer (+p)",
+      "operators": "Raumbetreiber",
+      "voiced": "Stimmende Benutzer",
+      "invites": "Einladungen",
+      "inviteHash": "Identitäts-Hah einladen",
+      "inviteMinutes": "Dauer in Minuten einladen",
+      "inviteExpires": "Abläuft in {{minutes}}m",
+      "removeInviteAria": "Entfernen Sie die Einladung für {{hash}}",
+      "save": "Platz sparen"
+    },
+    "errors": {
+      "statusFailed": "Es konnte nicht geladen rRC-Hub-Status.",
+      "saveFailed": "RRC-Hub-Einstellungen konnten nicht gespeichert werden.",
+      "toggleFailed": "Könnte das RRC Hub Hosting nicht ändern.",
+      "announceFailed": "Ich konnte den RRC-Hub nicht bekannt geben.",
+      "regenerateFailed": "Die RRC-Hub-Identität konnte nicht zurückgesetzt sein.",
+      "roomSaveFailed": "Ich konnte den Raum nicht retten.",
+      "startFailed": "Der RRC-Hub konnte nicht starten.",
+      "requiresLiveStack": "Starten Sie den Reticulum-Stack, bevor Sie den RRC-Hub hosten.",
+      "sidecarNotRunning": "Der Beiwagen Reticulum läuft nicht.",
+      "notRunning": "Der RRC-Hub läuft nicht.",
+      "alreadyRunning": "Der RRC-Hub läuft bereits.",
+      "hubNameRequired": "Geben Sie einen Hub-Namen ein.",
+      "hubNameInvalid": "Der Namen des Hubs ist ungültig.",
+      "greetingTooLarge": "Die Begrüßung ist zu groß.",
+      "greetingInvalid": "Die Begrüßung ist ungültig.",
+      "invalidIdentityHash": "Geben Sie einen gültigen 32-Zeichen-Hex-Identitäts-Hash ein.",
+      "tooManyEntries": "Zu viele Einträge in einer Liste.",
+      "roomNameRequired": "Geben Sie einen Raumnamen ein.",
+      "roomNameInvalid": "Der Raumname ist ungültig.",
+      "roomKeyInvalid": "Der Raumschlüssel ist ungültig.",
+      "topicInvalid": "Das Raumthema ist ungültig.",
+      "numberOutOfRange": "Eine numerische Einstellung ist außer Reichweite.",
+      "inviteMinutesInvalid": "Geben Sie in wenigen Minuten eine positive Einladungsdauer ein.",
+      "roomsFailed": "RRC-Hub-Räume konnten nicht geladen werden.",
+      "roomExists": "Ein Raum mit diesem Namen existiert bereits."
+    }
   }
 }

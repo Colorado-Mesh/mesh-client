@@ -932,6 +932,16 @@ export function createElectronAPIMock(): ElectronAPI {
       onEvent: vi.fn().mockReturnValue(() => {}),
       onVoiceAudio: vi.fn().mockReturnValue(() => {}),
       onStatus: vi.fn().mockReturnValue(() => {}),
+      rrcHub: {
+        getStatus: vi.fn().mockResolvedValue({ ok: true }),
+        updateConfig: vi.fn().mockResolvedValue({ ok: true }),
+        setEnabled: vi.fn().mockResolvedValue({ ok: true }),
+        announceNow: vi.fn().mockResolvedValue({ ok: true }),
+        regenerateIdentity: vi.fn().mockResolvedValue({ ok: true }),
+        listRooms: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
+        upsertRoom: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
+        deleteRoom: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
+      },
       rrc: {
         listHubs: vi.fn().mockResolvedValue({ hubs: [] }),
         upsertHub: vi.fn().mockResolvedValue({ ok: true }),

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -143,6 +143,117 @@ describe('RrcPanel', () => {
     });
     expect(isRrcHubAutoJoinBlocked(hubA)).toBe(false);
     clearRrcHubAutoJoinBackoff(hubA);
+  });
+
+  it('opens the connect-by-hash dialog from the RRC list header', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+      ok: true,
+      hub: {
+        destination_hash: hubA,
+        display_name: 'Hub A',
+        source: 'manual',
+        recommended: false,
+      },
+    });
+    render(<RrcPanel isActive />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+    const dialog = screen.getByRole('dialog');
+    const input = within(dialog).getByLabelText(/Hub destination hash/i);
+    await userEvent.type(input, hubA);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+    await waitFor(() => {
+      expect(window.electronAPI.reticulum.rrc.connect).toHaveBeenCalledWith({
+        dest_hash: hubA,
+        nickname: expect.any(String),
+      });
+    });
+  });
+
+  it('keeps the connect-by-hash dialog open with its draft on registration failure', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+      ok: false,
+      error: 'sidecar unavailable',
+    });
+    render(<RrcPanel isActive />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+    const dialog = screen.getByRole('dialog');
+    const input = within(dialog).getByLabelText(/Hub destination hash/i);
+    await userEvent.type(input, hubA);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Could not connect to RRC hub.');
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(input).toHaveValue(hubA);
+    await userEvent.type(input, 'a');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the connect-by-hash dialog open with its draft when connection is rejected', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+      ok: true,
+      hub: {
+        destination_hash: hubA,
+        display_name: 'Hub A',
+        source: 'manual',
+        recommended: false,
+      },
+    });
+    vi.mocked(window.electronAPI.reticulum.rrc.connect).mockResolvedValue({
+      ok: false,
+      error: 'timed out waiting for WELCOME',
+    });
+    render(<RrcPanel isActive />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+    const dialog = screen.getByRole('dialog');
+    const input = within(dialog).getByLabelText(/Hub destination hash/i);
+    await userEvent.type(input, hubA);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(input).toHaveValue(hubA);
+  });
+
+  it('switches compact layout to the conversation pane after modal manual connect succeeds', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((query: string) => ({
+        media: query,
+        matches: query === '(max-width: 767px)' || query === '(max-width: 1279px)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+    try {
+      vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+      vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+        ok: true,
+        hub: {
+          destination_hash: hubA,
+          display_name: 'Hub A',
+          source: 'manual',
+          recommended: false,
+        },
+      });
+      render(<RrcPanel isActive />);
+      await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+      const dialog = screen.getByRole('dialog');
+      await userEvent.type(within(dialog).getByLabelText(/Hub destination hash/i), hubA);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Back to rooms and hubs' })).toBeInTheDocument();
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'matchMedia', original);
+      else Reflect.deleteProperty(window, 'matchMedia');
+    }
   });
 
   it('renders standard hub chrome and select-hub prompt', async () => {
@@ -1749,6 +1860,27 @@ describe('RrcPanel v6 layout', () => {
 
     await user.click(screen.getByRole('button', { name: 'Hide rooms and hubs' }));
     expect(screen.queryByRole('complementary', { name: 'Rooms and hubs' })).not.toBeInTheDocument();
+  });
+
+  it('places the hide-list control next to the list refresh button and docs below the list tabs', () => {
+    useRrcSessionStore.getState().clearSession();
+    render(<RrcPanel isActive />);
+    const hide = screen.getByRole('button', { name: 'Hide rooms and hubs' });
+    const refresh = screen.getByRole('button', { name: 'Refresh hubs' });
+    expect(refresh.parentElement).toBe(hide.parentElement);
+    expect(refresh.nextElementSibling).toBe(hide);
+    const docs = screen.getByRole('link', { name: /Docs/i });
+    expect(refresh.parentElement?.contains(docs)).toBe(false);
+    expect(docs).toBeInTheDocument();
+  });
+
+  it('starts the hubs list on the Connected tab', () => {
+    useRrcSessionStore.getState().clearSession();
+    render(<RrcPanel isActive />);
+    expect(screen.getByRole('radio', { name: 'Connected' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('shows unread from other rooms and hubs on the collapsed list toggle', () => {

@@ -223,6 +223,8 @@ export interface ProtocolCapabilities {
   /** Reticulum: Nomad Network sidebar tab */
   hasNomadNetworkPanel: boolean;
   hasRrcPanel: boolean;
+  /** Reticulum: dedicated RRC Hub hosting panel */
+  hasRrcHubPanel: boolean;
   /**
    * Whether emoji tapback/reaction packets exist on this protocol's wire.
    * MeshCom is APRS-style text only — Chat disables React with an explicit reason.
@@ -344,6 +346,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumPeerDetailModal: false,
   hasNomadNetworkPanel: false,
   hasRrcPanel: false,
+  hasRrcHubPanel: false,
   hasReticulumAdminPanel: false,
   hasReticulumRemotePanel: false,
   hasRncpTransfer: false,
@@ -443,6 +446,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumPeerDetailModal: false,
   hasNomadNetworkPanel: false,
   hasRrcPanel: false,
+  hasRrcHubPanel: false,
   hasReticulumAdminPanel: false,
   hasReticulumRemotePanel: false,
   hasRncpTransfer: false,
@@ -553,6 +557,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumPeerDetailModal: false,
   hasNomadNetworkPanel: false,
   hasRrcPanel: false,
+  hasRrcHubPanel: false,
   hasReticulumAdminPanel: false,
   hasReticulumRemotePanel: false,
   hasRncpTransfer: false,
@@ -650,6 +655,7 @@ export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumPeerDetailModal: true,
   hasNomadNetworkPanel: true,
   hasRrcPanel: true,
+  hasRrcHubPanel: true,
   hasReticulumAdminPanel: true,
   hasReticulumRemotePanel: true,
   hasRncpTransfer: true,

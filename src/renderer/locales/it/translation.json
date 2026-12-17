@@ -6701,7 +6701,7 @@
     "nomadShort": "Nomad",
     "topology": "Topologia di rete.",
     "network": "Rete",
-    "rrc": "RRC",
+    "rrc": "Chat",
     "remote": "Remoto",
     "games": "Giochi",
     "incident": "Incidente",
@@ -6710,7 +6710,8 @@
     "teamroster": "Elenco delle squadre",
     "friends": "Amici",
     "roomServers": "Camerieri di sala",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK Server",
@@ -7275,7 +7276,13 @@
     "unblockMember": "Sblocca",
     "blockMemberAria": "Blocca {{name}}",
     "unblockMemberAria": "Sblocca {{name}}",
-    "blockMemberFailed": "Impossibile aggiornare il blocco per quel membro."
+    "blockMemberFailed": "Impossibile aggiornare il blocco per quel membro.",
+    "connectManualLabel": "Connettiti a un hub tramite hash",
+    "connectByHash": "Connettiti con hash",
+    "connectByHashTitle": "Connettiti a un hub tramite hash",
+    "connectByHashHint": "Inserisci l'hash di destinazione a 32 caratteri dell'hub per connetterti ad esso.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",
@@ -8044,7 +8051,8 @@
       "monitor": "Monitor",
       "device": "Dispositivo",
       "deviceNeedsAttention": "La connessione richiede attenzione",
-      "firmwareUpdateAvailable": "Aggiornamento del firmware disponibile"
+      "firmwareUpdateAvailable": "Aggiornamento del firmware disponibile",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "Pannelli di {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10953,5 +10961,163 @@
     "hopsCount_other": "{{count}} hop",
     "backbone": "Ripetitori dorsali",
     "intro": "Conteggi per finestra dei pacchetti ricevuti e dei percorsi osservati nella sessione corrente. Nessun testo di messaggio viene salvato; l’inferenza di ripetitori e collegamenti usa le chiavi pubbliche note di Ripetitore/Stanza ed è approssimativa."
+  },
+  "rrcHub": {
+    "title": "hub RRC",
+    "refresh": "Stato dell'hub RRC di rifresco",
+    "docsAria": "Documentazione open RRC hub",
+    "loading": "Stato del mozzo di caricamento...",
+    "none": "Nessuno",
+    "add": "Aggiungi",
+    "addHashAria": "Aggiungi hash di identità a {{label}}",
+    "removeHashAria": "Rimuovere l'hash di identità {{hash}}",
+    "identityHashPlaceholder": "Hash di identità esanota di 32 caratteri",
+    "lastError": "Errore dell'hub: {{error}}",
+    "unsavedChanges": "Cambiamenti non salvati",
+    "saveConfig": "Salva impostazioni",
+    "resetConfig": "Reset",
+    "status": {
+      "running": "Correre",
+      "stopped": "Si Fermorò",
+      "disabled": "Fuori"
+    },
+    "hosting": {
+      "title": "Hosting",
+      "enable": "Hub RRC ospite",
+      "enableHint": "Avviare l'hub quando lo stack Reticulum è in diretta; si ferma quando si spegne questo.",
+      "announceNow": "Annunci, ora",
+      "destinationHash": "Hub destinazione hash",
+      "identityHash": "Hash di identità hub dedicato",
+      "notStarted": "Non è ancora iniziato",
+      "copyDestinationHash": "Coppia hub destinazione hash",
+      "copyIdentityHash": "Coppia hub identità hash",
+      "identityHint": "L'identità dell'hub è separata dall'identità della chat e viene salvata nella directory di archiviazione sidecar."
+    },
+    "identity": {
+      "regenerate": "Reimpostare l'identità hub",
+      "regenerateTitle": "Reimpostare l'identità dell'hub RRC?",
+      "regenerateConfirm": "Una nuova identità hub ottiene un nuovo hash di destinazione. I client collegati devono riconnettersi al nuovo indirizzo e i segnalibri al vecchio indirizzo hub smettono di funzionare.",
+      "regenerateAction": "Reimpostare l'identità"
+    },
+    "stats": {
+      "title": "Attività",
+      "uptime": "Uptime {{uptime}}",
+      "clients": "Clienti",
+      "welcomed": "Accoglieto",
+      "memberships": "Iscrizioni",
+      "msgsForwarded": "Messaggi inoltrati",
+      "noticesForwarded": "Avvisi inoltrati",
+      "actionsForwarded": "Azioni inoltrate",
+      "packetsIn": "Pacchetti in",
+      "rateLimited": "Tariffa limitata",
+      "errorsSent": "Errori inviati",
+      "resourcesSent": "Risorse inviate",
+      "resourcesReceived": "Risorse ricevute",
+      "bytesOut": "Byte fuori",
+      "announces": "Annuncia"
+    },
+    "general": {
+      "title": "Generale",
+      "hubName": "Nome Hub",
+      "greeting": "Saluti / MOTTD",
+      "greetingHint": "Inviato come avviso dopo il benvenuto; i grandi saluti utilizzano il trasferimento di risorse quando il cliente lo supporta.",
+      "announceOnStart": "Annunci di inizio",
+      "includeJoinedMemberList": "Include elenco dei membri uniti",
+      "includeJoinedMemberListHint": "Includere gli hash membri in corpi UNITI e PARTED (consigliere).",
+      "announcePeriod": "Periodo di annuncio (secondi)",
+      "inviteTimeout": "Invita il timeout (secondi)",
+      "pingInterval": "Intervallo di Ping (secondi)",
+      "pingTimeout": "Ping timeout (secondi)",
+      "pruneAfter": "Prune stanze inutilizzate dopo (secondi)",
+      "pruneInterval": "Intervallo di pruna (secondi)"
+    },
+    "limits": {
+      "title": "Limiti",
+      "maxNickBytes": "Max nickname byte",
+      "maxMsgBodyBytes": "Max messaggio body byte",
+      "rateLimit": "Messaggi al limite di minuto"
+    },
+    "resources": {
+      "title": "Trasferimento di risorse",
+      "enable": "Abilita il trasferimento di risorse",
+      "enableHint": "Consentire grandi avvisi e saluti per muoversi come risorse Reticulum.",
+      "maxResourceBytes": "byte di risorse max",
+      "maxPending": "Risorse in sospeso max per link",
+      "ttlSeconds": "Aspettativa TTL (secondi)"
+    },
+    "access": {
+      "title": "Operatori e divieti",
+      "trusted": "Operator di server",
+      "trustedHint": "gli hash di identità affidabili possono eseguire comandi di hub e moderazione.",
+      "banned": "Identitarie vietate (K-line)",
+      "bannedHint": "Le identità vietate vengono scollegate quando si identificano all'hub."
+    },
+    "rooms": {
+      "add": "Aggiungere spazio",
+      "empty": "Ancora nessuna stanza registrata.",
+      "noModes": "nessuna modalità",
+      "opsCount": "{{count}} ops",
+      "deleteAria": "Elimina la stanza registrata {{name}}",
+      "deleteConfirm": "Eliminare le impostazioni della stanza registrata per {{name}}? Gli attuali membri continuano a chiacchierare in una stanza non registrata fino a quando non se ne vanno."
+    },
+    "activeRooms": {
+      "memberCount_one": "{{count}} membro",
+      "memberCount_other": "{{count}} membri",
+      "memberCount": "Membri: {{members}}"
+    },
+    "roomDialog": {
+      "topic": "Argomento",
+      "founder": "Hash dell'identità del fondatore",
+      "moderated": "Moderato (+m)",
+      "moderatedHint": "Solo gli operatori e gli utenti vocali possono inviare messaggi.",
+      "inviteOnly": "Invita solo (+i)",
+      "inviteOnlyHint": "Possono aderire solo gli utenti e gli operatori invitati.",
+      "topicOpsOnly": "Argomento protetto (+t)",
+      "topicOpsOnlyHint": "Solo gli operatori possono cambiare argomento.",
+      "noOutsideMsgs": "Nessun messaggio esterno (+n)",
+      "noOutsideMsgsHint": "Solo i membri della stanza possono inviare messaggi alla stanza.",
+      "private": "Stanza privata (+p)",
+      "privateHint": "Nascondi la stanza da /list e /who per i non operatori.",
+      "key": "Chiave della stanza (+k)",
+      "voiced": "Utenti vocali",
+      "bans": "divieti di stanza",
+      "invites": "Inviti",
+      "inviteHash": "Invita l'hashish dell'identità",
+      "inviteMinutes": "Invitare la durata in minuti",
+      "inviteExpires": "scade in {{minutes}}m",
+      "removeInviteAria": "Rimuovere l'invito per {{hash}}",
+      "save": "Salva spazio"
+    },
+    "errors": {
+      "statusFailed": "Impossito caricare lo stato del mozzo RRC.",
+      "saveFailed": "Impossibo salvare le impostazioni del hub RRC.",
+      "toggleFailed": "Impossibo modificare RRC hub hosting.",
+      "announceFailed": "Non poteva annunciare l'hub RRC.",
+      "regenerateFailed": "Impossibile ripristinare l'identità dell'hub RRC.",
+      "roomSaveFailed": "Non potevo salvare la stanza.",
+      "roomDeleteFailed": "Non potevo cancellare la stanza.",
+      "startFailed": "L'hub RRC non poteva iniziare.",
+      "requiresLiveStack": "Avvia lo stack Reticulum prima di ospitare l'hub RRC.",
+      "sidecarNotRunning": "La sidecar Reticulum non è in esecuzione.",
+      "notRunning": "L'hub RRC non è in funzione.",
+      "alreadyRunning": "L'hub RRC è già in esecuzione.",
+      "hubNameRequired": "Inserisci un nome di hub.",
+      "hubNameInvalid": "Il nome dell'hub non è valido.",
+      "greetingTooLarge": "Il saluto è troppo grande.",
+      "greetingInvalid": "Il saluto non è valido.",
+      "invalidIdentityHash": "Inserisci un hash di identità esagono a 32 caratteri valido.",
+      "tooManyEntries": "Troppe voci in un elenco.",
+      "roomNameRequired": "Inserisci un nome di stanza.",
+      "roomNameInvalid": "Il nome della stanza non è valido.",
+      "roomNameTooLong": "Il nome della stanza è troppo lungo.",
+      "roomNotFound": "La stanza non è stata trovata.",
+      "tooManyRooms": "Troppe stanze registrate.",
+      "roomKeyInvalid": "La chiave della stanza non è valida.",
+      "topicInvalid": "L'argomento della stanza non è valido.",
+      "numberOutOfRange": "Un’impostazione numerica è fuori portata.",
+      "inviteMinutesInvalid": "Inserisci una durata positiva dell'invito in minuti.",
+      "roomsFailed": "Impossibile caricare le stanze dell'hub RRC.",
+      "roomExists": "Esiste già una stanza con questo nome."
+    }
   }
 }

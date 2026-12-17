@@ -16,6 +16,10 @@ import {
   isReticulumSidecarRunning,
 } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import {
+  type LocalRrcHubHostState,
+  resolveLocalRrcHubHostState,
+} from '@/renderer/lib/rrc/rrcHubHostApi';
+import {
   isRrcHubAutoJoinBlocked,
   isRrcLinkProofNotReadyError,
   isRrcLiveNotReadyError,
@@ -70,8 +74,21 @@ function clearRrcHubIfStillConnecting(hub: string, err: string): void {
   }
 }
 
+async function localRrcHubHostState(hub: string): Promise<LocalRrcHubHostState> {
+  try {
+    return await resolveLocalRrcHubHostState(hub);
+  } catch (e: unknown) {
+    console.debug('[useRrcStartupAutoConnect] local hub status ' + errLikeToLogString(e));
+    return 'remote';
+  }
+}
+
 /** Connect one hub. Returns false when the session cap blocks further attempts. */
-async function connectRrcHubForAutoJoin(hub: string, nickname: string): Promise<boolean> {
+async function connectRrcHubForAutoJoin(
+  hub: string,
+  nickname: string,
+  isTransportReady: () => Promise<boolean>,
+): Promise<boolean> {
   const session = useRrcSessionStore.getState();
   if (isRrcHubLinkedNow(hub)) return true;
   // Manual Disconnect suppress — do not clear; only explicit Connect clears it.
@@ -83,9 +100,21 @@ async function connectRrcHubForAutoJoin(hub: string, nickname: string): Promise<
     useRrcSessionStore.getState().setFocusedHub(hub);
   }
 
-  const path = await probeReticulumRrcPathReady(hub);
-  if (!path.ready) {
+  const host = await localRrcHubHostState(hub);
+  if (host === 'local-stopped') {
+    // Hosted hub is enabled but not up yet (or failed); retry on the next poll instead of
+    // falling through to network path discovery for a destination only this sidecar serves.
+    console.debug(`[useRrcStartupAutoConnect] local hosted hub not running yet: ${hub}`);
     return true;
+  }
+  if (host !== 'local-running') {
+    if (!(await isTransportReady())) {
+      return true;
+    }
+    const path = await probeReticulumRrcPathReady(hub);
+    if (!path.ready) {
+      return true;
+    }
   }
 
   useRrcSessionStore.getState().applyStatus('connecting', hub, null);
@@ -125,21 +154,22 @@ async function connectRrcHubForAutoJoin(hub: string, nickname: string): Promise<
 /** Connect hubs marked for auto-join (no focus steal). Safe to call from panel + App. */
 export async function runRrcHubAutoConnectBatch(nickname: string): Promise<void> {
   if (hubAutoConnectBusy) return;
-  const rnsReady = await isReticulumRnsLiveReady();
-  if (!rnsReady) {
-    return;
-  }
-  const transport = await probeReticulumRrcTransportReady();
-  if (!transport.ready) {
-    return;
-  }
-  const pending = pendingRrcAutoJoinHubs();
-  if (pending.length === 0) return;
-
   hubAutoConnectBusy = true;
   try {
+    const rnsReady = await isReticulumRnsLiveReady();
+    if (!rnsReady) {
+      return;
+    }
+    const pending = pendingRrcAutoJoinHubs();
+    if (pending.length === 0) return;
+
+    let transportProbe: Promise<{ ready: boolean }> | null = null;
+    const isTransportReady = (): Promise<boolean> => {
+      transportProbe ??= probeReticulumRrcTransportReady();
+      return transportProbe.then((transport) => transport.ready);
+    };
     for (const hub of pending) {
-      const canContinue = await connectRrcHubForAutoJoin(hub, nickname);
+      const canContinue = await connectRrcHubForAutoJoin(hub, nickname, isTransportReady);
       if (!canContinue) break;
     }
   } finally {

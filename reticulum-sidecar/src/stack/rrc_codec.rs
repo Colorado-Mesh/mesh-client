@@ -50,6 +50,37 @@ pub mod ext_key {
 pub const REACT_OP_APPLY: u8 = 0;
 pub const REACT_OP_RETRACT: u8 = 1;
 
+/// Core envelope map keys (RRC 0.1.3 §3).
+pub mod key {
+    pub const V: u64 = 0;
+    pub const T: u64 = 1;
+    pub const ID: u64 = 2;
+    pub const TS: u64 = 3;
+    pub const SRC: u64 = 4;
+    pub const ROOM: u64 = 5;
+    pub const BODY: u64 = 6;
+    pub const NICK: u64 = 7;
+    /// rrcd direct NOTICE destination identity.
+    pub const DST: u64 = 8;
+}
+
+/// HELLO/WELCOME body keys (RRC spec + EX1-RRCD).
+pub mod body_key {
+    pub const WELCOME_HUB: u64 = 0;
+    pub const WELCOME_VER: u64 = 1;
+    pub const WELCOME_CAPS: u64 = 2;
+    pub const WELCOME_LIMITS: u64 = 3;
+    pub const RES_ID: u64 = 0;
+    pub const RES_KIND: u64 = 1;
+    pub const RES_SIZE: u64 = 2;
+    pub const RES_SHA256: u64 = 3;
+    pub const RES_ENCODING: u64 = 4;
+}
+
+pub const RES_KIND_NOTICE: &str = "notice";
+pub const RES_KIND_MOTD: &str = "motd";
+pub const RES_KIND_BLOB: &str = "blob";
+
 #[derive(Debug, Error)]
 pub enum RrcCodecError {
     #[error("cbor encode failed: {0}")]
@@ -231,6 +262,271 @@ pub fn decode_envelope(bytes: &[u8]) -> Result<RrcEnvelope, RrcCodecError> {
         react_to,
         react_op,
     })
+}
+
+/// Hub-side envelope preserving every integer key so extensions survive forwarding.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RrcWireEnvelope {
+    pub fields: BTreeMap<u64, Value>,
+}
+
+impl RrcWireEnvelope {
+    /// Strict decode for hub ingress (non-integer keys and malformed fields rejected).
+    pub fn decode(bytes: &[u8]) -> Result<Self, RrcCodecError> {
+        let value: Value = ciborium::from_reader(Cursor::new(bytes))
+            .map_err(|e| RrcCodecError::Decode(e.to_string()))?;
+        let Value::Map(entries) = value else {
+            return Err(RrcCodecError::Decode("top-level must be a map".into()));
+        };
+        let mut fields = BTreeMap::new();
+        for (k, v) in entries {
+            let Some(key) = integer_key(&k) else {
+                return Err(RrcCodecError::Decode(
+                    "envelope keys must be unsigned integers".into(),
+                ));
+            };
+            fields.insert(key, v);
+        }
+        let env = Self { fields };
+        env.validate()?;
+        Ok(env)
+    }
+
+    pub fn validate(&self) -> Result<(), RrcCodecError> {
+        let version = take_u8(&self.fields, key::V, "version")?;
+        if version != RRC_PROTOCOL_VERSION {
+            return Err(RrcCodecError::Decode(format!(
+                "unsupported version {version}"
+            )));
+        }
+        let _msg_type = take_u8(&self.fields, key::T, "msg_type")?;
+        take_fixed_bytes::<RRC_MSG_ID_LEN>(&self.fields, key::ID, "msg_id")?;
+        take_u64(&self.fields, key::TS, "timestamp")?;
+        take_fixed_bytes::<RRC_IDENTITY_HASH_LEN>(&self.fields, key::SRC, "sender_identity")?;
+        if let Some(room) = self.fields.get(&key::ROOM)
+            && !matches!(room, Value::Text(_))
+        {
+            return Err(RrcCodecError::BadType("room_name"));
+        }
+        if let Some(nick) = self.fields.get(&key::NICK)
+            && !matches!(nick, Value::Text(_))
+        {
+            return Err(RrcCodecError::BadType("nickname"));
+        }
+        if let Some(dst) = self.fields.get(&key::DST) {
+            match dst {
+                Value::Bytes(b) if b.len() == RRC_IDENTITY_HASH_LEN => {}
+                _ => return Err(RrcCodecError::BadType("dst_identity")),
+            }
+        }
+        Ok(())
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>, RrcCodecError> {
+        let map: Vec<(Value, Value)> = self
+            .fields
+            .iter()
+            .map(|(k, v)| (Value::Integer((*k).into()), v.clone()))
+            .collect();
+        let mut out = Vec::new();
+        ciborium::into_writer(&Value::Map(map), &mut out)
+            .map_err(|e| RrcCodecError::Encode(e.to_string()))?;
+        Ok(out)
+    }
+
+    pub fn msg_type(&self) -> Option<u8> {
+        self.fields.get(&key::T).and_then(|v| match v {
+            Value::Integer(i) => u8::try_from(*i).ok(),
+            _ => None,
+        })
+    }
+
+    pub fn room_name(&self) -> Option<&str> {
+        self.fields.get(&key::ROOM).and_then(as_text)
+    }
+
+    pub fn nickname(&self) -> Option<&str> {
+        self.fields.get(&key::NICK).and_then(as_text)
+    }
+
+    pub fn body(&self) -> Option<&Value> {
+        self.fields.get(&key::BODY)
+    }
+
+    pub fn dst_identity(&self) -> Option<[u8; RRC_IDENTITY_HASH_LEN]> {
+        match self.fields.get(&key::DST) {
+            Some(Value::Bytes(b)) if b.len() == RRC_IDENTITY_HASH_LEN => {
+                let mut out = [0u8; RRC_IDENTITY_HASH_LEN];
+                out.copy_from_slice(b);
+                Some(out)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn set_sender(&mut self, sender: [u8; RRC_IDENTITY_HASH_LEN]) {
+        self.fields.insert(key::SRC, Value::Bytes(sender.to_vec()));
+    }
+
+    pub fn set_room(&mut self, room: Option<&str>) {
+        match room {
+            Some(r) => {
+                self.fields.insert(key::ROOM, Value::Text(r.to_string()));
+            }
+            None => {
+                self.fields.remove(&key::ROOM);
+            }
+        }
+    }
+
+    pub fn set_nickname(&mut self, nick: Option<&str>) {
+        match nick {
+            Some(n) => {
+                self.fields.insert(key::NICK, Value::Text(n.to_string()));
+            }
+            None => {
+                self.fields.remove(&key::NICK);
+            }
+        }
+    }
+
+    pub fn set_dst(&mut self, dst: [u8; RRC_IDENTITY_HASH_LEN]) {
+        self.fields.insert(key::DST, Value::Bytes(dst.to_vec()));
+    }
+}
+
+/// Build a hub-originated envelope with fresh id/timestamp and any extension keys cleared.
+pub fn make_server_envelope(
+    msg_type: u8,
+    sender_identity: [u8; RRC_IDENTITY_HASH_LEN],
+    room_name: Option<&str>,
+    body: Option<Value>,
+    nickname: Option<&str>,
+    dst_identity: Option<[u8; RRC_IDENTITY_HASH_LEN]>,
+) -> RrcWireEnvelope {
+    let mut msg_id = [0u8; RRC_MSG_ID_LEN];
+    rand::thread_rng().fill_bytes(&mut msg_id);
+    let mut fields = BTreeMap::new();
+    fields.insert(
+        key::V,
+        Value::Integer(u64::from(RRC_PROTOCOL_VERSION).into()),
+    );
+    fields.insert(key::T, Value::Integer(u64::from(msg_type).into()));
+    fields.insert(key::ID, Value::Bytes(msg_id.to_vec()));
+    fields.insert(key::TS, Value::Integer(now_ms().into()));
+    fields.insert(key::SRC, Value::Bytes(sender_identity.to_vec()));
+    if let Some(room) = room_name {
+        fields.insert(key::ROOM, Value::Text(room.to_string()));
+    }
+    if let Some(body) = body {
+        fields.insert(key::BODY, body);
+    }
+    if let Some(nick) = nickname {
+        fields.insert(key::NICK, Value::Text(nick.to_string()));
+    }
+    if let Some(dst) = dst_identity {
+        fields.insert(key::DST, Value::Bytes(dst.to_vec()));
+    }
+    RrcWireEnvelope { fields }
+}
+
+/// WELCOME body (EX1-RRCD): integer keys 0 hub name, 1 version, 2 caps, 3 limits.
+pub fn welcome_body(
+    hub_name: &str,
+    hub_version: &str,
+    caps: &RrcWelcomeCapabilities,
+    limits: &RrcWelcomeLimits,
+) -> Value {
+    let caps_map = Value::Map(vec![
+        (
+            Value::Integer(cap::RESOURCE_ENVELOPE.into()),
+            Value::Bool(caps.resource_envelope),
+        ),
+        (Value::Integer(cap::ACTION.into()), Value::Bool(caps.action)),
+        (
+            Value::Integer(cap::DIRECT_NOTICE.into()),
+            Value::Bool(caps.direct_notice),
+        ),
+    ]);
+    let mut limit_entries = Vec::new();
+    for (k, v) in [
+        (0u64, limits.max_nick_bytes),
+        (1, limits.max_room_name_bytes),
+        (2, limits.max_msg_body_bytes),
+        (3, limits.max_rooms_per_session),
+        (4, limits.rate_limit_msgs_per_minute),
+    ] {
+        if let Some(n) = v {
+            limit_entries.push((Value::Integer(k.into()), Value::Integer(n.into())));
+        }
+    }
+    Value::Map(vec![
+        (
+            Value::Integer(body_key::WELCOME_HUB.into()),
+            Value::Text(hub_name.to_string()),
+        ),
+        (
+            Value::Integer(body_key::WELCOME_VER.into()),
+            Value::Text(hub_version.to_string()),
+        ),
+        (Value::Integer(body_key::WELCOME_CAPS.into()), caps_map),
+        (
+            Value::Integer(body_key::WELCOME_LIMITS.into()),
+            Value::Map(limit_entries),
+        ),
+    ])
+}
+
+/// EX1 resource envelope body for a hub-initiated Resource transfer.
+pub fn resource_envelope_body(
+    id: &[u8],
+    kind: &str,
+    size: u64,
+    sha256: [u8; 32],
+    encoding: Option<&str>,
+) -> Value {
+    let mut entries = vec![
+        (
+            Value::Integer(body_key::RES_ID.into()),
+            Value::Bytes(id.to_vec()),
+        ),
+        (
+            Value::Integer(body_key::RES_KIND.into()),
+            Value::Text(kind.to_string()),
+        ),
+        (
+            Value::Integer(body_key::RES_SIZE.into()),
+            Value::Integer(size.into()),
+        ),
+        (
+            Value::Integer(body_key::RES_SHA256.into()),
+            Value::Bytes(sha256.to_vec()),
+        ),
+    ];
+    if let Some(enc) = encoding {
+        entries.push((
+            Value::Integer(body_key::RES_ENCODING.into()),
+            Value::Text(enc.to_string()),
+        ));
+    }
+    Value::Map(entries)
+}
+
+/// Member list body for JOINED/PARTED (array of 16-byte identity hashes).
+pub fn joined_members_body(members: &[[u8; RRC_IDENTITY_HASH_LEN]]) -> Value {
+    Value::Array(members.iter().map(|h| Value::Bytes(h.to_vec())).collect())
+}
+
+/// Hub announce app data (`{"proto":"rrc","v":1,"hub":"<name>"}`) for `rrc.hub`.
+pub fn rrc_hub_announce_app_data(hub_name: &str) -> Result<Vec<u8>, RrcCodecError> {
+    let value = Value::Map(vec![
+        (Value::Text("proto".into()), Value::Text("rrc".into())),
+        (Value::Text("v".into()), Value::Integer(1.into())),
+        (Value::Text("hub".into()), Value::Text(hub_name.to_string())),
+    ]);
+    let mut out = Vec::new();
+    ciborium::into_writer(&value, &mut out).map_err(|e| RrcCodecError::Encode(e.to_string()))?;
+    Ok(out)
 }
 
 pub fn hello_body(client_name: &str, client_version: &str) -> Value {
@@ -619,6 +915,24 @@ mod tests {
         ciborium::into_writer(&Value::Map(map), &mut bytes).unwrap();
         let decoded = decode_envelope(&bytes).unwrap();
         assert_eq!(decoded.msg_type, msg_type::MSG);
+    }
+
+    #[test]
+    fn announce_app_data_uses_rrcd_cbor_shape() {
+        let bytes = rrc_hub_announce_app_data("My Hub").unwrap();
+        let Value::Map(entries) = ciborium::from_reader::<Value, _>(Cursor::new(&bytes)).unwrap()
+        else {
+            panic!("expected map");
+        };
+        let get = |name: &str| {
+            entries.iter().find_map(|(k, v)| match k {
+                Value::Text(t) if t == name => Some(v.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(get("proto"), Some(Value::Text("rrc".into())));
+        assert_eq!(get("v"), Some(Value::Integer(1.into())));
+        assert_eq!(get("hub"), Some(Value::Text("My Hub".into())));
     }
 
     #[test]

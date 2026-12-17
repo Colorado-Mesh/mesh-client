@@ -6794,7 +6794,7 @@
     "nomadShort": "Nomad",
     "topology": "Топология сети",
     "network": "Сеть",
-    "rrc": "RRC",
+    "rrc": "Чат",
     "remote": "Удалённый",
     "games": "Игры",
     "incident": "Инцидент",
@@ -6803,7 +6803,8 @@
     "teamroster": "Состав команды",
     "friends": "«Друзья»",
     "roomServers": "Комнатные серверы",
-    "terminal": "Терминал"
+    "terminal": "Терминал",
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK Сервер",
@@ -7388,7 +7389,13 @@
     "unblockMember": "Разблокировать",
     "blockMemberAria": "Заблокировать {{name}}",
     "unblockMemberAria": "Разблокировать {{name}}",
-    "blockMemberFailed": "Не удалось обновить блокировку для этого участника."
+    "blockMemberFailed": "Не удалось обновить блокировку для этого участника.",
+    "connectManualLabel": "Подключение к хабу по хешу",
+    "connectByHash": "Подключиться к хешу",
+    "connectByHashTitle": "Подключение к хабу по хешу",
+    "connectByHashHint": "Введите 32-схамный хэш назначения хаба, чтобы подключиться к нему.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "РССИ",
@@ -8169,7 +8176,8 @@
       "monitor": "Мониторинг",
       "device": "Устройство",
       "deviceNeedsAttention": "Соединение требует внимания",
-      "firmwareUpdateAvailable": "Доступно обновление программного обеспечения"
+      "firmwareUpdateAvailable": "Доступно обновление программного обеспечения",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "Панели раздела {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -11118,5 +11126,161 @@
     "advertSummary_few": "{{hops}} {{snr}} dB ·{{count}}×",
     "floodCount_other": "{{count}} флудов",
     "hopsCount_other": "{{count}} хопов"
+  },
+  "rrcHub": {
+    "title": "RRC Хаб",
+    "refresh": "Обновить статус центра RRC",
+    "docsAria": "Открытый документ RRC",
+    "loading": "Статус загрузки хаба...",
+    "none": "Нет",
+    "add": "Добавить",
+    "addHashAria": "Добавить хэш идентичности в {{label}}",
+    "removeHashAria": "Удалить хэш личности {{hash}}",
+    "identityHashPlaceholder": "32-символьный хеш хекс-идентификации",
+    "lastError": "Ошибка в хабе: {{error}}",
+    "unsavedChanges": "Неспасенные изменения",
+    "saveConfig": "Сохранить настройки",
+    "resetConfig": "Перекат",
+    "status": {
+      "running": "Бег",
+      "stopped": "Остановился",
+      "disabled": "Выключ"
+    },
+    "hosting": {
+      "title": "Хостенг",
+      "description": "Запустить центр RRC и размещать комнаты для других Reticulum клиентов. В хабе используется выделенная постоянная личность.",
+      "enable": "Хост RRC хаб",
+      "enableHint": "Запустите концентратор, когда стопка будет Reticulum в прямом эфире; он останавливается, когда вы выключаете его.",
+      "announceNow": "Объявлено сейчас",
+      "destinationHash": "Хаб назначения хэш",
+      "identityHash": "Варенный хаб хэш идентичности",
+      "notStarted": "Еще не начался",
+      "copyDestinationHash": "Копировал хаб назначения хэш",
+      "copyIdentityHash": "Копия хаба идентичности хэш",
+      "identityHint": "Идентичность хаба отделена от вашей личности чата и сохраняется в каталоге хранения коврика."
+    },
+    "identity": {
+      "regenerate": "тождеством хаба перестановка",
+      "regenerateTitle": "Переката хаб RRC идентичность?",
+      "regenerateConfirm": "Новый хаб-идентификатор получает новый хэш назначения. Подключенные клиенты должны переподключиться к новому адресу, а закладки к старому адресу хаба перестают работать.",
+      "regenerateAction": "Переката идентификация"
+    },
+    "stats": {
+      "title": "Активность",
+      "uptime": "Времене апта {{uptime}}",
+      "clients": "Клиенты",
+      "welcomed": "Приветствовали",
+      "rooms": "Комнаты",
+      "memberships": "Членство",
+      "msgsForwarded": "Сообщения пересылались",
+      "noticesForwarded": "Сведемослии",
+      "actionsForwarded": "Меры, наседеле",
+      "packetsIn": "Пакеты в",
+      "rateLimited": "Релик, ограниченный",
+      "errorsSent": "Ошибка, отправленны",
+      "resourcesSent": "Ресурсы, отправлен",
+      "resourcesReceived": "Ресурсы, полученные",
+      "bytesOut": "Байты наружу",
+      "announces": "Объявляет"
+    },
+    "general": {
+      "title": "Генрал",
+      "hubName": "Имя хаба",
+      "greeting": "Приветствие / MOTD",
+      "greetingHint": "Присылается в качестве уведомления после WELCOME; большие приветствия используют передачу ресурсов, когда клиент поддерживает его.",
+      "announceOnStart": "Объявлено о начале",
+      "includeJoinedMemberList": "Включите список участников",
+      "includeJoinedMemberListHint": "Включите хэше-члены в ОБСУЖДЕННЫЕ и ПЕРСЕНСИДНЫЕ тела (консультативные).",
+      "announcePeriod": "Период объявления (в секундах)",
+      "inviteTimeout": "Пригласите тайм-аут (в секундах)",
+      "pingInterval": "Пинг-интервал (в секундах)",
+      "pingTimeout": "Пинг тайм-аут (в секундах)",
+      "pruneAfter": "Неиспользуемые комнаты Prune после (секунд)",
+      "pruneInterval": "Перео интервал кусов (в секундах)"
+    },
+    "limits": {
+      "title": "Лимиты",
+      "maxNickBytes": "Макс прозвище bytes",
+      "maxMsgBodyBytes": "Макс сообщение тела bytes",
+      "rateLimit": "Сообщения в минуту лимит"
+    },
+    "resources": {
+      "title": "Передача ресурсов",
+      "enable": "Обеспечить передачу ресурсов",
+      "enableHint": "Допустите большие уведомления и приветствия для Reticulum перемещения в качестве ресурсов.",
+      "maxResourceBytes": "Макс. Батесы ресурсов",
+      "maxPending": "Макс в ожидании ресурсов на ссылку",
+      "ttlSeconds": "Ожидание TTL (секунды)"
+    },
+    "access": {
+      "title": "Операторы и запреты",
+      "trusted": "Операторы серверов",
+      "trustedHint": "Довереные хэды личности могут запускать команды хаба и модерации.",
+      "banned": "Запрещенные личности (K-lines)",
+      "bannedHint": "Запрещенные личности отключены, когда они идентифицируются с центром."
+    },
+    "rooms": {
+      "description": "Постоянные комнаты, режимы, темы, операторы, запреты и приглашения. Незарегистрированные комнаты существуют только в то время, когда члены присутствуют.",
+      "add": "Добавить комнату",
+      "noModes": "нет режимов",
+      "opsCount": "{{count}} опы",
+      "deleteTitle": "Удалить зарегистрированную комнату?",
+      "deleteAction": "Удалить комнату"
+    },
+    "activeRooms": {
+      "memberCount_one": "{{count}} Член",
+      "memberCount_other": "{{count}} Члены",
+      "memberCount": "Участники: {{members}}"
+    },
+    "roomDialog": {
+      "topic": "Темо",
+      "founder": "Учледила хэш идентичности",
+      "moderated": "Модерированное (+m)",
+      "moderatedHint": "Только операторы и озвученые пользователи могут отправлять сообщения.",
+      "inviteOnly": "Приглашение только (+i)",
+      "inviteOnlyHint": "К применом могут только приглашенные пользователи и операторы.",
+      "topicOpsOnly": "Тема защищена (+t)",
+      "topicOpsOnlyHint": "Только операторы могут изменить тему.",
+      "noOutsideMsgs": "Нет внешних сообщений (+n)",
+      "noOutsideMsgsHint": "Только члены комнаты могут отправлять сообщения в комнату.",
+      "private": "Частная комната (+p)",
+      "privateHint": "Сохратите комнату от /list и /who для неоператоров.",
+      "voiced": "Голосовые пользователи",
+      "bans": "Комнатные запреты",
+      "invites": "Приглашение",
+      "inviteHash": "Приглашенный идентификационное хэш",
+      "inviteMinutes": "Пригласить продолжительность в минутах",
+      "inviteExpires": "истекает в {{minutes}}m",
+      "removeInviteAria": "Удалить приглашение для {{hash}}",
+      "save": "Сохранить комнату"
+    },
+    "errors": {
+      "statusFailed": "Не мог загрузить статус хаба RRC.",
+      "saveFailed": "Не удалось сохранить настройки хаба RRC.",
+      "toggleFailed": "Не удалось изменить хостинг RRC.",
+      "announceFailed": "Не удалось объявить о Центре RRC.",
+      "regenerateFailed": "Не удалось пересбросить хаб RRC.",
+      "roomSaveFailed": "Не удалось спасти комнату.",
+      "roomDeleteFailed": "Не удалось удалить комнату.",
+      "startFailed": "Центр RRC не смог начаться.",
+      "requiresLiveStack": "Начните стопку перед размещением хаба RRC. Reticulum",
+      "sidecarNotRunning": "Коама Reticulum не работает.",
+      "notRunning": "Центр RRC не работает.",
+      "alreadyRunning": "Центр RRC уже работает.",
+      "hubNameRequired": "Введите название хаба.",
+      "hubNameInvalid": "Название хаба является недействительным.",
+      "greetingTooLarge": "Приветствие слишком велико.",
+      "greetingInvalid": "Приветствие является недействительным.",
+      "invalidIdentityHash": "Введите действительный 32-символьный хэш хекс-идентификации.",
+      "tooManyEntries": "Слишком много записей в списке.",
+      "roomNameRequired": "Введите название комнаты.",
+      "roomNameInvalid": "Название комнаты является недействительным.",
+      "roomNameTooLong": "Название комнаты слишком длинное.",
+      "topicInvalid": "Тема комнаты недействительна.",
+      "numberOutOfRange": "численная настройка находится вне досягой страи.",
+      "inviteMinutesInvalid": "Введите положительную продолжительность приглашений за считанные минуты.",
+      "roomsFailed": "Не удалось загрузить комнаты RRC-хаба.",
+      "roomExists": "Комната с таким названием уже существует."
+    }
   }
 }

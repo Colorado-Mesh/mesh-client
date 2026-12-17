@@ -2189,6 +2189,39 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('reticulum:status', handler);
       return () => ipcRenderer.off('reticulum:status', handler);
     },
+    rrcHub: {
+      getStatus: () =>
+        unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/rrc/hub/status')),
+      updateConfig: (config: unknown) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPut', '/api/v1/rrc/hub/config', config),
+        ),
+      setEnabled: (enabled: boolean) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPut', '/api/v1/rrc/hub/enabled', { enabled }),
+        ),
+      announceNow: () =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPost', '/api/v1/rrc/hub/announce', {}),
+        ),
+      regenerateIdentity: () =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPost', '/api/v1/rrc/hub/identity/regenerate', {}),
+        ),
+      listRooms: () =>
+        unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/rrc/hub/rooms')),
+      upsertRoom: (room: unknown) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPut', '/api/v1/rrc/hub/rooms', room),
+        ),
+      deleteRoom: (name: string) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke(
+            'reticulum:proxyDelete',
+            `/api/v1/rrc/hub/rooms?name=${encodeURIComponent(name)}`,
+          ),
+        ),
+    },
     rrc: {
       listHubs: () =>
         unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/rrc/hubs')),

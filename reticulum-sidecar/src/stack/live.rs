@@ -102,6 +102,7 @@ use super::rncp_staging::RncpStaging;
 use super::rncp_transfer::RncpTransferManager;
 use super::rnsh_session::RnshSessionManager;
 use super::rrc_defaults::RRC_HUB_ASPECT;
+use super::rrc_hub::RrcHubHandle;
 use super::rrc_session::RrcSessionManager;
 use super::types::NomadServingStatus;
 use super::types::{ContactRow, InterfaceRow, LxmfReactionRequest, LxmfSendRequest, PeerRow};
@@ -268,6 +269,7 @@ pub struct LiveBridge {
     nomad_link_generation: Arc<AtomicU64>,
     /// Reused initiator session for sequential Nomad page/media to one dest.
     nomad_link_session: Arc<tokio::sync::Mutex<Option<NomadCachedLink>>>,
+    rrc_hub: Arc<RrcHubHandle>,
     rrc_session: Arc<RrcSessionManager>,
     rnsh_session: Arc<RnshSessionManager>,
     rncp_transfer: Arc<RncpTransferManager>,
@@ -343,20 +345,22 @@ impl LiveBridge {
                 self.voice_session.shutdown(),
                 self.rncp_transfer.stop_listener(),
                 self.nomad_server.stop(),
+                self.rrc_hub.stop(),
                 self.close_nomad_link_session(),
             )
         })
         .await;
-        if let Ok(((), (), (), (), Err(error), ())) = &cleanup {
+        if let Ok(((), (), (), (), Err(error), _, ())) = &cleanup {
             tracing::warn!(error = %error, "Nomad shutdown failed");
         }
         // Always start the runtime-owned drain, even when an application service stalls.
         tokio::time::timeout(Duration::from_secs(10), self.handle.shutdown_and_wait())
             .await
             .map_err(|_| "RNS shutdown timed out; restart was not applied".to_string())?;
-        let ((), (), (), (), nomad_stopped, ()) = cleanup
+        let ((), (), (), (), nomad_stopped, rrc_hub_stopped, ()) = cleanup
             .map_err(|_| "live service shutdown timed out; restart was not applied".to_string())?;
         nomad_stopped?;
+        rrc_hub_stopped?;
         Ok(())
     }
 
@@ -472,6 +476,7 @@ impl LiveBridge {
         packet_log: Arc<PacketLogBuffer>,
         inbound_lxmf: Arc<super::lxmf_inbound_log::LxmfInboundBuffer>,
         inner: Arc<RwLock<PersistedState>>,
+        rrc_hub_store_lock: Arc<tokio::sync::Mutex<()>>,
     ) -> Result<Self, String> {
         let config_str = config_dir
             .to_str()
@@ -805,6 +810,14 @@ impl LiveBridge {
             nomad_link_cancel: Arc::new(tokio::sync::Mutex::new(None)),
             nomad_link_generation: Arc::new(AtomicU64::new(0)),
             nomad_link_session: Arc::new(tokio::sync::Mutex::new(None)),
+            rrc_hub: Arc::new(RrcHubHandle::new(
+                config_dir.clone(),
+                storage_dir.clone(),
+                handle.transport_tx.clone(),
+                event_tx.clone(),
+                inner.clone(),
+                rrc_hub_store_lock,
+            )),
             rrc_session: Arc::new(RrcSessionManager::spawn(
                 handle.transport_tx.clone(),
                 identity.clone(),
@@ -1144,6 +1157,10 @@ impl LiveBridge {
 
     pub fn nomad_server(&self) -> Arc<NomadServerHandle> {
         self.nomad_server.clone()
+    }
+
+    pub fn rrc_hub_handle(&self) -> Arc<RrcHubHandle> {
+        self.rrc_hub.clone()
     }
 
     /// Emit an LXMF delivery announce now (Network → Announce now / POST /api/v1/announces).
@@ -3008,6 +3025,22 @@ impl LiveBridge {
         hops: u8,
         nickname: String,
     ) -> serde_json::Value {
+        if let Some(hub_pubkey) = self.rrc_hub_handle().local_hub_public_key(dest_hash).await {
+            return match self
+                .rrc_session
+                .connect_local(dest_hash, dest_hash_hex, hub_pubkey, nickname)
+                .await
+            {
+                Ok(()) => serde_json::json!({
+                    "ok": true,
+                    "hops": 0,
+                    "link_hops": 1,
+                    "path_iface": null,
+                    "egress": "local",
+                }),
+                Err(error) => serde_json::json!({ "ok": false, "error": error }),
+            };
+        }
         let _ = self.refresh_outbound_path_table().await;
         let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
         if route.is_none() {

@@ -17,6 +17,7 @@ import {
 } from '@/renderer/lib/rrcHubDisconnectSuppress';
 import { saveRrcHubAutoJoin } from '@/renderer/lib/rrcHubPrefs';
 import { useRrcSessionStore } from '@/renderer/stores/rrcSessionStore';
+import type { RrcHubStatus } from '@/shared/rrcHub-types';
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
 import {
@@ -45,6 +46,7 @@ describe('runRrcHubAutoConnectBatch', () => {
       focusedHubHash: null,
     });
     vi.mocked(window.electronAPI.reticulum.rrc.connect).mockResolvedValue({ ok: true });
+    vi.mocked(window.electronAPI.reticulum.rrcHub.getStatus).mockResolvedValue({ ok: true });
     vi.spyOn(sidecarReads, 'isReticulumRnsLiveReady').mockResolvedValue(true);
     vi.spyOn(transportReady, 'probeReticulumRrcTransportReady').mockResolvedValue({ ready: true });
     vi.spyOn(pathReady, 'probeReticulumRrcPathReady').mockResolvedValue({
@@ -76,6 +78,48 @@ describe('runRrcHubAutoConnectBatch', () => {
     saveRrcHubAutoJoin([HUB]);
     await runRrcHubAutoConnectBatch('tester');
     expect(window.electronAPI.reticulum.rrc.connect).not.toHaveBeenCalled();
+  });
+
+  it('connects to a running locally hosted hub without transport or path probes', async () => {
+    vi.mocked(window.electronAPI.reticulum.rrcHub.getStatus).mockResolvedValue({
+      ok: true,
+      hub: { destination_hash: HUB, running: true } as unknown as RrcHubStatus,
+    });
+    vi.spyOn(transportReady, 'probeReticulumRrcTransportReady').mockResolvedValue({
+      ready: false,
+      reason: 'no_online_egress',
+    });
+    const pathProbe = vi.spyOn(pathReady, 'probeReticulumRrcPathReady');
+    saveRrcHubAutoJoin([HUB]);
+    await runRrcHubAutoConnectBatch('tester');
+
+    expect(window.electronAPI.reticulum.rrc.connect).toHaveBeenCalledWith({
+      dest_hash: HUB,
+      nickname: 'tester',
+    });
+    expect(transportReady.probeReticulumRrcTransportReady).not.toHaveBeenCalled();
+    expect(pathProbe).not.toHaveBeenCalled();
+  });
+
+  it('defers hosted-hub auto-join until the local hub is running', async () => {
+    const getStatus = vi.mocked(window.electronAPI.reticulum.rrcHub.getStatus);
+    getStatus.mockResolvedValue({
+      ok: true,
+      hub: { destination_hash: HUB, running: false } as unknown as RrcHubStatus,
+    });
+    saveRrcHubAutoJoin([HUB]);
+    await runRrcHubAutoConnectBatch('tester');
+    expect(window.electronAPI.reticulum.rrc.connect).not.toHaveBeenCalled();
+
+    getStatus.mockResolvedValue({
+      ok: true,
+      hub: { destination_hash: HUB, running: true } as unknown as RrcHubStatus,
+    });
+    await runRrcHubAutoConnectBatch('tester');
+    expect(window.electronAPI.reticulum.rrc.connect).toHaveBeenCalledWith({
+      dest_hash: HUB,
+      nickname: 'tester',
+    });
   });
 
   it('no-ops when hub path is not ready yet', async () => {
@@ -191,6 +235,7 @@ describe('useRrcStartupAutoConnect poll timing', () => {
       source: 'passive',
     });
     vi.mocked(window.electronAPI.reticulum.rrc.connect).mockResolvedValue({ ok: true });
+    vi.mocked(window.electronAPI.reticulum.rrcHub.getStatus).mockResolvedValue({ ok: true });
   });
 
   afterEach(() => {

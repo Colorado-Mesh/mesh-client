@@ -95,6 +95,21 @@ describe('ConversationLayout', () => {
     expect(screen.getByText('messages')).toBeInTheDocument();
   });
 
+  it('supports a wider list column for dense panel headers', () => {
+    render(
+      <ConversationLayout
+        mode={{ compact: false, sideOverlay: false }}
+        list={<p>room list</p>}
+        listLabel="Rooms and hubs"
+        listWidth="wide"
+        listOpen
+        compactPane="conversation"
+        conversation={<p>messages</p>}
+      />,
+    );
+    expect(screen.getByRole('complementary', { name: 'Rooms and hubs' })).toHaveClass('w-80');
+  });
+
   it('opens the side panel as a sheet that closes on backdrop or Escape', () => {
     const onCloseSide = vi.fn();
     renderLayout({ compact: false, sideOverlay: true }, {}, onCloseSide);

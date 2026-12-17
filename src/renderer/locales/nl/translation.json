@@ -6699,7 +6699,7 @@
     "nomadShort": "Nomad",
     "topology": "Netwerktopologie",
     "network": "Netwerk",
-    "rrc": "RRC",
+    "rrc": "Chatten",
     "remote": "Op afstand",
     "games": "Games",
     "incident": "Incident",
@@ -6708,7 +6708,8 @@
     "teamroster": "Teamrooster",
     "friends": "Vrienden",
     "roomServers": "Roomservers",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK-server",
@@ -7273,7 +7274,13 @@
     "unblockMember": "Deblokkeren",
     "blockMemberAria": "{{name}} blokkeren",
     "unblockMemberAria": "{{name}} deblokkeren",
-    "blockMemberFailed": "Kon de blokkade voor dat lid niet bijwerken."
+    "blockMemberFailed": "Kon de blokkade voor dat lid niet bijwerken.",
+    "connectManualLabel": "Verbind met een hub door hash",
+    "connectByHash": "Verbinde met hasj",
+    "connectByHashTitle": "Verbind met een hub door hash",
+    "connectByHashHint": "Voer de 32-karakter bestemmingshash van de hub in om er verbinding mee te maken.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",
@@ -8042,7 +8049,8 @@
       "monitor": "Monitoren",
       "device": "Apparaat",
       "deviceNeedsAttention": "Verbinding heeft aandacht nodig",
-      "firmwareUpdateAvailable": "Firmware update beschikbaar"
+      "firmwareUpdateAvailable": "Firmware update beschikbaar",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "Panelen van {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10951,5 +10959,145 @@
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood"
+  },
+  "rrcHub": {
+    "title": "RRC-hub",
+    "refresh": "De status van de RRC-hub vernieuwen",
+    "docsAria": "Open RRC-hubdocumentatie",
+    "loading": "Laadhub status...",
+    "none": "Geen",
+    "add": "Toevoegen",
+    "addHashAria": "Voeg identiteitshash toe aan {{label}}",
+    "removeHashAria": "Verwijder identiteit hash {{hash}}",
+    "identityHashPlaceholder": "32-karakter hex identiteit hasj",
+    "lastError": "Hub fout: {{error}}",
+    "unsavedChanges": "Niet-opgeslagen wijzigingen",
+    "saveConfig": "Instellingen opslaan",
+    "resetConfig": "Reset",
+    "status": {
+      "running": "Hardlopen",
+      "stopped": "gestopt",
+      "disabled": "Uit"
+    },
+    "hosting": {
+      "title": "Hosting",
+      "description": "Voer een RRC-hub en hostrooms uit voor andere Reticulum-clients. De hub maakt gebruik van een toegewijde persistente identiteit.",
+      "enable": "Host RRC hub",
+      "enableHint": "Start de hub wanneer de Reticulum stack live is; deze stopt wanneer u dit uitschakelt.",
+      "announceNow": "Nu bekendmaken",
+      "destinationHash": "Hub bestemming hash",
+      "identityHash": "Toegewijde hub identiteit hasj",
+      "notStarted": "Nog niet begonnen",
+      "copyDestinationHash": "Kopieer hub bestemming hash",
+      "copyIdentityHash": "Kopiëren hub identiteit hash",
+      "identityHint": "De hub-identiteit is los van uw chat-identiteit en wordt opgeslagen in de opslagmap van de zijspan."
+    },
+    "identity": {
+      "regenerate": "Hub-identiteit opnieuw instellen",
+      "regenerateTitle": "Reset RRC hub identiteit?",
+      "regenerateConfirm": "Een nieuwe hub-identiteit krijgt een nieuwe bestemmingshash. Verbonden klanten moeten opnieuw verbinding maken met het nieuwe adres en bladwijzers naar het oude hub-adres werken niet meer werken.",
+      "regenerateAction": "Reset identiteit"
+    },
+    "stats": {
+      "title": "Activiteit",
+      "uptime": "Uptime {{uptime}}",
+      "clients": "Klanten",
+      "welcomed": "Welkom",
+      "memberships": "Lidmaatschappen",
+      "msgsForwarded": "Berichten doorgestuurd",
+      "noticesForwarded": "Kennisgevingen doorgestuurd",
+      "actionsForwarded": "Acties doorgestuurd",
+      "packetsIn": "Pakketten in",
+      "rateLimited": "Tarefaitaire beperkt",
+      "errorsSent": "Fouten verzonden",
+      "resourcesSent": "Middelen verzonden",
+      "resourcesReceived": "Middelen ontvangen",
+      "bytesOut": "Bytes uit",
+      "announces": "Aankondigingen"
+    },
+    "general": {
+      "title": "Algemeen",
+      "hubName": "Naam Hub",
+      "greeting": "Groet / MOTD",
+      "greetingHint": "Verzonden als een kennisgeving na WELKOM; grote groeten gebruiken resource transfer wanneer de klant het ondersteunt.",
+      "announceOnStart": "Aankondigen bij start",
+      "includeJoinedMemberList": "Voeg lidlijst toe",
+      "includeJoinedMemberListHint": "Inclusief lid hashes in aangesloten en GEDEELDE instanties (advisor).",
+      "announcePeriod": "Aankondigen periode (seconden)",
+      "inviteTimeout": "Uitnodigen time-out (seconden)",
+      "pingInterval": "Ping interval (seconden)",
+      "pingTimeout": "Ping time-out (seconden)",
+      "pruneInterval": "Pruimeninterval (seconden)"
+    },
+    "limits": {
+      "title": "Grenzen",
+      "maxNickBytes": "Max nickname bytes",
+      "maxMsgBodyBytes": "Max bericht body bytes",
+      "rateLimit": "Berichten per minuut limiet"
+    },
+    "resources": {
+      "title": "Resource overdracht",
+      "enable": "Resourceoverdracht inschakelee",
+      "enableHint": "Laat grote kennisgevingen en groeten bewegen als Reticulum Resources.",
+      "maxResourceBytes": "Max resource bytes",
+      "maxPending": "Max in behandeling zijnde resources per link",
+      "ttlSeconds": "Verwachting TTL (seconden)"
+    },
+    "access": {
+      "title": "Operatoren en verboden",
+      "trusted": "Server operators",
+      "trustedHint": "Vertrouwde identiteitsheshes kunnen hub- en moderatieopdrachten uitvoeren.",
+      "banned": "Verboden identiteiten (K-lijnen)",
+      "bannedHint": "Verboden identiteiten worden losgekoppeld wanneer ze zich identificeren naar de hub."
+    },
+    "rooms": {
+      "noModes": "geen modi",
+      "opsCount": "{{count}} ops"
+    },
+    "activeRooms": {
+      "memberCount_one": "{{count}} lid",
+      "memberCount_other": "{{count}} leden",
+      "memberCount": "Leden: {{members}}"
+    },
+    "roomDialog": {
+      "topic": "Onderwerp",
+      "founder": "Oprichter identiteit hasj",
+      "moderated": "Gematigd (+m)",
+      "moderatedHint": "Alleen operators en ingesproken gebruikers kunnen berichten versturen.",
+      "inviteOnly": "Alleen uitnodigen (+i)",
+      "inviteOnlyHint": "Alleen uitgenodigde gebruikers en operators kunnen meedoen.",
+      "topicOpsOnly": "Onderwerp beschermd (+t)",
+      "topicOpsOnlyHint": "Alleen operators kunnen het onderwerp wijzigen.",
+      "noOutsideMsgs": "Geen berichten van buitenaf (+n)",
+      "operators": "Ruimte-exploitanten",
+      "voiced": "Gestemde gebruikers",
+      "invites": "Uitnodigingen",
+      "inviteHash": "Genodigde identiteit hasj",
+      "inviteMinutes": "In minuten uitnodigen",
+      "inviteExpires": "vervalt in {{minutes}}m",
+      "removeInviteAria": "Verwijder uitnodiging voor {{hash}}"
+    },
+    "errors": {
+      "statusFailed": "Kon de RRC-hubstatus niet laden.",
+      "saveFailed": "Kon RRC-hubinstellingen niet opslaan.",
+      "toggleFailed": "Kon RRC hub hosting niet veranderen.",
+      "announceFailed": "Kon de RRC-hub niet aankondig.",
+      "regenerateFailed": "Kon de RRC hub-identiteit niet opnieuw instellen.",
+      "startFailed": "De RRC hub kon niet starten.",
+      "requiresLiveStack": "Start de Reticulum stack voordat je de RRC hub host.",
+      "sidecarNotRunning": "De Reticulum zijspan draait niet.",
+      "notRunning": "De RRC-hub draait niet.",
+      "alreadyRunning": "De RRC-hub draait al.",
+      "hubNameRequired": "Voer een hubnaam in.",
+      "hubNameInvalid": "De naam van de hub is ongeldig.",
+      "greetingTooLarge": "De groet is te groot.",
+      "greetingInvalid": "De groet is ongeldig.",
+      "invalidIdentityHash": "Voer een geldige 32-karakter hex identiteit hash.",
+      "tooManyEntries": "Te veel inzendingen in een lijst.",
+      "numberOutOfRange": "Een numerieke setting is buiten bereik.",
+      "inviteMinutesInvalid": "Voer een positieve uitnodigingsduur in enkele minuten in.",
+      "roomsFailed": "Kan de RRC-hubruimtes niet laden.",
+      "roomExists": "Er bestaat al een ruimte met deze naam."
+    }
   }
 }

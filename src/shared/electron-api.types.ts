@@ -129,6 +129,12 @@ import type {
   RrcSetNicknameRequest,
   RrcUpsertHubRequest,
 } from './rrc-types';
+import type {
+  RrcHubConfig,
+  RrcHubRoomRow,
+  RrcHubRoomsResponse,
+  RrcHubStatusResponse,
+} from './rrcHub-types';
 import type { SatellitePanelApi } from './satellitePanel';
 import type {
   ScheduledBroadcastInput,
@@ -2248,6 +2254,17 @@ export interface ElectronAPI {
      */
     onVoiceAudio: (cb: (event: ReticulumSidecarEvent) => void) => () => void;
     onStatus: (cb: (status: ReticulumSidecarStatus) => void) => () => void;
+    /** Local RRC hub hosting controls (`/api/v1/rrc/hub/*`). */
+    rrcHub: {
+      getStatus: () => Promise<RrcHubStatusResponse>;
+      updateConfig: (config: RrcHubConfig) => Promise<RrcHubStatusResponse>;
+      setEnabled: (enabled: boolean) => Promise<RrcHubStatusResponse>;
+      announceNow: () => Promise<RrcHubStatusResponse>;
+      regenerateIdentity: () => Promise<RrcHubStatusResponse>;
+      listRooms: () => Promise<RrcHubRoomsResponse>;
+      upsertRoom: (room: RrcHubRoomRow & { create_only?: boolean }) => Promise<RrcHubRoomsResponse>;
+      deleteRoom: (name: string) => Promise<RrcHubRoomsResponse>;
+    };
     /** Thin typed wrappers over proxyGet/proxyPost for RRC. */
     rrc: {
       listHubs: () => Promise<{ hubs: RrcHubInfo[] }>;

@@ -54,6 +54,9 @@ pub mod rf_profiles;
 mod rmap_discovery;
 mod rrc_codec;
 mod rrc_defaults;
+mod rrc_hub_commands;
+mod rrc_hub_protocol;
+mod rrc_hub_state;
 mod topology;
 mod types;
 mod via;
@@ -99,6 +102,8 @@ mod rncp_transfer;
 #[cfg(feature = "rns-stack")]
 mod rnsh_session;
 #[cfg(feature = "rns-stack")]
+mod rrc_hub;
+#[cfg(feature = "rns-stack")]
 mod rrc_link;
 #[cfg(feature = "rns-stack")]
 mod rrc_session;
@@ -124,6 +129,10 @@ pub use path_medium::{PathMediumPreferenceSetting, PathMediumSetting};
 use persistence::PersistedState;
 pub use pn_hosting_policy::PnHostingPolicy;
 pub use propagation_mode::parse_propagation_mode;
+pub use rrc_hub_state::{
+    RrcHubConfig, RrcHubPersisted, RrcHubRoomConfig, RrcHubRoomRegistry, RrcHubRoomRow,
+    RrcHubStatus, RrcHubStore,
+};
 use tokio::sync::{Mutex, RwLock, broadcast};
 pub use types::{
     AddInterfaceRequest, ContactRow, DiscoveredPropagationRow, InterfaceRow,
@@ -290,6 +299,10 @@ pub struct StackHandle {
     /// Serializes Nomad serving preference updates through stop/start so concurrent
     /// PUTs cannot apply an older allow_executable / display_name after a newer one.
     nomad_serving_op_lock: Mutex<()>,
+    /// Serializes RRC hub config / enable / identity mutations.
+    rrc_hub_op_lock: Mutex<()>,
+    /// Shared ordered writer lock for `rrc_hub.json` (REST mutations + hub runtime worker).
+    rrc_hub_store_lock: Arc<tokio::sync::Mutex<()>>,
     /// App-wide BLE GATT sessions (Meshtastic / MeshCore) + MAC registry.
     gatt: Arc<crate::gatt::GattManager>,
     #[cfg(feature = "rns-stack")]
@@ -433,6 +446,7 @@ impl StackHandle {
         let packet_log = Arc::new(PacketLogBuffer::new(MAX_WIRE_PACKET_LOG));
 
         let gatt = crate::gatt::create_gatt_manager().await;
+        let rrc_hub_store_lock = Arc::new(tokio::sync::Mutex::new(()));
 
         #[cfg(feature = "rns-stack")]
         let handle = Self {
@@ -447,6 +461,8 @@ impl StackHandle {
             path_medium_op_lock: Mutex::new(()),
             config_op_lock: Mutex::new(()),
             nomad_serving_op_lock: Mutex::new(()),
+            rrc_hub_op_lock: Mutex::new(()),
+            rrc_hub_store_lock,
             gatt,
             live: std::sync::RwLock::new(None),
             attach_live_lock: Mutex::new(()),
@@ -467,6 +483,8 @@ impl StackHandle {
             path_medium_op_lock: Mutex::new(()),
             config_op_lock: Mutex::new(()),
             nomad_serving_op_lock: Mutex::new(()),
+            rrc_hub_op_lock: Mutex::new(()),
+            rrc_hub_store_lock,
             gatt,
             #[cfg(test)]
             test_path_medium_apply_error: Mutex::new(None),
@@ -497,11 +515,51 @@ impl StackHandle {
             self.packet_log.clone(),
             self.inbound_lxmf.clone(),
             self.inner.clone(),
+            Arc::clone(&self.rrc_hub_store_lock),
         ))
         .await
         {
             Ok(bridge) => {
                 let bridge = Arc::new(bridge);
+                // Serialize attach reconciliation + publishing with management mutations so a
+                // disable/config update during attach cannot be undone by the bridge's initial
+                // hub restore snapshot or missed because no live bridge was published yet.
+                let rrc_hub_op = self.rrc_hub_op_lock.lock().await;
+                let hub_handle = bridge.rrc_hub_handle();
+                let persisted_result = {
+                    let _store = self.rrc_hub_store_lock.lock().await;
+                    let result = RrcHubStore::load_for_update(&self.storage_dir);
+                    if let Ok(persisted) = result.as_ref()
+                        && hub_handle.is_running().await
+                        && let Err(error) = hub_handle.apply_persisted_store(persisted).await
+                    {
+                        tracing::warn!(%error, "RRC hub reconcile cache failed");
+                    }
+                    result
+                };
+                let persisted = match persisted_result {
+                    Ok(persisted) => Some(persisted),
+                    Err(error) => {
+                        tracing::warn!(%error, "[rrc-hub] failed to load store on attach");
+                        hub_handle.record_error(error);
+                        None
+                    }
+                };
+                if let Some(persisted) = persisted {
+                    if hub_handle.is_running().await && !persisted.config.enabled {
+                        if let Err(error) = hub_handle.stop().await {
+                            tracing::warn!(%error, "RRC hub disable reconcile failed");
+                        }
+                    } else if !hub_handle.is_running().await && persisted.config.enabled {
+                        let mut config = persisted.config.clone();
+                        config.enabled = true;
+                        if let Err(error) = hub_handle.start(config, persisted.rooms.clone()).await
+                        {
+                            tracing::warn!(%error, "RRC hub enable reconcile failed");
+                            hub_handle.record_error(error);
+                        }
+                    }
+                }
                 {
                     let mut inner_guard = self.inner.write().await;
                     if let Err(e) = identity_apply::reconcile_persisted_identity_from_file(
@@ -528,6 +586,7 @@ impl StackHandle {
                         *slot = Some(Arc::clone(&bridge));
                     }
                 }
+                drop(rrc_hub_op);
                 if self.live_opt().is_some() {
                     // Peers.db restoration and local PN serving both wait for the messagestore
                     // scan, so peers never sync against an empty store and restored handled
@@ -2958,6 +3017,334 @@ impl StackHandle {
         }
         let _ = hub_dest_hash;
         serde_json::json!({ "rooms": [] })
+    }
+
+    fn rrc_hub_stored_status_from_store(&self, persisted: &RrcHubPersisted) -> RrcHubStatus {
+        let config = persisted.config.clone();
+        let mut status = RrcHubStatus {
+            enabled: config.enabled,
+            running: false,
+            destination_hash: None,
+            identity_hash: None,
+            hub_name: config.hub_name.clone(),
+            started_at_ms: None,
+            last_error: None,
+            config,
+            ..RrcHubStatus::default()
+        };
+        #[cfg(feature = "rns-stack")]
+        {
+            let path = rrc_hub_state::rrc_hub_identity_path(&self.storage_dir);
+            if path.exists()
+                && let Ok(identity) = identity_apply::load_identity_from_path(&path)
+            {
+                status.identity_hash = Some(hex::encode(identity.hash));
+                status.destination_hash = Some(hex::encode(
+                    rrc_hub::RrcHubHandle::destination_hash_for_identity(identity.hash),
+                ));
+            }
+        }
+        status
+    }
+
+    pub async fn rrc_hub_status(&self) -> RrcHubStatus {
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt() {
+            let handle = live.rrc_hub_handle();
+            if let Some(status) = handle.status().await {
+                return status;
+            }
+            return match RrcHubStore::load_for_update(&self.storage_dir) {
+                Ok(persisted) => {
+                    let mut status = self.rrc_hub_stored_status_from_store(&persisted);
+                    status.last_error = handle.current_last_error();
+                    status
+                }
+                Err(error) => {
+                    let fallback = RrcHubStore::load(&self.storage_dir);
+                    let mut status = self.rrc_hub_stored_status_from_store(&fallback);
+                    status.last_error = Some(error);
+                    status
+                }
+            };
+        }
+        match RrcHubStore::load_for_update(&self.storage_dir) {
+            Ok(persisted) => self.rrc_hub_stored_status_from_store(&persisted),
+            Err(error) => {
+                let fallback = RrcHubStore::load(&self.storage_dir);
+                let mut status = self.rrc_hub_stored_status_from_store(&fallback);
+                status.last_error = Some(error);
+                status
+            }
+        }
+    }
+
+    fn flush_pending_rrc_hub_snapshot(&self) -> Result<(), String> {
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt() {
+            let handle = live.rrc_hub_handle();
+            if let Some(snapshot) = handle.take_pending_persist_snapshot()
+                && let Err(error) = RrcHubStore::save(&self.storage_dir, &snapshot)
+            {
+                handle.restore_pending_persist_snapshot(snapshot);
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn rrc_hub_update_config(
+        &self,
+        mut config: RrcHubConfig,
+    ) -> Result<RrcHubStatus, String> {
+        let _op = self.rrc_hub_op_lock.lock().await;
+        {
+            let _store = self.rrc_hub_store_lock.lock().await;
+            self.flush_pending_rrc_hub_snapshot()?;
+            let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+            config.enabled = persisted.config.enabled;
+            config.validate_and_normalize()?;
+            let previous = persisted.clone();
+            let old_hub_name = persisted.config.hub_name.clone();
+            persisted.config = config.clone();
+            RrcHubStore::save(&self.storage_dir, &persisted)?;
+            #[cfg(feature = "rns-stack")]
+            if let Some(live) = self.live_opt() {
+                let handle = live.rrc_hub_handle();
+                if let Err(error) = handle.apply_config(config.clone()).await {
+                    if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                        tracing::warn!(%rollback_err, "RRC hub config rollback persist failed");
+                    }
+                    return Err(error);
+                }
+                if old_hub_name != config.hub_name
+                    && handle.is_running().await
+                    && let Err(error) = handle.announce_now().await
+                {
+                    tracing::warn!(%error, "RRC hub re-announce after rename failed");
+                }
+            }
+        }
+        Ok(self.rrc_hub_status().await)
+    }
+
+    #[allow(clippy::needless_return, clippy::redundant_else)]
+    pub async fn rrc_hub_set_enabled(&self, enabled: bool) -> Result<RrcHubStatus, String> {
+        let _op = self.rrc_hub_op_lock.lock().await;
+        #[cfg(feature = "rns-stack")]
+        if enabled {
+            let store_guard = self.rrc_hub_store_lock.lock().await;
+            let live = self
+                .live_opt()
+                .ok_or_else(|| "RRC hub requires live rns-stack sidecar".to_string())?;
+            let handle = live.rrc_hub_handle();
+            if let Some(snapshot) = handle.take_pending_persist_snapshot()
+                && let Err(error) = RrcHubStore::save(&self.storage_dir, &snapshot)
+            {
+                handle.restore_pending_persist_snapshot(snapshot);
+                return Err(error);
+            }
+            let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+            let was_running = handle.is_running().await;
+            if was_running {
+                let live_config = handle
+                    .status()
+                    .await
+                    .ok_or_else(|| "RRC hub is not running".to_string())?
+                    .config;
+                let live_was_enabled = live_config.enabled;
+                let previous_live = live_config.clone();
+                let mut next_config = live_config;
+                next_config.enabled = true;
+                if !live_was_enabled {
+                    handle.apply_config(next_config.clone()).await?;
+                }
+                persisted.config = next_config;
+                if let Err(error) = RrcHubStore::save(&self.storage_dir, &persisted) {
+                    if !live_was_enabled
+                        && let Err(rollback_err) = handle.apply_config(previous_live).await
+                    {
+                        tracing::warn!(%rollback_err, "RRC hub enable rollback apply failed");
+                    }
+                    return Err(error);
+                }
+                drop(store_guard);
+                return Ok(self.rrc_hub_status().await);
+            }
+            let mut config = persisted.config.clone();
+            config.enabled = true;
+            config.validate_and_normalize()?;
+            let status = handle
+                .start(config.clone(), persisted.rooms.clone())
+                .await?;
+            persisted.config = config;
+            if let Err(error) = RrcHubStore::save(&self.storage_dir, &persisted) {
+                let _ = handle.stop().await;
+                return Err(error);
+            }
+            drop(store_guard);
+            return Ok(status);
+        } else {
+            #[cfg(feature = "rns-stack")]
+            let stop_result = if let Some(live) = self.live_opt() {
+                live.rrc_hub_handle().stop().await
+            } else {
+                Ok(())
+            };
+            #[cfg(not(feature = "rns-stack"))]
+            let stop_result: Result<(), String> = Ok(());
+            let save_result = {
+                let _store = self.rrc_hub_store_lock.lock().await;
+                match self.flush_pending_rrc_hub_snapshot() {
+                    Ok(()) => match RrcHubStore::load_for_update(&self.storage_dir) {
+                        Ok(mut persisted) => {
+                            persisted.config.enabled = false;
+                            RrcHubStore::save(&self.storage_dir, &persisted)
+                        }
+                        Err(error) => Err(error),
+                    },
+                    Err(error) => Err(error),
+                }
+            };
+            save_result?;
+            stop_result?;
+            return Ok(self.rrc_hub_status().await);
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            if enabled {
+                return Err("RRC hub requires live rns-stack sidecar".into());
+            }
+            let _store = self.rrc_hub_store_lock.lock().await;
+            let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+            persisted.config.enabled = false;
+            RrcHubStore::save(&self.storage_dir, &persisted)?;
+            drop(_store);
+            Ok(self.rrc_hub_status().await)
+        }
+    }
+
+    pub async fn rrc_hub_announce_now(&self) -> Result<RrcHubStatus, String> {
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt() {
+            live.rrc_hub_handle().announce_now().await?;
+            return Ok(self.rrc_hub_status().await);
+        }
+        Err("RRC hub requires live rns-stack sidecar".into())
+    }
+
+    #[allow(clippy::needless_return)]
+    pub async fn rrc_hub_regenerate_identity(self: &Arc<Self>) -> Result<RrcHubStatus, String> {
+        #[cfg(feature = "rns-stack")]
+        {
+            let stack = Arc::clone(self);
+            let task = tokio::spawn(async move {
+                let _op = stack.rrc_hub_op_lock.lock().await;
+                let persisted = {
+                    let _store = stack.rrc_hub_store_lock.lock().await;
+                    stack.flush_pending_rrc_hub_snapshot()?;
+                    RrcHubStore::load_for_update(&stack.storage_dir)?
+                };
+                let live = stack
+                    .live_opt()
+                    .ok_or_else(|| "RRC hub requires live rns-stack sidecar".to_string())?;
+                let handle = live.rrc_hub_handle();
+                handle
+                    .regenerate_identity(persisted.config, persisted.rooms)
+                    .await
+            });
+            return match task.await {
+                Ok(result) => result,
+                Err(error) => Err(format!("RRC hub identity rotation task failed: {error}")),
+            };
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            Err("RRC hub requires live rns-stack sidecar".into())
+        }
+    }
+
+    fn rrc_hub_room_rows(rooms: &RrcHubRoomRegistry) -> Vec<RrcHubRoomRow> {
+        rooms
+            .iter()
+            .map(|(name, room)| RrcHubRoomRow::new(name.clone(), room.clone()))
+            .collect()
+    }
+
+    pub async fn rrc_hub_rooms(&self) -> Result<Vec<RrcHubRoomRow>, String> {
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt() {
+            let handle = live.rrc_hub_handle();
+            if let Some(rooms) = handle.rooms_snapshot().await {
+                return Ok(Self::rrc_hub_room_rows(&rooms));
+            }
+        }
+        let persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+        Ok(Self::rrc_hub_room_rows(&persisted.rooms))
+    }
+
+    pub async fn rrc_hub_upsert_room(
+        &self,
+        name: &str,
+        mut room: RrcHubRoomConfig,
+        create_only: bool,
+    ) -> Result<Vec<RrcHubRoomRow>, String> {
+        let _op = self.rrc_hub_op_lock.lock().await;
+        let _store = self.rrc_hub_store_lock.lock().await;
+        self.flush_pending_rrc_hub_snapshot()?;
+        let normalized = rrc_hub_state::normalize_room_name(name)?;
+        let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+        if normalized.len() > persisted.config.max_room_name_bytes as usize {
+            return Err("room_name_too_long".into());
+        }
+        room.validate_and_normalize()?;
+        if create_only && persisted.rooms.contains_key(&normalized) {
+            return Err("room_exists".into());
+        }
+        if !persisted.rooms.contains_key(&normalized)
+            && persisted.rooms.len() >= rrc_hub_state::MAX_RRC_HUB_ROOMS
+        {
+            return Err("too_many_rooms".into());
+        }
+        let previous = persisted.clone();
+        persisted.rooms.insert(normalized.clone(), room.clone());
+        RrcHubStore::save(&self.storage_dir, &persisted)?;
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt()
+            && let Err(error) = live
+                .rrc_hub_handle()
+                .upsert_room(&normalized, room, create_only)
+                .await
+        {
+            if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                tracing::warn!(%rollback_err, "RRC hub room rollback persist failed");
+            }
+            return Err(error);
+        }
+        Ok(Self::rrc_hub_room_rows(&persisted.rooms))
+    }
+
+    pub async fn rrc_hub_delete_room(&self, name: &str) -> Result<Vec<RrcHubRoomRow>, String> {
+        let _op = self.rrc_hub_op_lock.lock().await;
+        let _store = self.rrc_hub_store_lock.lock().await;
+        self.flush_pending_rrc_hub_snapshot()?;
+        let normalized = rrc_hub_state::normalize_room_name(name)?;
+        let mut persisted = RrcHubStore::load_for_update(&self.storage_dir)?;
+        let previous = persisted.clone();
+        if persisted.rooms.remove(&normalized).is_none() {
+            return Err("room_not_found".into());
+        }
+        RrcHubStore::save(&self.storage_dir, &persisted)?;
+        #[cfg(feature = "rns-stack")]
+        if let Some(live) = self.live_opt()
+            && let Err(error) = live.rrc_hub_handle().delete_room(&normalized).await
+        {
+            if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                tracing::warn!(%rollback_err, "RRC hub room rollback persist failed");
+            }
+            return Err(error);
+        }
+        Ok(Self::rrc_hub_room_rows(&persisted.rooms))
     }
 
     pub async fn rnsh_connect(&self, destination_hash: &str) -> serde_json::Value {

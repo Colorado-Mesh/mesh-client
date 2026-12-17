@@ -6700,7 +6700,7 @@
     "nomadShort": "Nomad",
     "topology": "Topologi jaringan",
     "network": "Jaringan",
-    "rrc": "RRC",
+    "rrc": "Mengobrol",
     "remote": "Jarak jauh",
     "games": "Game",
     "incident": "Insiden",
@@ -6709,7 +6709,8 @@
     "teamroster": "Daftar Tim",
     "friends": "Teman",
     "roomServers": "Server ruangan",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -7274,7 +7275,13 @@
     "unblockMember": "Buka blokir",
     "blockMemberAria": "Blokir {{name}}",
     "unblockMemberAria": "Buka blokir {{name}}",
-    "blockMemberFailed": "Tidak dapat memperbarui pemblokiran untuk anggota tersebut."
+    "blockMemberFailed": "Tidak dapat memperbarui pemblokiran untuk anggota tersebut.",
+    "connectManualLabel": "Hubungkan ke hub dengan hash",
+    "connectByHash": "Terhubung dengan hash",
+    "connectByHashTitle": "Hubungkan ke hub dengan hash",
+    "connectByHashHint": "Masukkan pusat 32-karakter tujuan hash untuk terhubung ke sana.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",
@@ -8043,7 +8050,8 @@
       "monitor": "Pemantauan",
       "device": "Perangkat",
       "deviceNeedsAttention": "Koneksi perlu mendapat perhatian",
-      "firmwareUpdateAvailable": "Pembaruan firmware tersedia"
+      "firmwareUpdateAvailable": "Pembaruan firmware tersedia",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "Panel {{section}}",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10959,5 +10967,152 @@
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood",
     "backbone": "Repeater backbone"
+  },
+  "rrcHub": {
+    "title": "RRC Hub",
+    "refresh": "Status hub RRC Refresh",
+    "docsAria": "Dokumentasi hub RRC terbuka",
+    "loading": "Memuat status hub ...",
+    "none": "Tidak ada",
+    "add": "Tambahkan",
+    "addHashAria": "Tambahkan hash identitas ke {{label}}",
+    "removeHashAria": "Hapus hash {{hash}} .H0__",
+    "identityHashPlaceholder": "32-karakter hex hash identitas",
+    "lastError": "Kesalahan hub: {{error}}",
+    "unsavedChanges": "Perubahan yang tidak terselamatkan",
+    "saveConfig": "Simpan pengaturan",
+    "resetConfig": "Reset",
+    "status": {
+      "running": "Menjalankan",
+      "stopped": "Berhenti",
+      "disabled": "Off"
+    },
+    "hosting": {
+      "title": "Hosting",
+      "enable": "Host hub RRC",
+      "enableHint": "Mulai hub ketika tumpukan Reticulum hidup; berhenti ketika Anda mematikan ini.",
+      "announceNow": "Mengumumkan sekarang",
+      "destinationHash": "Hub tujuan hash",
+      "identityHash": "Dedicated hub identitas hash",
+      "notStarted": "Belum dimulai",
+      "copyDestinationHash": "Salin hub tujuan hash",
+      "copyIdentityHash": "Salinan hub identitas hash",
+      "identityHint": "Identitas hub terpisah dari identitas obrolan Anda dan disimpan di direktori penyimpanan sidecar."
+    },
+    "identity": {
+      "regenerate": "Identitas hub Reset",
+      "regenerateTitle": "Mengatur ulang identitas hub RRC?",
+      "regenerateConfirm": "Identitas hub baru mendapat hash tujuan baru. Klien yang terhubung harus terhubung kembali ke alamat baru, dan bookmark ke alamat hub lama berhenti bekerja.",
+      "regenerateAction": "Mengatur ulang identitas"
+    },
+    "stats": {
+      "title": "Aktivitas",
+      "uptime": "Uptime {{uptime}}",
+      "clients": "Klien",
+      "welcomed": "Disambut",
+      "memberships": "Keanggotaan",
+      "msgsForwarded": "Pesan yang diteruskan",
+      "noticesForwarded": "Pemberitahuan diteruskan",
+      "actionsForwarded": "Tindakan yang diteruskan",
+      "packetsIn": "Paket dalam",
+      "rateLimited": "Tingkat terbatas",
+      "errorsSent": "Kesalahan dikirim",
+      "resourcesSent": "Sumber daya yang dikirim",
+      "resourcesReceived": "Sumber daya yang diterima",
+      "bytesOut": "Bytes keluar",
+      "announces": "Mengumumkan"
+    },
+    "general": {
+      "title": "Jenderal",
+      "hubName": "Nama hub",
+      "greeting": "Menyapa / MOTD",
+      "greetingHint": "Dikirim sebagai pemberitahuan setelah SELAMAT DATANG; salam besar menggunakan transfer sumber daya ketika klien mendukungnya.",
+      "announceOnStart": "Mengumumkan pada awal",
+      "includeJoinedMemberList": "Termasuk bergabung dengan daftar anggota",
+      "includeJoinedMemberListHint": "Sertakan hashe anggota dalam tubuh BERSINASI dan PARTED (penasihat).",
+      "announcePeriod": "Mengumumkan periode (detik)",
+      "inviteTimeout": "Invite timeout (detik)",
+      "pingInterval": "Interval ping (detik)",
+      "pingTimeout": "Ping timeout (detik)",
+      "pruneInterval": "Interval prune (detik)"
+    },
+    "limits": {
+      "title": "Batas",
+      "maxNickBytes": "Max nama panggilan byte",
+      "maxMsgBodyBytes": "Max pesan tubuh bytes",
+      "rateLimit": "Pesan per batas menit"
+    },
+    "resources": {
+      "title": "Transfer sumber daya",
+      "enable": "Aktifkan transfer sumber daya",
+      "enableHint": "Memungkinkan pemberitahuan besar dan salam untuk bergerak sebagai sumber daya Reticulum.",
+      "maxResourceBytes": "Max sumber daya byte",
+      "maxPending": "Max pending sumber daya per link",
+      "ttlSeconds": "Harapan TTL (detik)"
+    },
+    "access": {
+      "title": "Operator dan larangan",
+      "trusted": "Operator server",
+      "trustedHint": "Identitas tepercaya hashe dapat menjalankan hub dan perintah moderasi.",
+      "banned": "Identitas yang dilarang (K-line)",
+      "bannedHint": "Identitas yang dilarang terputus ketika mereka mengidentifikasi ke hub."
+    },
+    "rooms": {
+      "add": "Tambahkan ruang",
+      "noModes": "tidak ada mode",
+      "opsCount": "{{count}} ops",
+      "deleteAction": "Ruang penghapusan"
+    },
+    "activeRooms": {
+      "memberCount_one": "{{count}} anggota",
+      "memberCount_other": "{{count}} anggota",
+      "memberCount": "Anggota: {{members}}"
+    },
+    "roomDialog": {
+      "newTitle": "Menambahkan ruang terdaftar",
+      "topic": "Topik",
+      "founder": "Pendiri identitas hash",
+      "moderated": "Sedang (+m)",
+      "moderatedHint": "Hanya operator dan pengguna yang bersuara yang dapat mengirim pesan.",
+      "inviteOnly": "Menginggai hanya (+i)",
+      "inviteOnlyHint": "Hanya pengguna dan operator yang diundang yang dapat bergabung.",
+      "topicOpsOnly": "Topik dilindungi (+t)",
+      "topicOpsOnlyHint": "Hanya operator yang dapat mengubah topik.",
+      "noOutsideMsgs": "Tidak ada pesan luar (+n)",
+      "private": "Ruang pribadi (+p)",
+      "privateHint": "Menyembunyikan ruangan dari /list dan /who untuk non-operator.",
+      "voiced": "Pengguna yang disuarakan",
+      "invites": "Mengundang",
+      "inviteHash": "Hash identitas undangan",
+      "inviteMinutes": "Mengasit durasi dalam hitungan menit",
+      "inviteExpires": "kedaluwarsa dalam {{minutes}}m",
+      "removeInviteAria": "Hapus undangan untuk {{hash}}"
+    },
+    "errors": {
+      "statusFailed": "Tidak bisa memuat status hub RRC.",
+      "saveFailed": "Tidak bisa menyimpan pengaturan hub RRC.",
+      "toggleFailed": "Tidak bisa mengubah RRC hub hosting.",
+      "announceFailed": "Tidak bisa mengumumkan hub RRC.",
+      "regenerateFailed": "Tidak dapat mengatur ulang identitas hub RRC.",
+      "roomSaveFailed": "Tidak bisa menyelamatkan ruangan.",
+      "roomDeleteFailed": "Tidak bisa menghapus ruangan.",
+      "startFailed": "Hub RRC tidak bisa dimulai.",
+      "requiresLiveStack": "Mulai tumpukan Reticulum sebelum menjadi tuan rumah hub RRC.",
+      "sidecarNotRunning": "The Reticulum sidecar tidak berjalan.",
+      "notRunning": "Hub RRC tidak berjalan.",
+      "alreadyRunning": "Hub RRC sudah berjalan.",
+      "hubNameRequired": "Masukkan nama hub.",
+      "hubNameInvalid": "Nama hub tidak valid.",
+      "greetingTooLarge": "Salam itu terlalu besar.",
+      "greetingInvalid": "Salam itu tidak valid.",
+      "invalidIdentityHash": "Masukkan hash identitas 32 karakter yang valid.",
+      "tooManyEntries": "Terlalu banyak entri dalam daftar.",
+      "roomKeyInvalid": "Kunci ruangan itu tidak valid.",
+      "topicInvalid": "Topik ruangan itu tidak valid.",
+      "numberOutOfRange": "Pengaturan numerik adalah di luar jangkauan.",
+      "inviteMinutesInvalid": "Masukkan durasi undangan positif dalam hitungan menit.",
+      "roomsFailed": "Tidak dapat memuat ruang hub RRC.",
+      "roomExists": "Ruang dengan nama ini sudah ada."
+    }
   }
 }

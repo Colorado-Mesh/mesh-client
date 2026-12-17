@@ -32,7 +32,7 @@ use super::rrc_codec::{
 use super::rrc_link::{
     MAX_CONCURRENT_RRC_RESOURCES, MAX_RRC_RESOURCE_BYTES, RrcLinkError, RrcLinkEvent,
     RrcLinkHandle, RrcPathFailoverState, RrcPathRefresh, is_rrc_link_proof_timeout,
-    open_rrc_link_with_path_refresh, rrc_disconnect_should_drop_path,
+    open_local_rrc_link, open_rrc_link_with_path_refresh, rrc_disconnect_should_drop_path,
     rrc_link_proof_timeout_log_fields, rrc_reconnect_hops,
 };
 
@@ -231,6 +231,7 @@ enum SessionCommand {
         dest_hash_hex: String,
         hops: u8,
         nickname: String,
+        local_pubkey: Option<[u8; 64]>,
         reply: oneshot::Sender<Result<(), String>>,
     },
     Disconnect {
@@ -347,6 +348,30 @@ impl RrcSessionManager {
         hops: u8,
         nickname: String,
     ) -> Result<(), String> {
+        self.connect_with_pubkey(dest_hash, dest_hash_hex, hops, nickname, None)
+            .await
+    }
+
+    /// Connect to a locally hosted hub using its known identity public key.
+    pub async fn connect_local(
+        &self,
+        dest_hash: [u8; 16],
+        dest_hash_hex: String,
+        local_pubkey: [u8; 64],
+        nickname: String,
+    ) -> Result<(), String> {
+        self.connect_with_pubkey(dest_hash, dest_hash_hex, 0, nickname, Some(local_pubkey))
+            .await
+    }
+
+    async fn connect_with_pubkey(
+        &self,
+        dest_hash: [u8; 16],
+        dest_hash_hex: String,
+        hops: u8,
+        nickname: String,
+        local_pubkey: Option<[u8; 64]>,
+    ) -> Result<(), String> {
         let hex_key = dest_hash_hex.trim().to_lowercase();
         let handle = {
             let mut hubs = self.shared.hubs.lock().await;
@@ -381,6 +406,7 @@ impl RrcSessionManager {
                 dest_hash_hex: hex_key,
                 hops,
                 nickname,
+                local_pubkey,
                 reply,
             })
             .await
@@ -627,6 +653,9 @@ fn session_json(hex: &str, g: &RrcSessionInner) -> serde_json::Value {
 
 type RrcEstablishResult = Result<(RrcLinkHandle, u8), String>;
 
+/// (destination, hex, hops, nickname, local hub public key when connecting locally).
+type RrcReconnectIntent = ([u8; 16], String, u8, String, Option<[u8; 64]>);
+
 /// In-flight establish (user connect or auto-reconnect). Dropping cancels the
 /// future so Disconnect / a new Connect can run without waiting for WELCOME.
 struct ConnectJob {
@@ -635,6 +664,7 @@ struct ConnectJob {
     dest_hash: [u8; 16],
     dest_hash_hex: String,
     nickname: String,
+    local_pubkey: Option<[u8; 64]>,
 }
 
 fn cancel_connect_job(job: &mut Option<ConnectJob>) {
@@ -660,6 +690,7 @@ fn spawn_connect_job(
     nickname: String,
     delay_ms: u64,
     path_refresh: RrcPathRefresh,
+    local_pubkey: Option<[u8; 64]>,
     reply: Option<oneshot::Sender<Result<(), String>>>,
 ) -> ConnectJob {
     let hex_for_fut = dest_hash_hex.clone();
@@ -683,6 +714,7 @@ fn spawn_connect_job(
                 hops,
                 &nick_for_fut,
                 path_refresh,
+                local_pubkey,
             )
             .await
         }),
@@ -690,6 +722,7 @@ fn spawn_connect_job(
         dest_hash,
         dest_hash_hex,
         nickname,
+        local_pubkey,
     }
 }
 
@@ -708,7 +741,7 @@ async fn session_loop(
     let event_tx = shared.event_tx.clone();
 
     let mut link: Option<RrcLinkHandle> = None;
-    let mut reconnect_intent: Option<([u8; 16], String, u8, String)> = None;
+    let mut reconnect_intent: Option<RrcReconnectIntent> = None;
     let mut backoff_ms = RECONNECT_BASE_MS;
     let mut connect_job: Option<ConnectJob> = None;
     let mut terminate = false;
@@ -739,6 +772,7 @@ async fn session_loop(
                         dest_hash_hex,
                         hops,
                         nickname,
+                        local_pubkey,
                         reply,
                     } => {
                         cancel_connect_job(&mut connect_job);
@@ -777,6 +811,7 @@ async fn session_loop(
                             nickname,
                             0,
                             RrcPathRefresh::Refresh,
+                            local_pubkey,
                             Some(reply),
                         ));
                     }
@@ -861,7 +896,7 @@ async fn session_loop(
                             } else {
                                 g.nickname = Some(nick.clone());
                                 // Keep reconnect HELLO in sync with the live nickname.
-                                if let Some((_, _, _, intent_nick)) = reconnect_intent.as_mut() {
+                                if let Some((_, _, _, intent_nick, _)) = reconnect_intent.as_mut() {
                                     *intent_nick = nick;
                                 }
                                 Ok(())
@@ -903,6 +938,7 @@ async fn session_loop(
                     dest_hash,
                     dest_hash_hex,
                     nickname,
+                    local_pubkey,
                     ..
                 } = job;
                 match result {
@@ -913,8 +949,13 @@ async fn session_loop(
                             let mut g = inner.lock().await;
                             g.path_failover.clear();
                         }
-                        reconnect_intent =
-                            Some((dest_hash, dest_hash_hex, resolved_hops, nickname.clone()));
+                        reconnect_intent = Some((
+                            dest_hash,
+                            dest_hash_hex,
+                            resolved_hops,
+                            nickname.clone(),
+                            local_pubkey,
+                        ));
                         backoff_ms = RECONNECT_BASE_MS;
                         // Re-join desired rooms after welcome (reconnect path).
                         let rooms: Vec<(String, Option<String>)> = {
@@ -990,6 +1031,7 @@ async fn session_loop(
                                 retry_hex,
                                 retry_hops,
                                 intent_nick,
+                                local_pubkey,
                             )) = reconnect_intent.clone()
                             {
                                 let nickname = resolve_reconnect_nickname(
@@ -1009,6 +1051,7 @@ async fn session_loop(
                                     retry_hex.clone(),
                                     hops,
                                     intent_nick.clone(),
+                                    local_pubkey,
                                 ));
                                 let delay = backoff_ms;
                                 debug!(
@@ -1029,6 +1072,7 @@ async fn session_loop(
                                     nickname,
                                     delay,
                                     RrcPathRefresh::DropAndRefresh,
+                                    local_pubkey,
                                     None,
                                 ));
                             }
@@ -1110,8 +1154,13 @@ async fn session_loop(
                             }),
                         );
                         if should_reconnect
-                            && let Some((dest_hash, dest_hash_hex, hops, intent_nick)) =
-                                reconnect_intent.clone()
+                            && let Some((
+                                dest_hash,
+                                dest_hash_hex,
+                                hops,
+                                intent_nick,
+                                local_pubkey,
+                            )) = reconnect_intent.clone()
                             {
                                 let nickname =
                                     resolve_reconnect_nickname(&inner, &intent_nick).await;
@@ -1139,6 +1188,7 @@ async fn session_loop(
                                     nickname,
                                     delay,
                                     path_refresh,
+                                    local_pubkey,
                                     None,
                                 ));
                             }
@@ -1171,8 +1221,13 @@ async fn session_loop(
                             }),
                         );
                         if should_reconnect
-                            && let Some((dest_hash, dest_hash_hex, hops, intent_nick)) =
-                                reconnect_intent.clone()
+                            && let Some((
+                                dest_hash,
+                                dest_hash_hex,
+                                hops,
+                                intent_nick,
+                                local_pubkey,
+                            )) = reconnect_intent.clone()
                             {
                                 let nickname =
                                     resolve_reconnect_nickname(&inner, &intent_nick).await;
@@ -1200,6 +1255,7 @@ async fn session_loop(
                                     nickname,
                                     delay,
                                     path_refresh,
+                                    local_pubkey,
                                     None,
                                 ));
                             }
@@ -1236,20 +1292,25 @@ async fn establish_session(
     hops: u8,
     nickname: &str,
     path_refresh: RrcPathRefresh,
+    local_pubkey: Option<[u8; 64]>,
 ) -> Result<(RrcLinkHandle, u8), String> {
     let mut failover = {
         let g = inner.lock().await;
         g.path_failover.clone()
     };
-    let open = open_rrc_link_with_path_refresh(
-        transport_tx.clone(),
-        identity,
-        dest_hash,
-        hops,
-        path_refresh,
-        &mut failover,
-    )
-    .await;
+    let open = if let Some(pubkey) = local_pubkey {
+        open_local_rrc_link(transport_tx.clone(), identity, dest_hash, pubkey).await
+    } else {
+        open_rrc_link_with_path_refresh(
+            transport_tx.clone(),
+            identity,
+            dest_hash,
+            hops,
+            path_refresh,
+            &mut failover,
+        )
+        .await
+    };
     {
         let mut g = inner.lock().await;
         g.path_failover = failover.clone();

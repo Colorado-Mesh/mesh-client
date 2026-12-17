@@ -63,6 +63,7 @@ export const MESHCOM_DOCS_URL = docsSitePageUrl('development/meshcom');
 export const RETICULUM_DOCS_URL = docsSitePageUrl('reticulum');
 export const RETICULUM_TOPOLOGY_DOCS_URL = docsSitePageUrl('reticulum', 'peers-and-topology');
 export const RETICULUM_RRC_DOCS_URL = docsSitePageUrl('reticulum', 'rrc-reticulum-relay-chat');
+export const RETICULUM_RRC_HUB_DOCS_URL = docsSitePageUrl('reticulum', 'rrc-hub');
 export const RETICULUM_GAMES_DOCS_URL = docsSitePageUrl('reticulum', 'games');
 export const RETICULUM_REMOTE_DOCS_URL = docsSitePageUrl('reticulum', 'remote-rnsh--rncp');
 export const RETICULUM_NOMAD_DOCS_URL = docsSitePageUrl('reticulum', 'nomad-network-hosting');

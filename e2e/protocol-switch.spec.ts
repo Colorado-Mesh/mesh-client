@@ -25,7 +25,7 @@ test.describe('protocol switch', () => {
     await openSection('Chat');
     await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
     await expect(header.getByRole('tab', { name: navName('Rooms') })).toBeVisible();
-    await expect(header.getByRole('tab', { name: navName('RRC') })).toHaveCount(0);
+    await expect(rail.getByRole('button', { name: navName('RRC') })).toHaveCount(0);
 
     await switcher.getByRole('radio', { name: 'Switch to Reticulum' }).click();
     await expect(switcher.getByRole('radio', { name: 'Switch to Reticulum' })).toHaveAttribute(
@@ -33,8 +33,12 @@ test.describe('protocol switch', () => {
       'true',
     );
     await openSection('Chat');
-    await expect(header.getByRole('tab', { name: navName('RRC') })).toBeVisible();
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
     await expect(header.getByRole('tab', { name: navName('Rooms') })).toHaveCount(0);
+    // RRC Chat and RRC Hub tabs are named Chat and Hub under their own rail section.
+    await openSection('RRC');
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
+    await expect(header.getByRole('tab', { name: navName('Hub') })).toBeVisible();
     // Nomad Network is its own rail section on Reticulum, not a Network tab. It holds one panel,
     // so the header shows a heading instead of a tablist.
     await openSection('Network');
@@ -48,9 +52,10 @@ test.describe('protocol switch', () => {
       'true',
     );
     await expect(rail.getByRole('button', { name: navName('Nomad Network') })).toHaveCount(0);
+    await expect(rail.getByRole('button', { name: navName('RRC') })).toHaveCount(0);
     await openSection('Monitor');
     await expect(header.getByRole('tab', { name: 'Diagnostics' })).toBeVisible();
     await openSection('Chat');
-    await expect(header.getByRole('tab', { name: navName('RRC') })).toHaveCount(0);
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
   });
 });

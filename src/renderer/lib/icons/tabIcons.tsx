@@ -54,6 +54,8 @@ export function TabIcon({ name }: { name: string }) {
       return <Gamepad2 {...p} />;
     case 'RRC':
       return <Hash {...p} />;
+    case 'RrcHub':
+      return <Server {...p} />;
     case 'Remote':
       return <Terminal {...p} />;
     case 'NomadNetwork':
@@ -116,6 +118,8 @@ export function NavSectionIcon({ id }: { id: NavSectionId }) {
       return <Network {...p} />;
     case 'map':
       return <MapPin {...p} />;
+    case 'rrc':
+      return <Hash {...p} />;
     case 'nomad':
       return <Globe {...p} />;
     case 'monitor':
