@@ -69,6 +69,8 @@ export function TabIcon({ name }: { name: string }) {
       return <MapPin {...p} />;
     case 'Telemetry':
       return <ChartBar {...p} />;
+    case 'Terminal':
+      return <Terminal {...p} />;
     case 'Security':
       return <Lock {...p} />;
     case 'App':

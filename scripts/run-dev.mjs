@@ -53,7 +53,7 @@ export function buildDevConcurrentlyArgs() {
   const connectionPreflightBuild =
     'esbuild src/main/ipc/connection-preflight-handlers.ts --bundle --platform=node --outfile=dist-electron/main/connection-preflight-handlers.js --external:electron --format=cjs --watch';
   const tcpBridgeBuild =
-    'esbuild src/main/ipc/tcp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/tcp-bridge.js --external:electron --format=cjs --watch';
+    'esbuild src/main/ipc/tcp-bridge.ts --bundle --platform=node --outfile=dist-electron/main/tcp-bridge.js --external:electron --external:ws --format=cjs --watch';
   const tcpBridgeLoaderBuild =
     'esbuild src/main/ipc/loadTcpBridge.ts --bundle --platform=node --outfile=dist-electron/main/loadTcpBridge.js --external:electron --format=cjs --watch';
   const tcpBridgeFallbackBuild =

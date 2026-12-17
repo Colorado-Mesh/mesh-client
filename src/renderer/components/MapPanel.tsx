@@ -43,7 +43,7 @@ import {
 import { isMapSensorMetric } from '../lib/environmentSensorDisplay';
 import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
-import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { resolveIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
 import {
   collectLocalRxHearabilityObservations,
@@ -76,7 +76,9 @@ import type {
 import { routingRowToNodeAnomaly } from '../lib/types';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
+import { useIdentityStore } from '../stores/identityStore';
 import { useMapLayerStore } from '../stores/mapLayerStore';
+import { useMapMessageRouteStore } from '../stores/mapMessageRouteStore';
 import { useMapToolStore } from '../stores/mapToolStore';
 import { useMapTraceRouteStore } from '../stores/mapTraceRouteStore';
 import { useMapViewportStore } from '../stores/mapViewportStore';
@@ -92,6 +94,7 @@ import { MapPlaceChip } from './map/MapPlaceChip';
 import { MeasuredRfLinksLayer } from './map/MeasuredRfLinksLayer';
 import { MeshMapShell } from './map/MeshMapShell';
 import { MeshRadarView } from './map/MeshRadarView';
+import { MessageRouteLayer } from './map/MessageRouteLayer';
 import { TakContactsLayer } from './map/takContactsLayer';
 import { WatchedNodesGlanceChrome } from './map/WatchedNodesGlanceChrome';
 import { isValidWaypointBoundingBox, WaypointEditorDialog } from './map/WaypointEditorDialog';
@@ -782,6 +785,10 @@ function MapPanel(props: MapPanelProps) {
       const mode = useMapViewportStore.getState().pendingMapMode;
       if (!mode) return;
       useMapViewportStore.getState().clearPendingMapMode();
+      if (mode === 'overview') {
+        setView('overview');
+        return;
+      }
       if (!supportsTraffic) return;
       if (mode === 'radar') {
         setView(radarAvailable ? 'radar' : 'overview');
@@ -965,6 +972,7 @@ export function OverviewMapPanel({
   showMapsDocs = true,
   onSendPositionOnAir,
   active = true,
+  isCurrentProtocol = true,
   neighborInfo,
   meshcoreNeighbors,
   meshcorePackets,
@@ -980,11 +988,26 @@ export function OverviewMapPanel({
   } | null>(null);
   const mapTraceRoute = useMapTraceRouteStore((s) => s.route);
   const clearMapTraceRoute = useMapTraceRouteStore((s) => s.clear);
-  const mapIdentityId: IdentityId | null = getIdentityIdForProtocol(protocol);
+  const mapIdentityId: IdentityId | null = useIdentityStore((s) =>
+    resolveIdentityIdForProtocol(s.identities, s.activeIdentityId, protocol),
+  );
   const scopedMapTraceRoute =
     mapTraceRoute?.protocol === protocol && mapTraceRoute.identityId === mapIdentityId
       ? mapTraceRoute
       : null;
+  const mapMessageRoute = useMapMessageRouteStore((s) => s.route);
+  const clearMapMessageRoute = useMapMessageRouteStore((s) => s.clear);
+  const scopedMapMessageRoute =
+    mapMessageRoute?.protocol === protocol && mapMessageRoute.identityId === mapIdentityId
+      ? mapMessageRoute
+      : null;
+  // A route belongs to one protocol/identity; switching away drops it instead of restoring it
+  // silently when the original radio is focused again.
+  useEffect(() => {
+    // Only the active protocol/identity map may invalidate a route. A parked foreign MapPanel
+    // must not clear a route owned by the protocol that is currently visible.
+    if (isCurrentProtocol && mapMessageRoute && !scopedMapMessageRoute) clearMapMessageRoute();
+  }, [clearMapMessageRoute, isCurrentProtocol, mapMessageRoute, scopedMapMessageRoute]);
   const toNodeRenderSignature = useCallback((node: MeshNode): string => {
     return [
       node.node_id,
@@ -1038,6 +1061,15 @@ export function OverviewMapPanel({
 
   const coordinateFormat = useCoordFormatStore((s) => s.coordinateFormat);
   const positionHistory = usePositionHistoryStore((s) => s.history);
+  const resolveRouteNodePosition = useCallback(
+    (nodeId: number) => {
+      const node = nodes.get(nodeId);
+      return node
+        ? resolveNodeMapPosition(node, latestPositionHistoryPoint(positionHistory.get(nodeId)))
+        : null;
+    },
+    [nodes, positionHistory],
+  );
   const pathRecords = usePathHistoryStore((s) => s.records);
   const loadPathHistoryForNode = usePathHistoryStore((s) => s.loadForNode);
   const showPaths = usePositionHistoryStore((s) => s.showPaths);
@@ -1924,6 +1956,17 @@ export function OverviewMapPanel({
           hearabilityObservations={hearabilityObservations}
           onNodeClick={onNodeClick}
         />
+        {scopedMapMessageRoute && scopedMapMessageRoute.steps.length > 0 ? (
+          <MessageRouteLayer
+            key={scopedMapMessageRoute.id}
+            steps={scopedMapMessageRoute.steps}
+            nodes={nodes}
+            ourPosition={ourPosition}
+            resolvePosition={resolveRouteNodePosition}
+            active={active}
+            onClose={clearMapMessageRoute}
+          />
+        ) : null}
       </MeshMapShell>
       {/* Outside MeshMapShell so map z-[1000] controls cannot cover the modal. */}
       {waypointEditor && onSendWaypoint ? (

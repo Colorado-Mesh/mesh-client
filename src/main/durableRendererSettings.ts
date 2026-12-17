@@ -145,6 +145,15 @@ export function resetDurableRendererData(db: NodeSqliteDB): void {
       db.prepareOnce(
         'INSERT OR REPLACE INTO emergency_incident_storage (id, initialized) VALUES (1, 1)',
       ).run();
+      // Radio diagnostics may not exist yet on a fresh profile; any other SQLite failure must
+      // abort the reset so restart recovery retries the whole operation.
+      for (const table of ['radio_health_samples', 'link_test_runs'] as const) {
+        try {
+          db.prepareOnce(`DELETE FROM ${table}`).run();
+        } catch (err: unknown) {
+          if (!/no such table/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        }
+      }
     })();
   });
 }

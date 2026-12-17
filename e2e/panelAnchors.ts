@@ -56,6 +56,7 @@ export const GENERIC_CONTENT_SLOTS: readonly { slot: TabSlotId; reason: string }
   { slot: 'Topology', reason: 'Reticulum topology view' },
   { slot: 'TeamContacts', reason: 'Contact Cards list' },
   { slot: 'TeamRoster', reason: 'Team Roster list' },
+  { slot: 'Terminal', reason: 'MeshCore companion CLI terminal' },
 ];
 
 /** Every tab slot must appear in content anchors or the generic list. */

@@ -431,6 +431,9 @@ describe('registerTcpBridgeIpcHandlers', () => {
       'meshcom:tcp-connect',
       'meshcom:tcp-write',
       'meshcom:tcp-disconnect',
+      'meshcore:ws-connect',
+      'meshcore:ws-write',
+      'meshcore:ws-disconnect',
     ]);
     expect(TCP_BRIDGE_SOURCE.match(/writeMissing: 'no-socket'/g)).toHaveLength(3);
     expect(TCP_BRIDGE_SOURCE).not.toContain("writeMissing: 'reject'");

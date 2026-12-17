@@ -19,6 +19,7 @@ export function useMeshcorePanelActions(runtime: MeshcoreRuntime) {
       sendPositionToDevice: runtime.sendPositionToDevice,
       setOwner: runtime.setOwner,
       traceRoute: runtime.traceRoute,
+      traceRouteOutcome: runtime.traceRouteOutcome,
       refreshOurPosition: runtime.refreshOurPosition,
       sendWaypoint: runtime.sendWaypoint,
       deleteWaypoint: runtime.deleteWaypoint,

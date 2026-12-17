@@ -62,6 +62,7 @@ import {
   resolveBlePickerIdentity,
 } from '@/shared/normalizeBleMac';
 import { clampTcpPort, parseTcpPortFromString } from '@/shared/tcpPort';
+import { composeCompanionWsHostAddress, splitCompanionWsForForm } from '@/shared/wsEndpoint';
 
 import { useActiveMeshIdentity } from '../hooks/useActiveMeshIdentity';
 import { useHostLinkMeter } from '../hooks/useHostLinkMeter';
@@ -305,6 +306,7 @@ import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Stepper } from './ui/Stepper';
 import { Switch } from './ui/Switch';
+import { WadameshDeviceCard } from './WadameshDeviceCard';
 // ─── Last Connection (localStorage) ───────────────────────────────
 interface LastConnection {
   type: ConnectionType;
@@ -548,6 +550,8 @@ export interface Props {
   myNodeLabel?: string;
   /** Radio's own long name/callsign for Saved devices rows (serial / WiFi; BLE uses its own name). */
   myNodeName?: string;
+  /** Connected MeshCore radio's stable key (public key hex); keys the saved WADAMESH console address. */
+  radioKey?: string;
   protocol: MeshProtocol;
   manualAddContacts?: boolean;
   onToggleManualContacts?: (manual: boolean) => Promise<void>;
@@ -588,6 +592,7 @@ function LoraConnectionPanelImpl({
   mqttConnectionLoss = false,
   myNodeLabel,
   myNodeName,
+  radioKey,
   protocol,
   manualAddContacts,
   onToggleManualContacts,
@@ -634,6 +639,10 @@ function LoraConnectionPanelImpl({
       (protocol === 'meshcore' || protocol === 'meshcom') &&
       (last.type === 'http' || last.type === 'tcp' || last.type === 'udp')
     ) {
+      if (protocol === 'meshcore') {
+        const wsForm = splitCompanionWsForForm(last.httpAddress);
+        if (wsForm) return wsForm.host;
+      }
       return parseTcpAddress(last.httpAddress).host;
     }
     return 'localhost';
@@ -641,6 +650,8 @@ function LoraConnectionPanelImpl({
   const [tcpPortStr, setTcpPortStr] = useState<string>(() => {
     const last = loadLastConnection(protocol);
     if (last?.type === 'http' && last.httpAddress && protocol === 'meshcore') {
+      const wsForm = splitCompanionWsForForm(last.httpAddress);
+      if (wsForm) return wsForm.port;
       return String(parseTcpAddress(last.httpAddress).port);
     }
     if (
@@ -652,7 +663,23 @@ function LoraConnectionPanelImpl({
     }
     return protocol === 'meshcom' ? '8001' : '5000';
   });
+  const [tcpPortTouched, setTcpPortTouched] = useState<boolean>(() => {
+    const last = loadLastConnection(protocol);
+    if (last?.type === 'http' && last.httpAddress && protocol === 'meshcore') {
+      if (splitCompanionWsForForm(last.httpAddress)) return true;
+      return parseTcpAddress(last.httpAddress).port !== 5000;
+    }
+    return false;
+  });
   const tcpPort = parseTcpPortFromString(tcpPortStr, protocol === 'meshcom' ? 8001 : 5000);
+  // MeshCore accepts raw TCP (default 5000) or a WebSocket companion URL for WADAMESH/meshcomod.
+  // Keep the host + port fields, but do not append a second port to a pasted ws:// URL.
+  const meshcoreHostAddress = composeCompanionWsHostAddress(
+    tcpHost,
+    tcpPortStr,
+    tcpPortTouched,
+    tcpPort,
+  );
   const [error, setError] = useState<string | null>(null);
   const [errorHelpTopicId, setErrorHelpTopicId] = useState<string | null>(null);
   useEffect(() => {
@@ -672,7 +699,7 @@ function LoraConnectionPanelImpl({
   const [pinInputValue, setPinInputValue] = useState('');
   const activeHostAddress =
     protocol === 'meshcore'
-      ? `${tcpHost}:${tcpPort}`
+      ? meshcoreHostAddress
       : protocol === 'meshcom'
         ? httpAddress
         : connectionType === 'tcp' || state.connectionType === 'tcp'
@@ -1457,7 +1484,7 @@ function LoraConnectionPanelImpl({
         ? tcpAddress
         : state.connectionType === 'http'
           ? protocol === 'meshcore'
-            ? `${tcpHost}:${tcpPort}`
+            ? meshcoreHostAddress
             : httpAddress
           : activeHostAddress,
     platform: window.electronAPI.getPlatform() as NodeJS.Platform,
@@ -1599,9 +1626,17 @@ function LoraConnectionPanelImpl({
     pendingHistoryRowIdRef.current = null;
     if (protocol === 'meshcore') {
       if (loaded?.type === 'http' && loaded.httpAddress) {
-        const { host, port } = parseTcpAddress(loaded.httpAddress);
-        setTcpHost(host);
-        setTcpPortStr(String(port));
+        const wsForm = splitCompanionWsForForm(loaded.httpAddress);
+        if (wsForm) {
+          setTcpHost(wsForm.host);
+          setTcpPortStr(wsForm.port);
+          setTcpPortTouched(true);
+        } else {
+          const { host, port } = parseTcpAddress(loaded.httpAddress);
+          setTcpHost(host);
+          setTcpPortStr(String(port));
+          setTcpPortTouched(port !== 5000);
+        }
         setConnectionType('http');
       } else if (loaded?.type === 'ble' || loaded?.type === 'serial') {
         setConnectionType(loaded.type);
@@ -1752,7 +1787,7 @@ function LoraConnectionPanelImpl({
           // MeshCom KISS/EXTUDP/NET Console never use Meshtastic native TCP (`tcpAddress` / :4403).
           conn.httpAddress =
             protocol === 'meshcore'
-              ? `${tcpHost}:${tcpPort}`
+              ? meshcoreHostAddress
               : protocol === 'meshcom'
                 ? httpAddress
                 : state.connectionType === 'tcp'
@@ -1847,6 +1882,7 @@ function LoraConnectionPanelImpl({
     tcpAddress,
     tcpHost,
     tcpPort,
+    meshcoreHostAddress,
     connectionType,
     connecting,
     protocol,
@@ -2108,6 +2144,7 @@ function LoraConnectionPanelImpl({
           }
           if (savedHost) setTcpHost(savedHost);
           setTcpPortStr(String(port));
+          setTcpPortTouched(true);
           if (protocol === 'meshcore' && (last?.type === 'http' || last?.type === 'tcp')) {
             setConnectionType('http');
           }
@@ -2333,141 +2370,178 @@ function LoraConnectionPanelImpl({
     });
   }, [isAutoConnecting, lastConnection, protocol]);
 
-  const handleConnect = useCallback(async () => {
-    connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
-    clearPendingHistoryReplace();
-    // Cancel deferred dual-Noble BLE auto-connect so it cannot race prepareRfConnect against
-    // a manual TCP/serial/HTTP connect (orphan TCP socket + connectType flip).
-    // Mount auto-connect lives in ProtocolAutoConnectCoordinator — cancel that gate too.
-    // Serial: cancel every LoRa protocol so a background Meshtastic serial auto-connect cannot
-    // re-grab the port while the MeshCore/MeshCom picker is open.
-    if (connectionType === 'serial') {
-      cancelAllLoraRfAutoConnect();
-    } else {
-      cancelProtocolRfAutoConnect(protocol);
-    }
-    if (isAutoConnectingRef.current) {
-      console.debug('[ConnectionPanel] cancelling in-flight BLE auto-connect for manual connect');
-    }
-    isAutoConnectingRef.current = false;
-    setIsAutoConnecting(false);
-    setAutoConnectBleTarget(null);
-    if (autoConnectTimeoutRef.current) {
-      clearTimeout(autoConnectTimeoutRef.current);
-      autoConnectTimeoutRef.current = null;
-    }
-    setError(null);
-    setConnecting(true);
-    setBleDevices([]);
-    setSerialPorts([]);
-    setShowBlePicker(false);
-    setBleScanFinished(false);
-    setShowSerialPicker(false);
-    setShowPinPrompt(false);
-    pendingPairBleDeviceRef.current = null;
-    manualBleScanAttemptRef.current = 0;
-    setConnectionStage('connectionPanel.stagePleaseWait');
+  const handleConnect = useCallback(
+    async (override?: { type: ConnectionType; address: string }) => {
+      const selectedType = override?.type ?? connectionType;
+      const hostAddress = override?.address ?? activeHostAddress;
+      connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
+      clearPendingHistoryReplace();
+      // Cancel deferred dual-Noble BLE auto-connect so it cannot race prepareRfConnect against
+      // a manual TCP/serial/HTTP connect (orphan TCP socket + connectType flip).
+      // Mount auto-connect lives in ProtocolAutoConnectCoordinator — cancel that gate too.
+      // Serial: cancel every LoRa protocol so a background Meshtastic serial auto-connect cannot
+      // re-grab the port while the MeshCore/MeshCom picker is open.
+      if (selectedType === 'serial') {
+        cancelAllLoraRfAutoConnect();
+      } else {
+        cancelProtocolRfAutoConnect(protocol);
+      }
+      if (isAutoConnectingRef.current) {
+        console.debug('[ConnectionPanel] cancelling in-flight BLE auto-connect for manual connect');
+      }
+      isAutoConnectingRef.current = false;
+      setIsAutoConnecting(false);
+      setAutoConnectBleTarget(null);
+      if (autoConnectTimeoutRef.current) {
+        clearTimeout(autoConnectTimeoutRef.current);
+        autoConnectTimeoutRef.current = null;
+      }
+      setError(null);
+      setConnecting(true);
+      setBleDevices([]);
+      setSerialPorts([]);
+      setShowBlePicker(false);
+      setBleScanFinished(false);
+      setShowSerialPicker(false);
+      setShowPinPrompt(false);
+      pendingPairBleDeviceRef.current = null;
+      manualBleScanAttemptRef.current = 0;
+      setConnectionStage('connectionPanel.stagePleaseWait');
 
-    if (connectionType === 'ble') {
-      // Manual Connect always scans so users can choose another radio.
-      const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
-      manualBleScanAttemptRef.current = bleScanAttempt;
-      setConnectionStage('connectionPanel.stageScanning');
-      try {
-        await startGattScanningWithRetry(protocol, {
-          shouldAbort: () => manualBleScanAttemptRef.current !== bleScanAttempt,
-        });
-        // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
-        // result is not an indefinite "Scanning" lockup with no list UI.
-        if (manualBleScanAttemptRef.current !== bleScanAttempt) return;
-        setBleScanFinished(true);
-        setShowBlePicker(true);
-        setConnectionStage('connectionPanel.stageSelectDevice');
-      } catch (err) {
-        if (isGattScanCancelledError(err) || manualBleScanAttemptRef.current !== bleScanAttempt) {
-          return;
-        }
-        manualBleScanAttemptRef.current = 0;
-        setBleScanFinished(false);
-        clearPendingHistoryReplace();
-        console.warn(
-          'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
-        );
-        const bleErrMsg = humanizeBleError(err, t);
-        if (bleErrMsg) {
-          setError(bleErrMsg);
-          setErrorHelpTopicId(
-            helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+      if (selectedType === 'ble') {
+        // Manual Connect always scans so users can choose another radio.
+        const bleScanAttempt = ++manualBleScanAttemptSeqRef.current;
+        manualBleScanAttemptRef.current = bleScanAttempt;
+        setConnectionStage('connectionPanel.stageScanning');
+        try {
+          await startGattScanningWithRetry(protocol, {
+            shouldAbort: () => manualBleScanAttemptRef.current !== bleScanAttempt,
+          });
+          // Scan HTTP finished (0+ devices already emitted). Always open the picker so an empty
+          // result is not an indefinite "Scanning" lockup with no list UI.
+          if (manualBleScanAttemptRef.current !== bleScanAttempt) return;
+          setBleScanFinished(true);
+          setShowBlePicker(true);
+          setConnectionStage('connectionPanel.stageSelectDevice');
+        } catch (err) {
+          if (isGattScanCancelledError(err) || manualBleScanAttemptRef.current !== bleScanAttempt) {
+            return;
+          }
+          manualBleScanAttemptRef.current = 0;
+          setBleScanFinished(false);
+          clearPendingHistoryReplace();
+          console.warn(
+            'mcL0407 [ConnectionPanel] startGattScanning failed: ' + errLikeToLogString(err),
           );
+          const bleErrMsg = humanizeBleError(err, t);
+          if (bleErrMsg) {
+            setError(bleErrMsg);
+            setErrorHelpTopicId(
+              helpTopicFromConnectionErrorInput({ gattCode: extractGattBleErrorCode(err) }),
+            );
+          }
+          setConnecting(false);
+          setConnectionStage('');
+          setShowBlePicker(false);
         }
+        return;
+      }
+
+      try {
+        console.debug('[ConnectionPanel] handleConnect', selectedType, hostAddress);
+        if (protocol === 'meshcom' && (selectedType === 'http' || selectedType === 'netconsole')) {
+          const authTransport = meshcomAuthTransportFromConnectionType(selectedType);
+          if (authTransport) {
+            void setMeshcomNodePasswd(authTransport, hostAddress, meshcomNodePassword).catch(
+              (err: unknown) => {
+                console.warn(
+                  'mcL0413 [ConnectionPanel] MeshCom node password persist failed ' +
+                    errLikeToLogString(err),
+                );
+              },
+            );
+          }
+        }
+        if (selectedType === 'http') {
+          await onConnect('http', hostAddress);
+        } else if (selectedType === 'tcp') {
+          await onConnect('tcp', hostAddress);
+        } else if (selectedType === 'udp') {
+          await onConnect('udp', hostAddress);
+        } else if (selectedType === 'netconsole') {
+          await onConnect('netconsole', hostAddress);
+        } else {
+          await onConnect('serial');
+        }
+      } catch (err) {
+        clearPendingHistoryReplace();
+        console.warn('mcL0408 [ConnectionPanel] handleConnect failed ' + errLikeToLogString(err));
+        let errorMsg: string;
+        if (selectedType === 'serial') {
+          errorMsg = humanizeSerialError(err, t, {
+            inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
+          });
+        } else if (
+          selectedType === 'http' ||
+          selectedType === 'tcp' ||
+          selectedType === 'udp' ||
+          selectedType === 'netconsole'
+        ) {
+          errorMsg = humanizeHttpError(hostAddress, err, t);
+        } else {
+          errorMsg =
+            err instanceof Error ? err.message : t('connectionPanel.error.connectionFailed');
+        }
+        // Empty humanize = MeshCore setup AbortError (supersede/cancel); do not setError('').
+        if (errorMsg) setError(errorMsg);
         setConnecting(false);
         setConnectionStage('');
-        setShowBlePicker(false);
       }
-      return;
-    }
+    },
+    [
+      clearPendingHistoryReplace,
+      connectionType,
+      activeHostAddress,
+      meshcomNodePassword,
+      onConnect,
+      protocol,
+      t,
+    ],
+  );
 
-    try {
-      console.debug('[ConnectionPanel] handleConnect', connectionType, activeHostAddress);
-      if (
-        protocol === 'meshcom' &&
-        (connectionType === 'http' || connectionType === 'netconsole')
-      ) {
-        const authTransport = meshcomAuthTransportFromConnectionType(connectionType);
-        if (authTransport) {
-          void setMeshcomNodePasswd(authTransport, activeHostAddress, meshcomNodePassword).catch(
-            (err: unknown) => {
-              console.warn(
-                'mcL0413 [ConnectionPanel] MeshCom node password persist failed ' +
-                  errLikeToLogString(err),
-              );
-            },
-          );
-        }
+  const handleConnectWadameshCompanion = useCallback(
+    async (wsUrl: string) => {
+      const alreadyConnected =
+        state.status === 'connecting' ||
+        state.status === 'connected' ||
+        state.status === 'configured' ||
+        state.status === 'stale' ||
+        state.status === 'reconnecting';
+      if (alreadyConnected) {
+        setError(t('wadameshDevice.disconnectFirst'));
+        return;
       }
-      if (connectionType === 'http') {
-        await onConnect('http', activeHostAddress);
-      } else if (connectionType === 'tcp') {
-        await onConnect('tcp', activeHostAddress);
-      } else if (connectionType === 'udp') {
-        await onConnect('udp', activeHostAddress);
-      } else if (connectionType === 'netconsole') {
-        await onConnect('netconsole', activeHostAddress);
-      } else {
-        await onConnect('serial');
+      let parsed: URL;
+      try {
+        parsed = new URL(wsUrl);
+      } catch (e: unknown) {
+        console.warn(
+          'mcL0410 [ConnectionPanel] invalid WADAMESH companion URL ' + errLikeToLogString(e),
+        );
+        return;
       }
-    } catch (err) {
-      clearPendingHistoryReplace();
-      console.warn('mcL0408 [ConnectionPanel] handleConnect failed ' + errLikeToLogString(err));
-      let errorMsg: string;
-      if (connectionType === 'serial') {
-        errorMsg = humanizeSerialError(err, t, {
-          inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
-        });
-      } else if (
-        connectionType === 'http' ||
-        connectionType === 'tcp' ||
-        connectionType === 'udp' ||
-        connectionType === 'netconsole'
-      ) {
-        errorMsg = humanizeHttpError(activeHostAddress, err, t);
-      } else {
-        errorMsg = err instanceof Error ? err.message : t('connectionPanel.error.connectionFailed');
-      }
-      // Empty humanize = MeshCore setup AbortError (supersede/cancel); do not setError('').
-      if (errorMsg) setError(errorMsg);
-      setConnecting(false);
-      setConnectionStage('');
-    }
-  }, [
-    clearPendingHistoryReplace,
-    connectionType,
-    activeHostAddress,
-    meshcomNodePassword,
-    onConnect,
-    protocol,
-    t,
-  ]);
+      if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return;
+      // Keep the visible MeshCore host/port fields in sync with the one-click action.
+      setConnectionType('http');
+      const wsForm = splitCompanionWsForForm(wsUrl);
+      setTcpHost(wsForm?.host ?? `${parsed.protocol}//${parsed.hostname}`);
+      setTcpPortStr(wsForm?.port ?? '8765');
+      setTcpPortTouched(true);
+      cancelProtocolRfAutoConnect('meshcore');
+      await handleConnect({ type: 'http', address: wsUrl });
+    },
+    [handleConnect, state.status, t],
+  );
 
   const handleCancelConnection = useCallback(() => {
     connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
@@ -2811,9 +2885,17 @@ function LoraConnectionPanelImpl({
         const fallbackAddress = protocol === 'meshcore' ? tcpHost : httpAddress;
         const addr = target.httpAddress ?? fallbackAddress;
         if (protocol === 'meshcore') {
-          const { host, port } = parseTcpAddress(addr);
-          setTcpHost(host);
-          setTcpPortStr(String(port));
+          const wsForm = splitCompanionWsForForm(addr);
+          if (wsForm) {
+            setTcpHost(wsForm.host);
+            setTcpPortStr(wsForm.port);
+            setTcpPortTouched(true);
+          } else {
+            const { host, port } = parseTcpAddress(addr);
+            setTcpHost(host);
+            setTcpPortStr(String(port));
+            setTcpPortTouched(port !== 5000);
+          }
         } else {
           setHttpAddress(addr);
         }
@@ -5052,133 +5134,150 @@ function LoraConnectionPanelImpl({
 
         {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
         <div className="grid items-start gap-4 xl:grid-cols-2">
-          <Panel
-            title={t('connectionPanel.radioConnection')}
-            actions={
-              <>
-                {docsLink}
-                {mqttActive ? (
-                  <SplitButton
-                    variant="danger"
-                    label={t('connectionPanel.disconnectRadio')}
-                    icon={unplugIcon}
-                    onClick={disconnectRadio}
-                    groupLabel={t('connectionPanel.disconnectRadioGroup')}
-                    menuTriggerLabel={t('connectionPanel.moreDisconnectOptions')}
-                    menuLabel={t('connectionPanel.disconnectOptions')}
-                    entries={radioDisconnectEntries}
-                  />
-                ) : (
-                  <Button variant="danger" size="sm" icon={unplugIcon} onClick={disconnectRadio}>
-                    {t('connectionPanel.disconnectRadio')}
-                  </Button>
-                )}
-              </>
-            }
-          >
-            <div className="space-y-5">
-              <LabelValueGrid>
-                <LabelValue
-                  label={t('connectionPanel.connectionType')}
-                  span={protocol === 'meshcom' && state.connectionType === 'http'}
-                >
-                  {state.connectionType
-                    ? connectionPanelConnectionTypeLabel(t, state.connectionType, protocol)
-                    : null}
-                  {protocol === 'meshcom' && state.connectionType === 'http' ? (
-                    <p className="text-muted mt-1.5 text-xs">{t('meshcom.kissTcpConnectedHint')}</p>
-                  ) : null}
-                </LabelValue>
-                {state.connectionType === 'ble' && lastBleIdentity ? (
-                  <LabelValue
-                    label={t(
-                      lastBleIdentity.isMac
-                        ? 'connectionPanel.bluetoothMac'
-                        : 'connectionPanel.bluetoothId',
-                    )}
-                    mono
-                  >
-                    {lastBleIdentity.display}
-                  </LabelValue>
-                ) : null}
-                {state.myNodeNum > 0 && (
-                  <LabelValue label={t('connectionPanel.myNode')} mono>
-                    {myNodeLabel ??
-                      (protocol === 'meshtastic'
-                        ? formatMeshtasticNodeId(state.myNodeNum)
-                        : String(state.myNodeNum))}
-                  </LabelValue>
-                )}
-                {state.myNodeNum > 0 && state.batteryPercent !== undefined && (
-                  <LabelValue label={t('connectionPanel.battery')}>
-                    <ConnectionBatteryGauge
-                      percent={state.batteryPercent}
-                      charging={state.batteryCharging === true}
-                    />
-                  </LabelValue>
-                )}
-                {state.manufacturerModel && (
-                  <LabelValue label={t('connectionPanel.model')}>
-                    <span className="text-body-lg">{state.manufacturerModel}</span>
-                  </LabelValue>
-                )}
-                {state.queueMax !== undefined && state.queueMax > 0 && (
-                  <LabelValue label={t('connectionPanel.txQueue')}>
-                    <span className="text-body-lg font-mono">
-                      {`${state.queueFree ?? 0} / ${state.queueMax}`}
-                    </span>
-                  </LabelValue>
-                )}
-                {state.firmwareVersion && (
-                  <LabelValue label={t('connectionPanel.firmware')}>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="text-body-lg font-mono">{state.firmwareVersion}</span>
-                      {firmwareCheckState && onOpenFirmwareReleases && (
-                        <FirmwareStatusIndicator
-                          phase={firmwareCheckState.phase}
-                          latestVersion={firmwareCheckState.latestVersion}
-                          onOpenReleases={onOpenFirmwareReleases}
-                        />
-                      )}
-                    </span>
-                  </LabelValue>
-                )}
-                {state.lastDataReceived && (
-                  <LabelValue label={t('connectionPanel.lastData')}>
-                    {formatDisplayTime(state.lastDataReceived, { use24Hour: use24HourTime })}
-                  </LabelValue>
-                )}
-              </LabelValueGrid>
-              {hostLinkMeter.kind != null && (
+          <div className="min-w-0 space-y-4">
+            <Panel
+              title={t('connectionPanel.radioConnection')}
+              actions={
                 <>
-                  <ConnectionLinkMeter
-                    kind={hostLinkMeter.kind}
-                    rssi={hostLinkMeter.rssi}
-                    rttMs={hostLinkMeter.rttMs}
-                    level={hostLinkMeter.level}
-                  />
-                  <HostLinkChart samples={hostLinkMeter.samples} />
+                  {docsLink}
+                  {mqttActive ? (
+                    <SplitButton
+                      variant="danger"
+                      label={t('connectionPanel.disconnectRadio')}
+                      icon={unplugIcon}
+                      onClick={disconnectRadio}
+                      groupLabel={t('connectionPanel.disconnectRadioGroup')}
+                      menuTriggerLabel={t('connectionPanel.moreDisconnectOptions')}
+                      menuLabel={t('connectionPanel.disconnectOptions')}
+                      entries={radioDisconnectEntries}
+                    />
+                  ) : (
+                    <Button variant="danger" size="sm" icon={unplugIcon} onClick={disconnectRadio}>
+                      {t('connectionPanel.disconnectRadio')}
+                    </Button>
+                  )}
                 </>
-              )}
-              {onToggleManualContacts !== undefined && (
-                <div className="border-ink-800 border-t pt-4">
-                  <Switch
-                    checked={manualAddContacts ?? false}
-                    onChange={(next) => {
-                      onToggleManualContacts(next).catch((err: unknown) => {
-                        console.warn(
-                          'mcL0416 [ConnectionPanel] manual contact approval toggle failed: ' +
-                            errLikeToLogString(err),
-                        );
-                      });
-                    }}
-                    label={t('connectionPanel.manualContactApproval')}
-                    description={t('connectionPanel.manualContactApprovalDesc')}
-                  />
-                </div>
-              )}
-            </div>
-          </Panel>
+              }
+            >
+              <div className="space-y-5">
+                <LabelValueGrid>
+                  <LabelValue
+                    label={t('connectionPanel.connectionType')}
+                    span={protocol === 'meshcom' && state.connectionType === 'http'}
+                  >
+                    {state.connectionType
+                      ? connectionPanelConnectionTypeLabel(t, state.connectionType, protocol)
+                      : null}
+                    {protocol === 'meshcom' && state.connectionType === 'http' ? (
+                      <p className="text-muted mt-1.5 text-xs">
+                        {t('meshcom.kissTcpConnectedHint')}
+                      </p>
+                    ) : null}
+                  </LabelValue>
+                  {state.connectionType === 'ble' && lastBleIdentity ? (
+                    <LabelValue
+                      label={t(
+                        lastBleIdentity.isMac
+                          ? 'connectionPanel.bluetoothMac'
+                          : 'connectionPanel.bluetoothId',
+                      )}
+                      mono
+                    >
+                      {lastBleIdentity.display}
+                    </LabelValue>
+                  ) : null}
+                  {state.myNodeNum > 0 && (
+                    <LabelValue label={t('connectionPanel.myNode')} mono>
+                      {myNodeLabel ??
+                        (protocol === 'meshtastic'
+                          ? formatMeshtasticNodeId(state.myNodeNum)
+                          : String(state.myNodeNum))}
+                    </LabelValue>
+                  )}
+                  {state.myNodeNum > 0 && state.batteryPercent !== undefined && (
+                    <LabelValue label={t('connectionPanel.battery')}>
+                      <ConnectionBatteryGauge
+                        percent={state.batteryPercent}
+                        charging={state.batteryCharging === true}
+                      />
+                    </LabelValue>
+                  )}
+                  {state.manufacturerModel && (
+                    <LabelValue label={t('connectionPanel.model')}>
+                      <span className="text-body-lg">{state.manufacturerModel}</span>
+                    </LabelValue>
+                  )}
+                  {state.queueMax !== undefined && state.queueMax > 0 && (
+                    <LabelValue label={t('connectionPanel.txQueue')}>
+                      <span className="text-body-lg font-mono">
+                        {`${state.queueFree ?? 0} / ${state.queueMax}`}
+                      </span>
+                    </LabelValue>
+                  )}
+                  {state.firmwareVersion && (
+                    <LabelValue label={t('connectionPanel.firmware')}>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="text-body-lg font-mono">{state.firmwareVersion}</span>
+                        {firmwareCheckState && onOpenFirmwareReleases && (
+                          <FirmwareStatusIndicator
+                            phase={firmwareCheckState.phase}
+                            latestVersion={firmwareCheckState.latestVersion}
+                            onOpenReleases={onOpenFirmwareReleases}
+                          />
+                        )}
+                      </span>
+                    </LabelValue>
+                  )}
+                  {state.lastDataReceived && (
+                    <LabelValue label={t('connectionPanel.lastData')}>
+                      {formatDisplayTime(state.lastDataReceived, { use24Hour: use24HourTime })}
+                    </LabelValue>
+                  )}
+                </LabelValueGrid>
+                {hostLinkMeter.kind != null && (
+                  <>
+                    <ConnectionLinkMeter
+                      kind={hostLinkMeter.kind}
+                      rssi={hostLinkMeter.rssi}
+                      rttMs={hostLinkMeter.rttMs}
+                      level={hostLinkMeter.level}
+                    />
+                    <HostLinkChart samples={hostLinkMeter.samples} />
+                  </>
+                )}
+                {onToggleManualContacts !== undefined && (
+                  <div className="border-ink-800 border-t pt-4">
+                    <Switch
+                      checked={manualAddContacts ?? false}
+                      onChange={(next) => {
+                        onToggleManualContacts(next).catch((err: unknown) => {
+                          console.warn(
+                            'mcL0416 [ConnectionPanel] manual contact approval toggle failed: ' +
+                              errLikeToLogString(err),
+                          );
+                        });
+                      }}
+                      label={t('connectionPanel.manualContactApproval')}
+                      description={t('connectionPanel.manualContactApprovalDesc')}
+                    />
+                  </div>
+                )}
+              </div>
+            </Panel>
+            <WadameshDeviceCard
+              protocol={protocol}
+              connectionType={state.connectionType ?? connectionType}
+              address={
+                protocol === 'meshcore' && (state.connectionType ?? connectionType) === 'http'
+                  ? activeHostAddress
+                  : undefined
+              }
+              radioKey={radioKey}
+              isConnected={isConnected}
+              connecting={connecting || state.status === 'connecting'}
+              onConnectCompanion={handleConnectWadameshCompanion}
+            />
+          </div>
 
           {mqttSectionWrapped}
         </div>
@@ -5209,313 +5308,332 @@ function LoraConnectionPanelImpl({
 
       {/* Radio and MQTT side by side on wide windows (Option B), stacked below xl. */}
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Panel title={t('connectionPanel.radioConnection')} actions={docsLink}>
-          <div className="max-w-3xl space-y-4">
-            {error && (
-              <div role="alert" className={NOTICE_CLASS.error}>
-                {error}
-                <ConnectionErrorHelpBar helpTopicId={errorHelpTopicId} protocol={protocol} />
-              </div>
-            )}
-
-            {showRePairButton && (isLinux || isWindows) && connectionType === 'ble' && (
-              <Button variant="primary" onClick={handleRePair}>
-                {t('connectionPanel.rePairDevice')}
-              </Button>
-            )}
-
-            {/* PIN input prompt for Linux BLE pairing (disconnected view) */}
-            {showPinPrompt && (
-              <div className={NOTICE_CLASS.info}>
-                {renderPinForm(() => {
-                  void handlePinSubmit();
-                })}
-              </div>
-            )}
-
-            <fieldset
-              data-setting-anchor="connection.radio.connectionType"
-              className="min-w-0 space-y-2 border-0 p-0"
-            >
-              <legend className={`${FIELD_LABEL_CLASS} mb-2`}>
-                {t('connectionPanel.connectionType')}
-              </legend>
-              <SegmentedControl
-                size="md"
-                aria-label={t('connectionPanel.connectionType')}
-                value={connectionType}
-                onChange={setConnectionType}
-                options={connectionTypeOptions}
-              />
-            </fieldset>
-
-            {/* HTTP / TCP address input */}
-            {connectionType === 'http' && protocol === 'meshtastic' && (
-              <div
-                data-setting-anchor="connection.radio.httpAddress"
-                className="max-w-md space-y-1"
-              >
-                <label htmlFor="connection-meshtastic-host" className="text-muted text-xs">
-                  {t('connectionPanel.deviceAddress')}
-                </label>
-                <input
-                  id="connection-meshtastic-host"
-                  type="text"
-                  value={httpAddress}
-                  onChange={(e) => {
-                    setHttpAddress(e.target.value);
-                  }}
-                  placeholder={t('connectionPanel.deviceAddressPlaceholder')}
-                  className={INPUT_CLASS}
-                  autoComplete="off"
-                />
-                <p className="text-muted text-xs">{t('connectionPanel.deviceAddressHint')}</p>
-                {navigator.userAgent.toLowerCase().includes('windows') && (
-                  <p className="text-xs text-orange-400">{t('connectionPanel.windowsMdnsNote')}</p>
-                )}
-              </div>
-            )}
-            {connectionType === 'tcp' && protocol === 'meshtastic' && (
-              <div data-setting-anchor="connection.radio.tcpAddress" className="max-w-md space-y-1">
-                <label htmlFor="connection-meshtastic-tcp-host" className="text-muted text-xs">
-                  {t('connectionPanel.deviceAddress')}
-                </label>
-                <input
-                  id="connection-meshtastic-tcp-host"
-                  type="text"
-                  value={tcpAddress}
-                  onChange={(e) => {
-                    setTcpAddress(e.target.value);
-                  }}
-                  placeholder={t('connectionPanel.tcpAddressPlaceholder')}
-                  className={INPUT_CLASS}
-                  autoComplete="off"
-                />
-                <p className="text-muted text-xs">{t('connectionPanel.tcpAddressHint')}</p>
-              </div>
-            )}
-            {connectionType === 'http' && protocol === 'meshcore' && (
-              <div className="max-w-md space-y-1">
-                <div className="flex gap-2">
-                  <div
-                    data-setting-anchor="connection.radio.meshcoreHost"
-                    className="min-w-0 flex-1 space-y-1"
-                  >
-                    <label htmlFor="connection-meshcore-tcp-host" className="text-muted text-xs">
-                      {t('connectionPanel.meshcoreHost')}
-                    </label>
-                    <input
-                      id="connection-meshcore-tcp-host"
-                      type="text"
-                      value={tcpHost}
-                      onChange={(e) => {
-                        setTcpHost(e.target.value);
-                      }}
-                      placeholder={t('connectionPanel.meshcoreHostPlaceholder')}
-                      className={INPUT_CLASS}
-                      autoComplete="off"
-                      aria-label={t('connectionPanel.meshcoreHost')}
-                    />
-                  </div>
-                  <div
-                    data-setting-anchor="connection.radio.meshcorePort"
-                    className="w-24 space-y-1"
-                  >
-                    <label htmlFor="connection-meshcore-tcp-port" className="text-muted text-xs">
-                      {t('connectionPanel.meshcorePort')}
-                    </label>
-                    <input
-                      id="connection-meshcore-tcp-port"
-                      type="number"
-                      min={1}
-                      max={65535}
-                      value={tcpPortStr}
-                      onChange={(e) => {
-                        setTcpPortStr(e.target.value);
-                      }}
-                      className={INPUT_CLASS}
-                      aria-label={t('connectionPanel.meshcorePort')}
-                    />
-                  </div>
+        <div className="min-w-0 space-y-4">
+          <Panel title={t('connectionPanel.radioConnection')} actions={docsLink}>
+            <div className="max-w-3xl space-y-4">
+              {error && (
+                <div role="alert" className={NOTICE_CLASS.error}>
+                  {error}
+                  <ConnectionErrorHelpBar helpTopicId={errorHelpTopicId} protocol={protocol} />
                 </div>
-                <p className="text-muted text-xs">{t('connectionPanel.meshcoreHostHint')}</p>
-              </div>
-            )}
-            {(connectionType === 'udp' ||
-              (connectionType === 'http' && protocol === 'meshcom') ||
-              (connectionType === 'netconsole' && protocol === 'meshcom')) && (
-              <div
-                data-setting-anchor="connection.radio.meshcomHost"
-                className="max-w-md space-y-1"
+              )}
+
+              {showRePairButton && (isLinux || isWindows) && connectionType === 'ble' && (
+                <Button variant="primary" onClick={handleRePair}>
+                  {t('connectionPanel.rePairDevice')}
+                </Button>
+              )}
+
+              {/* PIN input prompt for Linux BLE pairing (disconnected view) */}
+              {showPinPrompt && (
+                <div className={NOTICE_CLASS.info}>
+                  {renderPinForm(() => {
+                    void handlePinSubmit();
+                  })}
+                </div>
+              )}
+
+              <fieldset
+                data-setting-anchor="connection.radio.connectionType"
+                className="min-w-0 space-y-2 border-0 p-0"
               >
-                <label htmlFor="connection-meshcom-host" className="text-muted text-xs">
-                  {t('connectionPanel.deviceAddress')}
-                </label>
-                <input
-                  id="connection-meshcom-host"
-                  type="text"
-                  value={httpAddress}
-                  onChange={(e) => {
-                    setHttpAddress(e.target.value);
-                  }}
-                  placeholder={
-                    connectionType === 'udp'
-                      ? '192.168.1.x'
-                      : connectionType === 'netconsole'
-                        ? '192.168.1.x:2323'
-                        : '192.168.1.x:8001'
-                  }
-                  className={INPUT_CLASS}
-                  autoComplete="off"
-                  aria-label={t('connectionPanel.deviceAddress')}
+                <legend className={`${FIELD_LABEL_CLASS} mb-2`}>
+                  {t('connectionPanel.connectionType')}
+                </legend>
+                <SegmentedControl
+                  size="md"
+                  aria-label={t('connectionPanel.connectionType')}
+                  value={connectionType}
+                  onChange={setConnectionType}
+                  options={connectionTypeOptions}
                 />
-                <p className="text-muted text-xs">
-                  {connectionType === 'udp'
-                    ? t('meshcom.extUdpHint')
-                    : connectionType === 'netconsole'
-                      ? t('meshcom.netConsoleHint')
-                      : t('meshcom.kissTcpHint')}
-                </p>
-                {(connectionType === 'http' || connectionType === 'netconsole') && (
-                  <div
-                    data-setting-anchor="connection.radio.meshcomNodePassword"
-                    className="space-y-1 pt-2"
-                  >
-                    <label htmlFor="connection-meshcom-passwd" className="text-muted text-xs">
-                      {t('connectionPanel.kissPassword')}
-                    </label>
-                    <div className="flex gap-2">
+              </fieldset>
+
+              {/* HTTP / TCP address input */}
+              {connectionType === 'http' && protocol === 'meshtastic' && (
+                <div
+                  data-setting-anchor="connection.radio.httpAddress"
+                  className="max-w-md space-y-1"
+                >
+                  <label htmlFor="connection-meshtastic-host" className="text-muted text-xs">
+                    {t('connectionPanel.deviceAddress')}
+                  </label>
+                  <input
+                    id="connection-meshtastic-host"
+                    type="text"
+                    value={httpAddress}
+                    onChange={(e) => {
+                      setHttpAddress(e.target.value);
+                    }}
+                    placeholder={t('connectionPanel.deviceAddressPlaceholder')}
+                    className={INPUT_CLASS}
+                    autoComplete="off"
+                  />
+                  <p className="text-muted text-xs">{t('connectionPanel.deviceAddressHint')}</p>
+                  {navigator.userAgent.toLowerCase().includes('windows') && (
+                    <p className="text-xs text-orange-400">
+                      {t('connectionPanel.windowsMdnsNote')}
+                    </p>
+                  )}
+                </div>
+              )}
+              {connectionType === 'tcp' && protocol === 'meshtastic' && (
+                <div
+                  data-setting-anchor="connection.radio.tcpAddress"
+                  className="max-w-md space-y-1"
+                >
+                  <label htmlFor="connection-meshtastic-tcp-host" className="text-muted text-xs">
+                    {t('connectionPanel.deviceAddress')}
+                  </label>
+                  <input
+                    id="connection-meshtastic-tcp-host"
+                    type="text"
+                    value={tcpAddress}
+                    onChange={(e) => {
+                      setTcpAddress(e.target.value);
+                    }}
+                    placeholder={t('connectionPanel.tcpAddressPlaceholder')}
+                    className={INPUT_CLASS}
+                    autoComplete="off"
+                  />
+                  <p className="text-muted text-xs">{t('connectionPanel.tcpAddressHint')}</p>
+                </div>
+              )}
+              {connectionType === 'http' && protocol === 'meshcore' && (
+                <div className="max-w-md space-y-1">
+                  <div className="flex gap-2">
+                    <div
+                      data-setting-anchor="connection.radio.meshcoreHost"
+                      className="min-w-0 flex-1 space-y-1"
+                    >
+                      <label htmlFor="connection-meshcore-tcp-host" className="text-muted text-xs">
+                        {t('connectionPanel.meshcoreHost')}
+                      </label>
                       <input
-                        id="connection-meshcom-passwd"
-                        type={showMeshcomNodePassword ? 'text' : 'password'}
-                        value={meshcomNodePassword}
+                        id="connection-meshcore-tcp-host"
+                        type="text"
+                        value={tcpHost}
                         onChange={(e) => {
-                          setMeshcomNodePassword(e.target.value.slice(0, 14));
+                          setTcpHost(e.target.value);
                         }}
+                        placeholder={t('connectionPanel.meshcoreHostPlaceholder')}
                         className={INPUT_CLASS}
                         autoComplete="off"
-                        aria-label={t('connectionPanel.kissPasswordAria')}
+                        aria-label={t('connectionPanel.meshcoreHost')}
                       />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        aria-label={
-                          showMeshcomNodePassword
-                            ? t('connectionPanel.hidePassword')
-                            : t('connectionPanel.showPassword')
-                        }
-                        onClick={() => {
-                          setShowMeshcomNodePassword((v) => !v);
-                        }}
-                      >
-                        {showMeshcomNodePassword
-                          ? t('connectionPanel.hidePassword')
-                          : t('connectionPanel.showPassword')}
-                      </Button>
                     </div>
-                    <p className="text-muted text-xs">{t('connectionPanel.kissPasswordHelp')}</p>
+                    <div
+                      data-setting-anchor="connection.radio.meshcorePort"
+                      className="w-24 space-y-1"
+                    >
+                      <label htmlFor="connection-meshcore-tcp-port" className="text-muted text-xs">
+                        {t('connectionPanel.meshcorePort')}
+                      </label>
+                      <input
+                        id="connection-meshcore-tcp-port"
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={tcpPortStr}
+                        onChange={(e) => {
+                          setTcpPortStr(e.target.value);
+                          setTcpPortTouched(true);
+                        }}
+                        className={INPUT_CLASS}
+                        aria-label={t('connectionPanel.meshcorePort')}
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* OS-specific: Windows CP210x DTR/RTS deassert opt-out (#1651); other OSes never deassert. */}
-            {isWindows && connectionType === 'serial' && (
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="serial-deassert-control-lines"
-                    checked={serialDeassertControlLines}
-                    onChange={(e) => {
-                      // Persist first: on failure keep the previous value so the checkbox
-                      // matches what the next connect reads (a missing key means enabled).
-                      if (saveSerialDeassertControlLines(e.target.checked)) {
-                        setSerialDeassertControlLines(e.target.checked);
-                      }
-                    }}
-                    className={CHECKBOX_CLASS}
-                  />
-                  <label
-                    htmlFor="serial-deassert-control-lines"
-                    className="text-body text-ink-200 cursor-pointer"
-                  >
-                    {t('connectionPanel.serialDeassertControlLines')}
-                  </label>
+                  <p className="text-muted text-xs">{t('connectionPanel.meshcoreHostHint')}</p>
                 </div>
-                <p className="text-muted text-xs">
-                  {t('connectionPanel.serialDeassertControlLinesHelp')}
-                </p>
-              </div>
-            )}
+              )}
+              {(connectionType === 'udp' ||
+                (connectionType === 'http' && protocol === 'meshcom') ||
+                (connectionType === 'netconsole' && protocol === 'meshcom')) && (
+                <div
+                  data-setting-anchor="connection.radio.meshcomHost"
+                  className="max-w-md space-y-1"
+                >
+                  <label htmlFor="connection-meshcom-host" className="text-muted text-xs">
+                    {t('connectionPanel.deviceAddress')}
+                  </label>
+                  <input
+                    id="connection-meshcom-host"
+                    type="text"
+                    value={httpAddress}
+                    onChange={(e) => {
+                      setHttpAddress(e.target.value);
+                    }}
+                    placeholder={
+                      connectionType === 'udp'
+                        ? '192.168.1.x'
+                        : connectionType === 'netconsole'
+                          ? '192.168.1.x:2323'
+                          : '192.168.1.x:8001'
+                    }
+                    className={INPUT_CLASS}
+                    autoComplete="off"
+                    aria-label={t('connectionPanel.deviceAddress')}
+                  />
+                  <p className="text-muted text-xs">
+                    {connectionType === 'udp'
+                      ? t('meshcom.extUdpHint')
+                      : connectionType === 'netconsole'
+                        ? t('meshcom.netConsoleHint')
+                        : t('meshcom.kissTcpHint')}
+                  </p>
+                  {(connectionType === 'http' || connectionType === 'netconsole') && (
+                    <div
+                      data-setting-anchor="connection.radio.meshcomNodePassword"
+                      className="space-y-1 pt-2"
+                    >
+                      <label htmlFor="connection-meshcom-passwd" className="text-muted text-xs">
+                        {t('connectionPanel.kissPassword')}
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="connection-meshcom-passwd"
+                          type={showMeshcomNodePassword ? 'text' : 'password'}
+                          value={meshcomNodePassword}
+                          onChange={(e) => {
+                            setMeshcomNodePassword(e.target.value.slice(0, 14));
+                          }}
+                          className={INPUT_CLASS}
+                          autoComplete="off"
+                          aria-label={t('connectionPanel.kissPasswordAria')}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          aria-label={
+                            showMeshcomNodePassword
+                              ? t('connectionPanel.hidePassword')
+                              : t('connectionPanel.showPassword')
+                          }
+                          onClick={() => {
+                            setShowMeshcomNodePassword((v) => !v);
+                          }}
+                        >
+                          {showMeshcomNodePassword
+                            ? t('connectionPanel.hidePassword')
+                            : t('connectionPanel.showPassword')}
+                        </Button>
+                      </div>
+                      <p className="text-muted text-xs">{t('connectionPanel.kissPasswordHelp')}</p>
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {/* Connection hints */}
-            {protocol !== 'meshcom' && (
-              <div data-testid="connection-hints" className={`space-y-1 ${NOTICE_CLASS.info}`}>
-                {connectionType === 'ble' && protocol === 'meshtastic' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshtasticBle1')}</p>
-                    <p>{t('connectionPanel.hintMeshtasticBle2')}</p>
-                  </>
-                )}
-                {connectionType === 'ble' && protocol === 'meshcore' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshcoreBle1')}</p>
-                    <p>{t('connectionPanel.hintMeshcoreBle2')}</p>
-                  </>
-                )}
-                {connectionType === 'serial' && protocol === 'meshtastic' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshtasticSerial1')}</p>
-                    <p>{t('connectionPanel.hintMeshtasticSerial2')}</p>
-                  </>
-                )}
-                {connectionType === 'serial' && protocol === 'meshcore' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshcoreSerial1')}</p>
-                    <p>{t('connectionPanel.hintMeshcoreSerial2')}</p>
-                  </>
-                )}
-                {connectionType === 'http' && protocol === 'meshtastic' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshtasticHttp1')}</p>
-                    <p>{t('connectionPanel.hintMeshtasticHttp2')}</p>
-                  </>
-                )}
-                {connectionType === 'tcp' && protocol === 'meshtastic' && (
-                  <>
-                    <p>{t('connectionPanel.hintMeshtasticTcp1')}</p>
-                    <p>{t('connectionPanel.hintMeshtasticTcp2')}</p>
-                  </>
-                )}
-                {connectionType === 'http' && protocol === 'meshcore' && (
-                  <p>{t('connectionPanel.hintMeshcoreHttp')}</p>
-                )}
-              </div>
-            )}
+              {/* OS-specific: Windows CP210x DTR/RTS deassert opt-out (#1651); other OSes never deassert. */}
+              {isWindows && connectionType === 'serial' && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="serial-deassert-control-lines"
+                      checked={serialDeassertControlLines}
+                      onChange={(e) => {
+                        // Persist first: on failure keep the previous value so the checkbox
+                        // matches what the next connect reads (a missing key means enabled).
+                        if (saveSerialDeassertControlLines(e.target.checked)) {
+                          setSerialDeassertControlLines(e.target.checked);
+                        }
+                      }}
+                      className={CHECKBOX_CLASS}
+                    />
+                    <label
+                      htmlFor="serial-deassert-control-lines"
+                      className="text-body text-ink-200 cursor-pointer"
+                    >
+                      {t('connectionPanel.serialDeassertControlLines')}
+                    </label>
+                  </div>
+                  <p className="text-muted text-xs">
+                    {t('connectionPanel.serialDeassertControlLinesHelp')}
+                  </p>
+                </div>
+              )}
 
-            {/* Connect button: primary unless the last-connection card already offers Reconnect */}
-            <div className="pt-1">
-              <Button
-                data-setting-anchor="connection.radio.connect"
-                variant={showSavedDevices ? 'secondary' : 'primary'}
-                onClick={handleConnect}
-                disabled={
-                  connecting ||
-                  state.status === 'connecting' ||
-                  ((connectionType === 'http' ||
-                    connectionType === 'tcp' ||
-                    connectionType === 'udp' ||
-                    connectionType === 'netconsole') &&
-                    !activeHostAddress.trim())
-                }
-              >
-                {t('connectionPanel.connectButton')}
-              </Button>
+              {/* Connection hints */}
+              {protocol !== 'meshcom' && (
+                <div data-testid="connection-hints" className={`space-y-1 ${NOTICE_CLASS.info}`}>
+                  {connectionType === 'ble' && protocol === 'meshtastic' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshtasticBle1')}</p>
+                      <p>{t('connectionPanel.hintMeshtasticBle2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'ble' && protocol === 'meshcore' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshcoreBle1')}</p>
+                      <p>{t('connectionPanel.hintMeshcoreBle2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'serial' && protocol === 'meshtastic' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshtasticSerial1')}</p>
+                      <p>{t('connectionPanel.hintMeshtasticSerial2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'serial' && protocol === 'meshcore' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshcoreSerial1')}</p>
+                      <p>{t('connectionPanel.hintMeshcoreSerial2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'http' && protocol === 'meshtastic' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshtasticHttp1')}</p>
+                      <p>{t('connectionPanel.hintMeshtasticHttp2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'tcp' && protocol === 'meshtastic' && (
+                    <>
+                      <p>{t('connectionPanel.hintMeshtasticTcp1')}</p>
+                      <p>{t('connectionPanel.hintMeshtasticTcp2')}</p>
+                    </>
+                  )}
+                  {connectionType === 'http' && protocol === 'meshcore' && (
+                    <p>{t('connectionPanel.hintMeshcoreHttp')}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Connect button: primary unless the last-connection card already offers Reconnect */}
+              <div className="pt-1">
+                <Button
+                  data-setting-anchor="connection.radio.connect"
+                  variant={showSavedDevices ? 'secondary' : 'primary'}
+                  onClick={() => {
+                    void handleConnect();
+                  }}
+                  disabled={
+                    connecting ||
+                    state.status === 'connecting' ||
+                    ((connectionType === 'http' ||
+                      connectionType === 'tcp' ||
+                      connectionType === 'udp' ||
+                      connectionType === 'netconsole') &&
+                      !activeHostAddress.trim())
+                  }
+                >
+                  {t('connectionPanel.connectButton')}
+                </Button>
+              </div>
             </div>
-          </div>
-        </Panel>
+          </Panel>
+          <WadameshDeviceCard
+            protocol={protocol}
+            connectionType={state.connectionType ?? connectionType}
+            address={undefined}
+            radioKey={radioKey}
+            isConnected={false}
+            connecting={connecting || state.status === 'connecting'}
+            onConnectCompanion={handleConnectWadameshCompanion}
+          />
+        </div>
 
         {mqttSectionWrapped}
       </div>

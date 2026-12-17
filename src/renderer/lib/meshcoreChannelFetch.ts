@@ -5,9 +5,12 @@
  * resolves with whatever it has. Its `Err` listener is connection-wide, so **any** error from a
  * concurrent companion RPC truncates the list — often to just Public (slot 0) even though the
  * radio has more channels. Prefer the indexed {@link readRadioChannels} path (device-query
- * capacity + GET_CHANNEL), which does not share that truncator. Fall back to the SDK scan only
- * when firmware is too old to publish capacity.
+ * capacity + GET_CHANNEL), which does not share that truncator. If that indexed path fails
+ * (pre-v3 firmware, or a dropped/timed-out indexed reply), fall back to the SDK scan so a
+ * connect can still populate channel tabs.
  */
+
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
 import type { MeshCoreChannelRaw } from './meshcore/meshcoreHookTypes';
 import {
@@ -54,10 +57,6 @@ export interface MeshcoreInitChannelConnection extends ChannelReadConnection {
   getChannels: () => Promise<MeshCoreChannelRaw[]>;
 }
 
-function isUnsupportedChannelCapacityError(e: unknown): boolean {
-  return e instanceof Error && e.message.includes('supported channel capacity');
-}
-
 /**
  * Connect-time channel dump: indexed companion reads first, SDK scan only for pre-v3 firmware.
  * Callers must not overlap this with other companion RPCs on the same link.
@@ -80,7 +79,10 @@ export async function fetchMeshcoreInitChannels(
   try {
     return await runRadioChatOperation(conn, () => readRadioChannels(conn, assertCurrent));
   } catch (e: unknown) {
-    if (!isUnsupportedChannelCapacityError(e)) throw e;
+    console.debug(
+      '[renderer/lib/meshcoreChannelFetch] indexed channel read failed; falling back to SDK scan: ' +
+        errLikeToLogString(e),
+    );
   }
 
   if (isCancelled()) return [];

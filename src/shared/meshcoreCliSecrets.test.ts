@@ -13,6 +13,7 @@ describe('meshcoreCliSecrets commands', () => {
     ['set wifi.pwd hunter2', 'set wifi.pwd'],
     ['get wifi.pwd', 'get wifi.pwd'],
     ['set pin 123456', 'set pin'],
+    ['get pin', 'get pin'],
     ['SET  PIN 1', 'SET  PIN'],
     ['set guest.password x', 'set guest.password'],
     ['set ro.password x', 'set ro.password'],
@@ -38,6 +39,7 @@ describe('redactMeshcoreCliSecretsInText', () => {
   it.each([
     ['[cli] set wifi.pwd hunter2 -> OK', '[cli] set wifi.pwd [redacted]'],
     ['[cli] a1|set pin 123456', '[cli] a1|set pin [redacted]'],
+    ['[cli] get pin -> 123456', '[cli] get pin [redacted]'],
     ['get wifi.pwd -> hunter2', 'get wifi.pwd [redacted]'],
     ['reply: wifi.pwd = hunter2', 'reply: wifi.pwd: [redacted]'],
     ['> wifi.pwd: hunter2', '> wifi.pwd: [redacted]'],

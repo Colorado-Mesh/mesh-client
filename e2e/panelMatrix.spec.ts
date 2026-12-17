@@ -116,6 +116,7 @@ const EXPECTED_MATRIX: Record<Protocol, { radio: string; sections: MatrixSection
         tabs: [
           { label: 'Connection', slot: 'Connection' },
           { label: 'Radio', slot: 'Radio' },
+          { label: 'Terminal', slot: 'Terminal' },
           { label: 'Telemetry', slot: 'Telemetry' },
           { label: 'Administration', slot: 'Admin' },
           { label: 'Security', slot: 'Security' },

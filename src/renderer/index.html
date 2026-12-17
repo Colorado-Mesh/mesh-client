@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- connect-src: no blanket http://* — user MQTT uses wss://*/https://*; dev uses localhost -->
+    <!-- connect-src: no blanket http://* — user MQTT uses wss://*/https://*; MeshCore WADAMESH/meshcomod WebSocket companion traffic is bridged through main IPC; dev uses localhost ws -->
     <!-- img-src https: — chat link preview thumbnails (fetch is gated in main; img is display-only) -->
     <!-- object-src/base-uri/form-action: deny plugin embeds, <base> hijacking, and form posts.
          Remote Micron/Nomad content is rendered in this document, so these close the usual

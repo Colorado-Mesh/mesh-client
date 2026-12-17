@@ -19,6 +19,7 @@ import {
   FunnelX,
   ListFilter,
   Mail,
+  MapPin,
   PARENT_HOVER_ATTR,
   Pin,
   PinOff,
@@ -84,7 +85,11 @@ import {
   getComposerWireOverhead,
 } from '@/renderer/lib/chatComposerLimits';
 import type { ChatMessageRouteLookup } from '@/renderer/lib/chatMessageRoute';
-import { buildChatMessageRouteView } from '@/renderer/lib/chatMessageRouteView';
+import {
+  buildChatMessageRouteMapView,
+  buildChatMessageRouteView,
+  type ChatMessageRouteMapView,
+} from '@/renderer/lib/chatMessageRouteView';
 import { protocolMqttProvidesChatSend } from '@/renderer/lib/chatMqttHybridSend';
 import { migrateLegacyChatOrderScope } from '@/renderer/lib/chatOrderScope';
 import {
@@ -115,6 +120,7 @@ import type { MeshcoreQrImportResult } from '@/renderer/lib/meshcore/meshcoreQrI
 import { meshcoreChannelScopeKey } from '@/renderer/lib/meshcoreChannelScope';
 import { MESHCORE_PUBLIC_CHANNEL_INDEX } from '@/renderer/lib/meshcoreConfiguredChatChannels';
 import { withMeshcoreFloodScopeOverride } from '@/renderer/lib/meshcoreFloodScopeSend';
+import { isMeshcoreLocalTerminalNode } from '@/renderer/lib/meshcoreLocalTerminal';
 import { recordMeshcoreSend } from '@/renderer/lib/meshcoreSendRateNotice';
 import {
   isMeshcoreDmExcludedHwModel,
@@ -811,6 +817,8 @@ export interface ChatPanelProps {
   getReceptionStats?: (message: ChatMessage) => MessageReceptionStats | undefined;
   /** Find the relay route of a received message in local packet captures, on hover. */
   getMessageRoute?: (message: ChatMessage) => ChatMessageRouteLookup | undefined;
+  /** Open the Map with a captured message route (sender → relays → this radio). */
+  onShowMessageRouteOnMap?: (route: ChatMessageRouteMapView) => void;
   /** Live message list for unread badges when `messages` is frozen (leaving Chat tab). */
   messagesForUnread?: ChatMessage[];
   channels: { index: number; name: string }[];
@@ -958,6 +966,7 @@ function ChatPanel({
   messages,
   getReceptionStats,
   getMessageRoute,
+  onShowMessageRouteOnMap,
   messagesForUnread,
   channels,
   channelSecurityByIndex,
@@ -1051,7 +1060,10 @@ function ChatPanel({
 
   const meshcoreExcludeDmPeer = useMemo((): ChatUnreadDmOptions['excludeDmPeer'] | undefined => {
     if (protocol !== 'meshcore') return undefined;
-    return (peer: number) => isMeshcoreDmExcludedHwModel(nodes.get(peer)?.hw_model);
+    return (peer: number) => {
+      const node = nodes.get(peer);
+      return isMeshcoreDmExcludedHwModel(node?.hw_model) || isMeshcoreLocalTerminalNode(node);
+    };
   }, [nodes, protocol]);
 
   const chatUnreadDmOptions = useMemo(
@@ -1994,6 +2006,7 @@ function ChatPanel({
     }
     return Array.from(all).filter((nodeNum) => {
       if (protocol === 'meshtastic' && isMeshtasticBroadcastNodeNum(nodeNum)) return false;
+      if (protocol === 'meshcore' && isMeshcoreLocalTerminalNode(nodes.get(nodeNum))) return false;
       if (protocol === 'reticulum' && isOwnNode(nodeNum)) return false;
       return true;
     });
@@ -2003,6 +2016,7 @@ function ChatPanel({
     dmUnreadCounts,
     inferredDmTabs,
     isOwnNode,
+    nodes,
     openDmTabs,
     ownNodeIdSet,
     protocol,
@@ -2019,6 +2033,31 @@ function ChatPanel({
       return next.length === prev.length ? prev : next;
     });
   }, [activeDmNode, isOwnNode, ownNodeIdSet, protocol]);
+
+  // Device-local Meshcomod terminal traffic belongs in the Terminal tab, not a Chat DM.
+  useEffect(() => {
+    if (protocol !== 'meshcore') return;
+    const isLocal = (id: number | null) => id != null && isMeshcoreLocalTerminalNode(nodes.get(id));
+    const activeIsLocal = isLocal(activeDmNode);
+    if (!activeIsLocal && !openDmTabs.some((id) => isLocal(id))) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setOpenDmTabs((prev) => prev.filter((id) => !isLocal(id)));
+      if (!activeIsLocal) return;
+      const remaining = visibleDmTabs.filter((id) => !isLocal(id));
+      if (remaining.length > 0) {
+        setActiveDmNode(remaining[remaining.length - 1]);
+        setViewMode('dm');
+      } else {
+        setActiveDmNode(null);
+        setViewMode(dmOnlyChat ? 'dm' : 'channels');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDmNode, dmOnlyChat, nodes, openDmTabs, protocol, visibleDmTabs]);
 
   // Reticulum DM-only: when none selected, restore last-focused open tab (not
   // "most message history" — that jumped users to an older/busier peer).
@@ -2531,6 +2570,26 @@ function ChatPanel({
         : undefined;
     },
     [getMessageRoute, nodes, myNodeNum],
+  );
+  const showMessageRouteOnMap = useCallback(
+    (message: ChatMessage): boolean => {
+      if (!onShowMessageRouteOnMap) return false;
+      const lookup = getMessageRoute?.(message);
+      const view = lookup
+        ? buildChatMessageRouteMapView(lookup, nodes, {
+            myNodeNum,
+            senderId: message.sender_id,
+            senderName: message.sender_name,
+          })
+        : { kind: 'unavailable' as const };
+      if (view.kind !== 'route') {
+        setChatActionError({ message: t('chatPanel.messageRouteUnavailable'), viewKey });
+        return false;
+      }
+      onShowMessageRouteOnMap(view);
+      return true;
+    },
+    [getMessageRoute, nodes, myNodeNum, onShowMessageRouteOnMap, setChatActionError, t, viewKey],
   );
   const sendSignalReport = async (message: ChatMessage): Promise<void> => {
     if (
@@ -5942,6 +6001,30 @@ function ChatPanel({
                                 size={14}
                               />
                             </button>
+                            {!isOwn &&
+                              showRfHops &&
+                              getMessageRoute &&
+                              onShowMessageRouteOnMap &&
+                              capabilities.messageRouteDetail !== 'none' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    showMessageRouteOnMap(msg);
+                                  }}
+                                  {...{ [PARENT_HOVER_ATTR]: '' }}
+                                  className="message-action text-muted rounded p-1 text-xs"
+                                  aria-label={t('chatPanel.showMessageRouteOnMap')}
+                                  title={t('chatPanel.showMessageRouteOnMap')}
+                                >
+                                  <MapPin
+                                    aria-hidden
+                                    className="h-3.5 w-3.5"
+                                    trigger={parentIconTrigger}
+                                    size={14}
+                                  />
+                                </button>
+                              )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -6120,6 +6203,7 @@ function ChatPanel({
                                     (isMeshcoreDmExcludedHwModel(
                                       nodes.get(msg.sender_id)?.hw_model,
                                     ) ||
+                                      isMeshcoreLocalTerminalNode(nodes.get(msg.sender_id)) ||
                                       meshcoreIsChatStubNodeId(msg.sender_id) ||
                                       (identityId != null &&
                                         !hasMeshcoreDestinationPubKey(identityId, msg.sender_id)))

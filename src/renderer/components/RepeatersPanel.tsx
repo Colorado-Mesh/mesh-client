@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { MESHCORE_REPEATERS_DOCS_URL } from '@/shared/docsSite';
+import { hexToBytesExact } from '@/shared/hexBytes';
 
 import { MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemoteAuth';
@@ -36,6 +37,7 @@ import {
   translateMeshcoreUserMessage,
   translateRepeaterCliHistoryText,
 } from '../lib/meshcore/meshcoreMessageI18n';
+import { getMeshcorePubKey } from '../lib/meshcore/meshcorePubKeyRegistry';
 import {
   forgetAdminPassword,
   hasResolvableAdminPassword,
@@ -50,6 +52,7 @@ import {
   meshcorePathBytesEqual,
   meshcoreTraceHopDisplayRows,
 } from '../lib/meshcorePathChainDisplay';
+import { findMeshcorePathHashCollisions } from '../lib/meshcorePathHashCollisions';
 import type { MeshcoreRepeaterRpcPendingMap } from '../lib/meshcoreRepeaterAdminPending';
 import { isRepeaterAdminRpcPending } from '../lib/meshcoreRepeaterAdminPending';
 import { isMeshcoreRepeaterCliDangerCommand } from '../lib/meshcoreRepeaterCliDanger';
@@ -65,7 +68,10 @@ import {
   meshcoreCliReplyHoldActive,
 } from '../lib/meshcoreRepeaterRpcInFlight';
 import { meshcoreTraceCancelledForCliPreempt } from '../lib/meshcoreRepeaterTracePath';
-import { meshcoreTracePathLenToHops } from '../lib/meshcoreUtils';
+import {
+  meshcoreIsSyntheticPlaceholderPubKeyHex,
+  meshcoreTracePathLenToHops,
+} from '../lib/meshcoreUtils';
 import { subscribeMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { effectiveLastHeardMs, getNodeStatus } from '../lib/nodeStatus';
 import type { PathRecord } from '../lib/pathHistoryTypes';
@@ -103,6 +109,7 @@ import { MeshcoreRepeaterSavedPasswordIndicator } from './MeshcoreRepeaterPasswo
 import { MeshcoreRoomAclControls } from './MeshcoreRoomAclControls';
 import { MeshcoreRouteChain } from './MeshcoreRouteChain';
 import { formatSecondsAgo } from './NodeInfoBody';
+import { RepCheckDialog } from './RepCheckDialog';
 import SnrIndicator from './SnrIndicator';
 import { useToast } from './Toast';
 import { Button, buttonClassName } from './ui/Button';
@@ -529,6 +536,8 @@ export default function RepeatersPanel({
     () => listSavedAdminPasswords(),
   );
   const [savedPasswordsOpen, setSavedPasswordsOpen] = useState(false);
+  const [hashCollisionsOpen, setHashCollisionsOpen] = useState(false);
+  const [repCheckOpen, setRepCheckOpen] = useState(false);
   const [forgetConfirmKey, setForgetConfirmKey] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [sortPref, setSortPref] = useState(DEFAULT_REPEATER_SORT);
@@ -540,6 +549,38 @@ export default function RepeatersPanel({
     setSavedAdminEntries(listSavedAdminPasswords());
   }, []);
   const savedCredentialEntries = useMemo(() => savedAdminEntries, [savedAdminEntries]);
+  // Computed only while the disclosure is open; public keys come from the live registry or
+  // the persisted contact row and never leave this renderer.
+  const hashCollisionReport = useMemo(() => {
+    if (!hashCollisionsOpen) return null;
+    const contacts: { nodeId: number; name: string; publicKey: Uint8Array }[] = [];
+    let withoutKey = 0;
+    let infraCount = 0;
+    for (const node of nodes.values()) {
+      if (node.hw_model !== 'Repeater' && node.hw_model !== 'Room') continue;
+      infraCount += 1;
+      const persistedKey =
+        node.public_key_hex && !meshcoreIsSyntheticPlaceholderPubKeyHex(node.public_key_hex)
+          ? hexToBytesExact(node.public_key_hex, 32)
+          : null;
+      const publicKey = getMeshcorePubKey(node.node_id) ?? persistedKey;
+      if (!publicKey) {
+        withoutKey += 1;
+        continue;
+      }
+      contacts.push({
+        nodeId: node.node_id,
+        name: node.long_name?.trim() || node.short_name?.trim() || `0x${node.node_id.toString(16)}`,
+        publicKey,
+      });
+    }
+    const report = findMeshcorePathHashCollisions({ contacts });
+    return {
+      ...report,
+      totalContacts: infraCount,
+      ignoredMissingKey: withoutKey + report.ignoredMissingKey,
+    };
+  }, [hashCollisionsOpen, nodes]);
   const resolveNodeDisplayName = useCallback(
     (nodeId: number, kind: MeshcoreInfraAdminPasswordEntry['kind']): string => {
       const n = nodes.get(nodeId);
@@ -1118,6 +1159,17 @@ export default function RepeatersPanel({
           />
         </div>
         {RemoteAuthModal}
+        {repCheckOpen && (
+          <RepCheckDialog
+            repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
+            traceResults={meshcoreTraceResults}
+            isConnected={isConnected}
+            onPing={onPing}
+            onClose={() => {
+              setRepCheckOpen(false);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -1157,6 +1209,16 @@ export default function RepeatersPanel({
                   className={`${INPUT_CLASS} pl-8`}
                 />
               </div>
+              <button
+                type="button"
+                disabled={!isConnected || !infraNodes.some((n) => n.hw_model === 'Repeater')}
+                onClick={() => {
+                  setRepCheckOpen(true);
+                }}
+                className={buttonClassName('secondary', 'sm')}
+              >
+                {t('repeatersPanel.repCheckButton')}
+              </button>
               <ListInsightsToggle />
               <DocsSiteLink href={MESHCORE_REPEATERS_DOCS_URL} />
             </div>
@@ -1223,6 +1285,84 @@ export default function RepeatersPanel({
                 )}
               </div>
             )}
+
+            <div className="bg-deep-black border-ink-800 rounded-xl border">
+              <button
+                type="button"
+                onClick={() => {
+                  setHashCollisionsOpen((open) => !open);
+                }}
+                className="hover:bg-sidebar-active-bg/60 text-ink-300 flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left text-xs font-medium"
+                aria-expanded={hashCollisionsOpen}
+              >
+                {hashCollisionsOpen ? (
+                  <ChevronDown aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
+                ) : (
+                  <ChevronRight aria-hidden className={`${ICON_SM_PLUS} text-muted`} size={14} />
+                )}
+                {t('repeatersPanel.hashCollisionsTitle')}
+              </button>
+              {hashCollisionsOpen && hashCollisionReport && (
+                <div className="border-ink-800 max-h-56 space-y-2 overflow-y-auto border-t px-3 py-2 text-xs">
+                  <p className="text-muted">{t('repeatersPanel.hashCollisionsHint')}</p>
+                  {hashCollisionReport.ignoredMissingKey > 0 && (
+                    <p className="text-muted">
+                      {t('repeatersPanel.hashCollisionsMissingKeys', {
+                        count: hashCollisionReport.ignoredMissingKey,
+                        total: hashCollisionReport.totalContacts,
+                      })}
+                    </p>
+                  )}
+                  {hashCollisionReport.lengths.every((entry) => entry.groups.length === 0) ? (
+                    <p className="text-ink-200" role="status">
+                      {t('repeatersPanel.hashCollisionsNone', {
+                        count: hashCollisionReport.considered,
+                      })}
+                    </p>
+                  ) : (
+                    hashCollisionReport.lengths.map((entry) =>
+                      entry.groups.length > 0 ? (
+                        <div key={entry.length} className="space-y-1.5">
+                          <h3 className="text-ink-300 font-semibold">
+                            {t('repeatersPanel.hashCollisionsLength', {
+                              bytes: entry.length,
+                              count: entry.groups.length,
+                            })}
+                          </h3>
+                          {entry.groups.map((group) => (
+                            <div
+                              key={`${entry.length}:${group.prefix}`}
+                              className="border-ink-800 rounded-control border px-2 py-1.5"
+                            >
+                              <div className="text-2xs font-mono text-orange-400">
+                                {group.prefix}
+                              </div>
+                              <ul className="mt-0.5 space-y-0.5">
+                                {group.members.map((member) => (
+                                  <li
+                                    key={member.nodeId}
+                                    className="text-ink-200 flex flex-wrap items-center justify-between gap-x-2"
+                                  >
+                                    <span className="truncate">{member.name}</span>
+                                    <span className="text-2xs text-muted font-mono">
+                                      {member.shortestUniquePrefixLength == null
+                                        ? t('repeatersPanel.hashCollisionsNeedsMore')
+                                        : t('repeatersPanel.hashCollisionsUniqueAt', {
+                                            bytes: member.shortestUniquePrefixLength,
+                                          })}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null,
+                    )
+                  )}
+                </div>
+              )}
+            </div>
 
             {infraNodes.length === 0 ? (
               <div className="text-muted mt-8 text-center text-sm">
@@ -2234,6 +2374,17 @@ export default function RepeatersPanel({
         }
       />
       {RemoteAuthModal}
+      {repCheckOpen && (
+        <RepCheckDialog
+          repeaters={infraNodes.filter((n) => n.hw_model === 'Repeater')}
+          traceResults={meshcoreTraceResults}
+          isConnected={isConnected}
+          onPing={onPing}
+          onClose={() => {
+            setRepCheckOpen(false);
+          }}
+        />
+      )}
       {cliDangerConfirm ? (
         <ConfirmModal
           title={t('repeatersPanel.cliDangerConfirmTitle')}

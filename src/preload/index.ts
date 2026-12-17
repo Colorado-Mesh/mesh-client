@@ -99,6 +99,7 @@ import type {
   ImportPmtilesRequest,
   SetAllowOfflineDownloadRequest,
 } from '../shared/offlineMaps/customMapSources';
+import type { LinkTestRun, RadioHealthSample } from '../shared/radioHealth';
 import type {
   ReachCheckResult,
   ReachCheckServerInfo,
@@ -160,6 +161,7 @@ import type {
   TranslationProgress,
   TranslationRequest,
 } from '../shared/translation-types';
+import type { WadameshWebSettingsRequest } from '../shared/wadameshWebSettings';
 import type {
   RadarFrames,
   WeatherGrid,
@@ -1053,6 +1055,35 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('db:claimLegacyEnvironmentTelemetryIdentity', protocol, identityId),
     clearEnvironmentTelemetry: () => ipcRenderer.invoke('db:clearEnvironmentTelemetry'),
     pruneEnvironmentTelemetry: () => ipcRenderer.invoke('db:pruneEnvironmentTelemetry'),
+    saveRadioHealthSample: (sample: RadioHealthSample) =>
+      ipcRenderer.invoke('db:saveRadioHealthSample', sample),
+    getRadioHealthSamples: (
+      protocol: MeshProtocol,
+      identityId: string,
+      radioId: number,
+      sinceMs: number,
+    ) => ipcRenderer.invoke('db:getRadioHealthSamples', protocol, identityId, radioId, sinceMs),
+    clearRadioHealth: () => ipcRenderer.invoke('db:clearRadioHealth'),
+    pruneRadioHealth: () => ipcRenderer.invoke('db:pruneRadioHealth'),
+    saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) =>
+      ipcRenderer.invoke('db:saveLinkTestRun', run),
+    saveLinkTestRunSync: (run: Omit<LinkTestRun, 'id'>) =>
+      ipcRenderer.sendSync('db:saveLinkTestRunSync', run) as { id: number | null },
+    getLinkTestRuns: (protocol: MeshProtocol, identityId: string, targetId: number | null) =>
+      ipcRenderer.invoke('db:getLinkTestRuns', protocol, identityId, targetId),
+    clearLinkTestRuns: () => ipcRenderer.invoke('db:clearLinkTestRuns'),
+    probeWadameshConsole: (url: string) => ipcRenderer.invoke('wadamesh:probeConsole', url), // ipc-contract-ok wadamesh-console.ts
+    openWadameshConsole: (url: string, tab: string) =>
+      ipcRenderer.invoke('wadamesh:openConsole', url, tab), // ipc-contract-ok wadamesh-console.ts
+    wadameshWebSettingsConnect: (url: string, clientId: string) =>
+      ipcRenderer.invoke('wadamesh:webSettingsConnect', url, clientId),
+    wadameshWebSettingsCode: (url: string, clientId: string, code: string) =>
+      ipcRenderer.invoke('wadamesh:webSettingsCode', url, clientId, code),
+    wadameshWebSettingsRequest: (
+      url: string,
+      clientId: string,
+      request: WadameshWebSettingsRequest,
+    ) => ipcRenderer.invoke('wadamesh:webSettingsRequest', url, clientId, request),
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,
@@ -1858,6 +1889,28 @@ contextBridge.exposeInMainWorld('electronAPI', {
         };
         ipcRenderer.on('meshcore:tcp-disconnected', handler);
         return () => ipcRenderer.off('meshcore:tcp-disconnected', handler);
+      },
+    },
+    ws: {
+      connect: (url: string) => ipcRenderer.invoke('meshcore:ws-connect', url),
+      write: async (bytes: number[]) => {
+        const result: unknown = await ipcRenderer.invoke('meshcore:ws-write', bytes);
+        resolveTcpWriteResult('meshcore:ws-write', result);
+      },
+      disconnect: () => ipcRenderer.invoke('meshcore:ws-disconnect'),
+      onData: (cb: (bytes: Uint8Array) => void) => {
+        const handler = (_: unknown, bytes: Uint8Array) => {
+          cb(bytes);
+        };
+        ipcRenderer.on('meshcore:ws-data', handler);
+        return () => ipcRenderer.off('meshcore:ws-data', handler);
+      },
+      onDisconnected: (cb: () => void) => {
+        const handler = () => {
+          cb();
+        };
+        ipcRenderer.on('meshcore:ws-disconnected', handler);
+        return () => ipcRenderer.off('meshcore:ws-disconnected', handler);
       },
     },
     openJsonFile: (): Promise<string | null> => ipcRenderer.invoke('meshcore:openJsonFile'),

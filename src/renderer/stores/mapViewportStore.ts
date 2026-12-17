@@ -16,7 +16,7 @@ export interface MapFocusRequest {
 }
 
 /** Map panel mode requested from the launcher (Overview is the default Map tab). */
-export type MapPanelMode = 'traffic' | 'radar';
+export type MapPanelMode = 'overview' | 'traffic' | 'radar';
 
 export interface MapViewportState {
   viewport: MapViewport | null;
@@ -24,7 +24,7 @@ export interface MapViewportState {
   pendingFocus: MapFocusRequest | null;
   requestFocus: (focus: MapFocusRequest) => void;
   clearPendingFocus: () => void;
-  /** Open Live Traffic or Mesh Radar after the Map tab becomes active. */
+  /** Open Overview, Live Traffic, or Mesh Radar after the Map tab becomes active. */
   pendingMapMode: MapPanelMode | null;
   requestMapMode: (mode: MapPanelMode) => void;
   clearPendingMapMode: () => void;

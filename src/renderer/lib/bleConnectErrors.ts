@@ -12,9 +12,9 @@ export function isMeshcoreSetupAbortError(err: unknown): boolean {
   );
 }
 
-/** Main-process MeshCore TCP bridge has no live socket (peer FIN / local teardown). */
+/** Main-process MeshCore TCP/WS bridge has no live socket (peer FIN / local teardown). */
 const MESHCORE_TCP_TRANSPORT_DEAD_RE =
-  /meshcore:tcp-write:\s*no active socket|Error invoking remote method 'meshcore:tcp-write'/i;
+  /meshcore:(?:tcp|ws)-write:\s*no active socket|Error invoking remote method 'meshcore:(?:tcp|ws)-write'/i;
 
 /**
  * True when a MeshCore companion RPC failed because the TCP IPC bridge is already down.

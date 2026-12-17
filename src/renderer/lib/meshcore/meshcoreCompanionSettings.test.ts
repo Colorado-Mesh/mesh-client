@@ -8,6 +8,7 @@ import {
 import {
   applyMeshcoreCompanionSetting,
   getMeshcoreCompanionSetting,
+  isWadameshFirmwareSnapshot,
   MESHCORE_COMPANION_SETTINGS,
   meshcoreCliReplyNeedsReboot,
   readAllMeshcoreCompanionSettings,
@@ -263,5 +264,15 @@ describe('meshcoreCompanionSettings', () => {
   it('has unique keys', () => {
     const keys = MESHCORE_COMPANION_SETTINGS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('detects WADAMESH and meshcomod firmware from the version reply', () => {
+    expect(
+      isWadameshFirmwareSnapshot({ values: { ver: 'wadamesh beta_112 (Build: 07-Dec-2026)' } }),
+    ).toBe(true);
+    expect(isWadameshFirmwareSnapshot({ values: { ver: 'meshcomod 1.18' } })).toBe(true);
+    expect(isWadameshFirmwareSnapshot({ values: { ver: 'v1.19.0 (Build: 15 Oct 2026)' } })).toBe(
+      false,
+    );
   });
 });

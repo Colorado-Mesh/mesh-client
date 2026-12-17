@@ -64,8 +64,8 @@ const mapViewportStoreState = {
   clearPendingFocus: vi.fn(() => {
     mapViewportStoreState.pendingFocus = null;
   }),
-  pendingMapMode: null as null | 'traffic' | 'radar',
-  requestMapMode: vi.fn((mode: 'traffic' | 'radar') => {
+  pendingMapMode: null as null | 'overview' | 'traffic' | 'radar',
+  requestMapMode: vi.fn((mode: 'overview' | 'traffic' | 'radar') => {
     mapViewportStoreState.pendingMapMode = mode;
   }),
   clearPendingMapMode: vi.fn(() => {
@@ -775,6 +775,41 @@ describe('MapPanel launcher map modes', () => {
     );
     expect(screen.getByTestId('mesh-radar-view')).toBeInTheDocument();
     expect(mapViewportStoreState.pendingMapMode).toBeNull();
+  });
+
+  it('returns to overview when the route action requests that map mode', () => {
+    render(
+      <MapPanel
+        nodes={new Map()}
+        myNodeNum={1}
+        locationFilter={defaultFilter}
+        protocol="meshtastic"
+        meshtasticPackets={[]}
+      />,
+    );
+    act(() => {
+      const previous = { ...mapViewportStoreState };
+      mapViewportStoreState.pendingMapMode = 'traffic';
+      for (const subscriber of mapViewportSubscribers) {
+        subscriber(mapViewportStoreState, previous);
+      }
+    });
+    expect(screen.getByRole('button', { name: 'Live traffic' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    act(() => {
+      const previous = { ...mapViewportStoreState };
+      mapViewportStoreState.pendingMapMode = 'overview';
+      for (const subscriber of mapViewportSubscribers) {
+        subscriber(mapViewportStoreState, previous);
+      }
+    });
+    expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByTestId('live-traffic-panel')).not.toBeInTheDocument();
   });
 
   it('falls back to overview when radar is requested but unavailable', () => {

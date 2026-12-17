@@ -6,44 +6,26 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 
 import type { MeshcoreCompanionCliActions } from '../hooks/meshcore/useMeshcoreCompanionCli';
 import {
-  formatMeshcoreCompanionCliForLog,
-  isMeshcoreCompanionSensitiveCommand,
-} from '../lib/meshcore/meshcoreCompanionCli';
-import {
   applyMeshcoreCompanionSetting,
+  isWadameshFirmwareSnapshot,
   MESHCORE_COMPANION_SECRET_GET_COMMANDS,
   MESHCORE_COMPANION_SETTINGS,
   MESHCORE_COMPANION_WIFI_CLEAR_COMMAND,
-  meshcoreCliReplyNeedsReboot,
   type MeshcoreCompanionSettingDescriptor,
   type MeshcoreCompanionSettingGroup,
   type MeshcoreCompanionSettingsSnapshot,
   readAllMeshcoreCompanionSettings,
 } from '../lib/meshcore/meshcoreCompanionSettings';
-import { translateMeshcoreUserMessage } from '../lib/meshcore/meshcoreMessageI18n';
 import { ConfirmModal } from './ConfirmModal';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Switch } from './ui/Switch';
+import { WadameshWebSettings } from './WadameshWebSettings';
 
 type PendingConfirm = 'reboot' | 'poweroff' | 'clearWifi' | null;
-
-interface ConsoleEntry {
-  id: number;
-  kind: 'sent' | 'received' | 'error';
-  text: string;
-}
-
-const MAX_CONSOLE_ENTRIES = 100;
 
 /** i18n segment for a setting key (`wifi.ssid` → `wifi_ssid`). */
 function i18nKey(key: string): string {
   return key.replace(/\./g, '_');
-}
-
-function consoleDisplay(command: string): string {
-  return isMeshcoreCompanionSensitiveCommand(command)
-    ? formatMeshcoreCompanionCliForLog(command)
-    : command;
 }
 
 function GroupFieldset({
@@ -69,12 +51,15 @@ function GroupFieldset({
 export interface MeshcoreCompanionCliSectionProps {
   cli: MeshcoreCompanionCliActions;
   disabled: boolean;
+  /** Connected MeshCore radio's stable key (public key hex); keys the saved console address. */
+  radioKey?: string | null;
   onToast?: (message: string, kind: 'success' | 'error') => void;
 }
 
 export default function MeshcoreCompanionCliSection({
   cli,
   disabled,
+  radioKey,
   onToast,
 }: MeshcoreCompanionCliSectionProps) {
   const { t } = useTranslation();
@@ -89,10 +74,6 @@ export default function MeshcoreCompanionCliSection({
   const [rebootGroup, setRebootGroup] = useState<MeshcoreCompanionSettingGroup | null>(null);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
-  const [consoleInput, setConsoleInput] = useState('');
-  const [consoleLog, setConsoleLog] = useState<ConsoleEntry[]>([]);
-  const [consoleBusy, setConsoleBusy] = useState(false);
-
   const busy = disabled || loading || applyingGroup !== null;
 
   const load = useCallback(async () => {
@@ -213,53 +194,6 @@ export default function MeshcoreCompanionCliSection({
       }
     }
     setRevealed((prev) => ({ ...prev, [key]: true }));
-  };
-
-  const pushConsole = (kind: ConsoleEntry['kind'], text: string): void => {
-    setConsoleLog((prev) =>
-      [...prev, { id: Date.now() + Math.random(), kind, text }].slice(-MAX_CONSOLE_ENTRIES),
-    );
-  };
-
-  const runConsole = async (): Promise<void> => {
-    const command = consoleInput.trim();
-    if (!command) return;
-    const lower = command.toLowerCase();
-    if (lower === 'reboot') {
-      setConfirm('reboot');
-      return;
-    }
-    if (lower === 'poweroff' || lower === 'shutdown') {
-      setConfirm('poweroff');
-      return;
-    }
-    setConsoleBusy(true);
-    pushConsole('sent', consoleDisplay(command));
-    try {
-      const res = await cli.run(command);
-      pushConsole(
-        'received',
-        isMeshcoreCompanionSensitiveCommand(command) ? '[redacted]' : res.reply,
-      );
-      if (meshcoreCliReplyNeedsReboot(res.reply)) {
-        setRebootPending(true);
-        setRebootGroup(null);
-      }
-      setConsoleInput('');
-    } catch (e) {
-      // errLikeToLogString strips the i18n marker. Translation needs the original message.
-      const raw =
-        e instanceof Error ? e.message : typeof e === 'string' ? e : errLikeToLogString(e);
-      const message = isMeshcoreCompanionSensitiveCommand(command)
-        ? t('meshcoreCompanionCli.actionFailed')
-        : translateMeshcoreUserMessage(t, raw);
-      console.warn(
-        'mcL0452 [MeshcoreCompanionCliSection] console command failed ' + errLikeToLogString(e),
-      );
-      pushConsole('error', message);
-    } finally {
-      setConsoleBusy(false);
-    }
   };
 
   const onConfirm = async (): Promise<void> => {
@@ -410,6 +344,8 @@ export default function MeshcoreCompanionCliSection({
     </div>
   );
 
+  const isWadameshFirmware = snapshot ? isWadameshFirmwareSnapshot(snapshot) : false;
+
   const renderGroupBody = (group: MeshcoreCompanionSettingGroup) => {
     if (group === 'wifi' && snapshot && !snapshot.wifiSupported) {
       return <p className="text-muted text-xs">{t('meshcoreCompanionCli.wifiUnsupported')}</p>;
@@ -518,30 +454,41 @@ export default function MeshcoreCompanionCliSection({
                 >
                   {renderGroupBody('wifi')}
                 </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.notify"
-                  legend={t('meshcoreCompanionCli.groups.notify')}
-                >
-                  {renderGroupBody('notify')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.retry"
-                  legend={t('meshcoreCompanionCli.groups.retry')}
-                >
-                  {renderGroupBody('retry')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.ui"
-                  legend={t('meshcoreCompanionCli.groups.ui')}
-                >
-                  {renderGroupBody('ui')}
-                </GroupFieldset>
-                <GroupFieldset
-                  anchorId="radio.companionCli.gps"
-                  legend={t('meshcoreCompanionCli.groups.gps')}
-                >
-                  {renderGroupBody('gps')}
-                </GroupFieldset>
+                {isWadameshFirmware ? (
+                  <WadameshWebSettings
+                    key={radioKey ?? 'wadamesh'}
+                    radioKey={radioKey}
+                    disabled={disabled}
+                    onToast={onToast}
+                  />
+                ) : (
+                  <>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.notify"
+                      legend={t('meshcoreCompanionCli.groups.notify')}
+                    >
+                      {renderGroupBody('notify')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.retry"
+                      legend={t('meshcoreCompanionCli.groups.retry')}
+                    >
+                      {renderGroupBody('retry')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.ui"
+                      legend={t('meshcoreCompanionCli.groups.ui')}
+                    >
+                      {renderGroupBody('ui')}
+                    </GroupFieldset>
+                    <GroupFieldset
+                      anchorId="radio.companionCli.gps"
+                      legend={t('meshcoreCompanionCli.groups.gps')}
+                    >
+                      {renderGroupBody('gps')}
+                    </GroupFieldset>
+                  </>
+                )}
               </>
             )}
 
@@ -572,60 +519,6 @@ export default function MeshcoreCompanionCliSection({
                   {t('meshcoreCompanionCli.powerOff')}
                 </button>
               </div>
-            </GroupFieldset>
-
-            <GroupFieldset
-              anchorId="radio.companionCli.console"
-              legend={t('meshcoreCompanionCli.groups.console')}
-            >
-              <p className="text-muted text-xs">{t('meshcoreCompanionCli.consoleHint')}</p>
-              <ol
-                aria-label={t('meshcoreCompanionCli.consoleLog')}
-                className="bg-app-bg border-ink-700 rounded-control max-h-48 space-y-0.5 overflow-y-auto border p-2 font-mono text-xs"
-              >
-                {consoleLog.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className={
-                      entry.kind === 'sent'
-                        ? 'text-ink-300'
-                        : entry.kind === 'error'
-                          ? 'text-red-400'
-                          : 'text-ink-100'
-                    }
-                  >
-                    {entry.kind === 'sent' ? `> ${entry.text}` : entry.text}
-                  </li>
-                ))}
-              </ol>
-              <form
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void runConsole();
-                }}
-              >
-                <input
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label={t('meshcoreCompanionCli.consoleInput')}
-                  placeholder={t('meshcoreCompanionCli.consolePlaceholder')}
-                  value={consoleInput}
-                  disabled={busy || consoleBusy}
-                  onChange={(e) => {
-                    setConsoleInput(e.target.value);
-                  }}
-                  className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control min-w-0 flex-1 border px-3 py-1.5 font-mono text-sm"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || consoleBusy || consoleInput.trim() === ''}
-                  className="bg-brand-green text-app-bg rounded-lg px-4 py-1.5 text-sm font-medium disabled:opacity-50"
-                >
-                  {t('meshcoreCompanionCli.consoleSend')}
-                </button>
-              </form>
             </GroupFieldset>
           </>
         )}

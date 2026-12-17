@@ -101,6 +101,14 @@ const connectionEntries: readonly SettingSearchEntry[] = [
     visible: hasLoraConnection,
   },
   {
+    id: 'connection.wadameshDevice',
+    slot: 'Connection',
+    labelKey: 'wadameshDevice.heading',
+    sectionKey: RADIO,
+    keywords: ['wadamesh', 'web console', 'websocket', 'bluetooth', 'companion', 'console'],
+    visible: hasCompanionTcpHost,
+  },
+  {
     id: 'connection.savedDevices',
     slot: 'Connection',
     labelKey: 'connectionPanel.savedDevicesLabel',
@@ -338,10 +346,13 @@ export const connectionSurface: SettingsSearchSurface = {
   entries: connectionEntries,
   files: [
     { path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/WadameshDeviceCard.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MqttProtocolRateSection.tsx', sweepAllKeys: true },
   ],
   exempt: {
+    'wadameshDevice.*':
+      'WADAMESH companion-link explanation, console shortcuts, and connection feedback; terminal lives in its own indexed tab',
     'meshcom.extUdpHint': 'help text under the indexed MeshCom host field',
     'meshcom.kissTcpHint': 'help text under the indexed MeshCom host field',
     'meshcom.kissTcpConnectedHint': 'KISS point-to-point limitation note while connected',

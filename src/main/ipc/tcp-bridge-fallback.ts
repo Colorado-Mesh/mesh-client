@@ -12,6 +12,9 @@ const TCP_CHANNELS = [
   'meshcore:tcp-connect',
   'meshcore:tcp-write',
   'meshcore:tcp-disconnect',
+  'meshcore:ws-connect',
+  'meshcore:ws-write',
+  'meshcore:ws-disconnect',
   'meshtastic:tcp-connect',
   'meshtastic:tcp-write',
   'meshtastic:tcp-disconnect',
@@ -30,7 +33,7 @@ export function registerTcpBridgeIpcFallbackHandlers(deps: TcpBridgeFallbackDeps
   for (const channel of TCP_CHANNELS) {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent) => {
       assertIpcSender(event, channel);
-      if (channel.endsWith(':tcp-disconnect')) return;
+      if (channel.endsWith(':tcp-disconnect') || channel.endsWith(':ws-disconnect')) return;
       return Promise.reject(new Error(LOAD_ERROR));
     });
   }

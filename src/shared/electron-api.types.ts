@@ -76,6 +76,7 @@ import type {
   PmtilesPickResult,
   SetAllowOfflineDownloadRequest,
 } from './offlineMaps/customMapSources';
+import type { LinkTestRun, RadioHealthSample } from './radioHealth';
 import type { ReachCheckApi } from './reachCheck';
 import type {
   PathCapability,
@@ -171,6 +172,11 @@ import type {
   VoiceOkResponse,
   VoiceStatusResponse,
 } from './voice-types';
+import type {
+  WadameshWebSettingsAuthResult,
+  WadameshWebSettingsRequest,
+  WadameshWebSettingsResponse,
+} from './wadameshWebSettings';
 import type {
   RadarFrames,
   WeatherGrid,
@@ -1281,6 +1287,54 @@ export interface ElectronAPI {
     ) => Promise<{ changes: number } | undefined>;
     clearEnvironmentTelemetry: () => Promise<{ changes: number } | undefined>;
     pruneEnvironmentTelemetry: () => Promise<number | undefined>;
+    saveRadioHealthSample: (sample: RadioHealthSample) => Promise<{ changes: number } | undefined>;
+    getRadioHealthSamples: (
+      protocol: MeshProtocol,
+      identityId: string,
+      radioId: number,
+      sinceMs: number,
+    ) => Promise<RadioHealthSample[]>;
+    clearRadioHealth: () => Promise<{ changes: number } | undefined>;
+    pruneRadioHealth: () => Promise<number | undefined>;
+    saveLinkTestRun: (run: Omit<LinkTestRun, 'id'>) => Promise<{ id: number | null } | undefined>;
+    /** Sync pagehide/beforeunload drain for an active Link Test run. */
+    saveLinkTestRunSync: (run: Omit<LinkTestRun, 'id'>) => { id: number | null };
+    getLinkTestRuns: (
+      protocol: MeshProtocol,
+      identityId: string,
+      targetId: number | null,
+    ) => Promise<LinkTestRun[]>;
+    clearLinkTestRuns: () => Promise<{ changes: number } | undefined>;
+    probeWadameshConsole: (url: string) => Promise<{
+      ok: boolean;
+      url?: string;
+      tabs?: {
+        dashboard: boolean;
+        mesh: boolean;
+        screen: boolean;
+        files: boolean;
+        settings: boolean;
+      };
+      error?: string;
+    }>;
+    openWadameshConsole: (
+      url: string,
+      tab: 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings',
+    ) => Promise<{ ok: boolean; error?: string }>;
+    wadameshWebSettingsConnect: (
+      url: string,
+      clientId: string,
+    ) => Promise<WadameshWebSettingsAuthResult>;
+    wadameshWebSettingsCode: (
+      url: string,
+      clientId: string,
+      code: string,
+    ) => Promise<WadameshWebSettingsAuthResult>;
+    wadameshWebSettingsRequest: (
+      url: string,
+      clientId: string,
+      request: WadameshWebSettingsRequest,
+    ) => Promise<WadameshWebSettingsResponse>;
     saveMeshcoreHopHistory: (
       nodeId: number,
       timestamp: number,
@@ -1863,6 +1917,13 @@ export interface ElectronAPI {
        * has no socket (reconnect race); main resolves a sentinel so Electron does not log a
        * handler error. Do not replay the payload on a later socket.
        */
+      write: (bytes: number[]) => Promise<void>;
+      disconnect: () => Promise<void>;
+      onData: (cb: (bytes: Uint8Array) => void) => () => void;
+      onDisconnected: (cb: () => void) => () => void;
+    };
+    ws: {
+      connect: (url: string) => Promise<void>;
       write: (bytes: number[]) => Promise<void>;
       disconnect: () => Promise<void>;
       onData: (cb: (bytes: Uint8Array) => void) => () => void;

@@ -193,7 +193,7 @@ import {
 import type { RrcChatMessage } from '@/shared/rrc-types';
 import { touch } from '@/shared/touch';
 
-import { hexToBytesExact } from '../shared/hexBytes';
+import { bytesToHex, hexToBytesExact } from '../shared/hexBytes';
 import { RadioChatSyncButton } from './components/chat/RadioChatSyncButton';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FirmwareUpdateNotifier } from './components/FirmwareUpdateNotifier';
@@ -206,6 +206,8 @@ import { InactiveProtocolNotifier } from './components/InactiveProtocolNotifier'
 import { UnseenEmergencyBanner } from './components/incident/UnseenEmergencyBanner';
 import LanguageSelector from './components/LanguageSelector';
 import { MeshcoreFloodAdvertHeaderButton } from './components/MeshcoreFloodAdvertHeaderButton';
+import { MeshcoreObservationAnalytics } from './components/MeshcoreObservationAnalytics';
+import { MeshCoreTerminal } from './components/MeshCoreTerminal';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
 import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
 import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
@@ -373,6 +375,7 @@ import {
   TEAM_CONTACTS_PANEL_INDEX,
   TEAM_ROSTER_PANEL_INDEX,
   TELEMETRY_PANEL_INDEX,
+  TERMINAL_PANEL_INDEX,
   TOPOLOGY_PANEL_INDEX,
 } from './lib/appTabMappings';
 import { SHELL_COMPACT_QUERY } from './lib/bottomNav';
@@ -381,6 +384,7 @@ import {
   meshcoreChatMessageRoute,
   meshtasticChatMessageRoute,
 } from './lib/chatMessageRoute';
+import type { ChatMessageRouteMapView } from './lib/chatMessageRouteView';
 import { protocolMqttProvidesChatSend } from './lib/chatMqttHybridSend';
 import { playMessageNotification } from './lib/chatNotifications';
 import { meshcoreMessageReceptionStats } from './lib/chatSignalReport';
@@ -461,6 +465,10 @@ import {
   rememberMeshcoreFloodScopePreset,
   saveMeshcoreFloodScopePresets,
 } from './lib/meshcoreFloodScopePresetsStorage';
+import {
+  filterMeshcoreLocalTerminalMessages,
+  isMeshcoreLocalTerminalNode,
+} from './lib/meshcoreLocalTerminal';
 import {
   type DiscoveredMeshcoreRegion,
   discoverMeshcoreRegions,
@@ -580,6 +588,7 @@ import { useFirstRunWizardStore } from './stores/firstRunWizardStore';
 import { useFriendsStore } from './stores/friendsStore';
 import { setActiveIdentity, useIdentityStore } from './stores/identityStore';
 import { useMapLayerStore } from './stores/mapLayerStore';
+import { useMapMessageRouteStore } from './stores/mapMessageRouteStore';
 import { useMapTraceRouteStore } from './stores/mapTraceRouteStore';
 import { useMapViewportStore } from './stores/mapViewportStore';
 import { useNodeStore } from './stores/nodeStore';
@@ -1504,12 +1513,10 @@ function AppContent() {
   });
   const latest_meshtasticUiMessagesRef = useRef(meshtasticUiMessages);
   latest_meshtasticUiMessagesRef.current = meshtasticUiMessages;
-  const meshcoreUiMessages = useProtocolChatMessages('meshcore', meshcoreIdentityId, {
+  const meshcoreUiMessagesRaw = useProtocolChatMessages('meshcore', meshcoreIdentityId, {
     remap: meshcoreRemapCtx,
     meshcoreSelfNodeId: meshcoreRuntime.selfNodeId,
   });
-  const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
-  latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
   const latest_reticulumUiMessagesRef = useRef(reticulumUiMessages);
   latest_reticulumUiMessagesRef.current = reticulumUiMessages;
@@ -1530,6 +1537,13 @@ function AppContent() {
   );
   const latest_meshcoreUiNodesRef = useRef(meshcoreUiNodes);
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
+  // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
+  const meshcoreUiMessages = useMemo(
+    () => filterMeshcoreLocalTerminalMessages(meshcoreUiMessagesRaw, meshcoreUiNodes),
+    [meshcoreUiMessagesRaw, meshcoreUiNodes],
+  );
+  const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
+  latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
   const meshcomUiNodes = useMemo(
     () => nodeRecordBucketToMeshNodeMap(latest_meshcomNodesByIdRef.current),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -2432,8 +2446,10 @@ function AppContent() {
 
   const meshcoreChatUnreadDmOptions = useMemo(
     () => ({
-      excludeDmPeer: (peer: number) =>
-        isMeshcoreDmExcludedHwModel(latest_meshcoreUiNodesRef.current.get(peer)?.hw_model),
+      excludeDmPeer: (peer: number) => {
+        const node = latest_meshcoreUiNodesRef.current.get(peer);
+        return isMeshcoreDmExcludedHwModel(node?.hw_model) || isMeshcoreLocalTerminalNode(node);
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreUiNodes],
@@ -3752,6 +3768,7 @@ function AppContent() {
       setPendingProtocolSelection(input.pending);
       timing.markUrgent();
       timing.markCommit(() => {
+        if (input.protocolChanged) useMapMessageRouteStore.getState().clear();
         setActiveTab(input.nextTab);
         if (input.nextProtocol !== 'reticulum') {
           setLastLoraProtocol(input.nextProtocol);
@@ -4021,6 +4038,45 @@ function AppContent() {
       }
     },
     [protocol, setSelectedNodeId, tabsByProtocol],
+  );
+
+  // Drop a message route when the owning protocol switches to another identity (even if Map is unmounted or on Traffic/Radar).
+  useEffect(() => {
+    const route = useMapMessageRouteStore.getState().route;
+    if (!route) return;
+    const currentId = selectByProtocol(identityIdByProtocol, route.protocol) ?? null;
+    if (route.identityId !== currentId) {
+      useMapMessageRouteStore.getState().clear();
+    }
+  }, [identityIdByProtocol]);
+
+  const handleShowMessageRouteOnMap = useCallback(
+    (route: ChatMessageRouteMapView) => {
+      useMapTraceRouteStore.getState().clear();
+      useMapMessageRouteStore.getState().setRoute(route, {
+        protocol,
+        identityId: selectByProtocol(identityIdByProtocol, protocol) ?? null,
+      });
+      // The route drawer renders in Overview: dock a popped-out Overview and request that mode
+      // so a retained MapPanel sitting on Traffic/Radar switches back to the route.
+      useMapViewportStore.getState().requestMapMode('overview');
+      void window.electronAPI.satellitePanel
+        .close(
+          `mapOverview:${protocol}` as Parameters<
+            typeof window.electronAPI.satellitePanel.close
+          >[0],
+        )
+        .catch((e: unknown) => {
+          console.debug('[App] dock map overview for route failed', e);
+        });
+      setSelectedNodeId(null);
+      const mapTabIndex = findFilteredTabIndexForPanel(
+        selectByProtocol(tabsByProtocol, protocol),
+        MAP_TAB_PANEL_INDEX,
+      );
+      if (mapTabIndex >= 0) setActiveTab(mapTabIndex);
+    },
+    [identityIdByProtocol, protocol, setSelectedNodeId, tabsByProtocol],
   );
 
   const handleNavigateToReticulumConnection = useCallback(() => {
@@ -4513,6 +4569,7 @@ function AppContent() {
         activeConnectionView.state.myNodeNum,
       );
       const nodeIds = [myNum, ...result.route, result.from];
+      useMapMessageRouteStore.getState().clear();
       useMapTraceRouteStore
         .getState()
         .setRoute(
@@ -4523,6 +4580,7 @@ function AppContent() {
             identityId: selectByProtocol(identityIdByProtocol, protocol) ?? null,
           },
         );
+      useMapViewportStore.getState().requestMapMode('overview');
       // Match handleShowOnMap: close node detail when switching to Map.
       setSelectedNodeId(null);
       const mapTab = findTabIndexForSlot(activeTabMappings, 'Map');
@@ -7151,6 +7209,11 @@ function AppContent() {
             : undefined
         }
         traceRouteHops={traceRouteHops}
+        onTraceRouteOutcome={
+          detailModalProtocol === 'meshcore'
+            ? latest_meshcorePanelActionsRef.current.traceRouteOutcome
+            : undefined
+        }
         onShowTraceRouteOnMap={handleShowTraceRouteOnMap}
         onDeleteNode={
           detailModalProtocol === 'meshcore' ||
@@ -7168,7 +7231,8 @@ function AppContent() {
           latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
+            (isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model) ||
+              isMeshcoreLocalTerminalNode(latest_selectedNodeRef.current))
           )
             ? handleMessageNode
             : undefined
@@ -7187,7 +7251,8 @@ function AppContent() {
           latest_selectedNodeRef.current?.node_id !== detailMyNodeNum &&
           !(
             detailModalProtocol === 'meshcore' &&
-            isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model)
+            (isMeshcoreDmExcludedHwModel(latest_selectedNodeRef.current?.hw_model) ||
+              isMeshcoreLocalTerminalNode(latest_selectedNodeRef.current))
           )
             ? (nodeNum, next) => {
                 const identityId = selectByProtocol(friendsIdentityByProtocol, detailModalProtocol);
@@ -7387,6 +7452,7 @@ function AppContent() {
             ? latest_meshcoreRuntimeRef.current.meshcoreLocalStats
             : null
         }
+        identityId={selectByProtocol(identityIdByProtocol, detailModalProtocol) ?? null}
         meshcoreManufacturerModel={
           detailModalProtocol === 'meshcore'
             ? latest_meshcoreRuntimeRef.current.state.manufacturerModel
@@ -7686,6 +7752,11 @@ function AppContent() {
                                   : undefined
                               }
                               myNodeName={savedDeviceSelfName}
+                              radioKey={
+                                protocol === 'meshcore' && meshcoreRuntime.selfInfo?.publicKey
+                                  ? bytesToHex(meshcoreRuntime.selfInfo.publicKey)
+                                  : undefined
+                              }
                               protocol={protocol}
                               tak={connectionTakSummary}
                               firmwareCheckState={
@@ -7799,6 +7870,7 @@ function AppContent() {
                                         ? getMeshcoreReceptionStats
                                         : undefined
                                     }
+                                    onShowMessageRouteOnMap={handleShowMessageRouteOnMap}
                                     getMessageRoute={
                                       chatProtocol === 'meshcore' &&
                                       chatCapabilities.messageRouteDetail === 'floodPath'
@@ -9288,6 +9360,30 @@ function AppContent() {
                         ) : null}
                       </div>
                       <div
+                        id={`panel-${TERMINAL_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), TERMINAL_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== TERMINAL_PANEL_INDEX}
+                        className="w-full min-w-0"
+                      >
+                        {capabilities.hasCompanionCli ? (
+                          <ErrorBoundary>
+                            <Suspense fallback={<PanelSkeleton />}>
+                              <div className="p-4">
+                                <MeshCoreTerminal
+                                  key={meshcoreIdentityId ?? 'meshcore-terminal'}
+                                  cli={meshcorePanelActions.companionCli}
+                                  disabled={!isConnectedOrOperational}
+                                  active={activePanelIndex === TERMINAL_PANEL_INDEX}
+                                  selfName={meshcoreRuntime.selfInfo?.name}
+                                  firmwareVersion={meshcoreConnectionView.state.firmwareVersion}
+                                />
+                              </div>
+                            </Suspense>
+                          </ErrorBoundary>
+                        ) : null}
+                      </div>
+                      <div
                         id={`panel-${APP_PANEL_INDEX}`}
                         role="tabpanel"
                         aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), APP_PANEL_INDEX))}`}
@@ -9462,6 +9558,17 @@ function AppContent() {
                                     variant="meshtastic"
                                     packets={meshtasticRuntime.rawPackets}
                                     getNodeLabel={rawPacketGetNodeLabel}
+                                  />
+                                )}
+                                {protocol === 'meshcore' && (
+                                  <MeshcoreObservationAnalytics
+                                    packets={meshcoreRuntime.rawPackets}
+                                    nodes={nodesForUi}
+                                    ourPosition={
+                                      activeOurPosition
+                                        ? { lat: activeOurPosition.lat, lon: activeOurPosition.lon }
+                                        : null
+                                    }
                                   />
                                 )}
                                 {capabilities.hasRfStats &&

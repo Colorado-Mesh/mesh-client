@@ -12,8 +12,10 @@
 
 import { type BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import net from 'net';
+import WebSocket from 'ws';
 
 import { formatHostForSocket } from '../../shared/connectHost';
+import { normalizeCompanionWsUrl } from '../../shared/wsEndpoint';
 import {
   clearLiveSessionMeter,
   noteLiveSessionData,
@@ -286,7 +288,197 @@ export function createTcpBridge(deps: TcpBridgeDeps): TcpBridgeHandlers {
   return { connect, write, disconnect, destroyForQuit };
 }
 
+const MESHCORE_WS_CONNECT_TIMEOUT_MS = 20_000;
+
+interface MeshcoreWsBridgeHandlers {
+  connect: (event: IpcMainInvokeEvent, rawUrl: string) => Promise<void>;
+  write: (
+    event: IpcMainInvokeEvent,
+    bytes: number[],
+  ) => Promise<'no-socket' | undefined> | 'no-socket';
+  disconnect: (event: IpcMainInvokeEvent) => void;
+  destroyForQuit: (logLabel: string) => void;
+}
+
+/** Plain ws:// LAN companion bridge (main process owns the socket; CSP has no scheme-wide ws:). */
+function createMeshcoreWsBridge(deps: {
+  getMainWindow: () => BrowserWindow | null;
+  assertIpcSender: (event: IpcMainInvokeEvent, channel: string) => void;
+}): MeshcoreWsBridgeHandlers {
+  let activeWs: WebSocket | null = null;
+  let rejectPendingConnect: ((err: Error) => void) | null = null;
+
+  const teardownSocket = (
+    socket: WebSocket,
+    reason: string,
+    mode: 'close' | 'terminate',
+    logLabel: string,
+  ): void => {
+    const rejectPending = rejectPendingConnect;
+    rejectPendingConnect = null;
+    rejectPending?.(new Error(reason));
+    clearLiveSessionMeter('meshcore');
+    try {
+      socket.removeAllListeners();
+      socket.on('error', () => {});
+      if (mode === 'close' && socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      } else {
+        socket.terminate();
+      }
+    } catch (err: unknown) {
+      console.debug(logLabel, sanitizeLogMessage(err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const connect = (event: IpcMainInvokeEvent, rawUrl: string): Promise<void> => {
+    deps.assertIpcSender(event, 'meshcore:ws-connect');
+    return new Promise<void>((resolve, reject) => {
+      const url = normalizeCompanionWsUrl(rawUrl, { defaultPort: '8765', requireRootPath: true });
+      if (!url) {
+        reject(new Error('meshcore:ws-connect: invalid companion WebSocket URL'));
+        return;
+      }
+      if (activeWs) {
+        const prev = activeWs;
+        activeWs = null;
+        teardownSocket(
+          prev,
+          'meshcore:ws-connect: superseded by a newer connection',
+          'terminate',
+          '[IPC] meshcore:ws-connect replace failed:',
+        );
+      }
+      const socket = new WebSocket(url, {
+        handshakeTimeout: MESHCORE_WS_CONNECT_TIMEOUT_MS,
+        maxPayload: TCP_BRIDGE_DATA_MAX_BYTES,
+      });
+      activeWs = socket;
+      let settled = false;
+      const finishReject = (err: Error): void => {
+        if (settled) return;
+        settled = true;
+        if (rejectPendingConnect === finishReject) rejectPendingConnect = null;
+        if (activeWs === socket) {
+          activeWs = null;
+          clearLiveSessionMeter('meshcore');
+        }
+        reject(err);
+      };
+      rejectPendingConnect = finishReject;
+      socket.on('open', () => {
+        if (settled) return;
+        settled = true;
+        if (rejectPendingConnect === finishReject) rejectPendingConnect = null;
+        const parsed = new URL(url);
+        console.debug('[IPC] meshcore:ws-connect connected');
+        logDeviceConnection(
+          `transport=ws stack=meshcore host=${sanitizeLogMessage(parsed.hostname)} port=${parsed.port || '8765'}`,
+          'meshcore',
+        );
+        resetLiveSessionMeter('meshcore');
+        resolve();
+      });
+      socket.on('message', (data: unknown) => {
+        let buf: Buffer;
+        if (Buffer.isBuffer(data)) buf = data;
+        else if (Array.isArray(data))
+          buf = Buffer.concat(data.map((part) => Buffer.from(part as Uint8Array)));
+        else if (data instanceof ArrayBuffer) buf = Buffer.from(data);
+        else if (ArrayBuffer.isView(data))
+          buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+        else buf = Buffer.from(String(data), 'utf8');
+        if (buf.length > TCP_BRIDGE_DATA_MAX_BYTES) {
+          console.debug('[IPC] meshcore:ws message oversized; dropping socket');
+          try {
+            socket.terminate();
+          } catch (e: unknown) {
+            console.debug(
+              '[IPC] meshcore:ws terminate after oversize failed:',
+              sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+            );
+          }
+          return;
+        }
+        if (activeWs === socket) {
+          noteLiveSessionData('meshcore');
+          deps.getMainWindow()?.webContents.send('meshcore:ws-data', new Uint8Array(buf));
+        }
+      });
+      socket.on('close', () => {
+        if (!settled) finishReject(new Error('meshcore:ws-connect: closed before open'));
+        if (activeWs === socket) {
+          activeWs = null;
+          clearLiveSessionMeter('meshcore');
+          deps.getMainWindow()?.webContents.send('meshcore:ws-disconnected');
+        }
+      });
+      socket.on('error', (err: Error) => {
+        console.debug('[IPC] meshcore:ws-connect error:', sanitizeLogMessage(err.message));
+        finishReject(err);
+      });
+    });
+  };
+
+  const write = (
+    event: IpcMainInvokeEvent,
+    bytes: number[],
+  ): Promise<'no-socket' | undefined> | 'no-socket' => {
+    deps.assertIpcSender(event, 'meshcore:ws-write');
+    if (!Array.isArray(bytes) || bytes.length > TCP_BRIDGE_WRITE_MAX_BYTES) {
+      return Promise.reject(new Error('meshcore:ws-write: invalid or oversized payload'));
+    }
+    if (!bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) {
+      return Promise.reject(new Error('meshcore:ws-write: byte values must be integers 0-255'));
+    }
+    const socket = activeWs;
+    if (socket?.readyState !== WebSocket.OPEN) {
+      console.debug('[IPC] meshcore:ws-write: no active socket');
+      return 'no-socket';
+    }
+    return new Promise<'no-socket' | undefined>((resolve, reject) => {
+      socket.send(new Uint8Array(bytes), (err) => {
+        if (err) {
+          console.debug('[IPC] meshcore:ws-write error:', sanitizeLogMessage(err.message));
+          reject(err);
+        } else {
+          if (activeWs === socket) noteLiveSessionWrite('meshcore');
+          resolve(undefined);
+        }
+      });
+    });
+  };
+
+  const disconnect = (event: IpcMainInvokeEvent): void => {
+    deps.assertIpcSender(event, 'meshcore:ws-disconnect');
+    const socket = activeWs;
+    if (!socket) return;
+    activeWs = null;
+    teardownSocket(
+      socket,
+      'meshcore:ws-connect: disconnected before open',
+      'close',
+      '[IPC] meshcore:ws-disconnect failed:',
+    );
+  };
+
+  const destroyForQuit = (logLabel: string): void => {
+    const socket = activeWs;
+    if (!socket) return;
+    activeWs = null;
+    teardownSocket(
+      socket,
+      'meshcore:ws-connect: closed for quit',
+      'terminate',
+      `[main] ${logLabel}:`,
+    );
+  };
+
+  return { connect, write, disconnect, destroyForQuit };
+}
+
 const registeredBridges: TcpBridgeHandlers[] = [];
+const registeredWsBridges: MeshcoreWsBridgeHandlers[] = [];
 
 /** Register both protocol bridges. Channel name literals keep check:ipc-contract aligned. */
 export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void {
@@ -324,11 +516,23 @@ export function registerTcpBridgeIpcHandlers(deps: TcpBridgeRegisterDeps): void 
   ipcMain.handle('meshcom:tcp-disconnect', meshcom.disconnect);
 
   registeredBridges.push(meshcore, meshtastic, meshcom);
+
+  const wsBridge = createMeshcoreWsBridge({
+    getMainWindow: deps.getMainWindow,
+    assertIpcSender: deps.assertIpcSender,
+  });
+  ipcMain.handle('meshcore:ws-connect', wsBridge.connect);
+  ipcMain.handle('meshcore:ws-write', wsBridge.write);
+  ipcMain.handle('meshcore:ws-disconnect', wsBridge.disconnect);
+  registeredWsBridges.push(wsBridge);
 }
 
 /** Destroy both protocol sockets on quit / will-quit. */
 export function destroyRegisteredTcpBridgeSockets(logLabel: string): void {
   for (const bridge of registeredBridges) {
+    bridge.destroyForQuit(logLabel);
+  }
+  for (const bridge of registeredWsBridges) {
     bridge.destroyForQuit(logLabel);
   }
 }
