@@ -11096,7 +11096,8 @@
       "tooManyEntries": "Te veel inzendingen in een lijst.",
       "numberOutOfRange": "Een numerieke setting is buiten bereik.",
       "inviteMinutesInvalid": "Voer een positieve uitnodigingsduur in enkele minuten in.",
-      "roomsFailed": "Kan de RRC-hubruimtes niet laden."
+      "roomsFailed": "Kan de RRC-hubruimtes niet laden.",
+      "roomExists": "Er bestaat al een ruimte met deze naam."
     }
   }
 }

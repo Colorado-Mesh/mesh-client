@@ -1036,20 +1036,6 @@ impl LiveBridge {
             }
         }
 
-        // Restore an enabled RRC hub. Failure point: destination registration or
-        // hub identity I/O — log and stay stopped; the UI shows the error and the
-        // persisted enabled flag remains for the next manual retry.
-        let rrc_hub_store = super::RrcHubStore::load(&storage_dir);
-        if rrc_hub_store.config.enabled
-            && let Err(error) = bridge
-                .rrc_hub
-                .start(rrc_hub_store.config.clone(), rrc_hub_store.rooms.clone())
-                .await
-        {
-            tracing::warn!("[rrc-hub] failed to restore RRC hub: {error}");
-            bridge.rrc_hub.record_error(error);
-        }
-
         // Re-apply the persisted routing preference and per-destination pins to
         // the fresh transport. Failure point: control query timeout — log and
         // continue on the transport default (`lowest`); the user can re-apply

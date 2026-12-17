@@ -242,10 +242,11 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
       } else {
         base = emptyRrcHubRoomRow();
       }
-      const merged: RrcHubRoomRow = {
+      const merged: RrcHubRoomRow & { create_only?: boolean } = {
         ...base,
         ...patch,
         name: editor.existing ? base.name : patch.name,
+        ...(editor.existing ? {} : { create_only: true }),
       };
       const result = await upsertRrcHubRoom(merged);
       if (!result.ok) {

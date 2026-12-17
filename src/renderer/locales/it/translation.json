@@ -11116,7 +11116,8 @@
       "topicInvalid": "L'argomento della stanza non è valido.",
       "numberOutOfRange": "Un’impostazione numerica è fuori portata.",
       "inviteMinutesInvalid": "Inserisci una durata positiva dell'invito in minuti.",
-      "roomsFailed": "Impossibile caricare le stanze dell'hub RRC."
+      "roomsFailed": "Impossibile caricare le stanze dell'hub RRC.",
+      "roomExists": "Esiste già una stanza con questo nome."
     }
   }
 }

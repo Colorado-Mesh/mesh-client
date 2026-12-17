@@ -12,7 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react-motion';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -268,6 +268,7 @@ function RrcPanel({
   const [roomSearch, setRoomSearch] = useState('');
   const [manualHash, setManualHash] = useState('');
   const [manualHashModalOpen, setManualHashModalOpen] = useState(false);
+  const manualHashPromptGenRef = useRef(0);
   const [joinRoomName, setJoinRoomName] = useState('lobby');
   const [joinRoomKey, setJoinRoomKey] = useState('');
   const [recentRoomsEpoch, setRecentRoomsEpoch] = useState(0);
@@ -740,12 +741,12 @@ function RrcPanel({
   const displayError = lastError ? formatRrcErrorMessage(lastError, t) : null;
 
   const handleConnect = useCallback(
-    async (hash: string, opts?: { focus?: boolean }) => {
+    async (hash: string, opts?: { focus?: boolean }): Promise<string | null> => {
       const target = hash.trim().toLowerCase();
-      if (!target) return;
+      if (!target) return t('rrc.invalidHubHash');
       if (remoteSession) {
         remoteSession.connectHub(target);
-        return;
+        return null;
       }
       const wantFocus = opts?.focus !== false;
       const session = useRrcSessionStore.getState();
@@ -753,18 +754,20 @@ function RrcPanel({
       const targetNickLimit = existing?.limits.max_nick_bytes;
       const nickLim = computeRrcByteLimitStatus(nickname, targetNickLimit);
       if (nickLim?.phase === 'overMax') {
-        setError(t('rrc.nickLimit.overMax', { limit: nickLim.limit }), target);
-        return;
+        const message = t('rrc.nickLimit.overMax', { limit: nickLim.limit });
+        setError(message, target);
+        return message;
       }
       // Already tracked and connecting/active — just bring it into focus, never re-connect.
       if (existing && isRrcHubLinked(existing.status)) {
         if (wantFocus) setFocusedHub(target);
-        return;
+        return null;
       }
       if (!existing && session.sessionsByHub.size >= MAX_RRC_HUB_SESSIONS) {
         // Surface on whichever hub is currently focused — do not create a phantom session slot.
-        setError(t('rrc.maxHubsConnected'));
-        return;
+        const message = t('rrc.maxHubsConnected');
+        setError(message);
+        return message;
       }
       // Auto-connect batch should not steal focus; still focus when nothing is selected.
       if (wantFocus || !session.focusedHubHash) {
@@ -785,24 +788,29 @@ function RrcPanel({
         if (!res.ok) {
           const err = res.error ?? t('rrc.connectFailed');
           // Superseded by Cancel or a newer hub selection — not a user-facing failure.
-          if (/cancelled/i.test(err)) return;
-          setError(formatRrcErrorMessage(err, t), target);
+          if (/cancelled/i.test(err)) return err;
+          const message = formatRrcErrorMessage(err, t);
+          setError(message, target);
           // Sidecar may not emit disconnect for HTTP-level reject; clear optimistic connecting.
           const cur = useRrcSessionStore.getState().sessionsByHub.get(target);
           if (cur?.status === 'connecting' || cur?.status === 'awaiting_welcome') {
             useRrcSessionStore.getState().clearHubSession(target);
           }
+          return message;
         }
+        return null;
       } catch (e) {
         console.debug('[renderer/components/RrcPanel] catch:', e);
         const msg = errLikeToLogString(e);
-        if (/cancelled/i.test(msg)) return;
+        if (/cancelled/i.test(msg)) return msg;
 
-        setError(formatRrcErrorMessage(msg, t), target);
+        const message = formatRrcErrorMessage(msg, t);
+        setError(message, target);
         const cur = useRrcSessionStore.getState().sessionsByHub.get(target);
         if (cur?.status === 'connecting' || cur?.status === 'awaiting_welcome') {
           useRrcSessionStore.getState().clearHubSession(target);
         }
+        return message;
       }
     },
     [nickname, remoteSession, setDisconnectIntent, setError, setFocusedHub, t],
@@ -855,8 +863,9 @@ function RrcPanel({
         setError(message);
         return message;
       }
+      const outcomeError = await handleConnect(hub.destination_hash);
+      if (outcomeError) return outcomeError;
       setManualHash('');
-      await handleConnect(hub.destination_hash);
       return null;
     },
     [upsertManual, handleConnect, setError, t],
@@ -1577,6 +1586,7 @@ function RrcPanel({
               title={t('rrc.connectByHash')}
               disabled={!sidecarRunning}
               onClick={() => {
+                manualHashPromptGenRef.current += 1;
                 setManualHashModalOpen(true);
               }}
               icon={<Link2 aria-hidden className="h-3.5 w-3.5" size={14} />}
@@ -1983,13 +1993,16 @@ function RrcPanel({
             return normalizeRrcHubHash(value) ? null : t('rrc.invalidHubHash');
           }}
           onSubmit={async (value) => {
+            const promptGeneration = manualHashPromptGenRef.current;
             const submissionError = await connectManualHash(value);
+            if (manualHashPromptGenRef.current !== promptGeneration) return null;
             if (submissionError) return submissionError;
             setManualHashModalOpen(false);
             setCompactPane('conversation');
             return null;
           }}
           onCancel={() => {
+            manualHashPromptGenRef.current += 1;
             setManualHashModalOpen(false);
           }}
         />

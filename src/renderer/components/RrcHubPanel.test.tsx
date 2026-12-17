@@ -235,7 +235,9 @@ describe('RrcHubPanel', () => {
     await user.type(nameInput, 'ops');
     await user.click(screen.getByRole('button', { name: 'rrcHub.roomDialog.save' }));
     await waitFor(() => {
-      expect(rrcHubMock.upsertRoom).toHaveBeenCalledWith(expect.objectContaining({ name: 'ops' }));
+      expect(rrcHubMock.upsertRoom).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'ops', create_only: true }),
+      );
     });
 
     await user.click(screen.getByRole('button', { name: 'rrcHub.rooms.deleteAria' }));

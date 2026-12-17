@@ -11130,7 +11130,8 @@
       "topicInvalid": "Oda konusu geçersizdir.",
       "numberOutOfRange": "Sayıda bir ortam menzil dışındadır.",
       "inviteMinutesInvalid": "Dakikalar içinde pozitif davet süresi girin.",
-      "roomsFailed": "RRC hub odaları yüklenemedi."
+      "roomsFailed": "RRC hub odaları yüklenemedi.",
+      "roomExists": "Bu adla bir oda zaten var."
     }
   }
 }

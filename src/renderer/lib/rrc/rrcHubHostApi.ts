@@ -81,7 +81,9 @@ export async function listRrcHubRooms(): Promise<RrcHubRoomsResponse> {
   }
 }
 
-export async function upsertRrcHubRoom(room: RrcHubRoomRow): Promise<RrcHubRoomsResponse> {
+export async function upsertRrcHubRoom(
+  room: RrcHubRoomRow & { create_only?: boolean },
+): Promise<RrcHubRoomsResponse> {
   try {
     return await window.electronAPI.reticulum.rrcHub.upsertRoom(room);
   } catch (e) {
@@ -121,6 +123,7 @@ export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: st
     room_name_invalid: 'rrcHub.errors.roomNameInvalid',
     room_name_too_long: 'rrcHub.errors.roomNameTooLong',
     room_not_found: 'rrcHub.errors.roomNotFound',
+    room_exists: 'rrcHub.errors.roomExists',
     too_many_rooms: 'rrcHub.errors.tooManyRooms',
     room_key_invalid: 'rrcHub.errors.roomKeyInvalid',
     topic_invalid: 'rrcHub.errors.topicInvalid',

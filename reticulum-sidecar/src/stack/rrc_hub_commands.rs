@@ -8,6 +8,23 @@ use super::rrc_hub_state::{
     normalize_room_topic,
 };
 
+fn emit_room_notice_with_issuer(
+    core: &mut RrcHubCore,
+    actions: &mut Vec<HubAction>,
+    issuer: [u8; 16],
+    room: &str,
+    text: &str,
+) {
+    let members = core.room_members(room);
+    let issuer_is_member = members.contains(&issuer);
+    for other in members {
+        emit_notice(core, actions, other, Some(room), text);
+    }
+    if !issuer_is_member {
+        emit_notice(core, actions, issuer, Some(room), text);
+    }
+}
+
 fn room_hash_set_can_add(
     core: &RrcHubCore,
     room: &str,
@@ -19,6 +36,15 @@ fn room_hash_set_can_add(
     };
     let set = select(&state);
     set.contains(&hash) || set.len() < MAX_RRC_HUB_HASH_LIST
+}
+
+fn room_ops_can_add(core: &RrcHubCore, room: &str, hash: [u8; 16]) -> bool {
+    let Some(state) = core.room_state_snapshot(room) else {
+        return true;
+    };
+    state.founder == Some(hash)
+        || state.ops.contains(&hash)
+        || state.ops.len() < MAX_RRC_HUB_HASH_LIST
 }
 
 fn room_invites_can_add(core: &RrcHubCore, room: &str, hash: [u8; 16]) -> bool {
@@ -408,7 +434,6 @@ pub fn handle_operator_command(
                 state.registered = true;
                 state.no_outside_msgs = true;
                 state.topic_ops_only = true;
-                state.ops.insert(peer);
             }
             core.room_touch(&r);
             core.room_persist_state(&r);
@@ -546,15 +571,8 @@ pub fn handle_operator_command(
             core.room_touch(&r);
             core.room_persist_state(&r);
             let shown = topic.as_deref().unwrap_or("(cleared)");
-            for other in core.room_members(&r) {
-                emit_notice(
-                    core,
-                    actions,
-                    other,
-                    Some(&r),
-                    &format!("topic for {r} is now: {shown}"),
-                );
-            }
+            let notice = format!("topic for {r} is now: {shown}");
+            emit_room_notice_with_issuer(core, actions, link_id, &r, &notice);
             true
         }
         "op" | "deop" | "voice" | "devoice" => {
@@ -591,7 +609,7 @@ pub fn handle_operator_command(
                 return true;
             };
             let capacity_ok = match cmd.as_str() {
-                "op" => room_hash_set_can_add(core, &r, target_hash, |s| &s.ops),
+                "op" => room_ops_can_add(core, &r, target_hash),
                 "voice" => room_hash_set_can_add(core, &r, target_hash, |s| &s.voiced),
                 _ => true,
             };
@@ -602,7 +620,10 @@ pub fn handle_operator_command(
             let founder = core.room_state_ensure(&r).founder;
             let notice = match cmd.as_str() {
                 "op" => {
-                    core.room_state_ensure(&r).ops.insert(target_hash);
+                    let state = core.room_state_ensure(&r);
+                    if state.founder != Some(target_hash) {
+                        state.ops.insert(target_hash);
+                    }
                     format!("op granted in {r}")
                 }
                 "deop" => {
@@ -736,7 +757,7 @@ fn handle_mode(
                 return;
             };
             let capacity_ok = match flag.as_str() {
-                "+o" => room_hash_set_can_add(core, &r, target_hash, |s| &s.ops),
+                "+o" => room_ops_can_add(core, &r, target_hash),
                 "+v" => room_hash_set_can_add(core, &r, target_hash, |s| &s.voiced),
                 _ => true,
             };
@@ -751,7 +772,10 @@ fn handle_mode(
                     return;
                 }
                 if flag == "+o" {
-                    core.room_state_ensure(&r).ops.insert(target_hash);
+                    let state = core.room_state_ensure(&r);
+                    if state.founder != Some(target_hash) {
+                        state.ops.insert(target_hash);
+                    }
                 } else {
                     core.room_state_ensure(&r).ops.remove(&target_hash);
                 }
@@ -764,9 +788,7 @@ fn handle_mode(
             core.room_persist_state(&r);
             let short_hash = hex::encode(target_hash);
             let text = format!("mode for {r} is now: {flag} {}", &short_hash[..12]);
-            for other in core.room_members(&r) {
-                emit_notice(core, actions, other, Some(&r), &text);
-            }
+            emit_room_notice_with_issuer(core, actions, link_id, &r, &text);
         }
         _ => {
             emit_notice(
@@ -782,7 +804,7 @@ fn handle_mode(
     if broadcast_mode {
         core.room_touch(&r);
         core.room_persist_state(&r);
-        core.broadcast_room_mode(&r, actions);
+        core.broadcast_room_mode(&r, link_id, actions);
     }
 }
 

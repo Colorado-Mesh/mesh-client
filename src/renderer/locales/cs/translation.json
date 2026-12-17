@@ -11223,7 +11223,8 @@
       "topicInvalid": "Téma místnosti je neplatné.",
       "numberOutOfRange": "Číslové nastavení je mimo dosah.",
       "inviteMinutesInvalid": "Zadejte pozitivní dobu trvání pozvání během několika minut.",
-      "roomsFailed": "Nepodařilo se načíst místnosti RRC hubu."
+      "roomsFailed": "Nepodařilo se načíst místnosti RRC hubu.",
+      "roomExists": "Místnost s tímto názvem již existuje."
     }
   }
 }

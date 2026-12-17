@@ -11098,7 +11098,8 @@
       "topicInvalid": "El tema de la sala es inválido.",
       "numberOutOfRange": "Un ajuste numérico está fuera de rango.",
       "inviteMinutesInvalid": "Ingresa una duración positiva de invitación en minutos.",
-      "roomsFailed": "No se pudieron cargar las salas del hub RRC."
+      "roomsFailed": "No se pudieron cargar las salas del hub RRC.",
+      "roomExists": "Ya existe una sala con este nombre."
     }
   }
 }

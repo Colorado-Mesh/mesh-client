@@ -111,10 +111,8 @@ pub struct HubRoomState {
 
 impl HubRoomState {
     fn fresh(founder: Option<[u8; RRC_IDENTITY_HASH_LEN]>) -> Self {
-        let mut ops = HashSet::new();
-        if let Some(hash) = founder {
-            ops.insert(hash);
-        }
+        // Founder authority is represented by `founder` separately from explicit
+        // operators so persisted operator lists cannot exceed MAX_RRC_HUB_HASH_LIST.
         Self {
             founder,
             registered: false,
@@ -125,7 +123,7 @@ impl HubRoomState {
             no_outside_msgs: false,
             private: false,
             key: None,
-            ops,
+            ops: HashSet::new(),
             voiced: HashSet::new(),
             bans: HashSet::new(),
             invited: HashMap::new(),
@@ -328,6 +326,10 @@ impl RrcHubCore {
         self.persist_dirty = true;
     }
 
+    pub fn has_persist_dirty(&self) -> bool {
+        self.persist_dirty
+    }
+
     pub fn persisted_snapshot(&self) -> RrcHubPersisted {
         RrcHubPersisted {
             version: super::rrc_hub_state::RRC_HUB_STATE_VERSION,
@@ -356,8 +358,22 @@ impl RrcHubCore {
                     .remove(&name)
                     .map(|state| state.members)
                     .unwrap_or_default();
+                let banned = hash_vec_to_set(&cfg.bans);
                 let mut state = HubRoomState::from_registry(&cfg);
-                state.members = members;
+                for link_id in members {
+                    let banned_peer = self
+                        .sessions
+                        .get(&link_id)
+                        .and_then(|session| session.peer_identity)
+                        .is_some_and(|peer| banned.contains(&peer));
+                    if banned_peer {
+                        if let Some(session) = self.sessions.get_mut(&link_id) {
+                            session.rooms.remove(&name);
+                        }
+                    } else {
+                        state.members.insert(link_id);
+                    }
+                }
                 self.rooms.insert(name, state);
             } else if let Some(state) = self.rooms.get_mut(&name) {
                 state.registered = false;
@@ -389,8 +405,26 @@ impl RrcHubCore {
             .get(&name)
             .map(|state| state.members.clone())
             .unwrap_or_default();
+        let banned = hash_vec_to_set(&cfg.bans);
         let mut state = HubRoomState::from_registry(&cfg);
-        state.members = existing_members;
+        let mut removed = Vec::new();
+        for link_id in existing_members {
+            let banned_peer = self
+                .sessions
+                .get(&link_id)
+                .and_then(|session| session.peer_identity)
+                .is_some_and(|peer| banned.contains(&peer));
+            if banned_peer {
+                removed.push(link_id);
+            } else {
+                state.members.insert(link_id);
+            }
+        }
+        for link_id in removed {
+            if let Some(session) = self.sessions.get_mut(&link_id) {
+                session.rooms.remove(&name);
+            }
+        }
         self.rooms.insert(name, state);
         self.persist_dirty = true;
         Ok(())
@@ -1166,7 +1200,6 @@ impl RrcHubCore {
             let state = self.ensure_room(&room);
             if !had_members && !has_founder {
                 state.founder = Some(peer);
-                state.ops.insert(peer);
             }
             state.members.insert(link_id);
         }
@@ -1883,16 +1916,21 @@ impl RrcHubCore {
         self.touch_room(room);
     }
 
-    pub fn broadcast_room_mode(&mut self, room: &str, actions: &mut Vec<HubAction>) {
+    pub fn broadcast_room_mode(
+        &mut self,
+        room: &str,
+        issuer: [u8; 16],
+        actions: &mut Vec<HubAction>,
+    ) {
         let mode_txt = self.room_mode_string(room);
         let recipients = self.room_members(room);
+        let issuer_is_member = recipients.contains(&issuer);
+        let text = format!("mode for {room} is now: {mode_txt}");
         for other in recipients {
-            self.emit_notice(
-                actions,
-                other,
-                Some(room),
-                &format!("mode for {room} is now: {mode_txt}"),
-            );
+            self.emit_notice(actions, other, Some(room), &text);
+        }
+        if !issuer_is_member {
+            self.emit_notice(actions, issuer, Some(room), &text);
         }
     }
 
@@ -3023,5 +3061,136 @@ mod tests {
                 .any(|(_, env)| { body_as_text(env.body()).as_deref() == Some("too_many_rooms") })
         );
         assert!(!core.rooms["lobby"].registered);
+    }
+
+    #[test]
+    fn founder_authority_does_not_consume_operator_list_capacity() {
+        let mut registry = RrcHubRoomRegistry::new();
+        let founder = [1u8; 16];
+        let operators: Vec<String> = (1..=super::super::rrc_hub_state::MAX_RRC_HUB_HASH_LIST)
+            .map(|i| format!("{i:032x}"))
+            .collect();
+        registry.insert(
+            "full".into(),
+            super::super::rrc_hub_state::RrcHubRoomConfig {
+                founder: Some(hex::encode(founder)),
+                operators,
+                ..Default::default()
+            },
+        );
+        let mut core = RrcHubCore::new(
+            RrcHubConfig::default(),
+            registry,
+            [0x77; 16],
+            Instant::now(),
+            1_000_000.0,
+        );
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "full", None);
+        let _ = join(&mut core, link_b, peer_b, "full", None);
+        assert_eq!(
+            core.rooms["full"].ops.len(),
+            super::super::rrc_hub_state::MAX_RRC_HUB_HASH_LIST
+        );
+        assert!(core.is_room_op("full", peer_a));
+        let actions = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "full",
+            msg_type::MSG,
+            "/mode full +m",
+        );
+        assert!(
+            packets(&actions)
+                .iter()
+                .any(|(_, env)| env.msg_type() == Some(msg_type::NOTICE))
+        );
+        let actions = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "full",
+            msg_type::MSG,
+            "/op full bob",
+        );
+        assert!(
+            packets(&actions).iter().any(|(_, env)| {
+                body_as_text(env.body()).as_deref() == Some("too_many_entries")
+            })
+        );
+        assert!(!core.rooms["full"].ops.contains(&peer_b));
+    }
+
+    #[test]
+    fn room_upsert_ban_revokes_existing_membership() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "lobby", None);
+        let _ = join(&mut core, link_b, peer_b, "lobby", None);
+        core.upsert_registered_room(
+            "lobby",
+            super::super::rrc_hub_state::RrcHubRoomConfig {
+                founder: Some(hex::encode(peer_a)),
+                bans: vec![hex::encode(peer_b)],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(!core.sessions[&link_b].rooms.contains("lobby"));
+        assert!(!core.rooms["lobby"].members.contains(&link_b));
+        assert!(core.rooms["lobby"].members.contains(&link_a));
+    }
+
+    #[test]
+    fn nonmember_issuer_gets_topic_and_mode_confirmations() {
+        let mut core = RrcHubCore::new(
+            RrcHubConfig {
+                trusted_identities: vec![hex::encode([1u8; 16])],
+                ..RrcHubConfig::default()
+            },
+            RrcHubRoomRegistry::new(),
+            [0x77; 16],
+            Instant::now(),
+            1_000_000.0,
+        );
+        let (issuer_link, issuer_peer) = add_link(&mut core, 1);
+        let (member_link, member_peer) = add_link(&mut core, 2);
+        let _ = hello(&mut core, issuer_link, issuer_peer, "op");
+        let _ = hello(&mut core, member_link, member_peer, "bob");
+        let _ = join(&mut core, member_link, member_peer, "lobby", None);
+        for command in ["/topic lobby hello", "/mode lobby +m", "/mode lobby +o bob"] {
+            let actions = room_msg(
+                &mut core,
+                issuer_link,
+                issuer_peer,
+                "lobby",
+                msg_type::MSG,
+                command,
+            );
+            let sent = packets(&actions);
+            assert!(
+                sent.iter().any(|(link, env)| {
+                    *link == issuer_link && env.msg_type() == Some(msg_type::NOTICE)
+                }),
+                "{command} did not confirm to non-member issuer"
+            );
+            let issuer_notices = sent
+                .iter()
+                .filter(|(link, env)| {
+                    *link == issuer_link && env.msg_type() == Some(msg_type::NOTICE)
+                })
+                .count();
+            assert_eq!(
+                issuer_notices, 1,
+                "{command} duplicated issuer confirmation"
+            );
+        }
     }
 }

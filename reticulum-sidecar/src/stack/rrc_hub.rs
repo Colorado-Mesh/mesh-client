@@ -52,6 +52,7 @@ pub struct RrcHubHandle {
     store_lock: Arc<tokio::sync::Mutex<()>>,
     lifecycle: tokio::sync::Mutex<()>,
     pending_stop: tokio::sync::Mutex<Option<JoinHandle<Result<(), String>>>>,
+    pending_persist: Arc<StdMutex<Option<super::RrcHubPersisted>>>,
     inner: tokio::sync::Mutex<Option<RunningHub>>,
     last_error: StdMutex<Option<String>>,
 }
@@ -74,8 +75,22 @@ impl RrcHubHandle {
             store_lock,
             lifecycle: tokio::sync::Mutex::new(()),
             pending_stop: tokio::sync::Mutex::new(None),
+            pending_persist: Arc::new(StdMutex::new(None)),
             inner: tokio::sync::Mutex::new(None),
             last_error: StdMutex::new(None),
+        }
+    }
+
+    pub fn take_pending_persist_snapshot(&self) -> Option<super::RrcHubPersisted> {
+        self.pending_persist
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take())
+    }
+
+    pub fn restore_pending_persist_snapshot(&self, snapshot: super::RrcHubPersisted) {
+        if let Ok(mut slot) = self.pending_persist.lock() {
+            *slot = Some(snapshot);
         }
     }
 
@@ -146,6 +161,21 @@ impl RrcHubHandle {
         (running.destination_hash == dest_hash).then_some(running.hub_public_key)
     }
 
+    fn recover_interrupted_identity_rotation(&self) -> Result<(), String> {
+        let path = rrc_hub_identity_path(&self.storage_dir);
+        let backup = self.storage_dir.join("rrc_hub_identity.rollback");
+        if !backup.exists() {
+            return Ok(());
+        }
+        let bytes = std::fs::read(&backup)
+            .map_err(|error| format!("read RRC hub identity rollback: {error}"))?;
+        write_private_file_atomic(&path, &bytes)?;
+        std::fs::remove_file(&backup)
+            .map_err(|error| format!("remove RRC hub identity rollback: {error}"))?;
+        tracing::warn!("restored previous RRC hub identity after interrupted rotation");
+        Ok(())
+    }
+
     /// Load the dedicated identity, generating and atomically persisting one on first use.
     fn ensure_identity(&self) -> Result<Identity, String> {
         let path = rrc_hub_identity_path(&self.storage_dir);
@@ -172,6 +202,7 @@ impl RrcHubHandle {
         registry: RrcHubRoomRegistry,
     ) -> Result<RrcHubStatus, String> {
         let _lifecycle = self.lifecycle.lock().await;
+        self.recover_interrupted_identity_rotation()?;
         if let Some(pending) = self.pending_stop.lock().await.take() {
             let _ = pending.await;
         }
@@ -265,6 +296,7 @@ impl RrcHubHandle {
             .await;
         let storage_dir = self.storage_dir.clone();
         let store_lock = Arc::clone(&self.store_lock);
+        let pending_persist = Arc::clone(&self.pending_persist);
         let (stop_tx, mut stop_rx) = watch::channel(false);
         let loop_core = Arc::clone(&core);
         let loop_destination = destination.clone();
@@ -283,6 +315,7 @@ impl RrcHubHandle {
             let mut last_announce = Instant::now();
             let mut persist_retry_delay = Duration::from_millis(500);
             let mut next_persist_attempt = Instant::now();
+            let mut pending_actions: Vec<HubAction> = Vec::new();
             loop {
                 let mut actions: Vec<HubAction> = Vec::new();
                 let mut announce_requested = false;
@@ -359,6 +392,9 @@ impl RrcHubHandle {
                         }
                     }
                 }
+                if !actions.is_empty() {
+                    pending_actions.append(&mut actions);
+                }
                 if Instant::now() >= next_persist_attempt {
                     match persist_if_dirty(&core, &storage_dir, &store_lock).await {
                         Ok(()) => {
@@ -377,7 +413,8 @@ impl RrcHubHandle {
                         }
                     }
                 }
-                if !actions.is_empty() {
+                let persist_clean = core.lock().is_ok_and(|core| !core.has_persist_dirty());
+                if persist_clean && !pending_actions.is_empty() {
                     tokio::select! {
                         biased;
                         changed = stop_rx.changed() => {
@@ -386,7 +423,7 @@ impl RrcHubHandle {
                             }
                         }
                         () = execute_actions(
-                            &mut actions,
+                            &mut pending_actions,
                             &core,
                             &destination,
                             &storage_dir,
@@ -398,6 +435,15 @@ impl RrcHubHandle {
                     tracing::warn!(%error, "RRC hub periodic announce failed");
                 }
             }
+            let flush_result = persist_if_dirty(&core, &storage_dir, &store_lock).await;
+            if let Err(ref error) = flush_result {
+                tracing::warn!(%error, "RRC hub final state flush failed; preserving snapshot");
+                if let Ok(core) = core.lock()
+                    && let Ok(mut slot) = pending_persist.lock()
+                {
+                    *slot = Some(core.persisted_snapshot());
+                }
+            }
             let close_result = registration
                 .close()
                 .await
@@ -406,7 +452,11 @@ impl RrcHubHandle {
                 tracing::warn!(%error, "RRC hub destination close failed");
             }
             tracing::info!(hub = %task_hub_name, "RRC hub runtime stopped");
-            close_result
+            match (flush_result, close_result) {
+                (Err(error), _) => Err(format!("flush RRC hub state: {error}")),
+                (_, Err(error)) => Err(error),
+                (Ok(()), Ok(())) => Ok(()),
+            }
         });
         let running = RunningHub {
             core,
@@ -450,40 +500,49 @@ impl RrcHubHandle {
 
     pub async fn stop(&self) -> Result<(), String> {
         let _lifecycle = self.lifecycle.lock().await;
-        self.stop_locked().await
+        self.stop_locked_with_snapshot().await.0
     }
 
     async fn stop_locked(&self) -> Result<(), String> {
+        self.stop_locked_with_snapshot().await.0
+    }
+
+    async fn stop_locked_with_snapshot(
+        &self,
+    ) -> (Result<(), String>, Option<super::RrcHubPersisted>) {
         let running = self.inner.lock().await.take();
+        let final_core = running.as_ref().map(|running| Arc::clone(&running.core));
         let mut pending = self.pending_stop.lock().await;
+        let had_previous = pending.is_some();
         if let Some(previous) = pending.take() {
-            let _ = previous.await;
+            *pending = Some(previous);
+        }
+        if had_previous {
+            let previous_result = await_pending_stop(&mut pending).await;
+            if let Err(error) = previous_result {
+                self.set_last_error(Some(error.clone()));
+                if let Some(running) = running {
+                    *self.inner.lock().await = Some(running);
+                }
+                return (Err(error), None);
+            }
+            self.set_last_error(None);
         }
         let Some(running) = running else {
-            return Ok(());
+            return (Ok(()), None);
         };
         let event_tx = self.event_tx.clone();
         let handle = tokio::spawn(shutdown_running_hub(running, event_tx));
         *pending = Some(handle);
-        let result = match tokio::time::timeout(
-            Duration::from_secs(3),
-            pending.as_mut().expect("pending shutdown handle"),
-        )
-        .await
-        {
-            Ok(joined) => {
-                *pending = None;
-                match joined {
-                    Ok(result) => result,
-                    Err(error) => Err(format!("RRC hub shutdown task failed: {error}")),
-                }
-            }
-            Err(_) => Err("RRC hub stop timed out".into()),
-        };
+        let result = await_pending_stop(&mut pending).await;
+        let snapshot =
+            final_core.and_then(|core| core.lock().ok().map(|core| core.persisted_snapshot()));
         if let Err(ref error) = result {
             self.set_last_error(Some(error.clone()));
+        } else {
+            self.set_last_error(None);
         }
-        result
+        (result, snapshot)
     }
 
     pub async fn apply_config(&self, config: RrcHubConfig) -> Result<(), String> {
@@ -514,13 +573,21 @@ impl RrcHubHandle {
         Ok(())
     }
 
-    pub async fn upsert_room(&self, name: &str, cfg: RrcHubRoomConfig) -> Result<(), String> {
+    pub async fn upsert_room(
+        &self,
+        name: &str,
+        cfg: RrcHubRoomConfig,
+        create_only: bool,
+    ) -> Result<(), String> {
         let inner = self.inner.lock().await;
         if let Some(running) = inner.as_ref() {
             let mut core = running
                 .core
                 .lock()
                 .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+            if create_only && core.registry.contains_key(name) {
+                return Err("room_exists".into());
+            }
             core.upsert_registered_room(name, cfg)?;
         }
         Ok(())
@@ -571,6 +638,7 @@ impl RrcHubHandle {
             return Err("RRC hub is not running".into());
         }
         let path = rrc_hub_identity_path(&self.storage_dir);
+        let backup_path = self.storage_dir.join("rrc_hub_identity.rollback");
         let old_identity = std::fs::read(&path)
             .map_err(|error| format!("read current RRC hub identity: {error}"))?;
         std::fs::create_dir_all(&self.storage_dir)
@@ -590,17 +658,32 @@ impl RrcHubHandle {
             let _ = std::fs::remove_file(&staged_path);
             return Err(format!("validate staged RRC hub identity: {error}"));
         }
-
-        let old_config = config.clone();
-        let old_registry = registry.clone();
-        if let Err(error) = self.stop_locked().await {
+        if let Err(error) = write_private_file_atomic(&backup_path, &old_identity) {
             let _ = std::fs::remove_file(&staged_path);
-            let _ = self.start_locked(old_config, old_registry).await;
-            return Err(error);
+            return Err(format!("stage RRC hub identity rollback: {error}"));
+        }
+
+        let (stop_result, final_snapshot) = self.stop_locked_with_snapshot().await;
+        let (final_config, final_registry) = final_snapshot
+            .map(|snapshot| (snapshot.config, snapshot.rooms))
+            .unwrap_or((config, registry));
+        if let Err(error) = stop_result {
+            let _ = std::fs::remove_file(&staged_path);
+            let resumed = self.start_locked(final_config, final_registry).await;
+            if resumed.is_ok() {
+                let _ = std::fs::remove_file(&backup_path);
+            }
+            return Err(match resumed {
+                Ok(_) => format!("{error}; previous hub resumed"),
+                Err(resume_error) => format!("{error}; resume previous hub failed: {resume_error}"),
+            });
         }
         if let Err(error) = std::fs::rename(&staged_path, &path) {
             let _ = std::fs::remove_file(&staged_path);
-            let resumed = self.start_locked(old_config, old_registry).await;
+            let resumed = self.start_locked(final_config, final_registry).await;
+            if resumed.is_ok() {
+                let _ = std::fs::remove_file(&backup_path);
+            }
             return Err(match resumed {
                 Ok(_) => format!("replace RRC hub identity: {error}; previous hub restored"),
                 Err(resume_error) => format!(
@@ -609,18 +692,40 @@ impl RrcHubHandle {
             });
         }
 
-        match self.start_locked(config, registry).await {
-            Ok(status) => Ok(status),
+        match self
+            .start_locked(final_config.clone(), final_registry.clone())
+            .await
+        {
+            Ok(status) => {
+                if let Err(error) = std::fs::remove_file(&backup_path) {
+                    tracing::warn!(%error, "failed to clear RRC hub identity rollback file");
+                    if let Ok(current_identity) = std::fs::read(&path)
+                        && let Err(write_error) =
+                            write_private_file_atomic(&backup_path, &current_identity)
+                    {
+                        tracing::warn!(
+                            %write_error,
+                            "failed to update RRC hub identity rollback file"
+                        );
+                    }
+                }
+                Ok(status)
+            }
             Err(error) => {
                 if self.is_running().await {
                     let _ = self.stop_locked().await;
                 }
-                let restore = write_private_file_atomic(&path, &old_identity);
+                let restore = match std::fs::read(&backup_path) {
+                    Ok(bytes) => write_private_file_atomic(&path, &bytes),
+                    Err(_) => write_private_file_atomic(&path, &old_identity),
+                };
                 let resumed = match restore {
-                    Ok(()) => self
-                        .start_locked(old_config, old_registry)
-                        .await
-                        .map(|_| ()),
+                    Ok(()) => {
+                        let _ = std::fs::remove_file(&backup_path);
+                        self.start_locked(final_config, final_registry)
+                            .await
+                            .map(|_| ())
+                    }
                     Err(restore_error) => Err(format!(
                         "restore previous RRC hub identity: {restore_error}"
                     )),
@@ -635,6 +740,24 @@ impl RrcHubHandle {
                 })
             }
         }
+    }
+}
+
+async fn await_pending_stop(
+    pending: &mut Option<JoinHandle<Result<(), String>>>,
+) -> Result<(), String> {
+    let Some(handle) = pending.as_mut() else {
+        return Ok(());
+    };
+    match tokio::time::timeout(Duration::from_secs(3), handle).await {
+        Ok(joined) => {
+            *pending = None;
+            match joined {
+                Ok(result) => result,
+                Err(error) => Err(format!("RRC hub shutdown task failed: {error}")),
+            }
+        }
+        Err(_) => Err("RRC hub stop timed out".into()),
     }
 }
 
@@ -1101,5 +1224,37 @@ mod tests {
         handle.stop().await.unwrap();
         transport_tx.send(TransportMessage::Shutdown).await.unwrap();
         actor_task.await.unwrap();
+    }
+
+    #[test]
+    fn interrupted_identity_rotation_restores_previous_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().to_path_buf();
+        let (transport_tx, _transport_rx) = mpsc::channel(8);
+        let (event_tx, _event_rx) = broadcast::channel(8);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx,
+            event_tx,
+            persisted,
+            Arc::new(tokio::sync::Mutex::new(())),
+        );
+        let old_identity = Identity::new();
+        let new_identity = Identity::new();
+        new_identity
+            .to_file(&rrc_hub_identity_path(&storage))
+            .unwrap();
+        old_identity
+            .to_file(&storage.join("rrc_hub_identity.rollback"))
+            .unwrap();
+        handle.recover_interrupted_identity_rotation().unwrap();
+        let restored =
+            identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage)).unwrap();
+        assert_eq!(restored.hash, old_identity.hash);
+        assert!(!storage.join("rrc_hub_identity.rollback").exists());
     }
 }

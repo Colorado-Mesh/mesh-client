@@ -11123,7 +11123,8 @@
       "topicInvalid": "방 주제가 잘못되었습니다.",
       "numberOutOfRange": "숫자 설정은 범위를 벗어났습니다.",
       "inviteMinutesInvalid": "몇 분 안에 긍정적 인 초대 시간을 입력하십시오.",
-      "roomsFailed": "RRC 허브 방을 불러오지 못했습니다."
+      "roomsFailed": "RRC 허브 방을 불러오지 못했습니다.",
+      "roomExists": "이 이름의 방이 이미 존재합니다."
     }
   }
 }

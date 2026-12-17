@@ -191,6 +191,34 @@ describe('RrcPanel', () => {
     expect(within(dialog).queryByRole('alert')).toBeNull();
   });
 
+  it('keeps the connect-by-hash dialog open with its draft when connection is rejected', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+      ok: true,
+      hub: {
+        destination_hash: hubA,
+        display_name: 'Hub A',
+        source: 'manual',
+        recommended: false,
+      },
+    });
+    vi.mocked(window.electronAPI.reticulum.rrc.connect).mockResolvedValue({
+      ok: false,
+      error: 'timed out waiting for WELCOME',
+    });
+    render(<RrcPanel isActive />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+    const dialog = screen.getByRole('dialog');
+    const input = within(dialog).getByLabelText(/Hub destination hash/i);
+    await userEvent.type(input, hubA);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(input).toHaveValue(hubA);
+  });
+
   it('switches compact layout to the conversation pane after modal manual connect succeeds', async () => {
     const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(window, 'matchMedia', {

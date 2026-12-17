@@ -11105,7 +11105,8 @@
       "tooManyRooms": "Demasiadas salas registadas.",
       "numberOutOfRange": "Um cenário numérico está fora do alcance.",
       "inviteMinutesInvalid": "Insira uma duração positiva de convite em minutos.",
-      "roomsFailed": "Não foi possível carregar as salas do hub RRC."
+      "roomsFailed": "Não foi possível carregar as salas do hub RRC.",
+      "roomExists": "Já existe uma sala com este nome."
     }
   }
 }

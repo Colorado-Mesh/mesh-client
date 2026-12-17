@@ -25,6 +25,8 @@ pub struct RrcHubEnabledBody {
 #[derive(Debug, Deserialize)]
 pub struct RrcHubRoomBody {
     pub name: String,
+    #[serde(default)]
+    pub create_only: bool,
     #[serde(flatten)]
     pub room: RrcHubRoomConfig,
 }
@@ -157,7 +159,10 @@ pub async fn rrc_hub_upsert_room(
     if let Some(err) = validate_room_body(&body) {
         return error_response(err);
     }
-    match stack.rrc_hub_upsert_room(&body.name, body.room).await {
+    match stack
+        .rrc_hub_upsert_room(&body.name, body.room, body.create_only)
+        .await
+    {
         Ok(rooms) => Json(serde_json::json!({ "ok": true, "rooms": rooms })),
         Err(error) => error_response(error),
     }
@@ -173,5 +178,22 @@ pub async fn rrc_hub_delete_room(
     match stack.rrc_hub_delete_room(&query.name).await {
         Ok(rooms) => Json(serde_json::json!({ "ok": true, "rooms": rooms })),
         Err(error) => error_response(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_body_parses_create_only_with_flattened_room_fields() {
+        let body: RrcHubRoomBody = serde_json::from_str(
+            r#"{"name":"lobby","create_only":true,"topic":"General","moderated":true}"#,
+        )
+        .unwrap();
+        assert!(body.create_only);
+        assert_eq!(body.name, "lobby");
+        assert_eq!(body.room.topic.as_deref(), Some("General"));
+        assert!(body.room.moderated);
     }
 }

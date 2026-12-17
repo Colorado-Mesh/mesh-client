@@ -11111,7 +11111,8 @@
       "topicInvalid": "Topik ruangan itu tidak valid.",
       "numberOutOfRange": "Pengaturan numerik adalah di luar jangkauan.",
       "inviteMinutesInvalid": "Masukkan durasi undangan positif dalam hitungan menit.",
-      "roomsFailed": "Tidak dapat memuat ruang hub RRC."
+      "roomsFailed": "Tidak dapat memuat ruang hub RRC.",
+      "roomExists": "Ruang dengan nama ini sudah ada."
     }
   }
 }

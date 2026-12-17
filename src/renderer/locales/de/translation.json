@@ -11112,7 +11112,8 @@
       "topicInvalid": "Das Raumthema ist ungültig.",
       "numberOutOfRange": "Eine numerische Einstellung ist außer Reichweite.",
       "inviteMinutesInvalid": "Geben Sie in wenigen Minuten eine positive Einladungsdauer ein.",
-      "roomsFailed": "RRC-Hub-Räume konnten nicht geladen werden."
+      "roomsFailed": "RRC-Hub-Räume konnten nicht geladen werden.",
+      "roomExists": "Ein Raum mit diesem Namen existiert bereits."
     }
   }
 }

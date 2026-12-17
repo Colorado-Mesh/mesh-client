@@ -2262,7 +2262,7 @@ export interface ElectronAPI {
       announceNow: () => Promise<RrcHubStatusResponse>;
       regenerateIdentity: () => Promise<RrcHubStatusResponse>;
       listRooms: () => Promise<RrcHubRoomsResponse>;
-      upsertRoom: (room: RrcHubRoomRow) => Promise<RrcHubRoomsResponse>;
+      upsertRoom: (room: RrcHubRoomRow & { create_only?: boolean }) => Promise<RrcHubRoomsResponse>;
       deleteRoom: (name: string) => Promise<RrcHubRoomsResponse>;
     };
     /** Thin typed wrappers over proxyGet/proxyPost for RRC. */
