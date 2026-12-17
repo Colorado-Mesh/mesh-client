@@ -6701,7 +6701,7 @@
     "nomadShort": "Nomad",
     "topology": "네트워크 토폴로지",
     "network": "회로망",
-    "rrc": "RRC",
+    "rrc": "채팅",
     "remote": "원격",
     "games": "게임",
     "incident": "인시던트",
@@ -6711,7 +6711,7 @@
     "friends": "친구",
     "roomServers": "룸 서버",
     "terminal": "터미널",
-    "rrcHub": "RRC 허브"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK 서버",
@@ -7276,7 +7276,11 @@
     "unblockMember": "차단 해제",
     "blockMemberAria": "{{name}} 차단",
     "unblockMemberAria": "{{name}} 차단 해제",
-    "blockMemberFailed": "해당 구성원의 차단을 업데이트할 수 없습니다."
+    "blockMemberFailed": "해당 구성원의 차단을 업데이트할 수 없습니다.",
+    "connectManualLabel": "해시로 허브에 연결",
+    "connectByHash": "해시로 연결",
+    "connectByHashTitle": "해시로 허브에 연결",
+    "connectByHashHint": "허브의 32자 대상 해시를 입력하여 연결합니다."
   },
   "signalMeter": {
     "rssi": "RSSI",

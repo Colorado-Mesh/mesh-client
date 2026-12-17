@@ -6700,7 +6700,7 @@
     "nomadShort": "Nomad",
     "topology": "Topologi jaringan",
     "network": "Jaringan",
-    "rrc": "RRC",
+    "rrc": "Mengobrol",
     "remote": "Jarak jauh",
     "games": "Game",
     "incident": "Insiden",
@@ -6710,7 +6710,7 @@
     "friends": "Teman",
     "roomServers": "Server ruangan",
     "terminal": "Terminal",
-    "rrcHub": "RRC Hub"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -7275,7 +7275,11 @@
     "unblockMember": "Buka blokir",
     "blockMemberAria": "Blokir {{name}}",
     "unblockMemberAria": "Buka blokir {{name}}",
-    "blockMemberFailed": "Tidak dapat memperbarui pemblokiran untuk anggota tersebut."
+    "blockMemberFailed": "Tidak dapat memperbarui pemblokiran untuk anggota tersebut.",
+    "connectManualLabel": "Hubungkan ke hub dengan hash",
+    "connectByHash": "Terhubung dengan hash",
+    "connectByHashTitle": "Hubungkan ke hub dengan hash",
+    "connectByHashHint": "Masukkan pusat 32-karakter tujuan hash untuk terhubung ke sana."
   },
   "signalMeter": {
     "rssi": "RSSI",

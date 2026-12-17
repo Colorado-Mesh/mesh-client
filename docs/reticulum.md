@@ -20,7 +20,7 @@ For manual setup:
 2. **Connection** → **Start stack** (optional **Auto-start** for next launch).
 3. **Network** → generate or import your LXMF identity (stack must be running).
 4. **Connection → Interfaces** → add and enable transports (TCP hub, I2P, Auto, or RNode over USB / BLE / Wi‑Fi). Use **Add default backbones** to sync community backbone presets by region (adds missing rows disabled, repairs mismatched endpoints, disables decommissioned official testnet hubs, skips correct ones) after identity is configured. **Enable 1 to 3 backbone gateways at most** (2 is the sweet spot; local RNodes/LAN do not count).
-5. **Chat** → LXMF direct messages. **Games** → Tic-Tac-Toe / Chess / Four in a Row over LRGP (or Challenge from Peers / Chat DM). **Remote** → rnsh shell + rncp file send/receive/fetch (high-speed paths). **RRC Chat** → multi-hub relay chat; **RRC Hub** → host your own RRC hub and rooms. **Peers** and **Topology** for path-table visibility. **Nomad Network** → browse announced nodes or open **My Pages** to host a static Nomad site.
+5. **Chat** → LXMF direct messages. **Games** → Tic-Tac-Toe / Chess / Four in a Row over LRGP (or Challenge from Peers / Chat DM). **Remote** → rnsh shell + rncp file send/receive/fetch (high-speed paths). **Chat** (RRC section) → multi-hub relay chat; **Hub** (RRC section) → host your own RRC hub and rooms. **Peers** and **Topology** for path-table visibility. **Nomad Network** → browse announced nodes or open **My Pages** to host a static Nomad site.
 
 After changing interfaces on a live network, **restart the stack** so RNS picks up transport changes.
 
@@ -54,7 +54,7 @@ After changing interfaces on a live network, **restart the stack** so RNS picks 
 
 ## Panels
 
-In the v6 shell ([issue #1062](https://github.com/Colorado-Mesh/mesh-client/issues/1062)) Reticulum panels sit under rail sections: **Chat** (Chat, Games), **Network** (Peers, Topology, Remote, TAK — see [TAK gateway](tak.md)), **Map**, **RRC** (RRC Chat, RRC Hub), **Nomad Network** (its own rail entry), **Monitor** (Diagnostics, Stats, Sniffer), **Device** (Connection, Network, Admin), then **Incident** and **App**. Grouping lives in `src/renderer/lib/navSections.ts`; every panel is also in the Ctrl/Cmd+K launcher.
+In the v6 shell ([issue #1062](https://github.com/Colorado-Mesh/mesh-client/issues/1062)) Reticulum panels sit under rail sections: **Chat** (Chat, Games), **Network** (Peers, Topology, Remote, TAK — see [TAK gateway](tak.md)), **Map**, **RRC** (Chat, Hub), **Nomad Network** (its own rail entry), **Monitor** (Diagnostics, Stats, Sniffer), **Device** (Connection, Network, Admin), then **Incident** and **App**. Grouping lives in `src/renderer/lib/navSections.ts`; every panel is also in the Ctrl/Cmd+K launcher.
 
 | Tab             | Role                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -362,7 +362,7 @@ IRC-style multi-pane client (`RrcPanel` + `rrcHubStore` / `rrcSessionStore`). Pa
 
 ## RRC hub
 
-The **RRC Hub** tab (under the **RRC** rail section, next to **RRC Chat**) runs a local RRC hub in the Reticulum sidecar with parity for `rrcd` rooms, commands, and EX1-RRCD extensions.
+The **Hub** (RRC section) tab (under the **RRC** rail section, next to **Chat** (RRC section)) runs a local RRC hub in the Reticulum sidecar with parity for `rrcd` rooms, commands, and EX1-RRCD extensions.
 
 - **Dedicated identity:** the hub uses its own persistent Reticulum identity in the sidecar storage directory (`rrc_hub_identity`), separate from your chat identity and identity slots. The destination hash uses the `rrc.hub` app/aspect and is shown with copy buttons; **Reset hub identity** rotates it after confirmation and changes the hub address.
 - **Hosting:** start/stop the hub, announce on start and/or periodically, and configure hub name, greeting/MOTD, member-list bodies, ping interval/timeout, invite timeout, and unused-room pruning. Enabled hosting restores when the live stack starts.

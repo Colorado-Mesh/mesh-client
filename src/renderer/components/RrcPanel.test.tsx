@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -143,6 +143,31 @@ describe('RrcPanel', () => {
     });
     expect(isRrcHubAutoJoinBlocked(hubA)).toBe(false);
     clearRrcHubAutoJoinBackoff(hubA);
+  });
+
+  it('opens the connect-by-hash dialog from the RRC list header', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.upsertHub).mockResolvedValue({
+      ok: true,
+      hub: {
+        destination_hash: hubA,
+        display_name: 'Hub A',
+        source: 'manual',
+        recommended: false,
+      },
+    });
+    render(<RrcPanel isActive />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect by hash' }));
+    const dialog = screen.getByRole('dialog');
+    const input = within(dialog).getByLabelText(/Hub destination hash/i);
+    await userEvent.type(input, hubA);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect to hash' }));
+    await waitFor(() => {
+      expect(window.electronAPI.reticulum.rrc.connect).toHaveBeenCalledWith({
+        dest_hash: hubA,
+        nickname: expect.any(String),
+      });
+    });
   });
 
   it('renders standard hub chrome and select-hub prompt', async () => {

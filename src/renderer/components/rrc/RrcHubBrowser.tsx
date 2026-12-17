@@ -242,6 +242,33 @@ export function RrcHubBrowser({
           {t('connectionPanel.reticulumIdentity.startStackFirst')}
         </div>
       )}
+      <div
+        data-setting-anchor="rrc.hubs.connectManual"
+        className="border-ink-800 bg-app-bg space-y-1.5 rounded-lg border p-2"
+      >
+        <span className={FIELD_LABEL_CLASS}>{t('rrc.connectManualLabel')}</span>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={manualHash}
+            onChange={(e) => {
+              onManualHashChange(e.target.value);
+            }}
+            placeholder={t('rrc.manualHashPlaceholder')}
+            aria-label={t('rrc.manualHashPlaceholder')}
+            className={`${INPUT_CLASS} font-mono`}
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            aria-label={t('rrc.connectManual')}
+            disabled={!sidecarRunning || !manualHash.trim()}
+            onClick={onManualConnect}
+          >
+            {t('rrc.connectManual')}
+          </Button>
+        </div>
+      </div>
       <SegmentedControl
         aria-label={t('rrc.hubsTitle')}
         value={hubTab}
@@ -309,27 +336,6 @@ export function RrcHubBrowser({
             overMaxKey="rrc.nickLimit.overMax"
           />
         </label>
-        <div data-setting-anchor="rrc.hubs.connectManual" className="flex gap-2">
-          <input
-            type="text"
-            value={manualHash}
-            onChange={(e) => {
-              onManualHashChange(e.target.value);
-            }}
-            placeholder={t('rrc.manualHashPlaceholder')}
-            aria-label={t('rrc.manualHashPlaceholder')}
-            className={`${INPUT_CLASS} font-mono`}
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            aria-label={t('rrc.connectManual')}
-            disabled={!sidecarRunning || !manualHash.trim()}
-            onClick={onManualConnect}
-          >
-            {t('rrc.connectManual')}
-          </Button>
-        </div>
       </div>
     </div>
   );

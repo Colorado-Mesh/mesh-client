@@ -38,13 +38,16 @@ struct RunningHub {
     stop_tx: watch::Sender<bool>,
     task: JoinHandle<()>,
     destination_hash: [u8; 16],
+    hub_public_key: [u8; 64],
     started_at_ms: u64,
 }
 
 pub struct RrcHubHandle {
+    config_dir: PathBuf,
     storage_dir: PathBuf,
     transport_tx: mpsc::Sender<TransportMessage>,
     event_tx: broadcast::Sender<String>,
+    persisted: Arc<tokio::sync::RwLock<super::persistence::PersistedState>>,
     lifecycle: tokio::sync::Mutex<()>,
     inner: tokio::sync::Mutex<Option<RunningHub>>,
     last_error: StdMutex<Option<String>>,
@@ -52,18 +55,56 @@ pub struct RrcHubHandle {
 
 impl RrcHubHandle {
     pub fn new(
+        config_dir: PathBuf,
         storage_dir: PathBuf,
         transport_tx: mpsc::Sender<TransportMessage>,
         event_tx: broadcast::Sender<String>,
+        persisted: Arc<tokio::sync::RwLock<super::persistence::PersistedState>>,
     ) -> Self {
         Self {
+            config_dir,
             storage_dir,
             transport_tx,
             event_tx,
+            persisted,
             lifecycle: tokio::sync::Mutex::new(()),
             inner: tokio::sync::Mutex::new(None),
             last_error: StdMutex::new(None),
         }
+    }
+
+    async fn register_local_hub(
+        &self,
+        destination_hash: [u8; 16],
+        identity_hash: [u8; 16],
+        hub_name: &str,
+    ) {
+        let dest_hex = hex::encode(destination_hash);
+        let identity_hex = hex::encode(identity_hash);
+        let payload = {
+            let mut state = self.persisted.write().await;
+            state.upsert_rrc_hub_named(
+                &dest_hex,
+                Some(identity_hex.clone()),
+                Some(hub_name.to_string()),
+                Some(0),
+                "discovered",
+                Some("manual"),
+            );
+            if let Err(error) = state.save(&self.config_dir, &self.storage_dir) {
+                tracing::warn!(%error, "RRC hub self row persist failed");
+            }
+            serde_json::json!({
+                "destination_hash": dest_hex,
+                "identity_hash": identity_hex,
+                "display_name": hub_name,
+                "hops": 0,
+                "source": "discovered",
+                "name_source": "manual",
+            })
+        };
+        let frame = serde_json::json!({ "type": "rrc.hub", "payload": payload });
+        let _ = self.event_tx.send(frame.to_string());
     }
 
     pub fn set_last_error(&self, error: Option<String>) {
@@ -90,6 +131,13 @@ impl RrcHubHandle {
 
     pub fn destination_hash_for_identity(identity_hash: [u8; 16]) -> [u8; 16] {
         Destination::hash_from_name_and_identity(RRC_HUB_APP_NAME, Some(&identity_hash))
+    }
+
+    /// Public key of the local hub when `dest_hash` matches the running hub.
+    pub async fn local_hub_public_key(&self, dest_hash: [u8; 16]) -> Option<[u8; 64]> {
+        let inner = self.inner.lock().await;
+        let running = inner.as_ref()?;
+        (running.destination_hash == dest_hash).then_some(running.hub_public_key)
     }
 
     /// Load the dedicated identity, generating and atomically persisting one on first use.
@@ -129,6 +177,7 @@ impl RrcHubHandle {
         }
         self.set_last_error(None);
         let identity = self.ensure_identity()?;
+        let hub_public_key = identity.get_public_key();
         let hub_identity_hash = identity.hash;
         let destination_hash = Self::destination_hash_for_identity(hub_identity_hash);
         let started_monotonic = Instant::now();
@@ -178,6 +227,10 @@ impl RrcHubHandle {
             inbound_reassembly_limit: Some(MAX_RRC_HUB_REALTIME_RESOURCE_BYTES),
             endpoint_dispatch: None,
         };
+        let (announce_on_start, hub_name) = {
+            let core = core.lock().map_err(|_| "RRC hub state lock poisoned")?;
+            (core.config.announce_on_start, core.config.hub_name.clone())
+        };
         let registration = RegisteredDestination::register(
             self.transport_tx.clone(),
             identity,
@@ -191,18 +244,12 @@ impl RrcHubHandle {
             return Err("RRC hub destination hash mismatch".into());
         }
         let destination = registration.handle.clone();
+        self.register_local_hub(destination_hash, hub_identity_hash, &hub_name)
+            .await;
         let storage_dir = self.storage_dir.clone();
         let (stop_tx, mut stop_rx) = watch::channel(false);
         let loop_core = Arc::clone(&core);
         let loop_destination = destination.clone();
-        let announce_on_start = {
-            let core = core.lock().map_err(|_| "RRC hub state lock poisoned")?;
-            core.config.announce_on_start
-        };
-        let hub_name = {
-            let core = core.lock().map_err(|_| "RRC hub state lock poisoned")?;
-            core.config.hub_name.clone()
-        };
         if announce_on_start {
             let _ = announce_hub(&core, &loop_destination).await;
         }
@@ -309,6 +356,7 @@ impl RrcHubHandle {
             stop_tx,
             task,
             destination_hash,
+            hub_public_key,
             started_at_ms,
         };
         let mut inner = self.inner.lock().await;
@@ -414,7 +462,15 @@ impl RrcHubHandle {
         let Some(running) = inner.as_ref() else {
             return Err("RRC hub is not running".into());
         };
-        announce_hub(&running.core, &running.destination).await
+        announce_hub(&running.core, &running.destination).await?;
+        let (identity_hash, hub_name) = running
+            .core
+            .lock()
+            .map(|core| (core.hub_identity_hash, core.config.hub_name.clone()))
+            .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+        self.register_local_hub(running.destination_hash, identity_hash, &hub_name)
+            .await;
+        Ok(())
     }
 
     pub async fn regenerate_identity(
@@ -644,7 +700,16 @@ mod tests {
         let (actor, transport_tx) = TransportActor::new();
         let actor_task = tokio::spawn(actor.run());
         let (event_tx, _event_rx) = broadcast::channel(16);
-        let handle = RrcHubHandle::new(storage.clone(), transport_tx.clone(), event_tx);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx.clone(),
+            event_tx,
+            persisted,
+        );
         let mut config = RrcHubConfig {
             enabled: true,
             ..RrcHubConfig::default()
@@ -744,6 +809,79 @@ mod tests {
         assert_eq!(echoed.fields.get(&70), Some(&Value::Text("ext".into())));
 
         session.handle.close().await;
+        handle.stop().await.unwrap();
+        transport_tx.send(TransportMessage::Shutdown).await.unwrap();
+        actor_task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn hosted_hub_registers_self_and_local_client_can_connect() {
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().to_path_buf();
+        let (actor, transport_tx) = TransportActor::new();
+        let actor_task = tokio::spawn(actor.run());
+        let (event_tx, _event_rx) = broadcast::channel(16);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx.clone(),
+            event_tx.clone(),
+            persisted.clone(),
+        );
+        let config = RrcHubConfig {
+            enabled: true,
+            hub_name: "Self Hub".into(),
+            announce_on_start: true,
+            ..RrcHubConfig::default()
+        };
+        let status = handle
+            .start(config, RrcHubRoomRegistry::new())
+            .await
+            .expect("hub start");
+        let dest_hash = RrcHubHandle::destination_hash_for_identity(
+            identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage))
+                .unwrap()
+                .hash,
+        );
+        assert_eq!(
+            status.destination_hash.as_deref(),
+            Some(hex::encode(dest_hash).as_str())
+        );
+
+        let rows = persisted.read().await.rrc_hubs.clone();
+        let row = rows
+            .iter()
+            .find(|hub| hub.destination_hash == hex::encode(dest_hash))
+            .expect("self hub row in discovery state");
+        assert_eq!(row.display_name.as_deref(), Some("Self Hub"));
+        assert_eq!(row.source, "discovered");
+        assert_eq!(row.hops, Some(0));
+
+        let hub_identity =
+            identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage)).unwrap();
+        let client = crate::stack::rrc_session::RrcSessionManager::spawn(
+            transport_tx.clone(),
+            Identity::new(),
+            event_tx,
+        );
+        let result = tokio::time::timeout(
+            Duration::from_secs(10),
+            client.connect_local(
+                dest_hash,
+                hex::encode(dest_hash),
+                hub_identity.get_public_key(),
+                "tester".into(),
+            ),
+        )
+        .await;
+        assert!(
+            matches!(result, Ok(Ok(()))),
+            "local client connect result: {result:?}"
+        );
+        client.disconnect(None).await;
         handle.stop().await.unwrap();
         transport_tx.send(TransportMessage::Shutdown).await.unwrap();
         actor_task.await.unwrap();

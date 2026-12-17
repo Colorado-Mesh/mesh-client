@@ -810,9 +810,11 @@ impl LiveBridge {
             nomad_link_generation: Arc::new(AtomicU64::new(0)),
             nomad_link_session: Arc::new(tokio::sync::Mutex::new(None)),
             rrc_hub: Arc::new(RrcHubHandle::new(
+                config_dir.clone(),
                 storage_dir.clone(),
                 handle.transport_tx.clone(),
                 event_tx.clone(),
+                inner.clone(),
             )),
             rrc_session: Arc::new(RrcSessionManager::spawn(
                 handle.transport_tx.clone(),
@@ -3035,6 +3037,22 @@ impl LiveBridge {
         hops: u8,
         nickname: String,
     ) -> serde_json::Value {
+        if let Some(hub_pubkey) = self.rrc_hub_handle().local_hub_public_key(dest_hash).await {
+            return match self
+                .rrc_session
+                .connect_local(dest_hash, dest_hash_hex, hub_pubkey, nickname)
+                .await
+            {
+                Ok(()) => serde_json::json!({
+                    "ok": true,
+                    "hops": 0,
+                    "link_hops": 1,
+                    "path_iface": null,
+                    "egress": "local",
+                }),
+                Err(error) => serde_json::json!({ "ok": false, "error": error }),
+            };
+        }
         let _ = self.refresh_outbound_path_table().await;
         let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
         if route.is_none() {

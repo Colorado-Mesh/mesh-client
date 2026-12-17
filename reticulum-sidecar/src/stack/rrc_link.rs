@@ -188,7 +188,33 @@ pub async fn open_rrc_link_with_path_refresh(
         .map_err(map_link_session_error)?;
     let pubkey = entry.public_key.ok_or(RrcLinkError::PubkeyNotDiscovered)?;
     let link_hops = rrc_reconnect_hops(hops, Some(&route));
+    open_rrc_link_with_pubkey(transport_tx, identity, dest_hash, pubkey, link_hops, route).await
+}
 
+/// Open a local hosted hub Link using its known identity public key, skipping
+/// path-table discovery. Used when Mesh Client connects to its own RRC hub.
+pub async fn open_local_rrc_link(
+    transport_tx: mpsc::Sender<TransportMessage>,
+    identity: Identity,
+    dest_hash: [u8; 16],
+    pubkey: [u8; 64],
+) -> Result<(RrcLinkHandle, RrcResolvedRoute), RrcLinkError> {
+    let route = RrcResolvedRoute {
+        hops: 1,
+        iface: None,
+        via: None,
+    };
+    open_rrc_link_with_pubkey(transport_tx, identity, dest_hash, pubkey, 1, route).await
+}
+
+async fn open_rrc_link_with_pubkey(
+    transport_tx: mpsc::Sender<TransportMessage>,
+    identity: Identity,
+    dest_hash: [u8; 16],
+    pubkey: [u8; 64],
+    link_hops: u8,
+    route: RrcResolvedRoute,
+) -> Result<(RrcLinkHandle, RrcResolvedRoute), RrcLinkError> {
     let config = build_rrc_link_session_config(dest_hash, pubkey, link_hops);
 
     let session = LinkSession::connect(transport_tx, identity, config)

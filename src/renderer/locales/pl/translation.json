@@ -6791,7 +6791,7 @@
     "nomadShort": "Nomad",
     "topology": "Topologia sieci",
     "network": "Sieć",
-    "rrc": "RRC",
+    "rrc": "Czat",
     "remote": "Zdalny",
     "games": "Gry",
     "incident": "Zdarzenie",
@@ -6801,7 +6801,7 @@
     "friends": "Przyjaciele",
     "roomServers": "Serwery pokojowe",
     "terminal": "Terminal",
-    "rrcHub": "Centrum RRC"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "Serwer TAK",
@@ -7386,7 +7386,11 @@
     "unblockMember": "Odblokuj",
     "blockMemberAria": "Zablokuj {{name}}",
     "unblockMemberAria": "Odblokuj {{name}}",
-    "blockMemberFailed": "Nie udało się zaktualizować blokady dla tego członka."
+    "blockMemberFailed": "Nie udało się zaktualizować blokady dla tego członka.",
+    "connectManualLabel": "Połącz się z koncentratowem przez hash",
+    "connectByHash": "Połącz się skrótem",
+    "connectByHashTitle": "Połącz się z koncentratowem przez hash",
+    "connectByHashHint": "Wprowadź 32-znakowy skrót docelowy centrum, aby się z nim połączyć."
   },
   "signalMeter": {
     "rssi": "RSSI",

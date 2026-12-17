@@ -3,6 +3,7 @@ import {
   BellOff,
   ChevronLeft,
   Clock,
+  Link2,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,6 +20,7 @@ import {
   useConversationLayoutMode,
 } from '@/renderer/components/chat/ConversationLayout';
 import { ConfirmModal } from '@/renderer/components/ConfirmModal';
+import { PromptModal } from '@/renderer/components/PromptModal';
 import { RrcChatView } from '@/renderer/components/rrc/RrcChatView';
 import { RrcHubBrowser } from '@/renderer/components/rrc/RrcHubBrowser';
 import { RrcNickList } from '@/renderer/components/rrc/RrcNickList';
@@ -260,10 +262,11 @@ function RrcPanel({
   const [compactPane, setCompactPane] = useState<'list' | 'conversation'>('list');
   const [membersPinned, setMembersPinned] = useState(() => !readCollapsed(NICK_LIST_COLLAPSED_KEY));
   const [membersSheetOpen, setMembersSheetOpen] = useState(false);
-  const [hubTab, setHubTab] = useState<'connected' | 'favourites' | 'discovered'>('connected');
+  const [hubTab, setHubTab] = useState<'connected' | 'favourites' | 'discovered'>('discovered');
   const [hubSearch, setHubSearch] = useState('');
   const [roomSearch, setRoomSearch] = useState('');
   const [manualHash, setManualHash] = useState('');
+  const [manualHashModalOpen, setManualHashModalOpen] = useState(false);
   const [joinRoomName, setJoinRoomName] = useState('lobby');
   const [joinRoomKey, setJoinRoomKey] = useState('');
   const [recentRoomsEpoch, setRecentRoomsEpoch] = useState(0);
@@ -837,15 +840,22 @@ function RrcPanel({
     }
   }, [clearHubSession, hubDestHash, remoteSession, setDisconnectIntent, setError, t]);
 
+  const connectManualHash = useCallback(
+    async (rawHash: string) => {
+      const hub = await upsertManual(rawHash);
+      if (!hub) {
+        setError(t('rrc.invalidHubHash'));
+        return;
+      }
+      setManualHash('');
+      await handleConnect(hub.destination_hash);
+    },
+    [upsertManual, handleConnect, setError, t],
+  );
+
   const handleManualConnect = useCallback(async () => {
-    const hub = await upsertManual(manualHash);
-    if (!hub) {
-      setError(t('rrc.invalidHubHash'));
-      return;
-    }
-    setManualHash('');
-    await handleConnect(hub.destination_hash);
-  }, [manualHash, upsertManual, handleConnect, setError, t]);
+    await connectManualHash(manualHash);
+  }, [connectManualHash, manualHash]);
 
   const joinRoom = useCallback(
     async (roomRaw: string, key?: string) => {
@@ -1551,6 +1561,18 @@ function RrcPanel({
         <span className="flex-1" />
         <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
         {windowActions}
+        {!remoteSession ? (
+          <IconButton
+            size="sm"
+            aria-label={t('rrc.connectByHash')}
+            title={t('rrc.connectByHash')}
+            disabled={!sidecarRunning}
+            onClick={() => {
+              setManualHashModalOpen(true);
+            }}
+            icon={<Link2 aria-hidden className="h-3.5 w-3.5" size={14} />}
+          />
+        ) : null}
         {effectiveListView === 'hubs' ? (
           <IconButton
             size="sm"
@@ -1927,6 +1949,27 @@ function RrcPanel({
           onConfirm={() => {
             setConfirmClearHistory(false);
             void clearRrcRoomHistory(hubDestHash, activeRoom);
+          }}
+        />
+      )}
+      {manualHashModalOpen && (
+        <PromptModal
+          title={t('rrc.connectByHashTitle')}
+          label={t('rrc.manualHashPlaceholder')}
+          hint={t('rrc.connectByHashHint')}
+          defaultValue={manualHash}
+          placeholder={t('rrc.manualHashPlaceholder')}
+          confirmLabel={t('rrc.connectManual')}
+          validate={(value) => {
+            const clean = value.trim().toLowerCase().replace(/:/g, '');
+            return /^[0-9a-f]{32}$/.test(clean) ? null : t('rrc.invalidHubHash');
+          }}
+          onSubmit={(value) => {
+            setManualHashModalOpen(false);
+            void connectManualHash(value);
+          }}
+          onCancel={() => {
+            setManualHashModalOpen(false);
           }}
         />
       )}

@@ -6698,7 +6698,7 @@
     "nomadShort": "Nomad",
     "topology": "ネットワーク・トポロジー",
     "network": "ネットワーク",
-    "rrc": "RRC",
+    "rrc": "チャット",
     "remote": "リモート",
     "games": "ゲーム",
     "incident": "案件",
@@ -6708,7 +6708,7 @@
     "friends": "友人",
     "roomServers": "ルームサーバー",
     "terminal": "ターミナル",
-    "rrcHub": "RRCハブ"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAKサーバー",
@@ -7273,7 +7273,11 @@
     "unblockMember": "ブロック解除",
     "blockMemberAria": "{{name}} をブロック",
     "unblockMemberAria": "{{name}} のブロックを解除",
-    "blockMemberFailed": "そのメンバーのブロックを更新できませんでした。"
+    "blockMemberFailed": "そのメンバーのブロックを更新できませんでした。",
+    "connectManualLabel": "ハッシュでハブに接続してください",
+    "connectByHash": "ハッシュで接続する",
+    "connectByHashTitle": "ハッシュでハブに接続してください",
+    "connectByHashHint": "ハブの32文字先のハッシュを入力して接続します。"
   },
   "signalMeter": {
     "rssi": "RSSI",

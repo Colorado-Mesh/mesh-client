@@ -6701,7 +6701,7 @@
     "nomadShort": "Nomad",
     "topology": "Topologia di rete.",
     "network": "Rete",
-    "rrc": "RRC",
+    "rrc": "Chat",
     "remote": "Remoto",
     "games": "Giochi",
     "incident": "Incidente",
@@ -6711,7 +6711,7 @@
     "friends": "Amici",
     "roomServers": "Camerieri di sala",
     "terminal": "Terminal",
-    "rrcHub": "hub RRC"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK Server",
@@ -7276,7 +7276,11 @@
     "unblockMember": "Sblocca",
     "blockMemberAria": "Blocca {{name}}",
     "unblockMemberAria": "Sblocca {{name}}",
-    "blockMemberFailed": "Impossibile aggiornare il blocco per quel membro."
+    "blockMemberFailed": "Impossibile aggiornare il blocco per quel membro.",
+    "connectManualLabel": "Connettiti a un hub tramite hash",
+    "connectByHash": "Connettiti con hash",
+    "connectByHashTitle": "Connettiti a un hub tramite hash",
+    "connectByHashHint": "Inserisci l'hash di destinazione a 32 caratteri dell'hub per connetterti ad esso."
   },
   "signalMeter": {
     "rssi": "RSSI",

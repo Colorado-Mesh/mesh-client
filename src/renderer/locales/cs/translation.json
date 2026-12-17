@@ -6749,7 +6749,7 @@
     "nomadShort": "Nomad",
     "topology": "topologie sítě",
     "network": "Síť",
-    "rrc": "RRC",
+    "rrc": "Povídání",
     "remote": "Vzdálený přístup",
     "games": "Herní aktivity",
     "incident": "Incident",
@@ -6759,7 +6759,7 @@
     "friends": "Přátelé",
     "roomServers": "Pokojové servery",
     "terminal": "Terminál",
-    "rrcHub": "Centrum RRC"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -7339,7 +7339,11 @@
     "unblockMember": "Odblokovat",
     "blockMemberAria": "Blokovat {{name}}",
     "unblockMemberAria": "Odblokovat {{name}}",
-    "blockMemberFailed": "Blokování tohoto člena se nepodařilo aktualizovat."
+    "blockMemberFailed": "Blokování tohoto člena se nepodařilo aktualizovat.",
+    "connectManualLabel": "Připojení k rozbočovači hashem",
+    "connectByHash": "Připojte se hashem",
+    "connectByHashTitle": "Připojení k rozbočovači hashem",
+    "connectByHashHint": "Zadejte 32-znakový cílový hash rozbočovače a připojte se k němu."
   },
   "signalMeter": {
     "rssi": "\"RSSI\"",

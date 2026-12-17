@@ -6696,7 +6696,7 @@
     "nomadShort": "Nomad",
     "topology": "网络拓扑图",
     "network": "网络",
-    "rrc": "RRC",
+    "rrc": "聊天",
     "remote": "远程",
     "games": "出賽",
     "incident": "事件",
@@ -6706,7 +6706,7 @@
     "friends": "同舟同济",
     "roomServers": "客房服务员",
     "terminal": "终端",
-    "rrcHub": "RRC 中心"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK服务器",
@@ -7271,7 +7271,11 @@
     "unblockMember": "取消屏蔽",
     "blockMemberAria": "屏蔽{{name}}",
     "unblockMemberAria": "取消屏蔽{{name}}",
-    "blockMemberFailed": "无法更新该成员的屏蔽状态。"
+    "blockMemberFailed": "无法更新该成员的屏蔽状态。",
+    "connectManualLabel": "通过哈希连接到一个集线器",
+    "connectByHash": "按哈希值连接",
+    "connectByHashTitle": "通过哈希连接到一个集线器",
+    "connectByHashHint": "输入 hbur 的 32 字符目标哈希值以连接到它。"
   },
   "signalMeter": {
     "rssi": "RSSI",

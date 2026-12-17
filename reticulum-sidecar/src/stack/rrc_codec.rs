@@ -521,7 +521,7 @@ pub fn joined_members_body(members: &[[u8; RRC_IDENTITY_HASH_LEN]]) -> Value {
 pub fn rrc_hub_announce_app_data(hub_name: &str) -> Result<Vec<u8>, RrcCodecError> {
     let value = Value::Map(vec![
         (Value::Text("proto".into()), Value::Text("rrc".into())),
-        (Value::Integer(1.into()), Value::Integer(1.into())),
+        (Value::Text("v".into()), Value::Integer(1.into())),
         (Value::Text("hub".into()), Value::Text(hub_name.to_string())),
     ]);
     let mut out = Vec::new();
@@ -915,6 +915,24 @@ mod tests {
         ciborium::into_writer(&Value::Map(map), &mut bytes).unwrap();
         let decoded = decode_envelope(&bytes).unwrap();
         assert_eq!(decoded.msg_type, msg_type::MSG);
+    }
+
+    #[test]
+    fn announce_app_data_uses_rrcd_cbor_shape() {
+        let bytes = rrc_hub_announce_app_data("My Hub").unwrap();
+        let Value::Map(entries) = ciborium::from_reader::<Value, _>(Cursor::new(&bytes)).unwrap()
+        else {
+            panic!("expected map");
+        };
+        let get = |name: &str| {
+            entries.iter().find_map(|(k, v)| match k {
+                Value::Text(t) if t == name => Some(v.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(get("proto"), Some(Value::Text("rrc".into())));
+        assert_eq!(get("v"), Some(Value::Integer(1.into())));
+        assert_eq!(get("hub"), Some(Value::Text("My Hub".into())));
     }
 
     #[test]

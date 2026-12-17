@@ -6701,7 +6701,7 @@
     "nomadShort": "Nomad",
     "topology": "Ağ topolojisi",
     "network": "Ağ",
-    "rrc": "RRC",
+    "rrc": "Sohbet",
     "remote": "Uzak",
     "games": "Oyun",
     "incident": "Olay",
@@ -6711,7 +6711,7 @@
     "friends": "Arkadaşlar",
     "roomServers": "Oda sunucuları",
     "terminal": "Terminal",
-    "rrcHub": "RRC Hub'da"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK Sunucusu",
@@ -7276,7 +7276,11 @@
     "unblockMember": "Engeli kaldır",
     "blockMemberAria": "{{name}} kişisini engelle",
     "unblockMemberAria": "{{name}} kişisinin engelini kaldır",
-    "blockMemberFailed": "Bu üyenin engel durumu güncellenemedi."
+    "blockMemberFailed": "Bu üyenin engel durumu güncellenemedi.",
+    "connectManualLabel": "Hash tarafından bir hub'a bağlanın",
+    "connectByHash": "Hash tarafından bağlan",
+    "connectByHashTitle": "Hash tarafından bir hub'a bağlanın",
+    "connectByHashHint": "Hub'ın 32 karakterli hedef hash'i ile bağlantı kurmak için girin."
   },
   "signalMeter": {
     "rssi": "RSSI",

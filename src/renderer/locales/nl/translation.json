@@ -6699,7 +6699,7 @@
     "nomadShort": "Nomad",
     "topology": "Netwerktopologie",
     "network": "Netwerk",
-    "rrc": "RRC",
+    "rrc": "Chatten",
     "remote": "Op afstand",
     "games": "Games",
     "incident": "Incident",
@@ -6709,7 +6709,7 @@
     "friends": "Vrienden",
     "roomServers": "Roomservers",
     "terminal": "Terminal",
-    "rrcHub": "RRC-hub"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "TAK-server",
@@ -7274,7 +7274,11 @@
     "unblockMember": "Deblokkeren",
     "blockMemberAria": "{{name}} blokkeren",
     "unblockMemberAria": "{{name}} deblokkeren",
-    "blockMemberFailed": "Kon de blokkade voor dat lid niet bijwerken."
+    "blockMemberFailed": "Kon de blokkade voor dat lid niet bijwerken.",
+    "connectManualLabel": "Verbind met een hub door hash",
+    "connectByHash": "Verbinde met hasj",
+    "connectByHashTitle": "Verbind met een hub door hash",
+    "connectByHashHint": "Voer de 32-karakter bestemmingshash van de hub in om er verbinding mee te maken."
   },
   "signalMeter": {
     "rssi": "RSSI",

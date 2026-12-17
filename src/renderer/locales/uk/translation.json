@@ -6794,7 +6794,7 @@
     "nomadShort": "Nomad",
     "topology": "Топологія мережі",
     "network": "Мережа",
-    "rrc": "RRC",
+    "rrc": "Розмова",
     "remote": "Віддалений",
     "games": "Ігри",
     "incident": "Подія",
@@ -6804,7 +6804,7 @@
     "friends": "Друзі",
     "roomServers": "Кімнатні сервери",
     "terminal": "Термінал",
-    "rrcHub": "RRC Hub"
+    "rrcHub": "Hub"
   },
   "takServerPanel": {
     "title": "Сервер TAK",
@@ -7389,7 +7389,11 @@
     "unblockMember": "Розблокувати",
     "blockMemberAria": "Заблокувати {{name}}",
     "unblockMemberAria": "Розблокувати {{name}}",
-    "blockMemberFailed": "Не вдалося оновити блокування для цього учасника."
+    "blockMemberFailed": "Не вдалося оновити блокування для цього учасника.",
+    "connectManualLabel": "Підключення до хаба за допомогою хешу",
+    "connectByHash": "Підключення за допомогою хешу",
+    "connectByHashTitle": "Підключення до хаба за допомогою хешу",
+    "connectByHashHint": "Введіть хеш призначення вузла з 32 символів, щоб підключитися до нього."
   },
   "signalMeter": {
     "rssi": "RSSI (індикатор потужності прийнятого сигналу)",

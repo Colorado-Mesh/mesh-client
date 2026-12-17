@@ -34,12 +34,12 @@ test.describe('protocol switch', () => {
     );
     await openSection('Chat');
     await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
-    await expect(header.getByRole('tab', { name: navName('RRC Chat') })).toHaveCount(0);
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toHaveCount(0);
     await expect(header.getByRole('tab', { name: navName('Rooms') })).toHaveCount(0);
-    // RRC Chat and RRC Hub share their own rail section above Nomad Network.
+    // RRC Chat and RRC Hub tabs are named Chat and Hub under their own rail section.
     await openSection('RRC');
-    await expect(header.getByRole('tab', { name: navName('RRC Chat') })).toBeVisible();
-    await expect(header.getByRole('tab', { name: navName('RRC Hub') })).toBeVisible();
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toBeVisible();
+    await expect(header.getByRole('tab', { name: navName('Hub') })).toBeVisible();
     // Nomad Network is its own rail section on Reticulum, not a Network tab. It holds one panel,
     // so the header shows a heading instead of a tablist.
     await openSection('Network');
@@ -57,6 +57,6 @@ test.describe('protocol switch', () => {
     await openSection('Monitor');
     await expect(header.getByRole('tab', { name: 'Diagnostics' })).toBeVisible();
     await openSection('Chat');
-    await expect(header.getByRole('tab', { name: navName('RRC Chat') })).toHaveCount(0);
+    await expect(header.getByRole('tab', { name: navName('Chat') })).toHaveCount(0);
   });
 });

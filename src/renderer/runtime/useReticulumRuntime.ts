@@ -211,6 +211,7 @@ import {
   lxmfBodyContainsRncpRequestEnable,
   parseRncpReceiveDestShare,
 } from '@/shared/rncpRequestEnable';
+import type { RrcHubInfo } from '@/shared/rrc-types';
 import { touch } from '@/shared/touch';
 import { parseVoiceAudioRequest } from '@/shared/voice-types';
 
@@ -1508,6 +1509,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
               display_name?: string | null;
               hops?: number | null;
               source?: string;
+              name_source?: string;
             };
             if (typeof p.destination_hash === 'string') {
               useRrcHubStore.getState().upsertFromEvent({
@@ -1516,7 +1518,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
                 display_name: p.display_name,
                 hops: p.hops,
                 source: (p.source as 'discovered' | undefined) ?? 'discovered',
-                name_source: p.display_name ? 'announce' : undefined,
+                name_source:
+                  (p.name_source as RrcHubInfo['name_source']) ??
+                  (p.display_name ? 'announce' : undefined),
               });
             }
           }
