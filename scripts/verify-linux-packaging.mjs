@@ -6,11 +6,25 @@
  * Fallback: hard fail before artifact upload so a broken Linux build never ships.
  */
 import { execFileSync } from 'child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { fileURLToPath } from 'url';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
+import { tmpdir } from 'os';
+import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
+import * as yaml from 'js-yaml';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
+import { joinUnderRoot } from './lib/path-under-root.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -19,10 +33,303 @@ const releaseDir = path.join(projectRoot, 'release');
 const MIN_APP_IMAGE_BYTES = 50 * 1024 * 1024;
 const MIN_DEB_RPM_BYTES = 1024 * 1024;
 
+export const EXPECTED_DESKTOP_DISPLAY_NAME = 'Mesh Client';
+export const EXPECTED_DESKTOP_CATEGORIES = Object.freeze(['Utility', 'Network', 'HamRadio']);
+export const REQUIRED_ICON_SIZES = Object.freeze([16, 32, 64, 128, 256]);
+
+/**
+ * Parse the [Desktop Entry] section of a freedesktop .desktop file.
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseDesktopEntry(text) {
+  /** @type {Record<string, string>} */
+  const meta = {};
+  let inDesktopEntry = false;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line.length === 0 || line.startsWith('#')) {
+      continue;
+    }
+    if (line.startsWith('[') && line.endsWith(']')) {
+      inDesktopEntry = line === '[Desktop Entry]';
+      continue;
+    }
+    if (!inDesktopEntry) {
+      continue;
+    }
+    const eq = line.indexOf('=');
+    if (eq > 0) {
+      meta[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+    }
+  }
+  return meta;
+}
+
+/** @param {string} execValue */
+function parseExecProgram(execValue) {
+  if (execValue.startsWith('"')) {
+    const end = execValue.indexOf('"', 1);
+    return end > 0 ? execValue.slice(1, end) : null;
+  }
+  return execValue.split(/\s+/)[0] ?? null;
+}
+
+/**
+ * Resolve an absolute package path inside an extracted payload, following only
+ * relative symlinks that stay within the payload. Absolute or escaping
+ * symlink targets are rejected so a package cannot point the launcher outside
+ * its own files once installed.
+ *
+ * @param {string} dataRoot
+ * @param {string} absolutePath
+ * @returns {{ path: string, mode: number } | { error: string }}
+ */
+function resolvePackagedPath(dataRoot, absolutePath) {
+  const pending = absolutePath.split('/').filter((segment) => segment.length > 0);
+  /** @type {string[]} */
+  const resolved = [];
+  let symlinkCount = 0;
+
+  while (pending.length > 0) {
+    const segment = pending.shift();
+    if (segment === undefined || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      if (resolved.length === 0) {
+        return { error: `desktop Exec path escapes the package payload: ${absolutePath}` };
+      }
+      resolved.pop();
+      continue;
+    }
+    const candidate = joinUnderRoot(dataRoot, ...resolved, segment);
+    const stat = lstatSync(candidate, { throwIfNoEntry: false });
+    if (!stat) {
+      return { error: `desktop Exec program missing from package: ${absolutePath}` };
+    }
+    if (stat.isSymbolicLink()) {
+      symlinkCount += 1;
+      if (symlinkCount > 40) {
+        return { error: `desktop Exec symlink loop: ${absolutePath}` };
+      }
+      const target = readlinkSync(candidate);
+      if (target.startsWith('/')) {
+        return {
+          error: `desktop Exec symlink target must be relative to the package payload: ${absolutePath} -> ${target}`,
+        };
+      }
+      pending.unshift(...target.split('/').filter((part) => part.length > 0));
+      continue;
+    }
+    if (pending.length > 0) {
+      if (!stat.isDirectory()) {
+        return { error: `desktop Exec path component is not a directory: ${absolutePath}` };
+      }
+      resolved.push(segment);
+      continue;
+    }
+    if (!stat.isFile()) {
+      return { error: `desktop Exec program is not a regular file: ${absolutePath}` };
+    }
+    return { path: candidate, mode: stat.mode };
+  }
+  return { error: `desktop Exec did not resolve to a file: ${absolutePath}` };
+}
+
+/**
+ * Validate that an extracted deb carries the desktop entry, hicolor icons,
+ * coherent app identity, and cache-refreshing maintainer scripts that XFCE
+ * needs to show the menu entry and icon.
+ *
+ * @param {{
+ *   dataRoot: string,
+ *   controlRoot: string,
+ *   desktopBase: string,
+ *   expectedIconBase: string,
+ *   expectedExecProgram: string,
+ * }} opts
+ * @returns {string[]}
+ */
+export function desktopIntegrationViolations({
+  dataRoot,
+  controlRoot,
+  desktopBase,
+  expectedIconBase,
+  expectedExecProgram,
+}) {
+  /** @type {string[]} */
+  const violations = [];
+  const desktopRel = ['usr', 'share', 'applications', `${desktopBase}.desktop`];
+  const desktopPath = joinUnderRoot(dataRoot, ...desktopRel);
+  if (!existsSync(desktopPath)) {
+    return [`missing desktop entry /${desktopRel.join('/')}`];
+  }
+  const meta = parseDesktopEntry(readFileSync(desktopPath, 'utf-8'));
+
+  if (meta.Name !== EXPECTED_DESKTOP_DISPLAY_NAME) {
+    violations.push(
+      `desktop Name is ${JSON.stringify(meta.Name ?? null)}, expected ${JSON.stringify(EXPECTED_DESKTOP_DISPLAY_NAME)}`,
+    );
+  }
+  if (meta.Type !== 'Application') {
+    violations.push(`desktop Type is ${JSON.stringify(meta.Type ?? null)}, expected "Application"`);
+  }
+  if (meta.Terminal !== 'false') {
+    violations.push(
+      `desktop Terminal is ${JSON.stringify(meta.Terminal ?? null)}, expected "false"`,
+    );
+  }
+  if (meta.StartupWMClass !== desktopBase) {
+    violations.push(
+      `desktop StartupWMClass is ${JSON.stringify(meta.StartupWMClass ?? null)}, expected ${JSON.stringify(desktopBase)} (must match package.json desktopName / Electron app_id)`,
+    );
+  }
+  if (meta.Icon !== expectedIconBase) {
+    violations.push(
+      `desktop Icon is ${JSON.stringify(meta.Icon ?? null)}, expected ${JSON.stringify(expectedIconBase)}`,
+    );
+  }
+  const categories = (meta.Categories ?? '').split(';').filter((c) => c.length > 0);
+  for (const category of EXPECTED_DESKTOP_CATEGORIES) {
+    if (!categories.includes(category)) {
+      violations.push(
+        `desktop Categories ${JSON.stringify(meta.Categories ?? null)} missing ${category}`,
+      );
+    }
+  }
+
+  const execProgram = meta.Exec ? parseExecProgram(meta.Exec) : null;
+  if (!execProgram || !execProgram.startsWith('/')) {
+    violations.push(
+      `desktop Exec is ${JSON.stringify(meta.Exec ?? null)} without an absolute program`,
+    );
+  } else if (execProgram !== expectedExecProgram) {
+    violations.push(
+      `desktop Exec program is ${JSON.stringify(execProgram)}, expected packaged executable ${JSON.stringify(expectedExecProgram)}`,
+    );
+  } else {
+    const resolved = resolvePackagedPath(dataRoot, execProgram);
+    if ('error' in resolved) {
+      violations.push(resolved.error);
+    } else if ((resolved.mode & 0o111) === 0) {
+      violations.push(`desktop Exec program is not executable: ${execProgram}`);
+    }
+  }
+
+  for (const size of REQUIRED_ICON_SIZES) {
+    const rel = [
+      'usr',
+      'share',
+      'icons',
+      'hicolor',
+      `${size}x${size}`,
+      'apps',
+      `${expectedIconBase}.png`,
+    ];
+    const iconPath = joinUnderRoot(dataRoot, ...rel);
+    if (!existsSync(iconPath)) {
+      violations.push(`missing hicolor icon /${rel.join('/')}`);
+      continue;
+    }
+    const png = readFileSync(iconPath).subarray(0, 24);
+    const hasPngSignature =
+      png.length >= 24 &&
+      png[0] === 0x89 &&
+      png[1] === 0x50 &&
+      png[2] === 0x4e &&
+      png[3] === 0x47 &&
+      png[12] === 0x49 &&
+      png[13] === 0x48 &&
+      png[14] === 0x44 &&
+      png[15] === 0x52;
+    if (!hasPngSignature) {
+      violations.push(`hicolor icon is not a PNG: /${rel.join('/')}`);
+    } else if (png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size) {
+      violations.push(
+        `hicolor icon /${rel.join('/')} is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}, expected ${size}x${size}`,
+      );
+    }
+  }
+
+  const postinstPath = joinUnderRoot(controlRoot, 'postinst');
+  const postinst = existsSync(postinstPath) ? readFileSync(postinstPath, 'utf-8') : '';
+  if (!/gtk-update-icon-cache[^\n]*\/usr\/share\/icons\/hicolor/.test(postinst)) {
+    violations.push(
+      'postinst does not refresh /usr/share/icons/hicolor with gtk-update-icon-cache',
+    );
+  }
+  if (!postinst.includes('update-desktop-database')) {
+    violations.push('postinst does not run update-desktop-database');
+  }
+  const postrmPath = joinUnderRoot(controlRoot, 'postrm');
+  const postrm = existsSync(postrmPath) ? readFileSync(postrmPath, 'utf-8') : '';
+  if (!/gtk-update-icon-cache[^\n]*\/usr\/share\/icons\/hicolor/.test(postrm)) {
+    violations.push('postrm does not refresh /usr/share/icons/hicolor with gtk-update-icon-cache');
+  }
+
+  return violations;
+}
+
+/**
+ * Extract a deb into a unique temp dir and validate its desktop integration.
+ * @param {string} label
+ * @param {string} debPath
+ * @param {{ desktopBase: string, expectedIconBase: string, expectedExecProgram: string }} expected
+ */
+function assertDebDesktopIntegration(label, debPath, expected) {
+  const tempRoot = mkdtempSync(path.join(tmpdir(), 'mesh-linux-packaging-verify-'));
+  let violations;
+  try {
+    const dataRoot = joinUnderRoot(tempRoot, 'data');
+    const controlRoot = joinUnderRoot(tempRoot, 'control');
+    mkdirSync(dataRoot, { recursive: true });
+    mkdirSync(controlRoot, { recursive: true });
+    execFileSync('dpkg-deb', ['-x', debPath, dataRoot], { encoding: 'utf-8' });
+    execFileSync('dpkg-deb', ['-e', debPath, controlRoot], { encoding: 'utf-8' });
+    violations = desktopIntegrationViolations({
+      dataRoot,
+      controlRoot,
+      desktopBase: expected.desktopBase,
+      expectedIconBase: expected.expectedIconBase,
+      expectedExecProgram: expected.expectedExecProgram,
+    });
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+  for (const violation of violations) {
+    fail(`${label} desktop integration: ${violation}`);
+  }
+}
+
 /** @param {string} msg */
 function fail(msg) {
   console.error(`[verify-linux-packaging] ${msg}`);
   process.exit(1);
+}
+
+/**
+ * Parse verify CLI args.
+ * @param {string[]} args
+ * @returns {{ uploadManifestPath: string | null }}
+ */
+export function parseVerifyArgs(args) {
+  /** @type {string | null} */
+  let uploadManifestPath = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--upload-manifest') {
+      const value = args[i + 1];
+      if (!value) {
+        throw new Error('--upload-manifest requires a file path');
+      }
+      uploadManifestPath = value;
+      i += 1;
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return { uploadManifestPath };
 }
 
 /** @param {string} name */
@@ -100,6 +407,13 @@ function assertDebDescriptionAscii(label, debPath) {
 }
 
 function main() {
+  /** @type {string | null} */
+  let uploadManifestPath;
+  try {
+    ({ uploadManifestPath } = parseVerifyArgs(process.argv.slice(2)));
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
   if (!existsSync(releaseDir)) {
     fail(`Missing release directory: ${releaseDir}`);
   }
@@ -129,8 +443,43 @@ function main() {
     assertMinSize(name, path.join(releaseDir, name), MIN_DEB_RPM_BYTES);
   }
 
+  const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf-8'));
+  const desktopName = packageJson.desktopName;
+  if (typeof desktopName !== 'string' || !desktopName.endsWith('.desktop')) {
+    fail(
+      `package.json desktopName must be a .desktop filename, got ${JSON.stringify(desktopName)}`,
+    );
+  }
+  const desktopBase = desktopName.slice(0, -'.desktop'.length);
+  const expectedIconBase = packageJson.name;
+  if (typeof expectedIconBase !== 'string' || expectedIconBase.length === 0) {
+    fail('package.json name is required to verify Linux icon assets');
+  }
+  const builderConfig = yaml.load(
+    readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf-8'),
+  );
+  if (!builderConfig || typeof builderConfig !== 'object') {
+    fail('electron-builder.yml must define the Linux productName/executableName');
+  }
+  const builderProductName =
+    typeof builderConfig.productName === 'string' ? builderConfig.productName : packageJson.name;
+  const linuxConfig =
+    builderConfig.linux && typeof builderConfig.linux === 'object' ? builderConfig.linux : {};
+  const configuredExecutableName =
+    typeof linuxConfig.executableName === 'string'
+      ? linuxConfig.executableName
+      : typeof builderConfig.executableName === 'string'
+        ? builderConfig.executableName
+        : expectedIconBase.toLowerCase();
+  const expectedExecProgram = `/opt/${builderProductName}/${configuredExecutableName}`;
+
   for (const name of [x64Deb, arm64Deb]) {
     assertDebDescriptionAscii(name, path.join(releaseDir, name));
+    assertDebDesktopIntegration(name, path.join(releaseDir, name), {
+      desktopBase,
+      expectedIconBase,
+      expectedExecProgram,
+    });
   }
 
   for (const [label, dirName] of [
@@ -159,15 +508,34 @@ function main() {
     fail(e instanceof Error ? e.message : String(e));
   }
 
-  const version = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf-8')).version;
+  const version = packageJson.version;
+  if (uploadManifestPath !== null) {
+    mkdirSync(path.dirname(path.resolve(uploadManifestPath)), { recursive: true });
+    const verifiedUploadFiles = [
+      x64AppImage,
+      arm64AppImage,
+      x64Deb,
+      arm64Deb,
+      x64Rpm,
+      arm64Rpm,
+      'latest-linux.yml',
+      'latest-linux-arm64.yml',
+    ].map((name) => path.join(releaseDir, name));
+    writeFileSync(uploadManifestPath, `${verifiedUploadFiles.join('\n')}\n`, 'utf-8');
+    console.debug(
+      `[verify-linux-packaging] Wrote upload manifest (${verifiedUploadFiles.length} verified files): ${uploadManifestPath}`,
+    );
+  }
   console.debug(
     `[verify-linux-packaging] OK — x64+arm64 AppImage/deb/rpm present (v${version}); AppImages: ${x64AppImage}, ${arm64AppImage}`,
   );
 }
 
-try {
-  main();
-} catch (e) {
-  console.error('[verify-linux-packaging] Unexpected error:', e);
-  process.exit(1);
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main();
+  } catch (e) {
+    console.error('[verify-linux-packaging] Unexpected error:', e);
+    process.exit(1);
+  }
 }

@@ -99,17 +99,27 @@ linux:
       arch:
         - x64
         - arm64
-  category: Utility
+  # electron-builder appends the trailing ';' and overwrites desktop.entry.Categories.
+  category: 'Utility;Network;HamRadio;'
+  # Installed desktop file + StartupWMClass come from package.json desktopName.
+  syncDesktopName: true
   icon: resources/icons/linux/
   desktop:
     entry:
-      StartupWMClass: 'com.mesh-client.app'
-      Categories: 'Utility;Network;'
+      Name: 'Mesh Client'
   extraResources:
     - from: ./copyright
       to: usr/share/doc/mesh-client/copyright
 deb:
+  afterInstall: scripts/linux/after-install.sh
+  afterRemove: scripts/linux/after-remove.sh
+  recommends:
+    - libappindicator3-1
+    - hicolor-icon-theme
+    - desktop-file-utils
 rpm:
+  afterInstall: scripts/linux/after-install.sh
+  afterRemove: scripts/linux/after-remove.sh
 win:
   target:
     - target: nsis

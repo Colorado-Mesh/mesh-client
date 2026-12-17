@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   findDuplicateBasenames,
   parseReleaseId,
+  parseUploadArgs,
   resolveUploadFiles,
   uploadReleaseAssets,
 } from './ci-upload-release-assets.mjs';
@@ -26,7 +27,45 @@ describe('parseReleaseId', () => {
   });
 });
 
+describe('parseUploadArgs', () => {
+  it('parses positional patterns and a manifest option', () => {
+    expect(parseUploadArgs(['a.deb', '--manifest', 'list.txt', 'b.rpm'])).toEqual({
+      patterns: ['a.deb', 'b.rpm'],
+      manifestPath: 'list.txt',
+    });
+  });
+
+  it('accepts a manifest without positional patterns', () => {
+    expect(parseUploadArgs(['--manifest', 'list.txt'])).toEqual({
+      patterns: [],
+      manifestPath: 'list.txt',
+    });
+  });
+});
+
 describe('resolveUploadFiles', () => {
+  it('uploads only exact manifest entries and ignores extra files matching release globs', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-manifest-'));
+    const verifiedDeb = path.join(dir, 'mesh-client_1.0.0_amd64.deb');
+    const extraDeb = path.join(dir, 'stale-extra.deb');
+    const manifest = path.join(dir, 'upload.txt');
+    writeFileSync(verifiedDeb, 'verified');
+    writeFileSync(extraDeb, 'stale');
+    writeFileSync(manifest, `# verified files\n${verifiedDeb}\n`);
+    const files = resolveUploadFiles([], dir, manifest);
+    expect(files.map((file) => path.basename(file))).toEqual(['mesh-client_1.0.0_amd64.deb']);
+  });
+
+  it('fails closed when a manifest entry is missing', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-manifest-miss-'));
+    const manifest = path.join(dir, 'upload.txt');
+    writeFileSync(manifest, path.join(dir, 'missing.deb') + '\n');
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined);
+    resolveUploadFiles([], dir, manifest);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    exitSpy.mockRestore();
+  });
+
   it('expands globs to absolute files and skips empty patterns', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-'));
     writeFileSync(path.join(dir, 'a.deb'), 'a');
