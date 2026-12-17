@@ -194,6 +194,7 @@ pub fn handle_operator_command(
             if let Some(state) = core.rooms.get_mut(&r) {
                 state.members.remove(&target_link);
             }
+            core.remove_ephemeral_room_if_empty(&r);
             emit_error(
                 core,
                 actions,
@@ -474,11 +475,7 @@ pub fn handle_operator_command(
                 }
             };
             if parts.len() == 2 {
-                let topic = core
-                    .room_state_ensure(&r)
-                    .topic
-                    .clone()
-                    .unwrap_or_else(|| "(none)".into());
+                let topic = core.room_topic(&r).unwrap_or_else(|| "(none)".into());
                 emit_notice(
                     core,
                     actions,
@@ -488,7 +485,15 @@ pub fn handle_operator_command(
                 );
                 return true;
             }
-            if !core.is_room_op(&r, peer) && core.room_state_ensure(&r).topic_ops_only {
+            if !core.room_exists(&r) {
+                emit_notice(core, actions, link_id, room, &format!("no such room: {r}"));
+                return true;
+            }
+            if !core.is_room_op(&r, peer)
+                && core
+                    .room_state_snapshot(&r)
+                    .is_some_and(|state| state.topic_ops_only)
+            {
                 emit_error(core, actions, link_id, Some(&r), "not authorized (+t)");
                 return true;
             }
@@ -539,6 +544,10 @@ pub fn handle_operator_command(
             };
             if !core.is_room_op(&r, peer) {
                 emit_error(core, actions, link_id, Some(&r), "not authorized");
+                return true;
+            }
+            if !core.room_exists(&r) {
+                emit_error(core, actions, link_id, Some(&r), "no such room");
                 return true;
             }
             let (target_hash, all_matches) =
@@ -619,6 +628,10 @@ fn handle_mode(
     };
     if !core.is_room_op(&r, peer) {
         emit_error(core, actions, link_id, Some(&r), "not authorized");
+        return;
+    }
+    if !core.room_exists(&r) {
+        emit_error(core, actions, link_id, Some(&r), "no such room");
         return;
     }
     let flag = parts[2].trim().to_ascii_lowercase();
@@ -743,12 +756,7 @@ fn handle_ban(
     };
     let op = parts[2].trim().to_ascii_lowercase();
     if op == "list" {
-        let mut items: Vec<String> = core
-            .room_state_ensure(&r)
-            .bans
-            .iter()
-            .map(hex::encode)
-            .collect();
+        let mut items: Vec<String> = core.room_bans(&r).into_iter().map(hex::encode).collect();
         items.sort();
         let body = if items.is_empty() {
             format!("no bans in {r}")
@@ -782,6 +790,10 @@ fn handle_ban(
         emit_error(core, actions, link_id, Some(&r), "not authorized");
         return;
     }
+    if !core.room_exists(&r) {
+        emit_error(core, actions, link_id, Some(&r), "no such room");
+        return;
+    }
     let (target_hash, all_matches) = core.resolve_identity_hash_with_matches(parts[3], Some(&r));
     let Some(target_hash) = target_hash else {
         let text = core.format_ambiguous_targets(parts[3], &all_matches);
@@ -809,6 +821,7 @@ fn handle_ban(
                 emit_error(core, actions, other, Some(&r), &format!("banned from {r}"));
             }
         }
+        core.remove_ephemeral_room_if_empty(&r);
         emit_notice(core, actions, link_id, room, &format!("ban added in {r}"));
     } else {
         core.room_state_ensure(&r).bans.remove(&target_hash);
@@ -845,6 +858,10 @@ fn handle_invite(
     };
     if !core.is_room_op(&r, peer) {
         emit_error(core, actions, link_id, Some(&r), "not authorized");
+        return;
+    }
+    if !core.room_exists(&r) {
+        emit_error(core, actions, link_id, Some(&r), "no such room");
         return;
     }
     let op = parts[2].trim().to_ascii_lowercase();

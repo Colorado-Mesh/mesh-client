@@ -22,6 +22,8 @@ use super::rrc_hub_state::{
 };
 
 pub const MAX_RRC_HUB_REALTIME_RESOURCE_BYTES: usize = 262_144;
+/// Hard cap on unregistered (ephemeral) rooms kept in memory at once.
+pub const MAX_RRC_HUB_EPHEMERAL_ROOMS: usize = 512;
 const NOTICE_CHUNK_MAX_BYTES: usize = 300;
 const SMART_TEXT_THRESHOLD_BYTES: usize = 512;
 
@@ -444,6 +446,120 @@ impl RrcHubCore {
         self.rooms.get_mut(room).expect("room just ensured")
     }
 
+    pub fn room_exists(&self, room: &str) -> bool {
+        self.rooms.contains_key(room) || self.registry.contains_key(room)
+    }
+
+    pub fn room_state_snapshot(&self, room: &str) -> Option<HubRoomState> {
+        self.rooms
+            .get(room)
+            .cloned()
+            .or_else(|| self.registry.get(room).map(HubRoomState::from_registry))
+    }
+
+    pub fn room_topic(&self, room: &str) -> Option<String> {
+        match self.rooms.get(room) {
+            Some(state) => state.topic.clone(),
+            None => self.registry.get(room).and_then(|cfg| cfg.topic.clone()),
+        }
+    }
+
+    pub fn room_bans(&self, room: &str) -> Vec<[u8; 16]> {
+        let mut bans: Vec<[u8; 16]> = match self.rooms.get(room) {
+            Some(state) => state.bans.iter().copied().collect(),
+            None => self
+                .registry
+                .get(room)
+                .map(|cfg| hash_vec_to_set(&cfg.bans).into_iter().collect())
+                .unwrap_or_default(),
+        };
+        bans.sort_unstable();
+        bans
+    }
+
+    fn prune_empty_ephemeral_rooms(&mut self) -> bool {
+        let before = self.rooms.len();
+        self.rooms
+            .retain(|_, state| !state.members.is_empty() || state.registered);
+        let removed = self.rooms.len() != before;
+        if removed {
+            tracing::debug!("RRC hub pruned empty ephemeral rooms");
+        }
+        removed
+    }
+
+    pub fn remove_ephemeral_room_if_empty(&mut self, room: &str) {
+        if self
+            .rooms
+            .get(room)
+            .is_some_and(|state| state.members.is_empty() && !state.registered)
+        {
+            self.rooms.remove(room);
+        }
+    }
+
+    fn room_message_denial(
+        &self,
+        link_id: [u8; 16],
+        peer: [u8; 16],
+        room: &str,
+    ) -> Option<&'static str> {
+        let member = self
+            .sessions
+            .get(&link_id)
+            .is_some_and(|session| session.rooms.contains(room));
+        let state = self.rooms.get(room);
+        let cfg = self.registry.get(room);
+        if !member {
+            let exists = cfg.is_some() || state.is_some_and(|s| !s.members.is_empty());
+            if !exists {
+                return Some("no such room");
+            }
+            let no_outside_msgs = state.map_or_else(
+                || cfg.is_some_and(|config| config.no_outside_msgs),
+                |s| s.no_outside_msgs,
+            );
+            if no_outside_msgs {
+                return Some("no outside messages (+n)");
+            }
+        }
+        let trusted = self.trusted.contains(&peer);
+        let (is_banned, is_moderated, is_voiced) = match (state, cfg) {
+            (Some(s), _) => (
+                s.bans.contains(&peer),
+                s.moderated,
+                s.founder == Some(peer)
+                    || s.ops.contains(&peer)
+                    || trusted
+                    || s.voiced.contains(&peer),
+            ),
+            (None, Some(config)) => {
+                let is_banned = config
+                    .bans
+                    .iter()
+                    .any(|hash| parse_hash16_opt(hash) == Some(peer));
+                let is_op = config.founder.as_deref().and_then(parse_hash16_opt) == Some(peer)
+                    || config
+                        .operators
+                        .iter()
+                        .any(|hash| parse_hash16_opt(hash) == Some(peer));
+                let is_voiced = config
+                    .voiced
+                    .iter()
+                    .any(|hash| parse_hash16_opt(hash) == Some(peer));
+                (is_banned, config.moderated, is_op || trusted || is_voiced)
+            }
+            (None, None) => (false, false, trusted),
+        };
+        if is_banned {
+            return Some("banned from room");
+        }
+        if is_moderated && !is_voiced {
+            return Some("room is moderated (+m)");
+        }
+        None
+    }
+
     pub fn normalize_room(&self, raw: &str) -> Result<String, String> {
         let name = normalize_room_name(raw)?;
         let bytes = name.len();
@@ -669,6 +785,7 @@ impl RrcHubCore {
             if let Some(state) = self.rooms.get_mut(&room) {
                 state.members.remove(&link_id);
             }
+            self.remove_ephemeral_room_if_empty(&room);
             let peer_still_in_room = remaining.iter().any(|other_link| {
                 self.sessions.get(other_link).and_then(|s| s.peer_identity) == Some(peer)
             });
@@ -688,13 +805,6 @@ impl RrcHubCore {
                     );
                     self.queue_server_envelope(&mut actions, other_link, &env);
                 }
-            }
-            let empty_ephemeral = self
-                .rooms
-                .get(&room)
-                .is_some_and(|state| state.members.is_empty() && !state.registered);
-            if empty_ephemeral {
-                self.rooms.remove(&room);
             }
         }
         actions
@@ -833,6 +943,7 @@ impl RrcHubCore {
             if let Some(state) = self.rooms.get_mut(&room) {
                 state.members.remove(&link_id);
             }
+            self.remove_ephemeral_room_if_empty(&room);
         }
         if let Some(session) = self.sessions.get_mut(&link_id) {
             session.welcomed = false;
@@ -914,18 +1025,20 @@ impl RrcHubCore {
             self.persist_room_state(&room);
         }
         let trusted = self.trusted.contains(&peer);
-        let (invite_only, key_opt, invited, is_op, banned, had_members, has_founder) = {
-            let state = self.ensure_room(&room);
-            (
-                state.invite_only,
-                state.key.clone(),
-                state.invited.get(&peer).is_some_and(|exp| *exp > now_unix),
-                state.founder == Some(peer) || state.ops.contains(&peer) || trusted,
-                state.bans.contains(&peer),
-                !state.members.is_empty(),
-                state.founder.is_some(),
-            )
-        };
+        let snapshot = self.room_state_snapshot(&room);
+        let (invite_only, key_opt, invited, is_op, banned, had_members, has_founder) =
+            match snapshot.as_ref() {
+                Some(state) => (
+                    state.invite_only,
+                    state.key.clone(),
+                    state.invited.get(&peer).is_some_and(|exp| *exp > now_unix),
+                    state.founder == Some(peer) || state.ops.contains(&peer) || trusted,
+                    state.bans.contains(&peer),
+                    !state.members.is_empty(),
+                    state.founder.is_some(),
+                ),
+                None => (false, None, false, trusted, false, false, false),
+            };
         if invite_only && !is_op && !invited {
             self.emit_error(actions, link_id, Some(&room), "invite-only (+i)");
             return;
@@ -946,6 +1059,18 @@ impl RrcHubCore {
         if banned {
             self.emit_error(actions, link_id, Some(&room), "banned from room");
             return;
+        }
+        if !self.room_exists(&room) {
+            self.prune_empty_ephemeral_rooms();
+            let ephemeral = self
+                .rooms
+                .values()
+                .filter(|state| !state.registered)
+                .count();
+            if ephemeral >= MAX_RRC_HUB_EPHEMERAL_ROOMS {
+                self.emit_error(actions, link_id, Some(&room), "hub room limit reached");
+                return;
+            }
         }
         {
             let state = self.ensure_room(&room);
@@ -1084,13 +1209,7 @@ impl RrcHubCore {
         if was_registered {
             self.persist_room_state(&room);
         }
-        let remove_ephemeral = self
-            .rooms
-            .get(&room)
-            .is_some_and(|state| state.members.is_empty() && !state.registered);
-        if remove_ephemeral {
-            self.rooms.remove(&room);
-        }
+        self.remove_ephemeral_room_if_empty(&room);
         let peer_still_in_room = remaining
             .iter()
             .any(|other| self.sessions.get(other).and_then(|s| s.peer_identity) == Some(peer));
@@ -1208,44 +1327,8 @@ impl RrcHubCore {
         let Some(peer) = self.sessions.get(&link_id).and_then(|s| s.peer_identity) else {
             return;
         };
-        let member = self
-            .sessions
-            .get(&link_id)
-            .is_some_and(|s| s.rooms.contains(&room));
-        if !member {
-            let exists = self.registry.contains_key(&room)
-                || self
-                    .rooms
-                    .get(&room)
-                    .is_some_and(|state| !state.members.is_empty());
-            if !exists {
-                self.emit_error(actions, link_id, Some(&room), "no such room");
-                return;
-            }
-            let no_outside_msgs = self.ensure_room(&room).no_outside_msgs;
-            if no_outside_msgs {
-                self.emit_error(actions, link_id, Some(&room), "no outside messages (+n)");
-                return;
-            }
-        }
-        let trusted = self.trusted.contains(&peer);
-        let (is_banned, is_moderated, is_voiced) = {
-            let state = self.ensure_room(&room);
-            (
-                state.bans.contains(&peer),
-                state.moderated,
-                state.founder == Some(peer)
-                    || state.ops.contains(&peer)
-                    || trusted
-                    || state.voiced.contains(&peer),
-            )
-        };
-        if is_banned {
-            self.emit_error(actions, link_id, Some(&room), "banned from room");
-            return;
-        }
-        if is_moderated && !is_voiced {
-            self.emit_error(actions, link_id, Some(&room), "room is moderated (+m)");
+        if let Some(denial) = self.room_message_denial(link_id, peer, &room) {
+            self.emit_error(actions, link_id, Some(&room), denial);
             return;
         }
         let mut forwarded = env.clone();
@@ -1389,6 +1472,32 @@ impl RrcHubCore {
             self.emit_error(actions, link_id, None, "send HELLO first");
             return;
         }
+        let Some(peer) = self.sessions.get(&link_id).and_then(|s| s.peer_identity) else {
+            return;
+        };
+        let room = if meta.kind == crate::stack::rrc_codec::RES_KIND_NOTICE {
+            let Some(room_raw) = env.room_name().filter(|room| !room.is_empty()) else {
+                self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
+                self.emit_error(actions, link_id, None, "resource notice requires room name");
+                return;
+            };
+            let room = match self.normalize_room(room_raw) {
+                Ok(room) => room,
+                Err(error) => {
+                    self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
+                    self.emit_error(actions, link_id, None, &error);
+                    return;
+                }
+            };
+            if let Some(denial) = self.room_message_denial(link_id, peer, &room) {
+                self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
+                self.emit_error(actions, link_id, Some(&room), denial);
+                return;
+            }
+            Some(room)
+        } else {
+            None
+        };
         let expectations = self.resource_expectations.entry(link_id).or_default();
         expectations.retain(|exp| exp.expires_at > now);
         if expectations.len() >= self.config.max_pending_resource_expectations {
@@ -1411,7 +1520,7 @@ impl RrcHubCore {
             size,
             sha256: meta.sha256,
             encoding: meta.encoding.clone(),
-            room: env.room_name().map(str::to_string),
+            room,
             expires_at: now + ttl,
         });
     }
@@ -1426,15 +1535,35 @@ impl RrcHubCore {
         if !self.config.enable_resource_transfer
             || size == 0
             || size > self.config.max_resource_bytes
-            || !self.sessions.contains_key(&link_id)
+            || !self
+                .sessions
+                .get(&link_id)
+                .is_some_and(|session| session.welcomed)
         {
             return false;
         }
-        let Some(expectations) = self.resource_expectations.get_mut(&link_id) else {
+        let candidates: Vec<(String, Option<String>)> = {
+            let Some(expectations) = self.resource_expectations.get_mut(&link_id) else {
+                return false;
+            };
+            expectations.retain(|exp| exp.expires_at > now);
+            expectations
+                .iter()
+                .filter(|exp| exp.size == size)
+                .map(|exp| (exp.kind.clone(), exp.room.clone()))
+                .collect()
+        };
+        let Some(peer) = self.sessions.get(&link_id).and_then(|s| s.peer_identity) else {
             return false;
         };
-        expectations.retain(|exp| exp.expires_at > now);
-        expectations.iter().any(|exp| exp.size == size)
+        candidates.into_iter().any(|(kind, room)| {
+            if kind == crate::stack::rrc_codec::RES_KIND_NOTICE {
+                room.as_deref()
+                    .is_some_and(|room| self.room_message_denial(link_id, peer, room).is_none())
+            } else {
+                true
+            }
+        })
     }
 
     pub fn on_resource_completed(
@@ -1502,6 +1631,11 @@ impl RrcHubCore {
                 let Some(peer) = self.sessions.get(&link_id).and_then(|s| s.peer_identity) else {
                     return actions;
                 };
+                if let Some(denial) = self.room_message_denial(link_id, peer, &room) {
+                    self.stats.resources_rejected = self.stats.resources_rejected.saturating_add(1);
+                    self.emit_error(&mut actions, link_id, Some(&room), denial);
+                    return actions;
+                }
                 let env = make_server_envelope(
                     msg_type::NOTICE,
                     peer,
@@ -1596,14 +1730,15 @@ impl RrcHubCore {
     }
 
     pub fn tick_prune(&mut self, now_unix: f64) -> bool {
+        let mut removed = self.prune_empty_ephemeral_rooms();
         let prune_after = self.config.room_registry_prune_after_s;
         let interval = self.config.room_registry_prune_interval_s;
         if prune_after <= 0.0 || interval <= 0.0 {
-            return false;
+            return removed;
         }
         let cutoff = now_unix - prune_after;
         let names: Vec<String> = self.registry.keys().cloned().collect();
-        let mut removed = false;
+        let mut registry_removed = false;
         for name in names {
             let has_members = self
                 .rooms
@@ -1621,12 +1756,13 @@ impl RrcHubCore {
             if last_used < cutoff {
                 self.registry.remove(&name);
                 self.rooms.remove(&name);
-                removed = true;
+                registry_removed = true;
                 tracing::info!(room = %name, "RRC hub pruned unused registered room");
             }
         }
-        if removed {
+        if registry_removed {
             self.persist_dirty = true;
+            removed = true;
         }
         removed
     }
@@ -2385,5 +2521,193 @@ mod tests {
         assert_eq!(sent[0].1.msg_type(), Some(msg_type::PARTED));
         let _ = core.on_link_closed(link_b);
         assert!(!core.rooms.contains_key("ephemeral"));
+    }
+
+    #[test]
+    fn read_only_commands_do_not_allocate_ephemeral_rooms() {
+        let mut core = test_core();
+        let (link, peer) = add_link(&mut core, 1);
+        let _ = hello(&mut core, link, peer, "alice");
+        let ban_hash = "ab".repeat(16);
+        let commands = [
+            "/topic ghost".to_string(),
+            "/ban ghost list".to_string(),
+            "/topic ghost set-topic".to_string(),
+            format!("/ban ghost add {ban_hash}"),
+        ];
+        for command in commands {
+            let actions = room_msg(&mut core, link, peer, "lobby", msg_type::MSG, &command);
+            assert_ne!(packets(&actions).len(), 0, "{command} produced no response");
+            assert!(
+                !core.rooms.contains_key("ghost"),
+                "{command} allocated ghost"
+            );
+        }
+        assert!(core.rooms.is_empty());
+    }
+
+    #[test]
+    fn ephemeral_rooms_are_capped_and_pruned_on_rehello_and_tick() {
+        let mut core = RrcHubCore::new(
+            RrcHubConfig {
+                max_rooms_per_session: (MAX_RRC_HUB_EPHEMERAL_ROOMS as u32) + 8,
+                rate_limit_msgs_per_minute: 10_000,
+                ..RrcHubConfig::default()
+            },
+            RrcHubRoomRegistry::new(),
+            [0x77; 16],
+            Instant::now(),
+            1_000_000.0,
+        );
+        let (link, peer) = add_link(&mut core, 1);
+        let _ = hello(&mut core, link, peer, "alice");
+        for i in 0..MAX_RRC_HUB_EPHEMERAL_ROOMS {
+            let room = format!("room-{i}");
+            let _ = join(&mut core, link, peer, &room, None);
+        }
+        assert_eq!(core.rooms.len(), MAX_RRC_HUB_EPHEMERAL_ROOMS);
+        let actions = join(&mut core, link, peer, "overflow", None);
+        let sent = packets(&actions);
+        assert!(sent.iter().any(|(_, env)| {
+            body_as_text(env.body()).as_deref() == Some("hub room limit reached")
+        }));
+        assert!(!core.rooms.contains_key("overflow"));
+
+        let rehello = make_server_envelope(
+            msg_type::HELLO,
+            peer,
+            None,
+            Some(hello_body("test-client", "1.0")),
+            Some("alice"),
+            None,
+        );
+        let _ = core.on_packet(link, &rehello.encode().unwrap(), Instant::now());
+        assert!(core.rooms.is_empty());
+
+        core.config.room_registry_prune_interval_s = 0.0;
+        core.rooms.insert("stale".into(), HubRoomState::fresh(None));
+        assert!(core.tick_prune(0.0));
+        assert!(!core.rooms.contains_key("stale"));
+    }
+
+    #[test]
+    fn resource_notice_checks_room_authorization_before_accept_and_fanout() {
+        let mut core = test_core();
+        let (link_a, peer_a) = add_link(&mut core, 1);
+        let (link_b, peer_b) = add_link(&mut core, 2);
+        let _ = hello(&mut core, link_a, peer_a, "alice");
+        let _ = hello(&mut core, link_b, peer_b, "bob");
+        let _ = join(&mut core, link_a, peer_a, "lobby", None);
+        let _ = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/mode lobby +n",
+        );
+
+        let now = Instant::now();
+        let payload = vec![7u8; 600];
+        let payload_len = payload.len();
+        let digest: [u8; 32] = Sha256::digest(&payload).into();
+        let resource_env = make_server_envelope(
+            msg_type::RESOURCE_ENVELOPE,
+            peer_b,
+            Some("lobby"),
+            Some(resource_envelope_body(
+                &[4u8; 8],
+                "notice",
+                payload_len as u64,
+                digest,
+                Some("utf-8"),
+            )),
+            None,
+            None,
+        );
+        let encoded = resource_env.encode().unwrap();
+        let actions = core.on_packet(link_b, &encoded, now);
+        let sent = packets(&actions);
+        assert_eq!(
+            body_as_text(sent[0].1.body()).as_deref(),
+            Some("no outside messages (+n)")
+        );
+        assert!(!core.resource_accept_allowed(link_b, payload.len(), now));
+
+        let _ = join(&mut core, link_b, peer_b, "lobby", None);
+        let _ = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/mode lobby +m",
+        );
+        let actions = core.on_packet(link_b, &encoded, now);
+        let sent = packets(&actions);
+        assert_eq!(
+            body_as_text(sent[0].1.body()).as_deref(),
+            Some("room is moderated (+m)")
+        );
+        assert!(!core.resource_accept_allowed(link_b, payload.len(), now));
+
+        // Authorize Bob with voice, accept the resource, then revoke before fanout.
+        let _ = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/mode lobby +v bob",
+        );
+        let _ = core.on_packet(link_b, &encoded, now);
+        assert!(core.resource_accept_allowed(link_b, payload.len(), now));
+        let _ = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "lobby",
+            msg_type::MSG,
+            "/mode lobby -v bob",
+        );
+        assert!(!core.resource_accept_allowed(link_b, payload.len(), now));
+        let forwarded = core.on_resource_completed(link_b, payload, now);
+        let sent = packets(&forwarded);
+        assert!(sent.iter().all(|(link, _)| *link != link_a));
+        assert_eq!(core.stats.notices_forwarded, 0);
+
+        let (link_c, peer_c) = add_link(&mut core, 3);
+        let _ = hello(&mut core, link_c, peer_c, "carol");
+        let _ = join(&mut core, link_a, peer_a, "bannedroom", None);
+        let _ = join(&mut core, link_c, peer_c, "bannedroom", None);
+        let _ = room_msg(
+            &mut core,
+            link_a,
+            peer_a,
+            "bannedroom",
+            msg_type::MSG,
+            "/ban bannedroom add carol",
+        );
+        let banned_env = make_server_envelope(
+            msg_type::RESOURCE_ENVELOPE,
+            peer_c,
+            Some("bannedroom"),
+            Some(resource_envelope_body(
+                &[5u8; 8],
+                "notice",
+                payload_len as u64,
+                digest,
+                Some("utf-8"),
+            )),
+            None,
+            None,
+        );
+        let actions = core.on_packet(link_c, &banned_env.encode().unwrap(), now);
+        let sent = packets(&actions);
+        assert_eq!(
+            body_as_text(sent[0].1.body()).as_deref(),
+            Some("banned from room")
+        );
+        assert!(!core.resource_accept_allowed(link_c, payload_len, now));
     }
 }
