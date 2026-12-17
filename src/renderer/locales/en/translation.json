@@ -8640,7 +8640,9 @@
     "backToList": "Back to rooms and hubs",
     "hideMembers": "Hide members",
     "listColumnAria": "Rooms and hubs",
-    "replyToUser": "Reply to {{nickname}}"
+    "replyToUser": "Reply to {{nickname}}",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "meshProfiles": {
     "description": "Switch between home, travel, or event meshes without clearing app data. Each profile keeps its own Meshtastic and MeshCore chat history, MQTT broker settings, and channel recognition after you reconnect the radios for that mesh.",

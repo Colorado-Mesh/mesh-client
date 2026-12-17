@@ -7275,7 +7275,9 @@
     "connectManualLabel": "通过哈希连接到一个集线器",
     "connectByHash": "按哈希值连接",
     "connectByHashTitle": "通过哈希连接到一个集线器",
-    "connectByHashHint": "输入 hbur 的 32 字符目标哈希值以连接到它。"
+    "connectByHashHint": "输入 hbur 的 32 字符目标哈希值以连接到它。",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

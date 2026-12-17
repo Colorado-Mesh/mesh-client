@@ -7343,7 +7343,9 @@
     "connectManualLabel": "Připojení k rozbočovači hashem",
     "connectByHash": "Připojte se hashem",
     "connectByHashTitle": "Připojení k rozbočovači hashem",
-    "connectByHashHint": "Zadejte 32-znakový cílový hash rozbočovače a připojte se k němu."
+    "connectByHashHint": "Zadejte 32-znakový cílový hash rozbočovače a připojte se k němu.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "\"RSSI\"",

@@ -7277,7 +7277,9 @@
     "connectManualLabel": "ハッシュでハブに接続してください",
     "connectByHash": "ハッシュで接続する",
     "connectByHashTitle": "ハッシュでハブに接続してください",
-    "connectByHashHint": "ハブの32文字先のハッシュを入力して接続します。"
+    "connectByHashHint": "ハブの32文字先のハッシュを入力して接続します。",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

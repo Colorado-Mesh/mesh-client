@@ -7279,7 +7279,9 @@
     "connectManualLabel": "Conecte-se a um hub por hash",
     "connectByHash": "Conecte-se por hash",
     "connectByHashTitle": "Conecte-se a um hub por hash",
-    "connectByHashHint": "Digite o hash de destino de 32 caracteres do hub para se conectar a ele."
+    "connectByHashHint": "Digite o hash de destino de 32 caracteres do hub para se conectar a ele.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

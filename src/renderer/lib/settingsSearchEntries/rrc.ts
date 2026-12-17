@@ -34,6 +34,8 @@ export const rrcSurface: SettingsSearchSurface = {
     'rrc.selectHub': 'per-hub navigation',
     'rrc.selectHubUnread': 'per-hub navigation',
     'rrc.manualHashPlaceholder': 'input placeholder of the indexed manual connect',
+    'rrc.manualHashInputPlaceholder':
+      'shorter visible placeholder for the indexed manual connect input',
     'rrc.connectManualLabel': 'visible label of the indexed manual connect input',
     'connectionPanel.reticulumIdentity.startStackFirst': 'status hint while the stack is stopped',
   },

@@ -7279,7 +7279,9 @@
     "connectManualLabel": "Connectez vous à un hub par hachage",
     "connectByHash": "Connecte par hasch",
     "connectByHashTitle": "Connectez vous à un hub par hachage",
-    "connectByHashHint": "Entrez le hachage de destination de 32 caractères du hub pour vous connecter à celui-là."
+    "connectByHashHint": "Entrez le hachage de destination de 32 caractères du hub pour vous connecter à celui-là.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

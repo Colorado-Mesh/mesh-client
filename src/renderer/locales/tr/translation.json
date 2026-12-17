@@ -7280,7 +7280,9 @@
     "connectManualLabel": "Hash tarafından bir hub'a bağlanın",
     "connectByHash": "Hash tarafından bağlan",
     "connectByHashTitle": "Hash tarafından bir hub'a bağlanın",
-    "connectByHashHint": "Hub'ın 32 karakterli hedef hash'i ile bağlantı kurmak için girin."
+    "connectByHashHint": "Hub'ın 32 karakterli hedef hash'i ile bağlantı kurmak için girin.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

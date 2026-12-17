@@ -7393,7 +7393,9 @@
     "connectManualLabel": "Підключення до хаба за допомогою хешу",
     "connectByHash": "Підключення за допомогою хешу",
     "connectByHashTitle": "Підключення до хаба за допомогою хешу",
-    "connectByHashHint": "Введіть хеш призначення вузла з 32 символів, щоб підключитися до нього."
+    "connectByHashHint": "Введіть хеш призначення вузла з 32 символів, щоб підключитися до нього.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI (індикатор потужності прийнятого сигналу)",

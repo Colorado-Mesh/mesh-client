@@ -1720,7 +1720,6 @@ function RrcPanel({
   const conversation = (
     <>
       <header className="border-ink-800 flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-        <CatchUpButton summary={summary} />
         {layoutMode.compact ? (
           <span className="relative inline-flex">
             <IconButton
@@ -1761,64 +1760,71 @@ function RrcPanel({
             {capabilities.direct_notice ? <span>{t('rrc.capDirectNotice')}</span> : null}
           </p>
         </div>
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0.5">
+        <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1">
           {windowActions}
-          {connected && (
-            <>
-              <IconButton
-                aria-label={t('rrc.toggleTimestamps')}
-                aria-pressed={showTimestamps}
-                active={showTimestamps ? 'brand' : false}
-                onClick={() => {
-                  setShowTimestamps(!showTimestamps);
-                }}
-                icon={<Clock aria-hidden className="h-4 w-4" size={16} />}
-              />
-              <IconButton
-                aria-label={isMuted ? t('rrc.unmuteRoom') : t('rrc.muteRoom')}
-                aria-pressed={isMuted}
-                active={isMuted ? 'warn' : false}
-                disabled={!muteKey}
-                onClick={toggleMute}
-                icon={
-                  isMuted ? (
-                    <BellOff aria-hidden className="h-4 w-4" size={16} />
-                  ) : (
-                    <Bell aria-hidden className="h-4 w-4" size={16} />
-                  )
-                }
-              />
-              {activeRoom && (
+          <div
+            role="group"
+            aria-label={t('rrc.toolbarLabel')}
+            className="border-secondary-dark bg-deep-black flex max-w-full shrink-0 flex-wrap items-center justify-end gap-0.5 rounded-lg border p-0.5"
+          >
+            <CatchUpButton summary={summary} />
+            {connected && (
+              <>
                 <IconButton
-                  aria-label={t('rrc.clearHistory')}
-                  disabled={actionBusy}
+                  aria-label={t('rrc.toggleTimestamps')}
+                  aria-pressed={showTimestamps}
+                  active={showTimestamps ? 'brand' : false}
                   onClick={() => {
-                    setConfirmClearHistory(true);
+                    setShowTimestamps(!showTimestamps);
                   }}
-                  icon={<Trash2 aria-hidden className="h-4 w-4" size={16} />}
+                  icon={<Clock aria-hidden className="h-4 w-4" size={16} />}
                 />
-              )}
-              {activeRoom && (!activeRoom.startsWith('[') || isRrcDmRoom(activeRoom)) && (
                 <IconButton
-                  aria-label={t('rrc.leaveRoom')}
-                  disabled={actionBusy}
-                  onClick={() => void handlePart()}
-                  icon={<LogOut aria-hidden className="h-4 w-4" size={16} />}
+                  aria-label={isMuted ? t('rrc.unmuteRoom') : t('rrc.muteRoom')}
+                  aria-pressed={isMuted}
+                  active={isMuted ? 'warn' : false}
+                  disabled={!muteKey}
+                  onClick={toggleMute}
+                  icon={
+                    isMuted ? (
+                      <BellOff aria-hidden className="h-4 w-4" size={16} />
+                    ) : (
+                      <Bell aria-hidden className="h-4 w-4" size={16} />
+                    )
+                  }
                 />
-              )}
-              {showNicklist && (
-                <IconButton
-                  aria-label={t('rrc.members')}
-                  aria-pressed={membersOpen}
-                  active={membersOpen ? 'brand' : false}
-                  onClick={() => {
-                    setMembersOpen(!membersOpen);
-                  }}
-                  icon={<Users aria-hidden className="h-4 w-4" size={16} />}
-                />
-              )}
-            </>
-          )}
+                {activeRoom && (
+                  <IconButton
+                    aria-label={t('rrc.clearHistory')}
+                    disabled={actionBusy}
+                    onClick={() => {
+                      setConfirmClearHistory(true);
+                    }}
+                    icon={<Trash2 aria-hidden className="h-4 w-4" size={16} />}
+                  />
+                )}
+                {activeRoom && (!activeRoom.startsWith('[') || isRrcDmRoom(activeRoom)) && (
+                  <IconButton
+                    aria-label={t('rrc.leaveRoom')}
+                    disabled={actionBusy}
+                    onClick={() => void handlePart()}
+                    icon={<LogOut aria-hidden className="h-4 w-4" size={16} />}
+                  />
+                )}
+                {showNicklist && (
+                  <IconButton
+                    aria-label={t('rrc.members')}
+                    aria-pressed={membersOpen}
+                    active={membersOpen ? 'brand' : false}
+                    onClick={() => {
+                      setMembersOpen(!membersOpen);
+                    }}
+                    icon={<Users aria-hidden className="h-4 w-4" size={16} />}
+                  />
+                )}
+              </>
+            )}
+          </div>
           {canCancelSession && (
             <Button
               size="sm"

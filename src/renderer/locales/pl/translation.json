@@ -7390,7 +7390,9 @@
     "connectManualLabel": "Połącz się z koncentratowem przez hash",
     "connectByHash": "Połącz się skrótem",
     "connectByHashTitle": "Połącz się z koncentratowem przez hash",
-    "connectByHashHint": "Wprowadź 32-znakowy skrót docelowy centrum, aby się z nim połączyć."
+    "connectByHashHint": "Wprowadź 32-znakowy skrót docelowy centrum, aby się z nim połączyć.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",

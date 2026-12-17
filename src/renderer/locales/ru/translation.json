@@ -7393,7 +7393,9 @@
     "connectManualLabel": "Подключение к хабу по хешу",
     "connectByHash": "Подключиться к хешу",
     "connectByHashTitle": "Подключение к хабу по хешу",
-    "connectByHashHint": "Введите 32-схамный хэш назначения хаба, чтобы подключиться к нему."
+    "connectByHashHint": "Введите 32-схамный хэш назначения хаба, чтобы подключиться к нему.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "РССИ",

@@ -7279,7 +7279,9 @@
     "connectManualLabel": "Hubungkan ke hub dengan hash",
     "connectByHash": "Terhubung dengan hash",
     "connectByHashTitle": "Hubungkan ke hub dengan hash",
-    "connectByHashHint": "Masukkan pusat 32-karakter tujuan hash untuk terhubung ke sana."
+    "connectByHashHint": "Masukkan pusat 32-karakter tujuan hash untuk terhubung ke sana.",
+    "toolbarLabel": "RRC chat controls",
+    "manualHashInputPlaceholder": "32-char hex hash"
   },
   "signalMeter": {
     "rssi": "RSSI",
