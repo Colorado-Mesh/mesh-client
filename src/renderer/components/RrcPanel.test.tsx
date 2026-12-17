@@ -1776,6 +1776,19 @@ describe('RrcPanel v6 layout', () => {
     expect(screen.queryByRole('complementary', { name: 'Rooms and hubs' })).not.toBeInTheDocument();
   });
 
+  it('places the hide-list control at the end of the conversation header and docs below the list tabs', () => {
+    render(<RrcPanel isActive />);
+    const hide = screen.getByRole('button', { name: 'Hide rooms and hubs' });
+    const conversationHeader = hide.closest('header');
+    expect(conversationHeader).toBeInTheDocument();
+    if (!conversationHeader) throw new Error('missing conversation header');
+    expect(hide.parentElement?.lastElementChild).toBe(hide);
+    expect(
+      within(conversationHeader).queryByRole('link', { name: /Docs/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Docs/i })).toBeInTheDocument();
+  });
+
   it('shows unread from other rooms and hubs on the collapsed list toggle', () => {
     useRrcSessionStore.getState().clearSession();
     useRrcSessionStore.setState({ unreadByHub: new Map([[hubB, 2]]) });

@@ -1548,62 +1548,56 @@ function RrcPanel({
 
   const listColumn = (
     <>
-      <div className="border-ink-800 flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 gap-y-1 border-b py-1.5 pr-2 pl-3">
-        <SegmentedControl
-          aria-label={t('rrc.listViewAria')}
-          value={effectiveListView}
-          onChange={chooseListView}
-          options={[
-            { value: 'rooms', label: t('rrc.rooms'), disabled: !connected },
-            { value: 'hubs', label: t('rrc.hubsShort') },
-          ]}
-        />
-        <span className="flex-1" />
+      <div className="border-ink-800 flex shrink-0 flex-col gap-1 border-b px-3 py-1.5">
+        <div className="flex min-h-8 flex-wrap items-center gap-1.5 gap-y-1">
+          <SegmentedControl
+            aria-label={t('rrc.listViewAria')}
+            value={effectiveListView}
+            onChange={chooseListView}
+            options={[
+              { value: 'rooms', label: t('rrc.rooms'), disabled: !connected },
+              { value: 'hubs', label: t('rrc.hubsShort') },
+            ]}
+          />
+          <span className="flex-1" />
+          {windowActions}
+          {!remoteSession ? (
+            <IconButton
+              size="sm"
+              aria-label={t('rrc.connectByHash')}
+              title={t('rrc.connectByHash')}
+              disabled={!sidecarRunning}
+              onClick={() => {
+                setManualHashModalOpen(true);
+              }}
+              icon={<Link2 aria-hidden className="h-3.5 w-3.5" size={14} />}
+            />
+          ) : null}
+          {effectiveListView === 'hubs' ? (
+            <IconButton
+              size="sm"
+              aria-label={t('rrc.refreshHubs')}
+              disabled={!sidecarRunning}
+              onClick={() => {
+                if (remoteSession) remoteSession.refreshHubs();
+                else void refreshFromSidecar();
+              }}
+              icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
+            />
+          ) : (
+            <IconButton
+              size="sm"
+              aria-label={t('rrc.refreshRoomList')}
+              disabled={actionBusy}
+              onClick={() => {
+                if (remoteSession) remoteSession.listRooms();
+                else void sendHubCommand('/list');
+              }}
+              icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
+            />
+          )}
+        </div>
         <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
-        {windowActions}
-        {!remoteSession ? (
-          <IconButton
-            size="sm"
-            aria-label={t('rrc.connectByHash')}
-            title={t('rrc.connectByHash')}
-            disabled={!sidecarRunning}
-            onClick={() => {
-              setManualHashModalOpen(true);
-            }}
-            icon={<Link2 aria-hidden className="h-3.5 w-3.5" size={14} />}
-          />
-        ) : null}
-        {effectiveListView === 'hubs' ? (
-          <IconButton
-            size="sm"
-            aria-label={t('rrc.refreshHubs')}
-            disabled={!sidecarRunning}
-            onClick={() => {
-              if (remoteSession) remoteSession.refreshHubs();
-              else void refreshFromSidecar();
-            }}
-            icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
-          />
-        ) : (
-          <IconButton
-            size="sm"
-            aria-label={t('rrc.refreshRoomList')}
-            disabled={actionBusy}
-            onClick={() => {
-              if (remoteSession) remoteSession.listRooms();
-              else void sendHubCommand('/list');
-            }}
-            icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
-          />
-        )}
-        {!layoutMode.compact && (
-          <IconButton
-            size="sm"
-            aria-label={t('rrc.hideList')}
-            onClick={toggleListOpen}
-            icon={<PanelLeftClose aria-hidden className="h-4 w-4" size={16} />}
-          />
-        )}
       </div>
       {effectiveListView === 'hubs' ? (
         <RrcHubBrowser
@@ -1834,6 +1828,15 @@ function RrcPanel({
             >
               {cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
             </Button>
+          )}
+          {!layoutMode.compact && listOpen && (
+            <IconButton
+              size="sm"
+              aria-label={t('rrc.hideList')}
+              title={t('rrc.hideList')}
+              onClick={toggleListOpen}
+              icon={<PanelLeftClose aria-hidden className="h-4 w-4" size={16} />}
+            />
           )}
         </div>
       </header>
