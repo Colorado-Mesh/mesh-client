@@ -941,6 +941,11 @@ export function createElectronAPIMock(): ElectronAPI {
         listRooms: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
         upsertRoom: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
         deleteRoom: vi.fn().mockResolvedValue({ ok: true, rooms: [] }),
+        listPeople: vi.fn().mockResolvedValue({ ok: true, people: [] }),
+        listBans: vi.fn().mockResolvedValue({ ok: true, bans: [] }),
+        listAudit: vi.fn().mockResolvedValue({ ok: true, entries: [] }),
+        clearAudit: vi.fn().mockResolvedValue({ ok: true, entries: [] }),
+        moderate: vi.fn().mockResolvedValue({ ok: true, bans: [] }),
       },
       rrc: {
         listHubs: vi.fn().mockResolvedValue({ hubs: [] }),

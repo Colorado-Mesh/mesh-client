@@ -16,9 +16,9 @@ use super::rrc_codec::{
     welcome_body,
 };
 use super::rrc_hub_state::{
-    RrcHubActiveMember, RrcHubActiveRoom, RrcHubClientCounts, RrcHubConfig, RrcHubPersisted,
-    RrcHubRoomConfig, RrcHubRoomRegistry, RrcHubRoomSummary, RrcHubStats, RrcHubStatus,
-    normalize_room_name,
+    RrcHubActiveMember, RrcHubActiveRoom, RrcHubBanRecord, RrcHubClientCounts, RrcHubConfig,
+    RrcHubModerationState, RrcHubPersisted, RrcHubPerson, RrcHubPersonRoomRole, RrcHubRoomConfig,
+    RrcHubRoomRegistry, RrcHubRoomSummary, RrcHubStats, RrcHubStatus, normalize_room_name,
 };
 
 pub const MAX_RRC_HUB_REALTIME_RESOURCE_BYTES: usize = 262_144;
@@ -26,6 +26,16 @@ pub const MAX_RRC_HUB_REALTIME_RESOURCE_BYTES: usize = 262_144;
 pub const MAX_RRC_HUB_EPHEMERAL_ROOMS: usize = 512;
 const NOTICE_CHUNK_MAX_BYTES: usize = 300;
 const SMART_TEXT_THRESHOLD_BYTES: usize = 512;
+/// Bounded work for the local Connected-people snapshot.
+const MAX_RRC_HUB_PEOPLE_SESSIONS: usize = 2048;
+const MAX_RRC_HUB_PEOPLE_NICKNAMES: usize = 8;
+const MAX_RRC_HUB_PEOPLE_ROOMS: usize = 128;
+
+struct PersonAggregate {
+    nicknames: HashSet<String>,
+    rooms: HashSet<String>,
+    session_count: usize,
+}
 
 #[derive(Debug, Clone)]
 pub enum HubAction {
@@ -247,6 +257,7 @@ pub struct RrcHubCore {
     pub rooms: BTreeMap<String, HubRoomState>,
     resource_expectations: HashMap<[u8; 16], Vec<ResourceExpectation>>,
     pub stats: RrcHubStats,
+    pub moderation: RrcHubModerationState,
     persist_dirty: bool,
 }
 
@@ -274,6 +285,7 @@ impl RrcHubCore {
             rooms: BTreeMap::new(),
             resource_expectations: HashMap::new(),
             stats: RrcHubStats::default(),
+            moderation: RrcHubModerationState::default(),
             persist_dirty: false,
         }
     }
@@ -289,6 +301,73 @@ impl RrcHubCore {
         self.trusted = config.trusted_set();
         self.banned = config.banned_set();
         self.config = config;
+        self.sync_moderation_records(now_ms());
+    }
+
+    pub fn reconcile_moderation_records_now(&mut self) {
+        self.sync_moderation_records(now_ms());
+    }
+
+    /// Reconcile timed/permanent ban metadata with the current membership lists.
+    ///
+    /// Wire commands and legacy settings edits only touch the legacy hash lists.
+    /// Keeping this association current prevents an old expiry deadline from
+    /// removing a later permanent replacement of the same identity/room ban.
+    pub fn sync_moderation_records(&mut self, now_ms: u64) -> bool {
+        let old = self.moderation.bans.clone();
+        let config_banned: HashSet<String> =
+            self.config.banned_identities.iter().cloned().collect();
+        let mut records = std::mem::take(&mut self.moderation.bans);
+        records.retain(|record| match record.room.as_deref() {
+            Some(room) => self
+                .registry
+                .get(room)
+                .is_some_and(|cfg| cfg.bans.contains(&record.identity_hash)),
+            None => config_banned.contains(&record.identity_hash),
+        });
+        let mut keys: HashSet<(Option<String>, String)> = records
+            .iter()
+            .map(|record| (record.room.clone(), record.identity_hash.clone()))
+            .collect();
+        for hash in &self.config.banned_identities {
+            let key = (None, hash.clone());
+            if keys.insert(key) {
+                records.push(RrcHubBanRecord {
+                    identity_hash: hash.clone(),
+                    room: None,
+                    reason: None,
+                    created_at_ms: now_ms.max(1),
+                    expires_at_ms: None,
+                    created_by: Some("legacy".into()),
+                });
+            }
+        }
+        for (room, cfg) in &self.registry {
+            for hash in &cfg.bans {
+                let key = (Some(room.clone()), hash.clone());
+                if keys.insert(key) {
+                    records.push(RrcHubBanRecord {
+                        identity_hash: hash.clone(),
+                        room: Some(room.clone()),
+                        reason: None,
+                        created_at_ms: now_ms.max(1),
+                        expires_at_ms: None,
+                        created_by: Some("legacy".into()),
+                    });
+                }
+            }
+        }
+        records.sort_by(|a, b| {
+            a.room
+                .cmp(&b.room)
+                .then_with(|| a.identity_hash.cmp(&b.identity_hash))
+        });
+        let changed = records != old;
+        self.moderation.bans = records;
+        if changed {
+            self.persist_dirty = true;
+        }
+        changed
     }
 
     pub fn is_server_op(&self, peer: [u8; 16]) -> bool {
@@ -335,12 +414,150 @@ impl RrcHubCore {
             version: super::rrc_hub_state::RRC_HUB_STATE_VERSION,
             config: self.config.clone(),
             rooms: self.registry.clone(),
+            moderation: self.moderation.clone(),
         }
+    }
+
+    pub fn set_moderation_state(&mut self, moderation: RrcHubModerationState) {
+        self.moderation = moderation;
+    }
+
+    /// Snapshot connected people for the local Hub tab, optionally filtered by nickname or hash.
+    pub fn people_snapshot(&self, query: &str) -> Vec<RrcHubPerson> {
+        let needle = query.trim().to_lowercase();
+        let mut by_hash: HashMap<[u8; 16], PersonAggregate> = HashMap::new();
+        for session in self.sessions.values().take(MAX_RRC_HUB_PEOPLE_SESSIONS) {
+            let Some(peer) = session.peer_identity else {
+                continue;
+            };
+            let entry = by_hash.entry(peer).or_insert_with(|| PersonAggregate {
+                nicknames: HashSet::new(),
+                rooms: HashSet::new(),
+                session_count: 0,
+            });
+            entry.session_count = entry.session_count.saturating_add(1);
+            if entry.nicknames.len() < MAX_RRC_HUB_PEOPLE_NICKNAMES
+                && let Some(nick) = session
+                    .nickname
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|nick| !nick.is_empty())
+            {
+                entry.nicknames.insert(nick.to_string());
+            }
+            for room in &session.rooms {
+                if entry.rooms.len() >= MAX_RRC_HUB_PEOPLE_ROOMS {
+                    break;
+                }
+                entry.rooms.insert(room.clone());
+            }
+        }
+        let mut people = Vec::new();
+        for (hash, aggregate) in by_hash {
+            let hash_hex = hex::encode(hash);
+            let nicknames_lower: Vec<String> = aggregate
+                .nicknames
+                .iter()
+                .map(|nickname| nickname.to_lowercase())
+                .collect();
+            if !needle.is_empty()
+                && !hash_hex.contains(&needle)
+                && !nicknames_lower.iter().any(|nick| nick.contains(&needle))
+            {
+                continue;
+            }
+            let mut nicknames: Vec<String> = aggregate.nicknames.into_iter().collect();
+            nicknames.sort_by_key(|nickname| nickname.to_lowercase());
+            let mut room_names: Vec<String> = aggregate.rooms.into_iter().collect();
+            room_names.sort();
+            let roles = room_names
+                .iter()
+                .filter_map(|room| {
+                    let state = self.room_state_snapshot(room)?;
+                    Some(RrcHubPersonRoomRole {
+                        room: room.clone(),
+                        founder: state.founder == Some(hash),
+                        operator: state.founder == Some(hash) || state.ops.contains(&hash),
+                        voiced: state.voiced.contains(&hash),
+                        member: true,
+                    })
+                })
+                .collect();
+            people.push(RrcHubPerson {
+                identity_hash: hash_hex,
+                nickname: nicknames.first().cloned(),
+                nicknames,
+                rooms: room_names,
+                server_operator: self.trusted.contains(&hash),
+                session_count: aggregate.session_count,
+                roles,
+            });
+        }
+        people.sort_by(|a, b| {
+            a.nickname
+                .as_deref()
+                .unwrap_or(&a.identity_hash)
+                .to_lowercase()
+                .cmp(
+                    &b.nickname
+                        .as_deref()
+                        .unwrap_or(&b.identity_hash)
+                        .to_lowercase(),
+                )
+                .then_with(|| a.identity_hash.cmp(&b.identity_hash))
+        });
+        people.truncate(200);
+        people
+    }
+
+    /// Remove and persist bans whose expiry has passed. Returns true when state changed.
+    pub fn tick_expired_bans(&mut self, now_ms: u64) -> bool {
+        let mut changed = false;
+        let mut remaining = Vec::with_capacity(self.moderation.bans.len());
+        for record in std::mem::take(&mut self.moderation.bans) {
+            if record.expires_at_ms.is_some_and(|expiry| expiry <= now_ms) {
+                changed = true;
+                if let Some(room) = record.room.as_deref() {
+                    if let Some(cfg) = self.registry.get_mut(room) {
+                        cfg.bans.retain(|item| item != &record.identity_hash);
+                    }
+                    if let Some(state) = self.rooms.get_mut(room)
+                        && let Ok(bytes) = hex::decode(&record.identity_hash)
+                        && let Ok(hash) = <[u8; 16]>::try_from(bytes.as_slice())
+                    {
+                        state.bans.remove(&hash);
+                    }
+                } else {
+                    self.config
+                        .banned_identities
+                        .retain(|item| item != &record.identity_hash);
+                    if let Ok(bytes) = hex::decode(&record.identity_hash)
+                        && let Ok(hash) = <[u8; 16]>::try_from(bytes.as_slice())
+                    {
+                        self.banned.remove(&hash);
+                    }
+                }
+            } else {
+                remaining.push(record);
+            }
+        }
+        self.moderation.bans = remaining;
+        if changed {
+            self.sync_banned_from_config();
+            self.persist_dirty = true;
+        }
+        changed
+    }
+
+    fn sync_banned_from_config(&mut self) {
+        self.banned = self.config.banned_set();
     }
 
     pub fn apply_reloaded_store(&mut self, persisted: RrcHubPersisted) {
         self.set_config(persisted.config);
         self.registry = persisted.rooms;
+        self.moderation = persisted.moderation;
+        self.sync_moderation_records(now_ms());
         let names: Vec<String> = self
             .rooms
             .keys()
@@ -427,6 +644,7 @@ impl RrcHubCore {
         }
         self.rooms.insert(name, state);
         self.persist_dirty = true;
+        self.sync_moderation_records(now_ms());
         Ok(())
     }
 
@@ -442,6 +660,7 @@ impl RrcHubCore {
             }
         }
         self.persist_dirty = true;
+        self.sync_moderation_records(now_ms());
         Ok(())
     }
 

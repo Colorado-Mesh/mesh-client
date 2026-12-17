@@ -10853,8 +10853,13 @@
       "mecpAuditLog": {
         "label": "MECP recebeu registro de auditoria (opcional)",
         "desc": "Exclui permanentemente o log de auditoria recebido por emergência do MECP (mecp-received.log) e o backup rotacionado. Exporte-o primeiro do aplicativo → MECP, se você precisar."
+      },
+      "rrcHubAuditLog": {
+        "label": "Registro de auditoria de moderação de hub RRC (opcional)",
+        "desc": "Apaga permanentemente o histórico de moderação do hub RRC local (rrc_hub_audit.json). Configurações de hub, banimentos, salas e identidade não são tocadas."
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "O registro de auditoria de moderação do hub local do RRC (rrc_hub_audit.json) também será excluído permanentemente."
   },
   "linkTest": {
     "heading": "Teste de Link",
@@ -11106,7 +11111,66 @@
       "numberOutOfRange": "Um cenário numérico está fora do alcance.",
       "inviteMinutesInvalid": "Insira uma duração positiva de convite em minutos.",
       "roomsFailed": "Não foi possível carregar as salas do hub RRC.",
-      "roomExists": "Já existe uma sala com este nome."
+      "roomExists": "Já existe uma sala com este nome.",
+      "peopleFailed": "Não podia carregar pessoas conectadas.",
+      "moderationFailed": "Não se poderia aplicar a acção de moderação.",
+      "auditClearFailed": "Não conseguiu excluir o log de auditoria de moderação.",
+      "identityIsBanned": "Desban essa identidade antes de torná-la um operador de servidor.",
+      "identityIsServerOperator": "Remova o status do operador do servidor antes de proibir essa identidade.",
+      "identityIsRoomBanned": "Desban esta identidade da sala antes de torná-lo um operador de sala.",
+      "cannotDeopFounder": "O fundador da sala não pode ser removido como operador.",
+      "cannotBanFounder": "O fundador da sala não pode ser chutado ou banido.",
+      "banReasonInvalid": "A razão de proibição é inválida.",
+      "banDurationInvalid": "A duração da proibição é inválida.",
+      "unknownModerationAction": "Ação de moderação desconhecida.",
+      "bansFailed": "Não podia carregar proibições ativas.",
+      "auditFailed": "Não conseguiu carregar o log de moderação.",
+      "targetNotConnected": "Essa pessoa não está conectada ao hub.",
+      "moderationUncertain": "A mudança de moderação não pôde ser confirmada. Refrescar o estado do hub antes de tentar novamente."
+    },
+    "moderation": {
+      "peopleTitle": "Pessoas conectadas",
+      "peopleDescription": "Encontre clientes conectados por hash de apelido ou identidade e, em seguida, gerence seu acesso.",
+      "searchPlaceholder": "Pesquisa de apelido ou hash de identidade",
+      "searchAria": "Pesquisar pessoas conectadas",
+      "notRunning": "O hub do RRC não está em execução.",
+      "noPeople": "Nenhuma correspondência de pessoas conectadas.",
+      "unnamed": "Sem nome",
+      "serverOp": "Operadores de servidor",
+      "sessions": "{{count}} sessões",
+      "manage": "Gerencia",
+      "manageAria": "Gerenciar {{name}}",
+      "actionsAria": "Ações de moderação para {{name}}",
+      "durationLabel": "Duração de proibição",
+      "durationPermanent": "Permanente",
+      "duration1h": "1 hora",
+      "duration24h": "24 horas",
+      "duration7d": "7 dias",
+      "duration30d": "30 dias",
+      "reasonLabel": "Razões (opcionais)",
+      "reasonPlaceholder": "Mostrado apenas no log de auditoria local e gerente de proibição",
+      "makeServerOp": "Faça operador de servidor",
+      "removeServerOp": "Remover operador de servidor",
+      "disconnect": "Desconecta",
+      "banHub": "Proibir do hub",
+      "makeRoomOp": "Fazer operador de sala",
+      "removeRoomOp": "Remover operador de sala",
+      "voice": "Voz",
+      "devoice": "Remover voz",
+      "bansTitle": "Proibições ativas",
+      "noBans": "Sem proibições ativas.",
+      "scopeHub": "Hub-wide",
+      "unban": "Desban",
+      "unbanAria": "Unban {{hash}}",
+      "auditTitle": "Registro de moderação",
+      "auditDescription": "Ações de moderação bem-sucedidas da guia Hub. Armazenado localmente.",
+      "auditWarning": "Ação aplicada, mas o log de auditoria não pôde ser salvo: {{error}}",
+      "actionDone": "Ação de moderação aplicada.",
+      "auditCleared": "Registro de moderação apagado.",
+      "clearAudit": "Excluir log de auditoria",
+      "clearAuditTitle": "Excluir o log de auditoria de moderação?",
+      "noAudit": "Sem ações de moderação registradas.",
+      "liveWarning": "Ação salva, mas o efeito de hub ao vivo não pôde ser confirmado: {{error}}"
     }
   }
 }

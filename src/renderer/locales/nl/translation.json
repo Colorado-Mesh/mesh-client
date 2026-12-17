@@ -10851,8 +10851,12 @@
       "mecpAuditLog": {
         "label": "MECP ontvangen auditlogboek (optioneel)",
         "desc": "Verwijdert permanent het MECP nood ontvangen auditlogboek (mecp-received.log) en roteerde back-up. Exporteer het eerst vanuit de app → MECP als u het nodig heeft."
+      },
+      "rrcHubAuditLog": {
+        "label": "RRC hub moderatie audit log (optioneel)"
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Het lokale RRC hub moderatie audit log (rrc_hub_audit.json) zal ook permanent worden verwijderd."
   },
   "linkTest": {
     "heading": "Link Test",
@@ -11097,7 +11101,61 @@
       "numberOutOfRange": "Een numerieke setting is buiten bereik.",
       "inviteMinutesInvalid": "Voer een positieve uitnodigingsduur in enkele minuten in.",
       "roomsFailed": "Kan de RRC-hubruimtes niet laden.",
-      "roomExists": "Er bestaat al een ruimte met deze naam."
+      "roomExists": "Er bestaat al een ruimte met deze naam.",
+      "peopleFailed": "Kon verbonden mensen niet laden.",
+      "moderationFailed": "Kon de moderatieactie niet toepassen.",
+      "auditClearFailed": "Kon het moderatie-auditlogboek niet verwijderen.",
+      "identityIsBanned": "Deze identiteit niet te verbieden voordat u er een serveroperator van maakt.",
+      "identityIsServerOperator": "Verwijder de status van de serveroperator voordat u deze identiteit verbiedt.",
+      "banReasonInvalid": "De verbod reden is ongeldig.",
+      "banDurationInvalid": "De verbodsduur is ongeldig.",
+      "unknownModerationAction": "Onbekende moderatie actie.",
+      "bansFailed": "Kon geen actieve verboden laden.",
+      "auditFailed": "Kon het moderatielogboek niet laden.",
+      "targetNotConnected": "Die persoon is niet verbonden met de hub.",
+      "moderationUncertain": "De matigingswijziging kon niet worden bevestigd. Vernieuw de hub-toestand voordat u het opnieuw probeert."
+    },
+    "moderation": {
+      "peopleTitle": "verbonden mensen",
+      "peopleDescription": "Zoek verbonden clients op bijnaam of identiteitshash en beheer vervolgens hun toegang.",
+      "searchPlaceholder": "Zoek bijnaam of identiteit hash",
+      "searchAria": "Zoeken verbonden personen",
+      "notRunning": "De RRC-hub draait niet.",
+      "noPeople": "Geen verbonden mensen matchen.",
+      "unnamed": "Niet genoemd",
+      "serverOp": "Server operator",
+      "sessions": "{{count}} sessies",
+      "manage": "Beheer",
+      "manageAria": "{{name}}",
+      "actionsAria": "Moderatie acties voor {{name}}",
+      "durationLabel": "Verbod duur",
+      "durationPermanent": "Permanente",
+      "duration1h": "1 uur",
+      "duration24h": "24 uur",
+      "duration7d": "7 dagen",
+      "duration30d": "30 dagen",
+      "reasonLabel": "Reden (optioneel)",
+      "reasonPlaceholder": "Alleen weergegeven in het lokale auditlogboek en banmanager",
+      "makeServerOp": "Serveroperator maken",
+      "removeServerOp": "Serveroperator verwijderen",
+      "disconnect": "Ontkoppel",
+      "banHub": "Verboed van hub",
+      "voice": "Stem",
+      "devoice": "Verwijder stem",
+      "bansTitle": "Actieve verboden",
+      "noBans": "Geen actieve verboden.",
+      "scopeHub": "Hub-breed",
+      "unban": "Onverboden",
+      "unbanAria": "Onverboden {{hash}}",
+      "auditTitle": "Moderatie logboek",
+      "auditDescription": "Succesvolle moderatieacties vanaf het tabblad Hub. Plaatselijk opgeslagen.",
+      "auditWarning": "Actie toegepast, maar het auditlogboek kon niet worden opgeslagen: {{error}}",
+      "actionDone": "Matigheidsactie toegepast.",
+      "auditCleared": "Moderatie log verwijderen.",
+      "clearAudit": "Auditlogboek verwijderen",
+      "clearAuditTitle": "Verwijder het moderatie audit log?",
+      "noAudit": "Geen moderatie acties geregistreerd.",
+      "liveWarning": "Actie opgeslagen, maar het live hub-effect kon niet worden bevestigd: {{error}}"
     }
   }
 }

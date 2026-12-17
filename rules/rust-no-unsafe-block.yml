@@ -1,0 +1,8 @@
+id: rust-no-unsafe-block
+language: Rust
+severity: error
+message: >-
+  This crate forbids unsafe code. Use safe Rust or isolate the operation in an
+  audited dependency instead of adding an unsafe block or function.
+rule:
+  pattern: unsafe { $$$BODY }

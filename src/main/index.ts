@@ -95,7 +95,7 @@ import {
 import type { ReticulumSidecarStatus } from '../shared/reticulum-types';
 import type { TAKServerStatus, TAKSettings } from '../shared/tak-types';
 import { MS_PER_MINUTE } from '../shared/timeConstants';
-import type { AppDataCleanupDeps } from './app-data-cleanup';
+import type { AppDataCleanupDeps, CleanupProgress } from './app-data-cleanup';
 import {
   bleCoexistenceCoordinator,
   BlePeripheralConflictError,
@@ -8396,6 +8396,33 @@ async function registerHeapSnapshotIpc(): Promise<void> {
  * Storage-cleanup scan/delete IPC. Ships as sibling `app-data-cleanup-handlers.js` to stay out
  * of the measured main bundle.
  */
+async function clearRrcHubAuditForCleanup(): Promise<CleanupProgress | undefined> {
+  const storageDir = path.join(app.getPath('userData'), 'reticulum', 'storage');
+  const auditPath = path.join(storageDir, 'rrc_hub_audit.json');
+  let size = 0;
+  try {
+    const stat = await fs.promises.lstat(auditPath);
+    if (stat.isFile() && !stat.isSymbolicLink()) size = stat.size;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { bytesFreed: 0, itemsRemoved: 0, failedCount: 0 };
+    }
+    throw err;
+  }
+  const manager = reticulumSidecarManager;
+  const status = manager?.getStatus();
+  if (manager && (status?.running === true || status?.processRunning === true)) {
+    const result = (await manager.proxyDelete('/api/v1/rrc/hub/audit')) as {
+      ok?: boolean;
+      error?: string;
+    };
+    if (!result?.ok) throw new Error(result?.error ?? 'RRC hub audit clear failed');
+  } else {
+    await fs.promises.rm(auditPath, { force: true });
+  }
+  return { bytesFreed: size, itemsRemoved: size > 0 ? 1 : 0, failedCount: 0 };
+}
+
 async function registerAppDataCleanupIpc(): Promise<void> {
   try {
     const mod = (
@@ -8424,6 +8451,7 @@ async function registerAppDataCleanupIpc(): Promise<void> {
         notifyAiChanged: notifyAiStatusForCleanup,
         clearElevationCache: clearRegisteredElevationCache,
         clearMecpAuditLog: clearMecpReceivedLog,
+        clearRrcHubAuditLog: clearRrcHubAuditForCleanup,
       },
     });
   } catch (err: unknown) {

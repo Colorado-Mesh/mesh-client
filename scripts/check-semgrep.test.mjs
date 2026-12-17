@@ -82,6 +82,7 @@ describe('check:semgrep gate', () => {
     expect(wrapper).toMatch(/--config',\s*'p\/javascript'/);
     expect(wrapper).toMatch(/--config',\s*'p\/nodejs'/);
     expect(wrapper).toMatch(/--config',\s*'p\/security-audit'/);
+    expect(wrapper).toMatch(/--config',\s*'p\/rust'/);
     expect(wrapper).toMatch(/--config',\s*'\.semgrep\.yml'/);
     const policy = fs.readFileSync(SEMGREP_YML, 'utf8');
     expect(policy).toMatch(/mesh-client-aes-gcm-auth-tag-length/);
@@ -106,6 +107,7 @@ describe('check:semgrep gate', () => {
     );
     expect(EXCLUDED_COMMUNITY_RULES).toContain('javascript.koa.net.got-url-koa.got-url-koa');
     expect(communityArgs).toContain('--exclude-rule');
-    expect(communityArgs).toContain('reticulum-sidecar');
+    expect(communityArgs).toContain('reticulum-sidecar/target');
+    expect(communityArgs).toContain('.rsstack');
   });
 });

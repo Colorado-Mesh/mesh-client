@@ -10849,8 +10849,12 @@
       "mecpAuditLog": {
         "label": "MECPは監査記録を受け取り(任意)",
         "desc": "MECP緊急受信監査ログ(mecp-ecroceed.log)およびローテーションバックアップを永久に削除します。必要であれば、まずApp → MECPからエクスポートしてください。"
+      },
+      "rrcHubAuditLog": {
+        "label": "RRCハブモデレーション監査ログ(任意)"
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "ローカルのRRCハブモデレーション監査ログ(rrc_hub_audiit.json)も完全に削除されます。"
   },
   "linkTest": {
     "heading": "リンクテスト",
@@ -11106,7 +11110,62 @@
       "numberOutOfRange": "ある数値設定は範囲外である。",
       "inviteMinutesInvalid": "数分でポジティブな招待時間を入力してください。",
       "roomsFailed": "RRCハブのルームを読み込めませんでした。",
-      "roomExists": "この名前のルームはすでに存在します。"
+      "roomExists": "この名前のルームはすでに存在します。",
+      "peopleFailed": "に接続された人を読み込むことはできなかった。",
+      "moderationFailed": "モデレーション・アクションを適用できなかった。",
+      "auditClearFailed": "モデレーション監査ログを削除できなかった。",
+      "identityIsBanned": "このアイデンティティをサーバー運営者にする前に、その存在を禁止してください。",
+      "identityIsServerOperator": "このIDを禁止する前に、サーバーのオペレーターステータスを削除します。",
+      "banReasonInvalid": "禁止の理由は無効です。",
+      "banDurationInvalid": "禁止期間は無効です。",
+      "unknownModerationAction": "不明なモデレーションアクション。",
+      "bansFailed": "アクティブな禁止を積めることはできなかった。",
+      "auditFailed": "モデレーションログを読み込むことはできなかった。",
+      "targetNotConnected": "その人はハブに接続されていません。",
+      "moderationUncertain": "モデレーションの変更は確認できなかった。再試行する前にハブの状態を更新してください。"
+    },
+    "moderation": {
+      "peopleTitle": "Connectを持つ人々",
+      "peopleDescription": "クライアントをニックネームまたはIDハッシュで検索し、アクセスを管理しましょう。",
+      "searchPlaceholder": "ニックネームまたは本人確認のハッシュを検索",
+      "searchAria": "つながりを持つ人々を検索",
+      "notRunning": "RRCハブは稼働していません。",
+      "noPeople": "つながりを持つ人々が一致はいない。",
+      "unnamed": "名前なし",
+      "serverOp": "サーバーオペレーター",
+      "sessions": "{{count}} セッション",
+      "manage": "を管理する",
+      "manageAria": "{{name}} を管理する",
+      "actionsAria": "{{name}} のモデレーションアクション",
+      "durationLabel": "バナ期間",
+      "durationPermanent": "永続",
+      "duration1h": "1時間",
+      "duration24h": "24時間",
+      "duration7d": "7日間",
+      "duration30d": "30日間",
+      "reasonLabel": "理由(任意)",
+      "reasonPlaceholder": "現地監査記録および禁止管理担当者にのみ表示",
+      "makeServerOp": "サーバーオペレーターを作成する",
+      "removeServerOp": "サーバー操作者を削除する",
+      "disconnect": "Disconnect",
+      "banHub": "バハブからの禁止",
+      "makeRoomOp": "客室運営者を作る",
+      "removeRoomOp": "ルームオペレーターを取り外す",
+      "voice": "電話",
+      "devoice": "声を外す",
+      "bansTitle": "アクティブな禁止",
+      "noBans": "有効な禁止措置は不要。",
+      "scopeHub": "ハブワイド",
+      "unban": "アンバン",
+      "auditTitle": "モデレーションログ",
+      "auditDescription": "Hubタブから成功するモデレーション操作。地元で保管。",
+      "auditWarning": "アクションが適用されましたが、監査ログは保存できません:{{error}}",
+      "actionDone": "モデレーションアクションが適用。",
+      "auditCleared": "モデレーションログを削除。",
+      "clearAudit": "監査ログを削除する",
+      "clearAuditTitle": "モデレーション監査ログを削除しますか?",
+      "noAudit": "モデレーションアクションは記録されていません。",
+      "liveWarning": "アクションは保存されましたが、ライブハブ効果は確認できません:{{error}}"
     }
   }
 }

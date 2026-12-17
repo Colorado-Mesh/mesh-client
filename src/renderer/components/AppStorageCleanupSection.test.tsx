@@ -14,6 +14,7 @@ const summary: AppDataCleanupSummary = {
     { id: 'heapSnapshots', bytes: 3_300_000_000, itemCount: 5 },
     { id: 'oldAppLogs', bytes: 8_000, itemCount: 1 },
     { id: 'mecpAuditLog', bytes: 12_000, itemCount: 2 },
+    { id: 'rrcHubAuditLog', bytes: 4_000, itemCount: 1 },
   ],
 };
 
@@ -76,6 +77,10 @@ describe('AppStorageCleanupSection', () => {
     });
     expect(heap.checked).toBe(true);
     expect(mecp.checked).toBe(false);
+    const rrcAudit = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: 'Include RRC hub moderation audit log (optional) in storage cleanup',
+    });
+    expect(rrcAudit.checked).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Clean up selected' }));
     expect(screen.getByText('Clean up selected files?')).toBeVisible();

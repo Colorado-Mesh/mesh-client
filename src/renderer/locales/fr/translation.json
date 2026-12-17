@@ -10853,8 +10853,12 @@
       "mecpAuditLog": {
         "label": "MECP a reçu le journal de vérification (facultatif)",
         "desc": "Supprime définitivement le journal d'audit reçu d'urgence MECP (mecp-received.log) et la sauvegarde en rotation. Exportez-le d'abord à partir de l'application → MECP si vous en avez besoin."
+      },
+      "rrcHubAuditLog": {
+        "label": "Journal d'audit de modération du hub RRC (facultatif)"
       }
-    }
+    },
+    "rrcHubAuditConfirmWarning": "Le journal local d'audit de modération du hub RRC (rrc_hub_audit.json) sera également supprimé de façon permanente."
   },
   "linkTest": {
     "heading": "Test de lien",
@@ -11109,7 +11113,66 @@
       "numberOutOfRange": "Un cadre numérique est hors de portée.",
       "inviteMinutesInvalid": "Entrez une durée d'invitation positive en quelques minutes.",
       "roomsFailed": "Impossible de charger les salons du hub RRC.",
-      "roomExists": "Une salle portant ce nom existe déjà."
+      "roomExists": "Une salle portant ce nom existe déjà.",
+      "peopleFailed": "Impossible de charger les personnes connectées.",
+      "moderationFailed": "Impossible d'appliquer l'action de modération.",
+      "auditClearFailed": "Impossible de supprimer le journal d'audit de modération.",
+      "identityIsBanned": "Débarser cette identité avant d'en faire un opérateur serveur.",
+      "identityIsServerOperator": "Supprimer l'état de l'opérateur du serveur avant d'interdire cette identité.",
+      "cannotDeopFounder": "Le fondateur de la salle ne peut pas être retiré en tant qu'opérateur.",
+      "cannotBanFounder": "Le fondateur de la salle ne peut pas être frappé ou banni.",
+      "banReasonInvalid": "La raison de l'interdiction est invalide.",
+      "banDurationInvalid": "La durée de l'interdiction est invalide.",
+      "unknownModerationAction": "Action de modération inconnue.",
+      "bansFailed": "Impossible de charger des interdictions actives.",
+      "auditFailed": "Impossible de charger le journal de modération.",
+      "targetNotConnected": "Cette personne n'est pas connectée au hub.",
+      "targetNotInRoom": "Cette personne n'est pas dans la salle choisie.",
+      "moderationUncertain": "Le changement de modération n'a pas pu être confirmé. Actualisez l'état du hub avant de faire le retry."
+    },
+    "moderation": {
+      "peopleTitle": "Personnes connectées",
+      "peopleDescription": "Trouvez des clients connectés par pseudo ou par hachage d'identité, puis gérez leur accès.",
+      "searchPlaceholder": "Surnom de recherche ou hasch d'identité",
+      "searchAria": "Rechercher des personnes connectées",
+      "notRunning": "Le hub RRC ne fonctionne pas.",
+      "noPeople": "Aucun peuple connecté ne correspond.",
+      "unnamed": "Unnamed",
+      "serverOp": "Opérateur de serveur",
+      "sessions": "{{count}} sessions",
+      "manage": "Gérer",
+      "manageAria": "Gérer {{name}}",
+      "actionsAria": "Actions de modération pour {{name}}",
+      "durationLabel": "Durée de l'interdiction",
+      "durationPermanent": "Permanent",
+      "duration1h": "1 heure",
+      "duration24h": "24 heures",
+      "duration7d": "7 jours",
+      "duration30d": "30 jours",
+      "reasonLabel": "Raison (facultatif)",
+      "reasonPlaceholder": "Indissé uniquement dans le journal d'audit local et le gestionnaire d'interdiction",
+      "makeServerOp": "Faire opérateur de serveur",
+      "removeServerOp": "Supprimer opérateur serveur",
+      "disconnect": "Déconnecter",
+      "banHub": "Interdiction de hub",
+      "makeRoomOp": "Faire opérateur de salle",
+      "removeRoomOp": "Supprimer opérateur de salle",
+      "voice": "Voix",
+      "devoice": "Supprimer la voix",
+      "bansTitle": "Interdictions actives",
+      "noBans": "Pas d'interdiction active.",
+      "scopeHub": "Hub-wide",
+      "unban": "Unban",
+      "unbanAria": "Débat {{hash}}",
+      "auditTitle": "Journal de modération",
+      "auditDescription": "Actions de modération réussies à partir de l'onglet Hub. Stocké localement.",
+      "auditWarning": "Action appliquée, mais le journal d'audit n'a pas pu être sauvegardé: {{error}}",
+      "actionDone": "Action de modération appliquée.",
+      "auditCleared": "Journal de modération supprimé.",
+      "clearAudit": "Supprimer le journal d'audit",
+      "clearAuditTitle": "Supprimer le journal d'audit de modération ?",
+      "noAudit": "Aucune action de modération enregistrée.",
+      "liveWarning": "Action sauvegardée, mais l'effet de hub en direct n'a pas pu être confirmé: {{error}}"
     }
   }
 }

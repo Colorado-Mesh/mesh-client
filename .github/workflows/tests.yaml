@@ -185,7 +185,7 @@ jobs:
       - name: Check Rust licenses
         run: pnpm run check:rust-licenses -- --require-cargo
       - name: Install Linux BLE build deps
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+        run: bash scripts/ci-apt-install.sh libdbus-1-dev pkg-config
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --locked
       - name: cargo llvm-cov (threshold)

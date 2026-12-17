@@ -1,0 +1,8 @@
+id: rust-no-unsafe-block
+snapshots:
+  "fn bad() -> u32 { unsafe { 1 } }\n":
+    labels:
+      - source: unsafe { 1 }
+        style: primary
+        start: 18
+        end: 30

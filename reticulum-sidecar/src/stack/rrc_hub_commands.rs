@@ -312,6 +312,7 @@ pub fn handle_operator_command(
                             return true;
                         }
                         core.add_ban(ph);
+                        core.reconcile_moderation_records_now();
                     }
                     actions.push(HubAction::CloseLink {
                         link_id: target_link,
@@ -349,6 +350,7 @@ pub fn handle_operator_command(
                         return true;
                     }
                     core.add_ban(peer_hash);
+                    core.reconcile_moderation_records_now();
                     emit_notice(
                         core,
                         actions,
@@ -373,6 +375,7 @@ pub fn handle_operator_command(
                 && let Ok(peer_hash) = <[u8; 16]>::try_from(bytes.as_slice())
             {
                 if core.remove_ban(peer_hash) {
+                    core.reconcile_moderation_records_now();
                     emit_notice(
                         core,
                         actions,
@@ -911,6 +914,7 @@ fn handle_ban(
             return;
         }
         core.room_state_ensure(&r).bans.insert(target_hash);
+        core.reconcile_moderation_records_now();
         core.room_touch(&r);
         core.room_persist_state(&r);
         let members = core.room_members(&r);
@@ -928,6 +932,7 @@ fn handle_ban(
         emit_notice(core, actions, link_id, room, &format!("ban added in {r}"));
     } else {
         core.room_state_ensure(&r).bans.remove(&target_hash);
+        core.reconcile_moderation_records_now();
         core.room_touch(&r);
         core.room_persist_state(&r);
         emit_notice(core, actions, link_id, room, &format!("ban removed in {r}"));

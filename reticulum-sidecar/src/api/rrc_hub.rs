@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use serde::Deserialize;
 
 use crate::api::validate::{reject_oversize, reject_oversize_list};
-use crate::stack::{RrcHubConfig, RrcHubRoomConfig, StackHandle};
+use crate::stack::{RrcHubConfig, RrcHubModerationRequest, RrcHubRoomConfig, StackHandle};
 
 const MAX_HUB_NAME_CHARS: usize = 256;
 const MAX_GREETING_CHARS: usize = 65_536;
@@ -34,6 +34,12 @@ pub struct RrcHubRoomBody {
 #[derive(Debug, Deserialize)]
 pub struct RrcHubRoomQuery {
     pub name: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct RrcHubPeopleQuery {
+    #[serde(default)]
+    pub q: String,
 }
 
 fn error_response(error: impl Into<String>) -> Json<serde_json::Value> {
@@ -177,6 +183,63 @@ pub async fn rrc_hub_delete_room(
     }
     match stack.rrc_hub_delete_room(&query.name).await {
         Ok(rooms) => Json(serde_json::json!({ "ok": true, "rooms": rooms })),
+        Err(error) => error_response(error),
+    }
+}
+
+pub async fn rrc_hub_people(
+    State(stack): State<Arc<StackHandle>>,
+    Query(query): Query<RrcHubPeopleQuery>,
+) -> Json<serde_json::Value> {
+    if let Some(err) = reject_oversize("q", &query.q, 256) {
+        return error_response(err);
+    }
+    match stack.rrc_hub_people(&query.q).await {
+        Ok(people) => Json(serde_json::json!({ "ok": true, "people": people })),
+        Err(error) => error_response(error),
+    }
+}
+
+pub async fn rrc_hub_bans(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
+    match stack.rrc_hub_bans() {
+        Ok(bans) => Json(serde_json::json!({ "ok": true, "bans": bans })),
+        Err(error) => error_response(error),
+    }
+}
+
+pub async fn rrc_hub_audit(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
+    match stack.rrc_hub_audit_list() {
+        Ok(entries) => Json(serde_json::json!({ "ok": true, "entries": entries })),
+        Err(error) => error_response(error),
+    }
+}
+
+pub async fn rrc_hub_audit_clear(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
+    match stack.rrc_hub_audit_clear().await {
+        Ok(()) => Json(serde_json::json!({ "ok": true, "entries": [] })),
+        Err(error) => error_response(error),
+    }
+}
+
+pub async fn rrc_hub_moderate(
+    State(stack): State<Arc<StackHandle>>,
+    Json(body): Json<RrcHubModerationRequest>,
+) -> Json<serde_json::Value> {
+    if body.action.len() > 64 {
+        return error_response("invalid moderation action");
+    }
+    if let Some(reason) = body.reason.as_deref()
+        && let Some(err) = reject_oversize("reason", reason, 512)
+    {
+        return error_response(err);
+    }
+    match stack.rrc_hub_moderate(body).await {
+        Ok((bans, audit_error, live_error)) => Json(serde_json::json!({
+            "ok": true,
+            "bans": bans,
+            "audit_error": audit_error,
+            "live_error": live_error,
+        })),
         Err(error) => error_response(error),
     }
 }

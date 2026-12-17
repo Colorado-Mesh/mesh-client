@@ -380,4 +380,39 @@ describe('app data cleanup', () => {
       { id: 'browserCaches', bytesFreed: 5, itemsRemoved: 1, failedCount: 1 },
     ]);
   });
+  it('cleans the RRC hub moderation audit without touching hub state', async () => {
+    const storage = path.join(userData, 'reticulum', 'storage');
+    write(path.join(storage, 'rrc_hub.json'), '{"rooms":{},"config":{}}');
+    write(path.join(storage, 'rrc_hub_identity'), 'identity');
+    write(path.join(storage, 'rrc_hub_audit.json'), '{"version":1,"entries":[1]}');
+    const summary = await scanAppDataCleanup(deps());
+    expect(summary.categories.find((c) => c.id === 'rrcHubAuditLog')?.itemCount).toBe(1);
+    const result = await cleanAppDataCleanup(deps(), ['rrcHubAuditLog']);
+    expect(result.categories[0]?.failedCount).toBe(0);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub_audit.json'))).toBe(false);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub.json'))).toBe(true);
+    expect(fs.existsSync(path.join(storage, 'rrc_hub_identity'))).toBe(true);
+  });
+
+  it('prefers the sidecar-backed RRC hub audit clear callback when provided', async () => {
+    const storage = path.join(userData, 'reticulum', 'storage');
+    const auditPath = path.join(storage, 'rrc_hub_audit.json');
+    const raw = '{"version":1,"entries":[1]}';
+    const bytes = Buffer.byteLength(raw);
+    write(auditPath, raw);
+    const clearRrcHubAuditLog = vi.fn().mockImplementation(() => {
+      fs.rmSync(auditPath, { force: true });
+      return Promise.resolve({ bytesFreed: bytes, itemsRemoved: 1, failedCount: 0 });
+    });
+    const summary = await scanAppDataCleanup(deps({ clearRrcHubAuditLog }));
+    expect(summary.categories.find((c) => c.id === 'rrcHubAuditLog')?.bytes).toBe(bytes);
+    const result = await cleanAppDataCleanup(deps({ clearRrcHubAuditLog }), ['rrcHubAuditLog']);
+    expect(clearRrcHubAuditLog).toHaveBeenCalledTimes(1);
+    expect(result.categories[0]).toMatchObject({
+      id: 'rrcHubAuditLog',
+      bytesFreed: bytes,
+      itemsRemoved: 1,
+      failedCount: 0,
+    });
+  });
 });

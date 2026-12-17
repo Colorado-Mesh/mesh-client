@@ -16,12 +16,11 @@ pub fn attach_ble_rnode_host_rssi(rows: &mut [InterfaceRow]) {
             continue;
         }
         let ty = row.iface_type.to_ascii_lowercase();
-        if ty != "rnode" && ty != "rnodeinterface" && ty != "rnode multi" && ty != "rnodemulti" {
-            continue;
-        }
-        #[cfg(feature = "rns-ble")]
-        {
-            row.host_rssi = rns_interface::ble_rnode::cached_host_rssi(port);
+        if ty == "rnode" || ty == "rnodeinterface" || ty == "rnode multi" || ty == "rnodemulti" {
+            #[cfg(feature = "rns-ble")]
+            {
+                row.host_rssi = rns_interface::ble_rnode::cached_host_rssi(port);
+            }
         }
     }
 }

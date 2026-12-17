@@ -14,6 +14,7 @@ export const APP_DATA_CLEANUP_CATEGORY_IDS = [
   'retiredAiModels',
   'staleAiHelper',
   'mecpAuditLog',
+  'rrcHubAuditLog',
 ] as const;
 
 export type AppDataCleanupCategoryId = (typeof APP_DATA_CLEANUP_CATEGORY_IDS)[number];

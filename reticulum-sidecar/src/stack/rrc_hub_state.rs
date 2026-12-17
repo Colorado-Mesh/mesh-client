@@ -3,7 +3,7 @@
 //! Behavior parity with `kc1awv/rrcd` (MIT), adapted to mesh-client's sidecar
 //! store layout (`storage_dir/rrc_hub.json` + dedicated identity file).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,12 @@ use serde::{Deserialize, Serialize};
 
 pub const RRC_HUB_STATE_FILE: &str = "rrc_hub.json";
 pub const RRC_HUB_IDENTITY_FILE: &str = "rrc_hub_identity";
-pub const RRC_HUB_STATE_VERSION: u32 = 1;
+pub const RRC_HUB_STATE_VERSION: u32 = 2;
+pub const RRC_HUB_AUDIT_FILE: &str = "rrc_hub_audit.json";
+pub const RRC_HUB_AUDIT_MAX_ENTRIES: usize = 1000;
+pub const RRC_HUB_AUDIT_MAX_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_RRC_HUB_BAN_REASON_CHARS: usize = 512;
+pub const MAX_RRC_HUB_BAN_DURATION_SECONDS: u64 = 10 * 365 * 24 * 3600;
 pub const MAX_RRC_HUB_ROOMS: usize = 512;
 /// Per-founder quota so one identity cannot fill the persistent room registry.
 pub const MAX_RRC_HUB_ROOMS_PER_IDENTITY: usize = 16;
@@ -26,6 +31,10 @@ pub const DEFAULT_RRC_HUB_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn rrc_hub_state_path(storage_dir: &Path) -> PathBuf {
     storage_dir.join(RRC_HUB_STATE_FILE)
+}
+
+pub fn rrc_hub_audit_path(storage_dir: &Path) -> PathBuf {
+    storage_dir.join(RRC_HUB_AUDIT_FILE)
 }
 
 pub fn rrc_hub_identity_path(storage_dir: &Path) -> PathBuf {
@@ -463,12 +472,99 @@ impl Default for RrcHubStatus {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(default)]
+pub struct RrcHubBanRecord {
+    pub identity_hash: String,
+    /// None means a hub-wide ban; Some(name) is a room-scoped ban.
+    pub room: Option<String>,
+    pub reason: Option<String>,
+    pub created_at_ms: u64,
+    pub expires_at_ms: Option<u64>,
+    pub created_by: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(default)]
+pub struct RrcHubModerationState {
+    pub bans: Vec<RrcHubBanRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RrcHubAuditEntry {
+    pub id: u64,
+    pub timestamp_ms: u64,
+    pub actor: String,
+    pub action: String,
+    pub target_hash: Option<String>,
+    pub room: Option<String>,
+    pub reason: Option<String>,
+    pub expires_at_ms: Option<u64>,
+}
+
+impl Default for RrcHubAuditEntry {
+    fn default() -> Self {
+        Self {
+            id: 0,
+            timestamp_ms: 0,
+            actor: "local-admin".into(),
+            action: String::new(),
+            target_hash: None,
+            room: None,
+            reason: None,
+            expires_at_ms: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct RrcHubAuditFile {
+    pub version: u32,
+    #[serde(default)]
+    pub entries: Vec<RrcHubAuditEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct RrcHubPersonRoomRole {
+    pub room: String,
+    pub founder: bool,
+    pub operator: bool,
+    pub voiced: bool,
+    pub member: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RrcHubPerson {
+    pub identity_hash: String,
+    pub nickname: Option<String>,
+    pub nicknames: Vec<String>,
+    pub rooms: Vec<String>,
+    pub server_operator: bool,
+    pub session_count: usize,
+    pub roles: Vec<RrcHubPersonRoomRole>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RrcHubModerationRequest {
+    pub action: String,
+    pub identity_hash: String,
+    #[serde(default)]
+    pub room: Option<String>,
+    #[serde(default)]
+    pub duration_seconds: Option<u64>,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RrcHubPersisted {
     pub version: u32,
     pub config: RrcHubConfig,
     pub rooms: RrcHubRoomRegistry,
+    pub moderation: RrcHubModerationState,
 }
 
 impl Default for RrcHubPersisted {
@@ -477,8 +573,106 @@ impl Default for RrcHubPersisted {
             version: RRC_HUB_STATE_VERSION,
             config: RrcHubConfig::default(),
             rooms: BTreeMap::new(),
+            moderation: RrcHubModerationState::default(),
         }
     }
+}
+
+impl RrcHubPersisted {
+    /// Reconcile ban metadata with the legacy hash lists after loads, edits, or command changes.
+    pub fn normalize_moderation(&mut self, now_ms: u64) -> Result<(), String> {
+        let mut records = self.moderation.bans.clone();
+        let mut normalized = Vec::new();
+        for mut record in records.drain(..) {
+            let hash = normalize_identity_hash(&record.identity_hash)?;
+            let room = match record.room.take() {
+                Some(raw) if !raw.trim().is_empty() => Some(normalize_room_name(&raw)?),
+                _ => None,
+            };
+            let reason = record.reason.take().and_then(|value| {
+                let trimmed = value.trim();
+                (!trimmed.is_empty())
+                    .then(|| trimmed.chars().take(MAX_RRC_HUB_BAN_REASON_CHARS).collect())
+            });
+            if record.expires_at_ms.is_some_and(|expiry| expiry <= now_ms) {
+                if let Some(room_name) = room.as_deref() {
+                    if let Some(room_cfg) = self.rooms.get_mut(room_name) {
+                        room_cfg.bans.retain(|item| item != &hash);
+                    }
+                } else {
+                    self.config.banned_identities.retain(|item| item != &hash);
+                }
+                continue;
+            }
+            record.identity_hash = hash;
+            record.room = room;
+            record.reason = reason;
+            if record.created_at_ms == 0 {
+                record.created_at_ms = now_ms.max(1);
+            }
+            normalized.push(record);
+        }
+        let mut index: HashMap<(Option<String>, String), RrcHubBanRecord> = HashMap::new();
+        for record in normalized {
+            index
+                .entry((record.room.clone(), record.identity_hash.clone()))
+                .or_insert(record);
+        }
+        let mut result = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for hash in &self.config.banned_identities {
+            let key = (None::<String>, hash.clone());
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            if let Some(record) = index.get(&key) {
+                result.push(record.clone());
+            } else {
+                result.push(RrcHubBanRecord {
+                    identity_hash: hash.clone(),
+                    room: None,
+                    reason: None,
+                    created_at_ms: now_ms.max(1),
+                    expires_at_ms: None,
+                    created_by: Some("legacy".into()),
+                });
+            }
+        }
+        for (room_name, room_cfg) in &self.rooms {
+            for hash in &room_cfg.bans {
+                let key = (Some(room_name.clone()), hash.clone());
+                if !seen.insert(key.clone()) {
+                    continue;
+                }
+                if let Some(record) = index.get(&key) {
+                    result.push(record.clone());
+                } else {
+                    result.push(RrcHubBanRecord {
+                        identity_hash: hash.clone(),
+                        room: Some(room_name.clone()),
+                        reason: None,
+                        created_at_ms: now_ms.max(1),
+                        expires_at_ms: None,
+                        created_by: Some("legacy".into()),
+                    });
+                }
+            }
+        }
+        result.sort_by(|a, b| {
+            a.room
+                .cmp(&b.room)
+                .then_with(|| a.identity_hash.cmp(&b.identity_hash))
+        });
+        self.moderation.bans = result;
+        Ok(())
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
 }
 
 /// Load/save accessors for the sidecar-owned hub store.
@@ -514,6 +708,7 @@ impl RrcHubStore {
             }
         }
         persisted.rooms = rooms;
+        persisted.normalize_moderation(now_ms())?;
         Ok(persisted)
     }
 
@@ -549,7 +744,9 @@ impl RrcHubStore {
     pub fn save(storage_dir: &Path, persisted: &RrcHubPersisted) -> Result<(), String> {
         fs::create_dir_all(storage_dir).map_err(|e| format!("create storage dir: {e}"))?;
         let path = rrc_hub_state_path(storage_dir);
-        let raw = serde_json::to_string_pretty(persisted).map_err(|e| e.to_string())?;
+        let mut normalized = persisted.clone();
+        normalized.normalize_moderation(now_ms())?;
+        let raw = serde_json::to_string_pretty(&normalized).map_err(|e| e.to_string())?;
         let mut file = tempfile::Builder::new()
             .make_in(storage_dir, |path| {
                 let mut options = fs::OpenOptions::new();
@@ -662,5 +859,68 @@ mod tests {
         };
         blank.validate_and_normalize().unwrap();
         assert_eq!(blank.key, None);
+    }
+    #[test]
+    fn moderation_records_migrate_legacy_lists_and_expire_timed_bans() {
+        let mut persisted = RrcHubPersisted::default();
+        persisted.config.banned_identities = vec!["aa".repeat(16)];
+        persisted.config.banned_identities.sort();
+        let room = RrcHubRoomConfig {
+            bans: vec!["bb".repeat(16)],
+            ..RrcHubRoomConfig::default()
+        };
+        persisted.rooms.insert("lobby".into(), room);
+        persisted.moderation.bans = vec![
+            RrcHubBanRecord {
+                identity_hash: "aa".repeat(16),
+                room: None,
+                reason: Some("spam".into()),
+                created_at_ms: 100,
+                expires_at_ms: Some(500),
+                created_by: Some("local-admin".into()),
+            },
+            RrcHubBanRecord {
+                identity_hash: "cc".repeat(16),
+                room: None,
+                reason: None,
+                created_at_ms: 100,
+                expires_at_ms: Some(100),
+                created_by: Some("local-admin".into()),
+            },
+        ];
+        persisted.normalize_moderation(200).unwrap();
+        assert_eq!(persisted.moderation.bans.len(), 2);
+        assert!(
+            persisted
+                .moderation
+                .bans
+                .iter()
+                .any(|r| r.reason.as_deref() == Some("spam"))
+        );
+        assert!(
+            persisted
+                .moderation
+                .bans
+                .iter()
+                .any(|r| r.room.as_deref() == Some("lobby"))
+        );
+        assert!(
+            !persisted
+                .config
+                .banned_identities
+                .iter()
+                .any(|h| h == &"cc".repeat(16))
+        );
+
+        persisted.normalize_moderation(600).unwrap();
+        assert!(
+            !persisted
+                .config
+                .banned_identities
+                .iter()
+                .any(|h| h == &"aa".repeat(16))
+        );
+        assert_eq!(persisted.moderation.bans.len(), 1);
+        assert_eq!(persisted.moderation.bans[0].room.as_deref(), Some("lobby"));
     }
 }

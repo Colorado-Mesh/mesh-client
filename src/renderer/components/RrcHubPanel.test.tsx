@@ -105,6 +105,11 @@ const rrcHubMock = {
   listRooms: vi.fn(),
   upsertRoom: vi.fn(),
   deleteRoom: vi.fn(),
+  listPeople: vi.fn(),
+  listBans: vi.fn(),
+  listAudit: vi.fn(),
+  clearAudit: vi.fn(),
+  moderate: vi.fn(),
 };
 
 describe('RrcHubPanel', () => {
@@ -123,6 +128,11 @@ describe('RrcHubPanel', () => {
     rrcHubMock.regenerateIdentity.mockResolvedValue({ ok: true, hub: status });
     rrcHubMock.upsertRoom.mockResolvedValue({ ok: true, rooms: [room] });
     rrcHubMock.deleteRoom.mockResolvedValue({ ok: true, rooms: [] });
+    rrcHubMock.listPeople.mockResolvedValue({ ok: true, people: [] });
+    rrcHubMock.listBans.mockResolvedValue({ ok: true, bans: [] });
+    rrcHubMock.listAudit.mockResolvedValue({ ok: true, entries: [] });
+    rrcHubMock.clearAudit.mockResolvedValue({ ok: true, entries: [] });
+    rrcHubMock.moderate.mockResolvedValue({ ok: true, bans: [] });
     Object.defineProperty(window, 'electronAPI', {
       configurable: true,
       value: {

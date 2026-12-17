@@ -2221,6 +2221,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
             `/api/v1/rrc/hub/rooms?name=${encodeURIComponent(name)}`,
           ),
         ),
+      listPeople: (query: string) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke(
+            'reticulum:proxyGet',
+            `/api/v1/rrc/hub/people?q=${encodeURIComponent(query)}`,
+          ),
+        ),
+      listBans: () =>
+        unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/rrc/hub/bans')),
+      listAudit: () =>
+        unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/rrc/hub/audit')),
+      clearAudit: () =>
+        unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyDelete', '/api/v1/rrc/hub/audit')),
+      moderate: (request: unknown) =>
+        unwrapReticulumProxy(
+          ipcRenderer.invoke('reticulum:proxyPost', '/api/v1/rrc/hub/moderate', request),
+        ),
     },
     rrc: {
       listHubs: () =>

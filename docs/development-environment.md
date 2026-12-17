@@ -1206,3 +1206,7 @@ The app uses npm package overrides to force `follow-redirects` and `cacheable-re
 ```bash
 pnpm run trace-deprecation
 ```
+
+### Rust and structural lint gates
+
+`reticulum-sidecar` enables Clippy `all` and `pedantic` warnings and fails on warnings under both default and full `rns-stack,rns-ble,rns-rnode-tcp` feature sets (`check:reticulum-sidecar` locally and the sidecar workflow in CI). Semgrep scans first-party Rust local-only with the Rust security pack alongside the JS/TS packs. ast-grep includes Rust language globs and Rust structural rules/tests, which run in CI via `ast:scan` and `ast:test`. Source collections exclude `.rsstack` and `reticulum-sidecar/target`.
