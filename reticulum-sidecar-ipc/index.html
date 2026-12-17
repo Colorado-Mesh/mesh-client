@@ -2221,6 +2221,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="RRC (Reticulum Relay Chat)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#local-rrc-hub-hosting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local RRC hub hosting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3688,6 +3705,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="RRC (Reticulum Relay Chat)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#local-rrc-hub-hosting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local RRC hub hosting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -4711,6 +4745,69 @@ therefore do not require one.</p>
 </tbody>
 </table>
 <p>Typed renderer wrappers: <code>electronAPI.reticulum.rrc.*</code> (<code>listHubs</code>, <code>upsertHub</code>, <code>setFavorite</code>, <code>connect</code>, <code>disconnect</code>, <code>getStatus</code>, <code>join</code>, <code>part</code>, <code>send</code>, <code>setNickname</code>, <code>getRooms</code>).</p>
+<h4 id="local-rrc-hub-hosting">Local RRC hub hosting<a class="headerlink" href="#local-rrc-hub-hosting" title="Permanent link">&para;</a></h4>
+<p>Routes under <code>/api/v1/rrc/hub/*</code> control the built-in RRC hub (<code>stack/rrc_hub.rs</code>, <code>rrc_hub_protocol.rs</code>, <code>rrc_hub_commands.rs</code>, <code>rrc_hub_state.rs</code>). Dedicated identity lives in <code>storage_dir/rrc_hub_identity</code>; config + registered rooms persist atomically in <code>storage_dir/rrc_hub.json</code>. Starting requires the live rns-stack bridge.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Body / notes</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/rrc/hub/status</code></td>
+<td></td>
+<td><code>{ ok, hub: RrcHubStatus }</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/api/v1/rrc/hub/config</code></td>
+<td>Full <code>RrcHubConfig</code> (except <code>enabled</code> is managed by <code>/enabled</code>)</td>
+<td><code>{ ok, hub }</code> / <code>{ ok: false, error }</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/api/v1/rrc/hub/enabled</code></td>
+<td><code>{ enabled }</code> — start/stop; enabling fails without a live stack</td>
+<td><code>{ ok, hub }</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/rrc/hub/announce</code></td>
+<td><code>{}</code></td>
+<td><code>{ ok, hub }</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/rrc/hub/identity/regenerate</code></td>
+<td><code>{}</code> — stops, replaces dedicated identity, restarts when running</td>
+<td><code>{ ok, hub }</code></td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/rrc/hub/rooms</code></td>
+<td></td>
+<td><code>{ ok, rooms: RrcHubRoomRow[] }</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/api/v1/rrc/hub/rooms</code></td>
+<td><code>{ name, ...RrcHubRoomConfig }</code> — upsert registered room</td>
+<td><code>{ ok, rooms }</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/v1/rrc/hub/rooms?name=&lt;room&gt;</code></td>
+<td>unregister room</td>
+<td><code>{ ok, rooms }</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>RrcHubStatus</code> includes <code>enabled</code>, <code>running</code>, <code>destination_hash</code>, <code>identity_hash</code>, <code>hub_name</code>, <code>started_at_ms</code>, <code>last_error</code>, <code>config</code>, rrcd counter <code>stats</code>, <code>clients</code>, and active <code>rooms</code> summary. Typed renderer wrappers: <code>electronAPI.reticulum.rrcHub.*</code> (<code>getStatus</code>, <code>updateConfig</code>, <code>setEnabled</code>, <code>announceNow</code>, <code>regenerateIdentity</code>, <code>listRooms</code>, <code>upsertRoom</code>, <code>deleteRoom</code>).</p>
 <p><strong>Reactions</strong> follow the RRC extension keys in <a href="https://github.com/thatSFguy/reticulum-relay-chat/blob/master/docs/rrc-extensions.md">rrc-extensions.md</a> v1: <code>K_REACT_TO</code> (65, the 8-byte <code>K_ID</code> reacted to) and <code>K_REACT_OP</code> (66, sent only as <code>1</code> to retract). On <code>/rrc/send</code>, <code>react_to</code> is that target as 16 hex characters and <code>body</code> is the emoji (at most 64 bytes). A room reaction must use <code>type: "msg"</code>. In a DM tab the same keys ride the direct NOTICE (<code>dst_hash</code> set), which is a mesh-client addition: the extension document only defines them on MSG. <code>react_op</code> without <code>react_to</code>, or any value other than 0 or 1, is refused. Inbound <code>rrc.message</code> payloads add <code>react_to</code> (hex) and <code>react_op</code> on MSG and direct NOTICE lines and leave both null on ACTION and hub NOTICE lines. A <code>K_REPLY_TO</code> (64) on the same envelope drops the reaction, as the extension requires. rrcd forwards every envelope key unchanged on MSG and direct NOTICE fan-out; a hub that rebuilds envelopes and drops unknown keys turns a reaction into a plain emoji line.</p>
 <h3 id="remote--rnsh-shell-and-rncp-file-transfer">Remote — rnsh (shell) and rncp (file transfer)<a class="headerlink" href="#remote--rnsh-shell-and-rncp-file-transfer" title="Permanent link">&para;</a></h3>
 <p>Stock Reticulum utility clients hosted by the sidecar. Paths are filesystem paths only (never file bytes in JSON). Electron gates <code>rncp.send</code> / <code>rncp.fetch</code> / <code>rncp.listener</code> mutations behind picker-allowlisted IPC (<code>electronAPI.reticulum.rncp.*</code>) and the sidecar independently requires body/path/session-bound capabilities for mutations that carry local paths.</p>
@@ -4992,7 +5089,7 @@ therefore do not require one.</p>
 <p><code>GET /ws</code> — server push JSON text frames:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"lxmf_message"</span><span class="p">,</span><span class="w"> </span><span class="nt">"payload"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
-<p>Event types: <code>lxmf_message</code>, <code>lxmf_outbound_status</code>, <code>events_lagged</code> (WS subscriber skipped N broadcast frames — client should <code>GET /api/v1/lxmf/recent</code>), <code>announce.received</code>, <code>peers_updated</code>, <code>path_medium_preference</code> (global preference changed; payload <code>{ preference }</code>), <code>stats_update</code>, <code>interface.state</code>, <code>stack_restart_requested</code>, <code>propagation_sync</code>, <code>propagation.discovered</code> (heard <code>lxmf.propagation</code> announce), <code>resource.received</code>, <code>rmap.discovery</code> (payload <code>{ discovered: RmapDiscoveredWireRow[] }</code>), <code>nomadnetwork.node</code> (Nomad peer announce heard), <code>nomad.serving_start</code> / <code>nomad.serving_stop</code> (local hosting lifecycle; payload includes <code>destination_hash</code> / <code>display_name</code> on start — renderer currently polls serving status via HTTP), <code>BleLtkDesync</code> (BLE RNode LTK / Peer-removed recovery; payload <code>{ device_address, bond_purged, message, purge_error? }</code> — emitted after <code>POST /api/v1/ble/handle-ltk-desync</code>), RRC: <code>rrc.hub</code>, <code>rrc.connected</code>, <code>rrc.disconnected</code>, <code>rrc.room.joined</code>, <code>rrc.room.parted</code>, <code>rrc.message</code>, <code>rrc.error</code>, plus Remote: <code>rnsh.stdout</code> / <code>rnsh.stderr</code> / <code>rnsh.status</code> / <code>rnsh.closed</code> / <code>rnsh.error</code>, <code>rncp.offer</code> / <code>rncp.progress</code> / <code>rncp.completed</code> / <code>rncp.failed</code> / <code>rncp.cancelled</code>, plus LXST voice signalling: <code>voice.update</code> / <code>voice.incoming</code> / <code>voice.terminated</code> / <code>voice.error</code> / <code>voice.stats</code>, plus LRGP games: <code>games.update</code> / <code>games.action_result</code> (turn-based; stay on shared <code>/ws</code>).
+<p>Event types: <code>lxmf_message</code>, <code>lxmf_outbound_status</code>, <code>events_lagged</code> (WS subscriber skipped N broadcast frames — client should <code>GET /api/v1/lxmf/recent</code>), <code>announce.received</code>, <code>peers_updated</code>, <code>path_medium_preference</code> (global preference changed; payload <code>{ preference }</code>), <code>stats_update</code>, <code>interface.state</code>, <code>stack_restart_requested</code>, <code>propagation_sync</code>, <code>propagation.discovered</code> (heard <code>lxmf.propagation</code> announce), <code>resource.received</code>, <code>rmap.discovery</code> (payload <code>{ discovered: RmapDiscoveredWireRow[] }</code>), <code>nomadnetwork.node</code> (Nomad peer announce heard), <code>nomad.serving_start</code> / <code>nomad.serving_stop</code> (local hosting lifecycle; payload includes <code>destination_hash</code> / <code>display_name</code> on start — renderer currently polls serving status via HTTP), <code>BleLtkDesync</code> (BLE RNode LTK / Peer-removed recovery; payload <code>{ device_address, bond_purged, message, purge_error? }</code> — emitted after <code>POST /api/v1/ble/handle-ltk-desync</code>), RRC: <code>rrc.hub</code>, <code>rrc.connected</code>, <code>rrc.disconnected</code>, <code>rrc.room.joined</code>, <code>rrc.room.parted</code>, <code>rrc.message</code>, <code>rrc.error</code>, hub hosting: <code>rrc.host.started</code>, <code>rrc.host.stopped</code>, <code>rrc.host.error</code>, plus Remote: <code>rnsh.stdout</code> / <code>rnsh.stderr</code> / <code>rnsh.status</code> / <code>rnsh.closed</code> / <code>rnsh.error</code>, <code>rncp.offer</code> / <code>rncp.progress</code> / <code>rncp.completed</code> / <code>rncp.failed</code> / <code>rncp.cancelled</code>, plus LXST voice signalling: <code>voice.update</code> / <code>voice.incoming</code> / <code>voice.terminated</code> / <code>voice.error</code> / <code>voice.stats</code>, plus LRGP games: <code>games.update</code> / <code>games.action_result</code> (turn-based; stay on shared <code>/ws</code>).
 <strong>Note:</strong> Live <code>wire_packet</code> frames are <strong>not</strong> pushed on <code>/ws</code> (they starved critical <code>lxmf_message</code> events on large meshes). Sniffer/Stats poll <code>GET /api/v1/packets</code> while those panels are mounted. PacketTap rows still feed the sidecar packet log and LXMF egress evidence.</p>
 <p><strong><code>GET /ws/voice</code>:</strong> dedicated high-rate stream for LXST PCM receive frames (<code>voice.audio</code> with <code>link_id</code>, <code>profile</code>, <code>channels</code>, <code>samples_b64</code>). Same starvation rationale as packet tap — do not put realtime audio on shared <code>/ws</code>. Electron main bridges this to <code>reticulum:voiceAudio</code> (not <code>reticulum:event</code>).</p>
 <ul>
@@ -5175,7 +5272,7 @@ therefore do not require one.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 17:25:39 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 13:30:10 UTC">December 17, 2026</span>
   </span>
 
     
