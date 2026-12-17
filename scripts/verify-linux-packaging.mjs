@@ -8,16 +8,19 @@
 import { execFileSync } from 'child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
 } from 'fs';
 import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
+import * as yaml from 'js-yaml';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
 import { joinUnderRoot } from './lib/path-under-root.mjs';
@@ -72,6 +75,68 @@ function parseExecProgram(execValue) {
 }
 
 /**
+ * Resolve an absolute package path inside an extracted payload, following only
+ * relative symlinks that stay within the payload. Absolute or escaping
+ * symlink targets are rejected so a package cannot point the launcher outside
+ * its own files once installed.
+ *
+ * @param {string} dataRoot
+ * @param {string} absolutePath
+ * @returns {{ path: string, mode: number } | { error: string }}
+ */
+function resolvePackagedPath(dataRoot, absolutePath) {
+  const pending = absolutePath.split('/').filter((segment) => segment.length > 0);
+  /** @type {string[]} */
+  const resolved = [];
+  let symlinkCount = 0;
+
+  while (pending.length > 0) {
+    const segment = pending.shift();
+    if (segment === undefined || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      if (resolved.length === 0) {
+        return { error: `desktop Exec path escapes the package payload: ${absolutePath}` };
+      }
+      resolved.pop();
+      continue;
+    }
+    const candidate = joinUnderRoot(dataRoot, ...resolved, segment);
+    const stat = lstatSync(candidate, { throwIfNoEntry: false });
+    if (!stat) {
+      return { error: `desktop Exec program missing from package: ${absolutePath}` };
+    }
+    if (stat.isSymbolicLink()) {
+      symlinkCount += 1;
+      if (symlinkCount > 40) {
+        return { error: `desktop Exec symlink loop: ${absolutePath}` };
+      }
+      const target = readlinkSync(candidate);
+      if (target.startsWith('/')) {
+        return {
+          error: `desktop Exec symlink target must be relative to the package payload: ${absolutePath} -> ${target}`,
+        };
+      }
+      pending.unshift(...target.split('/').filter((part) => part.length > 0));
+      continue;
+    }
+    if (pending.length > 0) {
+      if (!stat.isDirectory()) {
+        return { error: `desktop Exec path component is not a directory: ${absolutePath}` };
+      }
+      resolved.push(segment);
+      continue;
+    }
+    if (!stat.isFile()) {
+      return { error: `desktop Exec program is not a regular file: ${absolutePath}` };
+    }
+    return { path: candidate, mode: stat.mode };
+  }
+  return { error: `desktop Exec did not resolve to a file: ${absolutePath}` };
+}
+
+/**
  * Validate that an extracted deb carries the desktop entry, hicolor icons,
  * coherent app identity, and cache-refreshing maintainer scripts that XFCE
  * needs to show the menu entry and icon.
@@ -81,6 +146,7 @@ function parseExecProgram(execValue) {
  *   controlRoot: string,
  *   desktopBase: string,
  *   expectedIconBase: string,
+ *   expectedExecProgram: string,
  * }} opts
  * @returns {string[]}
  */
@@ -89,6 +155,7 @@ export function desktopIntegrationViolations({
   controlRoot,
   desktopBase,
   expectedIconBase,
+  expectedExecProgram,
 }) {
   /** @type {string[]} */
   const violations = [];
@@ -136,23 +203,16 @@ export function desktopIntegrationViolations({
     violations.push(
       `desktop Exec is ${JSON.stringify(meta.Exec ?? null)} without an absolute program`,
     );
+  } else if (execProgram !== expectedExecProgram) {
+    violations.push(
+      `desktop Exec program is ${JSON.stringify(execProgram)}, expected packaged executable ${JSON.stringify(expectedExecProgram)}`,
+    );
   } else {
-    const segments = execProgram
-      .slice(1)
-      .split('/')
-      .filter((s) => s.length > 0);
-    if (segments.length === 0) {
-      violations.push(`desktop Exec program is invalid: ${JSON.stringify(execProgram)}`);
-    } else {
-      const programPath = joinUnderRoot(dataRoot, ...segments);
-      if (!existsSync(programPath)) {
-        violations.push(`desktop Exec program missing from package: ${execProgram}`);
-      } else {
-        const stat = statSync(programPath);
-        if (!stat.isFile() || (stat.mode & 0o111) === 0) {
-          violations.push(`desktop Exec program is not executable: ${execProgram}`);
-        }
-      }
+    const resolved = resolvePackagedPath(dataRoot, execProgram);
+    if ('error' in resolved) {
+      violations.push(resolved.error);
+    } else if ((resolved.mode & 0o111) === 0) {
+      violations.push(`desktop Exec program is not executable: ${execProgram}`);
     }
   }
 
@@ -214,7 +274,7 @@ export function desktopIntegrationViolations({
  * Extract a deb into a unique temp dir and validate its desktop integration.
  * @param {string} label
  * @param {string} debPath
- * @param {{ desktopBase: string, expectedIconBase: string }} expected
+ * @param {{ desktopBase: string, expectedIconBase: string, expectedExecProgram: string }} expected
  */
 function assertDebDesktopIntegration(label, debPath, expected) {
   const tempRoot = mkdtempSync(path.join(tmpdir(), 'mesh-linux-packaging-verify-'));
@@ -231,6 +291,7 @@ function assertDebDesktopIntegration(label, debPath, expected) {
       controlRoot,
       desktopBase: expected.desktopBase,
       expectedIconBase: expected.expectedIconBase,
+      expectedExecProgram: expected.expectedExecProgram,
     });
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
@@ -362,12 +423,30 @@ function main() {
   if (typeof expectedIconBase !== 'string' || expectedIconBase.length === 0) {
     fail('package.json name is required to verify Linux icon assets');
   }
+  const builderConfig = yaml.load(
+    readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf-8'),
+  );
+  if (!builderConfig || typeof builderConfig !== 'object') {
+    fail('electron-builder.yml must define the Linux productName/executableName');
+  }
+  const builderProductName =
+    typeof builderConfig.productName === 'string' ? builderConfig.productName : packageJson.name;
+  const linuxConfig =
+    builderConfig.linux && typeof builderConfig.linux === 'object' ? builderConfig.linux : {};
+  const configuredExecutableName =
+    typeof linuxConfig.executableName === 'string'
+      ? linuxConfig.executableName
+      : typeof builderConfig.executableName === 'string'
+        ? builderConfig.executableName
+        : expectedIconBase.toLowerCase();
+  const expectedExecProgram = `/opt/${builderProductName}/${configuredExecutableName}`;
 
   for (const name of [x64Deb, arm64Deb]) {
     assertDebDescriptionAscii(name, path.join(releaseDir, name));
     assertDebDesktopIntegration(name, path.join(releaseDir, name), {
       desktopBase,
       expectedIconBase,
+      expectedExecProgram,
     });
   }
 

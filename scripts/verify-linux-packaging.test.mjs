@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +24,7 @@ import {
 } from './verify-linux-packaging.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const EXPECTED_EXEC_PROGRAM = '/opt/Mesh-client/mesh-client';
 
 function pngHeader(size) {
   const buf = Buffer.alloc(24);
@@ -36,7 +38,7 @@ function pngHeader(size) {
 function desktopEntryText(overrides = {}) {
   const fields = {
     Name: EXPECTED_DESKTOP_DISPLAY_NAME,
-    Exec: '/opt/Mesh-client/mesh-client %U',
+    Exec: `${EXPECTED_EXEC_PROGRAM} %U`,
     Terminal: 'false',
     Type: 'Application',
     Icon: 'mesh-client',
@@ -53,6 +55,8 @@ function makeFixture({
   desktopText = desktopEntryText(),
   desktopFileName = 'mesh-client.desktop',
   executableMode = 0o755,
+  executableSymlinkTarget = null,
+  extraExecutable = null,
   iconSizes = REQUIRED_ICON_SIZES,
   postinst = 'gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true\nupdate-desktop-database /usr/share/applications || true\n',
   postrm = 'gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true\n',
@@ -66,8 +70,17 @@ function makeFixture({
   mkdirSync(path.dirname(executablePath), { recursive: true });
   mkdirSync(controlRoot, { recursive: true });
   writeFileSync(path.join(applicationsDir, desktopFileName), desktopText);
-  writeFileSync(executablePath, '#!/bin/sh\n');
-  chmodSync(executablePath, executableMode);
+  if (executableSymlinkTarget === null) {
+    writeFileSync(executablePath, '#!/bin/sh\n');
+    chmodSync(executablePath, executableMode);
+  } else {
+    symlinkSync(executableSymlinkTarget, executablePath);
+  }
+  if (extraExecutable !== null) {
+    const extraPath = path.join(dataRoot, 'opt/Mesh-client', extraExecutable);
+    writeFileSync(extraPath, '#!/bin/sh\n');
+    chmodSync(extraPath, 0o755);
+  }
   for (const size of iconSizes) {
     const iconDir = path.join(dataRoot, `usr/share/icons/hicolor/${size}x${size}/apps`);
     mkdirSync(iconDir, { recursive: true });
@@ -86,6 +99,7 @@ function inspectFixture(options) {
       controlRoot: fixture.controlRoot,
       desktopBase: 'mesh-client',
       expectedIconBase: 'mesh-client',
+      expectedExecProgram: EXPECTED_EXEC_PROGRAM,
     });
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });
@@ -104,8 +118,32 @@ describe('parseDesktopEntry', () => {
 });
 
 describe('desktopIntegrationViolations', () => {
-  it('accepts a complete Debian desktop integration payload', () => {
-    expect(inspectFixture()).toEqual([]);
+  it.skipIf(process.platform === 'win32')(
+    'accepts a complete Debian desktop integration payload',
+    () => {
+      expect(inspectFixture()).toEqual([]);
+    },
+  );
+
+  it('rejects a desktop Exec that targets another executable in the package', () => {
+    const violations = inspectFixture({
+      desktopText: desktopEntryText({ Exec: '/opt/Mesh-client/chrome-sandbox %U' }),
+      extraExecutable: 'chrome-sandbox',
+    });
+    expect(violations.some((v) => v.includes('expected packaged executable'))).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'rejects a desktop Exec symlink that escapes the payload',
+    () => {
+      const violations = inspectFixture({ executableSymlinkTarget: '../../../../etc/passwd' });
+      expect(violations.some((v) => v.includes('escapes the package payload'))).toBe(true);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')('rejects a desktop Exec absolute symlink target', () => {
+    const violations = inspectFixture({ executableSymlinkTarget: '/bin/sh' });
+    expect(violations.some((v) => v.includes('symlink target must be relative'))).toBe(true);
   });
 
   it('rejects the old wrong StartupWMClass', () => {
@@ -157,6 +195,7 @@ describe('Linux packaging config', () => {
     expect(config.linux.desktop.entry.Name).toBe(EXPECTED_DESKTOP_DISPLAY_NAME);
     expect(config.linux.desktop.entry.StartupWMClass).toBeUndefined();
     expect(config.linux.desktop.entry.Categories).toBeUndefined();
+    expect(`/opt/${config.productName}/${pkg.name}`).toBe(EXPECTED_EXEC_PROGRAM);
   });
 
   it.each(['deb', 'rpm'])('wires custom maintainer scripts for %s', (target) => {
@@ -168,5 +207,21 @@ describe('Linux packaging config', () => {
       expect(script).toContain('${sanitizedProductName}');
       expect(script).toContain('gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor');
     }
+  });
+
+  it('verifies the Linux build before uploading it to a release', () => {
+    const publish = pkg.scripts['dist:linux:publish'];
+    expect(publish).toBeDefined();
+    expect(publish).not.toContain('--publish always');
+    expect(publish).toContain('electron-builder --linux --x64 --arm64 --publish never');
+    expect(publish.indexOf('verify-linux-packaging.mjs')).toBeGreaterThanOrEqual(0);
+    expect(publish.indexOf('verify-linux-packaging.mjs')).toBeLessThan(
+      publish.indexOf('ci-upload-release-assets.mjs'),
+    );
+    expect(publish).toContain('release/*.deb');
+    expect(publish).toContain('release/*.rpm');
+    expect(publish).toContain('release/*.AppImage');
+    expect(publish).toContain('release/latest-linux.yml');
+    expect(publish).toContain('release/latest-linux-arm64.yml');
   });
 });
