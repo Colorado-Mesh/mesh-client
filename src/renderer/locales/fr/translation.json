@@ -11125,7 +11125,10 @@
       "banDurationInvalid": "La durée de l'interdiction est invalide.",
       "unknownModerationAction": "Action de modération inconnue.",
       "bansFailed": "Impossible de charger des interdictions actives.",
-      "auditFailed": "Impossible de charger le journal de modération."
+      "auditFailed": "Impossible de charger le journal de modération.",
+      "targetNotConnected": "Cette personne n'est pas connectée au hub.",
+      "targetNotInRoom": "Cette personne n'est pas dans la salle choisie.",
+      "moderationUncertain": "Le changement de modération n'a pas pu être confirmé. Actualisez l'état du hub avant de faire le retry."
     },
     "moderation": {
       "peopleTitle": "Personnes connectées",

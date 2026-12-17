@@ -11120,7 +11120,9 @@
       "banDurationInvalid": "禁止期間は無効です。",
       "unknownModerationAction": "不明なモデレーションアクション。",
       "bansFailed": "アクティブな禁止を積めることはできなかった。",
-      "auditFailed": "モデレーションログを読み込むことはできなかった。"
+      "auditFailed": "モデレーションログを読み込むことはできなかった。",
+      "targetNotConnected": "その人はハブに接続されていません。",
+      "moderationUncertain": "モデレーションの変更は確認できなかった。再試行する前にハブの状態を更新してください。"
     },
     "moderation": {
       "peopleTitle": "Connectを持つ人々",

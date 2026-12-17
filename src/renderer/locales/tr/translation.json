@@ -11149,7 +11149,10 @@
       "banDurationInvalid": "Yasak süresi geçersizdir.",
       "unknownModerationAction": "Bilinmeyen ılımlı hareket.",
       "bansFailed": "Aktif yasaklar yüklenemez.",
-      "auditFailed": "ılımlı kayıt yükleyemedi."
+      "auditFailed": "ılımlı kayıt yükleyemedi.",
+      "targetNotConnected": "O kişi merkeze bağlı değil.",
+      "targetNotInRoom": "O kişi seçilen odada değil.",
+      "moderationUncertain": "ılımlı değişiklik doğrulamadı. Yeniden denemeden önce hub devletini yenileyin."
     },
     "moderation": {
       "peopleTitle": "Bağlantılı insanlar",

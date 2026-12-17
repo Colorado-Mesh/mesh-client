@@ -11124,7 +11124,9 @@
       "banDurationInvalid": "A duração da proibição é inválida.",
       "unknownModerationAction": "Ação de moderação desconhecida.",
       "bansFailed": "Não podia carregar proibições ativas.",
-      "auditFailed": "Não conseguiu carregar o log de moderação."
+      "auditFailed": "Não conseguiu carregar o log de moderação.",
+      "targetNotConnected": "Essa pessoa não está conectada ao hub.",
+      "moderationUncertain": "A mudança de moderação não pôde ser confirmada. Refrescar o estado do hub antes de tentar novamente."
     },
     "moderation": {
       "peopleTitle": "Pessoas conectadas",

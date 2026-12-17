@@ -143,6 +143,8 @@ export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: st
     max_pending_resource_expectations_out_of_range: 'rrcHub.errors.numberOutOfRange',
     'RRC hub is not running': 'rrcHub.errors.notRunning',
     'RRC hub is already running': 'rrcHub.errors.alreadyRunning',
+    target_not_connected: 'rrcHub.errors.targetNotConnected',
+    target_not_in_room: 'rrcHub.errors.targetNotInRoom',
     identity_is_banned: 'rrcHub.errors.identityIsBanned',
     identity_is_server_operator: 'rrcHub.errors.identityIsServerOperator',
     identity_is_room_banned: 'rrcHub.errors.identityIsRoomBanned',
@@ -159,6 +161,9 @@ export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: st
     return 'rrcHub.errors.sidecarNotRunning';
   }
   if (raw.startsWith('room name too long')) return 'rrcHub.errors.roomNameTooLong';
+  if (raw.startsWith('moderation_state_uncertain')) {
+    return 'rrcHub.errors.moderationUncertain';
+  }
   return fallbackKey;
 }
 

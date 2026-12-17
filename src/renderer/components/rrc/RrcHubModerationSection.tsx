@@ -148,6 +148,7 @@ export function RrcHubModerationSection({
       const result = await moderateRrcHub(request);
       if (!result.ok) {
         setError(rrcHubErrorKey(result.error, 'rrcHub.errors.moderationFailed'));
+        await Promise.all([refreshLists(), loadPeople(), onPolicyChanged?.()]);
         return;
       }
       if (result.bans) {
@@ -220,7 +221,7 @@ export function RrcHubModerationSection({
               size="sm"
               icon={<RefreshCw aria-hidden size={14} />}
               disabled={busy || !running}
-              onClick={() => void refreshLists()}
+              onClick={() => void Promise.all([refreshLists(), loadPeople()])}
             >
               {t('rrcHub.refresh')}
             </Button>

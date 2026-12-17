@@ -11142,7 +11142,10 @@
       "banDurationInvalid": "금지 기간은 유효하지 않습니다.",
       "unknownModerationAction": "알 수 없는 절제 동작",
       "bansFailed": "활성 금지를로드 할 수 없습니다.",
-      "auditFailed": "중재 로그를 로드할 수 없습니다."
+      "auditFailed": "중재 로그를 로드할 수 없습니다.",
+      "targetNotConnected": "그 사람은 허브에 연결되어 있지 않습니다.",
+      "targetNotInRoom": "그 사람은 선택한 방에 있지 않습니다.",
+      "moderationUncertain": "절제된 변화는 확인될 수 없었다. 다시 시도하기 전에 허브 상태를 새로 고칩니다."
     },
     "moderation": {
       "peopleTitle": "연결된 사람들",

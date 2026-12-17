@@ -11127,7 +11127,10 @@
       "banDurationInvalid": "Durasi larangan tidak valid.",
       "unknownModerationAction": "Tindakan moderasi yang tidak diketahui.",
       "bansFailed": "Tidak bisa memuat larangan aktif.",
-      "auditFailed": "Tidak bisa memuat log moderasi."
+      "auditFailed": "Tidak bisa memuat log moderasi.",
+      "targetNotConnected": "Orang itu tidak terhubung ke hub.",
+      "targetNotInRoom": "Orang itu tidak berada di ruangan yang dipilih.",
+      "moderationUncertain": "Perubahan moderasi tidak dapat dikonfirmasi. Segarkan negara hub sebelum mencoba kembali."
     },
     "moderation": {
       "peopleTitle": "Orang yang terhubung",

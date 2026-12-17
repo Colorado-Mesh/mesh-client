@@ -11312,7 +11312,9 @@
       "banDurationInvalid": "Czas trwania zakazu jest nieważny.",
       "unknownModerationAction": "Nieznane działanie moderacji.",
       "bansFailed": "Nie można załadować aktywnych zakazów.",
-      "auditFailed": "Nie można załadować dziennika moderacji."
+      "auditFailed": "Nie można załadować dziennika moderacji.",
+      "targetNotConnected": "Ta osoba nie jest powiązana z centrum.",
+      "moderationUncertain": "Zmiany umiarkowania nie udało się potwierdzić. Odśwież stan węzła przed ponowną próbą."
     },
     "moderation": {
       "peopleTitle": "Połączeni ludzie",

@@ -11242,7 +11242,10 @@
       "banDurationInvalid": "Doba trvání zákazu je neplatné.",
       "unknownModerationAction": "Neznámá akce moderování.",
       "bansFailed": "Nelze načíst aktivní zákazy.",
-      "auditFailed": "Nelze načíst protokol moderování."
+      "auditFailed": "Nelze načíst protokol moderování.",
+      "targetNotConnected": "Ta osoba není spojena s centrem.",
+      "targetNotInRoom": "Ten člověk není ve vybrané místnosti.",
+      "moderationUncertain": "Změna moderování nemohla být potvrzena. Obnovte stav rozbočovače před opakováním."
     },
     "moderation": {
       "peopleTitle": "Propojené lidi",

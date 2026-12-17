@@ -11139,7 +11139,10 @@
       "banDurationInvalid": "禁令期限无效。",
       "unknownModerationAction": "未知的适度行动。",
       "bansFailed": "无法实施现行禁令。",
-      "auditFailed": "无法加载审核日志。"
+      "auditFailed": "无法加载审核日志。",
+      "targetNotConnected": "此人与该中心没有关联。",
+      "targetNotInRoom": "那个人不在选定的房间里。",
+      "moderationUncertain": "审核变更无法得到证实。重新尝试前先刷新集线器状态。"
     },
     "moderation": {
       "peopleTitle": "联网人员",

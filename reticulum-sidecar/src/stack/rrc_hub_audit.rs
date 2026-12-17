@@ -1,11 +1,12 @@
 //! Bounded local moderation audit log for the RRC hub (`rrc_hub_audit.json`).
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 
 use super::rrc_hub_state::{
-    RRC_HUB_AUDIT_MAX_ENTRIES, RrcHubAuditEntry, RrcHubAuditFile, rrc_hub_audit_path,
+    RRC_HUB_AUDIT_MAX_BYTES, RRC_HUB_AUDIT_MAX_ENTRIES, RrcHubAuditEntry, RrcHubAuditFile,
+    rrc_hub_audit_path,
 };
 
 const RRC_HUB_AUDIT_VERSION: u32 = 1;
@@ -19,15 +20,25 @@ fn now_ms() -> u64 {
 
 pub fn load_result(storage_dir: &Path) -> Result<Vec<RrcHubAuditEntry>, String> {
     let path = rrc_hub_audit_path(storage_dir);
-    let raw = match fs::read_to_string(&path) {
-        Ok(raw) => raw,
+    let file = match fs::File::open(&path) {
+        Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(format!("read RRC hub audit: {error}")),
     };
-    let mut file: RrcHubAuditFile =
+    let mut raw = String::new();
+    file.take(u64::try_from(RRC_HUB_AUDIT_MAX_BYTES + 1).unwrap_or(u64::MAX))
+        .read_to_string(&mut raw)
+        .map_err(|error| format!("read RRC hub audit: {error}"))?;
+    if raw.len() > RRC_HUB_AUDIT_MAX_BYTES {
+        return Err("RRC hub audit exceeds byte limit".into());
+    }
+    let mut parsed: RrcHubAuditFile =
         serde_json::from_str(&raw).map_err(|error| format!("parse RRC hub audit: {error}"))?;
-    file.entries.truncate(RRC_HUB_AUDIT_MAX_ENTRIES);
-    Ok(file.entries)
+    if parsed.entries.len() > RRC_HUB_AUDIT_MAX_ENTRIES {
+        let drop_count = parsed.entries.len() - RRC_HUB_AUDIT_MAX_ENTRIES;
+        parsed.entries.drain(0..drop_count);
+    }
+    Ok(parsed.entries)
 }
 
 fn save(storage_dir: &Path, entries: &[RrcHubAuditEntry]) -> Result<(), String> {
@@ -118,6 +129,34 @@ mod tests {
         assert_eq!(load_result(dir.path()).unwrap().len(), 0);
         assert!(!rrc_hub_audit_path(dir.path()).exists());
         assert!(clear(dir.path()).is_ok());
+    }
+
+    #[test]
+    fn oversized_and_overcount_audit_files_are_bounded() {
+        let dir = tempfile::tempdir().unwrap();
+        let entries: Vec<RrcHubAuditEntry> = (0..(RRC_HUB_AUDIT_MAX_ENTRIES + 2))
+            .map(|index| RrcHubAuditEntry {
+                action: format!("action-{index}"),
+                ..RrcHubAuditEntry::default()
+            })
+            .collect();
+        save(dir.path(), &entries).unwrap();
+        let loaded = load_result(dir.path()).unwrap();
+        assert_eq!(loaded.len(), RRC_HUB_AUDIT_MAX_ENTRIES);
+        assert_eq!(loaded[0].action, "action-2");
+
+        let oversized = format!(
+            "{{\"entries\":[\"{}\" ]}}",
+            "x".repeat(RRC_HUB_AUDIT_MAX_BYTES)
+        );
+        save(dir.path(), &[]).unwrap();
+        fs::write(rrc_hub_audit_path(dir.path()), &oversized).unwrap();
+        assert!(load_result(dir.path()).is_err());
+        assert!(append(dir.path(), RrcHubAuditEntry::default()).is_err());
+        assert_eq!(
+            fs::read_to_string(rrc_hub_audit_path(dir.path())).unwrap(),
+            oversized
+        );
     }
 
     #[test]

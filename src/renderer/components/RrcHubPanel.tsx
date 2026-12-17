@@ -86,6 +86,10 @@ function configFromStatus(status: RrcHubStatus): RrcHubConfig {
   };
 }
 
+function sameStringList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 function modeSummary(room: RrcHubRoomRow, t: (key: string) => string): string {
   const flags: string[] = [];
   if (room.invite_only) flags.push('i');
@@ -208,17 +212,27 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
   };
 
   const syncModerationPolicyIntoDraft = useCallback(async () => {
+    const previousServerConfig = useRrcHubHostStore.getState().status?.config;
     await refresh();
     const latest = useRrcHubHostStore.getState().status;
-    setDraftOverride((prev) =>
-      prev && latest
-        ? {
-            ...prev,
-            trusted_identities: [...latest.config.trusted_identities],
-            banned_identities: [...latest.config.banned_identities],
-          }
-        : prev,
-    );
+    setDraftOverride((prev) => {
+      if (!prev || !latest) return prev;
+      const trustedEdited =
+        previousServerConfig != null &&
+        !sameStringList(prev.trusted_identities, previousServerConfig.trusted_identities);
+      const bannedEdited =
+        previousServerConfig != null &&
+        !sameStringList(prev.banned_identities, previousServerConfig.banned_identities);
+      return {
+        ...prev,
+        trusted_identities: trustedEdited
+          ? prev.trusted_identities
+          : [...latest.config.trusted_identities],
+        banned_identities: bannedEdited
+          ? prev.banned_identities
+          : [...latest.config.banned_identities],
+      };
+    });
   }, [refresh]);
 
   const toggleEnabled = (enabled: boolean) => {

@@ -3598,74 +3598,79 @@ impl StackHandle {
         }
 
         if needs_save {
-            Self::validate_rrc_hub_policy_snapshot(&mut persisted, now_ms)?;
+            let commit_now_ms = Self::rrc_hub_now_ms();
+            Self::validate_rrc_hub_policy_snapshot(&mut persisted, commit_now_ms)?;
             RrcHubStore::save(&self.storage_dir, &persisted)?;
         }
 
-        let default_reason = if action == "room_kick" {
-            "kicked by hub owner"
-        } else {
-            "disconnected by hub owner"
+        // Ban notes remain local policy/audit metadata. Live enforcement uses a
+        // separate generic message so private notes never reach the target.
+        let enforcement_message = match action.as_str() {
+            "hub_ban_add" => "banned from hub".to_string(),
+            "room_ban_add" => "banned from room".to_string(),
+            "disconnect" => reason
+                .clone()
+                .unwrap_or_else(|| "disconnected by hub owner".to_string()),
+            "room_kick" => reason
+                .clone()
+                .unwrap_or_else(|| "kicked by hub owner".to_string()),
+            _ => "removed by hub owner".to_string(),
         };
-        let live_reason = reason.as_deref().unwrap_or(default_reason);
+        let live_reason = enforcement_message.as_str();
         let mut live_error = None;
         #[cfg(feature = "rns-stack")]
         if let Some(handle) = live_handle.as_ref()
             && hub_running
         {
-            {
-                if live_only {
-                    let live_result = if action == "disconnect" {
-                        handle
-                            .disconnect_identity(identity, live_reason)
-                            .await
-                            .map(|_| ())
-                    } else {
-                        let room_name = room
-                            .as_deref()
-                            .ok_or_else(|| "room_name_required".to_string())?;
-                        handle
-                            .kick_identity_from_room(identity, room_name, live_reason)
-                            .await
-                            .map(|_| ())
-                    };
-                    live_result?;
-                } else {
-                    // Room bans must notify/depart current members before the
-                    // persisted snapshot enforces the ban and clears membership.
-                    if needs_save && action == "room_ban_add" {
-                        let room_name = room
-                            .as_deref()
-                            .ok_or_else(|| "room_name_required".to_string())?;
-                        if let Err(error) = handle
-                            .kick_identity_from_room(identity, room_name, live_reason)
-                            .await
-                        {
-                            if let Err(rollback_err) =
-                                RrcHubStore::save(&self.storage_dir, &previous)
-                            {
-                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                            }
-                            return Err(error);
-                        }
+            if live_only {
+                if action == "disconnect" {
+                    let count = handle.disconnect_identity(identity, live_reason).await?;
+                    if count == 0 {
+                        return Err("target_not_connected".into());
                     }
-                    if needs_save {
-                        if let Err(error) = handle.apply_persisted_store(&persisted).await {
-                            if let Err(rollback_err) =
-                                RrcHubStore::save(&self.storage_dir, &previous)
-                            {
-                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                            }
-                            let _ = handle.apply_persisted_store(&previous).await;
-                            return Err(error);
+                } else {
+                    let room_name = room
+                        .as_deref()
+                        .ok_or_else(|| "room_name_required".to_string())?;
+                    let count = handle
+                        .kick_identity_from_room(identity, room_name, live_reason)
+                        .await?;
+                    if count == 0 {
+                        return Err("target_not_in_room".into());
+                    }
+                }
+            } else {
+                // Room bans must notify/depart current members before the
+                // persisted snapshot enforces the ban and clears membership.
+                if needs_save && action == "room_ban_add" {
+                    let room_name = room
+                        .as_deref()
+                        .ok_or_else(|| "room_name_required".to_string())?;
+                    if let Err(error) = handle
+                        .kick_identity_from_room(identity, room_name, live_reason)
+                        .await
+                    {
+                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                            return Err(format!("moderation_state_uncertain: {error}"));
                         }
-                        if disconnect_after
-                            && let Err(error) =
-                                handle.disconnect_identity(identity, live_reason).await
-                        {
-                            tracing::warn!(%error, "RRC hub ban persisted but live disconnect failed");
-                            live_error = Some(format!("live disconnect failed: {error}"));
+                        return Err(error);
+                    }
+                }
+                if needs_save {
+                    if let Err(error) = handle.apply_persisted_store(&persisted).await {
+                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                            return Err(format!("moderation_state_uncertain: {error}"));
                         }
+                        let _ = handle.apply_persisted_store(&previous).await;
+                        return Err(error);
+                    }
+                    if disconnect_after
+                        && let Err(error) = handle.disconnect_identity(identity, live_reason).await
+                    {
+                        tracing::warn!(%error, "RRC hub ban persisted but live disconnect failed");
+                        live_error = Some(format!("live disconnect failed: {error}"));
                     }
                 }
             }

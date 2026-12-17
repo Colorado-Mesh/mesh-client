@@ -9052,7 +9052,10 @@
       "banDurationInvalid": "The ban duration is invalid.",
       "unknownModerationAction": "Unknown moderation action.",
       "bansFailed": "Could not load active bans.",
-      "auditFailed": "Could not load the moderation log."
+      "auditFailed": "Could not load the moderation log.",
+      "targetNotConnected": "That person is not connected to the hub.",
+      "targetNotInRoom": "That person is not in the selected room.",
+      "moderationUncertain": "The moderation change could not be confirmed. Refresh the hub state before retrying."
     },
     "moderation": {
       "peopleTitle": "Connected people",

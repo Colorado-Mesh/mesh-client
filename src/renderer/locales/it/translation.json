@@ -11135,7 +11135,10 @@
       "banDurationInvalid": "La durata del divieto non è valida.",
       "unknownModerationAction": "azione di moderazione sconosciuta.",
       "bansFailed": "Impossiti a caricare divieti attivi.",
-      "auditFailed": "Impossita caricare il registro di moderazione."
+      "auditFailed": "Impossita caricare il registro di moderazione.",
+      "targetNotConnected": "Quella persona non è collegata al hub.",
+      "targetNotInRoom": "Quella persona non è nella stanza selezionata.",
+      "moderationUncertain": "Il cambiamento di moderazione non è stato confermato. Rinfresci lo stato hub prima di riprovare."
     },
     "moderation": {
       "peopleTitle": "Persone connesse",

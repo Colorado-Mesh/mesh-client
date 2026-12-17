@@ -11131,7 +11131,10 @@
       "banDurationInvalid": "Die Sperrdauer ist ungültig.",
       "unknownModerationAction": "Unbekannte Mäßigungsaktion.",
       "bansFailed": "Aktive Verbote konnten nicht geladen sein.",
-      "auditFailed": "Das Moderationsprotokoll konnte nicht geladen sein."
+      "auditFailed": "Das Moderationsprotokoll konnte nicht geladen sein.",
+      "targetNotConnected": "Diese Person ist nicht mit dem Hub verbunden.",
+      "targetNotInRoom": "Diese Person ist nicht im ausgewählten Raum.",
+      "moderationUncertain": "Die Mäßigungsänderung konnte nicht bestätigt werden. Aktualisieren Sie den Hub-State, bevor Sie es erneut versuchen."
     },
     "moderation": {
       "peopleTitle": "Verbundene Menschen",

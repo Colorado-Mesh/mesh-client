@@ -15,6 +15,7 @@ pub const RRC_HUB_IDENTITY_FILE: &str = "rrc_hub_identity";
 pub const RRC_HUB_STATE_VERSION: u32 = 2;
 pub const RRC_HUB_AUDIT_FILE: &str = "rrc_hub_audit.json";
 pub const RRC_HUB_AUDIT_MAX_ENTRIES: usize = 1000;
+pub const RRC_HUB_AUDIT_MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_RRC_HUB_BAN_REASON_CHARS: usize = 512;
 pub const MAX_RRC_HUB_BAN_DURATION_SECONDS: u64 = 10 * 365 * 24 * 3600;
 pub const MAX_RRC_HUB_ROOMS: usize = 512;

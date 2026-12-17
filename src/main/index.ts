@@ -8410,7 +8410,8 @@ async function clearRrcHubAuditForCleanup(): Promise<CleanupProgress | undefined
     throw err;
   }
   const manager = reticulumSidecarManager;
-  if (manager?.getStatus().running === true) {
+  const status = manager?.getStatus();
+  if (manager && (status?.running === true || status?.processRunning === true)) {
     const result = (await manager.proxyDelete('/api/v1/rrc/hub/audit')) as {
       ok?: boolean;
       error?: string;

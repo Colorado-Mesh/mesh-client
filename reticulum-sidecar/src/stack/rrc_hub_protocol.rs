@@ -438,8 +438,7 @@ impl RrcHubCore {
         let mut people = Vec::new();
         for (hash, (mut nicknames, rooms, session_count)) in by_hash {
             let hash_hex = hex::encode(hash);
-            let nicknames_lower: Vec<String> =
-                nicknames.iter().map(|n| n.to_ascii_lowercase()).collect();
+            let nicknames_lower: Vec<String> = nicknames.iter().map(|n| n.to_lowercase()).collect();
             if !needle.is_empty()
                 && !hash_hex.contains(&needle)
                 && !nicknames_lower.iter().any(|nick| nick.contains(&needle))

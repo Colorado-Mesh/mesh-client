@@ -11115,7 +11115,9 @@
       "banDurationInvalid": "La duración de la prohibición no es válida.",
       "unknownModerationAction": "Acción de moderación desconocida.",
       "bansFailed": "No se pueden cargar prohibiciones activas.",
-      "auditFailed": "No se pudo cargar el registro de moderación."
+      "auditFailed": "No se pudo cargar el registro de moderación.",
+      "targetNotConnected": "Esa persona no está conectada al centro.",
+      "moderationUncertain": "El cambio de moderación no pudo ser confirmado. Actualizar el estado del centro antes de volver a intentar."
     },
     "moderation": {
       "peopleTitle": "Personas conectadas",

@@ -11111,7 +11111,9 @@
       "banDurationInvalid": "De verbodsduur is ongeldig.",
       "unknownModerationAction": "Onbekende moderatie actie.",
       "bansFailed": "Kon geen actieve verboden laden.",
-      "auditFailed": "Kon het moderatielogboek niet laden."
+      "auditFailed": "Kon het moderatielogboek niet laden.",
+      "targetNotConnected": "Die persoon is niet verbonden met de hub.",
+      "moderationUncertain": "De matigingswijziging kon niet worden bevestigd. Vernieuw de hub-toestand voordat u het opnieuw probeert."
     },
     "moderation": {
       "peopleTitle": "verbonden mensen",
