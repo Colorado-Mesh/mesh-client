@@ -294,6 +294,10 @@ impl RrcHubCore {
         self.sync_moderation_records(now_ms());
     }
 
+    pub fn reconcile_moderation_records_now(&mut self) {
+        self.sync_moderation_records(now_ms());
+    }
+
     /// Reconcile timed/permanent ban metadata with the current membership lists.
     ///
     /// Wire commands and legacy settings edits only touch the legacy hash lists.
@@ -1556,7 +1560,6 @@ impl RrcHubCore {
                 actions,
             );
             if handled {
-                self.sync_moderation_records(now_ms());
                 return;
             }
             self.emit_error(
