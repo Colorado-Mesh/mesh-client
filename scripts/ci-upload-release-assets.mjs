@@ -6,7 +6,7 @@
  * Files are passed as paths into `gh api --input` (via uploadOrReplaceReleaseAsset) so this
  * process never joins readFile → fetch (CodeQL `js/file-access-to-http`).
  */
-import { globSync, statSync } from 'node:fs';
+import { globSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -27,13 +27,43 @@ export function parseReleaseId(raw) {
 }
 
 /**
- * Expand CLI args (paths or globs) to unique regular files.
+ * Parse CLI args: positional file/glob patterns and `--manifest <path>`.
+ * @param {string[]} args
+ */
+export function parseUploadArgs(args) {
+  /** @type {string[]} */
+  const patterns = [];
+  /** @type {string | null} */
+  let manifestPath = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--manifest') {
+      const value = args[i + 1];
+      if (!value) {
+        fail('Usage: ci-upload-release-assets.mjs [--manifest <file>] <file-or-glob>...');
+      }
+      manifestPath = value;
+      i += 1;
+    } else {
+      patterns.push(arg);
+    }
+  }
+  if (patterns.length === 0 && manifestPath === null) {
+    fail('Usage: ci-upload-release-assets.mjs [--manifest <file>] <file-or-glob>...');
+  }
+  return { patterns, manifestPath };
+}
+
+/**
+ * Expand explicit file/glob patterns and optional manifest paths to unique regular files.
+ * Manifest lines must name existing regular files; missing entries fail closed.
  * @param {string[]} patterns
  * @param {string} [cwd]
+ * @param {string | null} [manifestPath]
  */
-export function resolveUploadFiles(patterns, cwd = process.cwd()) {
-  if (!Array.isArray(patterns) || patterns.length === 0) {
-    fail('Usage: ci-upload-release-assets.mjs <file-or-glob>...');
+export function resolveUploadFiles(patterns, cwd = process.cwd(), manifestPath = null) {
+  if (!Array.isArray(patterns) || (patterns.length === 0 && manifestPath === null)) {
+    fail('Usage: ci-upload-release-assets.mjs [--manifest <file>] <file-or-glob>...');
   }
   /** @type {Set<string>} */
   const files = new Set();
@@ -59,8 +89,40 @@ export function resolveUploadFiles(patterns, cwd = process.cwd()) {
       files.add(match);
     }
   }
+  if (manifestPath !== null) {
+    let text;
+    try {
+      text = readFileSync(path.resolve(cwd, manifestPath), 'utf-8');
+    } catch (e) {
+      fail(
+        `Could not read upload manifest ${manifestPath}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return [];
+    }
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line.length === 0 || line.startsWith('#')) {
+        continue;
+      }
+      const abs = path.isAbsolute(line) ? line : path.resolve(cwd, line);
+      let stat;
+      try {
+        stat = statSync(abs);
+      } catch {
+        fail(`Upload manifest entry is missing: ${line}`);
+        return [];
+      }
+      if (!stat.isFile()) {
+        fail(`Upload manifest entry is not a regular file: ${line}`);
+        return [];
+      }
+      files.add(abs);
+    }
+  }
   if (files.size === 0) {
-    fail(`No files matched upload patterns: ${patterns.join(' ')}`);
+    fail(
+      `No files matched upload inputs: ${patterns.join(' ')}${manifestPath ? ` (manifest ${manifestPath})` : ''}`,
+    );
   }
   return [...files].sort((a, b) => a.localeCompare(b));
 }
@@ -141,7 +203,8 @@ export async function uploadReleaseAssets(opts) {
 async function main() {
   const releaseId = parseReleaseId(process.env.RELEASE_ID);
   const token = authToken(process.env);
-  const files = resolveUploadFiles(process.argv.slice(2));
+  const { patterns, manifestPath } = parseUploadArgs(process.argv.slice(2));
+  const files = resolveUploadFiles(patterns, process.cwd(), manifestPath);
   await uploadReleaseAssets({ releaseId, token, files });
 }
 

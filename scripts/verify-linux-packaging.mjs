@@ -16,6 +16,7 @@ import {
   readlinkSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -307,6 +308,30 @@ function fail(msg) {
   process.exit(1);
 }
 
+/**
+ * Parse verify CLI args.
+ * @param {string[]} args
+ * @returns {{ uploadManifestPath: string | null }}
+ */
+export function parseVerifyArgs(args) {
+  /** @type {string | null} */
+  let uploadManifestPath = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--upload-manifest') {
+      const value = args[i + 1];
+      if (!value) {
+        throw new Error('--upload-manifest requires a file path');
+      }
+      uploadManifestPath = value;
+      i += 1;
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return { uploadManifestPath };
+}
+
 /** @param {string} name */
 function isArm64Name(name) {
   return /arm64|aarch64/i.test(name);
@@ -382,6 +407,13 @@ function assertDebDescriptionAscii(label, debPath) {
 }
 
 function main() {
+  /** @type {string | null} */
+  let uploadManifestPath;
+  try {
+    ({ uploadManifestPath } = parseVerifyArgs(process.argv.slice(2)));
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
   if (!existsSync(releaseDir)) {
     fail(`Missing release directory: ${releaseDir}`);
   }
@@ -477,6 +509,23 @@ function main() {
   }
 
   const version = packageJson.version;
+  if (uploadManifestPath !== null) {
+    mkdirSync(path.dirname(path.resolve(uploadManifestPath)), { recursive: true });
+    const verifiedUploadFiles = [
+      x64AppImage,
+      arm64AppImage,
+      x64Deb,
+      arm64Deb,
+      x64Rpm,
+      arm64Rpm,
+      'latest-linux.yml',
+      'latest-linux-arm64.yml',
+    ].map((name) => path.join(releaseDir, name));
+    writeFileSync(uploadManifestPath, `${verifiedUploadFiles.join('\n')}\n`, 'utf-8');
+    console.debug(
+      `[verify-linux-packaging] Wrote upload manifest (${verifiedUploadFiles.length} verified files): ${uploadManifestPath}`,
+    );
+  }
   console.debug(
     `[verify-linux-packaging] OK — x64+arm64 AppImage/deb/rpm present (v${version}); AppImages: ${x64AppImage}, ${arm64AppImage}`,
   );

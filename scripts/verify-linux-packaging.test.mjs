@@ -21,6 +21,7 @@ import {
   REQUIRED_ICON_SIZES,
   desktopIntegrationViolations,
   parseDesktopEntry,
+  parseVerifyArgs,
 } from './verify-linux-packaging.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,6 +106,20 @@ function inspectFixture(options) {
     rmSync(fixture.root, { recursive: true, force: true });
   }
 }
+
+describe('parseVerifyArgs', () => {
+  it('parses an optional upload manifest path', () => {
+    expect(parseVerifyArgs([])).toEqual({ uploadManifestPath: null });
+    expect(parseVerifyArgs(['--upload-manifest', '.cache/linux-upload.txt'])).toEqual({
+      uploadManifestPath: '.cache/linux-upload.txt',
+    });
+  });
+
+  it('rejects missing manifest value and unknown arguments', () => {
+    expect(() => parseVerifyArgs(['--upload-manifest'])).toThrow(/requires a file path/);
+    expect(() => parseVerifyArgs(['--bogus'])).toThrow(/Unknown argument/);
+  });
+});
 
 describe('parseDesktopEntry', () => {
   it('reads keys from the Desktop Entry section only', () => {
@@ -214,14 +229,12 @@ describe('Linux packaging config', () => {
     expect(publish).toBeDefined();
     expect(publish).not.toContain('--publish always');
     expect(publish).toContain('electron-builder --linux --x64 --arm64 --publish never');
+    expect(publish).toContain('verify-linux-packaging.mjs --upload-manifest');
     expect(publish.indexOf('verify-linux-packaging.mjs')).toBeGreaterThanOrEqual(0);
     expect(publish.indexOf('verify-linux-packaging.mjs')).toBeLessThan(
       publish.indexOf('ci-upload-release-assets.mjs'),
     );
-    expect(publish).toContain('release/*.deb');
-    expect(publish).toContain('release/*.rpm');
-    expect(publish).toContain('release/*.AppImage');
-    expect(publish).toContain('release/latest-linux.yml');
-    expect(publish).toContain('release/latest-linux-arm64.yml');
+    expect(publish).toContain('ci-upload-release-assets.mjs --manifest');
+    expect(publish).not.toContain('release/*.');
   });
 });
