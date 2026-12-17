@@ -26,6 +26,16 @@ pub const MAX_RRC_HUB_REALTIME_RESOURCE_BYTES: usize = 262_144;
 pub const MAX_RRC_HUB_EPHEMERAL_ROOMS: usize = 512;
 const NOTICE_CHUNK_MAX_BYTES: usize = 300;
 const SMART_TEXT_THRESHOLD_BYTES: usize = 512;
+/// Bounded work for the local Connected-people snapshot.
+const MAX_RRC_HUB_PEOPLE_SESSIONS: usize = 2048;
+const MAX_RRC_HUB_PEOPLE_NICKNAMES: usize = 8;
+const MAX_RRC_HUB_PEOPLE_ROOMS: usize = 128;
+
+struct PersonAggregate {
+    nicknames: HashSet<String>,
+    rooms: HashSet<String>,
+    session_count: usize,
+}
 
 #[derive(Debug, Clone)]
 pub enum HubAction {
@@ -415,38 +425,50 @@ impl RrcHubCore {
     /// Snapshot connected people for the local Hub tab, optionally filtered by nickname or hash.
     pub fn people_snapshot(&self, query: &str) -> Vec<RrcHubPerson> {
         let needle = query.trim().to_lowercase();
-        let mut by_hash: HashMap<[u8; 16], (Vec<String>, HashSet<String>, usize)> = HashMap::new();
-        for session in self.sessions.values() {
+        let mut by_hash: HashMap<[u8; 16], PersonAggregate> = HashMap::new();
+        for session in self.sessions.values().take(MAX_RRC_HUB_PEOPLE_SESSIONS) {
             let Some(peer) = session.peer_identity else {
                 continue;
             };
-            let entry = by_hash.entry(peer).or_default();
-            entry.2 += 1;
-            if let Some(nick) = session
-                .nickname
-                .as_deref()
-                .map(str::trim)
-                .filter(|n| !n.is_empty())
-                && !entry.0.iter().any(|existing| existing == nick)
+            let entry = by_hash.entry(peer).or_insert_with(|| PersonAggregate {
+                nicknames: HashSet::new(),
+                rooms: HashSet::new(),
+                session_count: 0,
+            });
+            entry.session_count = entry.session_count.saturating_add(1);
+            if entry.nicknames.len() < MAX_RRC_HUB_PEOPLE_NICKNAMES
+                && let Some(nick) = session
+                    .nickname
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|nick| !nick.is_empty())
             {
-                entry.0.push(nick.to_string());
+                entry.nicknames.insert(nick.to_string());
             }
             for room in &session.rooms {
-                entry.1.insert(room.clone());
+                if entry.rooms.len() >= MAX_RRC_HUB_PEOPLE_ROOMS {
+                    break;
+                }
+                entry.rooms.insert(room.clone());
             }
         }
         let mut people = Vec::new();
-        for (hash, (mut nicknames, rooms, session_count)) in by_hash {
+        for (hash, aggregate) in by_hash {
             let hash_hex = hex::encode(hash);
-            let nicknames_lower: Vec<String> = nicknames.iter().map(|n| n.to_lowercase()).collect();
+            let nicknames_lower: Vec<String> = aggregate
+                .nicknames
+                .iter()
+                .map(|nickname| nickname.to_lowercase())
+                .collect();
             if !needle.is_empty()
                 && !hash_hex.contains(&needle)
                 && !nicknames_lower.iter().any(|nick| nick.contains(&needle))
             {
                 continue;
             }
-            nicknames.sort_by_key(|n| n.to_lowercase());
-            let mut room_names: Vec<String> = rooms.into_iter().collect();
+            let mut nicknames: Vec<String> = aggregate.nicknames.into_iter().collect();
+            nicknames.sort_by_key(|nickname| nickname.to_lowercase());
+            let mut room_names: Vec<String> = aggregate.rooms.into_iter().collect();
             room_names.sort();
             let roles = room_names
                 .iter()
@@ -457,12 +479,7 @@ impl RrcHubCore {
                         founder: state.founder == Some(hash),
                         operator: state.founder == Some(hash) || state.ops.contains(&hash),
                         voiced: state.voiced.contains(&hash),
-                        member: state.members.iter().any(|link| {
-                            self.sessions
-                                .get(link)
-                                .and_then(|session| session.peer_identity)
-                                == Some(hash)
-                        }),
+                        member: true,
                     })
                 })
                 .collect();
@@ -472,7 +489,7 @@ impl RrcHubCore {
                 nicknames,
                 rooms: room_names,
                 server_operator: self.trusted.contains(&hash),
-                session_count,
+                session_count: aggregate.session_count,
                 roles,
             });
         }
@@ -480,12 +497,12 @@ impl RrcHubCore {
             a.nickname
                 .as_deref()
                 .unwrap_or(&a.identity_hash)
-                .to_ascii_lowercase()
+                .to_lowercase()
                 .cmp(
                     &b.nickname
                         .as_deref()
                         .unwrap_or(&b.identity_hash)
-                        .to_ascii_lowercase(),
+                        .to_lowercase(),
                 )
                 .then_with(|| a.identity_hash.cmp(&b.identity_hash))
         });
