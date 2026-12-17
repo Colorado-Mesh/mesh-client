@@ -1776,17 +1776,25 @@ describe('RrcPanel v6 layout', () => {
     expect(screen.queryByRole('complementary', { name: 'Rooms and hubs' })).not.toBeInTheDocument();
   });
 
-  it('places the hide-list control at the end of the conversation header and docs below the list tabs', () => {
+  it('places the hide-list control next to the list refresh button and docs below the list tabs', () => {
+    useRrcSessionStore.getState().clearSession();
     render(<RrcPanel isActive />);
     const hide = screen.getByRole('button', { name: 'Hide rooms and hubs' });
-    const conversationHeader = hide.closest('header');
-    expect(conversationHeader).toBeInTheDocument();
-    if (!conversationHeader) throw new Error('missing conversation header');
-    expect(hide.parentElement?.lastElementChild).toBe(hide);
-    expect(
-      within(conversationHeader).queryByRole('link', { name: /Docs/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Docs/i })).toBeInTheDocument();
+    const refresh = screen.getByRole('button', { name: 'Refresh hubs' });
+    expect(refresh.parentElement).toBe(hide.parentElement);
+    expect(refresh.nextElementSibling).toBe(hide);
+    const docs = screen.getByRole('link', { name: /Docs/i });
+    expect(refresh.parentElement?.contains(docs)).toBe(false);
+    expect(docs).toBeInTheDocument();
+  });
+
+  it('starts the hubs list on the Connected tab', () => {
+    useRrcSessionStore.getState().clearSession();
+    render(<RrcPanel isActive />);
+    expect(screen.getByRole('radio', { name: 'Connected' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('shows unread from other rooms and hubs on the collapsed list toggle', () => {

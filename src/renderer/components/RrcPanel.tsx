@@ -262,7 +262,7 @@ function RrcPanel({
   const [compactPane, setCompactPane] = useState<'list' | 'conversation'>('list');
   const [membersPinned, setMembersPinned] = useState(() => !readCollapsed(NICK_LIST_COLLAPSED_KEY));
   const [membersSheetOpen, setMembersSheetOpen] = useState(false);
-  const [hubTab, setHubTab] = useState<'connected' | 'favourites' | 'discovered'>('discovered');
+  const [hubTab, setHubTab] = useState<'connected' | 'favourites' | 'discovered'>('connected');
   const [hubSearch, setHubSearch] = useState('');
   const [roomSearch, setRoomSearch] = useState('');
   const [manualHash, setManualHash] = useState('');
@@ -1596,6 +1596,15 @@ function RrcPanel({
               icon={<RefreshCw aria-hidden className="h-3.5 w-3.5" size={14} />}
             />
           )}
+          {!layoutMode.compact && (
+            <IconButton
+              size="sm"
+              aria-label={t('rrc.hideList')}
+              title={t('rrc.hideList')}
+              onClick={toggleListOpen}
+              icon={<PanelLeftClose aria-hidden className="h-4 w-4" size={16} />}
+            />
+          )}
         </div>
         <DocsSiteLink href={RETICULUM_RRC_DOCS_URL} />
       </div>
@@ -1828,15 +1837,6 @@ function RrcPanel({
             >
               {cancelSessionLabel ? t('rrc.cancelConnect') : t('rrc.disconnect')}
             </Button>
-          )}
-          {!layoutMode.compact && listOpen && (
-            <IconButton
-              size="sm"
-              aria-label={t('rrc.hideList')}
-              title={t('rrc.hideList')}
-              onClick={toggleListOpen}
-              icon={<PanelLeftClose aria-hidden className="h-4 w-4" size={16} />}
-            />
           )}
         </div>
       </header>
