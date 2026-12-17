@@ -12,6 +12,8 @@ function failed(e: unknown): RrcHubStatusResponse & RrcHubRoomsResponse {
   return { ok: false, error: errLikeToLogString(e) };
 }
 
+export type LocalRrcHubHostState = 'local-running' | 'local-stopped' | 'remote';
+
 export async function getRrcHubStatus(): Promise<RrcHubStatusResponse> {
   try {
     return await window.electronAPI.reticulum.rrcHub.getStatus();
@@ -19,6 +21,19 @@ export async function getRrcHubStatus(): Promise<RrcHubStatusResponse> {
     console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
     return failed(e);
   }
+}
+
+/**
+ * Classify a destination hash against the hub hosted by this sidecar.
+ * `local-running` can bypass network transport/path discovery; `local-stopped` should defer.
+ */
+export async function resolveLocalRrcHubHostState(hubHash: string): Promise<LocalRrcHubHostState> {
+  const target = hubHash.trim().toLowerCase();
+  if (!target) return 'remote';
+  const res = await getRrcHubStatus();
+  const hostDest = res.hub?.destination_hash?.trim().toLowerCase();
+  if (!res.ok || !hostDest || hostDest !== target) return 'remote';
+  return res.hub?.running ? 'local-running' : 'local-stopped';
 }
 
 export async function updateRrcHubConfig(config: RrcHubConfig): Promise<RrcHubStatusResponse> {

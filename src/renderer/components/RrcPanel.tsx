@@ -1548,7 +1548,7 @@ function RrcPanel({
 
   const listColumn = (
     <>
-      <div className="border-ink-800 flex min-h-14 shrink-0 items-center gap-1.5 border-b pr-2 pl-3">
+      <div className="border-ink-800 flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 gap-y-1 border-b py-1.5 pr-2 pl-3">
         <SegmentedControl
           aria-label={t('rrc.listViewAria')}
           value={effectiveListView}
@@ -1910,6 +1910,7 @@ function RrcPanel({
         mode={layoutMode}
         list={listColumn}
         listLabel={t('rrc.listColumnAria')}
+        listWidth="wide"
         listOpen={listOpen}
         compactPane={compactPane}
         conversation={conversation}

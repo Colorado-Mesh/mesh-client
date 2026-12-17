@@ -41,6 +41,8 @@ export interface ConversationLayoutProps {
   sideOpen?: boolean;
   /** Docked width: `narrow` (224px) for member lists, `wide` (288px) for settings and details. */
   sideWidth?: 'narrow' | 'wide';
+  /** List column width: `wide` (320px) for dense headers such as RRC. */
+  listWidth?: 'default' | 'wide';
   /** Closes the side sheet (backdrop click or Escape) in overlay mode. */
   onCloseSide?: () => void;
   closeSideLabel?: string;
@@ -63,6 +65,7 @@ export function ConversationLayout({
   sideLabel,
   sideOpen = false,
   sideWidth = 'narrow',
+  listWidth = 'default',
   onCloseSide,
   closeSideLabel,
 }: ConversationLayoutProps) {
@@ -106,7 +109,11 @@ export function ConversationLayout({
           aria-label={listLabel}
           inert={sideAsSheet}
           className={`border-ink-800 flex min-h-0 flex-col ${
-            compact ? 'w-full' : 'w-72 shrink-0 border-r'
+            compact
+              ? 'w-full'
+              : listWidth === 'wide'
+                ? 'w-80 shrink-0 border-r'
+                : 'w-72 shrink-0 border-r'
           }`}
         >
           {list}
