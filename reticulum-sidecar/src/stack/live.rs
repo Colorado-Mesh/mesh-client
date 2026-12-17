@@ -102,6 +102,7 @@ use super::rncp_staging::RncpStaging;
 use super::rncp_transfer::RncpTransferManager;
 use super::rnsh_session::RnshSessionManager;
 use super::rrc_defaults::RRC_HUB_ASPECT;
+use super::rrc_hub::RrcHubHandle;
 use super::rrc_session::RrcSessionManager;
 use super::types::NomadServingStatus;
 use super::types::{ContactRow, InterfaceRow, LxmfReactionRequest, LxmfSendRequest, PeerRow};
@@ -268,6 +269,7 @@ pub struct LiveBridge {
     nomad_link_generation: Arc<AtomicU64>,
     /// Reused initiator session for sequential Nomad page/media to one dest.
     nomad_link_session: Arc<tokio::sync::Mutex<Option<NomadCachedLink>>>,
+    rrc_hub: Arc<RrcHubHandle>,
     rrc_session: Arc<RrcSessionManager>,
     rnsh_session: Arc<RnshSessionManager>,
     rncp_transfer: Arc<RncpTransferManager>,
@@ -343,20 +345,22 @@ impl LiveBridge {
                 self.voice_session.shutdown(),
                 self.rncp_transfer.stop_listener(),
                 self.nomad_server.stop(),
+                self.rrc_hub.stop(),
                 self.close_nomad_link_session(),
             )
         })
         .await;
-        if let Ok(((), (), (), (), Err(error), ())) = &cleanup {
+        if let Ok(((), (), (), (), Err(error), _, ())) = &cleanup {
             tracing::warn!(error = %error, "Nomad shutdown failed");
         }
         // Always start the runtime-owned drain, even when an application service stalls.
         tokio::time::timeout(Duration::from_secs(10), self.handle.shutdown_and_wait())
             .await
             .map_err(|_| "RNS shutdown timed out; restart was not applied".to_string())?;
-        let ((), (), (), (), nomad_stopped, ()) = cleanup
+        let ((), (), (), (), nomad_stopped, rrc_hub_stopped, ()) = cleanup
             .map_err(|_| "live service shutdown timed out; restart was not applied".to_string())?;
         nomad_stopped?;
+        rrc_hub_stopped?;
         Ok(())
     }
 
@@ -805,6 +809,11 @@ impl LiveBridge {
             nomad_link_cancel: Arc::new(tokio::sync::Mutex::new(None)),
             nomad_link_generation: Arc::new(AtomicU64::new(0)),
             nomad_link_session: Arc::new(tokio::sync::Mutex::new(None)),
+            rrc_hub: Arc::new(RrcHubHandle::new(
+                storage_dir.clone(),
+                handle.transport_tx.clone(),
+                event_tx.clone(),
+            )),
             rrc_session: Arc::new(RrcSessionManager::spawn(
                 handle.transport_tx.clone(),
                 identity.clone(),
@@ -1023,6 +1032,20 @@ impl LiveBridge {
             }
         }
 
+        // Restore an enabled RRC hub. Failure point: destination registration or
+        // hub identity I/O — log and stay stopped; the UI shows the error and the
+        // persisted enabled flag remains for the next manual retry.
+        let rrc_hub_store = super::RrcHubStore::load(&storage_dir);
+        if rrc_hub_store.config.enabled
+            && let Err(error) = bridge
+                .rrc_hub
+                .start(rrc_hub_store.config.clone(), rrc_hub_store.rooms.clone())
+                .await
+        {
+            tracing::warn!("[rrc-hub] failed to restore RRC hub: {error}");
+            bridge.rrc_hub.record_error(error);
+        }
+
         // Re-apply the persisted routing preference and per-destination pins to
         // the fresh transport. Failure point: control query timeout — log and
         // continue on the transport default (`lowest`); the user can re-apply
@@ -1144,6 +1167,10 @@ impl LiveBridge {
 
     pub fn nomad_server(&self) -> Arc<NomadServerHandle> {
         self.nomad_server.clone()
+    }
+
+    pub fn rrc_hub_handle(&self) -> Arc<RrcHubHandle> {
+        self.rrc_hub.clone()
     }
 
     /// Emit an LXMF delivery announce now (Network → Announce now / POST /api/v1/announces).

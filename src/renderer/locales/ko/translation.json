@@ -6710,7 +6710,8 @@
     "teamroster": "팀 명단",
     "friends": "친구",
     "roomServers": "룸 서버",
-    "terminal": "터미널"
+    "terminal": "터미널",
+    "rrcHub": "RRC 허브"
   },
   "takServerPanel": {
     "title": "TAK 서버",
@@ -8044,7 +8045,8 @@
       "monitor": "모니터링",
       "device": "장치",
       "deviceNeedsAttention": "연결에 주의가 필요합니다",
-      "firmwareUpdateAvailable": "펌웨어 업데이트 사용 가능"
+      "firmwareUpdateAvailable": "펌웨어 업데이트 사용 가능",
+      "rrc": "RRC는"
     },
     "sectionPanelsAria": "{{section}} 패널",
     "navBadgeDetail": "{{label}}, {{detail}}",
@@ -10953,5 +10955,168 @@
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood"
+  },
+  "rrcHub": {
+    "title": "RRC 허브",
+    "refresh": "RRC 허브 상태 새로 고침",
+    "docsAria": "RRC 허브 문서 열기",
+    "loading": "로딩 허브 상태...",
+    "none": "없음",
+    "add": "추가",
+    "addHashAria": "ID 해시를 {{label}}에 추가",
+    "removeHashAria": "ID 해시 제거 {{hash}}",
+    "identityHashPlaceholder": "32자 hex 아이덴티티 해시",
+    "lastError": "허브 오류: {{error}}",
+    "unsavedChanges": "미구한 변화",
+    "saveConfig": "설정 저장",
+    "resetConfig": "리셋",
+    "status": {
+      "running": "달리기",
+      "stopped": "정지",
+      "disabled": "오프"
+    },
+    "hosting": {
+      "title": "호스팅",
+      "description": "다른 Reticulum 클라이언트를 위해 RRC 허브와 호스트 룸을 실행합니다. 허브는 전용 영구 ID를 사용합니다.",
+      "enable": "호스트 RRC 허브",
+      "enableHint": "Reticulum 스택이 라이브일 때 허브를 시작합니다. 이 스택을 끄면 중지됩니다.",
+      "announceNow": "지금 발표",
+      "destinationHash": "허브 대상 해시",
+      "identityHash": "전용 허브 ID 해시",
+      "notStarted": "아직 시작되지 않음",
+      "copyDestinationHash": "허브 대상 해시 복사",
+      "copyIdentityHash": "복사 허브 ID 해시",
+      "identityHint": "허브 ID는 채팅 ID와 분리되어 있으며 사이드카 스토리지 디렉토리에 저장됩니다."
+    },
+    "identity": {
+      "regenerate": "허브 ID 재설정",
+      "regenerateTitle": "RRC 허브 아이덴티티 재설정?",
+      "regenerateConfirm": "새로운 허브 ID는 새로운 대상 해시를 가져옵니다. 연결된 클라이언트는 새 주소로 다시 연결해야 하며 이전 허브 주소로 책갈피가 작동하지 않도록 해야 합니다.",
+      "regenerateAction": "신원 재설정"
+    },
+    "stats": {
+      "title": "활동",
+      "uptime": "가동 시간 {{uptime}}",
+      "clients": "고객",
+      "welcomed": "환영",
+      "memberships": "회원",
+      "msgsForwarded": "전달된 메시지",
+      "noticesForwarded": "공지사항 전달",
+      "actionsForwarded": "전달된 행동",
+      "packetsIn": "패킷 in",
+      "rateLimited": "비율 제한",
+      "errorsSent": "전송 하는 오류",
+      "resourcesSent": "보낸 자원",
+      "resourcesReceived": "받은 자원",
+      "bytesOut": "바이트 아웃",
+      "announces": "발표"
+    },
+    "general": {
+      "title": "장군",
+      "hubName": "허브 이름",
+      "greeting": "인사말 / MOTD",
+      "greetingHint": "WELCOME 후에 통지로 보내짐; 큰 인사는 클라이언트가 그것을 지원할 때 자원 전송을 사용합니다.",
+      "announceOnStart": "시작시 발표",
+      "includeJoinedMemberList": "가입 한 회원 목록 포함",
+      "includeJoinedMemberListHint": "JOINED 및 PARTED 바디(자문)에 멤버 해시를 포함합니다.",
+      "announcePeriod": "기간 발표(초)",
+      "inviteTimeout": "초대 시간제(초)",
+      "pingInterval": "핑 간격 (초)",
+      "pingTimeout": "핑 타임아웃 (초)",
+      "pruneAfter": "사용하지 않는 방을 가지 치기 후 (초)",
+      "pruneInterval": "가지 치기 간격 (초)"
+    },
+    "limits": {
+      "title": "제한",
+      "maxNickBytes": "최대 별명 바이트",
+      "maxMsgBodyBytes": "최대 메시지 본문 바이트",
+      "rateLimit": "분당 메시지 제한"
+    },
+    "resources": {
+      "title": "리소스 전송",
+      "enable": "리소스 전송 활성화",
+      "enableHint": "큰 통지와 인사말이 Reticulum 리소스로 이동하도록 허용합니다.",
+      "maxResourceBytes": "최대 리소스 바이트",
+      "maxPending": "링크당 최대 보류 자원",
+      "ttlSeconds": "기대 TTL (초)"
+    },
+    "access": {
+      "title": "운영자 및 금지",
+      "trusted": "서버 연산자",
+      "trustedHint": "신뢰할 수 있는 ID 해시는 허브 및 중재 명령을 실행할 수 있습니다.",
+      "banned": "금지된 정체성(K-lines)",
+      "bannedHint": "금지된 ID는 허브에 식별할 때 연결이 끊어집니다."
+    },
+    "rooms": {
+      "add": "방 추가",
+      "empty": "아직 등록되지 않은 방은 없습니다.",
+      "noModes": "모드 없음",
+      "opsCount": "{{count}} ops는",
+      "editAria": "방 편집 {{name}}",
+      "deleteAria": "등록 된 방 삭제 {{name}}",
+      "deleteTitle": "등록 된 방을 삭제?",
+      "deleteConfirm": "등록 된 방 설정을 삭제 {{name}}? 현재 회원은 떠날 때까지 등록되지 않은 방에서 채팅을 계속합니다.",
+      "deleteAction": "방 삭제"
+    },
+    "activeRooms": {
+      "title": "연결된 방",
+      "memberCount_one": "{{count}} 회원",
+      "memberCount_other": "{{count}} 회원",
+      "memberCount": "회원: {{members}}"
+    },
+    "roomDialog": {
+      "newTitle": "등록 된 방 추가",
+      "editTitle": "방 편집 {{name}}",
+      "topic": "주제",
+      "founder": "설립자 아이덴티티 해시",
+      "moderated": "조정 (+m)",
+      "moderatedHint": "운영자와 음성 사용자만 메시지를 보낼 수 있습니다.",
+      "inviteOnly": "초대만 (+i)",
+      "inviteOnlyHint": "초대된 사용자와 운영자만 가입할 수 있습니다.",
+      "topicOpsOnly": "주제 보호 (+t)",
+      "topicOpsOnlyHint": "연산자만 주제를 변경할 수 있습니다.Only operators can change the to",
+      "noOutsideMsgs": "외부 메시지 없음 (+n)",
+      "noOutsideMsgsHint": "방 멤버만 방으로 메시지를 보낼 수 있습니다.",
+      "private": "개인실 (+p)",
+      "privateHint": "/list 및 /who에서 작동하지 않는 방을 숨 깁니다.",
+      "key": "방 열쇠 (+k)",
+      "voiced": "음성 사용자",
+      "bans": "방 금지",
+      "invites": "초대",
+      "inviteHash": "초대자 ID 해시",
+      "inviteMinutes": "몇 분 안에 시간 초대",
+      "inviteExpires": "{{minutes}}m에서 만료",
+      "removeInviteAria": "{{hash}}에 대한 초대를 제거",
+      "save": "저장 공간"
+    },
+    "errors": {
+      "statusFailed": "RRC 허브 상태를 로드할 수 없습니다.",
+      "saveFailed": "RRC 허브 설정을 저장할 수 없습니다.",
+      "toggleFailed": "RRC 허브 호스팅을 변경할 수 없습니다.",
+      "announceFailed": "RRC 허브를 발표 할 수 없습니다.",
+      "regenerateFailed": "RRC 허브 아이덴티티를 재설정할 수 없습니다.",
+      "roomSaveFailed": "방을 구할 수 없었다.",
+      "roomDeleteFailed": "방을 삭제할 수 없습니다.",
+      "startFailed": "RRC 허브는 시작할 수 없습니다.",
+      "requiresLiveStack": "RRC 허브를 호스팅하기 전에 Reticulum 스택을 시작합니다.",
+      "sidecarNotRunning": "Reticulum 사이드카가 운행되지 않습니다.",
+      "notRunning": "RRC 허브가 실행되지 않습니다.",
+      "alreadyRunning": "RRC 허브는 이미 실행되고 있습니다.",
+      "hubNameRequired": "허브 이름을 입력합니다.",
+      "hubNameInvalid": "허브 이름이 잘못되었습니다.",
+      "greetingTooLarge": "인사가 너무 큽니다.",
+      "greetingInvalid": "인사말이 무효입니다.",
+      "invalidIdentityHash": "유효한 32자 hex ID 해시를 입력합니다.",
+      "tooManyEntries": "목록에 항목이 너무 많습니다.",
+      "roomNameRequired": "방 이름을 입력하세요.",
+      "roomNameInvalid": "방 이름이 잘못되었습니다.",
+      "roomNameTooLong": "방 이름이 너무 길다.",
+      "roomNotFound": "방은 발견되지 않았다.",
+      "tooManyRooms": "등록 된 방이 너무 많습니다.",
+      "roomKeyInvalid": "방 키가 잘못되었습니다.",
+      "topicInvalid": "방 주제가 잘못되었습니다.",
+      "numberOutOfRange": "숫자 설정은 범위를 벗어났습니다.",
+      "inviteMinutesInvalid": "몇 분 안에 긍정적 인 초대 시간을 입력하십시오."
+    }
   }
 }

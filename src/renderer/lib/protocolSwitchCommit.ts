@@ -6,6 +6,7 @@ import {
   NOMAD_NETWORK_PANEL_INDEX,
   REMOTE_PANEL_INDEX,
   ROOMS_PANEL_INDEX,
+  RRC_HUB_PANEL_INDEX,
   RRC_PANEL_INDEX,
 } from './appTabMappings';
 import type { RfConnectAutomaticFn, RfConnectFn } from './rfConnectionTypes';
@@ -21,6 +22,7 @@ export interface ProtocolVisitFlags {
   rooms: boolean;
   games: boolean;
   rrc: boolean;
+  rrcHub: boolean;
   remote: boolean;
   nomad: boolean;
   peers: boolean;
@@ -45,6 +47,7 @@ export function visitFlagsForProtocolCommit(
   if (panel === ROOMS_PANEL_INDEX) return { ...base, rooms: true };
   if (panel === GAMES_PANEL_INDEX) return { ...base, games: true };
   if (panel === RRC_PANEL_INDEX) return { ...base, rrc: true };
+  if (panel === RRC_HUB_PANEL_INDEX) return { ...base, rrcHub: true };
   if (panel === REMOTE_PANEL_INDEX) return { ...base, remote: true };
   if (panel === NOMAD_NETWORK_PANEL_INDEX) return { ...base, nomad: true };
   if (panel === APP_PANEL_INDEX) return { ...base, app: true };

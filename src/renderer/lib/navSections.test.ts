@@ -85,18 +85,23 @@ describe('computeNavSections', () => {
     });
   });
 
-  it('places Reticulum-only panels in Chat and Network, with Nomad Network on the rail', () => {
+  it('places Reticulum RRC Chat/Hub and Nomad Network on the rail above Monitor', () => {
     const sections = slotsBySection(PROTOCOLS[2]);
-    expect(sections.chat).toEqual(expect.arrayContaining(['Chat', 'RRC', 'Games']));
+    expect(sections.chat).toEqual(expect.arrayContaining(['Chat', 'Games']));
+    expect(sections.chat).not.toContain('RRC');
     expect(sections.network).toEqual(expect.arrayContaining(['Nodes', 'Topology', 'Remote']));
+    expect(sections.rrc).toEqual(['RRC', 'RrcHub']);
     expect(sections.nomad).toEqual(['NomadNetwork']);
     expect(sections.network).not.toContain('NomadNetwork');
     expect(sections.device).toContain('Radio');
+    expect(NAV_SECTION_ORDER.indexOf('rrc')).toBeLessThan(NAV_SECTION_ORDER.indexOf('nomad'));
   });
 
-  it('shows no Nomad rail entry on protocols without Nomad Network', () => {
+  it('shows no Nomad or RRC rail entry on protocols without those panels', () => {
     expect(slotsBySection(PROTOCOLS[0]).nomad).toBeUndefined();
     expect(slotsBySection(PROTOCOLS[1]).nomad).toBeUndefined();
+    expect(slotsBySection(PROTOCOLS[0]).rrc).toBeUndefined();
+    expect(slotsBySection(PROTOCOLS[1]).rrc).toBeUndefined();
   });
 
   it('keeps Meshtastic Modules in Device', () => {

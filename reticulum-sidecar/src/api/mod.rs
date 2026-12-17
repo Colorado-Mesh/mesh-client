@@ -16,6 +16,7 @@ mod rmap;
 mod rncp;
 mod rnsh;
 mod rrc;
+mod rrc_hub;
 mod status;
 mod system;
 pub(crate) mod validate;
@@ -341,6 +342,23 @@ pub fn router(
         .route("/api/v1/rrc/send", post(rrc::rrc_send))
         .route("/api/v1/rrc/nick", post(rrc::rrc_set_nick))
         .route("/api/v1/rrc/rooms", get(rrc::rrc_rooms))
+        .route("/api/v1/rrc/hub/status", get(rrc_hub::rrc_hub_status))
+        .route(
+            "/api/v1/rrc/hub/config",
+            put(rrc_hub::rrc_hub_update_config),
+        )
+        .route("/api/v1/rrc/hub/enabled", put(rrc_hub::rrc_hub_set_enabled))
+        .route("/api/v1/rrc/hub/announce", post(rrc_hub::rrc_hub_announce))
+        .route(
+            "/api/v1/rrc/hub/identity/regenerate",
+            post(rrc_hub::rrc_hub_regenerate_identity),
+        )
+        .route(
+            "/api/v1/rrc/hub/rooms",
+            get(rrc_hub::rrc_hub_list_rooms)
+                .put(rrc_hub::rrc_hub_upsert_room)
+                .delete(rrc_hub::rrc_hub_delete_room),
+        )
         .route("/api/v1/rnsh/connect", post(rnsh::rnsh_connect))
         .route("/api/v1/rnsh/input", post(rnsh::rnsh_input))
         .route("/api/v1/rnsh/resize", post(rnsh::rnsh_resize))

@@ -6707,7 +6707,8 @@
     "teamroster": "チーム名簿",
     "friends": "友人",
     "roomServers": "ルームサーバー",
-    "terminal": "ターミナル"
+    "terminal": "ターミナル",
+    "rrcHub": "RRCハブ"
   },
   "takServerPanel": {
     "title": "TAKサーバー",
@@ -8041,7 +8042,8 @@
       "monitor": "モニター",
       "device": "デバイス",
       "deviceNeedsAttention": "接続には注意が必要です",
-      "firmwareUpdateAvailable": "ファームウェア更新可能"
+      "firmwareUpdateAvailable": "ファームウェア更新可能",
+      "rrc": "RRC"
     },
     "sectionPanelsAria": "{{section}}のパネル",
     "navBadgeDetail": "{{label}}、{{detail}}",
@@ -10949,5 +10951,154 @@
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×",
     "floodCount_other": "{{count}} flood",
     "hopsCount_other": "{{count}}ホップ"
+  },
+  "rrcHub": {
+    "title": "RRCハブ",
+    "refresh": "RRCハブのステータスを更新",
+    "docsAria": "RRCハブのドキュメントを開く",
+    "loading": "ハブの読み込み状況...",
+    "none": "なし",
+    "add": "追加",
+    "addHashAria": "{{label}} に ID ハッシュを追加します",
+    "removeHashAria": "IDハッシュを削除 {{hash}}",
+    "identityHashPlaceholder": "32文字の六文字のアイデンティティハッシュ",
+    "lastError": "ハブエラー:{{error}}",
+    "unsavedChanges": "保存されていない変更",
+    "saveConfig": "設定を保存します",
+    "resetConfig": "Reset",
+    "status": {
+      "running": "ランニング",
+      "stopped": "もうやめた",
+      "disabled": "オフェンオフ"
+    },
+    "hosting": {
+      "title": "ホスティング",
+      "description": "他のReticulumクライアント向けにRRCハブとホストルームを運営してください。ハブは専用の永続的アイデンティティを使用しています。",
+      "enable": "RRCハブのホスト",
+      "enableHint": "Reticulum スタックがライブのときにハブを起動します。電源を切ると停止します。",
+      "announceNow": "今すぐ発表",
+      "destinationHash": "ハブ宛先ハッシュ",
+      "identityHash": "専用ハブIDハッシュ",
+      "notStarted": "まだ始まっていません",
+      "copyDestinationHash": "ハブ宛先ハッシュのコピー",
+      "copyIdentityHash": "コピーハブのIDハッシュ",
+      "identityHint": "ハブのIDはチャットのIDとは別に、サイドカーのストレージディレクトリに保存されます。"
+    },
+    "identity": {
+      "regenerate": "ハブのアイデンティティを再リセット",
+      "regenerateTitle": "RRCハブのアイデンティティを再リセットしますか?",
+      "regenerateConfirm": "新しいハブIDが新しい宛先ハッシュを得る。接続されたクライアントは新しいアドレスに再接続しなければならず、古いハブアドレスへのブックマークは動作を停止する必要があります。",
+      "regenerateAction": "アイデンティティを再設定"
+    },
+    "stats": {
+      "title": "の活動",
+      "uptime": "アップタイム {{uptime}}",
+      "clients": "クライアント",
+      "welcomed": "歓迎しました",
+      "rooms": "客室",
+      "memberships": "会員制",
+      "msgsForwarded": "メッセージ転送済み",
+      "noticesForwarded": "通知が転送された",
+      "actionsForwarded": "転送されたアクション",
+      "packetsIn": "Packets",
+      "rateLimited": "レート制限",
+      "errorsSent": "送信されたエラー",
+      "resourcesSent": "Resource",
+      "resourcesReceived": "Resource",
+      "bytesOut": "バイトアウト",
+      "announces": "を発表"
+    },
+    "general": {
+      "title": "一般",
+      "hubName": "ハブ名",
+      "greeting": "挨拶/MOTD",
+      "greetingHint": "WELCOMME 後に通知として通知します。大規模な挨拶は、クライアントがサポートしているときにリソースの転送を使用します。",
+      "announceOnStart": "開始から発表",
+      "includeJoinedMemberList": "会員リストを記入",
+      "includeJoinedMemberListHint": "メンバーハッシュを JOED および PARTED ボディ(advisory)に含めて、",
+      "announcePeriod": "期間(秒)を発表",
+      "inviteTimeout": "タイムアウトを招待する(秒)",
+      "pingInterval": "ピン間隔(秒)",
+      "pingTimeout": "ピンタイムアウト(秒)",
+      "pruneInterval": "プルーンインターバル(秒)"
+    },
+    "limits": {
+      "title": "Limits",
+      "maxNickBytes": "最大ニックネームバイト",
+      "maxRoomNameBytes": "Maxルーム名バイト",
+      "maxMsgBodyBytes": "最大メッセージ本文バイト",
+      "maxRoomsPerSession": "セッションごとに最大客室",
+      "rateLimit": "1分あたりのメッセージ制限"
+    },
+    "resources": {
+      "title": "リソース転送",
+      "enable": "リソース転送を有効に",
+      "enableHint": "大量の通知や挨拶をReticulumリソースとして移動させてください。",
+      "maxResourceBytes": "最大リソースバイト",
+      "maxPending": "リンクごとに最大保留中のリソース",
+      "ttlSeconds": "期待 TTL(秒)"
+    },
+    "access": {
+      "title": "オペレーターおよび禁止",
+      "trusted": "サーバー運営会社",
+      "trustedHint": "信頼できるIDハッシュは、ハブコマンドやモデレーションコマンドを実行できます。",
+      "banned": "身元の禁止(Kライン)",
+      "bannedHint": "禁止された身元は、ハブに識別される際に切断されます。"
+    },
+    "rooms": {
+      "title": "登録済み客室",
+      "noModes": "なしモード",
+      "opsCount": "{{count}} 操作",
+      "deleteAria": "登録済みルーム{{name}}を削除"
+    },
+    "activeRooms": {
+      "title": "Connect接続ルーム",
+      "memberCount_one": "{{count}} メンバー",
+      "memberCount_other": "{{count}} メンバー",
+      "memberCount": "メンバー: {{members}}"
+    },
+    "roomDialog": {
+      "newTitle": "登録済みルームを追加",
+      "topic": "テーマ",
+      "founder": "創設者のアイデンティティハッシュ",
+      "moderated": "モデレーション(+m)",
+      "moderatedHint": "メッセージを送信できるのは、オペレーターと音声ユーザーのみです。",
+      "inviteOnly": "招待のみ(+i)",
+      "inviteOnlyHint": "ユーザーおよびオペレーターのみ参加できます。",
+      "topicOpsOnly": "テーマ保護(+t)",
+      "topicOpsOnlyHint": "操作担当者のみがトピックを変更できます。",
+      "noOutsideMsgs": "外部からのメッセージ(+n)はありません",
+      "private": "個室(+p)",
+      "operators": "客室運営会社",
+      "voiced": "ユーザーの声",
+      "bans": "客室の禁止",
+      "invites": "招待",
+      "inviteHash": "招待者の身元ハッシュ",
+      "inviteMinutes": "数分で時間を招待してください",
+      "inviteExpires": "有効期限は{{minutes}}mです",
+      "removeInviteAria": "{{hash}} の招待を削除"
+    },
+    "errors": {
+      "statusFailed": "RRCハブのステータスをロードできなかった。",
+      "saveFailed": "RRCハブ設定を保存することはできなかった。",
+      "toggleFailed": "RRCハブホスティングを変更できなかった。",
+      "announceFailed": "RRCハブを発表できなかった。",
+      "regenerateFailed": "RRCハブのアイデンティティをリセットできなかった。",
+      "startFailed": "RRCハブは起動できなかった。",
+      "requiresLiveStack": "Reticulum スタックを起動し、RRC ハブをホストする前に起動する。",
+      "sidecarNotRunning": "Reticulum サイドカーは動作していません。",
+      "notRunning": "RRCハブは稼働していません。",
+      "alreadyRunning": "RRCハブはすでに稼働しています。",
+      "hubNameRequired": "ハブ名を入力してください。",
+      "hubNameInvalid": "ハブ名は無効です。",
+      "greetingTooLarge": "挨拶が大きすぎます。",
+      "greetingInvalid": "挨拶は無効です。",
+      "invalidIdentityHash": "有効な32文字のhexIDハッシュを入力してください。",
+      "tooManyEntries": "リストにエントリが多すぎる。",
+      "roomKeyInvalid": "ルームキーが無効です。",
+      "topicInvalid": "ルームトピックは無効です。",
+      "numberOutOfRange": "ある数値設定は範囲外である。",
+      "inviteMinutesInvalid": "数分でポジティブな招待時間を入力してください。"
+    }
   }
 }

@@ -324,6 +324,7 @@ import {
   RFHistogramsPanel,
   RoomServersPanel,
   RoomsPanel,
+  RrcHubPanel,
   RrcPanel,
   ScheduledBroadcastsPanel,
   SecurityPanel,
@@ -366,6 +367,7 @@ import {
   RF_PANEL_INDEX,
   ROOM_SERVERS_PANEL_INDEX,
   ROOMS_PANEL_INDEX,
+  RRC_HUB_PANEL_INDEX,
   RRC_PANEL_INDEX,
   SCHEDULED_BROADCASTS_PANEL_INDEX,
   SECURITY_PANEL_INDEX,
@@ -1267,6 +1269,7 @@ function AppContent() {
   const [roomsTabVisited, setRoomsTabVisited] = useState(false);
   const [gamesTabVisited, setGamesTabVisited] = useState(false);
   const [rrcTabVisited, setRrcTabVisited] = useState(false);
+  const [rrcHubTabVisited, setRrcHubTabVisited] = useState(false);
   const [remoteTabVisited, setRemoteTabVisited] = useState(false);
   const [nomadTabVisited, setNomadTabVisited] = useState(false);
   const [peersTabVisited, setPeersTabVisited] = useState(false);
@@ -1275,6 +1278,7 @@ function AppContent() {
     rooms: false,
     games: false,
     rrc: false,
+    rrcHub: false,
     remote: false,
     nomad: false,
     peers: false,
@@ -1285,6 +1289,7 @@ function AppContent() {
       rooms: roomsTabVisited,
       games: gamesTabVisited,
       rrc: rrcTabVisited,
+      rrcHub: rrcHubTabVisited,
       remote: remoteTabVisited,
       nomad: nomadTabVisited,
       peers: peersTabVisited,
@@ -1297,6 +1302,7 @@ function AppContent() {
     peersTabVisited,
     remoteTabVisited,
     roomsTabVisited,
+    rrcHubTabVisited,
     rrcTabVisited,
   ]);
   const previousCommittedProtocolRef = useRef(protocol);
@@ -3786,6 +3792,7 @@ function AppContent() {
         setRoomsTabVisited(flags.rooms);
         setGamesTabVisited(flags.games);
         setRrcTabVisited(flags.rrc);
+        setRrcHubTabVisited(flags.rrcHub);
         setRemoteTabVisited(flags.remote);
         setNomadTabVisited(flags.nomad);
         setPeersTabVisited(flags.peers);
@@ -5015,6 +5022,9 @@ function AppContent() {
     if (activePanelIndex === RRC_PANEL_INDEX) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- track RRC tab visit for keep-alive mount
       setRrcTabVisited(true);
+    }
+    if (activePanelIndex === RRC_HUB_PANEL_INDEX) {
+      setRrcHubTabVisited(true);
     }
   }, [activePanelIndex]);
 
@@ -8175,6 +8185,38 @@ function AppContent() {
                                     isActive={
                                       activePanelIndex === REMOTE_PANEL_INDEX &&
                                       capabilities.hasReticulumRemotePanel
+                                    }
+                                  />
+                                </div>
+                              </Suspense>
+                            </ErrorBoundary>
+                          )}
+                      </div>
+                      <div
+                        id={`panel-${RRC_HUB_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), RRC_HUB_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== RRC_HUB_PANEL_INDEX}
+                        className="h-full w-full min-w-0"
+                      >
+                        {reticulumEnabled &&
+                          reticulumCapabilities.hasRrcHubPanel &&
+                          ((activePanelIndex === RRC_HUB_PANEL_INDEX &&
+                            capabilities.hasRrcHubPanel) ||
+                            rrcHubTabVisited) && (
+                            <ErrorBoundary>
+                              <Suspense fallback={<PanelSkeleton />}>
+                                <div
+                                  className="h-full w-full min-w-0"
+                                  hidden={
+                                    activePanelIndex !== RRC_HUB_PANEL_INDEX ||
+                                    !capabilities.hasRrcHubPanel
+                                  }
+                                >
+                                  <RrcHubPanel
+                                    isActive={
+                                      activePanelIndex === RRC_HUB_PANEL_INDEX &&
+                                      capabilities.hasRrcHubPanel
                                     }
                                   />
                                 </div>

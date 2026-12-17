@@ -5,6 +5,7 @@ export const TAB_SLOT_IDS = [
   'Friends',
   'Games',
   'RRC',
+  'RrcHub',
   'NomadNetwork',
   'Remote',
   'Nodes',

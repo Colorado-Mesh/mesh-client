@@ -8,13 +8,14 @@ import { TAB_SLOT_IDS, type TabIconSlotId, type TabSlotId } from './tabSlotIds';
  * this module only groups the visible tabs.
  */
 export type NavSectionId =
-  'chat' | 'network' | 'map' | 'nomad' | 'monitor' | 'device' | 'incident' | 'app';
+  'chat' | 'network' | 'map' | 'rrc' | 'nomad' | 'monitor' | 'device' | 'incident' | 'app';
 
 /** Rail order, top to bottom. `incident` and `app` sit at the bottom of the rail. */
 export const NAV_SECTION_ORDER: readonly NavSectionId[] = [
   'chat',
   'network',
   'map',
+  'rrc',
   'nomad',
   'monitor',
   'device',
@@ -33,6 +34,7 @@ export const NAV_SECTION_LABEL_KEYS: Record<NavSectionId, string> = {
   chat: 'tabs.chat',
   network: 'tabs.network',
   map: 'tabs.map',
+  rrc: 'shell.section.rrc',
   nomad: 'tabs.nomadnetwork',
   monitor: 'shell.section.monitor',
   device: 'shell.section.device',
@@ -53,7 +55,7 @@ export const NAV_SECTION_RAIL_LABEL_KEYS: Partial<Record<NavSectionId, string>> 
  * Repeaters) and Device (Meshtastic module config); `navSectionForSlot` picks one by capability.
  */
 const SECTION_SLOT_ORDER: Record<NavSectionId, readonly TabSlotId[]> = {
-  chat: ['Chat', 'Friends', 'Rooms', 'RRC', 'Games'],
+  chat: ['Chat', 'Friends', 'Rooms', 'Games'],
   network: [
     'Nodes',
     'TeamContacts',
@@ -66,7 +68,8 @@ const SECTION_SLOT_ORDER: Record<NavSectionId, readonly TabSlotId[]> = {
     'ScheduledBroadcasts',
   ],
   map: ['Map'],
-  // Reticulum only: Nomad Network gets its own rail entry so it is not buried under Network.
+  // Reticulum only: RRC Chat/Hub and Nomad Network get their own rail entries.
+  rrc: ['RRC', 'RrcHub'],
   nomad: ['NomadNetwork'],
   monitor: ['Diagnostics', 'Stats', 'Sniffer', 'RF', 'Graph'],
   device: ['Connection', 'Radio', 'Terminal', 'Modules', 'Telemetry', 'Admin', 'Security'],

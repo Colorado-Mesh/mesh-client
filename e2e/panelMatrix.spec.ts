@@ -134,7 +134,6 @@ const EXPECTED_MATRIX: Record<Protocol, { radio: string; sections: MatrixSection
         tabs: [
           { label: 'Chat', slot: 'Chat' },
           { label: 'Friends', slot: 'Friends' },
-          { label: 'RRC', slot: 'RRC' },
           { label: 'Games', slot: 'Games' },
         ],
       },
@@ -151,6 +150,13 @@ const EXPECTED_MATRIX: Record<Protocol, { radio: string; sections: MatrixSection
         ],
       },
       { id: 'map', tabs: [] },
+      {
+        id: 'rrc',
+        tabs: [
+          { label: 'RRC Chat', slot: 'RRC' },
+          { label: 'RRC Hub', slot: 'RrcHub' },
+        ],
+      },
       { id: 'nomad', tabs: [] },
       {
         id: 'monitor',

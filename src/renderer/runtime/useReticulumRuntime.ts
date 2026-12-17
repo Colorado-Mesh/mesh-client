@@ -265,6 +265,7 @@ import { useReticulumVoiceStore } from '../stores/reticulumVoiceStore';
 import { useRncpEnableRequestStore } from '../stores/rncpEnableRequestStore';
 import { useRncpTransferStore } from '../stores/rncpTransferStore';
 import { useRnshSessionStore } from '../stores/rnshSessionStore';
+import { useRrcHubHostStore } from '../stores/rrcHubHostStore';
 import { useRrcHubStore } from '../stores/rrcHubStore';
 import { RRC_HUB_STREAM_ROOM, useRrcSessionStore } from '../stores/rrcSessionStore';
 import type { ProtocolRuntime } from './protocolRuntime';
@@ -1792,6 +1793,21 @@ export function useReticulumRuntime(): ProtocolRuntime {
             view,
             session,
           });
+        },
+        'rrc.host.started': (evt) => {
+          if (evt.type === 'rrc.host.started') {
+            useRrcHubHostStore.getState().noteHostEvent(evt.type);
+          }
+        },
+        'rrc.host.stopped': (evt) => {
+          if (evt.type === 'rrc.host.stopped') {
+            useRrcHubHostStore.getState().noteHostEvent(evt.type);
+          }
+        },
+        'rrc.host.error': (evt) => {
+          if (evt.type === 'rrc.host.error') {
+            useRrcHubHostStore.getState().noteHostEvent(evt.type);
+          }
         },
         'rrc.error': (evt) => {
           if (evt.type === 'rrc.error' && evt.payload && typeof evt.payload === 'object') {

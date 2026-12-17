@@ -9,6 +9,7 @@ export const FRIENDS_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Friends');
 export const INCIDENT_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Incident');
 export const GAMES_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Games');
 export const RRC_PANEL_INDEX = TAB_SLOT_IDS.indexOf('RRC');
+export const RRC_HUB_PANEL_INDEX = TAB_SLOT_IDS.indexOf('RrcHub');
 export const REMOTE_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Remote');
 export const NOMAD_NETWORK_PANEL_INDEX = TAB_SLOT_IDS.indexOf('NomadNetwork');
 export const TOPOLOGY_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Topology');
@@ -42,7 +43,8 @@ export const TAB_CAPABILITY_REQUIREMENTS: (TabCapabilityRequirement | undefined)
   undefined, // Chat
   undefined, // Friends
   'hasLrgpGames', // Games
-  'hasRrcPanel', // RRC
+  'hasRrcPanel', // RRC Chat
+  'hasRrcHubPanel', // RRC Hub
   'hasNomadNetworkPanel', // Nomad Network
   'hasReticulumRemotePanel', // Remote
   undefined, // Nodes/Contacts
@@ -88,6 +90,7 @@ function tabVisible(
 
 function tabLabelKey(capabilities: ProtocolCapabilities, panelIndex: number): `tabs.${string}` {
   if (panelIndex === NOMAD_NETWORK_PANEL_INDEX) return 'tabs.nomadnetwork';
+  if (panelIndex === RRC_HUB_PANEL_INDEX) return 'tabs.rrcHub';
   if (panelIndex === NODES_PANEL_INDEX && capabilities.nodeListTabUsesContactsLabel) {
     return 'tabs.contacts';
   }

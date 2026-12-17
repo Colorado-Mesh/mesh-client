@@ -111,19 +111,23 @@ describe('computeTabMappings', () => {
     expect(meshtasticTabs.tabIndexToPanelIndex).not.toContain(TAB_SLOT_IDS.indexOf('NomadNetwork'));
   });
 
-  it('shows RRC tab after Chat and before Nomad for Reticulum only', () => {
+  it('shows RRC Chat and RRC Hub after Chat and before Nomad for Reticulum only', () => {
     const reticulumTabs = computeTabMappings(identityT, 'reticulum', RETICULUM_CAPABILITIES);
     const rrcIndex = reticulumTabs.tabIndexToPanelIndex.indexOf(TAB_SLOT_IDS.indexOf('RRC'));
+    const rrcHubIndex = reticulumTabs.tabIndexToPanelIndex.indexOf(TAB_SLOT_IDS.indexOf('RrcHub'));
     const chatIndex = reticulumTabs.tabIndexToPanelIndex.indexOf(TAB_SLOT_IDS.indexOf('Chat'));
     const nomadIndex = reticulumTabs.tabIndexToPanelIndex.indexOf(
       TAB_SLOT_IDS.indexOf('NomadNetwork'),
     );
     expect(rrcIndex).toBeGreaterThan(chatIndex);
-    expect(nomadIndex).toBeGreaterThan(rrcIndex);
+    expect(rrcHubIndex).toBeGreaterThan(rrcIndex);
+    expect(nomadIndex).toBeGreaterThan(rrcHubIndex);
     expect(reticulumTabs.displayTabLabels[rrcIndex]).toBe('tabs.rrc');
+    expect(reticulumTabs.displayTabLabels[rrcHubIndex]).toBe('tabs.rrcHub');
 
     const meshtasticTabs = computeTabMappings(identityT, 'meshtastic', MESHTASTIC_CAPABILITIES);
     expect(meshtasticTabs.tabIndexToPanelIndex).not.toContain(TAB_SLOT_IDS.indexOf('RRC'));
+    expect(meshtasticTabs.tabIndexToPanelIndex).not.toContain(TAB_SLOT_IDS.indexOf('RrcHub'));
   });
 
   it('shows Games tab after Chat and before RRC for Reticulum only', () => {
@@ -144,10 +148,11 @@ describe('computeTabMappings', () => {
 
   it('omits Reticulum-only panels for MeshCom', () => {
     const tabs = computeTabMappings(identityT, 'meshcom', MESHCOM_CAPABILITIES);
-    for (const slot of ['RRC', 'Games', 'NomadNetwork', 'Remote'] as const) {
+    for (const slot of ['RRC', 'RrcHub', 'Games', 'NomadNetwork', 'Remote'] as const) {
       expect(tabs.tabIndexToPanelIndex).not.toContain(TAB_SLOT_IDS.indexOf(slot));
     }
     expect(MESHCOM_CAPABILITIES.hasRrcPanel).toBe(false);
+    expect(MESHCOM_CAPABILITIES.hasRrcHubPanel).toBe(false);
     expect(MESHCOM_CAPABILITIES.hasLrgpGames).toBe(false);
     expect(MESHCOM_CAPABILITIES.hasNomadNetworkPanel).toBe(false);
     expect(MESHCOM_CAPABILITIES.hasReticulumPeersList).toBe(false);

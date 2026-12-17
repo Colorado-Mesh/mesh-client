@@ -25,6 +25,7 @@ export const ScheduledBroadcastsPanel = lazy(
 export const TeamContactsPanel = lazy(() => import('./components/teamRoster/TeamContactsPanel'));
 export const TeamRosterPanel = lazy(() => import('./components/teamRoster/TeamRosterPanel'));
 export const RrcPanel = lazy(() => import('./components/satellite/RrcPanelSatellite'));
+export const RrcHubPanel = lazy(() => import('./components/RrcHubPanel'));
 export const ReticulumRemotePanel = lazy(() => import('./components/ReticulumRemotePanel'));
 export const ReticulumPeerListPanel = lazy(() => import('./components/ReticulumPeerListPanel'));
 export const RepeatersPanel = lazy(() => import('./components/RepeatersPanel'));

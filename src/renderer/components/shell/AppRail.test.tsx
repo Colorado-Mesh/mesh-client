@@ -274,7 +274,7 @@ describe('AppRail', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('gives Reticulum a Nomad Network entry between Map and Monitor', () => {
+  it('gives Reticulum an RRC entry and a Nomad Network entry between Map and Monitor', () => {
     render(
       <AppRail
         sections={reticulumSections}
@@ -285,7 +285,14 @@ describe('AppRail', () => {
     );
     const nav = screen.getByRole('navigation', { name: 'Application panels' });
     const names = Array.from(nav.querySelectorAll('button')).map((b) => b.getAttribute('title'));
-    expect(names.slice(0, 5)).toEqual(['Chat', 'Network', 'Map', 'Nomad Network', 'Monitor']);
+    expect(names.slice(0, 6)).toEqual([
+      'Chat',
+      'Network',
+      'Map',
+      'RRC',
+      'Nomad Network',
+      'Monitor',
+    ]);
     // The 72px rail shows "Nomad" instead of a truncated "Nomad…"; the name stays in full.
     const nomad = screen.getByRole('button', { name: 'Nomad Network' });
     expect(nomad).toHaveTextContent(/^Nomad$/);

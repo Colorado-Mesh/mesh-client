@@ -1,0 +1,124 @@
+/** Renderer helpers for local RRC hub hosting (`/api/v1/rrc/hub/*`). */
+
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import type {
+  RrcHubConfig,
+  RrcHubRoomRow,
+  RrcHubRoomsResponse,
+  RrcHubStatusResponse,
+} from '@/shared/rrcHub-types';
+
+function failed(e: unknown): RrcHubStatusResponse & RrcHubRoomsResponse {
+  return { ok: false, error: errLikeToLogString(e) };
+}
+
+export async function getRrcHubStatus(): Promise<RrcHubStatusResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.getStatus();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function updateRrcHubConfig(config: RrcHubConfig): Promise<RrcHubStatusResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.updateConfig(config);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function setRrcHubEnabled(enabled: boolean): Promise<RrcHubStatusResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.setEnabled(enabled);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function announceRrcHubNow(): Promise<RrcHubStatusResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.announceNow();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function regenerateRrcHubIdentity(): Promise<RrcHubStatusResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.regenerateIdentity();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function listRrcHubRooms(): Promise<RrcHubRoomsResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.listRooms();
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function upsertRrcHubRoom(room: RrcHubRoomRow): Promise<RrcHubRoomsResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.upsertRoom(room);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+export async function deleteRrcHubRoom(name: string): Promise<RrcHubRoomsResponse> {
+  try {
+    return await window.electronAPI.reticulum.rrcHub.deleteRoom(name);
+  } catch (e) {
+    console.debug('[renderer/lib/rrc/rrcHubHostApi] catch:', e);
+    return failed(e);
+  }
+}
+
+/** Map stable sidecar error codes to i18n keys (unknown errors use the action fallback). */
+export function rrcHubErrorKey(error: string | null | undefined, fallbackKey: string): string {
+  const raw = (error ?? '').trim();
+  if (!raw) return fallbackKey;
+  const known: Record<string, string> = {
+    'RRC hub requires live rns-stack sidecar': 'rrcHub.errors.requiresLiveStack',
+    hub_name_required: 'rrcHub.errors.hubNameRequired',
+    hub_name_invalid: 'rrcHub.errors.hubNameInvalid',
+    greeting_too_large: 'rrcHub.errors.greetingTooLarge',
+    greeting_invalid: 'rrcHub.errors.greetingInvalid',
+    invalid_identity_hash: 'rrcHub.errors.invalidIdentityHash',
+    'invalid_identity_hash: trusted': 'rrcHub.errors.invalidIdentityHash',
+    'invalid_identity_hash: banned': 'rrcHub.errors.invalidIdentityHash',
+    'invalid_identity_hash: founder': 'rrcHub.errors.invalidIdentityHash',
+    'invalid_identity_hash: invited': 'rrcHub.errors.invalidIdentityHash',
+    'too_many_entries: trusted': 'rrcHub.errors.tooManyEntries',
+    'too_many_entries: banned': 'rrcHub.errors.tooManyEntries',
+    'too_many_entries: invited': 'rrcHub.errors.tooManyEntries',
+    room_name_empty: 'rrcHub.errors.roomNameRequired',
+    room_name_invalid: 'rrcHub.errors.roomNameInvalid',
+    room_name_too_long: 'rrcHub.errors.roomNameTooLong',
+    room_not_found: 'rrcHub.errors.roomNotFound',
+    too_many_rooms: 'rrcHub.errors.tooManyRooms',
+    room_key_invalid: 'rrcHub.errors.roomKeyInvalid',
+    topic_invalid: 'rrcHub.errors.topicInvalid',
+    max_resource_bytes_out_of_range: 'rrcHub.errors.numberOutOfRange',
+    max_pending_resource_expectations_out_of_range: 'rrcHub.errors.numberOutOfRange',
+    'RRC hub is not running': 'rrcHub.errors.notRunning',
+    'RRC hub is already running': 'rrcHub.errors.alreadyRunning',
+  };
+  if (known[raw]) return known[raw];
+  if (raw.endsWith('_out_of_range')) return 'rrcHub.errors.numberOutOfRange';
+  if (raw.includes('not running') || raw.includes('Reticulum sidecar is not running')) {
+    return 'rrcHub.errors.sidecarNotRunning';
+  }
+  if (raw.startsWith('room name too long')) return 'rrcHub.errors.roomNameTooLong';
+  return fallbackKey;
+}

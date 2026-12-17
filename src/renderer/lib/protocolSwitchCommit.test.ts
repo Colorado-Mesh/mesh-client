@@ -18,6 +18,7 @@ const ALL_ON: ProtocolVisitFlags = {
   rooms: true,
   games: true,
   rrc: true,
+  rrcHub: true,
   remote: true,
   nomad: true,
   peers: true,
@@ -28,6 +29,7 @@ const ALL_OFF: ProtocolVisitFlags = {
   rooms: false,
   games: false,
   rrc: false,
+  rrcHub: false,
   remote: false,
   nomad: false,
   peers: false,
@@ -53,7 +55,7 @@ describe('protocol switch commit', () => {
     });
     expect(
       visitFlagsForProtocolCommit(
-        { ...ALL_OFF, peers: true, rrc: true, rooms: true },
+        { ...ALL_OFF, peers: true, rrc: true, rrcHub: true, rooms: true },
         APP_PANEL_INDEX,
         true,
         false,
@@ -62,6 +64,7 @@ describe('protocol switch commit', () => {
       ...ALL_OFF,
       rooms: true,
       rrc: true,
+      rrcHub: true,
       peers: true,
       app: true,
     });
