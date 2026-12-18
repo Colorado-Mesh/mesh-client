@@ -7127,15 +7127,25 @@ export function useMeshcoreRuntime() {
 
   const sendPositionToDeviceMeshCore = useCallback(
     async (lat: number, lon: number) => {
-      if (!connRef.current) return;
+      const conn = connRef.current;
+      const setupGen = meshcoreSetupGenerationRef.current;
+      if (!conn) return;
       if (!canTransmitLocation({ protocol: 'meshcore' })) return;
       const latInt = Math.round(lat * MESHCORE_COORD_SCALE);
       const lonInt = Math.round(lon * MESHCORE_COORD_SCALE);
       try {
-        await connRef.current.setAdvertLatLong(latInt, lonInt);
+        await conn.setAdvertLatLong(latInt, lonInt);
+        if (connRef.current !== conn || meshcoreSetupGenerationRef.current !== setupGen) return;
         // The radio now advertises this point. Cache it so clearing a saved location cannot
         // fall back to the connect-time advert and share that stale fix back to the radio.
-        recordRadioSelfPosition('meshcore', lat, lon, null, 'advert');
+        // (0,0) is a no-fix write: drop a cached advert, but keep a live GPS fix.
+        if (lat === 0 && lon === 0) {
+          if (readRadioSelfPosition('meshcore')?.origin !== 'live') {
+            clearRadioSelfPosition('meshcore');
+          }
+        } else {
+          recordRadioSelfPosition('meshcore', lat, lon, null, 'advert');
+        }
         setSelfInfo((prev) => (prev ? { ...prev, advLat: latInt, advLon: lonInt } : prev));
         const selfNodeId = myNodeNumRef.current;
         const nowSec = Math.floor(Date.now() / 1000);

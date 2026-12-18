@@ -3604,9 +3604,6 @@ impl StackHandle {
             Self::validate_rrc_hub_policy_snapshot(&mut persisted, commit_now_ms)?;
             RrcHubStore::save(&self.storage_dir, &persisted)?;
         }
-        // Link sends below can block for seconds. The hub loop takes this same lock for
-        // incoming packets and saves, so it must not be held across that I/O.
-        drop(store_guard);
 
         // Ban notes remain local policy/audit metadata. Live enforcement uses a
         // separate generic message so private notes never reach the target.
@@ -3623,68 +3620,90 @@ impl StackHandle {
         };
         let live_reason = enforcement_message.as_str();
         let mut live_error = None;
+        // Membership edits and the live policy apply stay under the store lock so a hub-loop
+        // save cannot replace the ban. Link sends happen after the lock is dropped.
+        let mut deferred_kick_actions: Vec<rrc_hub_protocol::HubAction> = Vec::new();
+        let mut disconnect_live = false;
         #[cfg(feature = "rns-stack")]
         if let Some(handle) = live_handle.as_ref()
             && hub_running
         {
             if live_only {
                 if action == "disconnect" {
-                    let count = handle.disconnect_identity(identity, live_reason).await?;
-                    if count == 0 {
-                        return Err("target_not_connected".into());
-                    }
+                    disconnect_live = true;
                 } else {
                     let room_name = room
                         .as_deref()
                         .ok_or_else(|| "room_name_required".to_string())?;
-                    let count = handle
-                        .kick_identity_from_room(identity, room_name, live_reason)
+                    let (count, actions) = handle
+                        .collect_kick_actions(identity, room_name, live_reason)
                         .await?;
                     if count == 0 {
                         return Err("target_not_in_room".into());
                     }
+                    deferred_kick_actions = actions;
                 }
             } else {
-                // Room bans must notify/depart current members before the
-                // persisted snapshot enforces the ban and clears membership.
                 if needs_save && action == "room_ban_add" {
                     let room_name = room
                         .as_deref()
                         .ok_or_else(|| "room_name_required".to_string())?;
-                    if let Err(error) = handle
-                        .kick_identity_from_room(identity, room_name, live_reason)
+                    let (count, actions) = match handle
+                        .collect_kick_actions(identity, room_name, live_reason)
                         .await
                     {
-                        let _store = self.rrc_hub_store_lock.lock().await;
-                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
-                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                            return Err(format!("moderation_state_uncertain: {error}"));
-                        }
-                        return Err(error);
-                    }
-                }
-                if needs_save {
-                    {
-                        let _store = self.rrc_hub_store_lock.lock().await;
-                        if let Err(error) = handle.apply_persisted_store(&persisted).await {
+                        Ok(value) => value,
+                        Err(error) => {
                             if let Err(rollback_err) =
                                 RrcHubStore::save(&self.storage_dir, &previous)
                             {
                                 tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
                                 return Err(format!("moderation_state_uncertain: {error}"));
                             }
-                            let _ = handle.apply_persisted_store(&previous).await;
                             return Err(error);
                         }
+                    };
+                    if count == 0 {
+                        return Err("target_not_in_room".into());
                     }
-                    if disconnect_after
-                        && let Err(error) = handle.disconnect_identity(identity, live_reason).await
-                    {
+                    deferred_kick_actions = actions;
+                }
+                if needs_save {
+                    if let Err(error) = handle.apply_persisted_store(&persisted).await {
+                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
+                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                            return Err(format!("moderation_state_uncertain: {error}"));
+                        }
+                        let _ = handle.apply_persisted_store(&previous).await;
+                        return Err(error);
+                    }
+                    if disconnect_after {
+                        disconnect_live = true;
+                    }
+                }
+            }
+        }
+        drop(store_guard);
+        #[cfg(feature = "rns-stack")]
+        if let Some(handle) = live_handle.as_ref()
+            && hub_running
+        {
+            handle.send_hub_actions(deferred_kick_actions).await;
+            if disconnect_live {
+                match handle.disconnect_identity(identity, live_reason).await {
+                    Ok(0) if live_only => return Err("target_not_connected".into()),
+                    Ok(_) => {}
+                    Err(error) if live_only => return Err(error),
+                    Err(error) => {
                         tracing::warn!(%error, "RRC hub ban persisted but live disconnect failed");
                         live_error = Some(format!("live disconnect failed: {error}"));
                     }
                 }
             }
+        }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            let _ = (deferred_kick_actions, disconnect_live);
         }
 
         let mut audit_error = None;

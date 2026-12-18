@@ -408,6 +408,10 @@ describe('StartupLocationPrompt', () => {
       const coords = screen.getByRole('textbox', { name: 'Coordinates' });
       fireEvent.change(coords, { target: { value: '39.7, -104.9' } });
 
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="connected" />);
+      expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Coordinates' })).toHaveValue('39.7, -104.9');
+
       rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />);
       expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Coordinates' })).toHaveValue('39.7, -104.9');

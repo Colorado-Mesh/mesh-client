@@ -74,11 +74,33 @@ export default function StartupLocationPrompt({
   // Reconnect is an existing link, not startup. Counting it as startup unmounted the strip
   // (dropping typed input) and restarted the device-GPS grace.
   const reconnecting = connectionStatus === 'reconnecting';
+  // MeshCore walks reconnecting -> connected -> configured. Remember the reconnect so the
+  // intermediate `connected` status does not look like a fresh startup.
+  const [reconnectHold, setReconnectHold] = useState({ key: graceResetKey, active: false });
+  if (reconnectHold.key !== graceResetKey) {
+    setReconnectHold({ key: graceResetKey, active: reconnecting });
+  } else if (reconnecting && !reconnectHold.active) {
+    setReconnectHold({ key: graceResetKey, active: true });
+  } else if (
+    reconnectHold.active &&
+    (connectionStatus === 'disconnected' ||
+      connectionStatus === 'connecting' ||
+      connectionStatus === 'configured' ||
+      connectionStatus === 'stale' ||
+      autoConnectPending)
+  ) {
+    setReconnectHold({ key: graceResetKey, active: false });
+  }
+  const reconnectHandshake = reconnectHold.key === graceResetKey && reconnectHold.active;
   const connectionStarting =
-    autoConnectPending || connectionStatus === 'connecting' || connectionStatus === 'connected';
+    autoConnectPending ||
+    connectionStatus === 'connecting' ||
+    (connectionStatus === 'connected' && !reconnectHandshake);
   // Only trust states that render the strip wait out the grace; a later trusted -> unknown
   // transition starts a fresh grace period instead of reusing an elapsed one.
-  const deviceGraceActive = (operational || reconnecting) && trust !== 'trusted';
+  const keepThroughReconnect =
+    reconnecting || (connectionStatus === 'connected' && reconnectHandshake);
+  const deviceGraceActive = (operational || keepThroughReconnect) && trust !== 'trusted';
   const deviceGraceElapsed = useGraceElapsed(deviceGraceActive, graceResetKey);
 
   if (!enabled || !positionResolved || dismissed || trust === 'trusted') return null;
@@ -87,8 +109,8 @@ export default function StartupLocationPrompt({
 
   // `unknown` only becomes a real answer once the radio is operational; once operational,
   // every non-trusted state waits out the device-GPS grace. Reconnect keeps that grace.
-  if (trust === 'unknown' && !operational && !reconnecting) return null;
-  if ((operational || reconnecting) && !deviceGraceElapsed) return null;
+  if (trust === 'unknown' && !operational && !keepThroughReconnect) return null;
+  if ((operational || keepThroughReconnect) && !deviceGraceElapsed) return null;
 
   return (
     <div className="border-ink-700 border-b px-4 py-2">

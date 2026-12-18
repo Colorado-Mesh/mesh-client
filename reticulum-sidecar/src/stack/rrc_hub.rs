@@ -646,6 +646,55 @@ impl RrcHubHandle {
         Ok(core.people_snapshot(query))
     }
 
+    /// Membership changes for a kick, without the link sends.
+    pub async fn collect_kick_actions(
+        &self,
+        identity: [u8; 16],
+        room: &str,
+        reason: &str,
+    ) -> Result<(usize, Vec<HubAction>), String> {
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return Err("RRC hub is not running".into());
+        };
+        let mut core = running
+            .core
+            .lock()
+            .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+        let link_ids: Vec<[u8; 16]> = core
+            .sessions
+            .iter()
+            .filter_map(|(link_id, session)| {
+                (session.peer_identity == Some(identity) && session.rooms.contains(room))
+                    .then_some(*link_id)
+            })
+            .collect();
+        let mut actions = Vec::new();
+        for link_id in &link_ids {
+            core.remove_link_from_room(room, *link_id, Some(reason), &mut actions);
+        }
+        Ok((link_ids.len(), actions))
+    }
+
+    /// Send hub actions that were planned while the store lock was held.
+    pub async fn send_hub_actions(&self, mut actions: Vec<HubAction>) {
+        if actions.is_empty() {
+            return;
+        }
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return;
+        };
+        execute_actions(
+            &mut actions,
+            &running.core,
+            &running.destination,
+            &self.storage_dir,
+            &self.store_lock,
+        )
+        .await;
+    }
+
     /// Close every live link belonging to an identity. Returns how many links were closed.
     pub async fn disconnect_identity(
         &self,
@@ -693,54 +742,6 @@ impl RrcHubHandle {
                 .await;
         }
         Ok(link_ids.len())
-    }
-
-    /// Remove every session belonging to an identity from one room.
-    pub async fn kick_identity_from_room(
-        &self,
-        identity: [u8; 16],
-        room: &str,
-        reason: &str,
-    ) -> Result<usize, String> {
-        let inner = self.inner.lock().await;
-        let Some(running) = inner.as_ref() else {
-            return Err("RRC hub is not running".into());
-        };
-        let storage_dir = self.storage_dir.clone();
-        let store_lock = Arc::clone(&self.store_lock);
-        let mut removed = 0usize;
-        let actions = {
-            let mut core = running
-                .core
-                .lock()
-                .map_err(|_| "RRC hub state lock poisoned".to_string())?;
-            let link_ids: Vec<[u8; 16]> = core
-                .sessions
-                .iter()
-                .filter_map(|(link_id, session)| {
-                    (session.peer_identity == Some(identity) && session.rooms.contains(room))
-                        .then_some(*link_id)
-                })
-                .collect();
-            let mut actions = Vec::new();
-            for link_id in &link_ids {
-                core.remove_link_from_room(room, *link_id, Some(reason), &mut actions);
-                removed += 1;
-            }
-            actions
-        };
-        if !actions.is_empty() {
-            let mut pending = actions;
-            execute_actions(
-                &mut pending,
-                &running.core,
-                &running.destination,
-                &storage_dir,
-                &store_lock,
-            )
-            .await;
-        }
-        Ok(removed)
     }
 
     pub async fn rooms_snapshot(&self) -> Option<RrcHubRoomRegistry> {

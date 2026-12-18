@@ -115,13 +115,19 @@ export function configureUpdaterRuntime(deps: UpdaterRuntimeDeps): void {
 }
 
 /**
- * File `quitAndInstall` will execute. `installerPath` is the BaseUpdater getter over
- * `downloadedUpdateHelper.file`; it is not on the public `AppUpdater` type.
+ * File `quitAndInstall` will run. Windows/Linux `BaseUpdater` exposes `installerPath`.
+ * `MacUpdater` does not; Squirrel is served `downloadedUpdateHelper.file`.
  */
-function updaterInstallerPath(updater: AppUpdater): string | null {
-  const installerPath = (updater as AppUpdater & { readonly installerPath?: unknown })
-    .installerPath;
-  return typeof installerPath === 'string' && installerPath.length > 0 ? installerPath : null;
+function updaterExecutablePath(updater: AppUpdater): string | null {
+  const candidate = updater as AppUpdater & {
+    readonly installerPath?: unknown;
+    readonly downloadedUpdateHelper?: { readonly file?: unknown } | null;
+  };
+  if (typeof candidate.installerPath === 'string' && candidate.installerPath.length > 0) {
+    return candidate.installerPath;
+  }
+  const helperFile = candidate.downloadedUpdateHelper?.file;
+  return typeof helperFile === 'string' && helperFile.length > 0 ? helperFile : null;
 }
 
 function requireUpdaterRuntime(): UpdaterRuntimeDeps {
@@ -632,9 +638,10 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
       );
       return;
     }
-    const installerPath = updaterInstallerPath(updater);
+    const installerPath = updaterExecutablePath(updater);
+    if (verifiedDownload !== ready) return;
     if (installerPath == null || installerPath !== ready.filePath) {
-      if (verifiedDownload === ready) verifiedDownload = null;
+      verifiedDownload = null;
       reportManifestFailure(
         send,
         new UpdateManifestError(
@@ -657,7 +664,8 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
       );
     } catch (e: unknown) {
       // catch-no-log-ok reportManifestFailure logs and sends update:error
-      if (verifiedDownload === ready) verifiedDownload = null;
+      if (verifiedDownload !== ready) return;
+      verifiedDownload = null;
       const error = isUpdateManifestError(e)
         ? e
         : new UpdateManifestError(
@@ -674,19 +682,7 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
       );
       return;
     }
-    if (verifiedDownload !== ready) {
-      reportManifestFailure(
-        send,
-        new UpdateManifestError(
-          'UPDATE_NOT_VERIFIED',
-          'No verified update download is ready to install',
-        ),
-        'UPDATE_NOT_VERIFIED',
-        'mcL1646',
-        '[updater] update install blocked:',
-      );
-      return;
-    }
+    if (verifiedDownload !== ready) return;
     try {
       verifiedDownload = null;
       updater.quitAndInstall(false, true);

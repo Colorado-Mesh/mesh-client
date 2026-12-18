@@ -105,12 +105,14 @@ describe('useMeshcoreRuntime radio self position', () => {
     const source = loadRuntimeSource('useMeshcoreRuntime.ts');
     const start = source.indexOf('const sendPositionToDeviceMeshCore = useCallback');
     expect(start).toBeGreaterThan(-1);
-    const block = source.slice(start, start + 1600);
+    const block = source.slice(start, start + 2400);
     const writeAt = block.indexOf('setAdvertLatLong');
     const recordAt = block.indexOf("recordRadioSelfPosition('meshcore'");
     expect(writeAt).toBeGreaterThan(-1);
     expect(recordAt).toBeGreaterThan(writeAt);
     expect(block.slice(recordAt, recordAt + 80)).toContain("'advert'");
+    expect(block).toContain('meshcoreSetupGenerationRef.current');
+    expect(block).toContain("clearRadioSelfPosition('meshcore')");
   });
 
   it('passes only live radio fixes as device GPS and advert coords as the static-below fallback', () => {

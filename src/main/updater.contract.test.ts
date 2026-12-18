@@ -60,8 +60,10 @@ const harness = vi.hoisted(() => {
       checkForUpdates: vi.fn((): Promise<unknown> => Promise.resolve()),
       downloadUpdate: vi.fn((): Promise<void> => Promise.resolve()),
       quitAndInstall: vi.fn(),
-      /** BaseUpdater getter for the file quitAndInstall executes. */
+      /** Present on BaseUpdater (Windows/Linux). MacUpdater does not define it. */
       installerPath: null as string | null,
+      /** Zip Squirrel.Mac is served. Set on every platform by electron-updater. */
+      downloadedUpdateHelper: { file: null as string | null },
     },
     ipcHandlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
     send: vi.fn(),
@@ -286,6 +288,7 @@ beforeEach(() => {
   harness.autoUpdater.downloadUpdate.mockReset().mockResolvedValue(undefined);
   harness.autoUpdater.quitAndInstall.mockReset();
   harness.autoUpdater.installerPath = null;
+  harness.autoUpdater.downloadedUpdateHelper.file = null;
   harness.autoUpdater.autoDownload = undefined;
   harness.autoUpdater.autoInstallOnAppQuit = undefined;
   harness.isPackaged = true;
@@ -332,7 +335,8 @@ describe('updater behavior (electron-updater path)', () => {
 
   async function emitDownloaded(version = '9.9.9'): Promise<void> {
     const downloadedFile = `/tmp/Mesh-client-Setup-${version}.exe`;
-    harness.autoUpdater.installerPath = downloadedFile;
+    harness.autoUpdater.downloadedUpdateHelper.file = downloadedFile;
+    harness.autoUpdater.installerPath = process.platform === 'darwin' ? null : downloadedFile;
     emitUpdaterEvent('update-downloaded', {
       version,
       downloadedFile,
@@ -761,7 +765,9 @@ describe('updater behavior (electron-updater path)', () => {
         resolveVerify = resolve;
       }),
     );
-    harness.autoUpdater.installerPath = '/tmp/Mesh-client-Setup-9.9.9.exe';
+    harness.autoUpdater.downloadedUpdateHelper.file = '/tmp/Mesh-client-Setup-9.9.9.exe';
+    harness.autoUpdater.installerPath =
+      process.platform === 'darwin' ? null : '/tmp/Mesh-client-Setup-9.9.9.exe';
     emitUpdaterEvent('update-downloaded', {
       version: '9.9.9',
       downloadedFile: '/tmp/Mesh-client-Setup-9.9.9.exe',

@@ -219,44 +219,36 @@ export function useRrcStartupAutoConnect(): void {
             console.debug('[useRrcStartupAutoConnect] auto /list ' + errLikeToLogString(e));
           });
       }
-      if (!roomAutoJoinDoneRef.current.has(hub)) {
-        roomAutoJoinDoneRef.current.add(hub);
-        const roomsToJoin = loadRrcAutoJoinRooms(hub);
-        const hubSession = useRrcSessionStore.getState().sessionsByHub.get(hub);
-        let anyJoinFailed = false;
-        const joinTasks = roomsToJoin.map((room) => {
-          const resolved = resolveRrcJoinRoomName(room, {
-            listed: hubSession?.listedRooms ?? [],
-            joined: hubSession ? [...hubSession.rooms.values()] : [],
-          });
-          return window.electronAPI.reticulum.rrc
-            .join({ hub_dest_hash: hub, room: resolved })
-            .then((res) => {
-              if (!res.ok) {
-                anyJoinFailed = true;
-                console.debug('[useRrcStartupAutoConnect] auto-join not ok ' + (res.error ?? ''));
-              }
-            })
-            .catch((e: unknown) => {
-              anyJoinFailed = true;
-              console.debug('[useRrcStartupAutoConnect] auto-join ' + errLikeToLogString(e));
-            });
+      const roomsToJoin = loadRrcAutoJoinRooms(hub);
+      const hubSession = useRrcSessionStore.getState().sessionsByHub.get(hub);
+      for (const room of roomsToJoin) {
+        const resolved = resolveRrcJoinRoomName(room, {
+          listed: hubSession?.listedRooms ?? [],
+          joined: hubSession ? [...hubSession.rooms.values()] : [],
         });
-        void Promise.all(joinTasks)
-          .then(() => {
-            if (anyJoinFailed) roomAutoJoinDoneRef.current.delete(hub);
+        const roomKey = `${hub}\0${resolved}`;
+        if (roomAutoJoinDoneRef.current.has(roomKey)) continue;
+        roomAutoJoinDoneRef.current.add(roomKey);
+        void window.electronAPI.reticulum.rrc
+          .join({ hub_dest_hash: hub, room: resolved })
+          .then((res) => {
+            if (!res.ok) {
+              roomAutoJoinDoneRef.current.delete(roomKey);
+              console.debug('[useRrcStartupAutoConnect] auto-join not ok ' + (res.error ?? ''));
+            }
           })
           .catch((e: unknown) => {
-            roomAutoJoinDoneRef.current.delete(hub);
-            console.debug('[useRrcStartupAutoConnect] auto-join batch ' + errLikeToLogString(e));
+            roomAutoJoinDoneRef.current.delete(roomKey);
+            console.debug('[useRrcStartupAutoConnect] auto-join ' + errLikeToLogString(e));
           });
       }
     }
     for (const hub of listSentForHubRef.current) {
       if (!sessions.has(hub)) listSentForHubRef.current.delete(hub);
     }
-    for (const hub of roomAutoJoinDoneRef.current) {
-      if (!sessions.has(hub)) roomAutoJoinDoneRef.current.delete(hub);
+    for (const roomKey of roomAutoJoinDoneRef.current) {
+      const hub = roomKey.slice(0, roomKey.indexOf('\0'));
+      if (!sessions.has(hub)) roomAutoJoinDoneRef.current.delete(roomKey);
     }
   }, []);
 
