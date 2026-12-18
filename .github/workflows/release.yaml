@@ -595,6 +595,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Record tested update artifact digests
+        run: node scripts/write-smoke-artifact-digests.mjs --root release --out smoke-update-digests.json
+
+      - name: Upload tested update artifact digests
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mesh-client-smoke-digests-${{ matrix.os }}-${{ github.sha }}
+          path: smoke-update-digests.json
+          if-no-files-found: error
+          retention-days: 30
+
   sign-update-manifest:
     name: Sign release update manifest
     needs: [release, prepare-github-release, finalize-github-release, packaging-smoke]
@@ -609,6 +621,7 @@ jobs:
     # receives the Ed25519 manifest-signing key. Restrict it to protected v* tags.
     environment: release-manifest
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Checkout code
@@ -622,6 +635,13 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '22'
+
+      - name: Download smoke-tested artifact digests
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: mesh-client-smoke-digests-*
+          path: smoke-digests
 
       - name: Require manifest signing key
         env:
@@ -637,6 +657,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_ID: ${{ needs.prepare-github-release.outputs.release_id }}
           RELEASE_TAG: ${{ needs.prepare-github-release.outputs.release_tag }}
+          SMOKE_DIGESTS_DIR: smoke-digests
           UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY }}
           MANIFEST_VALID_DAYS: ${{ vars.UPDATE_MANIFEST_VALID_DAYS }}
         run: node scripts/publish-update-manifest.mjs

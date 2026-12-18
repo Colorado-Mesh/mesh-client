@@ -200,7 +200,7 @@ Triggered by pushing a version tag (e.g., `v1.2.3`):
    - `ubuntu-latest` → `pnpm run dist:linux`
    - `windows-latest` → `pnpm run dist:win`
 7. **`ci-upload-release-assets.mjs`** attaches installers / update metadata to the prepare `release_id` (never `POST /releases`) via `gh api --input` path uploads (avoids CodeQL `js/file-access-to-http` from `readFile` → `fetch`). `finalize-github-release` still consolidates if anything external forked drafts.
-8. After `packaging-smoke` passes, **`sign-update-manifest`** runs in the protected **`release-manifest`** environment. It downloads the draft Electron installers to hash their final bytes, signs `update-manifest.json` with the `UPDATE_MANIFEST_SIGNING_KEY` Ed25519 key, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads both to verify exact draft coverage. The key is never exposed to build jobs, PR workflows, or `build.yaml`. See [Signed update manifests](release-process.md#signed-update-manifests).
+8. After `packaging-smoke` passes, **`sign-update-manifest`** runs in the protected **`release-manifest`** environment. It downloads the smoke-tested artifact digests, downloads the draft Electron installers to hash their final bytes and reject any smoke/draft mismatch, signs `update-manifest.json` with the `UPDATE_MANIFEST_SIGNING_KEY` Ed25519 key, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads both to verify exact draft coverage and digests. The key is never exposed to build jobs, PR workflows, or `build.yaml`. See [Signed update manifests](release-process.md#signed-update-manifests).
 
 Linux packaging smoke (`verify-linux-packaging.mjs`) asserts `.deb` **Description** metadata is ASCII-only. See [Release Process](release-process.md).
 

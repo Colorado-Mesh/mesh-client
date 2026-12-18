@@ -49,12 +49,19 @@ let checkIntervalHandle: ReturnType<typeof setInterval> | null = null;
 interface VerifiedDownload {
   filePath: string;
   version: string;
+  expiresAt: string;
+}
+
+interface ActiveDownload {
+  manifest: VerifiedUpdateManifest;
+  version: string;
 }
 
 /** Electron-updater path only: latest signature-verified manifest and download state. */
 let currentVerifiedManifest: VerifiedUpdateManifest | null = null;
 let offeredVersion: string | null = null;
 let verifiedDownload: VerifiedDownload | null = null;
+let activeDownload: ActiveDownload | null = null;
 let offeredVersionFromEvent: string | null = null;
 let downloadInProgress = false;
 /** Increments on every check; stale async manifest/download work checks ownership before emitting. */
@@ -70,6 +77,7 @@ export function resetUpdaterForTest(): void {
   currentVerifiedManifest = null;
   offeredVersion = null;
   verifiedDownload = null;
+  activeDownload = null;
   offeredVersionFromEvent = null;
   downloadInProgress = false;
   updateCheckEpoch += 1;
@@ -388,31 +396,29 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
     version?: unknown;
     downloadedFile?: unknown;
   }): Promise<void> => {
-    const epoch = updateCheckEpoch;
-    const manifestAtStart = currentVerifiedManifest;
-    const expectedVersion = offeredVersion;
+    const session = activeDownload;
     const version = typeof info?.version === 'string' ? info.version : null;
     const filePath = typeof info?.downloadedFile === 'string' ? info.downloadedFile : '';
     try {
       const verified = await verifyDownloadedUpdateForVersionViaSibling(
-        manifestAtStart,
-        expectedVersion,
+        session?.manifest ?? null,
+        session?.version ?? null,
         version,
         filePath,
         Date.now(),
       );
-      if (
-        epoch !== updateCheckEpoch ||
-        currentVerifiedManifest !== manifestAtStart ||
-        offeredVersion !== verified.manifest.releaseVersion
-      ) {
-        return;
-      }
-      verifiedDownload = { filePath, version: verified.manifest.releaseVersion };
+      if (activeDownload !== session) return;
+      activeDownload = null;
+      verifiedDownload = {
+        filePath,
+        version: verified.manifest.releaseVersion,
+        expiresAt: verified.manifest.expiresAt,
+      };
       send('update:downloaded');
     } catch (e: unknown) {
       // catch-no-log-ok superseded verification is discarded; other failures go through reportManifestFailure
-      if (epoch !== updateCheckEpoch) return;
+      if (activeDownload !== session) return;
+      activeDownload = null;
       verifiedDownload = null;
       const error = isUpdateManifestError(e)
         ? e
@@ -493,19 +499,24 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
       offeredVersion = version;
       announceAvailableUpdate(send, version, epoch);
 
-      if (readAutoUpdateDownloadEnabled()) {
-        downloadInProgress = true;
+      if (!downloadInProgress && activeDownload === null && readAutoUpdateDownloadEnabled()) {
+        const session: ActiveDownload = { manifest: verified, version };
         try {
-          await updater.downloadUpdate();
+          requireManifestForDownloadViaSibling(verified, version, Date.now());
+          activeDownload = session;
+          downloadInProgress = true;
+          try {
+            await updater.downloadUpdate();
+          } catch (e: unknown) {
+            if (activeDownload === session) activeDownload = null;
+            throw e;
+          } finally {
+            downloadInProgress = false;
+          }
         } catch (e: unknown) {
+          if (activeDownload === session) activeDownload = null;
           if (isUpdateManifestError(e)) {
-            reportManifestFailure(
-              send,
-              e,
-              e.code,
-              'mcL1644',
-              '[updater] update download verification failed:',
-            );
+            reportManifestFailure(send, e, e.code, 'mcL1645', '[updater] update download blocked:');
             return;
           }
           console.debug(
@@ -513,8 +524,6 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
             sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
           );
           reportCheckFailure(send, e, '[updater] auto-download failed:');
-        } finally {
-          downloadInProgress = false;
         }
       }
     } catch (e: unknown) {
@@ -547,18 +556,31 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
 
   ipcMain.handle('update:download', async (event: IpcMainInvokeEvent) => {
     requireUpdaterRuntime().assertIpcSender(event, 'update:download');
+    if (downloadInProgress || activeDownload !== null) return;
     try {
-      requireManifestForDownloadViaSibling(currentVerifiedManifest, offeredVersion, Date.now());
+      const verified = requireManifestForDownloadViaSibling(
+        currentVerifiedManifest,
+        offeredVersion,
+        Date.now(),
+      );
+      const session: ActiveDownload = {
+        manifest: verified,
+        version: verified.manifest.releaseVersion,
+      };
       verifiedDownload = null;
+      activeDownload = session;
       downloadInProgress = true;
       try {
         await updater.downloadUpdate();
+      } catch (e: unknown) {
+        if (activeDownload === session) activeDownload = null;
+        throw e;
       } finally {
         downloadInProgress = false;
       }
     } catch (e: unknown) {
       if (isUpdateManifestError(e)) {
-        reportManifestFailure(send, e, e.code, 'mcL1643', '[updater] update download blocked:');
+        reportManifestFailure(send, e, e.code, 'mcL1645', '[updater] update download blocked:');
         return;
       }
       console.debug(
@@ -580,7 +602,19 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
           'No verified update download is ready to install',
         ),
         'UPDATE_NOT_VERIFIED',
-        'mcL1644',
+        'mcL1646',
+        '[updater] update install blocked:',
+      );
+      return;
+    }
+    const expiresMs = Date.parse(ready.expiresAt);
+    if (!Number.isFinite(expiresMs) || Date.now() >= expiresMs) {
+      verifiedDownload = null;
+      reportManifestFailure(
+        send,
+        new UpdateManifestError('MANIFEST_EXPIRED', 'Update manifest has expired'),
+        'MANIFEST_EXPIRED',
+        'mcL1646',
         '[updater] update install blocked:',
       );
       return;

@@ -289,6 +289,10 @@ export async function buildMainProcess(opts = {}) {
     format: 'cjs',
     external: ['electron', 'electron-updater'],
     outfile: path.join(path.dirname(outfile), 'updater.js'),
+    define: {
+      // Drop Vitest-only static verifier fallback from the updater sibling.
+      'process.env.VITEST': 'undefined',
+    },
     minify,
     logLevel: 'info',
   });

@@ -9,13 +9,16 @@ import {
 import {
   isUpdateManifestError,
   type TrustedUpdateSigningKey,
+  UPDATE_MANIFEST_DOWNLOAD_BASE_URL,
+  UPDATE_MANIFEST_FILE_NAME,
   UPDATE_MANIFEST_MAX_BYTES,
   UPDATE_MANIFEST_PRODUCT,
+  UPDATE_MANIFEST_RELEASE_API_URL,
+  UPDATE_MANIFEST_RELEASE_MAX_BYTES,
   UPDATE_MANIFEST_SCHEMA_VERSION,
+  UPDATE_MANIFEST_SIGNATURE_FILE_NAME,
   UPDATE_MANIFEST_SIGNATURE_MAX_BYTES,
   UPDATE_MANIFEST_SIGNATURE_SCHEMA_VERSION,
-  UPDATE_MANIFEST_SIGNATURE_URL,
-  UPDATE_MANIFEST_URL,
   type UpdateManifest,
   type UpdateManifestArtifact,
   UpdateManifestError,
@@ -29,6 +32,7 @@ const MAX_ARTIFACT_NAME_LENGTH = 255;
 const MAX_RAW_ARTIFACT_BYTES_PER_READ = 1024 * 1024;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const RELEASE_TAG_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const BASE64_CHARS_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 function hasUnsafeFilenameChar(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
@@ -183,6 +187,7 @@ export async function verifyDownloadedUpdateForVersion(
   downloadedVersion: string | null,
   filePath: string,
   nowMs: number,
+  clockNowMs: () => number = Date.now,
 ): Promise<VerifiedUpdateManifest> {
   const manifest = requireManifestForDownloadedVersion(
     verified,
@@ -191,6 +196,7 @@ export async function verifyDownloadedUpdateForVersion(
     nowMs,
   );
   await verifyDownloadedUpdateFile(filePath, manifest.manifest);
+  assertManifestNotExpired(manifest.manifest, clockNowMs());
   return manifest;
 }
 
@@ -570,14 +576,15 @@ async function fetchBounded(
   url: string,
   maxBytes: number,
   label: string,
+  headers: Record<string, string> = {
+    Accept: 'application/json, application/octet-stream',
+    'Accept-Encoding': 'identity',
+  },
 ): Promise<Uint8Array> {
   let response: Response;
   try {
     response = await fetchImpl(url, {
-      headers: {
-        Accept: 'application/json, application/octet-stream',
-        'Accept-Encoding': 'identity',
-      },
+      headers,
       signal: AbortSignal.timeout(UPDATE_MANIFEST_FETCH_TIMEOUT_MS),
     });
   } catch (error: unknown) {
@@ -589,33 +596,82 @@ async function fetchBounded(
       `${label} request failed (HTTP ${String(response.status)})`,
     );
   }
-  return readBoundedResponseBody(response, maxBytes);
+  try {
+    return await readBoundedResponseBody(response, maxBytes);
+  } catch (error: unknown) {
+    if (isUpdateManifestError(error)) throw error;
+    throw new UpdateManifestError('MANIFEST_FETCH_FAILED', `Could not read ${label}`, error);
+  }
+}
+
+async function resolveLatestReleaseTag(
+  fetchImpl: typeof fetch,
+  latestReleaseUrl: string,
+): Promise<string> {
+  const metadataBytes = await fetchBounded(
+    fetchImpl,
+    latestReleaseUrl,
+    UPDATE_MANIFEST_RELEASE_MAX_BYTES,
+    'Latest release metadata',
+    {
+      Accept: 'application/vnd.github+json',
+      'Accept-Encoding': 'identity',
+      'User-Agent': 'mesh-client',
+    },
+  );
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decodeUtf8(metadataBytes)) as unknown;
+  } catch (error: unknown) {
+    throw new UpdateManifestError(
+      'MANIFEST_FETCH_FAILED',
+      'Latest release metadata was invalid',
+      error,
+    );
+  }
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.tag_name !== 'string' ||
+    !RELEASE_TAG_RE.test(parsed.tag_name) ||
+    parsed.draft === true ||
+    parsed.prerelease === true
+  ) {
+    throw new UpdateManifestError('MANIFEST_FETCH_FAILED', 'Latest release metadata is invalid');
+  }
+  return parsed.tag_name;
 }
 
 export interface LoadVerifiedUpdateManifestOptions {
   fetchImpl?: typeof fetch;
   nowMs?: number;
   trustedKeys?: readonly TrustedUpdateSigningKey[];
-  manifestUrl?: string;
-  signatureUrl?: string;
+  latestReleaseUrl?: string;
+  releaseDownloadBaseUrl?: string;
 }
 
-/** Fetch the latest release manifest and detached signature over HTTPS, then verify both. */
+/**
+ * Resolve `releases/latest` once, then fetch both manifest and signature from
+ * that same release tag (never two independently resolved latest URLs).
+ */
 export async function loadVerifiedUpdateManifest(
   options: LoadVerifiedUpdateManifestOptions = {},
 ): Promise<VerifiedUpdateManifest> {
   const trustedKeys = options.trustedKeys ?? getConfiguredUpdateSigningKeys();
   const fetchImpl = options.fetchImpl ?? fetch;
+  const tag = await resolveLatestReleaseTag(
+    fetchImpl,
+    options.latestReleaseUrl ?? UPDATE_MANIFEST_RELEASE_API_URL,
+  );
+  const downloadBase = (
+    options.releaseDownloadBaseUrl ?? UPDATE_MANIFEST_DOWNLOAD_BASE_URL
+  ).replace(/\/+$/, '');
+  const manifestUrl = `${downloadBase}/${encodeURIComponent(tag)}/${UPDATE_MANIFEST_FILE_NAME}`;
+  const signatureUrl = `${downloadBase}/${encodeURIComponent(tag)}/${UPDATE_MANIFEST_SIGNATURE_FILE_NAME}`;
   const [manifestBytes, signatureBytes] = await Promise.all([
+    fetchBounded(fetchImpl, manifestUrl, UPDATE_MANIFEST_MAX_BYTES, 'Update manifest'),
     fetchBounded(
       fetchImpl,
-      options.manifestUrl ?? UPDATE_MANIFEST_URL,
-      UPDATE_MANIFEST_MAX_BYTES,
-      'Update manifest',
-    ),
-    fetchBounded(
-      fetchImpl,
-      options.signatureUrl ?? UPDATE_MANIFEST_SIGNATURE_URL,
+      signatureUrl,
       UPDATE_MANIFEST_SIGNATURE_MAX_BYTES,
       'Update manifest signature',
     ),

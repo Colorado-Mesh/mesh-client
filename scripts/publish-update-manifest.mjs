@@ -5,7 +5,7 @@
  * environment; the signing key must never be available to build jobs.
  */
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -34,6 +34,8 @@ const MAX_MANIFEST_RESPONSE_BYTES = 300 * 1024;
 const MAX_SIGNATURE_RESPONSE_BYTES = 32 * 1024;
 const ARTIFACT_DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const ARTIFACT_DOWNLOAD_CONCURRENCY = 4;
+const MAX_SMOKE_DIGEST_FILES = 64;
+const MAX_SMOKE_DIGEST_BYTES = 512 * 1024;
 const MANIFEST_VALID_DAYS_MIN = 1;
 const MANIFEST_VALID_DAYS_MAX = 365;
 
@@ -60,9 +62,9 @@ function parsePositiveSafeInteger(raw, label) {
   return value;
 }
 
-async function readBoundedResponseText(response, maxBytes) {
+async function readBoundedResponseBytes(response, maxBytes) {
   const body = response.body;
-  if (!body) return '';
+  if (!body) return new Uint8Array(0);
   const reader = body.getReader();
   const chunks = [];
   let total = 0;
@@ -87,10 +89,10 @@ async function readBoundedResponseText(response, maxBytes) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  return bytes;
 }
 
-async function downloadReleaseAssetText(asset, token, maxBytes, fetchImpl = fetch) {
+async function downloadReleaseAssetBytes(asset, token, maxBytes, fetchImpl = fetch) {
   const url = assertTrustedReleaseAssetApiUrl(asset.url);
   const response = await fetchImpl(url, {
     headers: {
@@ -103,7 +105,7 @@ async function downloadReleaseAssetText(asset, token, maxBytes, fetchImpl = fetc
   if (!response.ok) {
     throw new Error(`Downloading ${asset.name} failed (HTTP ${String(response.status)})`);
   }
-  return readBoundedResponseText(response, maxBytes);
+  return readBoundedResponseBytes(response, maxBytes);
 }
 
 /**
@@ -180,6 +182,128 @@ async function hashReleaseArtifacts(selected, assetByName, token, fetchImpl) {
  * Re-download manifest + signature from the draft and confirm the signed
  * artifact list covers every required update artifact on the release.
  */
+function hasUnsafeDigestNameChar(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || code === 0x2f || code === 0x5c) return true;
+  }
+  return false;
+}
+
+function assertSafeDigestArtifactName(name) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name === '.' ||
+    name === '..' ||
+    path.basename(name) !== name ||
+    hasUnsafeDigestNameChar(name)
+  ) {
+    throw new Error(`Invalid digest artifact name: ${JSON.stringify(name)}`);
+  }
+  return name;
+}
+
+function collectDigestJsonFiles(rootDir) {
+  const files = [];
+  function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && entry.name.endsWith('.json')) {
+        files.push(full);
+      }
+    }
+  }
+  walk(rootDir);
+  return files.sort();
+}
+
+/**
+ * Read and merge the smoke-tested artifact digest files produced by each
+ * packaging-smoke matrix job in this workflow run.
+ */
+function readSmokeArtifactDigests(rootDir) {
+  if (typeof rootDir !== 'string' || !rootDir) {
+    throw new Error('Smoke-tested artifact digest directory is required');
+  }
+  let files;
+  try {
+    files = collectDigestJsonFiles(rootDir);
+  } catch (error) {
+    throw new Error(
+      `Could not read smoke-tested artifact digests from ${rootDir}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+      { cause: error },
+    );
+  }
+  if (files.length === 0 || files.length > MAX_SMOKE_DIGEST_FILES) {
+    throw new Error(
+      `Expected 1..${MAX_SMOKE_DIGEST_FILES} smoke digest files, got ${files.length}`,
+    );
+  }
+  const digestByName = new Map();
+  for (const filePath of files) {
+    const stat = statSync(filePath);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SMOKE_DIGEST_BYTES) {
+      throw new Error(`Smoke digest file has an invalid size: ${filePath}`);
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+    } catch (error) {
+      throw new Error(
+        `Smoke digest file is not valid JSON: ${filePath} (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+        { cause: error },
+      );
+    }
+    if (
+      !isRecord(parsed) ||
+      parsed.schemaVersion !== 1 ||
+      !Array.isArray(parsed.artifacts) ||
+      parsed.artifacts.length === 0
+    ) {
+      throw new Error(`Smoke digest file has an invalid schema: ${filePath}`);
+    }
+    for (const entry of parsed.artifacts) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.size !== 'number' ||
+        !Number.isSafeInteger(entry.size) ||
+        entry.size <= 0 ||
+        typeof entry.sha256 !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(entry.sha256)
+      ) {
+        throw new Error(`Smoke digest file has an invalid artifact entry: ${filePath}`);
+      }
+      const name = assertSafeDigestArtifactName(entry.name);
+      const existing = digestByName.get(name);
+      if (existing && (existing.size !== entry.size || existing.sha256 !== entry.sha256)) {
+        throw new Error(`Conflicting smoke-test digests for ${name}`);
+      }
+      digestByName.set(name, { name, size: entry.size, sha256: entry.sha256 });
+    }
+  }
+  return digestByName;
+}
+
+async function releaseAssetSha256(asset, token, fetchImpl) {
+  if (typeof asset.digest === 'string' && /^sha256:[0-9a-f]{64}$/.test(asset.digest)) {
+    return asset.digest.slice('sha256:'.length);
+  }
+  const hashed = await downloadAndHashReleaseAsset(asset, token, fetchImpl);
+  return hashed.sha256;
+}
+
+/**
+ * Re-download manifest + signature from the draft, verify the signature over
+ * the original bytes, decode only after verification, and confirm every current
+ * draft installer digest matches the signed manifest.
+ */
 export async function verifyPublishedUpdateManifest(release, token, keyConfig, fetchImpl = fetch) {
   if (!isRecord(release) || release.draft !== true || !Array.isArray(release.assets)) {
     throw new Error('Release is not a draft with assets');
@@ -195,20 +319,30 @@ export async function verifyPublishedUpdateManifest(release, token, keyConfig, f
   if (!manifestAsset || !signatureAsset) {
     throw new Error('Draft release is missing the signed update manifest assets');
   }
-  const manifestText = await downloadReleaseAssetText(
+  const manifestBytes = await downloadReleaseAssetBytes(
     manifestAsset,
     token,
     MAX_MANIFEST_RESPONSE_BYTES,
     fetchImpl,
   );
-  const signatureText = await downloadReleaseAssetText(
+  const signatureBytes = await downloadReleaseAssetBytes(
     signatureAsset,
     token,
     MAX_SIGNATURE_RESPONSE_BYTES,
     fetchImpl,
   );
-  const signatureBytes = Buffer.from(signatureText, 'utf8');
-  verifyUpdateManifestSignature(Buffer.from(manifestText, 'utf8'), signatureBytes, keyConfig);
+  verifyUpdateManifestSignature(manifestBytes, signatureBytes, keyConfig);
+  let manifestText;
+  try {
+    manifestText = new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes);
+  } catch (error) {
+    throw new Error(
+      `Published update manifest is not valid UTF-8: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+      { cause: error },
+    );
+  }
   let manifest;
   try {
     manifest = JSON.parse(manifestText);
@@ -227,23 +361,34 @@ export async function verifyPublishedUpdateManifest(release, token, keyConfig, f
   }
   const expected = selectUpdateArtifactAssets(release.assets, releaseVersion);
   const listed = manifest.artifacts;
-  if (
-    listed.length !== expected.length ||
-    listed.some((entry, index) => {
-      if (!isRecord(entry)) return true;
-      const expectedEntry = expected[index];
-      const releaseAsset = assetByName.get(String(entry.name));
-      return (
-        entry.name !== expectedEntry.name ||
-        entry.size !== expectedEntry.size ||
-        !releaseAsset ||
-        releaseAsset.size !== entry.size ||
-        typeof entry.sha256 !== 'string' ||
-        !/^[0-9a-f]{64}$/.test(entry.sha256)
-      );
-    })
-  ) {
+  if (listed.length !== expected.length) {
     throw new Error('Published update manifest does not cover the exact draft update artifacts');
+  }
+  for (const [index, expectedEntry] of expected.entries()) {
+    const signedEntry = listed[index];
+    if (
+      !isRecord(signedEntry) ||
+      signedEntry.name !== expectedEntry.name ||
+      signedEntry.size !== expectedEntry.size ||
+      typeof signedEntry.sha256 !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(signedEntry.sha256)
+    ) {
+      throw new Error('Published update manifest does not cover the exact draft update artifacts');
+    }
+    const releaseAsset = assetByName.get(expectedEntry.name);
+    if (
+      !releaseAsset ||
+      releaseAsset.size !== expectedEntry.size ||
+      typeof releaseAsset.url !== 'string'
+    ) {
+      throw new Error(`Published draft asset metadata is invalid for ${expectedEntry.name}`);
+    }
+    const actualSha256 = await releaseAssetSha256(releaseAsset, token, fetchImpl);
+    if (actualSha256 !== signedEntry.sha256) {
+      throw new Error(
+        `Published draft asset digest does not match the signed manifest: ${expectedEntry.name}`,
+      );
+    }
   }
   return manifest;
 }
@@ -280,6 +425,22 @@ export async function publishSignedUpdateManifest(options) {
   const selected = selectUpdateArtifactAssets(release.assets, packageVersion);
   const assetByName = new Map(release.assets.map((asset) => [asset.name, asset]));
   const hashedArtifacts = await hashReleaseArtifacts(selected, assetByName, token, fetchImpl);
+  const smokeDigests = readSmokeArtifactDigests(options.smokeDigestsDir);
+  const selectedNames = new Set(selected.map((entry) => entry.name));
+  for (const artifact of hashedArtifacts) {
+    const tested = smokeDigests.get(artifact.name);
+    if (!tested) {
+      throw new Error(`Release artifact ${artifact.name} has no passed smoke-test digest`);
+    }
+    if (tested.size !== artifact.size || tested.sha256 !== artifact.sha256) {
+      throw new Error(`Release artifact ${artifact.name} differs from the smoke-tested bytes`);
+    }
+  }
+  for (const name of smokeDigests.keys()) {
+    if (!selectedNames.has(name)) {
+      throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
+    }
+  }
 
   const privateKey = decodePrivateSigningKey(options.signingKeyBase64);
   const keyConfig = readSigningKeyConfig(options.signingKeysPath);
@@ -327,18 +488,26 @@ export async function publishSignedUpdateManifest(options) {
   };
 }
 
-function deriveManifestRevision(env) {
+function deriveManifestRevision(env, packageVersion) {
   if (env.MANIFEST_REVISION) {
     return parsePositiveSafeInteger(env.MANIFEST_REVISION, 'MANIFEST_REVISION');
   }
-  // run_id increases across workflow runs; attempt orders re-runs (GitHub caps
-  // attempts at 100), so run_id*100+attempt is strictly increasing per run.
-  const runId = parsePositiveSafeInteger(env.GITHUB_RUN_ID, 'GITHUB_RUN_ID');
+  const match = SEMVER_RE.exec(packageVersion);
+  if (!match) throw new Error('Release version must be X.Y.Z for manifest revision allocation');
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  if (major > 999 || minor > 999 || patch > 999) {
+    throw new Error('Manifest revision allocation supports semver components up to 999');
+  }
   const attempt = parsePositiveSafeInteger(env.GITHUB_RUN_ATTEMPT, 'GITHUB_RUN_ATTEMPT');
-  if (attempt > 100) {
+  if (attempt > 999) {
     throw new Error('GITHUB_RUN_ATTEMPT exceeds the supported manifest revision range');
   }
-  const revision = runId * 100 + attempt;
+  // Order by release version first so an earlier-started workflow for an older
+  // tag can never publish a higher revision than a newer official release.
+  const versionPart = (major * 1000 + minor) * 1000 + patch;
+  const revision = versionPart * 1000 + attempt;
   if (!Number.isSafeInteger(revision)) {
     throw new Error('Derived manifest revision is not a safe integer');
   }
@@ -350,7 +519,7 @@ export function resolvePublishManifestConfig(env, packageVersion) {
   if (!SEMVER_RE.test(packageVersion) || tag !== `v${packageVersion}`) {
     throw new Error('RELEASE_TAG must be vX.Y.Z matching package.json');
   }
-  const revision = deriveManifestRevision(env);
+  const revision = deriveManifestRevision(env, packageVersion);
   const validDays = env.MANIFEST_VALID_DAYS
     ? parsePositiveSafeInteger(env.MANIFEST_VALID_DAYS, 'MANIFEST_VALID_DAYS')
     : UPDATE_MANIFEST_DEFAULT_VALID_DAYS;
@@ -360,6 +529,7 @@ export function resolvePublishManifestConfig(env, packageVersion) {
     packageVersion,
     revision,
     validDays,
+    smokeDigestsDir: String(env.SMOKE_DIGESTS_DIR ?? ''),
     token: authToken(env),
     signingKeyBase64: String(env.UPDATE_MANIFEST_SIGNING_KEY ?? ''),
   };
@@ -378,6 +548,10 @@ async function main() {
     fail(
       'UPDATE_MANIFEST_SIGNING_KEY is missing (configure it on the release-manifest environment)',
     );
+    return;
+  }
+  if (!config.smokeDigestsDir) {
+    fail('SMOKE_DIGESTS_DIR is required to bind the manifest to smoke-tested artifacts');
     return;
   }
   const result = await publishSignedUpdateManifest(config);

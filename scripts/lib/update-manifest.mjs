@@ -183,6 +183,23 @@ function assertSafeArtifactName(name) {
   return name;
 }
 
+export function isUpdateArtifactFileName(name) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name.length > MAX_ARTIFACT_NAME_LENGTH ||
+    name === '.' ||
+    name === '..' ||
+    hasUnsafeFilenameChar(name) ||
+    path.basename(name) !== name
+  ) {
+    return false;
+  }
+  if (!UPDATE_ARTIFACT_EXTENSIONS.some((ext) => name.endsWith(ext))) return false;
+  if (name.endsWith('.zip') && !name.endsWith('-mac.zip')) return false;
+  return true;
+}
+
 /**
  * Pick the final Electron installer assets that belong in the signed manifest.
  * Blockmaps, latest*.yml metadata, Flatpak bundles, attestations, and drafts
@@ -199,8 +216,7 @@ export function selectUpdateArtifactAssets(assets, releaseVersion) {
   for (const asset of assets) {
     if (!isRecord(asset) || typeof asset.name !== 'string') continue;
     const name = assertSafeArtifactName(asset.name);
-    if (!UPDATE_ARTIFACT_EXTENSIONS.some((ext) => name.endsWith(ext))) continue;
-    if (name.endsWith('.zip') && !name.endsWith('-mac.zip')) continue;
+    if (!isUpdateArtifactFileName(name)) continue;
     if (!name.includes(releaseVersion)) {
       throw new Error(`Release artifact ${name} does not match version ${releaseVersion}`);
     }

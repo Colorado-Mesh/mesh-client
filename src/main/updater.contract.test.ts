@@ -175,7 +175,12 @@ vi.mock('./updateManifest', async (importOriginal) => {
         nowMs,
       );
       await manifestHarness.verifyDownloadedUpdateFile(filePath, manifest.manifest);
-      return manifest;
+      return actual.requireManifestForDownloadedVersion(
+        manifest,
+        expectedVersion,
+        downloadedVersion,
+        Date.now(),
+      );
     },
   };
 });
@@ -420,6 +425,7 @@ describe('updater behavior (electron-updater path)', () => {
       setup(platform);
       mockAvailableResult();
       await handler('update:check')(trustedEvent);
+      await handler('update:download')(trustedEvent);
       await emitDownloaded();
 
       expect(harness.send).toHaveBeenCalledWith('update:downloaded');
@@ -435,6 +441,7 @@ describe('updater behavior (electron-updater path)', () => {
 
   it('keeps an already verified download installable across a later silent check', async () => {
     await checkWithAvailableUpdate('darwin', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
     await emitDownloaded();
     expect(harness.send).toHaveBeenCalledWith('update:downloaded');
 
@@ -449,6 +456,7 @@ describe('updater behavior (electron-updater path)', () => {
 
   it('blocks installation when downloaded file verification fails', async () => {
     await checkWithAvailableUpdate('win32', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
     manifestHarness.verifyDownloadedUpdateFile.mockRejectedValueOnce(
       new manifestHarness.UpdateManifestError(
         'DOWNLOADED_FILE_UNVERIFIED',
@@ -495,6 +503,7 @@ describe('updater behavior (electron-updater path)', () => {
   it('forwards rounded download progress and announces readiness only after file verification', async () => {
     await checkWithAvailableUpdate('darwin', { autoDownload: false });
 
+    await handler('update:download')(trustedEvent);
     emitUpdaterEvent('download-progress', { percent: 42.4 });
     expect(harness.send).toHaveBeenCalledWith('update:progress', { percent: 42 });
 
@@ -678,8 +687,9 @@ describe('updater behavior (electron-updater path)', () => {
     });
   });
 
-  it('discards a downloaded file verification that is superseded by a newer check', async () => {
+  it('preserves active manual-download verification across a later check', async () => {
     await checkWithAvailableUpdate('darwin', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
     let resolveVerify: ((value: unknown) => void) | undefined;
     manifestHarness.verifyDownloadedUpdateFile.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -701,9 +711,39 @@ describe('updater behavior (electron-updater path)', () => {
     resolveVerify?.(manifestHarness.artifact);
     await flushMicrotasks();
 
-    expect(harness.send).not.toHaveBeenCalledWith('update:downloaded');
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+  });
+
+  it('blocks installation and clears readiness when the manifest expired after download', async () => {
+    await checkWithAvailableUpdate('win32', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2100-01-01T00:00:00.000Z'));
     await handler('update:install')(trustedEvent);
     expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest has expired',
+      code: 'MANIFEST_EXPIRED',
+    });
+  });
+
+  it('blocks auto-download when the manifest is no longer fresh at transfer start', async () => {
+    setup('darwin');
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: { ...manifestHarness.manifest, expiresAt: '2020-01-01T00:00:00.000Z' },
+    });
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest has expired',
+      code: 'MANIFEST_EXPIRED',
+    });
   });
 
   it('emits update:checking for IPC checks and exposes a notifying menu check', async () => {

@@ -297,12 +297,25 @@ describe('trusted signing key configuration', () => {
 });
 
 describe('loadVerifiedUpdateManifest', () => {
-  it('fetches manifest and signature from configured URLs and verifies both', async () => {
+  const LATEST_URL = 'https://api.example.test/releases/latest';
+  const DOWNLOAD_BASE = 'https://example.test/releases/download';
+  const RELEASE_METADATA = JSON.stringify({
+    tag_name: `v${RELEASE_VERSION}`,
+    draft: false,
+    prerelease: false,
+  });
+
+  it('resolves the release once and fetches both assets from that same tag', async () => {
     const { privateKey, trustedKey } = makeSigningKey();
     const manifestBytes = makeManifest();
     const signatureBytes = signManifest(manifestBytes, privateKey, trustedKey.keyId);
+    const requestedUrls: string[] = [];
     const fetchImpl = vi.fn((input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      requestedUrls.push(url);
+      if (url === LATEST_URL) {
+        return Promise.resolve(new Response(RELEASE_METADATA, { status: 200 }));
+      }
       return Promise.resolve(
         url.endsWith('.sig')
           ? new Response(signatureBytes.toString('utf8'), { status: 200 })
@@ -314,14 +327,19 @@ describe('loadVerifiedUpdateManifest', () => {
       fetchImpl: fetchImpl as unknown as typeof fetch,
       trustedKeys: [trustedKey],
       nowMs: NOW_MS,
-      manifestUrl: 'https://example.test/update-manifest.json',
-      signatureUrl: 'https://example.test/update-manifest.json.sig',
+      latestReleaseUrl: LATEST_URL,
+      releaseDownloadBaseUrl: DOWNLOAD_BASE,
     });
     expect(loaded.manifest.releaseVersion).toBe(RELEASE_VERSION);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(requestedUrls).toEqual([
+      LATEST_URL,
+      `${DOWNLOAD_BASE}/v${RELEASE_VERSION}/update-manifest.json`,
+      `${DOWNLOAD_BASE}/v${RELEASE_VERSION}/update-manifest.json.sig`,
+    ]);
   });
 
-  it('surfaces HTTP failures and oversized bodies as manifest errors', async () => {
+  it('surfaces HTTP failures, oversized bodies, and stream read failures as manifest errors', async () => {
     const { trustedKey } = makeSigningKey();
     const fetchFail = vi.fn(() => Promise.resolve(new Response('missing', { status: 404 })));
     await expect(
@@ -329,22 +347,49 @@ describe('loadVerifiedUpdateManifest', () => {
         fetchImpl: fetchFail as unknown as typeof fetch,
         trustedKeys: [trustedKey],
         nowMs: NOW_MS,
-        manifestUrl: 'https://example.test/manifest',
-        signatureUrl: 'https://example.test/sig',
+        latestReleaseUrl: LATEST_URL,
+        releaseDownloadBaseUrl: DOWNLOAD_BASE,
       }),
     ).rejects.toMatchObject({ code: 'MANIFEST_FETCH_FAILED' });
 
     const huge = 'x'.repeat(300 * 1024);
-    const fetchHuge = vi.fn(() => Promise.resolve(new Response(huge, { status: 200 })));
+    const fetchHuge = vi.fn((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return Promise.resolve(
+        new Response(url === LATEST_URL ? RELEASE_METADATA : huge, { status: 200 }),
+      );
+    });
     await expect(
       loadVerifiedUpdateManifest({
         fetchImpl: fetchHuge as unknown as typeof fetch,
         trustedKeys: [trustedKey],
         nowMs: NOW_MS,
-        manifestUrl: 'https://example.test/manifest',
-        signatureUrl: 'https://example.test/sig',
+        latestReleaseUrl: LATEST_URL,
+        releaseDownloadBaseUrl: DOWNLOAD_BASE,
       }),
     ).rejects.toMatchObject({ code: 'MANIFEST_INVALID' });
+
+    const fetchStreamFailure = vi.fn((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === LATEST_URL) {
+        return Promise.resolve(new Response(RELEASE_METADATA, { status: 200 }));
+      }
+      const broken = new ReadableStream({
+        start(controller) {
+          controller.error(new Error('stream broke'));
+        },
+      });
+      return Promise.resolve(new Response(broken, { status: 200 }));
+    });
+    await expect(
+      loadVerifiedUpdateManifest({
+        fetchImpl: fetchStreamFailure as unknown as typeof fetch,
+        trustedKeys: [trustedKey],
+        nowMs: NOW_MS,
+        latestReleaseUrl: LATEST_URL,
+        releaseDownloadBaseUrl: DOWNLOAD_BASE,
+      }),
+    ).rejects.toMatchObject({ code: 'MANIFEST_FETCH_FAILED' });
   });
 });
 
@@ -417,6 +462,7 @@ describe('manifest watermark and download guards', () => {
       const { verified } = validSigned();
       const filePath = path.join(tempDir, verified.manifest.artifacts[0].name);
       writeFileSync(filePath, ARTIFACT_CONTENT);
+      let clockMs = NOW_MS;
       await expect(
         verifyDownloadedUpdateForVersion(
           verified,
@@ -424,9 +470,23 @@ describe('manifest watermark and download guards', () => {
           RELEASE_VERSION,
           filePath,
           NOW_MS,
+          () => clockMs,
         ),
       ).resolves.toBe(verified);
 
+      clockMs = Date.parse(verified.manifest.expiresAt);
+      await expect(
+        verifyDownloadedUpdateForVersion(
+          verified,
+          RELEASE_VERSION,
+          RELEASE_VERSION,
+          filePath,
+          NOW_MS,
+          () => clockMs,
+        ),
+      ).rejects.toMatchObject({ code: 'MANIFEST_EXPIRED' });
+
+      clockMs = NOW_MS;
       writeFileSync(filePath, Buffer.from('tampered'));
       await expect(
         verifyDownloadedUpdateForVersion(
@@ -435,6 +495,7 @@ describe('manifest watermark and download guards', () => {
           RELEASE_VERSION,
           filePath,
           NOW_MS,
+          () => clockMs,
         ),
       ).rejects.toMatchObject({ code: 'DOWNLOADED_FILE_UNVERIFIED' });
     } finally {

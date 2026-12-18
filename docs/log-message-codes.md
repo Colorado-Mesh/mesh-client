@@ -1631,4 +1631,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1641` | src/renderer/lib/protocols/meshcore/MeshCoreTransport.ts:wsClosed                   |
 | `mcL1642` | src/main/ipc/environment-telemetry-handlers.ts:saveLinkTestRunSync                  |
 | `mcL1643` | src/main/updater.ts:manifestCheckFailure                                            |
-| `mcL1644` | src/main/updater.ts:manifestDownloadFailure                                         |
+| `mcL1644` | src/main/updater.ts:downloadVerificationFailure                                     |
+| `mcL1645` | src/main/updater.ts:downloadBlocked                                                 |
+| `mcL1646` | src/main/updater.ts:installBlocked                                                  |

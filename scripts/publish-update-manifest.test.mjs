@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createEd25519SigningKey,
   decodePrivateSigningKey,
+  isUpdateArtifactFileName,
   serializeUpdateManifest,
   selectUpdateArtifactAssets,
   signUpdateManifestBytes,
@@ -88,7 +89,29 @@ function seedContent(assets, contentByUrl) {
     const bytes = Buffer.from(`${asset.name}:${String(index).padStart(4, '0')}`);
     asset.size = bytes.length;
     contentByUrl.set(asset.url, bytes);
+    if (index % 2 === 0) {
+      asset.digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+    }
   }
+}
+
+function writeSmokeDigests(dir, assets, contentByUrl) {
+  mkdirSync(dir, { recursive: true });
+  const artifacts = assets
+    .filter((asset) => isUpdateArtifactFileName(asset.name))
+    .map((asset) => {
+      const bytes = contentByUrl.get(asset.url);
+      if (!bytes) throw new Error(`Missing fixture content for ${asset.name}`);
+      return {
+        name: asset.name,
+        size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      };
+    });
+  writeFileSync(
+    path.join(dir, 'smoke-update-digests.json'),
+    JSON.stringify({ schemaVersion: 1, artifacts }),
+  );
 }
 
 describe('update manifest signing primitives', () => {
@@ -186,6 +209,8 @@ describe('release asset hashing and manifest publishing', () => {
     const release = makeRelease();
     const contentByUrl = new Map();
     seedContent(release.assets, contentByUrl);
+    const smokeDigestsDir = path.join(tempDir, 'smoke-digests');
+    writeSmokeDigests(smokeDigestsDir, release.assets, contentByUrl);
     const fetchImpl = fakeAssetFetch(contentByUrl);
     const currentRelease = release;
     const nextAssetId = { value: 500 };
@@ -213,6 +238,7 @@ describe('release asset hashing and manifest publishing', () => {
       validDays: 30,
       signingKeyBase64: key.privateKeyPkcs8Base64,
       signingKeysPath: keyConfigPath,
+      smokeDigestsDir,
       fetchImpl,
       getRelease,
       uploadReleaseAssets,
@@ -275,21 +301,61 @@ describe('release asset hashing and manifest publishing', () => {
     ).rejects.toThrow(/missing the signed update manifest/);
   });
 
-  it('derives a monotonically ordered revision from run id and attempt', () => {
+  it('rejects draft installer bytes that differ from the smoke-tested digests', async () => {
     const key = createEd25519SigningKey();
-    const config = resolvePublishManifestConfig(
-      {
-        GH_TOKEN: 'token',
-        RELEASE_ID: '77',
-        RELEASE_TAG: TAG,
-        GITHUB_RUN_ID: '123456',
-        GITHUB_RUN_ATTEMPT: '2',
-        UPDATE_MANIFEST_SIGNING_KEY: key.privateKeyPkcs8Base64,
-      },
-      VERSION,
-    );
-    expect(config.revision).toBe(123456 * 100 + 2);
+    const keyConfigPath = path.join(tempDir, 'keys.json');
+    writeFileSync(keyConfigPath, JSON.stringify({ schemaVersion: 1, keys: [key.publicKeyEntry] }));
+    const release = makeRelease();
+    const contentByUrl = new Map();
+    seedContent(release.assets, contentByUrl);
+    const smokeDigestsDir = path.join(tempDir, 'smoke-digests');
+    writeSmokeDigests(smokeDigestsDir, release.assets, contentByUrl);
+    const target = release.assets.find((asset) => asset.name.endsWith('.exe'));
+    const original = contentByUrl.get(target.url);
+    contentByUrl.set(target.url, Buffer.from(original.toString('utf8').replace(/.$/, '!')));
+    const uploadReleaseAssets = vi.fn();
+
+    await expect(
+      publishSignedUpdateManifest({
+        token: 'token',
+        releaseId: 77,
+        tag: TAG,
+        packageVersion: VERSION,
+        revision: 1,
+        signingKeyBase64: key.privateKeyPkcs8Base64,
+        signingKeysPath: keyConfigPath,
+        smokeDigestsDir,
+        fetchImpl: fakeAssetFetch(contentByUrl),
+        getRelease: async () => release,
+        uploadReleaseAssets,
+      }),
+    ).rejects.toThrow(/differs from the smoke-tested bytes/);
+    expect(uploadReleaseAssets).not.toHaveBeenCalled();
+  });
+
+  it('orders revisions by release version before same-version workflow attempt', () => {
+    const key = createEd25519SigningKey();
+    const baseEnv = {
+      GH_TOKEN: 'token',
+      RELEASE_ID: '77',
+      GITHUB_RUN_ATTEMPT: '2',
+      SMOKE_DIGESTS_DIR: 'smoke-digests',
+      UPDATE_MANIFEST_SIGNING_KEY: key.privateKeyPkcs8Base64,
+    };
+    const config = resolvePublishManifestConfig({ ...baseEnv, RELEASE_TAG: TAG }, VERSION);
+    expect(config.revision).toBe(6_017_002_002);
     expect(config.validDays).toBe(180);
+    expect(config.smokeDigestsDir).toBe('smoke-digests');
     expect(config.signingKeyBase64).toBe(key.privateKeyPkcs8Base64);
+
+    const olderVersionLaterAttempt = resolvePublishManifestConfig(
+      { ...baseEnv, RELEASE_TAG: 'v6.17.2', GITHUB_RUN_ATTEMPT: '99' },
+      '6.17.2',
+    );
+    const newerVersionFirstAttempt = resolvePublishManifestConfig(
+      { ...baseEnv, RELEASE_TAG: 'v6.17.3', GITHUB_RUN_ATTEMPT: '1' },
+      '6.17.3',
+    );
+    expect(newerVersionFirstAttempt.revision).toBeGreaterThan(olderVersionLaterAttempt.revision);
   });
 });

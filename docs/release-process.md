@@ -136,7 +136,7 @@ Fork workflows and local `pnpm run dist:mac` without these env vars produce **un
 
 In-app updates verify a signed `update-manifest.json` **before** downloading and again against the downloaded file before `quitAndInstall`. The manifest lists the final Electron installer names, sizes, and SHA-256 digests; it is signed with Ed25519 and uploaded beside its detached `update-manifest.json.sig` on every release. The client also rejects expired manifests and rows whose revision went backwards, and it persists the highest accepted revision in `app_settings`.
 
-The `sign-update-manifest` job in [`release.yaml`](../.github/workflows/release.yaml) runs **after** the matrix builds and `packaging-smoke` succeed. It uses the dedicated **`release-manifest`** environment (required reviewer; protected `v*` tags only), downloads the draft artifacts itself, hashes their final bytes, signs, uploads, and re-downloads the manifest and signature to verify the exact draft coverage. `build.yaml`, pull-request runs, and the other release jobs must never receive `UPDATE_MANIFEST_SIGNING_KEY`.
+The `sign-update-manifest` job in [`release.yaml`](../.github/workflows/release.yaml) runs **after** the matrix builds and `packaging-smoke` succeed. Each smoke job uploads a digest of the installer bytes it tested; the signing job downloads those digest artifacts, downloads the draft artifacts itself, hashes their final bytes, rejects any mismatch, then signs, uploads, and re-downloads the manifest and signature to verify exact draft coverage and asset digests. It uses the dedicated **`release-manifest`** environment (required reviewer; protected `v*` tags only). `build.yaml`, pull-request runs, and the other release jobs must never receive `UPDATE_MANIFEST_SIGNING_KEY`.
 
 Before the first signed-manifest release:
 
@@ -144,9 +144,17 @@ Before the first signed-manifest release:
 2. Store a base64-encoded PKCS8 DER Ed25519 private key as the environment secret **`UPDATE_MANIFEST_SIGNING_KEY`**. Do not add it as a repository secret.
 3. Commit the matching public key entry in [`src/main/update-signing-keys.json`](../src/main/update-signing-keys.json); key IDs are the full SHA-256 hex of the SPKI DER bytes. The checked-in key fails closed if its ID does not match.
 
-The manifest is valid for **180 days** by default; set the optional repository variable **`UPDATE_MANIFEST_VALID_DAYS`** (1–365) when a slower release cadence needs a longer window. After expiry, the client blocks automatic installation until a newer signed manifest is published. A re-run of the same workflow run gets a higher revision (`run_id * 100 + run_attempt`), so a replacement manifest is not mistaken for a rollback.
+The manifest is valid for **180 days** by default; set the optional repository variable **`UPDATE_MANIFEST_VALID_DAYS`** (1–365) when a slower release cadence needs a longer window. After expiry, the client blocks automatic installation until a newer signed manifest is published. Revisions are ordered by release version first (`major`/`minor`/`patch` up to 999) and then by workflow run attempt, so a workflow for an older tag that started earlier cannot outrank a newer official release.
 
-To rotate signing keys, ship an app release that adds the new public key to `src/main/update-signing-keys.json` while leaving the old key trusted, switch the environment secret to the new private key, then remove the old public key in a later app release. Never reuse an old key ID.
+The `sign-update-manifest` job only signs draft installer bytes whose SHA-256 and size match the digest artifacts uploaded by the passing `packaging-smoke` jobs in the same workflow run. If a draft asset changes after smoke tests, signing fails closed instead of vouching for untested bytes.
+
+To rotate signing keys, the documented sequence applies only to clients that installed a release containing the new public key:
+
+1. Ship an app release that adds the new public key to `src/main/update-signing-keys.json` while leaving the old key trusted.
+2. Only after that release is published and users have had a reasonable upgrade window, switch the environment secret to the new private key. Manifest-aware clients that installed the transition release trust both keys; clients still on an older release that only trusts the old key will reject the first new-key-signed manifest **before** checking for an offer.
+3. Keep the old public key trusted until you are ready to stop updating K1-only clients, then remove it in a later app release. Never reuse an old key ID.
+
+For clients still trusting only the old key when the signing secret switches, require a manual browser download of the transition release (the K1-trusting build that already bundles K2), or keep the secret on K1 until that upgrade window has passed. Those older clients cannot discover or install the transition release through the manifest-aware updater after the secret switch. This workflow signs with the single configured `UPDATE_MANIFEST_SIGNING_KEY`; a compatible dual/transition signing path would need separate implementation and review before switching keys ahead of fleet uptake. Plan that out-of-band recovery before changing the secret rather than assuming the bridge release travels through in-app updates.
 
 Generate a fresh Ed25519 keypair locally with the same encoding (keep the printed private-key base64 line off shared logs):
 
@@ -218,6 +226,8 @@ For parity with CI packaging smoke tests after a local dist build, see [CI/CD �
 ## Manual version bump (fallback)
 
 Only if `pnpm run release` cannot be used:
+
+Manual packaging/upload procedures deliver installers for direct browser download, but they do **not** create the protected `update-manifest.json`/`.sig` pair. Once such a release becomes GitHub's latest release, manifest-aware clients reject the missing or unsigned manifest and cannot update through the in-app updater; they need a manual installer. To restore in-app delivery, run the protected `sign-update-manifest` workflow path (or cut a normal protected tag release) so a signed manifest pair matching the smoke-tested final artifacts is attached before publishing.
 
 ```bash
 # Edit package.json version, then:

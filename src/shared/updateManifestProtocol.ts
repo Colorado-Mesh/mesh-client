@@ -1,14 +1,19 @@
 /** Wire contract for the signed update manifest verified before in-app installs. */
 export const UPDATE_MANIFEST_SCHEMA_VERSION = 1 as const;
 export const UPDATE_MANIFEST_PRODUCT = 'mesh-client' as const;
+export const UPDATE_MANIFEST_FILE_NAME = 'update-manifest.json';
+export const UPDATE_MANIFEST_SIGNATURE_FILE_NAME = 'update-manifest.json.sig';
 export const UPDATE_MANIFEST_SIGNATURE_SCHEMA_VERSION = 1 as const;
 export const UPDATE_MANIFEST_STATE_SETTING_KEY = 'updateManifestState';
 export const UPDATE_MANIFEST_MAX_BYTES = 256 * 1024;
 export const UPDATE_MANIFEST_SIGNATURE_MAX_BYTES = 16 * 1024;
+export const UPDATE_MANIFEST_RELEASE_MAX_BYTES = 512 * 1024;
 
-export const UPDATE_MANIFEST_URL =
-  'https://github.com/Colorado-Mesh/mesh-client/releases/latest/download/update-manifest.json';
-export const UPDATE_MANIFEST_SIGNATURE_URL = `${UPDATE_MANIFEST_URL}.sig`;
+/** Public latest-release metadata used only to select one release tag for both manifest fetches. */
+export const UPDATE_MANIFEST_RELEASE_API_URL =
+  'https://api.github.com/repos/Colorado-Mesh/mesh-client/releases/latest';
+export const UPDATE_MANIFEST_DOWNLOAD_BASE_URL =
+  'https://github.com/Colorado-Mesh/mesh-client/releases/download';
 
 export type UpdateManifestErrorCode =
   | 'MANIFEST_FETCH_FAILED'

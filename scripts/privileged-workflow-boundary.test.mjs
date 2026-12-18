@@ -51,7 +51,7 @@ describe('privileged workflow boundaries', () => {
     const source = read('.github/workflows/release.yaml');
     const signing = workflow.jobs['sign-update-manifest'];
     expect(signing.environment).toBe('release-manifest');
-    expect(signing.permissions).toEqual({ contents: 'write' });
+    expect(signing.permissions).toEqual({ actions: 'read', contents: 'write' });
     expect(signing.needs).toEqual(
       expect.arrayContaining([
         'release',
@@ -61,6 +61,24 @@ describe('privileged workflow boundaries', () => {
       ]),
     );
     expect(String(signing.if)).toContain("needs.packaging-smoke.result == 'success'");
+    expect(
+      signing.steps.some(
+        (step) =>
+          step.uses?.startsWith('actions/download-artifact@') &&
+          step.with?.pattern === 'mesh-client-smoke-digests-*',
+      ),
+    ).toBe(true);
+    const smoke = workflow.jobs['packaging-smoke'];
+    expect(smoke.steps.some((step) => step.run?.includes('write-smoke-artifact-digests.mjs'))).toBe(
+      true,
+    );
+    expect(
+      smoke.steps.some(
+        (step) =>
+          step.uses?.startsWith('actions/upload-artifact@') &&
+          step.with?.name === 'mesh-client-smoke-digests-${{ matrix.os }}-${{ github.sha }}',
+      ),
+    ).toBe(true);
 
     const signingStart = source.indexOf('  sign-update-manifest:');
     expect(signingStart).toBeGreaterThan(-1);
