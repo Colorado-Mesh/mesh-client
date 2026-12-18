@@ -11378,7 +11378,14 @@
       "transport": "Non potevo parlare con il nodo: {{detail}}",
       "git": "L'operazione Git locale non riuscita: {{detail}}"
     },
-    "urlHint": "Indirizzo del repository completo: rns://NODE_HASH/GROUP/REPO. Un indirizzo nodo nudo non può essere aperto."
+    "urlHint": "Indirizzo del repository completo: rns://NODE_HASH/GROUP/REPO. Un indirizzo nodo nudo non può essere aperto.",
+    "ownNode": "Il mio nodo ospitato",
+    "ownNodeNoRepos": "Ancora nessun deposito ospitato. Crearne uno nella pagina Hosting.",
+    "ownNodeRepos": "Depositi ospitati",
+    "openOwnRepoAria": "Apri repository ospitato {{repo}}",
+    "unnamedNode": "Nodo senza nome",
+    "copyAddress": "Indirizzo di copia",
+    "copyHash": "Coppia hash"
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",
@@ -11467,6 +11474,11 @@
       "invalidSource": "Inserisci un indirizzo repository rns:// source.",
       "invalidDisplayName": "Il nome visualizzato è troppo lungo o contiene caratteri di controllo."
     },
-    "copyRepoUrl": "Coppia URL di repository"
+    "copyRepoUrl": "Coppia URL di repository",
+    "guideTitle": "Inizio rapido",
+    "guideStep1": "Scegliere una cartella repository. Riconosce i repository group/name.git.",
+    "guideStep2": "Crea un repository (controlla Chiunque può leggere per uno pubblico) o fork/mirror una fonte rngit.",
+    "guideStep3": "Fai clic su Inizia hosting. Per iniziare automaticamente la prossima volta, controllare automaticamente Start hosting e Salvare le impostazioni.",
+    "guideStep4": "Condividi un repository con l'URL del repository di copia: rns://NODE_HASH/GROUP/REPO. I nuovi repository sono privati fino a quando non concedi l'accesso in lettura nei Permessi...."
   }
 }

@@ -12,8 +12,17 @@ import { humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
+import { RETICULUM_RNGIT_HOSTING_DOCS_URL } from '@/shared/docsSite';
 
-import { INPUT_BOX_CLASS } from '../ui/formClasses';
+import { DocsSiteLink } from '../ui/DocsSiteLink';
+import {
+  CHECKBOX_CLASS,
+  FIELD_LABEL_CLASS,
+  INPUT_BOX_CLASS,
+  INPUT_CLASS,
+  SELECT_CLASS,
+  TEXTAREA_CLASS,
+} from '../ui/formClasses';
 
 const BTN =
   'border-ink-600 text-ink-200 hover:bg-ink-700 rounded border px-2.5 py-1 text-xs disabled:opacity-50';
@@ -520,6 +529,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
               {serving?.running ? t('rngitHost.running') : t('rngitHost.stopped')}
             </p>
           </div>
+          <DocsSiteLink href={RETICULUM_RNGIT_HOSTING_DOCS_URL} />
           <button
             type="button"
             className={serving?.enabled ? BTN : BTN_PRIMARY}
@@ -540,7 +550,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         {destination ? (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted">{t('rngitHost.address')}</span>
-            <span className="text-ink-100 min-w-0 flex-1 truncate font-mono">
+            <span className="text-ink-100 min-w-0 flex-1 font-mono break-all">
               rns://{destination}
             </span>
             <button
@@ -568,10 +578,23 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       </div>
 
       <div className={`${PANEL} space-y-2`}>
+        <div className="flex items-center gap-2">
+          <p className="text-ink-200 text-xs font-semibold">{t('rngitHost.guideTitle')}</p>
+          <DocsSiteLink href={RETICULUM_RNGIT_HOSTING_DOCS_URL} />
+        </div>
+        <ol className="text-muted list-decimal space-y-1 pl-5 text-xs">
+          <li>{t('rngitHost.guideStep1')}</li>
+          <li>{t('rngitHost.guideStep2')}</li>
+          <li>{t('rngitHost.guideStep3')}</li>
+          <li>{t('rngitHost.guideStep4')}</li>
+        </ol>
+      </div>
+
+      <div className={`${PANEL} space-y-2`}>
         <p className="text-ink-200 text-xs font-semibold">{t('rngitHost.folderTitle')}</p>
         <p className="text-muted text-xs">{t('rngitHost.folderHint')}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-ink-100 min-w-0 flex-1 truncate font-mono text-xs">
+          <span className="text-ink-100 min-w-0 flex-1 font-mono text-xs break-all">
             {serving?.content_source ?? t('rngitHost.noFolder')}
           </span>
           <button type="button" className={BTN} disabled={busy} onClick={() => void chooseSource()}>
@@ -596,10 +619,10 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
 
       <div className={`${PANEL} space-y-2`}>
         <p className="text-ink-200 text-xs font-semibold">{t('rngitHost.settingsTitle')}</p>
-        <label className="text-muted block text-xs">
+        <label className={`${FIELD_LABEL_CLASS} flex flex-col gap-1`}>
           {t('rngitHost.displayName')}
           <input
-            className={`${INPUT_BOX_CLASS} mt-1`}
+            className={INPUT_CLASS}
             aria-label={t('rngitHost.displayNameAria')}
             placeholder={t('rngitHost.displayNamePlaceholder')}
             value={displayName}
@@ -609,10 +632,10 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             }}
           />
         </label>
-        <label className="text-muted block text-xs">
+        <label className={`${FIELD_LABEL_CLASS} flex flex-col gap-1`}>
           {t('rngitHost.defaultRules')}
           <textarea
-            className={`${INPUT_BOX_CLASS} mt-1 min-h-20 font-mono`}
+            className={`${TEXTAREA_CLASS} min-h-24 font-mono`}
             aria-label={t('rngitHost.defaultRulesAria')}
             placeholder={t('rngitHost.defaultRulesPlaceholder')}
             value={rulesText}
@@ -626,6 +649,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         <label className="text-ink-200 flex items-center gap-2 text-xs">
           <input
             type="checkbox"
+            className={CHECKBOX_CLASS}
             checked={pruneSynced}
             onChange={(e) => {
               settingsDirtyRef.current = true;
@@ -637,6 +661,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         <label className="text-ink-200 flex items-center gap-2 text-xs">
           <input
             type="checkbox"
+            className={CHECKBOX_CLASS}
             checked={autostart}
             onChange={(e) => {
               settingsDirtyRef.current = true;
@@ -662,7 +687,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         <div className="grid gap-2 md:grid-cols-2">
           <div className="space-y-1">
             <input
-              className={INPUT_BOX_CLASS}
+              className={INPUT_CLASS}
               aria-label={t('rngitHost.groupAria')}
               placeholder={t('rngitHost.groupPlaceholder')}
               maxLength={100}
@@ -672,7 +697,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
               }}
             />
             <input
-              className={INPUT_BOX_CLASS}
+              className={INPUT_CLASS}
               aria-label={t('rngitHost.repoNameAria')}
               placeholder={t('rngitHost.repoNamePlaceholder')}
               maxLength={100}
@@ -722,7 +747,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           </div>
           <div className="space-y-1">
             <input
-              className={INPUT_BOX_CLASS}
+              className={INPUT_CLASS}
               aria-label={t('rngitHost.sourceAria')}
               placeholder={t('rngitHost.sourcePlaceholder')}
               value={followSource}
@@ -731,7 +756,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
               }}
             />
             <select
-              className={INPUT_BOX_CLASS}
+              className={SELECT_CLASS}
               aria-label={t('rngitHost.followKindAria')}
               value={followKind}
               onChange={(e) => {
@@ -773,7 +798,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             {repos.map((repo) => (
               <li key={`${repo.group}/${repo.name}`} className={`${PANEL} space-y-1`}>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-ink-100 min-w-0 flex-1 truncate font-mono">
+                  <span className="text-ink-100 min-w-0 flex-1 font-mono break-all">
                     {repo.group}/{repo.name}
                   </span>
                   <span className="text-muted">{Math.round(repo.bytes / 1024)} KiB</span>
@@ -872,7 +897,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           <div className={`${PANEL} space-y-1`}>
             <p className="text-ink-200 text-xs">{t('rngitHost.rename')}</p>
             <input
-              className={INPUT_BOX_CLASS}
+              className={INPUT_CLASS}
               aria-label={t('rngitHost.groupAria')}
               placeholder={t('rngitHost.groupPlaceholder')}
               maxLength={100}
@@ -882,7 +907,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
               }}
             />
             <input
-              className={INPUT_BOX_CLASS}
+              className={INPUT_CLASS}
               aria-label={t('rngitHost.newNameAria')}
               placeholder={t('rngitHost.newRepoPathPlaceholder')}
               maxLength={100}
@@ -945,7 +970,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             </button>
           </div>
           <textarea
-            className={`${INPUT_BOX_CLASS} min-h-24 font-mono`}
+            className={`${TEXTAREA_CLASS} min-h-24 font-mono`}
             aria-label={t('rngitHost.rulesTextAria')}
             value={rulesDraft}
             onChange={(e) => {

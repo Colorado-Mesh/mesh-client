@@ -11554,7 +11554,14 @@
       "transport": "Nie można rozmawiać z węzłem: {{detail}}",
       "git": "Lokalna operacja Git nie powiodło się: {{detail}}"
     },
-    "urlHint": "Pełny adres repozytorium: rns://NODE_HASH/GROUP/REPO. Nie można otworzyć adresu węzła gołego."
+    "urlHint": "Pełny adres repozytorium: rns://NODE_HASH/GROUP/REPO. Nie można otworzyć adresu węzła gołego.",
+    "ownNode": "Mój hostowy węzeł",
+    "ownNodeNoRepos": "Nie ma jeszcze hostowanych repozytoriów. Utwórz jeden na stronie Hosting.",
+    "ownNodeRepos": "Repozytoria hostowane",
+    "openOwnRepoAria": "Otwórz hostowane repozytorium {{repo}}",
+    "unnamedNode": "Nienazwany node",
+    "copyAddress": "Skopiuj adres",
+    "copyHash": "Skopiuj hash"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",
@@ -11643,6 +11650,11 @@
       "invalidSource": "Wprowadź adres repozytorium źródłowego rns://.",
       "invalidDisplayName": "Nazwa wyświetlacza jest zbyt długa lub zawiera znaki kontrolne."
     },
-    "copyRepoUrl": "Skopiuj repozytorium URL"
+    "copyRepoUrl": "Skopiuj repozytorium URL",
+    "guideTitle": "Szybki start",
+    "guideStep1": "Wybierz folder repozytoriów. Będzie posiadał repozytoria group/name.git.",
+    "guideStep2": "Utwórz repozytorium (sprawdź, czy każdy może przeczytać dla publicznego) lub rozwidź / odznacz źródło rngit.",
+    "guideStep3": "Kliknij Rozpocznij hosting. Aby rozpocząć automatycznie następnym razem, sprawdź Uruchom hosting automatycznie i Zapisz ustawienia.",
+    "guideStep4": "Udostępnij repozytoryum z adresem URL Repozytorium kopii: rns://NODE_HASH/GROUP/REPO. Nowe repozytoria są prywatne, dopóki nie przyznasz dostępu do odczytu w Uprawnieniach...."
   }
 }

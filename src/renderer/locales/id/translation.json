@@ -11363,7 +11363,14 @@
       "transport": "Tidak bisa berbicara dengan node: {{detail}}",
       "git": "Operasi Git lokal gagal: {{detail}}"
     },
-    "urlHint": "Alamat repositori lengkap: rns://NODE_HASH/GROUP/REPO. Alamat node telanjang tidak dapat dibuka."
+    "urlHint": "Alamat repositori lengkap: rns://NODE_HASH/GROUP/REPO. Alamat node telanjang tidak dapat dibuka.",
+    "ownNode": "Node host saya saya",
+    "ownNodeNoRepos": "Belum ada repositori yang dihosting. Buat satu di halaman Hosting.",
+    "ownNodeRepos": "Repositori yang dihosting",
+    "openOwnRepoAria": "Terbuka diselenggarakan repositori {{repo}}",
+    "unnamedNode": "Simpul yang tidak disebutkan namanya",
+    "copyAddress": "Salinan alamat",
+    "copyHash": "Salinan hash"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",
@@ -11452,6 +11459,11 @@
       "invalidSource": "Masukkan alamat repositori sumber rns://.",
       "invalidDisplayName": "Nama tampilan terlalu panjang atau berisi karakter kontrol."
     },
-    "copyRepoUrl": "Salin URL repositori"
+    "copyRepoUrl": "Salin URL repositori",
+    "guideTitle": "Mulai cepat",
+    "guideStep1": "Pilih folder repositori. Ini akan memegang kelompok/nama.git repositori.",
+    "guideStep2": "Buat repositori (periksa siapa pun dapat membaca untuk yang umum) atau fork / cermin sumber rngit.",
+    "guideStep3": "Klik Mulai hosting. Untuk memulai secara otomatis waktu berikutnya, periksa Start hosting secara otomatis dan Simpan pengaturan.",
+    "guideStep4": "Bagikan repositori dengan URL Repositori Salin: rns://NODE_HASH/GROUP/REPO. Repositori baru bersifat pribadi sampai Anda memberikan akses membaca dalam Izin."
   }
 }

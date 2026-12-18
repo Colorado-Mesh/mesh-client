@@ -11370,7 +11370,14 @@
       "transport": "Konnte nicht mit dem Knoten sprechen: {{detail}}",
       "git": "Lokale Get-Operation fehlgeschlagen: {{detail}}"
     },
-    "urlHint": "Vollständige Repository-Adresse: rns://NODE_HASH/GROUP/REPO. Eine bloße Knotenadresse kann nicht geöffnet werden."
+    "urlHint": "Vollständige Repository-Adresse: rns://NODE_HASH/GROUP/REPO. Eine bloße Knotenadresse kann nicht geöffnet werden.",
+    "ownNode": "Mein gehosteter Knoten",
+    "ownNodeNoRepos": "Bisher keine gehosteten Repositorys. Erstellen Sie eine auf der Hosting-Seite.",
+    "ownNodeRepos": "Hosted Repositorys",
+    "openOwnRepoAria": "Geöffnenes Host-Repository {{repo}}",
+    "unnamedNode": "Ungenannten Knoten",
+    "copyAddress": "Adresse kopieren",
+    "copyHash": "Kopieren Sie Hash"
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",
@@ -11459,6 +11466,11 @@
       "invalidSource": "Geben Sie eine rns://-Quellen-Repository-Adresse ein.",
       "invalidDisplayName": "Bildschirmname ist zu lang oder enthält Steuerzeichen."
     },
-    "copyRepoUrl": "Repository URL kopieren"
+    "copyRepoUrl": "Repository URL kopieren",
+    "guideTitle": "Schnellstart",
+    "guideStep1": "Wählen Sie einen Ordner für Repositorys. Es wird group/name.git-Repositorys enthalten.",
+    "guideStep2": "Erstellen Sie ein Repository (überprüfen Sie, ob jeder für eine öffentliche Repository lesen kann) oder fork/mirror eine rngit-Quelle.",
+    "guideStep3": "Klicken Sie auf Hosting starten. Um das nächste Mal automatisch zu starten, aktivieren Sie automatisch das Hosting starten und die Einstellungen speichern.",
+    "guideStep4": "Teilen Sie ein Repository mit Copy repository URL: rns://NODE_HASH/GROUP/REPO. Neue Repositorys sind privat, bis Sie Lesezugriff in Berechtigungen gewähren."
   }
 }

@@ -11351,7 +11351,14 @@
       "transport": "No se pudo hablar con el nodo: {{detail}}",
       "git": "Operación de Git local falló: {{detail}}"
     },
-    "urlHint": "Dirección completa del repositorio: rns://NODE_HASH/GROUP/REPO. No se puede abrir una dirección de nodo desnudo."
+    "urlHint": "Dirección completa del repositorio: rns://NODE_HASH/GROUP/REPO. No se puede abrir una dirección de nodo desnudo.",
+    "ownNode": "Mi nodo alojado",
+    "ownNodeNoRepos": "Aún no hay repositorios alojados. Crea uno en la página de Hosting.",
+    "ownNodeRepos": "Repositorios alojados",
+    "openOwnRepoAria": "Abrir el repositorio alojado {{repo}}",
+    "unnamedNode": "Nodo sin nombre",
+    "copyAddress": "Copiar la dirección",
+    "copyHash": "Copiar hachís"
   },
   "rngitHost": {
     "title": "Hostar un nodo rngit",
@@ -11440,6 +11447,11 @@
       "invalidSource": "Ingrese una dirección de repositorio de origen rns://.",
       "invalidDisplayName": "Mostrar el nombre es demasiado largo o contiene caracteres de control."
     },
-    "copyRepoUrl": "Copiar URL de repositorio"
+    "copyRepoUrl": "Copiar URL de repositorio",
+    "guideTitle": "Abrilance rápido",
+    "guideStep1": "Elija una carpeta de repositorios. Contendrá repositorios group/name.git.",
+    "guideStep2": "Crear un repositorio (comprobar Cualquiera puede leer uno público) o tenedor/espejo una fuente original.",
+    "guideStep3": "Haga clic en Iniciar alojamiento. Para iniciar automáticamente la próxima vez, marque Iniciar alojamiento automáticamente y Guardar la configuración.",
+    "guideStep4": "Compartir un repositorio con Copiar URL de repositorio: rns://NODE_HASH/GROUP/REPO. Los nuevos repositorios son privados hasta que concedes acceso de lectura en permisos...."
   }
 }

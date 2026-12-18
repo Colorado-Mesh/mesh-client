@@ -11363,7 +11363,14 @@
       "transport": "Impossible de parler au nœud: {{detail}}",
       "git": "Opération Git locale échoué: {{detail}}"
     },
-    "urlHint": "Adresse de dépôt complète: rns://NODE_HASH/GROUP/REPO. Une adresse de nœud nu ne peut pas être ouverte."
+    "urlHint": "Adresse de dépôt complète: rns://NODE_HASH/GROUP/REPO. Une adresse de nœud nu ne peut pas être ouverte.",
+    "ownNode": "Mon noeud hébergé",
+    "ownNodeNoRepos": "Pas encore de dépôts hébergés. Créez-en un sur la page Hébergement.",
+    "ownNodeRepos": "Référentiels hébergés",
+    "openOwnRepoAria": "Ouvrir le dépôt hébergé {{repo}}",
+    "unnamedNode": "Noeud sans nom",
+    "copyAddress": "Copie de la adresse",
+    "copyHash": "Copie de hasch"
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",
@@ -11452,6 +11459,11 @@
       "invalidSource": "Entrez une adresse de dépôt source rns://.",
       "invalidDisplayName": "No mon nom d'affichage est trop long ou contient des caractères de contrôle."
     },
-    "copyRepoUrl": "Copier l'URL de dépôt"
+    "copyRepoUrl": "Copier l'URL de dépôt",
+    "guideTitle": "Démar",
+    "guideStep1": "Choisissez un dossier de référentiels. Il conservera les dépôts group/name.git.",
+    "guideStep2": "Créez un dépôt (cochez N'importe qui peut lire pour un public) ou fork/miror une source rngit.",
+    "guideStep3": "Cliquez sur Démarrer l'hébergement. Pour démarrer automatiquement la prochaine fois, cochez Démarrer l'hébergement automatiquement et Enregistrer les paramètres.",
+    "guideStep4": "Partager un dépôt avec Copy repository URL: rns://NODE_HASH/GROUP/REPO. Les nouveaux dépôts sont privés jusqu'à ce que vous accordiez l'accès en lecture dans Permissions...."
   }
 }

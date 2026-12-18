@@ -11390,7 +11390,14 @@
       "transport": "Node ile konuşamadım: {{detail}}",
       "git": "Yerel Git operasyonu başarısız: {{detail}}"
     },
-    "urlHint": "Tam depo adresi: rns://NODE_HASH/GROUP/REPO. Çıplak düğüm adresi açılamıyor."
+    "urlHint": "Tam depo adresi: rns://NODE_HASH/GROUP/REPO. Çıplak düğüm adresi açılamıyor.",
+    "ownNode": "Ev sahipliğim düğüm",
+    "ownNodeNoRepos": "Henüz ev sahipliği yapan depolar yok. Hosting sayfasında bir tane oluşturun.",
+    "ownNodeRepos": "Ev sahibi depo",
+    "openOwnRepoAria": "Açık ev sahipliği deposu {{repo}}",
+    "unnamedNode": "İsimsiz düğüm",
+    "copyAddress": "Kopya adresi",
+    "copyHash": "Kopya hash"
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",
@@ -11479,6 +11486,11 @@
       "invalidSource": "bir rns:// kaynak deposu adresini girin.",
       "invalidDisplayName": "Görüntüleme adı çok uzundur veya kontrol karakterleri içerir."
     },
-    "copyRepoUrl": "Depoy URL'Y adresini kopyalayın"
+    "copyRepoUrl": "Depoy URL'Y adresini kopyalayın",
+    "guideTitle": "Hızlı başlangıç",
+    "guideStep1": "Bir depo klasörü seçin. group/name.git depoları düzenleyecek.",
+    "guideStep2": "Bir depo oluşturun (Herkes halka halka okunabilir) veya bir rngit kaynağı çatlör / ayna oluşturun.",
+    "guideStep3": "Hosting Başlat'ı tıklayın. Bir daha kez otomatik olarak başlamak için, otomatik olarak hosting'i kontrol edin ve ayarları kaydedin.",
+    "guideStep4": "Bir depo kopya deposu URL'si ile paylaşın: rns://NODE_HASH/GROUP/REPO. İzinlerde okuma erişimi verene kadar yeni depolar özel."
   }
 }

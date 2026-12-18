@@ -11378,7 +11378,14 @@
       "transport": "无法与节点对话:{{detail}}",
       "git": "本地 Git 操作失败:{{detail}}"
     },
-    "urlHint": "完整仓库地址:rns://NODE_HASH/GROUP/REPO。无法打开一个裸露的节点地址。"
+    "urlHint": "完整仓库地址:rns://NODE_HASH/GROUP/REPO。无法打开一个裸露的节点地址。",
+    "ownNode": "我的托管节点",
+    "ownNodeNoRepos": "目前还没有托管仓库。在托管页面上创建一个。",
+    "ownNodeRepos": "托管仓库",
+    "openOwnRepoAria": "打开托管仓库 {{repo}}",
+    "unnamedNode": "未命名的节点",
+    "copyAddress": "复制地址",
+    "copyHash": "复制哈希"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",
@@ -11467,6 +11474,11 @@
       "invalidSource": "输入 rns:// 源仓库地址。",
       "invalidDisplayName": "显示名称过长或包含控制字符。"
     },
-    "copyRepoUrl": "复制仓库 URL"
+    "copyRepoUrl": "复制仓库 URL",
+    "guideTitle": "快速开始",
+    "guideStep1": "选择一个仓库文件夹。它将包含 get 组/name.git 仓库。",
+    "guideStep2": "创建一个仓库(勾选任何人都可以为公共数据库阅读)或 叉/镜像 rngit 源。",
+    "guideStep3": "单击“开始托管”。下次自动开始,请查看“开始自动托管”和“保存设置”。",
+    "guideStep4": "共享一个包含复制仓库URL的仓库:rns://NODE_HASH/GROUP/REPO。新存储库是私有的,直到您在权限中授予读取访问权限。"
   }
 }

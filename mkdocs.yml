@@ -120,6 +120,8 @@ nav:
       - Live Traffic Map: live-traffic-map.md
       - Reticulum Setup Guide: reticulum-setup-guide.md
       - Reticulum: reticulum.md
+      - Git over Reticulum — Repositories: rngit-repositories.md
+      - Git over Reticulum — Hosting: rngit-hosting.md
       - EMCOMM (MECP & Incident Command): emcomm.md
       - Key Backup & Crypto: key-backup-and-crypto.md
       - Database Encryption Decision: database-encryption-decision.md

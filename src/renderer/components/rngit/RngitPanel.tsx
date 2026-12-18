@@ -15,8 +15,10 @@ import { analyzeRngitAddress, humanizeRngitError } from '@/renderer/lib/rngit/rn
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
+import { RETICULUM_RNGIT_REPOS_DOCS_URL } from '@/shared/docsSite';
 
 import { PromptModal } from '../PromptModal';
+import { DocsSiteLink } from '../ui/DocsSiteLink';
 import { INPUT_BOX_CLASS } from '../ui/formClasses';
 
 const BTN =
@@ -63,6 +65,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [error, setError] = useRngitUiError('RngitPanel');
   const [tab, setTab] = useState<RepoTab>('files');
   const [selectedRef, setSelectedRef] = useState('HEAD');
+  const [ownRepos, setOwnRepos] = useState<{ group: string; name: string }[]>([]);
 
   // Files tab state
   const [commits, setCommits] = useState<
@@ -126,6 +129,27 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     if (!isActive) return;
     void refreshAll();
   }, [isActive, refreshAll]);
+
+  const ownDestination = status?.host?.destination_hash ?? null;
+  useEffect(() => {
+    if (!isActive || !ownDestination) return;
+    let cancelled = false;
+    void rngitApi
+      .hostRepos()
+      .then((res) => {
+        if (!cancelled && res.ok) {
+          setOwnRepos((res.repos ?? []).map((r) => ({ group: r.group, name: r.name })));
+        }
+      })
+      .catch((e: unknown) => {
+        console.debug(
+          `[RngitPanel] own hosted repos load failed: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, ownDestination]);
 
   const loadRefs = useCallback(
     async (url: string) => {
@@ -454,6 +478,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         >
           {status?.discovering ? t('rngit.stopDiscover') : t('rngit.discover')}
         </button>
+        <DocsSiteLink href={RETICULUM_RNGIT_REPOS_DOCS_URL} />
       </div>
 
       {lastError ? (
@@ -521,7 +546,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       </div>
       <p className="text-muted text-xs">{t('rngit.urlHint')}</p>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[280px_1fr]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-3">
           <div className={PANEL}>
             <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.localCopies')}</p>
@@ -575,59 +600,124 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           <div className={PANEL}>
             <p className="text-ink-200 mb-1 text-xs font-semibold">{t('rngit.nodes')}</p>
             <p className="text-muted mb-2 text-xs">{t('rngit.nodesHint')}</p>
-            {nodes.length === 0 ? (
-              <p className="text-muted text-xs">{t('rngit.noNodesHint')}</p>
-            ) : (
-              <ul className="space-y-2">
-                {nodes.map((n) => (
-                  <li
-                    key={n.destination_hash}
-                    className="border-ink-700 space-y-1 border-b pb-2 text-xs last:border-b-0"
+            {ownDestination ? (
+              <div className="border-ink-700 mb-3 space-y-2 border-b pb-3">
+                <p className="text-ink-100 text-xs font-semibold">{t('rngit.ownNode')}</p>
+                <span className="text-muted block font-mono text-xs break-all">
+                  rns://{ownDestination}
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    className={BTN}
+                    aria-label={t('rngit.copyNodeHashAria', { hash: ownDestination })}
+                    onClick={() => {
+                      copy(`rns://${ownDestination}`);
+                    }}
                   >
-                    <div className="flex items-center gap-1">
-                      <span className="text-ink-100 min-w-0 flex-1 truncate">
-                        {n.display_name || n.destination_hash.slice(0, 12)}
+                    <Copy size={12} aria-hidden /> {t('rngit.copyAddress')}
+                  </button>
+                  <button
+                    type="button"
+                    className={BTN}
+                    onClick={() => {
+                      setUrlInput(`rns://${ownDestination}/`);
+                    }}
+                  >
+                    {t('rngit.useNode')}
+                  </button>
+                </div>
+                {ownRepos.length === 0 ? (
+                  <p className="text-muted text-xs">{t('rngit.ownNodeNoRepos')}</p>
+                ) : (
+                  <div className="space-y-1">
+                    <p className="text-muted text-xs">{t('rngit.ownNodeRepos')}</p>
+                    <ul className="space-y-1">
+                      {ownRepos.map((repo) => {
+                        const shortName = repo.name.replace(/\.git$/i, '');
+                        const fullUrl = `rns://${ownDestination}/${repo.group}/${shortName}`;
+                        return (
+                          <li key={`${repo.group}/${repo.name}`}>
+                            <button
+                              type="button"
+                              className="hover:bg-ink-700 text-ink-100 w-full rounded px-2 py-1 text-left font-mono text-xs break-all"
+                              aria-label={t('rngit.openOwnRepoAria', {
+                                repo: `${repo.group}/${shortName}`,
+                              })}
+                              onClick={() => {
+                                setUrlInput(fullUrl);
+                                openUrl(fullUrl);
+                              }}
+                            >
+                              {repo.group}/{shortName}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : null}
+            {(() => {
+              const displayNodes = ownDestination
+                ? nodes.filter((n) => n.destination_hash !== ownDestination)
+                : nodes;
+              if (displayNodes.length === 0) {
+                return <p className="text-muted text-xs">{t('rngit.noNodesHint')}</p>;
+              }
+              return (
+                <ul className="space-y-2">
+                  {displayNodes.map((n) => (
+                    <li
+                      key={n.destination_hash}
+                      className="border-ink-700 space-y-1 border-b pb-2 text-xs last:border-b-0"
+                    >
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-ink-100 min-w-0 flex-1 font-medium break-words">
+                          {n.display_name || t('rngit.unnamedNode')}
+                        </span>
+                        <button
+                          type="button"
+                          className={BTN}
+                          aria-label={t('rngit.copyNodeHashAria', { hash: n.destination_hash })}
+                          onClick={() => {
+                            copy(n.destination_hash);
+                          }}
+                        >
+                          <Copy size={12} aria-hidden /> {t('rngit.copyHash')}
+                        </button>
+                      </div>
+                      <span className="text-muted block font-mono break-all">
+                        {n.destination_hash}
                       </span>
-                      <button
-                        type="button"
-                        className={BTN}
-                        aria-label={t('rngit.copyNodeHashAria', { hash: n.destination_hash })}
-                        onClick={() => {
-                          copy(n.destination_hash);
-                        }}
-                      >
-                        <Copy size={12} aria-hidden />
-                      </button>
-                    </div>
-                    <span className="text-muted block truncate font-mono">
-                      {n.destination_hash}
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      <button
-                        type="button"
-                        className={BTN}
-                        onClick={() => {
-                          setUrlInput(`rns://${n.destination_hash}/`);
-                        }}
-                      >
-                        {t('rngit.useNode')}
-                      </button>
-                      <button
-                        type="button"
-                        className={BTN}
-                        onClick={() =>
-                          void (n.saved
-                            ? deleteNode(n.destination_hash)
-                            : saveNode(n.destination_hash, n.display_name ?? undefined))
-                        }
-                      >
-                        {n.saved ? t('rngit.forget') : t('rngit.save')}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          className={BTN}
+                          onClick={() => {
+                            setUrlInput(`rns://${n.destination_hash}/`);
+                          }}
+                        >
+                          {t('rngit.useNode')}
+                        </button>
+                        <button
+                          type="button"
+                          className={BTN}
+                          onClick={() =>
+                            void (n.saved
+                              ? deleteNode(n.destination_hash)
+                              : saveNode(n.destination_hash, n.display_name ?? undefined))
+                          }
+                        >
+                          {n.saved ? t('rngit.forget') : t('rngit.save')}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
           </div>
         </div>
 

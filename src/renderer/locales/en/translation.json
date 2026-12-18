@@ -11362,7 +11362,7 @@
     "signerConfirm": "Download",
     "refresh": "Refresh rngit status",
     "revealFolder": "Reveal local repository folder",
-    "nodesHint": "A node is a Reticulum destination that hosts Git repositories. Use a node to start an rns: address by adding node hash, group and repository, or paste a full repository address above.",
+    "nodesHint": "Your hosted node and its repositories appear first. Remote nodes do not advertise a repository list; use their full repository address or a saved local copy.",
     "noNodesHint": "No rngit nodes discovered yet. Use Find nodes to listen for announces, or paste a full rns:// repository address above.",
     "useNode": "Use in address",
     "save": "Save node",
@@ -11391,7 +11391,14 @@
       "transport": "Could not talk to the node: {{detail}}",
       "git": "Local Git operation failed: {{detail}}"
     },
-    "urlHint": "Full repository address: rns://NODE_HASH/GROUP/REPO. A bare node address cannot be opened."
+    "urlHint": "Full repository address: rns://NODE_HASH/GROUP/REPO. A bare node address cannot be opened.",
+    "ownNode": "My hosted node",
+    "ownNodeNoRepos": "No hosted repositories yet. Create one on the Hosting page.",
+    "ownNodeRepos": "Hosted repositories",
+    "openOwnRepoAria": "Open hosted repository {{repo}}",
+    "unnamedNode": "Unnamed node",
+    "copyAddress": "Copy address",
+    "copyHash": "Copy hash"
   },
   "rngitHost": {
     "title": "Host an rngit node",
@@ -11480,6 +11487,11 @@
       "invalidSource": "Enter an rns:// source repository address.",
       "invalidDisplayName": "Display name is too long or contains control characters."
     },
-    "copyRepoUrl": "Copy repository URL"
+    "copyRepoUrl": "Copy repository URL",
+    "guideTitle": "Quick start",
+    "guideStep1": "Choose a repositories folder. It will hold group/name.git repositories.",
+    "guideStep2": "Create a repository (check Anyone can read for a public one) or fork/mirror an rngit source.",
+    "guideStep3": "Click Start hosting. To start automatically next time, check Start hosting automatically and Save settings.",
+    "guideStep4": "Share a repository with Copy repository URL: rns://NODE_HASH/GROUP/REPO. New repositories are private until you grant read access in Permissions…."
   }
 }

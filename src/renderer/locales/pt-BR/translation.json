@@ -11361,7 +11361,14 @@
       "transport": "Não foi possível falar com o nó: {{detail}}",
       "git": "A operação local do Git falhou: {{detail}}"
     },
-    "urlHint": "Endereço completo do repositório: rns://NODE_HASH/GROUP/REPO. Um endereço de nó nu não pode ser aberto."
+    "urlHint": "Endereço completo do repositório: rns://NODE_HASH/GROUP/REPO. Um endereço de nó nu não pode ser aberto.",
+    "ownNode": "Meu nó hospedado",
+    "ownNodeNoRepos": "Ainda não há repositórios hospedados. Crie um na página de hospedagem.",
+    "ownNodeRepos": "Repositórios hospedados",
+    "openOwnRepoAria": "Abrir repositório hospedado {{repo}}",
+    "unnamedNode": "nó não nomeado",
+    "copyAddress": "Endereço de cópia",
+    "copyHash": "Cópia hash"
   },
   "rngitHost": {
     "title": "Hospedar um nó rngit",
@@ -11450,6 +11457,11 @@
       "invalidSource": "Insira um endereço de repositório de origem rns://.",
       "invalidDisplayName": "Nome de exibição é muito longo ou contém caracteres de controle."
     },
-    "copyRepoUrl": "Copiada de URL de repositório"
+    "copyRepoUrl": "Copiada de URL de repositório",
+    "guideTitle": "Início rápido",
+    "guideStep1": "Escolha uma pasta de repositórios. Ele irá manter repositórios group/name.git.",
+    "guideStep2": "Crie um repositório (verifique Qualquer pessoa pode ler para um público) ou fork/mirror uma fonte rngit.",
+    "guideStep3": "Clique em Iniciar hospedagem. Para iniciar automaticamente da próxima vez, verifique Iniciar hospedagem automaticamente e Salvar configurações.",
+    "guideStep4": "Compartilhe um repositório com Copy repository URL: rns://NODE_HASH/GROUP/REPO. Novos repositórios são privados até que você conceda acesso de leitura em Permissões...."
   }
 }

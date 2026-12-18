@@ -615,6 +615,8 @@ All Reticulum problems are collected in [Reticulum troubleshooting](troubleshoot
 
 ## Git over Reticulum (rngit)
 
+See the dedicated guides: [Repositories](rngit-repositories.md) and [Hosting](rngit-hosting.md).
+
 Reticulum's **Git** rail section embeds the [rngit-rs](https://github.com/rettui-dev/rngit-rs) client in the sidecar, using mesh-client's live Reticulum stack and active identity. It has two pages:
 
 - **Repositories** — paste an `rns://<destination>/<group>/<repo>` address or discover `git.repositories` nodes with **Find nodes**. Open a repository to list refs, clone a bare local copy (folder picker), update local copies, browse commit history, trees and files, list and download verified releases, and read/comment/complete/propose work documents. Creating, forking, mirroring, syncing, deleting refs and editing remote permissions live under **Admin**; permission writes may be refused by a stock node. Clone/update/download jobs show phase progress and can be cancelled best-effort.

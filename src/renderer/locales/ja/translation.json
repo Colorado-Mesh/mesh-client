@@ -11348,7 +11348,14 @@
       "transport": "ノードとの会話ができなかった:{{detail}}",
       "git": "ローカルGit操作が失敗:{{detail}}"
     },
-    "urlHint": "完全なリポジトリアドレス: rns://NODE_HASH/GROUP/REPO。裸のノードアドレスを開くことはできません。"
+    "urlHint": "完全なリポジトリアドレス: rns://NODE_HASH/GROUP/REPO。裸のノードアドレスを開くことはできません。",
+    "ownNode": "ホストしたノード",
+    "ownNodeNoRepos": "ホストリポジトリはまだありません。ホスティングページで作成してください。",
+    "ownNodeRepos": "ホストされたリポジトリ",
+    "openOwnRepoAria": "ホストリポジトリを開く {{repo}}",
+    "unnamedNode": "名前のないノード",
+    "copyAddress": "コピーアドレス",
+    "copyHash": "ハッシュコピー"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",
@@ -11437,6 +11444,11 @@
       "invalidSource": "rns:// のソースリポジトリアドレスを入力してください。",
       "invalidDisplayName": "表示名が長すぎたり、コントロール文字が含まれているりします。"
     },
-    "copyRepoUrl": "リポジトリURLのコピー"
+    "copyRepoUrl": "リポジトリURLのコピー",
+    "guideTitle": "クイックスタート",
+    "guideStep1": "リポジトリフォルダーを選択してください。グループ/name.gitリポジトリを格納します。",
+    "guideStep2": "リポジトリを作成する(誰でも公開情報を読み取ることができるかどうかチェック)またはrngitソースをフォーク/ミラーします。",
+    "guideStep3": "ホスティングを開始をクリックします。次回自動的に起動するには、ホスティングの開始を自動的に確認し、設定を保存してください。",
+    "guideStep4": "リポジトリをコピーリポジトリのURLで共有してください: rns://NODE_HASH/GROUP/REPO。新しいリポジトリは、パーミッションで読み取りアクセスを許可するまで非公開です。"
   }
 }

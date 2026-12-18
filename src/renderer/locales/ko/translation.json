@@ -11382,7 +11382,14 @@
       "transport": "노드와 대화할 수 없습니다. {{detail}}",
       "git": "로컬 Git 작동 실패: {{detail}}"
     },
-    "urlHint": "전체 저장소 주소: rns://NODE_HASH/GROUP/REPO. 맨 노드 주소를 열 수 없습니다."
+    "urlHint": "전체 저장소 주소: rns://NODE_HASH/GROUP/REPO. 맨 노드 주소를 열 수 없습니다.",
+    "ownNode": "내 호스팅 노드",
+    "ownNodeNoRepos": "아직 호스팅된 저장소가 없습니다. 호스팅 페이지에서 하나를 만듭니다.",
+    "ownNodeRepos": "호스팅된 저장소",
+    "openOwnRepoAria": "호스팅 저장소 열기 {{repo}}",
+    "unnamedNode": "이름 없는 노드",
+    "copyAddress": "주소 복사",
+    "copyHash": "해시 복사"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",
@@ -11471,6 +11478,11 @@
       "invalidSource": "rns:// source repository 주소를 입력합니다.",
       "invalidDisplayName": "표시 이름이 너무 길거나 컨트롤 문자가 포함되어 있습니다."
     },
-    "copyRepoUrl": "저장소 URL 복사"
+    "copyRepoUrl": "저장소 URL 복사",
+    "guideTitle": "빠른 시작",
+    "guideStep1": "저장소 폴더를 선택합니다. 그룹/name.git 저장소를 보유합니다.",
+    "guideStep2": "저장소 만들기(누구나 공개 저장소를 읽을 수 있는지 확인) 또는 fork/mirror an rngi트 소스.",
+    "guideStep3": "호스팅 시작을 클릭합니다. 다음 번에 자동으로 시작하려면 자동으로 호스팅 시작 및 설정 저장을 확인하십시오.",
+    "guideStep4": "저장소 URL 복사로 저장소 공유: rns://NODE_HASH/GROUP/REPO. 새로운 저장소는 권한에서 읽기 액세스 권한을 부여 할 때까지 비공개입니다."
   }
 }

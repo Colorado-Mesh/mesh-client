@@ -11485,7 +11485,14 @@
       "transport": "Nemohu mluvit s uzlem: {{detail}}",
       "git": "Místní operace Git selhala: {{detail}}"
     },
-    "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu."
+    "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu.",
+    "ownNode": "Můj hostovaný uzl",
+    "ownNodeNoRepos": "Zatím žádné hostované repozitáře. Vytvořte jeden na stránce Hosting.",
+    "ownNodeRepos": "Hostovaná úložiště",
+    "openOwnRepoAria": "Otevřené hostované úložiště {{repo}}",
+    "unnamedNode": "Nepojmenovaný uzl",
+    "copyAddress": "Kopírovat adresu",
+    "copyHash": "Kopírovat hash"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",
@@ -11574,6 +11581,11 @@
       "invalidSource": "Zadejte adresu zdrojového úložiště rns://.",
       "invalidDisplayName": "Zobrazeno jméno je příliš dlouhé nebo obsahuje ovládací znaky."
     },
-    "copyRepoUrl": "Kopírovat URL úložiště"
+    "copyRepoUrl": "Kopírovat URL úložiště",
+    "guideTitle": "Rychlý start",
+    "guideStep1": "Vyberte složku úložiště. Bude mít úložiště group/name.git.",
+    "guideStep2": "Vytvořte úložiště (zkontrolovat, zda může každý číst pro veřejný) nebo fork / zrcadlo zdroje rngit.",
+    "guideStep3": "Klikněte na tlačítko Začíat hosting. Chcete-li spustit automaticky příště, zaškrtněte možnost Start hosting automaticky a Uložte nastavení.",
+    "guideStep4": "Sdílet repozitář s Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nové repozitáře jsou soukromé, dokud neudělíte přístup ke čtení v Oprávnění...."
   }
 }

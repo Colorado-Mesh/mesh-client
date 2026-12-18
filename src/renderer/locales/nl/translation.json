@@ -11344,7 +11344,14 @@
       "transport": "Kon niet met het knooppunt praten: {{detail}}",
       "git": "Lokale Git-operatie mislukt: {{detail}}"
     },
-    "urlHint": "Volledig repository adres: rns://NODE_HASH/GROUP/REPO. Een kaal knooppuntadres kan niet worden geopend."
+    "urlHint": "Volledig repository adres: rns://NODE_HASH/GROUP/REPO. Een kaal knooppuntadres kan niet worden geopend.",
+    "ownNode": "Mijn gehoste knooppunt",
+    "ownNodeNoRepos": "Nog geen gehoste opslagplaatsen. Maak er een op de pagina Hosting.",
+    "ownNodeRepos": "Verhuurde opslagplaatsen",
+    "openOwnRepoAria": "Gehoste repository openen {{repo}}",
+    "unnamedNode": "Niet nader genoemd knooppunt",
+    "copyAddress": "Kopie adres",
+    "copyHash": "kopiëren hash"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
@@ -11433,6 +11440,11 @@
       "invalidSource": "Voer een rns:// bron repository adres.",
       "invalidDisplayName": "Weergavenaam is te lang of bevat controletekens."
     },
-    "copyRepoUrl": "Kopie repository URL"
+    "copyRepoUrl": "Kopie repository URL",
+    "guideTitle": "Snelstart",
+    "guideStep1": "Kies een map met opslagplaatsen. Het zal groep/name.git repositories bevatten.",
+    "guideStep2": "Maak een repository (controleer Iedereen kan lezen voor een openbare) of vork / spiegel een rngit bron.",
+    "guideStep3": "Klik op Hosting starten. Als u de volgende keer automatisch wilt starten, controleert u Automatisch hosting starten en Instellingen opslaan.",
+    "guideStep4": "Deel een repository met Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nieuwe opslagplaatsen zijn privé totdat u leestoegang verleent in machtigingen...."
   }
 }
