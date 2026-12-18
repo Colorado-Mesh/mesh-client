@@ -1324,6 +1324,44 @@ describe('useProtocolRfAutoConnect pending state', () => {
     });
   });
 
+  it('becomes pending when the protocol is enabled after mount', async () => {
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'http',
+      httpAddress: '10.0.0.1:5000',
+    });
+    let resolveConnect: () => void = () => {};
+    const connectAutomatic = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConnect = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useProtocolRfAutoConnect({
+          protocol: 'meshcore',
+          state: disconnected,
+          connectAutomatic,
+          enabled,
+        }),
+      { initialProps: { enabled: false } },
+    );
+    expect(result.current).toBe(false);
+
+    rerender({ enabled: true });
+    await waitFor(() => {
+      expect(connectAutomatic).toHaveBeenCalledWith('http', '10.0.0.1:5000');
+    });
+    await waitFor(() => {
+      expect(result.current).toBe(true);
+    });
+
+    resolveConnect();
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+  });
+
   it('is not pending without a remembered connection or when disabled', () => {
     const { result, rerender } = renderHook(
       ({ enabled }) =>

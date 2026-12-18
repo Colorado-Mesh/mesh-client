@@ -349,6 +349,72 @@ describe('StartupLocationPrompt', () => {
     }
   });
 
+  it('restarts the operational grace when the active protocol/identity key changes', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      saveNewLocation({ name: 'Home', lat: 39.7392, lon: -104.9903 });
+      const position = { lat: 39.7392, lon: -104.9903, source: 'static' as const };
+      const { rerender } = render(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="configured"
+          graceResetKey="meshcore:identity-a"
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.getByRole('heading', { name: 'Still at Home?' })).toBeInTheDocument();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="configured"
+          graceResetKey="meshtastic:identity-b"
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.getByRole('heading', { name: 'Still at Home?' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts a fresh grace period when a trusted position becomes unknown', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      const { rerender } = render(
+        <StartupLocationPrompt
+          ourPosition={{ lat: 40.0, lon: -105.2, source: 'device' }}
+          enabled
+          connectionStatus="configured"
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.queryByRole('heading')).toBeNull();
+
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />);
+      expect(screen.queryByRole('heading', { name: 'Set your location' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never shows the prompt when a device fix arrives during the deferral', () => {
     vi.useFakeTimers();
     try {

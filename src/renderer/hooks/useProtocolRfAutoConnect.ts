@@ -407,6 +407,8 @@ export function useProtocolRfAutoConnect({
         onAutoConnectCancelled();
         return;
       }
+      // Also covers a protocol enabled after mount, when the initializer started false.
+      setAutoConnectPending(true);
       const ready = await waitForProtocolSession(protocol);
       if (isCancelled()) {
         onAutoConnectCancelled();

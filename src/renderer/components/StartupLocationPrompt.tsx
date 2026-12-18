@@ -21,16 +21,22 @@ export interface StartupLocationPromptProps {
    * before status flips away from `disconnected`.
    */
   autoConnectPending?: boolean;
+  /**
+   * Changes when the active protocol or connection identity changes, so the device-GPS grace
+   * starts fresh for the new connection even when it is already operational.
+   */
+  graceResetKey?: string;
   onLocationChanged?: () => void;
 }
 
 /** True after `active` has stayed true for {@link LOCATION_PROMPT_DEVICE_GRACE_MS}. */
-function useGraceElapsed(active: boolean): boolean {
+function useGraceElapsed(active: boolean, resetKey: string): boolean {
   const [elapsed, setElapsed] = useState(false);
-  const [wasActive, setWasActive] = useState(active);
-  if (active !== wasActive) {
-    setWasActive(active);
-    if (!active) setElapsed(false);
+  const [seen, setSeen] = useState({ active, resetKey });
+  if (active !== seen.active || resetKey !== seen.resetKey) {
+    const resetKeyChanged = resetKey !== seen.resetKey;
+    setSeen({ active, resetKey });
+    if (!active || resetKeyChanged) setElapsed(false);
   }
   useEffect(() => {
     if (!active) return;
@@ -40,7 +46,7 @@ function useGraceElapsed(active: boolean): boolean {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [active]);
+  }, [active, resetKey]);
   return active && elapsed;
 }
 
@@ -56,6 +62,7 @@ export default function StartupLocationPrompt({
   enabled,
   connectionStatus = 'disconnected',
   autoConnectPending = false,
+  graceResetKey = '',
   onLocationChanged,
 }: StartupLocationPromptProps) {
   const trust = useLocationTrust(ourPosition);
@@ -68,7 +75,9 @@ export default function StartupLocationPrompt({
     connectionStatus === 'connecting' ||
     connectionStatus === 'reconnecting' ||
     connectionStatus === 'connected';
-  const deviceGraceElapsed = useGraceElapsed(operational);
+  // Only trust states that render the strip wait out the grace; a later trusted -> unknown
+  // transition starts a fresh grace period instead of reusing an elapsed one.
+  const deviceGraceElapsed = useGraceElapsed(operational && trust !== 'trusted', graceResetKey);
 
   if (!enabled || !positionResolved || dismissed || trust === 'trusted') return null;
 

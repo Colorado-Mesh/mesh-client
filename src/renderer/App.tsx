@@ -7732,6 +7732,7 @@ function AppContent() {
                     enabled={capabilities.hasHopCount}
                     connectionStatus={activeConnectionView.state.status}
                     autoConnectPending={activeRfAutoConnectPending}
+                    graceResetKey={`${protocol}:${focusedIdentityId ?? ''}`}
                     onLocationChanged={refreshActiveOurPosition}
                   />
                 )}
