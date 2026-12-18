@@ -734,6 +734,16 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         showSaveDirectoryDialog: async () => ({ canceled: true, path: null }),
         revealInFolder: async () => ({ ok: false, error: 'stub' }),
       } satisfies typeof window.electronAPI.reticulum.rncp,
+      rngit: {
+        chooseCloneParent: async () => ({ canceled: true, path: null }),
+        clone: async () => ({ ok: false, error: 'stub' }),
+        startJob: async () => ({ ok: false, error: 'stub' }),
+        chooseDownloadDir: async () => ({ canceled: true, path: null }),
+        downloadRelease: async () => ({ ok: false, error: 'stub' }),
+        chooseHostContentSource: async () => ({ canceled: true, path: null }),
+        setHostContentSource: async () => ({ ok: false, error: 'stub' }),
+        revealPath: async () => ({ ok: false, error: 'stub' }),
+      } satisfies typeof window.electronAPI.reticulum.rngit,
       rrc: {
         listHubs: async () => ({ hubs: [] }),
         upsertHub: async () => ({ ok: true }),

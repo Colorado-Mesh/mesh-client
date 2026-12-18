@@ -60,6 +60,10 @@ export function TabIcon({ name }: { name: string }) {
       return <Terminal {...p} />;
     case 'NomadNetwork':
       return <Globe {...p} />;
+    case 'Rngit':
+      return <GitBranch {...p} />;
+    case 'RngitHost':
+      return <Server {...p} />;
     case 'Nodes':
     case 'Contacts':
     case 'TeamContacts':

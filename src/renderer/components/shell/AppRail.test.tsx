@@ -285,12 +285,13 @@ describe('AppRail', () => {
     );
     const nav = screen.getByRole('navigation', { name: 'Application panels' });
     const names = Array.from(nav.querySelectorAll('button')).map((b) => b.getAttribute('title'));
-    expect(names.slice(0, 6)).toEqual([
+    expect(names.slice(0, 7)).toEqual([
       'Chat',
       'Network',
       'Map',
       'RRC',
       'Nomad Network',
+      'Git',
       'Monitor',
     ]);
     // The 72px rail shows "Nomad" instead of a truncated "Nomad…"; the name stays in full.

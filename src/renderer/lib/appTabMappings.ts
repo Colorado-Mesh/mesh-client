@@ -12,6 +12,8 @@ export const RRC_PANEL_INDEX = TAB_SLOT_IDS.indexOf('RRC');
 export const RRC_HUB_PANEL_INDEX = TAB_SLOT_IDS.indexOf('RrcHub');
 export const REMOTE_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Remote');
 export const NOMAD_NETWORK_PANEL_INDEX = TAB_SLOT_IDS.indexOf('NomadNetwork');
+export const RNGIT_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Rngit');
+export const RNGIT_HOST_PANEL_INDEX = TAB_SLOT_IDS.indexOf('RngitHost');
 export const TOPOLOGY_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Topology');
 export const NODES_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Nodes');
 export const MAP_TAB_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Map');
@@ -47,6 +49,8 @@ export const TAB_CAPABILITY_REQUIREMENTS: (TabCapabilityRequirement | undefined)
   'hasRrcPanel', // RRC Chat
   'hasRrcHubPanel', // RRC Hub
   'hasNomadNetworkPanel', // Nomad Network
+  'hasRngit', // rngit Repositories
+  'hasRngit', // rngit Hosting
   'hasReticulumRemotePanel', // Remote
   undefined, // Nodes/Contacts
   { or: ['hasFullPositionConfig', 'nodeListTabUsesContactsLabel', 'hasReticulumDiscoveryMap'] }, // Map
@@ -93,6 +97,7 @@ function tabVisible(
 function tabLabelKey(capabilities: ProtocolCapabilities, panelIndex: number): `tabs.${string}` {
   if (panelIndex === NOMAD_NETWORK_PANEL_INDEX) return 'tabs.nomadnetwork';
   if (panelIndex === RRC_HUB_PANEL_INDEX) return 'tabs.rrcHub';
+  if (panelIndex === RNGIT_HOST_PANEL_INDEX) return 'tabs.rngitHost';
   if (panelIndex === NODES_PANEL_INDEX && capabilities.nodeListTabUsesContactsLabel) {
     return 'tabs.contacts';
   }

@@ -53,6 +53,15 @@ import {
   showRncpOpenFileDialog,
   showRncpSaveDirectoryDialog,
 } from '../reticulum-remote-paths';
+import {
+  isAllowedRngitCloneParent,
+  isAllowedRngitDownloadDir,
+  isAllowedRngitHostContentSource,
+  isAllowedRngitRevealPath,
+  showRngitCloneParentDialog,
+  showRngitHostContentSourceDialog,
+  showRngitSaveDirectoryDialog,
+} from '../reticulum-rngit-paths';
 import type { ReticulumSidecarManager } from '../reticulum-sidecar-manager';
 import { detectSystemReticulum } from '../reticulum-system-instance';
 import { parseEnabledInterfaceNames } from '../reticulumInterfaceIssueScope';
@@ -819,6 +828,185 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
       );
       throw err;
     }
+  });
+
+  // ─── rngit (Git over Reticulum) pickers + path-gated IPC ───────────────
+
+  const rngitApiError = (err: unknown, tag: string, route: string) => {
+    logReticulumProxyFailure(tag, err, route);
+    return settleReticulumProxyFailure(tag, err, route);
+  };
+
+  ipcMain.handle('reticulum:rngitChooseCloneParent', async (event) => {
+    assertIpcSender(event, 'reticulum:rngitChooseCloneParent');
+    try {
+      return await showRngitCloneParentDialog();
+    } catch (err) {
+      console.warn(
+        'mcL0301 [ReticulumIPC] rngitChooseCloneParent failed:',
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+      throw err;
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitClone', async (event, opts: unknown) => {
+    assertIpcSender(event, 'reticulum:rngitClone');
+    reticulumProxyIpcRateLimit.checkOrThrow();
+    if (!opts || typeof opts !== 'object') {
+      throw new TypeError('rngitClone: opts must be an object');
+    }
+    const o = opts as Record<string, unknown>;
+    const url = typeof o.url === 'string' ? o.url.trim() : '';
+    const parentDir = typeof o.parent_dir === 'string' ? o.parent_dir.trim() : '';
+    const name = typeof o.name === 'string' ? o.name.trim() : '';
+    if (!url) return { ok: false, error: 'invalid_url' };
+    if (!isAllowedRngitCloneParent(parentDir)) {
+      console.warn(
+        'mcL0302 [ReticulumIPC] rngitClone rejected parent_dir not from picker:',
+        sanitizeLogMessage(parentDir),
+      );
+      return { ok: false, error: 'parent_dir_not_from_picker' };
+    }
+    try {
+      const m = ensureManager();
+      return await m.proxyPost(
+        '/api/v1/rngit/jobs',
+        { kind: 'clone', url, parent_dir: parentDir, name },
+        DEDICATED_PROXY,
+      );
+    } catch (err) {
+      // catch-no-log-ok rngitApiError logs via logReticulumProxyFailure
+      return rngitApiError(err, 'rngitClone', '/api/v1/rngit/jobs');
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitJob', async (event, opts: unknown) => {
+    assertIpcSender(event, 'reticulum:rngitJob');
+    reticulumProxyIpcRateLimit.checkOrThrow();
+    if (!opts || typeof opts !== 'object') {
+      throw new TypeError('rngitJob: opts must be an object');
+    }
+    const o = opts as Record<string, unknown>;
+    const kind = typeof o.kind === 'string' ? o.kind : '';
+    if (!['update', 'push_all'].includes(kind)) {
+      return { ok: false, error: 'invalid_job_kind' };
+    }
+    try {
+      const m = ensureManager();
+      return await m.proxyPost('/api/v1/rngit/jobs', o, DEDICATED_PROXY);
+    } catch (err) {
+      // catch-no-log-ok rngitApiError logs via logReticulumProxyFailure
+      return rngitApiError(err, 'rngitJob', '/api/v1/rngit/jobs');
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitChooseDownloadDir', async (event) => {
+    assertIpcSender(event, 'reticulum:rngitChooseDownloadDir');
+    try {
+      return await showRngitSaveDirectoryDialog();
+    } catch (err) {
+      console.warn(
+        'mcL0303 [ReticulumIPC] rngitChooseDownloadDir failed:',
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+      throw err;
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitDownloadRelease', async (event, opts: unknown) => {
+    assertIpcSender(event, 'reticulum:rngitDownloadRelease');
+    reticulumProxyIpcRateLimit.checkOrThrow();
+    if (!opts || typeof opts !== 'object') {
+      throw new TypeError('rngitDownloadRelease: opts must be an object');
+    }
+    const o = opts as Record<string, unknown>;
+    const url = typeof o.url === 'string' ? o.url.trim() : '';
+    const tag = typeof o.tag === 'string' ? o.tag.trim() : '';
+    const artifact = typeof o.artifact === 'string' ? o.artifact.trim() : '';
+    const destDir = typeof o.dest_dir === 'string' ? o.dest_dir.trim() : '';
+    const expectedSigner =
+      typeof o.expected_signer === 'string' ? o.expected_signer.trim() : undefined;
+    if (!url || !tag || !artifact) return { ok: false, error: 'invalid_release_request' };
+    if (!isAllowedRngitDownloadDir(destDir)) {
+      console.warn(
+        'mcL0304 [ReticulumIPC] rngitDownloadRelease rejected dest_dir not from picker:',
+        sanitizeLogMessage(destDir),
+      );
+      return { ok: false, error: 'dest_dir_not_from_picker' };
+    }
+    try {
+      const m = ensureManager();
+      return await m.proxyPost(
+        '/api/v1/rngit/jobs',
+        {
+          kind: 'release_download',
+          url,
+          tag,
+          artifact,
+          dest_dir: destDir,
+          expected_signer: expectedSigner,
+        },
+        DEDICATED_PROXY,
+      );
+    } catch (err) {
+      // catch-no-log-ok rngitApiError logs via logReticulumProxyFailure
+      return rngitApiError(err, 'rngitDownloadRelease', '/api/v1/rngit/jobs');
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitChooseHostContentSource', async (event) => {
+    assertIpcSender(event, 'reticulum:rngitChooseHostContentSource');
+    try {
+      return await showRngitHostContentSourceDialog();
+    } catch (err) {
+      console.warn(
+        'mcL0305 [ReticulumIPC] rngitChooseHostContentSource failed:',
+        sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+      );
+      throw err;
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitSetHostContentSource', async (event, pathArg: unknown) => {
+    assertIpcSender(event, 'reticulum:rngitSetHostContentSource');
+    if (typeof pathArg !== 'string' || !pathArg.trim()) {
+      return { ok: false, error: 'content_source_required' };
+    }
+    if (!isAllowedRngitHostContentSource(pathArg)) {
+      console.warn(
+        'mcL0306 [ReticulumIPC] rngitSetHostContentSource rejected path not from picker:',
+        sanitizeLogMessage(pathArg),
+      );
+      return { ok: false, error: 'content_source_not_from_picker' };
+    }
+    try {
+      const m = ensureManager();
+      return await m.proxyPut(
+        '/api/v1/rngit/host/content-source',
+        { path: pathArg },
+        DEDICATED_PROXY,
+      );
+    } catch (err) {
+      // catch-no-log-ok rngitApiError logs via logReticulumProxyFailure
+      return rngitApiError(err, 'rngitSetHostContentSource', '/api/v1/rngit/host/content-source');
+    }
+  });
+
+  ipcMain.handle('reticulum:rngitRevealPath', (event, pathArg: unknown) => {
+    assertIpcSender(event, 'reticulum:rngitRevealPath');
+    if (typeof pathArg !== 'string' || !pathArg.trim()) {
+      return { ok: false, error: 'path_required' };
+    }
+    if (!isAllowedRngitRevealPath(pathArg)) {
+      console.warn(
+        'mcL0307 [ReticulumIPC] rngitRevealPath rejected path not under a picked folder:',
+        sanitizeLogMessage(pathArg),
+      );
+      return { ok: false, error: 'path_not_from_picker' };
+    }
+    shell.showItemInFolder(pathArg);
+    return { ok: true };
   });
 
   ipcMain.handle('reticulum:revealInFolder', (event, pathArg: unknown) => {

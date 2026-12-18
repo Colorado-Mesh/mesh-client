@@ -2394,6 +2394,29 @@ contextBridge.exposeInMainWorld('electronAPI', {
       revealInFolder: (path: string): Promise<{ ok: boolean; error?: string }> =>
         ipcRenderer.invoke('reticulum:revealInFolder', path),
     },
+    rngit: {
+      chooseCloneParent: (): Promise<{ canceled: boolean; path: string | null }> =>
+        ipcRenderer.invoke('reticulum:rngitChooseCloneParent'),
+      clone: (opts: { url: string; parent_dir: string; name?: string }) =>
+        ipcRenderer.invoke('reticulum:rngitClone', opts),
+      startJob: (opts: { kind: 'update' | 'push_all'; [key: string]: unknown }) =>
+        ipcRenderer.invoke('reticulum:rngitJob', opts),
+      chooseDownloadDir: (): Promise<{ canceled: boolean; path: string | null }> =>
+        ipcRenderer.invoke('reticulum:rngitChooseDownloadDir'),
+      downloadRelease: (opts: {
+        url: string;
+        tag: string;
+        artifact: string;
+        dest_dir: string;
+        expected_signer?: string;
+      }) => ipcRenderer.invoke('reticulum:rngitDownloadRelease', opts),
+      chooseHostContentSource: (): Promise<{ canceled: boolean; path: string | null }> =>
+        ipcRenderer.invoke('reticulum:rngitChooseHostContentSource'),
+      setHostContentSource: (path: string) =>
+        ipcRenderer.invoke('reticulum:rngitSetHostContentSource', path),
+      revealPath: (path: string): Promise<{ ok: boolean; error?: string }> =>
+        ipcRenderer.invoke('reticulum:rngitRevealPath', path),
+    },
     remote: {
       pathCapability: (opts: { destination_hash: string }) =>
         unwrapReticulumProxy(

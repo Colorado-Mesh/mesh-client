@@ -2360,6 +2360,23 @@ export interface ElectronAPI {
       /** Reveal a path in the OS file manager; must match a prior picker result. */
       revealInFolder: (path: string) => Promise<RemoteOkResponse>;
     };
+    /** rngit (Git over Reticulum) picker-backed paths + jobs. */
+    rngit: {
+      chooseCloneParent: () => Promise<RemoteFileDialogResult>;
+      clone: (opts: { url: string; parent_dir: string; name?: string }) => Promise<unknown>;
+      startJob: (opts: { kind: 'update' | 'push_all'; [key: string]: unknown }) => Promise<unknown>;
+      chooseDownloadDir: () => Promise<RemoteFileDialogResult>;
+      downloadRelease: (opts: {
+        url: string;
+        tag: string;
+        artifact: string;
+        dest_dir: string;
+        expected_signer?: string;
+      }) => Promise<unknown>;
+      chooseHostContentSource: () => Promise<RemoteFileDialogResult>;
+      setHostContentSource: (path: string) => Promise<unknown>;
+      revealPath: (path: string) => Promise<RemoteOkResponse>;
+    };
     /** Remote identity + rnsh/rncp path-capability gating. */
     remote: {
       pathCapability: (opts: RemotePathCapabilityRequest) => Promise<PathCapability>;

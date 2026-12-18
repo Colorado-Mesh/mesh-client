@@ -702,6 +702,14 @@ MESHCORE_UPSTREAM_WATCH_ENTRIES=(
   'meshcore-dev/MeshCore||MeshCore companion firmware (wire, CLI, telemetry, boards)|companion-v1.19.0'
 )
 
+# rngit-rs (Git over Reticulum) client/host embedded in the Reticulum sidecar.
+# Track tags (v0.5.0 was tagged ahead of GitHub Release publication). On a newer
+# tag: check Cargo.toml rsReticulum rev resolves to RS_RETICULUM_PIN, review
+# protocol/Cargo changes, run sidecar full-feature clippy/tests, bump reviewed-ref.
+RNGIT_UPSTREAM_WATCH_ENTRIES=(
+  'rettui-dev/rngit-rs||rngit-rs (Git over Reticulum)|v0.5.0'
+)
+
 # Open MECP upstream PRs carried locally ahead of the languages pin.
 # Format: "github-owner/repo|pr-number|display-label|review-url"
 # When PR merges: re-vendor languages/, bump MECP_UPSTREAM_WATCH_ENTRIES file:languages@sha, drop entry.
@@ -759,6 +767,10 @@ print_ratspeak_upstream_catalog() {
   done
   echo 'MESHCORE_UPSTREAM_WATCH_ENTRIES:'
   for entry in "${MESHCORE_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    echo "  ${entry}"
+  done
+  echo 'RNGIT_UPSTREAM_WATCH_ENTRIES:'
+  for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
     echo "  ${entry}"
   done
 }
@@ -1001,6 +1013,69 @@ check_mecp_prs() {
   fi
 }
 
+# Warn when an rngit-rs tag differs from reviewed-ref. Tags are checked in
+# addition to GitHub Releases because upstream may tag before publishing assets.
+check_rngit_upstream() {
+  local entry repo stub label reviewed json api_rc='' tag latest='' has_upstream_warning=0
+  echo ''
+  echo 'Checking rngit-rs upstream tags...'
+  for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    IFS='|' read -r repo stub label reviewed <<< "${entry}"
+    api_rc=0
+    json="$(github_api_get "repos/${repo}/tags?per_page=20")" || api_rc=$?
+    if [ "${api_rc}" -eq 2 ]; then
+      warn_github_api_rate_limit_once
+      echo "  ${label}: could not query tags"
+      continue
+    fi
+    if [ -z "${json}" ]; then
+      echo "  ${label}: could not query tags"
+      continue
+    fi
+    latest="$(
+      printf '%s' "${json}" | node -e '
+let s = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { s += c; });
+process.stdin.on("end", () => {
+  try {
+    const tags = JSON.parse(s);
+    if (!Array.isArray(tags)) return;
+    const names = tags.map((t) => String(t.name || "")).filter((n) => /^v?[0-9]+\.[0-9]+\.[0-9]+/.test(n));
+    const cmp = (a, b) => {
+      const pa = a.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map(Number);
+      const pb = b.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map(Number);
+      for (let i = 0; i < 3; i += 1) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+      return 0;
+    };
+    names.sort(cmp);
+    if (names.length) process.stdout.write(names[names.length - 1]);
+  } catch {
+    // ignore parse errors
+  }
+});
+' 2> /dev/null
+    )"
+    if [ -z "${latest}" ]; then
+      echo "  ${label}: no semver tags found"
+      continue
+    fi
+    if release_refs_equal "${latest}" "${reviewed}"; then
+      echo "  ${label}: ${latest} (reviewed; current)"
+      continue
+    fi
+    warn_box "${label}" "${reviewed}" "${latest}" "https://github.com/${repo}/tags"
+    echo "  Reason tracked: rngit-rs tag ${latest} is newer than reviewed-ref ${reviewed} —"
+    echo "    check Cargo.toml rsReticulum rev resolves to RS_RETICULUM_PIN, review protocol/Cargo changes,"
+    echo "    run sidecar full-feature clippy/tests, then bump RNGIT_UPSTREAM_WATCH_ENTRIES reviewed-ref."
+    has_upstream_warning=1
+    HAS_WARNING=1
+  done
+  if [ "${has_upstream_warning}" -eq 0 ]; then
+    echo '  rngit-rs upstream watch complete (reviewed baseline current).'
+  fi
+}
+
 # Surface new Ratspeak library releases and brand-new org repos for reviewed pin updates.
 # Warn only when a published GitHub Release (or vendored file commit) differs from reviewed-ref.
 check_ratspeak_upstream() {
@@ -1133,6 +1208,12 @@ if [ "${UPDATE_SH_TEST_HOOK:-}" = 'ratspeak-patches-only' ]; then
   exit 0
 fi
 
+# Test hook: exercise check_rngit_upstream with fake GitHub API on PATH.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'rngit-upstream-only' ]; then
+  check_rngit_upstream
+  exit 0
+fi
+
 # Test hook: exercise check_meshcore_upstream with an unverifiable release lookup.
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'meshcore-unverified-only' ]; then
   github_latest_release_summary() { :; }
@@ -1262,6 +1343,7 @@ check_mecp_upstream
 check_mecp_prs
 check_meshcom_upstream
 check_meshcore_upstream
+check_rngit_upstream
 check_btleplug_upstream
 
 if [ "${HAS_WARNING}" -eq 0 ]; then

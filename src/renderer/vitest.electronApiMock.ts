@@ -1014,6 +1014,16 @@ export function createElectronAPIMock(): ElectronAPI {
         showSaveDirectoryDialog: vi.fn().mockResolvedValue({ canceled: true, path: null }),
         revealInFolder: vi.fn().mockResolvedValue({ ok: true }),
       },
+      rngit: {
+        chooseCloneParent: vi.fn().mockResolvedValue({ canceled: true, path: null }),
+        clone: vi.fn().mockResolvedValue({ ok: true }),
+        startJob: vi.fn().mockResolvedValue({ ok: true }),
+        chooseDownloadDir: vi.fn().mockResolvedValue({ canceled: true, path: null }),
+        downloadRelease: vi.fn().mockResolvedValue({ ok: true }),
+        chooseHostContentSource: vi.fn().mockResolvedValue({ canceled: true, path: null }),
+        setHostContentSource: vi.fn().mockResolvedValue({ ok: true }),
+        revealPath: vi.fn().mockResolvedValue({ ok: true }),
+      },
       remote: {
         pathCapability: vi.fn().mockResolvedValue({
           destination_hash: '',

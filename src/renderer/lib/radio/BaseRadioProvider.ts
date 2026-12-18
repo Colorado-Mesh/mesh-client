@@ -246,6 +246,8 @@ export interface ProtocolCapabilities {
   hasReticulumFileAttachments: boolean;
   /** Reticulum: LRGP games (Games tab, Peers / Chat DM Challenge) */
   hasLrgpGames: boolean;
+  /** Reticulum: rngit (Git over Reticulum) repositories + hosting pages */
+  hasRngit: boolean;
   /** Whether Cancel/disconnect should stop GATT BLE scanning (Meshtastic/MeshCore). */
   hasGattBleScanning: boolean;
   /** Reticulum: LXMF encrypted paper message share/scan (Chat DM) */
@@ -357,6 +359,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumVoiceMemo: false,
   hasReticulumFileAttachments: false,
   hasLrgpGames: false,
+  hasRngit: false,
   hasGattBleScanning: true,
   hasLxmfPaper: false,
 };
@@ -458,6 +461,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumVoiceMemo: false,
   hasReticulumFileAttachments: false,
   hasLrgpGames: false,
+  hasRngit: false,
   hasGattBleScanning: true,
   hasLxmfPaper: false,
 };
@@ -570,6 +574,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumVoiceMemo: false,
   hasReticulumFileAttachments: false,
   hasLrgpGames: false,
+  hasRngit: false,
   hasGattBleScanning: true,
   hasLxmfPaper: false,
 };
@@ -669,6 +674,7 @@ export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   hasReticulumVoiceMemo: true,
   hasReticulumFileAttachments: true,
   hasLrgpGames: true,
+  hasRngit: true,
   hasGattBleScanning: false,
   hasLxmfPaper: true,
   // Keep in sync with RETICULUM_LXMF_PAYLOAD_LIMIT in chatComposerLimits.ts (no import — avoids cycle).

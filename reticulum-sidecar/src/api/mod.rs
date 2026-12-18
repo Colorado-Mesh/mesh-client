@@ -14,6 +14,8 @@ mod propagation;
 mod remote;
 mod rmap;
 mod rncp;
+#[cfg(feature = "rns-stack")]
+mod rngit;
 mod rnsh;
 mod rrc;
 mod rrc_hub;
@@ -45,7 +47,7 @@ pub fn router(
         capability_issuer_token,
         capability_session_id,
     )?;
-    Ok(Router::new()
+    let mut router = Router::new()
         .route("/api/v1/status", get(status::status))
         .route("/api/v1/app/info", get(status::app_info))
         .route("/api/v1/identity/status", get(identity::identity_status))
@@ -439,7 +441,12 @@ pub fn router(
         .route("/api/v1/identities/switch", post(system::switch_identity))
         .route("/api/v1/identities/delete", post(system::delete_identity))
         .route("/ws", get(ws::ws_handler))
-        .route("/ws/voice", get(ws::ws_voice_handler))
+        .route("/ws/voice", get(ws::ws_voice_handler));
+    #[cfg(feature = "rns-stack")]
+    {
+        router = router.merge(rngit::router());
+    }
+    Ok(router
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         .layer(localhost_cors_layer())
         .layer(axum::Extension(path_capabilities))

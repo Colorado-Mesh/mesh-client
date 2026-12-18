@@ -145,6 +145,19 @@ function assertDedicatedProxyRoute(path: string, method: string | undefined): vo
       'Nomad content-source changes require reticulum:setNomadContentSource (picker-backed)',
     );
   }
+  if (path === '/api/v1/rngit/jobs' && method === 'POST') {
+    throw new Error(
+      'rngit jobs with local paths require reticulum:rngitClone/rngitDownloadRelease/rngitJob (picker-backed)',
+    );
+  }
+  if (path === '/api/v1/rngit/repos/register') {
+    throw new Error('rngit clone requires reticulum:rngitClone (picker-backed)');
+  }
+  if (path === '/api/v1/rngit/host/content-source' && method === 'PUT') {
+    throw new Error(
+      'rngit host content-source requires reticulum:rngitSetHostContentSource (picker-backed)',
+    );
+  }
 }
 
 /**

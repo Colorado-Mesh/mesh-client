@@ -1,0 +1,1217 @@
+import { Copy, FolderOpen, RefreshCw, Star, Trash2 } from 'lucide-react-motion';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  rngitApi,
+  type RngitJob,
+  type RngitReleaseDetail,
+  type RngitReleaseSummary,
+  type RngitRulesParsed,
+  type RngitWorkDoc,
+  type RngitWorkSummary,
+} from '@/renderer/lib/rngit/rngitApi';
+import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { useRngitStore } from '@/renderer/stores/rngitStore';
+
+import { PromptModal } from '../PromptModal';
+import { INPUT_BOX_CLASS } from '../ui/formClasses';
+
+const BTN =
+  'border-ink-600 text-ink-200 hover:bg-ink-700 rounded border px-2.5 py-1 text-xs disabled:opacity-50';
+const BTN_PRIMARY =
+  'bg-brand-green text-app-bg hover:brightness-110 rounded px-2.5 py-1 text-xs font-medium disabled:opacity-50';
+const PANEL = 'border-ink-700 bg-ink-850 rounded-lg border p-3';
+
+type RepoTab = 'files' | 'releases' | 'work' | 'admin';
+
+function fmtTime(sec?: number): string {
+  if (!sec || !Number.isFinite(sec)) return '';
+  try {
+    return new Date(sec * 1000).toLocaleString();
+  } catch {
+    // catch-no-log-ok date formatting fallback
+    return String(sec);
+  }
+}
+
+export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }>) {
+  const { t } = useTranslation();
+  const status = useRngitStore((s) => s.status);
+  const nodes = useRngitStore((s) => s.nodes);
+  const localRepos = useRngitStore((s) => s.localRepos);
+  const recentRepos = useRngitStore((s) => s.recentRepos);
+  const jobs = useRngitStore((s) => s.jobs);
+  const lastError = useRngitStore((s) => s.lastError);
+  const refreshAll = useRngitStore((s) => s.refreshAll);
+  const startDiscover = useRngitStore((s) => s.startDiscover);
+  const stopDiscover = useRngitStore((s) => s.stopDiscover);
+  const saveNode = useRngitStore((s) => s.saveNode);
+  const deleteNode = useRngitStore((s) => s.deleteNode);
+  const startClone = useRngitStore((s) => s.startClone);
+  const updateRepo = useRngitStore((s) => s.updateRepo);
+  const downloadRelease = useRngitStore((s) => s.downloadRelease);
+
+  const [urlInput, setUrlInput] = useState('');
+  const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
+  const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
+  const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
+  const [head, setHead] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<RepoTab>('files');
+  const [selectedRef, setSelectedRef] = useState('HEAD');
+  const [nodeName, setNodeName] = useState('');
+
+  // Files tab state
+  const [commits, setCommits] = useState<
+    { id: string; short_id: string; author: string; time: number; subject: string }[]
+  >([]);
+  const [commitsMore, setCommitsMore] = useState(false);
+  const [commitDetail, setCommitDetail] = useState<{
+    id: string;
+    subject: string;
+    author: string;
+    email: string;
+    time: number;
+    message: string;
+    changes: { path: string; kind: string }[];
+  } | null>(null);
+  const [treePath, setTreePath] = useState('');
+  const [treeEntries, setTreeEntries] = useState<
+    { name: string; kind: string; size?: number | null }[]
+  >([]);
+  const [fileView, setFileView] = useState<{
+    path: string;
+    text?: string | null;
+    kind?: string;
+    size?: number;
+    truncated?: boolean;
+  } | null>(null);
+
+  // Releases tab state
+  const [releases, setReleases] = useState<RngitReleaseSummary[]>([]);
+  const [latestRelease, setLatestRelease] = useState<string | null>(null);
+  const [releaseDetail, setReleaseDetail] = useState<RngitReleaseDetail | null>(null);
+
+  // Work tab state
+  const [workActive, setWorkActive] = useState<RngitWorkSummary[]>([]);
+  const [workCompleted, setWorkCompleted] = useState<RngitWorkSummary[]>([]);
+  const [workProposed, setWorkProposed] = useState<RngitWorkSummary[]>([]);
+  const [workDoc, setWorkDoc] = useState<RngitWorkDoc | null>(null);
+  const [workTitle, setWorkTitle] = useState('');
+  const [workText, setWorkText] = useState('');
+  const [workComment, setWorkComment] = useState('');
+
+  // Admin tab state
+  const [adminSource, setAdminSource] = useState('');
+  const [adminRef, setAdminRef] = useState('');
+  const [permsText, setPermsText] = useState('');
+  const [permsParsed, setPermsParsed] = useState<RngitRulesParsed[]>([]);
+  const [permsGroup, setPermsGroup] = useState(false);
+  const [downloadPrompt, setDownloadPrompt] = useState<{
+    url: string;
+    tag: string;
+    artifact: string;
+    destDir: string;
+  } | null>(null);
+
+  const selectedRepo = useMemo(
+    () => localRepos.find((r) => r.id === selectedRepoId) ?? null,
+    [localRepos, selectedRepoId],
+  );
+
+  useEffect(() => {
+    if (!isActive) return;
+    void refreshAll();
+  }, [isActive, refreshAll]);
+
+  const loadRefs = useCallback(async (url: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await rngitApi.refs(url);
+      if (!res.ok) {
+        setError(res.error ?? 'refs_failed');
+        setRefs([]);
+        setHead(null);
+      } else {
+        setRefs(res.refs ?? []);
+        setHead(res.head ?? null);
+        setSelectedRef('HEAD');
+      }
+    } catch (e) {
+      console.debug(`[RngitPanel] refs failed: ${e instanceof Error ? e.message : String(e)}`);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const openUrl = useCallback(
+    (raw: string) => {
+      const url = raw.trim();
+      if (!url) return;
+      setSelectedUrl(url);
+      setSelectedRepoId(null);
+      setRefs([]);
+      setHead(null);
+      setError(null);
+      setTab('files');
+      setReleases([]);
+      setReleaseDetail(null);
+      setWorkActive([]);
+      setWorkCompleted([]);
+      setWorkProposed([]);
+      setWorkDoc(null);
+      setCommits([]);
+      setCommitDetail(null);
+      setTreeEntries([]);
+      setFileView(null);
+      void loadRefs(url);
+    },
+    [loadRefs],
+  );
+
+  const selectLocalRepo = useCallback(
+    (id: string) => {
+      const repo = localRepos.find((r) => r.id === id);
+      if (!repo) return;
+      setSelectedRepoId(id);
+      setSelectedUrl(repo.url);
+      setSelectedRef('HEAD');
+      setCommits([]);
+      setCommitDetail(null);
+      setTreeEntries([]);
+      setFileView(null);
+      setTreePath('');
+      setTab('files');
+      void loadRefs(repo.url);
+    },
+    [localRepos, loadRefs],
+  );
+
+  // Load tab data.
+  useEffect(() => {
+    if (tab === 'files' && selectedRepo && selectedUrl && isActive) {
+      const loadLog = async (skip: number) => {
+        const res = await rngitApi.localLog(selectedRepo.id, selectedRef, skip, 50);
+        if (res.ok) {
+          setCommits((prev) =>
+            skip === 0 ? (res.commits ?? []) : [...prev, ...(res.commits ?? [])],
+          );
+          setCommitsMore(Boolean(res.has_more));
+        } else {
+          setError(res.error ?? 'log_failed');
+          setCommits([]);
+          setCommitsMore(false);
+        }
+      };
+      void loadLog(0);
+      void rngitApi.localTree(selectedRepo.id, selectedRef, '').then((res) => {
+        if (res.ok) setTreeEntries(res.entries ?? []);
+        else setError(res.error ?? 'tree_failed');
+      });
+    }
+  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive]);
+
+  useEffect(() => {
+    if (tab !== 'releases' || !selectedUrl || !isActive) return;
+    void rngitApi.releases(selectedUrl).then((res) => {
+      if (res.ok) {
+        setReleases(res.releases ?? []);
+        setLatestRelease(res.latest ?? null);
+      } else setError(res.error ?? 'releases_failed');
+    });
+  }, [tab, selectedUrl, isActive]);
+
+  const loadWork = useCallback(async (url: string) => {
+    const res = await rngitApi.workList(url, 'all');
+    if (!res.ok) {
+      setError(res.error ?? 'work_list_failed');
+      return;
+    }
+    setWorkActive(res.active ?? []);
+    setWorkCompleted(res.completed ?? []);
+    setWorkProposed(res.proposed ?? []);
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'work' || !selectedUrl || !isActive) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load work list when tab/url changes
+    void loadWork(selectedUrl);
+  }, [tab, selectedUrl, isActive, loadWork]);
+
+  useEffect(() => {
+    if (tab !== 'admin' || !selectedUrl || !isActive) return;
+    void rngitApi
+      .perms(selectedUrl, permsGroup)
+      .then((res) => {
+        if (res.ok) {
+          setPermsText(res.content ?? '');
+          setPermsParsed(res.parsed ?? []);
+        } else setError(res.error ?? 'perms_failed');
+      })
+      .catch(() => undefined);
+  }, [tab, selectedUrl, isActive, permsGroup]);
+
+  const copy = (text: string) => {
+    void writeClipboardText(text).catch(() => undefined);
+  };
+
+  const handleClone = async (url: string) => {
+    setError(null);
+    const picked = await window.electronAPI.reticulum.rngit.chooseCloneParent();
+    if (picked.canceled || !picked.path) return;
+    const ok = await startClone(url, picked.path);
+    if (!ok) setError(t('rngit.cloneFailed'));
+    else await refreshAll();
+  };
+
+  const handleDiscover = async () => {
+    setError(null);
+    if (status?.discovering) await stopDiscover();
+    else await startDiscover(30);
+  };
+
+  const handleDownload = async (url: string, tag: string, artifact: string) => {
+    const picked = await window.electronAPI.reticulum.rngit.chooseDownloadDir();
+    if (picked.canceled || !picked.path) return;
+    setDownloadPrompt({ url, tag, artifact, destDir: picked.path });
+  };
+
+  const openCommit = async (sha: string) => {
+    if (!selectedRepo) return;
+    const res = await rngitApi.localCommit(selectedRepo.id, sha);
+    if (res.ok && res.commit) setCommitDetail(res.commit);
+    else setError(res.error ?? 'commit_failed');
+  };
+
+  const openTree = async (path: string) => {
+    if (!selectedRepo) return;
+    setTreePath(path);
+    setFileView(null);
+    const res = await rngitApi.localTree(selectedRepo.id, selectedRef, path);
+    if (res.ok) setTreeEntries(res.entries ?? []);
+    else setError(res.error ?? 'tree_failed');
+  };
+
+  const openFile = async (path: string) => {
+    if (!selectedRepo) return;
+    const res = await rngitApi.localFile(selectedRepo.id, selectedRef, path);
+    if (res.ok)
+      setFileView({
+        path,
+        text: res.text,
+        kind: res.kind,
+        size: res.size,
+        truncated: res.truncated,
+      });
+    else setError(res.error ?? 'file_failed');
+  };
+
+  const openRelease = async (tag: string) => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.releaseDetail(selectedUrl, tag);
+    if (res.ok && res.release) setReleaseDetail(res.release);
+    else setError(res.error ?? 'release_failed');
+  };
+
+  const openWork = async (doc: RngitWorkSummary, scope: string) => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.workView(selectedUrl, doc.id, scope);
+    if (res.ok && res.doc) setWorkDoc(res.doc);
+    else setError(res.error ?? 'work_view_failed');
+  };
+
+  const submitWork = async (kind: 'new' | 'propose') => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.workCreate(selectedUrl, kind, workTitle, workText);
+    if (!res.ok) setError(res.error ?? 'work_create_failed');
+    else {
+      setWorkTitle('');
+      setWorkText('');
+      await loadWork(selectedUrl);
+    }
+  };
+
+  const submitComment = async () => {
+    if (!selectedUrl || !workDoc) return;
+    const res = await rngitApi.workComment(selectedUrl, workDoc.id, workDoc.scope, workComment);
+    if (!res.ok) setError(res.error ?? 'work_comment_failed');
+    else {
+      setWorkComment('');
+      await openWork({ id: workDoc.id, title: workDoc.title }, workDoc.scope);
+    }
+  };
+
+  const workMove = async (complete: boolean) => {
+    if (!selectedUrl || !workDoc) return;
+    const res = await rngitApi.workMove(selectedUrl, workDoc.id, complete);
+    if (!res.ok) setError(res.error ?? 'work_move_failed');
+    else {
+      setWorkDoc(null);
+      await loadWork(selectedUrl);
+    }
+  };
+
+  const workDelete = async () => {
+    if (!selectedUrl || !workDoc) return;
+    if (!window.confirm(t('rngit.workDeleteConfirm'))) return;
+    const res = await rngitApi.workDelete(selectedUrl, workDoc.id, workDoc.scope);
+    if (!res.ok) setError(res.error ?? 'work_delete_failed');
+    else {
+      setWorkDoc(null);
+      await loadWork(selectedUrl);
+    }
+  };
+
+  const repoMutation = async (operation: string, extra: Record<string, string> = {}) => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.repoMutation(operation, { url: selectedUrl, ...extra });
+    if (!res.ok) setError(res.error ?? 'repo_mutation_failed');
+    else await loadRefs(selectedUrl);
+  };
+
+  const loadPerms = async (groupLevel = permsGroup) => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.perms(selectedUrl, groupLevel);
+    if (res.ok) {
+      setPermsText(res.content ?? '');
+      setPermsParsed(res.parsed ?? []);
+    } else setError(res.error ?? 'perms_failed');
+  };
+
+  const savePerms = async () => {
+    if (!selectedUrl) return;
+    const res = await rngitApi.perms(selectedUrl, permsGroup, permsText);
+    if (!res.ok) setError(res.error ?? 'perms_set_failed');
+    else setError(null);
+  };
+
+  const activeJobs = jobs.filter((j) => j.state === 'running' || j.state === 'queued');
+  const recentFailed = jobs.find((j) => j.state === 'failed') ?? null;
+  const repoReady = Boolean(selectedRepo && selectedRepoId);
+
+  return (
+    <div
+      className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3"
+      data-testid="rngit-panel"
+    >
+      <div className={`${PANEL} flex flex-wrap items-center gap-2`}>
+        <div className="min-w-0 flex-1">
+          <p className="text-ink-100 text-sm font-semibold">{t('rngit.title')}</p>
+          <p className="text-muted text-xs">
+            {status?.live ? t('rngit.liveReady') : t('rngit.notLive')}
+            {status?.identity_hash
+              ? ` · ${t('rngit.identityHash', { hash: status.identity_hash })}`
+              : ''}
+          </p>
+        </div>
+        {status?.identity_hash ? (
+          <button
+            type="button"
+            className={BTN}
+            aria-label={t('rngit.copyIdentityAria')}
+            onClick={() => {
+              copy(status.identity_hash ?? '');
+            }}
+          >
+            <Copy size={14} aria-hidden />
+          </button>
+        ) : null}
+        <button type="button" className={BTN} onClick={() => void refreshAll()}>
+          <RefreshCw size={14} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className={status?.discovering ? BTN : BTN_PRIMARY}
+          disabled={!status?.live}
+          onClick={() => void handleDiscover()}
+        >
+          {status?.discovering ? t('rngit.stopDiscover') : t('rngit.discover')}
+        </button>
+      </div>
+
+      {lastError ? (
+        <p role="alert" className="text-xs text-red-300">
+          {lastError}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-xs text-red-300">
+          {error}
+        </p>
+      ) : null}
+
+      {activeJobs.length > 0 || recentFailed ? (
+        <div className={`${PANEL} space-y-1`}>
+          {activeJobs.map((job: RngitJob) => (
+            <div key={job.id} className="flex items-center gap-2 text-xs">
+              <span className="text-ink-200">{job.kind}</span>
+              <span className="text-muted">{job.phase}</span>
+              <span className="text-muted truncate">{job.label}</span>
+              <button type="button" className={BTN} onClick={() => void rngitApi.cancelJob(job.id)}>
+                {t('rngit.cancelJob')}
+              </button>
+            </div>
+          ))}
+          {recentFailed ? (
+            <p className="text-xs text-red-300">
+              {t('rngit.jobFailed', { error: recentFailed.error ?? recentFailed.kind })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <input
+          className={`${INPUT_BOX_CLASS} min-w-64 flex-1`}
+          aria-label={t('rngit.urlAria')}
+          placeholder={t('rngit.urlPlaceholder')}
+          value={urlInput}
+          onChange={(e) => {
+            setUrlInput(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && urlInput.trim()) {
+              openUrl(urlInput);
+              if (selectedRepoId) setSelectedRepoId(null);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={BTN_PRIMARY}
+          disabled={!urlInput.trim() || !status?.live}
+          onClick={() => {
+            openUrl(urlInput);
+          }}
+        >
+          {t('rngit.open')}
+        </button>
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[280px_1fr]">
+        <div className="space-y-3">
+          <div className={PANEL}>
+            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.localCopies')}</p>
+            {localRepos.length === 0 ? (
+              <p className="text-muted text-xs">{t('rngit.noLocalCopies')}</p>
+            ) : (
+              <ul className="space-y-1">
+                {localRepos.map((repo) => (
+                  <li key={repo.id}>
+                    <button
+                      type="button"
+                      className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                      aria-label={t('rngit.openLocalRepoAria', { label: repo.label ?? repo.url })}
+                      onClick={() => {
+                        selectLocalRepo(repo.id);
+                      }}
+                    >
+                      <span className="text-ink-100 block truncate">{repo.label ?? repo.url}</span>
+                      <span className="text-muted block truncate">{repo.url}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className={PANEL}>
+            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.recent')}</p>
+            {recentRepos.length === 0 ? (
+              <p className="text-muted text-xs">{t('rngit.noRecent')}</p>
+            ) : (
+              <ul className="space-y-1">
+                {recentRepos.slice(0, 10).map((r) => (
+                  <li key={r.url}>
+                    <button
+                      type="button"
+                      className="hover:bg-ink-700 w-full truncate rounded px-2 py-1 text-left text-xs"
+                      aria-label={t('rngit.openRecentAria', { url: r.url })}
+                      onClick={() => {
+                        openUrl(r.url);
+                      }}
+                    >
+                      {r.url}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className={PANEL}>
+            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.nodes')}</p>
+            <div className="mb-2 flex gap-1">
+              <input
+                className={`${INPUT_BOX_CLASS} min-w-0 flex-1`}
+                aria-label={t('rngit.nodeNameAria')}
+                placeholder={t('rngit.nodeNamePlaceholder')}
+                value={nodeName}
+                onChange={(e) => {
+                  setNodeName(e.target.value);
+                }}
+              />
+            </div>
+            {nodes.length === 0 ? (
+              <p className="text-muted text-xs">{t('rngit.noNodes')}</p>
+            ) : (
+              <ul className="space-y-1">
+                {nodes.map((n) => (
+                  <li key={n.destination_hash} className="text-xs">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="text-ink-100 min-w-0 flex-1 truncate text-left font-mono"
+                        aria-label={t('rngit.copyNodeHashAria', { hash: n.destination_hash })}
+                        onClick={() => {
+                          copy(n.destination_hash);
+                        }}
+                      >
+                        {n.display_name || n.destination_hash.slice(0, 16)}
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        aria-label={t('rngit.saveNodeAria', { hash: n.destination_hash })}
+                        onClick={() =>
+                          void saveNode(n.destination_hash, nodeName || n.display_name || undefined)
+                        }
+                      >
+                        <Star size={12} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        aria-label={t('rngit.deleteNodeAria', { hash: n.destination_hash })}
+                        onClick={() => void deleteNode(n.destination_hash)}
+                      >
+                        <Trash2 size={12} aria-hidden />
+                      </button>
+                    </div>
+                    <span className="text-muted block truncate font-mono">
+                      {n.destination_hash}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-3">
+          {!selectedUrl ? (
+            <div className={PANEL}>
+              <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
+              <p className="text-muted mt-1 text-xs">{t('rngit.emptyHint')}</p>
+            </div>
+          ) : (
+            <>
+              <div className={PANEL}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-ink-100 truncate text-sm font-semibold">{selectedUrl}</p>
+                    <p className="text-muted text-xs">
+                      {selectedRepo?.path
+                        ? t('rngit.localPath', { path: selectedRepo.path })
+                        : t('rngit.remoteRepo')}
+                    </p>
+                    {head ? (
+                      <p className="text-muted font-mono text-xs">{t('rngit.head', { head })}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      className={BTN}
+                      onClick={() => {
+                        copy(selectedUrl);
+                      }}
+                    >
+                      {t('rngit.copyUrl')}
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN}
+                      onClick={() => {
+                        copy(`git clone ${selectedUrl}`);
+                      }}
+                    >
+                      {t('rngit.copyGitClone')}
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN}
+                      disabled={busy || !status?.live}
+                      onClick={() => void loadRefs(selectedUrl)}
+                    >
+                      {t('rngit.refreshRefs')}
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN_PRIMARY}
+                      disabled={!status?.live}
+                      onClick={() => void handleClone(selectedUrl)}
+                    >
+                      {t('rngit.cloneLocal')}
+                    </button>
+                    {selectedRepo ? (
+                      <>
+                        <button
+                          type="button"
+                          className={BTN}
+                          disabled={!status?.live}
+                          onClick={() => void updateRepo(selectedRepo.id)}
+                        >
+                          {t('rngit.update')}
+                        </button>
+                        <button
+                          type="button"
+                          className={BTN}
+                          onClick={() => {
+                            if (selectedRepo.path) {
+                              void window.electronAPI.reticulum.rngit.revealPath(selectedRepo.path);
+                            }
+                          }}
+                        >
+                          <FolderOpen size={14} aria-hidden />
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+
+                {refs.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {refs.slice(0, 40).map((r) => (
+                      <button
+                        key={r.name}
+                        type="button"
+                        className={`${BTN} ${selectedRef === r.name ? 'bg-ink-700' : ''}`}
+                        onClick={() => {
+                          setSelectedRef(r.name);
+                          setCommitDetail(null);
+                          setFileView(null);
+                          setTreePath('');
+                        }}
+                      >
+                        {r.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex gap-1">
+                {(['files', 'releases', 'work', 'admin'] as RepoTab[]).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={tab === id ? BTN_PRIMARY : BTN}
+                    aria-label={t(`rngit.tab.${id}`)}
+                    onClick={() => {
+                      setTab(id);
+                      setError(null);
+                    }}
+                  >
+                    {t(`rngit.tab.${id}`)}
+                  </button>
+                ))}
+              </div>
+
+              {tab === 'files' ? (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className={PANEL}>
+                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.history')}</p>
+                    {!repoReady ? (
+                      <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
+                    ) : commits.length === 0 ? (
+                      <p className="text-muted text-xs">{t('rngit.noCommits')}</p>
+                    ) : (
+                      <ul className="max-h-96 space-y-1 overflow-y-auto">
+                        {commits.map((c) => (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                              aria-label={t('rngit.openCommitAria', { subject: c.subject })}
+                              onClick={() => void openCommit(c.id)}
+                            >
+                              <span className="text-ink-100 block truncate">{c.subject}</span>
+                              <span className="text-muted block truncate font-mono">
+                                {c.short_id} {c.author} {fmtTime(c.time)}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {commitsMore && repoReady ? (
+                      <button
+                        type="button"
+                        className={`${BTN} mt-2`}
+                        onClick={() => {
+                          if (!selectedRepo) return;
+                          void rngitApi
+                            .localLog(selectedRepo.id, selectedRef, commits.length, 50)
+                            .then((res) => {
+                              if (res.ok) {
+                                setCommits((prev) => [...prev, ...(res.commits ?? [])]);
+                                setCommitsMore(Boolean(res.has_more));
+                              }
+                            });
+                        }}
+                      >
+                        {t('rngit.loadMore')}
+                      </button>
+                    ) : null}
+                    {commitDetail ? (
+                      <div className="border-ink-700 mt-2 space-y-1 border-t pt-2 text-xs">
+                        <p className="text-ink-100 font-mono">{commitDetail.id}</p>
+                        <p className="text-ink-200">{commitDetail.subject}</p>
+                        <p className="text-muted">
+                          {commitDetail.author} &lt;{commitDetail.email}&gt; ·{' '}
+                          {fmtTime(commitDetail.time)}
+                        </p>
+                        <pre className="text-ink-200 max-h-40 overflow-auto whitespace-pre-wrap">
+                          {commitDetail.message}
+                        </pre>
+                        <ul className="space-y-1">
+                          {commitDetail.changes.slice(0, 50).map((ch) => (
+                            <li key={`${ch.kind}-${ch.path}`} className="font-mono">
+                              <span className="text-muted">{ch.kind} </span>
+                              {ch.path}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className={PANEL}>
+                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.files')}</p>
+                    {!repoReady ? (
+                      <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
+                    ) : (
+                      <>
+                        <div className="mb-2 flex items-center gap-1 text-xs">
+                          <button type="button" className={BTN} onClick={() => void openTree('')}>
+                            /
+                          </button>
+                          <span className="text-muted truncate">/{treePath}</span>
+                        </div>
+                        <ul className="max-h-64 space-y-1 overflow-y-auto text-xs">
+                          {treeEntries.map((entry) => (
+                            <li key={entry.name}>
+                              <button
+                                type="button"
+                                className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left"
+                                aria-label={t('rngit.openEntryAria', { name: entry.name })}
+                                onClick={() => {
+                                  const next = treePath ? `${treePath}/${entry.name}` : entry.name;
+                                  if (entry.kind === 'dir') void openTree(next);
+                                  else void openFile(next);
+                                }}
+                              >
+                                <span className="font-mono">{entry.name}</span>
+                                <span className="text-muted"> {entry.kind}</span>
+                                {entry.size != null ? (
+                                  <span className="text-muted"> {entry.size} B</span>
+                                ) : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {fileView ? (
+                          <div className="border-ink-700 mt-2 border-t pt-2">
+                            <p className="text-ink-100 mb-1 font-mono text-xs">{fileView.path}</p>
+                            {fileView.text != null ? (
+                              <pre className="text-ink-200 max-h-72 overflow-auto text-xs whitespace-pre-wrap">
+                                {fileView.text}
+                                {fileView.truncated ? `\n… (${t('rngit.truncated')})` : ''}
+                              </pre>
+                            ) : (
+                              <p className="text-muted text-xs">
+                                {t('rngit.binaryFile', { size: fileView.size ?? 0 })}
+                              </p>
+                            )}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {tab === 'releases' ? (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className={PANEL}>
+                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.releases')}</p>
+                    {releases.length === 0 ? (
+                      <p className="text-muted text-xs">{t('rngit.noReleases')}</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {releases.map((r) => (
+                          <li key={r.tag}>
+                            <button
+                              type="button"
+                              className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                              aria-label={t('rngit.openReleaseAria', { tag: r.tag })}
+                              onClick={() => void openRelease(r.tag)}
+                            >
+                              <span className="text-ink-100 font-mono">{r.tag}</span>
+                              {latestRelease === r.tag ? (
+                                <span className="text-bright-green"> ({t('rngit.latest')})</span>
+                              ) : null}
+                              <span className="text-muted block truncate">{r.preview}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className={PANEL}>
+                    {releaseDetail ? (
+                      <div className="space-y-2 text-xs">
+                        <p className="text-ink-100 font-mono text-sm">{releaseDetail.tag}</p>
+                        <p className="text-muted">
+                          {releaseDetail.status} · {releaseDetail.created_by}
+                        </p>
+                        <pre className="text-ink-200 whitespace-pre-wrap">
+                          {releaseDetail.notes}
+                        </pre>
+                        <p className="text-muted">{t('rngit.signatureNotice')}</p>
+                        <ul className="space-y-1">
+                          {(releaseDetail.artifacts ?? []).map((a) => (
+                            <li key={a.name} className="flex items-center gap-2">
+                              <span className="min-w-0 flex-1 truncate font-mono">{a.name}</span>
+                              <span className="text-muted">{a.size} B</span>
+                              <button
+                                type="button"
+                                className={BTN}
+                                disabled={!status?.live}
+                                onClick={() =>
+                                  void handleDownload(selectedUrl, releaseDetail.tag, a.name)
+                                }
+                              >
+                                {t('rngit.downloadVerify')}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <p className="text-muted text-xs">{t('rngit.selectRelease')}</p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {tab === 'work' ? (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className={PANEL}>
+                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.work')}</p>
+                    {(
+                      [
+                        ['active', workActive],
+                        ['completed', workCompleted],
+                        ['proposed', workProposed],
+                      ] as [string, RngitWorkSummary[]][]
+                    ).map(([scope, rows]) => (
+                      <div key={scope} className="mb-2">
+                        <p className="text-muted mb-1 text-xs font-semibold">
+                          {t(`rngit.scope.${scope}`)}
+                        </p>
+                        {rows.length === 0 ? (
+                          <p className="text-muted text-xs">{t('rngit.noWorkDocs')}</p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {rows.map((doc) => (
+                              <li key={`${scope}-${doc.id}`}>
+                                <button
+                                  type="button"
+                                  className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                                  aria-label={t('rngit.openWorkAria', { title: doc.title })}
+                                  onClick={() => void openWork(doc, scope)}
+                                >
+                                  <span className="text-ink-100">
+                                    #{doc.id} {doc.title}
+                                  </span>
+                                  <span className="text-muted"> ({doc.comments ?? 0})</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                    <div className="border-ink-700 mt-2 space-y-2 border-t pt-2">
+                      <input
+                        className={INPUT_BOX_CLASS}
+                        aria-label={t('rngit.workTitleAria')}
+                        placeholder={t('rngit.workTitlePlaceholder')}
+                        value={workTitle}
+                        onChange={(e) => {
+                          setWorkTitle(e.target.value);
+                        }}
+                      />
+                      <textarea
+                        className={`${INPUT_BOX_CLASS} min-h-20`}
+                        aria-label={t('rngit.workTextAria')}
+                        placeholder={t('rngit.workTextPlaceholder')}
+                        value={workText}
+                        onChange={(e) => {
+                          setWorkText(e.target.value);
+                        }}
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className={BTN_PRIMARY}
+                          disabled={!status?.live || !workTitle.trim()}
+                          onClick={() => void submitWork('new')}
+                        >
+                          {t('rngit.workNew')}
+                        </button>
+                        <button
+                          type="button"
+                          className={BTN}
+                          disabled={!status?.live || !workTitle.trim()}
+                          onClick={() => void submitWork('propose')}
+                        >
+                          {t('rngit.workPropose')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={PANEL}>
+                    {workDoc ? (
+                      <div className="space-y-2 text-xs">
+                        <p className="text-ink-100 text-sm font-semibold">
+                          #{workDoc.id} {workDoc.title}
+                        </p>
+                        <p className="text-muted">
+                          {workDoc.author} · {workDoc.scope} ·{' '}
+                          {workDoc.verified ? (
+                            <span className="text-bright-green">{t('rngit.verified')}</span>
+                          ) : (
+                            <span className="text-orange-300">{t('rngit.unverified')}</span>
+                          )}
+                        </p>
+                        <pre className="text-ink-200 max-h-64 overflow-auto whitespace-pre-wrap">
+                          {workDoc.content}
+                        </pre>
+                        {workDoc.comments && workDoc.comments.length > 0 ? (
+                          <pre className="text-muted max-h-32 overflow-auto whitespace-pre-wrap">
+                            {workDoc.comments
+                              .map((c) => (typeof c === 'string' ? c : JSON.stringify(c)))
+                              .join('\n')}
+                          </pre>
+                        ) : null}
+                        <textarea
+                          className={`${INPUT_BOX_CLASS} min-h-16`}
+                          aria-label={t('rngit.workCommentAria')}
+                          placeholder={t('rngit.workCommentPlaceholder')}
+                          value={workComment}
+                          onChange={(e) => {
+                            setWorkComment(e.target.value);
+                          }}
+                        />
+                        <div className="flex flex-wrap gap-1">
+                          <button
+                            type="button"
+                            className={BTN}
+                            disabled={!status?.live || !workComment.trim()}
+                            onClick={() => void submitComment()}
+                          >
+                            {t('rngit.workComment')}
+                          </button>
+                          <button
+                            type="button"
+                            className={BTN}
+                            disabled={!status?.live}
+                            onClick={() => void workMove(true)}
+                          >
+                            {t('rngit.workComplete')}
+                          </button>
+                          <button
+                            type="button"
+                            className={BTN}
+                            disabled={!status?.live}
+                            onClick={() => void workMove(false)}
+                          >
+                            {t('rngit.workActivate')}
+                          </button>
+                          <button
+                            type="button"
+                            className={BTN}
+                            disabled={!status?.live}
+                            onClick={() => void workDelete()}
+                          >
+                            {t('rngit.workDelete')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-muted text-xs">{t('rngit.selectWorkDoc')}</p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {tab === 'admin' ? (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className={`${PANEL} space-y-2`}>
+                    <p className="text-ink-200 text-xs font-semibold">{t('rngit.repoAdmin')}</p>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={!status?.live}
+                        onClick={() => void repoMutation('create')}
+                      >
+                        {t('rngit.createRepo')}
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={!status?.live}
+                        onClick={() => void repoMutation('sync')}
+                      >
+                        {t('rngit.syncRepo')}
+                      </button>
+                    </div>
+                    <input
+                      className={INPUT_BOX_CLASS}
+                      aria-label={t('rngit.sourceUrlAria')}
+                      placeholder={t('rngit.sourceUrlPlaceholder')}
+                      value={adminSource}
+                      onChange={(e) => {
+                        setAdminSource(e.target.value);
+                      }}
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={!status?.live || !adminSource.trim()}
+                        onClick={() => void repoMutation('fork', { source: adminSource })}
+                      >
+                        {t('rngit.fork')}
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        disabled={!status?.live || !adminSource.trim()}
+                        onClick={() => void repoMutation('mirror', { source: adminSource })}
+                      >
+                        {t('rngit.mirror')}
+                      </button>
+                    </div>
+                    <input
+                      className={INPUT_BOX_CLASS}
+                      aria-label={t('rngit.refNameAria')}
+                      placeholder={t('rngit.refNamePlaceholder')}
+                      value={adminRef}
+                      onChange={(e) => {
+                        setAdminRef(e.target.value);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className={BTN}
+                      disabled={!status?.live || !adminRef.trim()}
+                      onClick={() => {
+                        if (window.confirm(t('rngit.deleteRefConfirm', { ref: adminRef.trim() }))) {
+                          void repoMutation('delete-ref', { ref: adminRef.trim() });
+                        }
+                      }}
+                    >
+                      {t('rngit.deleteRef')}
+                    </button>
+                  </div>
+                  <div className={`${PANEL} space-y-2`}>
+                    <p className="text-ink-200 text-xs font-semibold">{t('rngit.permissions')}</p>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        className={permsGroup ? BTN_PRIMARY : BTN}
+                        onClick={() => {
+                          setPermsGroup(false);
+                          void loadPerms(false);
+                        }}
+                      >
+                        {t('rngit.repoPerms')}
+                      </button>
+                      <button
+                        type="button"
+                        className={permsGroup ? BTN_PRIMARY : BTN}
+                        onClick={() => {
+                          setPermsGroup(true);
+                          void loadPerms(true);
+                        }}
+                      >
+                        {t('rngit.groupPerms')}
+                      </button>
+                    </div>
+                    <textarea
+                      className={`${INPUT_BOX_CLASS} min-h-24 font-mono`}
+                      aria-label={t('rngit.permsTextAria')}
+                      value={permsText}
+                      onChange={(e) => {
+                        setPermsText(e.target.value);
+                      }}
+                    />
+                    {permsParsed.length > 0 ? (
+                      <ul className="text-muted space-y-0.5 text-xs">
+                        {permsParsed.map((r, i) => (
+                          <li key={i} className="font-mono">
+                            {r.perms.join(',')}: {r.who}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={BTN}
+                      disabled={!status?.live}
+                      onClick={() => void savePerms()}
+                    >
+                      {t('rngit.savePerms')}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+      {downloadPrompt ? (
+        <PromptModal
+          title={t('rngit.signerTitle')}
+          label={t('rngit.signerLabel')}
+          hint={t('rngit.signerPrompt')}
+          confirmLabel={t('rngit.signerConfirm')}
+          onCancel={() => {
+            setDownloadPrompt(null);
+          }}
+          onSubmit={async (value) => {
+            const target = downloadPrompt;
+            setDownloadPrompt(null);
+            await downloadRelease(
+              target.url,
+              target.tag,
+              target.artifact,
+              target.destDir,
+              value.trim() || undefined,
+            );
+            return null;
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

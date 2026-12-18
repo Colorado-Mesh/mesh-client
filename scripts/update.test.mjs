@@ -141,6 +141,8 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain(
       'meshcore-dev/MeshCore||MeshCore companion firmware (wire, CLI, telemetry, boards)|companion-v1.19.0',
     );
+    expect(result.stdout).toContain('RNGIT_UPSTREAM_WATCH_ENTRIES:');
+    expect(result.stdout).toContain('rettui-dev/rngit-rs||rngit-rs (Git over Reticulum)|v0.5.0');
   });
 
   it('warns when the MeshCore release lookup cannot be verified', () => {

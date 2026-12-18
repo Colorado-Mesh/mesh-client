@@ -610,3 +610,14 @@ All Reticulum problems are collected in [Reticulum troubleshooting](troubleshoot
 | Interface add/edit/delete fails            | [troubleshooting-reticulum.md#reticulum-interface-addeditdelete-fails](troubleshooting-reticulum.md#reticulum-interface-addeditdelete-fails)                                           |
 | Nomad / topology 404                       | [troubleshooting-reticulum.md#reticulum-nomad-network-or-topology-api-returns-404](troubleshooting-reticulum.md#reticulum-nomad-network-or-topology-api-returns-404)                   |
 | RNode Wi‑Fi won't connect                  | [troubleshooting-reticulum.md#rnode-wi-fi-interface-offline-or-wont-connect](troubleshooting-reticulum.md#rnode-wi-fi-interface-offline-or-wont-connect)                               |
+
+---
+
+## Git over Reticulum (rngit)
+
+Reticulum's **Git** rail section embeds the [rngit-rs](https://github.com/rettui-dev/rngit-rs) client in the sidecar, using mesh-client's live Reticulum stack and active identity. It has two pages:
+
+- **Repositories** — paste an `rns://<destination>/<group>/<repo>` address or discover `git.repositories` nodes with **Find nodes**. Open a repository to list refs, clone a bare local copy (folder picker), update local copies, browse commit history, trees and files, list and download verified releases, and read/comment/complete/propose work documents. Creating, forking, mirroring, syncing, deleting refs and editing remote permissions live under **Admin**; permission writes may be refused by a stock node. Clone/update/download jobs show phase progress and can be cancelled best-effort.
+- **Hosting** — choose a repositories folder (`group/name.git`), start/stop a `git.repositories` destination, copy its `rns://` address, create or fork/mirror/sync/rename/delete hosted repositories, edit `.allowed` rules and preview what a peer identity can read. Hosting is off by default, rules are empty (deny by default), and a blanket `r:none` default rule should be avoided because `none` beats named grants. Use a dedicated host identity (shown on the page) — it stays stable across client identity switches. Delete removes the repository and its rules, releases and work documents from disk and requires confirmation.
+
+Permission rules follow stock rngit: `r` read/clone, `w` push/delete refs, `c` create repos in a group, `rel` releases, `i` work interactions, `p` proposals, `adm` admin; targets are `all`, `none`, or a 32-hex identity hash. Repository rules override group rules for a listed permission; no read permission hides a repository (`Not found`). Download verification proves the signer's key made the files; check the signer hash before trusting an artifact. Slow RF links may time out large transfers; prefer TCP hubs for clones and artifacts.

@@ -327,6 +327,8 @@ import {
   ReticulumRemotePanel,
   ReticulumTopologyPanel,
   RFHistogramsPanel,
+  RngitHostPanel,
+  RngitPanel,
   RoomServersPanel,
   RoomsPanel,
   RrcHubPanel,
@@ -371,6 +373,8 @@ import {
   REMOTE_PANEL_INDEX,
   resolveSavedTabOnProtocolSwitch,
   RF_PANEL_INDEX,
+  RNGIT_HOST_PANEL_INDEX,
+  RNGIT_PANEL_INDEX,
   ROOM_SERVERS_PANEL_INDEX,
   ROOMS_PANEL_INDEX,
   RRC_HUB_PANEL_INDEX,
@@ -1278,6 +1282,8 @@ function AppContent() {
   const [rrcHubTabVisited, setRrcHubTabVisited] = useState(false);
   const [remoteTabVisited, setRemoteTabVisited] = useState(false);
   const [nomadTabVisited, setNomadTabVisited] = useState(false);
+  const [rngitTabVisited, setRngitTabVisited] = useState(false);
+  const [rngitHostTabVisited, setRngitHostTabVisited] = useState(false);
   const [peersTabVisited, setPeersTabVisited] = useState(false);
   const [appTabVisited, setAppTabVisited] = useState(false);
   const visitFlagsRef = useRef<ProtocolVisitFlags>({
@@ -4757,6 +4763,16 @@ function AppContent() {
     if (activePanelIndex === GAMES_PANEL_INDEX) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- track Games tab visit for keep-alive mount
       setGamesTabVisited(true);
+    }
+  }, [activePanelIndex]);
+
+  useEffect(() => {
+    if (activePanelIndex === RNGIT_PANEL_INDEX) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- track rngit tab visit for keep-alive mount
+      setRngitTabVisited(true);
+    }
+    if (activePanelIndex === RNGIT_HOST_PANEL_INDEX) {
+      setRngitHostTabVisited(true);
     }
   }, [activePanelIndex]);
 
@@ -8293,6 +8309,67 @@ function AppContent() {
                                       capabilities.hasNomadNetworkPanel
                                     }
                                     onOpenDm={handleOpenReticulumDmByHash}
+                                  />
+                                </div>
+                              </Suspense>
+                            </ErrorBoundary>
+                          )}
+                      </div>
+                      <div
+                        id={`panel-${RNGIT_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), RNGIT_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== RNGIT_PANEL_INDEX}
+                        className="h-full w-full min-w-0"
+                      >
+                        {reticulumEnabled &&
+                          reticulumCapabilities.hasRngit &&
+                          ((activePanelIndex === RNGIT_PANEL_INDEX && capabilities.hasRngit) ||
+                            rngitTabVisited) && (
+                            <ErrorBoundary>
+                              <Suspense fallback={<PanelSkeleton />}>
+                                <div
+                                  className="h-full w-full min-w-0"
+                                  hidden={
+                                    activePanelIndex !== RNGIT_PANEL_INDEX || !capabilities.hasRngit
+                                  }
+                                >
+                                  <RngitPanel
+                                    isActive={
+                                      activePanelIndex === RNGIT_PANEL_INDEX &&
+                                      capabilities.hasRngit
+                                    }
+                                  />
+                                </div>
+                              </Suspense>
+                            </ErrorBoundary>
+                          )}
+                      </div>
+                      <div
+                        id={`panel-${RNGIT_HOST_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), RNGIT_HOST_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== RNGIT_HOST_PANEL_INDEX}
+                        className="h-full w-full min-w-0"
+                      >
+                        {reticulumEnabled &&
+                          reticulumCapabilities.hasRngit &&
+                          ((activePanelIndex === RNGIT_HOST_PANEL_INDEX && capabilities.hasRngit) ||
+                            rngitHostTabVisited) && (
+                            <ErrorBoundary>
+                              <Suspense fallback={<PanelSkeleton />}>
+                                <div
+                                  className="h-full w-full min-w-0"
+                                  hidden={
+                                    activePanelIndex !== RNGIT_HOST_PANEL_INDEX ||
+                                    !capabilities.hasRngit
+                                  }
+                                >
+                                  <RngitHostPanel
+                                    isActive={
+                                      activePanelIndex === RNGIT_HOST_PANEL_INDEX &&
+                                      capabilities.hasRngit
+                                    }
                                   />
                                 </div>
                               </Suspense>

@@ -373,6 +373,21 @@ Listener persistence: a successful `POST /api/v1/rncp/listener` stores the confi
 { "type": "lxmf_message", "payload": { ... } }
 ```
 
+### rngit (`/api/v1/rngit/*`)
+
+Client + local host API (requires `rns-stack` feature; routes absent in stub builds):
+`GET /status`; `POST|DELETE /discover`; `GET|POST /nodes`, `DELETE /nodes/{hash}`;
+`POST /refs`, `/releases/list`, `/releases/detail`, `/work/{list,view,create,comment,edit,complete,activate,delete}`,
+`/perms/repo`, `/perms/group`, `/repo/{create,fork,mirror,sync,delete-ref,release-delete,release-latest}`;
+`GET /repos`, `POST /repos/register`, `POST /repos/{id}/{update,push}`, `POST /jobs` (`clone|update|push_all|release_download`),
+`GET /jobs`, `GET|DELETE /jobs/{id}`, `GET /local/{id}/{log,commit,tree,file}`.
+Host: `GET /host/status`, `PUT /host/serving`, `PUT /host/content-source` (picker-gated in main),
+`GET|POST /host/repos`, `POST /host/repos/{follow,sync,rename}`, `DELETE /host/repos/{group}/{name}`,
+`GET|PUT /host/repos/rules`, `GET /host/readable`, `GET /host/access/check`, `GET /host/activity`.
+WS events: `rngit.job` (job snapshot), `rngit.discovery` / `rngit.nodes_updated`,
+`rngit.host.started` / `rngit.host.stopped` / `rngit.host.error` / `rngit.host.activity`.
+Renderer local paths (`clone` parent, artifact download dir, host content source, reveal) are picker-allowlisted in main (`reticulum-rngit-paths.ts`); generic proxy blocks path-taking rngit routes.
+
 Event types: `lxmf_message`, `lxmf_outbound_status`, `events_lagged` (WS subscriber skipped N broadcast frames — client should `GET /api/v1/lxmf/recent`), `announce.received`, `peers_updated`, `path_medium_preference` (global preference changed; payload `{ preference }`), `stats_update`, `interface.state`, `stack_restart_requested`, `propagation_sync`, `propagation.discovered` (heard `lxmf.propagation` announce), `resource.received`, `rmap.discovery` (payload `{ discovered: RmapDiscoveredWireRow[] }`), `nomadnetwork.node` (Nomad peer announce heard), `nomad.serving_start` / `nomad.serving_stop` (local hosting lifecycle; payload includes `destination_hash` / `display_name` on start — renderer currently polls serving status via HTTP), `BleLtkDesync` (BLE RNode LTK / Peer-removed recovery; payload `{ device_address, bond_purged, message, purge_error? }` — emitted after `POST /api/v1/ble/handle-ltk-desync`), `stamp.activity` (rsReticulum / rsLXMF stamp work phase; payload `{ source: "reticulum"|"lxmf", category, phase, destination_hash? | work?: { kind, id }, cost?, value? / stamp_value?, elapsed_ms?, announced?, path_response? }` — also recorded in diagnostics `stamps.recent`), RRC: `rrc.hub`, `rrc.connected`, `rrc.disconnected`, `rrc.room.joined`, `rrc.room.parted`, `rrc.message`, `rrc.error`, hub hosting: `rrc.host.started`, `rrc.host.stopped`, `rrc.host.error`, plus Remote: `rnsh.stdout` / `rnsh.stderr` / `rnsh.status` / `rnsh.closed` / `rnsh.error`, `rncp.offer` / `rncp.progress` / `rncp.completed` / `rncp.failed` / `rncp.cancelled`, plus LXST voice signalling: `voice.update` / `voice.incoming` / `voice.terminated` / `voice.error` / `voice.stats`, plus LRGP games: `games.update` / `games.action_result` (turn-based; stay on shared `/ws`).
 **Note:** Live `wire_packet` frames are **not** pushed on `/ws` (they starved critical `lxmf_message` events on large meshes). Sniffer/Stats poll `GET /api/v1/packets` while those panels are mounted. PacketTap rows still feed the sidecar packet log and LXMF egress evidence.
 

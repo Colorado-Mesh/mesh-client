@@ -17,6 +17,8 @@ export const RadioPanel = lazy(() => import('./components/RadioPanel'));
 export const ReticulumNetworkPanel = lazy(() => import('./components/ReticulumNetworkPanel'));
 export const ReticulumAdminPanel = lazy(() => import('./components/ReticulumAdminPanel'));
 export const NomadNetworkPanel = lazy(() => import('./components/NomadNetworkPanel'));
+export const RngitPanel = lazy(() => import('./components/rngit/RngitPanel'));
+export const RngitHostPanel = lazy(() => import('./components/rngit/RngitHostPanel'));
 export const GamesPanel = lazy(() => import('./components/GamesPanel'));
 export const IncidentPanel = lazy(() => import('./components/incident/IncidentPanel'));
 export const ScheduledBroadcastsPanel = lazy(
