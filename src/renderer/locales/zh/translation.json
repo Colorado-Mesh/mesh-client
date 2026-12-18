@@ -7068,7 +7068,13 @@
     "menuToastAvailableTitle": "更新可用",
     "menuToastAvailableBody": "版本 {{version}} 可用。",
     "menuToastErrorTitle": "更新检查失败",
-    "pausedOffline": "已暂停更新（离线）"
+    "pausedOffline": "已暂停更新（离线）",
+    "verificationErrors": {
+      "unavailable": "无法加载更新验证数据。重试或从发布页面下载。",
+      "expired": "更新验证数据已过期。自动安装被阻止。",
+      "rollback": "提供的更新比已验证的更新更旧。自动安装被阻止。",
+      "blocked": "更新无法核实。自动安装被阻止。"
+    }
   },
   "reticulumMap": {
     "title": "探索地图",

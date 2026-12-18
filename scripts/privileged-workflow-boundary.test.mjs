@@ -46,6 +46,32 @@ describe('privileged workflow boundaries', () => {
     }
   });
 
+  it('isolates update manifest signing behind its own protected post-smoke environment', () => {
+    const workflow = loadWorkflow('release');
+    const source = read('.github/workflows/release.yaml');
+    const signing = workflow.jobs['sign-update-manifest'];
+    expect(signing.environment).toBe('release-manifest');
+    expect(signing.permissions).toEqual({ contents: 'write' });
+    expect(signing.needs).toEqual(
+      expect.arrayContaining([
+        'release',
+        'prepare-github-release',
+        'finalize-github-release',
+        'packaging-smoke',
+      ]),
+    );
+    expect(String(signing.if)).toContain("needs.packaging-smoke.result == 'success'");
+
+    const signingStart = source.indexOf('  sign-update-manifest:');
+    expect(signingStart).toBeGreaterThan(-1);
+    expect(source.slice(0, signingStart)).not.toContain('UPDATE_MANIFEST_SIGNING_KEY');
+    expect(source.slice(signingStart)).toContain('secrets.UPDATE_MANIFEST_SIGNING_KEY');
+    expect(
+      signing.steps.some((step) => step.run?.includes('scripts/publish-update-manifest.mjs')),
+    ).toBe(true);
+    expect(read('.github/workflows/build.yaml')).not.toContain('UPDATE_MANIFEST_SIGNING_KEY');
+  });
+
   it('binds release cutting to its trusted main environment', () => {
     const cut = loadWorkflow('cut-release');
     expect(cut.jobs.release.if).toBe("github.ref == 'refs/heads/main'");

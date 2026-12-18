@@ -7071,7 +7071,13 @@
     "menuToastAvailableTitle": "Güncelleme uygun",
     "menuToastAvailableBody": "Versie {{version}} is beschikbaar.",
     "menuToastErrorTitle": "Updatecontrole mislukt",
-    "pausedOffline": "Updates gepauzeerd (offline)"
+    "pausedOffline": "Updates gepauzeerd (offline)",
+    "verificationErrors": {
+      "unavailable": "Updateverificatiegegevens kunnen niet worden geladen. Probeer het opnieuw of download van de releasepagina.",
+      "expired": "De verificatiegegevens van de actualisering zijn verlopen. De automatische installatie werd geblokkeerd.",
+      "rollback": "De aangeboden update is ouder dan een reeds geverifieerd. De automatische installatie werd geblokkeerd.",
+      "blocked": "De update kon niet worden geverifieerd. De automatische installatie werd geblokkeerd."
+    }
   },
   "reticulumMap": {
     "title": "Ontdekkingskaart",

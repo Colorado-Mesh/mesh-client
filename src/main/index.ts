@@ -259,6 +259,7 @@ import {
 } from './loadMqttNodeUpdateCoalesce';
 import { loadValidateMqttPublishWaypointArgs } from './loadMqttPublishWaypointValidation';
 import { loadPaintTrayUnreadDot } from './loadTrayUnreadDot';
+import { configureUpdaterRuntime, getCheckNowFromMenu, initUpdater } from './loadUpdater';
 import {
   clearLogFile,
   exportLogTo,
@@ -381,7 +382,6 @@ import {
 import { canAutoConnectTakRemote, loadTakRemoteSettings } from './tak/remote-settings';
 import type { TakServerManager } from './tak-server-manager';
 import { updateUnreadAppBadge } from './unreadAppBadge';
-import { getCheckNowFromMenu, initUpdater } from './updater';
 import { assertIpcSender, suspendIpcSender, validateIpcSender } from './validate-ipc-sender';
 import { createWeatherProtocolHandler } from './weather/weather-protocol';
 import {
@@ -8655,6 +8655,7 @@ void app
         );
         app.dock?.setIcon(iconPath);
       }
+      configureUpdaterRuntime({ getDatabase, assertIpcSender });
       initUpdater(() => mainWindow);
       // Window first — TAK restore is not required for first paint.
       createWindow();

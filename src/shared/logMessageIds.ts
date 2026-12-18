@@ -1640,6 +1640,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1640: 'src/main/index.ts:appDataCleanupRegistrationFailed',
   mcL1641: 'src/renderer/lib/protocols/meshcore/MeshCoreTransport.ts:wsClosed',
   mcL1642: 'src/main/ipc/environment-telemetry-handlers.ts:saveLinkTestRunSync',
+  mcL1643: 'src/main/updater.ts:manifestCheckFailure',
+  mcL1644: 'src/main/updater.ts:manifestDownloadFailure',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -7071,7 +7071,13 @@
     "menuToastAvailableTitle": "Update verfügbar",
     "menuToastAvailableBody": "Version {{version}} liegt vor.",
     "menuToastErrorTitle": "Update-Prüfung fehlgeschlagen",
-    "pausedOffline": "Updates pausiert (offline)"
+    "pausedOffline": "Updates pausiert (offline)",
+    "verificationErrors": {
+      "unavailable": "Update-Verifizierungsdaten konnten nicht geladen werden. Versuchen Sie es erneut oder laden Sie von der Release-Seite herunter.",
+      "expired": "Die Update-Verifizierungsdaten sind abgelaufen. Die automatische Installation wurde blockiert.",
+      "rollback": "Das angebotene Update ist älter als eines bereits verifiziert. Die automatische Installation wurde blockiert.",
+      "blocked": "Das Update konnte nicht überprüft werden. Die automatische Installation wurde blockiert."
+    }
   },
   "reticulumMap": {
     "title": "Entdeckungskarte",

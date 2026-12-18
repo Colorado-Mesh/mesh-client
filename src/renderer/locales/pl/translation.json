@@ -7167,7 +7167,13 @@
     "menuToastAvailableTitle": "Dostępna jest aktualizacja",
     "menuToastAvailableBody": "Wersja {{version}} jest dostępna.",
     "menuToastErrorTitle": "Kontrola aktualizacji nie powiodła się",
-    "pausedOffline": "Aktualizacje wstrzymane (offline)"
+    "pausedOffline": "Aktualizacje wstrzymane (offline)",
+    "verificationErrors": {
+      "unavailable": "Nie można było załadować danych weryfikacji aktualizacji. Spróbuj ponownie lub pobierz ze strony wydania.",
+      "expired": "Dane weryfikacji aktualizacji wygasły. Automatyczna instalacja została zablokowana.",
+      "rollback": "Oferowana aktualizacja jest starsza niż jedna już zweryfikowana. Automatyczna instalacja została zablokowana.",
+      "blocked": "Aktualizacja nie mogła zostać zweryfikowana. Automatyczna instalacja została zablokowana."
+    }
   },
   "reticulumMap": {
     "title": "Mapa odkrycia",

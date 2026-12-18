@@ -7072,7 +7072,13 @@
     "menuToastAvailableTitle": "Pembaruan tersedia",
     "menuToastAvailableBody": "Versi {{version}} tersedia.",
     "menuToastErrorTitle": "Pemeriksaan pembaruan gagal",
-    "pausedOffline": "Pembaruan dijeda (offline)"
+    "pausedOffline": "Pembaruan dijeda (offline)",
+    "verificationErrors": {
+      "unavailable": "Update data verifikasi tidak dapat dimuat. Coba lagi atau download dari halaman rilis.",
+      "expired": "Update data verifikasi sudah kedaluwarsa. Instalasi otomatis diblokir.",
+      "rollback": "Pembaruan yang ditawarkan lebih tua dari yang sudah diverifikasi. Instalasi otomatis diblokir.",
+      "blocked": "Pembaruan tidak dapat diverifikasi. Instalasi otomatis diblokir."
+    }
   },
   "reticulumMap": {
     "title": "Peta penemuan",

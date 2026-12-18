@@ -176,6 +176,7 @@ import type {
   TeamMemberLinkRosterInput,
 } from './teamRosterTypes';
 import type { TranslationAPI } from './translation-types';
+import type { UpdateErrorPayload } from './updateManifestProtocol';
 import type {
   VoiceAudioRequest,
   VoiceCallRequest,
@@ -1695,7 +1696,7 @@ export interface ElectronAPI {
     onChecking: (cb: (payload?: UpdateCheckingPayload) => void) => () => void;
     onProgress: (cb: (info: { percent: number }) => void) => () => void;
     onDownloaded: (cb: () => void) => () => void;
-    onError: (cb: (info: { message: string }) => void) => () => void;
+    onError: (cb: (info: UpdateErrorPayload) => void) => () => void;
     onOffline: (cb: () => void) => () => void;
   };
 

@@ -594,3 +594,49 @@ jobs:
             ${{ runner.temp }}/mesh-client-win-arm64-launch-diagnostics/**
           if-no-files-found: ignore
           retention-days: 7
+
+  sign-update-manifest:
+    name: Sign release update manifest
+    needs: [release, prepare-github-release, finalize-github-release, packaging-smoke]
+    if: >-
+      ${{ !cancelled()
+      && needs.release.result == 'success'
+      && needs.prepare-github-release.result == 'success'
+      && needs.finalize-github-release.result == 'success'
+      && needs.packaging-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Separate protected environment with a required reviewer; only this job
+    # receives the Ed25519 manifest-signing key. Restrict it to protected v* tags.
+    environment: release-manifest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install Node.js
+        # actions/setup-node v6.5.0
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+
+      - name: Require manifest signing key
+        env:
+          UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY }}
+        run: |
+          if [ -z "${UPDATE_MANIFEST_SIGNING_KEY}" ]; then
+            echo "::error::UPDATE_MANIFEST_SIGNING_KEY is required on the release-manifest environment."
+            exit 1
+          fi
+
+      - name: Build, sign, upload, and verify update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare-github-release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.prepare-github-release.outputs.release_tag }}
+          UPDATE_MANIFEST_SIGNING_KEY: ${{ secrets.UPDATE_MANIFEST_SIGNING_KEY }}
+          MANIFEST_VALID_DAYS: ${{ vars.UPDATE_MANIFEST_VALID_DAYS }}
+        run: node scripts/publish-update-manifest.mjs

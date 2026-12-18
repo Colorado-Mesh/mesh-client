@@ -9655,7 +9655,13 @@
     "menuToastUpToDateBody": "You're on the latest version.",
     "menuToastAvailableTitle": "Update available",
     "menuToastAvailableBody": "Version {{version}} is available.",
-    "menuToastErrorTitle": "Update check failed"
+    "menuToastErrorTitle": "Update check failed",
+    "verificationErrors": {
+      "unavailable": "Update verification data could not be loaded. Try again or download from the releases page.",
+      "expired": "Update verification data has expired. Automatic installation was blocked.",
+      "rollback": "The offered update is older than one already verified. Automatic installation was blocked.",
+      "blocked": "The update could not be verified. Automatic installation was blocked."
+    }
   },
   "reticulum": {
     "systemRns": {

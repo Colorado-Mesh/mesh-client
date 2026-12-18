@@ -7073,7 +7073,13 @@
     "menuToastAvailableTitle": "Aggiornamento disponibile",
     "menuToastAvailableBody": "È disponibile la versione {{version}}.",
     "menuToastErrorTitle": "Controllo aggiornamento non riuscito",
-    "pausedOffline": "Aggiornamenti in pausa (offline)"
+    "pausedOffline": "Aggiornamenti in pausa (offline)",
+    "verificationErrors": {
+      "unavailable": "I dati di verifica degli aggiornamenti non sono stati caricati. Riprova o scarica dalla pagina delle versioni.",
+      "expired": "I dati di verifica dell'aggiornamento sono scaduti. L'installazione automatica è stata bloccata.",
+      "rollback": "L'aggiornamento offerto è più vecchio di uno già verificato. L'installazione automatica è stata bloccata.",
+      "blocked": "L'aggiornamento non è stato verificato. L'installazione automatica è stata bloccata."
+    }
   },
   "reticulumMap": {
     "title": "Mappa di scoperta",

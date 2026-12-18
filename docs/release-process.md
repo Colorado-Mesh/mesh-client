@@ -118,6 +118,7 @@ Configure secrets under the named **Settings → Environments** boundary, not at
 | ------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | **`release`**            | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Protected `v*` tag; no reviewer (the approved cut is the gate)                                                   |
 | **`release-cut`**        | `RELEASE_CUT_TOKEN`                                                                        | `main`; required maintainer approval for release cuts                                                            |
+| **`release-manifest`**   | `UPDATE_MANIFEST_SIGNING_KEY` (Ed25519 PKCS8 DER, base64)                                  | Protected `v*` tag; required reviewer; only the post-smoke manifest-signing job uses it                          |
 | **`license-automation`** | Required `LICENSE_PR_TOKEN` (repo-admin PAT; Contents + PRs write; unattended admin-merge) | `main`; license-document maintenance only, with no release authority                                             |
 | **`release-repair`**     | No custom secret; the workflow uses its job-scoped `GITHUB_TOKEN`                          | Manual `workflow_dispatch` on `main` only (approval); auto-repair on `release: published` skips this environment |
 
@@ -128,6 +129,32 @@ Configure secrets under the named **Settings → Environments** boundary, not at
 Before every official Electron macOS release build, [`release.yaml`](../.github/workflows/release.yaml) runs **Validate macOS signing secrets**. If any of `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, or `APPLE_TEAM_ID` is missing, the job **fails early** with a clear list.
 
 Fork workflows and local `pnpm run dist:mac` without these env vars produce **unsigned** `.dmg` / `.zip` bundles (still validated by `verify-mac-packaging.mjs`). See [CI/CD — macOS packaging verify](ci-cd.md#macos-packaging-verify-verify-mac-packagingmjs).
+
+---
+
+## Signed update manifests
+
+In-app updates verify a signed `update-manifest.json` **before** downloading and again against the downloaded file before `quitAndInstall`. The manifest lists the final Electron installer names, sizes, and SHA-256 digests; it is signed with Ed25519 and uploaded beside its detached `update-manifest.json.sig` on every release. The client also rejects expired manifests and rows whose revision went backwards, and it persists the highest accepted revision in `app_settings`.
+
+The `sign-update-manifest` job in [`release.yaml`](../.github/workflows/release.yaml) runs **after** the matrix builds and `packaging-smoke` succeed. It uses the dedicated **`release-manifest`** environment (required reviewer; protected `v*` tags only), downloads the draft artifacts itself, hashes their final bytes, signs, uploads, and re-downloads the manifest and signature to verify the exact draft coverage. `build.yaml`, pull-request runs, and the other release jobs must never receive `UPDATE_MANIFEST_SIGNING_KEY`.
+
+Before the first signed-manifest release:
+
+1. In **Settings → Environments**, configure **`release-manifest`** with required reviewers and deployment restricted to protected `v*` tags.
+2. Store a base64-encoded PKCS8 DER Ed25519 private key as the environment secret **`UPDATE_MANIFEST_SIGNING_KEY`**. Do not add it as a repository secret.
+3. Commit the matching public key entry in [`src/main/update-signing-keys.json`](../src/main/update-signing-keys.json); key IDs are the full SHA-256 hex of the SPKI DER bytes. The checked-in key fails closed if its ID does not match.
+
+The manifest is valid for **180 days** by default; set the optional repository variable **`UPDATE_MANIFEST_VALID_DAYS`** (1–365) when a slower release cadence needs a longer window. After expiry, the client blocks automatic installation until a newer signed manifest is published. A re-run of the same workflow run gets a higher revision (`run_id * 100 + run_attempt`), so a replacement manifest is not mistaken for a rollback.
+
+To rotate signing keys, ship an app release that adds the new public key to `src/main/update-signing-keys.json` while leaving the old key trusted, switch the environment secret to the new private key, then remove the old public key in a later app release. Never reuse an old key ID.
+
+Generate a fresh Ed25519 keypair locally with the same encoding (keep the printed private-key base64 line off shared logs):
+
+```bash
+node --input-type=module -e "import { createEd25519SigningKey } from './scripts/lib/update-manifest.mjs'; const k = createEd25519SigningKey(); console.error('private-key-base64:', k.privateKeyPkcs8Base64); console.error('public-key-entry:', JSON.stringify(k.publicKeyEntry));"
+```
+
+If the signing job fails, do not publish the draft. The draft release check must confirm both **`update-manifest.json`** and **`update-manifest.json.sig`** are attached and that the signing job's re-download verification was green. A dirty draft can be re-run through the protected job; the upload replaces only the two manifest assets.
 
 ---
 
@@ -217,6 +244,8 @@ Matrix build jobs:
 - **`ubuntu-latest`** → `pnpm run dist:linux` (x64 + arm64 AppImage, `.deb`, `.rpm`) then upload
 - **`windows-latest`** → `pnpm run dist:win` (x64 + arm64 NSIS installers) then upload
 
+**`sign-update-manifest`** then runs in the protected **`release-manifest`** environment after packaging smoke tests pass. It hashes the final draft artifacts, signs `update-manifest.json`, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads them to verify coverage. In-app updates trust this signature rather than GitHub-hosted `latest*.yml` hashes. Its required environment secret is **`UPDATE_MANIFEST_SIGNING_KEY`**; see [Signed update manifests](release-process.md#signed-update-manifests). The workflow fails closed when the key is missing or does not match a committed public key.
+
 Each job runs `pnpm install --frozen-lockfile`, `pnpm run rebuild`, builds with `--publish never`, then attaches artifacts to the prepare draft with **`GITHUB_TOKEN`** as `GH_TOKEN`.
 
 After builds finish, **`packaging-smoke`** runs on:
@@ -251,7 +280,8 @@ Both tag-triggered workflows must complete before the release is fully populated
 1. Go to GitHub → **Releases**
 2. Open the new **draft** for the version tag
 3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. **Publish can still rebind `tag_name` to `untagged-*`** even after a green draft verify — the **Repair published release tag** workflow auto-runs on `release: published` (no approval) and reattaches `vX.Y.Z`. If that job fails or was skipped, dispatch the same workflow manually from `main` (requires `release-repair` environment approval).
-4. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
+4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before clicking Publish. Without both, the app will refuse to auto-install this release.
+5. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
 
 | Platform      | Artifacts                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

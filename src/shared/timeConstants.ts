@@ -5,6 +5,12 @@ export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
 /** GitHub Releases API fetch abort (matches other main-process AbortSignal.timeout usage). */
 export const GITHUB_RELEASES_FETCH_TIMEOUT_MS = 10 * MS_PER_SECOND;
 
+/** Signed update manifest/signature fetch timeout (same GitHub CDN path as updater downloads). */
+export const UPDATE_MANIFEST_FETCH_TIMEOUT_MS = 15 * MS_PER_SECOND;
+
+/** Tolerate small clock skew when checking a signed manifest's issuedAt timestamp. */
+export const UPDATE_MANIFEST_CLOCK_SKEW_MS = 5 * MS_PER_MINUTE;
+
 /**
  * Compact chat: merged consecutive bubbles from the same sender show a muted timestamp when the gap
  * from the previous message is at least this long (same calendar day; day separators still break groups).

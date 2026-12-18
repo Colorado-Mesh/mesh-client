@@ -268,6 +268,30 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Signed update manifest verifier — keep crypto/fetch/validation out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/updateManifest.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'update-manifest.js'),
+    minify,
+    logLevel: 'info',
+  });
+  // Updater state/IPC handlers — keep out of measured main `index.js`; DB and
+  // IPC-sender singletons are injected from index so no duplicate module state.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/updater.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    external: ['electron', 'electron-updater'],
+    outfile: path.join(path.dirname(outfile), 'updater.js'),
+    minify,
+    logLevel: 'info',
+  });
   // Regional map (Beacon/CoreScope) client + IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,
