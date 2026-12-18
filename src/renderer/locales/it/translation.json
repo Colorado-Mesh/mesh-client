@@ -11351,7 +11351,9 @@
     "savePerms": "Salva i permessi",
     "signerTitle": "Verificare il segnale di rilascio",
     "signerLabel": "Hash di identità del firmatario atteso (opzionale)",
-    "signerConfirm": "Scarica"
+    "signerConfirm": "Scarica",
+    "refresh": "Stato di rngit di refresh",
+    "revealFolder": "Rivela la cartella del repository locale"
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",
@@ -11418,6 +11420,10 @@
     "colTime": "Tempo",
     "colPath": "Richiesta",
     "colPeer": "Peer",
-    "colStatus": "Stato"
+    "colStatus": "Stato",
+    "createNoFolder": "Scegliere una cartella repository sopra prima di creare repository.",
+    "createHint": "Utilizzare lettere, cifre, trattino, sottolineatura o puntino per i nomi del gruppo e del repository. Le cartelle esistenti non vengono mai sovrascritte.",
+    "refresh": "Aggiornare lo stato di hosting",
+    "revealFolder": "Rivelazione cartella repository"
   }
 }

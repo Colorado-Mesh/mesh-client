@@ -11343,7 +11343,9 @@
     "savePerms": "Berechtigungen speichern",
     "signerTitle": "Release Signer überprüfen",
     "signerLabel": "Erwarteter Signer Identity Hash (optional)",
-    "signerConfirm": "Download"
+    "signerConfirm": "Download",
+    "refresh": "Neu- rngit-Status",
+    "revealFolder": "Lokalen Repository-Ordner anzeigen"
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",
@@ -11410,6 +11412,10 @@
     "colTime": "Zeit",
     "colPath": "Anfrage",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Wählen Sie einen Repository-Ordner oben, bevor Sie Repositorys erstellen.",
+    "createHint": "Verwenden Sie Buchstaben, Ziffern, Dash, Underscore oder Punkt für die Gruppen- und Repository-Namen. Vorhandene Ordner werden nie überschrieben.",
+    "refresh": "Hosting-Status aktualisieren",
+    "revealFolder": "Ordner Repositorys anzeigen"
   }
 }

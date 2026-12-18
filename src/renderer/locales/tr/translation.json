@@ -11363,7 +11363,9 @@
     "savePerms": "İzinleri kaydedin",
     "signerTitle": "Serbest bırakma imzalayıcısı doğrulayın",
     "signerLabel": "Beklenen imzacı kimlik hash (isteğe bağlı)",
-    "signerConfirm": "İndir"
+    "signerConfirm": "İndir",
+    "refresh": "Refresh Rngit statüsü",
+    "revealFolder": "Yerel depo klasörünüzü yeniden yaşayın"
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",
@@ -11430,6 +11432,10 @@
     "colTime": "Zaman",
     "colPath": "Talep",
     "colPeer": "Aks",
-    "colStatus": "Statü"
+    "colStatus": "Statü",
+    "createNoFolder": "Depolar oluşturmadan önce yukarıda bir depo klasörü seçin.",
+    "createHint": "Grup ve depo adları için harfler, basamaklar, çizgi, vurgu veya dot kullanın. Mevcut klasörler asla üzerine yazılmamış.",
+    "refresh": "Hosting statüsünü bulun",
+    "revealFolder": "Depoları yeniden canlandırın"
   }
 }

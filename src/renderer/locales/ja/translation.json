@@ -11323,7 +11323,9 @@
     "savePerms": "権限を保存する",
     "signerTitle": "リリース署名者を確認する",
     "signerLabel": "予想される署名者IDハッシュ(任意)",
-    "signerConfirm": "ダウンロード"
+    "signerConfirm": "ダウンロード",
+    "refresh": "rngit ステータスを更新",
+    "revealFolder": "ローカルリポジトリフォルダを公開"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",
@@ -11390,6 +11392,10 @@
     "colTime": "Time",
     "colPath": "リクエスト",
     "colPeer": "ピア",
-    "colStatus": "ステータス"
+    "colStatus": "ステータス",
+    "createNoFolder": "リポジトリを作成する前に、上記のリポジトリフォルダーを選択してください。",
+    "createHint": "グループ名およびリポジトリ名に、文字、数字、ダッシュ、アンダースコア、またはドットを使用してください。既存のフォルダーが上書きされることはありません。",
+    "refresh": "ホスティングステータスを更新",
+    "revealFolder": "リポジトリフォルダを公開"
   }
 }

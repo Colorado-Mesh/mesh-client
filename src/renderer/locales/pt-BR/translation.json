@@ -11334,7 +11334,9 @@
     "savePerms": "Salve permissões",
     "signerTitle": "Verificar signatár sinalizador de liberação",
     "signerLabel": "hash de identidade do signatário esperado (opcional)",
-    "signerConfirm": "Download"
+    "signerConfirm": "Download",
+    "refresh": "Refresse rngit status",
+    "revealFolder": "Revelar pasta de repositório local"
   },
   "rngitHost": {
     "title": "Hospedar um nó rngit",
@@ -11401,6 +11403,10 @@
     "colTime": "Tempo",
     "colPath": "Solicitação",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Escolha uma pasta de repositórios acima antes de criar repositórios.",
+    "createHint": "Use letras, dígitos, traço, sublinhado ou ponto para os nomes do grupo e do repositório. As pastas existentes nunca são substituídas.",
+    "refresh": "Atualizar o status de hospedagem",
+    "revealFolder": "Revelar pasta de repositórios"
   }
 }

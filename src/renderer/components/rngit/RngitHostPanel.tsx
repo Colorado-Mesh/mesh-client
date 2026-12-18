@@ -69,6 +69,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     [jobs],
   );
   const terminalHostEventRef = useRef('');
+  const settingsDirtyRef = useRef(false);
 
   const refreshHost = useCallback(async () => {
     try {
@@ -79,9 +80,11 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       ]);
       if (statusRes.ok && statusRes.serving) {
         setServing(statusRes.serving);
-        setRulesText(statusRes.serving.default_rules ?? '');
-        setDisplayName(statusRes.serving.display_name ?? '');
-        setPruneSynced(Boolean(statusRes.serving.prune_synced));
+        if (!settingsDirtyRef.current) {
+          setRulesText(statusRes.serving.default_rules ?? '');
+          setDisplayName(statusRes.serving.display_name ?? '');
+          setPruneSynced(Boolean(statusRes.serving.prune_synced));
+        }
         if (statusRes.serving.last_error) setError(statusRes.serving.last_error);
       } else if (statusRes.error) setError(statusRes.error);
       if (reposRes.ok) setRepos(reposRes.repos ?? []);
@@ -182,7 +185,10 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         prune_synced: pruneSynced,
       });
       if (!res.ok) setError(res.error ?? 'host_settings_failed');
-      else if (res.serving) setServing(res.serving);
+      else {
+        settingsDirtyRef.current = false;
+        if (res.serving) setServing(res.serving);
+      }
       await refreshHost();
     } catch (e) {
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
@@ -194,6 +200,10 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
 
   const createRepo = async () => {
     if (!newGroup.trim() || !newName.trim()) return;
+    if (!serving?.content_source) {
+      setError('content_source_required');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -382,7 +392,12 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           >
             {serving?.enabled ? t('rngitHost.stop') : t('rngitHost.start')}
           </button>
-          <button type="button" className={BTN} onClick={() => void refreshHost()}>
+          <button
+            type="button"
+            className={BTN}
+            aria-label={t('rngitHost.refresh')}
+            onClick={() => void refreshHost()}
+          >
             <RefreshCw size={14} aria-hidden />
           </button>
         </div>
@@ -430,6 +445,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             <button
               type="button"
               className={BTN}
+              aria-label={t('rngitHost.revealFolder')}
               onClick={() => {
                 if (serving.content_source) {
                   void window.electronAPI.reticulum.rngit.revealPath(serving.content_source);
@@ -452,6 +468,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             placeholder={t('rngitHost.displayNamePlaceholder')}
             value={displayName}
             onChange={(e) => {
+              settingsDirtyRef.current = true;
               setDisplayName(e.target.value);
             }}
           />
@@ -464,6 +481,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             placeholder={t('rngitHost.defaultRulesPlaceholder')}
             value={rulesText}
             onChange={(e) => {
+              settingsDirtyRef.current = true;
               setRulesText(e.target.value);
             }}
           />
@@ -474,6 +492,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             type="checkbox"
             checked={pruneSynced}
             onChange={(e) => {
+              settingsDirtyRef.current = true;
               setPruneSynced(e.target.checked);
             }}
           />
@@ -564,6 +583,17 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             <p className="text-muted text-xs">{t('rngitHost.sourceHint')}</p>
           </div>
         </div>
+
+        {!serving?.content_source ? (
+          <p className="text-xs text-orange-200">{t('rngitHost.createNoFolder')}</p>
+        ) : (
+          <p className="text-muted text-xs">{t('rngitHost.createHint')}</p>
+        )}
+        {error ? (
+          <p role="alert" className="text-xs text-red-300">
+            {error}
+          </p>
+        ) : null}
 
         {activeHostJobs.length > 0 ? (
           <ul className="space-y-1 text-xs">

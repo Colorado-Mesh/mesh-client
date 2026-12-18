@@ -420,7 +420,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
             <Copy size={14} aria-hidden />
           </button>
         ) : null}
-        <button type="button" className={BTN} onClick={() => void refreshAll()}>
+        <button
+          type="button"
+          className={BTN}
+          aria-label={t('rngit.refresh')}
+          onClick={() => void refreshAll()}
+        >
           <RefreshCw size={14} aria-hidden />
         </button>
         <button
@@ -671,6 +676,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         <button
                           type="button"
                           className={BTN}
+                          aria-label={t('rngit.revealFolder')}
                           onClick={() => {
                             if (selectedRepo.path) {
                               void window.electronAPI.reticulum.rngit.revealPath(selectedRepo.path);

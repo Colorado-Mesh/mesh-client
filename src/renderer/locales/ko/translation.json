@@ -11355,7 +11355,9 @@
     "savePerms": "권한 저장",
     "signerTitle": "릴리스 서명자 확인",
     "signerLabel": "예상 서명자 아이덴티티 해시(선택 사항)",
-    "signerConfirm": "다운로드"
+    "signerConfirm": "다운로드",
+    "refresh": "rngit 상태 새로 고침",
+    "revealFolder": "로컬 저장소 폴더 공개"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",
@@ -11422,6 +11424,10 @@
     "colTime": "시간",
     "colPath": "요청",
     "colPeer": "피어",
-    "colStatus": "상태"
+    "colStatus": "상태",
+    "createNoFolder": "저장소를 만들기 전에 위의 저장소 폴더를 선택하십시오.",
+    "createHint": "그룹 및 저장소 이름에 문자, 숫자, 대시, 밑줄 또는 점을 사용합니다. 기존 폴더는 덮어 쓰지 않습니다.",
+    "refresh": "호스팅 상태 새로 고침",
+    "revealFolder": "저장소 폴더 공개"
   }
 }

@@ -11458,7 +11458,9 @@
     "savePerms": "Uložit oprávnění",
     "signerTitle": "Ověřit podpis uvolnění",
     "signerLabel": "Předpokládaný znakový identitní hash (volitelné)",
-    "signerConfirm": "Ke stažení"
+    "signerConfirm": "Ke stažení",
+    "refresh": "Obnovit status rmgit",
+    "revealFolder": "Odhalit složku místního úložiště"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",
@@ -11525,6 +11527,10 @@
     "colTime": "Čas",
     "colPath": "Žádost",
     "colPeer": "Našího",
-    "colStatus": "Stav"
+    "colStatus": "Stav",
+    "createNoFolder": "Před vytvořením úložišť vyberte složku úložiště výše.",
+    "createHint": "Použijte písmena, číslice, pomlčku, podtržítko nebo tečku pro názvy skupin a úložiště. Stávající složky nejsou nikdy přepsány.",
+    "refresh": "Obnovit stav hostingu",
+    "revealFolder": "Odhalit složku úložišť"
   }
 }

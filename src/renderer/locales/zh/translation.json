@@ -11351,7 +11351,9 @@
     "savePerms": "保存权限",
     "signerTitle": "验证发布签名",
     "signerLabel": "预期签名者身份哈希(可选)",
-    "signerConfirm": "下载"
+    "signerConfirm": "下载",
+    "refresh": "刷新 ngit 状态",
+    "revealFolder": "显示本地仓库文件夹"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",
@@ -11418,6 +11420,10 @@
     "colTime": "时间",
     "colPath": "请求",
     "colPeer": "同伴",
-    "colStatus": "状态"
+    "colStatus": "状态",
+    "createNoFolder": "在创建仓库之前,请先选择上方的仓库文件夹。",
+    "createHint": "使用字母、数字、仪表、下划线或点来对组和仓库名称进行管理。现有的文件夹永远不会被覆盖。",
+    "refresh": "刷新托管状态",
+    "revealFolder": "揭示仓库文件夹"
   }
 }

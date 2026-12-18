@@ -11337,7 +11337,9 @@
     "savePerms": "Simpan izin",
     "signerTitle": "Verifikasi release penandatangan",
     "signerLabel": "Diharapkan penandatangan identitas hash (opsional)",
-    "signerConfirm": "Unduh"
+    "signerConfirm": "Unduh",
+    "refresh": "Status resret rngit",
+    "revealFolder": "Mengungkapkan folder repositori lokal"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",
@@ -11404,6 +11406,10 @@
     "colTime": "Waktu",
     "colPath": "Permintaan",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Pilih folder repositori di atas sebelum membuat repositori.",
+    "createHint": "Gunakan huruf, digit, dasbor, underscore atau dot untuk kelompok dan nama repositori. Folder yang ada tidak pernah ditimpa.",
+    "refresh": "Refresh hosting status",
+    "revealFolder": "Mengungkapkan folder repositori"
   }
 }

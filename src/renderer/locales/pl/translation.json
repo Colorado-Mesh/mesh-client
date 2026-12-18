@@ -11527,7 +11527,9 @@
     "savePerms": "Zapisz uprawnienia",
     "signerTitle": "Sprawdź, co oznacza zwolnienie",
     "signerLabel": "Oczekiwany hash tożsamości podpisu (opcjonalnie)",
-    "signerConfirm": "Pobierz"
+    "signerConfirm": "Pobierz",
+    "refresh": "Odśwież status żnga",
+    "revealFolder": "Ujawnij lokalny folder repozytorium"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",
@@ -11594,6 +11596,10 @@
     "colTime": "Czas",
     "colPath": "Prośba",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Wybierz folder repozytoriów powyżej przed utworzeniem repozytoriów.",
+    "createHint": "Użyj liter, cyfr, kreski, podkreślenia lub kropki dla grupy i nazw repozytoriów. Istniejące foldery nigdy nie są nadpisane.",
+    "refresh": "Odśwież status hostingu",
+    "revealFolder": "Ujawnij folder repozytoriów"
   }
 }

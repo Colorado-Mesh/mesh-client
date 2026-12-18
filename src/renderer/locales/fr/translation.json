@@ -11336,7 +11336,9 @@
     "savePerms": "Enregistrer les autorisations",
     "signerTitle": "Vérifier la version signataire",
     "signerLabel": "hachage d'identité de signataire attendu (facultatif)",
-    "signerConfirm": "Télécharger"
+    "signerConfirm": "Télécharger",
+    "refresh": "Actualité rngit status",
+    "revealFolder": "Révéler le dossier de dépôt local"
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",
@@ -11403,6 +11405,10 @@
     "colTime": "Temps",
     "colPath": "Demande",
     "colPeer": "Par",
-    "colStatus": "Statut"
+    "colStatus": "Statut",
+    "createNoFolder": "Choisissez un dossier de dépôts ci-dessus avant de créer des dépôts.",
+    "createHint": "Utilisez des lettres, des chiffres, du tiret, du soulignement ou du point pour les noms de groupe et de dépôt. Les dossiers existants ne sont jamais écrasés.",
+    "refresh": "Actualisant le statut d'hébergement",
+    "revealFolder": "Révéler le dossier des dépôts"
   }
 }

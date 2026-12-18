@@ -11324,7 +11324,9 @@
     "savePerms": "Guardar permisos",
     "signerTitle": "Verifique el firmante de liberación",
     "signerLabel": "Hadía de identidad de firmante esperado (opcional)",
-    "signerConfirm": "Descargar"
+    "signerConfirm": "Descargar",
+    "refresh": "Estado de actualización",
+    "revealFolder": "Revalar la carpeta de repositorio local"
   },
   "rngitHost": {
     "title": "Hostar un nodo rngit",
@@ -11391,6 +11393,10 @@
     "colTime": "Tiempo",
     "colPath": "Solicitud",
     "colPeer": "Par",
-    "colStatus": "Estado"
+    "colStatus": "Estado",
+    "createNoFolder": "Elija una carpeta de repositorios de arriba antes de crear repositorios.",
+    "createHint": "Utilice letras, dígitos, guion, subrayado o punto para los nombres de grupo y repositorio. Las carpetas existentes nunca se sobrescriben.",
+    "refresh": "Estado de alojamiento de actualización",
+    "revealFolder": "Revelar la carpeta de repositorios"
   }
 }

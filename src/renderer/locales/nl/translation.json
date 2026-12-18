@@ -11317,7 +11317,9 @@
     "savePerms": "Rechten opslaan",
     "signerTitle": "Verifieer release signer",
     "signerLabel": "Verwachte ondertekenaar identiteit hasj (optioneel)",
-    "signerConfirm": "Download"
+    "signerConfirm": "Download",
+    "refresh": "Vernieuw de rngit-status",
+    "revealFolder": "Lokale repository-map onthullen"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
@@ -11384,6 +11386,10 @@
     "colTime": "Tijd",
     "colPath": "Aanvragen",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Kies hierboven een map met opslagplaatsen voordat u opslagplaatsen maakt.",
+    "createHint": "Gebruik letters, cijfers, dash, underscore of dot voor de groeps- en repositorynamen. Bestaande mappen worden nooit overschreven.",
+    "refresh": "Hostingstatus vernieuwen",
+    "revealFolder": "Repositories map onthullen"
   }
 }

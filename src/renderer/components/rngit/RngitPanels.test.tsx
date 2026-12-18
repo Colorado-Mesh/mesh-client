@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -98,5 +98,22 @@ describe('rngit panels', () => {
     await waitFor(() => {
       expect(proxyGet).toHaveBeenCalledWith('/api/v1/rngit/host/status');
     });
+  });
+
+  it('keeps edited display name while a host status refresh poll returns the saved value', async () => {
+    render(<RngitHostPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngitHost.displayNameAria');
+    await waitFor(() => {
+      expect(input.value).toBe('');
+    });
+    fireEvent.change(input, { target: { value: 'My Mesh Git' } });
+    expect(input.value).toBe('My Mesh Git');
+    fireEvent.click(screen.getByLabelText('rngitHost.refresh'));
+    await waitFor(() => {
+      expect(
+        proxyGet.mock.calls.filter(([p]) => p === '/api/v1/rngit/host/status').length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+    expect(input.value).toBe('My Mesh Git');
   });
 });

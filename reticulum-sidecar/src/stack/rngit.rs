@@ -2467,4 +2467,57 @@ mod tests {
         assert!(parse_identity_hex("not-a-hash").is_err());
         assert!(validate_display_name(&"x".repeat(129)).is_err());
     }
+    #[tokio::test]
+    async fn host_owner_creates_repository_with_admin_rules() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let node = Node::new(dir.path().to_path_buf());
+        let admin = [7_u8; 16];
+        node.make_repository("public", "demo.git", Some(&admin))
+            .expect("create repo");
+        let hosted = node.hosted();
+        assert_eq!(hosted.len(), 1);
+        assert_eq!(hosted[0].group, "public");
+        assert_eq!(hosted[0].name, "demo.git");
+        assert!(!hosted[0].open);
+        let rules = node.rules("public", Some("demo.git")).expect("rules");
+        assert!(rules.contains(&format!("adm:{}", hex::encode(admin))));
+        assert!(node.allowed("public", "demo.git", &admin, rngit::server::Perm::Read));
+        assert!(!node.allowed("public", "demo.git", &[9_u8; 16], rngit::server::Perm::Read));
+    }
+
+    #[tokio::test]
+    async fn host_create_endpoint_creates_repository_under_content_source() {
+        let config = tempfile::tempdir().expect("config tempdir");
+        let storage = tempfile::tempdir().expect("storage tempdir");
+        let content = tempfile::tempdir().expect("content tempdir");
+        let persisted = RngitPersisted {
+            host: RngitHostSettings {
+                enabled: false,
+                content_source: Some(content.path().to_string_lossy().into_owned()),
+                display_name: None,
+                default_rules: String::new(),
+                prune_synced: false,
+            },
+            ..RngitPersisted::default()
+        };
+        save_persisted(storage.path(), &persisted).expect("save state");
+        let (tx, _rx) = broadcast::channel(8);
+        let stack = Arc::new(
+            StackHandle::bootstrap(
+                config.path().to_path_buf(),
+                storage.path().to_path_buf(),
+                tx,
+            )
+            .await,
+        );
+        let result = stack
+            .rngit_host_create_repo("public", "demo", false, None)
+            .await;
+        assert_eq!(result["ok"], true, "create failed: {result}");
+        assert!(content.path().join("public").join("demo.git").is_dir());
+        let listed = stack.rngit_host_repos().await;
+        assert_eq!(listed["ok"], true, "list failed: {listed}");
+        assert_eq!(listed["repos"].as_array().map(Vec::len), Some(1));
+        assert_eq!(listed["repos"][0]["name"], "demo.git");
+    }
 }

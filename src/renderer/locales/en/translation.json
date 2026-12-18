@@ -11364,7 +11364,9 @@
     "savePerms": "Save permissions",
     "signerTitle": "Verify release signer",
     "signerLabel": "Expected signer identity hash (optional)",
-    "signerConfirm": "Download"
+    "signerConfirm": "Download",
+    "refresh": "Refresh rngit status",
+    "revealFolder": "Reveal local repository folder"
   },
   "rngitHost": {
     "title": "Host an rngit node",
@@ -11431,6 +11433,10 @@
     "colTime": "Time",
     "colPath": "Request",
     "colPeer": "Peer",
-    "colStatus": "Status"
+    "colStatus": "Status",
+    "createNoFolder": "Choose a repositories folder above before creating repositories.",
+    "createHint": "Use letters, digits, dash, underscore or dot for the group and repository names. Existing folders are never overwritten.",
+    "refresh": "Refresh hosting status",
+    "revealFolder": "Reveal repositories folder"
   }
 }
