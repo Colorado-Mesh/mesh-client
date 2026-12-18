@@ -590,7 +590,8 @@
     "unitMillimeters": "Millimemètres",
     "unitInches": "Des pouces",
     "unitsResetToSystem": "Corresponder mon système",
-    "unitsAutoHint": "La modification de n'importe quelle unité passe le système à Custom."
+    "unitsAutoHint": "La modification de n'importe quelle unité passe le système à Custom.",
+    "gpsSourceAdvert": "Position radio annoncée: {{coords}}"
   },
   "aria": {
     "closeDialog": "Fermer la boîte de dialogue",

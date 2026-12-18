@@ -599,7 +599,8 @@
     "unitMillimeters": "Milimetry",
     "unitInches": "Palce",
     "unitsResetToSystem": "Odpovídat mému systému",
-    "unitsAutoHint": "Změna jednotky přepne systém na Custom."
+    "unitsAutoHint": "Změna jednotky přepne systém na Custom.",
+    "gpsSourceAdvert": "Radio inzerovaná pozice: {{coords}}"
   },
   "aria": {
     "closeDialog": "Zavřít dialog",

@@ -608,7 +608,8 @@
     "unitMillimeters": "Міліметри",
     "unitInches": "дюймів",
     "unitsResetToSystem": "Відповідни моя система",
-    "unitsAutoHint": "Зміна будь-якого блоку перемикає систему на Custom."
+    "unitsAutoHint": "Зміна будь-якого блоку перемикає систему на Custom.",
+    "gpsSourceAdvert": "Радіо рекламована позиція: {{coords}}"
   },
   "aria": {
     "closeDialog": "Закрити діалог",

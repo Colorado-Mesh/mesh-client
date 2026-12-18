@@ -590,7 +590,8 @@
     "unitMillimeters": "Millimeters",
     "unitInches": "Inches",
     "unitsResetToSystem": "Match mijn systeem",
-    "unitsAutoHint": "Het wijzigen van elke eenheid schakelt het systeem over naar Custom."
+    "unitsAutoHint": "Het wijzigen van elke eenheid schakelt het systeem over naar Custom.",
+    "gpsSourceAdvert": "Radio geadverteerde positie: {{coords}}"
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",

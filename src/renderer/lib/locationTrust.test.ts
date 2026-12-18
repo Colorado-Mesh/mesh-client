@@ -19,6 +19,7 @@ describe('getLocationTrust', () => {
 
   it.each<[GpsSource, LocationTrust]>([
     ['device', 'trusted'],
+    ['advert', 'trusted'],
     ['ip', 'approximate'],
     ['browser', 'approximate'],
   ])('%s -> %s regardless of saved-location state', (source, expected) => {
@@ -139,6 +140,16 @@ describe('homeCoordsForDistanceFilter', () => {
         source: 'device',
       }),
     ).toEqual({ lat: 41.1, lon: -73.1 });
+  });
+
+  it('uses advert ourPosition when reference is absent', () => {
+    expect(
+      homeCoordsForDistanceFilter(selfNode, null, {
+        lat: 41.2,
+        lon: -73.2,
+        source: 'advert',
+      }),
+    ).toEqual({ lat: 41.2, lon: -73.2 });
   });
 
   it('falls back to self-row when no static/trusted reference', () => {

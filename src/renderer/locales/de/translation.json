@@ -590,7 +590,8 @@
     "unitMillimeters": "Millimeter",
     "unitInches": "Zoll",
     "unitsResetToSystem": "Passe mein System zusammen",
-    "unitsAutoHint": "Das Ändern einer beliebigen Einheit schaltet das System auf Custom."
+    "unitsAutoHint": "Das Ändern einer beliebigen Einheit schaltet das System auf Custom.",
+    "gpsSourceAdvert": "Radio beworbene Position: {{coords}}"
   },
   "aria": {
     "closeDialog": "Schließen Dialog",

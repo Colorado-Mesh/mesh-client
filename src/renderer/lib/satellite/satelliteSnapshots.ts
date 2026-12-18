@@ -16,7 +16,7 @@ const SATELLITE_MARKER_LIMIT = 500;
 const SATELLITE_NOMAD_CONTENT_LIMIT = 256 * 1024;
 const SATELLITE_NOMAD_NODE_LIMIT = 200;
 
-const GPS_SOURCES: readonly GpsSource[] = ['device', 'browser', 'ip', 'static'];
+const GPS_SOURCES: readonly GpsSource[] = ['device', 'browser', 'ip', 'static', 'advert'];
 const CONNECTION_TYPES: readonly ConnectionType[] = [
   'ble',
   'serial',

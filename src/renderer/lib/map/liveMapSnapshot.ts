@@ -66,7 +66,7 @@ export function emptyLiveMapWindowData(protocol: LiveMapProtocol): LiveMapWindow
   };
 }
 
-const GPS_SOURCES: readonly GpsSource[] = ['device', 'browser', 'ip', 'static'];
+const GPS_SOURCES: readonly GpsSource[] = ['device', 'browser', 'ip', 'static', 'advert'];
 
 /** Shared empty capture for MeshCom live-map IPC — traffic geometry never needs wire bytes. */
 const EMPTY_MESHCOM_SNAPSHOT_RAW = new Uint8Array(0);

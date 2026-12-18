@@ -4,7 +4,8 @@ import type { MeshNode } from './types';
 
 /**
  * How far our resolved position can be trusted as the reference for distance-based diagnostics.
- * - `trusted`: radio GPS, or a saved location confirmed this session (or marked fixed).
+ * - `trusted`: live radio GPS, a radio-advertised fallback with no app saved location, or a saved
+ *   location confirmed this session (or marked fixed).
  * - `needsConfirm`: a saved location that may be stale because the computer can move.
  * - `approximate`: city-level IP / browser positioning.
  * - `unknown`: no position at all.
@@ -26,6 +27,7 @@ export function getLocationTrust(
   if (!position) return 'unknown';
   switch (position.source) {
     case 'device':
+    case 'advert':
       return 'trusted';
     case 'ip':
     case 'browser':
@@ -87,16 +89,20 @@ export function homeCoordsForDistanceFilter(
   if (reference?.trust === 'trusted' && isUsableHomeCoord(reference.lat, reference.lon)) {
     return { lat: reference.lat, lon: reference.lon };
   }
-  // Static / device coords are intentional local home (share-off still uses them; only
+  // Static / advert / device coords are intentional local home (share-off still uses them; only
   // host GPS + mesh send stay gated). Static may still be needsConfirm until session confirm.
+  const isLocalSource = (source: GpsSource | undefined): boolean =>
+    source === 'static' || source === 'device' || source === 'advert';
   if (
-    (reference?.source === 'static' || reference?.source === 'device') &&
+    isLocalSource(reference?.source) &&
+    reference &&
     isUsableHomeCoord(reference.lat, reference.lon)
   ) {
     return { lat: reference.lat, lon: reference.lon };
   }
   if (
-    (ourPosition?.source === 'static' || ourPosition?.source === 'device') &&
+    isLocalSource(ourPosition?.source) &&
+    ourPosition &&
     isUsableHomeCoord(ourPosition.lat, ourPosition.lon)
   ) {
     return { lat: ourPosition.lat, lon: ourPosition.lon };

@@ -1673,9 +1673,21 @@ function AppPanel({
                     ? t('appPanel.gpsSourceBrowser', {
                         coords: formatCoordPair(ourPosition.lat, ourPosition.lon, coordinateFormat),
                       })
-                    : t('appPanel.gpsSourceIp', {
-                        coords: formatCoordPair(ourPosition.lat, ourPosition.lon, coordinateFormat),
-                      })}
+                    : ourPosition.source === 'advert'
+                      ? t('appPanel.gpsSourceAdvert', {
+                          coords: formatCoordPair(
+                            ourPosition.lat,
+                            ourPosition.lon,
+                            coordinateFormat,
+                          ),
+                        })
+                      : t('appPanel.gpsSourceIp', {
+                          coords: formatCoordPair(
+                            ourPosition.lat,
+                            ourPosition.lon,
+                            coordinateFormat,
+                          ),
+                        })}
             </p>
           )}
           {!ourPosition && <p className="text-muted text-xs">{t('appPanel.noGpsPositionYet')}</p>}
