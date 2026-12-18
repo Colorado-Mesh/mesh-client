@@ -128,6 +128,8 @@ export function NavSectionIcon({ id }: { id: NavSectionId }) {
       return <Hash {...p} />;
     case 'nomad':
       return <Globe {...p} />;
+    case 'git':
+      return <GitBranch {...p} />;
     case 'monitor':
       return <FileChartColumn {...p} />;
     case 'device':
