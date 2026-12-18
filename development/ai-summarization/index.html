@@ -3832,6 +3832,13 @@ in credits. No weights ship in the installer.</p>
 selection of a removed or off-platform model becomes not-ready; the app never silently selects or
 downloads a replacement. Choose explicitly from the catalog. Model cards show factual metadata
 (name, parameter count, bytes, license, runtime) plus the soft recommendation line when set.</p>
+<p>Wllama 4.1 load tuning is plumbed through optional <code>AiLocalModel.wllamaLoadOptions</code> manifest entries
+(<code>moeCpu</code>, <code>moeCacheMib</code>, <code>moeDisk</code>, <code>nCtxCheckpoints</code>, <code>checkpointMinStep</code>). Main normalizes them
+(rejecting non-finite/out-of-range values; <code>moeCacheMib</code> limited to 0–4095 MiB and <code>moeDisk</code> emitted
+only with a positive cache), sends them on <code>AiLocalJob.wllamaLoadOptions</code>, and the renderer worker
+maps them to wllama <code>loadModel</code> snake_case fields (<code>moe_cpu</code>, <code>moe_cache_mib</code>, <code>moe_disk</code>,
+<code>n_ctx_checkpoints</code>, <code>checkpoint_min_step</code>). Existing catalog packs set none of these. No large MoE
+catalog entry ships; adding one requires an explicit product decision and verified pack assets.</p>
 <p>RRC unread UI works with AI disabled. Room selection snapshots an observable opening boundary
 without marking the transcript read. The first incoming prose/whisper row carries a measured
 New messages divider; hub notices and self echoes do not anchor it. Without saved read state,
@@ -3876,7 +3883,7 @@ connection tests, native probes and model-download idle limits remain separate.<
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 03:23:51 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 04:14:56 UTC">December 18, 2026</span>
   </span>
 
     

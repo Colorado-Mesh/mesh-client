@@ -5707,7 +5707,9 @@
 <li>Live (or polled) raw frames for the active protocol with pause/clear controls.</li>
 <li>Typical fields: time, type/port, peer or path summary, transport badges where applicable, expandable hex.</li>
 <li><strong>MeshCore sender:</strong> adverts and anonymous requests carry the sender's key. DMs (TXT_MSG), requests, responses and path returns carry only 1-byte destination and source hashes, so their sender is named only when the packet is addressed to your radio and exactly one contact's key starts with the source byte. DMs between other nodes, bytes shared by several contacts, and echoes of your own packets stay blank.</li>
+<li><strong>MeshCore expanded details (lazy decoder):</strong> expanding a MeshCore row loads <code>@michaelhart/meshcore-decoder</code> 0.4.0 on demand to show decode errors, GroupData envelope and decrypted <code>dataType</code>/<code>length</code>/<code>hex</code> when a configured channel secret matches, multipart remaining/part type/part data + ACK checksum, encrypted Path envelope fields (<code>destinationHash</code>, <code>sourceHash</code>, <code>cipherMac</code>, <code>ciphertextLength</code>), advert signature verification, and payload segments. Path parsing rejects the reserved hash-size selector (<code>bits 7:6 = 11</code>) and paths longer than <strong>64 bytes</strong> on both RF ingest and the Sniffer decoder.</li>
 <li>Buffer caps: Meshtastic, MeshCore, and MeshCom keep up to <strong>2,500</strong> entries per protocol (<code>MAX_RAW_PACKET_LOG_ENTRIES</code>); the Reticulum renderer store keeps <strong>500</strong> (<code>RETICULUM_PACKET_RING_CAPACITY</code>) and trims older entries.</li>
+<li><strong>MeshCore Channel data (Monitor → Channel data):</strong> MeshCore-only panel with the latest <strong>200</strong> received <code>GRP_DATA</code> datagrams per identity from companion <code>ChannelDataRecv</code> pushes and decrypted on-air RF GroupData. Rows show channel, data type/application namespace, byte length, source (<code>rf</code>/<code>companion</code>), SNR/RSSI/hops and path, with hex/text details and copy-hex; duplicates within 15 s merge. Buffer is in-memory per session (not persisted).</li>
 <li><strong>Privacy:</strong> payloads may include message text or other user content — treat exports and screenshots carefully.</li>
 <li>Prefer <strong>Diagnostics</strong> for actionable routing findings; prefer <strong>Sniffer</strong> when you need wire-level confirmation of what the radio or sidecar saw.</li>
 </ul>
@@ -6139,7 +6141,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 15:33:08 UTC">December 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 04:14:56 UTC">December 18, 2026</span>
   </span>
 
     
