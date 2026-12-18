@@ -590,7 +590,8 @@
     "unitMillimeters": "Milimeter",
     "unitInches": "Inik",
     "unitsResetToSystem": "Cocok sistem saya",
-    "unitsAutoHint": "Mengubah unit apa pun mengubah sistem menjadi Custom."
+    "unitsAutoHint": "Mengubah unit apa pun mengubah sistem menjadi Custom.",
+    "gpsSourceAdvert": "Radio diiklankan posisi: {{coords}}"
   },
   "aria": {
     "closeDialog": "Tutup dialog",

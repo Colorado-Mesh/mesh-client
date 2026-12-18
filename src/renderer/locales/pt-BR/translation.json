@@ -590,7 +590,8 @@
     "unitMillimeters": "Milímetros",
     "unitInches": "Polegadas",
     "unitsResetToSystem": "Combine o meu sistema",
-    "unitsAutoHint": "A alteração de qualquer unidade muda o sistema para Personalizado."
+    "unitsAutoHint": "A alteração de qualquer unidade muda o sistema para Personalizado.",
+    "gpsSourceAdvert": "Posição anunciada por rádio: {{coords}}"
   },
   "aria": {
     "closeDialog": "Fechar janela",

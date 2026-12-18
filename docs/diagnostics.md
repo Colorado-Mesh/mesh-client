@@ -341,13 +341,14 @@ Selected in DiagnosticsPanel settings via a segmented control.
 
 | Your position comes from                                         | Trust         | Distance checks |
 | ---------------------------------------------------------------- | ------------- | --------------- |
-| This session's radio GPS fix                                     | Trusted       | Run             |
+| This session's live radio GPS fix                                | Trusted       | Run             |
+| MeshCore radio-advertised position (no active saved location)    | Trusted       | Run             |
 | A saved location confirmed this launch, or marked "doesn't move" | Trusted       | Run             |
 | A saved location not yet confirmed this launch                   | Needs confirm | Paused          |
 | Browser / IP geolocation (city-level)                            | Approximate   | Paused          |
 | Nothing                                                          | Unknown       | Paused          |
 
-While paused, the Diagnostics panel shows a location card ("Distance checks … are paused until your location is set") with the same set / confirm / switch controls as the startup strip and **App → Saved locations**. MeshCore advert coordinates and old static positions written into the self node do not count as radio GPS. Other routing and RF findings keep running.
+While paused, the Diagnostics panel shows a location card ("Distance checks … are paused until your location is set") with the same set / confirm / switch controls as the startup strip and **App → Saved locations**. MeshCore advert coordinates are a configured fallback, not live radio GPS, and an active app saved/static location takes precedence over them; old static positions written into the self node do not count as radio GPS. Other routing and RF findings keep running.
 
 ---
 
@@ -550,7 +551,7 @@ For contributors who want to modify or extend the diagnostics system:
 - **Engines:** `src/renderer/lib/diagnostics/`; `RoutingDiagnosticEngine.ts`, `RFDiagnosticEngine.ts` (includes MeshCore **High Companion TX Queue** when `queueLen > 200`), `RemediationEngine.ts`, `ReticulumDiagnosticEngine.ts`.
 - **Store:** `src/renderer/stores/diagnosticsStore.ts`; routing/RF rows, foreign LoRa, MQTT ignore, redundancy.
 - **Tab scoping:** `filterDiagnosticRowsForProtocol()` — Meshtastic/MeshCore tabs show LoRa rows only; Reticulum tab shows `reticulum/*` only. Foreign-LoRa tables UI is on Meshtastic and MeshCore tabs (keyed by that protocol’s self node id).
-- **Location trust (#1110):** distance detectors use `homeNodeForDistanceChecks` (`lib/locationTrust.ts`), which clears home coordinates unless the reference from `publishOurPositionReference` (`lib/ourPositionReference.ts`) is `trusted` (radio GPS this session — including MeshCore hard-set advert when no LPP yet — or the active saved location confirmed this launch / `fixed`). Live device GPS wins over app static unless the active location sets `preferOverDevice`. `approximate` (IP / browser), `needsConfirm`, and `unknown` skip Impossible hop / Hop goblin / suboptimal route; the startup `unknown` strip waits for RF connect + a grace window before nagging. Saved locations: `lib/savedLocations.ts` (`crypto.randomUUID` ids), parser `lib/coordinateInput.ts` (decimal, DMS, MGRS, map links), UI `SetLocationCard.tsx` / `StartupLocationPrompt.tsx` / `SavedLocationsSection.tsx`, state `stores/locationPromptStore.ts`. `useRefreshPositionOnProtocolSwitch` re-resolves the position when the active protocol changes.
+- **Location trust (#1110):** distance detectors use `homeNodeForDistanceChecks` (`lib/locationTrust.ts`), which clears home coordinates unless the reference from `publishOurPositionReference` (`lib/ourPositionReference.ts`) is `trusted` (live radio GPS this session, a MeshCore radio-advertised fallback when no active saved/static location exists, or the active saved location confirmed this launch / `fixed`). Live device GPS wins over app static unless the active location sets `preferOverDevice`; app static/saved wins over MeshCore advert coords. `approximate` (IP / browser), `needsConfirm`, and `unknown` skip Impossible hop / Hop goblin / suboptimal route; the startup `unknown` strip waits for RF connect + a grace window before nagging. Saved locations: `lib/savedLocations.ts` (`crypto.randomUUID` ids), parser `lib/coordinateInput.ts` (decimal, DMS, MGRS, map links), UI `SetLocationCard.tsx` / `StartupLocationPrompt.tsx` / `SavedLocationsSection.tsx`, state `stores/locationPromptStore.ts`. `useRefreshPositionOnProtocolSwitch` re-resolves the position when the active protocol changes.
 - **Extend:** adjust `DiagnosticRow` in `src/renderer/lib/types.ts`, add detector, wire `replaceRoutingRowsFromMap` / `replaceRfRowsForNode`; TTL defaults in `diagnosticRows.ts` (routing 24h, RF 1h).
 
 ---

@@ -114,6 +114,11 @@ describe('protocolRuntimeAdapters', () => {
       source: 'device',
       altitudeMeters: 10,
     });
+    expect(asOurPosition({ lat: 1, lon: 2, source: 'advert' })).toEqual({
+      lat: 1,
+      lon: 2,
+      source: 'advert',
+    });
     expect(asWaypointMap([])).toBeUndefined();
     const wp = new Map();
     expect(asWaypointMap(wp)).toBe(wp);

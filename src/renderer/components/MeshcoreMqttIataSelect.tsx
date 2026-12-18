@@ -193,14 +193,18 @@ export function MeshcoreMqttIataSelect({
     if (!open || airports.length === 0) return;
     const ac = new AbortController();
     void (async () => {
-      const device = readRadioSelfPosition('meshcore');
+      const radioSelf = readRadioSelfPosition('meshcore');
+      const liveRadio = radioSelf?.origin === 'live' ? radioSelf : null;
+      const advertRadio = radioSelf?.origin === 'advert' ? radioSelf : null;
       const staticGps = readStoredStaticGps();
       const pos = await resolveOurPosition(
-        device?.lat,
-        device?.lon,
+        liveRadio?.lat,
+        liveRadio?.lon,
         staticGps?.lat,
         staticGps?.lon,
-        device?.altitudeMeters,
+        liveRadio?.altitudeMeters,
+        advertRadio?.lat,
+        advertRadio?.lon,
       );
       if (ac.signal.aborted || !pos) return;
       const nearest = findNearestMeshcoreIata(airports, pos.lat, pos.lon);

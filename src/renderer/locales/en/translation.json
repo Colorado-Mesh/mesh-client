@@ -180,6 +180,7 @@
     "shareMyLocationOffStaticActive": "Location sharing is off — host GPS auto-refresh and mesh sending are disabled. Your active saved location (and radio GPS when available) are still used locally for the map and distance filters.",
     "gpsSourceDevice": "Device GPS: {{coords}}",
     "gpsSourceStatic": "Static position: {{coords}}",
+    "gpsSourceAdvert": "Radio advertised position: {{coords}}",
     "gpsSourceBrowser": "Browser location: {{coords}}",
     "gpsSourceIp": "IP location (city-level): {{coords}}",
     "noGpsPositionYet": "No GPS position resolved yet.",

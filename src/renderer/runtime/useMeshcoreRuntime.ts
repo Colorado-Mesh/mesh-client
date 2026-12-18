@@ -999,10 +999,10 @@ function applyMeshcoreSelfNodeToMap(
   const displayLongName = resolveMeshcoreSelfDisplayName(self, selfNode, myNodeId);
   const battery = resolveMeshcoreSelfBattery(self.batteryMilliVolts);
   const adv = meshcoreScaledAdvLatLonToDeg(self.advLat ?? 0, self.advLon ?? 0);
-  // Hard-set / advert position counts as device GPS when no live LPP fix is recorded yet.
-  // LPP telemetry may overwrite later; do not clobber an existing radioSelf.
+  // Hard-set / advert position is a configured radio position, not live device GPS. Record it
+  // as advert origin so it is only a fallback below live LPP GPS and app static/saved location.
   if (adv.lat != null && adv.lon != null && readRadioSelfPosition('meshcore') == null) {
-    recordRadioSelfPosition('meshcore', adv.lat, adv.lon);
+    recordRadioSelfPosition('meshcore', adv.lat, adv.lon, null, 'advert');
   }
   const storedStatic = hasStoredStaticGps() ? readStoredStaticGps() : null;
   nextNodes.set(
@@ -11875,15 +11875,21 @@ export function useMeshcoreRuntime() {
     const storedStatic = readStoredStaticGps();
     const staticLat = storedStatic?.lat;
     const staticLon = storedStatic?.lon;
-    // Device GPS (self LPP or hard-set advert) wins over static unless the active saved location
-    // opts into preferOverDevice. Never read the self node row as device GPS.
-    const radioSelf = shouldPreferStaticOverDeviceGps() ? null : readRadioSelfPosition('meshcore');
+    // Live device GPS (self LPP) wins over static unless the active saved location opts into
+    // preferOverDevice. Hard-set advert coords are only a configured fallback below app static,
+    // never live device GPS. Never read the self node row as device GPS.
+    const radioSelf = readRadioSelfPosition('meshcore');
+    const liveRadio =
+      !shouldPreferStaticOverDeviceGps() && radioSelf?.origin === 'live' ? radioSelf : null;
+    const advertRadio = radioSelf?.origin === 'advert' ? radioSelf : null;
     const pos = await resolveOurPosition(
-      radioSelf?.lat,
-      radioSelf?.lon,
+      liveRadio?.lat,
+      liveRadio?.lon,
       staticLat,
       staticLon,
-      radioSelf?.altitudeMeters,
+      liveRadio?.altitudeMeters,
+      advertRadio?.lat,
+      advertRadio?.lon,
     );
     if (generation !== refreshOurPositionGenerationRef.current) {
       return null;

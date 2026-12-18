@@ -161,6 +161,42 @@ describe('resolveOurPosition', () => {
     expect(p).toEqual({ lat: 39.7392, lon: -104.9903, source: 'static' });
   });
 
+  it('prefers static over MeshCore advert coords', async () => {
+    const p = await resolveOurPosition(
+      undefined,
+      undefined,
+      39.7392,
+      -104.9903,
+      undefined,
+      40.0,
+      -105.0,
+    );
+    expect(p).toEqual({ lat: 39.7392, lon: -104.9903, source: 'static' });
+  });
+
+  it('uses MeshCore advert coords when no device or static position exists', async () => {
+    const getGpsFix = vi.fn();
+    vi.spyOn(appSettingsStorage, 'isShareMyLocationEnabled').mockReturnValue(true);
+    vi.stubGlobal('window', { electronAPI: { getGpsFix } });
+    const p = await resolveOurPosition(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      40.0,
+      -105.0,
+    );
+    expect(p).toEqual({ lat: 40.0, lon: -105.0, source: 'advert' });
+    expect(getGpsFix).not.toHaveBeenCalled();
+  });
+
+  it('ignores zero advert coords and falls through', async () => {
+    vi.spyOn(appSettingsStorage, 'isShareMyLocationEnabled').mockReturnValue(false);
+    const p = await resolveOurPosition(undefined, undefined, undefined, undefined, undefined, 0, 0);
+    expect(p).toBeNull();
+  });
+
   it('skips host GPS lookups when shareMyLocation is disabled', async () => {
     vi.spyOn(appSettingsStorage, 'isShareMyLocationEnabled').mockReturnValue(false);
     const getGpsFix = vi.fn();

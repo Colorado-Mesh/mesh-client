@@ -167,6 +167,7 @@ nav:
           - Connection panel: development/connection-panel.md
           - Meshtastic: development/meshtastic.md
           - Firmware flash: development/firmware-flash.md
+          - Update manifests and updater: development/updater.md
           - MQTT: development/mqtt.md
           - MeshCore Repeaters: development/meshcore-repeaters.md
           - MeshCore Rooms: development/meshcore-rooms.md

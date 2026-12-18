@@ -101,7 +101,13 @@ export function asOurPosition(value: unknown): OurPosition | null {
     return null;
   }
   const source = value.source;
-  if (source !== 'device' && source !== 'browser' && source !== 'ip' && source !== 'static') {
+  if (
+    source !== 'device' &&
+    source !== 'browser' &&
+    source !== 'ip' &&
+    source !== 'static' &&
+    source !== 'advert'
+  ) {
     return null;
   }
   const pos: OurPosition = { lat: value.lat, lon: value.lon, source };
