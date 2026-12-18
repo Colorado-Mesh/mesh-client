@@ -11230,10 +11230,12 @@
     "detailType": "Data type",
     "typeValue": "{{type}} ({{app}})",
     "signal": "Signal",
+    "hopsValue": "{{count}} hop(s)",
     "hex": "Payload hex",
     "text": "Text preview",
     "copyHex": "Copy hex",
     "selectRow": "Select a row to inspect its payload.",
+    "selectEntryAria": "Inspect channel data on {{channel}} ({{type}}, {{app}})",
     "namespaceInternal": "Internal",
     "namespaceTesting": "Testing / development",
     "namespaceUnknown": "Unknown application"

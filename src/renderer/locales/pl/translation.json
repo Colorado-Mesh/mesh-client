@@ -11401,7 +11401,9 @@
     "selectRow": "Wybierz wiersz, aby sprawdzić jego ładunek.",
     "namespaceInternal": "Wewnętrz",
     "namespaceTesting": "Testowanie / rozwój",
-    "namespaceUnknown": "Nieznana aplikacja"
+    "namespaceUnknown": "Nieznana aplikacja",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Sprawdź dane kanału na {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Aktywność tłoczenia",

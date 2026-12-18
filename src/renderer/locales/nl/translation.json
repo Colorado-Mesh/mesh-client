@@ -11192,7 +11192,9 @@
     "selectRow": "Selecteer een rij om het laadvermogen te inspecteren.",
     "namespaceInternal": "Intern",
     "namespaceTesting": "Testen / ontwikkeling",
-    "namespaceUnknown": "Onbekend toepassing"
+    "namespaceUnknown": "Onbekend toepassing",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Inspectees kanaalgegevens op {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Stamping activiteit",

@@ -22,6 +22,26 @@ function applicationLabel(entry: MeshcoreChannelDataEntry, t: TFunction): string
   return t('meshcoreChannelData.namespaceUnknown');
 }
 
+function channelLabel(entry: MeshcoreChannelDataEntry): string {
+  if (entry.channelIdx != null) return `#${entry.channelIdx}`;
+  if (entry.channelHash != null) return `0x${entry.channelHash.toString(16).padStart(2, '0')}`;
+  return '—';
+}
+
+function dataTypeLabel(dataType: number): string {
+  return `0x${dataType.toString(16).padStart(4, '0')}`;
+}
+
+function signalText(entry: MeshcoreChannelDataEntry, t: TFunction): string {
+  const parts: string[] = [];
+  if (entry.snr != null) parts.push(`SNR ${entry.snr.toFixed(1)}`);
+  if (entry.rssi != null) parts.push(`RSSI ${entry.rssi.toFixed(1)}`);
+  if (entry.hopCount != null) {
+    parts.push(t('meshcoreChannelData.hopsValue', { count: entry.hopCount }));
+  }
+  return parts.length > 0 ? parts.join(' · ') : t('common.emDash');
+}
+
 export default function MeshcoreChannelDataPanel({ identityId }: MeshcoreChannelDataPanelProps) {
   const { t } = useTranslation();
   const entries = useMeshcoreChannelDataStore((s) =>
@@ -87,18 +107,24 @@ export default function MeshcoreChannelDataPanel({ identityId }: MeshcoreChannel
                     className={`hover:bg-secondary-dark/50 cursor-pointer ${selectedId === entry.id ? 'bg-secondary-dark/60' : ''}`}
                   >
                     <td className="text-muted px-3 py-2 tabular-nums">
-                      {new Date(entry.receivedAt).toLocaleTimeString()}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelectedId(entry.id);
+                        }}
+                        className="text-muted hover:text-ink-100 focus-visible:outline-brand-green cursor-pointer text-left underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
+                        aria-label={t('meshcoreChannelData.selectEntryAria', {
+                          channel: channelLabel(entry),
+                          type: dataTypeLabel(entry.dataType),
+                          app: applicationLabel(entry, t),
+                        })}
+                      >
+                        {new Date(entry.receivedAt).toLocaleTimeString()}
+                      </button>
                     </td>
-                    <td className="px-3 py-2">
-                      {entry.channelIdx != null
-                        ? `#${entry.channelIdx}`
-                        : entry.channelHash != null
-                          ? `0x${entry.channelHash.toString(16).padStart(2, '0')}`
-                          : '—'}
-                    </td>
-                    <td className="px-3 py-2 tabular-nums">
-                      0x{entry.dataType.toString(16).padStart(4, '0')}
-                    </td>
+                    <td className="px-3 py-2">{channelLabel(entry)}</td>
+                    <td className="px-3 py-2 tabular-nums">{dataTypeLabel(entry.dataType)}</td>
                     <td className="px-3 py-2">{applicationLabel(entry, t)}</td>
                     <td className="px-3 py-2 tabular-nums">{entry.dataLength}</td>
                     <td className="px-3 py-2 uppercase">{entry.source}</td>
@@ -113,14 +139,13 @@ export default function MeshcoreChannelDataPanel({ identityId }: MeshcoreChannel
                 <p>
                   <span className="text-muted">{t('meshcoreChannelData.detailType')}:</span>{' '}
                   {t('meshcoreChannelData.typeValue', {
-                    type: `0x${selected.dataType.toString(16).padStart(4, '0')}`,
+                    type: dataTypeLabel(selected.dataType),
                     app: applicationLabel(selected, t),
                   })}
                 </p>
                 <p>
                   <span className="text-muted">{t('meshcoreChannelData.signal')}:</span>{' '}
-                  {`${selected.snr != null ? `SNR ${selected.snr.toFixed(1)}` : ''}${selected.snr != null && selected.rssi != null ? ' · ' : ''}${selected.rssi != null ? `RSSI ${selected.rssi.toFixed(1)}` : ''}` ||
-                    t('common.emDash')}
+                  {signalText(selected, t)}
                 </p>
                 <div>
                   <p className="text-muted">{t('meshcoreChannelData.hex')}:</p>

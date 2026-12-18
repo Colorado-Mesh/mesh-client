@@ -11385,7 +11385,9 @@
     "selectRow": "Выберите ряд для проверки полезной нагрузки.",
     "namespaceInternal": "Внутреннее",
     "namespaceTesting": "Тестирование / разработка",
-    "namespaceUnknown": "Неизвестное приложение"
+    "namespaceUnknown": "Неизвестное приложение",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Инспектировать данные канала на {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Активность тампинга",

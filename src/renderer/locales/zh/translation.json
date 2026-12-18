@@ -11229,7 +11229,8 @@
     "selectRow": "选择一行以检查其有效载荷。",
     "namespaceInternal": "内部",
     "namespaceTesting": "测试/开发",
-    "namespaceUnknown": "未知应用"
+    "namespaceUnknown": "未知应用",
+    "selectEntryAria": "在 {{channel}}({{type}},{{app}})上检查通道数据"
   },
   "reticulumStamps": {
     "title": "冲压活动",

@@ -45,9 +45,6 @@ function loadDecoderModule(): Promise<DecoderModule> {
   return decoderModulePromise;
 }
 
-const decoderCache = new Map<string, MeshcoreDecodedPacketDetails>();
-const MAX_DECODER_CACHE = 128;
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 }
@@ -145,7 +142,8 @@ function normalizeDetails(
 
 /**
  * Decode one MeshCore packet on demand for the Sniffer detail panel.
- * The official decoder is dynamically imported and cached per raw fingerprint.
+ * The official decoder is dynamically imported; decoded results and channel secrets are not
+ * retained in module-level caches.
  */
 export async function decodeMeshcorePacketDetails(
   raw: Uint8Array,
@@ -155,10 +153,6 @@ export async function decodeMeshcorePacketDetails(
   const hexSecrets = channelSecrets
     .filter((secret) => secret.length === 16)
     .map((secret) => bytesToHex(secret));
-  const cacheKey = `${hex}:${hexSecrets.join(',')}`;
-  const cached = decoderCache.get(cacheKey);
-  if (cached) return cached;
-
   const { MeshCoreDecoder } = await loadDecoderModule();
   const options =
     hexSecrets.length > 0
@@ -172,16 +166,9 @@ export async function decodeMeshcorePacketDetails(
     string,
     unknown
   >;
-  const details = normalizeDetails(packet, structure);
-  decoderCache.set(cacheKey, details);
-  if (decoderCache.size > MAX_DECODER_CACHE) {
-    const oldest = decoderCache.keys().next().value;
-    if (oldest !== undefined) decoderCache.delete(oldest);
-  }
-  return details;
+  return normalizeDetails(packet, structure);
 }
 
 export function resetMeshcorePacketDecoderForTests(): void {
   decoderModulePromise = null;
-  decoderCache.clear();
 }

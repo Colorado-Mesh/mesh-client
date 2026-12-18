@@ -11332,7 +11332,8 @@
     "selectRow": "Vyberte řádek pro kontrolu jeho užitečného zatížení.",
     "namespaceInternal": "Vnitřní",
     "namespaceTesting": "Testování / vývoj",
-    "namespaceUnknown": "Neznámá aplikace"
+    "namespaceUnknown": "Neznámá aplikace",
+    "selectEntryAria": "Zkontrolujte data kanálu na {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Rahotovací činnost",

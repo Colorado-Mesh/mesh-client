@@ -11216,7 +11216,9 @@
     "selectRow": "Wählen Sie eine Zeile aus, um die Nutzlast zu überprüfen.",
     "namespaceInternal": "interne",
     "namespaceTesting": "Prüfung / Entwicklung",
-    "namespaceUnknown": "Unbekannte Anwendung"
+    "namespaceUnknown": "Unbekannte Anwendung",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Überprüfen Sie Kanaldaten auf {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Stempeltätigkeit",

@@ -11224,7 +11224,9 @@
     "selectRow": "Selezionare una riga per ispezionare il suo carico utile.",
     "namespaceInternal": "Internal",
     "namespaceTesting": "Test / sviluppo",
-    "namespaceUnknown": "Applicazione sconosciuta"
+    "namespaceUnknown": "Applicazione sconosciuta",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Ispetta i dati del canale su {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Attività di stamping",

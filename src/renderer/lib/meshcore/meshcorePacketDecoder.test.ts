@@ -64,4 +64,19 @@ describe('decodeMeshcorePacketDetails', () => {
       dataHex: 'A1B2C3',
     });
   });
+
+  it('returns a fresh result per call instead of retaining decoded data and secrets in a cache', async () => {
+    const { encodeMeshcoreGroupData } = await import('@/shared/meshcoreGroupData');
+    const secret = hexToBytes(SECRET);
+    const inner = encodeMeshcoreGroupData(secret, 0x0201, Uint8Array.from([0xa1]));
+    const raw = new Uint8Array(2 + inner.length);
+    raw[0] = 0x19;
+    raw[1] = 0x00;
+    raw.set(inner, 2);
+
+    const first = await decodeMeshcorePacketDetails(raw, [secret]);
+    const second = await decodeMeshcorePacketDetails(raw, [secret]);
+    expect(second).not.toBe(first);
+    expect(second.groupData?.decrypted?.dataHex).toBe('A1');
+  });
 });

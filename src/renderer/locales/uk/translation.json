@@ -11406,7 +11406,9 @@
     "selectRow": "Виберіть рядок, щоб перевірити його корисне навантаження.",
     "namespaceInternal": "Внутрішній",
     "namespaceTesting": "Тестування / розробка",
-    "namespaceUnknown": "Невідомий додаток"
+    "namespaceUnknown": "Невідомий додаток",
+    "hopsValue": "{{count}} хоп(и)",
+    "selectEntryAria": "Інспекція даних каналу на {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Штампування діяльності",

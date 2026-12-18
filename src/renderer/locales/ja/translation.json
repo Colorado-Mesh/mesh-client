@@ -11201,7 +11201,9 @@
     "selectRow": "そのペイロードを点検する行を選択してください。",
     "namespaceInternal": "内部",
     "namespaceTesting": "テスト/開発",
-    "namespaceUnknown": "アプリケーション不明"
+    "namespaceUnknown": "アプリケーション不明",
+    "hopsValue": "{{count}} ホップ",
+    "selectEntryAria": "{{channel}} ({{type}}、{{app}}) のチャネルデータを検査します"
   },
   "reticulumStamps": {
     "title": "Stampingのアクティビティ",

@@ -11239,7 +11239,8 @@
     "selectRow": "Yükini incelemek için bir sıra seçin.",
     "namespaceInternal": "İç",
     "namespaceTesting": "Test / geliştirme",
-    "namespaceUnknown": "Bilinmeyen uygulama"
+    "namespaceUnknown": "Bilinmeyen uygulama",
+    "hopsValue": "{{count}} hop(lar)"
   },
   "reticulumStamps": {
     "title": "Damgalama faaliyet",

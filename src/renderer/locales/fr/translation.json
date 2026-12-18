@@ -11209,7 +11209,9 @@
     "selectRow": "Sélectionnez une ligne pour inspecter sa charge utile.",
     "namespaceInternal": "interne",
     "namespaceTesting": "Test / développement",
-    "namespaceUnknown": "Application inconnue"
+    "namespaceUnknown": "Application inconnue",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Inspecter les données des canaux sur {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Activité d'esta Stamping",

@@ -11210,7 +11210,9 @@
     "selectRow": "Pilih baris untuk memeriksa muatannya.",
     "namespaceInternal": "Internal",
     "namespaceTesting": "Pengujian / pengembangan",
-    "namespaceUnknown": "Aplikasi yang tidak diketahui"
+    "namespaceUnknown": "Aplikasi yang tidak diketahui",
+    "hopsValue": "{{count}} hop (s)",
+    "selectEntryAria": "Periksa data saluran pada {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Aktivitas Stamping",

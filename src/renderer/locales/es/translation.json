@@ -11198,7 +11198,9 @@
     "selectRow": "Seleccione una fila para inspeccionar su carga útil.",
     "namespaceInternal": "Interno",
     "namespaceTesting": "Testing / desarrollo",
-    "namespaceUnknown": "Aplicación desconocida"
+    "namespaceUnknown": "Aplicación desconocida",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Inspeccione los datos del canal en {{channel}} ({{type}}, {{app}})"
   },
   "reticulumStamps": {
     "title": "Actividad de estampado",
