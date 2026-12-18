@@ -1,4 +1,4 @@
-import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent, session, shell } from 'electron';
+import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent, session } from 'electron';
 
 import { normalizeConsoleHttpUrl } from '../shared/wsEndpoint';
 import { sanitizeLogMessage } from './log-service';
@@ -126,18 +126,7 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
     },
   });
   consoleWindow = win;
-  const openExternal = (target: string): void => {
-    try {
-      const parsed = new URL(target);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        void shell.openExternal(target);
-      }
-    } catch {
-      // catch-no-log-ok malformed external URL is not opened
-    }
-  };
-  win.webContents.setWindowOpenHandler(({ url: target }) => {
-    openExternal(target);
+  win.webContents.setWindowOpenHandler(() => {
     return { action: 'deny' };
   });
   const isSameConsoleOrigin = (target: string): boolean => {
@@ -151,7 +140,6 @@ function openConsoleWindow(url: string, tab: WadameshConsoleTab): boolean {
   win.webContents.on('will-navigate', (event, target) => {
     if (isSameConsoleOrigin(target)) return;
     event.preventDefault();
-    openExternal(target);
   });
   win.webContents.on('will-frame-navigate', (event) => {
     if (!event.isMainFrame && !isSameConsoleOrigin(event.url)) {

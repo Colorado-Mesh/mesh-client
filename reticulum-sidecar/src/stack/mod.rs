@@ -3400,7 +3400,7 @@ impl StackHandle {
         request: RrcHubModerationRequest,
     ) -> Result<(Vec<RrcHubBanRecord>, Option<String>, Option<String>), String> {
         let _op = self.rrc_hub_op_lock.lock().await;
-        let _store = self.rrc_hub_store_lock.lock().await;
+        let store_guard = self.rrc_hub_store_lock.lock().await;
         self.flush_pending_rrc_hub_snapshot()?;
         let now_ms = Self::rrc_hub_now_ms();
         let identity_hex = rrc_hub_state::normalize_identity_hash(&request.identity_hash)?;
@@ -3620,44 +3620,52 @@ impl StackHandle {
         };
         let live_reason = enforcement_message.as_str();
         let mut live_error = None;
+        // Membership edits and the live policy apply stay under the store lock so a hub-loop
+        // save cannot replace the ban. Link sends happen after the lock is dropped.
+        let mut deferred_kick_actions: Vec<rrc_hub_protocol::HubAction> = Vec::new();
+        let mut disconnect_live = false;
         #[cfg(feature = "rns-stack")]
         if let Some(handle) = live_handle.as_ref()
             && hub_running
         {
             if live_only {
                 if action == "disconnect" {
-                    let count = handle.disconnect_identity(identity, live_reason).await?;
-                    if count == 0 {
-                        return Err("target_not_connected".into());
-                    }
+                    disconnect_live = true;
                 } else {
                     let room_name = room
                         .as_deref()
                         .ok_or_else(|| "room_name_required".to_string())?;
-                    let count = handle
-                        .kick_identity_from_room(identity, room_name, live_reason)
+                    let (count, actions) = handle
+                        .collect_kick_actions(identity, room_name, live_reason)
                         .await?;
                     if count == 0 {
                         return Err("target_not_in_room".into());
                     }
+                    deferred_kick_actions = actions;
                 }
             } else {
-                // Room bans must notify/depart current members before the
-                // persisted snapshot enforces the ban and clears membership.
                 if needs_save && action == "room_ban_add" {
                     let room_name = room
                         .as_deref()
                         .ok_or_else(|| "room_name_required".to_string())?;
-                    if let Err(error) = handle
-                        .kick_identity_from_room(identity, room_name, live_reason)
+                    // An absent member still needs the saved ban applied and audited.
+                    // room_kick keeps the zero-count rejection; a ban does not.
+                    let (_, actions) = match handle
+                        .collect_kick_actions(identity, room_name, live_reason)
                         .await
                     {
-                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
-                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                            return Err(format!("moderation_state_uncertain: {error}"));
+                        Ok(value) => value,
+                        Err(error) => {
+                            if let Err(rollback_err) =
+                                RrcHubStore::save(&self.storage_dir, &previous)
+                            {
+                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                                return Err(format!("moderation_state_uncertain: {error}"));
+                            }
+                            return Err(error);
                         }
-                        return Err(error);
-                    }
+                    };
+                    deferred_kick_actions = actions;
                 }
                 if needs_save {
                     if let Err(error) = handle.apply_persisted_store(&persisted).await {
@@ -3668,17 +3676,37 @@ impl StackHandle {
                         let _ = handle.apply_persisted_store(&previous).await;
                         return Err(error);
                     }
-                    if disconnect_after
-                        && let Err(error) = handle.disconnect_identity(identity, live_reason).await
-                    {
+                    if disconnect_after {
+                        disconnect_live = true;
+                    }
+                }
+            }
+        }
+        drop(store_guard);
+        #[cfg(feature = "rns-stack")]
+        if let Some(handle) = live_handle.as_ref()
+            && hub_running
+        {
+            handle.send_hub_actions(deferred_kick_actions).await;
+            if disconnect_live {
+                match handle.disconnect_identity(identity, live_reason).await {
+                    Ok(0) if live_only => return Err("target_not_connected".into()),
+                    Ok(_) => {}
+                    Err(error) if live_only => return Err(error),
+                    Err(error) => {
                         tracing::warn!(%error, "RRC hub ban persisted but live disconnect failed");
                         live_error = Some(format!("live disconnect failed: {error}"));
                     }
                 }
             }
         }
+        #[cfg(not(feature = "rns-stack"))]
+        {
+            let _ = (deferred_kick_actions, disconnect_live);
+        }
 
         let mut audit_error = None;
+        let _store = self.rrc_hub_store_lock.lock().await;
         if let Err(error) = rrc_hub_audit::append(
             &self.storage_dir,
             RrcHubAuditEntry {
@@ -6670,6 +6698,61 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn room_ban_add_applies_when_the_target_is_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_dir = dir.path().join("config");
+        let storage_dir = dir.path().join("storage");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        std::fs::write(
+            config_dir.join("config"),
+            "[reticulum]\n  share_instance = No\n  enable_transport = No\n[interfaces]\n",
+        )
+        .unwrap();
+        let (tx, _) = broadcast::channel(8);
+        let handle = std::sync::Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        handle.identity_generate(None, false).await.unwrap();
+        handle.attach_live().await.unwrap();
+        handle.rrc_hub_set_enabled(true).await.unwrap();
+        handle
+            .rrc_hub_upsert_room("lobby", RrcHubRoomConfig::default(), true)
+            .await
+            .unwrap();
+
+        let target = "11".repeat(16);
+        let (bans, audit_error, live_error) = handle
+            .rrc_hub_moderate(RrcHubModerationRequest {
+                action: "room_ban_add".into(),
+                identity_hash: target.clone(),
+                room: Some("lobby".into()),
+                duration_seconds: None,
+                reason: None,
+            })
+            .await
+            .expect("absent member can still be banned");
+        assert!(audit_error.is_none());
+        assert!(live_error.is_none());
+        assert!(
+            bans.iter()
+                .any(|ban| ban.identity_hash == target && ban.room.as_deref() == Some("lobby"))
+        );
+        let audit = handle.rrc_hub_audit_list().unwrap();
+        assert!(audit.iter().any(|entry| {
+            entry.action == "room_ban_add" && entry.target_hash.as_deref() == Some(target.as_str())
+        }));
+
+        let _ = handle.rrc_hub_set_enabled(false).await;
+        handle.detach_live().await.unwrap();
     }
 
     #[cfg(feature = "rns-stack")]

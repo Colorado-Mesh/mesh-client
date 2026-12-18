@@ -204,7 +204,10 @@ impl RrcHubHandle {
         let _lifecycle = self.lifecycle.lock().await;
         self.recover_interrupted_identity_rotation()?;
         if let Some(pending) = self.pending_stop.lock().await.take() {
-            let _ = pending.await;
+            // A cancelled stop can leave shutdown running. Wait with the same bound
+            // stop uses, then abort, so start does not overlap the old hub loop.
+            let mut pending = Some(pending);
+            let _ = await_pending_stop(&mut pending).await;
         }
         self.start_locked(config, registry).await
     }
@@ -645,6 +648,55 @@ impl RrcHubHandle {
         Ok(core.people_snapshot(query))
     }
 
+    /// Membership changes for a kick, without the link sends.
+    pub async fn collect_kick_actions(
+        &self,
+        identity: [u8; 16],
+        room: &str,
+        reason: &str,
+    ) -> Result<(usize, Vec<HubAction>), String> {
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return Err("RRC hub is not running".into());
+        };
+        let mut core = running
+            .core
+            .lock()
+            .map_err(|_| "RRC hub state lock poisoned".to_string())?;
+        let link_ids: Vec<[u8; 16]> = core
+            .sessions
+            .iter()
+            .filter_map(|(link_id, session)| {
+                (session.peer_identity == Some(identity) && session.rooms.contains(room))
+                    .then_some(*link_id)
+            })
+            .collect();
+        let mut actions = Vec::new();
+        for link_id in &link_ids {
+            core.remove_link_from_room(room, *link_id, Some(reason), &mut actions);
+        }
+        Ok((link_ids.len(), actions))
+    }
+
+    /// Send hub actions that were planned while the store lock was held.
+    pub async fn send_hub_actions(&self, mut actions: Vec<HubAction>) {
+        if actions.is_empty() {
+            return;
+        }
+        let inner = self.inner.lock().await;
+        let Some(running) = inner.as_ref() else {
+            return;
+        };
+        execute_actions(
+            &mut actions,
+            &running.core,
+            &running.destination,
+            &self.storage_dir,
+            &self.store_lock,
+        )
+        .await;
+    }
+
     /// Close every live link belonging to an identity. Returns how many links were closed.
     pub async fn disconnect_identity(
         &self,
@@ -692,54 +744,6 @@ impl RrcHubHandle {
                 .await;
         }
         Ok(link_ids.len())
-    }
-
-    /// Remove every session belonging to an identity from one room.
-    pub async fn kick_identity_from_room(
-        &self,
-        identity: [u8; 16],
-        room: &str,
-        reason: &str,
-    ) -> Result<usize, String> {
-        let inner = self.inner.lock().await;
-        let Some(running) = inner.as_ref() else {
-            return Err("RRC hub is not running".into());
-        };
-        let storage_dir = self.storage_dir.clone();
-        let store_lock = Arc::clone(&self.store_lock);
-        let mut removed = 0usize;
-        let actions = {
-            let mut core = running
-                .core
-                .lock()
-                .map_err(|_| "RRC hub state lock poisoned".to_string())?;
-            let link_ids: Vec<[u8; 16]> = core
-                .sessions
-                .iter()
-                .filter_map(|(link_id, session)| {
-                    (session.peer_identity == Some(identity) && session.rooms.contains(room))
-                        .then_some(*link_id)
-                })
-                .collect();
-            let mut actions = Vec::new();
-            for link_id in &link_ids {
-                core.remove_link_from_room(room, *link_id, Some(reason), &mut actions);
-                removed += 1;
-            }
-            actions
-        };
-        if !actions.is_empty() {
-            let mut pending = actions;
-            execute_actions(
-                &mut pending,
-                &running.core,
-                &running.destination,
-                &storage_dir,
-                &store_lock,
-            )
-            .await;
-        }
-        Ok(removed)
     }
 
     pub async fn rooms_snapshot(&self) -> Option<RrcHubRoomRegistry> {
@@ -887,14 +891,20 @@ async fn await_pending_stop(
         return Ok(());
     };
     match tokio::time::timeout(Duration::from_secs(3), handle).await {
-        Ok(joined) => {
+        Ok(Ok(result)) => {
             *pending = None;
-            match joined {
-                Ok(result) => result,
-                Err(error) => Err(format!("RRC hub shutdown task failed: {error}")),
-            }
+            result
         }
-        Err(_) => Err("RRC hub stop timed out".into()),
+        Ok(Err(error)) => {
+            *pending = None;
+            Err(format!("RRC hub shutdown task failed: {error}"))
+        }
+        Err(_) => {
+            if let Some(task) = pending.take() {
+                task.abort();
+            }
+            Err("RRC hub stop timed out".into())
+        }
     }
 }
 
@@ -1141,6 +1151,9 @@ async fn persist_if_dirty(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
     use crate::stack::rrc_codec::{RrcWireEnvelope, hello_body, key, text_body};
     use ciborium::value::Value;
@@ -1165,6 +1178,30 @@ mod tests {
                 None => panic!("link session ended before packet"),
             }
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn await_pending_stop_aborts_handle_on_timeout() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&dropped);
+        let mut pending = Some(tokio::spawn(async move {
+            struct Mark(Arc<AtomicBool>);
+            impl Drop for Mark {
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::SeqCst);
+                }
+            }
+            let _mark = Mark(flag);
+            std::future::pending::<()>().await;
+            Ok(())
+        }));
+        let result = await_pending_stop(&mut pending).await;
+        assert_eq!(result, Err("RRC hub stop timed out".into()));
+        assert!(pending.is_none());
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+        assert!(dropped.load(Ordering::SeqCst));
     }
 
     #[tokio::test]
@@ -1393,5 +1430,48 @@ mod tests {
             identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage)).unwrap();
         assert_eq!(restored.hash, old_identity.hash);
         assert!(!storage.join("rrc_hub_identity.rollback").exists());
+    }
+
+    #[tokio::test]
+    async fn start_waits_for_a_cancelled_stop_before_replacing_the_hub() {
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().to_path_buf();
+        let (actor, transport_tx) = TransportActor::new();
+        let actor_task = tokio::spawn(actor.run());
+        let (event_tx, _event_rx) = broadcast::channel(16);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = Arc::new(RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx.clone(),
+            event_tx,
+            persisted,
+            Arc::new(tokio::sync::Mutex::new(())),
+        ));
+        let config = RrcHubConfig {
+            enabled: true,
+            ..RrcHubConfig::default()
+        };
+        handle
+            .start(config.clone(), RrcHubRoomRegistry::new())
+            .await
+            .expect("hub start");
+
+        let stop_handle = Arc::clone(&handle);
+        let stop_task = tokio::spawn(async move { stop_handle.stop().await });
+        tokio::task::yield_now().await;
+        stop_task.abort();
+        let _ = stop_task.await;
+
+        let status = handle
+            .start(config, RrcHubRoomRegistry::new())
+            .await
+            .expect("restart after cancelled stop");
+        assert!(status.running);
+        handle.stop().await.unwrap();
+        transport_tx.send(TransportMessage::Shutdown).await.unwrap();
+        actor_task.await.unwrap();
     }
 }

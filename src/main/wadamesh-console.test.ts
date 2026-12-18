@@ -253,7 +253,14 @@ describe('openConsole IPC handler', () => {
       'settings',
     );
     const created = (
-      BrowserWindow as unknown as { all: { webContents: { on: ReturnType<typeof vi.fn> } }[] }
+      BrowserWindow as unknown as {
+        all: {
+          webContents: {
+            on: ReturnType<typeof vi.fn>;
+            setWindowOpenHandler: ReturnType<typeof vi.fn>;
+          };
+        }[];
+      }
     ).all[0];
     expect(created).toBeDefined();
     const redirectCall = created.webContents.on.mock.calls.find(
@@ -266,6 +273,24 @@ describe('openConsole IPC handler', () => {
       'https://attacker.example/phish',
     );
     expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(shell.openExternal).not.toHaveBeenCalled();
+
+    const navigateCall = created.webContents.on.mock.calls.find(
+      (call: unknown[]) => call[0] === 'will-navigate',
+    );
+    expect(navigateCall).toBeDefined();
+    const navigatePrevent = vi.fn();
+    (navigateCall?.[1] as (ev: { preventDefault: () => void }, target: string) => void)(
+      { preventDefault: navigatePrevent },
+      'https://attacker.example/phish',
+    );
+    expect(navigatePrevent).toHaveBeenCalledTimes(1);
+    expect(shell.openExternal).not.toHaveBeenCalled();
+
+    const openHandler = created.webContents.setWindowOpenHandler.mock.calls[0]?.[0] as (details: {
+      url: string;
+    }) => { action: string };
+    expect(openHandler({ url: 'https://attacker.example/phish' })).toEqual({ action: 'deny' });
     expect(shell.openExternal).not.toHaveBeenCalled();
   });
 });
