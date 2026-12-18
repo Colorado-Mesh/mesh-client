@@ -210,7 +210,10 @@ import { MeshcoreObservationAnalytics } from './components/MeshcoreObservationAn
 import { MeshCoreTerminal } from './components/MeshCoreTerminal';
 import { MeshcoreWaitingMessagesHeaderIndicator } from './components/MeshcoreWaitingMessagesHeaderIndicator';
 import { MeshProfileSwitcher } from './components/MeshProfileSwitcher';
-import { ProtocolAutoConnectCoordinator } from './components/ProtocolAutoConnectCoordinator';
+import {
+  ProtocolAutoConnectCoordinator,
+  type ProtocolRfAutoConnectId,
+} from './components/ProtocolAutoConnectCoordinator';
 import { ProtocolSwitcher } from './components/ProtocolSwitcher';
 import RemoteAdminErrorNotifier from './components/RemoteAdminErrorNotifier';
 import { ReticulumPeerDetailErrorBoundary } from './components/ReticulumPeerDetailErrorBoundary';
@@ -1868,6 +1871,34 @@ function AppContent() {
   const meshcoreConnectionView = useConnectionView(meshcoreIdentityId);
   const reticulumConnectionView = useConnectionView(reticulumIdentityId);
   const meshcomConnectionView = useConnectionView(meshcomIdentityId);
+  /**
+   * Per-protocol startup RF auto-connect pending state. Seed from remembered connections so
+   * the first render already defers the startup location prompt before the coordinator effect.
+   */
+  const [rfAutoConnectPending, setRfAutoConnectPending] = useState<
+    Record<ProtocolRfAutoConnectId, boolean>
+  >(() => ({
+    meshtastic:
+      enabledProtocols.includes('meshtastic') &&
+      meshtasticConnectionView.state.status === 'disconnected' &&
+      loadLastConnection('meshtastic') != null,
+    meshcore:
+      enabledProtocols.includes('meshcore') &&
+      meshcoreConnectionView.state.status === 'disconnected' &&
+      loadLastConnection('meshcore') != null,
+    meshcom:
+      enabledProtocols.includes('meshcom') &&
+      meshcomConnectionView.state.status === 'disconnected' &&
+      loadLastConnection('meshcom') != null,
+  }));
+  const handleRfAutoConnectPendingChange = useCallback(
+    (target: ProtocolRfAutoConnectId, pending: boolean) => {
+      setRfAutoConnectPending((prev) =>
+        prev[target] === pending ? prev : { ...prev, [target]: pending },
+      );
+    },
+    [],
+  );
 
   const meshtasticCapabilities = useRadioProvider('meshtastic');
   const meshcoreCapabilities = useRadioProvider('meshcore');
@@ -2065,6 +2096,10 @@ function AppContent() {
   );
 
   const activeConnectionView = activeFacade.connectionView;
+  const activeRfAutoConnectPending =
+    protocol === 'meshtastic' || protocol === 'meshcore' || protocol === 'meshcom'
+      ? rfAutoConnectPending[protocol]
+      : false;
   const activeQueueFromStore = activeFacade.queue;
   const myNodeNumForQueue = activeConnectionView.state.myNodeNum;
   const sendingWindowMs = 30_000;
@@ -7695,7 +7730,9 @@ function AppContent() {
                   <StartupLocationPrompt
                     ourPosition={activeOurPosition}
                     enabled={capabilities.hasHopCount}
-                    radioConnected={isConnectedOrOperational}
+                    connectionStatus={activeConnectionView.state.status}
+                    autoConnectPending={activeRfAutoConnectPending}
+                    graceResetKey={`${protocol}:${focusedIdentityId ?? ''}`}
                     onLocationChanged={refreshActiveOurPosition}
                   />
                 )}
@@ -7723,6 +7760,7 @@ function AppContent() {
                         connectAutomatic: meshcomConnection.connectAutomatic,
                         enabled: enabledProtocols.includes('meshcom'),
                       }}
+                      onPendingChange={handleRfAutoConnectPendingChange}
                     />
                     {reticulumCapabilities.hasReticulumInterfaceConfig ? (
                       <ReticulumStackAutostartCoordinator

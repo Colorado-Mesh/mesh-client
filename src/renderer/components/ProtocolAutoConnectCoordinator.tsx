@@ -1,6 +1,10 @@
+import { useEffect } from 'react';
+
 import { useProtocolRfAutoConnect } from '@/renderer/hooks/useProtocolRfAutoConnect';
 import type { RfConnectAutomaticFn } from '@/renderer/lib/rfConnectionTypes';
 import type { DeviceState } from '@/renderer/lib/types';
+
+export type ProtocolRfAutoConnectId = 'meshtastic' | 'meshcore' | 'meshcom';
 
 export interface ProtocolAutoConnectTarget {
   state: DeviceState;
@@ -13,6 +17,8 @@ export interface ProtocolAutoConnectCoordinatorProps {
   meshtastic: ProtocolAutoConnectTarget;
   meshcore: ProtocolAutoConnectTarget;
   meshcom: ProtocolAutoConnectTarget;
+  /** Reports whether a remembered startup RF auto-connect is still in flight. */
+  onPendingChange?: (protocol: ProtocolRfAutoConnectId, pending: boolean) => void;
 }
 
 /**
@@ -23,25 +29,36 @@ export function ProtocolAutoConnectCoordinator({
   meshtastic,
   meshcore,
   meshcom,
+  onPendingChange,
 }: ProtocolAutoConnectCoordinatorProps) {
-  useProtocolRfAutoConnect({
+  const meshtasticPending = useProtocolRfAutoConnect({
     protocol: 'meshtastic',
     state: meshtastic.state,
     connectAutomatic: meshtastic.connectAutomatic,
     enabled: meshtastic.enabled ?? true,
   });
-  useProtocolRfAutoConnect({
+  const meshcorePending = useProtocolRfAutoConnect({
     protocol: 'meshcore',
     state: meshcore.state,
     connectAutomatic: meshcore.connectAutomatic,
     enabled: meshcore.enabled ?? true,
   });
-  useProtocolRfAutoConnect({
+  const meshcomPending = useProtocolRfAutoConnect({
     protocol: 'meshcom',
     state: meshcom.state,
     connectAutomatic: meshcom.connectAutomatic,
     enabled: meshcom.enabled ?? true,
   });
+
+  useEffect(() => {
+    onPendingChange?.('meshtastic', meshtasticPending);
+  }, [onPendingChange, meshtasticPending]);
+  useEffect(() => {
+    onPendingChange?.('meshcore', meshcorePending);
+  }, [onPendingChange, meshcorePending]);
+  useEffect(() => {
+    onPendingChange?.('meshcom', meshcomPending);
+  }, [onPendingChange, meshcomPending]);
 
   return null;
 }
