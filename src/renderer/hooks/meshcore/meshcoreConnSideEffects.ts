@@ -15,6 +15,7 @@ import { redactMeshcoreCliSecretsInText } from '@/shared/meshcoreCliSecrets';
 import { withTimeout } from '@/shared/withTimeout';
 
 import { packetRouter } from '../../lib/drivers/PacketRouter';
+import { ingestMeshcoreCompanionChannelData } from '../../lib/meshcore/meshcoreChannelDataIngest';
 import {
   applyMeshcoreDmAckToPending,
   syncMeshcoreDmAckToMessageStore,
@@ -959,6 +960,21 @@ export function attachMeshcoreConnSideEffects(
     handleMeshcoreRfRx(payload, deps);
   };
 
+  // --- Companion ChannelDataRecv push (0x1B) ---
+
+  const handleChannelData = (
+    payload: Extract<DomainEvent, { type: 'meshcore_channel_data' }>['payload'],
+    identityId: string,
+  ) => {
+    ingestMeshcoreCompanionChannelData(identityId, {
+      snr: payload.snr,
+      channelIdx: payload.channelIdx,
+      pathLen: payload.pathLen,
+      dataType: payload.dataType,
+      data: payload.data,
+    });
+  };
+
   // --- Disconnect ---
 
   const handleDisconnected = () => {
@@ -1038,6 +1054,9 @@ export function attachMeshcoreConnSideEffects(
         break;
       case 'meshcore_rf_rx':
         handleRfRx(event.payload);
+        break;
+      case 'meshcore_channel_data':
+        handleChannelData(event.payload, routedIdentityId);
         break;
       case 'device_status':
         if (event.payload.status === 'disconnected') {

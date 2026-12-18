@@ -52,6 +52,7 @@ export const GENERIC_CONTENT_SLOTS: readonly { slot: TabSlotId; reason: string }
   { slot: 'RoomServers', reason: 'Discovered room servers directory' },
   { slot: 'Incident', reason: 'Incident Command UI' },
   { slot: 'Sniffer', reason: 'Raw packet log table' },
+  { slot: 'ChannelData', reason: 'MeshCore channel data list or empty state' },
   { slot: 'RF', reason: 'RF histograms or empty state' },
   { slot: 'Graph', reason: 'Peer graph or empty state' },
   { slot: 'Topology', reason: 'Reticulum topology view' },

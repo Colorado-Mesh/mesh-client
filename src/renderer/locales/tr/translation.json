@@ -5932,7 +5932,19 @@
     "meshcomTransportColumn": "Link",
     "meshcomTransportColumnTooltip": "Bu çerçeve uygulamaya nasıl ulaştı (EXTUDP, KISS, BLE veya seri)?",
     "meshcomPathColumnTooltip": "Varsa kaynak çağrı işareti ve digipeater yolu.",
-    "meshcomPathEmpty": "Bu çerçevede dijital tekrarlayıcı yolu yok."
+    "meshcomPathEmpty": "Bu çerçevede dijital tekrarlayıcı yolu yok.",
+    "decodedUnavailable": "Decoder kullanılamıyor",
+    "decodedErrors": "Hataları çözme",
+    "decodedGroupData": "Grup verileri",
+    "decodedGroupPayload": "Yük",
+    "decodedGroupLocked": "Şifreli (sanlaşmalı kanal sırrı yok)",
+    "decodedMultipart": "Çok parçalı",
+    "decodedPath": "Yol yükü",
+    "decodedAdvertSignature": "İmza",
+    "decodedAdvertVerified": "Doğrulanmış",
+    "decodedAdvertInvalid": "geçersiz",
+    "decodedAdvertUnknown": "Doğrulanmamış",
+    "decodedSegments": "Yük segmentleri"
   },
   "remoteAdmin": {
     "errors": {
@@ -6711,7 +6723,8 @@
     "friends": "Arkadaşlar",
     "roomServers": "Oda sunucuları",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Kanal verileri"
   },
   "takServerPanel": {
     "title": "TAK Sunucusu",
@@ -11204,5 +11217,40 @@
       "noAudit": "ılımlı bir eylem kaydedilmiyor.",
       "liveWarning": "Eylem kaydedildi, ancak canlı hub efekti doğrulanmadı: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Kanal verileri",
+    "subtitle": "Radyodan veya yayında RF'den alınan son MeshCore grup verigramları.",
+    "clear": "Temiz",
+    "empty": "Henüz kanal veri ele geçirilmedi.",
+    "noIdentity": "Hayır MeshCore kimlik seçildi.",
+    "colTime": "Zaman",
+    "colChannel": "Kanal",
+    "colType": "Veri türü",
+    "colApp": "Uygulama",
+    "colLength": "Bytes",
+    "colSource": "Kaynak",
+    "detailType": "Veri türü",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Sinyal",
+    "hex": "Yük hex",
+    "text": "Metin önizlemesi",
+    "copyHex": "Kopya balya",
+    "selectRow": "Yükini incelemek için bir sıra seçin.",
+    "namespaceInternal": "İç",
+    "namespaceTesting": "Test / geliştirme",
+    "namespaceUnknown": "Bilinmeyen uygulama",
+    "hopsValue": "{{count}} hop(lar)"
+  },
+  "reticulumStamps": {
+    "title": "Damgalama faaliyet",
+    "idleStatus": "A'm için",
+    "activeStatus": "İlerlemede damgalama ({{count}})",
+    "activeLabel": "Aktif damga çalışması",
+    "recentLabel": "Son damga aktivitesi",
+    "activeItem": "Damgalama {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Damga uygulaması tarafından düşürülmüş/ref: {{dropped}} (link talepleri reddedilerek: {{linkRefused}})"
   }
 }

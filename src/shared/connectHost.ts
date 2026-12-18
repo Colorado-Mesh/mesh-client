@@ -122,7 +122,7 @@ export function isLoopbackHost(host: string): boolean {
   const bare = stripConnectHostBrackets(host).toLowerCase();
   if (bare === '::1') return true;
   const octets = parseIpv4Octets(bare);
-  return octets !== null && octets[0] === 127;
+  return octets?.[0] === 127;
 }
 
 /**

@@ -5932,7 +5932,19 @@
     "meshcomTransportColumn": "Link",
     "meshcomTransportColumnTooltip": "Como este quadro chegou ao aplicativo (EXTUDP, KISS, BLE ou serial).",
     "meshcomPathColumnTooltip": "Indicativo de chamada de origem e caminho do digirepetidor, quando presentes.",
-    "meshcomPathEmpty": "Não há caminho de digirepetidor neste quadro."
+    "meshcomPathEmpty": "Não há caminho de digirepetidor neste quadro.",
+    "decodedUnavailable": "Decodificador indisponível",
+    "decodedErrors": "Decodificar erros",
+    "decodedGroupData": "Dados do grupo",
+    "decodedGroupPayload": "Carga útil",
+    "decodedGroupLocked": "Criptografado (sem segredo de canal correspondente)",
+    "decodedMultipart": "Multiparte",
+    "decodedPath": "Carga útil do caminho",
+    "decodedAdvertSignature": "Assinatura",
+    "decodedAdvertVerified": "verificado",
+    "decodedAdvertInvalid": "inválido",
+    "decodedAdvertUnknown": "não verificado",
+    "decodedSegments": "Segmentos de carga útil"
   },
   "remoteAdmin": {
     "errors": {
@@ -6710,7 +6722,8 @@
     "friends": "Amigos",
     "roomServers": "Servidores de sala",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Dados do canal"
   },
   "takServerPanel": {
     "title": "Servidor TAK",
@@ -11172,5 +11185,41 @@
       "noAudit": "Sem ações de moderação registradas.",
       "liveWarning": "Ação salva, mas o efeito de hub ao vivo não pôde ser confirmado: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Dados do canal",
+    "subtitle": "Datagramas de grupo MeshCore recentes recebidos do rádio ou RF no ar.",
+    "clear": "Claro",
+    "empty": "Nenhum dado de canal capturado ainda.",
+    "noIdentity": "Nenhuma identidade MeshCore selecionada.",
+    "colTime": "Tempo",
+    "colChannel": "Canal",
+    "colType": "Tipo de dados",
+    "colApp": "Aplicação",
+    "colLength": "Bytes",
+    "colSource": "Fonte",
+    "detailType": "Tipo de dados",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "sinal",
+    "hex": "Carregar útil hex",
+    "text": "Pré-visualização de texto",
+    "copyHex": "Cópia hex",
+    "selectRow": "Selecione uma linha para inspecionar sua carga útil.",
+    "namespaceInternal": "Interno",
+    "namespaceTesting": "Teste / desenvolvimento",
+    "namespaceUnknown": "Aplicação desconhecida",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Inspetar dados de canais em {{channel}} ({{type}}, {{app}})"
+  },
+  "reticulumStamps": {
+    "title": "Atividade de estampagem",
+    "idleStatus": "Idle",
+    "activeStatus": "Estampagem em andamento ({{count}})",
+    "activeLabel": "Trabalho de selo ativo",
+    "recentLabel": "Atividade recente de selo",
+    "activeItem": "Estampagem {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Desistiu/recusado pela execução do selo: {{dropped}} (pedidos de link recusados: {{linkRefused}})"
   }
 }

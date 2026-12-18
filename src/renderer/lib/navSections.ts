@@ -71,7 +71,7 @@ const SECTION_SLOT_ORDER: Record<NavSectionId, readonly TabSlotId[]> = {
   // Reticulum only: RRC Chat/Hub and Nomad Network get their own rail entries.
   rrc: ['RRC', 'RrcHub'],
   nomad: ['NomadNetwork'],
-  monitor: ['Diagnostics', 'Stats', 'Sniffer', 'RF', 'Graph'],
+  monitor: ['Diagnostics', 'Stats', 'Sniffer', 'ChannelData', 'RF', 'Graph'],
   device: ['Connection', 'Radio', 'Terminal', 'Modules', 'Telemetry', 'Admin', 'Security'],
   incident: ['Incident'],
   app: ['App'],

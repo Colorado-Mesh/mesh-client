@@ -1,8 +1,8 @@
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a52eb3d0e4 100644
+index 86ee878..dbe79b0 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
-@@ -5591,11 +5591,16 @@ class MotionValue {
+@@ -5773,11 +5773,16 @@ class MotionValue {
       * of the next frame, stop active animations.
       */
      stopIfUnobserved() {
@@ -24,7 +24,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
      }
      clearListeners() {
          this.changeSubscriber = undefined;
-@@ -5798,6 +5803,9 @@ class MotionValue {
+@@ -5980,6 +5985,9 @@ class MotionValue {
       * @public
       */
      stop() {
@@ -34,7 +34,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
          if (this.animation) {
              this.animation.stop();
              this.events?.animationCancel?.notify();
-@@ -7598,7 +7606,7 @@ class MotionNode {
+@@ -7776,7 +7784,7 @@ class MotionNode {
              }));
          }
          else if (render) {
@@ -43,7 +43,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
          }
          /**
           * Stops writing the key. Its latest value stays, as what was
-@@ -7633,6 +7641,7 @@ class MotionNode {
+@@ -7811,6 +7819,7 @@ class MotionNode {
                  for (let i = 0; i < this.numPending; i++) {
                      if (pending[i] === render) {
                          pending[i] = pending[--this.numPending];
@@ -51,7 +51,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
                      }
                  }
              }
-@@ -7724,6 +7733,22 @@ class MotionNode {
+@@ -7902,6 +7911,22 @@ class MotionNode {
          this.requestFlush();
          this.queue(render);
      }
@@ -74,7 +74,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
      /**
       * Run the pending writes. Resetting the count first means a write
       * scheduled while flushing lands in the next frame, as with the
-@@ -7737,8 +7762,11 @@ class MotionNode {
+@@ -7915,8 +7940,11 @@ class MotionNode {
          }
          const { pending, numPending } = this;
          this.numPending = 0;
@@ -88,7 +88,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
      }
      /**
       * Queue every key that has a value, or with `test`, those it passes.
-@@ -16607,8 +16635,7 @@ class VisualElement extends MotionNode {
+@@ -16941,8 +16969,7 @@ class VisualElement extends MotionNode {
          }
          this.bindings = {};
          this.shared = undefined;
@@ -99,7 +99,7 @@ index 31f964eed6495ff30949a006645704bbd7a714e9..743df022ec7859ae4296deb3f57f24a5
          this.parent?.removeChild(this);
          for (const key in this.events) {
 diff --git a/dist/es/node/MotionNode.mjs b/dist/es/node/MotionNode.mjs
-index 956fe06d8d3acfb8a5c50adc88201931926bd3aa..f1b0b8285583c6c7b4b9749d068d927b82b70fc2 100644
+index 956fe06..f1b0b82 100644
 --- a/dist/es/node/MotionNode.mjs
 +++ b/dist/es/node/MotionNode.mjs
 @@ -1,4 +1,4 @@
@@ -163,10 +163,10 @@ index 956fe06d8d3acfb8a5c50adc88201931926bd3aa..f1b0b8285583c6c7b4b9749d068d927b
      /**
       * Queue every key that has a value, or with `test`, those it passes.
 diff --git a/dist/es/render/VisualElement.mjs b/dist/es/render/VisualElement.mjs
-index 8ed3abf3fb41e08bc57196c23a672e8b93217f06..581f554c329b4412021cf6dcc18da5641860db39 100644
+index c318e9c..21bdb99 100644
 --- a/dist/es/render/VisualElement.mjs
 +++ b/dist/es/render/VisualElement.mjs
-@@ -222,8 +222,7 @@ class VisualElement extends MotionNode {
+@@ -212,8 +212,7 @@ class VisualElement extends MotionNode {
          }
          this.bindings = {};
          this.shared = undefined;
@@ -177,7 +177,7 @@ index 8ed3abf3fb41e08bc57196c23a672e8b93217f06..581f554c329b4412021cf6dcc18da564
          this.parent?.removeChild(this);
          for (const key in this.events) {
 diff --git a/dist/es/value/index.mjs b/dist/es/value/index.mjs
-index 0cdd82acb270bc8376904fdedd895c7de3219550..500890a79bf30c3884db7cb7e2ac7659b481a73f 100644
+index 0cdd82a..500890a 100644
 --- a/dist/es/value/index.mjs
 +++ b/dist/es/value/index.mjs
 @@ -1,6 +1,6 @@

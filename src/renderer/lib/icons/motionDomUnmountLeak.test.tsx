@@ -34,7 +34,7 @@ describe('motion-dom rAF unmount retention patch', () => {
 
     await Promise.resolve();
 
-    // Unpatched motion-dom@15.0.2 pushed every mounted/unmounted SVGVisualElement into
+    // Unpatched motion-dom@15.0.3 pushed every mounted/unmounted SVGVisualElement into
     // batches.get(frame.render).nodes and queued a fresh closure into frameSteps.read on
     // every MotionValue unmount, pinning detached SVG DOM + React Fibers until rAF resumed.
     expect(readScheduleSpy).not.toHaveBeenCalled();

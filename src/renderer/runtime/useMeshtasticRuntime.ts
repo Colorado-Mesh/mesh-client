@@ -4456,7 +4456,7 @@ export function useMeshtasticRuntime() {
         }),
       });
       if (dest != null && client) {
-        await runRemoteAdminOp(() => client.setRemoteChannel(dest, channel as never));
+        await runRemoteAdminOp(() => client.setRemoteChannel(dest, channel));
         return;
       }
       if (!deviceRef.current) return;
@@ -4474,7 +4474,7 @@ export function useMeshtasticRuntime() {
           index,
           role: meshtasticChannelProtobuf.Channel_Role.DISABLED,
         });
-        await runRemoteAdminOp(() => client.setRemoteChannel(dest, channel as never));
+        await runRemoteAdminOp(() => client.setRemoteChannel(dest, channel));
         return;
       }
       if (!deviceRef.current) return;
@@ -4616,7 +4616,7 @@ export function useMeshtasticRuntime() {
         isLicensed: owner.isLicensed,
       });
       if (dest != null && client) {
-        await runRemoteAdminOp(() => client.setRemoteOwner(dest, user as never));
+        await runRemoteAdminOp(() => client.setRemoteOwner(dest, user));
         return;
       }
       if (!deviceRef.current) return;
@@ -5192,7 +5192,7 @@ export function useMeshtasticRuntime() {
                   latitudeI: Math.round(pos.lat * 1e7),
                   longitudeI: Math.round(pos.lon * 1e7),
                   time: Math.floor(Date.now() / 1000),
-                }) as unknown as PositionType,
+                }),
               )
               .catch((e: unknown) => {
                 console.debug(

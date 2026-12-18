@@ -828,6 +828,22 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       pushEvent: noop,
       reportFocus: noop,
     },
+    geo: {
+      resolvePlace: async () => null,
+      locatePoint: async () => null,
+      boundaryPacks: {
+        list: async () => [],
+        pick: async () => ({ ok: false, code: 'cancelled' }),
+        import: async () => ({
+          id: 'dev-boundary-pack',
+          name: 'Browser development',
+          featureCount: 0,
+          fileBytes: 0,
+          priority: 0,
+        }),
+        remove: async () => ({ ok: true }),
+      },
+    },
     wardrive: {
       start: async () => ({
         id: 'wd-dev',

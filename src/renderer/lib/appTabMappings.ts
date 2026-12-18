@@ -33,6 +33,7 @@ export const SCHEDULED_BROADCASTS_PANEL_INDEX = TAB_SLOT_IDS.indexOf('ScheduledB
 export const TEAM_CONTACTS_PANEL_INDEX = TAB_SLOT_IDS.indexOf('TeamContacts');
 export const TEAM_ROSTER_PANEL_INDEX = TAB_SLOT_IDS.indexOf('TeamRoster');
 export const TERMINAL_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Terminal');
+export const CHANNEL_DATA_PANEL_INDEX = TAB_SLOT_IDS.indexOf('ChannelData');
 
 export type TabCapabilityRequirement =
   keyof ProtocolCapabilities | { or: (keyof ProtocolCapabilities)[] };
@@ -76,6 +77,7 @@ export const TAB_CAPABILITY_REQUIREMENTS: (TabCapabilityRequirement | undefined)
   undefined, // TeamContacts
   undefined, // TeamRoster
   'hasCompanionCli', // Terminal
+  'hasChannelData', // ChannelData
 ];
 
 function tabVisible(

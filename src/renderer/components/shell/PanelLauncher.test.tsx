@@ -46,6 +46,7 @@ const LABELS: Record<string, string> = {
   'tabs.diagnostics': 'Diagnostics',
   'tabs.stats': 'Stats',
   'tabs.sniffer': 'Sniffer',
+  'tabs.channeldata': 'Channel data',
   'tabs.rf': 'RF',
   'tabs.graph': 'Graph',
   'tabs.teamcontacts': 'Contact Cards',
@@ -152,10 +153,10 @@ describe('PanelLauncher', () => {
     );
   });
 
-  it('lists all 24 MeshCore panels grouped by section', () => {
+  it('lists all 25 MeshCore panels grouped by section', () => {
     renderLauncher();
     const dialog = screen.getByRole('dialog', { name: 'All panels' });
-    expect(within(dialog).getByText('24 panels')).toBeInTheDocument();
+    expect(within(dialog).getByText('25 panels')).toBeInTheDocument();
     for (const group of ['Chat', 'Network', 'Monitor', 'Device', 'Other']) {
       expect(within(dialog).getByRole('region', { name: group })).toBeInTheDocument();
     }
@@ -168,6 +169,7 @@ describe('PanelLauncher', () => {
     expect(within(network).getByRole('button', { name: 'Team Roster' })).toBeInTheDocument();
     const monitor = within(dialog).getByRole('region', { name: 'Monitor' });
     expect(within(monitor).getByRole('button', { name: 'Graph' })).toBeInTheDocument();
+    expect(within(monitor).getByRole('button', { name: 'Channel data' })).toBeInTheDocument();
     const other = within(dialog).getByRole('region', { name: 'Other' });
     expect(within(other).getByRole('button', { name: 'Map' })).toBeInTheDocument();
     expect(within(other).getByRole('button', { name: 'Incident' })).toBeInTheDocument();

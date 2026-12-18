@@ -30,6 +30,7 @@ export const TAB_SLOT_IDS = [
   'TeamContacts',
   'TeamRoster',
   'Terminal',
+  'ChannelData',
 ] as const;
 
 export type TabSlotId = (typeof TAB_SLOT_IDS)[number];

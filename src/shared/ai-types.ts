@@ -181,6 +181,15 @@ export interface AiEndpointConfig {
 }
 
 export type AiModelRuntime = 'wllama' | 'mlx';
+
+/** Optional wllama 4.1+ load options for MoE/checkpoint-capable GGUF models. */
+export interface AiWllamaLoadOptions {
+  moeCpu?: boolean;
+  moeCacheMib?: number;
+  moeDisk?: boolean;
+  nCtxCheckpoints?: number;
+  checkpointMinStep?: number;
+}
 /** Soft catalog badges: quality = recommended; fasterMachines = lighter/slower-host hint. */
 export type AiModelRecommendation = 'quality' | 'fasterMachines';
 
@@ -222,6 +231,8 @@ export interface AiLocalJob {
   model: string;
   /** Completion budget; map/reduce use a lower cap than final. */
   maxTokens: number;
+  /** Optional wllama load options resolved from the selected local model manifest. */
+  wllamaLoadOptions?: AiWllamaLoadOptions;
 }
 
 export interface AiActionResult {

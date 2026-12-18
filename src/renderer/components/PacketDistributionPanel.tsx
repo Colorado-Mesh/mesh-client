@@ -296,7 +296,7 @@ export default function PacketDistributionPanel({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [selectedType, setSelectedType] = useState<string>('');
 
-  const normalized = useMemo(() => normalize(variant, packets as never), [variant, packets]);
+  const normalized = useMemo(() => normalize(variant, packets), [variant, packets]);
 
   const filtered = useMemo(() => {
     let result = applyTimeFilter(normalized, timeFilter);

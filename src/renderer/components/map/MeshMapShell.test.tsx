@@ -324,6 +324,22 @@ describe('usePlaceAt', () => {
     });
   });
 
+  it('returns null without throwing when the place-lookup API is unavailable', async () => {
+    const originalGeo = window.electronAPI.geo;
+    Object.defineProperty(window.electronAPI, 'geo', { value: undefined, configurable: true });
+    try {
+      const { result } = renderHook(() => usePlaceAt(39.3, -104.7));
+      await waitFor(() => {
+        expect(result.current).toBeNull();
+      });
+    } finally {
+      Object.defineProperty(window.electronAPI, 'geo', {
+        value: originalGeo,
+        configurable: true,
+      });
+    }
+  });
+
   it('returns null while the current coordinates have no result yet', async () => {
     let resolveSecond: (value: GeoLocatedPlace | null) => void = () => {};
     locate.mockResolvedValueOnce(placeFor(1, 2)).mockImplementationOnce(

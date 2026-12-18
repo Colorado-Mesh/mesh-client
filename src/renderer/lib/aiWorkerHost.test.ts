@@ -128,6 +128,40 @@ describe('bundled AI worker lifecycle', () => {
     ]);
   });
 
+  it('passes optional wllama 4.1 MoE/checkpoint load options through to loadModel', async () => {
+    fixture.load.mockResolvedValue(undefined);
+    fixture.exit.mockResolvedValue(undefined);
+    fixture.completion.mockImplementation(complete('digest'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => new Response('model')),
+    );
+    await new AiWorkerHost().generate(
+      {
+        ...job,
+        wllamaLoadOptions: {
+          moeCpu: true,
+          moeCacheMib: 512,
+          moeDisk: true,
+          nCtxCheckpoints: 4,
+          checkpointMinStep: 16,
+        },
+      },
+      new AbortController().signal,
+      vi.fn(),
+    );
+    expect(fixture.load).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({
+        moe_cpu: true,
+        moe_cache_mib: 512,
+        moe_disk: true,
+        n_ctx_checkpoints: 4,
+        checkpoint_min_step: 16,
+      }),
+    );
+  });
+
   it('routes a retained runtime failure to the current pass and releases the model', async () => {
     fixture.load.mockResolvedValue(undefined);
     fixture.exit.mockResolvedValue(undefined);

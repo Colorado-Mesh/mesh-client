@@ -1,4 +1,5 @@
 import type { AiLocalAsset, AiLocalModel } from './modelManifest';
+import { normalizeWllamaLoadOptions } from './wllamaLoadOptions';
 
 const LLAMA_LICENSE: AiLocalAsset = {
   file: 'LICENSE.txt',
@@ -21,8 +22,7 @@ const hubFile = (file: string, size: number, sha256: string): AiLocalAsset => ({
   sha256,
 });
 
-/** Pinned offline Catch up packs — shipped as sibling `ai-local-models.js` out of index.js. */
-export const AI_LOCAL_MODELS: AiLocalModel[] = [
+const RAW_AI_LOCAL_MODELS: AiLocalModel[] = [
   {
     id: 'qwen2.5-1.5b-instruct-mlx-4bit',
     name: 'Qwen2.5 1.5B Instruct MLX 4-bit',
@@ -173,3 +173,10 @@ export const AI_LOCAL_MODELS: AiLocalModel[] = [
     ],
   },
 ];
+
+/** Pinned offline Catch up packs — shipped as sibling `ai-local-models.js` out of index.js. */
+export const AI_LOCAL_MODELS: AiLocalModel[] = RAW_AI_LOCAL_MODELS.map((model) => {
+  const { wllamaLoadOptions: raw, ...rest } = model;
+  const wllamaLoadOptions = normalizeWllamaLoadOptions(raw);
+  return wllamaLoadOptions ? { ...rest, wllamaLoadOptions } : rest;
+});

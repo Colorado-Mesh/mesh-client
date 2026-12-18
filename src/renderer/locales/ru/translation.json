@@ -6023,7 +6023,19 @@
     "meshcomTransportColumn": "Ссылки",
     "meshcomTransportColumnTooltip": "Как этот кадр попал в приложение (EXTUDP, KISS, BLE или последовательный порт).",
     "meshcomPathColumnTooltip": "Исходный позывной и путь диджипитера, если имеются.",
-    "meshcomPathEmpty": "На этом кадре нет пути цифрового ретранслятора."
+    "meshcomPathEmpty": "На этом кадре нет пути цифрового ретранслятора.",
+    "decodedUnavailable": "Декодера недоступен",
+    "decodedErrors": "Ошибки декодирования",
+    "decodedGroupData": "Групповые данные",
+    "decodedGroupPayload": "Плечу",
+    "decodedGroupLocked": "Зашифрованный (не секрет канала соответствия)",
+    "decodedMultipart": "Многочастная часть",
+    "decodedPath": "Путем полезной нагрузки",
+    "decodedAdvertSignature": "Подпись",
+    "decodedAdvertVerified": "Проверено",
+    "decodedAdvertInvalid": "недейств",
+    "decodedAdvertUnknown": "Не проверено",
+    "decodedSegments": "Сегменты полезной нагрузки"
   },
   "remoteAdmin": {
     "errors": {
@@ -6804,7 +6816,8 @@
     "friends": "«Друзья»",
     "roomServers": "Комнатные серверы",
     "terminal": "Терминал",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Данные канала"
   },
   "takServerPanel": {
     "title": "TAK Сервер",
@@ -11350,5 +11363,39 @@
       "noAudit": "Никаких мер умеренности не зафиксировано.",
       "liveWarning": "Акция спасла, но эффект живого хаба не удалось подтвердить: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Данные канала",
+    "subtitle": "Последние MeshCore групповые дейтграммы, полученные с радио или в эфире RF.",
+    "clear": "Ясно",
+    "empty": "Данные канала еще не собраны.",
+    "noIdentity": "Нет MeshCore личности.",
+    "colTime": "Время",
+    "colChannel": "Канал",
+    "colType": "Тип данных",
+    "colApp": "Заявка",
+    "colLength": "Байты",
+    "colSource": "Источник",
+    "detailType": "Тип данных",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Сигнал",
+    "hex": "Плаемке hex",
+    "text": "Предварительны просмотр текста",
+    "copyHex": "Копия гекс",
+    "selectRow": "Выберите ряд для проверки полезной нагрузки.",
+    "namespaceInternal": "Внутреннее",
+    "namespaceTesting": "Тестирование / разработка",
+    "namespaceUnknown": "Неизвестное приложение",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Инспектировать данные канала на {{channel}} ({{type}}, {{app}})"
+  },
+  "reticulumStamps": {
+    "title": "Активность тампинга",
+    "idleStatus": "Айдл",
+    "activeStatus": "Штампирование в процессе ({{count}})",
+    "activeLabel": "Активные марки",
+    "recentLabel": "Последние марки активности",
+    "activeItem": "Штампирование {{source}}{{category}}{{detail}}",
+    "droppedCounters": "Отброшенный/отказ от исполнения штампов: {{dropped}} (запросы на ссылки отклонены: {{linkRefused}})"
   }
 }

@@ -78,7 +78,7 @@ describe('computeNavSections', () => {
         'ScheduledBroadcasts',
       ],
       map: ['Map'],
-      monitor: ['Diagnostics', 'Stats', 'Sniffer', 'RF', 'Graph'],
+      monitor: ['Diagnostics', 'Stats', 'Sniffer', 'ChannelData', 'RF', 'Graph'],
       device: ['Connection', 'Radio', 'Terminal', 'Telemetry', 'Admin', 'Security'],
       incident: ['Incident'],
       app: ['App'],

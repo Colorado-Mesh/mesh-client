@@ -1,8 +1,8 @@
 diff --git a/crates/lxmf-core/src/propagation_sync.rs b/crates/lxmf-core/src/propagation_sync.rs
-index 85d7324..0cea8fd 100644
+index 9dc9d57..a16ace6 100644
 --- a/crates/lxmf-core/src/propagation_sync.rs
 +++ b/crates/lxmf-core/src/propagation_sync.rs
-@@ -35,13 +35,16 @@ use rns_transport::messages::{
+@@ -36,7 +36,9 @@ use rns_transport::messages::{
  use tokio::sync::mpsc::error::TrySendError;
  use tokio::sync::{mpsc, oneshot};
  
@@ -10,9 +10,10 @@ index 85d7324..0cea8fd 100644
 +use crate::constants::{
 +    OFFER_REQUEST_PATH, PATH_REQUEST_GRACE, STAMP_WORKBLOCK_EXPAND_ROUNDS_PEERING,
 +};
+ use crate::link_key_search::{LinkKeySearch, poll_link_request_keys};
  use crate::peer::{LxmPeer, OutboundOfferPolicy};
  use crate::propagation::hex_encode;
- use crate::propagation_node::{
+@@ -44,6 +46,7 @@ use crate::propagation_node::{
      InstallPreparedSyncOffer, PreparedSyncOffer, PropagationNode, PropagationNodeConfig,
      prepare_sync_offer_snapshot, read_planned_messages,
  };
@@ -20,7 +21,7 @@ index 85d7324..0cea8fd 100644
  use crate::sync::OfferResponse;
  use crate::types::PropagationTransientId;
  
-@@ -219,6 +222,20 @@ pub struct PropagationSyncTask {
+@@ -222,6 +225,20 @@ pub struct PropagationSyncTask {
      link_establishment_rate: Option<f64>,
      path_query: Option<oneshot::Receiver<TransportQueryResponse>>,
      path_requested_at: Option<Instant>,
@@ -41,7 +42,7 @@ index 85d7324..0cea8fd 100644
  }
  
  impl PropagationSyncTask {
-@@ -280,6 +297,13 @@ impl PropagationSyncTask {
+@@ -284,6 +301,13 @@ impl PropagationSyncTask {
              link_establishment_rate: None,
              path_query: None,
              path_requested_at: None,
@@ -55,7 +56,7 @@ index 85d7324..0cea8fd 100644
          }
      }
  
-@@ -349,6 +373,13 @@ impl PropagationSyncTask {
+@@ -354,6 +378,13 @@ impl PropagationSyncTask {
              link_establishment_rate: None,
              path_query: None,
              path_requested_at: None,
@@ -69,7 +70,7 @@ index 85d7324..0cea8fd 100644
          })
      }
  
-@@ -412,6 +443,13 @@ impl PropagationSyncTask {
+@@ -418,6 +449,13 @@ impl PropagationSyncTask {
              link_establishment_rate: None,
              path_query: None,
              path_requested_at: None,
@@ -83,7 +84,7 @@ index 85d7324..0cea8fd 100644
          }
      }
  
-@@ -435,6 +473,9 @@ impl PropagationSyncTask {
+@@ -441,6 +479,9 @@ impl PropagationSyncTask {
          }
          self.node_dest_hash = Some(dest_hash);
          self.offer_policy = None;
@@ -93,7 +94,7 @@ index 85d7324..0cea8fd 100644
          if !self.begin_attempt(dest_hash) {
              return false;
          }
-@@ -452,6 +493,9 @@ impl PropagationSyncTask {
+@@ -458,6 +499,9 @@ impl PropagationSyncTask {
          let dest_hash = policy.peer_hash;
          self.node_dest_hash = Some(dest_hash);
          self.offer_policy = Some(policy);
@@ -103,7 +104,7 @@ index 85d7324..0cea8fd 100644
          if !self.begin_attempt(dest_hash) {
              return false;
          }
-@@ -479,6 +523,25 @@ impl PropagationSyncTask {
+@@ -486,6 +530,25 @@ impl PropagationSyncTask {
          self.identity_key = Some(identity_key);
      }
  
@@ -129,7 +130,7 @@ index 85d7324..0cea8fd 100644
      /// Drain handled IDs from policy filtering, offer negotiation and proven
      /// Resource transfer. The caller must merge these into its authoritative
      /// `LxmPeer` and persist it; draining alone performs no write.
-@@ -717,6 +780,7 @@ impl PropagationSyncTask {
+@@ -724,6 +787,7 @@ impl PropagationSyncTask {
                      peer.link_established(link_id, establishment_rate);
                  }
                  if !self.send_identify() {
@@ -137,7 +138,7 @@ index 85d7324..0cea8fd 100644
                      self.state = SyncTaskState::Failed;
                      return;
                  }
-@@ -830,19 +894,36 @@ impl PropagationSyncTask {
+@@ -837,19 +901,36 @@ impl PropagationSyncTask {
                                  continue;
                              }
                              let node_hex = self.node_dest_hash.map(|h| hex_encode(&h));
@@ -186,7 +187,7 @@ index 85d7324..0cea8fd 100644
                                  }
                              }
                          }
-@@ -1055,7 +1136,14 @@ impl PropagationSyncTask {
+@@ -1062,7 +1143,14 @@ impl PropagationSyncTask {
              None => return,
          };
  
@@ -202,7 +203,7 @@ index 85d7324..0cea8fd 100644
              // RTT packet = message 3 of the link handshake.
              if let Some(link_id) = self.link_id {
                  let rtt_header = rns_wire::header::PacketHeader {
-@@ -1156,12 +1244,26 @@ impl PropagationSyncTask {
+@@ -1163,12 +1251,26 @@ impl PropagationSyncTask {
                  self.state = if self.send_identify() {
                      SyncTaskState::Offering
                  } else {
@@ -232,7 +233,7 @@ index 85d7324..0cea8fd 100644
                  self.state = SyncTaskState::Failed;
              }
          }
-@@ -1294,6 +1396,7 @@ impl PropagationSyncTask {
+@@ -1301,6 +1403,7 @@ impl PropagationSyncTask {
              | SyncTaskState::Throttled
              | SyncTaskState::NoAccess
              | SyncTaskState::Failed => {
@@ -240,7 +241,7 @@ index 85d7324..0cea8fd 100644
                  if self.terminal_result.is_none()
                      && let Some(peer_hash) = self.node_dest_hash
                  {
-@@ -1380,7 +1483,7 @@ impl PropagationSyncTask {
+@@ -1387,7 +1490,7 @@ impl PropagationSyncTask {
          // Compatibility callers without an authoritative policy keep the
          // synchronous wrapper. Production always uses the staged snapshot ->
          // bounded blocking worker -> generation revalidation path below.
@@ -249,7 +250,7 @@ index 85d7324..0cea8fd 100644
              match self.propagation_node.lock() {
                  Ok(mut node) => {
                      let generation = node.offer_generation();
-@@ -1484,6 +1587,35 @@ impl PropagationSyncTask {
+@@ -1491,6 +1594,35 @@ impl PropagationSyncTask {
              return;
          }
          self.offered_count = offer.transient_ids.len() as u64;

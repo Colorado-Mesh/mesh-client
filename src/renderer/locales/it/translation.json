@@ -5932,7 +5932,19 @@
     "meshcomTransportColumn": "Link",
     "meshcomTransportColumnTooltip": "Come questo frame ha raggiunto l'app (EXTUDP, KISS, BLE o seriale).",
     "meshcomPathColumnTooltip": "Indicativo di chiamata di origine e percorso digipeater, se presenti.",
-    "meshcomPathEmpty": "Nessun percorso digipeater su questo frame."
+    "meshcomPathEmpty": "Nessun percorso digipeater su questo frame.",
+    "decodedUnavailable": "Decoder non disponibile",
+    "decodedErrors": "Decodificare gli errori",
+    "decodedGroupData": "Dati di gruppo",
+    "decodedGroupPayload": "Carico utile",
+    "decodedGroupLocked": "Crittografato (nessun segreto del canale corrispondente)",
+    "decodedMultipart": "Multiparte",
+    "decodedPath": "Carico utile di percorso",
+    "decodedAdvertSignature": "Firma",
+    "decodedAdvertVerified": "verificato",
+    "decodedAdvertInvalid": "invalid",
+    "decodedAdvertUnknown": "non verificato",
+    "decodedSegments": "Segmenti di carico utile"
   },
   "remoteAdmin": {
     "errors": {
@@ -6711,7 +6723,8 @@
     "friends": "Amici",
     "roomServers": "Camerieri di sala",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Dati del canale"
   },
   "takServerPanel": {
     "title": "TAK Server",
@@ -11189,5 +11202,41 @@
       "noAudit": "Nessuna azione di moderazione registrata.",
       "liveWarning": "Azione salvata, ma l'effetto hub live non è stato possibile confermare: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Dati del canale",
+    "subtitle": "Dati di gruppo recenti MeshCore ricevuti dalla radio o dalla RF on-air.",
+    "clear": "Chia",
+    "empty": "Nessun dato di canale ancora catturato.",
+    "noIdentity": "Nessuna identità MeshCore selezionata.",
+    "colTime": "Tempo",
+    "colChannel": "Canale",
+    "colType": "Tipo di dati",
+    "colApp": "Applicazione",
+    "colLength": "Byte",
+    "colSource": "Fonte",
+    "detailType": "Tipo di dati",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Segnale",
+    "hex": "Carico utile esalare",
+    "text": "Tramante di testo",
+    "copyHex": "Coppia esalare",
+    "selectRow": "Selezionare una riga per ispezionare il suo carico utile.",
+    "namespaceInternal": "Internal",
+    "namespaceTesting": "Test / sviluppo",
+    "namespaceUnknown": "Applicazione sconosciuta",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Ispetta i dati del canale su {{channel}} ({{type}}, {{app}})"
+  },
+  "reticulumStamps": {
+    "title": "Attività di stamping",
+    "idleStatus": "Idle",
+    "activeStatus": "Stampa in corso ({{count}})",
+    "activeLabel": "Lavoro attivo di timbro",
+    "recentLabel": "Attività di francobollo recente",
+    "activeItem": "Stampaggio {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Ritirato/rifiutato dall'applicazione del timbro: {{dropped}} (le richieste di collegamento rifiutate: {{linkRefused}})"
   }
 }

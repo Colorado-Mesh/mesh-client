@@ -5931,7 +5931,19 @@
     "meshcomTransportColumn": "Link",
     "meshcomTransportColumnTooltip": "Hoe dit frame de app heeft bereikt (EXTUDP, KISS, BLE of serieel).",
     "meshcomPathColumnTooltip": "Oorspronkelijke roepnaam en digipeaterpad indien aanwezig.",
-    "meshcomPathEmpty": "Geen digipeaterpad op dit frame."
+    "meshcomPathEmpty": "Geen digipeaterpad op dit frame.",
+    "decodedUnavailable": "Decoder niet beschikbaar",
+    "decodedErrors": "Fouten decoderen",
+    "decodedGroupData": "Groepsgegevens",
+    "decodedGroupPayload": "Laadvermogen",
+    "decodedGroupLocked": "Versleuteld (geen overeenkomend kanaalgeheim)",
+    "decodedMultipart": "Multipart",
+    "decodedPath": "Pad payload",
+    "decodedAdvertSignature": "Handtekening",
+    "decodedAdvertVerified": "geverifieerd",
+    "decodedAdvertInvalid": "ongeldig",
+    "decodedAdvertUnknown": "niet geverifieerd",
+    "decodedSegments": "Laadsegmenten"
   },
   "remoteAdmin": {
     "errors": {
@@ -6709,7 +6721,8 @@
     "friends": "Vrienden",
     "roomServers": "Roomservers",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Kanaalgegevens"
   },
   "takServerPanel": {
     "title": "TAK-server",
@@ -11157,5 +11170,39 @@
       "noAudit": "Geen moderatie acties geregistreerd.",
       "liveWarning": "Actie opgeslagen, maar het live hub-effect kon niet worden bevestigd: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Kanaalgegevens",
+    "subtitle": "Recente MeshCore groepsdatagrammen ontvangen van de radio of on-air RF.",
+    "clear": "Duidelijk",
+    "empty": "Nog geen kanaalgegevens vastgelegd.",
+    "noIdentity": "Geen MeshCore identiteit geselecteerd.",
+    "colTime": "Tijd",
+    "colChannel": "Kanaal",
+    "colType": "Gegevenstype",
+    "colApp": "Toepassing",
+    "colLength": "Bytes",
+    "colSource": "Bron",
+    "detailType": "Gegevenstype",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Signaal",
+    "hex": "Laadlading hex",
+    "text": "Tekstvoorbeeld",
+    "copyHex": "Kopie hex",
+    "selectRow": "Selecteer een rij om het laadvermogen te inspecteren.",
+    "namespaceInternal": "Intern",
+    "namespaceTesting": "Testen / ontwikkeling",
+    "namespaceUnknown": "Onbekend toepassing",
+    "hopsValue": "{{count}} hop(s)",
+    "selectEntryAria": "Inspectees kanaalgegevens op {{channel}} ({{type}}, {{app}})"
+  },
+  "reticulumStamps": {
+    "title": "Stamping activiteit",
+    "idleStatus": "stationair draaien",
+    "activeStatus": "Stampen in uitvoering ({{count}})",
+    "activeLabel": "Actief stempelwerk",
+    "recentLabel": "Recente stempelactiviteit",
+    "activeItem": "Stempelen {{source}} {{category}} {{detail}}",
+    "droppedCounters": "Gedropt/gerefuseerd door postzegelhandhaving: {{dropped}} (linkverzoeken geweigerd: {{linkRefused}})"
   }
 }

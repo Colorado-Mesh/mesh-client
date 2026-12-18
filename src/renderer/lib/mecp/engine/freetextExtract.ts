@@ -161,6 +161,18 @@ function isColonClockMinutes(freetext: string, group1Start: number, digits: stri
   return /(?:^|[^0-9])([01]?[0-9]|2[0-3])$/.test(freetext.slice(0, group1Start - 1));
 }
 
+/** §6.1 rule 6: for Additional Validation, claimed characters read as spaces. */
+function maskClaimed(freetext: string, claimed: readonly { lo: number; hi: number }[]): string {
+  if (claimed.length === 0) return freetext;
+  const chars = freetext.split('');
+  for (const range of claimed) {
+    const lo = Math.max(0, range.lo);
+    const hi = Math.min(chars.length, range.hi);
+    for (let i = lo; i < hi; i++) chars[i] = ' ';
+  }
+  return chars.join('');
+}
+
 function validatePax(m: RegExpMatch, ctx: MatchValidateContext): boolean {
   const indices = m.indices;
   if (!indices?.[1]) return false;
@@ -225,6 +237,7 @@ function firstValidMatch(
   // before/after group 1 (e.g. R03 decimal-fraction rejection).
   // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   const re = new RegExp(`(?:^|${B_CLASS})(?:${pattern})(?:${B_CLASS}|$)`, 'd'); // eslint-disable-line security/detect-non-literal-regexp -- trusted/escaped pattern
+  const unclaimed = maskClaimed(freetext, claimed);
   let pos = 0;
   while (pos <= freetext.length) {
     const slice = freetext.slice(pos);
@@ -241,7 +254,7 @@ function firstValidMatch(
       pos = resume;
       continue;
     }
-    if (validate && !validate(m, { freetext, pos })) {
+    if (validate && !validate(m, { freetext: unclaimed, pos })) {
       pos = resume;
       continue;
     }
@@ -297,17 +310,17 @@ function decodeDuration(
         const indices = mm.indices;
         if (!indices?.[1]) return false;
         const group1Start = ctx.pos + indices[1][0];
-        if (isColonClockMinutes(freetext, group1Start, mm[1])) return false;
+        if (isColonClockMinutes(ctx.freetext, group1Start, mm[1])) return false;
         if (kind === 'bare') {
           if (indices[2]) return false;
           const group1End = ctx.pos + indices[1][1];
-          const sep = freetext[group1End];
-          const next = freetext[group1End + 1];
+          const sep = ctx.freetext[group1End];
+          const next = ctx.freetext[group1End + 1];
           if ((sep === '.' || sep === ',') && next >= '0' && next <= '9') return false;
-          if (sep === ':' && looksLikeMinuteDigits(freetext.slice(group1End + 1))) return false;
+          if (sep === ':' && looksLikeMinuteDigits(ctx.freetext.slice(group1End + 1))) return false;
           return true;
         }
-        return !isDecimalFraction(freetext, group1Start);
+        return !isDecimalFraction(ctx.freetext, group1Start);
       },
       claimed,
     );

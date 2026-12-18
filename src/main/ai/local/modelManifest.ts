@@ -1,4 +1,4 @@
-import type { AiModelRecommendation } from '../../../shared/ai-types';
+import type { AiModelRecommendation, AiWllamaLoadOptions } from '../../../shared/ai-types';
 
 /**
  * Catalog asset: inline `content`, absolute `url`, or hub-relative `file` when the pack
@@ -38,6 +38,8 @@ export interface AiLocalModel {
   /** Hugging Face immutable pin; hub-relative assets resolve under this repo/rev. */
   hub?: AiLocalHub;
   assets: AiLocalAsset[];
+  /** Optional wllama 4.1+ load tuning (MoE offload, context checkpoints). */
+  wllamaLoadOptions?: AiWllamaLoadOptions;
 }
 
 const hfResolve = (repo: string, rev: string, file: string): string =>

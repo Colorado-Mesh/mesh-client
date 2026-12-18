@@ -53,7 +53,7 @@ Carry [ratspeak/rsReticulum#26](https://github.com/ratspeak/rsReticulum/pull/26)
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `14241a383910e6ee7665303eff1e7c8d98957cc0` (`ratspeak/rsReticulum` v1.4.0; PR #26 diff rebased onto upstream's let-chain `fetch_spec` block) |
+| **Base commit** | `0b7c207b8b5b0f2430f6d85d5ba90766b712b798` (`ratspeak/rsReticulum` v1.6.0; upstream already has ReplyFile/ReplyWithResource, overlay keeps filename metadata helper + 4-arg handler identity) |
 | **Upstream PR** | https://github.com/ratspeak/rsReticulum/pull/26 |
 
 **Adds (8 files):**
@@ -140,7 +140,7 @@ Skip macOS/iOS VPN tunnel interfaces (`utun*`, `ipsec*`, `ppp*`) for AutoInterfa
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `9928abed269a83ec5a7ef165ff1142d938cad706` |
+| **Base commit** | `0b7c207b8b5b0f2430f6d85d5ba90766b712b798` (`ratspeak/rsReticulum` v1.6.0; AutoInterface split into `auto/`, beacon backoff adapts to `beacon_gap`) |
 | **Upstream PR** | https://github.com/ratspeak/rsReticulum/pull/11 |
 
 **Modifies (1 file):**
@@ -345,7 +345,7 @@ Carries [ratspeak/rsLXMF#4](https://github.com/ratspeak/rsLXMF/pull/4) (`42bb87d
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `b21732352bcf72b7ca955bbe4cab9ea95d64c6fc` (`ratspeak/rsLXMF` v1.5.0) + `rsLXMF-file-attachments-list.patch` |
+| **Base commit** | `fb4b47be5eccfff399e66f8bfa028582c3a83830` (`ratspeak/rsLXMF` v1.6.0) + `rsLXMF-file-attachments-list.patch` |
 | **Upstream PR** | https://github.com/ratspeak/rsLXMF/pull/4 |
 
 **Modifies (1 file):**
@@ -632,7 +632,7 @@ Path-scales Link initiator hops on `PropagationClient::start_download_with_limit
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `b21732352bcf72b7ca955bbe4cab9ea95d64c6fc` (v1.5.0) after `rsLXMF-propagation-client-lrproof-diagnostics` |
+| **Base commit** | `fb4b47be5eccfff399e66f8bfa028582c3a83830` (v1.6.0) after `rsLXMF-propagation-client-lrproof-diagnostics` |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsLXMF) |
 
 **Touches:** rsLXMF `PropagationClient` (`start_download_with_limit` hops arg; `tick` Closed(Timeout) → `LinkEstablishTimeout`)
@@ -699,24 +699,24 @@ Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRI
 
 After upstream rsReticulum exposes equivalent host-RSSI caching for connected BLE RNodes, advance `RS_RETICULUM_PIN` through review to a full SHA containing it and pass the full-feature checks before removing this patch or its apply step.
 
-## rsReticulum-btleplug-0.13.5.patch
+## rsReticulum-btleplug-0.13.6.patch
 
-Bump `rns-interface`'s exact crates.io pin `btleplug = "=0.13.4"` → `"=0.13.5"`. mesh-client Windows LoRa GATT (`btleplug_win`) and rsReticulum BLE share the same crates.io package name, so the exact pin blocked `cargo update` from taking the latest 0.13.x.
+Bump `rns-interface`'s exact crates.io pin `btleplug = "=0.13.4"` → `"=0.13.6"`. mesh-client Windows LoRa GATT (`btleplug_win`) and rsReticulum BLE share the same crates.io package name, so the exact pin blocked `cargo update` from taking the latest 0.13.x.
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `5976f6bccef81851d3186e889e5924665283f21c` (`ratspeak/rsReticulum` reviewed pin / `origin/main` at overlay creation) |
+| **Base commit** | `0b7c207b8b5b0f2430f6d85d5ba90766b712b798` (`ratspeak/rsReticulum` v1.6.0) |
 | **Upstream PR** | none yet (ask ratspeak/rsReticulum to float or bump the exact pin) |
 
 ```bash
-./scripts/apply-rsReticulum-btleplug-0.13.5.sh
+./scripts/apply-rsReticulum-btleplug-0.13.6.sh
 ```
 
-Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRIES` in `scripts/update.sh`. Keep mesh-client `reticulum-sidecar/Cargo.toml` `btleplug_win` on the same 0.13.5.
+Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRIES` in `scripts/update.sh`. Keep mesh-client `reticulum-sidecar/Cargo.toml` `btleplug_win` on the same 0.13.6.
 
 ### Sunset
 
-After upstream rsReticulum pins `btleplug` to `=0.13.5` (or a caret that allows latest 0.13.x) on the reviewed `RS_RETICULUM_PIN`, remove this overlay and its apply step in the same change.
+After upstream rsReticulum pins `btleplug` to `=0.13.6` (or a caret that allows latest 0.13.x) on the reviewed `RS_RETICULUM_PIN`, remove this overlay and its apply step in the same change.
 
 ## rsReticulum-response-resource-window-fast.patch
 
@@ -757,7 +757,7 @@ Preserves picker handle aliases through rsNomad page/file storage reads, writes,
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `1bbbbac74908aa8fc0f5d68f85f134f025c8f96e` (`Colorado-Mesh/rsNomad` default-branch tip; the `shutdown` half is upstream, only `paths.rs` is carried) |
+| **Base commit** | `9bb1b5a6cb7d91677b3926f482879437d600b0c5` (`Colorado-Mesh/rsNomad` default-branch tip; the `shutdown` half is upstream, only `paths.rs` is carried) |
 | **Upstream PR** | none yet (mesh-client-local) |
 
 ```bash
@@ -776,7 +776,7 @@ Moves RNCP receive policy ahead of Resource acceptance. The listener requires an
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `e4179f5f0b54bc6456ce0a6f827b7a91cfe4b0e0` (`ratspeak/rsReticulum` v1.5.4) after the other rsReticulum overlays |
+| **Base commit** | `0b7c207b8b5b0f2430f6d85d5ba90766b712b798` (`ratspeak/rsReticulum` v1.6.0) after the other rsReticulum overlays |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 
 **Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, `api/snapshots/rns-runtime.txt`, and `api/stability.json`

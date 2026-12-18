@@ -388,9 +388,9 @@ dependencies = [
 
 [[package]]
 name = "btleplug"
-version = "0.13.5"
+version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d836502de731602ea87cbb307065e8feaed4fd10f0855a75b0b87944ee011dc"
+checksum = "5ee26ea2b65ff72e3acc97e323e9466f0d99154bf17f83f1cfab9ae5a5d40bc3"
 dependencies = [
  "async-trait",
  "bitflags 2.13.2",
@@ -1746,7 +1746,7 @@ dependencies = [
 
 [[package]]
 name = "lxmf-core"
-version = "1.5.3"
+version = "1.6.0"
 dependencies = [
  "base64",
  "bytes",
@@ -1775,14 +1775,14 @@ dependencies = [
 
 [[package]]
 name = "lxst-codec2"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "lxst-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "half",
  "opus-rs",
@@ -1792,7 +1792,7 @@ dependencies = [
 
 [[package]]
 name = "lxst-rns"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "lxst-core",
@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "lxst-telephony"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytes",
  "lxst-codec2",
@@ -1876,7 +1876,7 @@ dependencies = [
  "base64",
  "bluer",
  "btleplug 0.11.8",
- "btleplug 0.13.5",
+ "btleplug 0.13.6",
  "bytes",
  "ciborium",
  "clap",
@@ -2474,7 +2474,7 @@ dependencies = [
 
 [[package]]
 name = "rns-crypto"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "aes",
  "cbc",
@@ -2492,7 +2492,7 @@ dependencies = [
 
 [[package]]
 name = "rns-identity"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "hex",
  "libc",
@@ -2512,10 +2512,10 @@ dependencies = [
 
 [[package]]
 name = "rns-interface"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "bluer",
- "btleplug 0.13.5",
+ "btleplug 0.13.6",
  "bytes",
  "futures",
  "hex",
@@ -2545,7 +2545,7 @@ dependencies = [
 
 [[package]]
 name = "rns-link"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "hex",
  "libc",
@@ -2562,7 +2562,7 @@ dependencies = [
 
 [[package]]
 name = "rns-protocol"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "bzip2",
  "hex",
@@ -2579,7 +2579,7 @@ dependencies = [
 
 [[package]]
 name = "rns-ratkey"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "aes",
  "bip39",
@@ -2603,7 +2603,7 @@ dependencies = [
 
 [[package]]
 name = "rns-runtime"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "bytes",
  "hex",
@@ -2631,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "rns-transport"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "bytes",
  "hex",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "rns-wire"
-version = "1.5.4"
+version = "1.6.0"
 dependencies = [
  "rns-crypto",
  "sha2 0.10.9",

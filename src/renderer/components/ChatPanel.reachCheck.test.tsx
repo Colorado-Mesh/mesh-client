@@ -290,9 +290,9 @@ describe('ChatPanel reach check', () => {
     expect(window.electronAPI.reachCheck.bootstrap).toHaveBeenCalledWith(
       'https://rangecheck.example.org',
     );
-    expect(
-      useReachCheckStore.getState().entryFor(IDENTITY as never, 'out:1700000000000:abc'),
-    ).toMatchObject({ sessionId: 'sess-1', state: 'polling' });
+    expect(useReachCheckStore.getState().entryFor(IDENTITY, 'out:1700000000000:abc')).toMatchObject(
+      { sessionId: 'sess-1', state: 'polling' },
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByLabelText('Search messages...')).toBeNull();
 

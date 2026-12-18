@@ -294,6 +294,55 @@
     "canonical": "MECP/0/M01 47.3769,8.5417 pax"
   },
   {
+    "title": "Claim order: a comma after a claimed timestamp is not a decimal comma",
+    "input": "MECP/1/S01 @1430,4pax",
+    "expect": { "timestamp": "14:30", "pax": 4 },
+    "message": { "severity": 1, "codes": ["S01"], "freetext": "," },
+    "canonical": "MECP/1/S01 @1430 4pax ,"
+  },
+  {
+    "title": "Claim order: the minutes of a claimed timestamp are not the hour of a clock",
+    "input": "MECP/1/S01 @6:12:12pax",
+    "expect": { "timestamp": "06:12", "pax": 12 },
+    "message": { "severity": 1, "codes": ["S01"], "freetext": ":" },
+    "canonical": "MECP/1/S01 @0612 12pax :"
+  },
+  {
+    "title": "Claim order: a comma after a claimed timestamp does not hide a duration",
+    "input": "MECP/2/R03 @1430,45min",
+    "expect": { "timestamp": "14:30", "duration": 45 },
+    "message": { "severity": 2, "codes": ["R03"], "freetext": "," },
+    "canonical": "MECP/2/R03 @1430 45min ,"
+  },
+  {
+    "title": "Claim order: the minutes of a claimed timestamp do not hide a duration",
+    "input": "MECP/2/R03 @6:12:45min",
+    "expect": { "timestamp": "06:12", "duration": 45 },
+    "message": { "severity": 2, "codes": ["R03"], "freetext": ":" },
+    "canonical": "MECP/2/R03 @0612 45min :"
+  },
+  {
+    "title": "Claim order: a comma after a claimed colon timestamp is not a decimal comma",
+    "input": "MECP/1/S01 @14:30,4pax",
+    "expect": { "timestamp": "14:30", "pax": 4 },
+    "message": { "severity": 1, "codes": ["S01"], "freetext": "," },
+    "canonical": "MECP/1/S01 @1430 4pax ,"
+  },
+  {
+    "title": "Claim order: the digits of a claimed callsign are not the hour of a clock",
+    "input": "MECP/3/L20 ~12:30pax",
+    "expect": { "callsign": "12", "pax": 30 },
+    "message": { "severity": 3, "codes": ["L20"], "freetext": ":" },
+    "canonical": "MECP/3/L20 ~12 30pax :"
+  },
+  {
+    "title": "Claim order: a comma after a claimed position is not a decimal comma",
+    "input": "MECP/0/M01 47.3769,8.5417,4pax",
+    "expect": { "gps": { "lat": 47.3769, "lon": 8.5417 }, "pax": 4 },
+    "message": { "severity": 0, "codes": ["M01"], "freetext": "," },
+    "canonical": "MECP/0/M01 47.3769,8.5417 4pax ,"
+  },
+  {
     "title": "Pax: a decimal fraction is not a person count",
     "input": "MECP/1/S01 1.5 pax",
     "expect": { "pax": null },

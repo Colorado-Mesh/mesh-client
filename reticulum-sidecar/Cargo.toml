@@ -192,7 +192,7 @@ libc = "0.2"
 bluer = { version = "0.17", features = ["bluetoothd"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-btleplug_win = { package = "btleplug", version = "0.13.5", optional = true }
+btleplug_win = { package = "btleplug", version = "0.13.6", optional = true }
 windows = { version = "0.58", features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Foundation", "Foundation_Collections"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 # COM port enumeration for the Pick device dialog. `serialport` is already in the

@@ -76,10 +76,18 @@ export function decodeMeshCorePathPrefix(raw: Uint8Array): {
     throw new Error(`Packet too short for path_length at offset ${pathLengthOffset}`);
   }
   const pathLength = pathLengthByte & 0x3f;
-  // Upper 2 bits encode hash-size code (0..3), mapping to hash sizes 1..4 bytes.
+  // Upper 2 bits encode hash-size selector: 0..2 map to 1..3 bytes; 3 is reserved.
   const hashSizeCode = (pathLengthByte >> 6) & 0x03;
+  if (hashSizeCode === 3) {
+    throw new Error('Invalid path length byte: reserved hash size (bits 7:6 = 11)');
+  }
   const hashSize = hashSizeCode + 1;
   const pathByteLength = pathLength * hashSize;
+  if (pathByteLength > 64) {
+    throw new Error(
+      `Invalid path length byte: ${pathByteLength} bytes exceeds the 64-byte path limit`,
+    );
+  }
   const pathStartOffset = pathLengthOffset + 1;
   const pathEndOffset = pathStartOffset + pathByteLength;
 

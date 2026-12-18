@@ -11,6 +11,7 @@ import type { DomainEvent } from './Protocol';
 
 const EVENT_ADVERT = 128;
 const EVENT_CHANNEL_MESSAGE = 8;
+const EVENT_CHANNEL_DATA = 27;
 const EVENT_DIRECT_MESSAGE = 7;
 const EVENT_PATH_UPDATED = 129;
 const EVENT_DM_ACK = 130;
@@ -385,6 +386,39 @@ describe('MeshCoreProtocol.subscribe', () => {
       type: 'meshcore_rf_rx',
       payload: expect.objectContaining({ lastSnr: 4.5, lastRssi: -80 }),
     });
+    teardown();
+  });
+
+  it('emits meshcore_channel_data on ChannelDataRecv (27) and rejects oversized payloads', () => {
+    const conn = mockMeshCoreConnection();
+    const events: DomainEvent[] = [];
+    const teardown = meshcoreProtocol.subscribe(conn, (e) => events.push(e));
+    conn.emit(EVENT_CHANNEL_DATA, {
+      snr: 6.25,
+      channelIdx: 2,
+      pathLen: 0x40,
+      dataType: 0x0100,
+      dataLen: 3,
+      data: Uint8Array.from([1, 2, 3]),
+    });
+    expect(events.find((e) => e.type === 'meshcore_channel_data')).toMatchObject({
+      type: 'meshcore_channel_data',
+      payload: {
+        snr: 6.25,
+        channelIdx: 2,
+        pathLen: 0x40,
+        dataType: 0x0100,
+        dataLen: 3,
+        data: Uint8Array.from([1, 2, 3]),
+      },
+    });
+    conn.emit(EVENT_CHANNEL_DATA, {
+      snr: 1,
+      channelIdx: 0,
+      dataType: 0xffff,
+      data: new Uint8Array(166),
+    });
+    expect(events.filter((e) => e.type === 'meshcore_channel_data')).toHaveLength(1);
     teardown();
   });
 

@@ -57,7 +57,7 @@ function ipv4Octets(address: string): [number, number, number, number] | null {
 /** 169.254.0.0/16 (APIPA). Not a stable LAN identity. */
 function isLinkLocalIpv4(address: string): boolean {
   const octets = ipv4Octets(address);
-  return octets !== null && octets[0] === 169 && octets[1] === 254;
+  return octets?.[0] === 169 && octets[1] === 254;
 }
 
 /** 10/8, 172.16/12, 192.168/16. */

@@ -306,6 +306,7 @@ import {
   GamesPanel,
   IncidentPanel,
   MapPanel,
+  MeshcoreChannelDataPanel,
   MessageStatsCharts,
   ModulePanel,
   NomadNetworkPanel,
@@ -349,6 +350,7 @@ import {
 import {
   ADMIN_PANEL_INDEX,
   APP_PANEL_INDEX,
+  CHANNEL_DATA_PANEL_INDEX,
   CHAT_PANEL_INDEX,
   computeTabMappings,
   DIAGNOSTICS_PANEL_INDEX,
@@ -6496,8 +6498,8 @@ function AppContent() {
   const panelIndexForPaneHost = (host: DetailPaneHost) =>
     host === 'map' ? MAP_TAB_PANEL_INDEX : NODES_PANEL_INDEX;
   const onNodePaneHostPanel =
-    nodeDetailPane !== null &&
-    nodeDetailPane.protocol === protocol &&
+    nodeDetailPane?.protocol === protocol &&
+    nodeDetailPane != null &&
     activePanelIndex === panelIndexForPaneHost(nodeDetailPane.host);
   const nodeDetailPaneOpen =
     selectedNodeId !== null &&
@@ -9683,6 +9685,23 @@ function AppContent() {
                                   />
                                 )}
                               </div>
+                            </Suspense>
+                          </ErrorBoundary>
+                        ) : null}
+                      </div>
+                      <div
+                        id={`panel-${CHANNEL_DATA_PANEL_INDEX}`}
+                        role="tabpanel"
+                        aria-labelledby={`tab-${Math.max(0, findFilteredTabIndexForPanel(selectByProtocol(tabsByProtocol, protocol), CHANNEL_DATA_PANEL_INDEX))}`}
+                        hidden={activePanelIndex !== CHANNEL_DATA_PANEL_INDEX}
+                        className="h-full w-full min-w-0"
+                        style={{ height: 'calc(100vh - 140px)' }}
+                      >
+                        {activePanelIndex === CHANNEL_DATA_PANEL_INDEX &&
+                        capabilities.hasChannelData ? (
+                          <ErrorBoundary>
+                            <Suspense fallback={<PanelSkeleton />}>
+                              <MeshcoreChannelDataPanel identityId={meshcoreIdentityId ?? null} />
                             </Suspense>
                           </ErrorBoundary>
                         ) : null}

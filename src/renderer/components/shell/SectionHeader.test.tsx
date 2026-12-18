@@ -55,6 +55,7 @@ describe('SectionHeader', () => {
       'Diagnostics',
       'Stats',
       'Sniffer',
+      'tabs.channeldata',
       'RF',
       'Graph',
     ]);
@@ -80,7 +81,7 @@ describe('SectionHeader', () => {
       />,
     );
     await user.click(screen.getByRole('tab', { name: 'RF' }));
-    expect(onTabSelect).toHaveBeenCalledWith(monitor.tabs[3]?.tabIndex);
+    expect(onTabSelect).toHaveBeenCalledWith(monitor.tabs[4]?.tabIndex);
   });
 
   it('moves between tabs with arrow keys, Home and End', () => {

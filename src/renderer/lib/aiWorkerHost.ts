@@ -161,6 +161,17 @@ export class AiWorkerHost {
             jinja: true,
             reasoning: false,
             default_template_kwargs: { enable_thinking: false },
+            ...(job.wllamaLoadOptions?.moeCpu ? { moe_cpu: true } : {}),
+            ...(job.wllamaLoadOptions?.moeCacheMib != null
+              ? { moe_cache_mib: job.wllamaLoadOptions.moeCacheMib }
+              : {}),
+            ...(job.wllamaLoadOptions?.moeDisk ? { moe_disk: true } : {}),
+            ...(job.wllamaLoadOptions?.nCtxCheckpoints != null
+              ? { n_ctx_checkpoints: job.wllamaLoadOptions.nCtxCheckpoints }
+              : {}),
+            ...(job.wllamaLoadOptions?.checkpointMinStep != null
+              ? { checkpoint_min_step: job.wllamaLoadOptions.checkpointMinStep }
+              : {}),
           }),
         );
         console.debug(
