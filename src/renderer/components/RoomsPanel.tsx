@@ -3184,14 +3184,10 @@ function RoomsPanel({
                     const nextMsg =
                       index < filteredRoomPosts.length - 1 ? filteredRoomPosts[index + 1] : null;
                     const isContinuation =
-                      compactMode &&
-                      daySeparator === null &&
-                      prevMsg !== null &&
-                      prevMsg.sender_id === m.sender_id;
+                      compactMode && daySeparator === null && prevMsg?.sender_id === m.sender_id;
                     const isFollowedByContinuation =
                       compactMode &&
-                      nextMsg !== null &&
-                      nextMsg.sender_id === m.sender_id &&
+                      nextMsg?.sender_id === m.sender_id &&
                       !daySeparatorIndices.has(index + 1);
                     const compactMerged =
                       compactMode && (isContinuation || isFollowedByContinuation);

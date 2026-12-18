@@ -185,17 +185,9 @@ describe('geocodeOpenMeteo', () => {
     try {
       const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, false, 503));
       const now = () => 10_000;
-      await expect(
-        geocodeOpenMeteo('X', [], undefined, fetchImpl as unknown as typeof fetch, now),
-      ).resolves.toBeNull();
+      await expect(geocodeOpenMeteo('X', [], undefined, fetchImpl, now)).resolves.toBeNull();
       let settled = false;
-      const second = geocodeOpenMeteo(
-        'Y',
-        [],
-        undefined,
-        fetchImpl as unknown as typeof fetch,
-        now,
-      ).then((value) => {
+      const second = geocodeOpenMeteo('Y', [], undefined, fetchImpl, now).then((value) => {
         settled = true;
         return value;
       });

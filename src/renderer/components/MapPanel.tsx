@@ -281,7 +281,7 @@ const NodeHalo = memo(
     haloCenterOffset = [0, 0],
   }: HaloMarkerProps) {
     const shouldShowHalo = useMemo(
-      () => anomalyHalosEnabled && anomaly !== null && anomaly.nodeId === node.node_id,
+      () => anomalyHalosEnabled && anomaly?.nodeId === node.node_id,
       [anomalyHalosEnabled, anomaly, node.node_id],
     );
 

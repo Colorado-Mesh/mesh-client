@@ -5359,14 +5359,9 @@ function ChatPanel({
                 const prevMsg = i > 0 ? filteredMessages[i - 1] : null;
                 const nextMsg = i < filteredMessages.length - 1 ? filteredMessages[i + 1] : null;
                 const isContinuation =
-                  compactMode &&
-                  daySeparator === null &&
-                  prevMsg !== null &&
-                  prevMsg.sender_id === msg.sender_id;
+                  compactMode && daySeparator === null && prevMsg?.sender_id === msg.sender_id;
                 const nextIsSameSender =
-                  nextMsg !== null &&
-                  nextMsg.sender_id === msg.sender_id &&
-                  !daySeparatorIndices.has(i + 1);
+                  nextMsg?.sender_id === msg.sender_id && !daySeparatorIndices.has(i + 1);
                 const isFollowedByContinuation = compactMode && nextIsSameSender;
                 // A pause in arrivals, a stamp that jumps (a clock that is off), or a stamp on
                 // another day than the arrival day under the day separator shows the time.

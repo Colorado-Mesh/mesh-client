@@ -50,15 +50,14 @@ function isSafeEslintInvocation(line) {
 
 describe('pre-commit eslint single-pass', () => {
   const hook = fs.readFileSync(PRE_COMMIT, 'utf8');
+  const lines = hook.split(/\r?\n/);
+  const invocations = lines.filter(isEslintInvocation);
 
-  it('runs one eslint with --concurrency 2 and -- so paths stay literal', () => {
-    const lines = hook.split(/\r?\n/);
-    const invocations = lines.filter(isEslintInvocation);
-    expect(invocations.length).toBe(1);
-
-    for (const line of invocations) {
-      expect(isSafeEslintInvocation(line), `unsafe eslint invocation: ${line}`).toBe(true);
-    }
+  it('runs one staged eslint with --concurrency 2 and -- so paths stay literal', () => {
+    expect(invocations.length).toBe(2);
+    const stagedInvocations = invocations.filter((line) => line.includes(' -- "$@"'));
+    expect(stagedInvocations).toHaveLength(1);
+    expect(isSafeEslintInvocation(stagedInvocations[0])).toBe(true);
 
     expect(hook).toMatch(/NODE_OPTIONS=.*max-old-space-size=8192/);
     expect(hook).not.toMatch(/\$# -eq 50/);
@@ -68,5 +67,22 @@ describe('pre-commit eslint single-pass', () => {
       const hasEslint = line.includes('eslint');
       expect(hasXargs && hasEslint, `xargs+eslint on one line: ${line}`).toBe(false);
     }
+  });
+
+  it('runs full-repo CI eslint when lint tooling or dependency manifests change', () => {
+    const fullLint = invocations.find((line) => !line.includes(' -- "$@"'));
+    expect(fullLint).toBeDefined();
+    expect(fullLint).toContain('eslint .');
+    expect(fullLint).toContain('--max-warnings 0');
+    expect(fullLint).toContain('--config eslint.ci.config.mjs');
+    expect(fullLint).toContain('--no-warn-ignored');
+    expect(fullLint).toContain('--concurrency 2');
+    expect(hook).toContain(
+      'pnpm exec eslint . --max-warnings 0 --config eslint.ci.config.mjs --no-warn-ignored --concurrency 2',
+    );
+    expect(hook).toContain(
+      '^(package\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml|\\.npmrc|eslint\\.config\\.mjs|eslint\\.ci\\.config\\.mjs|tsconfig[^/]*\\.json)$',
+    );
+    expect(hook).toContain('pre-commit: skip full-repo eslint (no lint toolchain paths staged)');
   });
 });

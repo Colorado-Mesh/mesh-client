@@ -167,6 +167,17 @@ else
   printf 'pre-commit: skip eslint (no staged JS/TS)\n' >&2
 fi
 
+# Lint toolchain/dependency changes can surface new errors in untouched files; lint the whole
+# repo with the CI config when manifests, lockfile, or TS/ESLint config are staged.
+if staged_match '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|eslint\.config\.mjs|eslint\.ci\.config\.mjs|tsconfig[^/]*\.json)$'; then
+  (
+    NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}" \
+      pnpm exec eslint . --max-warnings 0 --config eslint.ci.config.mjs --no-warn-ignored --concurrency 2
+  ) || fail 'eslint (full repo after lint toolchain change)'
+else
+  printf 'pre-commit: skip full-repo eslint (no lint toolchain paths staged)\n' >&2
+fi
+
 # Oxlint: fast second pass on staged JS/TS. Rule severities (correctness +
 # suspicious as errors) and vendor ignores live in .oxlintrc.json.
 if [ "$manifest_only" -eq 0 ] && [ -s "$STAGED_LIST" ]; then

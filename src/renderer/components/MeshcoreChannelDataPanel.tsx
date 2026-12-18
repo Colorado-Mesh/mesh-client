@@ -35,11 +35,15 @@ export default function MeshcoreChannelDataPanel({ identityId }: MeshcoreChannel
   );
 
   if (!identityId) {
-    return <p className="text-muted p-4 text-xs">{t('meshcoreChannelData.noIdentity')}</p>;
+    return (
+      <div data-panel-anchor="ChannelData" className="p-4">
+        <p className="text-muted text-xs">{t('meshcoreChannelData.noIdentity')}</p>
+      </div>
+    );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+    <div data-panel-anchor="ChannelData" className="flex h-full min-h-0 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-ink-100 text-sm font-semibold">{t('meshcoreChannelData.title')}</h2>

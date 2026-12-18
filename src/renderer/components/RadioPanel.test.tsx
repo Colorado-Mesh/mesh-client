@@ -220,7 +220,7 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => i) }],
     });
     let picker: HTMLInputElement | undefined;
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Meshtastic AdminMessage marks one payloadVariant arm deprecated; this case is not it and typescript-eslint 8.74 cannot narrow by case
+
     const realCreate = document.createElement.bind(document);
     const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       const el = realCreate(tag);
@@ -283,7 +283,7 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
     });
     let picker: HTMLInputElement | undefined;
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+
     const realCreate = document.createElement.bind(document);
     const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       const el = realCreate(tag);
@@ -349,7 +349,7 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
     });
     let picker: HTMLInputElement | undefined;
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+
     const realCreate = document.createElement.bind(document);
     const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       const el = realCreate(tag);
@@ -407,7 +407,7 @@ describe('RadioPanel MeshCore Import Config JSON', () => {
       contacts: [{ public_key: Array.from({ length: 32 }, (_, i) => 100 + i) }],
     });
     let picker: HTMLInputElement | undefined;
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- same file-picker stub as companion import test above
+
     const realCreate = document.createElement.bind(document);
     const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       const el = realCreate(tag);
@@ -1261,7 +1261,7 @@ describe('RadioPanel Meshtastic 2.8 LoRa options', () => {
     expect(bw.selectedOptions[0]?.textContent).toBe('Unknown (1600)');
     const field = bw.closest('[data-setting-anchor]')!;
     hydrateAxeThemeColors(field);
-    expect(await axe(field as HTMLElement)).toHaveNoViolations();
+    expect(await axe(field)).toHaveNoViolations();
   });
 
   it('restricts presets to the device region map and marks licensed-only regions', async () => {

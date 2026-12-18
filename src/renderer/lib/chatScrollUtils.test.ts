@@ -89,7 +89,7 @@ describe('createChatScrollAdjustPredicate', () => {
 
   it('returns false when scrolling backward', () => {
     const adjust = makePredicate();
-    expect(adjust(item, 0, mockInstance('backward', true) as never)).toBe(false);
+    expect(adjust(item, 0, mockInstance('backward', true))).toBe(false);
   });
 
   it.each(['backward', 'forward', null] as const)(
@@ -97,53 +97,43 @@ describe('createChatScrollAdjustPredicate', () => {
     (dir) => {
       const adjust = makePredicate({ isPinned: false });
       expect(
-        adjust(
-          item,
-          -37,
-          mockInstance(dir, false, { measured: false, scrollOffset: 1000 }) as never,
-        ),
+        adjust(item, -37, mockInstance(dir, false, { measured: false, scrollOffset: 1000 })),
       ).toBe(true);
     },
   );
 
   it('does not compensate a re-measured row above the fold while scrolling backward', () => {
     const adjust = makePredicate({ isPinned: false });
-    expect(
-      adjust(item, -37, mockInstance('backward', false, { scrollOffset: 1000 }) as never),
-    ).toBe(false);
+    expect(adjust(item, -37, mockInstance('backward', false, { scrollOffset: 1000 }))).toBe(false);
   });
 
   it('does not compensate first measurement of a row below the fold while scrolling backward', () => {
     const adjust = makePredicate({ isPinned: false });
     expect(
-      adjust(
-        item,
-        -37,
-        mockInstance('backward', false, { measured: false, scrollOffset: 0 }) as never,
-      ),
+      adjust(item, -37, mockInstance('backward', false, { measured: false, scrollOffset: 0 })),
     ).toBe(false);
   });
 
   it('returns false when virtualizer is no longer at end (stale pin ref)', () => {
     const adjust = makePredicate({ isPinned: true });
-    expect(adjust(item, 0, mockInstance('forward', false) as never)).toBe(false);
-    expect(adjust(item, 0, mockInstance(null, false) as never)).toBe(false);
+    expect(adjust(item, 0, mockInstance('forward', false))).toBe(false);
+    expect(adjust(item, 0, mockInstance(null, false))).toBe(false);
   });
 
   it('returns false at unread divider index', () => {
     const adjust = makePredicate({ unreadStartIndex: 2 });
-    expect(adjust(item, 0, mockInstance('forward', true) as never)).toBe(false);
+    expect(adjust(item, 0, mockInstance('forward', true))).toBe(false);
   });
 
   it('returns false when not pinned to bottom', () => {
     const adjust = makePredicate({ isPinned: false });
-    expect(adjust(item, 0, mockInstance('forward', true) as never)).toBe(false);
+    expect(adjust(item, 0, mockInstance('forward', true))).toBe(false);
   });
 
   it('returns true when pinned, at end, and not on unread divider', () => {
     const adjust = makePredicate();
-    expect(adjust(item, 0, mockInstance('forward', true) as never)).toBe(true);
-    expect(adjust(item, 0, mockInstance(null, true) as never)).toBe(true);
+    expect(adjust(item, 0, mockInstance('forward', true))).toBe(true);
+    expect(adjust(item, 0, mockInstance(null, true))).toBe(true);
   });
 });
 
