@@ -40,13 +40,13 @@ checks did not, so alerts landed after push with no local counterpart.
 
 ## CodeQL parity
 
-| CodeQL query                               | Local gate                                                                          |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `js/file-system-race`                      | Semgrep `mesh-client-fs-check-then-use`                                             |
-| `js/post-message-missing-origin-check`     | ast-grep `postmessage-origin-check`                                                 |
-| `js/log-injection`                         | `check:log-injection` (now includes `mobile/`)                                      |
-| `js/incomplete-url-substring-sanitization` | `check:url-hostname-sanitization`                                                   |
-| `js/regex/missing-regexp-anchor`           | not gated — the query is noisy on Rollup `test:` patterns; fix or dismiss per alert |
+| CodeQL query                               | Local gate                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `js/file-system-race`                      | `check:codeql-extensions` (stat→read/open TOCTOU) + Semgrep `mesh-client-fs-check-then-use` |
+| `js/post-message-missing-origin-check`     | ast-grep `postmessage-origin-check`                                                         |
+| `js/log-injection`                         | `check:log-injection` (now includes `mobile/`)                                              |
+| `js/incomplete-url-substring-sanitization` | `check:url-hostname-sanitization`                                                           |
+| `js/regex/missing-regexp-anchor`           | not gated — the query is noisy on Rollup `test:` patterns; fix or dismiss per alert         |
 
 ## The eight semantic classes
 

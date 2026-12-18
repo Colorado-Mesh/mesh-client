@@ -5,7 +5,16 @@
  * environment; the signing key must never be available to build jobs.
  */
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fstatSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -246,13 +255,31 @@ function readSmokeArtifactDigests(rootDir) {
   }
   const digestByName = new Map();
   for (const filePath of files) {
-    const stat = statSync(filePath);
-    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SMOKE_DIGEST_BYTES) {
-      throw new Error(`Smoke digest file has an invalid size: ${filePath}`);
-    }
+    // Open once and fstat/read from the same descriptor to avoid a statSync→readFileSync
+    // TOCTOU race (CodeQL js/file-system-race).
+    const fd = openSync(filePath, 'r');
+    let fileContent;
     let parsed;
     try {
-      parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+      const stat = fstatSync(fd);
+      if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SMOKE_DIGEST_BYTES) {
+        throw new Error(`Smoke digest file has an invalid size: ${filePath}`);
+      }
+      try {
+        fileContent = readFileSync(fd, 'utf8');
+      } catch (error) {
+        throw new Error(
+          `Smoke digest file could not be read: ${filePath} (${
+            error instanceof Error ? error.message : String(error)
+          })`,
+          { cause: error },
+        );
+      }
+    } finally {
+      closeSync(fd);
+    }
+    try {
+      parsed = JSON.parse(fileContent);
     } catch (error) {
       throw new Error(
         `Smoke digest file is not valid JSON: ${filePath} (${
