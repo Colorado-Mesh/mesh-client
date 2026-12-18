@@ -80,6 +80,18 @@ describe('devElectronApiStub', () => {
     });
   });
 
+  it('provides no-op place lookup and boundary pack APIs in browser development', async () => {
+    const api = createDevElectronApiStub();
+    await expect(api.geo.locatePoint({ lat: 39.3, lon: -104.7 })).resolves.toBeNull();
+    await expect(api.geo.resolvePlace({ name: 'Denver', allowOnline: false })).resolves.toBeNull();
+    await expect(api.geo.boundaryPacks.list()).resolves.toEqual([]);
+    await expect(api.geo.boundaryPacks.pick()).resolves.toEqual({ ok: false, code: 'cancelled' });
+    await expect(api.geo.boundaryPacks.remove('dev')).resolves.toEqual({ ok: true });
+    await expect(
+      api.geo.boundaryPacks.import({ inspectId: 'dev', confirmed: true }),
+    ).resolves.toMatchObject({ id: 'dev-boundary-pack' });
+  });
+
   it('assigns unique outbox IDs to queued messages', async () => {
     const api = createDevElectronApiStub();
     const entry = {

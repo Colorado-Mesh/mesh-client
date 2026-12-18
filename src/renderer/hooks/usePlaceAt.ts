@@ -31,8 +31,7 @@ async function lookup(
   if (cache.has(key)) return cache.get(key) ?? null;
   const existing = inFlight.get(key);
   if (existing) return existing;
-  const pending = window.electronAPI.geo
-    .locatePoint({ lat, lon })
+  const pending = (window.electronAPI.geo?.locatePoint({ lat, lon }) ?? Promise.resolve(null))
     .then((place) => {
       // A pack change while the lookup was in flight invalidates its answer.
       if (generation === packGeneration) remember(key, place);
