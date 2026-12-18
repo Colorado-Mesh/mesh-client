@@ -55,7 +55,8 @@ function useGraceElapsed(active: boolean, resetKey: string): boolean {
  * no GPS. Shows on every launch until confirmed or dismissed; hides once the radio reports a fix.
  * The strip stays hidden while a remembered startup auto-connect is pending or the link is still
  * starting, and after it becomes operational waits {@link LOCATION_PROMPT_DEVICE_GRACE_MS} so
- * hard-set / live device GPS can arrive before we nag.
+ * hard-set / live device GPS can arrive before we nag. A later reconnect keeps the strip and
+ * that grace so typed input is not discarded.
  */
 export default function StartupLocationPrompt({
   ourPosition,
@@ -70,23 +71,47 @@ export default function StartupLocationPrompt({
   const dismissed = useLocationPromptStore((s) => s.dismissedThisSession);
   const dismissForSession = useLocationPromptStore((s) => s.dismissForSession);
   const operational = connectionStatus === 'configured' || connectionStatus === 'stale';
+  // Reconnect is an existing link, not startup. Counting it as startup unmounted the strip
+  // (dropping typed input) and restarted the device-GPS grace.
+  const reconnecting = connectionStatus === 'reconnecting';
+  // MeshCore walks reconnecting -> connected -> configured. Remember the reconnect so the
+  // intermediate `connected` status does not look like a fresh startup.
+  const [reconnectHold, setReconnectHold] = useState({ key: graceResetKey, active: false });
+  if (reconnectHold.key !== graceResetKey) {
+    setReconnectHold({ key: graceResetKey, active: reconnecting });
+  } else if (reconnecting && !reconnectHold.active) {
+    setReconnectHold({ key: graceResetKey, active: true });
+  } else if (
+    reconnectHold.active &&
+    !reconnecting &&
+    (connectionStatus === 'disconnected' ||
+      connectionStatus === 'connecting' ||
+      connectionStatus === 'configured' ||
+      connectionStatus === 'stale' ||
+      autoConnectPending)
+  ) {
+    setReconnectHold({ key: graceResetKey, active: false });
+  }
+  const reconnectHandshake = reconnectHold.key === graceResetKey && reconnectHold.active;
   const connectionStarting =
     autoConnectPending ||
     connectionStatus === 'connecting' ||
-    connectionStatus === 'reconnecting' ||
-    connectionStatus === 'connected';
+    (connectionStatus === 'connected' && !reconnectHandshake);
   // Only trust states that render the strip wait out the grace; a later trusted -> unknown
   // transition starts a fresh grace period instead of reusing an elapsed one.
-  const deviceGraceElapsed = useGraceElapsed(operational && trust !== 'trusted', graceResetKey);
+  const keepThroughReconnect =
+    reconnecting || (connectionStatus === 'connected' && reconnectHandshake);
+  const deviceGraceActive = (operational || keepThroughReconnect) && trust !== 'trusted';
+  const deviceGraceElapsed = useGraceElapsed(deviceGraceActive, graceResetKey);
 
   if (!enabled || !positionResolved || dismissed || trust === 'trusted') return null;
 
   if (connectionStarting) return null;
 
   // `unknown` only becomes a real answer once the radio is operational; once operational,
-  // every non-trusted state waits out the device-GPS grace.
-  if (trust === 'unknown' && !operational) return null;
-  if (operational && !deviceGraceElapsed) return null;
+  // every non-trusted state waits out the device-GPS grace. Reconnect keeps that grace.
+  if (trust === 'unknown' && !operational && !keepThroughReconnect) return null;
+  if ((operational || keepThroughReconnect) && !deviceGraceElapsed) return null;
 
   return (
     <div className="border-ink-700 border-b px-4 py-2">

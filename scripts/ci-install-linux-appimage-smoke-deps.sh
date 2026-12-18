@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Apt packages for the Linux packaging-smoke AppImage extract + headless launch.
 # Shared by build.yaml and release.yaml so the package list cannot drift.
+# Official Ubuntu sources only — a broken third-party runner repo must not fail smoke.
 set -euo pipefail
 
-sudo apt-get update
-sudo apt-get install -y \
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "${script_dir}/ci-apt-install.sh" \
   squashfs-tools \
   xvfb \
   libnss3 \

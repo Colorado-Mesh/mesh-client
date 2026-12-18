@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '@/renderer/lib/i18n';
@@ -110,5 +110,53 @@ describe('RrcHubModerationSection', () => {
       expect(rrcHubMock.clearAudit).toHaveBeenCalledTimes(1);
     });
     expect(await screen.findByText('No moderation actions recorded.')).toBeVisible();
+  });
+
+  it('does not let a slower ban refresh overwrite a newer ban list', async () => {
+    let resolveStale: ((value: { ok: boolean; bans: unknown[] }) => void) | undefined;
+    rrcHubMock.listBans
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+      )
+      .mockResolvedValue({
+        ok: true,
+        bans: [
+          {
+            identity_hash: 'cc'.repeat(16),
+            room: null,
+            reason: 'fresh',
+            created_at_ms: 1,
+            expires_at_ms: null,
+            created_by: 'local-admin',
+          },
+        ],
+      });
+    render(<RrcHubModerationSection running rooms={[room]} />);
+    await waitFor(() => {
+      expect(rrcHubMock.listBans).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh RRC hub status' }));
+    expect(await screen.findByText('fresh')).toBeVisible();
+    await act(async () => {
+      resolveStale?.({
+        ok: true,
+        bans: [
+          {
+            identity_hash: 'dd'.repeat(16),
+            room: null,
+            reason: 'stale',
+            created_at_ms: 1,
+            expires_at_ms: null,
+            created_by: 'local-admin',
+          },
+        ],
+      });
+      await Promise.resolve();
+    });
+    expect(screen.getByText('fresh')).toBeVisible();
+    expect(screen.queryByText('stale')).toBeNull();
   });
 });

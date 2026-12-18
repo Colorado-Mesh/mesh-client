@@ -99,13 +99,13 @@ export function RrcHubModerationSection({
     const auditRequestId = auditRequestRef.current + 1;
     auditRequestRef.current = auditRequestId;
     const [bansRes, auditRes] = await Promise.all([listRrcHubBans(), listRrcHubAudit()]);
+    if (auditRequestId !== auditRequestRef.current) return;
     if (bansRes.ok && bansRes.bans) {
       setBans(bansRes.bans);
       setBansError(null);
     } else {
       setBansError(rrcHubErrorKey(bansRes.error, 'rrcHub.errors.bansFailed'));
     }
-    if (auditRequestId !== auditRequestRef.current) return;
     if (auditRes.ok && auditRes.entries) {
       setAudit(auditRes.entries);
       setAuditError(null);
@@ -151,6 +151,7 @@ export function RrcHubModerationSection({
         await Promise.all([refreshLists(), loadPeople(), onPolicyChanged?.()]);
         return;
       }
+      auditRequestRef.current += 1;
       if (result.bans) {
         setBans(result.bans);
         setBansError(null);

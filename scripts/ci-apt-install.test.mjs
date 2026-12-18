@@ -6,10 +6,16 @@ import { describe, expect, it } from 'vitest';
 const workflows = [
   '.github/actions/setup-release-toolchain/action.yaml',
   '.github/workflows/e2e.yaml',
+  '.github/workflows/e2e-connection-smoke.yaml',
+  '.github/workflows/e2e-meshcore-repeaters.yaml',
+  '.github/workflows/e2e-meshtastic-chat.yaml',
+  '.github/workflows/e2e-panels.yaml',
   '.github/workflows/tests.yaml',
   '.github/workflows/reticulum-sidecar.yaml',
   '.github/workflows/flatpak.yaml',
 ];
+
+const installers = ['scripts/ci-install-linux-appimage-smoke-deps.sh', ...workflows];
 
 describe('CI apt install policy', () => {
   it('uses the official-Ubuntu-only installer instead of bare apt-get update', () => {
@@ -18,10 +24,10 @@ describe('CI apt install policy', () => {
     expect(script).toContain('ubuntu.sources');
     expect(script).toContain('tmp_source="${tmp_dir}/ubuntu.sources"');
     expect(script).toContain('tmp_source="${tmp_dir}/sources.list"');
-    for (const workflow of workflows) {
+    for (const workflow of installers) {
       const text = readFileSync(workflow, 'utf8');
       expect(text, workflow).not.toMatch(/apt-get update/);
-      expect(text, workflow).toContain('scripts/ci-apt-install.sh');
+      expect(text, workflow).toContain('ci-apt-install.sh');
     }
   });
 

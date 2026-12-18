@@ -50,6 +50,7 @@ interface VerifiedDownload {
   filePath: string;
   version: string;
   expiresAt: string;
+  manifest: VerifiedUpdateManifest;
 }
 
 interface ActiveDownload {
@@ -111,6 +112,22 @@ let runtimeDeps: UpdaterRuntimeDeps | null = null;
 /** Injected by index.ts so this module can ship as a sibling without duplicating DB/IPC singletons. */
 export function configureUpdaterRuntime(deps: UpdaterRuntimeDeps): void {
   runtimeDeps = deps;
+}
+
+/**
+ * File `quitAndInstall` will run. Windows/Linux `BaseUpdater` exposes `installerPath`.
+ * `MacUpdater` does not; Squirrel is served `downloadedUpdateHelper.file`.
+ */
+function updaterExecutablePath(updater: AppUpdater): string | null {
+  const candidate = updater as AppUpdater & {
+    readonly installerPath?: unknown;
+    readonly downloadedUpdateHelper?: { readonly file?: unknown } | null;
+  };
+  if (typeof candidate.installerPath === 'string' && candidate.installerPath.length > 0) {
+    return candidate.installerPath;
+  }
+  const helperFile = candidate.downloadedUpdateHelper?.file;
+  return typeof helperFile === 'string' && helperFile.length > 0 ? helperFile : null;
 }
 
 function requireUpdaterRuntime(): UpdaterRuntimeDeps {
@@ -413,6 +430,7 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
         filePath,
         version: verified.manifest.releaseVersion,
         expiresAt: verified.manifest.expiresAt,
+        manifest: verified,
       };
       send('update:downloaded');
     } catch (e: unknown) {
@@ -503,6 +521,7 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
         const session: ActiveDownload = { manifest: verified, version };
         try {
           requireManifestForDownloadViaSibling(verified, version, Date.now());
+          verifiedDownload = null;
           activeDownload = session;
           downloadInProgress = true;
           try {
@@ -591,7 +610,7 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
     }
   });
 
-  ipcMain.handle('update:install', (event: IpcMainInvokeEvent) => {
+  ipcMain.handle('update:install', async (event: IpcMainInvokeEvent) => {
     requireUpdaterRuntime().assertIpcSender(event, 'update:install');
     const ready = verifiedDownload;
     if (!ready) {
@@ -619,6 +638,51 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
       );
       return;
     }
+    const installerPath = updaterExecutablePath(updater);
+    if (verifiedDownload !== ready) return;
+    if (installerPath == null || installerPath !== ready.filePath) {
+      verifiedDownload = null;
+      reportManifestFailure(
+        send,
+        new UpdateManifestError(
+          'UPDATE_NOT_VERIFIED',
+          'Update installer does not match the verified download',
+        ),
+        'UPDATE_NOT_VERIFIED',
+        'mcL1646',
+        '[updater] update install blocked:',
+      );
+      return;
+    }
+    try {
+      await verifyDownloadedUpdateForVersionViaSibling(
+        ready.manifest,
+        ready.version,
+        ready.version,
+        installerPath,
+        Date.now(),
+      );
+    } catch (e: unknown) {
+      // catch-no-log-ok reportManifestFailure logs and sends update:error
+      if (verifiedDownload !== ready) return;
+      verifiedDownload = null;
+      const error = isUpdateManifestError(e)
+        ? e
+        : new UpdateManifestError(
+            'DOWNLOADED_FILE_UNVERIFIED',
+            'Downloaded update file could not be verified',
+            e,
+          );
+      reportManifestFailure(
+        send,
+        error,
+        error.code,
+        'mcL1646',
+        '[updater] update install blocked:',
+      );
+      return;
+    }
+    if (verifiedDownload !== ready) return;
     try {
       verifiedDownload = null;
       updater.quitAndInstall(false, true);
