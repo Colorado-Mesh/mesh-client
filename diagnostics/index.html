@@ -3028,6 +3028,8 @@
       
         
       
+        
+      
     
     
     
@@ -3461,6 +3463,34 @@
     
   
     Firmware flash
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/updater/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Update manifests and updater
   
 
     
@@ -5494,7 +5524,12 @@
 </thead>
 <tbody>
 <tr>
-<td>This session's radio GPS fix</td>
+<td>This session's live radio GPS fix</td>
+<td>Trusted</td>
+<td>Run</td>
+</tr>
+<tr>
+<td>MeshCore radio-advertised position (no active saved location)</td>
 <td>Trusted</td>
 <td>Run</td>
 </tr>
@@ -5520,7 +5555,7 @@
 </tr>
 </tbody>
 </table>
-<p>While paused, the Diagnostics panel shows a location card ("Distance checks … are paused until your location is set") with the same set / confirm / switch controls as the startup strip and <strong>App → Saved locations</strong>. MeshCore advert coordinates and old static positions written into the self node do not count as radio GPS. Other routing and RF findings keep running.</p>
+<p>While paused, the Diagnostics panel shows a location card ("Distance checks … are paused until your location is set") with the same set / confirm / switch controls as the startup strip and <strong>App → Saved locations</strong>. MeshCore advert coordinates are a configured fallback, not live radio GPS, and an active app saved/static location takes precedence over them; old static positions written into the self node do not count as radio GPS. Other routing and RF findings keep running.</p>
 <hr />
 <h2 id="9-node-status-thresholds">9. Node Status Thresholds<a class="headerlink" href="#9-node-status-thresholds" title="Permanent link">&para;</a></h2>
 <table>
@@ -5909,7 +5944,7 @@
 <li><strong>Engines:</strong> <code>src/renderer/lib/diagnostics/</code>; <code>RoutingDiagnosticEngine.ts</code>, <code>RFDiagnosticEngine.ts</code> (includes MeshCore <strong>High Companion TX Queue</strong> when <code>queueLen &gt; 200</code>), <code>RemediationEngine.ts</code>, <code>ReticulumDiagnosticEngine.ts</code>.</li>
 <li><strong>Store:</strong> <code>src/renderer/stores/diagnosticsStore.ts</code>; routing/RF rows, foreign LoRa, MQTT ignore, redundancy.</li>
 <li><strong>Tab scoping:</strong> <code>filterDiagnosticRowsForProtocol()</code> — Meshtastic/MeshCore tabs show LoRa rows only; Reticulum tab shows <code>reticulum/*</code> only. Foreign-LoRa tables UI is on Meshtastic and MeshCore tabs (keyed by that protocol’s self node id).</li>
-<li><strong>Location trust (#1110):</strong> distance detectors use <code>homeNodeForDistanceChecks</code> (<code>lib/locationTrust.ts</code>), which clears home coordinates unless the reference from <code>publishOurPositionReference</code> (<code>lib/ourPositionReference.ts</code>) is <code>trusted</code> (radio GPS this session — including MeshCore hard-set advert when no LPP yet — or the active saved location confirmed this launch / <code>fixed</code>). Live device GPS wins over app static unless the active location sets <code>preferOverDevice</code>. <code>approximate</code> (IP / browser), <code>needsConfirm</code>, and <code>unknown</code> skip Impossible hop / Hop goblin / suboptimal route; the startup <code>unknown</code> strip waits for RF connect + a grace window before nagging. Saved locations: <code>lib/savedLocations.ts</code> (<code>crypto.randomUUID</code> ids), parser <code>lib/coordinateInput.ts</code> (decimal, DMS, MGRS, map links), UI <code>SetLocationCard.tsx</code> / <code>StartupLocationPrompt.tsx</code> / <code>SavedLocationsSection.tsx</code>, state <code>stores/locationPromptStore.ts</code>. <code>useRefreshPositionOnProtocolSwitch</code> re-resolves the position when the active protocol changes.</li>
+<li><strong>Location trust (#1110):</strong> distance detectors use <code>homeNodeForDistanceChecks</code> (<code>lib/locationTrust.ts</code>), which clears home coordinates unless the reference from <code>publishOurPositionReference</code> (<code>lib/ourPositionReference.ts</code>) is <code>trusted</code> (live radio GPS this session, a MeshCore radio-advertised fallback when no active saved/static location exists, or the active saved location confirmed this launch / <code>fixed</code>). Live device GPS wins over app static unless the active location sets <code>preferOverDevice</code>; app static/saved wins over MeshCore advert coords. <code>approximate</code> (IP / browser), <code>needsConfirm</code>, and <code>unknown</code> skip Impossible hop / Hop goblin / suboptimal route; the startup <code>unknown</code> strip waits for RF connect + a grace window before nagging. Saved locations: <code>lib/savedLocations.ts</code> (<code>crypto.randomUUID</code> ids), parser <code>lib/coordinateInput.ts</code> (decimal, DMS, MGRS, map links), UI <code>SetLocationCard.tsx</code> / <code>StartupLocationPrompt.tsx</code> / <code>SavedLocationsSection.tsx</code>, state <code>stores/locationPromptStore.ts</code>. <code>useRefreshPositionOnProtocolSwitch</code> re-resolves the position when the active protocol changes.</li>
 <li><strong>Extend:</strong> adjust <code>DiagnosticRow</code> in <code>src/renderer/lib/types.ts</code>, add detector, wire <code>replaceRoutingRowsFromMap</code> / <code>replaceRfRowsForNode</code>; TTL defaults in <code>diagnosticRows.ts</code> (routing 24h, RF 1h).</li>
 </ul>
 <hr />
@@ -6141,7 +6176,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 04:14:56 UTC">December 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 18:12:30 UTC">December 18, 2026</span>
   </span>
 
     
