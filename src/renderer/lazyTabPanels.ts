@@ -39,6 +39,7 @@ export const ChannelUtilizationChart = lazy(() => import('./components/ChannelUt
 export const MessageStatsCharts = lazy(() => import('./components/charts/MessageStatsCharts'));
 /** Sniffer tab in the UI (keyboard help: Packet Sniffer). */
 export const RawPacketLogPanel = lazy(() => import('./components/RawPacketLogPanel'));
+export const MeshcoreChannelDataPanel = lazy(() => import('./components/MeshcoreChannelDataPanel'));
 export const RFHistogramsPanel = lazy(() => import('./components/RFHistogramsPanel'));
 export const PeerGraphPanel = lazy(() => import('./components/PeerGraphPanel'));
 export const ReticulumTopologyPanel = lazy(() => import('./components/ReticulumTopologyPanel'));

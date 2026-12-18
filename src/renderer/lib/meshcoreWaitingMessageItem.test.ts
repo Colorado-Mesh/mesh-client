@@ -34,6 +34,21 @@ describe('normalizeMeshcoreWaitingMessageItem', () => {
     expect(normalizeMeshcoreWaitingMessageBatch(batch)).toHaveLength(1);
   });
 
+  it('does not treat queued ChannelDataRecv items as chat waiting messages', () => {
+    const item = {
+      channelData: {
+        snr: 4.5,
+        channelIdx: 2,
+        pathLen: 0xff,
+        dataType: 0x0100,
+        dataLen: 3,
+        data: Uint8Array.from([1, 2, 3]),
+      },
+    };
+    expect(normalizeMeshcoreWaitingMessageItem(item)).toBeNull();
+    expect(isMeshcoreWaitingQueueEmpty(item)).toBe(true);
+  });
+
   it('normalizes a single contact message from syncNextMessage', () => {
     const item = {
       contactMessage: {

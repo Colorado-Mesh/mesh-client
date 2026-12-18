@@ -6023,7 +6023,19 @@
       "kiss": "KISS/TCP кадр APRS",
       "ble": "BLE – сповіщення APRS на телефон",
       "serial": "Рядок JSON для послідовного порту або netconsole"
-    }
+    },
+    "decodedUnavailable": "Декодер недоступний",
+    "decodedErrors": "Декодувати помилки",
+    "decodedGroupData": "Групові дані",
+    "decodedGroupPayload": "Кориснень",
+    "decodedGroupLocked": "Зашифрований (не відповідає секрету каналу)",
+    "decodedMultipart": "Багаточастинний",
+    "decodedPath": "Шлях корисно з навантаження",
+    "decodedAdvertSignature": "Підпис",
+    "decodedAdvertVerified": "перевірено",
+    "decodedAdvertInvalid": "недійсний",
+    "decodedAdvertUnknown": "не перевірено",
+    "decodedSegments": "Сегменти корисного навантаження"
   },
   "remoteAdmin": {
     "errors": {
@@ -6804,7 +6816,8 @@
     "friends": "Друзі",
     "roomServers": "Кімнатні сервери",
     "terminal": "Термінал",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Дані каналу"
   },
   "takServerPanel": {
     "title": "Сервер TAK",
@@ -11371,5 +11384,37 @@
       "noAudit": "Жодних дії модерації не зафіксовано.",
       "liveWarning": "Дія збережена, але ефект живого хаба не може бути підтверджений: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Дані каналу",
+    "subtitle": "Нещодавні MeshCore групові даніграми, отримані з радіо або в ефірі РФ.",
+    "clear": "Очистити",
+    "empty": "Дані каналу поки що не зафіксували.",
+    "noIdentity": "Не вибрано MeshCore ідентифікатику.",
+    "colTime": "Час",
+    "colChannel": "Канал",
+    "colType": "Тип даних",
+    "colApp": "Застосування",
+    "colLength": "Байти",
+    "colSource": "Джерело",
+    "detailType": "Тип даних",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Сигнал",
+    "hex": "Кориснень шестик.св.",
+    "text": "Попередній перегляд тексту",
+    "copyHex": "Копіювати хекс",
+    "selectRow": "Виберіть рядок, щоб перевірити його корисне навантаження.",
+    "namespaceInternal": "Внутрішній",
+    "namespaceTesting": "Тестування / розробка",
+    "namespaceUnknown": "Невідомий додаток"
+  },
+  "reticulumStamps": {
+    "title": "Штампування діяльності",
+    "idleStatus": "простою",
+    "activeStatus": "Штампування в процесі ({{count}})",
+    "activeLabel": "Активна робота штампування",
+    "recentLabel": "Останні штампування",
+    "activeItem": "Штампування {{source}} {{category}} {{detail}}",
+    "droppedCounters": "Відхилено/відмовлено шляхом виконання штампів: {{dropped}} (відхилено запити на посилання: {{linkRefused}})"
   }
 }

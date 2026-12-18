@@ -110,6 +110,16 @@ export interface MeshcoreRfRxEvent {
   raw: Uint8Array | null;
 }
 
+/** MeshCore companion ChannelDataRecv push (0x1B): decrypted group datagram from the radio. */
+export interface MeshcoreChannelDataEvent {
+  snr: number;
+  channelIdx: number;
+  pathLen: number;
+  dataType: number;
+  dataLen: number;
+  data: Uint8Array;
+}
+
 // --- Contact / self-info events (populated by protocol implementations) ---
 
 export interface DeviceSelfInfoEvent {
@@ -485,6 +495,7 @@ export type DomainEvent =
   | { type: 'meshcore_contacts_full'; payload: MeshcoreContactsFullEvent }
   | { type: 'meshcore_cli_response'; payload: MeshcoreCliResponseEvent }
   | { type: 'meshcore_rf_rx'; payload: MeshcoreRfRxEvent }
+  | { type: 'meshcore_channel_data'; payload: MeshcoreChannelDataEvent }
   | { type: 'meshcom_rx'; payload: MeshcomRxEvent };
 
 export type DomainEventType = DomainEvent['type'];

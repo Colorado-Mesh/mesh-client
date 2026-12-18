@@ -61,6 +61,7 @@ import { formatReticulumWireEnumLabel } from '../lib/reticulum/reticulumRawPacke
 import { ListInsightsToggle } from './charts/ListInsightsToggle';
 import { ListWithInsights } from './charts/ListWithInsights';
 import { PacketLogInsights } from './charts/PacketLogInsights';
+import { MeshcoreDecodedDetails } from './MeshcoreDecodedDetails';
 import { RawPacketPathChain } from './RawPacketPathChain';
 import { TopTalkersCard } from './TopTalkersCard';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -505,6 +506,7 @@ function MeshcoreExpandedDetails({
           {p.advertLon != null ? p.advertLon.toFixed(5) : '?'}
         </p>
       )}
+      <MeshcoreDecodedDetails raw={p.raw} />
     </div>
   );
 }

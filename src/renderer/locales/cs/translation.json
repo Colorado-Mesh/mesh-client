@@ -5979,7 +5979,19 @@
     "meshcomTransportColumn": "Odkaz",
     "meshcomTransportColumnTooltip": "Jak se tento rámec dostal do aplikace (EXTUDP, KISS, BLE nebo sériové).",
     "meshcomPathColumnTooltip": "Původní volací značka a trasa digipeateru, pokud jsou k dispozici.",
-    "meshcomPathEmpty": "V tomto snímku není žádná cesta digipeateru."
+    "meshcomPathEmpty": "V tomto snímku není žádná cesta digipeateru.",
+    "decodedUnavailable": "Dekodér nedostupný",
+    "decodedErrors": "Dekódování chyb",
+    "decodedGroupData": "Skupinové údaje",
+    "decodedGroupPayload": "užitečné zatížení",
+    "decodedGroupLocked": "Šifrované (žádné tajemství odpovídajícího kanálu)",
+    "decodedMultipart": "Multipart",
+    "decodedPath": "Cesta užitečné zatížení",
+    "decodedAdvertSignature": "Podpis",
+    "decodedAdvertVerified": "ověřeno",
+    "decodedAdvertInvalid": "neplatné",
+    "decodedAdvertUnknown": "není ověřeno",
+    "decodedSegments": "Segmenty užitečného zatížení"
   },
   "remoteAdmin": {
     "errors": {
@@ -6759,7 +6771,8 @@
     "friends": "Přátelé",
     "roomServers": "Pokojové servery",
     "terminal": "Terminál",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Data kanálu"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -11297,5 +11310,39 @@
       "noAudit": "Žádné akce moderování zaznamenány.",
       "liveWarning": "Akce byla uložena, ale efekt živého rozbočovače nemohl být potvrzen: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Data kanálu",
+    "subtitle": "Nedávné MeshCore skupinové datagramy přijaté z rádia nebo on-air RF.",
+    "clear": "Jas",
+    "empty": "Zatím žádná data kanálu nezachytila.",
+    "noIdentity": "Žádná MeshCore identita vybrána.",
+    "colTime": "Čas",
+    "colChannel": "Kanál",
+    "colType": "Damový typ",
+    "colApp": "Aplikace",
+    "colLength": "Byty",
+    "colSource": "Zdroj",
+    "detailType": "Damový typ",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Signál",
+    "hex": "Payload hex",
+    "text": "Textové zobrazení",
+    "copyHex": "Kopírovat hex",
+    "selectRow": "Vyberte řádek pro kontrolu jeho užitečného zatížení.",
+    "namespaceInternal": "Vnitřní",
+    "namespaceTesting": "Testování / vývoj",
+    "namespaceUnknown": "Neznámá aplikace"
+  },
+  "reticulumStamps": {
+    "title": "Rahotovací činnost",
+    "idleStatus": "Nečinní",
+    "activeStatus": "Stamping probíhá ({{count}})",
+    "activeLabel": "Aktivní práce se známka",
+    "recentLabel": "Nedávná aktivita známek",
+    "activeItem": "Rafkování {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Shozen/odmítnuto vynucovacím razítkem: {{dropped}} (žádost o odkaz zamítnuta: {{linkRefused}})"
   }
 }

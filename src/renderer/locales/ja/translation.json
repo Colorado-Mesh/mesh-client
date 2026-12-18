@@ -5930,7 +5930,19 @@
     "meshcomTransportColumn": "リンク",
     "meshcomTransportColumnTooltip": "このフレームがアプリに到達した方法（EXTUDP、KISS、BLE、またはシリアル）。",
     "meshcomPathColumnTooltip": "存在する場合、発信元のコールサインとデジピーターパス。",
-    "meshcomPathEmpty": "このフレームにデジピーターパスがありません。"
+    "meshcomPathEmpty": "このフレームにデジピーターパスがありません。",
+    "decodedUnavailable": "Decoderが利用できません",
+    "decodedErrors": "エラーをデコード",
+    "decodedGroupData": "グループデータ",
+    "decodedGroupPayload": "Payload",
+    "decodedGroupLocked": "暗号化済み(チャンネルシークレットの一致なし)",
+    "decodedMultipart": "マルチパート",
+    "decodedPath": "パロード",
+    "decodedAdvertSignature": "シグネチャー",
+    "decodedAdvertVerified": "の確認済み",
+    "decodedAdvertInvalid": "無効",
+    "decodedAdvertUnknown": "検証されていません",
+    "decodedSegments": "Payloadセグメント"
   },
   "remoteAdmin": {
     "errors": {
@@ -6708,7 +6720,8 @@
     "friends": "友人",
     "roomServers": "ルームサーバー",
     "terminal": "ターミナル",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "チャネルデータ"
   },
   "takServerPanel": {
     "title": "TAKサーバー",
@@ -11167,5 +11180,36 @@
       "noAudit": "モデレーションアクションは記録されていません。",
       "liveWarning": "アクションは保存されましたが、ライブハブ効果は確認できません:{{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "チャネルデータ",
+    "clear": "クリア",
+    "empty": "チャンネルデータはまだ取得されていません。",
+    "noIdentity": "MeshCore の識別性が選択されていない。",
+    "colTime": "Time",
+    "colChannel": "チャンネル",
+    "colType": "データ型",
+    "colApp": "アプリケーション",
+    "colLength": "バイト",
+    "colSource": "出典",
+    "detailType": "データ型",
+    "typeValue": "{{type}}({{app}})",
+    "signal": "シリング",
+    "hex": "Payloadの六倍",
+    "text": "本文プレビュー",
+    "copyHex": "コピー・エクス",
+    "selectRow": "そのペイロードを点検する行を選択してください。",
+    "namespaceInternal": "内部",
+    "namespaceTesting": "テスト/開発",
+    "namespaceUnknown": "アプリケーション不明"
+  },
+  "reticulumStamps": {
+    "title": "Stampingのアクティビティ",
+    "idleStatus": "アイドル",
+    "activeStatus": "進行中のスタンピング({{count}})",
+    "activeLabel": "有効なスタンプ作業",
+    "recentLabel": "最近のスタンプ活動",
+    "activeItem": "スタンピング {{source}} {{category}} {{detail}}",
+    "droppedCounters": "切手取り締まりによりドロップ/拒否:{{dropped}}(リンクリクエストが拒否:{{linkRefused}})"
   }
 }

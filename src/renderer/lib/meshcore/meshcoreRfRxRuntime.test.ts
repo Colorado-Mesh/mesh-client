@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { encodeMeshcoreGroupData } from '@/shared/meshcoreGroupData';
 import { encodeMeshcoreGroupText } from '@/shared/meshcoreGroupText';
 
 import { useDiagnosticsStore } from '../../stores/diagnosticsStore';
+import {
+  resetMeshcoreChannelDataStoreForTests,
+  useMeshcoreChannelDataStore,
+} from '../../stores/meshcoreChannelDataStore';
 import { upsertMessage, useMessageStore } from '../../stores/messageStore';
 import { upsertNodeRecord, useNodeStore } from '../../stores/nodeStore';
 import { flushNodeWrites, resetCoalescedNodeWritesForTests } from '../ingest/coalescedNodeWrites';
@@ -19,6 +24,7 @@ import { useRelayCoverageStore } from '../relayCoverage/relayCoverageStore';
 import { meshNodeToNodeRecord } from '../storeRecordAdapters';
 import type { MeshNode, TelemetryPoint } from '../types';
 import {
+  clearMeshcoreHeardRepeatChannelSecrets,
   openHeardRepeatWindow,
   resetHeardRepeatWindowsForTests,
   setMeshcoreHeardRepeatChannelSecrets,
@@ -102,6 +108,8 @@ describe('handleMeshcoreRfRx', () => {
     useNodeStore.setState({ nodes: {} });
     setMeshtasticConnectedMyNodeNum(0);
     resetMeshcoreLocallyDeletedContactsForTests();
+    resetMeshcoreChannelDataStoreForTests();
+    clearMeshcoreHeardRepeatChannelSecrets();
     vi.restoreAllMocks();
   });
 
@@ -110,6 +118,32 @@ describe('handleMeshcoreRfRx', () => {
     handleMeshcoreRfRx({ lastSnr: 4, lastRssi: -70, raw: Uint8Array.from([0x15, 0]) }, deps);
     expect(deps.rawPacketsRef.current).toHaveLength(1);
     expect(deps.rawPacketsRef.current[0]).toMatchObject({ source: 'rf', snr: 4, rssi: -70 });
+  });
+
+  it('ingests decrypted RF GRP_DATA into the channel-data store', () => {
+    const secret = Uint8Array.from(Array.from({ length: 16 }, (_, i) => i + 11));
+    setMeshcoreHeardRepeatChannelSecrets([{ index: 4, secret }]);
+    const inner = encodeMeshcoreGroupData(
+      secret,
+      0x0140,
+      Uint8Array.from([0xde, 0xad, 0xbe, 0xef]),
+    );
+    const raw = new Uint8Array(2 + inner.length);
+    raw[0] = 0x19; // FLOOD + GRP_DATA
+    raw[1] = 0x00;
+    raw.set(inner, 2);
+    const { deps } = makeDeps();
+    handleMeshcoreRfRx({ lastSnr: 6.5, lastRssi: -52, raw }, deps);
+    const entries = useMeshcoreChannelDataStore.getState().byIdentity[ID] ?? [];
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      source: 'rf',
+      channelIdx: 4,
+      dataType: 0x0140,
+      dataHex: 'deadbeef',
+      snr: 6.5,
+      rssi: -52,
+    });
   });
 
   it('updates a known Meshtastic-class node last_heard/snr/rssi from the node map', async () => {
@@ -515,6 +549,7 @@ describe('handleMeshcoreRfRx heard-repeat coverage', () => {
     useNodeStore.setState({ nodes: {} });
     setMeshtasticConnectedMyNodeNum(0);
     resetHeardRepeatWindowsForTests();
+    resetMeshcoreChannelDataStoreForTests();
     useRelayCoverageStore.setState({ coverage: {} });
     vi.restoreAllMocks();
   });

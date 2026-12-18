@@ -44,6 +44,7 @@ import { formatReticulumIdentityFingerprint } from '@/shared/reticulumIdentityFi
 
 import { useReticulumBlocklistIdentityId } from '../stores/blockStore';
 import { refreshReticulumPeersFromSidecar } from '../stores/reticulumPeerStore';
+import { useReticulumStampActivityStore } from '../stores/reticulumStampActivityStore';
 import { ConfirmModal } from './ConfirmModal';
 import { IdentityVaultPanel } from './IdentityVaultPanel';
 import QrCodeImage from './QrCodeImage';
@@ -55,6 +56,10 @@ import { ReticulumPathTableMaintenance } from './ReticulumPathTableMaintenance';
 import ReticulumPnHostingDangerZone from './ReticulumPnHostingDangerZone';
 import ReticulumPropagationSection from './ReticulumPropagationSection';
 import { ReticulumRmapDiscoveryControls } from './ReticulumRmapDiscoveryControls';
+import {
+  ReticulumStampActivitySection,
+  type ReticulumStampDiagnosticsSnapshot,
+} from './ReticulumStampActivitySection';
 import { useToast } from './Toast';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import {
@@ -227,6 +232,8 @@ export function ReticulumNetworkPanel({
     packet_hashlist: number;
     packet_hashlist_max: number;
   } | null>(null);
+  const [stampDiagnostics, setStampDiagnostics] =
+    useState<ReticulumStampDiagnosticsSnapshot | null>(null);
   const transportTablesInFlightRef = useRef(false);
   const transportTablesGenerationRef = useRef(0);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
@@ -295,6 +302,13 @@ export function ReticulumNetworkPanel({
           ? (tables as NonNullable<typeof transportTables>)
           : null,
       );
+      const stamps = diagnostics?.stamps;
+      const stampSnapshot =
+        stamps && typeof stamps === 'object' ? (stamps as ReticulumStampDiagnosticsSnapshot) : null;
+      setStampDiagnostics(stampSnapshot);
+      if (Array.isArray(stampSnapshot?.recent)) {
+        useReticulumStampActivityStore.getState().applySnapshot(stampSnapshot.recent);
+      }
     } catch (e) {
       if (generation === transportTablesGenerationRef.current) {
         console.debug('[ReticulumNetworkPanel] transport tables ' + errLikeToLogString(e));
@@ -311,6 +325,7 @@ export function ReticulumNetworkPanel({
     stackSettingsBaselineRef.current = null;
     setStackSettingsBaselineReady(false);
     setTransportTables(null);
+    setStampDiagnostics(null);
   }, [sidecarApiReady]);
 
   useEffect(() => {
@@ -887,6 +902,8 @@ export function ReticulumNetworkPanel({
           {t('connectionPanel.reticulumIdentity.startStackFirst')}
         </p>
       ) : null}
+
+      <ReticulumStampActivitySection diagnostics={stampDiagnostics} />
 
       <ReticulumCollapsibleSection title={t('networkPanel.reticulumStackSettings.title')}>
         <div className="space-y-2 text-sm">

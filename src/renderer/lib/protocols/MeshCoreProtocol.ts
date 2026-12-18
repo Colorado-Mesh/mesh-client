@@ -49,6 +49,7 @@ const MESHCORE_COORD_SCALE = 1e6;
 const EVENT_ADVERT = 128;
 const EVENT_DIRECT_MESSAGE = 7;
 const EVENT_CHANNEL_MESSAGE = 8;
+const EVENT_CHANNEL_DATA = 27;
 const EVENT_NEW_CONTACT = 138;
 const EVENT_PATH_UPDATED = 129;
 const EVENT_DM_ACK = 130;
@@ -140,6 +141,9 @@ class MeshCoreProtocol implements Protocol {
     const onChannel = (data: unknown) => {
       this.decodeChannelMessage(data).forEach(emit);
     };
+    const onChannelData = (data: unknown) => {
+      this.decodeChannelData(data).forEach(emit);
+    };
     const onContact = (data: unknown) => {
       this.decodeContact(data, pubKeyByNodeId, nodeIdByPrefix, roomNodeIds).forEach(emit);
     };
@@ -173,6 +177,7 @@ class MeshCoreProtocol implements Protocol {
     bus.on(EVENT_ADVERT, onAdvert);
     bus.on(EVENT_DIRECT_MESSAGE, onDm);
     bus.on(EVENT_CHANNEL_MESSAGE, onChannel);
+    bus.on(EVENT_CHANNEL_DATA, onChannelData);
     bus.on(EVENT_NEW_CONTACT, onContact);
     bus.on(EVENT_PATH_UPDATED, onPathUpdated);
     bus.on(EVENT_DM_ACK, onDmAck);
@@ -187,6 +192,7 @@ class MeshCoreProtocol implements Protocol {
       bus.off(EVENT_ADVERT, onAdvert);
       bus.off(EVENT_DIRECT_MESSAGE, onDm);
       bus.off(EVENT_CHANNEL_MESSAGE, onChannel);
+      bus.off(EVENT_CHANNEL_DATA, onChannelData);
       bus.off(EVENT_NEW_CONTACT, onContact);
       bus.off(EVENT_PATH_UPDATED, onPathUpdated);
       bus.off(EVENT_DM_ACK, onDmAck);
@@ -563,6 +569,41 @@ class MeshCoreProtocol implements Protocol {
           timestamp: effectiveMessageTimestampMs(d.senderTimestamp * 1000),
           ...(hopCount != null ? { hopCount } : {}),
           ...(pathHashSizeBytes != null ? { pathHashSizeBytes } : {}),
+        },
+      },
+    ];
+  }
+
+  private decodeChannelData(raw: unknown): DomainEvent[] {
+    const d = raw as {
+      snr?: unknown;
+      channelIdx?: unknown;
+      pathLen?: unknown;
+      dataType?: unknown;
+      dataLen?: unknown;
+      data?: unknown;
+    };
+    const channelIdx =
+      typeof d.channelIdx === 'number' && Number.isFinite(d.channelIdx)
+        ? d.channelIdx & 0xff
+        : null;
+    const dataType =
+      typeof d.dataType === 'number' && Number.isFinite(d.dataType) ? d.dataType & 0xffff : null;
+    const data = d.data instanceof Uint8Array ? new Uint8Array(d.data) : null;
+    if (channelIdx == null || dataType == null || data == null || data.length > 165) return [];
+    const snr = typeof d.snr === 'number' && Number.isFinite(d.snr) ? d.snr : 0;
+    const pathLen =
+      typeof d.pathLen === 'number' && Number.isFinite(d.pathLen) ? d.pathLen & 0xff : 0xff;
+    return [
+      {
+        type: 'meshcore_channel_data',
+        payload: {
+          snr,
+          channelIdx,
+          pathLen,
+          dataType,
+          dataLen: data.length,
+          data,
         },
       },
     ];

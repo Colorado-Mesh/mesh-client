@@ -154,6 +154,8 @@ export interface ProtocolCapabilities {
   hasCryptoOperations: boolean;
   /** Whether the raw RF packet log viewer is available (MeshCore LOG_RX_DATA) */
   hasRawPacketLog: boolean;
+  /** Whether Monitor → Channel data (MeshCore GRP_DATA) is available. */
+  hasChannelData: boolean;
   /** Whether chat messages may contain `<key:type:name>` contact cards (official MeshCore app). */
   hasContactTupleCards: boolean;
   /** Whether the mesh radar view can plot positioned RF senders (Reticulum has no positioned senders). */
@@ -319,6 +321,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   hasContactImportExport: false,
   hasCryptoOperations: true,
   hasRawPacketLog: true,
+  hasChannelData: false,
   nodeListTabUsesContactsLabel: false,
   nodeListTabUsesPeersLabel: false,
   modulesTabUsesRepeatersLabel: false,
@@ -419,6 +422,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   hasContactImportExport: true,
   hasCryptoOperations: true,
   hasRawPacketLog: true,
+  hasChannelData: true,
   nodeListTabUsesContactsLabel: true,
   nodeListTabUsesPeersLabel: false,
   modulesTabUsesRepeatersLabel: true,
@@ -528,6 +532,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   // No MeshCore-style corescope / live packet sniffer on MeshCom firmware — keep off so
   // Stats/Sniffer do not fall through to Meshtastic/MeshCore packet buffers.
   hasRawPacketLog: true,
+  hasChannelData: false,
   nodeListTabUsesContactsLabel: true,
   nodeListTabUsesPeersLabel: false,
   modulesTabUsesRepeatersLabel: false,
@@ -628,6 +633,7 @@ export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   hasContactImportExport: false,
   hasCryptoOperations: false,
   hasRawPacketLog: true,
+  hasChannelData: false,
   nodeListTabUsesContactsLabel: false,
   nodeListTabUsesPeersLabel: true,
   modulesTabUsesRepeatersLabel: false,

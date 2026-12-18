@@ -7498,7 +7498,19 @@
       "destination": "Destination",
       "rx": "RX",
       "tx": "TX"
-    }
+    },
+    "decodedUnavailable": "Decoder unavailable",
+    "decodedErrors": "Decode errors",
+    "decodedGroupData": "Group data",
+    "decodedGroupPayload": "Payload",
+    "decodedGroupLocked": "Encrypted (no matching channel secret)",
+    "decodedMultipart": "Multipart",
+    "decodedPath": "Path payload",
+    "decodedAdvertSignature": "Signature",
+    "decodedAdvertVerified": "verified",
+    "decodedAdvertInvalid": "invalid",
+    "decodedAdvertUnknown": "not verified",
+    "decodedSegments": "Payload segments"
   },
   "remoteAdmin": {
     "errors": {
@@ -9143,7 +9155,8 @@
     "scheduledbroadcasts": "Broadcasts",
     "teamcontacts": "Contact Cards",
     "teamroster": "Team Roster",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "channeldata": "Channel data"
   },
   "teamRoster": {
     "contactsTitle": "Contact Cards",
@@ -11201,5 +11214,39 @@
     "hopsCount_other": "{{count}} hops",
     "advertSummary_one": "{{hops}} · {{snr}} dB · {{count}}×",
     "advertSummary_other": "{{hops}} · {{snr}} dB · {{count}}×"
+  },
+  "meshcoreChannelData": {
+    "title": "Channel data",
+    "subtitle": "Recent MeshCore group datagrams received from the radio or on-air RF.",
+    "clear": "Clear",
+    "empty": "No channel data captured yet.",
+    "noIdentity": "No MeshCore identity selected.",
+    "colTime": "Time",
+    "colChannel": "Channel",
+    "colType": "Data type",
+    "colApp": "Application",
+    "colLength": "Bytes",
+    "colSource": "Source",
+    "detailType": "Data type",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Signal",
+    "hex": "Payload hex",
+    "text": "Text preview",
+    "copyHex": "Copy hex",
+    "selectRow": "Select a row to inspect its payload.",
+    "namespaceInternal": "Internal",
+    "namespaceTesting": "Testing / development",
+    "namespaceUnknown": "Unknown application"
+  },
+  "reticulumStamps": {
+    "title": "Stamping activity",
+    "idleStatus": "Idle",
+    "activeStatus": "Stamping in progress ({{count}})",
+    "activeLabel": "Active stamp work",
+    "recentLabel": "Recent stamp activity",
+    "activeItem": "Stamping {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Dropped/refused by stamp enforcement: {{dropped}} (link requests refused: {{linkRefused}})"
   }
 }

@@ -264,6 +264,14 @@ selection of a removed or off-platform model becomes not-ready; the app never si
 downloads a replacement. Choose explicitly from the catalog. Model cards show factual metadata
 (name, parameter count, bytes, license, runtime) plus the soft recommendation line when set.
 
+Wllama 4.1 load tuning is plumbed through optional `AiLocalModel.wllamaLoadOptions` manifest entries
+(`moeCpu`, `moeCacheMib`, `moeDisk`, `nCtxCheckpoints`, `checkpointMinStep`). Main normalizes them
+(rejecting non-finite/out-of-range values; `moeCacheMib` limited to 0–4095 MiB and `moeDisk` emitted
+only with a positive cache), sends them on `AiLocalJob.wllamaLoadOptions`, and the renderer worker
+maps them to wllama `loadModel` snake_case fields (`moe_cpu`, `moe_cache_mib`, `moe_disk`,
+`n_ctx_checkpoints`, `checkpoint_min_step`). Existing catalog packs set none of these. No large MoE
+catalog entry ships; adding one requires an explicit product decision and verified pack assets.
+
 RRC unread UI works with AI disabled. Room selection snapshots an observable opening boundary
 without marking the transcript read. The first incoming prose/whisper row carries a measured
 New messages divider; hub notices and self echoes do not anchor it. Without saved read state,

@@ -206,6 +206,7 @@ import {
   useReticulumIdentityStore,
 } from '@/renderer/stores/reticulumIdentityStore';
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
+import { useReticulumStampActivityStore } from '@/renderer/stores/reticulumStampActivityStore';
 import type { ReticulumSidecarEvent, ReticulumWirePacketRow } from '@/shared/reticulum-types';
 import {
   lxmfBodyContainsRncpRequestEnable,
@@ -1499,6 +1500,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
             typeof evt.payload === 'object'
           ) {
             useNomadPageViewerStore.getState().applyPageProgress(evt.payload);
+          }
+        },
+        'stamp.activity': (evt) => {
+          if (evt.type === 'stamp.activity') {
+            useReticulumStampActivityStore.getState().apply(evt.payload);
           }
         },
         'rrc.hub': (evt) => {

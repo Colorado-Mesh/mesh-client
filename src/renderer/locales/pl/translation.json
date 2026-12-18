@@ -6020,7 +6020,19 @@
     "meshcomTransportColumn": "Łącze",
     "meshcomTransportColumnTooltip": "W jaki sposób ta ramka dotarła do aplikacji (EXTUDP, KISS, BLE lub szeregowa).",
     "meshcomPathColumnTooltip": "Początkowy znak wywoławczy i ścieżka digipeatera, jeśli występują.",
-    "meshcomPathEmpty": "Brak ścieżki digipeatera w tej ramce."
+    "meshcomPathEmpty": "Brak ścieżki digipeatera w tej ramce.",
+    "decodedUnavailable": "Dekoder niedostępny",
+    "decodedErrors": "Błędów dekodowania",
+    "decodedGroupData": "Dane grupowe",
+    "decodedGroupPayload": "obciążenie",
+    "decodedGroupLocked": "Zaszyfrowane (bez dopasowywania sekretu kanału)",
+    "decodedMultipart": "Wieloczęściowy",
+    "decodedPath": "ładunek ścieżki",
+    "decodedAdvertSignature": "Podpis",
+    "decodedAdvertVerified": "zweryfikowane",
+    "decodedAdvertInvalid": "nieważne",
+    "decodedAdvertUnknown": "nie zweryfikowane",
+    "decodedSegments": "Segmenty ładunku"
   },
   "remoteAdmin": {
     "errors": {
@@ -6801,7 +6813,8 @@
     "friends": "Przyjaciele",
     "roomServers": "Serwery pokojowe",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Dane kanału"
   },
   "takServerPanel": {
     "title": "Serwer TAK",
@@ -11366,5 +11379,39 @@
       "noAudit": "Brak zarejestrowanych działań moderacyjnych.",
       "liveWarning": "Akcja zapisała, ale efektu koncentratora na żywo nie udało się potwierdzić: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Dane kanału",
+    "subtitle": "Ostatnie dane grupy MeshCore otrzymane z radia lub na atach RF.",
+    "clear": "Jasne",
+    "empty": "Nie przechwycono jeszcze danych kanału.",
+    "noIdentity": "Nie wybrana tożsamość MeshCore.",
+    "colTime": "Czas",
+    "colChannel": "Kanał",
+    "colType": "Typ danych",
+    "colApp": "Aplikacja",
+    "colLength": "czyty",
+    "colSource": "Źródło",
+    "detailType": "Typ danych",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Sygnału",
+    "hex": "Chłosta ładunku",
+    "text": "Podgląd tekstu",
+    "copyHex": "Kopia hex",
+    "selectRow": "Wybierz wiersz, aby sprawdzić jego ładunek.",
+    "namespaceInternal": "Wewnętrz",
+    "namespaceTesting": "Testowanie / rozwój",
+    "namespaceUnknown": "Nieznana aplikacja"
+  },
+  "reticulumStamps": {
+    "title": "Aktywność tłoczenia",
+    "idleStatus": "# #",
+    "activeStatus": "Tłoczenie w toku ({{count}})",
+    "activeLabel": "Aktowe prace znaczków",
+    "recentLabel": "Ostatnia aktywność znaczków",
+    "activeItem": "Tłoczenie {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Upuszczone/odrzucone przez egzekwowanie znaczków: {{dropped}} (odmówiono wniosków o link: {{linkRefused}})"
   }
 }

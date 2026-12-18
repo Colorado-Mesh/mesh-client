@@ -73,6 +73,7 @@ import {
   recordMeshcoreRfRx,
   resolveMeshcoreHeardRepeaterFromNode,
 } from './heardRepeatTracker';
+import { ingestMeshcoreRfGroupData } from './meshcoreChannelDataIngest';
 import type { DeviceLogEntry, MeshCoreSelfInfo, RxPacketEntry } from './meshcoreHookTypes';
 import { persistMeshcoreNodeInfoAfterAdvert } from './meshcoreLiveContactPersist';
 import {
@@ -1003,6 +1004,23 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
       ctx.pathHashSizeBytes,
     );
     applyMeshcoreRfAdvertToStore(ctx, now, snr, rssi, deps);
+
+    if (
+      ctx.parseOk &&
+      ctx.parsed.ok &&
+      ctx.payloadTypeString === 'GRP_DATA' &&
+      deps.meshcoreIdentityIdRef.current
+    ) {
+      ingestMeshcoreRfGroupData(deps.meshcoreIdentityIdRef.current, {
+        innerPayload: ctx.parsed.innerPayload,
+        channelSecrets: getMeshcoreChannelSecretsByIndex(),
+        snr,
+        rssi,
+        hopCount: ctx.hopCount,
+        pathHashSizeBytes: ctx.pathHashSizeBytes,
+        pathBytes: ctx.pathBytes,
+      });
+    }
 
     const effectiveFromNodeId =
       ctx.fromNodeId ?? meshtasticSenderIdForRawLogFallback(ctx.parseOk, rawU8);

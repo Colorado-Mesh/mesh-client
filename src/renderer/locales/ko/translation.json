@@ -5932,7 +5932,19 @@
     "meshcomTransportColumn": "링크",
     "meshcomTransportColumnTooltip": "이 프레임이 앱에 도달한 방식(EXTUDP, KISS, BLE 또는 직렬).",
     "meshcomPathColumnTooltip": "발신 호출부호 및 디지피터 경로(있는 경우).",
-    "meshcomPathEmpty": "이 프레임에 디지피터 경로가 없습니다."
+    "meshcomPathEmpty": "이 프레임에 디지피터 경로가 없습니다.",
+    "decodedUnavailable": "디코딩 불가",
+    "decodedErrors": "Decode 오류",
+    "decodedGroupData": "그룹 데이터",
+    "decodedGroupPayload": "페이로드",
+    "decodedGroupLocked": "암호화됨(채널 비밀 일치 없음)",
+    "decodedMultipart": "멀티파트",
+    "decodedPath": "경로 페이로드",
+    "decodedAdvertSignature": "서명",
+    "decodedAdvertVerified": "확인",
+    "decodedAdvertInvalid": "무효",
+    "decodedAdvertUnknown": "확인되지 않은",
+    "decodedSegments": "Payload 세그먼트"
   },
   "remoteAdmin": {
     "errors": {
@@ -6711,7 +6723,8 @@
     "friends": "친구",
     "roomServers": "룸 서버",
     "terminal": "터미널",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "채널 데이터"
   },
   "takServerPanel": {
     "title": "TAK 서버",
@@ -11196,5 +11209,37 @@
       "noAudit": "중재 동작은 기록되지 않습니다.",
       "liveWarning": "액션 저장, 하지만 라이브 허브 효과 확인 될 수 없습니다: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "채널 데이터",
+    "subtitle": "최근 MeshCore 그룹 데이터그램은 라디오 또는 온에어 RF에서 수신되었습니다.",
+    "clear": "클리어",
+    "empty": "아직 캡처되지 않은 채널 데이터.",
+    "noIdentity": "선택되지 않습니다 MeshCore ID 선택.",
+    "colTime": "시간",
+    "colChannel": "채널",
+    "colType": "데이터 형식",
+    "colApp": "신청",
+    "colLength": "바이트",
+    "colSource": "출처",
+    "detailType": "데이터 형식",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "신호",
+    "hex": "페이로드 하스",
+    "text": "텍스트 미리보기",
+    "copyHex": "콕스",
+    "selectRow": "페이로드를 검사할 행을 선택합니다.",
+    "namespaceInternal": "내부",
+    "namespaceTesting": "테스트 / 개발",
+    "namespaceUnknown": "알 수 없는 응용 프로그램"
+  },
+  "reticulumStamps": {
+    "title": "스탬핑 활동",
+    "idleStatus": "유휴",
+    "activeStatus": "스탬핑 진행 ({{count}})",
+    "activeLabel": "활성 스탬프 작업",
+    "recentLabel": "최근 우표 활동",
+    "activeItem": "각인 {{source}} {{category}} {{detail}}",
+    "droppedCounters": "스탬프 집행에 의해 삭제 / 거부 : {{dropped}} (링크 요청 거부 : {{linkRefused}})"
   }
 }

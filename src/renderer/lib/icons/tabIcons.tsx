@@ -93,6 +93,8 @@ export function TabIcon({ name }: { name: string }) {
       return <ChartPie {...p} />;
     case 'Sniffer':
       return <Code {...p} />;
+    case 'ChannelData':
+      return <ChartBar {...p} />;
     case 'RF':
       return <Wifi {...p} />;
     case 'Graph':

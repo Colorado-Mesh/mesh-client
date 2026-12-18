@@ -104,6 +104,7 @@ use super::rnsh_session::RnshSessionManager;
 use super::rrc_defaults::RRC_HUB_ASPECT;
 use super::rrc_hub::RrcHubHandle;
 use super::rrc_session::RrcSessionManager;
+use super::stamp_activity;
 use super::types::NomadServingStatus;
 use super::types::{ContactRow, InterfaceRow, LxmfReactionRequest, LxmfSendRequest, PeerRow};
 use super::via::{
@@ -871,6 +872,12 @@ impl LiveBridge {
         };
 
         bridge.restore_resumable_outbound().await;
+        stamp_activity::clear();
+        stamp_activity::spawn_forwarders(
+            &bridge.background_tasks,
+            &bridge.handle,
+            &bridge.event_tx,
+        );
         bridge.spawn_maintenance(event_tx);
         bridge.spawn_background(super::discovery_persistence::run(
             inner.clone(),
@@ -4129,6 +4136,27 @@ impl LiveBridge {
             driver.update_path_table(&path_entries);
         }
         true
+    }
+
+    /// Recent stamp work plus the Reticulum stamp-drop counters for Diagnostics.
+    pub async fn stamp_diagnostics(&self, budget: Duration) -> serde_json::Value {
+        let counters = match self
+            .query_control_timed_for(TransportQuery::GetTrafficTotals, budget)
+            .await
+        {
+            Some(TransportQueryResponse::TrafficTotals(totals)) => serde_json::json!({
+                "announces_dropped_no_stamp": totals.announces_dropped_no_stamp,
+                "announces_dropped_low_stamp": totals.announces_dropped_low_stamp,
+                "path_requests_dropped_no_stamp": totals.path_requests_dropped_no_stamp,
+                "path_requests_dropped_low_stamp": totals.path_requests_dropped_low_stamp,
+                "link_requests_refused_low_stamp": totals.link_requests_refused_low_stamp,
+            }),
+            _ => serde_json::Value::Null,
+        };
+        serde_json::json!({
+            "recent": stamp_activity::snapshot(),
+            "counters": counters,
+        })
     }
 
     /// Live transport table sizes (paths / announces / links / reverse / hashlist)

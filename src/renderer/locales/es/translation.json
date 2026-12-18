@@ -5930,7 +5930,19 @@
       "kiss": "KISS/TCP trama APRS",
       "ble": "BLE notificación APRS por teléfono",
       "serial": "Línea JSON de puerto serie o netconsole"
-    }
+    },
+    "decodedUnavailable": "Decodificador no disponible",
+    "decodedErrors": "Decodificar errores",
+    "decodedGroupData": "Datos de grupo",
+    "decodedGroupPayload": "Carga útil",
+    "decodedGroupLocked": "Encriptado (sin secreto de canal coincidencial)",
+    "decodedMultipart": "Multiparte",
+    "decodedPath": "Carga útil de la ruta",
+    "decodedAdvertSignature": "Firma",
+    "decodedAdvertVerified": "Verificado",
+    "decodedAdvertInvalid": "Inválido",
+    "decodedAdvertUnknown": "No verificado",
+    "decodedSegments": "Los segmentos de carga útil"
   },
   "remoteAdmin": {
     "errors": {
@@ -6708,7 +6720,8 @@
     "friends": "Amigos",
     "roomServers": "Servidores de sala",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Datos de canal"
   },
   "takServerPanel": {
     "title": "Servidor TAK",
@@ -11163,5 +11176,39 @@
       "noAudit": "No se registra ninguna acción de moderación.",
       "liveWarning": "La acción se guarda, pero el efecto hub en vivo no se pudo confirmar: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Datos de canal",
+    "subtitle": "Datagramas de grupo MeshCore recientes recibidos de la radio o RF en el aire.",
+    "clear": "Claro",
+    "empty": "No se han capturado todavía datos de canal.",
+    "noIdentity": "No MeshCore identidad seleccionada.",
+    "colTime": "Tiempo",
+    "colChannel": "Canal",
+    "colType": "Tipo de datos",
+    "colApp": "Aplicación",
+    "colLength": "Bytes",
+    "colSource": "Fuente",
+    "detailType": "Tipo de datos",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Señal",
+    "hex": "Carga útil hexa de",
+    "text": "Vista previa de texto",
+    "copyHex": "Copiar hex",
+    "selectRow": "Seleccione una fila para inspeccionar su carga útil.",
+    "namespaceInternal": "Interno",
+    "namespaceTesting": "Testing / desarrollo",
+    "namespaceUnknown": "Aplicación desconocida"
+  },
+  "reticulumStamps": {
+    "title": "Actividad de estampado",
+    "idleStatus": "¿ ociosos",
+    "activeStatus": "Estampación en progreso ({{count}})",
+    "activeLabel": "Trabajo de sello activo",
+    "recentLabel": "Actividad de sello reciente",
+    "activeItem": "Estampación {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Dropped/rechazado por la ejecución de sellos: {{dropped}} (solidades de enlace rechazadas: {{linkRefused}})"
   }
 }

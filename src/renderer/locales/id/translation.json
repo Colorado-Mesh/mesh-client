@@ -5931,7 +5931,19 @@
     "meshcomTransportColumn": "Link",
     "meshcomTransportColumnTooltip": "Bagaimana frame ini sampai ke aplikasi (EXTUDP, KISS, BLE, atau serial).",
     "meshcomPathColumnTooltip": "Tanda panggilan asal dan jalur digipeater jika ada.",
-    "meshcomPathEmpty": "Tidak ada jalur digipeater pada frame ini."
+    "meshcomPathEmpty": "Tidak ada jalur digipeater pada frame ini.",
+    "decodedUnavailable": "Decoder tidak tersedia",
+    "decodedErrors": "Kesalahan decode",
+    "decodedGroupData": "Data kelompok",
+    "decodedGroupPayload": "Muatan",
+    "decodedGroupLocked": "Terenkripsi (tidak ada saluran pencocokan rahasia)",
+    "decodedMultipart": "Berkembang",
+    "decodedPath": "Jalur muatan",
+    "decodedAdvertSignature": "Tanda Tangan",
+    "decodedAdvertVerified": "diverifikasi",
+    "decodedAdvertInvalid": "tidak sah",
+    "decodedAdvertUnknown": "tidak terverifikasi",
+    "decodedSegments": "Segmen muatan"
   },
   "remoteAdmin": {
     "errors": {
@@ -6710,7 +6722,8 @@
     "friends": "Teman",
     "roomServers": "Server ruangan",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Data saluran"
   },
   "takServerPanel": {
     "title": "Server TAK",
@@ -11175,5 +11188,39 @@
       "noAudit": "Tidak ada tindakan moderasi yang tercatat.",
       "liveWarning": "Tindakan diselamatkan, tetapi efek hub langsung tidak dapat dikonfirmasi: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Data saluran",
+    "subtitle": "Datagram grup MeshCore terbaru yang diterima dari radio atau RF on-air.",
+    "clear": "Jelas",
+    "empty": "Belum ada data saluran yang ditangkap.",
+    "noIdentity": "Tidak ada identitas MeshCore yang dipilih.",
+    "colTime": "Waktu",
+    "colChannel": "Saluran",
+    "colType": "Jenis data",
+    "colApp": "Aplikasi",
+    "colLength": "Bytes",
+    "colSource": "Sumber",
+    "detailType": "Jenis data",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Sinyal",
+    "hex": "Payload hex",
+    "text": "Pratinjau teks",
+    "copyHex": "Salinan hex",
+    "selectRow": "Pilih baris untuk memeriksa muatannya.",
+    "namespaceInternal": "Internal",
+    "namespaceTesting": "Pengujian / pengembangan",
+    "namespaceUnknown": "Aplikasi yang tidak diketahui"
+  },
+  "reticulumStamps": {
+    "title": "Aktivitas Stamping",
+    "idleStatus": "Idle",
+    "activeStatus": "Stamping sedang berlangsung ({{count}})",
+    "activeLabel": "Pekerjaan stempel aktif",
+    "recentLabel": "Aktivitas perangko baru-baru ini",
+    "activeItem": "Stamping {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Dijatuhkan / menolak oleh penegakan stempel: {{dropped}} ( permintaan tautan ditolak: {{linkRefused}})"
   }
 }

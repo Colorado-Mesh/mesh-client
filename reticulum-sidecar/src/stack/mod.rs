@@ -58,6 +58,8 @@ mod rrc_hub_audit;
 mod rrc_hub_commands;
 mod rrc_hub_protocol;
 mod rrc_hub_state;
+#[cfg(feature = "rns-stack")]
+mod stamp_activity;
 mod topology;
 mod types;
 mod via;
@@ -4401,6 +4403,16 @@ impl StackHandle {
         };
         #[cfg(not(feature = "rns-stack"))]
         let tables: Option<serde_json::Value> = None;
+        #[cfg(feature = "rns-stack")]
+        let stamps = match self.live_opt() {
+            Some(live) => {
+                let remaining = DIAGNOSTICS_BUDGET.saturating_sub(started.elapsed());
+                live.stamp_diagnostics(remaining).await
+            }
+            None => serde_json::json!({ "recent": stamp_activity::snapshot(), "counters": null }),
+        };
+        #[cfg(not(feature = "rns-stack"))]
+        let stamps = serde_json::json!({ "recent": [], "counters": null });
         serde_json::json!({
             "rns_ready": rns_ready,
             "lxmf_ready": lxmf_ready,
@@ -4410,6 +4422,7 @@ impl StackHandle {
             "message_count": message_count,
             "interfaces": interfaces,
             "tables": tables,
+            "stamps": stamps,
             "announce_ws": {
                 "last_window_ingress": announce_ws.last_window_ingress,
                 "last_window_unique": announce_ws.last_window_unique,

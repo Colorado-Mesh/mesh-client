@@ -599,6 +599,9 @@ export function registerAiHandlers(deps: Dependencies): () => void {
             truncated: prompt.truncated,
             model: bundledModel.name,
             maxTokens: outputTokens,
+            ...(bundledModel.wllamaLoadOptions
+              ? { wllamaLoadOptions: bundledModel.wllamaLoadOptions }
+              : {}),
           },
         };
       }

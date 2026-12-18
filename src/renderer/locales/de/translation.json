@@ -5931,7 +5931,19 @@
       "kiss": "KISS/TCP APRS-Frame",
       "ble": "BLE Telefon-APRS-Benachrichtigung",
       "serial": "Serielle oder Netconsole-JSON-Zeile"
-    }
+    },
+    "decodedUnavailable": "Decoder nicht verfügbar",
+    "decodedErrors": "Fehler entschlüsseln",
+    "decodedGroupData": "Gruppendaten",
+    "decodedGroupPayload": "Nutzlast",
+    "decodedGroupLocked": "Verschlüsselt (keine übereinstimmens Kanal geheime)",
+    "decodedMultipart": "Mehrteilig",
+    "decodedPath": "Pfad Nutzlast",
+    "decodedAdvertSignature": "Unterschrift",
+    "decodedAdvertVerified": "Verifiziert",
+    "decodedAdvertInvalid": "ungültig",
+    "decodedAdvertUnknown": "nicht verifiziert",
+    "decodedSegments": "Payload-Bereiche"
   },
   "remoteAdmin": {
     "errors": {
@@ -6709,7 +6721,8 @@
     "friends": "Freunde",
     "roomServers": "Raumserver",
     "terminal": "Terminal",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "Kanaldaten"
   },
   "takServerPanel": {
     "title": "TAK-Server",
@@ -11181,5 +11194,39 @@
       "noAudit": "Keine Moderationsaktionen aufgezeichnet.",
       "liveWarning": "Aktion gespeichert, aber der Live-Hub-Effekt konnte nicht bestätigt werden: {{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "Kanaldaten",
+    "subtitle": "Aktuelle MeshCore Gruppendatengramme, die vom Radio oder On-Air-HF erhalten wurden.",
+    "clear": "Klar",
+    "empty": "Noch keine Kanaldaten erfasst.",
+    "noIdentity": "Keine MeshCore Identität ausgewählt.",
+    "colTime": "Zeit",
+    "colChannel": "Kanal",
+    "colType": "Datentyp",
+    "colApp": "Anwendung",
+    "colLength": "Bytes",
+    "colSource": "Quelle",
+    "detailType": "Datentyp",
+    "typeValue": "{{type}} ({{app}})",
+    "signal": "Signal",
+    "hex": "Nutzlast- Hex",
+    "text": "Textvorschau",
+    "copyHex": "Kopieren Sie Hex",
+    "selectRow": "Wählen Sie eine Zeile aus, um die Nutzlast zu überprüfen.",
+    "namespaceInternal": "interne",
+    "namespaceTesting": "Prüfung / Entwicklung",
+    "namespaceUnknown": "Unbekannte Anwendung"
+  },
+  "reticulumStamps": {
+    "title": "Stempeltätigkeit",
+    "idleStatus": "Leerlauf",
+    "activeStatus": "Stamping in progress ({{count}})",
+    "activeLabel": "Aktive Stempelarbeit",
+    "recentLabel": "Aktuelle Stempel-Aktivität",
+    "activeItem": "Stempeln {{source}} {{category}} {{detail}}",
+    "entryLxmf": "LXMF {{work}} {{id}} {{phase}} {{elapsed}}",
+    "entryReticulum": "Reticulum {{category}} {{destination}} {{phase}} {{elapsed}}",
+    "droppedCounters": "Gelöscht/verweigert durch Stempeldurchsetzung: {{dropped}} (Link-Ersuchen abgelehnt: {{linkRefused}})"
   }
 }

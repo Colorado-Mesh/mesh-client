@@ -5927,7 +5927,19 @@
     "meshcomTransportColumn": "链接",
     "meshcomTransportColumnTooltip": "此帧是如何到达应用的（EXTUDP、KISS、BLE或串行）。",
     "meshcomPathColumnTooltip": "起始呼号和数字中继器路径（若有）。",
-    "meshcomPathEmpty": "此帧上没有数字中继器路径。"
+    "meshcomPathEmpty": "此帧上没有数字中继器路径。",
+    "decodedUnavailable": "解码器不可访问",
+    "decodedErrors": "解码错误",
+    "decodedGroupData": "组数据",
+    "decodedGroupPayload": "有效载荷",
+    "decodedGroupLocked": "加密(无匹配通道密不转)",
+    "decodedMultipart": "多部分",
+    "decodedPath": "路径有效载荷",
+    "decodedAdvertSignature": "签名",
+    "decodedAdvertVerified": "已验证",
+    "decodedAdvertInvalid": "无效",
+    "decodedAdvertUnknown": "未验证",
+    "decodedSegments": "有效载荷细分"
   },
   "remoteAdmin": {
     "errors": {
@@ -6706,7 +6718,8 @@
     "friends": "同舟同济",
     "roomServers": "客房服务员",
     "terminal": "终端",
-    "rrcHub": "Hub"
+    "rrcHub": "Hub",
+    "channeldata": "频道数据"
   },
   "takServerPanel": {
     "title": "TAK服务器",
@@ -11194,5 +11207,36 @@
       "noAudit": "没有记录到节制行为。",
       "liveWarning": "已保存了操作,但无法确认实时集线器效应:{{error}}"
     }
+  },
+  "meshcoreChannelData": {
+    "title": "频道数据",
+    "subtitle": "最近从无线电或空中射频接收到的 MeshCore 组数据。",
+    "clear": "清晰",
+    "empty": "尚未捕获任何通道数据。",
+    "noIdentity": "没有选择任何 MeshCore 身份。",
+    "colTime": "时间",
+    "colChannel": "频道",
+    "colType": "数据类型",
+    "colApp": "应用",
+    "colLength": "字节",
+    "colSource": "来源",
+    "detailType": "数据类型",
+    "typeValue": "{{type}}({{app}})",
+    "signal": "信号",
+    "hex": "有效载荷",
+    "text": "文本预览",
+    "copyHex": "复制十六",
+    "selectRow": "选择一行以检查其有效载荷。",
+    "namespaceInternal": "内部",
+    "namespaceTesting": "测试/开发",
+    "namespaceUnknown": "未知应用"
+  },
+  "reticulumStamps": {
+    "title": "冲压活动",
+    "idleStatus": "闲置",
+    "activeStatus": "正在进行冲压({{count}})",
+    "activeLabel": "主动邮票工作",
+    "recentLabel": "近期邮票活动",
+    "droppedCounters": "被邮票执行所丢弃/拒绝:{{dropped}}(链接请求被拒绝:{{linkRefused}})"
   }
 }
