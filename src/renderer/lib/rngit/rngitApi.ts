@@ -43,6 +43,7 @@ export interface RngitHostServing {
   display_name?: string | null;
   default_rules?: string;
   prune_synced?: boolean;
+  autostart?: boolean;
   destination_hash?: string | null;
   started_at_ms?: number | null;
   last_error?: string | null;

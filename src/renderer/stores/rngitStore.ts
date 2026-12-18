@@ -10,6 +10,10 @@ import {
   type RngitStatus,
 } from '@/renderer/lib/rngit/rngitApi';
 
+function logRngitStoreError(scope: string, code: string): void {
+  console.debug(`[rngitStore] ${scope}: ${code}`);
+}
+
 export interface RngitStoreState {
   status: RngitStatus | null;
   nodes: RngitNode[];
@@ -65,7 +69,13 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   refreshStatus: async () => {
     try {
       const status = await rngitApi.status();
-      set({ status, lastError: !status.ok ? (status.error ?? 'status_failed') : null });
+      if (!status.ok) {
+        const code = status.error ?? 'status_failed';
+        logRngitStoreError('status', code);
+        set({ status, lastError: code });
+      } else {
+        set({ status, lastError: null });
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       set({ lastError: e instanceof Error ? e.message : String(e) });
@@ -114,7 +124,11 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   startDiscover: async (seconds = 30) => {
     try {
       const res = await rngitApi.startDiscover(seconds);
-      if (!res.ok) set({ lastError: res.error ?? 'discover_failed' });
+      if (!res.ok) {
+        const code = res.error ?? 'discover_failed';
+        logRngitStoreError('discover', code);
+        set({ lastError: code });
+      }
       await get().refreshStatus();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
@@ -135,7 +149,11 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   saveNode: async (hash, name) => {
     try {
       const res = await rngitApi.saveNode(hash, name);
-      if (!res.ok) set({ lastError: res.error ?? 'save_node_failed' });
+      if (!res.ok) {
+        const code = res.error ?? 'save_node_failed';
+        logRngitStoreError('save_node', code);
+        set({ lastError: code });
+      }
       await get().refreshNodes();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
@@ -161,7 +179,9 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         ...(name ? { name } : {}),
       })) as { ok?: boolean; job?: RngitJob; error?: string };
       if (res.ok === false) {
-        set({ lastError: res.error ?? 'clone_failed' });
+        const code = res.error ?? 'clone_failed';
+        logRngitStoreError('clone', code);
+        set({ lastError: code });
         return false;
       }
       if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
@@ -179,8 +199,11 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         kind: 'update',
         repo_id: repoId,
       })) as { ok?: boolean; job?: RngitJob; error?: string };
-      if (res.ok === false) set({ lastError: res.error ?? 'update_failed' });
-      else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+      if (res.ok === false) {
+        const code = res.error ?? 'update_failed';
+        logRngitStoreError('update', code);
+        set({ lastError: code });
+      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       set({ lastError: e instanceof Error ? e.message : String(e) });
@@ -196,8 +219,11 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         force,
         prune,
       })) as { ok?: boolean; job?: RngitJob; error?: string };
-      if (res.ok === false) set({ lastError: res.error ?? 'push_failed' });
-      else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+      if (res.ok === false) {
+        const code = res.error ?? 'push_failed';
+        logRngitStoreError('push', code);
+        set({ lastError: code });
+      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       set({ lastError: e instanceof Error ? e.message : String(e) });
@@ -213,8 +239,11 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         dest_dir: destDir,
         ...(expectedSigner ? { expected_signer: expectedSigner } : {}),
       })) as { ok?: boolean; job?: RngitJob; error?: string };
-      if (res.ok === false) set({ lastError: res.error ?? 'download_failed' });
-      else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+      if (res.ok === false) {
+        const code = res.error ?? 'download_failed';
+        logRngitStoreError('download', code);
+        set({ lastError: code });
+      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       set({ lastError: e instanceof Error ? e.message : String(e) });

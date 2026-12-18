@@ -10,7 +10,11 @@ vi.mock('react-i18next', () => ({
 
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 
-import RngitHostPanel from './RngitHostPanel';
+import RngitHostPanel, {
+  rewriteRulesPrivate,
+  rewriteRulesPublicRead,
+  sanitizeRngitNameInput,
+} from './RngitHostPanel';
 import RngitPanel from './RngitPanel';
 
 const proxyGet = vi.fn();
@@ -98,6 +102,29 @@ describe('rngit panels', () => {
     await waitFor(() => {
       expect(proxyGet).toHaveBeenCalledWith('/api/v1/rngit/host/status');
     });
+  });
+
+  it('shows a humanized message for a bare node address in the repositories panel', async () => {
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, {
+      target: { value: 'rns://897772eb1331eba09a6fd411fe9f8762' },
+    });
+    fireEvent.click(screen.getByText('rngit.open'));
+    expect(await screen.findByText('rngit.errors.nodeAddressNotRepo')).toBeTruthy();
+  });
+
+  it('sanitizes repository and group names and rewrites visibility rules', () => {
+    expect(sanitizeRngitNameInput('My Repo')).toBe('My-Repo');
+    expect(sanitizeRngitNameInput('bad/name  two')).toBe('badname-two');
+    expect(sanitizeRngitNameInput('ok-name_1.2')).toBe('ok-name_1.2');
+    const admin = '0123456789abcdef0123456789abcdef';
+    expect(rewriteRulesPublicRead(`adm:${admin}\nr:none`)).toBe(`adm:${admin}\nr:all`);
+    expect(rewriteRulesPublicRead(`adm:${admin}\nr:all`)).toBe(`adm:${admin}\nr:all`);
+    expect(rewriteRulesPublicRead(`adm:${admin}`)).toBe(`adm:${admin}\nr:all`);
+    expect(rewriteRulesPrivate(`adm:${admin}\nr:all`)).toBe(`adm:${admin}\nr:${admin}`);
+    expect(rewriteRulesPrivate(`adm:${admin}\nr:${admin}\nr:all`)).toBe(`adm:${admin}\nr:${admin}`);
+    expect(rewriteRulesPrivate('r:all')).toBe('r:none');
   });
 
   it('keeps edited display name while a host status refresh poll returns the saved value', async () => {

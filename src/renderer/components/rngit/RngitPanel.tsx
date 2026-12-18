@@ -1,4 +1,4 @@
-import { Copy, FolderOpen, RefreshCw, Star, Trash2 } from 'lucide-react-motion';
+import { Copy, FolderOpen, RefreshCw } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,6 +11,8 @@ import {
   type RngitWorkDoc,
   type RngitWorkSummary,
 } from '@/renderer/lib/rngit/rngitApi';
+import { analyzeRngitAddress, humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
+import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 
@@ -58,10 +60,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
   const [head, setHead] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRngitUiError('RngitPanel');
   const [tab, setTab] = useState<RepoTab>('files');
   const [selectedRef, setSelectedRef] = useState('HEAD');
-  const [nodeName, setNodeName] = useState('');
 
   // Files tab state
   const [commits, setCommits] = useState<
@@ -126,32 +127,46 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     void refreshAll();
   }, [isActive, refreshAll]);
 
-  const loadRefs = useCallback(async (url: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await rngitApi.refs(url);
-      if (!res.ok) {
-        setError(res.error ?? 'refs_failed');
-        setRefs([]);
-        setHead(null);
-      } else {
-        setRefs(res.refs ?? []);
-        setHead(res.head ?? null);
-        setSelectedRef('HEAD');
+  const loadRefs = useCallback(
+    async (url: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await rngitApi.refs(url);
+        if (!res.ok) {
+          setError(res.error ?? 'refs_failed');
+          setRefs([]);
+          setHead(null);
+        } else {
+          setRefs(res.refs ?? []);
+          setHead(res.head ?? null);
+          setSelectedRef('HEAD');
+        }
+      } catch (e) {
+        console.debug(`[RngitPanel] refs failed: ${e instanceof Error ? e.message : String(e)}`);
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
       }
-    } catch (e) {
-      console.debug(`[RngitPanel] refs failed: ${e instanceof Error ? e.message : String(e)}`);
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+    },
+    [setError],
+  );
 
   const openUrl = useCallback(
     (raw: string) => {
-      const url = raw.trim();
-      if (!url) return;
+      const check = analyzeRngitAddress(raw);
+      if (check.kind !== 'repo' || !check.url) {
+        const code =
+          check.kind === 'node'
+            ? 'node_address_not_repo'
+            : check.kind === 'incomplete'
+              ? 'address_needs_repo'
+              : 'invalid_url';
+        console.debug(`[RngitPanel] address validation failed (${check.kind})`);
+        setError(code);
+        return;
+      }
+      const url = check.url;
       setSelectedUrl(url);
       setSelectedRepoId(null);
       setRefs([]);
@@ -170,7 +185,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setFileView(null);
       void loadRefs(url);
     },
-    [loadRefs],
+    [loadRefs, setError],
   );
 
   const selectLocalRepo = useCallback(
@@ -213,7 +228,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         else setError(res.error ?? 'tree_failed');
       });
     }
-  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive]);
+  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive, setError]);
 
   useEffect(() => {
     if (tab !== 'releases' || !selectedUrl || !isActive) return;
@@ -223,18 +238,21 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         setLatestRelease(res.latest ?? null);
       } else setError(res.error ?? 'releases_failed');
     });
-  }, [tab, selectedUrl, isActive]);
+  }, [tab, selectedUrl, isActive, setError]);
 
-  const loadWork = useCallback(async (url: string) => {
-    const res = await rngitApi.workList(url, 'all');
-    if (!res.ok) {
-      setError(res.error ?? 'work_list_failed');
-      return;
-    }
-    setWorkActive(res.active ?? []);
-    setWorkCompleted(res.completed ?? []);
-    setWorkProposed(res.proposed ?? []);
-  }, []);
+  const loadWork = useCallback(
+    async (url: string) => {
+      const res = await rngitApi.workList(url, 'all');
+      if (!res.ok) {
+        setError(res.error ?? 'work_list_failed');
+        return;
+      }
+      setWorkActive(res.active ?? []);
+      setWorkCompleted(res.completed ?? []);
+      setWorkProposed(res.proposed ?? []);
+    },
+    [setError],
+  );
 
   useEffect(() => {
     if (tab !== 'work' || !selectedUrl || !isActive) return;
@@ -253,7 +271,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         } else setError(res.error ?? 'perms_failed');
       })
       .catch(() => undefined);
-  }, [tab, selectedUrl, isActive, permsGroup]);
+  }, [tab, selectedUrl, isActive, permsGroup, setError]);
 
   const copy = (text: string) => {
     void writeClipboardText(text).catch(() => undefined);
@@ -440,12 +458,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
       {lastError ? (
         <p role="alert" className="text-xs text-red-300">
-          {lastError}
+          {humanizeRngitError(lastError, t)}
         </p>
       ) : null}
       {error ? (
         <p role="alert" className="text-xs text-red-300">
-          {error}
+          {humanizeRngitError(error, t)}
         </p>
       ) : null}
 
@@ -463,7 +481,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           ))}
           {recentFailed ? (
             <p className="text-xs text-red-300">
-              {t('rngit.jobFailed', { error: recentFailed.error ?? recentFailed.kind })}
+              {t('rngit.jobFailed', {
+                error:
+                  humanizeRngitError(recentFailed.error, t) ??
+                  recentFailed.error ??
+                  recentFailed.kind,
+              })}
             </p>
           ) : null}
         </div>
@@ -496,6 +519,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           {t('rngit.open')}
         </button>
       </div>
+      <p className="text-muted text-xs">{t('rngit.urlHint')}</p>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[280px_1fr]">
         <div className="space-y-3">
@@ -549,57 +573,57 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           </div>
 
           <div className={PANEL}>
-            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.nodes')}</p>
-            <div className="mb-2 flex gap-1">
-              <input
-                className={`${INPUT_BOX_CLASS} min-w-0 flex-1`}
-                aria-label={t('rngit.nodeNameAria')}
-                placeholder={t('rngit.nodeNamePlaceholder')}
-                value={nodeName}
-                onChange={(e) => {
-                  setNodeName(e.target.value);
-                }}
-              />
-            </div>
+            <p className="text-ink-200 mb-1 text-xs font-semibold">{t('rngit.nodes')}</p>
+            <p className="text-muted mb-2 text-xs">{t('rngit.nodesHint')}</p>
             {nodes.length === 0 ? (
-              <p className="text-muted text-xs">{t('rngit.noNodes')}</p>
+              <p className="text-muted text-xs">{t('rngit.noNodesHint')}</p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {nodes.map((n) => (
-                  <li key={n.destination_hash} className="text-xs">
+                  <li
+                    key={n.destination_hash}
+                    className="border-ink-700 space-y-1 border-b pb-2 text-xs last:border-b-0"
+                  >
                     <div className="flex items-center gap-1">
+                      <span className="text-ink-100 min-w-0 flex-1 truncate">
+                        {n.display_name || n.destination_hash.slice(0, 12)}
+                      </span>
                       <button
                         type="button"
-                        className="text-ink-100 min-w-0 flex-1 truncate text-left font-mono"
+                        className={BTN}
                         aria-label={t('rngit.copyNodeHashAria', { hash: n.destination_hash })}
                         onClick={() => {
                           copy(n.destination_hash);
                         }}
                       >
-                        {n.display_name || n.destination_hash.slice(0, 16)}
-                      </button>
-                      <button
-                        type="button"
-                        className={BTN}
-                        aria-label={t('rngit.saveNodeAria', { hash: n.destination_hash })}
-                        onClick={() =>
-                          void saveNode(n.destination_hash, nodeName || n.display_name || undefined)
-                        }
-                      >
-                        <Star size={12} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        className={BTN}
-                        aria-label={t('rngit.deleteNodeAria', { hash: n.destination_hash })}
-                        onClick={() => void deleteNode(n.destination_hash)}
-                      >
-                        <Trash2 size={12} aria-hidden />
+                        <Copy size={12} aria-hidden />
                       </button>
                     </div>
                     <span className="text-muted block truncate font-mono">
                       {n.destination_hash}
                     </span>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        className={BTN}
+                        onClick={() => {
+                          setUrlInput(`rns://${n.destination_hash}/`);
+                        }}
+                      >
+                        {t('rngit.useNode')}
+                      </button>
+                      <button
+                        type="button"
+                        className={BTN}
+                        onClick={() =>
+                          void (n.saved
+                            ? deleteNode(n.destination_hash)
+                            : saveNode(n.destination_hash, n.display_name ?? undefined))
+                        }
+                      >
+                        {n.saved ? t('rngit.forget') : t('rngit.save')}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

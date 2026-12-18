@@ -8,6 +8,8 @@ import {
   type RngitHostServing,
   type RngitRulesParsed,
 } from '@/renderer/lib/rngit/rngitApi';
+import { humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
+import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 
@@ -22,6 +24,98 @@ const PANEL = 'border-ink-700 bg-ink-850 rounded-lg border p-3';
 interface RulesTarget {
   group: string;
   name?: string;
+}
+
+/** rngit repository/group names allow only letters, digits, dot, dash and underscore. Spaces become hyphens. */
+export function sanitizeRngitNameInput(raw: string): string {
+  return raw
+    .replace(/\s+/g, '-')
+    .replace(/[^A-Za-z0-9._-]/g, '')
+    .slice(0, 100);
+}
+
+interface ParsedRuleLine {
+  perms: string[];
+  who: string;
+}
+
+function parseRuleLine(line: string): ParsedRuleLine | null {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#') || trimmed.includes(',')) return null;
+  const idx = trimmed.indexOf(':');
+  if (idx <= 0) return null;
+  const perms = trimmed.slice(0, idx).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const who = trimmed
+    .slice(idx + 1)
+    .trim()
+    .toLowerCase();
+  if (perms.length === 0 || !who) return null;
+  return { perms, who };
+}
+
+function hasReadPermission(perms: string[]): boolean {
+  return perms.some(
+    (word) => word === 'r' || word === 'rw' || word === 'read' || word === 'readwrite',
+  );
+}
+
+function ruleLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** Grant public read by adding r:all and removing a conflicting r:none at the same level. */
+export function rewriteRulesPublicRead(text: string): string {
+  const lines = ruleLines(text).filter((line) => {
+    const parsed = parseRuleLine(line);
+    if (!parsed) return true;
+    return !(hasReadPermission(parsed.perms) && parsed.who === 'none');
+  });
+  const alreadyPublic = lines.some((line) => {
+    const parsed = parseRuleLine(line);
+    return (
+      parsed != null &&
+      hasReadPermission(parsed.perms) &&
+      (parsed.who === 'all' || parsed.who === 'a' || parsed.who === 'everyone')
+    );
+  });
+  if (!alreadyPublic) lines.push('r:all');
+  return lines.join('\n');
+}
+
+/** Restrict read access: drop r:all grants, keep admins readable, fall back to r:none if no admin exists. */
+export function rewriteRulesPrivate(text: string): string {
+  const lines = ruleLines(text).filter((line) => {
+    const parsed = parseRuleLine(line);
+    if (!parsed) return true;
+    const publicRead =
+      hasReadPermission(parsed.perms) &&
+      (parsed.who === 'all' || parsed.who === 'a' || parsed.who === 'everyone');
+    return !publicRead;
+  });
+  const admins: string[] = [];
+  for (const line of lines) {
+    const parsed = parseRuleLine(line);
+    if (!parsed?.perms.some((w) => w === 'adm' || w === 'admin')) continue;
+    if (/^[0-9a-f]{32}$/.test(parsed.who) && !admins.includes(parsed.who)) admins.push(parsed.who);
+  }
+  for (const admin of admins) {
+    const hasAdminRead = lines.some((line) => {
+      const parsed = parseRuleLine(line);
+      return parsed != null && hasReadPermission(parsed.perms) && parsed.who === admin;
+    });
+    if (!hasAdminRead) lines.push(`r:${admin}`);
+  }
+  if (admins.length === 0) {
+    const hasReadNone = lines.some((line) => {
+      const parsed = parseRuleLine(line);
+      return parsed != null && hasReadPermission(parsed.perms) && parsed.who === 'none';
+    });
+    if (!hasReadNone) lines.push('r:none');
+  }
+  return lines.join('\n');
 }
 
 export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boolean }>) {
@@ -39,14 +133,16 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   const [rulesText, setRulesText] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [pruneSynced, setPruneSynced] = useState(false);
+  const [autostart, setAutostart] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useRngitUiError('RngitHostPanel');
   const [rulesTarget, setRulesTarget] = useState<RulesTarget | null>(null);
   const [rulesDraft, setRulesDraft] = useState('');
   const [rulesParsed, setRulesParsed] = useState<RngitRulesParsed[]>([]);
   const [newGroup, setNewGroup] = useState('');
   const [newName, setNewName] = useState('');
   const [newAdmin, setNewAdmin] = useState(true);
+  const [newPublicRead, setNewPublicRead] = useState(false);
   const [followSource, setFollowSource] = useState('');
   const [followKind, setFollowKind] = useState<'fork' | 'mirror'>('fork');
   const [peerPreview, setPeerPreview] = useState('');
@@ -84,6 +180,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           setRulesText(statusRes.serving.default_rules ?? '');
           setDisplayName(statusRes.serving.display_name ?? '');
           setPruneSynced(Boolean(statusRes.serving.prune_synced));
+          setAutostart(Boolean(statusRes.serving.autostart));
         }
         if (statusRes.serving.last_error) setError(statusRes.serving.last_error);
       } else if (statusRes.error) setError(statusRes.error);
@@ -94,7 +191,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [setError]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -102,7 +199,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     void refreshHost();
     void refreshStatus();
     void refreshJobs();
-  }, [isActive, refreshHost, refreshStatus, refreshJobs]);
+  }, [isActive, refreshHost, refreshStatus, refreshJobs, setError]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -112,7 +209,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     return () => {
       window.clearInterval(timer);
     };
-  }, [isActive, refreshHost]);
+  }, [isActive, refreshHost, setError]);
 
   useEffect(() => {
     const latest = jobs[0];
@@ -123,9 +220,8 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     if (terminalHostEventRef.current === marker) return;
     terminalHostEventRef.current = marker;
     void refreshHost();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- surface terminal host job error after refresh
     if (latest.state === 'failed' && latest.error) setError(latest.error);
-  }, [jobs, refreshHost]);
+  }, [jobs, refreshHost, setError]);
 
   const copy = (text: string) => {
     void writeClipboardText(text).catch(() => undefined);
@@ -183,6 +279,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         display_name: displayName,
         default_rules: rulesText,
         prune_synced: pruneSynced,
+        autostart,
       });
       if (!res.ok) setError(res.error ?? 'host_settings_failed');
       else {
@@ -190,6 +287,38 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         if (res.serving) setServing(res.serving);
       }
       await refreshHost();
+    } catch (e) {
+      console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyRepoVisibility = async (group: string, name: string, makePublic: boolean) => {
+    const rules = await rngitApi.hostRulesGet(group, name);
+    if (!rules.ok) {
+      setError(rules.error ?? 'rules_load_failed');
+      return false;
+    }
+    const next = makePublic
+      ? rewriteRulesPublicRead(rules.content ?? '')
+      : rewriteRulesPrivate(rules.content ?? '');
+    const saved = await rngitApi.hostRulesSet(group, name, next);
+    if (!saved.ok) {
+      setError(saved.error ?? 'rules_save_failed');
+      return false;
+    }
+    return true;
+  };
+
+  const setRepoVisibility = async (repo: RngitHostRepo, makePublic: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (await applyRepoVisibility(repo.group, repo.name, makePublic)) {
+        await refreshHost();
+      }
     } catch (e) {
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
       setError(e instanceof Error ? e.message : String(e));
@@ -215,6 +344,11 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       });
       if (!res.ok) setError(res.error ?? 'create_repo_failed');
       else {
+        const group = newGroup.trim();
+        const name = newName.trim();
+        if (newPublicRead) {
+          await applyRepoVisibility(group, name, true);
+        }
         setNewGroup('');
         setNewName('');
         await refreshHost();
@@ -370,6 +504,8 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   };
 
   const destination = serving?.destination_hash ?? null;
+  const displayError = humanizeRngitError(error, t);
+  const displayLastError = humanizeRngitError(serving?.last_error, t);
 
   return (
     <div
@@ -424,9 +560,9 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             {t('rngitHost.identity', { hash: serving.identity_hash })}
           </p>
         ) : null}
-        {error || serving?.last_error ? (
+        {displayError || displayLastError ? (
           <p role="alert" className="text-xs text-red-300">
-            {error ?? serving?.last_error}
+            {displayError ?? displayLastError}
           </p>
         ) : null}
       </div>
@@ -498,6 +634,18 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           />
           {t('rngitHost.pruneSynced')}
         </label>
+        <label className="text-ink-200 flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={autostart}
+            onChange={(e) => {
+              settingsDirtyRef.current = true;
+              setAutostart(e.target.checked);
+            }}
+          />
+          {t('rngitHost.autostart')}
+        </label>
+        <p className="text-muted text-xs">{t('rngitHost.autostartHint')}</p>
         <button
           type="button"
           className={BTN_PRIMARY}
@@ -510,24 +658,27 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
 
       <div className={`${PANEL} space-y-2`}>
         <p className="text-ink-200 text-xs font-semibold">{t('rngitHost.reposTitle')}</p>
+        <p className="text-muted text-xs">{t('rngitHost.permissionsNote')}</p>
         <div className="grid gap-2 md:grid-cols-2">
           <div className="space-y-1">
             <input
               className={INPUT_BOX_CLASS}
               aria-label={t('rngitHost.groupAria')}
               placeholder={t('rngitHost.groupPlaceholder')}
+              maxLength={100}
               value={newGroup}
               onChange={(e) => {
-                setNewGroup(e.target.value);
+                setNewGroup(sanitizeRngitNameInput(e.target.value));
               }}
             />
             <input
               className={INPUT_BOX_CLASS}
               aria-label={t('rngitHost.repoNameAria')}
               placeholder={t('rngitHost.repoNamePlaceholder')}
+              maxLength={100}
               value={newName}
               onChange={(e) => {
-                setNewName(e.target.value);
+                setNewName(sanitizeRngitNameInput(e.target.value));
               }}
             />
             <label className="text-ink-200 flex items-center gap-2 text-xs">
@@ -539,6 +690,16 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
                 }}
               />
               {t('rngitHost.makeAdmin')}
+            </label>
+            <label className="text-ink-200 flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={newPublicRead}
+                onChange={(e) => {
+                  setNewPublicRead(e.target.checked);
+                }}
+              />
+              {t('rngitHost.publicRead')}
             </label>
             <div className="flex flex-wrap gap-1">
               <button
@@ -589,9 +750,9 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         ) : (
           <p className="text-muted text-xs">{t('rngitHost.createHint')}</p>
         )}
-        {error ? (
+        {displayError || displayLastError ? (
           <p role="alert" className="text-xs text-red-300">
-            {error}
+            {displayError ?? displayLastError}
           </p>
         ) : null}
 
@@ -628,6 +789,19 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-1">
+                  {destination ? (
+                    <button
+                      type="button"
+                      className={BTN}
+                      onClick={() => {
+                        copy(
+                          `rns://${destination}/${repo.group}/${repo.name.replace(/\.git$/i, '')}`,
+                        );
+                      }}
+                    >
+                      <Copy size={12} aria-hidden /> {t('rngitHost.copyRepoUrl')}
+                    </button>
+                  ) : null}
                   {repo.following ? (
                     <button
                       type="button"
@@ -638,6 +812,14 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
                       {t('rngitHost.sync')}
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className={BTN}
+                    disabled={busy}
+                    onClick={() => void setRepoVisibility(repo, !repo.open)}
+                  >
+                    {repo.open ? t('rngitHost.makePrivate') : t('rngitHost.makePublic')}
+                  </button>
                   <button
                     type="button"
                     className={BTN}
@@ -693,18 +875,20 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
               className={INPUT_BOX_CLASS}
               aria-label={t('rngitHost.groupAria')}
               placeholder={t('rngitHost.groupPlaceholder')}
+              maxLength={100}
               value={renameTo.toGroup}
               onChange={(e) => {
-                setRenameTo({ ...renameTo, toGroup: e.target.value });
+                setRenameTo({ ...renameTo, toGroup: sanitizeRngitNameInput(e.target.value) });
               }}
             />
             <input
               className={INPUT_BOX_CLASS}
               aria-label={t('rngitHost.newNameAria')}
               placeholder={t('rngitHost.newRepoPathPlaceholder')}
+              maxLength={100}
               value={renameTo.toRepo}
               onChange={(e) => {
-                setRenameTo({ ...renameTo, toRepo: e.target.value });
+                setRenameTo({ ...renameTo, toRepo: sanitizeRngitNameInput(e.target.value) });
               }}
             />
             <div className="flex gap-1">
@@ -740,6 +924,26 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             })}
           </p>
           <p className="text-muted text-xs">{t('rngitHost.rulesHint')}</p>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => {
+                setRulesDraft((prev) => rewriteRulesPublicRead(prev));
+              }}
+            >
+              {t('rngitHost.presetPublic')}
+            </button>
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => {
+                setRulesDraft((prev) => rewriteRulesPrivate(prev));
+              }}
+            >
+              {t('rngitHost.presetPrivate')}
+            </button>
+          </div>
           <textarea
             className={`${INPUT_BOX_CLASS} min-h-24 font-mono`}
             aria-label={t('rngitHost.rulesTextAria')}

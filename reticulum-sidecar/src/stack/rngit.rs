@@ -97,6 +97,8 @@ pub struct RngitHostSettings {
     pub default_rules: String,
     #[serde(default)]
     pub prune_synced: bool,
+    #[serde(default)]
+    pub autostart: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -203,10 +205,20 @@ fn host_identity_path(storage_dir: &Path) -> PathBuf {
 fn load_persisted(storage_dir: &Path) -> RngitPersisted {
     let path = state_path(storage_dir);
     match fs::read_to_string(&path) {
-        Ok(raw) => serde_json::from_str(&raw).unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "rngit state parse failed; starting fresh");
-            RngitPersisted::default()
-        }),
+        Ok(raw) => match serde_json::from_str::<RngitPersisted>(&raw) {
+            Ok(mut state) => {
+                // Older state had no explicit autostart flag; preserve an
+                // existing enabled=true preference as autostart on upgrade.
+                if !raw.contains("\"autostart\"") {
+                    state.host.autostart = state.host.enabled;
+                }
+                state
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "rngit state parse failed; starting fresh");
+                RngitPersisted::default()
+            }
+        },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => RngitPersisted::default(),
         Err(e) => {
             tracing::warn!(error = %e, "rngit state read failed; starting fresh");
@@ -251,7 +263,7 @@ fn load_or_create_host_identity(storage_dir: &Path) -> Result<Identity, String> 
 }
 
 fn parse_repo_url(raw: &str) -> Result<RepoUrl, String> {
-    let trimmed = raw.trim();
+    let trimmed = raw.trim().trim_end_matches('/');
     if trimmed.is_empty() || trimmed.chars().count() > MAX_URL_CHARS {
         return Err("invalid_url".into());
     }
@@ -589,6 +601,7 @@ impl RngitManager {
             "display_name": settings.display_name,
             "default_rules": settings.default_rules,
             "prune_synced": settings.prune_synced,
+            "autostart": settings.autostart,
             "destination_hash": view.destination_hash,
             "started_at_ms": view.started_at_ms,
             "last_error": view.last_error,
@@ -787,6 +800,7 @@ impl StackHandle {
                 "display_name": state.host.display_name,
                 "default_rules": state.host.default_rules,
                 "prune_synced": state.host.prune_synced,
+                "autostart": state.host.autostart,
                 "destination_hash": view.destination_hash,
                 "started_at_ms": view.started_at_ms,
                 "last_error": view.last_error,
@@ -1928,6 +1942,7 @@ impl StackHandle {
         display_name: Option<&str>,
         default_rules: Option<&str>,
         prune_synced: Option<bool>,
+        autostart: Option<bool>,
     ) -> Value {
         let sanitized: Option<Option<String>> = match display_name {
             Some(raw) => match validate_display_name(raw) {
@@ -1954,6 +1969,9 @@ impl StackHandle {
             }
             if let Some(prune) = prune_synced {
                 state.host.prune_synced = prune;
+            }
+            if let Some(value) = autostart {
+                state.host.autostart = value;
             }
             if let Err(error) = save_persisted(&self.storage_dir, &state) {
                 return json_err(error);
@@ -2033,7 +2051,7 @@ impl StackHandle {
 
     pub(crate) async fn rngit_host_auto_restore(&self) {
         let settings = self.rngit.state.lock().await.host.clone();
-        if !settings.enabled {
+        if !settings.autostart {
             return;
         }
         let Ok((runtime, _)) = self.require_rngit_live() else {
@@ -2047,6 +2065,14 @@ impl StackHandle {
         }
         if let Err(error) = self.rngit.start_host(runtime, settings).await {
             self.rngit.record_host_error(Some(error)).await;
+            return;
+        }
+        {
+            let mut state = self.rngit.state.lock().await;
+            state.host.enabled = true;
+            if let Err(error) = save_persisted(&self.storage_dir, &state) {
+                tracing::warn!(%error, "rngit host autostart persist failed");
+            }
         }
     }
 
@@ -2497,6 +2523,7 @@ mod tests {
                 display_name: None,
                 default_rules: String::new(),
                 prune_synced: false,
+                autostart: false,
             },
             ..RngitPersisted::default()
         };
@@ -2519,5 +2546,28 @@ mod tests {
         assert_eq!(listed["ok"], true, "list failed: {listed}");
         assert_eq!(listed["repos"].as_array().map(Vec::len), Some(1));
         assert_eq!(listed["repos"][0]["name"], "demo.git");
+    }
+    #[tokio::test]
+    async fn host_autostart_option_persists() {
+        let config = tempfile::tempdir().expect("config tempdir");
+        let storage = tempfile::tempdir().expect("storage tempdir");
+        let (tx, _rx) = broadcast::channel(8);
+        let stack = Arc::new(
+            StackHandle::bootstrap(
+                config.path().to_path_buf(),
+                storage.path().to_path_buf(),
+                tx,
+            )
+            .await,
+        );
+        let enabled =
+            Box::pin(stack.rngit_host_set_serving(None, None, None, None, Some(true))).await;
+        assert_eq!(enabled["ok"], true, "set failed: {enabled}");
+        assert_eq!(enabled["serving"]["autostart"], true);
+        assert!(load_persisted(storage.path()).host.autostart);
+        let disabled =
+            Box::pin(stack.rngit_host_set_serving(None, None, None, None, Some(false))).await;
+        assert_eq!(disabled["serving"]["autostart"], false);
+        assert!(!load_persisted(storage.path()).host.autostart);
     }
 }

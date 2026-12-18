@@ -430,9 +430,16 @@ async fn host_set_serving(
     let display = opt_str_field(&body, "display_name");
     let rules = opt_str_field(&body, "default_rules");
     let prune = body.get("prune_synced").and_then(Value::as_bool);
+    let autostart = body.get("autostart").and_then(Value::as_bool);
     Json(
         stack
-            .rngit_host_set_serving(enabled, display.as_deref(), rules.as_deref(), prune)
+            .rngit_host_set_serving(
+                enabled,
+                display.as_deref(),
+                rules.as_deref(),
+                prune,
+                autostart,
+            )
             .await,
     )
 }
