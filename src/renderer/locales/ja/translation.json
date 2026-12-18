@@ -7070,7 +7070,13 @@
     "menuToastAvailableTitle": "利用可能なアップデート",
     "menuToastAvailableBody": "バージョン{{version}}が利用できます。",
     "menuToastErrorTitle": "アップデートチェックに失敗しました",
-    "pausedOffline": "更新が一時停止されました（オフライン）"
+    "pausedOffline": "更新が一時停止されました（オフライン）",
+    "verificationErrors": {
+      "unavailable": "更新確認データは読み込みができなかった。もう一度試してください。リリースページからダウンロードしてください。",
+      "expired": "更新確認データは有効期限が切れました。自動インストールはブロックされました。",
+      "rollback": "提供されているアップデートは、すでに確認済みのものより古いものです。自動インストールはブロックされました。",
+      "blocked": "更新は確認できなかった。自動インストールはブロックされました。"
+    }
   },
   "reticulumMap": {
     "title": "ディスカバリーマップ",

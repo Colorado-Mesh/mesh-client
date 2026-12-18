@@ -144,6 +144,26 @@ fs.writeFileSync(file, '');
 
 Do **not** rely on dismissals for new findings. Local/pre-commit guard: `pnpm run check:insecure-temp-files` (see AGENTS.md §3).
 
+## `js/file-system-race` (stat/access check then path read/open)
+
+CodeQL flags a path metadata check (`statSync`, `lstatSync`, or `accessSync`) followed by
+opening or reading the **same path expression** in the same scope. The path can be replaced
+between the metadata check and the read. Open once and inspect/read from that descriptor:
+
+```ts
+const fd = openSync(filePath, 'r');
+try {
+  const stat = fstatSync(fd);
+  if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('invalid file');
+  return readFileSync(fd, 'utf8');
+} finally {
+  closeSync(fd);
+}
+```
+
+For an optional file, handle `ENOENT` from `openSync`/`readFileSync` directly instead of
+checking with `existsSync` first. Local/pre-commit guard: `pnpm run check:codeql-extensions`.
+
 ## `js/http-to-file-access` and `codeql-config.yml`
 
 [`js/http-to-file-access`](https://codeql.github.com/codeql-query-help/javascript/js-http-to-file-access/) is a path-problem query whose sink is the **data argument** to `appendFile` / `writeFileSync` (a narrow source span), not the whole statement. GitHub’s `// codeql[query-id]` suppression logic matches alerts whose location is a **whole line** (`startcolumn`/`endcolumn` zero); it does **not** suppress these argument-level sinks, so inline comments do not clear the alert.

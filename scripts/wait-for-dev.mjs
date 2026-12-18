@@ -78,6 +78,8 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   localApi: path.join(projectRoot, 'dist-electron/main/local-api-handlers.js'),
   reticulumDevEnsure: path.join(projectRoot, 'dist-electron/main/reticulum-sidecar-dev-ensure.js'),
   pmtiles: path.join(projectRoot, 'dist-electron/main/pmtiles-service.js'),
+  updateManifest: path.join(projectRoot, 'dist-electron/main/update-manifest.js'),
+  updater: path.join(projectRoot, 'dist-electron/main/updater.js'),
 };
 
 /**

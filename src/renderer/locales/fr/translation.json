@@ -7072,7 +7072,13 @@
     "menuToastAvailableTitle": "mise à jour disponible",
     "menuToastAvailableBody": "La version {{version}} est disponible.",
     "menuToastErrorTitle": "Échec de la vérification de",
-    "pausedOffline": "Mises à jour interrompues (hors ligne)"
+    "pausedOffline": "Mises à jour interrompues (hors ligne)",
+    "verificationErrors": {
+      "unavailable": "Les données de vérification de mise à jour n'ont pas pu être chargées. Essayez à nouveau ou téléchargez à partir de la page des versions.",
+      "expired": "Les données de vérification de mise à jour ont expiré. - l'installation automatique a été bloquée.",
+      "rollback": "La mise à jour proposée est plus ancienne qu'une mise à jour déjà vérifiée. L'installation automatique a été bloquée.",
+      "blocked": "La mise à jour n'a pas pu être vérifiée. L'installation automatique a été bloquée."
+    }
   },
   "reticulumMap": {
     "title": "Carte de découverte",

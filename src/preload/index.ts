@@ -161,6 +161,7 @@ import type {
   TranslationProgress,
   TranslationRequest,
 } from '../shared/translation-types';
+import type { UpdateErrorPayload } from '../shared/updateManifestProtocol';
 import type { WadameshWebSettingsRequest } from '../shared/wadameshWebSettings';
 import type {
   RadarFrames,
@@ -1604,8 +1605,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('update:downloaded', handler);
       return () => ipcRenderer.off('update:downloaded', handler);
     },
-    onError: (cb: (info: { message: string }) => void) => {
-      const handler = (_: unknown, info: { message: string }) => {
+    onError: (cb: (info: UpdateErrorPayload) => void) => {
+      const handler = (_: unknown, info: UpdateErrorPayload) => {
         cb(info);
       };
       ipcRenderer.on('update:error', handler);

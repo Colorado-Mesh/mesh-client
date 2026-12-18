@@ -177,6 +177,7 @@ import {
 import { shouldPlayRrcNotification } from '@/renderer/lib/rrcNotificationGate';
 import { rrcRoomsMatch } from '@/renderer/lib/rrcRoomName';
 import { runUpdateAction } from '@/renderer/lib/runUpdateAction';
+import { resolveUpdateErrorMessage } from '@/renderer/lib/updateErrorMessage';
 import { createUpdateMenuNotifyController } from '@/renderer/lib/updateMenuNotifyController';
 import { disposeAiSummaries, initializeAi } from '@/renderer/stores/aiSummaryStore';
 import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
@@ -5564,8 +5565,9 @@ function AppContent() {
       setUpdateState((s) => ({ ...s, phase: 'ready' }));
     });
     const offError = window.electronAPI.update.onError((info) => {
-      setUpdateState((s) => ({ ...s, phase: 'error', errorMessage: info.message }));
-      menuUpdateNotifyCtrl.flushSettled('error', { message: info.message });
+      const message = resolveUpdateErrorMessage(t, info);
+      setUpdateState((s) => ({ ...s, phase: 'error', errorMessage: message }));
+      menuUpdateNotifyCtrl.flushSettled('error', { message });
     });
     const offOffline = window.electronAPI.update.onOffline(() => {
       setUpdateState((s) =>
@@ -5583,7 +5585,7 @@ function AppContent() {
       offError();
       offOffline();
     };
-  }, [menuUpdateNotifyCtrl]);
+  }, [menuUpdateNotifyCtrl, t]);
 
   // ─── Drop legacy update prefs (localStorage) — always check on startup below ───
   useEffect(() => {

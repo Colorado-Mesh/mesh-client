@@ -465,7 +465,7 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `check:actions`                       | Lint `.github/workflows` with the `github-actionlint` devDependency                                                                    |
 | `check:audit-ignores`                 | Warn when an ignored audit GHSA has a patch (needs network)                                                                            |
-| `check:codeql-extensions`             | Verify CodeQL extension allowlist for custom queries                                                                                   |
+| `check:codeql-extensions`             | Verify CodeQL extension pack layout and stat/access→read TOCTOU (`js/file-system-race`)                                                |
 | `check:console-log`                   | Fail on bare `console.log` in production paths                                                                                         |
 | `check:log-ids`                       | Require unique registered `mcL####` on production `console.warn`/`error`                                                               |
 | `check:db-migrations`                 | Verify SQLite migrations are valid                                                                                                     |

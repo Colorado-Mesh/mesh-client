@@ -63,6 +63,9 @@ import { buildMainProcess, parseEsbuildMainBuildArgs } from './esbuild-main-buil
  * explicit developer ask (see AGENTS.md Bundle CI).
  * MeshCore MQTT multi-broker pool (chat + publish-only analyzer feeds) ships as sibling
  * `meshcore-mqtt-pool.js`; index.js keeps the thin `loadMeshcoreMqttPool` loader and event wiring.
+ * Signed update manifest verification (crypto, fetch, validation) ships as sibling
+ * `update-manifest.js`; updater state/IPC handlers ship as sibling `updater.js` with
+ * DB/IPC-sender singletons injected; index.js keeps only thin loaders.
  */
 const MAIN_BUNDLE_SIZE_BUDGET_BYTES = 819 * 1024;
 

@@ -7073,7 +7073,13 @@
     "menuToastAvailableTitle": "Güncelleme uygun",
     "menuToastAvailableBody": "{{version}} sürümü mevcut.",
     "menuToastErrorTitle": "Güncelleme kontrolü başarısız oldu",
-    "pausedOffline": "Güncellemeler duraklatıldı (çevrimdışı)"
+    "pausedOffline": "Güncellemeler duraklatıldı (çevrimdışı)",
+    "verificationErrors": {
+      "unavailable": "Güncelleme doğrulama verileri yüklenemedi. Tekrar deneyin veya sürümler sayfasından indirin.",
+      "expired": "Güncelleme doğrulama verilerinin süresi doldu. Otomatik kurulum engellendi.",
+      "rollback": "Tekliflenen güncelleme zaten doğrulanmış olandan daha eski. Otomatik kurulum engellendi.",
+      "blocked": "Güncelleme doğrulamadı. Otomatik kurulum engellendi."
+    }
   },
   "reticulumMap": {
     "title": "Keşif haritası",

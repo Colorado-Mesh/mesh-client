@@ -1404,6 +1404,31 @@ describe('Long-session maintenance (source contract)', () => {
     expect(INDEX_SOURCE.slice(shutdownStart, shutdownEnd)).toContain('shutdownResourcesPromise');
   });
 
+  it('configures updater runtime deps before initUpdater via sibling loaders', () => {
+    expect(INDEX_SOURCE).toContain("from './loadUpdater'");
+    expect(INDEX_SOURCE).toContain('configureUpdaterRuntime');
+    expect(INDEX_SOURCE).toContain('initUpdater');
+    const configureAt = INDEX_SOURCE.indexOf(
+      'configureUpdaterRuntime({ getDatabase, assertIpcSender });',
+    );
+    const initAt = INDEX_SOURCE.indexOf('initUpdater(() => mainWindow);');
+    expect(configureAt).toBeGreaterThan(-1);
+    expect(initAt).toBeGreaterThan(configureAt);
+
+    const buildSource = readFileSync(
+      join(__dirname, '..', '..', 'scripts', 'esbuild-main-build.mjs'),
+      'utf-8',
+    );
+    expect(buildSource).toMatch(
+      /entryPoints: \['src\/main\/updateManifest\.ts'\][\s\S]*?outfile: path\.join\(path\.dirname\(outfile\), 'update-manifest\.js'\)/,
+    );
+    const updaterAt = buildSource.indexOf("entryPoints: ['src/main/updater.ts']");
+    expect(updaterAt).toBeGreaterThan(-1);
+    const updaterBlock = buildSource.slice(updaterAt, buildSource.indexOf('});', updaterAt));
+    expect(updaterBlock).toContain("outfile: path.join(path.dirname(outfile), 'updater.js')");
+    expect(updaterBlock).toContain("'process.env.VITEST': 'undefined'");
+  });
+
   it('awaits identity-hydration IPC registration inside whenReady before createWindow (MAIN-06)', () => {
     expect(INDEX_SOURCE).toContain('async function registerIdentityHydrationIpc(): Promise<void>');
     const parallelIpcAt = INDEX_SOURCE.indexOf('await Promise.all([');

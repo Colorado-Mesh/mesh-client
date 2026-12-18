@@ -7070,7 +7070,13 @@
     "menuToastAvailableTitle": "Actualización disponible",
     "menuToastAvailableBody": "La versión {{version}} está disponible.",
     "menuToastErrorTitle": "Error en la comprobación de actualizaciones",
-    "pausedOffline": "Actualizaciones en pausa (sin conexión)"
+    "pausedOffline": "Actualizaciones en pausa (sin conexión)",
+    "verificationErrors": {
+      "unavailable": "Los datos de verificación de actualización no se pudieron cargar. Pruebe de nuevo o descargue desde la página de lanzamientos.",
+      "expired": "Los datos de verificación de actualización han expirado. La instalación automática fue bloqueada.",
+      "rollback": "La actualización ofrecida es más antigua que una ya verificada. La instalación automática fue bloqueada.",
+      "blocked": "La actualización no pudo ser verificada. La instalación automática fue bloqueada."
+    }
   },
   "reticulumMap": {
     "title": "Mapa de descubrimiento",

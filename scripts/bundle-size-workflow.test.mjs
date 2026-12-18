@@ -574,6 +574,15 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          // Updater manifest/client sibling entries emitted by esbuild-main-build.
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/updateManifest.ts'),
+            ['export function verifySignedUpdateManifest() {}', ''].join('\n'),
+          );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/updater.ts'),
+            ['export function initUpdater() {}', ''].join('\n'),
+          );
         }
 
         // Existing shard artifacts must remain untouched, even under CI defaults.

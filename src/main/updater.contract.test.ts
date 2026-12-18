@@ -6,7 +6,14 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCheckNowFromMenu, initUpdater, resetUpdaterForTest } from './updater';
+import type * as UpdateManifestMod from './updateManifest';
+import {
+  configureUpdaterRuntime,
+  getCheckNowFromMenu,
+  initUpdater,
+  resetUpdaterForTest,
+} from './updater';
+import { assertIpcSender } from './validate-ipc-sender';
 
 const PACKAGE_JSON = JSON.parse(
   readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf-8'),
@@ -35,6 +42,10 @@ const harness = vi.hoisted(() => {
       get: (key: string) => {
         const value = appSettings.get(key);
         return value === undefined ? undefined : { value };
+      },
+      run: (key: string, value: string) => {
+        appSettings.set(key, value);
+        return { changes: 1 };
       },
     }),
   }));
@@ -98,6 +109,82 @@ vi.mock('@/shared/fetchGithubReleases', () => ({
   fetchAllGithubReleases: (...args: unknown[]) => harness.fetchAllGithubReleases(...args),
 }));
 
+const manifestHarness = vi.hoisted(() => {
+  const artifact = {
+    name: 'Mesh-client-Setup-9.9.9.exe',
+    size: 10,
+    sha256: 'a'.repeat(64),
+  };
+  const manifest = {
+    schemaVersion: 1 as const,
+    product: 'mesh-client' as const,
+    releaseVersion: '9.9.9',
+    releaseTag: 'v9.9.9',
+    manifestRevision: 42,
+    issuedAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: '2099-12-01T00:00:00.000Z',
+    artifacts: [artifact],
+  };
+  class MockUpdateManifestError extends Error {
+    readonly code: string;
+    constructor(code: string, message: string, cause?: unknown) {
+      super(message, cause === undefined ? undefined : { cause });
+      this.name = 'UpdateManifestError';
+      this.code = code;
+    }
+  }
+  return {
+    artifact,
+    manifest,
+    verified: {
+      manifest,
+      signature: {
+        schemaVersion: 1 as const,
+        algorithm: 'ed25519' as const,
+        keyId: 'f'.repeat(64),
+        signature: 's',
+      },
+      keyId: 'f'.repeat(64),
+      digest: 'b'.repeat(64),
+    },
+    loadVerifiedUpdateManifest: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    verifyDownloadedUpdateFile: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    UpdateManifestError: MockUpdateManifestError,
+  };
+});
+
+vi.mock('./updateManifest', async (importOriginal) => {
+  const actual = await importOriginal<typeof UpdateManifestMod>();
+  return {
+    ...actual,
+    loadVerifiedUpdateManifest: (...args: unknown[]) =>
+      manifestHarness.loadVerifiedUpdateManifest(...args),
+    verifyDownloadedUpdateFile: (...args: unknown[]) =>
+      manifestHarness.verifyDownloadedUpdateFile(...args),
+    verifyDownloadedUpdateForVersion: async (
+      verified: Parameters<typeof actual.verifyDownloadedUpdateForVersion>[0],
+      expectedVersion: Parameters<typeof actual.verifyDownloadedUpdateForVersion>[1],
+      downloadedVersion: Parameters<typeof actual.verifyDownloadedUpdateForVersion>[2],
+      filePath: Parameters<typeof actual.verifyDownloadedUpdateForVersion>[3],
+      nowMs: Parameters<typeof actual.verifyDownloadedUpdateForVersion>[4],
+    ) => {
+      const manifest = actual.requireManifestForDownloadedVersion(
+        verified,
+        expectedVersion,
+        downloadedVersion,
+        nowMs,
+      );
+      await manifestHarness.verifyDownloadedUpdateFile(filePath, manifest.manifest);
+      return actual.requireManifestForDownloadedVersion(
+        manifest,
+        expectedVersion,
+        downloadedVersion,
+        Date.now(),
+      );
+    },
+  };
+});
+
 const REAL_PLATFORM = process.platform;
 
 const win = {
@@ -139,8 +226,18 @@ async function flushMicrotasks(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
+function configureTestUpdaterRuntime(): void {
+  configureUpdaterRuntime({
+    getDatabase: harness.getDatabase as unknown as Parameters<
+      typeof configureUpdaterRuntime
+    >[0]['getDatabase'],
+    assertIpcSender,
+  });
+}
+
 function setup(platform: 'darwin' | 'win32' | 'linux' = 'darwin'): void {
   resetUpdaterForTest();
+  configureTestUpdaterRuntime();
   harness.ipcHandlers.clear();
   harness.listeners.clear();
   setPlatform(platform);
@@ -193,6 +290,12 @@ beforeEach(() => {
   harness.electronUpdaterMissing = false;
   harness.appSettings.clear();
   harness.getDatabase.mockClear();
+  manifestHarness.loadVerifiedUpdateManifest
+    .mockReset()
+    .mockResolvedValue(manifestHarness.verified);
+  manifestHarness.verifyDownloadedUpdateFile
+    .mockReset()
+    .mockResolvedValue(manifestHarness.artifact);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'debug').mockImplementation(() => {});
@@ -205,42 +308,49 @@ afterEach(() => {
 });
 
 describe('updater behavior (electron-updater path)', () => {
+  function mockAvailableResult(version = '9.9.9'): void {
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: { version },
+    });
+  }
+
+  async function checkWithAvailableUpdate(
+    platform: 'darwin' | 'win32' | 'linux',
+    opts: { autoDownload?: boolean } = {},
+  ): Promise<void> {
+    if (opts.autoDownload === false) {
+      harness.appSettings.set('autoUpdateDownloadEnabled', '0');
+    }
+    setup(platform);
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+  }
+
+  async function emitDownloaded(version = '9.9.9'): Promise<void> {
+    emitUpdaterEvent('update-downloaded', {
+      version,
+      downloadedFile: `/tmp/Mesh-client-Setup-${version}.exe`,
+    });
+    await flushMicrotasks();
+  }
+
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'downloads updates automatically but never installs without an explicit restart request on %s',
+    'never lets electron-updater auto-download or auto-install before manifest verification on %s',
     (platform) => {
       setup(platform);
-      expect(harness.autoUpdater.autoDownload).toBe(true);
+      expect(harness.autoUpdater.autoDownload).toBe(false);
       expect(harness.autoUpdater.autoInstallOnAppQuit).toBe(false);
       expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
     },
   );
 
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'disables auto-download when the App → Updates toggle is off on %s',
-    (platform) => {
-      harness.appSettings.set('autoUpdateDownloadEnabled', '0');
-      setup(platform);
-      expect(harness.autoUpdater.autoDownload).toBe(false);
-      expect(harness.autoUpdater.autoInstallOnAppQuit).toBe(false);
-    },
-  );
-
-  it.each(['darwin', 'win32', 'linux'] as const)(
-    'still announces an available update without downloading when auto-download is off on %s',
+    'announces an available update and auto-downloads it by default on %s after the signed manifest matches',
     async (platform) => {
-      harness.appSettings.set('autoUpdateDownloadEnabled', '0');
-      setup(platform);
-      let autoDownloadAtCheck: boolean | undefined;
-      harness.autoUpdater.checkForUpdates.mockImplementationOnce(() => {
-        autoDownloadAtCheck = harness.autoUpdater.autoDownload;
-        return Promise.resolve({ updateInfo: { version: '9.9.9' } });
-      });
-      await handler('update:check')(trustedEvent);
+      await checkWithAvailableUpdate(platform);
       expect(harness.autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
-      expect(autoDownloadAtCheck).toBe(false);
-      expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
-
-      emitUpdaterEvent('update-available', { version: '9.9.9' });
+      expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
       expect(harness.send).toHaveBeenCalledWith('update:available', {
         version: '9.9.9',
         releaseUrl: 'https://github.com/Colorado-Mesh/mesh-client/releases/tag/v9.9.9',
@@ -251,10 +361,24 @@ describe('updater behavior (electron-updater path)', () => {
   );
 
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'manual update:download still downloads when auto-download is off on %s',
+    'still announces an available update without downloading when auto-download is off on %s',
     async (platform) => {
-      harness.appSettings.set('autoUpdateDownloadEnabled', '0');
-      setup(platform);
+      await checkWithAvailableUpdate(platform, { autoDownload: false });
+      expect(harness.autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+      expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+      expect(harness.send).toHaveBeenCalledWith('update:available', {
+        version: '9.9.9',
+        releaseUrl: 'https://github.com/Colorado-Mesh/mesh-client/releases/tag/v9.9.9',
+        isPackaged: true,
+        isMac: platform === 'darwin',
+      });
+    },
+  );
+
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'manual update:download downloads after a verified check when auto-download is off on %s',
+    async (platform) => {
+      await checkWithAvailableUpdate(platform, { autoDownload: false });
       await handler('update:download')(trustedEvent);
       expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
     },
@@ -263,62 +387,100 @@ describe('updater behavior (electron-updater path)', () => {
   it('re-reads the auto-download toggle before each check so a runtime change applies without restart', async () => {
     harness.appSettings.set('autoUpdateDownloadEnabled', '0');
     setup('darwin');
-    expect(harness.autoUpdater.autoDownload).toBe(false);
+    harness.autoUpdater.checkForUpdates
+      .mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version: '9.9.9' } })
+      .mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version: '9.9.9' } });
 
-    let autoDownloadAtCheck: boolean | undefined;
-    harness.autoUpdater.checkForUpdates.mockImplementation(() => {
-      autoDownloadAtCheck = harness.autoUpdater.autoDownload;
-      return Promise.resolve(undefined);
-    });
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
 
     harness.appSettings.set('autoUpdateDownloadEnabled', '1');
     await handler('update:check')(trustedEvent);
-    expect(autoDownloadAtCheck).toBe(true);
-
-    harness.appSettings.set('autoUpdateDownloadEnabled', '0');
-    await handler('update:check')(trustedEvent);
-    expect(autoDownloadAtCheck).toBe(false);
+    expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('defaults to auto-download when the toggle is unset', () => {
+  it('turns auto-download off for a non-1 stored setting value', async () => {
+    harness.appSettings.set('autoUpdateDownloadEnabled', 'yes');
     setup('darwin');
-    expect(harness.autoUpdater.autoDownload).toBe(true);
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
   });
 
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'turns auto-download off for a non-1 value or a database read error on %s',
-    (platform) => {
-      harness.appSettings.set('autoUpdateDownloadEnabled', 'yes');
-      setup(platform);
-      expect(harness.autoUpdater.autoDownload).toBe(false);
-
-      harness.appSettings.clear();
-      harness.getDatabase.mockImplementationOnce(() => {
-        throw new Error('db down');
-      });
-      setup(platform);
-      expect(harness.autoUpdater.autoDownload).toBe(false);
-    },
-  );
-
-  it.each(['darwin', 'win32', 'linux'] as const)(
-    'installs only via update:install, forcing run-after-restart, on %s',
-    (platform) => {
+    'installs only via update:install after the downloaded file verifies against the manifest on %s',
+    async (platform) => {
       setup(platform);
       expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
-      handler('update:install')(trustedEvent);
+
+      await handler('update:install')(trustedEvent);
+      expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+      expect(harness.send).toHaveBeenCalledWith('update:error', {
+        message: 'No verified update download is ready to install',
+        code: 'UPDATE_NOT_VERIFIED',
+      });
+
+      harness.send.mockClear();
+      harness.appSettings.set('autoUpdateDownloadEnabled', '0');
+      setup(platform);
+      mockAvailableResult();
+      await handler('update:check')(trustedEvent);
+      await handler('update:download')(trustedEvent);
+      await emitDownloaded();
+
+      expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+      expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenCalledWith(
+        '/tmp/Mesh-client-Setup-9.9.9.exe',
+        manifestHarness.manifest,
+      );
+
+      await handler('update:install')(trustedEvent);
       expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
     },
   );
+
+  it('keeps an already verified download installable across a later silent check', async () => {
+    await checkWithAvailableUpdate('darwin', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: false,
+      updateInfo: { version: '9.9.8' },
+    });
+    await handler('update:check')(trustedEvent);
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+  });
+
+  it('blocks installation when downloaded file verification fails', async () => {
+    await checkWithAvailableUpdate('win32', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    manifestHarness.verifyDownloadedUpdateFile.mockRejectedValueOnce(
+      new manifestHarness.UpdateManifestError(
+        'DOWNLOADED_FILE_UNVERIFIED',
+        'Downloaded update digest does not match the signed release manifest',
+      ),
+    );
+
+    await emitDownloaded();
+    expect(harness.send).not.toHaveBeenCalledWith('update:downloaded');
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Downloaded update digest does not match the signed release manifest',
+      code: 'DOWNLOADED_FILE_UNVERIFIED',
+    });
+
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
 
   it.each([
     ['darwin', true],
     ['win32', false],
     ['linux', false],
   ] as const)('on %s reports an available update with isMac=%s', async (platform, isMac) => {
-    setup(platform);
-    emitUpdaterEvent('update-available', { version: '9.9.9' });
-    await flushMicrotasks();
+    await checkWithAvailableUpdate(platform, { autoDownload: false });
     expect(harness.send).toHaveBeenCalledWith('update:available', {
       version: '9.9.9',
       releaseUrl: 'https://github.com/Colorado-Mesh/mesh-client/releases/tag/v9.9.9',
@@ -327,26 +489,30 @@ describe('updater behavior (electron-updater path)', () => {
     });
   });
 
-  it('announces when no update is available', () => {
+  it('announces when no update is available', async () => {
     setup('linux');
-    emitUpdaterEvent('update-not-available');
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: false,
+      updateInfo: { version: '9.9.8' },
+    });
+    await handler('update:check')(trustedEvent);
     expect(harness.send).toHaveBeenCalledWith('update:not-available');
+    expect(harness.send).not.toHaveBeenCalledWith('update:available', expect.anything());
   });
 
-  it('downloads on request, forwards rounded progress, and announces readiness', async () => {
-    setup('darwin');
-    await handler('update:download')(trustedEvent);
-    expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+  it('forwards rounded download progress and announces readiness only after file verification', async () => {
+    await checkWithAvailableUpdate('darwin', { autoDownload: false });
 
+    await handler('update:download')(trustedEvent);
     emitUpdaterEvent('download-progress', { percent: 42.4 });
     expect(harness.send).toHaveBeenCalledWith('update:progress', { percent: 42 });
 
-    emitUpdaterEvent('update-downloaded');
+    await emitDownloaded();
     expect(harness.send).toHaveBeenCalledWith('update:downloaded');
   });
 
-  it('surfaces a sanitized update:error when the download fails', async () => {
-    setup('darwin');
+  it('surfaces a sanitized update:error when the manual download fails', async () => {
+    await checkWithAvailableUpdate('darwin', { autoDownload: false });
     harness.autoUpdater.downloadUpdate.mockRejectedValueOnce(new Error('disk full\ninjected'));
     await handler('update:download')(trustedEvent);
     expect(harness.send).toHaveBeenCalledWith('update:error', { message: 'disk full injected' });
@@ -355,7 +521,9 @@ describe('updater behavior (electron-updater path)', () => {
   it('forwards updater error events as sanitized update:error payloads', () => {
     setup('win32');
     emitUpdaterEvent('error', new Error('boom\nforged log line'));
-    expect(harness.send).toHaveBeenCalledWith('update:error', { message: 'boom forged log line' });
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'boom forged log line',
+    });
     expect(console.error).toHaveBeenCalled();
   });
 
@@ -367,11 +535,12 @@ describe('updater behavior (electron-updater path)', () => {
     expect(harness.send).not.toHaveBeenCalledWith('update:error', expect.anything());
   });
 
-  it('surfaces update:offline and skips checkForUpdates when net.isOnline is false', async () => {
+  it('surfaces update:offline and skips checks when net.isOnline is false', async () => {
     harness.isOnline = false;
     setup('darwin');
     await handler('update:check')(trustedEvent);
     expect(harness.send).toHaveBeenCalledWith('update:offline');
+    expect(manifestHarness.loadVerifiedUpdateManifest).not.toHaveBeenCalled();
     expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
     expect(harness.send).not.toHaveBeenCalledWith('update:checking', expect.anything());
   });
@@ -388,19 +557,17 @@ describe('updater behavior (electron-updater path)', () => {
   it.each(['darwin', 'win32', 'linux'] as const)(
     'surfaces a sanitized update:error when auto-download 404s on %s without an unhandled rejection',
     async (platform) => {
-      setup(platform);
       const unhandled: unknown[] = [];
       const onUnhandled = (reason: unknown) => {
         unhandled.push(reason);
       };
       process.on('unhandledRejection', onUnhandled);
       try {
-        harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
-          // Reject after a tick so doCheck() can attach its catch first.
-          downloadPromise: Promise.resolve().then(() => {
-            throw new Error('Cannot download Mesh-client-Setup-5.36.0.exe status:404\ninjected');
-          }),
-        });
+        setup(platform);
+        mockAvailableResult();
+        harness.autoUpdater.downloadUpdate.mockRejectedValueOnce(
+          new Error('Cannot download Mesh-client-Setup-5.36.0.exe status:404\ninjected'),
+        );
         await handler('update:check')(trustedEvent);
         await flushMicrotasks();
         expect(harness.send).toHaveBeenCalledWith('update:error', {
@@ -414,18 +581,170 @@ describe('updater behavior (electron-updater path)', () => {
   );
 
   it.each(['darwin', 'win32', 'linux'] as const)(
-    'does not emit update:error when auto-download succeeds on %s',
+    'does not emit update:error when auto-download starts successfully on %s',
     async (platform) => {
       setup(platform);
-      harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
-        downloadPromise: Promise.resolve(['Mesh-client-Setup-9.9.9.exe']),
-      });
+      mockAvailableResult();
       await handler('update:check')(trustedEvent);
-      emitUpdaterEvent('update-downloaded');
-      expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+      emitUpdaterEvent('download-progress', { percent: 10 });
+      expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
       expect(harness.send).not.toHaveBeenCalledWith('update:error', expect.anything());
     },
   );
+
+  it('surfaces offline when the signed manifest fetch has a network cause', async () => {
+    setup('darwin');
+    manifestHarness.loadVerifiedUpdateManifest.mockRejectedValueOnce(
+      new manifestHarness.UpdateManifestError(
+        'MANIFEST_FETCH_FAILED',
+        'Could not download Update manifest',
+        new Error('getaddrinfo ENOTFOUND github.com'),
+      ),
+    );
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:offline');
+    expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with a typed update:error when the signed manifest is invalid', async () => {
+    setup('darwin');
+    manifestHarness.loadVerifiedUpdateManifest.mockRejectedValueOnce(
+      new manifestHarness.UpdateManifestError(
+        'MANIFEST_SIGNATURE_INVALID',
+        'Update manifest signature is invalid',
+      ),
+    );
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest signature is invalid',
+      code: 'MANIFEST_SIGNATURE_INVALID',
+    });
+    expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it('blocks an offered update whose version differs from the signed manifest', async () => {
+    setup('darwin');
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: { version: '9.9.10' },
+    });
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).not.toHaveBeenCalledWith('update:available', expect.anything());
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Offered update version does not match the signed release manifest',
+      code: 'UPDATE_VERSION_MISMATCH',
+    });
+  });
+
+  it('rejects a replayed manifest with a lower revision than the stored watermark', async () => {
+    harness.appSettings.set(
+      'updateManifestState',
+      JSON.stringify({
+        revision: 43,
+        digest: 'c'.repeat(64),
+        releaseVersion: '9.9.10',
+      }),
+    );
+    setup('darwin');
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Offered update manifest is older than one already verified',
+      code: 'MANIFEST_ROLLBACK',
+    });
+  });
+
+  it('fails closed when stored manifest verification state is corrupt', async () => {
+    harness.appSettings.set('updateManifestState', '{not-json');
+    setup('darwin');
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Stored update verification state is corrupt',
+      code: 'MANIFEST_STATE_UNREADABLE',
+    });
+  });
+
+  it('blocks manual downloads once the manifest is expired', async () => {
+    const expired = {
+      ...manifestHarness.verified,
+      manifest: {
+        ...manifestHarness.manifest,
+        expiresAt: '2020-01-01T00:00:00.000Z',
+      },
+    };
+    setup('darwin');
+    harness.appSettings.set('autoUpdateDownloadEnabled', '0');
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce(expired);
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+    await handler('update:download')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest has expired',
+      code: 'MANIFEST_EXPIRED',
+    });
+  });
+
+  it('preserves active manual-download verification across a later check', async () => {
+    await checkWithAvailableUpdate('darwin', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    let resolveVerify: ((value: unknown) => void) | undefined;
+    manifestHarness.verifyDownloadedUpdateFile.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveVerify = resolve;
+      }),
+    );
+    emitUpdaterEvent('update-downloaded', {
+      version: '9.9.9',
+      downloadedFile: '/tmp/Mesh-client-Setup-9.9.9.exe',
+    });
+    await flushMicrotasks();
+
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: false,
+      updateInfo: { version: '9.9.8' },
+    });
+    await handler('update:check')(trustedEvent);
+    harness.send.mockClear();
+    resolveVerify?.(manifestHarness.artifact);
+    await flushMicrotasks();
+
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+  });
+
+  it('blocks installation and clears readiness when the manifest expired after download', async () => {
+    await checkWithAvailableUpdate('win32', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2100-01-01T00:00:00.000Z'));
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest has expired',
+      code: 'MANIFEST_EXPIRED',
+    });
+  });
+
+  it('blocks auto-download when the manifest is no longer fresh at transfer start', async () => {
+    setup('darwin');
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: { ...manifestHarness.manifest, expiresAt: '2020-01-01T00:00:00.000Z' },
+    });
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest has expired',
+      code: 'MANIFEST_EXPIRED',
+    });
+  });
 
   it('emits update:checking for IPC checks and exposes a notifying menu check', async () => {
     setup('darwin');
@@ -468,6 +787,7 @@ describe('updater behavior (electron-updater path)', () => {
     } as unknown as BrowserWindow;
 
     resetUpdaterForTest();
+    configureTestUpdaterRuntime();
     harness.ipcHandlers.clear();
     harness.listeners.clear();
     setPlatform('darwin');
@@ -484,9 +804,9 @@ describe('updater behavior (electron-updater path)', () => {
     expect(() => {
       initUpdater(() => currentWin);
     }).not.toThrow();
-    expect(harness.listeners.get('update-not-available')).toHaveLength(1);
+    expect(harness.listeners.get('download-progress')).toHaveLength(1);
 
-    emitUpdaterEvent('update-not-available');
+    emitUpdaterEvent('download-progress', { percent: 25 });
     expect(sendA).toHaveBeenCalledTimes(1);
     expect(sendB).not.toHaveBeenCalled();
 
@@ -495,7 +815,7 @@ describe('updater behavior (electron-updater path)', () => {
       isDestroyed: () => false,
       webContents: { isDestroyed: () => false, send: sendB },
     } as unknown as BrowserWindow;
-    emitUpdaterEvent('update-not-available');
+    emitUpdaterEvent('download-progress', { percent: 50 });
     expect(sendA).toHaveBeenCalledTimes(1);
     expect(sendB).toHaveBeenCalledTimes(1);
   });

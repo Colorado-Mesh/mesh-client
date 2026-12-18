@@ -200,6 +200,8 @@ describe('run-dev', () => {
       ['electron'],
       'retdevensure',
     ],
+    ['src/main/updateManifest.ts', 'update-manifest.js', [], 'updatemanifest'],
+    ['src/main/updater.ts', 'updater.js', ['electron', 'electron-updater'], 'updater'],
   ])(
     'builds %s beside index.js with the same externals as the packaged build',
     (entry, outfile, externals, name) => {

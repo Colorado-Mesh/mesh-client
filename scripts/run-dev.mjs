@@ -111,6 +111,10 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/reticulum-sidecar-dev-ensure.ts --bundle --platform=node --outfile=dist-electron/main/reticulum-sidecar-dev-ensure.js --external:electron --format=cjs --watch';
   const pmtilesBuild =
     'esbuild src/main/offline-maps/pmtiles-service.ts --bundle --platform=node --outfile=dist-electron/main/pmtiles-service.js --external:electron --external:undici --format=cjs --watch';
+  const updateManifestBuild =
+    'esbuild src/main/updateManifest.ts --bundle --platform=node --outfile=dist-electron/main/update-manifest.js --format=cjs --watch';
+  const updaterBuild =
+    'esbuild src/main/updater.ts --bundle --platform=node --outfile=dist-electron/main/updater.js --external:electron --external:electron-updater --format=cjs --define:process.env.VITEST=undefined --watch';
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -119,7 +123,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -164,6 +168,8 @@ export function buildDevConcurrentlyArgs() {
     localApiBuild,
     reticulumDevEnsureBuild,
     pmtilesBuild,
+    updateManifestBuild,
+    updaterBuild,
     'vite',
     electronLaunch,
   ];

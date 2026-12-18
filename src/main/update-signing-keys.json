@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "keys": [
+    {
+      "keyId": "d42301912094ae35630144a610e85625d6b4f7ffac6f7a8187949d2fbf6f2c6d",
+      "algorithm": "ed25519",
+      "publicKeySpki": "MCowBQYDK2VwAyEAfcx1jYX0F1DlBD5kqd5WQCjoVvQACDZdBtTY4cCA3zE="
+    }
+  ]
+}

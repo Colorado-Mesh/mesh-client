@@ -7123,7 +7123,13 @@
     "menuToastAvailableTitle": "Aktualizace k dispozici",
     "menuToastAvailableBody": "Verze {{version}} je k dispozici.",
     "menuToastErrorTitle": "Kontrola aktualizace se nezdařila",
-    "pausedOffline": "Aktualizace pozastaveny (offline)"
+    "pausedOffline": "Aktualizace pozastaveny (offline)",
+    "verificationErrors": {
+      "unavailable": "Ověřovací údaje aktualizace nelze načíst. Zkuste to znovu nebo stáhnout ze stránky vydání.",
+      "expired": "Platnost údajů o ověření aktualizace vypršela. Automatická instalace byla zablokována.",
+      "rollback": "Nabídka aktualizace je starší než jedna již ověřenou. Automatická instalace byla zablokována.",
+      "blocked": "Aktualizace nebyla ověřena. Automatická instalace byla zablokována."
+    }
   },
   "reticulumMap": {
     "title": "Mapa objevů",
