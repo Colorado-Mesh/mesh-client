@@ -335,6 +335,31 @@ describe('useRrcStartupAutoConnect poll timing', () => {
     expect(window.electronAPI.reticulum.rrc.join).toHaveBeenCalledTimes(2);
   });
 
+  it('does not rejoin when /list changes the room spelling', async () => {
+    toggleRrcAutoJoinRoom(HUB, 'lobby');
+    vi.mocked(window.electronAPI.reticulum.rrc.join).mockResolvedValue({ ok: true });
+    useRrcSessionStore.getState().applyStatus('active', HUB);
+    renderHook(() => {
+      useRrcStartupAutoConnect();
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(window.electronAPI.reticulum.rrc.join).toHaveBeenCalledTimes(1);
+    expect(window.electronAPI.reticulum.rrc.join).toHaveBeenCalledWith({
+      hub_dest_hash: HUB,
+      room: 'lobby',
+    });
+
+    await act(async () => {
+      useRrcSessionStore.getState().setListedRooms([{ name: '#lobby' }], HUB);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(window.electronAPI.reticulum.rrc.join).toHaveBeenCalledTimes(1);
+  });
+
   it('retries only the room whose auto-join failed', async () => {
     toggleRrcAutoJoinRoom(HUB, 'lobby');
     toggleRrcAutoJoinRoom(HUB, 'ops');

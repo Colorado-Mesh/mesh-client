@@ -3648,7 +3648,9 @@ impl StackHandle {
                     let room_name = room
                         .as_deref()
                         .ok_or_else(|| "room_name_required".to_string())?;
-                    let (count, actions) = match handle
+                    // An absent member still needs the saved ban applied and audited.
+                    // room_kick keeps the zero-count rejection; a ban does not.
+                    let (_, actions) = match handle
                         .collect_kick_actions(identity, room_name, live_reason)
                         .await
                     {
@@ -3663,9 +3665,6 @@ impl StackHandle {
                             return Err(error);
                         }
                     };
-                    if count == 0 {
-                        return Err("target_not_in_room".into());
-                    }
                     deferred_kick_actions = actions;
                 }
                 if needs_save {
@@ -6699,6 +6698,61 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(config_dir);
         let _ = std::fs::remove_dir_all(storage_dir);
+    }
+
+    #[cfg(feature = "rns-stack")]
+    #[tokio::test]
+    async fn room_ban_add_applies_when_the_target_is_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_dir = dir.path().join("config");
+        let storage_dir = dir.path().join("storage");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        std::fs::write(
+            config_dir.join("config"),
+            "[reticulum]\n  share_instance = No\n  enable_transport = No\n[interfaces]\n",
+        )
+        .unwrap();
+        let (tx, _) = broadcast::channel(8);
+        let handle = std::sync::Arc::new(
+            Box::pin(StackHandle::bootstrap(
+                config_dir.clone(),
+                storage_dir.clone(),
+                tx,
+            ))
+            .await,
+        );
+        handle.identity_generate(None, false).await.unwrap();
+        handle.attach_live().await.unwrap();
+        handle.rrc_hub_set_enabled(true).await.unwrap();
+        handle
+            .rrc_hub_upsert_room("lobby", RrcHubRoomConfig::default(), true)
+            .await
+            .unwrap();
+
+        let target = "11".repeat(16);
+        let (bans, audit_error, live_error) = handle
+            .rrc_hub_moderate(RrcHubModerationRequest {
+                action: "room_ban_add".into(),
+                identity_hash: target.clone(),
+                room: Some("lobby".into()),
+                duration_seconds: None,
+                reason: None,
+            })
+            .await
+            .expect("absent member can still be banned");
+        assert!(audit_error.is_none());
+        assert!(live_error.is_none());
+        assert!(
+            bans.iter()
+                .any(|ban| ban.identity_hash == target && ban.room.as_deref() == Some("lobby"))
+        );
+        let audit = handle.rrc_hub_audit_list().unwrap();
+        assert!(audit.iter().any(|entry| {
+            entry.action == "room_ban_add" && entry.target_hash.as_deref() == Some(target.as_str())
+        }));
+
+        let _ = handle.rrc_hub_set_enabled(false).await;
+        handle.detach_live().await.unwrap();
     }
 
     #[cfg(feature = "rns-stack")]

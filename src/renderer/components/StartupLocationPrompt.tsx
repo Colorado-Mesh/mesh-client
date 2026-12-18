@@ -83,6 +83,7 @@ export default function StartupLocationPrompt({
     setReconnectHold({ key: graceResetKey, active: true });
   } else if (
     reconnectHold.active &&
+    !reconnecting &&
     (connectionStatus === 'disconnected' ||
       connectionStatus === 'connecting' ||
       connectionStatus === 'configured' ||

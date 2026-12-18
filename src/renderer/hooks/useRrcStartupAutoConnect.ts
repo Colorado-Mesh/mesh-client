@@ -29,7 +29,7 @@ import {
 import { isRrcHubDisconnectSuppressed } from '@/renderer/lib/rrcHubDisconnectSuppress';
 import { loadRrcHubAutoJoin } from '@/renderer/lib/rrcHubPrefs';
 import { isRrcHubLinked } from '@/renderer/lib/rrcHubSession';
-import { resolveRrcJoinRoomName } from '@/renderer/lib/rrcRoomName';
+import { resolveRrcJoinRoomName, rrcRoomMatchKey } from '@/renderer/lib/rrcRoomName';
 import { loadRrcAutoJoinRooms } from '@/renderer/lib/rrcRoomPrefs';
 import {
   MAX_RRC_HUB_SESSIONS,
@@ -226,7 +226,8 @@ export function useRrcStartupAutoConnect(): void {
           listed: hubSession?.listedRooms ?? [],
           joined: hubSession ? [...hubSession.rooms.values()] : [],
         });
-        const roomKey = `${hub}\0${resolved}`;
+        // `/list` can change the wire spelling (`lobby` vs `#lobby`) while a join is in flight.
+        const roomKey = `${hub}\0${rrcRoomMatchKey(room)}`;
         if (roomAutoJoinDoneRef.current.has(roomKey)) continue;
         roomAutoJoinDoneRef.current.add(roomKey);
         void window.electronAPI.reticulum.rrc

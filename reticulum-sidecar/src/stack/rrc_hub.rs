@@ -204,8 +204,10 @@ impl RrcHubHandle {
         let _lifecycle = self.lifecycle.lock().await;
         self.recover_interrupted_identity_rotation()?;
         if let Some(pending) = self.pending_stop.lock().await.take() {
-            // A previous stop already timed out. Do not wait again with no bound.
-            pending.abort();
+            // A cancelled stop can leave shutdown running. Wait with the same bound
+            // stop uses, then abort, so start does not overlap the old hub loop.
+            let mut pending = Some(pending);
+            let _ = await_pending_stop(&mut pending).await;
         }
         self.start_locked(config, registry).await
     }
@@ -1428,5 +1430,48 @@ mod tests {
             identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage)).unwrap();
         assert_eq!(restored.hash, old_identity.hash);
         assert!(!storage.join("rrc_hub_identity.rollback").exists());
+    }
+
+    #[tokio::test]
+    async fn start_waits_for_a_cancelled_stop_before_replacing_the_hub() {
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().to_path_buf();
+        let (actor, transport_tx) = TransportActor::new();
+        let actor_task = tokio::spawn(actor.run());
+        let (event_tx, _event_rx) = broadcast::channel(16);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = Arc::new(RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx.clone(),
+            event_tx,
+            persisted,
+            Arc::new(tokio::sync::Mutex::new(())),
+        ));
+        let config = RrcHubConfig {
+            enabled: true,
+            ..RrcHubConfig::default()
+        };
+        handle
+            .start(config.clone(), RrcHubRoomRegistry::new())
+            .await
+            .expect("hub start");
+
+        let stop_handle = Arc::clone(&handle);
+        let stop_task = tokio::spawn(async move { stop_handle.stop().await });
+        tokio::task::yield_now().await;
+        stop_task.abort();
+        let _ = stop_task.await;
+
+        let status = handle
+            .start(config, RrcHubRoomRegistry::new())
+            .await
+            .expect("restart after cancelled stop");
+        assert!(status.running);
+        handle.stop().await.unwrap();
+        transport_tx.send(TransportMessage::Shutdown).await.unwrap();
+        actor_task.await.unwrap();
     }
 }

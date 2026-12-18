@@ -420,6 +420,40 @@ describe('StartupLocationPrompt', () => {
     }
   });
 
+  it('does not loop when reconnecting while startup auto-connect is still pending', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      const { rerender } = render(
+        <StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={null}
+          enabled
+          connectionStatus="reconnecting"
+          autoConnectPending
+        />,
+      );
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={null}
+          enabled
+          connectionStatus="reconnecting"
+          autoConnectPending={false}
+        />,
+      );
+      expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts a fresh grace period when a trusted position becomes unknown', () => {
     vi.useFakeTimers();
     try {
