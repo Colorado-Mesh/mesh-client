@@ -407,8 +407,8 @@ export const MESHCORE_ROOM_SYNC_MIN_INTERVAL_MINUTES = 60;
 export const MESHCORE_ROOM_SYNC_ROUTE_RESOLVE_FAST_MS = 15_000;
 
 /**
- * After RF connects, wait this long for device GPS (advert / LPP) before showing the
- * "Set your location" strip when trust is still `unknown`.
+ * After RF connects and becomes operational, wait this long for device GPS (advert / LPP)
+ * before showing the "Set your location" strip while trust is not `trusted`.
  */
 export const LOCATION_PROMPT_DEVICE_GRACE_MS = 30 * MS_PER_SECOND;
 

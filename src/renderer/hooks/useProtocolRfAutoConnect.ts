@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { reconnectBleWithScan } from '@/renderer/lib/bleReconnectHelper';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -85,6 +85,16 @@ function notifyPrimaryAutoConnectSettledIfNeeded(protocol: MeshProtocol): void {
   }
 }
 
+/** True before the first effect when a remembered connection will auto-connect on this launch. */
+function hasPendingStartupAutoConnect(
+  protocol: MeshProtocol,
+  state: DeviceState,
+  enabled: boolean,
+): boolean {
+  if (protocol === 'reticulum' || !enabled || state.status !== 'disconnected') return false;
+  return loadLastConnection(protocol) != null;
+}
+
 /** Attach primary-settle side effects without nesting promise handlers inside the BLE callback. */
 function watchPrimaryAutoConnectAttempt(protocol: MeshProtocol, attempt: Promise<unknown>): void {
   attempt
@@ -110,10 +120,17 @@ export function useProtocolRfAutoConnect({
   state,
   connectAutomatic,
   enabled = true,
-}: UseProtocolRfAutoConnectOptions): void {
+}: UseProtocolRfAutoConnectOptions): boolean {
   const firedRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectAutomaticRef = useRef(connectAutomatic);
+  /**
+   * True from the first render until the startup auto-connect attempt settles (or the
+   * connection status leaves `disconnected`, where the status itself defers UI).
+   */
+  const [autoConnectPending, setAutoConnectPending] = useState(() =>
+    hasPendingStartupAutoConnect(protocol, state, enabled),
+  );
 
   useEffect(() => {
     connectAutomaticRef.current = connectAutomatic;
@@ -175,6 +192,7 @@ export function useProtocolRfAutoConnect({
         );
         // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
         if (isProtocolRfAutoConnectCancelled(protocol)) {
+          setAutoConnectPending(false);
           clearAutoConnectTimeout();
           notifyPrimaryAutoConnectSettledIfNeeded(protocol);
           return;
@@ -196,6 +214,7 @@ export function useProtocolRfAutoConnect({
           return;
         }
         cancelled = true;
+        setAutoConnectPending(false);
         void abortProtocolRfAutoConnectSession(protocol).finally(() => {
           clearAutoConnectTimeout();
           notifyPrimaryAutoConnectSettledIfNeeded(protocol);
@@ -203,6 +222,7 @@ export function useProtocolRfAutoConnect({
       }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
+      setAutoConnectPending(false);
       clearAutoConnectTimeout();
       notifyPrimaryAutoConnectSettledIfNeeded(protocol);
     };
@@ -220,6 +240,7 @@ export function useProtocolRfAutoConnect({
           bleDeviceId: lastBleId ?? undefined,
         });
       }
+      setAutoConnectPending(false);
       clearAutoConnectTimeout();
       console.warn(
         `mcL0763 [useProtocolRfAutoConnect] ${protocol} ${transport} auto-connect failed: ${errLikeToLogString(error)}`,
@@ -348,6 +369,7 @@ export function useProtocolRfAutoConnect({
                 bleDeviceId: lastBleId,
                 bleDeviceName: lastConnection.bleDeviceName,
               });
+              setAutoConnectPending(false);
               clearAutoConnectTimeout();
               notifyPrimaryAutoConnectSettledIfNeeded(protocol);
             })
@@ -429,6 +451,7 @@ export function useProtocolRfAutoConnect({
               onSerialAutoConnectFailed(new Error('Serial auto-connect aborted after open'));
               return;
             }
+            setAutoConnectPending(false);
             clearAutoConnectTimeout();
             notifyPrimaryAutoConnectSettledIfNeeded(protocol);
           })
@@ -440,6 +463,7 @@ export function useProtocolRfAutoConnect({
         runBleAutoConnect(lastBleId)
           .then((finished) => {
             if (!finished) return;
+            setAutoConnectPending(false);
             clearAutoConnectTimeout();
             notifyPrimaryAutoConnectSettledIfNeeded(protocol);
           })
@@ -479,6 +503,7 @@ export function useProtocolRfAutoConnect({
                   onAutoConnectCancelled();
                   return;
                 }
+                setAutoConnectPending(false);
                 clearAutoConnectTimeout();
                 notifyPrimaryAutoConnectSettledIfNeeded(protocol);
               })
@@ -498,6 +523,7 @@ export function useProtocolRfAutoConnect({
                 onAutoConnectCancelled();
                 return;
               }
+              setAutoConnectPending(false);
               clearAutoConnectTimeout();
               notifyPrimaryAutoConnectSettledIfNeeded(protocol);
             })
@@ -540,4 +566,6 @@ export function useProtocolRfAutoConnect({
       timeoutRef.current = null;
     }
   }, [state.status]);
+
+  return enabled && state.status === 'disconnected' && autoConnectPending;
 }

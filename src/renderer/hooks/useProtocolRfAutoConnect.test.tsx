@@ -1229,3 +1229,119 @@ describe('useProtocolRfAutoConnect timeout abort', () => {
     expect(finalizeDriverDisconnect).not.toHaveBeenCalled();
   });
 });
+
+describe('useProtocolRfAutoConnect pending state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.loadLastConnection.mockReturnValue(null);
+    mocks.loadLastBleDeviceId.mockReturnValue(null);
+    mocks.awaitReticulumBleCoexistenceClear.mockResolvedValue(undefined);
+    mocks.dualNobleBleBothRadiosConfigured.mockReturnValue(false);
+    mocks.getNobleBleDualRadioPrimaryProtocol.mockReturnValue(null);
+    mocks.isNobleBleDualRadioSecondary.mockReturnValue(false);
+    mocks.isRendererGattBlePlatform.mockReturnValue(true);
+    mocks.meshcoreTargetsSharedMeshtasticBlePeripheral.mockReturnValue(false);
+    mocks.tryGetMeshtasticSession.mockReturnValue({ connectAutomatic: vi.fn() });
+    mocks.tryGetMeshcoreSession.mockReturnValue({ connectAutomatic: vi.fn() });
+    mocks.tryGetMeshcomSession.mockReturnValue({ connectAutomatic: vi.fn() });
+    mocks.awaitNobleBleProtocolSettle.mockResolvedValue(undefined);
+    mocks.awaitNobleBlePrimaryAutoConnectSettled.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('starts pending on mount for a remembered connection and clears when it succeeds', async () => {
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'http',
+      httpAddress: '10.0.0.1:5000',
+    });
+    const connectAutomatic = vi.fn().mockResolvedValue(undefined);
+
+    const { result } = renderHook(() =>
+      useProtocolRfAutoConnect({
+        protocol: 'meshcore',
+        state: disconnected,
+        connectAutomatic,
+      }),
+    );
+
+    expect(result.current).toBe(true);
+    await waitFor(() => {
+      expect(connectAutomatic).toHaveBeenCalledWith('http', '10.0.0.1:5000');
+    });
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+  });
+
+  it('clears pending when the startup attempt fails while still disconnected', async () => {
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'http',
+      httpAddress: '10.0.0.1:5000',
+    });
+    const warn = mockConsoleWarn();
+    try {
+      const connectAutomatic = vi.fn().mockRejectedValue(new Error('connect failed'));
+      const { result } = renderHook(() =>
+        useProtocolRfAutoConnect({
+          protocol: 'meshcore',
+          state: disconnected,
+          connectAutomatic,
+        }),
+      );
+
+      expect(result.current).toBe(true);
+      await waitFor(() => {
+        expect(result.current).toBe(false);
+      });
+    } finally {
+      warn.restore();
+    }
+  });
+
+  it('clears pending when status leaves disconnected', async () => {
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'http',
+      httpAddress: '10.0.0.1:5000',
+    });
+    const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+    const { result, rerender } = renderHook(
+      ({ state }) =>
+        useProtocolRfAutoConnect({
+          protocol: 'meshcore',
+          state,
+          connectAutomatic,
+        }),
+      { initialProps: { state: disconnected } },
+    );
+
+    expect(result.current).toBe(true);
+    rerender({ state: { ...disconnected, status: 'connecting', connectionType: 'http' } });
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+  });
+
+  it('is not pending without a remembered connection or when disabled', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useProtocolRfAutoConnect({
+          protocol: 'meshcore',
+          state: disconnected,
+          connectAutomatic: vi.fn(),
+          enabled,
+        }),
+      { initialProps: { enabled: true } },
+    );
+    expect(result.current).toBe(false);
+
+    mocks.loadLastConnection.mockReturnValue({
+      type: 'http',
+      httpAddress: '10.0.0.1:5000',
+    });
+    rerender({ enabled: false });
+    expect(result.current).toBe(false);
+  });
+});

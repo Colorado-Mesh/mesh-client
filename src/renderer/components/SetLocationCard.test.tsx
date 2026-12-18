@@ -258,14 +258,19 @@ describe('StartupLocationPrompt', () => {
   beforeEach(resetState);
   afterEach(resetState);
 
-  it('waits for RF connect and grace before showing unknown', () => {
+  it('waits for RF connect, operational status, and grace before showing unknown', () => {
     vi.useFakeTimers();
     try {
       useLocationPromptStore.getState().markPositionResolved();
-      const { rerender } = render(<StartupLocationPrompt ourPosition={null} enabled />);
+      const { rerender } = render(
+        <StartupLocationPrompt ourPosition={null} enabled connectionStatus="disconnected" />,
+      );
       expect(screen.queryByRole('heading', { name: 'Set your location' })).toBeNull();
 
-      rerender(<StartupLocationPrompt ourPosition={null} enabled radioConnected />);
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="connecting" />);
+      expect(screen.queryByRole('heading', { name: 'Set your location' })).toBeNull();
+
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />);
       expect(screen.queryByRole('heading', { name: 'Set your location' })).toBeNull();
 
       act(() => {
@@ -277,7 +282,7 @@ describe('StartupLocationPrompt', () => {
     }
   });
 
-  it('shows needsConfirm immediately without waiting for grace', () => {
+  it('shows needsConfirm immediately when no radio connection is pending', () => {
     useLocationPromptStore.getState().markPositionResolved();
     saveNewLocation({ name: 'Home', lat: 39.7392, lon: -104.9903 });
     render(
@@ -287,6 +292,125 @@ describe('StartupLocationPrompt', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: 'Still at Home?' })).toBeInTheDocument();
+  });
+
+  it('defers needsConfirm during startup auto-connect and shows it after operational grace', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      saveNewLocation({ name: 'Home', lat: 39.7392, lon: -104.9903 });
+      const position = { lat: 39.7392, lon: -104.9903, source: 'static' as const };
+      const { rerender } = render(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="disconnected"
+          autoConnectPending
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="connecting"
+          autoConnectPending
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="connected"
+          autoConnectPending
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={position}
+          enabled
+          connectionStatus="configured"
+          autoConnectPending={false}
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.getByRole('heading', { name: 'Still at Home?' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never shows the prompt when a device fix arrives during the deferral', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      saveNewLocation({ name: 'Home', lat: 39.7392, lon: -104.9903 });
+      const { rerender } = render(
+        <StartupLocationPrompt
+          ourPosition={{ lat: 39.7392, lon: -104.9903, source: 'static' }}
+          enabled
+          connectionStatus="connecting"
+          autoConnectPending
+        />,
+      );
+      expect(screen.queryByRole('heading', { name: 'Still at Home?' })).toBeNull();
+
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={{ lat: 40.0, lon: -105.2, source: 'device' }}
+          enabled
+          connectionStatus="configured"
+          autoConnectPending={false}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
+      });
+      expect(screen.queryByRole('heading')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('defers approximate trust during startup connection and shows after failure settles', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      const approximate = { lat: 39.7392, lon: -104.9903, source: 'ip' as const };
+      const { rerender } = render(
+        <StartupLocationPrompt
+          ourPosition={approximate}
+          enabled
+          connectionStatus="disconnected"
+          autoConnectPending
+        />,
+      );
+      expect(screen.queryByRole('heading')).toBeNull();
+
+      // Startup attempt failed or was cancelled; nothing further will deliver device GPS.
+      rerender(
+        <StartupLocationPrompt
+          ourPosition={approximate}
+          enabled
+          connectionStatus="disconnected"
+          autoConnectPending={false}
+        />,
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Your location is approximate' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stays hidden when disabled, dismissed, or the radio reports GPS', () => {
@@ -304,7 +428,7 @@ describe('StartupLocationPrompt', () => {
       );
       expect(screen.queryByRole('heading')).toBeNull();
 
-      rerender(<StartupLocationPrompt ourPosition={null} enabled radioConnected />);
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />);
       act(() => {
         vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS);
       });

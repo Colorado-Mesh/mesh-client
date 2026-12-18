@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { OurPosition } from '../lib/gpsSource';
 import { useLocationTrust } from '../lib/ourPositionReference';
 import { LOCATION_PROMPT_DEVICE_GRACE_MS } from '../lib/timeConstants';
+import type { ConnectionStatus } from '../lib/types';
 import { useLocationPromptStore } from '../stores/locationPromptStore';
 import SetLocationCard from './SetLocationCard';
 
@@ -11,10 +12,15 @@ export interface StartupLocationPromptProps {
   /** Active protocol runs LoRa distance diagnostics (capability-gated by the caller). */
   enabled: boolean;
   /**
-   * True when the active protocol RF link is connected/operational so device GPS may still
-   * arrive. Used to defer the `unknown` strip until after connect + grace.
+   * Active protocol connection status. The strip is deferred while a link is starting or
+   * connected but not yet configured so radio GPS can resolve before the prompt appears.
    */
-  radioConnected?: boolean;
+  connectionStatus?: ConnectionStatus;
+  /**
+   * True from the first render while a remembered startup RF auto-connect is still in flight,
+   * before status flips away from `disconnected`.
+   */
+  autoConnectPending?: boolean;
   onLocationChanged?: () => void;
 }
 
@@ -41,26 +47,37 @@ function useGraceElapsed(active: boolean): boolean {
 /**
  * Non-blocking strip above the active panel asking where this computer is when the radio has
  * no GPS. Shows on every launch until confirmed or dismissed; hides once the radio reports a fix.
- * The `unknown` state waits for RF connect + {@link LOCATION_PROMPT_DEVICE_GRACE_MS} so hard-set
- * / live device GPS can arrive before we nag.
+ * The strip stays hidden while a remembered startup auto-connect is pending or the link is still
+ * starting, and after it becomes operational waits {@link LOCATION_PROMPT_DEVICE_GRACE_MS} so
+ * hard-set / live device GPS can arrive before we nag.
  */
 export default function StartupLocationPrompt({
   ourPosition,
   enabled,
-  radioConnected = false,
+  connectionStatus = 'disconnected',
+  autoConnectPending = false,
   onLocationChanged,
 }: StartupLocationPromptProps) {
   const trust = useLocationTrust(ourPosition);
   const positionResolved = useLocationPromptStore((s) => s.positionResolved);
   const dismissed = useLocationPromptStore((s) => s.dismissedThisSession);
   const dismissForSession = useLocationPromptStore((s) => s.dismissForSession);
-  const unknownGraceElapsed = useGraceElapsed(trust === 'unknown' && radioConnected);
+  const operational = connectionStatus === 'configured' || connectionStatus === 'stale';
+  const connectionStarting =
+    autoConnectPending ||
+    connectionStatus === 'connecting' ||
+    connectionStatus === 'reconnecting' ||
+    connectionStatus === 'connected';
+  const deviceGraceElapsed = useGraceElapsed(operational);
 
   if (!enabled || !positionResolved || dismissed || trust === 'trusted') return null;
 
-  if (trust === 'unknown' && !unknownGraceElapsed) {
-    return null;
-  }
+  if (connectionStarting) return null;
+
+  // `unknown` only becomes a real answer once the radio is operational; once operational,
+  // every non-trusted state waits out the device-GPS grace.
+  if (trust === 'unknown' && !operational) return null;
+  if (operational && !deviceGraceElapsed) return null;
 
   return (
     <div className="border-ink-700 border-b px-4 py-2">
