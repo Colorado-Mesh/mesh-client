@@ -1,5 +1,5 @@
 diff --git a/api/snapshots/rns-interface.txt b/api/snapshots/rns-interface.txt
-index 6481e81..4c35641 100644
+index c14da88..3ab3802 100644
 --- a/api/snapshots/rns-interface.txt
 +++ b/api/snapshots/rns-interface.txt
 @@ -71,6 +71,7 @@ pub const rns_interface::auto::BEACON_INTERVAL: f64
@@ -19,10 +19,10 @@ index 6481e81..4c35641 100644
  pub fn rns_interface::auto::discovery_token(&str, &core::net::ip_addr::Ipv6Addr) -> [u8; 32]
  pub fn rns_interface::auto::interface_selectable(rns_interface::auto::AutoPlatform, &str, core::option::Option<&[alloc::string::String]>, &[alloc::string::String]) -> bool
 diff --git a/crates/rns-interface/src/auto/mod.rs b/crates/rns-interface/src/auto/mod.rs
-index 3153a40..8f4225f 100644
+index 5055913..d6f7096 100644
 --- a/crates/rns-interface/src/auto/mod.rs
 +++ b/crates/rns-interface/src/auto/mod.rs
-@@ -56,6 +56,11 @@ pub const ANDROID_IGNORE_IFS: &[&str] = &[
+@@ -63,6 +63,11 @@ pub const ANDROID_IGNORE_IFS: &[&str] = &[
      "dummy0", "lo", "tun0", "rmnet0", "rmnet1", "rmnet2", "rmnet3", "rmnet4", "rmnet5", "rmnet6",
      "rmnet7",
  ];
@@ -34,7 +34,7 @@ index 3153a40..8f4225f 100644
  
  /// `Interface.bitrate` default, kept when no NIC could be adopted.
  const UNCONFIGURED_BITRATE: u64 = 62_500;
-@@ -99,6 +104,14 @@ pub fn interface_selectable(
+@@ -106,6 +111,14 @@ pub fn interface_selectable(
      if platform == AutoPlatform::Darwin && ifname == "lo0" {
          return false;
      }
@@ -49,7 +49,7 @@ index 3153a40..8f4225f 100644
      if platform == AutoPlatform::Android
          && ANDROID_IGNORE_IFS.contains(&ifname)
          && !explicitly_allowed
-@@ -111,6 +124,16 @@ pub fn interface_selectable(
+@@ -118,6 +131,16 @@ pub fn interface_selectable(
      allowed.is_empty() || explicitly_allowed
  }
  
@@ -66,7 +66,7 @@ index 3153a40..8f4225f 100644
  /// Seconds without a beacon or data before a peer is removed.
  pub fn peering_timeout(platform: AutoPlatform) -> f64 {
      if platform == AutoPlatform::Android {
-@@ -723,16 +746,42 @@ impl Shared {
+@@ -734,16 +757,41 @@ impl Shared {
      async fn beacon_loop(self: Arc<Self>, sock: UdpSocket, link_local: Ipv6Addr, scope: u32) {
          let token = discovery_token(&self.group_id, &link_local);
          let dest = SocketAddrV6::new(self.mcast_group, self.discovery_port, 0, scope);
@@ -111,14 +111,13 @@ index 3153a40..8f4225f 100644
 +                    }
 +                }
              }
--            tokio::time::sleep(std::time::Duration::from_secs_f64(self.beacon_interval())).await;
-+            let delay = beacon_tx_backoff_secs(self.beacon_interval(), consecutive_failures);
-+            tokio::time::sleep(std::time::Duration::from_secs_f64(delay)).await;
+-            let gap = self.beacon_interval();
++            let gap = beacon_tx_backoff_secs(self.beacon_interval(), consecutive_failures);
+             self.beacon_gap.store(gap.to_bits(), Ordering::Relaxed);
+             tokio::time::sleep(std::time::Duration::from_secs_f64(gap)).await;
          }
-     }
- 
 diff --git a/crates/rns-interface/src/auto/tests.rs b/crates/rns-interface/src/auto/tests.rs
-index c5c01de..b351fff 100644
+index f3d3480..6d1e76b 100644
 --- a/crates/rns-interface/src/auto/tests.rs
 +++ b/crates/rns-interface/src/auto/tests.rs
 @@ -46,6 +46,32 @@ fn link_locals_group_per_interface_selecting_the_last() {

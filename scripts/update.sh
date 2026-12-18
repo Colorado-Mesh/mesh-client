@@ -358,7 +358,7 @@ check_ratspeak_patches() {
     'rsReticulum-slow-rf-announce-filter.patch|ratspeak/rsReticulum||rsReticulum slow-RF announce filter (local + RF-learned + on-demand only)|'
     'rsReticulum-ble-rnode-flow-control-ready-timeout.patch|ratspeak/rsReticulum||rsReticulum BLE RNode flow-control READY timeout|'
     'rsReticulum-ble-rnode-host-rssi-cache.patch|ratspeak/rsReticulum||rsReticulum BLE RNode host-RSSI cache for Interface Signal meters|'
-    'rsReticulum-btleplug-0.13.5.patch|ratspeak/rsReticulum||rsReticulum btleplug exact pin 0.13.4→0.13.5 (shared with mesh-client btleplug_win)|'
+    'rsReticulum-btleplug-0.13.6.patch|ratspeak/rsReticulum||rsReticulum btleplug exact pin 0.13.4→0.13.6 (shared with mesh-client btleplug_win)|'
     'rsReticulum-response-resource-window-fast.patch|ratspeak/rsReticulum||rsReticulum response Resource WINDOW_MAX_FAST on sub-second RTT|'
     'rsReticulum-rncp-picker-pinned-jail.patch|ratspeak/rsReticulum||rsReticulum RNCP native-picker pinned fetch jail|'
     'rsReticulum-rncp-inbound-admission.patch|ratspeak/rsReticulum||rsReticulum RNCP pre-advertisement inbound admission|'
@@ -669,7 +669,7 @@ process.exit(a === b || a.startsWith(b) || b.startsWith(a) ? 0 : 1);
 # stub-kind: games-parity → warn only when a published release is newer than reviewed-ref.
 # (voice/games stubs cleared after lxst-telephony / lrgp-rs integration; empty stub = informational.)
 RATSPEAK_RELEASE_WATCH_ENTRIES=(
-  'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.5.0'
+  'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0'
   'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3'
   'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1'
   'ratspeak/LXMFace||LXMFace identicons (vendored in renderer)|file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851'
@@ -685,7 +685,7 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
   'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@c69da17cc8c9dd6bd70f5abefd690cf3682cf2a9'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@88f3788a1a7e7eb295c8b447d785d2847d8ba2ce'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@75a8e3d81f09bdb816309244f60cc98e16d6da8b'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.
@@ -720,6 +720,7 @@ RATSPEAK_KNOWN_ORG_REPOS=(
   'ratkey'
   'rathole'
   'ratspeak-agent'
+  'ratspeak-core'
   'ratspeak-docs'
   'ratspeak-handheld'
   'ratspeak-website'

@@ -110,7 +110,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(result.stdout).not.toContain('RATSPEAK_STACK_PR_ENTRIES:');
     expect(result.stdout).toContain('RATSPEAK_RELEASE_WATCH_ENTRIES:');
-    expect(result.stdout).toContain('ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.5.0');
+    expect(result.stdout).toContain('ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0');
     expect(result.stdout).toContain('ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3');
     expect(result.stdout).toContain(
       'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1',
@@ -126,11 +126,12 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('  rsLXST');
     expect(result.stdout).toContain('  lrgp-rs');
     expect(result.stdout).toContain('  ratspeak-agent');
+    expect(result.stdout).toContain('  ratspeak-core');
     expect(result.stdout).toContain('MECP_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain('MECP_PR_WATCH_ENTRIES:');
     expect(result.stdout).toContain('file:engine/src@59090c8d1577');
     expect(result.stdout).toContain('file:languages@c69da17cc8c9');
-    expect(result.stdout).toContain('file:freetext@88f3788a1a7e');
+    expect(result.stdout).toContain('file:freetext@75a8e3d81f09');
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(
@@ -615,9 +616,9 @@ exit 0
     return {
       releases: {
         'ratspeak/rsLXST': {
-          tag_name: 'v0.5.0',
-          published_at: '2026-12-12T06:44:20Z',
-          body: 'rsLXST v0.5.0',
+          tag_name: 'v0.6.0',
+          published_at: '2026-12-16T10:29:21Z',
+          body: 'rsLXST v0.6.0',
         },
         'ratspeak/lrgp-rs': {
           tag_name: 'v0.4.3',

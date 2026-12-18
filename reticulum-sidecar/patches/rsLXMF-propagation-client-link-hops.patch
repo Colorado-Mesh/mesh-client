@@ -1,8 +1,8 @@
 diff --git a/crates/lxmf-core/src/propagation_client.rs b/crates/lxmf-core/src/propagation_client.rs
-index 0ee845c..a3dcebb 100644
+index ceb86e3..01de4ee 100644
 --- a/crates/lxmf-core/src/propagation_client.rs
 +++ b/crates/lxmf-core/src/propagation_client.rs
-@@ -313,6 +313,8 @@ pub struct PropagationClient {
+@@ -316,6 +316,8 @@ pub struct PropagationClient {
      identified: bool,
      /// Sticky Establishing failure (LRPROOF identity miss / invalid proof).
      last_establish_error: Option<&'static str>,
@@ -11,7 +11,7 @@ index 0ee845c..a3dcebb 100644
      path_query: Option<oneshot::Receiver<TransportQueryResponse>>,
      bitrate_query: Option<oneshot::Receiver<TransportQueryResponse>>,
      path_requested_at: Option<Instant>,
-@@ -393,6 +395,7 @@ impl PropagationClient {
+@@ -397,6 +399,7 @@ impl PropagationClient {
              timeout: Duration::from_secs(120),
              identified: false,
              last_establish_error: None,
@@ -19,7 +19,7 @@ index 0ee845c..a3dcebb 100644
              path_query: None,
              bitrate_query: None,
              path_requested_at: None,
-@@ -673,7 +676,9 @@ impl PropagationClient {
+@@ -699,7 +702,9 @@ impl PropagationClient {
      }
  
      pub fn start_download(&mut self) -> bool {
@@ -30,7 +30,7 @@ index 0ee845c..a3dcebb 100644
      }
  
      /// Start a propagation download, limiting newly requested messages across
-@@ -683,7 +688,12 @@ impl PropagationClient {
+@@ -709,7 +714,12 @@ impl PropagationClient {
      /// Move live downloads into the durable adapter before restarting. Failure
      /// or cancellation drops the client-owned queue and revokes its tokens;
      /// already moved payload/worker owners retain their memory leases.
@@ -44,7 +44,7 @@ index 0ee845c..a3dcebb 100644
          self.prune_suppression();
          if !self.received_messages.is_empty()
              || self.suppression_persist_failed
-@@ -706,6 +716,7 @@ impl PropagationClient {
+@@ -732,6 +742,7 @@ impl PropagationClient {
              return false;
          }
          self.last_establish_error = None;
@@ -52,22 +52,17 @@ index 0ee845c..a3dcebb 100644
          // An active Link to the node is reused: identify, then list again.
          if self.link.as_ref().is_some_and(|link| {
              link.state == LinkState::Active && link.destination_hash == node_hash
-@@ -851,11 +862,12 @@ impl PropagationClient {
+@@ -905,7 +916,8 @@ impl PropagationClient {
              .take()
              .and_then(|mut receiver| crate::link_delivery::answered_hardware_mtu(&mut receiver));
          let mtu = crate::link_delivery::signalled_link_mtu(&self.link_stamper, next_hop_mtu);
+-        let (link, request_data) = Link::new_initiator_with_keys(node_hash, 1, keys, mtu);
 +        let hops = self.link_hops.max(1);
-         let initiator = match self.prepared_link_keys.take() {
-             Some((node, keys)) if node == node_hash => {
--                Ok(Link::new_initiator_with_keys(node_hash, 1, keys, mtu))
-+                Ok(Link::new_initiator_with_keys(node_hash, hops, keys, mtu))
-             }
--            _ => self.link_stamper.new_initiator(node_hash, 1, mtu),
-+            _ => self.link_stamper.new_initiator(node_hash, hops, mtu),
-         };
-         let Ok((link, request_data)) = initiator else {
-             tracing::warn!("propagation client link request stamp generation failed");
-@@ -2377,7 +2389,18 @@ impl PropagationClient {
++        let (link, request_data) = Link::new_initiator_with_keys(node_hash, hops, keys, mtu);
+         let link_id = link.link_id;
+ 
+         if !self.queue_transport(TransportMessage::RegisterDestination {
+@@ -2432,7 +2444,18 @@ impl PropagationClient {
                  );
                  self.link_lost();
              }
