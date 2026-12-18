@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeviceState } from '@/renderer/lib/types';
@@ -1013,24 +1013,30 @@ describe('useProtocolRfAutoConnect timeout abort', () => {
       // Hang forever until timeout aborts.
       const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
 
-      renderHook(() => {
+      const { result } = renderHook(() =>
         useProtocolRfAutoConnect({
           protocol: 'meshtastic',
           state: disconnected,
           connectAutomatic,
-        });
-      });
+        }),
+      );
 
       // Flush session-ready poll + serial connect start (avoid waitFor under fake timers).
-      await vi.advanceTimersByTimeAsync(0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
       expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
+      expect(result.current).toBe(true);
 
-      await vi.advanceTimersByTimeAsync(30_000);
-      await Promise.resolve();
-      await Promise.resolve();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
 
       expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
       expect(latchExplicitDisconnect).toHaveBeenCalled();
+      expect(result.current).toBe(false);
       expect(mocks.notifyNobleBlePrimaryAutoConnectSettled).toHaveBeenCalled();
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
@@ -1115,24 +1121,33 @@ describe('useProtocolRfAutoConnect timeout abort', () => {
         )
         .mockResolvedValue(undefined);
 
-      renderHook(() => {
+      const { result } = renderHook(() =>
         useProtocolRfAutoConnect({
           protocol: 'meshcore',
           state: disconnected,
           connectAutomatic,
-        });
-      });
+        }),
+      );
 
-      await vi.advanceTimersByTimeAsync(0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
       expect(connectAutomatic).toHaveBeenCalledWith('serial', undefined, 'port-1');
-      await vi.advanceTimersByTimeAsync(30_000);
-      await Promise.resolve();
-      expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
-      rejectSerial(new DOMException('Serial auto-connect aborted', 'AbortError'));
-      for (let i = 0; i < 10; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
         await Promise.resolve();
-      }
+      });
+      expect(finalizeDriverDisconnect).toHaveBeenCalledWith({ disconnectDriver: true });
+      // BLE fallback is still expected, so pending stays true until it settles.
+      expect(result.current).toBe(true);
+      await act(async () => {
+        rejectSerial(new DOMException('Serial auto-connect aborted', 'AbortError'));
+        for (let i = 0; i < 10; i += 1) {
+          await Promise.resolve();
+        }
+      });
       expect(connectAutomatic).toHaveBeenCalledWith('ble', undefined, undefined, 'ble-fallback');
+      expect(result.current).toBe(false);
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
           'mcL0762 [useProtocolRfAutoConnect] meshcore auto-connect timed out',

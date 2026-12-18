@@ -208,6 +208,8 @@ export function useProtocolRfAutoConnect({
           }).finally(() => {
             clearAutoConnectTimeout();
             if (!lastBleId) {
+              // No BLE fallback will run; settle pending even if the serial open never rejects.
+              setAutoConnectPending(false);
               notifyPrimaryAutoConnectSettledIfNeeded(protocol);
             }
           });
