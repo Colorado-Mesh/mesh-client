@@ -3400,7 +3400,7 @@ impl StackHandle {
         request: RrcHubModerationRequest,
     ) -> Result<(Vec<RrcHubBanRecord>, Option<String>, Option<String>), String> {
         let _op = self.rrc_hub_op_lock.lock().await;
-        let _store = self.rrc_hub_store_lock.lock().await;
+        let store_guard = self.rrc_hub_store_lock.lock().await;
         self.flush_pending_rrc_hub_snapshot()?;
         let now_ms = Self::rrc_hub_now_ms();
         let identity_hex = rrc_hub_state::normalize_identity_hash(&request.identity_hash)?;
@@ -3604,6 +3604,9 @@ impl StackHandle {
             Self::validate_rrc_hub_policy_snapshot(&mut persisted, commit_now_ms)?;
             RrcHubStore::save(&self.storage_dir, &persisted)?;
         }
+        // Link sends below can block for seconds. The hub loop takes this same lock for
+        // incoming packets and saves, so it must not be held across that I/O.
+        drop(store_guard);
 
         // Ban notes remain local policy/audit metadata. Live enforcement uses a
         // separate generic message so private notes never reach the target.
@@ -3652,6 +3655,7 @@ impl StackHandle {
                         .kick_identity_from_room(identity, room_name, live_reason)
                         .await
                     {
+                        let _store = self.rrc_hub_store_lock.lock().await;
                         if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
                             tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
                             return Err(format!("moderation_state_uncertain: {error}"));
@@ -3660,13 +3664,18 @@ impl StackHandle {
                     }
                 }
                 if needs_save {
-                    if let Err(error) = handle.apply_persisted_store(&persisted).await {
-                        if let Err(rollback_err) = RrcHubStore::save(&self.storage_dir, &previous) {
-                            tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
-                            return Err(format!("moderation_state_uncertain: {error}"));
+                    {
+                        let _store = self.rrc_hub_store_lock.lock().await;
+                        if let Err(error) = handle.apply_persisted_store(&persisted).await {
+                            if let Err(rollback_err) =
+                                RrcHubStore::save(&self.storage_dir, &previous)
+                            {
+                                tracing::warn!(%rollback_err, "RRC hub moderation rollback persist failed");
+                                return Err(format!("moderation_state_uncertain: {error}"));
+                            }
+                            let _ = handle.apply_persisted_store(&previous).await;
+                            return Err(error);
                         }
-                        let _ = handle.apply_persisted_store(&previous).await;
-                        return Err(error);
                     }
                     if disconnect_after
                         && let Err(error) = handle.disconnect_identity(identity, live_reason).await
@@ -3679,6 +3688,7 @@ impl StackHandle {
         }
 
         let mut audit_error = None;
+        let _store = self.rrc_hub_store_lock.lock().await;
         if let Err(error) = rrc_hub_audit::append(
             &self.storage_dir,
             RrcHubAuditEntry {

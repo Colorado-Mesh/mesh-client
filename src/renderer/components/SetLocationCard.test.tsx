@@ -387,6 +387,35 @@ describe('StartupLocationPrompt', () => {
     }
   });
 
+  it('keeps typed input and the elapsed grace across reconnecting', () => {
+    vi.useFakeTimers();
+    try {
+      useLocationPromptStore.getState().markPositionResolved();
+      const { rerender } = render(
+        <StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS / 2);
+      });
+      expect(screen.queryByRole('heading', { name: 'Set your location' })).toBeNull();
+
+      rerender(
+        <StartupLocationPrompt ourPosition={null} enabled connectionStatus="reconnecting" />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(LOCATION_PROMPT_DEVICE_GRACE_MS / 2);
+      });
+      const coords = screen.getByRole('textbox', { name: 'Coordinates' });
+      fireEvent.change(coords, { target: { value: '39.7, -104.9' } });
+
+      rerender(<StartupLocationPrompt ourPosition={null} enabled connectionStatus="configured" />);
+      expect(screen.getByRole('heading', { name: 'Set your location' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Coordinates' })).toHaveValue('39.7, -104.9');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts a fresh grace period when a trusted position becomes unknown', () => {
     vi.useFakeTimers();
     try {

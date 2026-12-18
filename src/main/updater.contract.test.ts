@@ -60,6 +60,8 @@ const harness = vi.hoisted(() => {
       checkForUpdates: vi.fn((): Promise<unknown> => Promise.resolve()),
       downloadUpdate: vi.fn((): Promise<void> => Promise.resolve()),
       quitAndInstall: vi.fn(),
+      /** BaseUpdater getter for the file quitAndInstall executes. */
+      installerPath: null as string | null,
     },
     ipcHandlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
     send: vi.fn(),
@@ -283,6 +285,7 @@ beforeEach(() => {
   harness.autoUpdater.checkForUpdates.mockReset().mockResolvedValue(undefined);
   harness.autoUpdater.downloadUpdate.mockReset().mockResolvedValue(undefined);
   harness.autoUpdater.quitAndInstall.mockReset();
+  harness.autoUpdater.installerPath = null;
   harness.autoUpdater.autoDownload = undefined;
   harness.autoUpdater.autoInstallOnAppQuit = undefined;
   harness.isPackaged = true;
@@ -328,9 +331,11 @@ describe('updater behavior (electron-updater path)', () => {
   }
 
   async function emitDownloaded(version = '9.9.9'): Promise<void> {
+    const downloadedFile = `/tmp/Mesh-client-Setup-${version}.exe`;
+    harness.autoUpdater.installerPath = downloadedFile;
     emitUpdaterEvent('update-downloaded', {
       version,
-      downloadedFile: `/tmp/Mesh-client-Setup-${version}.exe`,
+      downloadedFile,
     });
     await flushMicrotasks();
   }
@@ -452,6 +457,66 @@ describe('updater behavior (electron-updater path)', () => {
     await handler('update:check')(trustedEvent);
     await handler('update:install')(trustedEvent);
     expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+  });
+
+  it('clears a verified download when the next download starts and rechecks the installer', async () => {
+    await checkWithAvailableUpdate('linux', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+
+    harness.appSettings.set('autoUpdateDownloadEnabled', '1');
+    harness.send.mockClear();
+    harness.autoUpdater.downloadUpdate.mockClear();
+    mockAvailableResult();
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'No verified update download is ready to install',
+      code: 'UPDATE_NOT_VERIFIED',
+    });
+
+    harness.send.mockClear();
+    await emitDownloaded();
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+    expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenCalledWith(
+      '/tmp/Mesh-client-Setup-9.9.9.exe',
+      manifestHarness.manifest,
+    );
+  });
+
+  it('refuses to install when the file electron-updater would run is not the verified download', async () => {
+    await checkWithAvailableUpdate('win32', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    harness.autoUpdater.installerPath = '/tmp/other-update.exe';
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update installer does not match the verified download',
+      code: 'UPDATE_NOT_VERIFIED',
+    });
+  });
+
+  it('re-hashes the installer and blocks quitAndInstall when that check fails', async () => {
+    await checkWithAvailableUpdate('darwin', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    await emitDownloaded();
+    manifestHarness.verifyDownloadedUpdateFile.mockRejectedValueOnce(
+      new manifestHarness.UpdateManifestError(
+        'DOWNLOADED_FILE_UNVERIFIED',
+        'Downloaded update digest does not match the signed release manifest',
+      ),
+    );
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Downloaded update digest does not match the signed release manifest',
+      code: 'DOWNLOADED_FILE_UNVERIFIED',
+    });
   });
 
   it('blocks installation when downloaded file verification fails', async () => {
@@ -696,6 +761,7 @@ describe('updater behavior (electron-updater path)', () => {
         resolveVerify = resolve;
       }),
     );
+    harness.autoUpdater.installerPath = '/tmp/Mesh-client-Setup-9.9.9.exe';
     emitUpdaterEvent('update-downloaded', {
       version: '9.9.9',
       downloadedFile: '/tmp/Mesh-client-Setup-9.9.9.exe',

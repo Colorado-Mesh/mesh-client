@@ -204,7 +204,8 @@ impl RrcHubHandle {
         let _lifecycle = self.lifecycle.lock().await;
         self.recover_interrupted_identity_rotation()?;
         if let Some(pending) = self.pending_stop.lock().await.take() {
-            let _ = pending.await;
+            // A previous stop already timed out. Do not wait again with no bound.
+            pending.abort();
         }
         self.start_locked(config, registry).await
     }
@@ -887,14 +888,20 @@ async fn await_pending_stop(
         return Ok(());
     };
     match tokio::time::timeout(Duration::from_secs(3), handle).await {
-        Ok(joined) => {
+        Ok(Ok(result)) => {
             *pending = None;
-            match joined {
-                Ok(result) => result,
-                Err(error) => Err(format!("RRC hub shutdown task failed: {error}")),
-            }
+            result
         }
-        Err(_) => Err("RRC hub stop timed out".into()),
+        Ok(Err(error)) => {
+            *pending = None;
+            Err(format!("RRC hub shutdown task failed: {error}"))
+        }
+        Err(_) => {
+            if let Some(task) = pending.take() {
+                task.abort();
+            }
+            Err("RRC hub stop timed out".into())
+        }
     }
 }
 
@@ -1141,6 +1148,9 @@ async fn persist_if_dirty(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
     use crate::stack::rrc_codec::{RrcWireEnvelope, hello_body, key, text_body};
     use ciborium::value::Value;
@@ -1165,6 +1175,30 @@ mod tests {
                 None => panic!("link session ended before packet"),
             }
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn await_pending_stop_aborts_handle_on_timeout() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&dropped);
+        let mut pending = Some(tokio::spawn(async move {
+            struct Mark(Arc<AtomicBool>);
+            impl Drop for Mark {
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::SeqCst);
+                }
+            }
+            let _mark = Mark(flag);
+            std::future::pending::<()>().await;
+            Ok(())
+        }));
+        let result = await_pending_stop(&mut pending).await;
+        assert_eq!(result, Err("RRC hub stop timed out".into()));
+        assert!(pending.is_none());
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+        assert!(dropped.load(Ordering::SeqCst));
     }
 
     #[tokio::test]

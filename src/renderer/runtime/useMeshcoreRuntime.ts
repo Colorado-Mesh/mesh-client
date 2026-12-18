@@ -1000,7 +1000,8 @@ function applyMeshcoreSelfNodeToMap(
   const battery = resolveMeshcoreSelfBattery(self.batteryMilliVolts);
   const adv = meshcoreScaledAdvLatLonToDeg(self.advLat ?? 0, self.advLon ?? 0);
   // Hard-set / advert position is a configured radio position, not live device GPS. Record it
-  // as advert origin so it is only a fallback below live LPP GPS and app static/saved location.
+  // once: a later self-info snapshot can still carry the previous advert after setAdvertLatLong,
+  // and recordRadioSelfPosition only refuses advert-over-live, not advert-over-advert.
   if (adv.lat != null && adv.lon != null && readRadioSelfPosition('meshcore') == null) {
     recordRadioSelfPosition('meshcore', adv.lat, adv.lon, null, 'advert');
   }
@@ -7132,6 +7133,10 @@ export function useMeshcoreRuntime() {
       const lonInt = Math.round(lon * MESHCORE_COORD_SCALE);
       try {
         await connRef.current.setAdvertLatLong(latInt, lonInt);
+        // The radio now advertises this point. Cache it so clearing a saved location cannot
+        // fall back to the connect-time advert and share that stale fix back to the radio.
+        recordRadioSelfPosition('meshcore', lat, lon, null, 'advert');
+        setSelfInfo((prev) => (prev ? { ...prev, advLat: latInt, advLon: lonInt } : prev));
         const selfNodeId = myNodeNumRef.current;
         const nowSec = Math.floor(Date.now() / 1000);
         setOurPosition({ lat, lon, source: 'static' });

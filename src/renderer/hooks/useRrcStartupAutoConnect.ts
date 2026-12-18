@@ -2,7 +2,7 @@
  * Headless Reticulum RRC startup: hub auto-join + /list + room auto-join.
  * Mounted from App so RRC connects without opening the RRC panel.
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { RETICULUM_CONFIGURED_EVENT } from '@/renderer/lib/reticulum/reticulumConfiguredEvent';
@@ -196,57 +196,9 @@ export function useRrcStartupAutoConnect(): void {
   const listSentForHubRef = useRef(new Set<string>());
   const roomAutoJoinDoneRef = useRef(new Set<string>());
 
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const clearTimer = (): void => {
-      if (timer != null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-
-    const schedule = (ms: number): void => {
-      clearTimer();
-      timer = setTimeout(() => {
-        void tick();
-      }, ms);
-    };
-
-    const tick = async (): Promise<void> => {
-      if (cancelled) return;
-      try {
-        const running = await isReticulumSidecarRunning();
-        if (cancelled) return;
-        if (running) {
-          await runRrcHubAutoConnectBatch(readRrcNickname());
-        }
-      } catch (e: unknown) {
-        console.debug('[useRrcStartupAutoConnect] ' + errLikeToLogString(e));
-      }
-      if (cancelled) return;
-      const pending = pendingRrcAutoJoinHubs();
-      // Fast retry while waiting for live attach / first successful hub link.
-      schedule(pending.length > 0 ? RRC_AUTO_CONNECT_FAST_MS : RRC_AUTO_CONNECT_STEADY_MS);
-    };
-
-    const onConfigured = (): void => {
-      // Stack just became usable — do not wait for the next poll slot.
-      void tick();
-    };
-
-    void tick();
-    window.addEventListener(RETICULUM_CONFIGURED_EVENT, onConfigured);
-    return () => {
-      cancelled = true;
-      clearTimer();
-      window.removeEventListener(RETICULUM_CONFIGURED_EVENT, onConfigured);
-    };
-  }, []);
-
-  useEffect(() => {
-    for (const [hub, session] of sessionsByHub) {
+  const attemptStartupListAndJoins = useCallback(() => {
+    const sessions = useRrcSessionStore.getState().sessionsByHub;
+    for (const [hub, session] of sessions) {
       if (session.status !== 'active') continue;
       if (!listSentForHubRef.current.has(hub)) {
         listSentForHubRef.current.add(hub);
@@ -301,10 +253,64 @@ export function useRrcStartupAutoConnect(): void {
       }
     }
     for (const hub of listSentForHubRef.current) {
-      if (!sessionsByHub.has(hub)) listSentForHubRef.current.delete(hub);
+      if (!sessions.has(hub)) listSentForHubRef.current.delete(hub);
     }
     for (const hub of roomAutoJoinDoneRef.current) {
-      if (!sessionsByHub.has(hub)) roomAutoJoinDoneRef.current.delete(hub);
+      if (!sessions.has(hub)) roomAutoJoinDoneRef.current.delete(hub);
     }
-  }, [sessionsByHub]);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearTimer = (): void => {
+      if (timer != null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const schedule = (ms: number): void => {
+      clearTimer();
+      timer = setTimeout(() => {
+        void tick();
+      }, ms);
+    };
+
+    const tick = async (): Promise<void> => {
+      if (cancelled) return;
+      try {
+        const running = await isReticulumSidecarRunning();
+        if (cancelled) return;
+        if (running) {
+          await runRrcHubAutoConnectBatch(readRrcNickname());
+        }
+      } catch (e: unknown) {
+        console.debug('[useRrcStartupAutoConnect] ' + errLikeToLogString(e));
+      }
+      if (cancelled) return;
+      attemptStartupListAndJoins();
+      const pending = pendingRrcAutoJoinHubs();
+      // Fast retry while waiting for live attach / first successful hub link.
+      schedule(pending.length > 0 ? RRC_AUTO_CONNECT_FAST_MS : RRC_AUTO_CONNECT_STEADY_MS);
+    };
+
+    const onConfigured = (): void => {
+      // Stack just became usable — do not wait for the next poll slot.
+      void tick();
+    };
+
+    void tick();
+    window.addEventListener(RETICULUM_CONFIGURED_EVENT, onConfigured);
+    return () => {
+      cancelled = true;
+      clearTimer();
+      window.removeEventListener(RETICULUM_CONFIGURED_EVENT, onConfigured);
+    };
+  }, [attemptStartupListAndJoins]);
+
+  useEffect(() => {
+    attemptStartupListAndJoins();
+  }, [attemptStartupListAndJoins, sessionsByHub]);
 }

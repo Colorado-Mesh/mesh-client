@@ -52,6 +52,10 @@ describe('privileged workflow boundaries', () => {
     const signing = workflow.jobs['sign-update-manifest'];
     expect(signing.environment).toBe('release-manifest');
     expect(signing.permissions).toEqual({ actions: 'read', contents: 'write' });
+    const signingCheckout = signing.steps.find((step) =>
+      step.uses?.startsWith('actions/checkout@'),
+    );
+    expect(signingCheckout.with['persist-credentials']).toBe(false);
     expect(signing.needs).toEqual(
       expect.arrayContaining([
         'release',
