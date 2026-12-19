@@ -67,4 +67,45 @@ describe('resolveMeshtasticChannels', () => {
       }),
     ).toBe(updated);
   });
+
+  it('restores the persisted last-radio list on a cold start instead of Primary', () => {
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+        connectedRadioNodeId: 0,
+        persistedRadioNodeId: 111,
+      }),
+    ).toBe(REAL);
+  });
+
+  it('does not restore the previous radio once a different node id is known', () => {
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'id-2',
+        deviceRecordChannels: [],
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+        connectedRadioNodeId: 222,
+        persistedRadioNodeId: 111,
+      }),
+    ).toBe(PLACEHOLDER);
+  });
+
+  it('keeps a live MQTT-only channel list instead of the persisted RF snapshot', () => {
+    const mqttOnly = [{ index: 0, name: 'LongFast' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: mqttOnly,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(mqttOnly);
+  });
 });

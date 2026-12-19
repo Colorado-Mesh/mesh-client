@@ -280,7 +280,7 @@ import {
 } from '../lib/meshcoreChannelText';
 import {
   type MeshcoreChatChannelSource,
-  meshcoreConfiguredChannelIndexSet,
+  meshcoreChatConfiguredChannelIndices,
 } from '../lib/meshcoreConfiguredChatChannels';
 import { nodeDisplayName } from '../lib/nodeLongNameOrHex';
 import { parseStoredJson } from '../lib/parseStoredJson';
@@ -2081,7 +2081,7 @@ function ChatPanel({
 
   const configuredChannelIndices = useMemo(() => {
     if (protocol === 'meshcore') {
-      return meshcoreConfiguredChannelIndexSet(meshcoreChannelSources ?? channels);
+      return meshcoreChatConfiguredChannelIndices(meshcoreChannelSources, channels);
     }
     return new Set(channels.map((ch) => ch.index));
   }, [channels, meshcoreChannelSources, protocol]);

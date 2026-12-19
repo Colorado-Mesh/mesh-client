@@ -24,7 +24,7 @@ Meshtastic and MeshCore can run at the same time as Reticulum. Chat shows the co
 
 ### Chips and the DM strip
 
-Channels appear as chips across the top, and direct messages in their own strip or picker. When the lists are long:
+Channels appear as chips across the top, and direct messages in their own strip or picker. While the radio is disconnected, Chat keeps the last connected radio’s channel chips so unread history stays openable; connecting a different radio replaces that list with the new device’s channels. When the lists are long:
 
 - Scroll controls show how many unread conversations sit above or below, and let you reveal one without selecting it or marking it read.
 - **All channels** and **All direct messages** open a searchable picker (**Find a channel**, **Find a conversation**) that also shows the unread count.

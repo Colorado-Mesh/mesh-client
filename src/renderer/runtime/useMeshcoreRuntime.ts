@@ -25,7 +25,10 @@ import {
   createMeshcoreRepeaterCliQueue,
   redactMeshcoreCliSecrets,
 } from '@/renderer/lib/meshcoreRepeaterCliQueue';
-import { meshcoreDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import {
+  getActiveMeshProfileHistoryIdentityId,
+  meshcoreDbIdentityId,
+} from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -122,6 +125,7 @@ import {
 } from '../lib/bleReconnectExhaustLatch';
 import { verifyGattRfLink } from '../lib/bleReconnectHelper';
 import { cayenneWireEntriesToEnvironmentReading } from '../lib/cayenneToEnvironmentReading';
+import { buildMeshcoreChannelKeyByIndex } from '../lib/channelIdentity';
 import { createMeshcoreDeviceBackupBridge } from '../lib/deviceBackup/meshcoreDeviceBackupBridge';
 import { parseDeviceBackupJson } from '../lib/deviceBackup/parseDeviceBackup';
 import { setMeshcoreDiagnosticsNodes } from '../lib/diagnosticsNodesRef';
@@ -155,6 +159,7 @@ import {
   relayInsertedMeshcoreMqttChannel,
 } from '../lib/ingest/meshcoreIngest';
 import { repairMeshcoreChannelSenderIdsInStore } from '../lib/ingest/meshcoreSenderRepair';
+import { loadLastChannelLayout, saveLastChannelLayout } from '../lib/lastChannelLayoutStorage';
 import {
   rehydrateMeshcoreConnectionParamsFromStorage,
   resolveLastBlePeripheralId,
@@ -325,6 +330,7 @@ import {
   markMeshcoreColdStoreHydrated,
   trackMeshcoreColdStoreHydration,
 } from '../lib/meshcoreColdStoreHydration';
+import { meshcoreConfiguredChatChannels } from '../lib/meshcoreConfiguredChatChannels';
 import {
   buildSetAutoaddConfigFrame,
   fetchMeshcoreAutoaddConfigFromConn,
@@ -1532,6 +1538,13 @@ export function useMeshcoreRuntime() {
    */
   const [channelListNodeId, setChannelListNodeId] = useState<number | null>(null);
   const channelListNodeIdRef = useRef<number | null>(null);
+  /** Last radio Chat chips restored without secrets after a cold start. */
+  const [restoredChatChannels, setRestoredChatChannels] = useState<
+    { index: number; name: string }[]
+  >([]);
+  const [restoredChannelKeyByIndex, setRestoredChannelKeyByIndex] = useState<
+    Record<number, string>
+  >({});
   const [selfInfo, setSelfInfo] = useState<MeshCoreSelfInfo | null>(null);
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
@@ -2721,6 +2734,39 @@ export function useMeshcoreRuntime() {
     channelListNodeIdRef.current = channelListNodeId;
   }, [channelListNodeId]);
 
+  const applyRestoredMeshcoreChannelLayout = useCallback((identityId: string) => {
+    const layout = loadLastChannelLayout('meshcore', identityId);
+    if (!layout) {
+      setRestoredChatChannels([]);
+      setRestoredChannelKeyByIndex({});
+      return;
+    }
+    setRestoredChatChannels(layout.channels);
+    setRestoredChannelKeyByIndex(layout.keyByIndex);
+    if (layout.radioNodeId > 0) {
+      setChannelListNodeId(layout.radioNodeId);
+      channelListNodeIdRef.current = layout.radioNodeId;
+    }
+  }, []);
+
+  // Cold start: Chat has no live channel dump yet, so restore the last radio's chips.
+  useEffect(() => {
+    if (latest_channelsRef.current.length > 0) return;
+    applyRestoredMeshcoreChannelLayout(getActiveMeshProfileHistoryIdentityId('meshcore'));
+  }, [applyRestoredMeshcoreChannelLayout]);
+
+  useEffect(() => {
+    if (state.myNodeNum <= 0) return;
+    const pills = meshcoreConfiguredChatChannels(channels);
+    const keyByIndex = buildMeshcoreChannelKeyByIndex(channels);
+    if (pills.length === 0 || Object.keys(keyByIndex).length === 0) return;
+    saveLastChannelLayout('meshcore', getActiveMeshProfileHistoryIdentityId('meshcore'), {
+      radioNodeId: state.myNodeNum,
+      channels: pills,
+      keyByIndex,
+    });
+  }, [channels, state.myNodeNum]);
+
   // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
   useEffect(() => {
     const onHistoryIdentity = (ev: Event) => {
@@ -2732,6 +2778,9 @@ export function useMeshcoreRuntime() {
       setChannels([]);
       setChannelListNodeId(null);
       channelListNodeIdRef.current = null;
+      setRestoredChatChannels([]);
+      setRestoredChannelKeyByIndex({});
+      applyRestoredMeshcoreChannelLayout(detail.meshcore);
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
       mqttPlaceholderSavedRef.current.clear();
@@ -2740,7 +2789,7 @@ export function useMeshcoreRuntime() {
     return () => {
       window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
     };
-  }, []);
+  }, [applyRestoredMeshcoreChannelLayout]);
 
   useEffect(() => {
     return window.electronAPI.mqtt.onMeshcoreChat((raw: unknown) => {
@@ -3853,6 +3902,8 @@ export function useMeshcoreRuntime() {
           setChannels([]);
           setChannelListNodeId(null);
           channelListNodeIdRef.current = null;
+          setRestoredChatChannels([]);
+          setRestoredChannelKeyByIndex({});
         }
         persistMeshcoreSelfNodeId(myNodeId);
         void tryPersistMeshcorePublicKeyFromRadio(info.publicKey);
@@ -12367,6 +12418,8 @@ export function useMeshcoreRuntime() {
       channels: latest_channelsRef.current,
       /** Owns `channels` across disconnect for Chat remap / unread chips. */
       channelListNodeId,
+      restoredChatChannels,
+      restoredChannelKeyByIndex,
       selfInfo,
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
@@ -12535,6 +12588,8 @@ export function useMeshcoreRuntime() {
       resolvedMessages,
       channels,
       channelListNodeId,
+      restoredChatChannels,
+      restoredChannelKeyByIndex,
       selfInfo,
       meshcoreIdentityId,
       connect,

@@ -59,3 +59,16 @@ export function meshcoreConfiguredChannelIndexSet(
 ): ReadonlySet<number> {
   return new Set(meshcoreConfiguredChatChannels(channels).map((c) => c.index));
 }
+
+/**
+ * Chat unread slots: live configured secrets when present, otherwise the chip list.
+ * Restored disconnected chips have names and indices only (no secrets on disk).
+ */
+export function meshcoreChatConfiguredChannelIndices(
+  sources: readonly unknown[] | undefined,
+  channels: readonly { index: number }[],
+): ReadonlySet<number> {
+  const fromSources = meshcoreConfiguredChannelIndexSet(sources ?? []);
+  if (fromSources.size > 0) return fromSources;
+  return new Set(channels.map((ch) => ch.index));
+}

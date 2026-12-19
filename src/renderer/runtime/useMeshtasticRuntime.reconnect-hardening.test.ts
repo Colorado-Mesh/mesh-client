@@ -636,9 +636,12 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     expect(SOURCE).toContain('lastKnownChannelsRef');
     const resolvedChannelsIdx = SOURCE.indexOf('const resolvedChannels = useMemo(');
     expect(resolvedChannelsIdx).toBeGreaterThan(-1);
-    const resolvedChannelsBody = SOURCE.slice(resolvedChannelsIdx, resolvedChannelsIdx + 400);
+    const resolvedChannelsBody = SOURCE.slice(resolvedChannelsIdx, resolvedChannelsIdx + 900);
     expect(resolvedChannelsBody).not.toContain('lastKnownChannelsRef.current =');
     expect(resolvedChannelsBody).toContain('lastKnownChannels: lastKnownChannelsRef.current');
+    expect(resolvedChannelsBody).toContain(
+      'persistedLastChannels: persistedChannelLayout?.channels',
+    );
 
     const cacheEffectIdx = SOURCE.indexOf(
       'useEffect(() => {\n    if (!meshtasticIdentityId) return;\n    if (\n      lastKnownChannelsIdentityRef.current != null &&\n      lastKnownChannelsIdentityRef.current !== meshtasticIdentityId\n    ) {\n      lastKnownChannelsRef.current = [];',

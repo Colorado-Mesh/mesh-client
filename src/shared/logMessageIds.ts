@@ -1651,6 +1651,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1651: 'src/main/ipc/reticulum-handlers.ts:rngitChooseHostContentSource',
   mcL1652: 'src/main/ipc/reticulum-handlers.ts:rngitHostContentSourceRejected',
   mcL1653: 'src/main/ipc/reticulum-handlers.ts:rngitRevealPathRejected',
+  mcL1654: 'src/renderer/lib/lastChannelLayoutStorage.ts:saveLastChannelLayout',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

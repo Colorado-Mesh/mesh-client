@@ -94,6 +94,7 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/flasher/flasherSessionPort.test.ts',
   'src/renderer/lib/rendererStorage.test.ts',
   'src/renderer/lib/localStorageList.test.ts',
+  'src/renderer/lib/lastChannelLayoutStorage.test.ts',
   'src/renderer/lib/serialPortNodeNames.test.ts',
   'src/renderer/lib/transportHttpIpc.test.ts',
   'src/renderer/lib/quitMeshClient.test.ts',

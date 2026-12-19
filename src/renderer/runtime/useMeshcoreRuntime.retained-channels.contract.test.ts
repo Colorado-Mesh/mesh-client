@@ -26,6 +26,21 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     const dropWindow = SOURCE.slice(idx, identityIdx);
     expect(dropWindow).toContain('setChannels([])');
     expect(dropWindow).toContain('setChannelListNodeId(null)');
+    expect(dropWindow).toContain('setRestoredChatChannels([])');
+  });
+
+  it('restores last-radio Chat chips from storage on a cold start', () => {
+    expect(SOURCE).toContain('applyRestoredMeshcoreChannelLayout');
+    expect(SOURCE).toContain("loadLastChannelLayout('meshcore'");
+    expect(SOURCE).toContain('setRestoredChatChannels(layout.channels)');
+    expect(SOURCE).toContain('restoredChatChannels');
+    expect(SOURCE).toContain('restoredChannelKeyByIndex');
+  });
+
+  it('persists configured MeshCore chips without writing channel secrets', () => {
+    expect(SOURCE).toContain("saveLastChannelLayout('meshcore'");
+    expect(SOURCE).toContain('meshcoreConfiguredChatChannels');
+    expect(SOURCE).toContain('buildMeshcoreChannelKeyByIndex');
   });
 
   it('clears retained chips on mesh-profile history rebind while disconnected', () => {
@@ -33,9 +48,11 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
       'const onHistoryIdentity = (ev: Event) => {\n      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;\n      if (!detail?.meshcore) return;',
     );
     expect(handlerIdx).toBeGreaterThan(-1);
-    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 900);
+    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 1400);
     expect(handlerWindow).toContain('setChannels([])');
     expect(handlerWindow).toContain('setChannelListNodeId(null)');
+    expect(handlerWindow).toContain('setRestoredChatChannels([])');
+    expect(handlerWindow).toContain('applyRestoredMeshcoreChannelLayout(detail.meshcore)');
     expect(handlerWindow).toContain('setMeshcoreIdentityId(detail.meshcore)');
   });
 
