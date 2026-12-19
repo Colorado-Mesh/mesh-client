@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { isIdentityChannelSendBlockedUntilLiveDump } from '@/renderer/lib/liveChannelDumpGate';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import type { IdentityId } from '@/renderer/lib/types';
@@ -50,6 +51,10 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
             return;
           }
+        }
+        if (body.toNode == null && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
+          window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+          return;
         }
         try {
           const messageId = sendChatOnIdentity(identityId, {

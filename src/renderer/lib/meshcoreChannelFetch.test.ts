@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeshCoreChannelRaw } from './meshcore/meshcoreHookTypes';
 import { readRadioChannels } from './meshcore/meshcoreRadioChatSync';
@@ -60,6 +60,10 @@ describe('readMeshcoreChannelsWithRetry', () => {
 describe('fetchMeshcoreInitChannels', () => {
   const secret = new Uint8Array(16).fill(1);
 
+  beforeEach(() => {
+    vi.mocked(readRadioChannels).mockReset();
+  });
+
   function mockConn(getChannels: () => Promise<MeshCoreChannelRaw[]>) {
     return {
       getChannels,
@@ -96,6 +100,41 @@ describe('fetchMeshcoreInitChannels', () => {
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual({
       channels: fromSdk,
       complete: false,
+    });
+    if (message === 'Radio did not report a supported channel capacity') {
+      expect(readRadioChannels).toHaveBeenCalledTimes(1);
+    } else {
+      expect(readRadioChannels).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('retries a timed-out indexed dump before the SDK fallback', async () => {
+    const indexed = [{ channelIdx: 0, name: 'Public', secret }];
+    vi.mocked(readRadioChannels)
+      .mockRejectedValueOnce(new Error('Radio chat read timed out'))
+      .mockResolvedValueOnce(indexed);
+    const getChannels = vi.fn();
+    const conn = mockConn(getChannels);
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual({
+      channels: indexed,
+      complete: true,
+    });
+    expect(getChannels).not.toHaveBeenCalled();
+  });
+
+  it('treats a full 40-slot SDK scan as complete', async () => {
+    vi.mocked(readRadioChannels).mockRejectedValue(
+      new Error('Radio did not report a supported channel capacity'),
+    );
+    const fromSdk = Array.from({ length: 40 }, (_, channelIdx) => ({
+      channelIdx,
+      name: channelIdx === 0 ? 'Public' : `Channel ${channelIdx}`,
+      secret,
+    }));
+    const conn = mockConn(() => Promise.resolve(fromSdk));
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual({
+      channels: fromSdk,
+      complete: true,
     });
   });
 

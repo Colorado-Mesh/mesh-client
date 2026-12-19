@@ -1122,7 +1122,7 @@
     "messageRouteUnavailable": "Routegegevens zijn niet beschikbaar voor dit bericht.",
     "composePlaceholderChannelDumpPending": "Wachten op kanaallijst...",
     "readOnlyChannelDumpPending": "Wachten op de kanaallijst van deze radio — kanaalberichten zijn alleen-lezen",
-    "channelDumpPending": "Wacht op de zenderlijst van deze radio voordat je op een kanaal verzendt."
+    "channelDumpPending": "Wacht op de kanaallijst van deze radio voordat je op een kanaal verzendt."
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",

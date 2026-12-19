@@ -11,6 +11,7 @@ import { MESHTASTIC_MQTT_SECRET_KEY, setSecureSecret } from '@/renderer/lib/secu
 
 import * as connection from '../lib/connection';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
+import { setDeviceChannels } from '../stores/deviceStore';
 import { resetMeshtasticMqttElectronMocks } from '../vitestClearHelpers';
 
 vi.mock('../lib/connection', () => ({
@@ -162,6 +163,28 @@ describe('useMeshtasticRuntime — MQTT-first virtual id handoff', () => {
 
     await waitFor(() => {
       expect(result.current.state.myNodeNum).toBe(REAL_ID);
+    });
+    // RF start drops MQTT-only hook configs; seed the radio table the stub never dumps.
+    const identityId = result.current.identityId;
+    expect(identityId).toBeTruthy();
+    if (!identityId) throw new Error('expected Meshtastic identity after RF connect');
+    setDeviceChannels(
+      identityId,
+      [{ index: 0, name: 'LongFast' }],
+      [
+        {
+          index: 0,
+          name: 'LongFast',
+          role: 1,
+          psk: new Uint8Array(16),
+          uplinkEnabled: true,
+          downlinkEnabled: true,
+          positionPrecision: 0,
+        },
+      ],
+    );
+    await waitFor(() => {
+      expect(result.current.channelConfigs[0]?.uplinkEnabled).toBe(true);
     });
 
     expect(window.electronAPI.db.deleteNode).toHaveBeenCalledWith(VIRTUAL_ID);

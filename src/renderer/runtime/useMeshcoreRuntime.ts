@@ -4226,8 +4226,10 @@ export function useMeshcoreRuntime() {
                 })(),
               );
               setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
-              setChannelDumpReady(true);
               setChannelDumpComplete(channelDump.complete);
+              if (channelDump.complete || channelDump.channels.length > 0) {
+                setChannelDumpReady(true);
+              }
               if (myNodeId > 0) {
                 setChannelListNodeId(myNodeId);
                 channelListNodeIdRef.current = myNodeId;
@@ -4285,8 +4287,10 @@ export function useMeshcoreRuntime() {
               }),
             );
             setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
-            setChannelDumpReady(true);
             setChannelDumpComplete(channelDump.complete);
+            if (channelDump.complete || channelDump.channels.length > 0) {
+              setChannelDumpReady(true);
+            }
             if (myNodeId > 0) {
               setChannelListNodeId(myNodeId);
               channelListNodeIdRef.current = myNodeId;
@@ -5075,6 +5079,8 @@ export function useMeshcoreRuntime() {
       }
       // Keep channel chips after disconnect so unread conversations stay openable
       // while read-only. A different radio's self-info drops them before identity rebind.
+      setChannelDumpReady(false);
+      setChannelDumpComplete(false);
       setSelfInfo(null);
       clearRadioSelfPosition('meshcore');
       setMeshcoreContactsForTelemetry([]);
@@ -12498,6 +12504,7 @@ export function useMeshcoreRuntime() {
       restoredChatChannels,
       restoredChannelKeyByIndex,
       channelDumpReady,
+      channelDumpComplete,
       selfInfo,
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
@@ -12669,6 +12676,7 @@ export function useMeshcoreRuntime() {
       restoredChatChannels,
       restoredChannelKeyByIndex,
       channelDumpReady,
+      channelDumpComplete,
       selfInfo,
       meshcoreIdentityId,
       connect,

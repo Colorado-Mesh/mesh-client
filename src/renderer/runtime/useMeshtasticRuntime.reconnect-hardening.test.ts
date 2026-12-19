@@ -674,9 +674,19 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
   it('persists a completed Meshtastic layout, including a real Primary-only dump', () => {
     expect(SOURCE).toContain("saveLastChannelLayout('meshtastic'");
     expect(SOURCE).toContain("state.status === 'configured' || state.status === 'stale'");
+    expect(SOURCE).toContain('shouldPersistMeshtasticLastChannelLayout');
     expect(SOURCE).not.toContain(
       "pills.length === 1 && pills[0]?.index === 0 && pills[0]?.name === 'Primary'",
     );
+  });
+
+  it('clears MQTT-only hook channels when an RF session starts', () => {
+    expect(SOURCE).toContain('isMeshtasticMqttOnlyChannelDump');
+    const prepareIdx = SOURCE.indexOf('const prepareRfConnect = useCallback(');
+    expect(prepareIdx).toBeGreaterThan(-1);
+    const prepareWindow = SOURCE.slice(prepareIdx, prepareIdx + 2800);
+    expect(prepareWindow).toContain('setChannelConfigs([])');
+    expect(prepareWindow).toContain('channelConfigsRef.current = []');
   });
 
   it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {
