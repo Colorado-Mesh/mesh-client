@@ -703,9 +703,10 @@ MESHCORE_UPSTREAM_WATCH_ENTRIES=(
 )
 
 # rngit-rs (Git over Reticulum) client/host embedded in the Reticulum sidecar.
-# Track tags (v0.5.0 was tagged ahead of GitHub Release publication). On a newer
-# tag: check Cargo.toml rsReticulum rev resolves to RS_RETICULUM_PIN, review
-# protocol/Cargo changes, run sidecar full-feature clippy/tests, bump reviewed-ref.
+# Track the latest published GitHub Release. On a newer release: bump the rngit
+# tag/version in reticulum-sidecar/Cargo.toml, check its Cargo.toml rsReticulum
+# rev resolves to RS_RETICULUM_PIN, review protocol/Cargo changes, run sidecar
+# full-feature clippy/tests, update docs/licenses, then bump reviewed-ref.
 RNGIT_UPSTREAM_WATCH_ENTRIES=(
   'rettui-dev/rngit-rs||rngit-rs (Git over Reticulum)|v0.5.0'
 )
@@ -1013,61 +1014,40 @@ check_mecp_prs() {
   fi
 }
 
-# Warn when an rngit-rs tag differs from reviewed-ref. Tags are checked in
-# addition to GitHub Releases because upstream may tag before publishing assets.
+# Warn when the latest published rngit-rs GitHub Release differs from reviewed-ref.
 check_rngit_upstream() {
-  local entry repo stub label reviewed json api_rc='' tag latest='' has_upstream_warning=0
+  local entry repo stub label reviewed summary tag published first four url
+  local has_upstream_warning=0
   echo ''
-  echo 'Checking rngit-rs upstream tags...'
+  echo 'Checking rngit-rs upstream published releases...'
   for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
     IFS='|' read -r repo stub label reviewed <<< "${entry}"
-    api_rc=0
-    json="$(github_api_get "repos/${repo}/tags?per_page=20")" || api_rc=$?
-    if [ "${api_rc}" -eq 2 ]; then
-      warn_github_api_rate_limit_once
-      echo "  ${label}: could not query tags"
+    url="https://github.com/${repo}/releases"
+    summary="$(github_latest_release_summary "${repo}")"
+    if [ -z "${summary}" ]; then
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: could not query the latest rngit-rs release —"
+        echo "    verify GitHub access and re-run, then review any new release before bumping the pin."
+        HAS_WARNING=1
+        has_upstream_warning=1
+      else
+        echo "  ${label}: no published GitHub release"
+      fi
       continue
     fi
-    if [ -z "${json}" ]; then
-      echo "  ${label}: could not query tags"
+    IFS='|' read -r tag published first four <<< "${summary}"
+    if [ -n "${reviewed}" ] && release_refs_equal "${tag}" "${reviewed}"; then
+      echo "  ${label}: ${tag} (${published}; reviewed; current)"
       continue
     fi
-    latest="$(
-      printf '%s' "${json}" | node -e '
-let s = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (c) => { s += c; });
-process.stdin.on("end", () => {
-  try {
-    const tags = JSON.parse(s);
-    if (!Array.isArray(tags)) return;
-    const names = tags.map((t) => String(t.name || "")).filter((n) => /^v?[0-9]+\.[0-9]+\.[0-9]+/.test(n));
-    const cmp = (a, b) => {
-      const pa = a.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map(Number);
-      const pb = b.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map(Number);
-      for (let i = 0; i < 3; i += 1) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
-      return 0;
-    };
-    names.sort(cmp);
-    if (names.length) process.stdout.write(names[names.length - 1]);
-  } catch {
-    // ignore parse errors
-  }
-});
-' 2> /dev/null
-    )"
-    if [ -z "${latest}" ]; then
-      echo "  ${label}: no semver tags found"
-      continue
-    fi
-    if release_refs_equal "${latest}" "${reviewed}"; then
-      echo "  ${label}: ${latest} (reviewed; current)"
-      continue
-    fi
-    warn_box "${label}" "${reviewed}" "${latest}" "https://github.com/${repo}/tags"
-    echo "  Reason tracked: rngit-rs tag ${latest} is newer than reviewed-ref ${reviewed} —"
-    echo "    check Cargo.toml rsReticulum rev resolves to RS_RETICULUM_PIN, review protocol/Cargo changes,"
-    echo "    run sidecar full-feature clippy/tests, then bump RNGIT_UPSTREAM_WATCH_ENTRIES reviewed-ref."
+    echo "  ${label}: ${tag} (${published}) — ${first}"
+    warn_box "${label}" "${reviewed:-none}" "${tag}" "${url}"
+    echo "  Reason tracked: rngit-rs published release ${tag} is newer than reviewed-ref ${reviewed:-none} —"
+    echo "    bump reticulum-sidecar/Cargo.toml rngit tag/version, verify its Cargo.toml rsReticulum rev"
+    echo "    resolves to RS_RETICULUM_PIN, review protocol/Cargo changes, run sidecar full-feature"
+    echo "    clippy/tests, update docs/credits/licenses, then bump RNGIT_UPSTREAM_WATCH_ENTRIES reviewed-ref."
     has_upstream_warning=1
     HAS_WARNING=1
   done
@@ -1208,9 +1188,12 @@ if [ "${UPDATE_SH_TEST_HOOK:-}" = 'ratspeak-patches-only' ]; then
   exit 0
 fi
 
-# Test hook: exercise check_rngit_upstream with fake GitHub API on PATH.
-if [ "${UPDATE_SH_TEST_HOOK:-}" = 'rngit-upstream-only' ]; then
+# Test hook: exercise check_rngit_upstream with a controlled release summary.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'rngit-release-only' ]; then
+  github_latest_release_summary() { printf '%s' "${RNGIT_TEST_LATEST_RELEASE:-}"; }
+  HAS_WARNING=0
   check_rngit_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi
 

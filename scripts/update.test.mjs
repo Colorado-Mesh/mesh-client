@@ -145,6 +145,35 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('rettui-dev/rngit-rs||rngit-rs (Git over Reticulum)|v0.5.0');
   });
 
+  it('tracks the latest published rngit-rs release and warns when it is newer', () => {
+    const rngitFn = updateScript.match(/check_rngit_upstream\(\) \{([\s\S]*?)^\}/m)?.[1];
+    expect(rngitFn).toBeDefined();
+    expect(rngitFn).toContain('github_latest_release_summary');
+    expect(rngitFn).not.toContain('/tags?');
+    const current = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'rngit-release-only',
+      RNGIT_TEST_LATEST_RELEASE: 'v0.5.0|2026-12-18|rngit v0.5.0|0',
+    });
+    expect(current.status).toBe(0);
+    expect(current.stdout).toContain('v0.5.0 (2026-12-18; reviewed; current)');
+    expect(current.stdout).toContain('HAS_WARNING=0');
+    const newer = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'rngit-release-only',
+      RNGIT_TEST_LATEST_RELEASE: 'v0.6.0|2026-12-19|new release notes|0',
+    });
+    expect(newer.status).toBe(0);
+    expect(newer.stdout).toContain('v0.6.0 (2026-12-19)');
+    expect(newer.stdout).toContain('published release v0.6.0 is newer than reviewed-ref v0.5.0');
+    expect(newer.stdout).toContain('HAS_WARNING=1');
+    const missing = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'rngit-release-only',
+      RNGIT_TEST_LATEST_RELEASE: '',
+    });
+    expect(missing.status).toBe(0);
+    expect(missing.stdout).toContain('could not verify the published release');
+    expect(missing.stdout).toContain('HAS_WARNING=1');
+  });
+
   it('warns when the MeshCore release lookup cannot be verified', () => {
     const result = runUpdate([], { UPDATE_SH_TEST_HOOK: 'meshcore-unverified-only' });
     expect(result.status).toBe(0);
