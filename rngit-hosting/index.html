@@ -3632,8 +3632,8 @@
 <h2 id="hosting-controls">Hosting controls<a class="headerlink" href="#hosting-controls" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Start hosting / Stop hosting</strong> toggles the live destination. Starting requires a validated repositories folder and a live Reticulum stack. Stopping does not delete repositories or rules.</li>
-<li><strong>Autostart</strong> is a separate persisted option. With it enabled, hosting starts automatically when the live Reticulum stack attaches, even if it was stopped manually during the previous session.</li>
-<li>A dedicated host identity is stored beside sidecar state (<code>rngit_host_identity</code>) so the destination address stays stable across client identity switches. The host identity hash is shown on the page; do not share it as your personal client identity.</li>
+<li><strong>Autostart</strong> is a separate persisted option. With it enabled, hosting starts automatically when the live Reticulum stack attaches, even if it was stopped manually during the previous session. If hosting was enabled when the stack detached, it is restored on reattach even without autostart.</li>
+<li>A dedicated host identity is stored beside sidecar state (<code>rngit_host_identity</code>) so the destination address stays stable across client identity switches. The host identity hash is shown on the page; do not share it as your personal client identity. Forks, mirrors, and syncs authenticate as this host identity, so a private source must grant the host hash (not only the client hash).</li>
 <li>Errors are shown inline in human-readable form. Hosting failures leave the option state visible with a <code>last_error</code> explanation instead of silently failing.</li>
 </ul>
 <h2 id="hosted-repositories">Hosted repositories<a class="headerlink" href="#hosted-repositories" title="Permanent link">&para;</a></h2>
@@ -3643,7 +3643,7 @@
 <li><strong>Allow anyone to read</strong> / <strong>Restrict access</strong> — quick visibility toggle. Public adds <code>r:all</code> and removes a conflicting <code>r:none</code>. Restricting removes public read rules, keeps administrators readable, and falls back to <code>r:none</code> when no administrator identity is listed.</li>
 <li><strong>Permissions…</strong> — push-button selection panel used for both Host settings default rules and each repository/group: choose <strong>Anyone can read</strong>, <strong>Restricted</strong>, or <strong>Block read</strong>, add identities by hash (or <strong>Add my identity</strong> / <strong>Make my identity admin</strong>), and toggle permission chips (Read, Write, Releases, Issues / comments, Proposals, Admin, Create repos). The exact generated <code>perm:who</code> rules are shown in a preview; contradictory entries such as <code>r:all</code> alongside per-identity read rules are removed automatically. A warning appears when a restricted repository is inside a public-read group until an administrator or restricted reader is added.</li>
 <li><strong>Sync</strong> — for forks/mirrors, fetches from the configured source as a job.</li>
-<li><strong>Rename</strong> — moves a repository to a new group/name; adjust rules/releases/work documents if needed.</li>
+<li><strong>Rename</strong> — moves a repository to a new group/name. rngit-rs <code>Node::rename_repository</code> already moves rules, releases, and work documents with it.</li>
 <li><strong>Delete</strong> — permanently removes the repository, its rules, releases, and work documents from disk after confirmation.</li>
 </ul>
 <p><code>Adm:</code> rules are written for the current identity when <strong>Make my current identity administrator</strong> is checked on creation.</p>
@@ -3693,7 +3693,7 @@
 </tbody>
 </table>
 <p><code>who</code> is <code>all</code>, <code>none</code>, or a 32-hex Reticulum identity hash. Resolution is per permission: work document → repository → group → node default. A repository rule for a permission overrides the group rule; <code>none</code> beats <code>all</code> beats a named identity at the same level; no read permission hides the repository as <code>Not found</code>. Keep node default rules empty (the default-deny behavior); avoid adding a blanket <code>r:none</code> fallback because <code>none</code> beats named grants.</p>
-<p>Rule writes from <strong>Permissions…</strong> are bound to the repository/group instance that was loaded from the current repositories folder; if the folder changes before saving, the sidecar rejects the stale edit instead of writing to a same-named repository in the new folder. Use <strong>Preview as peer</strong> with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use <strong>Edit group rules…</strong> to change group-level defaults for a group (the selector currently uses the first group shown; pick a group with multiple groups using the raw rule editor/API if needed — see the IPC doc).</p>
+<p>Rule writes from <strong>Permissions…</strong> are bound to the repository/group instance that was loaded from the current repositories folder; if the folder changes before saving, the sidecar rejects the stale edit instead of writing to a same-named repository in the new folder. Use <strong>Preview as peer</strong> with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use the group selector and <strong>Edit group rules…</strong> to change group-level defaults for a chosen group.</p>
 <h2 id="reserved-functions-and-limits">Reserved functions and limits<a class="headerlink" href="#reserved-functions-and-limits" title="Permanent link">&para;</a></h2>
 <p>The host answers <code>/git/list</code>, <code>/git/fetch</code>, <code>/git/push</code>, <code>/git/create</code>, <code>/git/delete</code>, <code>/git/fork</code>, <code>/git/mirror</code>, <code>/git/sync</code>, <code>/mgmt/release</code>, <code>/mgmt/perms</code>, and <code>/mgmt/work</code> from the repositories folder. Quotas cap pushes, release artifact size, repository size, and repositories per group. HTTPS-source forks/mirrors are disabled in this build; use <code>rns://</code> sources. Hosting is intended to be explicitly started or opted into via autostart, not exposed accidentally.</p>
 <h2 id="related-docs">Related docs<a class="headerlink" href="#related-docs" title="Permanent link">&para;</a></h2>
@@ -3723,7 +3723,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 02:14:37 UTC">December 19, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 03:58:16 UTC">December 19, 2026</span>
   </span>
 
     

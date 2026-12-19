@@ -3757,7 +3757,7 @@
 <h2 id="opening-a-repository">Opening a repository<a class="headerlink" href="#opening-a-repository" title="Permanent link">&para;</a></h2>
 <p>Paste a full <code>rns://NODE_HASH/GROUP/REPO</code> address and click <strong>Open</strong>.</p>
 <ul>
-<li>A bare node address (<code>rns://NODE_HASH</code>) is <strong>not</strong> a repository address. rngit has no node-wide repository directory request, so the page explains that you need to add <code>/GROUP/REPO</code>. Use <strong>Use in address</strong> on a known node as a starting point.</li>
+<li>A bare node address (<code>rns://NODE_HASH</code>) is <strong>not</strong> a repository address. rngit has no node-wide repository directory request, so the page explains that you need to add <code>/GROUP/REPO</code>. Discovered-node rows offer <strong>Save node</strong> / <strong>Forget node</strong>; paste a full repository address to open one.</li>
 <li>Trailing slashes are normalized.</li>
 </ul>
 <h2 id="git-hosting-nodes">Git hosting nodes<a class="headerlink" href="#git-hosting-nodes" title="Permanent link">&para;</a></h2>
@@ -3787,11 +3787,11 @@
 <li>A valid signature only proves who made the files — verify the signer hash before trusting an artifact. Downloaded files are never executed by mesh-client.</li>
 </ul>
 <h3 id="work-documents">Work documents<a class="headerlink" href="#work-documents" title="Permanent link">&para;</a></h3>
-<p>View active, completed, and proposed work documents, including author, signature-verified badge, content, and comments. Create or propose a document, add comments, edit, complete, activate, or delete documents using the active identity. Signature checks depend on the node returning the author's key; an unverified badge is shown when it cannot be confirmed.</p>
+<p>View active, completed, and proposed work documents, including author, signature-verified badge, content, and comments. Create or propose a document, add comments, complete, activate, or delete documents using the active identity. There is no in-panel work-document edit form. Signature checks depend on the node returning the author's key; an unverified badge is shown when it cannot be confirmed.</p>
 <h3 id="admin">Admin<a class="headerlink" href="#admin" title="Permanent link">&para;</a></h3>
 <p>Repository administration actions on the node: <strong>Create repository</strong>, <strong>Fork</strong>, <strong>Mirror</strong>, <strong>Sync</strong>, <strong>Delete ref</strong>, and <strong>Repository/Group rules</strong> read and set (permission edits may be refused by stock nodes). Destructive actions require confirmation. <code>git clone rns://NODE_HASH/GROUP/REPO</code> can be copied for users who have the <code>git-remote-rns</code> helper installed.</p>
 <h2 id="jobs-and-logging">Jobs and logging<a class="headerlink" href="#jobs-and-logging" title="Permanent link">&para;</a></h2>
-<p>Clone, update, push, and release downloads run as sidecar jobs with phases and a cancel button where best-effort cancellation is available. All failures are shown as human-readable messages; detailed diagnostics are logged to the DevTools console with <code>[RngitPanel]</code>, <code>[rngitStore]</code>, or sidecar prefixes.</p>
+<p>Clone, update, and release downloads run as sidecar jobs with phases and a cancel button where best-effort cancellation is available. The Repositories panel does not expose a push-job button. All failures are shown as human-readable messages; detailed diagnostics are logged to the DevTools console with <code>[RngitPanel]</code>, <code>[rngitStore]</code>, or sidecar prefixes.</p>
 <h2 id="related-docs">Related docs<a class="headerlink" href="#related-docs" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../rngit-hosting/">Git over Reticulum — Hosting</a></li>
@@ -3818,7 +3818,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 02:14:37 UTC">December 19, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 03:58:16 UTC">December 19, 2026</span>
   </span>
 
     
