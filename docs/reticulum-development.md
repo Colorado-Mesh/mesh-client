@@ -126,6 +126,8 @@ Patch overlays (packet tap, AutoInterface utun, discovery-announce-egress, rsLXM
 
 ---
 
+- **rngit (Git over Reticulum):** `rngit-rs` v0.5.0 embedded behind `rns-stack` (official rsReticulum v1.6.0 patched to `.rsstack/rsReticulum` path crates). Sidecar `stack/rngit.rs` owns client queries/jobs, `rngit.json` state, local bare browsing (`rngit::local::*`), dedicated `rngit_host_identity`, and host lifecycle/tasks; `api/rngit.rs` exposes `/api/v1/rngit/*` + WS `rngit.job` / `rngit.nodes_updated` / `rngit.host.*`. Main `reticulum-rngit-paths.ts` gates clone/download/host folders via picker allowlists; generic proxy POST `/api/v1/rngit/jobs` and PUT `/host/content-source` are blocked. Renderer `components/rngit/RngitPanel.tsx` and `RngitHostPanel.tsx` are separate Git rail pages (`hasRngit`), backed by `rngitStore.ts` / `rngitApi.ts`. Client uses the active Reticulum identity; hosting uses its own persisted identity. Rules are rngit `.allowed` files; default rules stay empty (deny), never inject blanket `r:none`.
+
 ## Remote (rnsh / rncp) interop smoke
 
 Wire protocols are stock Reticulum utilities — mesh-client is a client (and rncp receive listener), not a private dialect.

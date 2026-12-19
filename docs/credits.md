@@ -42,6 +42,7 @@ We were inspired by features from these projects:
 - [Meshtastic](https://github.com/meshtastic): Open-source, off-grid mesh communication ecosystem
 - [MeshCore](https://github.com/meshcore-dev): Lightweight hybrid routing mesh protocol for packet radios
 - [Reticulum](https://reticulum.network/): Cryptographic mesh networking stack; mesh-client integrates via rsReticulum/rsLXMF sidecar
+- [rngit-rs](https://github.com/rettui-dev/rngit-rs): Git over Reticulum client and hosting library embedded in the Reticulum sidecar (Reticulum License)
 - [meshcore-open](https://github.com/zjs81/meshcore-open): Flutter client for MeshCore devices
 - [meshtastic-cli](https://github.com/statico/meshtastic-cli): Terminal UI for monitoring Meshtastic mesh networks
 - [Mesh Monitor](https://meshmonitor.org/): Web-based mesh network monitoring dashboard

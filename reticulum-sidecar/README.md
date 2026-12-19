@@ -99,3 +99,4 @@ Install coverage tooling once: `cargo install cargo-llvm-cov`.
 ## License
 
 AGPL-3.0-or-later (separate process from GPL-3.0-or-later mesh-client app).
+The optional `rns-stack` build also links [rngit-rs](https://github.com/rettui-dev/rngit-rs) v0.5.0 under the Reticulum License (see `docs/license.md`); its client and host code runs in this sidecar process.

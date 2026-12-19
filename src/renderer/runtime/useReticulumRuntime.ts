@@ -266,6 +266,7 @@ import {
 import { useReticulumVoiceStore } from '../stores/reticulumVoiceStore';
 import { useRncpEnableRequestStore } from '../stores/rncpEnableRequestStore';
 import { useRncpTransferStore } from '../stores/rncpTransferStore';
+import { useRngitStore } from '../stores/rngitStore';
 import { useRnshSessionStore } from '../stores/rnshSessionStore';
 import { useRrcHubHostStore } from '../stores/rrcHubHostStore';
 import { useRrcHubStore } from '../stores/rrcHubStore';
@@ -1933,6 +1934,14 @@ export function useReticulumRuntime(): ProtocolRuntime {
             useReticulumGamesStore.getState().applyGamesUpdate(evt.payload);
             maybeNotifyInboundGamesChallenge(evt.payload);
           }
+        },
+        'rngit.job': (evt) => {
+          if (evt.type === 'rngit.job' && evt.payload && typeof evt.payload === 'object') {
+            useRngitStore.getState().applyJobEvent(evt.payload);
+          }
+        },
+        'rngit.nodes_updated': () => {
+          useRngitStore.getState().applyNodesUpdated();
         },
         'games.action_result': (evt) => {
           if (

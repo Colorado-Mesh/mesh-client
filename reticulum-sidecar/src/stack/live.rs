@@ -3432,6 +3432,15 @@ impl LiveBridge {
         hex::encode(self.identity.hash)
     }
 
+    /// Runtime handle + identity for embedded rngit client/host work.
+    pub fn rngit_runtime(&self) -> reticulum::ReticulumHandle {
+        self.handle.clone()
+    }
+
+    pub fn rngit_identity(&self) -> Identity {
+        self.identity.clone()
+    }
+
     /// Live path-table hops + interface name for a destination (propagation list enrichment).
     pub fn live_path_fields_for_destination(
         &self,

@@ -520,7 +520,7 @@ github_api_get() {
 
 warn_github_api_rate_limit_once() {
   if [[ "${GITHUB_API_RATE_LIMIT_WARNED:-0}" != '1' ]]; then
-    echo -e "  ${YELLOW}GitHub API rate limit:${NC} further Ratspeak upstream checks may be incomplete (retry later or use authenticated gh)."
+    echo -e "  ${YELLOW}GitHub API rate limit:${NC} further Ratspeak upstream checks may be incomplete (retry later or use authenticated gh)." >&2
     GITHUB_API_RATE_LIMIT_WARNED=1
     HAS_WARNING=1
   fi
@@ -702,6 +702,15 @@ MESHCORE_UPSTREAM_WATCH_ENTRIES=(
   'meshcore-dev/MeshCore||MeshCore companion firmware (wire, CLI, telemetry, boards)|companion-v1.19.0'
 )
 
+# rngit-rs (Git over Reticulum) client/host embedded in the Reticulum sidecar.
+# Track the latest published GitHub Release. On a newer release: bump the rngit
+# tag/version in reticulum-sidecar/Cargo.toml, check its Cargo.toml rsReticulum
+# rev resolves to RS_RETICULUM_PIN, review protocol/Cargo changes, run sidecar
+# full-feature clippy/tests, update docs/licenses, then bump reviewed-ref.
+RNGIT_UPSTREAM_WATCH_ENTRIES=(
+  'rettui-dev/rngit-rs||rngit-rs (Git over Reticulum)|v0.5.0'
+)
+
 # Open MECP upstream PRs carried locally ahead of the languages pin.
 # Format: "github-owner/repo|pr-number|display-label|review-url"
 # When PR merges: re-vendor languages/, bump MECP_UPSTREAM_WATCH_ENTRIES file:languages@sha, drop entry.
@@ -759,6 +768,10 @@ print_ratspeak_upstream_catalog() {
   done
   echo 'MESHCORE_UPSTREAM_WATCH_ENTRIES:'
   for entry in "${MESHCORE_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    echo "  ${entry}"
+  done
+  echo 'RNGIT_UPSTREAM_WATCH_ENTRIES:'
+  for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
     echo "  ${entry}"
   done
 }
@@ -1001,6 +1014,48 @@ check_mecp_prs() {
   fi
 }
 
+# Warn when the latest published rngit-rs GitHub Release differs from reviewed-ref.
+check_rngit_upstream() {
+  local entry repo stub label reviewed summary tag published first four url
+  local has_upstream_warning=0
+  echo ''
+  echo 'Checking rngit-rs upstream published releases...'
+  for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
+    IFS='|' read -r repo stub label reviewed <<< "${entry}"
+    url="https://github.com/${repo}/releases"
+    summary="$(github_latest_release_summary "${repo}")"
+    if [ -z "${summary}" ]; then
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: could not query the latest rngit-rs release —"
+        echo "    verify GitHub access and re-run, then review any new release before bumping the pin."
+        HAS_WARNING=1
+        has_upstream_warning=1
+      else
+        echo "  ${label}: no published GitHub release"
+      fi
+      continue
+    fi
+    IFS='|' read -r tag published first four <<< "${summary}"
+    if [ -n "${reviewed}" ] && release_refs_equal "${tag}" "${reviewed}"; then
+      echo "  ${label}: ${tag} (${published}; reviewed; current)"
+      continue
+    fi
+    echo "  ${label}: ${tag} (${published}) — ${first}"
+    warn_box "${label}" "${reviewed:-none}" "${tag}" "${url}"
+    echo "  Reason tracked: rngit-rs published release ${tag} is newer than reviewed-ref ${reviewed:-none} —"
+    echo "    bump reticulum-sidecar/Cargo.toml rngit tag/version, verify its Cargo.toml rsReticulum rev"
+    echo "    resolves to RS_RETICULUM_PIN, review protocol/Cargo changes, run sidecar full-feature"
+    echo "    clippy/tests, update docs/credits/licenses, then bump RNGIT_UPSTREAM_WATCH_ENTRIES reviewed-ref."
+    has_upstream_warning=1
+    HAS_WARNING=1
+  done
+  if [ "${has_upstream_warning}" -eq 0 ]; then
+    echo '  rngit-rs upstream watch complete (reviewed baseline current).'
+  fi
+}
+
 # Surface new Ratspeak library releases and brand-new org repos for reviewed pin updates.
 # Warn only when a published GitHub Release (or vendored file commit) differs from reviewed-ref.
 check_ratspeak_upstream() {
@@ -1129,6 +1184,15 @@ fi
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'ratspeak-patches-only' ]; then
   HAS_WARNING=0
   check_ratspeak_patches
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise check_rngit_upstream with a controlled release summary.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'rngit-release-only' ]; then
+  github_latest_release_summary() { printf '%s' "${RNGIT_TEST_LATEST_RELEASE:-}"; }
+  HAS_WARNING=0
+  check_rngit_upstream
   printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi
@@ -1262,6 +1326,7 @@ check_mecp_upstream
 check_mecp_prs
 check_meshcom_upstream
 check_meshcore_upstream
+check_rngit_upstream
 check_btleplug_upstream
 
 if [ "${HAS_WARNING}" -eq 0 ]; then

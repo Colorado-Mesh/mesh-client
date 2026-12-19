@@ -44,6 +44,8 @@ export const GENERIC_CONTENT_SLOTS: readonly { slot: TabSlotId; reason: string }
   { slot: 'RRC', reason: 'RRC chat UI' },
   { slot: 'RrcHub', reason: 'RRC hub hosting controls' },
   { slot: 'NomadNetwork', reason: 'Nomad Network browser' },
+  { slot: 'Rngit', reason: 'rngit repositories client UI' },
+  { slot: 'RngitHost', reason: 'rngit node hosting controls' },
   { slot: 'Remote', reason: 'Remote/rnsh controls' },
   { slot: 'Nodes', reason: 'Node/contact/peer list' },
   { slot: 'Map', reason: 'Map shell or Leaflet canvas' },

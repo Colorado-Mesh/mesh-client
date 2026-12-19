@@ -16,7 +16,7 @@ Contributors with code or creative assets in the repository were notified of the
 
 Release builds may bundle `mesh-client-reticulum`, a separate executable built from [`reticulum-sidecar/`](../reticulum-sidecar/) that links the Ratspeak stack path deps. It runs as a child process only — no Ratspeak source is compiled into the application layers.
 
-License IDs vary by crate/version: Nomad remains **AGPL-3.0-or-later**; rsReticulum/rsLXMF 1.4+ declare `license-file` pointing at the **Reticulum License** (custom MIT-like terms); rsLXST 0.3.1+ declares a Ratspeak non-commercial LXST grant via `license-file`. See `pnpm run check:rust-licenses` and [third-party-licenses.md](third-party-licenses.md).
+License IDs vary by crate/version: Nomad remains **AGPL-3.0-or-later**; rsReticulum/rsLXMF 1.4+ and rngit-rs v0.5.0 declare `license-file` pointing at the **Reticulum License** (custom MIT-like terms); rsLXST 0.3.1+ declares a Ratspeak non-commercial LXST grant via `license-file`. See `pnpm run check:rust-licenses` and [third-party-licenses.md](third-party-licenses.md).
 
 - Sidecar source: [`reticulum-sidecar/`](../reticulum-sidecar/) in this repository
 - Architecture: [docs/reticulum.md](reticulum.md)
@@ -33,7 +33,7 @@ This repository contains no RNS source code. Reticulum support comes from the bu
 
 As a matter of project practice, the mesh-client project does not develop or distribute mesh-client for systems designed to purposefully harm human beings, and does not use Reticulum-licensed code to create AI, machine-learning, or language-model training datasets. This is a statement of how the project operates, not an additional term on the GPL-3.0-or-later application code.
 
-Attribution for Reticulum, rsReticulum, rsLXMF, and the Ratspeak stack is in [docs/credits.md](credits.md).
+Attribution for Reticulum, rsReticulum, rsLXMF, rngit-rs, and the Ratspeak stack is in [docs/credits.md](credits.md).
 
 ## GPL-3.0-or-later License (application code)
 

@@ -60,6 +60,31 @@ pub(crate) enum PathCapabilityOperation {
     RncpFetch,
     RncpListener,
     NomadContentSource,
+    RngitClone,
+    RngitReleaseDownload,
+    RngitHostContentSource,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct RngitCloneCapabilityBody {
+    #[serde(default)]
+    kind: String,
+    url: String,
+    parent_dir: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct RngitReleaseDownloadCapabilityBody {
+    #[serde(default)]
+    kind: String,
+    url: String,
+    tag: String,
+    artifact: String,
+    dest_dir: String,
+    #[serde(default)]
+    expected_signer: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -229,6 +254,13 @@ impl ConsumedPathCapability {
         })
     }
 
+    /// Canonical selected path suitable for display/persistence (not the
+    /// handle-derived `/.vol` or `/proc/self/fd` runtime path).
+    pub(crate) fn canonical_path(&self, field: &str) -> Option<PathBuf> {
+        let identity = self.paths.iter().find(|path| path.field == field)?;
+        (identity.kind == PathKind::Directory).then(|| identity.canonical.clone())
+    }
+
     /// Return a path that resolves through the already-open capability handle.
     ///
     /// macOS resolves the opened directory through `/.vol`, while Linux uses
@@ -300,6 +332,13 @@ fn normalize_capability_body(
         PathCapabilityOperation::NomadContentSource => {
             normalize_as!(NomadServingContentSourceBody)
         }
+        PathCapabilityOperation::RngitClone => normalize_as!(RngitCloneCapabilityBody),
+        PathCapabilityOperation::RngitReleaseDownload => {
+            normalize_as!(RngitReleaseDownloadCapabilityBody)
+        }
+        PathCapabilityOperation::RngitHostContentSource => {
+            normalize_as!(NomadServingContentSourceBody)
+        }
     }
 }
 
@@ -366,6 +405,15 @@ fn capture_required_paths(
             }
         }
         PathCapabilityOperation::NomadContentSource => {}
+        PathCapabilityOperation::RngitClone => {
+            requirements.push(("parent_dir", PathKind::Directory));
+        }
+        PathCapabilityOperation::RngitReleaseDownload => {
+            requirements.push(("dest_dir", PathKind::Directory));
+        }
+        PathCapabilityOperation::RngitHostContentSource => {
+            requirements.push(("path", PathKind::Directory));
+        }
     }
     let mut captured: Vec<PathIdentity> = requirements
         .into_iter()
@@ -831,6 +879,78 @@ mod tests {
                     &capability_headers(&token),
                     PathCapabilityOperation::RncpListener,
                     &handler_body
+                )
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn rngit_operations_pin_clone_download_and_host_directories() {
+        let clone_parent = tempdir().unwrap();
+        let download_dir = tempdir().unwrap();
+        let host_source = tempdir().unwrap();
+        let store = PathCapabilityStore::try_new(ISSUER.into(), SESSION.into()).unwrap();
+
+        let clone_body = serde_json::json!({
+            "kind": "clone",
+            "url": "rns://00112233445566778899aabbccddeeff/public/demo",
+            "parent_dir": clone_parent.path(),
+            "name": "demo"
+        });
+        let token = store
+            .mint(
+                &issuer_headers(),
+                PathCapabilityOperation::RngitClone,
+                &clone_body,
+            )
+            .unwrap();
+        assert!(
+            store
+                .consume(
+                    &capability_headers(&token),
+                    PathCapabilityOperation::RngitClone,
+                    &clone_body
+                )
+                .is_some()
+        );
+
+        let release_body = serde_json::json!({
+            "kind": "release_download",
+            "url": "rns://00112233445566778899aabbccddeeff/public/demo",
+            "tag": "v1",
+            "artifact": "demo.bin",
+            "dest_dir": download_dir.path()
+        });
+        let token = store
+            .mint(
+                &issuer_headers(),
+                PathCapabilityOperation::RngitReleaseDownload,
+                &release_body,
+            )
+            .unwrap();
+        let guard = store
+            .consume(
+                &capability_headers(&token),
+                PathCapabilityOperation::RngitReleaseDownload,
+                &release_body,
+            )
+            .expect("release download capability consumes");
+        assert!(guard.runtime_path("dest_dir").is_some());
+
+        let host_body = serde_json::json!({ "path": host_source.path() });
+        let token = store
+            .mint(
+                &issuer_headers(),
+                PathCapabilityOperation::RngitHostContentSource,
+                &host_body,
+            )
+            .unwrap();
+        assert!(
+            store
+                .consume(
+                    &capability_headers(&token),
+                    PathCapabilityOperation::RngitHostContentSource,
+                    &host_body
                 )
                 .is_some()
         );

@@ -60,6 +60,10 @@ export function TabIcon({ name }: { name: string }) {
       return <Terminal {...p} />;
     case 'NomadNetwork':
       return <Globe {...p} />;
+    case 'Rngit':
+      return <GitBranch {...p} />;
+    case 'RngitHost':
+      return <Server {...p} />;
     case 'Nodes':
     case 'Contacts':
     case 'TeamContacts':
@@ -124,6 +128,8 @@ export function NavSectionIcon({ id }: { id: NavSectionId }) {
       return <Hash {...p} />;
     case 'nomad':
       return <Globe {...p} />;
+    case 'git':
+      return <GitBranch {...p} />;
     case 'monitor':
       return <FileChartColumn {...p} />;
     case 'device':

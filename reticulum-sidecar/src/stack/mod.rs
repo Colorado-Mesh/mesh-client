@@ -103,6 +103,8 @@ mod rncp_staging;
 #[cfg(feature = "rns-stack")]
 mod rncp_transfer;
 #[cfg(feature = "rns-stack")]
+mod rngit;
+#[cfg(feature = "rns-stack")]
 mod rnsh_session;
 #[cfg(feature = "rns-stack")]
 mod rrc_hub;
@@ -318,6 +320,9 @@ pub struct StackHandle {
     /// Opus/Ogg voice-memo encoder sessions (independent of live LXST calls).
     #[cfg(feature = "rns-stack")]
     voice_memo: Arc<voice_memo::VoiceMemoManager>,
+    /// rngit client + host manager (state, jobs, hosted destination).
+    #[cfg(feature = "rns-stack")]
+    rngit: Arc<rngit::RngitManager>,
     /// Test-only: next preference/pin apply returns this error after persist (exercises rollback).
     #[cfg(test)]
     test_path_medium_apply_error: Mutex<Option<String>>,
@@ -451,6 +456,11 @@ impl StackHandle {
 
         let gatt = crate::gatt::create_gatt_manager().await;
         let rrc_hub_store_lock = Arc::new(tokio::sync::Mutex::new(()));
+        #[cfg(feature = "rns-stack")]
+        let rngit = Arc::new(rngit::RngitManager::new(
+            storage_dir.clone(),
+            event_tx.clone(),
+        ));
 
         #[cfg(feature = "rns-stack")]
         let handle = Self {
@@ -471,6 +481,7 @@ impl StackHandle {
             live: std::sync::RwLock::new(None),
             attach_live_lock: Mutex::new(()),
             voice_memo: Arc::new(voice_memo::VoiceMemoManager::new()),
+            rngit,
             #[cfg(test)]
             test_path_medium_apply_error: Mutex::new(None),
         };
@@ -591,6 +602,7 @@ impl StackHandle {
                     }
                 }
                 drop(rrc_hub_op);
+                self.rngit_host_auto_restore().await;
                 if self.live_opt().is_some() {
                     // Peers.db restoration and local PN serving both wait for the messagestore
                     // scan, so peers never sync against an empty store and restored handled
@@ -697,6 +709,7 @@ impl StackHandle {
             .take();
         let stopped = if let Some(live) = prior {
             tracing::info!("detach_live: shutting down RNS bridge (GATT preserved)");
+            self.rngit_host_stop_for_detach().await;
             live.prepare_stop().await
         } else {
             Ok(())

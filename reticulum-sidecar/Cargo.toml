@@ -10,12 +10,14 @@ rust-version = "1.89"
 name = "mesh-client-reticulum"
 path = "src/main.rs"
 
+# Optional rngit embedding is enabled by rns-stack so stub builds stay light.
 [features]
 default = []
 # Full stack: requires the repo-local overlay workspace at ../.rsstack/rsReticulum,
 # ../.rsstack/rsLXMF, ../.rsstack/rsNomad, ../.rsstack/rsLXST, and ../.rsstack/lrgp-rs
 # (provisioned by scripts/clone-ratspeak-stack.sh).
 rns-stack = [
+    "dep:rngit",
     "dep:rns-runtime",
     "dep:lxmf-core",
     "dep:nomad-core",
@@ -77,6 +79,20 @@ zeroize = { version = "1", optional = true }
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
 tower = { version = "0.5", features = ["util"] }
+
+[dependencies.rngit]
+git = "https://github.com/rettui-dev/rngit-rs"
+tag = "v0.5.0"
+default-features = false
+features = ["reticulum"]
+optional = true
+
+# rngit v0.5.0 pins official ratspeak/rsReticulum v1.6.0 (same commit as
+# ratspeak-stack-pins.env); map its git source onto our overlay workspace so
+# one rns-runtime/rns-identity instance serves both client and host.
+[patch."https://github.com/ratspeak/rsReticulum"]
+rns-runtime = { path = "../.rsstack/rsReticulum/crates/rns-runtime" }
+rns-identity = { path = "../.rsstack/rsReticulum/crates/rns-identity" }
 
 [dependencies.rns-runtime]
 package = "rns-runtime"

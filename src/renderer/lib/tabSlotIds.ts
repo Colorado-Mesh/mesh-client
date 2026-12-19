@@ -7,6 +7,8 @@ export const TAB_SLOT_IDS = [
   'RRC',
   'RrcHub',
   'NomadNetwork',
+  'Rngit',
+  'RngitHost',
   'Remote',
   'Nodes',
   'Map',

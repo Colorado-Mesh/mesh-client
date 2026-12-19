@@ -64,7 +64,13 @@ const SIDECAR_CAPABILITY_SESSION_ID_BYTES = 16;
 const PATH_CAPABILITY_MINT_PATH = '/api/v1/internal/path-capabilities';
 
 export type ReticulumPathCapabilityOperation =
-  'rncp_send' | 'rncp_fetch' | 'rncp_listener' | 'nomad_content_source';
+  | 'rncp_send'
+  | 'rncp_fetch'
+  | 'rncp_listener'
+  | 'nomad_content_source'
+  | 'rngit_clone'
+  | 'rngit_release_download'
+  | 'rngit_host_content_source';
 
 /** Generate the per-process bearer credential delivered through the child's private stdin. */
 export function createReticulumSidecarAuthToken(): string {
@@ -1225,11 +1231,17 @@ export class ReticulumSidecarManager extends EventEmitter {
     if (!status.running || status.port <= 0) {
       throw new Error('Reticulum sidecar is not running');
     }
-    const normalized = assertReticulumProxyPath(apiPath, opts);
+    const normalized = assertReticulumProxyPath(apiPath, { ...opts, method: 'POST' });
     assertProxyBodySize(body);
     const pathOnly = normalized.split('?')[0] ?? normalized;
     // RRC connect includes path discovery + Link handshake + WELCOME wait.
-    const postTimeoutMs = pathOnly === '/api/v1/rrc/connect' ? 60_000 : 30_000;
+    // rngit node queries/legacy requests can wait for path discovery + a Link/Resource.
+    const postTimeoutMs =
+      pathOnly === '/api/v1/rrc/connect'
+        ? 60_000
+        : pathOnly.startsWith('/api/v1/rngit/')
+          ? 135_000
+          : 30_000;
     const res = await fetch(`http://127.0.0.1:${status.port}${normalized}`, {
       method: 'POST',
       headers: this.authHeaders({ 'Content-Type': 'application/json' }),
@@ -1270,7 +1282,10 @@ export class ReticulumSidecarManager extends EventEmitter {
     if (!status.running || status.port <= 0 || !proc) {
       throw new Error('Reticulum sidecar is not running');
     }
-    const normalized = assertReticulumProxyPath(apiPath, { allowDedicatedRoutes: true });
+    const normalized = assertReticulumProxyPath(apiPath, {
+      allowDedicatedRoutes: true,
+      method,
+    });
     assertProxyBodySize(body);
     const authToken = this.requireAuthToken();
     const capabilityIssuerToken = this.requireCapabilityIssuerToken();
@@ -1348,7 +1363,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     if (!status.running || status.port <= 0) {
       throw new Error('Reticulum sidecar is not running');
     }
-    const normalized = assertReticulumProxyPath(apiPath, opts);
+    const normalized = assertReticulumProxyPath(apiPath, { ...opts, method: 'PUT' });
     assertProxyBodySize(body);
     const res = await fetch(`http://127.0.0.1:${status.port}${normalized}`, {
       method: 'PUT',
@@ -1368,7 +1383,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     if (!status.running || status.port <= 0) {
       throw new Error('Reticulum sidecar is not running');
     }
-    const normalized = assertReticulumProxyPath(apiPath, opts);
+    const normalized = assertReticulumProxyPath(apiPath, { ...opts, method: 'DELETE' });
     const res = await fetch(`http://127.0.0.1:${status.port}${normalized}`, {
       method: 'DELETE',
       headers: this.authHeaders(),
