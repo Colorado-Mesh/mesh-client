@@ -11009,8 +11009,9 @@ export function useMeshcoreRuntime() {
           const next = prev.filter((c) => c.index !== idx);
           return [...next, { index: idx, name, secret }].sort((a, b) => a.index - b.index);
         });
+        // A single-slot write does not finish an incomplete SDK dump. Leave
+        // completeness unchanged so a partial table cannot replace the saved layout.
         setChannelDumpReady(true);
-        setChannelDumpComplete(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
@@ -11051,8 +11052,8 @@ export function useMeshcoreRuntime() {
           await work;
         });
         setChannels((prev) => prev.filter((c) => c.index !== idx));
+        // Same as setMeshcoreChannel: deleting one slot does not complete a partial dump.
         setChannelDumpReady(true);
-        setChannelDumpComplete(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
