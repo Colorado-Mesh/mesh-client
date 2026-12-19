@@ -11266,7 +11266,6 @@
     "noRecent": "Keine aktuellen Repositorys.",
     "openRecentAria": "Aktuelles Repository öffnen {{url}}",
     "nodes": "rngit Knoten",
-    "copyNodeHashAria": "Knotenziel kopieren {{hash}}",
     "emptyTitle": "Durchsuchen Gt over Reticulum",
     "emptyHint": "Fügen Sie eine rns://-Repository-Adresse ein, wählen Sie eine lokale Kopie aus oder entdecken Sie rngit-Knoten aus Reticulum-Ankündigungen.",
     "localPath": "Lokale Kopie: {{path}}",
@@ -11342,7 +11341,6 @@
     "refresh": "Neu- rngit-Status",
     "revealFolder": "Lokalen Repository-Ordner anzeigen",
     "noNodesHint": "Noch keine rngit-Knoten entdeckt. Verwenden Sie Suchknoten, um für Ankündigungen zu hören, oder fügen Sie oben eine vollständige rns://-Repository-Adresse ein.",
-    "useNode": "Verwendung in der Adresse",
     "save": "Knoten speichern",
     "forget": "Knoten vergessen",
     "nodesHint": "Ein Knoten ist ein Reticulum-Ziel, das Git-Repositorys hostet. Verwenden Sie einen Knoten, um eine rns:-Adresse zu starten, indem Sie Knoten-Hash, Gruppe und Repository hinzufügen oder eine vollständige Repository-Adresse oben einfügen.",
@@ -11376,8 +11374,8 @@
     "ownNodeRepos": "Hosted Repositorys",
     "openOwnRepoAria": "Geöffnenes Host-Repository {{repo}}",
     "unnamedNode": "Ungenannten Knoten",
-    "copyAddress": "Adresse kopieren",
-    "copyHash": "Kopieren Sie Hash"
+    "copyRepoUrl": "Repository URL kopieren",
+    "copyRepoUrlAria": "Repository-URL für {{repo}} kopieren"
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",
@@ -11386,7 +11384,6 @@
     "start": "Start hosting",
     "stop": "Hör auf zu hosting",
     "address": "Anschrift",
-    "copyAddressAria": "Hosting-Adresse kopieren",
     "identity": "Host-Identität {{hash}}",
     "folderTitle": "Ordner Repositorys",
     "folderHint": "Der Ordner enthält group/name.git-Repositorys. Regeln, Veröffentlichungen und Arbeitsdokumente leben neben ihnen.",
@@ -11397,9 +11394,6 @@
     "displayNameAria": "Name für die Host-Anzeige",
     "displayNamePlaceholder": "Optionaler Name mit dem Knoten angekündigt",
     "defaultRules": "Standardregeln",
-    "defaultRulesAria": "Standardmäßige knotenweite Berechtigungsregeln",
-    "defaultRulesPlaceholder": "Lassen Sie leer für default-deny; Beispiel: r:all",
-    "rulesGrammarHint": "Regeln verwenden perm:who lines (r w rw c rel i p adm, zielt auf alle/kein/identitäts-Hash). Leere Regeln verleugnen standardmäßig. Vermeiden Sie einen decken R:ne Fallback, weil keine Beats benannte Zuschüsse.",
     "pruneSynced": "Synchronisiert Drop-Stet- und Tags, die die Quelle gelöscht hat",
     "saveSettings": "Einstellungen speichern",
     "reposTitle": "Hosted Repositorys",
@@ -11431,7 +11425,6 @@
     "cancel": "Abbrechen",
     "rulesFor": "Regeln für {{target}}",
     "rulesHint": "Eine Regel pro Zeile: perms:who. Eine Repository-Regel für eine Berechtigung überschreibt die Gruppenregel; keine schlägt alle; Administratoren enthalten ungenannte Berechtigungen.",
-    "rulesTextAria": "Regeln Text",
     "saveRules": "Regeln speichern",
     "previewTitle": "Vorschau als Peer",
     "peerHashAria": "Peer-Identitäts-Hah",
@@ -11454,8 +11447,6 @@
     "publicRead": "Jeder kann lesen (öffentliches Repository)",
     "makePublic": "Lassen Sie jeden lesen",
     "makePrivate": "Zugriff einschränken",
-    "presetPublic": "Jeder lesen lassen (r:all)",
-    "presetPrivate": "Beschränken auf Admins",
     "permissionsNote": "Neue Repositorys sind standardmäßig privat. Verwenden Erlauben Sie jedem, zu lesen, um r:all hinzuzufügen, oder Berechtigungen..., um Pro-Identitätsregeln wie r:HASH, w:HASH oder adm:HASH hinzuzufügen.",
     "errors": {
       "contentSourceRequired": "Wählen Sie zuerst einen Repository-Ordner.",
@@ -11471,6 +11462,47 @@
     "guideStep1": "Wählen Sie einen Ordner für Repositorys. Es wird group/name.git-Repositorys enthalten.",
     "guideStep2": "Erstellen Sie ein Repository (überprüfen Sie, ob jeder für eine öffentliche Repository lesen kann) oder fork/mirror eine rngit-Quelle.",
     "guideStep3": "Klicken Sie auf Hosting starten. Um das nächste Mal automatisch zu starten, aktivieren Sie automatisch das Hosting starten und die Einstellungen speichern.",
-    "guideStep4": "Teilen Sie ein Repository mit Copy repository URL: rns://NODE_HASH/GROUP/REPO. Neue Repositorys sind privat, bis Sie Lesezugriff in Berechtigungen gewähren."
+    "guideStep4": "Teilen Sie ein Repository mit Copy repository URL: rns://NODE_HASH/GROUP/REPO. Neue Repositorys sind privat, bis Sie Lesezugriff in Berechtigungen gewähren.",
+    "addressHint": "Eine Repository-URL ist dieser Knoten-Hash plus /GROUP/REPO. Verwenden Sie die Repository-URL kopieren in einer Repository-Zeile, um eine vollständige Adresse freizugeben."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Lesezugriff",
+    "readPublic": "Jeder kann lesen",
+    "readRestricted": "Eingeschränkt (gelistete Identitäten + Administratoren)",
+    "readDenyDefault": "Standardmäßig ablehnen (keine öffentliche Lektüre)",
+    "readBlocked": "Block lesen (r:none)",
+    "readHintPublic": "fügt r:all hinzu. Jeder kann auflisten und klonen; Pro-Identitäts-Geleseeinträge werden entfernt, weil sie überflüssig sind.",
+    "readHintRestricted": "- fügt nicht r:all hinzu. Administratoren können lesen; andere Identitäten müssen gelesen werden. Fügen Sie in einer öffentlich gelesenen Gruppe einen Administrator oder eingeschränkten Reader hinzu, um die Gruppenregel zu überschreiben.",
+    "readHintBlocked": "Fügt r:none hinzu. Dies blockiert das Lesen für alle, auch für Administratoren; Verwenden Sie Restricted, um Administratoren lesbar zu halten.",
+    "identitiesTitle": "Identitäten und Berechtigungen",
+    "addCurrent": "Meine Identität hinzufügen",
+    "makeCurrentAdmin": "Machen Sie meine Identität Admin",
+    "currentIsAdmin": "Meine Identität ist Admin",
+    "hashAria": "Identitäts-Hahs zu add",
+    "hashPlaceholder": "32-hex Reticulum Identität hash",
+    "addIdentity": "Identität hinzufügen",
+    "invalidHash": "Geben Sie einen 32-stelligen hexadezimalen Identitäts-Hash ein.",
+    "alreadyAdded": "Diese Identität ist bereits aufgeführt.",
+    "noIdentities": "Keine Identitäten aufgelistet. Fügen Sie einen Identitäts-Haus hinzu oder verwenden Sie die Schaltflächen oben.",
+    "you": "Du",
+    "removeIdentityAria": "Identität entfernen {{hash}}",
+    "fullAdmin": "Admin — Vollzugriff (alle Berechtigungen)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Lesen",
+      "write": "Schreiben",
+      "release": "Freigaben",
+      "issues": "Themen / Kommentare",
+      "proposals": "Vorschläge",
+      "create": "Repos erstellen"
+    },
+    "previewTitle": "Regelvorschau",
+    "previewAria": "Generierte Berechtigungsregeln",
+    "previewEmpty": "Keine Regeln - Standard ablehnen.",
+    "previewHint": "Dies ist der genaue .a.gelasene Text, der gespeichert wird. Die oben genannten Schaltflächen halten widersprüchliche Einträge wie r:all mit Per-Identity-Leseregeln aus der Datei.",
+    "clearAll": "Alle Standardregeln löschen",
+    "groupPublicOverrideWarning": "Die Gruppe erlaubt derzeit jedem das Lesen. Fügen Sie einen Administrator (der automatisch gelesen wird) oder einen eingeschränkten Leser hinzufügen oder Lesen blockieren auswählen, um dieses Repository privat zu halten."
   }
 }

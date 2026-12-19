@@ -11278,7 +11278,6 @@
     "noRecent": "최근 저장소가 없습니다.",
     "openRecentAria": "최근 저장소 열기 {{url}}",
     "nodes": "rngit 노드",
-    "copyNodeHashAria": "노드 대상 복사 {{hash}}",
     "emptyTitle": "Git을 통해 찾아보기 Reticulum",
     "emptyHint": "rns:// 저장소 주소를 붙여넣거나, 로컬 복사본을 선택하거나, Reticulum에서 rngit 노드를 발견합니다.",
     "localPath": "로컬 사본: {{path}}",
@@ -11354,7 +11353,6 @@
     "refresh": "rngit 상태 새로 고침",
     "revealFolder": "로컬 저장소 폴더 공개",
     "noNodesHint": "아직 rngit 노드가 발견되지 않았습니다. 노드를 사용하여 발표를 듣거나 위에 전체 rns:// 저장소 주소를 붙여넣습니다.",
-    "useNode": "주소에서 사용",
     "save": "노드 저장",
     "forget": "노드를 잊어라",
     "nodesHint": "노드는 Git 저장소를 호스팅하는 Reticulum 대상입니다. 노드를 사용하여 rns: node 해시, 그룹 및 저장소를 추가하거나 위의 전체 저장소 주소를 붙여 rns: address를 시작합니다.",
@@ -11388,8 +11386,8 @@
     "ownNodeRepos": "호스팅된 저장소",
     "openOwnRepoAria": "호스팅 저장소 열기 {{repo}}",
     "unnamedNode": "이름 없는 노드",
-    "copyAddress": "주소 복사",
-    "copyHash": "해시 복사"
+    "copyRepoUrl": "저장소 URL 복사",
+    "copyRepoUrlAria": "{{repo}}에 대한 저장소 URL 복사"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",
@@ -11398,7 +11396,6 @@
     "start": "호스팅 시작",
     "stop": "호스팅 중지",
     "address": "주소",
-    "copyAddressAria": "호스팅 주소 복사",
     "identity": "호스트 ID {{hash}}",
     "folderTitle": "저장소 폴더",
     "folderHint": "폴더는 group/name.git 저장소를 보유하고 있습니다. 규칙, 릴리스 및 작업 문서가 옆에 있습니다.",
@@ -11409,9 +11406,6 @@
     "displayNameAria": "호스트 표시 이름",
     "displayNamePlaceholder": "노드와 함께 발표된 선택적 이름",
     "defaultRules": "기본 규칙",
-    "defaultRulesAria": "기본 노드 전체 권한 규칙",
-    "defaultRulesPlaceholder": "default-deny를 위해 빈 상태로 두십시오. 예: r:all",
-    "rulesGrammarHint": "규칙은 perm:whom 줄(r w rw c rel i p adm, targets all/none/identity hash를 사용합니다. 빈 규칙은 기본적으로 거부합니다. 아무도 지명한 교부금을 이기지 않기 때문에 담요 r:none fallback를 피하십시오.",
     "pruneSynced": "드롭 브랜치를 동기화하고 드롭 된 소스 태그",
     "saveSettings": "설정 저장",
     "reposTitle": "호스팅된 저장소",
@@ -11443,7 +11437,6 @@
     "cancel": "취소",
     "rulesFor": "{{target}}에 대한 규칙",
     "rulesHint": "선 당 1개의 규칙: perms:who. 권한에 대한 저장소 규칙은 그룹 규칙을 재정의합니다. 아무도 모두 능가하지 않습니다. 관리자는 언급되지 않은 권한을 보유합니다.",
-    "rulesTextAria": "규칙 텍스트",
     "saveRules": "규칙 저장",
     "previewTitle": "피어로 미리보기",
     "peerHashAria": "피어 아이덴티티 해시",
@@ -11466,8 +11459,6 @@
     "publicRead": "누구나 읽을 수 있습니다(public repository)",
     "makePublic": "누구나 읽을 수 있도록",
     "makePrivate": "액세스 제한",
-    "presetPublic": "누구나 읽을 수 있도록 (r:all)",
-    "presetPrivate": "관리자로 제한",
     "permissionsNote": "새로운 저장소는 기본적으로 비공개입니다. 사용 r:all 또는 권한을 추가하기 위해 읽을 수 있도록 허용하십시오. r:HASH, w:HASH 또는 adm:HASH와 같은 신원당 규칙을 추가합니다.",
     "errors": {
       "contentSourceRequired": "먼저 저장소 폴더를 선택합니다.",
@@ -11483,6 +11474,47 @@
     "guideStep1": "저장소 폴더를 선택합니다. 그룹/name.git 저장소를 보유합니다.",
     "guideStep2": "저장소 만들기(누구나 공개 저장소를 읽을 수 있는지 확인) 또는 fork/mirror an rngi트 소스.",
     "guideStep3": "호스팅 시작을 클릭합니다. 다음 번에 자동으로 시작하려면 자동으로 호스팅 시작 및 설정 저장을 확인하십시오.",
-    "guideStep4": "저장소 URL 복사로 저장소 공유: rns://NODE_HASH/GROUP/REPO. 새로운 저장소는 권한에서 읽기 액세스 권한을 부여 할 때까지 비공개입니다."
+    "guideStep4": "저장소 URL 복사로 저장소 공유: rns://NODE_HASH/GROUP/REPO. 새로운 저장소는 권한에서 읽기 액세스 권한을 부여 할 때까지 비공개입니다.",
+    "addressHint": "저장소 URL은 이 노드 해시와 /GROUP/REPO입니다. 저장소 행에 저장소 URL을 복사하여 전체 주소를 공유합니다.Use Copy repository URL on a repository row to share a complete address"
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "액세스 읽기",
+    "readPublic": "누구나 읽을 수 있다.",
+    "readRestricted": "제한됨 (목록에 입성된 ID + 관리자)",
+    "readDenyDefault": "기본적으로 거부 (공개 읽기 없음)",
+    "readBlocked": "블록 읽기 (r:none)",
+    "readHintPublic": "r:all을 추가합니다. 누구나 나열하고 복제할 수 있습니다. 신원당 읽기 항목이 중복되어 제거됩니다.",
+    "readHintRestricted": "r:all을 추가하지 않습니다. 관리자는 읽을 수 있습니다. 다른 ID는 읽기가 필요합니다. public-read 그룹에서 그룹 규칙을 재정의하기 위해 관리자 또는 제한된 리더를 추가합니다.",
+    "readHintBlocked": "r:none을 추가합니다. 이 블록은 모든 사람, 심지어 관리자를 위해 읽습니다. 관리자를 읽을 수 있도록 제한하십시오.",
+    "identitiesTitle": "식별 및 권한",
+    "addCurrent": "내 정체성 추가",
+    "makeCurrentAdmin": "내 ID 관리자 만들기",
+    "currentIsAdmin": "내 ID는 admin",
+    "hashAria": "ID 해시 추가",
+    "hashPlaceholder": "32% 헥스 Reticulum ID 해시",
+    "addIdentity": "ID 추가",
+    "invalidHash": "32자 16진의 정체성 해시를 입력합니다.",
+    "alreadyAdded": "그 정체성은 이미 나열되어 있습니다.",
+    "noIdentities": "나열된 ID가 없습니다. ID 해시를 추가하거나 위의 버튼을 사용합니다.",
+    "you": "당신은",
+    "removeIdentityAria": "ID 제거 {{hash}}",
+    "fullAdmin": "관리자 — 전체 액세스(모든 권한)",
+    "permission": {
+      "admin": "관리자"
+    },
+    "perm": {
+      "read": "읽기",
+      "write": "쓰기",
+      "release": "릴리즈",
+      "issues": "문제 / 댓글",
+      "proposals": "제안",
+      "create": "repos 만들기"
+    },
+    "previewTitle": "규칙 미리보기",
+    "previewAria": "생성된 권한 규칙",
+    "previewEmpty": "No rules — default deny.",
+    "previewHint": "이것은 저장할 정확한 .allowed 텍스트입니다. 위의 버튼은 파일에서 항목당 읽기 규칙과 함께 r:all과 같은 모순된 항목을 유지합니다.",
+    "clearAll": "모든 기본 규칙 지우기",
+    "groupPublicOverrideWarning": "이 그룹은 현재 누구나 읽을 수 있도록 허용합니다. 관리자(자동으로 읽는 사람) 또는 제한된 리더를 추가하거나 블록 읽기를 선택하여 이 저장소를 비공개로 유지합니다."
   }
 }

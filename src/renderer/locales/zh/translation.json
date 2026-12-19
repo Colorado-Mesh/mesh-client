@@ -11274,7 +11274,6 @@
     "noRecent": "没有最近的仓库。",
     "openRecentAria": "打开最近的仓库 {{url}}",
     "nodes": "ngit 节点",
-    "copyNodeHashAria": "复制节点目标 {{hash}}",
     "emptyTitle": "通过 Reticulum 浏览 Git",
     "emptyHint": "粘贴一个 rns:// 仓库地址,选择本地副本,或从 Reticulum 公告中发现 rngit 节点。",
     "localPath": "本地副本:{{path}}",
@@ -11350,7 +11349,6 @@
     "refresh": "刷新 ngit 状态",
     "revealFolder": "显示本地仓库文件夹",
     "noNodesHint": "尚未发现任何 rngit 节点。使用查找节点来监听公告,或粘贴上方的完整 rns:// 仓库地址。",
-    "useNode": "地址使用",
     "save": "保存节点",
     "forget": "忘记节点",
     "nodesHint": "节点是一个 Reticulum 目标,它托管 Git 仓库。使用节点启动 rns:地址:通过添加节点哈希、组和仓库,或在上方粘贴完整的仓库地址。",
@@ -11384,8 +11382,8 @@
     "ownNodeRepos": "托管仓库",
     "openOwnRepoAria": "打开托管仓库 {{repo}}",
     "unnamedNode": "未命名的节点",
-    "copyAddress": "复制地址",
-    "copyHash": "复制哈希"
+    "copyRepoUrl": "复制仓库 URL",
+    "copyRepoUrlAria": "复制 {{repo}} 的仓库 URL"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",
@@ -11394,7 +11392,6 @@
     "start": "开始托管",
     "stop": "停止托管",
     "address": "地址",
-    "copyAddressAria": "复制托管地址",
     "identity": "主机身份 {{hash}}",
     "folderTitle": "仓库文件夹",
     "folderHint": "该文件夹包含 geta/name.git 仓库。规则、发布和工作文件都与它们共存。",
@@ -11405,9 +11402,6 @@
     "displayNameAria": "主机显示名称",
     "displayNamePlaceholder": "使用节点宣布可选名称",
     "defaultRules": "默认规则",
-    "defaultRulesAria": "默认的全节点权限规则",
-    "defaultRulesPlaceholder": "默认拒绝请留空;示例:r:all",
-    "rulesGrammarHint": "规则使用 perm:whow 行(r rw c rel i p adm,目标为 alne/none/identity hash)。默认拒绝空规则。避免使用毯子 r:none 背心,因为没有人能比上一提的补助。",
     "pruneSynced": "同步掉落的分支和标签",
     "saveSettings": "保存设置",
     "reposTitle": "托管仓库",
@@ -11439,7 +11433,6 @@
     "cancel": "取消",
     "rulesFor": "{{target}} 的规则",
     "rulesHint": "每行一条规则:谁。权限的仓库规则会覆盖组规则;无任何规则胜过所有权限;管理员会保留未提及的权限。",
-    "rulesTextAria": "规则文本",
     "saveRules": "保存规则",
     "previewTitle": "作为同行预览",
     "peerHashAria": "同侪身份哈希",
@@ -11462,8 +11455,6 @@
     "publicRead": "任何人都可以阅读(公共仓库)",
     "makePublic": "允许任何人阅读",
     "makePrivate": "限制访问",
-    "presetPublic": "允许任何人阅读(r:all)",
-    "presetPrivate": "对管理员的限制",
     "permissionsNote": "默认情况下,新仓库是私有的。允许任何人读取以添加 r:all 或权限......以添加按身份规则,例如 r:HASH、w:HASH 或 adm:HASH。",
     "errors": {
       "contentSourceRequired": "先选择一个仓库文件夹。",
@@ -11479,6 +11470,47 @@
     "guideStep1": "选择一个仓库文件夹。它将包含 get 组/name.git 仓库。",
     "guideStep2": "创建一个仓库(勾选任何人都可以为公共数据库阅读)或 叉/镜像 rngit 源。",
     "guideStep3": "单击“开始托管”。下次自动开始,请查看“开始自动托管”和“保存设置”。",
-    "guideStep4": "共享一个包含复制仓库URL的仓库:rns://NODE_HASH/GROUP/REPO。新存储库是私有的,直到您在权限中授予读取访问权限。"
+    "guideStep4": "共享一个包含复制仓库URL的仓库:rns://NODE_HASH/GROUP/REPO。新存储库是私有的,直到您在权限中授予读取访问权限。",
+    "addressHint": "仓库URL是这个节点哈希加/GROUP/REPO。使用仓库行上的复制仓库 URL 来共享一个完整的地址。"
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "阅读访问权限",
+    "readPublic": "任何人都可以阅读",
+    "readRestricted": "受限(列出身份 + 管理员)",
+    "readDenyDefault": "默认拒绝(无公开阅读)",
+    "readBlocked": "块读(R:none)",
+    "readHintPublic": "添加 r:all。任何人都可以列出并克隆;因为每个身份的阅读条目是多余的,因此被删除。",
+    "readHintRestricted": "不添加 r:all。管理员可以阅读;其他身份需要阅读。在公共阅读组中,添加管理员或受限读取器以覆盖组规则。",
+    "readHintBlocked": "添加 r:none。此模块适用于所有人,甚至管理员;使用限制来保持管理员的可读性。",
+    "identitiesTitle": "身份和权限",
+    "addCurrent": "添加我的身份",
+    "makeCurrentAdmin": "让我的身份管理员",
+    "currentIsAdmin": "我的身份是管理员",
+    "hashAria": "需要添加的身份哈希",
+    "hashPlaceholder": "32 像素 Reticulum 身份哈希",
+    "addIdentity": "添加身份",
+    "invalidHash": "输入一个32个字符的十六进体身份哈希值。",
+    "alreadyAdded": "该身份已列出。",
+    "noIdentities": "没有列出任何身份。添加一个身份哈希或使用上面的按钮。",
+    "you": "你",
+    "removeIdentityAria": "移除 {{hash}}",
+    "fullAdmin": "管理员 — 完全访问权限(所有权限)",
+    "permission": {
+      "admin": "管理员"
+    },
+    "perm": {
+      "read": "阅读",
+      "write": "写",
+      "release": "发布",
+      "issues": "问题/评论",
+      "proposals": "建议",
+      "create": "创建仓库"
+    },
+    "previewTitle": "规则预览",
+    "previewAria": "生成权限规则",
+    "previewEmpty": "无规则——默认拒绝。",
+    "previewHint": "这正是将保存的 .allowed 文本。上述按钮会将诸如 r:all 等相互矛盾的条目与 per-ity 读取规则排除在文件之外。",
+    "clearAll": "清除所有默认规则",
+    "groupPublicOverrideWarning": "该团体目前允许任何人阅读。添加管理员(可自动读取)或受限读取器,或选择“块读取”以保持此仓库的私密。"
   }
 }

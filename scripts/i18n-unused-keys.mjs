@@ -98,6 +98,7 @@ export const DYNAMIC_T_PREFIXES = [
   { prefix: 'reticulumRemote.settings.decision.', leafKeys: true },
   { prefix: 'gamesPanel.apps.', leafKeys: true },
   { prefix: 'rngit.scope.', leafKeys: true },
+  { prefix: 'rngitPermissions.perm.', leafKeys: true },
   { prefix: 'rngit.tab.', leafKeys: true },
   { prefix: 'gamesPanel.chess.promoteTo.', leafKeys: true },
   { prefix: 'gamesPanel.delivery.', leafKeys: true },

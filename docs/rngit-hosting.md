@@ -7,7 +7,7 @@ The **Git → Hosting** page runs an rngit node (`git.repositories` destination)
 1. **Choose a repositories folder.** The native folder picker roots hosted `group/name.git` repositories; `.allowed` rule files, releases, and work documents live beside them. Use the folder-open button to reveal it. Changing the folder while hosting is enabled restarts hosting if valid.
 2. **Create a repository** with a group and name (letters, digits, dot, dash, underscore; spaces are converted to `-`). Optionally check **Anyone can read (public repository)** to add `r:all` — by default new repositories are **private**. Or use **Fork / mirror** with an `rns://` source and fork/mirror kind.
 3. **Start hosting.** The status card shows the node destination and host identity. Check **Start hosting automatically when Reticulum starts** and click **Save settings** to restore hosting on future stack starts.
-4. **Share a repository** using **Copy repository URL** in its row: `rns://NODE_HASH/GROUP/REPO`. The node address in the status card is only the first part of a repository URL and cannot be opened alone in the Repositories page.
+4. **Share a repository** using **Copy repository URL** in its row: `rns://NODE_HASH/GROUP/REPO`. The status card shows the node hash as a reference only; a repository URL adds `/GROUP/REPO` and cannot be opened from the bare hash in the Repositories page.
 
 The **Quick start** card at the top of the page links to this document. The **Docs ↗** link appears in the page header as well.
 
@@ -24,7 +24,7 @@ Each row shows the group/repository, disk size, public-read/private badge, follo
 
 - **Copy repository URL** — `rns://NODE_HASH/GROUP/REPO` for clients.
 - **Allow anyone to read** / **Restrict access** — quick visibility toggle. Public adds `r:all` and removes a conflicting `r:none`. Restricting removes public read rules, keeps administrators readable, and falls back to `r:none` when no administrator identity is listed.
-- **Permissions…** — structured editor with raw `perm:who` text, parsed rule preview, and preset buttons (**Allow anyone to read (r:all)**, **Restrict to admins**).
+- **Permissions…** — push-button selection panel used for both Host settings default rules and each repository/group: choose **Anyone can read**, **Restricted**, or **Block read**, add identities by hash (or **Add my identity** / **Make my identity admin**), and toggle permission chips (Read, Write, Releases, Issues / comments, Proposals, Admin, Create repos). The exact generated `perm:who` rules are shown in a preview; contradictory entries such as `r:all` alongside per-identity read rules are removed automatically. A warning appears when a restricted repository is inside a public-read group until an administrator or restricted reader is added.
 - **Sync** — for forks/mirrors, fetches from the configured source as a job.
 - **Rename** — moves a repository to a new group/name; adjust rules/releases/work documents if needed.
 - **Delete** — permanently removes the repository, its rules, releases, and work documents from disk after confirmation.

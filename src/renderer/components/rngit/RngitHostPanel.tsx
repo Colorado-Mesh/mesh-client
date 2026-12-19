@@ -2,13 +2,13 @@ import { Copy, FolderOpen, RefreshCw, Trash2 } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  rngitApi,
-  type RngitHostRepo,
-  type RngitHostServing,
-  type RngitRulesParsed,
-} from '@/renderer/lib/rngit/rngitApi';
+import { rngitApi, type RngitHostRepo, type RngitHostServing } from '@/renderer/lib/rngit/rngitApi';
 import { humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
+import {
+  rewriteRulesPrivate,
+  rewriteRulesPublicRead,
+  rulesGrantPublicRead,
+} from '@/renderer/lib/rngit/rngitPermissions';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
@@ -21,8 +21,8 @@ import {
   INPUT_BOX_CLASS,
   INPUT_CLASS,
   SELECT_CLASS,
-  TEXTAREA_CLASS,
 } from '../ui/formClasses';
+import { RngitPermissionsEditor } from './RngitPermissionsEditor';
 
 const BTN =
   'border-ink-600 text-ink-200 hover:bg-ink-700 rounded border px-2.5 py-1 text-xs disabled:opacity-50';
@@ -41,90 +41,6 @@ export function sanitizeRngitNameInput(raw: string): string {
     .replace(/\s+/g, '-')
     .replace(/[^A-Za-z0-9._-]/g, '')
     .slice(0, 100);
-}
-
-interface ParsedRuleLine {
-  perms: string[];
-  who: string;
-}
-
-function parseRuleLine(line: string): ParsedRuleLine | null {
-  const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('#') || trimmed.includes(',')) return null;
-  const idx = trimmed.indexOf(':');
-  if (idx <= 0) return null;
-  const perms = trimmed.slice(0, idx).trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const who = trimmed
-    .slice(idx + 1)
-    .trim()
-    .toLowerCase();
-  if (perms.length === 0 || !who) return null;
-  return { perms, who };
-}
-
-function hasReadPermission(perms: string[]): boolean {
-  return perms.some(
-    (word) => word === 'r' || word === 'rw' || word === 'read' || word === 'readwrite',
-  );
-}
-
-function ruleLines(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-/** Grant public read by adding r:all and removing a conflicting r:none at the same level. */
-export function rewriteRulesPublicRead(text: string): string {
-  const lines = ruleLines(text).filter((line) => {
-    const parsed = parseRuleLine(line);
-    if (!parsed) return true;
-    return !(hasReadPermission(parsed.perms) && parsed.who === 'none');
-  });
-  const alreadyPublic = lines.some((line) => {
-    const parsed = parseRuleLine(line);
-    return (
-      parsed != null &&
-      hasReadPermission(parsed.perms) &&
-      (parsed.who === 'all' || parsed.who === 'a' || parsed.who === 'everyone')
-    );
-  });
-  if (!alreadyPublic) lines.push('r:all');
-  return lines.join('\n');
-}
-
-/** Restrict read access: drop r:all grants, keep admins readable, fall back to r:none if no admin exists. */
-export function rewriteRulesPrivate(text: string): string {
-  const lines = ruleLines(text).filter((line) => {
-    const parsed = parseRuleLine(line);
-    if (!parsed) return true;
-    const publicRead =
-      hasReadPermission(parsed.perms) &&
-      (parsed.who === 'all' || parsed.who === 'a' || parsed.who === 'everyone');
-    return !publicRead;
-  });
-  const admins: string[] = [];
-  for (const line of lines) {
-    const parsed = parseRuleLine(line);
-    if (!parsed?.perms.some((w) => w === 'adm' || w === 'admin')) continue;
-    if (/^[0-9a-f]{32}$/.test(parsed.who) && !admins.includes(parsed.who)) admins.push(parsed.who);
-  }
-  for (const admin of admins) {
-    const hasAdminRead = lines.some((line) => {
-      const parsed = parseRuleLine(line);
-      return parsed != null && hasReadPermission(parsed.perms) && parsed.who === admin;
-    });
-    if (!hasAdminRead) lines.push(`r:${admin}`);
-  }
-  if (admins.length === 0) {
-    const hasReadNone = lines.some((line) => {
-      const parsed = parseRuleLine(line);
-      return parsed != null && hasReadPermission(parsed.perms) && parsed.who === 'none';
-    });
-    if (!hasReadNone) lines.push('r:none');
-  }
-  return lines.join('\n');
 }
 
 export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boolean }>) {
@@ -147,7 +63,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   const [error, setError] = useRngitUiError('RngitHostPanel');
   const [rulesTarget, setRulesTarget] = useState<RulesTarget | null>(null);
   const [rulesDraft, setRulesDraft] = useState('');
-  const [rulesParsed, setRulesParsed] = useState<RngitRulesParsed[]>([]);
+  const [rulesGroupPublicRead, setRulesGroupPublicRead] = useState(false);
   const [newGroup, setNewGroup] = useState('');
   const [newName, setNewName] = useState('');
   const [newAdmin, setNewAdmin] = useState(true);
@@ -310,9 +226,14 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       setError(rules.error ?? 'rules_load_failed');
       return false;
     }
+    let groupPublicRead = false;
+    if (!makePublic) {
+      const groupRules = await rngitApi.hostRulesGet(group);
+      if (groupRules.ok) groupPublicRead = rulesGrantPublicRead(groupRules.content ?? '');
+    }
     const next = makePublic
       ? rewriteRulesPublicRead(rules.content ?? '')
-      : rewriteRulesPrivate(rules.content ?? '');
+      : rewriteRulesPrivate(rules.content ?? '', groupPublicRead);
     const saved = await rngitApi.hostRulesSet(group, name, next);
     if (!saved.ok) {
       setError(saved.error ?? 'rules_save_failed');
@@ -437,10 +358,17 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     setError(null);
     try {
       const res = await rngitApi.hostRulesGet(target.group, target.name);
-      if (res.ok) {
-        setRulesDraft(res.content ?? '');
-        setRulesParsed(res.parsed ?? []);
-      } else setError(res.error ?? 'rules_load_failed');
+      if (!res.ok) {
+        setError(res.error ?? 'rules_load_failed');
+        return;
+      }
+      let groupPublicRead = false;
+      if (target.name) {
+        const groupRules = await rngitApi.hostRulesGet(target.group);
+        if (groupRules.ok) groupPublicRead = rulesGrantPublicRead(groupRules.content ?? '');
+      }
+      setRulesGroupPublicRead(groupPublicRead);
+      setRulesDraft(res.content ?? '');
     } catch (e) {
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
       setError(e instanceof Error ? e.message : String(e));
@@ -455,7 +383,6 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       const res = await rngitApi.hostRulesSet(rulesTarget.group, rulesTarget.name, rulesDraft);
       if (!res.ok) setError(res.error ?? 'rules_save_failed');
       else {
-        setRulesParsed(res.parsed ?? []);
         setRulesTarget(null);
         await refreshHost();
       }
@@ -548,21 +475,10 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
           </button>
         </div>
         {destination ? (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted">{t('rngitHost.address')}</span>
-            <span className="text-ink-100 min-w-0 flex-1 font-mono break-all">
-              rns://{destination}
-            </span>
-            <button
-              type="button"
-              className={BTN}
-              aria-label={t('rngitHost.copyAddressAria')}
-              onClick={() => {
-                copy(`rns://${destination}`);
-              }}
-            >
-              <Copy size={14} aria-hidden />
-            </button>
+          <div className="space-y-1 text-xs">
+            <p className="text-muted">{t('rngitHost.address')}</p>
+            <p className="text-ink-100 font-mono break-all">rns://{destination}</p>
+            <p className="text-muted text-xs">{t('rngitHost.addressHint')}</p>
           </div>
         ) : null}
         {serving?.identity_hash ? (
@@ -632,20 +548,19 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             }}
           />
         </label>
-        <label className={`${FIELD_LABEL_CLASS} flex flex-col gap-1`}>
-          {t('rngitHost.defaultRules')}
-          <textarea
-            className={`${TEXTAREA_CLASS} min-h-24 font-mono`}
-            aria-label={t('rngitHost.defaultRulesAria')}
-            placeholder={t('rngitHost.defaultRulesPlaceholder')}
+        <div className="space-y-1">
+          <p className={FIELD_LABEL_CLASS}>{t('rngitHost.defaultRules')}</p>
+          <RngitPermissionsEditor
             value={rulesText}
-            onChange={(e) => {
+            onChange={(next) => {
               settingsDirtyRef.current = true;
-              setRulesText(e.target.value);
+              setRulesText(next);
             }}
+            allowCreate
+            isHostDefaults
+            currentIdentityHash={status?.identity_hash}
           />
-        </label>
-        <p className="text-muted text-xs">{t('rngitHost.rulesGrammarHint')}</p>
+        </div>
         <label className="text-ink-200 flex items-center gap-2 text-xs">
           <input
             type="checkbox"
@@ -940,52 +855,24 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       </div>
 
       {rulesTarget ? (
-        <div className={`${PANEL} space-y-2`}>
-          <p className="text-ink-200 text-xs font-semibold">
-            {t('rngitHost.rulesFor', {
-              target: rulesTarget.name
-                ? `${rulesTarget.group}/${rulesTarget.name}`
-                : rulesTarget.group,
-            })}
-          </p>
-          <p className="text-muted text-xs">{t('rngitHost.rulesHint')}</p>
-          <div className="flex flex-wrap gap-1">
-            <button
-              type="button"
-              className={BTN}
-              onClick={() => {
-                setRulesDraft((prev) => rewriteRulesPublicRead(prev));
-              }}
-            >
-              {t('rngitHost.presetPublic')}
-            </button>
-            <button
-              type="button"
-              className={BTN}
-              onClick={() => {
-                setRulesDraft((prev) => rewriteRulesPrivate(prev));
-              }}
-            >
-              {t('rngitHost.presetPrivate')}
-            </button>
+        <div className={`${PANEL} space-y-3`}>
+          <div className="flex items-center gap-2">
+            <p className="text-ink-200 text-xs font-semibold">
+              {t('rngitHost.rulesFor', {
+                target: rulesTarget.name
+                  ? `${rulesTarget.group}/${rulesTarget.name}`
+                  : rulesTarget.group,
+              })}
+            </p>
           </div>
-          <textarea
-            className={`${TEXTAREA_CLASS} min-h-24 font-mono`}
-            aria-label={t('rngitHost.rulesTextAria')}
+          <p className="text-muted text-xs">{t('rngitHost.rulesHint')}</p>
+          <RngitPermissionsEditor
             value={rulesDraft}
-            onChange={(e) => {
-              setRulesDraft(e.target.value);
-            }}
+            onChange={setRulesDraft}
+            allowCreate={!rulesTarget.name}
+            groupPublicRead={rulesTarget.name ? rulesGroupPublicRead : false}
+            currentIdentityHash={status?.identity_hash}
           />
-          {rulesParsed.length > 0 ? (
-            <ul className="text-muted space-y-0.5 text-xs">
-              {rulesParsed.map((r, i) => (
-                <li key={i} className="font-mono">
-                  {r.perms.join(',')}: {r.who}
-                </li>
-              ))}
-            </ul>
-          ) : null}
           <div className="flex gap-1">
             <button
               type="button"

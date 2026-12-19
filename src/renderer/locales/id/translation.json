@@ -11260,7 +11260,6 @@
     "noRecent": "Tidak ada repositori baru-baru ini.",
     "openRecentAria": "Buka repositori baru-baru ini {{url}}",
     "nodes": "rngit node",
-    "copyNodeHashAria": "Salin node tujuan {{hash}}",
     "emptyTitle": "Browse Git lebih dari Reticulum",
     "emptyHint": "Paste rns:// alamat repositori, pilih salinan lokal, atau temukan node rngit dari Reticulum yang diumumkan.",
     "localPath": "Salinan lokal: {{path}}",
@@ -11336,7 +11335,6 @@
     "refresh": "Status resret rngit",
     "revealFolder": "Mengungkapkan folder repositori lokal",
     "noNodesHint": "Belum ada node rngit yang ditemukan. Gunakan node Find untuk mendengarkan pengumuman, atau paste alamat rns://repository lengkap di atas.",
-    "useNode": "Digunakan dalam alamat",
     "save": "Simpan node",
     "forget": "Lupakan node",
     "nodesHint": "Node adalah tujuan Reticulum yang menjadi tuan rumah repositori Git. Gunakan node untuk memulai rns: alamat dengan menambahkan node hash, grup dan repositori, atau tempel alamat repositori penuh di atas.",
@@ -11369,8 +11367,8 @@
     "ownNodeRepos": "Repositori yang dihosting",
     "openOwnRepoAria": "Terbuka diselenggarakan repositori {{repo}}",
     "unnamedNode": "Simpul yang tidak disebutkan namanya",
-    "copyAddress": "Salinan alamat",
-    "copyHash": "Salinan hash"
+    "copyRepoUrl": "Salin URL repositori",
+    "copyRepoUrlAria": "Copy URL repositori untuk {{repo}}"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",
@@ -11379,7 +11377,6 @@
     "start": "Mulai hosting",
     "stop": "Berhenti hosting",
     "address": "Alamat",
-    "copyAddressAria": "Salinan alamat hosting",
     "identity": "Identitas host {{hash}}",
     "folderTitle": "Folder repositori",
     "folderHint": "Folder ini berisi repositori grup/name.git. Aturan, rilis dan dokumen kerja hidup di samping mereka.",
@@ -11390,9 +11387,6 @@
     "displayNameAria": "Nama tampilan host",
     "displayNamePlaceholder": "Nama opsional yang diumumkan dengan node",
     "defaultRules": "Aturan default",
-    "defaultRulesAria": "Aturan izin node-wide default",
-    "defaultRulesPlaceholder": "Tinggalkan kosong untuk default-deny; contoh: r: semua",
-    "rulesGrammarHint": "Aturan menggunakan perm: siapa baris (r w rw c c i p adm, menargetkan semua / tidak ada identitas hash). Aturan kosong menyangkal secara default. Hindari selimut r: tidak ada yang mundur karena tidak ada yang mengalahkan hibah bernama.",
     "pruneSynced": "Sinkronisasi menjatuhkan cabang dan tag sumber jatuh",
     "saveSettings": "Simpan pengaturan",
     "reposTitle": "Repositori yang dihosting",
@@ -11424,7 +11418,6 @@
     "cancel": "Batalkan",
     "rulesFor": "Aturan untuk {{target}}",
     "rulesHint": "Satu aturan per baris: perms: siapa. Aturan repositori untuk izin mengesampingkan aturan grup; tidak ada yang mengalahkan semua; admin memegang izin yang tidak disebutkan.",
-    "rulesTextAria": "Aturan teks",
     "saveRules": "Simpan aturan",
     "previewTitle": "Pratinjau sebagai peer",
     "peerHashAria": "Peer identitas hash",
@@ -11447,8 +11440,6 @@
     "publicRead": "Siapa pun dapat membaca (repositori publik)",
     "makePublic": "Memungkinkan siapa pun untuk membaca",
     "makePrivate": "Membataskan kembali akses",
-    "presetPublic": "Izinkan siapa pun untuk membaca (r: semua)",
-    "presetPrivate": "Batasi untuk admin",
     "permissionsNote": "Repositori baru bersifat pribadi secara default. Gunakan memungkinkan siapa pun untuk membaca untuk menambahkan r: semua, atau Izin ... untuk menambahkan aturan per-identitas seperti r: HASH, w: HASH atau adm: HASH.",
     "errors": {
       "contentSourceRequired": "Pilih folder repositori terlebih dahulu.",
@@ -11464,6 +11455,47 @@
     "guideStep1": "Pilih folder repositori. Ini akan memegang kelompok/nama.git repositori.",
     "guideStep2": "Buat repositori (periksa siapa pun dapat membaca untuk yang umum) atau fork / cermin sumber rngit.",
     "guideStep3": "Klik Mulai hosting. Untuk memulai secara otomatis waktu berikutnya, periksa Start hosting secara otomatis dan Simpan pengaturan.",
-    "guideStep4": "Bagikan repositori dengan URL Repositori Salin: rns://NODE_HASH/GROUP/REPO. Repositori baru bersifat pribadi sampai Anda memberikan akses membaca dalam Izin."
+    "guideStep4": "Bagikan repositori dengan URL Repositori Salin: rns://NODE_HASH/GROUP/REPO. Repositori baru bersifat pribadi sampai Anda memberikan akses membaca dalam Izin.",
+    "addressHint": "URL repositori adalah hash plus /GROUP/REPO node ini. Gunakan URL repositori Salin pada baris repositori untuk berbagi alamat lengkap."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Baca akses",
+    "readPublic": "Siapapun bisa membaca",
+    "readRestricted": "Terbatas (identitas yang terdaftar + admin)",
+    "readDenyDefault": "Menolak secara default (tidak ada pembacaan publik)",
+    "readBlocked": "Blokir baca (r:none)",
+    "readHintPublic": "Menambahkan: semua. Siapa pun dapat mendaftar dan mengkloning; entri baca per-identitas dihapus karena mereka berlebihan.",
+    "readHintRestricted": "Tidak menambahkan: semuanya. Administrator dapat membaca; identitas lain perlu dibaca. Dalam kelompok yang dibaca publik, tambahkan administrator atau pembaca terbatas untuk mengesampingkan aturan grup.",
+    "readHintBlocked": "Menambahkan r: tidak ada. Blok ini dibaca untuk semua orang, bahkan administrator; gunakan Restricted agar admin tetap dapat dibaca.",
+    "identitiesTitle": "Identitas dan izin",
+    "addCurrent": "Tambahkan identitas saya",
+    "makeCurrentAdmin": "Jadi admin identitas saya",
+    "currentIsAdmin": "Identitas saya adalah admin",
+    "hashAria": "Identitas hash untuk menambahkan",
+    "hashPlaceholder": "32-hex Reticulum identitas hash",
+    "addIdentity": "Tambahkan identitas",
+    "invalidHash": "Masukkan hash identitas heksadesimal 32 karakter.",
+    "alreadyAdded": "Identitas itu sudah terdaftar.",
+    "noIdentities": "Tidak ada identitas yang terdaftar. Tambahkan hash identitas atau gunakan tombol di atas.",
+    "you": "Anda",
+    "removeIdentityAria": "Menghapus identitas {{hash}}",
+    "fullAdmin": "Admin - akses penuh (semua izin)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Baca",
+      "write": "Tulis",
+      "release": "Rilis",
+      "issues": "Masalah / komentar",
+      "proposals": "Proposal",
+      "create": "Buat repo"
+    },
+    "previewTitle": "Pratinjau aturan",
+    "previewAria": "Aturan izin yang dihasilkan",
+    "previewEmpty": "Tidak ada aturan – default menyangkal.",
+    "previewHint": "Ini adalah teks yang diminta. yang akan disimpan. Tombol di atas menyimpan entri yang kontradiktif seperti: semua dengan aturan baca per-identitas dari file.",
+    "clearAll": "Hapus semua aturan default",
+    "groupPublicOverrideWarning": "Kelompok ini saat ini memungkinkan siapa pun untuk membaca. Tambahkan administrator (yang dibaca secara otomatis) atau pembaca terbatas, atau pilih Blok baca, untuk menjaga repositori ini tetap pribadi."
   }
 }

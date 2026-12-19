@@ -11450,7 +11450,6 @@
     "noRecent": "Żadnych ostatnich repozytoriów.",
     "openRecentAria": "Otwórz ostatnie repozytorium {{url}}",
     "nodes": "węzły dławic",
-    "copyNodeHashAria": "Skopiuj miejsce docelowe węzła {{hash}}",
     "emptyTitle": "Przeglądaj Git over Reticulum",
     "emptyHint": "Wklej adres repozytorium rns://, wybierz lokalną kopię lub odkryj węzły rngit z ogłoszeń Reticulum.",
     "localPath": "Kopia lokali: {{path}}",
@@ -11526,7 +11525,6 @@
     "refresh": "Odśwież status żnga",
     "revealFolder": "Ujawnij lokalny folder repozytorium",
     "noNodesHint": "Nie odkryto jeszcze żadnych węzłów. Użyj węzłów Znajdź, aby słuchać ogłoszeń lub wklej pełny adres repozytorium rns:// powyżej.",
-    "useNode": "Wykorzystanie w adres",
     "save": "Zapisz układ",
     "forget": "Zapomnij o węzłu",
     "nodesHint": "Węzeł jest Reticulum miejscem docelowym, w którym znajdują się repozytoria Git. Użyj węzła, aby uruchomić rns: adres, dodając skrót węzłowy, grupę i repozytorium lub wklej pełny adres repozytorium powyżej.",
@@ -11560,8 +11558,8 @@
     "ownNodeRepos": "Repozytoria hostowane",
     "openOwnRepoAria": "Otwórz hostowane repozytorium {{repo}}",
     "unnamedNode": "Nienazwany node",
-    "copyAddress": "Skopiuj adres",
-    "copyHash": "Skopiuj hash"
+    "copyRepoUrl": "Skopiuj repozytorium URL",
+    "copyRepoUrlAria": "Skopiuj adres URL repozytorium dla {{repo}}"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",
@@ -11570,7 +11568,6 @@
     "start": "Rozpocznij hosting",
     "stop": "Zatrzymać hosting",
     "address": "Adres",
-    "copyAddressAria": "Skopiuj adres hostingu",
     "identity": "{{hash}} tożsamość hosta",
     "folderTitle": "Folder repozytoriów",
     "folderHint": "W folderze znajdują się repozytoria group/name.git. Zasady, wydania i dokumenty pracy żyją obok nich.",
@@ -11581,9 +11578,6 @@
     "displayNameAria": "Nazwa wyświetla",
     "displayNamePlaceholder": "Opcjonalna nazwa ogłoszona węzłem",
     "defaultRules": "Domyślne zasady",
-    "defaultRulesAria": "Domyślne zasady uprawnień węzła",
-    "defaultRulesPlaceholder": "Pozostaw puste dla domyślnego odmowy; przykład: r:all",
-    "rulesGrammarHint": "Zasady używają perm:who linie (r w rw c rel i p adm, celują we wszystkich/brak/tożsamość hash). Puste zasady zaprzeczają domyślnie. Unikaj koca r:none fallback, ponieważ żaden nie bije nazwanych dotacji.",
     "pruneSynced": "Synchronizuje rozwijanie gałęzi i oznacza, że źródło spadło",
     "saveSettings": "Zapisz ustawienia",
     "reposTitle": "Repozytoria hostowane",
@@ -11615,7 +11609,6 @@
     "cancel": "Anulowanie",
     "rulesFor": "Zasady dotyczące {{target}}",
     "rulesHint": "Jedna zasada na wiersz: perms:who. Reguła repozytorium dla pozwolenia zastępuje regułę grupy; żaden nie przebije wszystkich; administratorzy posiadają niewymienione uprawnienia.",
-    "rulesTextAria": "Regulamin tekst",
     "saveRules": "Zapisz zasady",
     "previewTitle": "Podgląd jako peer",
     "peerHashAria": "Peer tożsamość hash",
@@ -11638,8 +11631,6 @@
     "publicRead": "Każdy może przeczytać (repozytorium publiczne)",
     "makePublic": "Pozwól każdemu czytać",
     "makePrivate": "Ogranicz dostęp",
-    "presetPublic": "Pozwól każdemu przeczytać (r:all)",
-    "presetPrivate": "Ogranicz do administratorów",
     "permissionsNote": "Nowe repozytoria są domyślnie prywatne. Użyj Zezwól każdemu na czytanie, aby dodać r:all lub uprawnienia... aby dodać zasady dotyczące tożsamości, takie jak r:HASH, w:HASH lub adm:HASH.",
     "errors": {
       "contentSourceRequired": "Wybierz najpierw folder repozytoriów.",
@@ -11655,6 +11646,47 @@
     "guideStep1": "Wybierz folder repozytoriów. Będzie posiadał repozytoria group/name.git.",
     "guideStep2": "Utwórz repozytorium (sprawdź, czy każdy może przeczytać dla publicznego) lub rozwidź / odznacz źródło rngit.",
     "guideStep3": "Kliknij Rozpocznij hosting. Aby rozpocząć automatycznie następnym razem, sprawdź Uruchom hosting automatycznie i Zapisz ustawienia.",
-    "guideStep4": "Udostępnij repozytoryum z adresem URL Repozytorium kopii: rns://NODE_HASH/GROUP/REPO. Nowe repozytoria są prywatne, dopóki nie przyznasz dostępu do odczytu w Uprawnieniach...."
+    "guideStep4": "Udostępnij repozytoryum z adresem URL Repozytorium kopii: rns://NODE_HASH/GROUP/REPO. Nowe repozytoria są prywatne, dopóki nie przyznasz dostępu do odczytu w Uprawnieniach....",
+    "addressHint": "Repozytorium URL to ten hash plus /GROUP/REPO. Użyj adresu URL repozytorium kopii w wierszu repozytorium, aby udostępnić pełny adres."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Dostęp do odczyt",
+    "readPublic": "Każdy może czytać",
+    "readRestricted": "Ograniczone (listy tożsamości + administratorzy)",
+    "readDenyDefault": "Zanum domyślnie (brak publicznego odczytu)",
+    "readBlocked": "Blok odczytu (r:none)",
+    "readHintPublic": "Dodaje r:all. Każdy może wymienianie i klonowanie; wpisy z odczytu za tobą są usuwane, ponieważ są zbędne.",
+    "readHintRestricted": "Nie dodaje r:all. Administratorzy mogą czytać; inne tożsamości wymagają przeczytania. W grupie przeczytanych publicznych dodaj administratora lub ograniczonego czytnika, aby zastąpić regułę grupy.",
+    "readHintBlocked": "Dodaje r:none. Te bloki czytają dla wszystkich, nawet administratorów; użyj Restricted, aby administratorzy byli czytelni.",
+    "identitiesTitle": "Tożsamości i uprawnienia",
+    "addCurrent": "Dodaj moją tożsamość",
+    "makeCurrentAdmin": "Umam mój administrator tożsamości",
+    "currentIsAdmin": "Moja tożsamość to admin",
+    "hashAria": "tożsamość hash do dodania",
+    "hashPlaceholder": "32-heksowy Reticulum hash tożsamościowy",
+    "addIdentity": "Dodaj tożsamość",
+    "invalidHash": "Wprowadź 32-znakowy szesnastkowy hash tożsamości.",
+    "alreadyAdded": "Ta tożsamość jest już wymieniana.",
+    "noIdentities": "Brak wymienionych tożsamości. Dodaj skrót tożsamości lub użyj przycisków powyżej.",
+    "you": "ciebie",
+    "removeIdentityAria": "Usuń tożsamość {{hash}}",
+    "fullAdmin": "Admin — pełny dostęp (wszystkie uprawnienia)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Przeczytaj",
+      "write": "Napisz",
+      "release": "Wydania",
+      "issues": "Problemy / komentarze",
+      "proposals": "Propozycje",
+      "create": "Tworzenie repos"
+    },
+    "previewTitle": "Podgląd reguł",
+    "previewAria": "Zasady generowanego pozwolenia",
+    "previewEmpty": "Żadne zasady — nie wywiązujeć z zobowiązań.",
+    "previewHint": "Jest to dokładnie .lowed text, który zostanie zapisany. Przyciski powyżej utrzymują sprzeczne wpisy, takie jak r:all z regułami odczytu per-identity z pliku.",
+    "clearAll": "Wyczyść wszystkie reguły default",
+    "groupPublicOverrideWarning": "Grupa obecnie pozwala każdemu czytać. Dodaj administratora (który zostanie odczytany automatycznie) lub ograniczony czytnik lub wybierz opcję Blokuj odczyt, aby zachować to repozytorium w tajemnicy."
   }
 }

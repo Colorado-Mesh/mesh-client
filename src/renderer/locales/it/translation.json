@@ -11274,7 +11274,6 @@
     "noRecent": "Nessun deposito recente.",
     "openRecentAria": "Apri repository recente {{url}}",
     "nodes": "rngit nodi",
-    "copyNodeHashAria": "Copia la destinazione del nodo {{hash}}",
     "emptyTitle": "Sfoglia Git su Reticulum",
     "emptyHint": "Incolla un indirizzo repository rns://, scegli una copia locale o scopri i nodi rngit da Reticulum annuncia.",
     "localPath": "Copio locale: {{path}}",
@@ -11350,7 +11349,6 @@
     "refresh": "Stato di rngit di refresh",
     "revealFolder": "Rivela la cartella del repository locale",
     "noNodesHint": "Ancora nessun nodi rngit scoperto. Utilizzare i nodi di ricerca per ascoltare gli annunci o incollare un indirizzo di repository rns:// completo sopra.",
-    "useNode": "Utilizzo in indirizzo",
     "save": "Salva il nodo",
     "forget": "Dimentica il nodo",
     "nodesHint": "Un nodo è una destinazione Reticulum che ospita i repository Git. Utilizzare un nodo per avviare un rns: aggiungere hash, gruppo e repository di nodi o incollare un indirizzo repository completo sopra.",
@@ -11384,8 +11382,8 @@
     "ownNodeRepos": "Depositi ospitati",
     "openOwnRepoAria": "Apri repository ospitato {{repo}}",
     "unnamedNode": "Nodo senza nome",
-    "copyAddress": "Indirizzo di copia",
-    "copyHash": "Coppia hash"
+    "copyRepoUrl": "Coppia URL di repository",
+    "copyRepoUrlAria": "Coppia l'URL del repository per {{repo}}"
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",
@@ -11394,7 +11392,6 @@
     "start": "Inizia ospite",
     "stop": "Smettere di ospitare",
     "address": "Indirizzo",
-    "copyAddressAria": "Coppia indirizzo di hosting",
     "identity": "Identità host {{hash}}",
     "folderTitle": "Cartella Repositories",
     "folderHint": "La cartella contiene repository group/name.git. Regole, rilasci e documenti di lavoro vivono accanto a loro.",
@@ -11405,9 +11402,6 @@
     "displayNameAria": "Nome visualizzato host",
     "displayNamePlaceholder": "Nome opzionale annunciato con il nodo",
     "defaultRules": "Regole di default",
-    "defaultRulesAria": "Regole di autorizzazione inadempienti a livello di nodo",
-    "defaultRulesPlaceholder": "Lasciare vuoto per la negazione predefinita; esempio: r:all",
-    "rulesGrammarHint": "Le regole utilizzano perm:who lines (r w rw c rel i p adm, prende di mira tutti/nessuno/identity hash). Le regole vute negano per impostazione predefinita. Evitare una coperta r:none ripiego perché nessuno batte le sovvenzioni nominate.",
     "pruneSynced": "Sincronizza rami di caduta e tag la fonte è caduta",
     "saveSettings": "Salva impostazioni",
     "reposTitle": "Depositi ospitati",
@@ -11439,7 +11433,6 @@
     "cancel": "Annulla",
     "rulesFor": "Regole per {{target}}",
     "rulesHint": "Una regola per riga: perms:who. Una regola del repository per un'autorizzazione sovrascrive la regola del gruppo; nessuna batte tutte; gli amministratori contengono autorizzazioni non menzionate.",
-    "rulesTextAria": "Regole testo",
     "saveRules": "Salva regole",
     "previewTitle": "Prevista come peer",
     "peerHashAria": "Hash dell'identità dei pari",
@@ -11462,8 +11455,6 @@
     "publicRead": "Chiunque può leggere (ripositorio pubblico)",
     "makePublic": "Permetti a chiunque di leggere",
     "makePrivate": "Limitare l'accesso",
-    "presetPublic": "Permetti a chiunque di leggere (r:all)",
-    "presetPrivate": "Limitare gli amministratori",
     "permissionsNote": "I nuovi repository sono privati per impostazione predefinita. Utilizzare consentire a chiunque di leggere per aggiungere r:all, o Permessi... per aggiungere regole per-identità come r:HASH, w:HASH o adm:HASH.",
     "errors": {
       "contentSourceRequired": "Scegliere prima una cartella repository.",
@@ -11479,6 +11470,47 @@
     "guideStep1": "Scegliere una cartella repository. Riconosce i repository group/name.git.",
     "guideStep2": "Crea un repository (controlla Chiunque può leggere per uno pubblico) o fork/mirror una fonte rngit.",
     "guideStep3": "Fai clic su Inizia hosting. Per iniziare automaticamente la prossima volta, controllare automaticamente Start hosting e Salvare le impostazioni.",
-    "guideStep4": "Condividi un repository con l'URL del repository di copia: rns://NODE_HASH/GROUP/REPO. I nuovi repository sono privati fino a quando non concedi l'accesso in lettura nei Permessi...."
+    "guideStep4": "Condividi un repository con l'URL del repository di copia: rns://NODE_HASH/GROUP/REPO. I nuovi repository sono privati fino a quando non concedi l'accesso in lettura nei Permessi....",
+    "addressHint": "Un URL del repository è questo nodo hash plus /GROUP/REPO. Utilizzare l'URL del repository di copia su una riga del repository per condividere un indirizzo completo."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Leggi l'accesso",
+    "readPublic": "Tutti possono leggere",
+    "readRestricted": "Limitato (identità elencate + amministratori)",
+    "readDenyDefault": "Nevi di default (nessuna lettura pubblica)",
+    "readBlocked": "Blocco letto (r:none)",
+    "readHintPublic": "Aggiunge r:all. Chiunque può elencare e clonare; le voci di lettura per identità vengono rimosse perché sono ridondanti.",
+    "readHintRestricted": "Non aggiunge r:all. Gli amministratori possono leggere; altre identità hanno bisogno di Read. In un gruppo di lettura pubblica, aggiungere un amministratore o un lettore ristretto per sovrascrivere la regola del gruppo.",
+    "readHintBlocked": "Aggiunge r: nessuno. Questi blocchi letti per tutti, anche gli amministratori; utilizzare Restricted per mantenere gli amministratori leggibili.",
+    "identitiesTitle": "Identità e permessi",
+    "addCurrent": "Aggiungi la mia identità",
+    "makeCurrentAdmin": "Fai la mia identità admin",
+    "currentIsAdmin": "La mia identità è admin",
+    "hashAria": "Hash di identità da aggiungere",
+    "hashPlaceholder": "32-hex Reticulum hash di identità",
+    "addIdentity": "Aggiungi identità",
+    "invalidHash": "Inserisci un hash di identità esadecimale di 32 caratteri.",
+    "alreadyAdded": "Questa identità è già elencata.",
+    "noIdentities": "Nessuna identità elencata. Aggiungere un hash di identità o utilizzare i pulsanti sopra.",
+    "you": "tu",
+    "removeIdentityAria": "Rimuovere l'identità {{hash}}",
+    "fullAdmin": "Admin — accesso completo (tutte le autorizzazioni)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Leggi",
+      "write": "Scrivi",
+      "release": "Liberazioni",
+      "issues": "Problemi / commenti",
+      "proposals": "Proposte",
+      "create": "Creare pronti conti"
+    },
+    "previewTitle": "Regole preview",
+    "previewAria": "Regole di autorizzazione generate",
+    "previewEmpty": "Nessuna regola — default nega.",
+    "previewHint": "Questo è il testo esatto .lewed che verrà salvato. I pulsanti di cui sopra mantengono voci contraddittorie come r:all con regole di lettura per-identità fuori dal file.",
+    "clearAll": "Cancella tutte quelle regole di default",
+    "groupPublicOverrideWarning": "Il gruppo attualmente permette a chiunque di leggere. Aggiungere un amministratore (che viene letto automaticamente) o un lettore ristretto, o scegliere Blocca lettura, per mantenere questo repository privato."
   }
 }

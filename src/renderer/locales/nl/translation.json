@@ -11240,7 +11240,6 @@
     "noRecent": "Geen recente opslagplaatsen.",
     "openRecentAria": "Open recente repository {{url}}",
     "nodes": "rngit knooppunten",
-    "copyNodeHashAria": "Kopieerknooppunt bestemming {{hash}}",
     "emptyTitle": "Blader door Git over Reticulum",
     "emptyHint": "Plak een rns:// repository-adres, kies een lokale kopie of ontdek rngit-knooppunten van Reticulum aankondigingen.",
     "localPath": "Lokale kopie: {{path}}",
@@ -11316,7 +11315,6 @@
     "refresh": "Vernieuw de rngit-status",
     "revealFolder": "Lokale repository-map onthullen",
     "noNodesHint": "Nog geen rngit knooppunten ontdekt. Gebruik Find-knooppunten om te luisteren naar aankondigingen of plak hierboven een volledig rns:// repository-adres.",
-    "useNode": "Gebruik in adres",
     "save": "Opslaan knooppunt",
     "forget": "Vergeet knooppunt",
     "nodesHint": "Een knooppunt is een Reticulum bestemming die Git-repositories herbergt. Gebruik een knooppunt om een rns te starten: adres door node hash, groep en opslagplaats toe te voegen, of plak een volledig repository-adres hierboven.",
@@ -11350,8 +11348,8 @@
     "ownNodeRepos": "Verhuurde opslagplaatsen",
     "openOwnRepoAria": "Gehoste repository openen {{repo}}",
     "unnamedNode": "Niet nader genoemd knooppunt",
-    "copyAddress": "Kopie adres",
-    "copyHash": "kopiëren hash"
+    "copyRepoUrl": "Kopie repository URL",
+    "copyRepoUrlAria": "Kopie repository URL voor {{repo}}"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
@@ -11360,7 +11358,6 @@
     "start": "Start met hosting",
     "stop": "Stop met hosting",
     "address": "Adres",
-    "copyAddressAria": "Hostingadres kopiëren",
     "identity": "Host identiteit {{hash}}",
     "folderTitle": "Map opstellers",
     "folderHint": "De map bevat groeps-/name.git-repositories. Regels, releases en werkdocumenten live naast hen.",
@@ -11371,9 +11368,6 @@
     "displayNameAria": "Host weergave naam",
     "displayNamePlaceholder": "Optionele naam aangekondigd met het knooppunt",
     "defaultRules": "Standaardregels",
-    "defaultRulesAria": "Standaard knooppunt-brede machtigingsregels",
-    "defaultRulesPlaceholder": "Laat leeg voor default-dey; voorbeeld: r:all",
-    "rulesGrammarHint": "Regels gebruiken perm:wie lijnen (r w w w w c rel i p adm, target alle/geen/identiteit hash). Lege regels ontkennen standaard. Vermijd een deken r:geen fallback omdat niemand de genoemde subsidies verslaat.",
     "pruneSynced": "Synchronisaties drop takken en tags de bron gedaald",
     "saveSettings": "Instellingen opslaan",
     "reposTitle": "Verhuurde opslagplaatsen",
@@ -11405,7 +11399,6 @@
     "cancel": "Annul",
     "rulesFor": "Regels voor {{target}}",
     "rulesHint": "Eén regel per regel: perms: wie. Een repository-regel voor een toestemming overschrijft de groepsregel; geen enkele verslaat alle; beheerders hebben niet-vermelde machtigingen.",
-    "rulesTextAria": "Regels tekst",
     "saveRules": "Regels opslaan",
     "previewTitle": "Voorvertoning als peer",
     "peerHashAria": "Peer identity hash",
@@ -11428,8 +11421,6 @@
     "publicRead": "Iedereen kan lezen (public repository)",
     "makePublic": "Laat iedereen lezen",
     "makePrivate": "Toegang beperken",
-    "presetPublic": "Laat iedereen lezen (r:all)",
-    "presetPrivate": "Beperken tot beheerders",
     "permissionsNote": "Nieuwe opslagplaatsen zijn standaard privé. Gebruik Iedereen toestaan om te lezen om r:all of machtigingen toe te voegen... om regels per identiteit toe te voegen, zoals r:HASH, w: HASH of adm: HASH.",
     "errors": {
       "contentSourceRequired": "Kies eerst een map met opslagplaatsen.",
@@ -11445,6 +11436,47 @@
     "guideStep1": "Kies een map met opslagplaatsen. Het zal groep/name.git repositories bevatten.",
     "guideStep2": "Maak een repository (controleer Iedereen kan lezen voor een openbare) of vork / spiegel een rngit bron.",
     "guideStep3": "Klik op Hosting starten. Als u de volgende keer automatisch wilt starten, controleert u Automatisch hosting starten en Instellingen opslaan.",
-    "guideStep4": "Deel een repository met Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nieuwe opslagplaatsen zijn privé totdat u leestoegang verleent in machtigingen...."
+    "guideStep4": "Deel een repository met Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nieuwe opslagplaatsen zijn privé totdat u leestoegang verleent in machtigingen....",
+    "addressHint": "Een repository URL is deze node hash plus /GROUP/REPO. Gebruik de URL van Copy repository op een rij voor opslagplaatsen om een volledig adres te delen."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Lees toegang",
+    "readPublic": "Iedereen kan lezen",
+    "readRestricted": "Beperkt (vermelde identiteiten + beheerders)",
+    "readDenyDefault": "Standaard weigeren (geen publiek gelezen)",
+    "readBlocked": "Blok lezen (r:geen)",
+    "readHintPublic": "Voegt er r:all aan toe. Iedereen kan lijst en kloon; per identiteit leesvermeldingen worden verwijderd omdat ze overbodig zijn.",
+    "readHintRestricted": "Voegt niet r:all. Beheerders kunnen lezen; andere identiteiten moeten worden gelezen. Voeg in een groep die in het openbaar wordt gelezen een beheerder of beperkte lezer toe om de groepsregel te negeren.",
+    "readHintBlocked": "Voegt er r:none aan toe. Dit blokkeert lezen voor iedereen, zelfs beheerders; gebruik Beperkt om beheerders leesbaar te houden.",
+    "identitiesTitle": "Identiteiten en machtigingen",
+    "addCurrent": "Voeg mijn identiteit toe",
+    "makeCurrentAdmin": "Maak mijn identiteit admin",
+    "currentIsAdmin": "Mijn identiteit is admin",
+    "hashAria": "Identiteit hash toe te voegen",
+    "hashPlaceholder": "32-hex Reticulum identiteit hasj",
+    "addIdentity": "Voeg identiteit toe",
+    "invalidHash": "Voer een 3-karakter hexadecimale identiteit hash.",
+    "alreadyAdded": "Die identiteit staat al vermeld.",
+    "noIdentities": "Geen identiteiten vermeld. Voeg een identiteitshash toe of gebruik de knoppen hierboven.",
+    "you": "jij",
+    "removeIdentityAria": "Verwijder identiteit {{hash}}",
+    "fullAdmin": "Admin — volledige toegang (alle machtigingen)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Lees",
+      "write": "Schrijf",
+      "release": "Vrijlatingen",
+      "issues": "Vraag of problemen / opmerkingen",
+      "proposals": "Voorstellen",
+      "create": "Maak repos"
+    },
+    "previewTitle": "Regels preview",
+    "previewAria": "Gegenereerde toestemmingsregels",
+    "previewEmpty": "Geen regels — wanbetaling ontkennen.",
+    "previewHint": "Dit is de exacte .gestelde tekst die wordt opgeslagen. Knoppen hierboven houden tegenstrijdige vermeldingen zoals r:all met per-identiteit leesregels uit het bestand.",
+    "clearAll": "Alle standaardregels wissen",
+    "groupPublicOverrideWarning": "De groep laat momenteel iedereen lezen. Voeg een beheerder (die automatisch wordt gelezen) of een beperkte lezer toe, of kies Bloklezen, om deze repository privé te houden."
   }
 }

@@ -8,13 +8,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+import { rewriteRulesPrivate, rewriteRulesPublicRead } from '@/renderer/lib/rngit/rngitPermissions';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 
-import RngitHostPanel, {
-  rewriteRulesPrivate,
-  rewriteRulesPublicRead,
-  sanitizeRngitNameInput,
-} from './RngitHostPanel';
+import RngitHostPanel, { sanitizeRngitNameInput } from './RngitHostPanel';
 import RngitPanel from './RngitPanel';
 
 const proxyGet = vi.fn();
@@ -119,12 +116,15 @@ describe('rngit panels', () => {
     expect(sanitizeRngitNameInput('bad/name  two')).toBe('badname-two');
     expect(sanitizeRngitNameInput('ok-name_1.2')).toBe('ok-name_1.2');
     const admin = '0123456789abcdef0123456789abcdef';
-    expect(rewriteRulesPublicRead(`adm:${admin}\nr:none`)).toBe(`adm:${admin}\nr:all`);
-    expect(rewriteRulesPublicRead(`adm:${admin}\nr:all`)).toBe(`adm:${admin}\nr:all`);
-    expect(rewriteRulesPublicRead(`adm:${admin}`)).toBe(`adm:${admin}\nr:all`);
-    expect(rewriteRulesPrivate(`adm:${admin}\nr:all`)).toBe(`adm:${admin}\nr:${admin}`);
-    expect(rewriteRulesPrivate(`adm:${admin}\nr:${admin}\nr:all`)).toBe(`adm:${admin}\nr:${admin}`);
-    expect(rewriteRulesPrivate('r:all')).toBe('r:none');
+    expect(rewriteRulesPublicRead(`adm:${admin}\nr:none`)).toBe(`r:all\nadm:${admin}`);
+    expect(rewriteRulesPublicRead(`adm:${admin}\nr:all`)).toBe(`r:all\nadm:${admin}`);
+    expect(rewriteRulesPublicRead(`adm:${admin}`)).toBe(`r:all\nadm:${admin}`);
+    expect(rewriteRulesPublicRead(`adm:${admin}\nr:${admin}\nr:all`)).toBe(`r:all\nadm:${admin}`);
+    expect(rewriteRulesPrivate(`adm:${admin}\nr:all`)).toBe(`adm:${admin}`);
+    expect(rewriteRulesPrivate(`adm:${admin}\nr:${admin}\nr:all`)).toBe(`adm:${admin}`);
+    expect(rewriteRulesPrivate(`adm:${admin}\nr:all`, true)).toBe(`adm:${admin}\nr:${admin}`);
+    expect(rewriteRulesPrivate('r:all')).toBe('');
+    expect(rewriteRulesPrivate('r:all', true)).toBe('r:none');
   });
 
   it('keeps edited display name while a host status refresh poll returns the saved value', async () => {

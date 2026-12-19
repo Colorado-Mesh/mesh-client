@@ -11381,7 +11381,6 @@
     "noRecent": "Žádné nedávné úložiště.",
     "openRecentAria": "Otevřete nejnovější úložiště {{url}}",
     "nodes": "rngit uzly",
-    "copyNodeHashAria": "Kopírovat cíl uzlu {{hash}}",
     "emptyTitle": "Procházet Git přes Reticulum",
     "emptyHint": "Vložte adresu úložiště rns://, vyberte místní kopii nebo objevte uzly rngit z oznámení Reticulum.",
     "localPath": "Místní kopie: {{path}}",
@@ -11457,7 +11456,6 @@
     "refresh": "Obnovit status rmgit",
     "revealFolder": "Odhalit složku místního úložiště",
     "noNodesHint": "Zatím nejsou objeveny žádné uzly. Použijte Najít uzly k poslechu oznámení, nebo vložit úplnou adresu úložiště rns:// výše.",
-    "useNode": "Použití v adresu",
     "save": "Uložit uzl",
     "forget": "Zapomeňte na uzl",
     "nodesHint": "Uzel je cíl Reticulum, který hostí úložiště Git. Pomocí uzlu spusťte rns: adresu přidáním hash uzlu, skupiny a úložiště nebo vložte úplnou adresu úložiště výše.",
@@ -11491,8 +11489,8 @@
     "ownNodeRepos": "Hostovaná úložiště",
     "openOwnRepoAria": "Otevřené hostované úložiště {{repo}}",
     "unnamedNode": "Nepojmenovaný uzl",
-    "copyAddress": "Kopírovat adresu",
-    "copyHash": "Kopírovat hash"
+    "copyRepoUrl": "Kopírovat URL úložiště",
+    "copyRepoUrlAria": "Adresa URL úložiště pro kopírování pro {{repo}}"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",
@@ -11501,7 +11499,6 @@
     "start": "Začíat hostování",
     "stop": "Přestaňte hostování",
     "address": "Adresa",
-    "copyAddressAria": "Kopírovat hosting adresu",
     "identity": "Hostitelská identita {{hash}}",
     "folderTitle": "Složka úložiště",
     "folderHint": "Složka obsahuje úložiště group/name.git. Pravidla, propuštění a pracovní dokumenty žijí vedle nich.",
@@ -11512,9 +11509,6 @@
     "displayNameAria": "Zobrazé jméno hostitel",
     "displayNamePlaceholder": "Volitelné jméno oznámené s uzlem",
     "defaultRules": "Výchozí pravidla",
-    "defaultRulesAria": "Výchozí pravidla oprávnění pro široký uzel",
-    "defaultRulesPlaceholder": "Nechte prázdné pro výchozí-dey; příklad: r:all",
-    "rulesGrammarHint": "Pravidla používají perm:who linky (r w rw c rel i p adm, cíle all/none/identity hash). Prázdná pravidla standardně popírají. Vyhněte se přikrývce r: žádný záložní, protože žádný nepřekoná jmenované granty.",
     "pruneSynced": "Synchronizace vypouští větve a označuje zdroj, upustí",
     "saveSettings": "Uložit nastavení",
     "reposTitle": "Hostovaná úložiště",
@@ -11546,7 +11540,6 @@
     "cancel": "Zruš",
     "rulesFor": "Pravidla pro {{target}}",
     "rulesHint": "Jedno pravidlo na řádek: perms:who. Pravidlo úložiště pro oprávnění přepíše pravidlo skupiny; žádný nepřebije všechny; admini mají nezmíněné oprávnění.",
-    "rulesTextAria": "Pravidla text",
     "saveRules": "Uložit pravidla",
     "previewTitle": "Náhled jako peer",
     "peerHashAria": "Peer identita hash",
@@ -11569,8 +11562,6 @@
     "publicRead": "Čte se může každý (veřejné úložiště)",
     "makePublic": "Nechte někoho číst",
     "makePrivate": "Omezení přístupu",
-    "presetPublic": "Nechte kohokoli číst (r:all)",
-    "presetPrivate": "Omezte na administrátory",
     "permissionsNote": "Nové úložiště jsou ve výchozím nastavení soukromé. Pomocí Povolit komukoli číst přidat r:all, nebo oprávnění... přidat pravidla pro per-identitu, jako je r:HASH, w:HASH nebo adm:HASH.",
     "errors": {
       "contentSourceRequired": "Nejprve vyberte složku úložišť.",
@@ -11586,6 +11577,47 @@
     "guideStep1": "Vyberte složku úložiště. Bude mít úložiště group/name.git.",
     "guideStep2": "Vytvořte úložiště (zkontrolovat, zda může každý číst pro veřejný) nebo fork / zrcadlo zdroje rngit.",
     "guideStep3": "Klikněte na tlačítko Začíat hosting. Chcete-li spustit automaticky příště, zaškrtněte možnost Start hosting automaticky a Uložte nastavení.",
-    "guideStep4": "Sdílet repozitář s Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nové repozitáře jsou soukromé, dokud neudělíte přístup ke čtení v Oprávnění...."
+    "guideStep4": "Sdílet repozitář s Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nové repozitáře jsou soukromé, dokud neudělíte přístup ke čtení v Oprávnění....",
+    "addressHint": "Adresa URL úložiště je tento hash uzlu plus /GROUP/REPO. Pomocí adresy URL úložiště Kopírovat v řádku úložiště sdílet úplnou adresu."
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "Přečtěte si přístup",
+    "readPublic": "Každý umí číst",
+    "readRestricted": "Omezeno (uvedené identity + admins)",
+    "readDenyDefault": "Popíchate ve výchozím nastavení (žádné veřejné čtení)",
+    "readBlocked": "Blok čtení (r:ne)",
+    "readHintPublic": "Přidá r:all. Každý může vyjmenovat a klonovat; položky pro čtení na jednotnost jsou odstraněny, protože jsou nadbytečné.",
+    "readHintRestricted": "Nepřidává r:all. Administrátoři mohou číst; další identity potřebují Read. Ve skupině s veřejným čtením přidejte správce nebo omezenou čtečku, abyste pravidlo skupiny přepsali.",
+    "readHintBlocked": "Přidá r:none. To blokuje čtení pro všechny, dokonce i pro správce; použijte Omezeno, aby administrátory zůstaly čitelné.",
+    "identitiesTitle": "Identity a oprávnění",
+    "addCurrent": "Přidejte moji identitu",
+    "makeCurrentAdmin": "Udělejte si administrátora mé identity",
+    "currentIsAdmin": "Moje identita je admin",
+    "hashAria": "Identita hash přidat",
+    "hashPlaceholder": "32-hex Reticulum identita hash",
+    "addIdentity": "Přidat identitu",
+    "invalidHash": "Zadejte hexadecimální hašiš 32 znaků.",
+    "alreadyAdded": "Tato identita je již uvedena.",
+    "noIdentities": "Žádné identity. Přidejte hašiš identity nebo použijte tlačítka výše.",
+    "you": "ty",
+    "removeIdentityAria": "Odstranit identitu {{hash}}",
+    "fullAdmin": "Admin – plný přístup (všechny oprávnění)",
+    "permission": {
+      "admin": "Admin"
+    },
+    "perm": {
+      "read": "Přečtěte si",
+      "write": "Napište",
+      "release": "Vydání",
+      "issues": "Problémy / komentáře",
+      "proposals": "Návrhy",
+      "create": "Vytvořit repos"
+    },
+    "previewTitle": "Zobrazení pravidel",
+    "previewAria": "Generovaná pravidla oprávnění",
+    "previewEmpty": "Žádná pravidla – výchozí popření.",
+    "previewHint": "Toto je přesný text .povolený, který bude uložen. Tlačítka výše udržují protichůdné položky, jako je r:all s pravidly pro čtení per-identity ze souboru.",
+    "clearAll": "Vymazat všechna výchozí pravidla",
+    "groupPublicOverrideWarning": "Skupina v současné době umožňuje každému číst. Přidejte správce (který se automaticky přečte) nebo omezenou čtečku nebo zvolte Blokovat číst, aby bylo toto úložiště soukromé."
   }
 }

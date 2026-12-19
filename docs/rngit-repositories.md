@@ -25,8 +25,8 @@ Paste a full `rns://NODE_HASH/GROUP/REPO` address and click **Open**.
 
 The **Git hosting nodes** card explains and lists nodes:
 
-- **My hosted node** shows your own hosting destination (when hosting is configured) and its hosted repository names, fetched locally from the sidecar. Click a repository name to open its full URL. **Copy address** copies `rns://NODE_HASH`.
-- Discovered/saved remote nodes show their name (or **Unnamed node**), the full destination hash (wrapped, not cut off), **Copy hash**, **Use in address**, and **Save node / Forget node**.
+- **My hosted node** shows your own hosting destination, its hosted repository names, and a full `rns://NODE_HASH/GROUP/REPO` path for each repository. Click a path to open it, or use **Copy repository URL** to copy the complete address (a bare node hash cannot be opened in the Repositories page).
+- Discovered/saved remote nodes show their name (or **Unnamed node**), the full destination hash (wrapped, not cut off), and **Save node / Forget node**. Remote nodes do not announce repository names; paste a full repository address to open one.
 - Remote nodes do not advertise their hosted repository names. Use a node's group/repo, discover them elsewhere, or open a saved local copy.
 - **Find nodes** listens for `git.repositories` announces for 30 seconds; **Stop discovery** cancels the wait.
 

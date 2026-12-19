@@ -606,27 +606,6 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                 <span className="text-muted block font-mono text-xs break-all">
                   rns://{ownDestination}
                 </span>
-                <div className="flex flex-wrap gap-1">
-                  <button
-                    type="button"
-                    className={BTN}
-                    aria-label={t('rngit.copyNodeHashAria', { hash: ownDestination })}
-                    onClick={() => {
-                      copy(`rns://${ownDestination}`);
-                    }}
-                  >
-                    <Copy size={12} aria-hidden /> {t('rngit.copyAddress')}
-                  </button>
-                  <button
-                    type="button"
-                    className={BTN}
-                    onClick={() => {
-                      setUrlInput(`rns://${ownDestination}/`);
-                    }}
-                  >
-                    {t('rngit.useNode')}
-                  </button>
-                </div>
                 {ownRepos.length === 0 ? (
                   <p className="text-muted text-xs">{t('rngit.ownNodeNoRepos')}</p>
                 ) : (
@@ -637,7 +616,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         const shortName = repo.name.replace(/\.git$/i, '');
                         const fullUrl = `rns://${ownDestination}/${repo.group}/${shortName}`;
                         return (
-                          <li key={`${repo.group}/${repo.name}`}>
+                          <li key={`${repo.group}/${repo.name}`} className="space-y-1">
                             <button
                               type="button"
                               className="hover:bg-ink-700 text-ink-100 w-full rounded px-2 py-1 text-left font-mono text-xs break-all"
@@ -649,7 +628,19 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                                 openUrl(fullUrl);
                               }}
                             >
-                              {repo.group}/{shortName}
+                              {fullUrl}
+                            </button>
+                            <button
+                              type="button"
+                              className={BTN}
+                              aria-label={t('rngit.copyRepoUrlAria', {
+                                repo: `${repo.group}/${shortName}`,
+                              })}
+                              onClick={() => {
+                                copy(fullUrl);
+                              }}
+                            >
+                              <Copy size={12} aria-hidden /> {t('rngit.copyRepoUrl')}
                             </button>
                           </li>
                         );
@@ -673,34 +664,13 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       key={n.destination_hash}
                       className="border-ink-700 space-y-1 border-b pb-2 text-xs last:border-b-0"
                     >
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-ink-100 min-w-0 flex-1 font-medium break-words">
-                          {n.display_name || t('rngit.unnamedNode')}
-                        </span>
-                        <button
-                          type="button"
-                          className={BTN}
-                          aria-label={t('rngit.copyNodeHashAria', { hash: n.destination_hash })}
-                          onClick={() => {
-                            copy(n.destination_hash);
-                          }}
-                        >
-                          <Copy size={12} aria-hidden /> {t('rngit.copyHash')}
-                        </button>
-                      </div>
+                      <span className="text-ink-100 block font-medium break-words">
+                        {n.display_name || t('rngit.unnamedNode')}
+                      </span>
                       <span className="text-muted block font-mono break-all">
                         {n.destination_hash}
                       </span>
                       <div className="flex flex-wrap gap-1">
-                        <button
-                          type="button"
-                          className={BTN}
-                          onClick={() => {
-                            setUrlInput(`rns://${n.destination_hash}/`);
-                          }}
-                        >
-                          {t('rngit.useNode')}
-                        </button>
                         <button
                           type="button"
                           className={BTN}

@@ -11247,7 +11247,6 @@
     "noRecent": "最近のリポジトリはありません。",
     "openRecentAria": "最近のリポジトリを開く {{url}}",
     "nodes": "rngit ノード",
-    "copyNodeHashAria": "ノード宛先{{hash}}のコピー",
     "emptyTitle": "GitをReticulumで参照",
     "emptyHint": "rns:// リポジトリアドレスを貼り付け、ローカルコピーを1つか、またはReticulumのアナウンスからrngitノードを発見しましょう。",
     "localPath": "ローカルコピー:{{path}}",
@@ -11322,7 +11321,6 @@
     "refresh": "rngit ステータスを更新",
     "revealFolder": "ローカルリポジトリフォルダを公開",
     "noNodesHint": "まだrngitノードは発見されていません。「検索ノードを使用してアナウンスを聴いたり、上記のリポジトリアドレスをフル rns:// に貼り付けたりしてください。",
-    "useNode": "住所での使用",
     "save": "nodeを保存する",
     "forget": "ノードを忘れてください",
     "nodesHint": "ノードとは、Gitリポジトリをホストする Reticulum 宛先です。ノードを使用して、ノードハッシュ、グループ、リポジトリを追加してアドレスをnrs:アドレスを起動するか、上記のリポジトリアドレスを完全な貼り付けてください。",
@@ -11354,8 +11352,8 @@
     "ownNodeRepos": "ホストされたリポジトリ",
     "openOwnRepoAria": "ホストリポジトリを開く {{repo}}",
     "unnamedNode": "名前のないノード",
-    "copyAddress": "コピーアドレス",
-    "copyHash": "ハッシュコピー"
+    "copyRepoUrl": "リポジトリURLのコピー",
+    "copyRepoUrlAria": "{{repo}} のリポジトリURLをコピー"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",
@@ -11364,7 +11362,6 @@
     "start": "まずホスティングを開始",
     "stop": "ホスティングを停止",
     "address": "住所",
-    "copyAddressAria": "ホスティングアドレスのコピー",
     "identity": "ホストのアイデンティティ {{hash}}",
     "folderTitle": "リポジトリフォルダ",
     "folderHint": "フォルダーには グループ/name.git リポジトリが格納されます。ルール、リリース、および業務文書は、それらの横に共存しています。",
@@ -11375,9 +11372,6 @@
     "displayNameAria": "ホスト表示名",
     "displayNamePlaceholder": "ノードでオプション名が発表",
     "defaultRules": "標準ルール",
-    "defaultRulesAria": "node-node-全域の権限ルールのデフォルト",
-    "defaultRulesPlaceholder": "デフォルトでの支払いは空のままにする。例: r:all",
-    "rulesGrammarHint": "ルールは perm:whow 行(r w rw c rel i p dam、対象はすべて/なし/identityハッシュ)を使用します。空のルールはデフォルトで拒否します。ブランケット r:none の逆行は避けてください。なぜなら、名前付き助成金に勝るものはないからです。",
     "pruneSynced": "同期は、ソースがドロップしたブランチやタグをドロップし、",
     "saveSettings": "設定を保存します",
     "reposTitle": "ホストされたリポジトリ",
@@ -11409,7 +11403,6 @@
     "cancel": "カセ",
     "rulesFor": "{{target}} のルール",
     "rulesHint": "1行あたりのルール: パーセント:誰。権限のリポジトリルールはグループルールを上書きし、すべてに勝るものはない。管理者は言及されていない権限を持つ。",
-    "rulesTextAria": "Rulesテキスト",
     "saveRules": "ルールを保存します",
     "previewTitle": "同類としてプレビュー",
     "peerHashAria": "ピアアイデンティティハッシュ",
@@ -11432,8 +11425,6 @@
     "publicRead": "誰でも読むことができます(パブリックリポジトリ)",
     "makePublic": "誰でも読むことを許可する",
     "makePrivate": "アクセスを制限する",
-    "presetPublic": "誰でも読むことを許可する(r:all)",
-    "presetPrivate": "管理者に制限する",
     "permissionsNote": "新しいリポジトリはデフォルトで非公開です。誰でも r:all、または Perm) を追加して、r:HASH、w:HASH、または dam:HASH などの識別ルールを追加できるようにしてください。",
     "errors": {
       "contentSourceRequired": "まずリポジトリフォルダーを選択してください。",
@@ -11449,6 +11440,47 @@
     "guideStep1": "リポジトリフォルダーを選択してください。グループ/name.gitリポジトリを格納します。",
     "guideStep2": "リポジトリを作成する(誰でも公開情報を読み取ることができるかどうかチェック)またはrngitソースをフォーク/ミラーします。",
     "guideStep3": "ホスティングを開始をクリックします。次回自動的に起動するには、ホスティングの開始を自動的に確認し、設定を保存してください。",
-    "guideStep4": "リポジトリをコピーリポジトリのURLで共有してください: rns://NODE_HASH/GROUP/REPO。新しいリポジトリは、パーミッションで読み取りアクセスを許可するまで非公開です。"
+    "guideStep4": "リポジトリをコピーリポジトリのURLで共有してください: rns://NODE_HASH/GROUP/REPO。新しいリポジトリは、パーミッションで読み取りアクセスを許可するまで非公開です。",
+    "addressHint": "リポジトリのURLは、このノードのハッシュと /GROUP/REPO のものです。リポジトリの行でリポジトリのURLをコピーして、完全なアドレスを共有してもかからな о か。"
+  },
+  "rngitPermissions": {
+    "readAccessTitle": "アクセスを読む",
+    "readPublic": "誰でも読むことができます",
+    "readRestricted": "制限付き(リストされたID+管理者)",
+    "readDenyDefault": "デフォルトでは拒否(公開読み取りなし)",
+    "readBlocked": "読み取りブロック(r:none)",
+    "readHintPublic": "追加 r:all。誰でもリストアップやクローンをできます。1人あたりの読み取りエントリは冗長性があるため削除されます。",
+    "readHintRestricted": "r:all を追加しません。管理者は読むことができるが、他のアイデンティティには読む必要がある。パブリック読み取りグループで、グループルールを上書きするために管理者または制限付きリーダーを追加します。",
+    "readHintBlocked": "r:none を追加します。このブロックは管理者を含むすべての人向けに読み取り、管理者を読み取りやすくするために制限付きを使用します。",
+    "identitiesTitle": "アイデンティティと権限",
+    "addCurrent": "私のアイデンティティを追加",
+    "makeCurrentAdmin": "自分のアイデンティティを管理者にしてください",
+    "currentIsAdmin": "私のアイデンティティは管理者です",
+    "hashAria": "追加するアイデンティティハッシュ",
+    "hashPlaceholder": "32 hex Reticulum アイデンティティハッシュ",
+    "addIdentity": "アイデンティティを追加する",
+    "invalidHash": "32文字の16進のアイデンティティハッシュを入力してください。",
+    "alreadyAdded": "その身元はすでにリストされています。",
+    "noIdentities": "身元は記載されていません。IDハッシュを追加するか、上のボタンを使用してください。",
+    "you": "あなたは",
+    "removeIdentityAria": "アイデンティティを削除 {{hash}}",
+    "fullAdmin": "管理者 — フルアクセス(すべての権限)",
+    "permission": {
+      "admin": "投稿者"
+    },
+    "perm": {
+      "read": "読む",
+      "write": "書く",
+      "release": "プレスリリース",
+      "issues": "問題/コメント",
+      "proposals": "の提案",
+      "create": "リポジトリを作成する"
+    },
+    "previewTitle": "Rulesプレビュー",
+    "previewAria": "権限ルールを生成した",
+    "previewEmpty": "ルールなし――デフォルトで拒否。",
+    "previewHint": "これは保存される。許可されたテキストです。上のボタンは、 r:all の r:all と、1 つの識別値読み取りルールがファイルから外されるように、矛盾したエントリを残します。",
+    "clearAll": "すべてのデフォルトルールをクリア",
+    "groupPublicOverrideWarning": "このグループは現在、誰でも読むことができます。管理者(自動的に読み取り可能)または制限付きリーダーを追加するか、ブロック読み取りを選択して、このリポジトリを非公開にしてください。"
   }
 }
