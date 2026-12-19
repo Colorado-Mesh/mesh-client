@@ -236,6 +236,19 @@ describe('Linux packaging config', () => {
     expect(readElectronBuilderLinuxIdentity('')).toBeNull();
   });
 
+  it('strips trailing YAML comments without eating quoted hash characters', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        [
+          'productName: "Mesh-client" # keep the hyphenated install dir',
+          'linux:',
+          '  executableName: "mesh#client" # quoted hash stays in the name',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'mesh#client' });
+  });
+
   it.each(['deb', 'rpm'])('wires custom maintainer scripts for %s', (target) => {
     for (const key of ['afterInstall', 'afterRemove']) {
       const scriptPath = path.join(ROOT, config[target][key]);

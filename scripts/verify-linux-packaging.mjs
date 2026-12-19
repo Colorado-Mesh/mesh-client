@@ -73,11 +73,25 @@ export function parseDesktopEntry(text) {
  */
 function unquoteYamlScalar(raw) {
   const value = raw.trim();
-  if (value.length >= 2) {
-    const quote = value[0];
-    if ((quote === "'" || quote === '"') && value.endsWith(quote)) {
-      return value.slice(1, -1);
+  if (value.length === 0) {
+    return '';
+  }
+  const quote = value[0];
+  if (quote === "'" || quote === '"') {
+    for (let i = 1; i < value.length; i += 1) {
+      if (value[i] !== quote) {
+        continue;
+      }
+      if (quote === "'" && value[i + 1] === "'") {
+        i += 1;
+        continue;
+      }
+      if (quote === '"' && value[i - 1] === '\\') {
+        continue;
+      }
+      return value.slice(1, i);
     }
+    return value;
   }
   const comment = value.indexOf(' #');
   return comment >= 0 ? value.slice(0, comment).trim() : value;

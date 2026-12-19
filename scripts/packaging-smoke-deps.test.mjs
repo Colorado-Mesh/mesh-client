@@ -19,10 +19,12 @@ const SMOKE_ENTRY_SCRIPTS = [
   'scripts/test-linux-appimage-reticulum-sidecar.mjs',
   'scripts/test-linux-appimage-launch.mjs',
   'scripts/test-win-nsis-install.mjs',
+  'scripts/test-mac-app-launch.mjs',
   'scripts/write-smoke-artifact-digests.mjs',
 ];
 
-const IMPORT_SPECIFIER = /(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g;
+const IMPORT_SPECIFIER = /(?:from\s+|import\s*\(\s*|import\s+|require\s*\(\s*)['"]([^'"]+)['"]/g;
+const TEMPLATE_IMPORT = /import\s*\(\s*`([^`$]+)`\s*\)/g;
 
 /**
  * @param {string} specifier
@@ -43,8 +45,12 @@ function walkSmokeModule(filePath, seen, violations) {
   seen.add(resolved);
   const source = readFileSync(resolved, 'utf-8');
   IMPORT_SPECIFIER.lastIndex = 0;
-  for (const match of source.matchAll(IMPORT_SPECIFIER)) {
-    const specifier = match[1];
+  TEMPLATE_IMPORT.lastIndex = 0;
+  const specifiers = [
+    ...source.matchAll(IMPORT_SPECIFIER),
+    ...source.matchAll(TEMPLATE_IMPORT),
+  ].map((match) => match[1]);
+  for (const specifier of specifiers) {
     if (!specifier) continue;
     if (!isAllowedSpecifier(specifier)) {
       violations.push(`${path.relative(ROOT, resolved)} imports ${specifier}`);
