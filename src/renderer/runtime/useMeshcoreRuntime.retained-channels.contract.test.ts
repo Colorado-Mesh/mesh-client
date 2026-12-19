@@ -42,6 +42,25 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     expect(SOURCE).toContain('meshcoreConfiguredChatChannels');
     expect(SOURCE).toContain('buildMeshcoreChannelKeyByIndex');
     expect(SOURCE).toContain('if (!channelDumpReady || !channelDumpComplete) return;');
+    expect(SOURCE).toContain('mergeReportedMeshcoreChannelsIntoLastLayout');
+    expect(SOURCE).toContain('if (!channelDumpReady || channelDumpComplete) return;');
+  });
+
+  it('does not mark a partial MeshCore dump complete after a single-slot edit', () => {
+    const setIdx = SOURCE.indexOf('const setMeshcoreChannel = useCallback(');
+    const deleteIdx = SOURCE.indexOf('const deleteMeshcoreChannel = useCallback(');
+    expect(setIdx).toBeGreaterThan(-1);
+    expect(deleteIdx).toBeGreaterThan(setIdx);
+    const setBody = SOURCE.slice(setIdx, deleteIdx);
+    const deleteEnd = SOURCE.indexOf('const meshcoreDeviceBackupBridge', deleteIdx);
+    expect(deleteEnd).toBeGreaterThan(deleteIdx);
+    const deleteBody = SOURCE.slice(deleteIdx, deleteEnd);
+    expect(setBody).toContain('setChannelDumpReady(true)');
+    expect(setBody).not.toContain('setChannelDumpComplete(true)');
+    expect(setBody).toContain('applyConfirmedMeshcoreChannelSlotToLastLayout');
+    expect(deleteBody).toContain('setChannelDumpReady(true)');
+    expect(deleteBody).not.toContain('setChannelDumpComplete(true)');
+    expect(deleteBody).toContain('applyConfirmedMeshcoreChannelSlotToLastLayout');
   });
 
   it('clears retained chips on mesh-profile history rebind while disconnected', () => {

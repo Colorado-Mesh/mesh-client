@@ -159,7 +159,12 @@ import {
   relayInsertedMeshcoreMqttChannel,
 } from '../lib/ingest/meshcoreIngest';
 import { repairMeshcoreChannelSenderIdsInStore } from '../lib/ingest/meshcoreSenderRepair';
-import { loadLastChannelLayout, saveLastChannelLayout } from '../lib/lastChannelLayoutStorage';
+import {
+  applyConfirmedMeshcoreChannelSlotToLastLayout,
+  loadLastChannelLayout,
+  mergeReportedMeshcoreChannelsIntoLastLayout,
+  saveLastChannelLayout,
+} from '../lib/lastChannelLayoutStorage';
 import {
   rehydrateMeshcoreConnectionParamsFromStorage,
   resolveLastBlePeripheralId,
@@ -1547,8 +1552,10 @@ export function useMeshcoreRuntime() {
   >({});
   /** True after a successful init channel dump this session, including an empty table. */
   const [channelDumpReady, setChannelDumpReady] = useState(false);
-  /** Indexed dumps (and later local edits) may replace the saved Chat layout. */
+  /** Indexed dumps may replace the saved Chat layout. A single-slot edit does not. */
   const [channelDumpComplete, setChannelDumpComplete] = useState(false);
+  const channelDumpCompleteRef = useRef(false);
+  channelDumpCompleteRef.current = channelDumpComplete;
   const [selfInfo, setSelfInfo] = useState<MeshCoreSelfInfo | null>(null);
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
@@ -2769,6 +2776,21 @@ export function useMeshcoreRuntime() {
       radioNodeId: state.myNodeNum,
       channels: pills,
       keyByIndex,
+    });
+  }, [channelDumpComplete, channelDumpReady, channels, state.myNodeNum]);
+
+  // Incomplete dumps can still name configured slots the saved layout lacks.
+  // Add those reported slots; do not treat missing dump slots as deletions.
+  useEffect(() => {
+    if (state.myNodeNum <= 0) return;
+    if (!channelDumpReady || channelDumpComplete) return;
+    const pills = meshcoreConfiguredChatChannels(channels);
+    if (pills.length === 0) return;
+    mergeReportedMeshcoreChannelsIntoLastLayout({
+      identityId: getActiveMeshProfileHistoryIdentityId('meshcore'),
+      radioNodeId: state.myNodeNum,
+      channels: pills,
+      keyByIndex: buildMeshcoreChannelKeyByIndex(channels),
     });
   }, [channelDumpComplete, channelDumpReady, channels, state.myNodeNum]);
 
@@ -10988,6 +11010,8 @@ export function useMeshcoreRuntime() {
       }
 
       try {
+        const historyId = getActiveMeshProfileHistoryIdentityId('meshcore');
+        const ownerNodeId = myNodeNumRef.current;
         await runMeshcoreUserTxWithLiveTcp(async () => {
           const liveConn = connRef.current;
           if (!liveConn) {
@@ -11009,12 +11033,26 @@ export function useMeshcoreRuntime() {
           const next = prev.filter((c) => c.index !== idx);
           return [...next, { index: idx, name, secret }].sort((a, b) => a.index - b.index);
         });
+        // A single-slot write does not finish an incomplete SDK dump. Leave
+        // completeness unchanged so a partial table cannot replace the saved layout.
         setChannelDumpReady(true);
-        setChannelDumpComplete(true);
-        const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
           channelListNodeIdRef.current = ownerNodeId;
+        }
+        if (!channelDumpCompleteRef.current) {
+          const configured = meshcoreConfiguredChatChannels([{ index: idx, name, secret }])[0];
+          const key = buildMeshcoreChannelKeyByIndex([{ index: idx, name, secret }])[idx] ?? null;
+          if (
+            applyConfirmedMeshcoreChannelSlotToLastLayout({
+              identityId: historyId,
+              radioNodeId: ownerNodeId,
+              index: idx,
+              channel: configured ? { name: configured.name, key } : null,
+            })
+          ) {
+            applyRestoredMeshcoreChannelLayout(historyId);
+          }
         }
       } catch (e) {
         const error = normalizeMeshCoreError(e, 'Failed to save channel to device');
@@ -11030,12 +11068,14 @@ export function useMeshcoreRuntime() {
         throw error;
       }
     },
-    [runMeshcoreUserTxWithLiveTcp],
+    [applyRestoredMeshcoreChannelLayout, runMeshcoreUserTxWithLiveTcp],
   );
 
   const deleteMeshcoreChannel = useCallback(
     async (idx: number) => {
       try {
+        const historyId = getActiveMeshProfileHistoryIdentityId('meshcore');
+        const ownerNodeId = myNodeNumRef.current;
         await runMeshcoreUserTxWithLiveTcp(async () => {
           const liveConn = connRef.current;
           if (!liveConn) {
@@ -11051,12 +11091,23 @@ export function useMeshcoreRuntime() {
           await work;
         });
         setChannels((prev) => prev.filter((c) => c.index !== idx));
+        // Same as setMeshcoreChannel: deleting one slot does not complete a partial dump.
         setChannelDumpReady(true);
-        setChannelDumpComplete(true);
-        const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
           channelListNodeIdRef.current = ownerNodeId;
+        }
+        if (!channelDumpCompleteRef.current) {
+          if (
+            applyConfirmedMeshcoreChannelSlotToLastLayout({
+              identityId: historyId,
+              radioNodeId: ownerNodeId,
+              index: idx,
+              channel: null,
+            })
+          ) {
+            applyRestoredMeshcoreChannelLayout(historyId);
+          }
         }
       } catch (e) {
         console.warn(
@@ -11066,7 +11117,7 @@ export function useMeshcoreRuntime() {
         throw e;
       }
     },
-    [runMeshcoreUserTxWithLiveTcp],
+    [applyRestoredMeshcoreChannelLayout, runMeshcoreUserTxWithLiveTcp],
   );
 
   const meshcoreBackupImportPinRef = useRef<{
