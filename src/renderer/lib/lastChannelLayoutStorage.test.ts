@@ -5,6 +5,7 @@ import {
   applyConfirmedMeshcoreChannelSlotToLastLayout,
   lastChannelLayoutStorageKey,
   loadLastChannelLayout,
+  mergeReportedMeshcoreChannelsIntoLastLayout,
   normalizeLastChannelLayout,
   saveLastChannelLayout,
 } from './lastChannelLayoutStorage';
@@ -163,5 +164,71 @@ describe('lastChannelLayoutStorage', () => {
     expect(loadLastChannelLayout('meshcore', IDENTITY)?.channels).toEqual([
       { index: 0, name: 'Public' },
     ]);
+  });
+
+  it('does not create a MeshCore snapshot from an incomplete dump', () => {
+    expect(
+      mergeReportedMeshcoreChannelsIntoLastLayout({
+        identityId: IDENTITY,
+        radioNodeId: 42,
+        channels: [{ index: 2, name: 'Field' }],
+        keyByIndex: { 2: 'cccccccccccccccc' },
+      }),
+    ).toBe(false);
+    expect(loadLastChannelLayout('meshcore', IDENTITY)).toBeNull();
+  });
+
+  it('does not merge an incomplete dump into a different radio snapshot', () => {
+    expect(
+      saveLastChannelLayout('meshcore', IDENTITY, {
+        radioNodeId: 42,
+        channels: [{ index: 0, name: 'Public' }],
+        keyByIndex: { 0: KEY_PUBLIC },
+      }),
+    ).toBe(true);
+    expect(
+      mergeReportedMeshcoreChannelsIntoLastLayout({
+        identityId: IDENTITY,
+        radioNodeId: 99,
+        channels: [{ index: 2, name: 'Field' }],
+        keyByIndex: { 2: 'cccccccccccccccc' },
+      }),
+    ).toBe(false);
+    expect(loadLastChannelLayout('meshcore', IDENTITY)?.channels).toEqual([
+      { index: 0, name: 'Public' },
+    ]);
+  });
+
+  it('adds channels an incomplete MeshCore dump reported without dropping snapshot slots', () => {
+    expect(
+      saveLastChannelLayout('meshcore', IDENTITY, {
+        radioNodeId: 42,
+        channels: [
+          { index: 0, name: 'Public' },
+          { index: 1, name: 'Ops' },
+        ],
+        keyByIndex: { 0: KEY_PUBLIC, 1: KEY_OPS },
+      }),
+    ).toBe(true);
+    expect(
+      mergeReportedMeshcoreChannelsIntoLastLayout({
+        identityId: IDENTITY,
+        radioNodeId: 42,
+        channels: [
+          { index: 0, name: 'Public' },
+          { index: 2, name: 'Field' },
+        ],
+        keyByIndex: { 0: KEY_PUBLIC, 2: 'cccccccccccccccc' },
+      }),
+    ).toBe(true);
+    expect(loadLastChannelLayout('meshcore', IDENTITY)).toEqual({
+      radioNodeId: 42,
+      channels: [
+        { index: 0, name: 'Public' },
+        { index: 1, name: 'Ops' },
+        { index: 2, name: 'Field' },
+      ],
+      keyByIndex: { 0: KEY_PUBLIC, 1: KEY_OPS, 2: 'cccccccccccccccc' },
+    });
   });
 });

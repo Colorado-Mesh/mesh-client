@@ -162,6 +162,7 @@ import { repairMeshcoreChannelSenderIdsInStore } from '../lib/ingest/meshcoreSen
 import {
   applyConfirmedMeshcoreChannelSlotToLastLayout,
   loadLastChannelLayout,
+  mergeReportedMeshcoreChannelsIntoLastLayout,
   saveLastChannelLayout,
 } from '../lib/lastChannelLayoutStorage';
 import {
@@ -2775,6 +2776,21 @@ export function useMeshcoreRuntime() {
       radioNodeId: state.myNodeNum,
       channels: pills,
       keyByIndex,
+    });
+  }, [channelDumpComplete, channelDumpReady, channels, state.myNodeNum]);
+
+  // Incomplete dumps can still name configured slots the saved layout lacks.
+  // Add those reported slots; do not treat missing dump slots as deletions.
+  useEffect(() => {
+    if (state.myNodeNum <= 0) return;
+    if (!channelDumpReady || channelDumpComplete) return;
+    const pills = meshcoreConfiguredChatChannels(channels);
+    if (pills.length === 0) return;
+    mergeReportedMeshcoreChannelsIntoLastLayout({
+      identityId: getActiveMeshProfileHistoryIdentityId('meshcore'),
+      radioNodeId: state.myNodeNum,
+      channels: pills,
+      keyByIndex: buildMeshcoreChannelKeyByIndex(channels),
     });
   }, [channelDumpComplete, channelDumpReady, channels, state.myNodeNum]);
 

@@ -42,6 +42,8 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     expect(SOURCE).toContain('meshcoreConfiguredChatChannels');
     expect(SOURCE).toContain('buildMeshcoreChannelKeyByIndex');
     expect(SOURCE).toContain('if (!channelDumpReady || !channelDumpComplete) return;');
+    expect(SOURCE).toContain('mergeReportedMeshcoreChannelsIntoLastLayout');
+    expect(SOURCE).toContain('if (!channelDumpReady || channelDumpComplete) return;');
   });
 
   it('does not mark a partial MeshCore dump complete after a single-slot edit', () => {
