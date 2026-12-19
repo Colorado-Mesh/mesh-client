@@ -1545,6 +1545,10 @@ export function useMeshcoreRuntime() {
   const [restoredChannelKeyByIndex, setRestoredChannelKeyByIndex] = useState<
     Record<number, string>
   >({});
+  /** True after a successful init channel dump this session, including an empty table. */
+  const [channelDumpReady, setChannelDumpReady] = useState(false);
+  /** Indexed dumps (and later local edits) may replace the saved Chat layout. */
+  const [channelDumpComplete, setChannelDumpComplete] = useState(false);
   const [selfInfo, setSelfInfo] = useState<MeshCoreSelfInfo | null>(null);
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
@@ -2757,15 +2761,16 @@ export function useMeshcoreRuntime() {
 
   useEffect(() => {
     if (state.myNodeNum <= 0) return;
+    if (!channelDumpReady || !channelDumpComplete) return;
     const pills = meshcoreConfiguredChatChannels(channels);
     const keyByIndex = buildMeshcoreChannelKeyByIndex(channels);
-    if (pills.length === 0 || Object.keys(keyByIndex).length === 0) return;
+    if (pills.length > 0 && Object.keys(keyByIndex).length === 0) return;
     saveLastChannelLayout('meshcore', getActiveMeshProfileHistoryIdentityId('meshcore'), {
       radioNodeId: state.myNodeNum,
       channels: pills,
       keyByIndex,
     });
-  }, [channels, state.myNodeNum]);
+  }, [channelDumpComplete, channelDumpReady, channels, state.myNodeNum]);
 
   // Mesh profile switch: after RF teardown, bind MQTT ingest to the target profile history id.
   useEffect(() => {
@@ -4158,7 +4163,7 @@ export function useMeshcoreRuntime() {
                 sdkRead: () =>
                   withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
               });
-              const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
+              const channelDump = await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 (async () => {
                   let settled = false;
@@ -4196,14 +4201,16 @@ export function useMeshcoreRuntime() {
                     : await channelsWork;
                 })(),
               );
-              setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+              setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
+              setChannelDumpReady(true);
+              setChannelDumpComplete(channelDump.complete);
               if (myNodeId > 0) {
                 setChannelListNodeId(myNodeId);
                 channelListNodeIdRef.current = myNodeId;
               }
               const getChannelsMs = Math.round(performance.now() - getChannelsStart);
               console.debug(
-                `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
+                `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${channelDump.channels.length} channels)`,
               );
             } catch (e) {
               if (isMeshcoreSetupAbortError(e)) throw e;
@@ -4244,7 +4251,7 @@ export function useMeshcoreRuntime() {
                 throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
               }
             };
-            const rawChannels = await awaitUnlessMeshcoreSetupCancelled(
+            const channelDump = await awaitUnlessMeshcoreSetupCancelled(
               setupGen,
               fetchMeshcoreInitChannels(conn, {
                 isCancelled: () => meshcoreSetupGenerationRef.current !== setupGen,
@@ -4253,14 +4260,16 @@ export function useMeshcoreRuntime() {
                   withTimeout(conn.getChannels(), MESHCORE_INIT_TIMEOUT_MS, 'getChannels'),
               }),
             );
-            setChannels((previous) => reconcileRadioChatChannels(previous, rawChannels));
+            setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
+            setChannelDumpReady(true);
+            setChannelDumpComplete(channelDump.complete);
             if (myNodeId > 0) {
               setChannelListNodeId(myNodeId);
               channelListNodeIdRef.current = myNodeId;
             }
             const getChannelsMs = Math.round(performance.now() - getChannelsStart);
             console.debug(
-              `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${rawChannels.length} channels)`,
+              `[useMeshcoreRuntime] initConn getChannels ${getChannelsMs}ms (${channelDump.channels.length} channels)`,
             );
           } catch (e) {
             if (isMeshcoreSetupAbortError(e)) throw e;
@@ -4814,6 +4823,8 @@ export function useMeshcoreRuntime() {
       }
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
+      setChannelDumpReady(false);
+      setChannelDumpComplete(false);
       // Drop deferred auto-login from the prior session so it cannot fire mid channel dump.
       if (roomAutoLoginRetryTimerRef.current) {
         clearTimeout(roomAutoLoginRetryTimerRef.current);
@@ -5413,6 +5424,8 @@ export function useMeshcoreRuntime() {
     // after getContacts raced past a gen bump that used to live only inside the async IIFE.
     meshcoreSetupGenerationRef.current += 1;
     initChannelsReadyRef.current = false;
+    setChannelDumpReady(false);
+    setChannelDumpComplete(false);
     if (roomAutoLoginRetryTimerRef.current) {
       clearTimeout(roomAutoLoginRetryTimerRef.current);
       roomAutoLoginRetryTimerRef.current = null;
@@ -6545,6 +6558,8 @@ export function useMeshcoreRuntime() {
         assertCurrent();
         applyMeshcoreNodesToUi(merged, { fromRadio: true });
         setChannels((previous) => reconcileRadioChatChannels(previous, snapshot.channels));
+        setChannelDumpReady(true);
+        setChannelDumpComplete(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
@@ -10987,6 +11002,8 @@ export function useMeshcoreRuntime() {
           const next = prev.filter((c) => c.index !== idx);
           return [...next, { index: idx, name, secret }].sort((a, b) => a.index - b.index);
         });
+        setChannelDumpReady(true);
+        setChannelDumpComplete(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
@@ -11027,6 +11044,8 @@ export function useMeshcoreRuntime() {
           await work;
         });
         setChannels((prev) => prev.filter((c) => c.index !== idx));
+        setChannelDumpReady(true);
+        setChannelDumpComplete(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
@@ -12420,6 +12439,7 @@ export function useMeshcoreRuntime() {
       channelListNodeId,
       restoredChatChannels,
       restoredChannelKeyByIndex,
+      channelDumpReady,
       selfInfo,
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
@@ -12590,6 +12610,7 @@ export function useMeshcoreRuntime() {
       channelListNodeId,
       restoredChatChannels,
       restoredChannelKeyByIndex,
+      channelDumpReady,
       selfInfo,
       meshcoreIdentityId,
       connect,

@@ -241,7 +241,10 @@ import {
   meshtasticXmodemDownload,
   meshtasticXmodemUpload,
 } from '../lib/meshtastic/meshtasticXmodemTransfer';
-import { resolveMeshtasticChannels } from '../lib/meshtastic/resolveMeshtasticChannels';
+import {
+  isPlaceholderChannelList,
+  resolveMeshtasticChannels,
+} from '../lib/meshtastic/resolveMeshtasticChannels';
 import { setRemoteAdminReadsActive } from '../lib/meshtasticBacklogUtils';
 import { setMeshtasticConnectedMyNodeNum } from '../lib/meshtasticConnectedNodeRef';
 import {
@@ -1716,6 +1719,11 @@ export function useMeshtasticRuntime() {
       // RF session owns the live identity; profile history rebind applies when disconnected.
       if (deviceRef.current) return;
       lastKnownChannelsRef.current = [];
+      // Hook MQTT-only channels survive teardown; drop them so the save effect
+      // cannot write the previous profile's table under the destination identity.
+      setChannels([{ index: 0, name: 'Primary' }]);
+      setChannelConfigs([]);
+      channelConfigsRef.current = [];
       meshtasticIdentityIdRef.current = detail.meshtastic;
       setMeshtasticIdentityId(detail.meshtastic);
     };
@@ -5561,8 +5569,18 @@ export function useMeshtasticRuntime() {
         hookChannels: channels,
         lastKnownChannels: lastKnownChannelsRef.current,
         persistedLastChannels: persistedChannelLayout?.channels,
+        hookChannelsArePlaceholder:
+          isPlaceholderChannelList(channels) &&
+          channelConfigs.length === 0 &&
+          !meshtasticDeviceRecord?.channelConfigs.length,
       }),
-    [meshtasticIdentityId, channels, meshtasticDeviceRecord, persistedChannelLayout],
+    [
+      meshtasticIdentityId,
+      channels,
+      channelConfigs,
+      meshtasticDeviceRecord,
+      persistedChannelLayout,
+    ],
   );
   // Cache the last known real channel list post-commit — never mutate the ref
   // inside the useMemo above; React may replay or discard a render, which
@@ -5593,7 +5611,9 @@ export function useMeshtasticRuntime() {
       : channels;
     const keyByIndex = buildMeshtasticChannelKeyByIndex(configs);
     if (pills.length === 0 || Object.keys(keyByIndex).length === 0) return;
-    if (pills.length === 1 && pills[0]?.index === 0 && pills[0]?.name === 'Primary') return;
+    const rfDumpReady = state.status === 'configured' || state.status === 'stale';
+    const mqttOnlyDump = !deviceRef.current && configs.length > 0;
+    if (!rfDumpReady && !mqttOnlyDump) return;
     const historyId = getActiveMeshProfileHistoryIdentityId('meshtastic');
     const existing = loadLastChannelLayout('meshtastic', historyId);
     // Disconnect keeps chips while myNodeNum drops to 0; do not forget the last radio id.
@@ -5603,7 +5623,14 @@ export function useMeshtasticRuntime() {
       channels: pills,
       keyByIndex,
     });
-  }, [channelConfigs, channels, meshtasticDeviceRecord, meshtasticIdentityId, state.myNodeNum]);
+  }, [
+    channelConfigs,
+    channels,
+    meshtasticDeviceRecord,
+    meshtasticIdentityId,
+    state.myNodeNum,
+    state.status,
+  ]);
 
   const resolvedChannelConfigs = useMemo(() => {
     if (!meshtasticIdentityId) return channelConfigs;

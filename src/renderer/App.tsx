@@ -1515,7 +1515,8 @@ function AppContent() {
   // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
   const meshtasticLiveChannelDumpReady =
     meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
-  const meshcoreLiveChannelDumpReady = latest_meshcoreRuntimeRef.current.channels.length > 0;
+  const meshcoreLiveChannelDumpReady =
+    meshcoreRuntime.channelDumpReady ?? latest_meshcoreRuntimeRef.current.channels.length > 0;
   const meshtasticChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
     operational:
       meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale',
@@ -1626,35 +1627,53 @@ function AppContent() {
   );
   const meshtasticDisconnectedChatChannels = useMemo(() => {
     if (meshtasticLiveChannelDumpReady) return meshtasticChatChannelView;
+    if (meshtasticRestoredLayout) return meshtasticChatChannelView;
     return applyDisconnectedHistoryChannelFallback({
       view: meshtasticChatChannelView,
       history: meshtasticHistoryChatChannels,
       treatPlaceholderAsEmpty: true,
     });
-  }, [meshtasticChatChannelView, meshtasticHistoryChatChannels, meshtasticLiveChannelDumpReady]);
+  }, [
+    meshtasticChatChannelView,
+    meshtasticHistoryChatChannels,
+    meshtasticLiveChannelDumpReady,
+    meshtasticRestoredLayout,
+  ]);
   const meshcoreDisconnectedChatChannels = useMemo(() => {
     if (meshcoreLiveChannelDumpReady) return meshcoreChatChannelView;
+    if (meshcoreRestoredLayout) return meshcoreChatChannelView;
     return applyDisconnectedHistoryChannelFallback({
       view: meshcoreChatChannelView,
       history: meshcoreHistoryChatChannels,
     });
-  }, [meshcoreChatChannelView, meshcoreHistoryChatChannels, meshcoreLiveChannelDumpReady]);
-  const meshtasticChannelKeyByIndex = meshtasticDisconnectedChatChannels.keyByIndex;
-  const meshcoreChannelKeyByIndex = meshcoreDisconnectedChatChannels.keyByIndex;
+  }, [
+    meshcoreChatChannelView,
+    meshcoreHistoryChatChannels,
+    meshcoreLiveChannelDumpReady,
+    meshcoreRestoredLayout,
+  ]);
+  const meshtasticChannelKeyByIndex = meshtasticLiveChannelDumpReady
+    ? meshtasticDisconnectedChatChannels.keyByIndex
+    : (meshtasticRestoredLayout?.keyByIndex ?? {});
+  const meshcoreChannelKeyByIndex = meshcoreLiveChannelDumpReady
+    ? meshcoreDisconnectedChatChannels.keyByIndex
+    : (meshcoreRestoredLayout?.keyByIndex ?? {});
   /** Retained owner of MeshCore channel chips after disconnect (`myNodeNum` is 0 then). */
   const meshcoreChannelListNodeId =
     meshcoreRuntime.channelListNodeId ?? meshcoreDisconnectedChatChannels.radioNodeId;
   const meshtasticRemapCtx = useRetainedChannelRemapContext(
     meshtasticChannelKeyByIndex,
-    meshtasticRadioNodeId > 0
+    meshtasticLiveChannelDumpReady && meshtasticRadioNodeId > 0
       ? meshtasticRadioNodeId
       : meshtasticDisconnectedChatChannels.radioNodeId,
   );
   const meshcoreRemapCtx = useRetainedChannelRemapContext(
     meshcoreChannelKeyByIndex,
-    meshcoreChannelListNodeId != null && meshcoreChannelListNodeId > 0
-      ? meshcoreChannelListNodeId
-      : null,
+    meshcoreLiveChannelDumpReady && meshcoreRadioNodeId > 0
+      ? meshcoreRadioNodeId
+      : meshcoreChannelListNodeId != null && meshcoreChannelListNodeId > 0
+        ? meshcoreChannelListNodeId
+        : null,
   );
   useLiveChannelKeysSync({
     protocol: 'meshtastic',

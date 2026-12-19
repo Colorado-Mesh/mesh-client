@@ -110,12 +110,12 @@ export function normalizeLastChannelLayout(
 ): LastChannelLayout | null {
   if (typeof value !== 'object' || value === null) return null;
   const rec = value as Record<string, unknown>;
+  if (!Array.isArray(rec.channels)) return null;
   const channels = sanitizeChannels(protocol, rec.channels);
-  if (channels.length === 0) return null;
   return {
     radioNodeId: sanitizeRadioNodeId(rec.radioNodeId),
     channels,
-    keyByIndex: sanitizeKeyByIndex(protocol, rec.keyByIndex),
+    keyByIndex: channels.length === 0 ? {} : sanitizeKeyByIndex(protocol, rec.keyByIndex),
   };
 }
 
@@ -136,7 +136,7 @@ export function loadLastChannelLayout(
   }
 }
 
-/** @returns false when the write threw or the snapshot was empty. */
+/** @returns false when the write threw or the snapshot was unusable. Empty tables are valid. */
 export function saveLastChannelLayout(
   protocol: LastChannelLayoutProtocol,
   identityId: string | null | undefined,

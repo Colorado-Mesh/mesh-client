@@ -664,9 +664,19 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
 
     const handlerIdx = SOURCE.indexOf('const onHistoryIdentity = (ev: Event) => {');
     expect(handlerIdx).toBeGreaterThan(-1);
-    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 600);
+    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 900);
     expect(handlerWindow).toContain('lastKnownChannelsRef.current = []');
+    expect(handlerWindow).toContain("setChannels([{ index: 0, name: 'Primary' }])");
+    expect(handlerWindow).toContain('setChannelConfigs([])');
     expect(handlerWindow).toContain('MESH_PROFILE_HISTORY_IDENTITY_EVENT');
+  });
+
+  it('persists a completed Meshtastic layout, including a real Primary-only dump', () => {
+    expect(SOURCE).toContain("saveLastChannelLayout('meshtastic'");
+    expect(SOURCE).toContain("state.status === 'configured' || state.status === 'stale'");
+    expect(SOURCE).not.toContain(
+      "pills.length === 1 && pills[0]?.index === 0 && pills[0]?.name === 'Primary'",
+    );
   });
 
   it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {

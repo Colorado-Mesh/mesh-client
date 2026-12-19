@@ -163,7 +163,11 @@ describe('applyDisconnectedHistoryChannelFallback', () => {
         view: { channels: [], keyByIndex: {}, radioNodeId: null },
         history,
       }),
-    ).toEqual(history);
+    ).toEqual({
+      channels: history.channels,
+      keyByIndex: {},
+      radioNodeId: 111,
+    });
   });
 
   it('replaces the Meshtastic Primary placeholder while disconnected', () => {
@@ -178,6 +182,20 @@ describe('applyDisconnectedHistoryChannelFallback', () => {
         treatPlaceholderAsEmpty: true,
       }).channels,
     ).toEqual(history.channels);
+  });
+
+  it('does not treat history keys as a live remap map', () => {
+    expect(
+      applyDisconnectedHistoryChannelFallback({
+        view: {
+          channels: [{ index: 0, name: 'Primary' }],
+          keyByIndex: {},
+          radioNodeId: null,
+        },
+        history,
+        treatPlaceholderAsEmpty: true,
+      }).keyByIndex,
+    ).toEqual({});
   });
 
   it('does not replace a live radio channel list', () => {
@@ -202,8 +220,8 @@ describe('applyDisconnectedHistoryChannelFallback', () => {
       }),
     ).toEqual({
       channels: history.channels,
-      keyByIndex: history.keyByIndex,
-      radioNodeId: 222,
+      keyByIndex: {},
+      radioNodeId: 111,
     });
   });
 });

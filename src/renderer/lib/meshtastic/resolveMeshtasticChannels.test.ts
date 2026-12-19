@@ -117,4 +117,18 @@ describe('resolveMeshtasticChannels', () => {
       }),
     ).toBe(mqttOnly);
   });
+
+  it('keeps a real MQTT-only Primary name instead of treating it as the startup placeholder', () => {
+    const mqttOnly = [{ index: 0, name: 'Primary' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: mqttOnly,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+        hookChannelsArePlaceholder: false,
+      }),
+    ).toBe(mqttOnly);
+  });
 });

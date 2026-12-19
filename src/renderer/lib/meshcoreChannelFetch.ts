@@ -61,6 +61,15 @@ export interface MeshcoreInitChannelConnection extends ChannelReadConnection {
  * Connect-time channel dump: indexed companion reads first, SDK scan only for pre-v3 firmware.
  * Callers must not overlap this with other companion RPCs on the same link.
  */
+export interface MeshcoreInitChannelDump {
+  channels: readonly MeshCoreChannelRaw[];
+  /**
+   * Indexed capacity reads are complete, including empty slots. The SDK scan stops
+   * on any companion error, so a short list is not a finished table.
+   */
+  complete: boolean;
+}
+
 export async function fetchMeshcoreInitChannels(
   conn: MeshcoreInitChannelConnection,
   options: ReadMeshcoreChannelsOptions & {
@@ -68,16 +77,19 @@ export async function fetchMeshcoreInitChannels(
     /** Optional timeout wrapper around the SDK `getChannels` path only. */
     sdkRead?: () => Promise<readonly MeshCoreChannelRaw[]>;
   } = {},
-): Promise<readonly MeshCoreChannelRaw[]> {
+): Promise<MeshcoreInitChannelDump> {
   const assertCurrent = options.assertCurrent ?? (() => undefined);
   const isCancelled = options.isCancelled ?? (() => false);
   const sdkRead = options.sdkRead ?? (() => conn.getChannels());
 
   assertCurrent();
-  if (isCancelled()) return [];
+  if (isCancelled()) return { channels: [], complete: false };
 
   try {
-    return await runRadioChatOperation(conn, () => readRadioChannels(conn, assertCurrent));
+    const channels = await runRadioChatOperation(conn, () =>
+      readRadioChannels(conn, assertCurrent),
+    );
+    return { channels, complete: true };
   } catch (e: unknown) {
     console.debug(
       '[renderer/lib/meshcoreChannelFetch] indexed channel read failed; falling back to SDK scan: ' +
@@ -85,10 +97,11 @@ export async function fetchMeshcoreInitChannels(
     );
   }
 
-  if (isCancelled()) return [];
-  return readMeshcoreChannelsWithRetry(() => sdkRead(), {
+  if (isCancelled()) return { channels: [], complete: false };
+  const channels = await readMeshcoreChannelsWithRetry(() => sdkRead(), {
     isCancelled,
     attempts: options.attempts,
     delayMs: options.delayMs,
   });
+  return { channels, complete: false };
 }

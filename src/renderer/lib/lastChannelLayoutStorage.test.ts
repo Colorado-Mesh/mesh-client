@@ -76,4 +76,19 @@ describe('lastChannelLayoutStorage', () => {
     expect(loadLastChannelLayout('meshcore', 'mc-home')?.channels[0]?.name).toBe('Public');
     expect(loadLastChannelLayout('meshtastic', 'mc-home')).toBeNull();
   });
+
+  it('round-trips a completed empty table', () => {
+    expect(
+      saveLastChannelLayout('meshcore', IDENTITY, {
+        radioNodeId: 42,
+        channels: [],
+        keyByIndex: {},
+      }),
+    ).toBe(true);
+    expect(loadLastChannelLayout('meshcore', IDENTITY)).toEqual({
+      radioNodeId: 42,
+      channels: [],
+      keyByIndex: {},
+    });
+  });
 });

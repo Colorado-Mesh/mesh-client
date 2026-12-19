@@ -3,7 +3,7 @@ export interface MeshtasticChannelListItem {
   name: string;
 }
 
-function isPlaceholderChannelList(channels: MeshtasticChannelListItem[]): boolean {
+export function isPlaceholderChannelList(channels: MeshtasticChannelListItem[]): boolean {
   return channels.length === 1 && channels[0]?.index === 0 && channels[0]?.name === 'Primary';
 }
 
@@ -37,6 +37,8 @@ export function resolveMeshtasticChannels(params: {
   hookChannels: MeshtasticChannelListItem[];
   lastKnownChannels: MeshtasticChannelListItem[];
   persistedLastChannels?: MeshtasticChannelListItem[];
+  /** True when hook channels are the startup Primary placeholder, not a named MQTT/RF table. */
+  hookChannelsArePlaceholder?: boolean;
 }): MeshtasticChannelListItem[] {
   const {
     meshtasticIdentityId,
@@ -44,6 +46,7 @@ export function resolveMeshtasticChannels(params: {
     hookChannels,
     lastKnownChannels,
     persistedLastChannels = [],
+    hookChannelsArePlaceholder,
   } = params;
   if (deviceRecordChannels && deviceRecordChannels.length > 0) return deviceRecordChannels;
   if (!meshtasticIdentityId && lastKnownChannels.length > 0) return lastKnownChannels;
@@ -52,7 +55,9 @@ export function resolveMeshtasticChannels(params: {
   const canRestorePersisted = persistedLastChannels.length > 0;
   if (
     canRestorePersisted &&
-    (!meshtasticIdentityId || isPlaceholderChannelList(hookChannels) || hookChannels.length === 0)
+    (!meshtasticIdentityId ||
+      (hookChannelsArePlaceholder ?? isPlaceholderChannelList(hookChannels)) ||
+      hookChannels.length === 0)
   ) {
     return persistedLastChannels;
   }

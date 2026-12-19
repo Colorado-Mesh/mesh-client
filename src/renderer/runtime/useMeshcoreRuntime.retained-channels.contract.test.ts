@@ -41,6 +41,7 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     expect(SOURCE).toContain("saveLastChannelLayout('meshcore'");
     expect(SOURCE).toContain('meshcoreConfiguredChatChannels');
     expect(SOURCE).toContain('buildMeshcoreChannelKeyByIndex');
+    expect(SOURCE).toContain('if (!channelDumpReady || !channelDumpComplete) return;');
   });
 
   it('clears retained chips on mesh-profile history rebind while disconnected', () => {

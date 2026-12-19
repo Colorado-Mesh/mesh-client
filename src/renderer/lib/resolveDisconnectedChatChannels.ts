@@ -169,10 +169,10 @@ export function applyDisconnectedHistoryChannelFallback(params: {
   if (!empty || params.history.channels.length === 0) return params.view;
   return {
     channels: params.history.channels,
-    keyByIndex: hasKeys(params.view.keyByIndex)
-      ? params.view.keyByIndex
-      : params.history.keyByIndex,
-    radioNodeId: params.view.radioNodeId ?? params.history.radioNodeId,
+    // History keys are discovery only. Using the newest key per slot as a live
+    // remap map hides older keyed rows that still belong on that chip.
+    keyByIndex: hasKeys(params.view.keyByIndex) ? params.view.keyByIndex : {},
+    radioNodeId: params.history.radioNodeId ?? params.view.radioNodeId,
   };
 }
 

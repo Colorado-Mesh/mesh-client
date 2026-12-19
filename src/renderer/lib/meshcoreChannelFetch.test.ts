@@ -77,7 +77,10 @@ describe('fetchMeshcoreInitChannels', () => {
     vi.mocked(readRadioChannels).mockResolvedValue(indexed);
     const getChannels = vi.fn().mockResolvedValue([{ channelIdx: 0, name: 'Public', secret }]);
     const conn = mockConn(getChannels);
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual(indexed);
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual({
+      channels: indexed,
+      complete: true,
+    });
     expect(readRadioChannels).toHaveBeenCalled();
     expect(getChannels).not.toHaveBeenCalled();
   });
@@ -90,9 +93,10 @@ describe('fetchMeshcoreInitChannels', () => {
     vi.mocked(readRadioChannels).mockRejectedValue(new Error(message));
     const fromSdk = [{ channelIdx: 0, name: 'Public', secret }];
     const conn = mockConn(() => Promise.resolve(fromSdk));
-    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual(
-      fromSdk,
-    );
+    await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual({
+      channels: fromSdk,
+      complete: false,
+    });
   });
 
   it('rethrows when both the indexed read and the SDK scan fail', async () => {
