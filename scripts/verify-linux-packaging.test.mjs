@@ -22,6 +22,7 @@ import {
   desktopIntegrationViolations,
   parseDesktopEntry,
   parseVerifyArgs,
+  readElectronBuilderLinuxIdentity,
 } from './verify-linux-packaging.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,6 +212,76 @@ describe('Linux packaging config', () => {
     expect(config.linux.desktop.entry.StartupWMClass).toBeUndefined();
     expect(config.linux.desktop.entry.Categories).toBeUndefined();
     expect(`/opt/${config.productName}/${pkg.name}`).toBe(EXPECTED_EXEC_PROGRAM);
+  });
+
+  it('reads productName from electron-builder.yml without js-yaml', () => {
+    const identity = readElectronBuilderLinuxIdentity(
+      readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf-8'),
+    );
+    expect(identity).toEqual({
+      productName: config.productName,
+      executableName: config.linux?.executableName ?? config.executableName ?? null,
+    });
+    expect(
+      readFileSync(path.join(ROOT, 'scripts/verify-linux-packaging.mjs'), 'utf-8'),
+    ).not.toMatch(/from ['"]js-yaml['"]/);
+  });
+
+  it('reads quoted and nested executableName values', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        ['productName: "Mesh Client"', 'linux:', '  executableName: mesh-client', ''].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh Client', executableName: 'mesh-client' });
+    expect(readElectronBuilderLinuxIdentity('')).toBeNull();
+  });
+
+  it('strips trailing YAML comments without eating quoted hash characters', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        [
+          'productName: "Mesh-client" # keep the hyphenated install dir',
+          'linux:',
+          '  executableName: "mesh#client" # quoted hash stays in the name',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'mesh#client' });
+  });
+
+  it('reads linux.executableName at four-space indent', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        ['productName: Mesh-client', 'linux:', '    executableName: alternate', ''].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'alternate' });
+  });
+
+  it('rejects flow-style linux mappings and escaped identity scalars', () => {
+    expect(() =>
+      readElectronBuilderLinuxIdentity('linux: { executableName: alternate }\n'),
+    ).toThrow(/block style/);
+    expect(() => readElectronBuilderLinuxIdentity('productName: "Mesh\\u002dclient"\n')).toThrow(
+      /plain or simply quoted/,
+    );
+    expect(() => readElectronBuilderLinuxIdentity('productName: "Mesh-client\\\\"\n')).toThrow(
+      /plain or simply quoted/,
+    );
+  });
+
+  it('ignores nested executableName keys under the linux mapping', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        [
+          'productName: Mesh-client',
+          'linux:',
+          '  target:',
+          '    executableName: nested',
+          '  executableName: alternate',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'alternate' });
   });
 
   it.each(['deb', 'rpm'])('wires custom maintainer scripts for %s', (target) => {

@@ -471,13 +471,24 @@ export async function expectPanelOpen(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('tabpanel', { name: navName(name) })).toBeVisible();
 }
 
+/** Dismiss control on the startup location strip (`locationPrompt.dismiss`). */
+const LOCATION_PROMPT_DISMISS = 'Dismiss location prompt for this session';
+
+/**
+ * After RF reaches `configured`, every non-trusted strip waits this long so a live device fix
+ * can arrive. Keep in sync with `LOCATION_PROMPT_DEVICE_GRACE_MS` in renderer time constants.
+ */
+const LOCATION_PROMPT_DEVICE_GRACE_MS = 30_000;
+/** Grace plus Playwright's default expect budget, for specs that connect before the strip. */
+const LOCATION_PROMPT_AFTER_CONNECT_TIMEOUT_MS = LOCATION_PROMPT_DEVICE_GRACE_MS + 15_000;
+
 /**
  * Seed app static GPS, then reload so the first position resolve reads it.
  *
- * The startup "Set your location" strip defers its `unknown` state until the radio has been
- * connected for `LOCATION_PROMPT_DEVICE_GRACE_MS`, so a spec that relies on the strip (to dismiss
- * it, or to prove a phone layout survives it) would race that 30 s timer. A static position with
- * no saved location resolves to `needsConfirm`, which renders immediately and deterministically.
+ * A static position with no saved location resolves to `needsConfirm`. That strip renders
+ * immediately while disconnected. After a radio connect it waits out
+ * `LOCATION_PROMPT_DEVICE_GRACE_MS`, so a spec that connects first must call
+ * {@link waitForStartupLocationPrompt} before dismissing or asserting the strip.
  *
  * Safe for radio fixtures: `canTransmitLocation` requires share-my-location, which is off in every
  * E2E profile, so no position RPC reaches the fake radio.
@@ -491,4 +502,14 @@ export async function seedStaticGps(page: Page): Promise<void> {
   });
   await page.reload();
   await expect(page.getByRole('radiogroup', { name: 'Protocol switcher' })).toBeVisible();
+}
+
+/**
+ * Wait until the startup location strip is on screen. Use after a radio connect: `needsConfirm`
+ * is hidden for the device-GPS grace, which outlasts Playwright's default 15 s expect timeout.
+ */
+export async function waitForStartupLocationPrompt(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: LOCATION_PROMPT_DISMISS })).toBeVisible({
+    timeout: LOCATION_PROMPT_AFTER_CONNECT_TIMEOUT_MS,
+  });
 }
