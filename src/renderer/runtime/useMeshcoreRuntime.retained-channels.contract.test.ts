@@ -11,9 +11,15 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     expect(idx).toBeGreaterThan(-1);
     const keepIdx = SOURCE.indexOf('Keep channel chips after disconnect', idx);
     expect(keepIdx).toBeGreaterThan(idx);
-    const disconnectSlice = SOURCE.slice(idx, keepIdx + 200);
+    const disconnectSlice = SOURCE.slice(idx, keepIdx + 320);
     expect(disconnectSlice).not.toMatch(/setChannels\(\[\]\)/);
     expect(disconnectSlice).toContain('Keep channel chips after disconnect');
+    expect(disconnectSlice).toContain('setChannelDumpReady(false)');
+    expect(disconnectSlice).toContain('setChannelDumpComplete(false)');
+  });
+
+  it('exports channelDumpComplete so Chat can tell a partial dump from a finished table', () => {
+    expect(SOURCE).toContain('channelDumpComplete,');
   });
 
   it('drops retained chips for a different radio before identity rebind', () => {

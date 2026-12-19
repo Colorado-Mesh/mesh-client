@@ -64,6 +64,47 @@ export function resolveDisconnectedChatChannels(params: {
   };
 }
 
+/**
+ * Incomplete MeshCore dumps only name the slots they actually read. Keep restored
+ * chips and overlay those reported slots instead of replacing the saved list.
+ */
+export function mergeIncompleteDumpChatChannels(params: {
+  liveChannels: readonly LastChannelLayoutChannel[];
+  liveKeyByIndex: Readonly<Record<number, string>>;
+  liveRadioNodeId: number;
+  restored: DisconnectedChatChannelView;
+}): DisconnectedChatChannelView {
+  const liveChannels = dedupeChannelPillsByIndex(
+    params.liveChannels.filter(
+      (ch) => Number.isInteger(ch.index) && typeof ch.name === 'string' && ch.name.length > 0,
+    ),
+  );
+  if (liveChannels.length === 0) return params.restored;
+  if (params.restored.channels.length === 0) {
+    return resolveDisconnectedChatChannels({
+      liveChannels,
+      liveKeyByIndex: params.liveKeyByIndex,
+      liveRadioNodeId: params.liveRadioNodeId,
+      restored: null,
+    });
+  }
+  if (
+    params.liveRadioNodeId > 0 &&
+    params.restored.radioNodeId != null &&
+    params.restored.radioNodeId > 0 &&
+    params.liveRadioNodeId !== params.restored.radioNodeId
+  ) {
+    return params.restored;
+  }
+  const byIndex = new Map(params.restored.channels.map((ch) => [ch.index, ch]));
+  for (const channel of liveChannels) byIndex.set(channel.index, channel);
+  return {
+    channels: dedupeChannelPillsByIndex([...byIndex.values()]),
+    keyByIndex: { ...params.restored.keyByIndex, ...params.liveKeyByIndex },
+    radioNodeId: params.liveRadioNodeId > 0 ? params.liveRadioNodeId : params.restored.radioNodeId,
+  };
+}
+
 /** Configured Chat slot indices: live configured set, else restored chip indices. */
 export function resolveDisconnectedConfiguredChannelIndices(params: {
   liveConfigured: ReadonlySet<number>;

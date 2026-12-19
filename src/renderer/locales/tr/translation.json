@@ -1120,8 +1120,8 @@
     "showMessageRouteOnMap": "Haritada rota göster",
     "messageRouteUnavailable": "Rota detayları bu mesaj için mevcut değildir.",
     "composePlaceholderChannelDumpPending": "Kanal listesini beklemek...",
-    "readOnlyChannelDumpPending": "Bu radyonun kanal listesini beklemek - kanal mesajları sadece okunma",
-    "channelDumpPending": "Bir kanal göndermeden önce bu radyonun kanal listesini bekleyin."
+    "readOnlyChannelDumpPending": "Bu radyonun kanal listesini beklemek - kanal mesajları salt okunur",
+    "channelDumpPending": "Bir kanalda göndermeden önce bu telsizin kanal listesini bekleyin."
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",

@@ -6,6 +6,7 @@ import {
   channelIndicesFromLastRead,
   chatChannelsFromHistory,
   isChannelSendBlockedUntilLiveDump,
+  mergeIncompleteDumpChatChannels,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from './resolveDisconnectedChatChannels';
@@ -57,6 +58,25 @@ describe('resolveDisconnectedChatChannels', () => {
         liveKeyByIndex: {},
         liveRadioNodeId: 222,
         restored: RESTORED,
+      }),
+    ).toEqual({
+      channels: RESTORED.channels,
+      keyByIndex: RESTORED.keyByIndex,
+      radioNodeId: 111,
+    });
+  });
+
+  it('keeps restored chips and overlays slots an incomplete dump reported', () => {
+    expect(
+      mergeIncompleteDumpChatChannels({
+        liveChannels: [{ index: 0, name: 'Public' }],
+        liveKeyByIndex: { 0: 'aaaaaaaaaaaaaaaa' },
+        liveRadioNodeId: 111,
+        restored: {
+          channels: RESTORED.channels,
+          keyByIndex: RESTORED.keyByIndex,
+          radioNodeId: 111,
+        },
       }),
     ).toEqual({
       channels: RESTORED.channels,

@@ -8,6 +8,11 @@
  * capacity + GET_CHANNEL), which does not share that truncator. If that indexed path fails
  * (pre-v3 firmware, or a dropped/timed-out indexed reply), fall back to the SDK scan so a
  * connect can still populate channel tabs.
+ *
+ * Pre-v3 firmware never reports table capacity, and `getChannels()` stops on any `Err`, so a
+ * short SDK list cannot prove the table ended. Those dumps stay incomplete and must not prune
+ * saved Chat slots. A full 40-slot SDK scan is complete. v3+ indexed timeouts retry once
+ * before the SDK fallback.
  */
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -18,6 +23,7 @@ import {
   readRadioChannels,
   runRadioChatOperation,
 } from './meshcore/meshcoreRadioChatSync';
+import { MESHCORE_CHANNEL_INDEX_MAX } from './meshcoreUtils';
 
 const MESHCORE_CHANNEL_READ_ATTEMPTS = 3;
 const MESHCORE_CHANNEL_RETRY_DELAY_MS = 400;
@@ -58,16 +64,36 @@ export interface MeshcoreInitChannelConnection extends ChannelReadConnection {
 }
 
 /**
- * Connect-time channel dump: indexed companion reads first, SDK scan only for pre-v3 firmware.
+ * Connect-time channel dump: indexed companion reads first, SDK scan when indexed reads fail.
  * Callers must not overlap this with other companion RPCs on the same link.
  */
 export interface MeshcoreInitChannelDump {
   channels: readonly MeshCoreChannelRaw[];
   /**
    * Indexed capacity reads are complete, including empty slots. The SDK scan stops
-   * on any companion error, so a short list is not a finished table.
+   * on any companion error, so a short list is not a finished table. A scan that
+   * returns every slot through {@link MESHCORE_CHANNEL_INDEX_MAX} is complete.
    */
   complete: boolean;
+}
+
+function sdkScanCoversFullTable(channels: readonly MeshCoreChannelRaw[]): boolean {
+  if (channels.length !== MESHCORE_CHANNEL_INDEX_MAX + 1) return false;
+  const seen = new Set<number>();
+  for (const channel of channels) {
+    if (!Number.isInteger(channel.channelIdx)) return false;
+    seen.add(channel.channelIdx);
+  }
+  for (let index = 0; index <= MESHCORE_CHANNEL_INDEX_MAX; index++) {
+    if (!seen.has(index)) return false;
+  }
+  return true;
+}
+
+function isMissingChannelCapacityError(error: unknown): boolean {
+  return (
+    error instanceof Error && error.message === 'Radio did not report a supported channel capacity'
+  );
 }
 
 export async function fetchMeshcoreInitChannels(
@@ -85,16 +111,31 @@ export async function fetchMeshcoreInitChannels(
   assertCurrent();
   if (isCancelled()) return { channels: [], complete: false };
 
+  const readIndexed = () =>
+    runRadioChatOperation(conn, () => readRadioChannels(conn, assertCurrent));
+
   try {
-    const channels = await runRadioChatOperation(conn, () =>
-      readRadioChannels(conn, assertCurrent),
-    );
+    const channels = await readIndexed();
     return { channels, complete: true };
   } catch (e: unknown) {
     console.debug(
-      '[renderer/lib/meshcoreChannelFetch] indexed channel read failed; falling back to SDK scan: ' +
-        errLikeToLogString(e),
+      '[renderer/lib/meshcoreChannelFetch] indexed channel read failed: ' + errLikeToLogString(e),
     );
+    if (!isMissingChannelCapacityError(e) && !isCancelled()) {
+      try {
+        const channels = await readIndexed();
+        return { channels, complete: true };
+      } catch (retryError: unknown) {
+        console.debug(
+          '[renderer/lib/meshcoreChannelFetch] indexed channel retry failed; falling back to SDK scan: ' +
+            errLikeToLogString(retryError),
+        );
+      }
+    } else {
+      console.debug(
+        '[renderer/lib/meshcoreChannelFetch] falling back to SDK scan: ' + errLikeToLogString(e),
+      );
+    }
   }
 
   if (isCancelled()) return { channels: [], complete: false };
@@ -103,5 +144,5 @@ export async function fetchMeshcoreInitChannels(
     attempts: options.attempts,
     delayMs: options.delayMs,
   });
-  return { channels, complete: false };
+  return { channels, complete: sdkScanCoversFullTable(channels) };
 }

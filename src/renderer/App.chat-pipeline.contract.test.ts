@@ -40,4 +40,10 @@ describe('App chat pipeline (source contract)', () => {
     expect(APP_SOURCE).toContain('<ChatSurface');
     expect(APP_SOURCE).toContain('isActive={chatActive}');
   });
+
+  it('does not seed history chips from per-protocol last-read keys', () => {
+    expect(APP_SOURCE).not.toContain('channelIndicesFromLastRead');
+    expect(APP_SOURCE).toContain('mergeIncompleteDumpChatChannels');
+    expect(APP_SOURCE).toContain('meshcoreRuntime.channelDumpComplete');
+  });
 });
