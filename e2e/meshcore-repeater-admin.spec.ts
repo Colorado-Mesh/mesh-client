@@ -1,6 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { launchApp, type LaunchedApp, openPanel, seedStaticGps, teardownApp } from './electronApp';
+import {
+  launchApp,
+  type LaunchedApp,
+  openPanel,
+  seedStaticGps,
+  teardownApp,
+  waitForStartupLocationPrompt,
+} from './electronApp';
 import {
   FAR_REPEATER_NAME,
   REPEATER_ADMIN_PASSWORD,
@@ -36,8 +43,8 @@ async function start(
   configure(radio);
   const launched = await launchApp();
   appToClose = launched;
-  // Deterministic location strip: static trust renders it at launch so `connect` can dismiss it,
-  // instead of it popping in mid-test once the deferred `unknown` grace elapses.
+  // Static GPS pins `needsConfirm`. After connect that strip waits out the device-GPS grace, so
+  // `connect` waits for it and dismisses it before Repeaters row actions run.
   await seedStaticGps(launched.page);
   await connect(launched.page, radio.port);
   return launched.page;
@@ -58,13 +65,10 @@ async function connect(page: Page, port: number) {
   await page.locator('[data-setting-anchor="connection.radio.connect"]').click();
   await openPanel(page, 'Network', 'Repeaters');
   await page.getByRole('button', { name: `More actions for ${radio.repeaterName}` }).waitFor();
-  // Optional GPS prompt can cover the Repeaters table on hosts without a fix (seen on macOS CI).
-  await page
-    .getByRole('button', { name: 'Dismiss location prompt for this session' })
-    .click({ timeout: 2_000 })
-    .catch(() => {
-      // catch-no-log-ok location prompt is optional by host GPS state
-    });
+  // The 2s optional dismiss used to miss the strip: after connect it stays hidden for the 30s
+  // grace, then returns and covers the first Repeaters row under the sticky Actions header.
+  await waitForStartupLocationPrompt(page);
+  await page.getByRole('button', { name: 'Dismiss location prompt for this session' }).click();
 }
 
 /** Choose a row-menu request and answer the admin password dialog if it opens. */
@@ -118,6 +122,7 @@ async function expectNoRowError(page: Page, menuItem: 'Request status' | 'Neighb
 }
 
 test('status on a repeater that knows this companion sends no login and no flood', async () => {
+  test.setTimeout(120_000);
   const page = await start((fixture) => {
     fixture.setRepeaterClient({ admin: true, returnPath: 'good' });
   });
