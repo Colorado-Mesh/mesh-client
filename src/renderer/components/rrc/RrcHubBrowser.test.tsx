@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
+import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import type { RrcHubInfo } from '@/shared/rrc-types';
 
 import { RrcHubBrowser } from './RrcHubBrowser';
@@ -166,6 +168,32 @@ describe('RrcHubBrowser', () => {
     const onBtn = screen.getByRole('button', { name: 'Turn off hub auto-join' });
     expect(onBtn).toHaveAttribute('aria-pressed', 'true');
     expect(onBtn).toHaveAttribute('title', expect.stringMatching(/click to turn off/i));
+  });
+
+  it('warns when the selected hub announced without a stamp', async () => {
+    const outdated: RrcHubInfo = {
+      ...hubC,
+      announce_stamped: false,
+    };
+    const { container } = renderBrowser({
+      hubTab: 'discovered',
+      discovered: [outdated],
+      hubDestHash: outdated.destination_hash,
+    });
+    expect(screen.getByText('Out of date')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/out of date/i);
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('does not warn for a stamped or unknown hub', () => {
+    renderBrowser({
+      hubTab: 'discovered',
+      discovered: [{ ...hubC, announce_stamped: true }],
+      hubDestHash: hubC.destination_hash,
+    });
+    expect(screen.queryByText('Out of date')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('clicking a connected hub still invokes onConnect (panel focuses without IPC)', async () => {

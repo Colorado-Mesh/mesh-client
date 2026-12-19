@@ -507,6 +507,10 @@ impl LiveBridge {
         let shutdown = startup.shutdown;
         let shutdown_guard = LiveRuntimeShutdown(shutdown.clone());
         let handle = startup.handle;
+        let enforce_stamps = config::get_stack_settings(&config_dir)
+            .map(|settings| settings.enforce_stamps)
+            .unwrap_or(false);
+        super::instance_policy::apply_stamp_enforcement(&handle, &config_dir, enforce_stamps).await;
         let shared_instance_conflict = startup.shared_instance_conflict;
         let instance_mode = super::instance_policy::instance_mode_label(handle.instance_mode);
         let startup_interface_failures: Vec<(String, String)> = handle
@@ -853,6 +857,12 @@ impl LiveBridge {
             shared_instance_conflict,
             startup_interface_failures,
         };
+
+        if let Some(slot) = bridge.propagation.client_link_slot()
+            && let Ok(mut driver) = bridge.outbound.lock()
+        {
+            driver.set_propagation_link_slot(slot);
+        }
 
         // Mode Off keeps Preferred on disk but must not arm an outbound PN at stack start.
         let propagation_mode_off = inner.read().await.propagation_mode.is_off();
@@ -2815,6 +2825,7 @@ impl LiveBridge {
                 let hash_hex = hex::encode(evt.destination_hash);
                 let identity_hash_hex = evt.identity_hash.map(hex::encode);
                 let display_name = parse_rrc_hub_announce_name(evt.app_data.as_deref());
+                let announce_stamped = rrc_hub_announce_is_stamped(evt.app_data.as_deref());
                 let hops = Some(evt.hops);
                 let payload = {
                     let mut state = inner.write().await;
@@ -2825,12 +2836,14 @@ impl LiveBridge {
                         hops,
                         "discovered",
                     );
+                    state.set_rrc_hub_announce_stamped(&hash_hex, announce_stamped);
                     serde_json::json!({
                         "destination_hash": hash_hex,
                         "identity_hash": identity_hash_hex,
                         "display_name": display_name,
                         "hops": evt.hops,
                         "source": "discovered",
+                        "announce_stamped": announce_stamped,
                     })
                 };
                 let frame = serde_json::json!({ "type": "rrc.hub", "payload": payload });
@@ -7176,9 +7189,35 @@ pub(super) fn emit_lxmf_event(event_tx: &broadcast::Sender<String>, payload: ser
     let _ = event_tx.send(frame.to_string());
 }
 
+/// True when a hub announce carries the RNS 1.6 stamp extension.
+/// Older RRC hubs announce without that extension.
+fn rrc_hub_announce_is_stamped(app_data: Option<&[u8]>) -> bool {
+    let Some(bytes) = app_data else {
+        return false;
+    };
+    matches!(
+        rns_identity::announce::parse_announce_ext(Some(bytes)),
+        rns_identity::announce::AnnounceExtParse::Present(_)
+    ) && bytes.len() >= rns_identity::announce::ANNOUNCE_EXT_LENGTH
+}
+
+/// Strip a trailing RNS 1.6 stamp extension when the runtime left it on
+/// `app_data` (stamp present but not validated). Older unstamped announces
+/// have no extension and pass through unchanged.
+fn rrc_hub_announce_payload(app_data: &[u8]) -> &[u8] {
+    match rns_identity::announce::parse_announce_ext(Some(app_data)) {
+        rns_identity::announce::AnnounceExtParse::Present(_)
+            if app_data.len() >= rns_identity::announce::ANNOUNCE_EXT_LENGTH =>
+        {
+            &app_data[..app_data.len() - rns_identity::announce::ANNOUNCE_EXT_LENGTH]
+        }
+        _ => app_data,
+    }
+}
+
 /// rrcd announces `app_data` as CBOR `{"proto":"rrc","v":1,"hub":"<name>"}`.
 fn parse_rrc_hub_announce_name(app_data: Option<&[u8]>) -> Option<String> {
-    let bytes = app_data?;
+    let bytes = rrc_hub_announce_payload(app_data?);
     if bytes.is_empty() {
         return None;
     }
@@ -7188,7 +7227,7 @@ fn parse_rrc_hub_announce_name(app_data: Option<&[u8]>) -> Option<String> {
         return sanitize_rrc_hub_display_name(&name);
     }
     // Fallback for non-rrcd hubs that use LXMF/Nomad-style announce payloads.
-    parse_announce_display_name(app_data).and_then(|n| sanitize_rrc_hub_display_name(&n))
+    parse_announce_display_name(Some(bytes)).and_then(|n| sanitize_rrc_hub_display_name(&n))
 }
 
 fn rrc_hub_name_from_cbor(value: &ciborium::Value) -> Option<String> {
@@ -9890,6 +9929,23 @@ mod announce_display_name_tests {
         assert_eq!(
             parse_rrc_hub_announce_name(Some(&buf)),
             Some("rnscommunity".into())
+        );
+
+        let mut stamped = buf.clone();
+        stamped.extend_from_slice(&[0xC1, 0x00]);
+        stamped.extend_from_slice(&[0x11; 14]);
+        stamped.extend_from_slice(&[0x00, 0x00]);
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(&stamped)),
+            Some("rnscommunity".into())
+        );
+        assert!(!rrc_hub_announce_is_stamped(Some(&buf)));
+        assert!(rrc_hub_announce_is_stamped(Some(&stamped)));
+        assert!(!rrc_hub_announce_is_stamped(Some(b"Legacy Hub")));
+        assert!(!rrc_hub_announce_is_stamped(None));
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(b"Legacy Hub")),
+            Some("Legacy Hub".into())
         );
     }
 

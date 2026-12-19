@@ -117,6 +117,22 @@ describe('meshcomExtUdpCodec', () => {
     });
   });
 
+  it('keeps known tele fields when firmware adds uv and pressure_alt', () => {
+    const tele = parseMeshcomExtUdp(
+      JSON.stringify({
+        type: 'tele',
+        src: 'OE1WX-1',
+        src_type: 'lora',
+        temp1: 18.0,
+        hum: 40,
+        qfe: 990.0,
+        uv: 3.2,
+        pressure_alt: 412,
+      }),
+    );
+    expect(tele).toMatchObject({ type: 'tele', temp: 18.0, hum: 40, press: 990.0 });
+  });
+
   // A node with `--via on` sends a routed destination (`VIA,...,<dest>`), and the firmware puts
   // that whole path in `dst`. The addressee is the text after the last comma (firmware
   // `decodeAPRS`: `msg_destination_call`).

@@ -27,6 +27,11 @@ export interface RrcHubInfo {
   description?: string | null;
   /** Optional connected user count when present in NOTICE/extensions. */
   user_count?: number | null;
+  /**
+   * True when the last hub announce carried a Reticulum 1.6 stamp extension.
+   * False means the hub is still on a pre-stamp stack. Absent means unknown.
+   */
+  announce_stamped?: boolean | null;
 }
 
 export interface RrcRoomInfo {

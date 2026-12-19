@@ -7303,7 +7303,9 @@
     "connectByHashTitle": "ハッシュでハブに接続してください",
     "connectByHashHint": "ハブの32文字先のハッシュを入力して接続します。",
     "toolbarLabel": "RRC chat controls",
-    "manualHashInputPlaceholder": "32-char hex hash"
+    "manualHashInputPlaceholder": "32-char hex hash",
+    "outdatedHubBadge": "Out Out Out Out Out",
+    "outdatedHubWarning": "このRRCハブは時代遅れです。現在のReticulumスタンプなしで発表しました。古いサーバーは最新のクライアントとの連携を停止します。アップグレードされたハブを好む。"
   },
   "signalMeter": {
     "rssi": "RSSI",

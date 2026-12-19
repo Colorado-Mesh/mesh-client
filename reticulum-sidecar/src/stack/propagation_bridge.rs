@@ -15,12 +15,14 @@ use lxmf_core::peer::OutboundOfferPolicy;
 use lxmf_core::propagation_client::{PropagationClient, PropagationClientState};
 use lxmf_core::propagation_node::{GetRequestAction, PropagationNode, PropagationNodeConfig};
 use lxmf_core::propagation_sync::{
-    PeerSyncTerminalResult, PeerSyncTerminalState, PropagationSyncTask, SyncTaskState,
+    PeerSync, PeerSyncContext, PeerSyncEvent, PeerSyncHandle, PeerSyncTerminalResult,
+    PeerSyncTerminalState,
 };
 use lxmf_core::router::LxmRouter;
 use lxmf_core::types::PropagationTransientId;
 use rns_identity::destination::Destination;
 use rns_identity::identity::Identity;
+#[cfg(test)]
 use rns_link::stamp::LinkRequestStamper;
 use rns_transport::messages::TransportMessage;
 use tokio::sync::{Notify, mpsc};
@@ -47,11 +49,12 @@ const CLIENT_HAVE_ID_CAP: usize = 8192;
 /// and 12.5 is the default `lr_cost`, what the sidecar already grinds for a node that
 /// announced none. A node announcing more gets an unstamped request, which Reticulum 1.6.2
 /// refuses, instead of holding those locks and the CPUs.
+#[cfg(test)]
 pub(crate) const MAX_GROUND_LINK_COST: f64 = 12.5;
 
-/// `rns_runtime::link_stamp::blocking_stamper` for the sidecar's LXMF link owners, except
-/// that an announced cost above [`MAX_GROUND_LINK_COST`] (or not a number) leaves the
-/// request unstamped instead of being ground.
+/// Test helper for the former sidecar LXMF stamper cap. Runtime Links now stamp
+/// from the destination's announced cost on their own task.
+#[cfg(test)]
 pub(crate) fn link_request_stamper(
     transport_tx: mpsc::Sender<TransportMessage>,
 ) -> LinkRequestStamper {
@@ -140,13 +143,30 @@ pub(crate) enum FailoverRestart {
     Refused,
 }
 
+/// Sidecar-owned peer `/offer` attempt. rsLXMF 1.6.1 `PeerSync` runs the Link
+/// itself; this wrapper keeps UI progress and cancel semantics.
+struct PeerSyncSession {
+    handle: Option<PeerSyncHandle>,
+    phase: PeerSyncPhase,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PeerSyncPhase {
+    Idle,
+    Establishing,
+    Established,
+    Transferring,
+    Complete,
+}
+
 pub struct PropagationBridge {
+    transport_tx: mpsc::Sender<TransportMessage>,
     local_dest_hash: [u8; 16],
     local_node: Arc<Mutex<PropagationNode>>,
-    sync_task: Mutex<PropagationSyncTask>,
+    sync: Mutex<PeerSyncSession>,
     /// Client `/get` pull for retrieving our own store-and-forward mail from a
     /// remote PN into Chat (Python `request_messages_from_propagation_node`).
-    /// Distinct from `sync_task`, which is the `/offer` peer-replication path.
+    /// Distinct from `sync`, which is the `/offer` peer-replication path.
     client: Mutex<PropagationClient>,
     /// Persisted have-ids so the next `/get` (any PN) reports haves and does not
     /// re-download mail we already retrieved (Python local_messages parity).
@@ -235,25 +255,13 @@ impl PropagationBridge {
             local_dest_hash,
             storage_dir,
         )?));
-        let mut sync_task =
-            PropagationSyncTask::with_shared_node(transport_tx.clone(), local_node.clone());
-        // Stamp peer `/offer` link requests at the node's announced link cost (lxmd parity):
-        // Reticulum 1.6.2 nodes refuse unstamped requests to destinations with a link cost.
-        sync_task.set_link_request_stamper(link_request_stamper(transport_tx.clone()));
-        let signing_key = identity
-            .get_signing_key()
-            .ok_or_else(|| "propagation sync: identity has no signing key".to_string())?;
-        sync_task.set_identity(identity.get_public_key(), signing_key);
+        if identity.get_signing_key().is_none() {
+            return Err("propagation sync: identity has no signing key".to_string());
+        }
         // Client `/get` pull uses the same identity to identify on the PN link
         // and to decrypt downloaded blobs addressed to our `lxmf.delivery` hash.
-        let client_stamper = link_request_stamper(transport_tx.clone());
-        let mut client = PropagationClient::new(
-            transport_tx,
-            Some(identity.get_public_key()),
-            identity.get_signing_key(),
-        );
-        // Same stamping for the client `/get` link as for `/offer` above.
-        client.set_link_request_stamper(client_stamper);
+        // Runtime Links stamp their own requests from the destination's announced cost.
+        let mut client = PropagationClient::new(transport_tx.clone(), identity.clone());
         // Seed have-ids before any remote `/get` so Auto cascading across PNs
         // reports haves instead of re-downloading the same transient IDs.
         let seeded = load_client_have_ids(&client_have_path);
@@ -268,9 +276,13 @@ impl PropagationBridge {
             );
         }
         Ok(Self {
+            transport_tx,
             local_dest_hash,
             local_node,
-            sync_task: Mutex::new(sync_task),
+            sync: Mutex::new(PeerSyncSession {
+                handle: None,
+                phase: PeerSyncPhase::Idle,
+            }),
             client: Mutex::new(client),
             client_have_path,
             client_have_lock: Mutex::new(()),
@@ -583,20 +595,14 @@ impl PropagationBridge {
         }
     }
 
-    /// Map rsLXMF sync-task state to UI / probe progress (single source of truth).
-    pub fn progress_for_state(state: SyncTaskState) -> f64 {
-        match state {
-            SyncTaskState::Establishing => 10.0,
-            SyncTaskState::Offering => 25.0,
-            SyncTaskState::AwaitingResponse => 40.0,
-            SyncTaskState::Transferring => 70.0,
-            SyncTaskState::Complete => 100.0,
-            SyncTaskState::Idle
-            | SyncTaskState::Failed
-            | SyncTaskState::PathRequested
-            | SyncTaskState::NoPath
-            | SyncTaskState::Throttled
-            | SyncTaskState::NoAccess => 0.0,
+    /// Map peer-sync phase to UI / probe progress (single source of truth).
+    pub fn progress_for_phase(phase: PeerSyncPhase) -> f64 {
+        match phase {
+            PeerSyncPhase::Establishing => 10.0,
+            PeerSyncPhase::Established => 25.0,
+            PeerSyncPhase::Transferring => 70.0,
+            PeerSyncPhase::Complete => 100.0,
+            PeerSyncPhase::Idle => 0.0,
         }
     }
 
@@ -697,9 +703,12 @@ impl PropagationBridge {
         remote_hash: [u8; 16],
         peering: Option<([u8; 16], [u8; 16], f64, Option<Vec<u8>>)>,
     ) -> bool {
-        let Ok(mut task) = self.sync_task.lock() else {
+        let Ok(mut session) = self.sync.lock() else {
             return false;
         };
+        if session.handle.is_some() {
+            return false;
+        }
         self.clear_sticky_errors();
         let mut policy = OutboundOfferPolicy::unrestricted(remote_hash);
         if let Some((_local_id, _peer_id, cost, key)) = peering {
@@ -708,27 +717,41 @@ impl PropagationBridge {
                 policy.peering_key = k;
             }
         }
-        task.request_sync_now_with_policy(policy)
+        self.spawn_peer_sync(&mut session, policy)
     }
 
     /// Start outbound peer sync with a fully-built offer policy (local host peer loop).
     pub fn start_sync_with_policy(&self, policy: OutboundOfferPolicy) -> bool {
-        let Ok(mut task) = self.sync_task.lock() else {
+        let Ok(mut session) = self.sync.lock() else {
             return false;
         };
+        if session.handle.is_some() {
+            return false;
+        }
         self.clear_sticky_errors();
-        task.request_sync_now_with_policy(policy)
+        self.spawn_peer_sync(&mut session, policy)
+    }
+
+    fn spawn_peer_sync(&self, session: &mut PeerSyncSession, policy: OutboundOfferPolicy) -> bool {
+        if tokio::runtime::Handle::try_current().is_err() {
+            return false;
+        }
+        let context = PeerSyncContext {
+            transport_tx: self.transport_tx.clone(),
+            identity: self.identity.clone(),
+            propagation_node: self.local_node.clone(),
+        };
+        session.handle = Some(PeerSync::spawn(context, policy));
+        session.phase = PeerSyncPhase::Establishing;
+        true
     }
 
     pub fn cancel_sync(&self) {
-        // Tip `cancel_peer_sync` leaves Idle + clears terminal_result. Do not force
-        // Failed afterward — that blocks the next `request_sync_now_*` (Idle required).
-        if let Ok(mut task) = self.sync_task.lock() {
-            if let Some(hash) = task.node_dest_hash() {
-                let _ = task.cancel_peer_sync(&hash);
-            } else {
-                task.state = SyncTaskState::Idle;
-            }
+        if let Ok(mut session) = self.sync.lock()
+            && let Some(handle) = session.handle.take()
+        {
+            handle.cancel();
+            session.phase = PeerSyncPhase::Idle;
         }
         // Offer-probe (and other mid-progress cancels after Offering) should not look
         // like sticky failure — peak ≥ 25 means /offer was accepted enough to proceed.
@@ -736,6 +759,11 @@ impl PropagationBridge {
         if let Ok(mut slot) = self.last_finished_ok.lock() {
             *slot = Some(peak >= 25.0);
         }
+    }
+
+    /// Share the Offline Inbox Link with propagated deposits (`DeliveryLinks`).
+    pub fn client_link_slot(&self) -> Option<lxmf_core::propagation_link::PropagationLinkSlot> {
+        self.client.lock().ok().map(|client| client.link_slot())
     }
 
     /// Start a client `/get` download of our own mail from `pn_hash`.
@@ -767,7 +795,10 @@ impl PropagationBridge {
         // Any start, even a refused one, may retarget the client (`set_propagation_node`).
         self.client_download_epoch.fetch_add(1, Ordering::SeqCst);
         client.set_propagation_node(pn_hash);
-        let started = client.start_download_with_limit(None, link_hops.max(1));
+        let _ = link_hops;
+        // `Some(0)` is every eligible message (`PR_ALL_MESSAGES`). Runtime Links
+        // take establishment timeout from the path, so hop floors are unused.
+        let started = client.start_download_with_limit(Some(0));
         // Only clear the accumulator after a successful start so a refused
         // start cannot drop mail already admitted (have-id persisted) but not
         // yet handed to the delivery callback.
@@ -785,12 +816,12 @@ impl PropagationBridge {
         match client.state() {
             PropagationClientState::Idle
             | PropagationClientState::Failed
-            | PropagationClientState::PathRequested
             | PropagationClientState::NoPath
             | PropagationClientState::LinkFailed
             | PropagationClientState::TransferFailed
             | PropagationClientState::NoIdentityReceived
             | PropagationClientState::NoAccess => 0.0,
+            PropagationClientState::PathRequested => 5.0,
             PropagationClientState::LinkEstablishing => 10.0,
             PropagationClientState::LinkEstablished => Self::CLIENT_LINK_ESTABLISHED_PROGRESS,
             PropagationClientState::ListRequested => 40.0,
@@ -808,13 +839,13 @@ impl PropagationBridge {
         let Ok(client) = self.client.lock() else {
             return false;
         };
+        let state = client.state();
         !matches!(
-            client.state(),
+            state,
             PropagationClientState::Idle
                 | PropagationClientState::Complete
                 | PropagationClientState::Partial
-                | PropagationClientState::Failed
-        )
+        ) && !state.is_failure()
     }
 
     /// Cancel any in-flight client download (best-effort). Returns any mail
@@ -837,7 +868,7 @@ impl PropagationBridge {
                 // clears Complete/Failed, which left cancelled Sync stuck in
                 // LinkEstablishing/ListRequested and every later Sync as
                 // PROPAGATION_RETRIEVE_BUSY (UI then falsely said "no PNs").
-                client.abort_transfer();
+                client.cancel_download();
                 self.client_download_epoch.fetch_add(1, Ordering::SeqCst) + 1
             }
             // A poisoned client never matches: the restart below refuses too.
@@ -892,12 +923,8 @@ impl PropagationBridge {
         if matches!(client.state(), PropagationClientState::Idle) {
             return ClientDownloadPoll::Idle;
         }
-        client.drain_events(known_identities);
-        if let Some(err) = client.last_establish_error()
-            && let Ok(mut slot) = self.last_establish_error.lock()
-        {
-            *slot = Some(err);
-        }
+        let _ = known_identities;
+        self.note_client_establish_error(client.state());
         // LXMF 1.4: payloads arrive with single-use admission tokens. Decode, durably record the
         // transient id, then resolve each token so the client may purge only what we accepted.
         let downloaded = client.take_downloaded_messages();
@@ -910,13 +937,7 @@ impl PropagationBridge {
             }
         }
         client.tick();
-        // LinkEstablishTimeout is stamped inside tick() on Closed(Timeout); copy
-        // again so a same-poll Failed terminal still surfaces the sticky reason.
-        if let Some(err) = client.last_establish_error()
-            && let Ok(mut slot) = self.last_establish_error.lock()
-        {
-            *slot = Some(err);
-        }
+        self.note_client_establish_error(client.state());
         // Suppression-ledger changes (rejected/undecodable items) pause new wants until
         // checkpointed. The ledger lives for the bridge lifetime (in-memory), so acknowledge the
         // current revision to resume; rejected items are retried per the ledger's backoff only
@@ -935,7 +956,7 @@ impl PropagationBridge {
         }
         match client.state() {
             PropagationClientState::Idle => ClientDownloadPoll::Idle,
-            PropagationClientState::Failed => {
+            state if state.is_failure() => {
                 // A failure after some mail was already accepted (token resolved + have-id
                 // persisted) must still deliver that mail: it will not be re-downloaded.
                 let had_mail = self
@@ -1579,22 +1600,35 @@ impl PropagationBridge {
     }
 
     pub fn sync_active(&self) -> bool {
-        self.sync_task
+        self.sync
             .lock()
-            .map(|task| {
-                !matches!(
-                    task.state,
-                    SyncTaskState::Idle | SyncTaskState::Complete | SyncTaskState::Failed
-                )
-            })
+            .map(|session| session.handle.is_some())
             .unwrap_or(false)
     }
 
     pub fn sync_progress(&self) -> f64 {
-        self.sync_task
+        self.sync
             .lock()
-            .map(|task| Self::progress_for_state(task.state))
+            .map(|session| Self::progress_for_phase(session.phase))
             .unwrap_or(0.0)
+    }
+
+    fn note_client_establish_error(&self, state: PropagationClientState) {
+        let mapped = match state {
+            PropagationClientState::NoPath => Some("NoPath"),
+            PropagationClientState::LinkFailed => Some("NoLinkProof"),
+            PropagationClientState::NoIdentityReceived => Some("LrproofIdentityMissing"),
+            PropagationClientState::NoAccess => Some("NoAccess"),
+            PropagationClientState::TransferFailed | PropagationClientState::Failed => {
+                Some("RequestFailed")
+            }
+            _ => None,
+        };
+        if let Some(err) = mapped
+            && let Ok(mut slot) = self.last_establish_error.lock()
+        {
+            *slot = Some(err);
+        }
     }
 
     pub fn last_offer_error(&self) -> Option<&'static str> {
@@ -1641,25 +1675,75 @@ impl PropagationBridge {
         known_identities: &HashMap<String, [u8; 64]>,
         router: &mut LxmRouter,
     ) -> Option<(bool, [u8; 16])> {
-        let (handled, terminal_result) = if let Ok(mut task) = self.sync_task.lock() {
-            // Sample before drain/tick: tip collapses Complete|Failed → Idle in tick().
-            self.note_peak_progress(Self::progress_for_state(task.state));
-            task.drain_events(known_identities);
-            self.note_peak_progress(Self::progress_for_state(task.state));
-            task.tick();
-            let handled = task.take_handled_updates();
-            let peer_hash_for_handled = if handled.is_empty() {
-                None
-            } else {
-                task.node_dest_hash()
-            };
-            let terminal = task.take_terminal_peer_result();
-            (peer_hash_for_handled.map(|h| (h, handled)), terminal)
-        } else {
-            (None, None)
-        };
+        let _ = known_identities;
+        let mut handled_batches: Vec<([u8; 16], Vec<PropagationTransientId>)> = Vec::new();
+        let mut terminal_result = None;
+        if let Ok(mut session) = self.sync.lock() {
+            self.note_peak_progress(Self::progress_for_phase(session.phase));
+            let mut events = Vec::new();
+            let mut peer_hash = None;
+            if let Some(handle) = session.handle.as_mut() {
+                peer_hash = Some(handle.peer_hash());
+                while let Some(event) = handle.try_next_event() {
+                    let terminal = matches!(event, PeerSyncEvent::Terminal(_));
+                    events.push(event);
+                    if terminal {
+                        break;
+                    }
+                }
+            }
+            if events
+                .iter()
+                .any(|event| matches!(event, PeerSyncEvent::Terminal(_)))
+            {
+                session.handle = None;
+            }
+            for event in events {
+                match event {
+                    PeerSyncEvent::Established { .. } => {
+                        session.phase = PeerSyncPhase::Established;
+                    }
+                    PeerSyncEvent::Handled(ids) => {
+                        session.phase = PeerSyncPhase::Transferring;
+                        if let Some(peer_hash) = peer_hash {
+                            handled_batches.push((peer_hash, ids));
+                        }
+                    }
+                    PeerSyncEvent::Dropped(_) => {
+                        session.phase = PeerSyncPhase::Transferring;
+                    }
+                    PeerSyncEvent::Terminal(result) => {
+                        session.phase = if matches!(result.state, PeerSyncTerminalState::Complete) {
+                            PeerSyncPhase::Complete
+                        } else {
+                            PeerSyncPhase::Idle
+                        };
+                        match result.state {
+                            PeerSyncTerminalState::Throttled => {
+                                if let Ok(mut slot) = self.last_offer_error.lock() {
+                                    *slot = Some("ErrorThrottled");
+                                }
+                            }
+                            PeerSyncTerminalState::NoAccess => {
+                                if let Ok(mut slot) = self.last_offer_error.lock() {
+                                    *slot = Some("ErrorNoAccess");
+                                }
+                            }
+                            PeerSyncTerminalState::NoPath => {
+                                if let Ok(mut slot) = self.last_establish_error.lock() {
+                                    *slot = Some("NoPath");
+                                }
+                            }
+                            PeerSyncTerminalState::Failed | PeerSyncTerminalState::Complete => {}
+                        }
+                        terminal_result = Some(result);
+                    }
+                }
+            }
+            self.note_peak_progress(Self::progress_for_phase(session.phase));
+        }
 
-        if let Some((peer_hash, updates)) = handled {
+        for (peer_hash, updates) in handled_batches {
             apply_peer_handled_updates(router, &self.local_node, peer_hash, &updates);
         }
 
@@ -1808,8 +1892,11 @@ mod tests {
     /// in `lxmf_outbound.rs`.
     #[test]
     fn take_local_inbox_hands_out_own_mail_until_the_app_confirms_it() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-drain-loopback-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-drain-loopback-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -1864,7 +1951,11 @@ mod tests {
 
     #[test]
     fn inbox_drain_request_coalesces_until_taken() {
-        let dir = std::env::temp_dir().join(format!("mesh-prop-drain-req-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-drain-req-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -1882,8 +1973,11 @@ mod tests {
 
     #[test]
     fn withheld_inbox_requests_a_drain_only_after_an_ack_frees_capacity() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-withheld-drain-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-withheld-drain-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -1915,8 +2009,11 @@ mod tests {
 
     #[test]
     fn peer_ingress_accept_signals_drain_and_delivers_our_mail() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-ingress-drain-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-ingress-drain-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -1959,8 +2056,11 @@ mod tests {
 
     #[test]
     fn peer_ingress_other_recipient_accepted_but_drain_delivers_zero() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-ingress-foreign-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-ingress-foreign-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2001,7 +2101,11 @@ mod tests {
     fn two_node_inventory_handoff_then_drain_on_recipient_pn() {
         use lxmf_core::propagation_node::{PropagationNode, PropagationNodeConfig};
 
-        let base = std::env::temp_dir().join(format!("mesh-prop-two-node-{}", std::process::id()));
+        let base = tempfile::Builder::new()
+            .prefix("mesh-prop-two-node-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&base);
         let dir_a = base.join("a");
         let dir_b = base.join("b");
@@ -2103,8 +2207,11 @@ mod tests {
 
     #[test]
     fn post_peer_get_queue_respects_client_active_guard() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-post-peer-q-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-post-peer-q-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2126,8 +2233,11 @@ mod tests {
     /// (server ownership gate + decrypt both reject it).
     #[test]
     fn drain_local_inbox_ignores_mail_for_other_recipients() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-drain-foreign-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-drain-foreign-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2159,27 +2269,49 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Answer the Transport queries a runtime Link makes before it sends a request.
+    fn runtime_link_query_response(
+        query: &rns_transport::messages::TransportQuery,
+        public_key: [u8; 64],
+        link_cost: Option<f64>,
+    ) -> rns_transport::messages::TransportQueryResponse {
+        use rns_transport::messages::{
+            RecalledDestinationRpcEntry, TransportQuery, TransportQueryResponse,
+        };
+        match query {
+            TransportQuery::RecallDestination { dest } => {
+                let mut entry = RecalledDestinationRpcEntry::default();
+                entry.dest_hash = *dest;
+                entry.public_key = public_key;
+                entry.hops = 1;
+                entry.hops_known = true;
+                TransportQueryResponse::RecalledDestination(Some(entry))
+            }
+            TransportQuery::HopsTo { .. } => TransportQueryResponse::IntResult(1),
+            TransportQuery::FirstHopTimeout { .. } => {
+                TransportQueryResponse::FloatResult(Some(1.0))
+            }
+            TransportQuery::RecallLinkCost { .. } => TransportQueryResponse::FloatResult(link_cost),
+            TransportQuery::GetNextHopHardwareMtu { .. } => TransportQueryResponse::IntResult(-1),
+            TransportQuery::GetNextHopBitrate { .. } => TransportQueryResponse::FloatResult(None),
+            _ => TransportQueryResponse::BoolResult(true),
+        }
+    }
+
     /// Stand in for Transport as seen from a node that announced `link_cost` (`None`: no
     /// cost): answer every query and pass on the bytes of each link request sent.
     fn link_cost_transport(
         mut rx: mpsc::Receiver<TransportMessage>,
         link_cost: Option<f64>,
     ) -> std::sync::mpsc::Receiver<Vec<u8>> {
-        use rns_transport::messages::{TransportQuery, TransportQueryResponse};
+        let public_key = Identity::new().get_public_key();
         let (requests_tx, requests_rx) = std::sync::mpsc::channel();
         tokio::spawn(async move {
             while let Some(message) = rx.recv().await {
                 match message {
                     TransportMessage::Rpc { query, response_tx } => {
-                        let _ = response_tx.send(match query {
-                            TransportQuery::RecallLinkCost { .. } => {
-                                TransportQueryResponse::FloatResult(link_cost)
-                            }
-                            TransportQuery::GetNextHopHardwareMtu { .. } => {
-                                TransportQueryResponse::IntResult(-1)
-                            }
-                            _ => TransportQueryResponse::BoolResult(true),
-                        });
+                        let _ = response_tx
+                            .send(runtime_link_query_response(&query, public_key, link_cost));
                     }
                     TransportMessage::SendLinkRequest { request, .. } => {
                         let _ = requests_tx.send(request.raw.to_vec());
@@ -2201,8 +2333,11 @@ mod tests {
         std::path::PathBuf,
         std::sync::mpsc::Receiver<Vec<u8>>,
     ) {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-link-stamp-{tag}-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mesh-prop-link-stamp-{tag}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, rx) = mpsc::channel(64);
@@ -2223,7 +2358,7 @@ mod tests {
         requests: &std::sync::mpsc::Receiver<Vec<u8>>,
         mut step: impl FnMut(),
     ) -> Vec<u8> {
-        for _ in 0..150 {
+        for _ in 0..1000 {
             step();
             if let Ok(raw) = requests.try_recv() {
                 return raw[rns_wire::constants::HEADER_MINSIZE..].to_vec();
@@ -2255,9 +2390,7 @@ mod tests {
         let peer = [0x6B; 16];
         assert!(bridge.start_sync(peer, None));
         let data = first_link_request(&requests, || {
-            if let Ok(mut task) = bridge.sync_task.lock() {
-                task.tick();
-            }
+            let _ = bridge.sync_progress();
         })
         .await;
         assert!(
@@ -2267,48 +2400,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Link requests are made while the client's lock is held, so a node announcing a cost
-    /// above what the sidecar grinds gets an unstamped request at once instead of a grind
-    /// that holds the lock for up to `lr_stamp_timeout`.
+    /// Runtime Links stamp off the sidecar locks. An expensive announced cost may
+    /// grind until `lr_stamp_timeout`; polling must stay responsive either way.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn client_get_link_request_to_an_expensive_node_goes_out_unstamped_at_once() {
+    async fn client_get_poll_stays_responsive_for_an_expensive_node() {
         let (bridge, dir, requests) = stamp_test_bridge("get-expensive", Some(24.0));
         let pn = [0x5B; 16];
         assert!(bridge.start_client_download(pn, 1));
-        let started = std::time::Instant::now();
-        let data = first_link_request(&requests, || {
+        for _ in 0..50 {
+            let started = std::time::Instant::now();
             let _ = bridge.poll_client_download(&HashMap::new());
-        })
-        .await;
-        let waited = started.elapsed();
-        assert!(
-            waited < Duration::from_secs(2),
-            "the /get link request waited {waited:?} for a stamp"
-        );
-        assert!(!rns_link::stamp::link_request_stamp_valid(&pn, &data, 24.0));
+            assert!(
+                started.elapsed() < Duration::from_secs(1),
+                "client download poll blocked on an expensive link-request stamp"
+            );
+            if requests.try_recv().is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn peer_offer_link_request_to_an_expensive_node_goes_out_unstamped_at_once() {
+    async fn peer_offer_poll_stays_responsive_for_an_expensive_node() {
         let (bridge, dir, requests) = stamp_test_bridge("offer-expensive", Some(24.0));
         let peer = [0x6C; 16];
         assert!(bridge.start_sync(peer, None));
-        let started = std::time::Instant::now();
-        let data = first_link_request(&requests, || {
-            if let Ok(mut task) = bridge.sync_task.lock() {
-                task.tick();
+        for _ in 0..50 {
+            let started = std::time::Instant::now();
+            let _ = bridge.sync_progress();
+            assert!(
+                started.elapsed() < Duration::from_secs(1),
+                "peer sync poll blocked on an expensive link-request stamp"
+            );
+            if requests.try_recv().is_ok() {
+                break;
             }
-        })
-        .await;
-        let waited = started.elapsed();
-        assert!(
-            waited < Duration::from_secs(2),
-            "the /offer link request waited {waited:?} for a stamp"
-        );
-        assert!(!rns_link::stamp::link_request_stamp_valid(
-            &peer, &data, 24.0
-        ));
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2339,10 +2469,11 @@ mod tests {
         tag: &str,
         text: &str,
     ) -> (Arc<PropagationBridge>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-local-loading-{tag}-{}",
-            std::process::id()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mesh-prop-local-loading-{tag}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2371,10 +2502,11 @@ mod tests {
         tag: &str,
         texts: &[&str],
     ) -> (Arc<PropagationBridge>, std::path::PathBuf, Vec<[u8; 32]>) {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-local-receipt-{tag}-{}",
-            std::process::id()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mesh-prop-local-receipt-{tag}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2551,8 +2683,11 @@ mod tests {
 
     #[test]
     fn run_if_current_rejects_stale_side_effects() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-bridge-lifecycle-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-lifecycle-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2582,8 +2717,11 @@ mod tests {
 
     #[test]
     fn cancel_sync_sets_sticky_failure() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-bridge-cancel-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-cancel-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2599,20 +2737,17 @@ mod tests {
         bridge.cancel_sync();
         assert_eq!(bridge.last_finished_ok(), Some(false));
         assert!(!bridge.sync_active());
-        // Tip requires Idle for the next request_sync_now_*; cancel must not leave Failed.
-        assert!(matches!(
-            bridge.sync_task.lock().expect("lock").state,
-            SyncTaskState::Idle
-        ));
+        assert!(!bridge.sync_active());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn cancel_sync_after_offer_peak_stamps_success() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-bridge-cancel-peak-{}",
-            std::process::id()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-cancel-peak-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2632,22 +2767,25 @@ mod tests {
     }
 
     #[test]
-    fn progress_for_state_maps_offer_threshold() {
+    fn progress_for_phase_maps_offer_threshold() {
         assert!(
-            (PropagationBridge::progress_for_state(SyncTaskState::Establishing) - 10.0).abs()
+            (PropagationBridge::progress_for_phase(PeerSyncPhase::Establishing) - 10.0).abs()
                 < f64::EPSILON
         );
         assert!(
-            (PropagationBridge::progress_for_state(SyncTaskState::Offering) - 25.0).abs()
+            (PropagationBridge::progress_for_phase(PeerSyncPhase::Established) - 25.0).abs()
                 < f64::EPSILON
         );
-        assert!(PropagationBridge::progress_for_state(SyncTaskState::Failed).abs() < f64::EPSILON);
+        assert!(PropagationBridge::progress_for_phase(PeerSyncPhase::Idle).abs() < f64::EPSILON);
     }
 
     #[test]
     fn early_terminal_failure_stamps_establish_not_unknown() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-bridge-stamp-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-stamp-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2672,8 +2810,11 @@ mod tests {
 
     #[test]
     fn propagation_establish_fail_message_prefers_sticky_error() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-bridge-failmsg-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-failmsg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2738,8 +2879,11 @@ mod tests {
 
     #[test]
     fn start_client_download_clears_sticky_establish_error() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-bridge-clear-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-clear-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2767,10 +2911,11 @@ mod tests {
         std::path::PathBuf,
         mpsc::Receiver<TransportMessage>,
     ) {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-bridge-failover-{tag}-{}",
-            std::process::id()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mesh-prop-bridge-failover-{tag}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, rx) = mpsc::channel(64);
@@ -2786,8 +2931,8 @@ mod tests {
         (bridge, dir, rx)
     }
 
-    #[test]
-    fn failover_restart_is_refused_after_a_cancel_during_the_rediscovery_wait() {
+    #[tokio::test]
+    async fn failover_restart_is_refused_after_a_cancel_during_the_rediscovery_wait() {
         let (bridge, dir, _rx) = failover_test_bridge("cancel");
         let pn = [0xcd; 16];
         assert!(bridge.start_client_download(pn, 3), "download should start");
@@ -2802,8 +2947,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn failover_restart_is_refused_after_another_download_ran_during_the_wait() {
+    #[tokio::test]
+    async fn failover_restart_is_refused_after_another_download_ran_during_the_wait() {
         let (bridge, dir, _rx) = failover_test_bridge("ran");
         let pn = [0xcd; 16];
         assert!(bridge.start_client_download(pn, 3), "download should start");
@@ -2822,8 +2967,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn failover_restart_leaves_a_download_started_during_the_wait_running() {
+    #[tokio::test]
+    async fn failover_restart_leaves_a_download_started_during_the_wait_running() {
         let (bridge, dir, _rx) = failover_test_bridge("active");
         let pn = [0xcd; 16];
         assert!(bridge.start_client_download(pn, 3), "download should start");
@@ -2844,8 +2989,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn failover_restart_proceeds_when_nothing_touched_the_client() {
+    #[tokio::test]
+    async fn failover_restart_proceeds_when_nothing_touched_the_client() {
         let (bridge, dir, _rx) = failover_test_bridge("idle");
         let pn = [0xcd; 16];
         assert!(bridge.start_client_download(pn, 3), "download should start");
@@ -2865,8 +3010,11 @@ mod tests {
         use lxmf_core::peer::LxmPeer;
         use lxmf_core::router::RouterConfig;
 
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-peer-terminal-ok-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-peer-terminal-ok-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2927,10 +3075,11 @@ mod tests {
         use lxmf_core::peer::LxmPeer;
         use lxmf_core::router::RouterConfig;
 
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-peer-terminal-fail-{}",
-            std::process::id()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-peer-terminal-fail-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -2985,8 +3134,11 @@ mod tests {
         use lxmf_core::peer::LxmPeer;
         use lxmf_core::router::RouterConfig;
 
-        let dir =
-            std::env::temp_dir().join(format!("mesh-prop-peer-handled-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-peer-handled-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -3012,16 +3164,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn cancel_client_download_allows_a_second_start() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-cancel-get-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+    #[tokio::test]
+    async fn cancel_client_download_allows_a_second_start() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-cancel-get-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -3036,7 +3185,7 @@ mod tests {
         bridge.cancel_client_download();
         assert!(
             !bridge.client_download_active(),
-            "abort_transfer must leave download inactive"
+            "cancel_download must leave download inactive"
         );
         assert!(
             bridge.start_client_download(pn, 3),
@@ -3048,14 +3197,11 @@ mod tests {
 
     #[test]
     fn client_have_ids_persist_and_seed_across_bridge_restart() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-client-haves-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-client-haves-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let path = dir.join(CLIENT_RETRIEVED_IDS_FILE);
@@ -3085,14 +3231,11 @@ mod tests {
 
     #[test]
     fn quarantine_oversized_legacy_store_moves_aside_and_leaves_path_absent() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-oversized-q-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-oversized-q-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let store = dir.join("propagation");
@@ -3122,14 +3265,11 @@ mod tests {
     #[test]
     fn quarantine_oversized_legacy_store_picks_unique_name_when_sibling_exists() {
         const STAMP: u64 = 1_700_000_000;
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-oversized-q-dup-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-oversized-q-dup-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let store = dir.join("propagation");
@@ -3149,14 +3289,11 @@ mod tests {
     #[test]
     fn quarantine_skips_name_when_migration_sibling_exists_for_candidate() {
         const STAMP: u64 = 1_700_000_001;
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-oversized-journal-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-oversized-journal-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let store = dir.join("propagation");
@@ -3202,7 +3339,7 @@ mod tests {
             "bridge init must rehydrate have-ids before the first Sync"
         );
         assert!(
-            bridge.contains("abort_transfer"),
+            bridge.contains("cancel_download"),
             "cancel_client_download must abort mid-transfer (not only Complete/Failed)"
         );
         // Admission must seed the live client before tick so endpoint teardown
@@ -3226,14 +3363,11 @@ mod tests {
 
     #[test]
     fn local_stats_does_not_block_when_node_lock_held() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-prop-local-stats-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-local-stats-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("tmpdir");
         let (tx, _rx) = mpsc::channel(8);
@@ -3321,7 +3455,7 @@ mod tests {
             bridge.contains("apply_peer_sync_terminal")
                 && bridge.contains("sync_complete")
                 && bridge.contains("mark_offer_generation_processed")
-                && bridge.contains("take_handled_updates")
+                && bridge.contains("PeerSyncEvent::Handled")
                 && bridge.contains("save_peer"),
             "host sync tick must apply lxmd peer terminal + handled updates"
         );
@@ -3491,7 +3625,8 @@ mod tests {
             "/get Complete → delivery_callback (post-peer + periodic paths)"
         );
         assert!(
-            bridge.contains("apply_peer_sync_terminal") && bridge.contains("take_handled_updates"),
+            bridge.contains("apply_peer_sync_terminal")
+                && bridge.contains("PeerSyncEvent::Handled"),
             "peer terminal bookkeeping must stay wired"
         );
         let sync_fn_start = live

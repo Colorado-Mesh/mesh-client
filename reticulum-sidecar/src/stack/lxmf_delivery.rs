@@ -288,11 +288,11 @@ pub fn spawn_lxmf_inbound_receiver(
 /// Wire outbound Direct-link backchannel DATA into the shared link unpack path.
 ///
 /// Returns the sender to install on the outbound driver's `set_inbound_packet_sender`
-/// (`LinkDeliveryManager::set_inbound_packet_sender`). Peer replies on our outbound-initiated
+/// (`DeliveryLinks::set_inbound_packet_sender`). Peer replies on our outbound-initiated
 /// reusable Direct links are Ack'd (LinkProof) even when this sender is unset — without
 /// wiring, Chat never sees those payloads.
 ///
-/// LinkDeliveryManager requires [`mpsc::UnboundedSender`]; we bridge into a bounded worker
+/// DeliveryLinks requires [`mpsc::UnboundedSender`]; we bridge into a bounded worker
 /// queue and drop newest on saturation (same policy as opportunistic inbound raw).
 pub fn spawn_lxmf_outbound_backchannel(
     tasks: &LiveTasks,
@@ -330,7 +330,7 @@ pub fn spawn_lxmf_outbound_backchannel(
     outer_tx
 }
 
-/// Bounded worker capacity behind the UnboundedSender API required by LinkDeliveryManager.
+/// Bounded worker capacity behind the UnboundedSender API required by DeliveryLinks.
 pub(crate) const OUTBOUND_BACKCHANNEL_CAPACITY: usize = 256;
 
 /// Capacity for opportunistic inbound raw frames (`LinkManager` `try_send`s into this queue).
@@ -419,7 +419,7 @@ async fn deliver_unpacked_lxmf(router: &Arc<TokioMutex<LxmRouter>>, msg: &LxMess
 /// Unpack a decrypted link payload and invoke the router delivery callback.
 ///
 /// Shared by peer-initiated `lxmf.delivery` links and outbound Direct backchannels
-/// (`LinkDeliveryManager::set_inbound_packet_sender` / [`spawn_lxmf_outbound_backchannel`]).
+/// (`DeliveryLinks::set_inbound_packet_sender` / [`spawn_lxmf_outbound_backchannel`]).
 pub(crate) async fn handle_link_delivered_data(
     router: &Arc<TokioMutex<LxmRouter>>,
     lxmf_dest_hash: [u8; 16],
@@ -810,7 +810,7 @@ mod tests {
     #[tokio::test]
     async fn outbound_backchannel_consumer_delivers_consecutive_stripped_bodies() {
         // Production wiring: spawn_lxmf_outbound_backchannel → handle_link_delivered_data.
-        // LinkDeliveryManager forwards decrypted stripped LXM bodies on this channel.
+        // DeliveryLinks forwards decrypted stripped LXM bodies on this channel.
         let recipient = Identity::new();
         let sender = Identity::new();
         let lxmf_hash = Destination::hash_from_name_and_identity(LXMF_APP, Some(&recipient.hash));
@@ -1011,7 +1011,7 @@ mod tests {
         );
         assert!(
             outbound.contains("self.link_delivery.set_inbound_packet_sender(tx)"),
-            "outbound driver must forward to LinkDeliveryManager"
+            "outbound driver must forward to DeliveryLinks"
         );
         assert!(
             live.contains("spawn_lxmf_outbound_backchannel"),

@@ -411,6 +411,16 @@ impl StackHandle {
             }
         }
 
+        match config::repair_enforce_stamps_default_in_config(&config_dir) {
+            Ok(true) => tracing::info!(
+                "wrote [stamps] enforce_stamps = No so older unstamped peers stay reachable"
+            ),
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!("failed to persist default enforce_stamps in config: {e}");
+            }
+        }
+
         let mut persisted = PersistedState::load(&config_dir, &storage_dir);
         persisted.ensure_defaults();
         if let Ok(ifaces) = config::interfaces_from_config_dir(&config_dir) {

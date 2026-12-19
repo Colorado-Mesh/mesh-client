@@ -87,9 +87,9 @@ default-features = false
 features = ["reticulum"]
 optional = true
 
-# rngit v0.5.0 pins official ratspeak/rsReticulum v1.6.0 (same commit as
-# ratspeak-stack-pins.env); map its git source onto our overlay workspace so
-# one rns-runtime/rns-identity instance serves both client and host.
+# rngit v0.5.0 pins official ratspeak/rsReticulum; map its git source onto our
+# overlay workspace (RS_RETICULUM_PIN v1.6.1) so one rns-runtime/rns-identity
+# instance serves both client and host.
 [patch."https://github.com/ratspeak/rsReticulum"]
 rns-runtime = { path = "../.rsstack/rsReticulum/crates/rns-runtime" }
 rns-identity = { path = "../.rsstack/rsReticulum/crates/rns-identity" }

@@ -27,6 +27,7 @@ import { RrcNickList } from '@/renderer/components/rrc/RrcNickList';
 import { RrcRoomSidebar } from '@/renderer/components/rrc/RrcRoomSidebar';
 import { Button, IconButton } from '@/renderer/components/ui/Button';
 import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
+import { NOTICE_CLASS } from '@/renderer/components/ui/formClasses';
 import { SegmentedControl } from '@/renderer/components/ui/SegmentedControl';
 import { StatusDot, type StatusDotTone } from '@/renderer/components/ui/StatusDot';
 import { useConversationSummary } from '@/renderer/hooks/useConversationSummary';
@@ -43,6 +44,7 @@ import {
 import { reconcileRrcHubAfterDeadSend } from '@/renderer/lib/reconcileRrcSessionsFromSnapshot';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { normalizeRrcHubHash } from '@/renderer/lib/rrc/rrcHubHash';
+import { isOutdatedRrcHub } from '@/renderer/lib/rrc/rrcOutdatedHub';
 import { rrcSendBounded, type RrcSendResult } from '@/renderer/lib/rrc/rrcSendBounded';
 import { filterBlockedRrcMessages } from '@/renderer/lib/rrcBlocklist';
 import {
@@ -1859,6 +1861,11 @@ function RrcPanel({
           )}
         </div>
       </header>
+      {hubDestHash && isOutdatedRrcHub(hubs.get(hubDestHash.toLowerCase())) ? (
+        <div className={`${NOTICE_CLASS.warn} rounded-none border-x-0 border-t-0`} role="status">
+          {t('rrc.outdatedHubWarning')}
+        </div>
+      ) : null}
       {bannerText && (
         <div className="bg-sidebar-active-bg/60 border-ink-800 text-ink-200 flex items-start gap-2 border-b px-3 py-1.5 text-xs">
           <span className="min-w-0 flex-1">{bannerText}</span>

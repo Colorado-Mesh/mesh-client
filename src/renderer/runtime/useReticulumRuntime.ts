@@ -1519,6 +1519,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
               hops?: number | null;
               source?: string;
               name_source?: string;
+              announce_stamped?: boolean | null;
             };
             if (typeof p.destination_hash === 'string') {
               useRrcHubStore.getState().upsertFromEvent({
@@ -1530,6 +1531,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
                 name_source:
                   (p.name_source as RrcHubInfo['name_source']) ??
                   (p.display_name ? 'announce' : undefined),
+                announce_stamped:
+                  typeof p.announce_stamped === 'boolean' ? p.announce_stamped : undefined,
               });
             }
           }

@@ -7420,7 +7420,9 @@
     "connectByHashTitle": "Підключення до хаба за допомогою хешу",
     "connectByHashHint": "Введіть хеш призначення вузла з 32 символів, щоб підключитися до нього.",
     "toolbarLabel": "RRC chat controls",
-    "manualHashInputPlaceholder": "32-char hex hash"
+    "manualHashInputPlaceholder": "32-char hex hash",
+    "outdatedHubBadge": "Застарів",
+    "outdatedHubWarning": "Цей RRC-хаб застарілий. Він оголосив без поточної Reticulum марки. Старі сервери перестануть працювати з сучасними клієнтами — віддадуть перевагу оновленому концентратору."
   },
   "signalMeter": {
     "rssi": "RSSI (індикатор потужності прийнятого сигналу)",

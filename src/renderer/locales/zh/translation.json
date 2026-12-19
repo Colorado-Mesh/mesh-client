@@ -7301,7 +7301,9 @@
     "connectByHashTitle": "通过哈希连接到一个集线器",
     "connectByHashHint": "输入 hbur 的 32 字符目标哈希值以连接到它。",
     "toolbarLabel": "RRC chat controls",
-    "manualHashInputPlaceholder": "32-char hex hash"
+    "manualHashInputPlaceholder": "32-char hex hash",
+    "outdatedHubBadge": "过时",
+    "outdatedHubWarning": "这个RRC中心已过时。未发布当前Reticulum盖章的公告。较老的服务器将停止与最新客户端的处理——更希望升级后的服务器集线器。"
   },
   "signalMeter": {
     "rssi": "RSSI",

@@ -2,6 +2,7 @@ import { Search, Star } from 'lucide-react-motion';
 import { useTranslation } from 'react-i18next';
 
 import { RrcByteLimitHint } from '@/renderer/components/rrc/RrcByteLimitHint';
+import { isOutdatedRrcHub } from '@/renderer/lib/rrc/rrcOutdatedHub';
 import { resolveRrcHubSidebarMarker, type RrcHubSidebarMarker } from '@/renderer/lib/rrcHubPrefs';
 import type { RrcHubInfo } from '@/shared/rrc-types';
 
@@ -74,6 +75,7 @@ function HubRow({
   const { t } = useTranslation();
   const label = hub.display_name?.trim() || formatHash(hub.destination_hash);
   const secondary = hub.display_name?.trim() ? formatHash(hub.destination_hash) : null;
+  const outdated = isOutdatedRrcHub(hub);
   const markerTitle =
     marker.kind === 'connected'
       ? t('rrc.hubMarker.connected')
@@ -117,6 +119,11 @@ function HubRow({
             >
               {label}
             </div>
+            {outdated ? (
+              <span className="text-2xs rounded-badge shrink-0 bg-orange-800 px-1.5 font-semibold text-white">
+                {t('rrc.outdatedHubBadge')}
+              </span>
+            ) : null}
             {unread > 0 && (
               <span className="text-2xs shrink-0 rounded-full bg-red-600 px-1.5 font-semibold text-white">
                 {unread > 99 ? '99+' : unread}
@@ -234,6 +241,12 @@ export function RrcHubBrowser({
   const { t } = useTranslation();
   const rows =
     hubTab === 'connected' ? connected : hubTab === 'favourites' ? favourites : discovered;
+  const selectedHub = hubDestHash
+    ? [...connected, ...favourites, ...discovered].find(
+        (hub) => hub.destination_hash.toLowerCase() === hubDestHash.toLowerCase(),
+      )
+    : undefined;
+  const selectedOutdated = isOutdatedRrcHub(selectedHub);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -242,6 +255,11 @@ export function RrcHubBrowser({
           {t('connectionPanel.reticulumIdentity.startStackFirst')}
         </div>
       )}
+      {selectedOutdated ? (
+        <div className={NOTICE_CLASS.warn} role="status">
+          {t('rrc.outdatedHubWarning')}
+        </div>
+      ) : null}
       <div
         data-setting-anchor="rrc.hubs.connectManual"
         className="border-ink-800 bg-app-bg space-y-1.5 rounded-lg border p-2"

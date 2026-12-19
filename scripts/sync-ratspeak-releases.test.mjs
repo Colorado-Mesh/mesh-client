@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   persistenceExportsDurableApis,
+  sanitizeVendoredVault,
   shouldRefreshVaultAgainstReticulum,
   vaultNeedsDurablePersistence,
 } from './sync-ratspeak-releases.mjs';
@@ -70,5 +71,34 @@ describe('shouldRefreshVaultAgainstReticulum', () => {
         FULL_DURABLE_EXPORTS,
       ),
     ).toBe(true);
+  });
+});
+
+describe('sanitizeVendoredVault', () => {
+  it('rewrites the upstream temp_dir helper to tempfile', () => {
+    const upstream = `    use std::sync::atomic::{AtomicU64, Ordering};
+    static REVEAL_TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_id_dir(tag: &str) -> std::path::PathBuf {
+        let n = REVEAL_TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("ratspeak-vault-{tag}-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }`;
+    const rewritten = sanitizeVendoredVault(upstream);
+    expect(rewritten).toContain('tempfile::Builder::new()');
+    expect(rewritten).not.toContain('std::env::temp_dir');
+  });
+
+  it('leaves an already-rewritten vault unchanged', () => {
+    const local = `    fn temp_id_dir(tag: &str) -> std::path::PathBuf {
+        tempfile::Builder::new()
+            .prefix(&format!("ratspeak-vault-{tag}-"))
+            .tempdir()
+            .unwrap()
+            .keep()
+    }`;
+    expect(sanitizeVendoredVault(local)).toBe(local);
   });
 });

@@ -7305,7 +7305,9 @@
     "connectByHashTitle": "Verbinden Sie sich mit einem Hub durch Hash",
     "connectByHashHint": "Geben Sie den 32-stelligen Ziel-Habs des Hubs ein, um sich mit ihm zu verbinden.",
     "toolbarLabel": "RRC chat controls",
-    "manualHashInputPlaceholder": "32-char hex hash"
+    "manualHashInputPlaceholder": "32-char hex hash",
+    "outdatedHubBadge": "Verrauss aus dem Datum",
+    "outdatedHubWarning": "Dieser RRC-Hub ist veraltet. Es kündigte ohne aktuelle Reticulum Stempel an. Ältere Server werden nicht mehr mit aktuellen Clients arbeiten – bevorzugen einen aktualisierten Hub."
   },
   "signalMeter": {
     "rssi": "RSSI",

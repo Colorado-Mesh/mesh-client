@@ -1,8 +1,8 @@
 diff --git a/api/snapshots/rns-runtime.txt b/api/snapshots/rns-runtime.txt
-index 3ad397d..f0bec9d 100644
+index eecbb04..00bcec4 100644
 --- a/api/snapshots/rns-runtime.txt
 +++ b/api/snapshots/rns-runtime.txt
-@@ -843,7 +843,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_ordinary_packet_proof_strateg
+@@ -888,7 +888,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_ordinary_packet_proof_strateg
  pub fn rns_runtime::link_manager::LinkManager::set_outbound_resource_proof_channel(&mut self, tokio::sync::mpsc::bounded::Sender<rns_runtime::link_manager::LinkResourceProof>)
  pub fn rns_runtime::link_manager::LinkManager::set_ratchet_interval(&mut self, u64) -> bool
  pub fn rns_runtime::link_manager::LinkManager::set_request_handler<F>(&mut self, F) where F: core::ops::function::Fn([u8; 16], [u8; 16], alloc::vec::Vec<u8>) -> core::option::Option<alloc::vec::Vec<u8>> + core::marker::Send + 'static
@@ -11,7 +11,7 @@ index 3ad397d..f0bec9d 100644
  pub fn rns_runtime::link_manager::LinkManager::set_resource_accept_handler<F>(&mut self, F) where F: core::ops::function::Fn([u8; 16], &rns_protocol::resource_adv::ResourceAdvertisement) -> bool + core::marker::Send + 'static
  pub fn rns_runtime::link_manager::LinkManager::set_resource_completed_channel(&mut self, tokio::sync::mpsc::bounded::Sender<(alloc::vec::Vec<u8>, [u8; 16])>)
  pub fn rns_runtime::link_manager::LinkManager::set_resource_completion_channel(&mut self, tokio::sync::mpsc::bounded::Sender<rns_runtime::link_manager::ResourceCompletion>)
-@@ -896,6 +896,7 @@ pub rns_runtime::link_manager::ResourceFileCompletion::metadata: core::option::O
+@@ -941,6 +941,7 @@ pub rns_runtime::link_manager::ResourceFileCompletion::metadata: core::option::O
  pub rns_runtime::link_manager::ResourceFileCompletion::path: std::path::PathBuf
  pub rns_runtime::link_manager::ResourceFileCompletion::resource_hash: [u8; 32]
  pub rns_runtime::link_manager::ResourceFileCompletion::size: u64
@@ -20,11 +20,11 @@ index 3ad397d..f0bec9d 100644
  pub type rns_runtime::link_manager::DestinationRequestHandler = alloc::boxed::Box<(dyn core::ops::function::Fn(rns_runtime::link_manager::DestinationRequest) -> rns_runtime::link_manager::RequestOutcome + core::marker::Send + 'static)>
  pub mod rns_runtime::link_session
 diff --git a/crates/rns-runtime/src/lib.rs b/crates/rns-runtime/src/lib.rs
-index 587fce0..acd9b96 100644
+index 136cf28..9a02061 100644
 --- a/crates/rns-runtime/src/lib.rs
 +++ b/crates/rns-runtime/src/lib.rs
-@@ -49,6 +49,7 @@ pub mod prelude {
-     pub use crate::lifecycle::ShutdownSignal;
+@@ -51,6 +51,7 @@ pub mod prelude {
+     pub use crate::link_handle::{LinkHandle, LinkHandleError, LinkResourceHandle};
      pub use crate::link_manager::{
          DeferredAdmission, DestinationAnnounceOptions, DestinationRequest, RequestOutcome,
 +        pack_file_name_metadata,
@@ -32,10 +32,10 @@ index 587fce0..acd9b96 100644
      pub use crate::link_session::{
          LinkSession, LinkSessionChannelError, LinkSessionChannelHandle, LinkSessionCloseReason,
 diff --git a/crates/rns-runtime/src/link_manager.rs b/crates/rns-runtime/src/link_manager.rs
-index 632648d..20608d6 100644
+index 24d621c..598933e 100644
 --- a/crates/rns-runtime/src/link_manager.rs
 +++ b/crates/rns-runtime/src/link_manager.rs
-@@ -954,6 +954,18 @@ impl std::fmt::Debug for RequestOutcome {
+@@ -983,6 +983,18 @@ impl std::fmt::Debug for RequestOutcome {
      }
  }
  
@@ -54,7 +54,7 @@ index 632648d..20608d6 100644
  /// Context for a per-path Destination request handler. `remote_identity`
  /// comes from verified LinkIdentify, when present; the registered `AllowPolicy`
  /// is applied separately. `requested_at` is the sender's timestamp, not a
-@@ -976,7 +988,10 @@ pub type DestinationRequestHandler =
+@@ -1005,7 +1017,10 @@ pub type DestinationRequestHandler =
      Box<dyn Fn(DestinationRequest) -> RequestOutcome + Send + 'static>;
  
  type RequestHandler = Box<dyn Fn([u8; 16], [u8; 16], Vec<u8>) -> Option<Vec<u8>> + Send>;
@@ -66,7 +66,7 @@ index 632648d..20608d6 100644
  type LinkIdentityGate = Box<dyn Fn([u8; 16], [u8; 16]) -> bool + Send>;
  type ResourceAcceptHandler = Box<dyn Fn([u8; 16], &ResourceAdvertisement) -> bool + Send>;
  
-@@ -6951,7 +6966,7 @@ impl LinkManager {
+@@ -7165,7 +7180,7 @@ impl LinkManager {
              }
          } else if let Some(ref handler) = self.request_handler_ex {
              run_request_handler(link_id, request_id, || {
@@ -75,7 +75,7 @@ index 632648d..20608d6 100644
              })
          } else if let Some(ref handler) = self.request_handler {
              run_request_handler(link_id, request_id, || {
-@@ -7468,9 +7483,12 @@ impl LinkManager {
+@@ -7683,9 +7698,12 @@ impl LinkManager {
      /// schedule a follow-up Resource. A registered per-path handler takes
      /// precedence; otherwise this overrides [`Self::set_request_handler`].
      /// The fallback must perform its own authorization and return promptly.
@@ -89,7 +89,7 @@ index 632648d..20608d6 100644
      {
          self.request_handler_ex = Some(Box::new(handler));
      }
-@@ -9266,6 +9284,16 @@ mod tests {
+@@ -9542,6 +9560,16 @@ mod tests {
          }
      }
  
@@ -107,10 +107,10 @@ index 632648d..20608d6 100644
      fn validated_destination_delivery_proof_reaches_application_channel() {
          let _stamps = crate::destination_stamper::test_settings::blocking_shared();
 diff --git a/crates/rns-runtime/src/rncp.rs b/crates/rns-runtime/src/rncp.rs
-index af421db..966a492 100644
+index 1eba8b4..ce94e53 100644
 --- a/crates/rns-runtime/src/rncp.rs
 +++ b/crates/rns-runtime/src/rncp.rs
-@@ -1148,13 +1148,7 @@ async fn next_link_event(
+@@ -1149,13 +1149,7 @@ async fn next_link_event(
  }
  
  fn pack_metadata(file_name: &str) -> Vec<u8> {

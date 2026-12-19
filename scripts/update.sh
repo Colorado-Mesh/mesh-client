@@ -366,13 +366,8 @@ check_ratspeak_patches() {
     'rsReticulum-ratkey-rsa-0.10.patch|ratspeak/rsReticulum||rsReticulum rns-ratkey rsa 0.9→0.10 (Dependabot #252)|'
     'rsNomad-picker-pinned-roots.patch|Colorado-Mesh/rsNomad||rsNomad native-picker pinned content roots|'
     'rsLXMF-file-attachments-list.patch|ratspeak/rsLXMF|7|rsLXMF multi-file attachment APIs|https://github.com/ratspeak/rsLXMF/pull/7'
-    'rsLXMF-propagation-sync-peering.patch|ratspeak/rsLXMF|4|rsLXMF propagation sync peering|https://github.com/ratspeak/rsLXMF/pull/4'
     'rsLXMF-propagation-node-policy-setters.patch|ratspeak/rsLXMF|6|rsLXMF PropagationNode policy setters|https://github.com/ratspeak/rsLXMF/pull/6'
     'rsLXMF-propagation-node-deferred-messagestore-load.patch|ratspeak/rsLXMF||rsLXMF PropagationNode deferred messagestore load|'
-    'rsLXMF-link-delivery-has-pending-to.patch|ratspeak/rsLXMF||rsLXMF LinkDeliveryManager has_pending_to|'
-    'rsLXMF-propagation-client-abort-transfer.patch|ratspeak/rsLXMF||rsLXMF PropagationClient abort_transfer for cancelled Sync|'
-    'rsLXMF-propagation-client-lrproof-diagnostics.patch|ratspeak/rsLXMF||rsLXMF PropagationClient LRPROOF establish diagnostics|'
-    'rsLXMF-propagation-client-link-hops.patch|ratspeak/rsLXMF||rsLXMF PropagationClient path-scaled link hops + LinkEstablishTimeout|'
     'rsLXMF-nonexpanded-stamp-generation.patch|ratspeak/rsLXMF||rsLXMF non-expanded stamp generation (LXMF 1.3.2) with legacy validation|'
   )
   local patches_dir='reticulum-sidecar/patches'
@@ -671,9 +666,9 @@ process.exit(a === b || a.startsWith(b) || b.startsWith(a) ? 0 : 1);
 RATSPEAK_RELEASE_WATCH_ENTRIES=(
   'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0'
   'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3'
-  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1'
+  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.1'
   'ratspeak/LXMFace||LXMFace identicons (vendored in renderer)|file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851'
-  # Identity vault is refreshed from the latest ratspeak/Ratspeak release by
+  # Identity vault is refreshed from the latest ratspeak/ratspeak-core release by
   # scripts/sync-ratspeak-releases.mjs during `pnpm run update` — no file: watch.
 )
 
@@ -692,7 +687,7 @@ MECP_UPSTREAM_WATCH_ENTRIES=(
 # On newer tag: review extudp_functions.cpp, phone_commands.cpp, ble_phone_frame.h, country
 # profiles, EXTUDP JSON; update golden fixtures / meshcomCountryProfiles.ts; bump reviewed-ref.
 MESHCOM_UPSTREAM_WATCH_ENTRIES=(
-  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a'
+  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.19.PA'
 )
 
 # MeshCore companion firmware published releases (the repo marks companion-vX.Y.Z as Latest;

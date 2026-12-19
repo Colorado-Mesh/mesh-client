@@ -120,6 +120,7 @@ export interface SatelliteRrcHub {
   favorited: boolean;
   source: string | null;
   hops: number | null;
+  announce_stamped?: boolean | null;
 }
 
 export interface SatelliteRrcMember {
@@ -639,6 +640,7 @@ export function buildRrcSnapshot(input: {
       favorited: hub.favorited,
       source: hub.source ? clip(hub.source, 32) : null,
       hops: finite(hub.hops) ? hub.hops : null,
+      announce_stamped: typeof hub.announce_stamped === 'boolean' ? hub.announce_stamped : null,
     })),
     rooms: (input.rooms ?? []).slice(0, SATELLITE_RRC_ROOM_LIMIT).map((room) => {
       const includeMembers = room.name.trim().toLowerCase() === activeRoomKey;
@@ -957,6 +959,8 @@ export function readRrcSnapshot(value: unknown): SatelliteRrcSnapshot | null {
         favorited: entry.favorited === true,
         source: typeof entry.source === 'string' ? entry.source : null,
         hops: finite(entry.hops) ? entry.hops : null,
+        announce_stamped:
+          typeof entry.announce_stamped === 'boolean' ? entry.announce_stamped : null,
       });
       if (hubs.length >= SATELLITE_RRC_HUB_LIMIT) break;
     }

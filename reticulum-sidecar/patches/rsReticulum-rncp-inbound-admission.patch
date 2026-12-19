@@ -1,8 +1,8 @@
 diff --git a/api/snapshots/rns-runtime.txt b/api/snapshots/rns-runtime.txt
-index f0bec9d..28e2d45 100644
+index 00bcec4..9e02662 100644
 --- a/api/snapshots/rns-runtime.txt
 +++ b/api/snapshots/rns-runtime.txt
-@@ -829,6 +829,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_channel_message_channel(&mut
+@@ -874,6 +874,7 @@ pub fn rns_runtime::link_manager::LinkManager::set_channel_message_channel(&mut
  pub fn rns_runtime::link_manager::LinkManager::set_data_inactivity_timeout(&mut self, core::option::Option<core::time::Duration>)
  pub fn rns_runtime::link_manager::LinkManager::set_destination_delivery_proof_channel(&mut self, tokio::sync::mpsc::unbounded::UnboundedSender<rns_runtime::link_manager::DestinationDeliveryProof>)
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_link_packet_channel(&mut self, tokio::sync::mpsc::bounded::Sender<rns_runtime::link_manager::InboundLinkPacket>) -> core::result::Result<(), rns_runtime::link_manager::LinkPacketConfigurationError>
@@ -10,7 +10,7 @@ index f0bec9d..28e2d45 100644
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_raw_channel(&mut self, tokio::sync::mpsc::bounded::Sender<alloc::vec::Vec<u8>>)
  pub fn rns_runtime::link_manager::LinkManager::set_inbound_reassembly_limit(&mut self, core::option::Option<usize>)
  pub fn rns_runtime::link_manager::LinkManager::set_link_closed_channel(&mut self, tokio::sync::mpsc::bounded::Sender<[u8; 16]>)
-@@ -2158,6 +2159,15 @@ pub async fn rns_runtime::reticulum::teardown_interface(&rns_runtime::reticulum:
+@@ -2271,6 +2272,15 @@ pub async fn rns_runtime::reticulum::teardown_interface(&rns_runtime::reticulum:
  pub async fn rns_runtime::reticulum::teardown_rnode_interface(&rns_runtime::reticulum::ReticulumHandle, u64)
  pub type rns_runtime::reticulum::PacketReceiptStatus = rns_transport::messages::ReceiptUpdate
  pub mod rns_runtime::rncp
@@ -26,7 +26,7 @@ index f0bec9d..28e2d45 100644
  pub enum rns_runtime::rncp::RncpError
  pub rns_runtime::rncp::RncpError::Denied
  pub rns_runtime::rncp::RncpError::HandshakeFailed(alloc::string::String)
-@@ -2178,6 +2188,11 @@ pub rns_runtime::rncp::RncpError::StampFailure(rns_link::stamp::LinkStampError)
+@@ -2291,6 +2301,11 @@ pub rns_runtime::rncp::RncpError::StampFailure(rns_link::stamp::LinkStampError)
  pub rns_runtime::rncp::RncpError::Timeout(&'static str)
  pub rns_runtime::rncp::RncpError::TransportUnavailable
  pub enum rns_runtime::rncp::RncpEvent
@@ -38,7 +38,7 @@ index f0bec9d..28e2d45 100644
  pub rns_runtime::rncp::RncpEvent::Completed
  pub rns_runtime::rncp::RncpEvent::Completed::bytes: usize
  pub rns_runtime::rncp::RncpEvent::Completed::file_name: alloc::string::String
-@@ -2192,6 +2207,14 @@ pub rns_runtime::rncp::RncpEvent::FetchServing::file_name: alloc::string::String
+@@ -2305,6 +2320,14 @@ pub rns_runtime::rncp::RncpEvent::FetchServing::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpEvent::FetchServing::link_id: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::LinkEstablished
  pub rns_runtime::rncp::RncpEvent::LinkEstablished::link_id: [u8; 16]
@@ -53,7 +53,7 @@ index f0bec9d..28e2d45 100644
  pub rns_runtime::rncp::RncpEvent::SenderDenied
  pub rns_runtime::rncp::RncpEvent::SenderDenied::identity_hash: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::SenderDenied::link_id: [u8; 16]
-@@ -2202,6 +2225,12 @@ pub rns_runtime::rncp::RncpEvent::WriteFailed
+@@ -2315,6 +2338,12 @@ pub rns_runtime::rncp::RncpEvent::WriteFailed
  pub rns_runtime::rncp::RncpEvent::WriteFailed::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpEvent::WriteFailed::link_id: [u8; 16]
  pub rns_runtime::rncp::RncpEvent::WriteFailed::reason: alloc::string::String
@@ -66,7 +66,7 @@ index f0bec9d..28e2d45 100644
  pub struct rns_runtime::rncp::RncpFetchOutcome
  pub rns_runtime::rncp::RncpFetchOutcome::bytes: usize
  pub rns_runtime::rncp::RncpFetchOutcome::duration: core::time::Duration
-@@ -2214,19 +2243,30 @@ pub rns_runtime::rncp::RncpFetchRequest::identity: rns_identity::identity::Ident
+@@ -2327,19 +2356,30 @@ pub rns_runtime::rncp::RncpFetchRequest::identity: rns_identity::identity::Ident
  pub rns_runtime::rncp::RncpFetchRequest::overwrite: bool
  pub rns_runtime::rncp::RncpFetchRequest::path_timeout: core::time::Duration
  pub rns_runtime::rncp::RncpFetchRequest::progress_tx: core::option::Option<tokio::sync::mpsc::bounded::Sender<rns_runtime::rncp::RncpProgress>>
@@ -97,7 +97,7 @@ index f0bec9d..28e2d45 100644
  pub rns_runtime::rncp::RncpListenerConfig::save_dir: std::path::PathBuf
  impl core::default::Default for rns_runtime::rncp::RncpListenerConfig
  pub fn rns_runtime::rncp::RncpListenerConfig::default() -> Self
-@@ -2240,6 +2280,9 @@ pub rns_runtime::rncp::RncpOutcome::bytes: usize
+@@ -2353,6 +2393,9 @@ pub rns_runtime::rncp::RncpOutcome::bytes: usize
  pub rns_runtime::rncp::RncpOutcome::duration: core::time::Duration
  pub rns_runtime::rncp::RncpOutcome::file_name: alloc::string::String
  pub rns_runtime::rncp::RncpOutcome::link_rtt: core::time::Duration
@@ -108,25 +108,25 @@ index f0bec9d..28e2d45 100644
  pub rns_runtime::rncp::RncpProgress::phy_bytes: f64
  pub rns_runtime::rncp::RncpProgress::progress: f32
 diff --git a/api/stability.json b/api/stability.json
-index b7a7785..0e4be00 100644
+index fa6178b..b45aaeb 100644
 --- a/api/stability.json
 +++ b/api/stability.json
 @@ -87,8 +87,8 @@
        "tier": "provisional",
        "compatibility": "reviewed-snapshot",
        "snapshot": "api/snapshots/rns-runtime.txt",
--      "itemCount": 2547,
--      "sha256": "e4f44d0d6adc48e5ce3323fcd7fe0738c173318f88663a394939dfc7bf51574f"
-+      "itemCount": 2591,
-+      "sha256": "28f72e864a4351f573b640f4c0f8b95a6f74746f5487b4cd39dce35b3fc3012e"
+-      "itemCount": 2660,
+-      "sha256": "dd5f1b74a8f6aee806fe62a5774a377a62c15d0bd3670caa969c8e45ff0aa422"
++      "itemCount": 2704,
++      "sha256": "9c446d9f85ce05debb30b34224fa38c2f545953b020131837749f34ee0929dac"
      },
      {
        "name": "rns-tools",
 diff --git a/crates/rns-runtime/src/link_manager.rs b/crates/rns-runtime/src/link_manager.rs
-index d6548d3..c7c06fd 100644
+index e4d76c9..026f39a 100644
 --- a/crates/rns-runtime/src/link_manager.rs
 +++ b/crates/rns-runtime/src/link_manager.rs
-@@ -1041,6 +1041,29 @@ struct ParkedAnnounce {
+@@ -1185,6 +1185,29 @@ struct ParkedAnnounce {
      ratchet: Option<[u8; 32]>,
  }
  
@@ -156,7 +156,7 @@ index d6548d3..c7c06fd 100644
  /// Owns responder Links for one destination. Configure admission policies and
  /// receivers before `run` or `run_with_commands`; callbacks execute on this
  /// manager task. Ordinary Resources default to `AcceptAll`, independently of
-@@ -1132,6 +1155,8 @@ pub struct LinkManager {
+@@ -1276,6 +1299,8 @@ pub struct LinkManager {
      resource_strategy: ResourceStrategy,
      /// Application decision hook used only when the strategy is AcceptApp.
      resource_accept_handler: Option<ResourceAcceptHandler>,
@@ -165,7 +165,7 @@ index d6548d3..c7c06fd 100644
      /// Fires when a link reaches the active state.
      link_established_tx: Option<mpsc::Sender<[u8; 16]>>,
      /// Best-effort notification on the first verified LinkIdentify.
-@@ -1258,6 +1283,7 @@ impl LinkManager {
+@@ -1405,6 +1430,7 @@ impl LinkManager {
              resource_completion_tx: None,
              resource_strategy: ResourceStrategy::AcceptAll,
              resource_accept_handler: None,
@@ -173,7 +173,7 @@ index d6548d3..c7c06fd 100644
              link_established_tx: None,
              link_identified_tx: None,
              link_identity_gate: None,
-@@ -1367,6 +1393,7 @@ impl LinkManager {
+@@ -1515,6 +1541,7 @@ impl LinkManager {
              resource_completion_tx: None,
              resource_strategy: ResourceStrategy::AcceptAll,
              resource_accept_handler: None,
@@ -181,7 +181,7 @@ index d6548d3..c7c06fd 100644
              link_established_tx: None,
              link_identified_tx: None,
              link_identity_gate: None,
-@@ -4221,6 +4248,26 @@ impl LinkManager {
+@@ -4424,6 +4451,26 @@ impl LinkManager {
                                  break 'adv;
                              }
  
@@ -195,7 +195,7 @@ index d6548d3..c7c06fd 100644
 +                                    active,
 +                                    &mut self.active_inbound_lifecycles,
 +                                    &mut self.pending_inbound_request_resources,
-+                                    &self.resource_event_tx,
++                                    &self.resource_events,
 +                                    &self.accounting_event_tx,
 +                                    link_id,
 +                                    resource_id,
@@ -208,7 +208,7 @@ index d6548d3..c7c06fd 100644
                              // Structural and logical continuity checks run before
                              // application admission. Once an application accepts a
                              // first segment, every later removal is paired with one
-@@ -4530,7 +4577,7 @@ impl LinkManager {
+@@ -4733,7 +4780,7 @@ impl LinkManager {
                              // Python's AcceptApp policy is consulted for every
                              // ordinary segment advertisement. A rejected follow-up
                              // concludes the already-started logical transfer.
@@ -217,7 +217,7 @@ index d6548d3..c7c06fd 100644
                                  match self.resource_strategy {
                                      ResourceStrategy::AcceptAll => {}
                                      ResourceStrategy::AcceptNone => unreachable!(
-@@ -4815,14 +4862,60 @@ impl LinkManager {
+@@ -5018,14 +5065,60 @@ impl LinkManager {
                                          Some(_) => usize::MAX,
                                          None => self.inbound_reassembly_limit.unwrap_or(usize::MAX),
                                      };
@@ -284,7 +284,7 @@ index d6548d3..c7c06fd 100644
                                      if overflow {
                                          let cancel_sent = Self::send_resource_action(
                                              &self.transport_tx,
-@@ -7737,6 +7830,13 @@ impl LinkManager {
+@@ -7952,6 +8045,13 @@ impl LinkManager {
          self.resource_accept_handler = Some(Box::new(handler));
      }
  
@@ -298,7 +298,7 @@ index d6548d3..c7c06fd 100644
      pub fn clear_resource_accept_handler(&mut self) {
          self.resource_accept_handler = None;
      }
-@@ -16131,6 +16231,194 @@ mod tests {
+@@ -16594,6 +16694,194 @@ mod tests {
          );
      }
  
@@ -494,7 +494,7 @@ index d6548d3..c7c06fd 100644
      fn one_segment_split_uses_original_hash_for_completion_and_terminal() {
          let _stamps = crate::destination_stamper::test_settings::blocking_shared();
 diff --git a/crates/rns-runtime/src/rncp.rs b/crates/rns-runtime/src/rncp.rs
-index b61eb27..78e85df 100644
+index c1239b6..a43f88a 100644
 --- a/crates/rns-runtime/src/rncp.rs
 +++ b/crates/rns-runtime/src/rncp.rs
 @@ -3,8 +3,9 @@
@@ -1221,7 +1221,7 @@ index b61eb27..78e85df 100644
      let name = crate::platform::basename(&path).to_string();
      let metadata = pack_metadata(&name);
      let _ = events.try_send(RncpEvent::FetchServing {
-@@ -1365,6 +1906,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
+@@ -1366,6 +1907,173 @@ async fn drive_outbound(request: OutboundDrive<'_>) -> Result<(), RncpError> {
      }
  }
  
@@ -1395,7 +1395,7 @@ index b61eb27..78e85df 100644
  async fn send_keepalive_response(
      transport_tx: &mpsc::Sender<TransportMessage>,
      link_id: [u8; 16],
-@@ -1626,6 +2334,7 @@ pub struct RncpFetchOutcome {
+@@ -1627,6 +2335,7 @@ pub struct RncpFetchOutcome {
  }
  
  pub struct RncpFetchRequest<'a> {
@@ -1403,7 +1403,7 @@ index b61eb27..78e85df 100644
      pub transport_tx: mpsc::Sender<TransportMessage>,
      pub identity: Identity,
      pub dest_hash: [u8; 16],
-@@ -1667,6 +2376,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1668,6 +2377,7 @@ pub async fn rncp_fetch_file_with_resource_dir(
      use rns_protocol::resource::{InboundTransfer, MultiSegmentInbound, TransferAction};
  
      let RncpFetchRequest {
@@ -1411,7 +1411,7 @@ index b61eb27..78e85df 100644
          transport_tx,
          identity,
          dest_hash,
-@@ -1737,9 +2447,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1738,9 +2448,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
      let mut spool: Option<ResourceSpool> = None;
      let mut segment_routes: std::collections::HashMap<[u8; 32], ([u8; 32], usize)> =
          std::collections::HashMap::new();
@@ -1425,7 +1425,7 @@ index b61eb27..78e85df 100644
              if !ack_seen && Instant::now() >= request_deadline {
                  break Err(RncpError::RequestFailed);
              }
-@@ -1811,6 +2524,11 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1812,6 +2525,11 @@ pub async fn rncp_fetch_file_with_resource_dir(
              if interface_id != attached_interface || event_owner != interface_owner {
                  continue;
              }
@@ -1437,7 +1437,7 @@ index b61eb27..78e85df 100644
              let (header, off) = match rns_wire::header::PacketHeader::unpack(&raw) {
                  Ok(h) => h,
                  Err(_) => continue,
-@@ -1857,26 +2575,17 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1858,26 +2576,17 @@ pub async fn rncp_fetch_file_with_resource_dir(
                      else {
                          continue;
                      };
@@ -1474,7 +1474,7 @@ index b61eb27..78e85df 100644
                      }
                      let map_hashes = adv.get_map_hashes();
                      let mut transfer_flags = adv.flags;
-@@ -1899,6 +2608,32 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1900,6 +2609,32 @@ pub async fn rncp_fetch_file_with_resource_dir(
                          continue;
                      };
                      t.resource.sdu = link.resource_sdu();
@@ -1507,7 +1507,7 @@ index b61eb27..78e85df 100644
                      if let TransferAction::SendRequest(req_data) = t.request_next()
                          && let Ok(encrypted) = link.encrypt(&req_data)
                      {
-@@ -1915,6 +2650,13 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1916,6 +2651,13 @@ pub async fn rncp_fetch_file_with_resource_dir(
                      let mut resource_action_to_send = None;
                      let mut completed_rh = None;
                      for (rh, t) in &mut transfers {
@@ -1521,7 +1521,7 @@ index b61eb27..78e85df 100644
                          let action = t.receive_part(body.to_vec());
                          last_phy_bytes = t.resource.progress() * t.resource.total_size as f64;
                          if let Some(ref tx) = progress_tx {
-@@ -1983,6 +2725,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -1984,6 +2726,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
                                  ));
                              }
                          };
@@ -1534,7 +1534,7 @@ index b61eb27..78e85df 100644
                          // Resource.assemble writes the segment before
                          // Resource.prove: no proof for an unwritten segment.
                          let logical_id = segment_routes.get(&rh).map_or(rh, |route| route.0);
-@@ -2005,6 +2753,9 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -2006,6 +2754,9 @@ pub async fn rncp_fetch_file_with_resource_dir(
                          // the receiver publish success that the sender can never
                          // observe.
                          send_endpoint_packet(&transport_tx, link_id, prf_raw).await?;
@@ -1544,7 +1544,7 @@ index b61eb27..78e85df 100644
  
                          transfers.remove(&rh);
  
-@@ -2116,6 +2867,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
+@@ -2117,6 +2868,12 @@ pub async fn rncp_fetch_file_with_resource_dir(
      let (file_name, file) = result?;
      let (spooled, bytes) = file.finish();
      let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
@@ -1557,7 +1557,7 @@ index b61eb27..78e85df 100644
      let saved_path = save_received_file(save_dir, &file_name, spooled, overwrite)
          .await
          .map_err(RncpError::Io)?;
-@@ -2403,6 +3160,174 @@ mod tests {
+@@ -2404,6 +3161,174 @@ mod tests {
          let _ = std::fs::remove_dir_all(&base);
      }
  
@@ -1732,7 +1732,7 @@ index b61eb27..78e85df 100644
      #[cfg(target_os = "linux")]
      fn pinned_dir_alias(handle: &std::fs::File) -> PathBuf {
          use std::os::fd::AsRawFd;
-@@ -2416,6 +3341,397 @@ mod tests {
+@@ -2417,6 +3342,397 @@ mod tests {
          PathBuf::from(format!("/.vol/{}/{}", metadata.dev(), metadata.ino()))
      }
  

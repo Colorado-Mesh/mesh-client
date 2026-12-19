@@ -64,6 +64,20 @@ describe('rrcHubStore', () => {
     );
   });
 
+  it('keeps an outdated-announce flag across a WELCOME name update', () => {
+    useRrcHubStore.getState().upsertFromEvent({
+      destination_hash: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+      display_name: 'Old Hub',
+      source: 'discovered',
+      name_source: 'announce',
+      announce_stamped: false,
+    });
+    useRrcHubStore.getState().applyWelcomeName('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'Old Hub');
+    expect(
+      useRrcHubStore.getState().getHub('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')?.announce_stamped,
+    ).toBe(false);
+  });
+
   it('applies WELCOME hub name over announce', () => {
     useRrcHubStore.getState().upsertFromEvent({
       destination_hash: 'cccccccccccccccccccccccccccccccc',

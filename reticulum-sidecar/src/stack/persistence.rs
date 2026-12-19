@@ -642,7 +642,22 @@ impl PersistedState {
                 source.into()
             },
             recommended,
+            announce_stamped: None,
         });
+    }
+
+    /// Record whether the latest hub announce carried a RNS 1.6 stamp extension.
+    pub fn set_rrc_hub_announce_stamped(&mut self, hash: &str, stamped: bool) {
+        #[cfg(feature = "rns-stack")]
+        self.discovery_dirty.store(true, Ordering::Relaxed);
+        let key = hash.to_lowercase();
+        if let Some(hub) = self
+            .rrc_hubs
+            .iter_mut()
+            .find(|h| h.destination_hash.to_lowercase() == key)
+        {
+            hub.announce_stamped = Some(stamped);
+        }
     }
 
     pub fn set_rrc_favorite(&mut self, hash: &str, favorited: bool) {
@@ -669,6 +684,7 @@ impl PersistedState {
             status: Some("unknown".into()),
             source: "manual".into(),
             recommended,
+            announce_stamped: None,
         });
     }
 

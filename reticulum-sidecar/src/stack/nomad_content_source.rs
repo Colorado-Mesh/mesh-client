@@ -293,10 +293,12 @@ pub fn layout_label(layout: NomadContentLayout) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use uuid::Uuid;
-
     fn test_root(label: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("mesh_nomad_src_{label}_{}", Uuid::new_v4()));
+        let root = tempfile::Builder::new()
+            .prefix(&format!("mesh_nomad_src_{label}_"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root

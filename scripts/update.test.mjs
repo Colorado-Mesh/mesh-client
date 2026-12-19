@@ -113,7 +113,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0');
     expect(result.stdout).toContain('ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3');
     expect(result.stdout).toContain(
-      'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v1.1.1',
+      'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.1',
     );
     expect(result.stdout).toContain('ratspeak/LXMFace||');
     expect(result.stdout).toContain('file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851');
@@ -135,7 +135,7 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(
-      'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a',
+      'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.19.PA',
     );
     expect(result.stdout).toContain('MESHCORE_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(
@@ -657,9 +657,9 @@ exit 0
           body: 'lrgp-rs v0.4.3',
         },
         'ratspeak/Ratspeak': {
-          tag_name: 'v1.1.1',
-          published_at: '2026-11-20T02:27:45Z',
-          body: 'Ratspeak v1.1.1.',
+          tag_name: 'v2.0.1',
+          published_at: '2026-12-19T00:00:00Z',
+          body: 'Ratspeak v2.0.1.',
         },
       },
       commits: {
@@ -720,7 +720,7 @@ exit 0
       PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
     });
     expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(result.stdout).toContain('v1.1.1');
+    expect(result.stdout).toContain('v2.0.1');
     expect(result.stdout).toContain('reviewed; current');
     expect(result.stdout).toContain('js/lxmface.js @ d1af21c4f4d1 (reviewed; current)');
     expect(result.stdout).toContain('v0.4.3');
@@ -750,7 +750,7 @@ exit 0
     });
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(result.stdout).toContain('WARNING:');
-    expect(result.stdout).toContain('v1.1.1');
+    expect(result.stdout).toContain('v2.0.1');
     expect(result.stdout).toContain('v9.9.9');
     expect(result.stdout).toContain('docs/reticulum-games-parity.md');
     expect(result.stdout).not.toContain('Four in a Row');

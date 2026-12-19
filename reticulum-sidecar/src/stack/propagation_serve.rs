@@ -558,15 +558,10 @@ mod tests {
         .expect("node");
 
         let mut lxmf_data = vec![0xBB; 16];
-        lxmf_data.extend_from_slice(&[0xCC; 64]);
+        // LXMF 1.6 refuses a stamped blob that cannot hold a message plus stamp.
+        lxmf_data.extend_from_slice(&[0xCC; 160]);
         let stamp = [0x5A; 32];
-        let stamp_value = stamper::stamp_value(
-            &stamper::stamp_workblock(
-                &rns_crypto::sha::full_hash(&lxmf_data),
-                lxmf_core::constants::STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
-            ),
-            &stamp,
-        );
+        let stamp_value = stamper::stamp_value(&rns_crypto::sha::full_hash(&lxmf_data), &stamp);
         assert!(node.accept_stamped_propagated_blob(&lxmf_data, &stamp, stamp_value));
         assert_eq!(node.message_count(), 1);
 

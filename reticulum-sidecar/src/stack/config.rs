@@ -680,6 +680,21 @@ pub fn repair_static_transport_identity_in_config(config_dir: &Path) -> Result<b
     Ok(true)
 }
 
+/// Startup repair: persist `[stamps] enforce_stamps = No` when the key is
+/// absent. rsReticulum 1.6.1 defaults enforcement on (RNS 1.6.2), and a missing
+/// key would otherwise hide older unstamped peers, including RRC hubs and
+/// clients. An explicit Yes or No is left unchanged.
+pub fn repair_enforce_stamps_default_in_config(config_dir: &Path) -> Result<bool, String> {
+    let content = read_config(config_dir)?;
+    let parsed = parse_config(&content)?;
+    if parsed.stamps.get_bool("enforce_stamps").is_some() {
+        return Ok(false);
+    }
+    let updated = set_top_level_ini_key(&content, "stamps", "enforce_stamps", "No");
+    write_config(config_dir, &updated)?;
+    Ok(true)
+}
+
 /// Startup repair: persist `[stamps] always_stamp_lrs = Yes` for new and
 /// existing configs. The runtime default is off, but Reticulum 1.6.2 stamps
 /// every link request and enforcing peers reject unstamped ones, so waiting for
@@ -2521,10 +2536,11 @@ mod tests {
 
     /// Unique temp config dir seeded with an empty `[interfaces]` section.
     fn test_config_dir(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-client-reticulum-{label}-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mesh-client-reticulum-{label}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -2755,7 +2771,11 @@ future_key = future_value
 
     #[test]
     fn write_config_rejects_invalid_content() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let err = write_config(&dir, "not valid ini [[[").unwrap_err();
         assert!(!err.is_empty(), "{err:?}");
@@ -2777,7 +2797,11 @@ future_key = future_value
 
     #[test]
     fn import_merge_adds_interface() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, SAMPLE).unwrap();
 
@@ -2813,7 +2837,11 @@ target_port = 5000
 
     #[test]
     fn ensure_share_instance_defaults_writes_missing_keys() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -2837,7 +2865,11 @@ loglevel = 4
 
     #[test]
     fn ensure_share_instance_defaults_preserves_explicit_values() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -2863,7 +2895,11 @@ loglevel = 4
 
     #[test]
     fn ensure_decommissioned_hubs_disabled_turns_off_amsterdam() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -2931,7 +2967,11 @@ loglevel = 4
 
     #[test]
     fn repair_rnode_preset_writes_missing_radio_fields() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let content = r#"
 [reticulum]
@@ -2962,7 +3002,11 @@ preset = rnode_us915
 
     #[test]
     fn repair_rnode_adds_txpower_when_only_frequency_present() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let content = r#"
 [reticulum]
@@ -2992,7 +3036,11 @@ codingrate = 5
 
     #[test]
     fn update_interface_applies_preset_defaults() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let content = r#"
 [reticulum]
@@ -3028,7 +3076,11 @@ port = ble://a399d3be-fa79-45ab-a394-7d9299682617
 
     #[test]
     fn apply_preset_repair_overwrites_deviating_rnode_frequency() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let content = r#"
 [reticulum]
@@ -3060,7 +3112,11 @@ codingrate = 5
 
     #[test]
     fn update_interface_keeps_custom_frequency_when_preset_unchanged() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         let content = r#"
 [reticulum]
@@ -3099,7 +3155,11 @@ txpower = 17
 
     #[test]
     fn add_interface_respects_enabled_false() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3135,10 +3195,11 @@ loglevel = 4
 
     #[test]
     fn add_i2p_interface_accepts_official_testnet_b32_peer() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh-client-reticulum-i2p-add-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-client-reticulum-i2p-add-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3631,7 +3692,11 @@ longitude = 2.3522
 
     #[test]
     fn update_interface_preserves_discovery_when_patch_enabled_only() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3669,7 +3734,11 @@ longitude = -105.0
 
     #[test]
     fn update_interface_preserves_unknown_extra_config_keys() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3754,7 +3823,11 @@ passphrase = radio-secret
         assert_eq!(rnode.network_name.as_deref(), Some("lora_private"));
         assert_eq!(rnode.passphrase.as_deref(), Some("radio-secret"));
 
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, content).unwrap();
 
@@ -3795,7 +3868,11 @@ passphrase = radio-secret
 
     #[test]
     fn add_interface_writes_ifac_and_extra_config() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3843,7 +3920,11 @@ loglevel = 4
 
     #[test]
     fn extra_config_rejects_newline_injection_on_update() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3946,7 +4027,11 @@ target_port = 4242
 
     #[test]
     fn ensure_announce_interval_sec_default_writes_when_missing() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3965,7 +4050,11 @@ share_instance = Yes
 
     #[test]
     fn ensure_announce_interval_sec_default_skips_explicit_zero() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -3984,7 +4073,11 @@ announce_interval_sec = 0
 
     #[test]
     fn ensure_discover_interfaces_enabled_sets_yes_when_missing() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4406,7 +4499,11 @@ mode = boundary
 
     #[test]
     fn update_tcp_preserves_mode_when_patch_omits_it() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4444,7 +4541,11 @@ mode = boundary
 
     #[test]
     fn add_tcp_defaults_to_boundary_mode() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, SAMPLE).unwrap();
 
@@ -4468,7 +4569,11 @@ mode = boundary
 
     #[test]
     fn add_rnode_defaults_to_access_point_mode() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, SAMPLE).unwrap();
 
@@ -4494,7 +4599,11 @@ mode = boundary
 
     #[test]
     fn update_rejects_invalid_mode() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, SAMPLE).unwrap();
         let err = update_interface_in_config(
@@ -4527,7 +4636,11 @@ mode = gw
 
     #[test]
     fn update_empty_mode_clears_mode() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4565,7 +4678,11 @@ mode = boundary
 
     #[test]
     fn add_tcp_explicit_mode_overrides_default() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(&dir, SAMPLE).unwrap();
 
@@ -4590,7 +4707,11 @@ mode = boundary
 
     #[test]
     fn unrecognized_ini_mode_preserved_on_rename() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4627,7 +4748,11 @@ mode = Boundry
     }
 
     fn fresh_config_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4817,7 +4942,11 @@ flow_control = Yes
 
     #[test]
     fn repair_flow_control_enables_missing_rf_key() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4839,7 +4968,11 @@ port = /dev/ttyUSB0
 
     #[test]
     fn repair_flow_control_preserves_explicit_no() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -4860,7 +4993,11 @@ flow_control = No
 
     #[test]
     fn repair_flow_control_ignores_non_rf_blocks() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_cfg_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_cfg-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_config(
             &dir,
@@ -5330,6 +5467,27 @@ passphrase = "a#b"
             disk.contains("# operator note: keep quotes on the passphrase"),
             "{disk}"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repair_enforce_stamps_writes_no_when_absent_and_keeps_explicit_yes() {
+        let dir = fresh_config_dir();
+        assert!(repair_enforce_stamps_default_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("enforce_stamps = No"), "{disk}");
+        assert!(!repair_enforce_stamps_default_in_config(&dir).unwrap());
+
+        write_config(
+            &dir,
+            r#"[stamps]
+enforce_stamps = Yes
+"#,
+        )
+        .unwrap();
+        assert!(!repair_enforce_stamps_default_in_config(&dir).unwrap());
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("enforce_stamps = Yes"), "{disk}");
         let _ = fs::remove_dir_all(&dir);
     }
 

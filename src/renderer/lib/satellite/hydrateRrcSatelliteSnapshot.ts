@@ -54,6 +54,7 @@ export function hydrateRrcSatelliteSnapshot(data: SatelliteRrcSnapshot): void {
       favorited: hub.favorited,
       hops: hub.hops,
       source: asHubSource(hub.source),
+      announce_stamped: hub.announce_stamped,
     });
   }
   useRrcHubStore.setState({ hubs, lastRefreshAt: Date.now() });

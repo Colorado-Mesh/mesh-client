@@ -58,6 +58,7 @@ function mergeRrcHub(prev: RrcHubInfo | undefined, next: RrcHubInfo): RrcHubInfo
     status: pickFirst(next.status, prev?.status),
     source: pickFirst(next.source, prev?.source) ?? 'discovered',
     recommended,
+    announce_stamped: pickFirst(next.announce_stamped, prev?.announce_stamped),
   };
 }
 

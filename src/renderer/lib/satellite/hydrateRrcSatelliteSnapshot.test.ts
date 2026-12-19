@@ -26,6 +26,7 @@ function snapshot(partial?: Partial<SatelliteRrcSnapshot>): SatelliteRrcSnapshot
         favorited: true,
         source: 'manual',
         hops: 1,
+        announce_stamped: false,
       },
     ],
     rooms: [
@@ -74,6 +75,9 @@ describe('hydrateRrcSatelliteSnapshot', () => {
   it('hydrates hubs, rooms, members, and the active transcript', () => {
     hydrateRrcSatelliteSnapshot(snapshot());
     expect(useRrcHubStore.getState().hubs.size).toBe(1);
+    expect(
+      useRrcHubStore.getState().getHub('aabbccddeeff00112233445566778899')?.announce_stamped,
+    ).toBe(false);
     const session = useRrcSessionStore.getState();
     expect(session.hubDestHash).toBe('aabbccddeeff00112233445566778899');
     expect(session.activeRoom).toBe('general');

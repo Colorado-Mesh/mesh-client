@@ -364,8 +364,11 @@ mod tests {
 
     #[test]
     fn reorder_moves_primary_before_other_local_serial_blocks() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh-client-primary-rnode-{}", std::process::id()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-client-primary-rnode-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let content = r#"[reticulum]
