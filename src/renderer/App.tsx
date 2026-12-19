@@ -175,6 +175,7 @@ import {
   applyDisconnectedHistoryChannelFallback,
   channelIndicesFromLastRead,
   chatChannelsFromHistory,
+  isChannelSendBlockedUntilLiveDump,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from '@/renderer/lib/resolveDisconnectedChatChannels';
@@ -1515,6 +1516,16 @@ function AppContent() {
   const meshtasticLiveChannelDumpReady =
     meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
   const meshcoreLiveChannelDumpReady = latest_meshcoreRuntimeRef.current.channels.length > 0;
+  const meshtasticChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
+    operational:
+      meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale',
+    liveDumpReady: meshtasticLiveChannelDumpReady,
+  });
+  const meshcoreChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
+    operational:
+      meshcoreRuntime.state.status === 'configured' || meshcoreRuntime.state.status === 'stale',
+    liveDumpReady: meshcoreLiveChannelDumpReady,
+  });
   const meshtasticRestoredLayout = useMemo(
     () => loadLastChannelLayout('meshtastic', getActiveMeshProfileHistoryIdentityId('meshtastic')),
     // Reload after a live dump persists a new snapshot, and after a profile identity change.
@@ -2989,9 +3000,21 @@ function AppContent() {
         isSendAvailable: selectByProtocol(chatSendAvailableByProtocol, p),
         sendFn: selectByProtocol(latest_outboxSendFnByProtocolRef.current, p),
         connectedIdentityId: selectByProtocol(identityIdByProtocol, p) ?? null,
+        channelSendBlockedUntilDump:
+          p === 'meshtastic'
+            ? meshtasticChannelSendBlockedUntilDump
+            : p === 'meshcore'
+              ? meshcoreChannelSendBlockedUntilDump
+              : false,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [chatSendAvailableByProtocol, identityIdByProtocol, outboxSendFnByProtocol],
+    [
+      chatSendAvailableByProtocol,
+      identityIdByProtocol,
+      meshcoreChannelSendBlockedUntilDump,
+      meshtasticChannelSendBlockedUntilDump,
+      outboxSendFnByProtocol,
+    ],
   );
   useEmergencyOutboxDrain({ drains: emergencyOutboxDrains });
   const autoResendSendByProtocol = useMemo(
@@ -8157,6 +8180,13 @@ function AppContent() {
                                     }
                                     onSend={latest_chatOnSendByProtocolRef.current[chatProtocol]}
                                     composerDisabled={protocolSwitchPending || !chatActive}
+                                    channelSendBlockedUntilDump={
+                                      chatProtocol === 'meshtastic'
+                                        ? meshtasticChannelSendBlockedUntilDump
+                                        : chatProtocol === 'meshcore'
+                                          ? meshcoreChannelSendBlockedUntilDump
+                                          : false
+                                    }
                                     onReact={selectByProtocol(
                                       latest_sendReactionByProtocolRef.current,
                                       chatProtocol,

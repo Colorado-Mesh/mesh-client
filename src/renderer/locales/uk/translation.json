@@ -1161,7 +1161,10 @@
     "sarnegEncodedSummary": "{{count}} цифри закодовані — слова залишаються читабельними",
     "sarnegMissingWord": "Код слова відсутній — не може декодувати",
     "showMessageRouteOnMap": "Показати маршрут на карті",
-    "messageRouteUnavailable": "Деталі маршруту недоступні для цього повідомлення."
+    "messageRouteUnavailable": "Деталі маршруту недоступні для цього повідомлення.",
+    "composePlaceholderChannelDumpPending": "Очікування списку каналів...",
+    "readOnlyChannelDumpPending": "Очікування списку каналів цього радіо - повідомлення каналу тільки для читання",
+    "channelDumpPending": "Зачекайте список каналів цього радіо, перш ніж відправляти на канал."
   },
   "chatPayload": {
     "mention": "Згадайте {{label}}",

@@ -223,6 +223,33 @@ describe('useChatOutbox', () => {
     });
   });
 
+  it('rowFilter holds channel rows without sending them', async () => {
+    const channelRow = makeEntry({ id: 21, toNode: null, channel: 0, viewKey: 'ch:0' });
+    const dmRow = makeEntry({
+      id: 22,
+      toNode: 42,
+      channel: -1,
+      viewKey: 'dm:42',
+      payload: 'dm',
+    });
+    vi.mocked(mockOutbox.list).mockResolvedValue([channelRow, dmRow]);
+    const sendFn = vi.fn().mockResolvedValue(undefined);
+    renderHook(() =>
+      useChatOutbox({
+        protocol: 'meshtastic',
+        isSendAvailable: true,
+        sendFn,
+        rowFilter: (row) => row.toNode != null,
+      }),
+    );
+    await waitFor(() => {
+      expect(sendFn).toHaveBeenCalledTimes(1);
+    });
+    expect(sendFn.mock.calls[0]?.[0]).toBe('dm');
+    expect(mockOutbox.remove).toHaveBeenCalledWith(22);
+    expect(mockOutbox.remove).not.toHaveBeenCalledWith(21);
+  });
+
   it('drain removes row from state on success', async () => {
     const entry = makeEntry({ id: 5 });
     vi.mocked(mockOutbox.list).mockResolvedValue([entry]);

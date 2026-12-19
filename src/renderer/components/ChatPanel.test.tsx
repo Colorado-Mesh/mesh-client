@@ -4982,6 +4982,65 @@ describe('ChatPanel — draft persistence', () => {
     expect(getComposer()).not.toBeDisabled();
   });
 
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'keeps %s channel send read-only until the live dump arrives, without blocking DMs',
+    async (protocol) => {
+      const user = userEvent.setup();
+      const onSend = vi.fn().mockResolvedValue(undefined);
+      const channelView = render(
+        <ToastProvider>
+          <ChatPanel
+            {...baseProps}
+            protocol={protocol}
+            isConnected
+            onSend={onSend}
+            channelSendBlockedUntilDump
+          />
+        </ToastProvider>,
+      );
+      expect(getComposer()).toBeDisabled();
+      expect(
+        screen.getByText(/Waiting for this radio’s channel list — channel messages are read-only/),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      expect(onSend).not.toHaveBeenCalled();
+      channelView.unmount();
+
+      const dmOnSend = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ToastProvider>
+          <ChatPanel
+            {...baseProps}
+            protocol={protocol}
+            isConnected
+            onSend={dmOnSend}
+            channelSendBlockedUntilDump
+            initialDmTarget={2}
+            nodes={
+              new Map([
+                [
+                  2,
+                  {
+                    node_id: 2,
+                    long_name: 'Bob',
+                    short_name: 'Bob',
+                    hw_model: '',
+                    snr: 0,
+                    battery: 0,
+                    last_heard: Date.now(),
+                    latitude: null,
+                    longitude: null,
+                  },
+                ],
+              ])
+            }
+          />
+        </ToastProvider>,
+      );
+      expect(getComposer()).not.toBeDisabled();
+    },
+  );
+
   it('preserves unsent input when switching channels', async () => {
     const user = userEvent.setup();
     localStorage.clear();

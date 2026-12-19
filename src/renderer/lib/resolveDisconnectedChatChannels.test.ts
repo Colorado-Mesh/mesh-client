@@ -5,6 +5,7 @@ import {
   applyDisconnectedHistoryChannelFallback,
   channelIndicesFromLastRead,
   chatChannelsFromHistory,
+  isChannelSendBlockedUntilLiveDump,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from './resolveDisconnectedChatChannels';
@@ -204,5 +205,19 @@ describe('applyDisconnectedHistoryChannelFallback', () => {
       keyByIndex: history.keyByIndex,
       radioNodeId: 222,
     });
+  });
+});
+
+describe('isChannelSendBlockedUntilLiveDump', () => {
+  it('blocks channel send only while the radio is operational and the dump is pending', () => {
+    expect(isChannelSendBlockedUntilLiveDump({ operational: true, liveDumpReady: false })).toBe(
+      true,
+    );
+    expect(isChannelSendBlockedUntilLiveDump({ operational: true, liveDumpReady: true })).toBe(
+      false,
+    );
+    expect(isChannelSendBlockedUntilLiveDump({ operational: false, liveDumpReady: false })).toBe(
+      false,
+    );
   });
 });

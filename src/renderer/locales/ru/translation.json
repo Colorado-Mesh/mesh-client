@@ -1161,7 +1161,10 @@
     "sarnegEncodedSummary": "{{count}} цифры закодированы — слова остаются читаемыми",
     "sarnegMissingWord": "Кодовое слово пропущенный — не может расшифровать",
     "showMessageRouteOnMap": "Показать маршрут на карте",
-    "messageRouteUnavailable": "Подробности маршрута для этого сообщения не доступны."
+    "messageRouteUnavailable": "Подробности маршрута для этого сообщения не доступны.",
+    "composePlaceholderChannelDumpPending": "Ожидание списка каналов...",
+    "readOnlyChannelDumpPending": "Ожидание списка каналов этого радио — сообщения канала только для чтения",
+    "channelDumpPending": "Подождите список каналов этого радио, прежде чем отправлять на канале."
   },
   "chatPayload": {
     "mention": "Упоминание {{label}}",

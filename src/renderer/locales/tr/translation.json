@@ -1118,7 +1118,10 @@
     "sarnegEncodedSummary": "{{count}}/a.d. ~ kod kodlandı — kelimeler okunabilir",
     "sarnegMissingWord": "Kod kelimesi eksik - çözemez",
     "showMessageRouteOnMap": "Haritada rota göster",
-    "messageRouteUnavailable": "Rota detayları bu mesaj için mevcut değildir."
+    "messageRouteUnavailable": "Rota detayları bu mesaj için mevcut değildir.",
+    "composePlaceholderChannelDumpPending": "Kanal listesini beklemek...",
+    "readOnlyChannelDumpPending": "Bu radyonun kanal listesini beklemek - kanal mesajları sadece okunma",
+    "channelDumpPending": "Bir kanal göndermeden önce bu radyonun kanal listesini bekleyin."
   },
   "chatPayload": {
     "mention": "{{label}}'dan bahsedin",

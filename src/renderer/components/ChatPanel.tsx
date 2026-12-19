@@ -866,6 +866,11 @@ export interface ChatPanelProps {
   ) => string | null | undefined | Promise<string | null | undefined>;
   /** Block composer submits while a protocol switch has not committed. The draft stays. */
   composerDisabled?: boolean;
+  /**
+   * Radio is connected but the live channel dump has not arrived. Keep restored chips
+   * visible; channel send/react/resend stay off until the dump lands.
+   */
+  channelSendBlockedUntilDump?: boolean;
   onReact: (glyph: string, replyId: number, channel: number) => Promise<void>;
   onResend: (msg: ChatMessage) => void;
   /** MeshCore: stop waiting for a DM ACK and mark the send failed (cancels in-flight UI retry wait). */
@@ -985,6 +990,7 @@ function ChatPanel({
   ownNodeIds,
   onSend,
   composerDisabled = false,
+  channelSendBlockedUntilDump = false,
   onReact,
   onResend,
   onCancelPendingDmAck,
@@ -2478,6 +2484,9 @@ function ChatPanel({
       const send = async () => {
         // Asked after any flood-scope wait: the caller may no longer want this send.
         if (stillWanted && !(await stillWanted())) return;
+        if (channelSendBlockedUntilDump && dest == null) {
+          throw new Error(t('chatPanel.channelDumpPending'));
+        }
         result = await onSend(text, ch, dest, replyRef);
       };
       if (applyMeshcoreFloodScopeHashtag) {
@@ -2503,16 +2512,25 @@ function ChatPanel({
     },
     [
       applyMeshcoreFloodScopeHashtag,
+      channelSendBlockedUntilDump,
       meshcoreChannelSources,
       meshcoreFloodScopeHashtag,
       onSend,
       protocol,
       scopeRadioSignature,
+      t,
     ],
   );
 
   const outboxSendAvailable =
     isConnected && !(isMqttOnly && !protocolMqttProvidesChatSend(protocol));
+  const channelOutboxRowFilter = useMemo(
+    () =>
+      channelSendBlockedUntilDump
+        ? (row: { toNode: number | null }) => row.toNode != null
+        : undefined,
+    [channelSendBlockedUntilDump],
+  );
 
   const reachCheckChannelIndexes = useMemo(() => channels.map((c) => c.index), [channels]);
   const reachCheckCodePrefixes = useReachCheckCodePrefixes();
@@ -2520,7 +2538,7 @@ function ChatPanel({
     identityId: identityId ?? null,
     // App disables the composer while this panel is hidden or its protocol is switching; the
     // reach check sends like a typed message, so it obeys the same guard.
-    active: !composerDisabled,
+    active: !composerDisabled && !channelSendBlockedUntilDump,
     channels: meshcoreChannelSources ?? EMPTY_MESHCORE_CHANNEL_SOURCES,
     channelIndexes: reachCheckChannelIndexes,
     setChannel: (index, name, secret) =>
@@ -2669,6 +2687,7 @@ function ChatPanel({
     identityId: identityId ?? null,
     isSendAvailable: outboxSendAvailable,
     sendFn: outboxSendFn,
+    rowFilter: channelOutboxRowFilter,
   });
 
   const [editingScheduledRow, setEditingScheduledRow] = useState<OutboxEntry | null>(null);
@@ -3264,6 +3283,11 @@ function ChatPanel({
         setChatActionError({ message, viewKey });
         throw new Error(message);
       }
+      if (channelSendBlockedUntilDump && destination == null) {
+        const message = t('chatPanel.channelDumpPending');
+        setChatActionError({ message, viewKey });
+        throw new Error(message);
+      }
       if (
         protocol === 'meshcore' &&
         opts?.replyId != null &&
@@ -3303,6 +3327,7 @@ function ChatPanel({
       activeDmNode,
       applyMeshcoreFloodScopeHashtag,
       channel,
+      channelSendBlockedUntilDump,
       dmOnlyChat,
       meshcoreFloodScopeHashtag,
       onReact,
@@ -3328,6 +3353,7 @@ function ChatPanel({
     opts?: { keepCaptureFocus?: boolean },
   ) => {
     // Match handleSend: UI uses channel -1 as "primary"; MeshCore/Meshtastic send expects 0.
+    if (channelSendBlockedUntilDump && msgChannel !== -1) return;
     const sendChannel = msgChannel === -1 ? 0 : msgChannel;
     // Native macOS/Windows capture keeps focus on the hidden input until the OS insertion
     // settles; the caller clears it on the next frame so a duplicate insertion is swallowed
@@ -3925,10 +3951,21 @@ function ChatPanel({
           ? t('chatPanel.composePlaceholderDm', { name: dmNodeName })
           : !isConnected
             ? t('chatPanel.composePlaceholderConnectFirst')
-            : isMqttOnly
-              ? t('chatPanel.composePlaceholderMqttOnly')
-              : t('chatPanel.composePlaceholderDefault'),
-    [activeDmNode, dmOnlyChat, dmNodeName, isConnected, isDmMode, isMqttOnly, t],
+            : channelSendBlockedUntilDump
+              ? t('chatPanel.composePlaceholderChannelDumpPending')
+              : isMqttOnly
+                ? t('chatPanel.composePlaceholderMqttOnly')
+                : t('chatPanel.composePlaceholderDefault'),
+    [
+      activeDmNode,
+      channelSendBlockedUntilDump,
+      dmOnlyChat,
+      dmNodeName,
+      isConnected,
+      isDmMode,
+      isMqttOnly,
+      t,
+    ],
   );
 
   const renderDmTabList = (children: ReactNode) =>
@@ -4992,6 +5029,11 @@ function ChatPanel({
           <p className="text-muted text-sm">{t('chatPanel.readOnlyDisconnected')}</p>
         </div>
       )}
+      {isConnected && channelSendBlockedUntilDump && viewMode === 'channels' && (
+        <div className="bg-deep-black border-ink-800 mb-2 rounded-xl border p-4 text-center">
+          <p className="text-muted text-sm">{t('chatPanel.readOnlyChannelDumpPending')}</p>
+        </div>
+      )}
 
       {/* DM node info header */}
       {isDmMode &&
@@ -5874,6 +5916,9 @@ function ChatPanel({
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
+                                        if (channelSendBlockedUntilDump && msg.channel !== -1) {
+                                          return;
+                                        }
                                         onResend(msg);
                                       }}
                                       {...{ [PARENT_HOVER_ATTR]: '' }}
@@ -6429,7 +6474,10 @@ function ChatPanel({
           isMqttOnly={isMqttOnly}
           isDmMode={isDmMode}
           disabled={
-            composerDisabled || (dmOnlyChat && activeDmNode == null) || reticulumDmMissingLxmf
+            composerDisabled ||
+            (channelSendBlockedUntilDump && viewMode === 'channels') ||
+            (dmOnlyChat && activeDmNode == null) ||
+            reticulumDmMissingLxmf
           }
           composerContext={viewMode === 'dm' ? 'dm' : 'channel'}
           senderDisplayName={composerSelfDisplayName}
@@ -6456,6 +6504,9 @@ function ChatPanel({
           onSendLocationWaypoint={
             onSendLocationWaypoint
               ? async (lat, lon) => {
+                  if (channelSendBlockedUntilDump && viewMode === 'channels') {
+                    throw new Error(t('chatPanel.channelDumpPending'));
+                  }
                   await onSendLocationWaypoint(lat, lon, channel === -1 ? 0 : channel);
                 }
               : undefined

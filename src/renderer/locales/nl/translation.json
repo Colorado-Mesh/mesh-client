@@ -1119,7 +1119,10 @@
     "sarnegEncodedSummary": "{{count}} cijfers gecodeerd — woorden blijf leesbaar",
     "sarnegMissingWord": "Codewoord ontbreekt — kan niet decoderen",
     "showMessageRouteOnMap": "Route op kaart weergeven",
-    "messageRouteUnavailable": "Routegegevens zijn niet beschikbaar voor dit bericht."
+    "messageRouteUnavailable": "Routegegevens zijn niet beschikbaar voor dit bericht.",
+    "composePlaceholderChannelDumpPending": "Wachten op kanaallijst...",
+    "readOnlyChannelDumpPending": "Wachten op de kanaallijst van deze radio — kanaalberichten zijn alleen-lezen",
+    "channelDumpPending": "Wacht op de zenderlijst van deze radio voordat je op een kanaal verzendt."
   },
   "chatPayload": {
     "mention": "Vermeld {{label}}",

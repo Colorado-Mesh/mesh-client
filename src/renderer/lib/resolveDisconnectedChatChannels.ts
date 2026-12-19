@@ -176,6 +176,17 @@ export function applyDisconnectedHistoryChannelFallback(params: {
   };
 }
 
+/**
+ * Restored chips can stay visible while a radio is configured but still dumping
+ * channels. Channel TX on those chips is unsafe until the live list arrives.
+ */
+export function isChannelSendBlockedUntilLiveDump(params: {
+  operational: boolean;
+  liveDumpReady: boolean;
+}): boolean {
+  return params.operational && !params.liveDumpReady;
+}
+
 export function channelIndicesFromLastRead(lastRead: Readonly<Record<string, number>>): number[] {
   const indices: number[] = [];
   for (const key of Object.keys(lastRead)) {

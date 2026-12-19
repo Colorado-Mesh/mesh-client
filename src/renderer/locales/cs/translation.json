@@ -1143,7 +1143,10 @@
     "sarnegEncodedSummary": "{{count}} číslice kódované — slova zůstávají čitelná",
     "sarnegMissingWord": "Kódové slovo chybí – nelze dekódovat",
     "showMessageRouteOnMap": "Zobrazit trasu na mapě",
-    "messageRouteUnavailable": "Podrobnosti o trase nejsou pro tuto zprávu k dispozici."
+    "messageRouteUnavailable": "Podrobnosti o trase nejsou pro tuto zprávu k dispozici.",
+    "composePlaceholderChannelDumpPending": "Čekání na seznam kanálů...",
+    "readOnlyChannelDumpPending": "Čekání na seznam kanálů tohoto rádia - zprávy kanálu jsou pouze pro čtení",
+    "channelDumpPending": "Počkejte na seznam kanálů tohoto rádia před odesláním na kanál."
   },
   "chatPayload": {
     "mention": "Zmínit {{label}}",
