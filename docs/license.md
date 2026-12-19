@@ -20,7 +20,7 @@ License IDs vary by crate/version: Nomad remains **AGPL-3.0-or-later**; rsReticu
 
 - Sidecar source: [`reticulum-sidecar/`](../reticulum-sidecar/) in this repository
 - Architecture: [docs/reticulum.md](reticulum.md)
-- Attribution: [docs/credits.md](credits.md) (Ratspeak / rsReticulum / rsLXMF)
+- Attribution: [docs/credits.md](credits.md) (Ratspeak / rsReticulum / rsLXMF / rngit-rs)
 - npm dependencies: [docs/third-party-licenses.md](third-party-licenses.md)
 
 If you distribute builds that include the sidecar, comply with AGPL-3.0 source-offer requirements for that component.

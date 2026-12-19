@@ -6774,7 +6774,7 @@
     "terminal": "Terminál",
     "rrcHub": "Hub",
     "channeldata": "Data kanálu",
-    "rngit": "Úloviště",
+    "rngit": "Repozitáře",
     "rngitHost": "Hosting"
   },
   "takServerPanel": {
@@ -11439,7 +11439,7 @@
     "syncRepo": "Synchronizace",
     "sourceUrlAria": "Adresa URL zdroje forku nebo zrcadla",
     "sourceUrlPlaceholder": "rns://... zdroj URL",
-    "fork": "Vidlika",
+    "fork": "Fork",
     "mirror": "Zrcadlo",
     "refNameAria": "Větve nebo značka ref name",
     "refNamePlaceholder": "refs/heads/name nebo refs/tags/name",
@@ -11485,7 +11485,8 @@
       "cloneDestinationExists": "Soubor nebo úložiště již v této cílové složce existuje. Zvolte jinou nadřazenou složku nebo aktualiziujte existující kopii.",
       "localRepoSaveFailed": "Operace Git dokončena, ale její registraci nebylo možné zachránit. Soubory zůstávají na disku.",
       "jobLimitReached": "Příliš mnoho aktivních pracovních míst běží. Počkejte, až jeden skončí a zkuste to znovu.",
-      "jobCancellationUnavailable": "Tato práce je za bodem zrušení a dokončí a nahlásí svůj výsledek."
+      "jobCancellationUnavailable": "Tato práce je za bodem zrušení a dokončí a nahlásí svůj výsledek.",
+      "invalidRef": "Název větve nebo značky je příliš dlouhý."
     },
     "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu.",
     "ownNode": "Můj hostovaný uzl",
@@ -11498,7 +11499,8 @@
     "downloadResultTitle": "Dokončit stažení",
     "downloadSigner": "Ověřený signer: {{signer}}",
     "downloadVerified": "Manifest podpis ověřen.",
-    "downloadPath": "Uložení na {{path}}"
+    "downloadPath": "Uložení na {{path}}",
+    "urlPlaceholder": "rns://<cíl>/<skupina>/<repozitář>"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",
@@ -11530,9 +11532,9 @@
     "sourceAria": "Adresa URL zdrojová úložiště",
     "sourcePlaceholder": "rns://... zdroj URL",
     "followKindAria": "Sledujte laskav",
-    "fork": "Vidlika",
+    "fork": "Fork",
     "mirror": "Zrcadlo",
-    "sourceHint": "Zdroje musí být rns:// repozitáře, pokud není povolena podpora HTTPS.",
+    "sourceHint": "Zdroje musí být rns:// repozitáře. Fork, mirror a sync se ověřují identitou hostitele, takže soukromý zdroj musí povolit hash hostitele.",
     "noRepos": "Žádné hostované repozitáře.",
     "public": "veřejná",
     "private": "soukromé",
@@ -11581,7 +11583,9 @@
       "invalidDisplayName": "Zobrazeno jméno je příliš dlouhé nebo obsahuje ovládací znaky.",
       "rulesTargetSuperseded": "Před uložením se změnila složka nebo pravidla úložiště. Znovu otevřete editor oprávnění pro úpravu aktuálního úložiště.",
       "rulesTargetRequired": "Znovu načtete oprávnění před uložením, aby sidecar mohl ověřit cílové úložiště.",
-      "hostStartSuperseded": "Hostitelský start byl nahrazen novější změnou hostingu."
+      "hostStartSuperseded": "Hostitelský start byl nahrazen novější změnou hostingu.",
+      "rulesLoadFailed": "Pravidla oprávnění pro tento repozitář nebo skupinu se nepodařilo načíst.",
+      "rulesSaveFailed": "Pravidla oprávnění pro tento repozitář nebo skupinu se nepodařilo uložit."
     },
     "copyRepoUrl": "Kopírovat URL úložiště",
     "guideTitle": "Rychlý start",
@@ -11589,7 +11593,8 @@
     "guideStep2": "Vytvořte úložiště (zkontrolovat, zda může každý číst pro veřejný) nebo fork / zrcadlo zdroje rngit.",
     "guideStep3": "Klikněte na tlačítko Začíat hosting. Chcete-li spustit automaticky příště, zaškrtněte možnost Start hosting automaticky a Uložte nastavení.",
     "guideStep4": "Sdílet repozitář s Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nové repozitáře jsou soukromé, dokud neudělíte přístup ke čtení v Oprávnění....",
-    "addressHint": "Adresa URL úložiště je tento hash uzlu plus /GROUP/REPO. Pomocí adresy URL úložiště Kopírovat v řádku úložiště sdílet úplnou adresu."
+    "addressHint": "Adresa URL úložiště je tento hash uzlu plus /GROUP/REPO. Pomocí adresy URL úložiště Kopírovat v řádku úložiště sdílet úplnou adresu.",
+    "groupRulesAria": "Skupina, jejíž pravidla se mají upravit"
   },
   "rngitPermissions": {
     "readAccessTitle": "Přečtěte si přístup",
@@ -11629,6 +11634,13 @@
     "previewEmpty": "Žádná pravidla – výchozí popření.",
     "previewHint": "Toto je přesný text .povolený, který bude uložen. Tlačítka výše udržují protichůdné položky, jako je r:all s pravidly pro čtení per-identity ze souboru.",
     "clearAll": "Vymazat všechna výchozí pravidla",
-    "groupPublicOverrideWarning": "Skupina v současné době umožňuje každému číst. Přidejte správce (který se automaticky přečte) nebo omezenou čtečku nebo zvolte Blokovat číst, aby bylo toto úložiště soukromé."
+    "groupPublicOverrideWarning": "Skupina v současné době umožňuje každému číst. Přidejte správce (který se automaticky přečte) nebo omezenou čtečku nebo zvolte Blokovat číst, aby bylo toto úložiště soukromé.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

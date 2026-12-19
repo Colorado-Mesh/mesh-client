@@ -11315,7 +11315,7 @@
     "syncRepo": "Sincron",
     "sourceUrlAria": "URL de origem de fork ou espelho",
     "sourceUrlPlaceholder": "rns://... URL de origem",
-    "fork": "Garfo",
+    "fork": "Fork",
     "mirror": "Espelha",
     "refNameAria": "Nome do árbitro da filial ou da etiqueta",
     "refNamePlaceholder": "refs/heads/nome ou refs/tags/nome",
@@ -11361,7 +11361,8 @@
       "cloneDestinationExists": "Um arquivo ou repositório já existe nessa pasta de destino. Escolha outra pasta pai ou atualize a cópia existente.",
       "localRepoSaveFailed": "A operação do Git terminou, mas seu registro não pôde ser salvo. Os arquivos permanecem no disco.",
       "jobLimitReached": "Muitos empregos ativos estão em execução. Espere um terminar e tente novamente.",
-      "jobCancellationUnavailable": "Este trabalho passou do ponto de cancelamento e irá terminar e relatará seu resultado."
+      "jobCancellationUnavailable": "Este trabalho passou do ponto de cancelamento e irá terminar e relatará seu resultado.",
+      "invalidRef": "Esse nome de branch ou tag é longo demais."
     },
     "urlHint": "Endereço completo do repositório: rns://NODE_HASH/GROUP/REPO. Um endereço de nó nu não pode ser aberto.",
     "ownNode": "Meu nó hospedado",
@@ -11374,7 +11375,8 @@
     "downloadResultTitle": "Download concluído",
     "downloadSigner": "Signatár do versículo: {{signer}}",
     "downloadVerified": "assinatura manifestate verificada.",
-    "downloadPath": "Salva em {{path}}"
+    "downloadPath": "Salva em {{path}}",
+    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>"
   },
   "rngitHost": {
     "title": "Hospedar um nó rngit",
@@ -11406,9 +11408,9 @@
     "sourceAria": "URL de repositório de origem",
     "sourcePlaceholder": "rns://... URL de origem",
     "followKindAria": "Segue a espécie",
-    "fork": "Garfo",
+    "fork": "Fork",
     "mirror": "Espelha",
-    "sourceHint": "As fontes devem ser repositórios rns://, a menos que o suporte HTTPS esteja ativado.",
+    "sourceHint": "As fontes devem ser repositórios rns://. Fork, mirror e sync autenticam com a identidade do host, então uma origem privada precisa conceder esse hash do host.",
     "noRepos": "Sem repositórios hospedados.",
     "public": "público",
     "private": "privado",
@@ -11457,7 +11459,9 @@
       "invalidDisplayName": "Nome de exibição é muito longo ou contém caracteres de controle.",
       "rulesTargetSuperseded": "A pasta de repositórios ou o destino de regras alterados antes de salvar. Reabra o editor de permissões para editar o repositório atual.",
       "rulesTargetRequired": "Recarregue as permissões antes de salvar para que o sidecar possa verificar o repositório de destino.",
-      "hostStartSuperseded": "O início do anfitrião foi substituído por uma mudança de hospedagem mais recente."
+      "hostStartSuperseded": "O início do anfitrião foi substituído por uma mudança de hospedagem mais recente.",
+      "rulesLoadFailed": "Não foi possível carregar as regras de permissão deste repositório ou grupo.",
+      "rulesSaveFailed": "Não foi possível salvar as regras de permissão deste repositório ou grupo."
     },
     "copyRepoUrl": "Copiada de URL de repositório",
     "guideTitle": "Início rápido",
@@ -11465,7 +11469,8 @@
     "guideStep2": "Crie um repositório (verifique Qualquer pessoa pode ler para um público) ou fork/mirror uma fonte rngit.",
     "guideStep3": "Clique em Iniciar hospedagem. Para iniciar automaticamente da próxima vez, verifique Iniciar hospedagem automaticamente e Salvar configurações.",
     "guideStep4": "Compartilhe um repositório com Copy repository URL: rns://NODE_HASH/GROUP/REPO. Novos repositórios são privados até que você conceda acesso de leitura em Permissões....",
-    "addressHint": "Um URL do repositório é este hash de nó mais /GROUP/REPO. Use Copy repository URL em uma linha de repositório para compartilhar um endereço completo."
+    "addressHint": "Um URL do repositório é este hash de nó mais /GROUP/REPO. Use Copy repository URL em uma linha de repositório para compartilhar um endereço completo.",
+    "groupRulesAria": "Grupo cujas regras serão editadas"
   },
   "rngitPermissions": {
     "readAccessTitle": "Leia o acesso",
@@ -11505,6 +11510,13 @@
     "previewEmpty": "Nenhuma regra – inadimplemento negar.",
     "previewHint": "Este é o texto exato .allowed que será salvo. Os botões acima mantêm entradas contraditórias, como r:all com regras de leitura por identidade fora do arquivo.",
     "clearAll": "Limmar todas as regras de inadimp",
-    "groupPublicOverrideWarning": "O grupo atualmente permite que qualquer pessoa leia. Adicione um administrador (que é lido automaticamente) ou um leitor restrito, ou escolha Bloco de leitura, para manter este repositório privado."
+    "groupPublicOverrideWarning": "O grupo atualmente permite que qualquer pessoa leia. Adicione um administrador (que é lido automaticamente) ou um leitor restrito, ou escolha Bloco de leitura, para manter este repositório privado.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

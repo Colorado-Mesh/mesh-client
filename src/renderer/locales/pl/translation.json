@@ -11508,7 +11508,7 @@
     "syncRepo": "Synchron",
     "sourceUrlAria": "Adres URL widerka lub źródła lustrzanego",
     "sourceUrlPlaceholder": "rns://... źródło URL",
-    "fork": "Widlec",
+    "fork": "Fork",
     "mirror": "Lustro",
     "refNameAria": "Nazwa oddziału lub znacznika",
     "refNamePlaceholder": "refs/heads/name lub refs/tags/name",
@@ -11554,7 +11554,8 @@
       "cloneDestinationExists": "Plik lub repozytorium już istnieje w tym folderze docelowym. Wybierz inny folder nadrzędy lub zaktualizuj istniejącą kopię.",
       "localRepoSaveFailed": "Operacja Git zakończona, ale jej rejestracji nie udało się zapisać. Pliki pozostają na dysku.",
       "jobLimitReached": "Zbyt wiele aktywnych miejsc pracy jest uruchomionych. Poczekaj, aż ktoś skończy i spróbuj jeszcze raz.",
-      "jobCancellationUnavailable": "Ta praca jest po punkcie anulowania i zakończy i zgłosi swój wynik."
+      "jobCancellationUnavailable": "Ta praca jest po punkcie anulowania i zakończy i zgłosi swój wynik.",
+      "invalidRef": "Ta nazwa gałęzi lub tagu jest za długa."
     },
     "urlHint": "Pełny adres repozytorium: rns://NODE_HASH/GROUP/REPO. Nie można otworzyć adresu węzła gołego.",
     "ownNode": "Mój hostowy węzeł",
@@ -11567,7 +11568,8 @@
     "downloadResultTitle": "Kompletne pobieranie",
     "downloadSigner": "Sprawniony sygnator: {{signer}}",
     "downloadVerified": "Manifest podpis zweryfikowany.",
-    "downloadPath": "Zapisane do {{path}}"
+    "downloadPath": "Zapisane do {{path}}",
+    "urlPlaceholder": "rns://<cel>/<grupa>/<repo>"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",
@@ -11599,9 +11601,9 @@
     "sourceAria": "URL repozytorium źródłowego",
     "sourcePlaceholder": "rns://... źródło URL",
     "followKindAria": "Podąża za rodzaj",
-    "fork": "Widlec",
+    "fork": "Fork",
     "mirror": "Lustro",
-    "sourceHint": "Źródła muszą być repozytoriami rns://, chyba że obsługa HTTPS jest włączona.",
+    "sourceHint": "Źródła muszą być repozytoriami rns://. Fork, mirror i sync uwierzytelniają się tożsamością hosta, więc prywatne źródło musi przyznać ten hash hosta.",
     "noRepos": "Żadnych hostowych repozytoriów.",
     "public": "publiczne",
     "private": "prywatne",
@@ -11650,7 +11652,9 @@
       "invalidDisplayName": "Nazwa wyświetlacza jest zbyt długa lub zawiera znaki kontrolne.",
       "rulesTargetSuperseded": "Folder repozytoriów lub cel reguł zmieniony przed zapisem. Ponownie otwórz edytor uprawnień, aby edytować bieżące repozytorium.",
       "rulesTargetRequired": "Przeładuj uprawnienia przed zapisem, aby wózek boczny mógł zweryfikować docelowe repozytorium.",
-      "hostStartSuperseded": "Start gospodarza został zastąpiony przez nowszą zmianę hostingu."
+      "hostStartSuperseded": "Start gospodarza został zastąpiony przez nowszą zmianę hostingu.",
+      "rulesLoadFailed": "Nie udało się wczytać reguł uprawnień dla tego repozytorium lub grupy.",
+      "rulesSaveFailed": "Nie udało się zapisać reguł uprawnień dla tego repozytorium lub grupy."
     },
     "copyRepoUrl": "Skopiuj repozytorium URL",
     "guideTitle": "Szybki start",
@@ -11658,7 +11662,8 @@
     "guideStep2": "Utwórz repozytorium (sprawdź, czy każdy może przeczytać dla publicznego) lub rozwidź / odznacz źródło rngit.",
     "guideStep3": "Kliknij Rozpocznij hosting. Aby rozpocząć automatycznie następnym razem, sprawdź Uruchom hosting automatycznie i Zapisz ustawienia.",
     "guideStep4": "Udostępnij repozytoryum z adresem URL Repozytorium kopii: rns://NODE_HASH/GROUP/REPO. Nowe repozytoria są prywatne, dopóki nie przyznasz dostępu do odczytu w Uprawnieniach....",
-    "addressHint": "Repozytorium URL to ten hash plus /GROUP/REPO. Użyj adresu URL repozytorium kopii w wierszu repozytorium, aby udostępnić pełny adres."
+    "addressHint": "Repozytorium URL to ten hash plus /GROUP/REPO. Użyj adresu URL repozytorium kopii w wierszu repozytorium, aby udostępnić pełny adres.",
+    "groupRulesAria": "Grupa, której reguły mają być edytowane"
   },
   "rngitPermissions": {
     "readAccessTitle": "Dostęp do odczyt",
@@ -11698,6 +11703,13 @@
     "previewEmpty": "Żadne zasady — nie wywiązujeć z zobowiązań.",
     "previewHint": "Jest to dokładnie .lowed text, który zostanie zapisany. Przyciski powyżej utrzymują sprzeczne wpisy, takie jak r:all z regułami odczytu per-identity z pliku.",
     "clearAll": "Wyczyść wszystkie reguły default",
-    "groupPublicOverrideWarning": "Grupa obecnie pozwala każdemu czytać. Dodaj administratora (który zostanie odczytany automatycznie) lub ograniczony czytnik lub wybierz opcję Blokuj odczyt, aby zachować to repozytorium w tajemnicy."
+    "groupPublicOverrideWarning": "Grupa obecnie pozwala każdemu czytać. Dodaj administratora (który zostanie odczytany automatycznie) lub ograniczony czytnik lub wybierz opcję Blokuj odczyt, aby zachować to repozytorium w tajemnicy.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

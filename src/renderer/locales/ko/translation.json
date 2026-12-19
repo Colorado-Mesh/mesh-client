@@ -11382,7 +11382,8 @@
       "cloneDestinationExists": "파일 또는 저장소는 이미 해당 대상 폴더에 존재합니다. 다른 부모 폴더를 선택하거나 기존 복사본을 업데이트합니다.",
       "localRepoSaveFailed": "Git 작업은 완료되었지만 등록은 저장할 수 없습니다. 파일이 디스크에 남아 있습니다.",
       "jobLimitReached": "너무 많은 활동적인 직업이 운영되고 있습니다. 하나가 끝날 때까지 기다렸다가 다시 시도하십시오.",
-      "jobCancellationUnavailable": "이 작업은 취소 지점을 지났으며 결과를 완료하고보고합니다."
+      "jobCancellationUnavailable": "이 작업은 취소 지점을 지났으며 결과를 완료하고보고합니다.",
+      "invalidRef": "브랜치 또는 태그 이름이 너무 깁니다."
     },
     "urlHint": "전체 저장소 주소: rns://NODE_HASH/GROUP/REPO. 맨 노드 주소를 열 수 없습니다.",
     "ownNode": "내 호스팅 노드",
@@ -11395,7 +11396,8 @@
     "downloadResultTitle": "다운로드 완료",
     "downloadSigner": "검증된 서명자: {{signer}}",
     "downloadVerified": "매니피스트 서명 확인.",
-    "downloadPath": "{{path}}로 저장"
+    "downloadPath": "{{path}}로 저장",
+    "urlPlaceholder": "rns://<대상>/<그룹>/<저장소>"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",
@@ -11429,7 +11431,7 @@
     "followKindAria": "kind를 따르라",
     "fork": "포크",
     "mirror": "거울",
-    "sourceHint": "HTTPS 지원이 활성화되지 않는 한 소스는 rns:// 저장소여야 합니다.",
+    "sourceHint": "소스는 rns:// 저장소여야 합니다. Fork, mirror, sync는 호스트 identity로 인증하므로 비공개 소스는 해당 호스트 hash를 허용해야 합니다.",
     "noRepos": "호스팅된 저장소가 없습니다.",
     "public": "공공",
     "private": "개인",
@@ -11478,7 +11480,9 @@
       "invalidDisplayName": "표시 이름이 너무 길거나 컨트롤 문자가 포함되어 있습니다.",
       "rulesTargetSuperseded": "저장하기 전에 저장소 폴더 또는 규칙 대상이 변경되었습니다. 권한 편집기를 다시 열어 현재 저장소를 편집합니다.Reopen the permissions edit the current repository.",
       "rulesTargetRequired": "사이드카가 대상 저장소를 확인할 수 있도록 저장하기 전에 권한을 다시 로드합니다.",
-      "hostStartSuperseded": "호스트 시작은 새로운 호스팅 변경으로 대체되었습니다."
+      "hostStartSuperseded": "호스트 시작은 새로운 호스팅 변경으로 대체되었습니다.",
+      "rulesLoadFailed": "이 저장소 또는 그룹의 권한 규칙을 불러오지 못했습니다.",
+      "rulesSaveFailed": "이 저장소 또는 그룹의 권한 규칙을 저장하지 못했습니다."
     },
     "copyRepoUrl": "저장소 URL 복사",
     "guideTitle": "빠른 시작",
@@ -11486,7 +11490,8 @@
     "guideStep2": "저장소 만들기(누구나 공개 저장소를 읽을 수 있는지 확인) 또는 fork/mirror an rngi트 소스.",
     "guideStep3": "호스팅 시작을 클릭합니다. 다음 번에 자동으로 시작하려면 자동으로 호스팅 시작 및 설정 저장을 확인하십시오.",
     "guideStep4": "저장소 URL 복사로 저장소 공유: rns://NODE_HASH/GROUP/REPO. 새로운 저장소는 권한에서 읽기 액세스 권한을 부여 할 때까지 비공개입니다.",
-    "addressHint": "저장소 URL은 이 노드 해시와 /GROUP/REPO입니다. 저장소 행에 저장소 URL을 복사하여 전체 주소를 공유합니다.Use Copy repository URL on a repository row to share a complete address"
+    "addressHint": "저장소 URL은 이 노드 해시와 /GROUP/REPO입니다. 저장소 행에 저장소 URL을 복사하여 전체 주소를 공유합니다.Use Copy repository URL on a repository row to share a complete address",
+    "groupRulesAria": "규칙을 편집할 그룹"
   },
   "rngitPermissions": {
     "readAccessTitle": "액세스 읽기",
@@ -11526,6 +11531,13 @@
     "previewEmpty": "No rules — default deny.",
     "previewHint": "이것은 저장할 정확한 .allowed 텍스트입니다. 위의 버튼은 파일에서 항목당 읽기 규칙과 함께 r:all과 같은 모순된 항목을 유지합니다.",
     "clearAll": "모든 기본 규칙 지우기",
-    "groupPublicOverrideWarning": "이 그룹은 현재 누구나 읽을 수 있도록 허용합니다. 관리자(자동으로 읽는 사람) 또는 제한된 리더를 추가하거나 블록 읽기를 선택하여 이 저장소를 비공개로 유지합니다."
+    "groupPublicOverrideWarning": "이 그룹은 현재 누구나 읽을 수 있도록 허용합니다. 관리자(자동으로 읽는 사람) 또는 제한된 리더를 추가하거나 블록 읽기를 선택하여 이 저장소를 비공개로 유지합니다.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

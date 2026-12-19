@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canonicalizeRngitRules,
   generateRngitRules,
   parseRngitRules,
   rewriteRulesPrivate,
@@ -59,7 +60,37 @@ describe('rngit permissions model', () => {
 
     expect(rewriteRulesPublicRead('rw:all')).toBe('w:all\nr:all');
     expect(rewriteRulesPrivate('rw:all')).toBe('w:all');
+  });
 
+  it('emits r:none when restricted inside a public group with no reader', () => {
+    expect(
+      generateRngitRules(
+        { readMode: 'restricted', identities: [], extraLines: [] },
+        { groupPublicRead: true },
+      ),
+    ).toBe('r:none');
+  });
+
+  it('canonicalizes comma-separated and multi-word rngit rules', () => {
+    const model = parseRngitRules(`# keep\nr:all,w:${BOB}\nread write:${ADMIN}`);
+    expect(model.extraLines).toContain('# keep');
+    expect(model.readMode).toBe('public');
+    expect(model.identities).toEqual(
+      expect.arrayContaining([
+        { hash: BOB, perms: ['write'] },
+        { hash: ADMIN, perms: ['read', 'write'] },
+      ]),
+    );
+    expect(canonicalizeRngitRules(`r:all,w:${BOB}`, { allowCreate: true })).toContain(`w:${BOB}`);
+    expect(canonicalizeRngitRules(`r:all,w:${BOB}`, { allowCreate: true })).not.toContain(',');
+  });
+
+  it('preserves unshown create grants on repository-level save', () => {
+    const model = parseRngitRules(`c:${BOB}\nr:${BOB}`);
+    expect(generateRngitRules(model, { allowCreate: false })).toContain(`c:${BOB}`);
+  });
+
+  it('splits rw identity rules into read and write lines', () => {
     const identity = parseRngitRules(`rw:${BOB}`);
     expect(identity.identities).toEqual([{ hash: BOB, perms: ['read', 'write'] }]);
     expect(generateRngitRules(identity)).toBe(`r:${BOB}\nw:${BOB}`);

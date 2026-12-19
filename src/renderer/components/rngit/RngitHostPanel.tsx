@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 import { rngitApi, type RngitHostRepo, type RngitHostServing } from '@/renderer/lib/rngit/rngitApi';
 import { humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
-import { rewriteRulesPrivate, rewriteRulesPublicRead } from '@/renderer/lib/rngit/rngitPermissions';
+import {
+  canonicalizeRngitRules,
+  parseRngitRules,
+  rewriteRulesPrivate,
+  rewriteRulesPublicRead,
+} from '@/renderer/lib/rngit/rngitPermissions';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
@@ -63,6 +68,9 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   const [rulesDraft, setRulesDraft] = useState('');
   const [rulesGroupPublicRead, setRulesGroupPublicRead] = useState(false);
   const rulesRequestSeqRef = useRef(0);
+  const refreshHostSeqRef = useRef(0);
+  const identityHashRef = useRef<string | null>(null);
+  const [groupRulesTarget, setGroupRulesTarget] = useState('');
   const [newGroup, setNewGroup] = useState('');
   const [newName, setNewName] = useState('');
   const [newAdmin, setNewAdmin] = useState(true);
@@ -98,12 +106,14 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   });
 
   const refreshHost = useCallback(async () => {
+    const requestSeq = ++refreshHostSeqRef.current;
     try {
       const [statusRes, reposRes, activityRes] = await Promise.all([
         rngitApi.hostStatus(),
         rngitApi.hostRepos(),
         rngitApi.hostActivity(50),
       ]);
+      if (requestSeq !== refreshHostSeqRef.current) return;
       if (statusRes.ok && statusRes.serving) {
         setServing(statusRes.serving);
         if (!settingsDirtyRef.current) {
@@ -117,17 +127,17 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             pruneSynced: nextPruneSynced,
             autostart: nextAutostart,
           };
-          setRulesText(nextRulesText);
+          setRulesText(canonicalizeRngitRules(nextRulesText, { allowCreate: true }));
           setDisplayName(nextDisplayName);
           setPruneSynced(nextPruneSynced);
           setAutostart(nextAutostart);
         }
-        if (statusRes.serving.last_error) setError(statusRes.serving.last_error);
       } else if (statusRes.error) setError(statusRes.error);
       if (reposRes.ok) setRepos(reposRes.repos ?? []);
       else if (reposRes.error) setError(reposRes.error);
       if (activityRes.ok) setActivity(activityRes.activity ?? []);
     } catch (e) {
+      if (requestSeq !== refreshHostSeqRef.current) return;
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -152,16 +162,34 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   }, [isActive, refreshHost, setError]);
 
   useEffect(() => {
-    const latest = jobs[0];
-    if (!latest) return;
-    if (latest.kind !== 'host_follow' && latest.kind !== 'host_sync') return;
-    if (latest.state !== 'succeeded' && latest.state !== 'failed') return;
-    const marker = `${latest.id}:${latest.state}`;
+    const terminal = jobs.find(
+      (job) =>
+        (job.kind === 'host_follow' || job.kind === 'host_sync') &&
+        (job.state === 'succeeded' || job.state === 'failed'),
+    );
+    if (!terminal) return;
+    const marker = `${terminal.id}:${terminal.state}`;
     if (terminalHostEventRef.current === marker) return;
     terminalHostEventRef.current = marker;
     void refreshHost();
-    if (latest.state === 'failed' && latest.error) setError(latest.error);
+    if (terminal.state === 'failed' && terminal.error) setError(terminal.error);
   }, [jobs, refreshHost, setError]);
+
+  useEffect(() => {
+    const next = status?.identity_hash ?? null;
+    if (identityHashRef.current === null) {
+      identityHashRef.current = next;
+      return;
+    }
+    if (identityHashRef.current === next) return;
+    identityHashRef.current = next;
+    setRepos([]);
+    setRulesTarget(null);
+    setPeerResult(null);
+    setPeerPerms(null);
+    void refreshHost();
+    void refreshStatus();
+  }, [status?.identity_hash, refreshHost, refreshStatus]);
 
   const copy = (text: string) => {
     void writeClipboardText(text).catch(() => undefined);
@@ -407,7 +435,12 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
       }
       setRulesTarget({ group: target.group, name: target.name, targetId: res.target_id });
       setRulesGroupPublicRead(target.name ? Boolean(res.group_public_read) : false);
-      setRulesDraft(res.content ?? '');
+      setRulesDraft(
+        canonicalizeRngitRules(res.content ?? '', {
+          allowCreate: !target.name,
+          groupPublicRead: target.name ? Boolean(res.group_public_read) : false,
+        }),
+      );
       setRulesLoaded(Boolean(res.target_id));
       if (!res.target_id) setError('rules_load_failed');
     } catch (e) {
@@ -420,17 +453,20 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
   const saveRules = async () => {
     const target = rulesTarget;
     const targetId = target?.targetId;
+    const requestSeq = rulesRequestSeqRef.current;
     if (!target || !targetId || !rulesLoaded) return;
     setBusy(true);
     setError(null);
     try {
       const res = await rngitApi.hostRulesSet(target.group, target.name, rulesDraft, targetId);
+      if (requestSeq !== rulesRequestSeqRef.current) return;
       if (!res.ok) setError(res.error ?? 'rules_save_failed');
       else {
         cancelRules();
         await refreshHost();
       }
     } catch (e) {
+      if (requestSeq !== rulesRequestSeqRef.current) return;
       console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -448,7 +484,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         return;
       }
       setPeerResult((readRes.repos ?? []).map((r) => `${r.group}/${r.name}`));
-      const group = repos[0]?.group;
+      const group = groupRulesTarget || repos[0]?.group;
       if (group) {
         const checkRes = await rngitApi.hostAccessCheck(group, undefined, peerPreview.trim());
         if (checkRes.ok && checkRes.perms) setPeerPerms(checkRes.perms);
@@ -531,9 +567,14 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             {t('rngitHost.identity', { hash: serving.identity_hash })}
           </p>
         ) : null}
-        {displayError || displayLastError ? (
+        {displayError ? (
           <p role="alert" className="text-xs text-red-300">
-            {displayError ?? displayLastError}
+            {displayError}
+          </p>
+        ) : null}
+        {displayLastError ? (
+          <p role="status" className="text-xs text-red-300">
+            {displayLastError}
           </p>
         ) : null}
       </div>
@@ -746,9 +787,9 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         ) : (
           <p className="text-muted text-xs">{t('rngitHost.createHint')}</p>
         )}
-        {displayError || displayLastError ? (
+        {displayError ? (
           <p role="alert" className="text-xs text-red-300">
-            {displayError ?? displayLastError}
+            {displayError}
           </p>
         ) : null}
 
@@ -852,16 +893,32 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         )}
 
         {repos.length > 0 ? (
-          <button
-            type="button"
-            className={BTN}
-            onClick={() => {
-              const first = repos[0];
-              if (first) void openRules({ group: first.group });
-            }}
-          >
-            {t('rngitHost.groupRules')}
-          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            <select
+              className={SELECT_CLASS}
+              aria-label={t('rngitHost.groupRulesAria')}
+              value={groupRulesTarget || repos[0]?.group || ''}
+              onChange={(e) => {
+                setGroupRulesTarget(e.target.value);
+              }}
+            >
+              {[...new Set(repos.map((repo) => repo.group))].map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => {
+                const group = groupRulesTarget || repos[0]?.group;
+                if (group) void openRules({ group });
+              }}
+            >
+              {t('rngitHost.groupRules')}
+            </button>
+          </div>
         ) : null}
 
         {renameTo ? (
@@ -933,7 +990,18 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
             <button
               type="button"
               className={BTN_PRIMARY}
-              disabled={busy || !rulesLoaded || !rulesTarget.targetId}
+              disabled={
+                busy ||
+                !rulesLoaded ||
+                !rulesTarget.targetId ||
+                (Boolean(rulesTarget.name) &&
+                  rulesGroupPublicRead &&
+                  parseRngitRules(rulesDraft).readMode === 'restricted' &&
+                  !parseRngitRules(rulesDraft).identities.some(
+                    (identity) =>
+                      identity.perms.includes('admin') || identity.perms.includes('read'),
+                  ))
+              }
               onClick={() => void saveRules()}
             >
               {t('rngitHost.saveRules')}

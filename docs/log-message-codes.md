@@ -1634,3 +1634,10 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1644` | src/main/updater.ts:downloadVerificationFailure                                     |
 | `mcL1645` | src/main/updater.ts:downloadBlocked                                                 |
 | `mcL1646` | src/main/updater.ts:installBlocked                                                  |
+| `mcL1647` | src/main/ipc/reticulum-handlers.ts:rngitChooseCloneParent                           |
+| `mcL1648` | src/main/ipc/reticulum-handlers.ts:rngitCloneParentRejected                         |
+| `mcL1649` | src/main/ipc/reticulum-handlers.ts:rngitChooseDownloadDir                           |
+| `mcL1650` | src/main/ipc/reticulum-handlers.ts:rngitDownloadDirRejected                         |
+| `mcL1651` | src/main/ipc/reticulum-handlers.ts:rngitChooseHostContentSource                     |
+| `mcL1652` | src/main/ipc/reticulum-handlers.ts:rngitHostContentSourceRejected                   |
+| `mcL1653` | src/main/ipc/reticulum-handlers.ts:rngitRevealPathRejected                          |

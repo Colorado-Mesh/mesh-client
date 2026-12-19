@@ -38,6 +38,8 @@ describe('humanizeRngitError', () => {
       'rngit.errors.verificationFailed',
     );
     expect(humanizeRngitError('node_not allowed: Not allowed', t)).toBe('rngit.errors.notAllowed');
+    expect(humanizeRngitError('rules_load_failed', t)).toBe('rngitHost.errors.rulesLoadFailed');
+    expect(humanizeRngitError('rules_save_failed', t)).toBe('rngitHost.errors.rulesSaveFailed');
     expect(humanizeRngitError('some custom error', t)).toBe('some custom error');
     expect(humanizeRngitError(null, t)).toBeNull();
   });

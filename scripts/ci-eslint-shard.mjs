@@ -25,8 +25,10 @@ export const MAX_ESLINT_SHARDS = 16;
 
 /**
  * Flags shared by every shard. Two workers bound memory: each type-aware worker loads its
- * own TypeScript programs.
+ * own TypeScript programs. CI runners still need the same 8 GB heap local lint uses;
+ * worker threads inherit NODE_OPTIONS, and the default worker ceiling OOMs type-aware lint.
  */
+export const ESLINT_SHARD_HEAP_MB = 8192;
 export const ESLINT_SHARD_ARGS = Object.freeze([
   '--max-warnings',
   '0',
@@ -36,6 +38,21 @@ export const ESLINT_SHARD_ARGS = Object.freeze([
   'eslint.ci.config.mjs',
   '--no-warn-ignored',
 ]);
+
+/**
+ * Preserve any existing NODE_OPTIONS and ensure workers inherit an 8 GB heap.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function eslintShardEnv(env = process.env) {
+  const current = env.NODE_OPTIONS ?? '';
+  if (/--max-old-space-size=/.test(current)) return { ...env };
+  return {
+    ...env,
+    NODE_OPTIONS: `${current} --max-old-space-size=${String(ESLINT_SHARD_HEAP_MB)}`.trim(),
+  };
+}
 
 /**
  * @param {string | undefined} spec `<index>/<total>`, 1-based
@@ -143,10 +160,20 @@ export function runEslintShard(opts = {}) {
   const require = createRequire(import.meta.url);
   const eslintPackageJson = require.resolve('eslint/package.json');
   const eslintBin = path.join(path.dirname(eslintPackageJson), 'bin', 'eslint.js');
-  const result = spawnSyncFn(process.execPath, [eslintBin, ...ESLINT_SHARD_ARGS, ...files], {
-    cwd: root,
-    stdio: 'inherit',
-  });
+  const result = spawnSyncFn(
+    process.execPath,
+    [
+      `--max-old-space-size=${String(ESLINT_SHARD_HEAP_MB)}`,
+      eslintBin,
+      ...ESLINT_SHARD_ARGS,
+      ...files,
+    ],
+    {
+      cwd: root,
+      stdio: 'inherit',
+      env: eslintShardEnv(),
+    },
+  );
   if (result.error) {
     throw new Error(`[ci-eslint-shard] failed to spawn ESLint: ${result.error.message}`, {
       cause: result.error,

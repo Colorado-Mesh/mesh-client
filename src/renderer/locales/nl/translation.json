@@ -11298,7 +11298,7 @@
     "syncRepo": "Synchronisatie",
     "sourceUrlAria": "Fork of spiegel bron URL",
     "sourceUrlPlaceholder": "rns://... bron URL",
-    "fork": "Vork",
+    "fork": "Fork",
     "mirror": "Spiegel",
     "refNameAria": "Branch of tag ref naam",
     "refNamePlaceholder": "refs/koppen/naam of refs/tags/naam",
@@ -11344,7 +11344,8 @@
       "cloneDestinationExists": "Een bestand of repository bestaat al in die doelmap. Kies een andere bovenliggende map of werk de bestaande kopie bij.",
       "localRepoSaveFailed": "De Git-operatie voltooide, maar de registratie kon niet worden opgeslagen. De bestanden blijven op schijf staan.",
       "jobLimitReached": "Er lopen te veel actieve banen. Wacht tot er een is en probeer het opnieuw.",
-      "jobCancellationUnavailable": "Deze taak is voorbij het annuleringspunt en zal het resultaat ervan afronden en rapporteren."
+      "jobCancellationUnavailable": "Deze taak is voorbij het annuleringspunt en zal het resultaat ervan afronden en rapporteren.",
+      "invalidRef": "Die branch- of tagnaam is te lang."
     },
     "urlHint": "Volledig repository adres: rns://NODE_HASH/GROUP/REPO. Een kaal knooppuntadres kan niet worden geopend.",
     "ownNode": "Mijn gehoste knooppunt",
@@ -11357,7 +11358,8 @@
     "downloadResultTitle": "Voltooide download",
     "downloadSigner": "Geverifieerde ondertekenaar: {{signer}}",
     "downloadVerified": "Manifest handtekening geverifieerd.",
-    "downloadPath": "Opgeslagen in {{path}}"
+    "downloadPath": "Opgeslagen in {{path}}",
+    "urlPlaceholder": "rns://<bestemming>/<groep>/<repo>"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
@@ -11389,9 +11391,9 @@
     "sourceAria": "Bron repository URL",
     "sourcePlaceholder": "rns://... bron URL",
     "followKindAria": "Volg soort",
-    "fork": "Vork",
+    "fork": "Fork",
     "mirror": "Spiegel",
-    "sourceHint": "Bronnen moeten rns:// repositories zijn, tenzij HTTPS-ondersteuning is ingeschakeld.",
+    "sourceHint": "Bronnen moeten rns:// repositories zijn. Forks, mirrors en syncs authenticeren met de host-identiteit, dus een privébron moet die host-hash toestaan.",
     "noRepos": "Geen gehoste opslagplaatsen.",
     "public": "publiek",
     "private": "privé",
@@ -11440,7 +11442,9 @@
       "invalidDisplayName": "Weergavenaam is te lang of bevat controletekens.",
       "rulesTargetSuperseded": "De doelmap met opslagplaatsen of regels is gewijzigd voordat u opslaat. Heropen de machtigingen-editor om de huidige opslagplaats te bewerken.",
       "rulesTargetRequired": "Herlaad de machtigingen voordat u opslaat, zodat de zijspan de doelopslagplaats kan verifiëren.",
-      "hostStartSuperseded": "De hoststart werd vervangen door een nieuwere hostingwissel."
+      "hostStartSuperseded": "De hoststart werd vervangen door een nieuwere hostingwissel.",
+      "rulesLoadFailed": "Kan machtigingsregels voor deze repository of groep niet laden.",
+      "rulesSaveFailed": "Kan machtigingsregels voor deze repository of groep niet opslaan."
     },
     "copyRepoUrl": "Kopie repository URL",
     "guideTitle": "Snelstart",
@@ -11448,7 +11452,8 @@
     "guideStep2": "Maak een repository (controleer Iedereen kan lezen voor een openbare) of vork / spiegel een rngit bron.",
     "guideStep3": "Klik op Hosting starten. Als u de volgende keer automatisch wilt starten, controleert u Automatisch hosting starten en Instellingen opslaan.",
     "guideStep4": "Deel een repository met Copy repository URL: rns://NODE_HASH/GROUP/REPO. Nieuwe opslagplaatsen zijn privé totdat u leestoegang verleent in machtigingen....",
-    "addressHint": "Een repository URL is deze node hash plus /GROUP/REPO. Gebruik de URL van Copy repository op een rij voor opslagplaatsen om een volledig adres te delen."
+    "addressHint": "Een repository URL is deze node hash plus /GROUP/REPO. Gebruik de URL van Copy repository op een rij voor opslagplaatsen om een volledig adres te delen.",
+    "groupRulesAria": "Groep waarvan de regels worden bewerkt"
   },
   "rngitPermissions": {
     "readAccessTitle": "Lees toegang",
@@ -11488,6 +11493,13 @@
     "previewEmpty": "Geen regels — wanbetaling ontkennen.",
     "previewHint": "Dit is de exacte .gestelde tekst die wordt opgeslagen. Knoppen hierboven houden tegenstrijdige vermeldingen zoals r:all met per-identiteit leesregels uit het bestand.",
     "clearAll": "Alle standaardregels wissen",
-    "groupPublicOverrideWarning": "De groep laat momenteel iedereen lezen. Voeg een beheerder (die automatisch wordt gelezen) of een beperkte lezer toe, of kies Bloklezen, om deze repository privé te houden."
+    "groupPublicOverrideWarning": "De groep laat momenteel iedereen lezen. Voeg een beheerder (die automatisch wordt gelezen) of een beperkte lezer toe, of kies Bloklezen, om deze repository privé te houden.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }
