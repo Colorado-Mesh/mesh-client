@@ -27,7 +27,10 @@ import {
   capAndDedupeMeshNeighbors,
   capNeighborInfoReporterMap,
 } from '@/renderer/lib/meshNeighborLimits';
-import { meshtasticDbIdentityId } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import {
+  getActiveMeshProfileHistoryIdentityId,
+  meshtasticDbIdentityId,
+} from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -133,7 +136,10 @@ import {
   shouldSkipBleReconnectAfterExhaustion,
 } from '../lib/bleReconnectExhaustLatch';
 import { verifyGattRfLink } from '../lib/bleReconnectHelper';
-import { withMeshtasticChannelIdentity } from '../lib/channelIdentity';
+import {
+  buildMeshtasticChannelKeyByIndex,
+  withMeshtasticChannelIdentity,
+} from '../lib/channelIdentity';
 import { MAX_IN_MEMORY_CHAT_MESSAGES, trimChatMessagesToMax } from '../lib/chatInMemoryBuffer';
 import { nextChatReceivedAt } from '../lib/chatReceiveOrder';
 import {
@@ -171,6 +177,7 @@ import {
 } from '../lib/identityStoreReads';
 import { commitNodeRecordNow, discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import type { MeshtasticIngestSession } from '../lib/ingest/meshtasticIngest';
+import { loadLastChannelLayout, saveLastChannelLayout } from '../lib/lastChannelLayoutStorage';
 import { rehydrateMeshtasticConnectionParamsFromStorage } from '../lib/lastConnectionStorage';
 import { isLoraSenderBlocked } from '../lib/loraBlocklist';
 import { runLoraRfReconnectAttempt } from '../lib/loraRfReconnectAttempt';
@@ -234,7 +241,10 @@ import {
   meshtasticXmodemDownload,
   meshtasticXmodemUpload,
 } from '../lib/meshtastic/meshtasticXmodemTransfer';
-import { resolveMeshtasticChannels } from '../lib/meshtastic/resolveMeshtasticChannels';
+import {
+  isPlaceholderChannelList,
+  resolveMeshtasticChannels,
+} from '../lib/meshtastic/resolveMeshtasticChannels';
 import { setRemoteAdminReadsActive } from '../lib/meshtasticBacklogUtils';
 import { setMeshtasticConnectedMyNodeNum } from '../lib/meshtasticConnectedNodeRef';
 import {
@@ -1709,6 +1719,11 @@ export function useMeshtasticRuntime() {
       // RF session owns the live identity; profile history rebind applies when disconnected.
       if (deviceRef.current) return;
       lastKnownChannelsRef.current = [];
+      // Hook MQTT-only channels survive teardown; drop them so the save effect
+      // cannot write the previous profile's table under the destination identity.
+      setChannels([{ index: 0, name: 'Primary' }]);
+      setChannelConfigs([]);
+      channelConfigsRef.current = [];
       meshtasticIdentityIdRef.current = detail.meshtastic;
       setMeshtasticIdentityId(detail.meshtastic);
     };
@@ -5540,6 +5555,12 @@ export function useMeshtasticRuntime() {
     return queueStatus;
   }, [meshtasticIdentityId, queueStatus, meshtasticConnectionFromStore]);
 
+  const persistedChannelLayout = useMemo(
+    () => loadLastChannelLayout('meshtastic', getActiveMeshProfileHistoryIdentityId('meshtastic')),
+    // History identity is read from the profile store; identity rebind reloads the bucket.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- history identity is read from the profile store.
+    [meshtasticIdentityId],
+  );
   const resolvedChannels = useMemo(
     () =>
       resolveMeshtasticChannels({
@@ -5547,8 +5568,19 @@ export function useMeshtasticRuntime() {
         deviceRecordChannels: meshtasticDeviceRecord?.channels,
         hookChannels: channels,
         lastKnownChannels: lastKnownChannelsRef.current,
+        persistedLastChannels: persistedChannelLayout?.channels,
+        hookChannelsArePlaceholder:
+          isPlaceholderChannelList(channels) &&
+          channelConfigs.length === 0 &&
+          !meshtasticDeviceRecord?.channelConfigs.length,
       }),
-    [meshtasticIdentityId, channels, meshtasticDeviceRecord],
+    [
+      meshtasticIdentityId,
+      channels,
+      channelConfigs,
+      meshtasticDeviceRecord,
+      persistedChannelLayout,
+    ],
   );
   // Cache the last known real channel list post-commit — never mutate the ref
   // inside the useMemo above; React may replay or discard a render, which
@@ -5567,6 +5599,38 @@ export function useMeshtasticRuntime() {
       lastKnownChannelsRef.current = meshtasticDeviceRecord.channels;
     }
   }, [meshtasticIdentityId, meshtasticDeviceRecord]);
+
+  // Persist names + channel keys (never PSKs) so Chat can restore chips after a restart.
+  useEffect(() => {
+    const radioNodeId = state.myNodeNum;
+    const configs = meshtasticDeviceRecord?.channelConfigs.length
+      ? meshtasticDeviceRecord.channelConfigs
+      : channelConfigs;
+    const pills = meshtasticDeviceRecord?.channels.length
+      ? meshtasticDeviceRecord.channels
+      : channels;
+    const keyByIndex = buildMeshtasticChannelKeyByIndex(configs);
+    if (pills.length === 0 || Object.keys(keyByIndex).length === 0) return;
+    const rfDumpReady = state.status === 'configured' || state.status === 'stale';
+    const mqttOnlyDump = !deviceRef.current && configs.length > 0;
+    if (!rfDumpReady && !mqttOnlyDump) return;
+    const historyId = getActiveMeshProfileHistoryIdentityId('meshtastic');
+    const existing = loadLastChannelLayout('meshtastic', historyId);
+    // Disconnect keeps chips while myNodeNum drops to 0; do not forget the last radio id.
+    const persistedRadioNodeId = radioNodeId > 0 ? radioNodeId : (existing?.radioNodeId ?? 0);
+    saveLastChannelLayout('meshtastic', historyId, {
+      radioNodeId: persistedRadioNodeId,
+      channels: pills,
+      keyByIndex,
+    });
+  }, [
+    channelConfigs,
+    channels,
+    meshtasticDeviceRecord,
+    meshtasticIdentityId,
+    state.myNodeNum,
+    state.status,
+  ]);
 
   const resolvedChannelConfigs = useMemo(() => {
     if (!meshtasticIdentityId) return channelConfigs;

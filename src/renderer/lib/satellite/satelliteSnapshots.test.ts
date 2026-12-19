@@ -156,4 +156,22 @@ describe('buildChatSnapshot', () => {
     const read = readChatSnapshot({ ...snapshot, composerDisabled: true });
     expect(read).not.toHaveProperty('composerDisabled');
   });
+
+  it('carries the channel dump send gate into the pop-out snapshot', () => {
+    const snapshot = buildChatSnapshot({
+      protocol: 'meshcore',
+      myNodeNum: 1,
+      messages: [],
+      channels: [{ index: 0, name: 'Public' }],
+      nodes: new Map(),
+      isConnected: true,
+      channelSendBlockedUntilDump: true,
+    });
+    expect(snapshot.channelSendBlockedUntilDump).toBe(true);
+    expect(readChatSnapshot(snapshot)?.channelSendBlockedUntilDump).toBe(true);
+    expect(
+      readChatSnapshot({ ...snapshot, channelSendBlockedUntilDump: false })
+        ?.channelSendBlockedUntilDump,
+    ).toBe(false);
+  });
 });

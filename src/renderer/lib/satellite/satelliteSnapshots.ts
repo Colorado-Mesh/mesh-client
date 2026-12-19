@@ -76,6 +76,8 @@ export interface SatelliteChatSnapshot {
   isMqttOnly: boolean;
   connectionType: ConnectionType | null;
   dmOnlyChat: boolean;
+  /** Pop-out Chat keeps restored chips read-only until the live dump arrives. */
+  channelSendBlockedUntilDump: boolean;
 }
 
 /** Login role copied into a pop-out. Passwords stay in the main window. */
@@ -459,6 +461,7 @@ export function buildChatSnapshot(input: {
   isMqttOnly?: boolean;
   connectionType?: ConnectionType | null;
   dmOnlyChat?: boolean;
+  channelSendBlockedUntilDump?: boolean;
 }): SatelliteChatSnapshot {
   const messages = takeLast(input.messages, SATELLITE_CHAT_MESSAGE_LIMIT).map(slimChatMessage);
   const prefer = new Set<number>();
@@ -495,6 +498,7 @@ export function buildChatSnapshot(input: {
     isMqttOnly: input.isMqttOnly === true,
     connectionType: connectionType(input.connectionType),
     dmOnlyChat: input.dmOnlyChat === true,
+    channelSendBlockedUntilDump: input.channelSendBlockedUntilDump === true,
   };
 }
 
@@ -865,6 +869,7 @@ export function readChatSnapshot(value: unknown): SatelliteChatSnapshot | null {
       typeof value.connectionType === 'string' ? (value.connectionType as ConnectionType) : null,
     ),
     dmOnlyChat: value.dmOnlyChat === true,
+    channelSendBlockedUntilDump: value.channelSendBlockedUntilDump === true,
   };
 }
 

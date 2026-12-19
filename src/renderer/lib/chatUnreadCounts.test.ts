@@ -119,6 +119,26 @@ describe('chatUnreadCounts', () => {
     expect(total).toBe(1);
   });
 
+  it('counts unread on restored last-radio chips once configured indices are seeded', () => {
+    // Disconnected restore seeds configuredChannelIndices from the last radio's Chat chips.
+    const restoredChipIndices = new Set([0, 2]);
+    const counts = computeChannelUnreadCounts(
+      [
+        msg({ channel: 0, timestamp: 2000 }),
+        msg({ channel: 1, timestamp: 3000 }),
+        msg({ channel: 2, timestamp: 4000 }),
+      ],
+      {},
+      ownNodes,
+      'meshcore',
+      Date.now(),
+      { configuredChannelIndices: restoredChipIndices },
+    );
+    expect(counts.get(0)).toBe(1);
+    expect(counts.get(1)).toBeUndefined();
+    expect(counts.get(2)).toBe(1);
+  });
+
   it('does not filter channels when configuredChannelIndices is empty', () => {
     const counts = computeChannelUnreadCounts(
       [msg({ channel: 0, timestamp: 2000 }), msg({ channel: 1, timestamp: 3000 })],

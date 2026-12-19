@@ -67,4 +67,68 @@ describe('resolveMeshtasticChannels', () => {
       }),
     ).toBe(updated);
   });
+
+  it('restores the persisted last-radio list on a cold start instead of Primary', () => {
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(REAL);
+  });
+
+  it('keeps the persisted list while a connecting radio has not dumped channels yet', () => {
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'id-2',
+        deviceRecordChannels: [],
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(REAL);
+  });
+
+  it('replaces the persisted list once the connecting radio publishes device channels', () => {
+    const nextRadio = [{ index: 1, name: 'New' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'id-2',
+        deviceRecordChannels: nextRadio,
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(nextRadio);
+  });
+
+  it('keeps a live MQTT-only channel list instead of the persisted RF snapshot', () => {
+    const mqttOnly = [{ index: 0, name: 'LongFast' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: mqttOnly,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(mqttOnly);
+  });
+
+  it('keeps a real MQTT-only Primary name instead of treating it as the startup placeholder', () => {
+    const mqttOnly = [{ index: 0, name: 'Primary' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'offline',
+        deviceRecordChannels: [],
+        hookChannels: mqttOnly,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+        hookChannelsArePlaceholder: false,
+      }),
+    ).toBe(mqttOnly);
+  });
 });

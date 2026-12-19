@@ -606,6 +606,8 @@ export interface UseChatOutboxOptions {
    */
   identityId?: string | null;
   isSendAvailable: boolean;
+  /** Restrict which eligible rows are sent (e.g. hold channel rows until the live dump). */
+  rowFilter?: (row: OutboxEntry) => boolean;
   /** Test override for deterministic timeout coverage. */
   reticulumReceiptTimeoutMs?: number;
   sendFn: ChatOutboxSendFn;
@@ -633,22 +635,26 @@ export function useChatOutbox({
   protocol,
   identityId,
   isSendAvailable,
+  rowFilter,
   reticulumReceiptTimeoutMs = RETICULUM_RECEIPT_TIMEOUT_MS,
   sendFn,
 }: UseChatOutboxOptions): UseChatOutbox {
   const [rows, setRows] = useState<OutboxEntry[]>([]);
   const rowsRef = useRef<OutboxEntry[]>(rows);
   const drainingRef = useRef(false);
+  const drainAgainRef = useRef(false);
   const isSendAvailableRef = useRef(isSendAvailable);
   const identityIdRef = useRef(identityId);
   const sendFnRef = useRef(sendFn);
+  const rowFilterRef = useRef(rowFilter);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drainOnceRef = useRef<() => Promise<void>>(() => Promise.resolve());
   useEffect(() => {
     isSendAvailableRef.current = isSendAvailable;
     identityIdRef.current = identityId;
     sendFnRef.current = sendFn;
-  }, [identityId, isSendAvailable, sendFn]);
+    rowFilterRef.current = rowFilter;
+  }, [identityId, isSendAvailable, rowFilter, sendFn]);
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
@@ -722,7 +728,11 @@ export function useChatOutbox({
   }, []);
 
   const drainOnce = useCallback(async () => {
-    if (drainingRef.current || !isSendAvailable) return;
+    if (!isSendAvailable) return;
+    if (drainingRef.current) {
+      drainAgainRef.current = true;
+      return;
+    }
     drainingRef.current = true;
     try {
       const result = await drainChatOutboxOnce({
@@ -731,6 +741,7 @@ export function useChatOutbox({
           sendFnRef.current(text, channel, destination, replyId),
         isSendAvailable: () => isSendAvailableRef.current,
         getConnectedIdentityId: () => identityIdRef.current,
+        ...(rowFilterRef.current != null ? { rowFilter: rowFilterRef.current } : {}),
         reticulumReceiptTimeoutMs,
         onRowsListed: setRows,
         updateRow,
@@ -741,6 +752,10 @@ export function useChatOutbox({
       console.warn('mcL0734 [useChatOutbox] drainOnce failed', err);
     } finally {
       drainingRef.current = false;
+      if (drainAgainRef.current) {
+        drainAgainRef.current = false;
+        void drainOnceRef.current();
+      }
     }
   }, [
     protocol,
@@ -763,7 +778,7 @@ export function useChatOutbox({
     }
     // drainOnce intentionally omitted: only trigger on availability/protocol/identity change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identityId, isSendAvailable, protocol]);
+  }, [identityId, isSendAvailable, protocol, rowFilter]);
 
   // Allow runtimes to trigger drain on peer announce / path update
   useEffect(() => {

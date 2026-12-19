@@ -1118,7 +1118,10 @@
     "sarnegEncodedSummary": "{{count}} 文字のエンコード — 単語は読みやすいまま",
     "sarnegMissingWord": "「コードワードが欠落」—デコードできません",
     "showMessageRouteOnMap": "地図上でルートを表示します",
-    "messageRouteUnavailable": "このメッセージのルート情報は利用できません。"
+    "messageRouteUnavailable": "このメッセージのルート情報は利用できません。",
+    "composePlaceholderChannelDumpPending": "チャンネルリストを待っています...",
+    "readOnlyChannelDumpPending": "このラジオのチャンネルリストを待っている——チャンネルメッセージは読み取り専用です",
+    "channelDumpPending": "このラジオのチャンネルリストを待ってから、チャンネルに送信してください。"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",

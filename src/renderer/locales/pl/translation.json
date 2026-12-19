@@ -1160,7 +1160,10 @@
     "sarnegEncodedSummary": "{{count}} cyfry kodowane — słowa pozostają czytelne",
     "sarnegMissingWord": "Brak słowa kodu — nie można odkodować",
     "showMessageRouteOnMap": "Pokaż trasę na mapie",
-    "messageRouteUnavailable": "Szczegóły trasy nie są dostępne dla tej wiadomości."
+    "messageRouteUnavailable": "Szczegóły trasy nie są dostępne dla tej wiadomości.",
+    "composePlaceholderChannelDumpPending": "Czekając na listę kanałów...",
+    "readOnlyChannelDumpPending": "Czekanie na listę kanałów tego radia — wiadomości kanałowe są tylko do odczytu",
+    "channelDumpPending": "Poczekaj na listę kanałów tego radia przed wysłaniem na kanał."
   },
   "chatPayload": {
     "mention": "Wspomnij o {{label}}",

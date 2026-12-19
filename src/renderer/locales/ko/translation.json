@@ -1118,7 +1118,10 @@
     "sarnegEncodedSummary": "{{count}}/_digts encoded — words stay readable (암호로 인코딩된 숫자 —",
     "sarnegMissingWord": "코드 단어 누락 - 디코딩 할 수 없습니다",
     "showMessageRouteOnMap": "지도에 경로 표시",
-    "messageRouteUnavailable": "이 메시지에 대해 경로 세부 정보를 사용할 수 없습니다."
+    "messageRouteUnavailable": "이 메시지에 대해 경로 세부 정보를 사용할 수 없습니다.",
+    "composePlaceholderChannelDumpPending": "채널 리스트를 기다리면서...",
+    "readOnlyChannelDumpPending": "이 라디오의 채널 목록을 기다리기 - 채널 메시지는 읽기 전용",
+    "channelDumpPending": "채널에 보내기 전에 이 라디오의 채널 목록을 기다립니다."
   },
   "chatPayload": {
     "mention": "{{label}}을(를) 언급하세요",

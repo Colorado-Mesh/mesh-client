@@ -1117,7 +1117,10 @@
     "sarnegEncodedSummary": "{{count}} 编码——单词保持可读性",
     "sarnegMissingWord": "代码字缺失——无法解码",
     "showMessageRouteOnMap": "在地图上显示路线",
-    "messageRouteUnavailable": "此消息不提供路线详情。"
+    "messageRouteUnavailable": "此消息不提供路线详情。",
+    "composePlaceholderChannelDumpPending": "等待频道列表......",
+    "readOnlyChannelDumpPending": "等待此电台的频道列表——频道消息仅限阅读",
+    "channelDumpPending": "在发送频道之前,先等待收听此电台的频道列表。"
   },
   "chatPayload": {
     "mention": "提及{{label}}",

@@ -1641,3 +1641,4 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1651` | src/main/ipc/reticulum-handlers.ts:rngitChooseHostContentSource                     |
 | `mcL1652` | src/main/ipc/reticulum-handlers.ts:rngitHostContentSourceRejected                   |
 | `mcL1653` | src/main/ipc/reticulum-handlers.ts:rngitRevealPathRejected                          |
+| `mcL1654` | src/renderer/lib/lastChannelLayoutStorage.ts:saveLastChannelLayout                  |

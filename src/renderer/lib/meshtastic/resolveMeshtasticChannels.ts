@@ -3,6 +3,10 @@ export interface MeshtasticChannelListItem {
   name: string;
 }
 
+export function isPlaceholderChannelList(channels: MeshtasticChannelListItem[]): boolean {
+  return channels.length === 1 && channels[0]?.index === 0 && channels[0]?.name === 'Primary';
+}
+
 /**
  * Resolve the Meshtastic channel list ChatPanel should show.
  *
@@ -17,6 +21,10 @@ export interface MeshtasticChannelListItem {
  * identity is bound, that cache is refused so a different radio cannot
  * inherit the previous list.
  *
+ * `persistedLastChannels` restores the last radio's chips after an app restart
+ * while disconnected, and keeps them through auto-connect until the new radio
+ * publishes its own channel list.
+ *
  * A pure function so this logic can be unit-tested directly without mocking
  * the rest of the runtime hook; the caller (`useMeshtasticRuntime`) owns
  * updating the cache, and must do so outside of render (e.g. in an effect) —
@@ -28,9 +36,30 @@ export function resolveMeshtasticChannels(params: {
   deviceRecordChannels: MeshtasticChannelListItem[] | undefined;
   hookChannels: MeshtasticChannelListItem[];
   lastKnownChannels: MeshtasticChannelListItem[];
+  persistedLastChannels?: MeshtasticChannelListItem[];
+  /** True when hook channels are the startup Primary placeholder, not a named MQTT/RF table. */
+  hookChannelsArePlaceholder?: boolean;
 }): MeshtasticChannelListItem[] {
-  const { meshtasticIdentityId, deviceRecordChannels, hookChannels, lastKnownChannels } = params;
+  const {
+    meshtasticIdentityId,
+    deviceRecordChannels,
+    hookChannels,
+    lastKnownChannels,
+    persistedLastChannels = [],
+    hookChannelsArePlaceholder,
+  } = params;
   if (deviceRecordChannels && deviceRecordChannels.length > 0) return deviceRecordChannels;
   if (!meshtasticIdentityId && lastKnownChannels.length > 0) return lastKnownChannels;
+  // Keep the last list until this radio publishes channels. A node id can arrive
+  // before the dump; dropping chips in that gap is what made auto-connect flash empty.
+  const canRestorePersisted = persistedLastChannels.length > 0;
+  if (
+    canRestorePersisted &&
+    (!meshtasticIdentityId ||
+      (hookChannelsArePlaceholder ?? isPlaceholderChannelList(hookChannels)) ||
+      hookChannels.length === 0)
+  ) {
+    return persistedLastChannels;
+  }
   return hookChannels;
 }

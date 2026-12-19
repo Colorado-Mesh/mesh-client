@@ -1119,7 +1119,10 @@
     "sarnegEncodedSummary": "{{count}}dígitos codificados — palavras ficam legíveis",
     "sarnegMissingWord": "Código de palavra ausente — não pode decodificar",
     "showMessageRouteOnMap": "Mostrar rota no mapa",
-    "messageRouteUnavailable": "Detalhes da rota não estão disponíveis para esta mensagem."
+    "messageRouteUnavailable": "Detalhes da rota não estão disponíveis para esta mensagem.",
+    "composePlaceholderChannelDumpPending": "Esperando a lista de canais...",
+    "readOnlyChannelDumpPending": "À espera da lista de canais deste rádio — as mensagens de canal são somente leitura",
+    "channelDumpPending": "Aguarde a lista de canais deste rádio antes de enviar em um canal."
   },
   "chatPayload": {
     "mention": "Mencionar {{label}}",

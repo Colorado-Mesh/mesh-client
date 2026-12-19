@@ -599,3 +599,21 @@ export function meshcomListenGroupIdsFromSnapshot(
   if (!snap) return [];
   return parseMeshcomGrcListenList(snap.valuesByCommandId.setgrc);
 }
+
+/** Serial, BLE, and NET Console dump `--info` / HELLO, including the GRC listen filter. */
+function meshcomTransportPublishesListenGroups(connectionType: string | null | undefined): boolean {
+  return connectionType === 'serial' || connectionType === 'ble' || connectionType === 'netconsole';
+}
+
+/**
+ * MeshCom chips stay on history until the radio’s listen filter arrives.
+ * Command transports must finish that settings dump before channel send.
+ * UDP / TCP / HTTP never dump settings, so a configured link is already ready.
+ */
+export function isMeshcomLiveChannelDumpReady(params: {
+  connectionType: string | null | undefined;
+  settingsComplete: boolean;
+}): boolean {
+  if (!meshcomTransportPublishesListenGroups(params.connectionType)) return true;
+  return params.settingsComplete;
+}
