@@ -24,6 +24,7 @@ function settlePickedDirectory(
     return { canceled: true, path: null };
   }
   const picked = canonicalizePath(result.filePaths[0]) ?? path.resolve(result.filePaths[0]);
+  allowlist.clear();
   allowlist.add(picked);
   return { canceled: false, path: picked };
 }

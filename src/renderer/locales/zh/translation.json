@@ -11331,8 +11331,8 @@
     "createRepo": "创建仓库",
     "syncRepo": "同步",
     "sourceUrlAria": "叉或镜像源URL",
-    "sourceUrlPlaceholder": "rns:/... 源网址",
-    "fork": "叉",
+    "sourceUrlPlaceholder": "rns://… 源网址",
+    "fork": "Fork",
     "mirror": "镜子",
     "refNameAria": "分支或标签名称",
     "refNamePlaceholder": "refs/heads/name 或 refs/tags/name",
@@ -11354,7 +11354,7 @@
     "nodesHint": "节点是一个 Reticulum 目标,它托管 Git 仓库。使用节点启动 rns:地址:通过添加节点哈希、组和仓库,或在上方粘贴完整的仓库地址。",
     "errors": {
       "invalidUrl": "这不是一个有效的仓库地址。使用 rns://NODE_HASH/GROUP/REPO。",
-      "nodeAddressNotRepo": "这是一个节点地址,而不是仓库地址。添加一个组和仓库名称:rns://NODE_HASH/GROUP/REPO(例如 rns:/897772eb1331eba09a6fd411f8762/public/demo)。仅靠节点地址无法打开,因为 rngit 没有 node-wide 仓库目录。",
+      "nodeAddressNotRepo": "这是节点地址，而不是仓库地址。请加上组和仓库名：rns://NODE_HASH/GROUP/REPO（例如 rns://897772eb1331eba09a6fd411fe9f8762/public/demo）。仅凭节点地址无法打开，因为 rngit 没有覆盖整个节点的仓库目录。",
       "addressNeedsRepo": "在组后添加一个仓库名称:rns://NODE_HASH/GROUP/REPO。",
       "notLive": "使用 rngit 之前先启动 Reticulum 堆栈。",
       "invalidTag": "输入有效的释放标签。",
@@ -11378,7 +11378,8 @@
       "cloneDestinationExists": "该文件或仓库已经存在于该目标文件夹中。选择另一个父文件夹或更新现有副本。",
       "localRepoSaveFailed": "Git 操作已完成,但其注册无法保存。文件仍保存在磁盘上。",
       "jobLimitReached": "太多活跃的工作正在招聘。等待完成并再次尝试。",
-      "jobCancellationUnavailable": "此工作已超过取消点,将完成并报告其结果。"
+      "jobCancellationUnavailable": "此工作已超过取消点,将完成并报告其结果。",
+      "invalidRef": "该分支或标签名称过长。"
     },
     "urlHint": "完整仓库地址:rns://NODE_HASH/GROUP/REPO。无法打开一个裸露的节点地址。",
     "ownNode": "我的托管节点",
@@ -11391,7 +11392,8 @@
     "downloadResultTitle": "完成下载",
     "downloadSigner": "已验证的签名:{{signer}}",
     "downloadVerified": "已验证的签名。",
-    "downloadPath": "保存到{{path}}"
+    "downloadPath": "保存到{{path}}",
+    "urlPlaceholder": "rns://<目标>/<组>/<仓库>"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",
@@ -11421,11 +11423,11 @@
     "createRepo": "创建仓库",
     "followRepo": "叉/镜",
     "sourceAria": "源仓库 URL",
-    "sourcePlaceholder": "rns:/... 源网址",
+    "sourcePlaceholder": "rns://… 源网址",
     "followKindAria": "关注善意",
-    "fork": "叉",
+    "fork": "Fork",
     "mirror": "镜子",
-    "sourceHint": "源必须是 rns:// 仓库,除非启用 HTTPS 支持。",
+    "sourceHint": "源必须是 rns:// 仓库。Fork、mirror 和 sync 使用 host identity 认证，因此私有源必须授予该 host hash。",
     "noRepos": "没有托管仓库。",
     "public": "公开",
     "private": "私密",
@@ -11474,7 +11476,9 @@
       "invalidDisplayName": "显示名称过长或包含控制字符。",
       "rulesTargetSuperseded": "保存前,仓库文件夹或规则目标发生了变化。重新打开权限编辑器以编辑当前仓库。",
       "rulesTargetRequired": "在保存前重新加载权限,以便侧车能够验证目标仓库。",
-      "hostStartSuperseded": "主机启动被一个较新的主机更改所取代。"
+      "hostStartSuperseded": "主机启动被一个较新的主机更改所取代。",
+      "rulesLoadFailed": "无法加载此仓库或组的权限规则。",
+      "rulesSaveFailed": "无法保存此仓库或组的权限规则。"
     },
     "copyRepoUrl": "复制仓库 URL",
     "guideTitle": "快速开始",
@@ -11482,14 +11486,15 @@
     "guideStep2": "创建一个仓库(勾选任何人都可以为公共数据库阅读)或 叉/镜像 rngit 源。",
     "guideStep3": "单击“开始托管”。下次自动开始,请查看“开始自动托管”和“保存设置”。",
     "guideStep4": "共享一个包含复制仓库URL的仓库:rns://NODE_HASH/GROUP/REPO。新存储库是私有的,直到您在权限中授予读取访问权限。",
-    "addressHint": "仓库URL是这个节点哈希加/GROUP/REPO。使用仓库行上的复制仓库 URL 来共享一个完整的地址。"
+    "addressHint": "仓库URL是这个节点哈希加/GROUP/REPO。使用仓库行上的复制仓库 URL 来共享一个完整的地址。",
+    "groupRulesAria": "要编辑规则的组"
   },
   "rngitPermissions": {
     "readAccessTitle": "阅读访问权限",
     "readPublic": "任何人都可以阅读",
     "readRestricted": "受限(列出身份 + 管理员)",
     "readDenyDefault": "默认拒绝(无公开阅读)",
-    "readBlocked": "块读(R:none)",
+    "readBlocked": "阻止读取 (r:none)",
     "readHintPublic": "添加 r:all。任何人都可以列出并克隆;因为每个身份的阅读条目是多余的,因此被删除。",
     "readHintRestricted": "不添加 r:all。管理员可以阅读;其他身份需要阅读。在公共阅读组中,添加管理员或受限读取器以覆盖组规则。",
     "readHintBlocked": "添加 r:none。此模块适用于所有人,甚至管理员;使用限制来保持管理员的可读性。",
@@ -11522,6 +11527,13 @@
     "previewEmpty": "无规则——默认拒绝。",
     "previewHint": "这正是将保存的 .allowed 文本。上述按钮会将诸如 r:all 等相互矛盾的条目与 per-ity 读取规则排除在文件之外。",
     "clearAll": "清除所有默认规则",
-    "groupPublicOverrideWarning": "该团体目前允许任何人阅读。添加管理员(可自动读取)或受限读取器,或选择“块读取”以保持此仓库的私密。"
+    "groupPublicOverrideWarning": "该团体目前允许任何人阅读。添加管理员(可自动读取)或受限读取器,或选择“块读取”以保持此仓库的私密。",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

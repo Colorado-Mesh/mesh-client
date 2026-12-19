@@ -37,10 +37,13 @@ const MAX_LOG_LIMIT: usize = 200;
 const MAX_ACTIVITY: usize = 200;
 const MAX_JOBS: usize = 50;
 const MAX_URL_CHARS: usize = 512;
+const MAX_REF_CHARS: usize = 256;
 const MAX_WORK_TEXT_BYTES: usize = 256 * 1024;
 const MAX_RULES_BYTES: usize = 64 * 1024;
 const MAX_NAME_CHARS: usize = 100;
 const MAX_DISPLAY_NAME_CHARS: usize = 128;
+const MAX_NODES: usize = 200;
+const MAX_LOCAL_REPOS: usize = 100;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 static HOST_IDENTITY_INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -177,6 +180,16 @@ struct HostRuntime {
     tasks: Vec<JoinHandle<()>>,
 }
 
+struct HostContentSource {
+    runtime_path: PathBuf,
+    _capability: Option<ConsumedPathCapability>,
+}
+
+struct OwnerNodeCache {
+    root: PathBuf,
+    node: Arc<Node>,
+}
+
 struct HostView {
     destination_hash: Option<String>,
     started_at_ms: Option<u64>,
@@ -197,6 +210,8 @@ pub struct RngitManager {
     host_lifecycle: Mutex<()>,
     host_generation: AtomicU64,
     host_view: Mutex<HostView>,
+    host_content_source: Mutex<Option<HostContentSource>>,
+    owner_node_cache: Mutex<Option<OwnerNodeCache>>,
     activity: Arc<std::sync::Mutex<VecDeque<RngitActivity>>>,
     seq: AtomicU64,
     event_tx: broadcast::Sender<String>,
@@ -210,7 +225,7 @@ fn host_identity_path(storage_dir: &Path) -> PathBuf {
     storage_dir.join(HOST_IDENTITY_FILE)
 }
 
-fn load_persisted(storage_dir: &Path) -> RngitPersisted {
+fn load_persisted(storage_dir: &Path) -> Result<RngitPersisted, String> {
     let path = state_path(storage_dir);
     match fs::read_to_string(&path) {
         Ok(raw) => match serde_json::from_str::<RngitPersisted>(&raw) {
@@ -220,17 +235,17 @@ fn load_persisted(storage_dir: &Path) -> RngitPersisted {
                 if !raw.contains("\"autostart\"") {
                     state.host.autostart = state.host.enabled;
                 }
-                state
+                Ok(state)
             }
             Err(e) => {
-                tracing::warn!(error = %e, "rngit state parse failed; starting fresh");
-                RngitPersisted::default()
+                tracing::warn!(error = %e, "rngit state parse failed; leaving file unchanged");
+                Err(format!("rngit state parse failed: {e}"))
             }
         },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => RngitPersisted::default(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(RngitPersisted::default()),
         Err(e) => {
-            tracing::warn!(error = %e, "rngit state read failed; starting fresh");
-            RngitPersisted::default()
+            tracing::warn!(error = %e, "rngit state read failed; leaving file unchanged");
+            Err(format!("rngit state read failed: {e}"))
         }
     }
 }
@@ -238,18 +253,86 @@ fn load_persisted(storage_dir: &Path) -> RngitPersisted {
 fn save_persisted(storage_dir: &Path, state: &RngitPersisted) -> Result<(), String> {
     fs::create_dir_all(storage_dir).map_err(|e| e.to_string())?;
     let path = state_path(storage_dir);
-    let tmp = storage_dir.join(format!(
-        ".{STATE_FILE}.tmp-{}-{}",
-        std::process::id(),
-        now_ms()
-    ));
-    let raw = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
-    fs::write(&tmp, &raw).map_err(|e| e.to_string())?;
-    if let Err(e) = fs::rename(&tmp, &path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(e.to_string());
+    if path.exists() && load_persisted(storage_dir).is_err() {
+        return Err("rngit_state_corrupt".into());
     }
+    let raw = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
+    let mut file = tempfile::Builder::new()
+        .prefix(&format!(".{STATE_FILE}.tmp-"))
+        .make_in(storage_dir, |tmp| {
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            options.open(tmp)
+        })
+        .map_err(|e| e.to_string())?;
+    file.write_all(&raw).map_err(|e| e.to_string())?;
+    file.as_file().sync_all().map_err(|e| e.to_string())?;
+    let temp_path = file.into_temp_path();
+    fs::rename(&temp_path, path).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    fs::File::open(storage_dir)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn cap_nodes(nodes: &mut Vec<RngitNodeRecord>) {
+    if nodes.len() <= MAX_NODES {
+        return;
+    }
+    nodes.sort_by(|a, b| {
+        b.saved
+            .cmp(&a.saved)
+            .then(b.last_seen_ms.cmp(&a.last_seen_ms))
+    });
+    let mut unsaved: Vec<usize> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| !node.saved)
+        .map(|(idx, _)| idx)
+        .collect();
+    unsaved.sort_by_key(|idx| nodes[*idx].last_seen_ms);
+    let drop_count = nodes.len() - MAX_NODES;
+    let drop: std::collections::HashSet<usize> = unsaved.into_iter().take(drop_count).collect();
+    if drop.len() < drop_count {
+        nodes.truncate(MAX_NODES);
+        return;
+    }
+    let mut idx = 0;
+    nodes.retain(|_| {
+        let keep = !drop.contains(&idx);
+        idx += 1;
+        keep
+    });
+}
+
+fn cap_local_repos(repos: &mut Vec<RngitLocalRepo>) {
+    if repos.len() <= MAX_LOCAL_REPOS {
+        return;
+    }
+    repos.sort_by_key(|repo| std::cmp::Reverse(repo.created_at_ms));
+    repos.truncate(MAX_LOCAL_REPOS);
+}
+
+fn reject_overlong_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > MAX_URL_CHARS {
+        return Err("invalid_url".into());
+    }
+    Ok(trimmed.to_string())
+}
+
+fn reject_overlong_ref(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > MAX_REF_CHARS {
+        return Err("invalid_ref".into());
+    }
+    Ok(trimmed.to_string())
 }
 
 fn load_or_create_host_identity(storage_dir: &Path) -> Result<Identity, String> {
@@ -572,7 +655,16 @@ fn json_err(error: impl Into<String>) -> Value {
 
 impl RngitManager {
     pub fn new(storage_dir: PathBuf, event_tx: broadcast::Sender<String>) -> Self {
-        let state = load_persisted(&storage_dir);
+        let state = load_persisted(&storage_dir).unwrap_or_default();
+        let host_content_source =
+            state
+                .host
+                .content_source
+                .as_ref()
+                .map(|path| HostContentSource {
+                    runtime_path: PathBuf::from(path),
+                    _capability: None,
+                });
         Self {
             storage_dir,
             state: Mutex::new(state),
@@ -591,6 +683,8 @@ impl RngitManager {
                 started_at_ms: None,
                 last_error: None,
             }),
+            host_content_source: Mutex::new(host_content_source),
+            owner_node_cache: Mutex::new(None),
             activity: Arc::new(std::sync::Mutex::new(VecDeque::new())),
             seq: AtomicU64::new(0),
             event_tx,
@@ -672,15 +766,16 @@ impl RngitManager {
         {
             return Ok(Arc::clone(&running.node));
         }
-        let source = settings
-            .content_source
-            .clone()
-            .ok_or_else(|| "content_source_required".to_string())?;
-        let root = PathBuf::from(&source);
-        if !root.is_dir() {
-            return Err("content_source_invalid".into());
+        let root = self.host_runtime_root(settings).await?;
+        {
+            let cache = self.owner_node_cache.lock().await;
+            if let Some(cached) = cache.as_ref()
+                && cached.root == root
+            {
+                return Ok(Arc::clone(&cached.node));
+            }
         }
-        let mut node = Node::new(root);
+        let mut node = Node::new(root.clone());
         node.default_rules = Rule::parse(&settings.default_rules);
         node.prune_synced = settings.prune_synced;
         if let Some((rt, identity)) = runtime {
@@ -692,14 +787,20 @@ impl RngitManager {
                 Limits::default(),
             ));
         }
-        Ok(Arc::new(node))
+        let node = Arc::new(node);
+        *self.owner_node_cache.lock().await = Some(OwnerNodeCache {
+            root,
+            node: Arc::clone(&node),
+        });
+        Ok(node)
     }
 
-    async fn start_host(
-        self: &Arc<Self>,
-        runtime: ReticulumHandle,
-        settings: RngitHostSettings,
-    ) -> Result<(), String> {
+    async fn host_runtime_root(&self, settings: &RngitHostSettings) -> Result<PathBuf, String> {
+        if let Some(source) = self.host_content_source.lock().await.as_ref()
+            && source.runtime_path.is_dir()
+        {
+            return Ok(source.runtime_path.clone());
+        }
         let source = settings
             .content_source
             .clone()
@@ -708,6 +809,15 @@ impl RngitManager {
         if !root.is_dir() {
             return Err("content_source_invalid".into());
         }
+        Ok(root)
+    }
+
+    async fn start_host(
+        self: &Arc<Self>,
+        runtime: ReticulumHandle,
+        settings: RngitHostSettings,
+    ) -> Result<(), String> {
+        let root = self.host_runtime_root(&settings).await?;
         let generation = self.host_generation.fetch_add(1, Ordering::SeqCst) + 1;
         // Replace any existing destination before registering a new one under
         // the same identity/aspect (settings change restart).
@@ -719,7 +829,7 @@ impl RngitManager {
             let _ = old.registered.close().await;
         }
         let identity = load_or_create_host_identity(&self.storage_dir)?;
-        let mut node = Node::new(root);
+        let mut node = Node::new(root.clone());
         node.default_rules = Rule::parse(&settings.default_rules);
         node.prune_synced = settings.prune_synced;
         node.upstream = Some(rngit::serve::upstream(
@@ -728,6 +838,10 @@ impl RngitManager {
             Limits::default(),
         ));
         let node = Arc::new(node);
+        *self.owner_node_cache.lock().await = Some(OwnerNodeCache {
+            root,
+            node: Arc::clone(&node),
+        });
         let activity = {
             let manager = Arc::clone(self);
             Arc::new(move |path: &str, peer: Option<[u8; 16]>, status: u8| {
@@ -805,6 +919,44 @@ impl RngitManager {
         }
         if had_runtime && emit_event {
             self.emit("rngit.host.stopped", json!({}));
+        }
+        *self.owner_node_cache.lock().await = None;
+    }
+
+    pub async fn abort_live_work_for_detach(&self) {
+        {
+            let mut task_slot = self.discover_task.lock().await;
+            self.discover_generation.fetch_add(1, Ordering::SeqCst);
+            if let Some(task) = task_slot.take() {
+                task.abort();
+            }
+            self.discovering.store(false, Ordering::SeqCst);
+            self.discover_until_ms.store(0, Ordering::SeqCst);
+        }
+        let snapshots = {
+            let mut jobs = self.jobs.lock().await;
+            let mut aborts = self.job_aborts.lock().await;
+            let mut out = Vec::new();
+            for job in jobs.values_mut() {
+                if job.state != "running" && job.state != "queued" {
+                    continue;
+                }
+                if job.cancel_blocked {
+                    continue;
+                }
+                job.state = "failed".into();
+                job.phase = "failed".into();
+                job.error = Some("not_live".into());
+                job.updated_at_ms = now_ms();
+                if let Some(abort) = aborts.remove(&job.id) {
+                    abort.abort();
+                }
+                out.push(job.to_json());
+            }
+            out
+        };
+        for snapshot in snapshots {
+            self.emit("rngit.job", snapshot);
         }
     }
 
@@ -934,6 +1086,7 @@ impl StackHandle {
                                 saved: false,
                                 source: "discover".into(),
                             });
+                            cap_nodes(&mut state.nodes);
                         }
                         updates.push(json!({
                             "destination_hash": hash,
@@ -1415,16 +1568,14 @@ impl StackHandle {
             return json_err("invalid_url");
         };
         let op = operation.to_string();
-        let source = source
-            .unwrap_or_default()
-            .chars()
-            .take(MAX_URL_CHARS)
-            .collect::<String>();
-        let ref_name = ref_name
-            .unwrap_or_default()
-            .chars()
-            .take(256)
-            .collect::<String>();
+        let source = match reject_overlong_url(source.unwrap_or_default()) {
+            Ok(value) => value,
+            Err(error) => return json_err(error),
+        };
+        let ref_name = match reject_overlong_ref(ref_name.unwrap_or_default()) {
+            Ok(value) => value,
+            Err(error) => return json_err(error),
+        };
         self.run_client_write(move |runtime, identity| async move {
             let client = client_for(&runtime, &identity, repo.destination);
             let result = match op.as_str() {
@@ -1819,7 +1970,10 @@ impl StackHandle {
             match result {
                 Ok(refs) => {
                     stack
-                        .update_job(&job_id_task, |j| j.phase = "writing".into())
+                        .update_job(&job_id_task, |j| {
+                            j.phase = "writing".into();
+                            j.cancel_blocked = true;
+                        })
                         .await;
                     let path = display_parent
                         .map(|parent| {
@@ -1846,6 +2000,7 @@ impl StackHandle {
                         let mut guard = stack.rngit.state.lock().await;
                         let mut next = guard.clone();
                         next.local_repos.push(record);
+                        cap_local_repos(&mut next.local_repos);
                         match save_persisted(&stack.storage_dir, &next) {
                             Ok(()) => {
                                 *guard = next;
@@ -1935,6 +2090,12 @@ impl StackHandle {
             disconnect_client(&client).await;
             match result {
                 Ok(refs) => {
+                    stack
+                        .update_job(&job_id_task, |j| {
+                            j.phase = "writing".into();
+                            j.cancel_blocked = true;
+                        })
+                        .await;
                     let saved = {
                         let mut guard = stack.rngit.state.lock().await;
                         let mut next = guard.clone();
@@ -2142,18 +2303,61 @@ impl StackHandle {
                         Err(error) => Err(error),
                     }
                 } else {
-                    let fetched = match expected_signer {
-                        Some(signer) => client.fetch_release_signed_by(&repo, &tag, &signer).await,
-                        None => client.fetch_verified_release(&repo, &tag).await,
-                    };
-                    match fetched {
-                        Ok((manifest, files)) => files
-                            .into_iter()
-                            .find(|(name, _)| *name == artifact)
-                            .map(|(_, data)| (data, manifest.signer.signer, manifest.version))
-                            .ok_or_else(|| {
-                                rngit::Error::InvalidInput("release has no such artifact".into())
-                            }),
+                    match client.fetch_artifact(&repo, &tag, "manifest.rsm").await {
+                        Ok(rsm) => match rngit::sign::verify_manifest(&rsm) {
+                            Ok(manifest) => {
+                                match rngit::client::check_manifest_for(
+                                    &manifest,
+                                    &repo,
+                                    &tag,
+                                    expected_signer.as_ref(),
+                                ) {
+                                    Ok(()) => {
+                                        let listed = manifest
+                                            .artifacts
+                                            .iter()
+                                            .find(|entry| entry.name == artifact);
+                                        match listed {
+                                            Some(entry) => {
+                                                match client
+                                                    .fetch_artifact(&repo, &tag, &artifact)
+                                                    .await
+                                                {
+                                                    Ok(data) => {
+                                                        match rngit::sign::verify_rsg(
+                                                            &data, &entry.rsg,
+                                                        ) {
+                                                            Ok(info)
+                                                                if info.signer
+                                                                    == manifest.signer.signer =>
+                                                            {
+                                                                Ok((
+                                                                    data,
+                                                                    manifest.signer.signer,
+                                                                    manifest.version,
+                                                                ))
+                                                            }
+                                                            Ok(_) => Err(rngit::Error::Verify(
+                                                                format!(
+                                                                    "{artifact} was signed by a different identity than the manifest"
+                                                                ),
+                                                            )),
+                                                            Err(error) => Err(error),
+                                                        }
+                                                    }
+                                                    Err(error) => Err(error),
+                                                }
+                                            }
+                                            None => Err(rngit::Error::InvalidInput(
+                                                "release has no such artifact".into(),
+                                            )),
+                                        }
+                                    }
+                                    Err(error) => Err(error),
+                                }
+                            }
+                            Err(error) => Err(error),
+                        },
                         Err(error) => Err(error),
                     }
                 };
@@ -2161,7 +2365,10 @@ impl StackHandle {
             match fetched {
                 Ok((data, signer, version)) => {
                     stack
-                        .update_job(&job_id_task, |j| j.phase = "writing".into())
+                        .update_job(&job_id_task, |j| {
+                            j.phase = "writing".into();
+                            j.cancel_blocked = true;
+                        })
                         .await;
                     let dest = Path::new(&dest_dir).join(&artifact);
                     let write_result = (|| -> Result<String, String> {
@@ -2276,26 +2483,42 @@ impl StackHandle {
         json!({ "ok": true, "serving": serving })
     }
 
-    pub(crate) async fn rngit_host_set_content_source(&self, path: &str) -> Value {
+    pub(crate) async fn rngit_host_set_content_source_with_capability(
+        &self,
+        path: &str,
+        capability: Option<ConsumedPathCapability>,
+    ) -> Value {
         let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
-        let trimmed = path.trim();
-        if trimmed.is_empty() {
+        let runtime_path = capability
+            .as_ref()
+            .and_then(|cap| cap.runtime_path("path"))
+            .unwrap_or_else(|| PathBuf::from(path.trim()));
+        if runtime_path.as_os_str().is_empty() {
             return json_err("content_source_required");
         }
-        let root = PathBuf::from(trimmed);
-        if !root.is_dir() {
+        if !runtime_path.is_dir() {
             return json_err("content_source_invalid");
         }
-        let canonical = fs::canonicalize(&root).unwrap_or(root);
+        let display = capability
+            .as_ref()
+            .and_then(|cap| cap.canonical_path("path"))
+            .unwrap_or_else(|| {
+                fs::canonicalize(&runtime_path).unwrap_or_else(|_| runtime_path.clone())
+            });
         {
             let mut guard = self.rngit.state.lock().await;
             let mut next = guard.clone();
-            next.host.content_source = Some(canonical.to_string_lossy().into_owned());
+            next.host.content_source = Some(display.to_string_lossy().into_owned());
             if let Err(error) = save_persisted(&self.storage_dir, &next) {
                 return json_err(error);
             }
             *guard = next;
         }
+        *self.rngit.host_content_source.lock().await = Some(HostContentSource {
+            runtime_path,
+            _capability: capability,
+        });
+        *self.rngit.owner_node_cache.lock().await = None;
         let settings = self.rngit.state.lock().await.host.clone();
         if settings.enabled
             && let Ok((runtime, _)) = self.require_rngit_live()
@@ -2328,7 +2551,7 @@ impl StackHandle {
     pub(crate) async fn rngit_host_auto_restore(&self) {
         let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let settings = self.rngit.state.lock().await.host.clone();
-        if !settings.autostart {
+        if !settings.enabled && !settings.autostart {
             return;
         }
         let Ok((runtime, _)) = self.require_rngit_live() else {
@@ -2365,6 +2588,7 @@ impl StackHandle {
 
     pub(crate) async fn rngit_host_stop_for_detach(&self) {
         let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
+        self.rngit.abort_live_work_for_detach().await;
         self.rngit.stop_host_for_detach().await;
     }
 
@@ -2430,6 +2654,7 @@ impl StackHandle {
         } else {
             None
         };
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let node = match self.rngit_owner_node().await {
             Ok(node) => node,
             Err(error) => return json_err(error),
@@ -2470,14 +2695,10 @@ impl StackHandle {
         let Ok(repo_name) = repo_dir_name(name) else {
             return json_err("invalid_repo_name");
         };
-        let source_trimmed = source
-            .trim()
-            .chars()
-            .take(MAX_URL_CHARS)
-            .collect::<String>();
-        if source_trimmed.is_empty() {
-            return json_err("invalid_source");
-        }
+        let source_trimmed = match reject_overlong_url(source) {
+            Ok(value) if !value.is_empty() => value,
+            Ok(_) | Err(_) => return json_err("invalid_source"),
+        };
         let admin_hash = if admin {
             match admin_identity {
                 Some(raw) if !raw.trim().is_empty() => match parse_identity_hex(raw) {
@@ -2492,10 +2713,6 @@ impl StackHandle {
         } else {
             None
         };
-        let node = match self.rngit_owner_node().await {
-            Ok(node) => node,
-            Err(error) => return json_err(error),
-        };
         let job_id = self.rngit.next_id("rngit-job");
         let job = RngitJob::new(
             job_id.clone(),
@@ -2508,6 +2725,14 @@ impl StackHandle {
             if !stack.begin_job(&job_id_task, "fetching", true).await {
                 return;
             }
+            let _host_lifecycle = stack.rngit.host_lifecycle.lock().await;
+            let node = match stack.rngit_owner_node().await {
+                Ok(node) => node,
+                Err(error) => {
+                    stack.fail_job(&job_id_task, error).await;
+                    return;
+                }
+            };
             let kind = if mirror {
                 Follows::Mirror
             } else {
@@ -2545,10 +2770,6 @@ impl StackHandle {
         let Ok(repo_name) = repo_dir_name(name) else {
             return json_err("invalid_repo_name");
         };
-        let node = match self.rngit_owner_node().await {
-            Ok(node) => node,
-            Err(error) => return json_err(error),
-        };
         let job_id = self.rngit.next_id("rngit-job");
         let job = RngitJob::new(
             job_id.clone(),
@@ -2561,6 +2782,14 @@ impl StackHandle {
             if !stack.begin_job(&job_id_task, "fetching", true).await {
                 return;
             }
+            let _host_lifecycle = stack.rngit.host_lifecycle.lock().await;
+            let node = match stack.rngit_owner_node().await {
+                Ok(node) => node,
+                Err(error) => {
+                    stack.fail_job(&job_id_task, error).await;
+                    return;
+                }
+            };
             let result =
                 tokio::task::spawn_blocking(move || node.sync_repository(&group_name, &repo_name))
                     .await;
@@ -2588,6 +2817,7 @@ impl StackHandle {
         ) else {
             return json_err("invalid_repo_name");
         };
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let node = match self.rngit_owner_node().await {
             Ok(node) => node,
             Err(error) => return json_err(error),
@@ -2607,6 +2837,7 @@ impl StackHandle {
         let (Ok(group_name), Ok(repo_name)) = (plain_group_name(group), repo_dir_name(name)) else {
             return json_err("invalid_repo_name");
         };
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let node = match self.rngit_owner_node().await {
             Ok(node) => node,
             Err(error) => return json_err(error),
@@ -2867,6 +3098,9 @@ mod tests {
             .await;
         assert_eq!(result["ok"], true, "create failed: {result}");
         assert!(content.path().join("public").join("demo.git").is_dir());
+        let rules = std::fs::read_to_string(content.path().join("public").join("demo.git.allowed"))
+            .expect("private create writes rules");
+        assert!(rules.contains("r:none"), "private create rules: {rules}");
         let listed = stack.rngit_host_repos().await;
         assert_eq!(listed["ok"], true, "list failed: {listed}");
         assert_eq!(listed["repos"].as_array().map(Vec::len), Some(1));
@@ -2889,11 +3123,11 @@ mod tests {
             Box::pin(stack.rngit_host_set_serving(None, None, None, None, Some(true))).await;
         assert_eq!(enabled["ok"], true, "set failed: {enabled}");
         assert_eq!(enabled["serving"]["autostart"], true);
-        assert!(load_persisted(storage.path()).host.autostart);
+        assert!(load_persisted(storage.path()).unwrap().host.autostart);
         let disabled =
             Box::pin(stack.rngit_host_set_serving(None, None, None, None, Some(false))).await;
         assert_eq!(disabled["serving"]["autostart"], false);
-        assert!(!load_persisted(storage.path()).host.autostart);
+        assert!(!load_persisted(storage.path()).unwrap().host.autostart);
     }
     #[tokio::test]
     async fn host_rules_set_rejects_superseded_repository_target() {
@@ -2934,7 +3168,7 @@ mod tests {
         assert_ne!(first_target, "");
 
         let switched = stack
-            .rngit_host_set_content_source(&second.path().to_string_lossy())
+            .rngit_host_set_content_source_with_capability(&second.path().to_string_lossy(), None)
             .await;
         assert_eq!(switched["ok"], true, "switch failed: {switched}");
         let created_second = stack
@@ -2975,5 +3209,27 @@ mod tests {
             format!("adm:{}\nr:all", hex::encode(admin))
         );
         assert_eq!(initial_repo_rules(None, true), "r:all");
+    }
+
+    #[test]
+    fn save_persisted_refuses_to_overwrite_corrupt_state() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join(STATE_FILE);
+        std::fs::write(&path, "{not json").expect("write corrupt");
+        let err = save_persisted(dir.path(), &RngitPersisted::default()).expect_err("corrupt");
+        assert_eq!(err, "rngit_state_corrupt");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("preserved"),
+            "{not json"
+        );
+        assert!(load_persisted(dir.path()).is_err());
+    }
+
+    #[test]
+    fn overlong_urls_and_refs_are_rejected() {
+        let long = "a".repeat(MAX_URL_CHARS + 1);
+        assert!(reject_overlong_url(&long).is_err());
+        assert!(reject_overlong_ref(&"r".repeat(MAX_REF_CHARS + 1)).is_err());
+        assert_eq!(reject_overlong_url(" rns://x ").unwrap(), "rns://x");
     }
 }

@@ -109,9 +109,13 @@ export function humanizeRngitError(raw: string | null | undefined, t: TFunction)
     case 'rules_target_required':
       return t('rngitHost.errors.rulesTargetRequired');
     case 'rules_target_superseded':
-    case 'rules_load_failed':
-    case 'rules_save_failed':
       return t('rngitHost.errors.rulesTargetSuperseded');
+    case 'rules_load_failed':
+      return t('rngitHost.errors.rulesLoadFailed');
+    case 'rules_save_failed':
+      return t('rngitHost.errors.rulesSaveFailed');
+    case 'invalid_ref':
+      return t('rngit.errors.invalidRef');
     case 'host_start_superseded':
       return t('rngitHost.errors.hostStartSuperseded');
     default:

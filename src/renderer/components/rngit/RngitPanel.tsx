@@ -12,6 +12,7 @@ import {
   type RngitWorkSummary,
 } from '@/renderer/lib/rngit/rngitApi';
 import { analyzeRngitAddress, humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
+import { canonicalizeRngitRules } from '@/renderer/lib/rngit/rngitPermissions';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
@@ -62,6 +63,13 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const selectionSeqRef = useRef(0);
   const refsRequestRef = useRef(0);
   const permsRequestRef = useRef(0);
+  const commitRequestRef = useRef(0);
+  const treeRequestRef = useRef(0);
+  const fileRequestRef = useRef(0);
+  const logMoreRequestRef = useRef(0);
+  const releaseRequestRef = useRef(0);
+  const workRequestRef = useRef(0);
+  const identityHashRef = useRef<string | null>(null);
   const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
   const [head, setHead] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -143,6 +151,31 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     if (!isActive) return;
     void refreshAll();
   }, [isActive, refreshAll]);
+
+  useEffect(() => {
+    const next = status?.identity_hash ?? null;
+    if (identityHashRef.current === null) {
+      identityHashRef.current = next;
+      return;
+    }
+    if (identityHashRef.current === next) return;
+    identityHashRef.current = next;
+    selectionSeqRef.current += 1;
+    setSelectedUrl(null);
+    setSelectedRepoId(null);
+    setRefs([]);
+    setHead(null);
+    setCommits([]);
+    setCommitDetail(null);
+    setTreeEntries([]);
+    setFileView(null);
+    setReleases([]);
+    setReleaseDetail(null);
+    setWorkDoc(null);
+    setPermsText('');
+    setOwnRepos([]);
+    void refreshAll();
+  }, [status?.identity_hash, refreshAll]);
 
   const ownDestination = status?.host?.destination_hash ?? null;
   useEffect(() => {
@@ -390,7 +423,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           return;
         }
         if (res.ok) {
-          setPermsText(res.content ?? '');
+          setPermsText(canonicalizeRngitRules(res.content ?? '', { allowCreate: permsGroup }));
           setPermsParsed(res.parsed ?? []);
           setPermsLoaded(true);
         } else {
@@ -446,39 +479,63 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const openCommit = async (sha: string) => {
     if (!selectedRepo) return;
     const seq = selectionSeqRef.current;
+    const request = ++commitRequestRef.current;
+    const repoId = selectedRepo.id;
     try {
-      const res = await rngitApi.localCommit(selectedRepo.id, sha);
-      if (seq !== selectionSeqRef.current) return;
+      const res = await rngitApi.localCommit(repoId, sha);
+      if (seq !== selectionSeqRef.current || request !== commitRequestRef.current) return;
       if (res.ok && res.commit) setCommitDetail(res.commit);
       else setError(res.error ?? 'commit_failed');
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current) failApi(e, 'commit_failed');
+      if (seq === selectionSeqRef.current && request === commitRequestRef.current) {
+        failApi(e, 'commit_failed');
+      }
     }
   };
 
   const openTree = async (path: string) => {
     if (!selectedRepo) return;
     const seq = selectionSeqRef.current;
+    const request = ++treeRequestRef.current;
+    const repoId = selectedRepo.id;
+    const refName = selectedRef;
     setTreePath(path);
     setFileView(null);
     try {
-      const res = await rngitApi.localTree(selectedRepo.id, selectedRef, path);
-      if (seq !== selectionSeqRef.current) return;
+      const res = await rngitApi.localTree(repoId, refName, path);
+      if (
+        seq !== selectionSeqRef.current ||
+        request !== treeRequestRef.current ||
+        selectedRef !== refName
+      ) {
+        return;
+      }
       if (res.ok) setTreeEntries(res.entries ?? []);
       else setError(res.error ?? 'tree_failed');
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current) failApi(e, 'tree_failed');
+      if (seq === selectionSeqRef.current && request === treeRequestRef.current) {
+        failApi(e, 'tree_failed');
+      }
     }
   };
 
   const openFile = async (path: string) => {
     if (!selectedRepo) return;
     const seq = selectionSeqRef.current;
+    const request = ++fileRequestRef.current;
+    const repoId = selectedRepo.id;
+    const refName = selectedRef;
     try {
-      const res = await rngitApi.localFile(selectedRepo.id, selectedRef, path);
-      if (seq !== selectionSeqRef.current) return;
+      const res = await rngitApi.localFile(repoId, refName, path);
+      if (
+        seq !== selectionSeqRef.current ||
+        request !== fileRequestRef.current ||
+        selectedRef !== refName
+      ) {
+        return;
+      }
       if (res.ok)
         setFileView({
           path,
@@ -490,7 +547,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       else setError(res.error ?? 'file_failed');
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current) failApi(e, 'file_failed');
+      if (seq === selectionSeqRef.current && request === fileRequestRef.current) {
+        failApi(e, 'file_failed');
+      }
     }
   };
 
@@ -498,16 +557,19 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     if (!selectedUrl) return;
     const url = selectedUrl;
     const seq = selectionSeqRef.current;
+    const request = ++releaseRequestRef.current;
     try {
       const res = await rngitApi.releaseDetail(url, tag);
-      if (seq !== selectionSeqRef.current) return;
+      if (seq !== selectionSeqRef.current || request !== releaseRequestRef.current) return;
       if (res.ok && res.release) {
         setReleaseDetail(res.release);
         setReleaseDetailUrl(url);
       } else setError(res.error ?? 'release_failed');
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current) failApi(e, 'release_failed');
+      if (seq === selectionSeqRef.current && request === releaseRequestRef.current) {
+        failApi(e, 'release_failed');
+      }
     }
   };
 
@@ -515,16 +577,20 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     if (!selectedUrl) return;
     const url = selectedUrl;
     const seq = selectionSeqRef.current;
+    const request = ++workRequestRef.current;
+    const docId = doc.id;
     try {
-      const res = await rngitApi.workView(url, doc.id, scope);
-      if (seq !== selectionSeqRef.current) return;
+      const res = await rngitApi.workView(url, docId, scope);
+      if (seq !== selectionSeqRef.current || request !== workRequestRef.current) return;
       if (res.ok && res.doc) {
         setWorkDoc(res.doc);
         setWorkDocUrl(url);
       } else setError(res.error ?? 'work_view_failed');
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current) failApi(e, 'work_view_failed');
+      if (seq === selectionSeqRef.current && request === workRequestRef.current) {
+        failApi(e, 'work_view_failed');
+      }
     }
   };
 
@@ -637,7 +703,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const activeJobs = jobs.filter((j) => j.state === 'running' || j.state === 'queued');
-  const recentFailed = jobs.find((j) => j.state === 'failed') ?? null;
+  const latestJob = jobs[0] ?? null;
+  const recentFailed = latestJob?.state === 'failed' ? latestJob : null;
   const completedDownload =
     jobs.find(
       (j) =>
@@ -1019,6 +1086,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         type="button"
                         className={`${BTN} ${selectedRef === r.name ? 'bg-ink-700' : ''}`}
                         onClick={() => {
+                          selectionSeqRef.current += 1;
                           setSelectedRef(r.name);
                           setCommitDetail(null);
                           setFileView(null);
@@ -1083,10 +1151,18 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         onClick={() => {
                           if (!selectedRepo) return;
                           const seq = selectionSeqRef.current;
+                          const request = ++logMoreRequestRef.current;
+                          const repoId = selectedRepo.id;
+                          const refName = selectedRef;
                           void rngitApi
-                            .localLog(selectedRepo.id, selectedRef, commits.length, 50)
+                            .localLog(repoId, refName, commits.length, 50)
                             .then((res) => {
-                              if (seq !== selectionSeqRef.current) return;
+                              if (
+                                seq !== selectionSeqRef.current ||
+                                request !== logMoreRequestRef.current
+                              ) {
+                                return;
+                              }
                               if (res.ok) {
                                 setCommits((prev) => [...prev, ...(res.commits ?? [])]);
                                 setCommitsMore(Boolean(res.has_more));
@@ -1095,7 +1171,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                               }
                             })
                             .catch((e: unknown) => {
-                              if (seq === selectionSeqRef.current) failApi(e, 'log_failed');
+                              if (
+                                seq === selectionSeqRef.current &&
+                                request === logMoreRequestRef.current
+                              ) {
+                                failApi(e, 'log_failed');
+                              }
                             });
                         }}
                       >
@@ -1489,7 +1570,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     <div className="flex gap-1">
                       <button
                         type="button"
-                        className={permsGroup ? BTN_PRIMARY : BTN}
+                        className={!permsGroup ? BTN_PRIMARY : BTN}
                         onClick={() => {
                           setPermsGroup(false);
                         }}

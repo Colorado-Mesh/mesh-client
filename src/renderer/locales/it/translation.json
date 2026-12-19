@@ -11332,7 +11332,7 @@
     "syncRepo": "Sincronizzazione",
     "sourceUrlAria": "URL di fonte di forcella o mirror",
     "sourceUrlPlaceholder": "rns://... URL di origine",
-    "fork": "Forchetta",
+    "fork": "Fork",
     "mirror": "Specchio",
     "refNameAria": "Nome di ramo o tag ref",
     "refNamePlaceholder": "rifs/heads/name o rifs/tags/name",
@@ -11378,7 +11378,8 @@
       "cloneDestinationExists": "Un file o un repository esiste già in quella cartella di destinazione. Scegli un'altra cartella padre o aggiorna la copia esistente.",
       "localRepoSaveFailed": "Completata l'operazione Git, ma la sua registrazione non poteva essere salvata. I file rimangono su disco.",
       "jobLimitReached": "Troppi lavori attivi sono in esecuzione. Aspetta che uno finisa e riprova.",
-      "jobCancellationUnavailable": "Questo lavoro è passato il punto di cancellazione e terminerà e segnalerà il suo risultato."
+      "jobCancellationUnavailable": "Questo lavoro è passato il punto di cancellazione e terminerà e segnalerà il suo risultato.",
+      "invalidRef": "Il nome del branch o del tag è troppo lungo."
     },
     "urlHint": "Indirizzo del repository completo: rns://NODE_HASH/GROUP/REPO. Un indirizzo nodo nudo non può essere aperto.",
     "ownNode": "Il mio nodo ospitato",
@@ -11391,7 +11392,8 @@
     "downloadResultTitle": "Download completato",
     "downloadSigner": "Firmatore verificato: {{signer}}",
     "downloadVerified": "Firme manifesta verificata.",
-    "downloadPath": "Salvato in {{path}}"
+    "downloadPath": "Salvato in {{path}}",
+    "urlPlaceholder": "rns://<destinazione>/<gruppo>/<repo>"
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",
@@ -11423,9 +11425,9 @@
     "sourceAria": "URL di repository di origine",
     "sourcePlaceholder": "rns://... URL di origine",
     "followKindAria": "Segui tipo",
-    "fork": "Forchetta",
+    "fork": "Fork",
     "mirror": "Specchio",
-    "sourceHint": "Le fonti devono essere rns:// repository a meno che il supporto HTTPS non sia abilitato.",
+    "sourceHint": "Le fonti devono essere repository rns://. Fork, mirror e sync si autenticano con l'identità host; una sorgente privata deve concedere quell'hash host.",
     "noRepos": "Nessun deposito ospitato.",
     "public": "pubblico",
     "private": "privato",
@@ -11474,7 +11476,9 @@
       "invalidDisplayName": "Il nome visualizzato è troppo lungo o contiene caratteri di controllo.",
       "rulesTargetSuperseded": "La cartella dei repository o le regole hanno cambiato il target prima di salvare. Riaprire l'editor dei permessi per modificare il repository corrente.",
       "rulesTargetRequired": "Ricaricare le autorizzazioni prima di salvare in modo che la sidecar possa verificare il repository di destinazione.",
-      "hostStartSuperseded": "L'inizio ospite è stato sostituito da un nuovo cambiamento di hosting."
+      "hostStartSuperseded": "L'inizio ospite è stato sostituito da un nuovo cambiamento di hosting.",
+      "rulesLoadFailed": "Impossibile caricare le regole di permesso per questo repository o gruppo.",
+      "rulesSaveFailed": "Impossibile salvare le regole di permesso per questo repository o gruppo."
     },
     "copyRepoUrl": "Coppia URL di repository",
     "guideTitle": "Inizio rapido",
@@ -11482,7 +11486,8 @@
     "guideStep2": "Crea un repository (controlla Chiunque può leggere per uno pubblico) o fork/mirror una fonte rngit.",
     "guideStep3": "Fai clic su Inizia hosting. Per iniziare automaticamente la prossima volta, controllare automaticamente Start hosting e Salvare le impostazioni.",
     "guideStep4": "Condividi un repository con l'URL del repository di copia: rns://NODE_HASH/GROUP/REPO. I nuovi repository sono privati fino a quando non concedi l'accesso in lettura nei Permessi....",
-    "addressHint": "Un URL del repository è questo nodo hash plus /GROUP/REPO. Utilizzare l'URL del repository di copia su una riga del repository per condividere un indirizzo completo."
+    "addressHint": "Un URL del repository è questo nodo hash plus /GROUP/REPO. Utilizzare l'URL del repository di copia su una riga del repository per condividere un indirizzo completo.",
+    "groupRulesAria": "Gruppo di cui modificare le regole"
   },
   "rngitPermissions": {
     "readAccessTitle": "Leggi l'accesso",
@@ -11522,6 +11527,13 @@
     "previewEmpty": "Nessuna regola — default nega.",
     "previewHint": "Questo è il testo esatto .lewed che verrà salvato. I pulsanti di cui sopra mantengono voci contraddittorie come r:all con regole di lettura per-identità fuori dal file.",
     "clearAll": "Cancella tutte quelle regole di default",
-    "groupPublicOverrideWarning": "Il gruppo attualmente permette a chiunque di leggere. Aggiungere un amministratore (che viene letto automaticamente) o un lettore ristretto, o scegliere Blocca lettura, per mantenere questo repository privato."
+    "groupPublicOverrideWarning": "Il gruppo attualmente permette a chiunque di leggere. Aggiungere un amministratore (che viene letto automaticamente) o un lettore ristretto, o scegliere Blocca lettura, per mantenere questo repository privato.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

@@ -871,7 +871,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
       return await showRngitCloneParentDialog();
     } catch (err) {
       console.warn(
-        'mcL0301 [ReticulumIPC] rngitChooseCloneParent failed:',
+        'mcL1647 [ReticulumIPC] rngitChooseCloneParent failed:',
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
       );
       throw err;
@@ -892,7 +892,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
     const allowedParent = resolveAllowedRngitCloneParent(parentDir);
     if (!allowedParent) {
       console.warn(
-        'mcL0302 [ReticulumIPC] rngitClone rejected parent_dir not from picker:',
+        'mcL1648 [ReticulumIPC] rngitClone rejected parent_dir not from picker:',
         sanitizeLogMessage(parentDir),
       );
       return { ok: false, error: 'parent_dir_not_from_picker' };
@@ -937,7 +937,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
       return await showRngitSaveDirectoryDialog();
     } catch (err) {
       console.warn(
-        'mcL0303 [ReticulumIPC] rngitChooseDownloadDir failed:',
+        'mcL1649 [ReticulumIPC] rngitChooseDownloadDir failed:',
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
       );
       throw err;
@@ -961,7 +961,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
     const allowedDest = resolveAllowedRngitDownloadDir(destDir);
     if (!allowedDest) {
       console.warn(
-        'mcL0304 [ReticulumIPC] rngitDownloadRelease rejected dest_dir not from picker:',
+        'mcL1650 [ReticulumIPC] rngitDownloadRelease rejected dest_dir not from picker:',
         sanitizeLogMessage(destDir),
       );
       return { ok: false, error: 'dest_dir_not_from_picker' };
@@ -988,7 +988,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
       return await showRngitHostContentSourceDialog();
     } catch (err) {
       console.warn(
-        'mcL0305 [ReticulumIPC] rngitChooseHostContentSource failed:',
+        'mcL1651 [ReticulumIPC] rngitChooseHostContentSource failed:',
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
       );
       throw err;
@@ -1003,7 +1003,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
     const allowedSource = resolveAllowedRngitHostContentSource(pathArg);
     if (!allowedSource) {
       console.warn(
-        'mcL0306 [ReticulumIPC] rngitSetHostContentSource rejected path not from picker:',
+        'mcL1652 [ReticulumIPC] rngitSetHostContentSource rejected path not from picker:',
         sanitizeLogMessage(pathArg),
       );
       return { ok: false, error: 'content_source_not_from_picker' };
@@ -1032,7 +1032,7 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
     }
     if (!allowedPath) {
       console.warn(
-        'mcL0307 [ReticulumIPC] rngitRevealPath rejected path not under a picked folder or sidecar state:',
+        'mcL1653 [ReticulumIPC] rngitRevealPath rejected path not under a picked folder or sidecar state:',
         sanitizeLogMessage(pathArg),
       );
       return { ok: false, error: 'path_not_from_picker' };

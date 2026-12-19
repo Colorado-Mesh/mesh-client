@@ -6725,7 +6725,7 @@
     "terminal": "Terminal",
     "rrcHub": "Hub",
     "channeldata": "Kanal verileri",
-    "rngit": "Depozitiflik",
+    "rngit": "Depolar",
     "rngitHost": "Hosting"
   },
   "takServerPanel": {
@@ -11320,7 +11320,8 @@
     "scope": {
       "active": "Aktif",
       "completed": "Tamamlandı",
-      "proposed": "Önerili"
+      "proposed": "Önerili",
+      "all": "Tümü"
     },
     "openWorkAria": "Açık çalışma belgesi {{title}}",
     "workTitleAria": "İş belgesi başlığı",
@@ -11390,7 +11391,8 @@
       "cloneDestinationExists": "Bu hedef klasörde bir dosya veya depo zaten mevcuttur. Başka bir ebeveyn klasörü seçin veya mevcut kopyayı güncelleyin.",
       "localRepoSaveFailed": "Git operasyonu tamamlandı, ancak kaydı kurtarılanamadı. Dosyalar diskte kalır.",
       "jobLimitReached": "Çok fazla aktif iş çalışıyor. Birin bitirmeyi bekleyin ve tekrar deneyin.",
-      "jobCancellationUnavailable": "Bu iş iptal noktasının ötesine geçti ve sonucunu bitirecek ve rapor edecek."
+      "jobCancellationUnavailable": "Bu iş iptal noktasının ötesine geçti ve sonucunu bitirecek ve rapor edecek.",
+      "invalidRef": "Bu dal veya etiket adı çok uzun."
     },
     "urlHint": "Tam depo adresi: rns://NODE_HASH/GROUP/REPO. Çıplak düğüm adresi açılamıyor.",
     "ownNode": "Ev sahipliğim düğüm",
@@ -11403,7 +11405,8 @@
     "downloadResultTitle": "Tamamlanmış indirme",
     "downloadSigner": "Doğrulanmış imzacı: {{signer}}",
     "downloadVerified": "Manifest imza doğrulanmış.",
-    "downloadPath": "Saved to {{path}}"
+    "downloadPath": "Saved to {{path}}",
+    "urlPlaceholder": "rns://<hedef>/<grup>/<depo>"
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",
@@ -11437,7 +11440,7 @@
     "followKindAria": "Bir tür takip edin",
     "fork": "Fork",
     "mirror": "Ayna",
-    "sourceHint": "Kaynaklar, HTTPS desteği etkinleştirilmedikçe rns:// depo olmalıdır.",
+    "sourceHint": "Kaynaklar rns:// depoları olmalıdır. Fork, mirror ve sync host identity ile kimlik doğrular; özel bir kaynak bu host hash değerine izin vermelidir.",
     "noRepos": "Ev sahipliği yapılmadı depo yok.",
     "public": "Halk",
     "private": "özel",
@@ -11456,7 +11459,7 @@
     "saveRules": "Kural kaydedin",
     "previewTitle": "Akran olarak ön izleme",
     "peerHashAria": "Aker kimlik hash",
-    "peerHashPlaceholder": "32-21-21 kimlik hash",
+    "peerHashPlaceholder": "32-hex kimlik hash",
     "checkPeer": "Erişim kontrol edin",
     "readableRepos": "Okuyucu depolar:",
     "noReadableRepos": "Okunabilir depo yok.",
@@ -11470,7 +11473,7 @@
     "createHint": "Grup ve depo adları için harfler, basamaklar, çizgi, vurgu veya dot kullanın. Mevcut klasörler asla üzerine yazılmamış.",
     "refresh": "Hosting statüsünü bulun",
     "revealFolder": "Depoları yeniden canlandırın",
-    "autostart": "Reticulum __F.0__ başlatıldığında otomatik olarak hosting'i başlat",
+    "autostart": "Reticulum başladığında hosting'i otomatik başlat",
     "autostartHint": "Bu seçeneği değiştirdikten sonra ayırın Ayarları Kaydet. Bir dahaki sefere Reticulum yığını başladığında yürürlüğe girecek.",
     "publicRead": "Herkes okuyabilir (halkus deposu)",
     "makePublic": "Herkesin okuma yapmasına izin verin",
@@ -11486,7 +11489,9 @@
       "invalidDisplayName": "Görüntüleme adı çok uzundur veya kontrol karakterleri içerir.",
       "rulesTargetSuperseded": "Depolar klasörü veya kurallar hedefi kaydetmeden önce değişti. Mevcut deponun düzenlenmesi için izin editörlüğünü yeniden açın.",
       "rulesTargetRequired": "Tasarruf etmeden önce izinleri yeniden yükleyin, böylece yan araba hedef deponun doğrulayabilir.",
-      "hostStartSuperseded": "Ev sahibi başlangıcı, daha yeni bir barındırma değişikliği ile yerini değiştirdi."
+      "hostStartSuperseded": "Ev sahibi başlangıcı, daha yeni bir barındırma değişikliği ile yerini değiştirdi.",
+      "rulesLoadFailed": "Bu depo veya grup için izin kuralları yüklenemedi.",
+      "rulesSaveFailed": "Bu depo veya grup için izin kuralları kaydedilemedi."
     },
     "copyRepoUrl": "Depoy URL'Y adresini kopyalayın",
     "guideTitle": "Hızlı başlangıç",
@@ -11494,14 +11499,15 @@
     "guideStep2": "Bir depo oluşturun (Herkes halka halka okunabilir) veya bir rngit kaynağı çatlör / ayna oluşturun.",
     "guideStep3": "Hosting Başlat'ı tıklayın. Bir daha kez otomatik olarak başlamak için, otomatik olarak hosting'i kontrol edin ve ayarları kaydedin.",
     "guideStep4": "Bir depo kopya deposu URL'si ile paylaşın: rns://NODE_HASH/GROUP/REPO. İzinlerde okuma erişimi verene kadar yeni depolar özel.",
-    "addressHint": "Bir depo URL'si bu düğüm hash artı / GRUP / DEPO'dur. Tam bir adresi paylaşmak için bir depo satırında Kopya deposu URL'si kullanın."
+    "addressHint": "Bir depo URL'si bu düğüm hash artı / GRUP / DEPO'dur. Tam bir adresi paylaşmak için bir depo satırında Kopya deposu URL'si kullanın.",
+    "groupRulesAria": "Kuralları düzenlenecek grup"
   },
   "rngitPermissions": {
     "readAccessTitle": "Erişimi okuyun",
     "readPublic": "Herkes okuyabilir",
     "readRestricted": "Kısıtlı (listelenen kimlikler + yöneticiler)",
     "readDenyDefault": "Varsayılan inkar (hal kamu okuma yok)",
-    "readBlocked": "Blok okun (r:on:on)",
+    "readBlocked": "Okumayı engelle (r:none)",
     "readHintPublic": "R:all ekler. Herkes listeleyebilir ve klonlayabilir; kimlikler okuma girişleri gereksiz olduğu için kaldırılır.",
     "readHintRestricted": "R:all eklemezler. Yöneticiler okuyabilir; diğer kimliklerin okunmaya ihtiyacı var. Halka okunan bir grupta, grup kuralının geçersiz kılmak için bir yönetici veya sınırlı okuyucu ekleyin.",
     "readHintBlocked": "Ekler r: Bu bloklar herkes için, hatta yöneticiler için okunan; yöneticileri okunabilir tutmak için Kısıtlı kullanın.",
@@ -11534,6 +11540,13 @@
     "previewEmpty": "Kural yok - varsayılan inkar.",
     "previewHint": "Bu, kaydedilecek .a. izinli metindir. Yukarıdaki düğmeler, rl: .s. :all ile kimlik düşüklüğü okunan kurallar dosyadan dışarı.",
     "clearAll": "Tüm varsayılan kuralları temizleyin",
-    "groupPublicOverrideWarning": "Grup şu anda herkesin okuması için izin veriyor. Bu depoda özel tutmak için bir yönetici (kendi otomatik olarak okunan) veya kısıtlı bir okuyucu ekleyin veya bu depoda gizli tutmak için Blok okumayı seçin."
+    "groupPublicOverrideWarning": "Grup şu anda herkesin okuması için izin veriyor. Bu depoda özel tutmak için bir yönetici (kendi otomatik olarak okunan) veya kısıtlı bir okuyucu ekleyin veya bu depoda gizli tutmak için Blok okumayı seçin.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

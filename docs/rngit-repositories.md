@@ -18,7 +18,7 @@ The **Git → Repositories** page is the client side of [rngit](https://github.c
 
 Paste a full `rns://NODE_HASH/GROUP/REPO` address and click **Open**.
 
-- A bare node address (`rns://NODE_HASH`) is **not** a repository address. rngit has no node-wide repository directory request, so the page explains that you need to add `/GROUP/REPO`. Use **Use in address** on a known node as a starting point.
+- A bare node address (`rns://NODE_HASH`) is **not** a repository address. rngit has no node-wide repository directory request, so the page explains that you need to add `/GROUP/REPO`. Discovered-node rows offer **Save node** / **Forget node**; paste a full repository address to open one.
 - Trailing slashes are normalized.
 
 ## Git hosting nodes
@@ -55,7 +55,7 @@ Lists releases and displays one release's notes, signer, and artifacts.
 
 ### Work documents
 
-View active, completed, and proposed work documents, including author, signature-verified badge, content, and comments. Create or propose a document, add comments, edit, complete, activate, or delete documents using the active identity. Signature checks depend on the node returning the author's key; an unverified badge is shown when it cannot be confirmed.
+View active, completed, and proposed work documents, including author, signature-verified badge, content, and comments. Create or propose a document, add comments, complete, activate, or delete documents using the active identity. There is no in-panel work-document edit form. Signature checks depend on the node returning the author's key; an unverified badge is shown when it cannot be confirmed.
 
 ### Admin
 
@@ -63,7 +63,7 @@ Repository administration actions on the node: **Create repository**, **Fork**, 
 
 ## Jobs and logging
 
-Clone, update, push, and release downloads run as sidecar jobs with phases and a cancel button where best-effort cancellation is available. All failures are shown as human-readable messages; detailed diagnostics are logged to the DevTools console with `[RngitPanel]`, `[rngitStore]`, or sidecar prefixes.
+Clone, update, and release downloads run as sidecar jobs with phases and a cancel button where best-effort cancellation is available. The Repositories panel does not expose a push-job button. All failures are shown as human-readable messages; detailed diagnostics are logged to the DevTools console with `[RngitPanel]`, `[rngitStore]`, or sidecar prefixes.
 
 ## Related docs
 

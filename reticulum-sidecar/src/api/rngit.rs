@@ -533,7 +533,10 @@ async fn host_set_content_source(
     };
     Json(
         stack
-            .rngit_host_set_content_source(&canonical.to_string_lossy())
+            .rngit_host_set_content_source_with_capability(
+                &canonical.to_string_lossy(),
+                Some(capability),
+            )
             .await,
     )
     .into_response()

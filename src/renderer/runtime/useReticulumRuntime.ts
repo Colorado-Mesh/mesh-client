@@ -1400,6 +1400,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
               );
             });
             void scheduleRrcSessionStatusReconcile('events_lagged');
+            void useRngitStore.getState().refreshAll();
           }
         },
         ws_connected: (evt) => {
@@ -1416,6 +1417,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
                 );
               });
               void scheduleRrcSessionStatusReconcile('ws_reconnect');
+              void useRngitStore.getState().refreshAll();
             }
           }
         },

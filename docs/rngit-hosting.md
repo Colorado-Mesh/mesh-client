@@ -14,8 +14,8 @@ The **Quick start** card at the top of the page links to this document. The **Do
 ## Hosting controls
 
 - **Start hosting / Stop hosting** toggles the live destination. Starting requires a validated repositories folder and a live Reticulum stack. Stopping does not delete repositories or rules.
-- **Autostart** is a separate persisted option. With it enabled, hosting starts automatically when the live Reticulum stack attaches, even if it was stopped manually during the previous session.
-- A dedicated host identity is stored beside sidecar state (`rngit_host_identity`) so the destination address stays stable across client identity switches. The host identity hash is shown on the page; do not share it as your personal client identity.
+- **Autostart** is a separate persisted option. With it enabled, hosting starts automatically when the live Reticulum stack attaches, even if it was stopped manually during the previous session. If hosting was enabled when the stack detached, it is restored on reattach even without autostart.
+- A dedicated host identity is stored beside sidecar state (`rngit_host_identity`) so the destination address stays stable across client identity switches. The host identity hash is shown on the page; do not share it as your personal client identity. Forks, mirrors, and syncs authenticate as this host identity, so a private source must grant the host hash (not only the client hash).
 - Errors are shown inline in human-readable form. Hosting failures leave the option state visible with a `last_error` explanation instead of silently failing.
 
 ## Hosted repositories
@@ -26,7 +26,7 @@ Each row shows the group/repository, disk size, public-read/private badge, follo
 - **Allow anyone to read** / **Restrict access** — quick visibility toggle. Public adds `r:all` and removes a conflicting `r:none`. Restricting removes public read rules, keeps administrators readable, and falls back to `r:none` when no administrator identity is listed.
 - **Permissions…** — push-button selection panel used for both Host settings default rules and each repository/group: choose **Anyone can read**, **Restricted**, or **Block read**, add identities by hash (or **Add my identity** / **Make my identity admin**), and toggle permission chips (Read, Write, Releases, Issues / comments, Proposals, Admin, Create repos). The exact generated `perm:who` rules are shown in a preview; contradictory entries such as `r:all` alongside per-identity read rules are removed automatically. A warning appears when a restricted repository is inside a public-read group until an administrator or restricted reader is added.
 - **Sync** — for forks/mirrors, fetches from the configured source as a job.
-- **Rename** — moves a repository to a new group/name; adjust rules/releases/work documents if needed.
+- **Rename** — moves a repository to a new group/name. rngit-rs `Node::rename_repository` already moves rules, releases, and work documents with it.
 - **Delete** — permanently removes the repository, its rules, releases, and work documents from disk after confirmation.
 
 `Adm:` rules are written for the current identity when **Make my current identity administrator** is checked on creation.
@@ -50,7 +50,7 @@ Rules are line-based `permission:who` entries:
 
 `who` is `all`, `none`, or a 32-hex Reticulum identity hash. Resolution is per permission: work document → repository → group → node default. A repository rule for a permission overrides the group rule; `none` beats `all` beats a named identity at the same level; no read permission hides the repository as `Not found`. Keep node default rules empty (the default-deny behavior); avoid adding a blanket `r:none` fallback because `none` beats named grants.
 
-Rule writes from **Permissions…** are bound to the repository/group instance that was loaded from the current repositories folder; if the folder changes before saving, the sidecar rejects the stale edit instead of writing to a same-named repository in the new folder. Use **Preview as peer** with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use **Edit group rules…** to change group-level defaults for a group (the selector currently uses the first group shown; pick a group with multiple groups using the raw rule editor/API if needed — see the IPC doc).
+Rule writes from **Permissions…** are bound to the repository/group instance that was loaded from the current repositories folder; if the folder changes before saving, the sidecar rejects the stale edit instead of writing to a same-named repository in the new folder. Use **Preview as peer** with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use the group selector and **Edit group rules…** to change group-level defaults for a chosen group.
 
 ## Reserved functions and limits
 

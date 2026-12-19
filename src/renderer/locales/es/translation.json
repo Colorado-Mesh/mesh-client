@@ -11351,7 +11351,8 @@
       "cloneDestinationExists": "Ya existe un archivo o repositro en esa carpeta de destino. Elija otra carpeta principal o actualice la copia existente.",
       "localRepoSaveFailed": "La operación Git se completó, pero su registro no se pudo salvar. Los archivos permanecen en el disco.",
       "jobLimitReached": "Se están ejecutando demasiados trabajos activos. Espere a que uno termine e intente de nuevo.",
-      "jobCancellationUnavailable": "Este trabajo ha pasado el punto de cancelación y terminará e informará su resultado."
+      "jobCancellationUnavailable": "Este trabajo ha pasado el punto de cancelación y terminará e informará su resultado.",
+      "invalidRef": "Ese nombre de rama o etiqueta es demasiado largo."
     },
     "urlHint": "Dirección completa del repositorio: rns://NODE_HASH/GROUP/REPO. No se puede abrir una dirección de nodo desnudo.",
     "ownNode": "Mi nodo alojado",
@@ -11364,7 +11365,9 @@
     "downloadResultTitle": "Descarga completada",
     "downloadSigner": "Firmante verificado: {{signer}}",
     "downloadVerified": "Firma manifiesto verificada.",
-    "downloadPath": "Guardado en {{path}}"
+    "downloadPath": "Guardado en {{path}}",
+    "copyIdentityAria": "Copy my Reticulum identity hash",
+    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>"
   },
   "rngitHost": {
     "title": "Hostar un nodo rngit",
@@ -11398,7 +11401,7 @@
     "followKindAria": "Sigue amable",
     "fork": "Fork",
     "mirror": "Espejo",
-    "sourceHint": "Las fuentes deben ser repositorios rns:// a menos que el soporte HTTPS esté habilitado.",
+    "sourceHint": "Las fuentes deben ser repositorios rns://. Los fork, mirror y sync se autentican con la identidad del host, así que un origen privado debe conceder ese hash de host.",
     "noRepos": "No hay repositorios alojados.",
     "public": "Público",
     "private": "Privado",
@@ -11447,7 +11450,9 @@
       "invalidDisplayName": "Mostrar el nombre es demasiado largo o contiene caracteres de control.",
       "rulesTargetSuperseded": "La carpeta de repositorios o el objetivo de reglas cambiaron antes de guardar. Reabra el editor de permisos para editar el repositorio actual.",
       "rulesTargetRequired": "Recargue los permisos antes de guardar para que el sidecar pueda verificar el repositorio de destino.",
-      "hostStartSuperseded": "El inicio del host fue reemplazado por un cambio de alojamiento más nuevo."
+      "hostStartSuperseded": "El inicio del host fue reemplazado por un cambio de alojamiento más nuevo.",
+      "rulesLoadFailed": "No se pudieron cargar las reglas de permisos de este repositorio o grupo.",
+      "rulesSaveFailed": "No se pudieron guardar las reglas de permisos de este repositorio o grupo."
     },
     "copyRepoUrl": "Copiar URL de repositorio",
     "guideTitle": "Abrilance rápido",
@@ -11455,7 +11460,8 @@
     "guideStep2": "Crear un repositorio (comprobar Cualquiera puede leer uno público) o tenedor/espejo una fuente original.",
     "guideStep3": "Haga clic en Iniciar alojamiento. Para iniciar automáticamente la próxima vez, marque Iniciar alojamiento automáticamente y Guardar la configuración.",
     "guideStep4": "Compartir un repositorio con Copiar URL de repositorio: rns://NODE_HASH/GROUP/REPO. Los nuevos repositorios son privados hasta que concedes acceso de lectura en permisos....",
-    "addressHint": "Una URL de repositorio es este nodo hash plus /GROUP/REPO. Utilice la URL del repositorio de copia en una fila de repositorio para compartir una dirección completa."
+    "addressHint": "Una URL de repositorio es este nodo hash plus /GROUP/REPO. Utilice la URL del repositorio de copia en una fila de repositorio para compartir una dirección completa.",
+    "groupRulesAria": "Grupo cuyas reglas se van a editar"
   },
   "rngitPermissions": {
     "readAccessTitle": "Leer el acceso",
@@ -11494,6 +11500,14 @@
     "previewEmpty": "Sin reglas — denegar por defecto.",
     "previewHint": "Este es el texto exacto .allowed que se guardará. Los botones anteriores mantienen las entradas contradictorias como r:all con reglas de lectura por identidad fuera del archivo.",
     "clearAll": "Borrar todas las reglas predeterminadas",
-    "groupPublicOverrideWarning": "El grupo actualmente permite a cualquier persona leer. Agregue un administrador (que se lea automáticamente) o un lector restringido, o elija Leer bloque, para mantener este repositorio privado."
+    "groupPublicOverrideWarning": "El grupo actualmente permite a cualquier persona leer. Agregue un administrador (que se lea automáticamente) o un lector restringido, o elija Leer bloque, para mantener este repositorio privado.",
+    "hashPlaceholder": "32-hex Reticulum identity hash",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

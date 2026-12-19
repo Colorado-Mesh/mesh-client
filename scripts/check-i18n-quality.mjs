@@ -2298,6 +2298,7 @@ const I18N_TRANS_HTML_KEYS = new Set(['connectionPanel.meshcoreBlePairingHint'])
 const I18N_ANGLE_BRACKET_PLACEHOLDER_KEYS = new Set([
   'connectionPanel.meshcoreMqttIdentity.noPrivateKey',
   'connectionPanel.meshcoreMqttIdentity.usernameBuildFailed',
+  'rngit.urlPlaceholder',
 ]);
 
 /**

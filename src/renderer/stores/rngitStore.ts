@@ -15,6 +15,10 @@ function logRngitStoreError(scope: string, code: string): void {
 }
 
 let discoverRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let statusRefreshGen = 0;
+let nodesRefreshGen = 0;
+let reposRefreshGen = 0;
+let jobsRefreshGen = 0;
 
 export interface RngitStoreState {
   status: RngitStatus | null;
@@ -183,8 +187,10 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   completedJobIds: {},
 
   refreshStatus: async () => {
+    const gen = ++statusRefreshGen;
     try {
       const status = await rngitApi.status();
+      if (gen !== statusRefreshGen) return;
       if (!status.ok) {
         const code = status.error ?? 'status_failed';
         logRngitStoreError('status', code);
@@ -193,6 +199,7 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         set((state) => ({ ...errorPatch(state, { statusError: null }), status }));
       }
     } catch (e) {
+      if (gen !== statusRefreshGen) return;
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       const message = e instanceof Error ? e.message : String(e);
       set((state) => errorPatch(state, { statusError: message }));
@@ -200,11 +207,14 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   },
 
   refreshNodes: async () => {
+    const gen = ++nodesRefreshGen;
     try {
       const res = await rngitApi.nodes();
+      if (gen !== nodesRefreshGen) return;
       if (res.ok)
         set((state) => ({ ...errorPatch(state, { statusError: null }), nodes: res.nodes ?? [] }));
     } catch (e) {
+      if (gen !== nodesRefreshGen) return;
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       const message = e instanceof Error ? e.message : String(e);
       set((state) => errorPatch(state, { statusError: message }));
@@ -212,8 +222,10 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   },
 
   refreshRepos: async () => {
+    const gen = ++reposRefreshGen;
     try {
       const res = await rngitApi.repos();
+      if (gen !== reposRefreshGen) return;
       if (res.ok) {
         set((state) => ({
           ...errorPatch(state, { statusError: null }),
@@ -222,6 +234,7 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         }));
       }
     } catch (e) {
+      if (gen !== reposRefreshGen) return;
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       const message = e instanceof Error ? e.message : String(e);
       set((state) => errorPatch(state, { statusError: message }));
@@ -229,8 +242,10 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   },
 
   refreshJobs: async () => {
+    const gen = ++jobsRefreshGen;
     try {
       const res = await rngitApi.jobs();
+      if (gen !== jobsRefreshGen) return;
       if (res.ok) {
         let shouldComplete = false;
         set((state) => {
@@ -248,6 +263,7 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         }
       }
     } catch (e) {
+      if (gen !== jobsRefreshGen) return;
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       const message = e instanceof Error ? e.message : String(e);
       set((state) => errorPatch(state, { statusError: message }));

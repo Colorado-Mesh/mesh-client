@@ -95,6 +95,23 @@ describe('reticulum-rngit-paths picker allowlist', () => {
     },
   );
 
+  it('keeps only the most recent pick for each role', async () => {
+    const first = mkdtempSync(path.join(os.tmpdir(), 'rngit-paths-first-'));
+    const second = mkdtempSync(path.join(os.tmpdir(), 'rngit-paths-second-'));
+    try {
+      showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: [first] });
+      await showRngitCloneParentDialog();
+      expect(isAllowedRngitCloneParent(first)).toBe(true);
+      showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: [second] });
+      await showRngitCloneParentDialog();
+      expect(isAllowedRngitCloneParent(first)).toBe(false);
+      expect(isAllowedRngitCloneParent(second)).toBe(true);
+    } finally {
+      rmSync(first, { recursive: true, force: true });
+      rmSync(second, { recursive: true, force: true });
+    }
+  });
+
   it('tracks host content source separately', async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'rngit-host-'));
     try {

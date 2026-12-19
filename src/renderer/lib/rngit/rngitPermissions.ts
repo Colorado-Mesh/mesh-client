@@ -79,6 +79,7 @@ export function parseRngitRules(text: string): RngitPermissionModel {
     return perms;
   };
 
+  const items: string[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -86,21 +87,32 @@ export function parseRngitRules(text: string): RngitPermissionModel {
       extraLines.push(line);
       continue;
     }
+    if (line.includes(',')) {
+      for (const part of line.split(',')) {
+        const item = part.trim();
+        if (item) items.push(item);
+      }
+      continue;
+    }
+    items.push(line);
+  }
+
+  for (const line of items) {
     const colon = line.indexOf(':');
-    if (colon <= 0 || line.includes(',')) {
+    if (colon <= 0) {
       extraLines.push(line);
       continue;
     }
-    const word = line.slice(0, colon).trim().toLowerCase();
+    const words = line.slice(0, colon).trim().toLowerCase().split(/\s+/).filter(Boolean);
     const whoRaw = line
       .slice(colon + 1)
       .trim()
       .toLowerCase();
-    if (!word || !whoRaw || whoRaw.includes(':')) {
+    if (words.length === 0 || !whoRaw || whoRaw.includes(':')) {
       extraLines.push(line);
       continue;
     }
-    const perms = parsePermWords([word]);
+    const perms = parsePermWords(words);
     if (perms.length === 0) {
       extraLines.push(line);
       continue;
@@ -181,6 +193,14 @@ export function generateRngitRules(
   const lines = [...model.extraLines];
   if (model.readMode === 'public') lines.push('r:all');
   if (model.readMode === 'blocked') lines.push('r:none');
+  const hasRestrictedReader = model.identities.some(
+    (identity) =>
+      isValidRngitIdentityHash(identity.hash) &&
+      (identity.perms.includes('admin') || identity.perms.includes('read')),
+  );
+  if (model.readMode === 'restricted' && opts.groupPublicRead && !hasRestrictedReader) {
+    lines.push('r:none');
+  }
 
   const allowCreate = opts.allowCreate ?? false;
   const validIdentities = model.identities.filter(
@@ -197,6 +217,9 @@ export function generateRngitRules(
     for (const p of perms) {
       lines.push(`${RNGIT_PERMISSION_LABELS[p]}:${identity.hash}`);
     }
+    if (!allowCreate && identity.perms.includes('create')) {
+      lines.push(`c:${identity.hash}`);
+    }
   }
 
   const needsAdminReadOverride =
@@ -210,6 +233,10 @@ export function generateRngitRules(
     lines.push(`r:${firstAdmin.hash}`);
   }
   return lines.join('\n');
+}
+
+export function canonicalizeRngitRules(text: string, opts: GenerateRngitRulesOptions = {}): string {
+  return generateRngitRules(parseRngitRules(text), opts);
 }
 
 export function rulesGrantPublicRead(text: string): boolean {

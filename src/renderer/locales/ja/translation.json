@@ -11224,16 +11224,16 @@
     "droppedCounters": "切手取り締まりによりドロップ/拒否:{{dropped}}(リンクリクエストが拒否:{{linkRefused}})"
   },
   "rngit": {
-    "title": "Reticulum に Git を __PHP",
+    "title": "Git over Reticulum",
     "liveReady": "Reticulum スタック対応",
     "identityHash": "アイデンティティ {{hash}}",
     "copyIdentityAria": "Reticulum のIDハッシュをコピーして",
     "discover": "ノードを探す",
     "stopDiscover": "発見を止めろ",
-    "cancelJob": "カセ",
+    "cancelJob": "キャンセル",
     "jobFailed": "仕事失敗:{{error}}",
     "urlAria": "リポジトリアドレス",
-    "open": "営業時間",
+    "open": "開く",
     "copyUrl": "URLのコピー",
     "copyGitClone": "gitクローンをコピー",
     "refreshRefs": "更新",
@@ -11253,7 +11253,7 @@
     "remoteRepo": "リモートリポジトリ",
     "tab": {
       "files": "ファイル",
-      "releases": "プレスリリース",
+      "releases": "リリース",
       "work": "仕事",
       "admin": "投稿者"
     },
@@ -11266,7 +11266,7 @@
     "openEntryAria": "オープン {{name}}",
     "truncated": "切り捨てられた",
     "binaryFile": "バイナリファイル({{size}}バイト);プレビューは利用できません。",
-    "releases": "プレスリリース",
+    "releases": "リリース",
     "noReleases": "リリースなし。",
     "openReleaseAria": "オープンリリース {{tag}}",
     "latest": "最新の",
@@ -11303,7 +11303,7 @@
     "createRepo": "リポジトリを作成する",
     "syncRepo": "同期",
     "sourceUrlAria": "ForkまたはミラーソースのURL",
-    "sourceUrlPlaceholder": "nrs://... ソースURL",
+    "sourceUrlPlaceholder": "rns://… ソースURL",
     "fork": "Fork",
     "mirror": "ミラー",
     "refNameAria": "ブランチまたはタグの名前",
@@ -11323,7 +11323,7 @@
     "noNodesHint": "まだrngitノードは発見されていません。「検索ノードを使用してアナウンスを聴いたり、上記のリポジトリアドレスをフル rns:// に貼り付けたりしてください。",
     "save": "nodeを保存する",
     "forget": "ノードを忘れてください",
-    "nodesHint": "ノードとは、Gitリポジトリをホストする Reticulum 宛先です。ノードを使用して、ノードハッシュ、グループ、リポジトリを追加してアドレスをnrs:アドレスを起動するか、上記のリポジトリアドレスを完全な貼り付けてください。",
+    "nodesHint": "ノードは Git リポジトリをホストする Reticulum 宛先です。完全な rns:// リポジトリアドレスを貼り付けて開いてください。",
     "errors": {
       "invalidUrl": "これは有効なリポジトリアドレスではありません。rns://NODE_HASH/GROUP/REPO を使用してください。",
       "nodeAddressNotRepo": "それはリポジトリアドレスではなく、ノードアドレスです。グループ名とリポジトリ名を追加: rns://NODE_HASH/GROUP/REPO(例: rns://897772eb1331eba09a6fd411f8762/public/demo)。ノードアドレスだけでは開くことができません。なぜなら、rngitにはノード全体のリポジトリディレクトリが存在しないためです。",
@@ -11348,7 +11348,10 @@
       "cloneDestinationExists": "その宛先フォルダーにはすでにファイルまたはリポジトリが存在します。別の親フォルダーを選択するか、既存のコピーを更新してください。",
       "localRepoSaveFailed": "Gitの操作は完了しましたが、登録は保存できませんでした。ファイルはディスク上に残ります。",
       "jobLimitReached": "多くのアクティブな仕事が実行されています。1つが終わるのを待って、もう一度やり直してみてください。",
-      "jobCancellationUnavailable": "この仕事はキャンセル地点を通り過ぎ、終了して結果を報告する。"
+      "jobCancellationUnavailable": "この仕事はキャンセル地点を通り過ぎ、終了して結果を報告する。",
+      "invalidRef": "ブランチ名またはタグ名が長すぎます。",
+      "notLive": "rngit を使う前に Reticulum スタックを起動してください。",
+      "invalidIdentityHash": "32文字の16進 Reticulum identity hash を入力してください。"
     },
     "urlHint": "完全なリポジトリアドレス: rns://NODE_HASH/GROUP/REPO。裸のノードアドレスを開くことはできません。",
     "ownNode": "ホストしたノード",
@@ -11361,7 +11364,10 @@
     "downloadResultTitle": "ダウンロード完了",
     "downloadSigner": "確認済み署名者: {{signer}}",
     "downloadVerified": "マニフェスト署名が確認済み。",
-    "downloadPath": "{{path}} に保存"
+    "downloadPath": "{{path}} に保存",
+    "notLive": "rngit を使うには Reticulum スタックを起動してください",
+    "urlPlaceholder": "rns://<宛先>/<グループ>/<リポジトリ>",
+    "head": "HEAD {{head}}"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",
@@ -11391,11 +11397,11 @@
     "createRepo": "リポジトリを作成する",
     "followRepo": "フォーク/ミラー",
     "sourceAria": "ソースリポジトリURL",
-    "sourcePlaceholder": "nrs://... ソースURL",
+    "sourcePlaceholder": "rns://… ソースURL",
     "followKindAria": "親切に従ってください",
     "fork": "Fork",
     "mirror": "ミラー",
-    "sourceHint": "HTTPS サポートが有効にならなければ、ソースはリポジトリである必要があります。",
+    "sourceHint": "ソースは rns:// リポジトリである必要があります。Fork / mirror / sync はホスト identity で認証するため、非公開ソースはそのホスト hash を許可する必要があります。",
     "noRepos": "ホストリポジトリはありません。",
     "public": "一般公衆",
     "private": "私設",
@@ -11444,7 +11450,9 @@
       "invalidDisplayName": "表示名が長すぎたり、コントロール文字が含まれているりします。",
       "rulesTargetSuperseded": "リポジトリフォルダまたはルールのターゲットは保存する前に変更した。権限エディタを再開き、現在のリポジトリを編集して編集しよう。",
       "rulesTargetRequired": "保存する前に権限を再読み込みし、サイドカーがターゲットリポジトリを確認できるようにする。",
-      "hostStartSuperseded": "ホストのスタートは、新しいホスティングの変更に取ってはならなかった。"
+      "hostStartSuperseded": "ホストのスタートは、新しいホスティングの変更に取ってはならなかった。",
+      "rulesLoadFailed": "このリポジトリまたはグループの権限ルールを読み込めませんでした。",
+      "rulesSaveFailed": "このリポジトリまたはグループの権限ルールを保存できませんでした。"
     },
     "copyRepoUrl": "リポジトリURLのコピー",
     "guideTitle": "クイックスタート",
@@ -11452,7 +11460,8 @@
     "guideStep2": "リポジトリを作成する(誰でも公開情報を読み取ることができるかどうかチェック)またはrngitソースをフォーク/ミラーします。",
     "guideStep3": "ホスティングを開始をクリックします。次回自動的に起動するには、ホスティングの開始を自動的に確認し、設定を保存してください。",
     "guideStep4": "リポジトリをコピーリポジトリのURLで共有してください: rns://NODE_HASH/GROUP/REPO。新しいリポジトリは、パーミッションで読み取りアクセスを許可するまで非公開です。",
-    "addressHint": "リポジトリのURLは、このノードのハッシュと /GROUP/REPO のものです。リポジトリの行でリポジトリのURLをコピーして、完全なアドレスを共有してもかからな о か。"
+    "addressHint": "リポジトリのURLは、このノードのハッシュと /GROUP/REPO のものです。リポジトリの行でリポジトリのURLをコピーして、完全なアドレスを共有してもかからな о か。",
+    "groupRulesAria": "ルールを編集するグループ"
   },
   "rngitPermissions": {
     "readAccessTitle": "アクセスを読む",
@@ -11477,7 +11486,7 @@
     "removeIdentityAria": "アイデンティティを削除 {{hash}}",
     "fullAdmin": "管理者 — フルアクセス(すべての権限)",
     "permission": {
-      "admin": "投稿者"
+      "admin": "Admin"
     },
     "perm": {
       "read": "読む",
@@ -11492,6 +11501,13 @@
     "previewEmpty": "ルールなし――デフォルトで拒否。",
     "previewHint": "これは保存される。許可されたテキストです。上のボタンは、 r:all の r:all と、1 つの識別値読み取りルールがファイルから外されるように、矛盾したエントリを残します。",
     "clearAll": "すべてのデフォルトルールをクリア",
-    "groupPublicOverrideWarning": "このグループは現在、誰でも読むことができます。管理者(自動的に読み取り可能)または制限付きリーダーを追加するか、ブロック読み取りを選択して、このリポジトリを非公開にしてください。"
+    "groupPublicOverrideWarning": "このグループは現在、誰でも読むことができます。管理者(自動的に読み取り可能)または制限付きリーダーを追加するか、ブロック読み取りを選択して、このリポジトリを非公開にしてください。",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }

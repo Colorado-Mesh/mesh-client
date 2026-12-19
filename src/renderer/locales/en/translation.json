@@ -11371,6 +11371,7 @@
     "forget": "Forget node",
     "errors": {
       "invalidUrl": "That is not a valid repository address. Use rns://NODE_HASH/GROUP/REPO.",
+      "invalidRef": "That branch or tag name is too long.",
       "nodeAddressNotRepo": "That is a node address, not a repository address. Add a group and repository name: rns://NODE_HASH/GROUP/REPO (for example rns://897772eb1331eba09a6fd411fe9f8762/public/demo). A node address alone cannot be opened because rngit has no node-wide repository directory.",
       "addressNeedsRepo": "Add a repository name after the group: rns://NODE_HASH/GROUP/REPO.",
       "notLive": "Start the Reticulum stack before using rngit.",
@@ -11438,7 +11439,7 @@
     "followKindAria": "Follow kind",
     "fork": "Fork",
     "mirror": "Mirror",
-    "sourceHint": "Sources must be rns:// repositories unless HTTPS support is enabled.",
+    "sourceHint": "Sources must be rns:// repositories. Forks, mirrors, and syncs authenticate as the host identity, so a private source must grant that host hash.",
     "noRepos": "No hosted repositories.",
     "public": "public read",
     "private": "private",
@@ -11447,6 +11448,7 @@
     "rename": "Rename",
     "delete": "Delete",
     "groupRules": "Edit group rules…",
+    "groupRulesAria": "Group whose rules to edit",
     "deleteConfirm": "Delete {{repo}} and its rules, releases and work documents from disk? This cannot be undone.",
     "newNameAria": "New repository path",
     "newRepoPathPlaceholder": "group/name",
@@ -11486,6 +11488,8 @@
       "invalidSource": "Enter an rns:// source repository address.",
       "invalidDisplayName": "Display name is too long or contains control characters.",
       "rulesTargetSuperseded": "The repositories folder or rules target changed before saving. Reopen the permissions editor to edit the current repository.",
+      "rulesLoadFailed": "Could not load permission rules for this repository or group.",
+      "rulesSaveFailed": "Could not save permission rules for this repository or group.",
       "rulesTargetRequired": "Reload the permissions before saving so the sidecar can verify the target repository.",
       "hostStartSuperseded": "The host start was superseded by a newer hosting change."
     },

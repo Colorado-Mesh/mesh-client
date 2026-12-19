@@ -10,6 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   ESLINT_SHARD_ARGS,
+  ESLINT_SHARD_HEAP_MB,
+  eslintShardEnv,
   listGitVisibleFiles,
   MAX_ESLINT_SHARDS,
   parseGitFileList,
@@ -117,21 +119,23 @@ describe('ci-eslint-shard', () => {
 
   it('runs ESLint once with the CI flags and only its own shard of the files', () => {
     const dir = makeRepo();
-    /** @type {{ command: string, args: string[] }[]} */
+    /** @type {{ command: string, args: string[], env?: NodeJS.ProcessEnv }[]} */
     const calls = [];
     const spawnSyncFn = (command, args, options) => {
       if (command === 'git') return spawnSync(command, args, options);
-      calls.push({ command, args });
+      calls.push({ command, args, env: options.env });
       return { status: 3 };
     };
     const status = runEslintShard({ spec: '2/2', root: dir, spawnSyncFn, log: () => {} });
     expect(status).toBe(3);
     expect(calls).toHaveLength(1);
     expect(calls[0].command).toBe(process.execPath);
-    expect(calls[0].args[0]).toMatch(/eslint[/\\]bin[/\\]eslint\.js$/);
-    expect(calls[0].args.slice(1, 1 + ESLINT_SHARD_ARGS.length)).toEqual([...ESLINT_SHARD_ARGS]);
+    expect(calls[0].args[0]).toBe(`--max-old-space-size=${String(ESLINT_SHARD_HEAP_MB)}`);
+    expect(calls[0].args[1]).toMatch(/eslint[/\\]bin[/\\]eslint\.js$/);
+    expect(calls[0].args.slice(2, 2 + ESLINT_SHARD_ARGS.length)).toEqual([...ESLINT_SHARD_ARGS]);
+    expect(calls[0].env?.NODE_OPTIONS).toMatch(/--max-old-space-size=8192/);
     // .gitignore, src/tracked.ts, src/untracked.ts sorted; shard 2 of 2 is the middle one.
-    expect(calls[0].args.slice(1 + ESLINT_SHARD_ARGS.length)).toEqual(['src/tracked.ts']);
+    expect(calls[0].args.slice(2 + ESLINT_SHARD_ARGS.length)).toEqual(['src/tracked.ts']);
   });
 
   it('treats a killed ESLint (no exit status) as a failure', () => {
@@ -144,8 +148,14 @@ describe('ci-eslint-shard', () => {
     expect(ESLINT_SHARD_ARGS.join(' ')).toBe(
       '--max-warnings 0 --concurrency 2 --config eslint.ci.config.mjs --no-warn-ignored',
     );
+    expect(ESLINT_SHARD_HEAP_MB).toBe(8192);
+    expect(eslintShardEnv({}).NODE_OPTIONS).toBe('--max-old-space-size=8192');
+    expect(eslintShardEnv({ NODE_OPTIONS: '--max-old-space-size=4096' }).NODE_OPTIONS).toBe(
+      '--max-old-space-size=4096',
+    );
     const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts;
     expect(scripts.lint).toContain('--max-warnings 0');
+    expect(scripts.lint).toContain('--max-old-space-size=8192');
   });
 
   it('is wired into ci.yaml as a complete matrix behind the required aggregate job', () => {

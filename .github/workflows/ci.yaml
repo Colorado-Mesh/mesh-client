@@ -114,7 +114,8 @@ jobs:
       - uses: ./.github/actions/setup-node-pnpm
       # Same flags as `pnpm run lint --concurrency 2 --config eslint.ci.config.mjs`
       # (scripts/release.sh), applied to this shard's files. Worker count stays bounded
-      # because each type-aware worker loads TypeScript programs.
+      # because each type-aware worker loads TypeScript programs. The shard runner
+      # raises the Node heap so those workers do not hit the default ceiling.
       - name: Lint shard
         run: node scripts/ci-eslint-shard.mjs
         env:

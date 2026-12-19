@@ -11363,7 +11363,9 @@
       "cloneDestinationExists": "Sebuah file atau repositori sudah ada di folder tujuan itu. Pilih folder induk lain atau perbarui salinan yang ada.",
       "localRepoSaveFailed": "Operasi Git selesai, tetapi pendaftarannya tidak dapat diselamatkan. File-file tersebut tetap ada di disk.",
       "jobLimitReached": "Terlalu banyak pekerjaan aktif yang berjalan. Tunggu satu untuk menyelesaikan dan mencoba lagi.",
-      "jobCancellationUnavailable": "Pekerjaan ini melewati titik pembatalan dan akan menyelesaikan dan melaporkan hasilnya."
+      "jobCancellationUnavailable": "Pekerjaan ini melewati titik pembatalan dan akan menyelesaikan dan melaporkan hasilnya.",
+      "invalidRef": "Nama cabang atau tag itu terlalu panjang.",
+      "invalidIdentityHash": "Masukkan hash identitas Reticulum heksadesimal 32 karakter."
     },
     "urlHint": "Alamat repositori lengkap: rns://NODE_HASH/GROUP/REPO. Alamat node telanjang tidak dapat dibuka.",
     "ownNode": "Node host saya saya",
@@ -11376,7 +11378,8 @@
     "downloadResultTitle": "Unduh unduhan yang lengkap",
     "downloadSigner": "Penandatangan yang diverifikasi: {{signer}}",
     "downloadVerified": "Tanda tangan manifest terverifikasi.",
-    "downloadPath": "Disimpan ke {{path}}"
+    "downloadPath": "Disimpan ke {{path}}",
+    "urlPlaceholder": "rns://<tujuan>/<grup>/<repo>"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",
@@ -11410,7 +11413,7 @@
     "followKindAria": "Ikuti jenis",
     "fork": "Fork",
     "mirror": "Cermin",
-    "sourceHint": "Sumber harus rns:// repositori kecuali dukungan HTTPS diaktifkan.",
+    "sourceHint": "Sumber harus repositori rns://. Fork, mirror, dan sync memakai identitas host, jadi sumber privat harus mengizinkan hash host itu.",
     "noRepos": "Tidak ada repositori yang di-host.",
     "public": "publik",
     "private": "pribadi",
@@ -11459,7 +11462,9 @@
       "invalidDisplayName": "Nama tampilan terlalu panjang atau berisi karakter kontrol.",
       "rulesTargetSuperseded": "Folder atau aturan repositori target berubah sebelum disimpan. Buka kembali editor izin untuk mengedit repositori saat ini.",
       "rulesTargetRequired": "Muat ulang izin sebelum menyimpan sehingga sidecar dapat memverifikasi repositori target.",
-      "hostStartSuperseded": "Awal tuan rumah digantikan oleh perubahan hosting yang lebih baru."
+      "hostStartSuperseded": "Awal tuan rumah digantikan oleh perubahan hosting yang lebih baru.",
+      "rulesLoadFailed": "Tidak dapat memuat aturan izin untuk repositori atau grup ini.",
+      "rulesSaveFailed": "Tidak dapat menyimpan aturan izin untuk repositori atau grup ini."
     },
     "copyRepoUrl": "Salin URL repositori",
     "guideTitle": "Mulai cepat",
@@ -11467,7 +11472,8 @@
     "guideStep2": "Buat repositori (periksa siapa pun dapat membaca untuk yang umum) atau fork / cermin sumber rngit.",
     "guideStep3": "Klik Mulai hosting. Untuk memulai secara otomatis waktu berikutnya, periksa Start hosting secara otomatis dan Simpan pengaturan.",
     "guideStep4": "Bagikan repositori dengan URL Repositori Salin: rns://NODE_HASH/GROUP/REPO. Repositori baru bersifat pribadi sampai Anda memberikan akses membaca dalam Izin.",
-    "addressHint": "URL repositori adalah hash plus /GROUP/REPO node ini. Gunakan URL repositori Salin pada baris repositori untuk berbagi alamat lengkap."
+    "addressHint": "URL repositori adalah hash plus /GROUP/REPO node ini. Gunakan URL repositori Salin pada baris repositori untuk berbagi alamat lengkap.",
+    "groupRulesAria": "Grup yang aturannya akan diedit"
   },
   "rngitPermissions": {
     "readAccessTitle": "Baca akses",
@@ -11507,6 +11513,13 @@
     "previewEmpty": "Tidak ada aturan – default menyangkal.",
     "previewHint": "Ini adalah teks yang diminta. yang akan disimpan. Tombol di atas menyimpan entri yang kontradiktif seperti: semua dengan aturan baca per-identitas dari file.",
     "clearAll": "Hapus semua aturan default",
-    "groupPublicOverrideWarning": "Kelompok ini saat ini memungkinkan siapa pun untuk membaca. Tambahkan administrator (yang dibaca secara otomatis) atau pembaca terbatas, atau pilih Blok baca, untuk menjaga repositori ini tetap pribadi."
+    "groupPublicOverrideWarning": "Kelompok ini saat ini memungkinkan siapa pun untuk membaca. Tambahkan administrator (yang dibaca secara otomatis) atau pembaca terbatas, atau pilih Blok baca, untuk menjaga repositori ini tetap pribadi.",
+    "permission.admin": "Admin",
+    "perm.read": "Read",
+    "perm.write": "Write",
+    "perm.release": "Releases",
+    "perm.issues": "Issues / comments",
+    "perm.proposals": "Proposals",
+    "perm.create": "Create repos"
   }
 }
