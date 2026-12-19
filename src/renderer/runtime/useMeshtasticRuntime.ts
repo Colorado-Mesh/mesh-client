@@ -5561,16 +5561,8 @@ export function useMeshtasticRuntime() {
         hookChannels: channels,
         lastKnownChannels: lastKnownChannelsRef.current,
         persistedLastChannels: persistedChannelLayout?.channels,
-        connectedRadioNodeId: state.myNodeNum,
-        persistedRadioNodeId: persistedChannelLayout?.radioNodeId,
       }),
-    [
-      meshtasticIdentityId,
-      channels,
-      meshtasticDeviceRecord,
-      persistedChannelLayout,
-      state.myNodeNum,
-    ],
+    [meshtasticIdentityId, channels, meshtasticDeviceRecord, persistedChannelLayout],
   );
   // Cache the last known real channel list post-commit — never mutate the ref
   // inside the useMemo above; React may replay or discard a render, which

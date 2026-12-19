@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { LastChannelLayout } from './lastChannelLayoutStorage';
 import {
+  applyDisconnectedHistoryChannelFallback,
+  channelIndicesFromLastRead,
+  chatChannelsFromHistory,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from './resolveDisconnectedChatChannels';
@@ -46,7 +49,7 @@ describe('resolveDisconnectedChatChannels', () => {
     });
   });
 
-  it('drops restored chips when a different radio is already known', () => {
+  it('keeps restored chips while a connecting radio has not dumped channels yet', () => {
     expect(
       resolveDisconnectedChatChannels({
         liveChannels: [],
@@ -54,7 +57,11 @@ describe('resolveDisconnectedChatChannels', () => {
         liveRadioNodeId: 222,
         restored: RESTORED,
       }),
-    ).toEqual({ channels: [], keyByIndex: {}, radioNodeId: 222 });
+    ).toEqual({
+      channels: RESTORED.channels,
+      keyByIndex: RESTORED.keyByIndex,
+      radioNodeId: 111,
+    });
   });
 
   it('reuses restored keys when live chips exist without a key map', () => {
@@ -70,25 +77,132 @@ describe('resolveDisconnectedChatChannels', () => {
 });
 
 describe('resolveDisconnectedConfiguredChannelIndices', () => {
-  it('uses restored chip indices when the live configured set is empty', () => {
+  it('keeps restored chip indices until the connecting radio publishes configured slots', () => {
     expect(
       resolveDisconnectedConfiguredChannelIndices({
         liveConfigured: new Set(),
         restoredChannels: RESTORED.channels,
-        liveRadioNodeId: 0,
-        restoredRadioNodeId: 111,
       }),
     ).toEqual(new Set([0, 2]));
   });
 
-  it('does not apply restored indices for a different connected radio', () => {
+  it('prefers live configured indices once the radio dump arrives', () => {
     expect(
       resolveDisconnectedConfiguredChannelIndices({
-        liveConfigured: new Set(),
+        liveConfigured: new Set([1]),
         restoredChannels: RESTORED.channels,
-        liveRadioNodeId: 222,
-        restoredRadioNodeId: 111,
       }),
-    ).toEqual(new Set());
+    ).toEqual(new Set([1]));
+  });
+});
+
+describe('chatChannelsFromHistory', () => {
+  it('builds chips and keys from hydrated group-channel history', () => {
+    expect(
+      chatChannelsFromHistory({
+        protocol: 'meshcore',
+        messages: [
+          {
+            channel: 0,
+            channelKey: 'aaaaaaaaaaaaaaaa',
+            radioNodeId: 111,
+            timestamp: 10,
+          },
+          {
+            channel: 2,
+            channelKey: 'bbbbbbbbbbbbbbbb',
+            radioNodeId: 111,
+            timestamp: 20,
+          },
+          { channel: -1, timestamp: 30 },
+        ],
+        extraIndices: channelIndicesFromLastRead({ 'ch:3': 1, 'dm:9': 1 }),
+        nameForIndex: (index) => (index === 0 ? 'Public' : `Channel ${index}`),
+        maxIndex: 39,
+      }),
+    ).toEqual({
+      channels: [
+        { index: 0, name: 'Public' },
+        { index: 2, name: 'Channel 2' },
+        { index: 3, name: 'Channel 3' },
+      ],
+      keyByIndex: { 0: 'aaaaaaaaaaaaaaaa', 2: 'bbbbbbbbbbbbbbbb' },
+      radioNodeId: 111,
+    });
+  });
+
+  it('keeps the newest radio history when two radios share a store', () => {
+    expect(
+      chatChannelsFromHistory({
+        protocol: 'meshcore',
+        messages: [
+          { channel: 1, radioNodeId: 111, timestamp: 10 },
+          { channel: 4, radioNodeId: 222, timestamp: 20 },
+        ],
+        nameForIndex: (index) => `Channel ${index}`,
+        maxIndex: 39,
+      }).channels,
+    ).toEqual([{ index: 4, name: 'Channel 4' }]);
+  });
+});
+
+describe('applyDisconnectedHistoryChannelFallback', () => {
+  const history = {
+    channels: [
+      { index: 0, name: 'Public' },
+      { index: 2, name: 'Channel 2' },
+    ],
+    keyByIndex: { 0: 'aaaaaaaaaaaaaaaa' },
+    radioNodeId: 111,
+  };
+
+  it('fills empty disconnected chips from history', () => {
+    expect(
+      applyDisconnectedHistoryChannelFallback({
+        view: { channels: [], keyByIndex: {}, radioNodeId: null },
+        history,
+      }),
+    ).toEqual(history);
+  });
+
+  it('replaces the Meshtastic Primary placeholder while disconnected', () => {
+    expect(
+      applyDisconnectedHistoryChannelFallback({
+        view: {
+          channels: [{ index: 0, name: 'Primary' }],
+          keyByIndex: {},
+          radioNodeId: null,
+        },
+        history,
+        treatPlaceholderAsEmpty: true,
+      }).channels,
+    ).toEqual(history.channels);
+  });
+
+  it('does not replace a live radio channel list', () => {
+    const live = {
+      channels: [{ index: 1, name: 'New' }],
+      keyByIndex: { 1: 'cccccccccccccccc' },
+      radioNodeId: 222,
+    };
+    expect(
+      applyDisconnectedHistoryChannelFallback({
+        view: live,
+        history,
+      }),
+    ).toEqual(live);
+  });
+
+  it('fills chips from history while a connecting radio still has an empty live list', () => {
+    expect(
+      applyDisconnectedHistoryChannelFallback({
+        view: { channels: [], keyByIndex: {}, radioNodeId: 222 },
+        history,
+      }),
+    ).toEqual({
+      channels: history.channels,
+      keyByIndex: history.keyByIndex,
+      radioNodeId: 222,
+    });
   });
 });

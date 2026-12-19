@@ -56,6 +56,7 @@ import {
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
+  loadPersistedLastReadInitial,
   removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
@@ -171,6 +172,9 @@ import {
   traceRouteHopLabels,
 } from '@/renderer/lib/protocolRuntimeAdapters';
 import {
+  applyDisconnectedHistoryChannelFallback,
+  channelIndicesFromLastRead,
+  chatChannelsFromHistory,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from '@/renderer/lib/resolveDisconnectedChatChannels';
@@ -1506,6 +1510,11 @@ function AppContent() {
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
   const meshcoreRadioNodeId = meshcoreRuntime.state.myNodeNum;
+  // Meshtastic `Primary` is a real programmed list once the radio is configured. MeshCore
+  // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
+  const meshtasticLiveChannelDumpReady =
+    meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
+  const meshcoreLiveChannelDumpReady = latest_meshcoreRuntimeRef.current.channels.length > 0;
   const meshtasticRestoredLayout = useMemo(
     () => loadLastChannelLayout('meshtastic', getActiveMeshProfileHistoryIdentityId('meshtastic')),
     // Reload after a live dump persists a new snapshot, and after a profile identity change.
@@ -1523,10 +1532,11 @@ function AppContent() {
         liveChannels: latest_meshtasticRuntimeRef.current.channels,
         liveKeyByIndex: meshtasticLiveChannelKeyByIndex,
         liveRadioNodeId: meshtasticRadioNodeId,
-        restored: meshtasticRestoredLayout,
+        restored: meshtasticLiveChannelDumpReady ? null : meshtasticRestoredLayout,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
+      meshtasticLiveChannelDumpReady,
       meshtasticLiveChannelKeyByIndex,
       meshtasticRadioNodeId,
       meshtasticRestoredLayout,
@@ -1552,9 +1562,10 @@ function AppContent() {
       liveChannels: meshcoreLiveChatChannels,
       liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
       liveRadioNodeId: meshcoreRadioNodeId,
-      restored,
+      restored: meshcoreLiveChannelDumpReady ? null : restored,
     });
   }, [
+    meshcoreLiveChannelDumpReady,
     meshcoreLiveChannelKeyByIndex,
     meshcoreLiveChatChannels,
     meshcoreRadioNodeId,
@@ -1563,14 +1574,70 @@ function AppContent() {
     meshcoreRuntime.restoredChannelKeyByIndex,
     meshcoreRuntime.restoredChatChannels,
   ]);
-  const meshtasticChannelKeyByIndex = meshtasticChatChannelView.keyByIndex;
-  const meshcoreChannelKeyByIndex = meshcoreChatChannelView.keyByIndex;
+  const meshtasticHistoryChatChannels = useMemo(
+    () =>
+      chatChannelsFromHistory({
+        protocol: 'meshtastic',
+        messages: meshtasticStoreMessages.map((record) => ({
+          channel: record.channelIndex,
+          channelKey: record.channelKey,
+          radioNodeId: record.radioNodeId,
+          to: record.to,
+          roomServerId: record.roomServerId,
+          receivedAt: record.receivedAt,
+          timestamp: record.timestamp,
+        })),
+        extraIndices: channelIndicesFromLastRead(loadPersistedLastReadInitial('meshtastic')),
+        nameForIndex: (index) => t('charts.channelN', { n: index }),
+      }),
+    // last-read is storage; message hydration and identity changes reload history chips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- last-read map is read from storage.
+    [meshtasticIdentityId, meshtasticStoreMessages, t],
+  );
+  const meshcoreHistoryChatChannels = useMemo(
+    () =>
+      chatChannelsFromHistory({
+        protocol: 'meshcore',
+        messages: meshcoreStoreMessages.map((record) => ({
+          channel: record.channelIndex,
+          channelKey: record.channelKey,
+          radioNodeId: record.radioNodeId,
+          to: record.to,
+          roomServerId: record.roomServerId,
+          receivedAt: record.receivedAt,
+          timestamp: record.timestamp,
+        })),
+        extraIndices: channelIndicesFromLastRead(loadPersistedLastReadInitial('meshcore')),
+        nameForIndex: (index) => (index === 0 ? 'Public' : t('charts.channelN', { n: index })),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- last-read map is read from storage.
+    [meshcoreIdentityId, meshcoreStoreMessages, t],
+  );
+  const meshtasticDisconnectedChatChannels = useMemo(() => {
+    if (meshtasticLiveChannelDumpReady) return meshtasticChatChannelView;
+    return applyDisconnectedHistoryChannelFallback({
+      view: meshtasticChatChannelView,
+      history: meshtasticHistoryChatChannels,
+      treatPlaceholderAsEmpty: true,
+    });
+  }, [meshtasticChatChannelView, meshtasticHistoryChatChannels, meshtasticLiveChannelDumpReady]);
+  const meshcoreDisconnectedChatChannels = useMemo(() => {
+    if (meshcoreLiveChannelDumpReady) return meshcoreChatChannelView;
+    return applyDisconnectedHistoryChannelFallback({
+      view: meshcoreChatChannelView,
+      history: meshcoreHistoryChatChannels,
+    });
+  }, [meshcoreChatChannelView, meshcoreHistoryChatChannels, meshcoreLiveChannelDumpReady]);
+  const meshtasticChannelKeyByIndex = meshtasticDisconnectedChatChannels.keyByIndex;
+  const meshcoreChannelKeyByIndex = meshcoreDisconnectedChatChannels.keyByIndex;
   /** Retained owner of MeshCore channel chips after disconnect (`myNodeNum` is 0 then). */
   const meshcoreChannelListNodeId =
-    meshcoreRuntime.channelListNodeId ?? meshcoreChatChannelView.radioNodeId;
+    meshcoreRuntime.channelListNodeId ?? meshcoreDisconnectedChatChannels.radioNodeId;
   const meshtasticRemapCtx = useRetainedChannelRemapContext(
     meshtasticChannelKeyByIndex,
-    meshtasticRadioNodeId > 0 ? meshtasticRadioNodeId : meshtasticChatChannelView.radioNodeId,
+    meshtasticRadioNodeId > 0
+      ? meshtasticRadioNodeId
+      : meshtasticDisconnectedChatChannels.radioNodeId,
   );
   const meshcoreRemapCtx = useRetainedChannelRemapContext(
     meshcoreChannelKeyByIndex,
@@ -2514,8 +2581,8 @@ function AppContent() {
   }, [meshcomIdentityId, meshcomOwnNodeIdSet, meshcomUiMessages]);
 
   const meshtasticConfiguredChannelIndices = useMemo(
-    () => new Set(meshtasticChatChannelView.channels.map((c) => c.index)),
-    [meshtasticChatChannelView.channels],
+    () => new Set(meshtasticDisconnectedChatChannels.channels.map((c) => c.index)),
+    [meshtasticDisconnectedChatChannels.channels],
   );
 
   const weatherHideInChannels = useWeatherFilterStore((s) => s.hideInChannels);
@@ -2581,15 +2648,14 @@ function AppContent() {
         liveConfigured: meshcoreConfiguredChannelIndexSet(
           latest_meshcoreRuntimeRef.current.channels,
         ),
-        restoredChannels: meshcoreChatChannelView.channels,
-        liveRadioNodeId: meshcoreRadioNodeId,
-        restoredRadioNodeId: meshcoreChatChannelView.radioNodeId ?? 0,
+        restoredChannels: meshcoreLiveChannelDumpReady
+          ? []
+          : meshcoreDisconnectedChatChannels.channels,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
-      meshcoreChatChannelView.channels,
-      meshcoreChatChannelView.radioNodeId,
-      meshcoreRadioNodeId,
+      meshcoreDisconnectedChatChannels.channels,
+      meshcoreLiveChannelDumpReady,
       meshcoreRuntime.channels,
     ],
   );
@@ -4788,8 +4854,8 @@ function AppContent() {
   const chatChannelsByProtocol = useMemo(
     () =>
       protocolRecord(
-        meshtasticChatChannelView.channels,
-        meshcoreChatChannelView.channels,
+        meshtasticDisconnectedChatChannels.channels,
+        meshcoreDisconnectedChatChannels.channels,
         chatChannelsFromRuntimeChannels(latest_reticulumRuntimeRef.current.channels, {
           hasReticulumInterfaceConfig: reticulumCapabilities.hasReticulumInterfaceConfig,
           hasCompanionContactManagementConfig:
@@ -4802,10 +4868,10 @@ function AppContent() {
       meshcomChatChannels,
       meshtasticCapabilities.hasCompanionContactManagementConfig,
       meshtasticCapabilities.hasReticulumInterfaceConfig,
-      meshtasticChatChannelView.channels,
+      meshtasticDisconnectedChatChannels.channels,
       meshcoreCapabilities.hasCompanionContactManagementConfig,
       meshcoreCapabilities.hasReticulumInterfaceConfig,
-      meshcoreChatChannelView.channels,
+      meshcoreDisconnectedChatChannels.channels,
       reticulumCapabilities.hasCompanionContactManagementConfig,
       reticulumCapabilities.hasReticulumInterfaceConfig,
       reticulumRuntime.channels,

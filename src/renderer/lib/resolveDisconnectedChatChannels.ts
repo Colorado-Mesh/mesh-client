@@ -1,5 +1,9 @@
+import { isChannelIdentityKey } from '@/shared/channelIdentityKey';
+
+import { isMeshtasticChannelMessage } from './channelIdentity';
 import { dedupeChannelPillsByIndex } from './channelListDedupe';
 import type { LastChannelLayout, LastChannelLayoutChannel } from './lastChannelLayoutStorage';
+import type { ChatMessage } from './types';
 
 export interface DisconnectedChatChannelView {
   channels: LastChannelLayoutChannel[];
@@ -16,9 +20,9 @@ function radioIdsConflict(liveRadioNodeId: number, restoredRadioNodeId: number):
 }
 
 /**
- * Chat chips / remap keys while a radio is disconnected.
- * Live channels win. A different connected radio drops the restored layout so the
- * previous device's chips cannot linger until the new dump arrives.
+ * Chat chips / remap keys while a radio is disconnected or still dumping channels.
+ * Live channels win. Until that dump arrives, keep the last/restored list so chips
+ * do not vanish when auto-connect learns a node id.
  */
 export function resolveDisconnectedChatChannels(params: {
   liveChannels: readonly LastChannelLayoutChannel[];
@@ -53,9 +57,6 @@ export function resolveDisconnectedChatChannels(params: {
   if (!restored || restored.channels.length === 0) {
     return { channels: [], keyByIndex: {}, radioNodeId: liveRadio };
   }
-  if (radioIdsConflict(params.liveRadioNodeId, restored.radioNodeId)) {
-    return { channels: [], keyByIndex: {}, radioNodeId: liveRadio };
-  }
   return {
     channels: restored.channels,
     keyByIndex: { ...restored.keyByIndex },
@@ -67,12 +68,120 @@ export function resolveDisconnectedChatChannels(params: {
 export function resolveDisconnectedConfiguredChannelIndices(params: {
   liveConfigured: ReadonlySet<number>;
   restoredChannels: readonly LastChannelLayoutChannel[];
-  liveRadioNodeId: number;
-  restoredRadioNodeId: number;
 }): ReadonlySet<number> {
   if (params.liveConfigured.size > 0) return params.liveConfigured;
-  if (radioIdsConflict(params.liveRadioNodeId, params.restoredRadioNodeId)) {
-    return params.liveConfigured;
-  }
   return new Set(params.restoredChannels.map((ch) => ch.index));
+}
+
+function isPlaceholderChannelList(channels: readonly LastChannelLayoutChannel[]): boolean {
+  return channels.length === 1 && channels[0]?.index === 0 && channels[0]?.name === 'Primary';
+}
+
+function isHistoryGroupChannelMessage(
+  protocol: 'meshtastic' | 'meshcore',
+  msg: Pick<ChatMessage, 'channel' | 'to' | 'roomServerId'>,
+): boolean {
+  if (!Number.isInteger(msg.channel) || msg.channel < 0) return false;
+  if (msg.roomServerId != null) return false;
+  if (protocol === 'meshtastic' && !isMeshtasticChannelMessage(msg)) return false;
+  return true;
+}
+
+/**
+ * Rebuild Chat chips from hydrated history when no last-radio snapshot exists yet
+ * (upgrade / first run after this build while already disconnected).
+ */
+export function chatChannelsFromHistory(params: {
+  protocol: 'meshtastic' | 'meshcore';
+  messages: readonly Pick<
+    ChatMessage,
+    'channel' | 'channelKey' | 'radioNodeId' | 'to' | 'roomServerId' | 'receivedAt' | 'timestamp'
+  >[];
+  extraIndices?: Iterable<number>;
+  nameForIndex: (index: number) => string;
+  maxIndex?: number;
+}): DisconnectedChatChannelView {
+  const maxIndex = params.maxIndex ?? (params.protocol === 'meshcore' ? 39 : 7);
+  let latestRadio: { id: number; at: number } | null = null;
+  for (const msg of params.messages) {
+    if (!isHistoryGroupChannelMessage(params.protocol, msg)) continue;
+    const radio = msg.radioNodeId;
+    if (radio == null || radio <= 0) continue;
+    const at = msg.receivedAt ?? msg.timestamp;
+    if (!latestRadio || at >= latestRadio.at) latestRadio = { id: radio, at };
+  }
+  const preferredRadio = latestRadio?.id ?? null;
+
+  const indices = new Set<number>();
+  const keyByIndex: Record<number, string> = {};
+  const keyAt: Record<number, number> = {};
+  for (const msg of params.messages) {
+    if (!isHistoryGroupChannelMessage(params.protocol, msg)) continue;
+    if (
+      preferredRadio != null &&
+      msg.radioNodeId != null &&
+      msg.radioNodeId > 0 &&
+      msg.radioNodeId !== preferredRadio
+    ) {
+      continue;
+    }
+    if (msg.channel > maxIndex) continue;
+    indices.add(msg.channel);
+    if (isChannelIdentityKey(msg.channelKey)) {
+      const at = msg.receivedAt ?? msg.timestamp;
+      const previousAt = Object.hasOwn(keyAt, msg.channel) ? keyAt[msg.channel] : undefined;
+      if (previousAt === undefined || at >= previousAt) {
+        keyByIndex[msg.channel] = msg.channelKey;
+        keyAt[msg.channel] = at;
+      }
+    }
+  }
+  for (const index of params.extraIndices ?? []) {
+    if (Number.isInteger(index) && index >= 0 && index <= maxIndex) indices.add(index);
+  }
+
+  const channels = dedupeChannelPillsByIndex(
+    [...indices]
+      .sort((a, b) => a - b)
+      .map((index) => ({ index, name: params.nameForIndex(index) }))
+      .filter((ch) => ch.name.length > 0),
+  );
+  return {
+    channels,
+    keyByIndex,
+    radioNodeId: preferredRadio,
+  };
+}
+
+/**
+ * Use history chips when the live/restored list is still empty.
+ * Callers skip this once the connected radio’s channel dump is ready, so a
+ * programmed Meshtastic `Primary`-only list is not treated as missing.
+ */
+export function applyDisconnectedHistoryChannelFallback(params: {
+  view: DisconnectedChatChannelView;
+  history: DisconnectedChatChannelView;
+  treatPlaceholderAsEmpty?: boolean;
+}): DisconnectedChatChannelView {
+  const empty =
+    params.view.channels.length === 0 ||
+    (params.treatPlaceholderAsEmpty === true && isPlaceholderChannelList(params.view.channels));
+  if (!empty || params.history.channels.length === 0) return params.view;
+  return {
+    channels: params.history.channels,
+    keyByIndex: hasKeys(params.view.keyByIndex)
+      ? params.view.keyByIndex
+      : params.history.keyByIndex,
+    radioNodeId: params.view.radioNodeId ?? params.history.radioNodeId,
+  };
+}
+
+export function channelIndicesFromLastRead(lastRead: Readonly<Record<string, number>>): number[] {
+  const indices: number[] = [];
+  for (const key of Object.keys(lastRead)) {
+    if (!key.startsWith('ch:')) continue;
+    const index = Number(key.slice(3));
+    if (Number.isInteger(index) && index >= 0) indices.push(index);
+  }
+  return indices;
 }

@@ -76,13 +76,11 @@ describe('resolveMeshtasticChannels', () => {
         hookChannels: PLACEHOLDER,
         lastKnownChannels: [],
         persistedLastChannels: REAL,
-        connectedRadioNodeId: 0,
-        persistedRadioNodeId: 111,
       }),
     ).toBe(REAL);
   });
 
-  it('does not restore the previous radio once a different node id is known', () => {
+  it('keeps the persisted list while a connecting radio has not dumped channels yet', () => {
     expect(
       resolveMeshtasticChannels({
         meshtasticIdentityId: 'id-2',
@@ -90,10 +88,21 @@ describe('resolveMeshtasticChannels', () => {
         hookChannels: PLACEHOLDER,
         lastKnownChannels: [],
         persistedLastChannels: REAL,
-        connectedRadioNodeId: 222,
-        persistedRadioNodeId: 111,
       }),
-    ).toBe(PLACEHOLDER);
+    ).toBe(REAL);
+  });
+
+  it('replaces the persisted list once the connecting radio publishes device channels', () => {
+    const nextRadio = [{ index: 1, name: 'New' }];
+    expect(
+      resolveMeshtasticChannels({
+        meshtasticIdentityId: 'id-2',
+        deviceRecordChannels: nextRadio,
+        hookChannels: PLACEHOLDER,
+        lastKnownChannels: [],
+        persistedLastChannels: REAL,
+      }),
+    ).toBe(nextRadio);
   });
 
   it('keeps a live MQTT-only channel list instead of the persisted RF snapshot', () => {
