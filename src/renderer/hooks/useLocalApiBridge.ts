@@ -53,7 +53,9 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
-        const channelSend = body.toNode == null || isMeshtasticBroadcastNodeNum(body.toNode);
+        const channelSend =
+          body.toNode == null ||
+          (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));
         if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
           return;

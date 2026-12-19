@@ -1572,18 +1572,24 @@ function AppContent() {
             keyByIndex: meshcoreRuntime.restoredChannelKeyByIndex ?? {},
           }
         : null);
-    const view = resolveDisconnectedChatChannels({
+    if (meshcoreChannelDumpIncomplete) {
+      return mergeIncompleteDumpChatChannels({
+        liveChannels: meshcoreLiveChatChannels,
+        liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
+        liveRadioNodeId: meshcoreRadioNodeId,
+        restored: resolveDisconnectedChatChannels({
+          liveChannels: [],
+          liveKeyByIndex: {},
+          liveRadioNodeId: meshcoreRadioNodeId,
+          restored,
+        }),
+      });
+    }
+    return resolveDisconnectedChatChannels({
       liveChannels: meshcoreLiveChatChannels,
       liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
       liveRadioNodeId: meshcoreRadioNodeId,
       restored: meshcoreLiveChannelDumpReady ? null : restored,
-    });
-    if (!meshcoreChannelDumpIncomplete) return view;
-    return mergeIncompleteDumpChatChannels({
-      liveChannels: meshcoreLiveChatChannels,
-      liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
-      liveRadioNodeId: meshcoreRadioNodeId,
-      restored: view,
     });
   }, [
     meshcoreChannelDumpIncomplete,

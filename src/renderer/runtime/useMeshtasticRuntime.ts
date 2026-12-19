@@ -2690,6 +2690,25 @@ export function useMeshtasticRuntime() {
     [meshtasticRuntimeWireEffectsDeps],
   );
 
+  const restoreMqttOnlyChannelConfigs = useCallback(() => {
+    if (deviceRef.current || mqttStatusRef.current !== 'connected') return;
+    const mqttOnlyState = buildMeshtasticMqttOnlyChannelState();
+    if (mqttOnlyState.channelConfigs.length === 0) return;
+    const mqttOnlyConfigs = mqttOnlyState.channelConfigs.map((c) => ({
+      index: c.index,
+      name: c.name,
+      role: c.role,
+      psk: c.psk,
+      uplinkEnabled: c.uplinkEnabled ?? true,
+      downlinkEnabled: c.downlinkEnabled ?? true,
+      positionPrecision: c.positionPrecision ?? 0,
+    }));
+    setChannels(mqttOnlyState.channels);
+    setChannelConfigs(mqttOnlyConfigs);
+    channelConfigsRef.current = mqttOnlyConfigs;
+    pushMqttChannelKeys();
+  }, [pushMqttChannelKeys]);
+
   // ─── Connection lost handler ──────────────────────────────────
   const nobleYieldReconnectNudgeRef = useRef(false);
 
@@ -2758,6 +2777,7 @@ export function useMeshtasticRuntime() {
       stopGpsInterval();
       deviceRef.current = null;
       myNodeNumRef.current = 0;
+      restoreMqttOnlyChannelConfigs();
       // MQTT may stay up across RF link-loss; drop prior radio topic→index / PSKs (rf:none).
       pushMqttChannelKeys();
       meshtasticDriverConnectedRef.current = false;
@@ -2804,6 +2824,7 @@ export function useMeshtasticRuntime() {
     stopGpsInterval,
     clearPostCommitRebootRecovery,
     pushMqttChannelKeys,
+    restoreMqttOnlyChannelConfigs,
   ]);
 
   // Keep the ref in sync
@@ -3290,10 +3311,6 @@ export function useMeshtasticRuntime() {
         serialPort: null,
       };
       meshtasticExplicitDisconnectRef.current = false;
-      // RF owns the live table; leftover MQTT-only hook configs must not rewrite the saved layout.
-      setChannels([{ index: 0, name: 'Primary' }]);
-      setChannelConfigs([]);
-      channelConfigsRef.current = [];
       postConfigureSilence.reset();
       reconnectAttemptRef.current = 0;
       isReconnectingRef.current = false;
@@ -3491,25 +3508,6 @@ export function useMeshtasticRuntime() {
     },
     [applyMeshtasticNodesToUi, cleanupSupersededAttachAttempt, markPacketSeen, wireSubscriptions],
   );
-
-  const restoreMqttOnlyChannelConfigs = useCallback(() => {
-    if (deviceRef.current || mqttStatusRef.current !== 'connected') return;
-    const mqttOnlyState = buildMeshtasticMqttOnlyChannelState();
-    if (mqttOnlyState.channelConfigs.length === 0) return;
-    const mqttOnlyConfigs = mqttOnlyState.channelConfigs.map((c) => ({
-      index: c.index,
-      name: c.name,
-      role: c.role,
-      psk: c.psk,
-      uplinkEnabled: c.uplinkEnabled ?? true,
-      downlinkEnabled: c.downlinkEnabled ?? true,
-      positionPrecision: c.positionPrecision ?? 0,
-    }));
-    setChannels(mqttOnlyState.channels);
-    setChannelConfigs(mqttOnlyConfigs);
-    channelConfigsRef.current = mqttOnlyConfigs;
-    pushMqttChannelKeys();
-  }, [pushMqttChannelKeys]);
 
   const handleRfConnectFailure = useCallback(
     async (driverIdentityId?: string, reason?: unknown): Promise<void> => {

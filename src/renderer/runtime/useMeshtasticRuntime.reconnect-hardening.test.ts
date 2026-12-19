@@ -680,18 +680,20 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     );
   });
 
-  it('clears MQTT-only hook channels when an RF session starts', () => {
+  it('clears MQTT-only hook channels when RF attaches, not while open is pending', () => {
     expect(SOURCE).toContain('isMeshtasticMqttOnlyChannelDump');
-    const prepareIdx = SOURCE.indexOf('const prepareRfConnect = useCallback(');
-    expect(prepareIdx).toBeGreaterThan(-1);
-    const prepareWindow = SOURCE.slice(prepareIdx, prepareIdx + 2800);
-    expect(prepareWindow).toContain('setChannelConfigs([])');
-    expect(prepareWindow).toContain('channelConfigsRef.current = []');
+    const prepareBody = extractUseCallbackBody(SOURCE, 'prepareRfConnect');
+    expect(prepareBody).not.toContain('setChannelConfigs([])');
+    const attachBody = extractUseCallbackBody(SOURCE, 'attachRfSession');
+    expect(attachBody).toContain('setChannelConfigs([])');
+    expect(attachBody).toContain('channelConfigsRef.current = []');
   });
 
-  it('rebuilds MQTT-only configs when RF connect fails and MQTT is still up', () => {
+  it('rebuilds MQTT-only configs when RF connect fails or the link drops', () => {
     const failureBlock = extractUseCallbackBody(SOURCE, 'handleRfConnectFailure');
+    const lostBlock = extractUseCallbackBody(SOURCE, 'handleConnectionLost');
     expect(failureBlock).toContain('restoreMqttOnlyChannelConfigs()');
+    expect(lostBlock).toContain('restoreMqttOnlyChannelConfigs()');
     expect(SOURCE).toContain("mqttStatusRef.current !== 'connected'");
   });
 

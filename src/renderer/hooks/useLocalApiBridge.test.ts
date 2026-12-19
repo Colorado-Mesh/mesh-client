@@ -6,6 +6,7 @@ import {
   resetChannelSendBlockedUntilDumpForTests,
 } from '../lib/liveChannelDumpGate';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { addIdentity, useIdentityStore } from '../stores/identityStore';
@@ -96,12 +97,12 @@ describe('useLocalApiBridge channel dump gate', () => {
 
     handler?.({ id: 'bcast', body: { text: 'bcast', channel: 0, toNode: 4294967295 } });
     await vi.waitFor(() => {
-      expect(window.electronAPI.localApi.respondSend).toHaveBeenCalledWith('bcast', {
-        ok: false,
-        error: 'send_failed',
+      expect(sendChatOnIdentity).toHaveBeenCalledWith('id-mc-local-api', {
+        text: 'bcast',
+        channelIndex: 0,
+        destination: 4294967295,
       });
     });
-    expect(sendChatOnIdentity).not.toHaveBeenCalled();
 
     handler?.({ id: 'dm', body: { text: 'dm', toNode: 7 } });
     await vi.waitFor(() => {
@@ -111,5 +112,44 @@ describe('useLocalApiBridge channel dump gate', () => {
         destination: 7,
       });
     });
+  });
+
+  it('gates Meshtastic broadcast destinations as channel sends', async () => {
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    addIdentity({
+      id: 'id-mt-local-api',
+      protocol: meshtasticProtocol,
+      signature: 'meshtastic:local-api',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    setConnection('id-mt-local-api', { status: 'configured' });
+    let handler:
+      | ((req: {
+          id: string;
+          body: { text: string; channel?: number; toNode?: number | null };
+        }) => void)
+      | undefined;
+    vi.mocked(window.electronAPI.localApi.onSendRequest).mockImplementation((cb) => {
+      handler = cb;
+      return () => {};
+    });
+    publishChannelSendBlockedUntilDump({
+      meshtastic: true,
+      meshcore: false,
+      meshcom: false,
+    });
+    renderHook(() => {
+      useLocalApiBridge('id-mt-local-api');
+    });
+    handler?.({ id: 'bcast', body: { text: 'bcast', channel: 0, toNode: 4294967295 } });
+    await vi.waitFor(() => {
+      expect(window.electronAPI.localApi.respondSend).toHaveBeenCalledWith('bcast', {
+        ok: false,
+        error: 'send_failed',
+      });
+    });
+    expect(sendChatOnIdentity).not.toHaveBeenCalled();
   });
 });

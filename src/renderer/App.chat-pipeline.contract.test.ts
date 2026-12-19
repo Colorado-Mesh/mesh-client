@@ -44,6 +44,7 @@ describe('App chat pipeline (source contract)', () => {
   it('does not seed history chips from per-protocol last-read keys', () => {
     expect(APP_SOURCE).not.toContain('channelIndicesFromLastRead');
     expect(APP_SOURCE).toContain('mergeIncompleteDumpChatChannels');
+    expect(APP_SOURCE).toContain('liveChannels: []');
     expect(APP_SOURCE).toContain('meshcoreRuntime.channelDumpComplete');
     expect(APP_SOURCE).toContain('meshcoreRuntime.channelDumpSendReady');
   });
