@@ -9,6 +9,7 @@ import {
   openPanel,
   seedStaticGps,
   teardownApp,
+  waitForStartupLocationPrompt,
 } from './electronApp';
 import { startMeshcoreRadio } from './fixtures/meshcore-radio';
 
@@ -362,8 +363,9 @@ test('header sync leaves every channel reachable at desktop, narrow and phone wi
   radio.setChats(channels, ['Test Room']);
   launched = await launchApp();
   const { page } = launched;
-  // Pin the startup location strip on screen (static GPS = `needsConfirm` renders immediately);
-  // the 390x645 assertion below needs it present to prove the channel list stays reachable.
+  // Pin the startup location strip on screen (static GPS = `needsConfirm`). After connect the
+  // strip waits out the device-GPS grace; the 390x645 assertion below needs it present to prove
+  // the channel list stays reachable.
   await seedStaticGps(page);
   await page.getByRole('radio', { name: 'Switch to MeshCore' }).click();
   const sync = page.locator('header').getByRole('button', { name: 'Sync chats from radio' });
@@ -375,6 +377,7 @@ test('header sync leaves every channel reachable at desktop, narrow and phone wi
   await page.locator('[data-setting-anchor="connection.radio.connect"]').click();
   await openPanel(page, 'Chat');
   await expect(sync).toBeEnabled();
+  await waitForStartupLocationPrompt(page);
   const region = page.getByRole('region', { name: 'Channels', exact: true });
   await expect(region.getByRole('button')).toHaveCount(24);
   await expect(page.getByText('DMs', { exact: true })).toHaveCount(0);

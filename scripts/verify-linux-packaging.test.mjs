@@ -22,6 +22,7 @@ import {
   desktopIntegrationViolations,
   parseDesktopEntry,
   parseVerifyArgs,
+  readElectronBuilderLinuxIdentity,
 } from './verify-linux-packaging.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,6 +212,28 @@ describe('Linux packaging config', () => {
     expect(config.linux.desktop.entry.StartupWMClass).toBeUndefined();
     expect(config.linux.desktop.entry.Categories).toBeUndefined();
     expect(`/opt/${config.productName}/${pkg.name}`).toBe(EXPECTED_EXEC_PROGRAM);
+  });
+
+  it('reads productName from electron-builder.yml without js-yaml', () => {
+    const identity = readElectronBuilderLinuxIdentity(
+      readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf-8'),
+    );
+    expect(identity).toEqual({
+      productName: config.productName,
+      executableName: config.linux?.executableName ?? config.executableName ?? null,
+    });
+    expect(
+      readFileSync(path.join(ROOT, 'scripts/verify-linux-packaging.mjs'), 'utf-8'),
+    ).not.toMatch(/from ['"]js-yaml['"]/);
+  });
+
+  it('reads quoted and nested executableName values', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        ['productName: "Mesh Client"', 'linux:', '  executableName: mesh-client', ''].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh Client', executableName: 'mesh-client' });
+    expect(readElectronBuilderLinuxIdentity('')).toBeNull();
   });
 
   it.each(['deb', 'rpm'])('wires custom maintainer scripts for %s', (target) => {

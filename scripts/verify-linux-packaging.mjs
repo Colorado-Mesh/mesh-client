@@ -21,7 +21,6 @@ import {
 import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
-import * as yaml from 'js-yaml';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
 import { joinUnderRoot } from './lib/path-under-root.mjs';
@@ -64,6 +63,68 @@ export function parseDesktopEntry(text) {
     }
   }
   return meta;
+}
+
+/**
+ * Strip YAML quoting and a trailing unquoted comment from a scalar.
+ * packaging-smoke runs this script on a checkout with no `node_modules`, so it cannot import js-yaml.
+ * @param {string} raw
+ * @returns {string}
+ */
+function unquoteYamlScalar(raw) {
+  const value = raw.trim();
+  if (value.length >= 2) {
+    const quote = value[0];
+    if ((quote === "'" || quote === '"') && value.endsWith(quote)) {
+      return value.slice(1, -1);
+    }
+  }
+  const comment = value.indexOf(' #');
+  return comment >= 0 ? value.slice(0, comment).trim() : value;
+}
+
+/**
+ * Read `productName` / `executableName` from electron-builder.yml without a YAML library.
+ * @param {string} yamlText
+ * @returns {{ productName: string | null, executableName: string | null } | null}
+ */
+export function readElectronBuilderLinuxIdentity(yamlText) {
+  if (typeof yamlText !== 'string' || yamlText.trim() === '') {
+    return null;
+  }
+  /** @type {string | null} */
+  let productName = null;
+  /** @type {string | null} */
+  let topExecutableName = null;
+  /** @type {string | null} */
+  let linuxExecutableName = null;
+  let inLinux = false;
+  for (const rawLine of yamlText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length === 0 || trimmed.startsWith('#')) {
+      continue;
+    }
+    const indent = rawLine.length - rawLine.trimStart().length;
+    if (indent === 0) {
+      inLinux = trimmed === 'linux:' || trimmed.startsWith('linux: ');
+      if (trimmed.startsWith('productName:')) {
+        const value = unquoteYamlScalar(trimmed.slice('productName:'.length));
+        productName = value.length > 0 ? value : null;
+      } else if (trimmed.startsWith('executableName:')) {
+        const value = unquoteYamlScalar(trimmed.slice('executableName:'.length));
+        topExecutableName = value.length > 0 ? value : null;
+      }
+      continue;
+    }
+    if (inLinux && indent === 2 && trimmed.startsWith('executableName:')) {
+      const value = unquoteYamlScalar(trimmed.slice('executableName:'.length));
+      linuxExecutableName = value.length > 0 ? value : null;
+    }
+  }
+  return {
+    productName,
+    executableName: linuxExecutableName ?? topExecutableName,
+  };
 }
 
 /** @param {string} execValue */
@@ -455,22 +516,14 @@ function main() {
   if (typeof expectedIconBase !== 'string' || expectedIconBase.length === 0) {
     fail('package.json name is required to verify Linux icon assets');
   }
-  const builderConfig = yaml.load(
+  const builderIdentity = readElectronBuilderLinuxIdentity(
     readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf-8'),
   );
-  if (!builderConfig || typeof builderConfig !== 'object') {
+  if (!builderIdentity) {
     fail('electron-builder.yml must define the Linux productName/executableName');
   }
-  const builderProductName =
-    typeof builderConfig.productName === 'string' ? builderConfig.productName : packageJson.name;
-  const linuxConfig =
-    builderConfig.linux && typeof builderConfig.linux === 'object' ? builderConfig.linux : {};
-  const configuredExecutableName =
-    typeof linuxConfig.executableName === 'string'
-      ? linuxConfig.executableName
-      : typeof builderConfig.executableName === 'string'
-        ? builderConfig.executableName
-        : expectedIconBase.toLowerCase();
+  const builderProductName = builderIdentity.productName ?? packageJson.name;
+  const configuredExecutableName = builderIdentity.executableName ?? expectedIconBase.toLowerCase();
   const expectedExecProgram = `/opt/${builderProductName}/${configuredExecutableName}`;
 
   for (const name of [x64Deb, arm64Deb]) {
