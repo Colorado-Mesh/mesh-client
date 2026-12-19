@@ -770,6 +770,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1138,6 +1142,62 @@
     
   
     Reticulum
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rngit-repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git over Reticulum — Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rngit-hosting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git over Reticulum — Hosting
   
 
     
@@ -3691,6 +3751,9 @@ localhost API intentionally rejects unauthenticated <code>curl</code> requests.<
 <p>CI matrix (stub + full stack): <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/reticulum-sidecar.yaml"><code>.github/workflows/reticulum-sidecar.yaml</code></a>. Flatpak release builds bundle the full-stack binary into <code>resources/reticulum-sidecar/</code>.</p>
 <p>Patch overlays (packet tap, AutoInterface utun, discovery-announce-egress, rsLXMF policy-setters, …): <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/reticulum-sidecar/patches/README.md"><code>reticulum-sidecar/patches/README.md</code></a>.</p>
 <hr />
+<ul>
+<li><strong>rngit (Git over Reticulum):</strong> <code>rngit-rs</code> v0.5.0 embedded behind <code>rns-stack</code> (official rsReticulum v1.6.0 patched to <code>.rsstack/rsReticulum</code> path crates). Sidecar <code>stack/rngit.rs</code> owns client queries/jobs, <code>rngit.json</code> state, local bare browsing (<code>rngit::local::*</code>), dedicated <code>rngit_host_identity</code>, and host lifecycle/tasks; <code>api/rngit.rs</code> exposes <code>/api/v1/rngit/*</code> + WS <code>rngit.job</code> / <code>rngit.nodes_updated</code> / <code>rngit.host.*</code>. Main <code>reticulum-rngit-paths.ts</code> gates clone/download/host folders via picker allowlists; generic proxy POST <code>/api/v1/rngit/jobs</code> and PUT <code>/host/content-source</code> are blocked. Renderer <code>components/rngit/RngitPanel.tsx</code> and <code>RngitHostPanel.tsx</code> are separate Git rail pages (<code>hasRngit</code>), backed by <code>rngitStore.ts</code> / <code>rngitApi.ts</code>. Client uses the active Reticulum identity; hosting uses its own persisted identity. Rules are rngit <code>.allowed</code> files; default rules stay empty (deny), never inject blanket <code>r:none</code>.</li>
+</ul>
 <h2 id="remote-rnsh--rncp-interop-smoke">Remote (rnsh / rncp) interop smoke<a class="headerlink" href="#remote-rnsh--rncp-interop-smoke" title="Permanent link">&para;</a></h2>
 <p>Wire protocols are stock Reticulum utilities — mesh-client is a client (and rncp receive listener), not a private dialect.</p>
 <table>
@@ -3805,7 +3868,7 @@ localhost API intentionally rejects unauthenticated <code>curl</code> requests.<
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 23:45:15 UTC">December 17, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 02:14:37 UTC">December 19, 2026</span>
   </span>
 
     

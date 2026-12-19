@@ -16,7 +16,7 @@
         <link rel="prev" href="../reticulum-setup-guide/">
       
       
-        <link rel="next" href="../emcomm/">
+        <link rel="next" href="../rngit-repositories/">
       
       
         
@@ -733,6 +733,10 @@
   
     
     
+      
+        
+      
+        
       
         
       
@@ -1570,10 +1574,77 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#git-over-reticulum-rngit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Git over Reticulum (rngit)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rngit-repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git over Reticulum — Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rngit-hosting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git over Reticulum — Hosting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -4154,6 +4225,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#git-over-reticulum-rngit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Git over Reticulum (rngit)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5239,6 +5321,15 @@ page creates a new controller even when the page source is byte-for-byte identic
 </tr>
 </tbody>
 </table>
+<hr />
+<h2 id="git-over-reticulum-rngit">Git over Reticulum (rngit)<a class="headerlink" href="#git-over-reticulum-rngit" title="Permanent link">&para;</a></h2>
+<p>See the dedicated guides: <a href="../rngit-repositories/">Repositories</a> and <a href="../rngit-hosting/">Hosting</a>.</p>
+<p>Reticulum's <strong>Git</strong> rail section embeds the <a href="https://github.com/rettui-dev/rngit-rs">rngit-rs</a> client in the sidecar, using mesh-client's live Reticulum stack and active identity. It has two pages:</p>
+<ul>
+<li><strong>Repositories</strong> — paste an <code>rns://&lt;destination&gt;/&lt;group&gt;/&lt;repo&gt;</code> address or discover <code>git.repositories</code> nodes with <strong>Find nodes</strong>. Open a repository to list refs, clone a bare local copy (folder picker), update local copies, browse commit history, trees and files, list and download verified releases, and read/comment/complete/propose work documents. Creating, forking, mirroring, syncing, deleting refs and editing remote permissions live under <strong>Admin</strong>; permission writes may be refused by a stock node. Clone/update/download jobs show phase progress and can be cancelled best-effort.</li>
+<li><strong>Hosting</strong> — choose a repositories folder (<code>group/name.git</code>), start/stop a <code>git.repositories</code> destination, copy its <code>rns://</code> address, create or fork/mirror/sync/rename/delete hosted repositories, edit <code>.allowed</code> rules and preview what a peer identity can read. Hosting is off by default, rules are empty (deny by default), and a blanket <code>r:none</code> default rule should be avoided because <code>none</code> beats named grants. Use a dedicated host identity (shown on the page) — it stays stable across client identity switches. Delete removes the repository and its rules, releases and work documents from disk and requires confirmation.</li>
+</ul>
+<p>Permission rules follow stock rngit: <code>r</code> read/clone, <code>w</code> push/delete refs, <code>c</code> create repos in a group, <code>rel</code> releases, <code>i</code> work interactions, <code>p</code> proposals, <code>adm</code> admin; targets are <code>all</code>, <code>none</code>, or a 32-hex identity hash. Repository rules override group rules for a listed permission; no read permission hides a repository (<code>Not found</code>). Download verification proves the signer's key made the files; check the signer hash before trusting an artifact. Slow RF links may time out large transfers; prefer TCP hubs for clones and artifacts.</p>
 
 
 
@@ -5259,7 +5350,7 @@ page creates a new controller even when the page source is byte-for-byte identic
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 23:45:15 UTC">December 17, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 02:14:37 UTC">December 19, 2026</span>
   </span>
 
     
