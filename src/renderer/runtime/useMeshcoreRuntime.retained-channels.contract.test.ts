@@ -55,8 +55,10 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
     const deleteBody = SOURCE.slice(deleteIdx, deleteEnd);
     expect(setBody).toContain('setChannelDumpReady(true)');
     expect(setBody).not.toContain('setChannelDumpComplete(true)');
+    expect(setBody).toContain('applyConfirmedMeshcoreChannelSlotToLastLayout');
     expect(deleteBody).toContain('setChannelDumpReady(true)');
     expect(deleteBody).not.toContain('setChannelDumpComplete(true)');
+    expect(deleteBody).toContain('applyConfirmedMeshcoreChannelSlotToLastLayout');
   });
 
   it('clears retained chips on mesh-profile history rebind while disconnected', () => {

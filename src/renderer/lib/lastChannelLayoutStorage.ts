@@ -136,6 +136,44 @@ export function loadLastChannelLayout(
   }
 }
 
+/**
+ * Apply one confirmed MeshCore slot edit to an existing last-radio snapshot.
+ * Does not create a snapshot from a partial table. Skips a different radio's layout.
+ * @returns false when there is no snapshot to patch or the write failed.
+ */
+export function applyConfirmedMeshcoreChannelSlotToLastLayout(params: {
+  identityId: string | null | undefined;
+  radioNodeId: number;
+  index: number;
+  /** Null removes the slot. */
+  channel: { name: string; key: string | null } | null;
+}): boolean {
+  const layout = loadLastChannelLayout('meshcore', params.identityId);
+  if (!layout) return false;
+  if (
+    layout.radioNodeId > 0 &&
+    params.radioNodeId > 0 &&
+    layout.radioNodeId !== params.radioNodeId
+  ) {
+    return false;
+  }
+  const channels = layout.channels.filter((ch) => ch.index !== params.index);
+  const keyByIndex: Record<number, string> = {};
+  for (const [rawIndex, key] of Object.entries(layout.keyByIndex)) {
+    const index = Number(rawIndex);
+    if (index !== params.index) keyByIndex[index] = key;
+  }
+  if (params.channel) {
+    channels.push({ index: params.index, name: params.channel.name });
+    if (params.channel.key) keyByIndex[params.index] = params.channel.key;
+  }
+  return saveLastChannelLayout('meshcore', params.identityId, {
+    radioNodeId: params.radioNodeId > 0 ? params.radioNodeId : layout.radioNodeId,
+    channels,
+    keyByIndex,
+  });
+}
+
 /** @returns false when the write threw or the snapshot was unusable. Empty tables are valid. */
 export function saveLastChannelLayout(
   protocol: LastChannelLayoutProtocol,
