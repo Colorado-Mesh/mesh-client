@@ -35,7 +35,7 @@ The **Git hosting nodes** card explains and lists nodes:
 Opening a remote repository lists advertised refs. Click **Clone local copy…**, choose a parent folder, and a bare `name.git` copy is created inside it. Local copies appear in the left column.
 
 - **Update** fetches new commits/refs into an existing local copy.
-- The folder-open button reveals the local copy with the picker allowlist.
+- The folder-open button reveals the local copy; recently picked folders and exact paths restored from sidecar repository/hosting state are allowed.
 - Local copies are read and browsed in-process; the app does not need a working `git` binary.
 
 ## Repository tabs
@@ -49,7 +49,7 @@ Browse history, a commit's message and changed files, the tree, and file content
 Lists releases and displays one release's notes, signer, and artifacts.
 
 - **Download & verify…** asks for a destination folder and an optional expected signer identity hash.
-- When no signer is supplied, the manifest signature is checked and the actual signer is shown; leave it empty to accept any verified signer for a first look.
+- When no signer is supplied, the manifest signature is checked and the actual signer is shown in the completed download result (along with the saved path); leave it empty to accept any verified signer for a first look.
 - When a signer hash is supplied, a release signed by any other identity is refused.
 - A valid signature only proves who made the files — verify the signer hash before trusting an artifact. Downloaded files are never executed by mesh-client.
 

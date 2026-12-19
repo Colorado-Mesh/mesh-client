@@ -687,7 +687,7 @@ exit 0
       PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
     });
     expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(result.stdout).toContain('GitHub API rate limit:');
+    expect(result.stderr).toContain('GitHub API rate limit:');
   });
 
   it('upstream-check-only tolerates malformed repository JSON', () => {

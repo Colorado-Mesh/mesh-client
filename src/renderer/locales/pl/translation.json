@@ -11550,7 +11550,11 @@
       "badRequest": "Węzeł odrzucił wniosek jako nieuformowany.",
       "serverError": "Węzeł zgłosił błąd serwera. Spróbuj ponownie później.",
       "transport": "Nie można rozmawiać z węzłem: {{detail}}",
-      "git": "Lokalna operacja Git nie powiodło się: {{detail}}"
+      "git": "Lokalna operacja Git nie powiodło się: {{detail}}",
+      "cloneDestinationExists": "Plik lub repozytorium już istnieje w tym folderze docelowym. Wybierz inny folder nadrzędy lub zaktualizuj istniejącą kopię.",
+      "localRepoSaveFailed": "Operacja Git zakończona, ale jej rejestracji nie udało się zapisać. Pliki pozostają na dysku.",
+      "jobLimitReached": "Zbyt wiele aktywnych miejsc pracy jest uruchomionych. Poczekaj, aż ktoś skończy i spróbuj jeszcze raz.",
+      "jobCancellationUnavailable": "Ta praca jest po punkcie anulowania i zakończy i zgłosi swój wynik."
     },
     "urlHint": "Pełny adres repozytorium: rns://NODE_HASH/GROUP/REPO. Nie można otworzyć adresu węzła gołego.",
     "ownNode": "Mój hostowy węzeł",
@@ -11559,7 +11563,11 @@
     "openOwnRepoAria": "Otwórz hostowane repozytorium {{repo}}",
     "unnamedNode": "Nienazwany node",
     "copyRepoUrl": "Skopiuj repozytorium URL",
-    "copyRepoUrlAria": "Skopiuj adres URL repozytorium dla {{repo}}"
+    "copyRepoUrlAria": "Skopiuj adres URL repozytorium dla {{repo}}",
+    "downloadResultTitle": "Kompletne pobieranie",
+    "downloadSigner": "Sprawniony sygnator: {{signer}}",
+    "downloadVerified": "Manifest podpis zweryfikowany.",
+    "downloadPath": "Zapisane do {{path}}"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",
@@ -11639,7 +11647,10 @@
       "invalidGroupName": "- nazwy grup mogą zawierać tylko litery, cyfry, kropkę, deskę rozdzielczą i podkreślenie (spony są konwertowane na myślniki).",
       "invalidRepoName": "nazwy repozytoriów mogą zawierać tylko litery, cyfry, kropkę, deskę rozdzielczą i podkreślenie (spowody są konwertowane na myślniki).",
       "invalidSource": "Wprowadź adres repozytorium źródłowego rns://.",
-      "invalidDisplayName": "Nazwa wyświetlacza jest zbyt długa lub zawiera znaki kontrolne."
+      "invalidDisplayName": "Nazwa wyświetlacza jest zbyt długa lub zawiera znaki kontrolne.",
+      "rulesTargetSuperseded": "Folder repozytoriów lub cel reguł zmieniony przed zapisem. Ponownie otwórz edytor uprawnień, aby edytować bieżące repozytorium.",
+      "rulesTargetRequired": "Przeładuj uprawnienia przed zapisem, aby wózek boczny mógł zweryfikować docelowe repozytorium.",
+      "hostStartSuperseded": "Start gospodarza został zastąpiony przez nowszą zmianę hostingu."
     },
     "copyRepoUrl": "Skopiuj repozytorium URL",
     "guideTitle": "Szybki start",

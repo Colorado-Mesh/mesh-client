@@ -11374,7 +11374,11 @@
       "badRequest": "节点以不成立为由拒绝了该请求。",
       "serverError": "该节点报告了服务器错误。稍后再试。",
       "transport": "无法与节点对话:{{detail}}",
-      "git": "本地 Git 操作失败:{{detail}}"
+      "git": "本地 Git 操作失败:{{detail}}",
+      "cloneDestinationExists": "该文件或仓库已经存在于该目标文件夹中。选择另一个父文件夹或更新现有副本。",
+      "localRepoSaveFailed": "Git 操作已完成,但其注册无法保存。文件仍保存在磁盘上。",
+      "jobLimitReached": "太多活跃的工作正在招聘。等待完成并再次尝试。",
+      "jobCancellationUnavailable": "此工作已超过取消点,将完成并报告其结果。"
     },
     "urlHint": "完整仓库地址:rns://NODE_HASH/GROUP/REPO。无法打开一个裸露的节点地址。",
     "ownNode": "我的托管节点",
@@ -11383,7 +11387,11 @@
     "openOwnRepoAria": "打开托管仓库 {{repo}}",
     "unnamedNode": "未命名的节点",
     "copyRepoUrl": "复制仓库 URL",
-    "copyRepoUrlAria": "复制 {{repo}} 的仓库 URL"
+    "copyRepoUrlAria": "复制 {{repo}} 的仓库 URL",
+    "downloadResultTitle": "完成下载",
+    "downloadSigner": "已验证的签名:{{signer}}",
+    "downloadVerified": "已验证的签名。",
+    "downloadPath": "保存到{{path}}"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",
@@ -11463,7 +11471,10 @@
       "invalidGroupName": "组名可能仅包含字母、数字、点、破折号和下划线(空格被转换为连字)。",
       "invalidRepoName": "仓库名称可能仅包含字母、数字、点、破折号和下划线(空格被转换为连字)。",
       "invalidSource": "输入 rns:// 源仓库地址。",
-      "invalidDisplayName": "显示名称过长或包含控制字符。"
+      "invalidDisplayName": "显示名称过长或包含控制字符。",
+      "rulesTargetSuperseded": "保存前,仓库文件夹或规则目标发生了变化。重新打开权限编辑器以编辑当前仓库。",
+      "rulesTargetRequired": "在保存前重新加载权限,以便侧车能够验证目标仓库。",
+      "hostStartSuperseded": "主机启动被一个较新的主机更改所取代。"
     },
     "copyRepoUrl": "复制仓库 URL",
     "guideTitle": "快速开始",

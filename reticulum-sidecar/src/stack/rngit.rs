@@ -23,11 +23,12 @@ use rns_runtime::destination_runtime::RegisteredDestination;
 use rns_runtime::reticulum::ReticulumHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::{Mutex, broadcast, oneshot};
 use tokio::task::JoinHandle;
 
 use super::StackHandle;
 use super::identity_apply;
+use crate::api::path_capability::ConsumedPathCapability;
 
 const STATE_FILE: &str = "rngit.json";
 const HOST_IDENTITY_FILE: &str = "rngit_host_identity";
@@ -41,6 +42,7 @@ const MAX_RULES_BYTES: usize = 64 * 1024;
 const MAX_NAME_CHARS: usize = 100;
 const MAX_DISPLAY_NAME_CHARS: usize = 128;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+static HOST_IDENTITY_INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -134,6 +136,7 @@ struct RngitJob {
     updated_at_ms: u64,
     error: Option<String>,
     result: Option<Value>,
+    cancel_blocked: bool,
 }
 
 impl RngitJob {
@@ -149,6 +152,7 @@ impl RngitJob {
             updated_at_ms: now,
             error: None,
             result: None,
+            cancel_blocked: false,
         }
     }
 
@@ -186,8 +190,12 @@ pub struct RngitManager {
     job_order: Mutex<Vec<String>>,
     job_aborts: Mutex<HashMap<String, tokio::task::AbortHandle>>,
     discovering: AtomicBool,
+    discover_until_ms: AtomicU64,
+    discover_generation: AtomicU64,
     discover_task: Mutex<Option<JoinHandle<()>>>,
     host_runtime: Mutex<Option<HostRuntime>>,
+    host_lifecycle: Mutex<()>,
+    host_generation: AtomicU64,
     host_view: Mutex<HostView>,
     activity: Arc<std::sync::Mutex<VecDeque<RngitActivity>>>,
     seq: AtomicU64,
@@ -245,6 +253,9 @@ fn save_persisted(storage_dir: &Path, state: &RngitPersisted) -> Result<(), Stri
 }
 
 fn load_or_create_host_identity(storage_dir: &Path) -> Result<Identity, String> {
+    let _guard = HOST_IDENTITY_INIT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let path = host_identity_path(storage_dir);
     if path.exists() {
         return identity_apply::load_identity_from_path(&path);
@@ -349,6 +360,10 @@ fn validate_rules_text(text: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn job_is_terminal(job: &RngitJob) -> bool {
+    matches!(job.state.as_str(), "succeeded" | "failed" | "cancelled")
+}
+
 fn perm_word(perm: rngit::server::Perm) -> &'static str {
     use rngit::server::Perm;
     match perm {
@@ -361,6 +376,40 @@ fn perm_word(perm: rngit::server::Perm) -> &'static str {
         Perm::Proposals => "proposals",
         Perm::Admin => "admin",
     }
+}
+
+/// Initial `.allowed` rules written on repository creation/follow so a
+/// "private" repository cannot inherit public read from its group or node defaults.
+fn initial_repo_rules(admin_hash: Option<&[u8; 16]>, public_read: bool) -> String {
+    let mut lines = Vec::new();
+    if let Some(hash) = admin_hash {
+        lines.push(format!("adm:{}", hex::encode(hash)));
+    }
+    if public_read {
+        lines.push("r:all".into());
+    } else if let Some(hash) = admin_hash {
+        lines.push(format!("r:{}", hex::encode(hash)));
+    } else {
+        lines.push("r:none".into());
+    }
+    lines.join("\n")
+}
+
+/// Stable token identifying the repository/group instance the operator opened
+/// for rule editing (current content-source root + group + optional repo).
+fn host_rules_target_id(
+    settings: &RngitHostSettings,
+    group: &str,
+    repo: Option<&str>,
+) -> Option<String> {
+    let source = settings.content_source.as_deref()?;
+    let canonical = fs::canonicalize(source).unwrap_or_else(|_| PathBuf::from(source));
+    Some(format!(
+        "{}|{}|{}",
+        canonical.to_string_lossy(),
+        group,
+        repo.unwrap_or("")
+    ))
 }
 
 fn parsed_rules_json(text: &str) -> Value {
@@ -531,8 +580,12 @@ impl RngitManager {
             job_order: Mutex::new(Vec::new()),
             job_aborts: Mutex::new(HashMap::new()),
             discovering: AtomicBool::new(false),
+            discover_until_ms: AtomicU64::new(0),
+            discover_generation: AtomicU64::new(0),
             discover_task: Mutex::new(None),
             host_runtime: Mutex::new(None),
+            host_lifecycle: Mutex::new(()),
+            host_generation: AtomicU64::new(0),
             host_view: Mutex::new(HostView {
                 destination_hash: None,
                 started_at_ms: None,
@@ -655,6 +708,7 @@ impl RngitManager {
         if !root.is_dir() {
             return Err("content_source_invalid".into());
         }
+        let generation = self.host_generation.fetch_add(1, Ordering::SeqCst) + 1;
         // Replace any existing destination before registering a new one under
         // the same identity/aspect (settings change restart).
         let old = self.host_runtime.lock().await.take();
@@ -693,6 +747,10 @@ impl RngitManager {
         )
         .await
         .map_err(|e| e.to_string())?;
+        if self.host_generation.load(Ordering::SeqCst) != generation {
+            let _ = registered.close().await;
+            return Err("host_start_superseded".into());
+        }
         let destination_hash = hex::encode(registered.handle.destination_hash());
         let announce_handle = registered.handle.clone();
         let announce_task = tokio::spawn(async move {
@@ -731,21 +789,22 @@ impl RngitManager {
     }
 
     async fn stop_host(&self, emit_event: bool) {
+        self.host_generation.fetch_add(1, Ordering::SeqCst);
         let old = self.host_runtime.lock().await.take();
+        let had_runtime = old.is_some();
         if let Some(runtime) = old {
             for task in runtime.tasks {
                 task.abort();
             }
             let _ = runtime.registered.close().await;
+        }
+        {
             let mut view = self.host_view.lock().await;
             view.destination_hash = None;
             view.started_at_ms = None;
-            if emit_event {
-                drop(view);
-                self.emit("rngit.host.stopped", json!({}));
-            } else {
-                drop(view);
-            }
+        }
+        if had_runtime && emit_event {
+            self.emit("rngit.host.stopped", json!({}));
         }
     }
 
@@ -831,65 +890,88 @@ impl StackHandle {
             return json_err("not_live");
         };
         let seconds = seconds.clamp(5, 120);
-        if self.rngit.discovering.swap(true, Ordering::SeqCst) {
-            return json!({ "ok": true, "discovering_until_ms": now_ms() + seconds * 1000 });
+        let mut task_slot = self.rngit.discover_task.lock().await;
+        if self.rngit.discovering.load(Ordering::SeqCst) {
+            let deadline = self.rngit.discover_until_ms.load(Ordering::SeqCst);
+            return json!({ "ok": true, "discovering_until_ms": deadline });
         }
+        let deadline = now_ms().saturating_add(seconds * 1000);
+        let generation = self
+            .rngit
+            .discover_generation
+            .fetch_add(1, Ordering::SeqCst)
+            + 1;
+        self.rngit.discovering.store(true, Ordering::SeqCst);
+        self.rngit
+            .discover_until_ms
+            .store(deadline, Ordering::SeqCst);
         let manager = Arc::clone(&self.rngit);
         let task = tokio::spawn(async move {
             let result = rngit::discovery::discover(&runtime, Duration::from_secs(seconds)).await;
             let mut updates = Vec::new();
-            if let Ok(nodes) = result {
-                let mut state = manager.state.lock().await;
-                for node in nodes {
-                    let hash = hex::encode(node.destination);
-                    let name = node.name.clone();
-                    let seen = now_ms();
-                    if let Some(existing) =
-                        state.nodes.iter_mut().find(|n| n.destination_hash == hash)
-                    {
-                        if name.is_some() {
-                            existing.display_name = name.clone();
+            match result {
+                Ok(nodes) => {
+                    let mut state = manager.state.lock().await;
+                    for node in nodes {
+                        let hash = hex::encode(node.destination);
+                        let name = node.name.clone();
+                        let seen = now_ms();
+                        if let Some(existing) =
+                            state.nodes.iter_mut().find(|n| n.destination_hash == hash)
+                        {
+                            if name.is_some() {
+                                existing.display_name = name.clone();
+                            }
+                            existing.last_seen_ms = seen;
+                            if existing.source.is_empty() {
+                                existing.source = "discover".into();
+                            }
+                        } else {
+                            state.nodes.push(RngitNodeRecord {
+                                destination_hash: hash.clone(),
+                                display_name: name.clone(),
+                                last_seen_ms: seen,
+                                saved: false,
+                                source: "discover".into(),
+                            });
                         }
-                        existing.last_seen_ms = seen;
-                        if existing.source.is_empty() {
-                            existing.source = "discover".into();
-                        }
-                    } else {
-                        state.nodes.push(RngitNodeRecord {
-                            destination_hash: hash.clone(),
-                            display_name: name.clone(),
-                            last_seen_ms: seen,
-                            saved: false,
-                            source: "discover".into(),
-                        });
+                        updates.push(json!({
+                            "destination_hash": hash,
+                            "display_name": name,
+                            "last_seen_ms": seen,
+                        }));
                     }
-                    updates.push(json!({
-                        "destination_hash": hash,
-                        "display_name": name,
-                        "last_seen_ms": seen,
-                    }));
+                    if let Err(error) = save_persisted(&manager.storage_dir, &state) {
+                        tracing::warn!(%error, "rngit discovery persist failed");
+                    }
                 }
-                if let Err(error) = save_persisted(&manager.storage_dir, &state) {
-                    tracing::warn!(%error, "rngit discovery persist failed");
+                Err(error) => {
+                    tracing::debug!(%error, "rngit discovery failed");
                 }
-                manager.emit("rngit.nodes_updated", json!({}));
-            } else if let Err(error) = result {
-                tracing::debug!(%error, "rngit discovery failed");
             }
             for row in &updates {
                 manager.emit("rngit.discovery", json!({ "node": row }));
             }
-            manager.discovering.store(false, Ordering::SeqCst);
+            if manager.discover_generation.load(Ordering::SeqCst) == generation {
+                manager.discovering.store(false, Ordering::SeqCst);
+                manager.discover_until_ms.store(0, Ordering::SeqCst);
+                manager.emit("rngit.nodes_updated", json!({}));
+            }
         });
-        *self.rngit.discover_task.lock().await = Some(task);
-        json!({ "ok": true, "discovering_until_ms": now_ms() + seconds * 1000 })
+        *task_slot = Some(task);
+        json!({ "ok": true, "discovering_until_ms": deadline })
     }
 
     pub(crate) async fn rngit_stop_discover(&self) -> Value {
-        if let Some(task) = self.rngit.discover_task.lock().await.take() {
+        let mut task_slot = self.rngit.discover_task.lock().await;
+        self.rngit
+            .discover_generation
+            .fetch_add(1, Ordering::SeqCst);
+        if let Some(task) = task_slot.take() {
             task.abort();
         }
         self.rngit.discovering.store(false, Ordering::SeqCst);
+        self.rngit.discover_until_ms.store(0, Ordering::SeqCst);
         json!({ "ok": true })
     }
 
@@ -928,9 +1010,10 @@ impl StackHandle {
             },
             None => None,
         };
-        let mut state = self.rngit.state.lock().await;
+        let mut guard = self.rngit.state.lock().await;
+        let mut next = guard.clone();
         let node =
-            if let Some(existing) = state.nodes.iter_mut().find(|n| n.destination_hash == hash) {
+            if let Some(existing) = next.nodes.iter_mut().find(|n| n.destination_hash == hash) {
                 existing.saved = true;
                 if name.is_some() {
                     existing.display_name = name;
@@ -945,13 +1028,14 @@ impl StackHandle {
                     saved: true,
                     source: "manual".into(),
                 };
-                state.nodes.push(node.clone());
+                next.nodes.push(node.clone());
                 node
             };
-        if let Err(error) = save_persisted(&self.storage_dir, &state) {
+        if let Err(error) = save_persisted(&self.storage_dir, &next) {
             return json_err(error);
         }
-        drop(state);
+        *guard = next;
+        drop(guard);
         self.rngit.emit("rngit.nodes_updated", json!({}));
         json!({ "ok": true, "node": node })
     }
@@ -961,18 +1045,20 @@ impl StackHandle {
             return json_err("invalid_identity_hash");
         };
         let hash = hex::encode(hash_bytes);
-        let mut state = self.rngit.state.lock().await;
-        if let Some(node) = state.nodes.iter_mut().find(|n| n.destination_hash == hash) {
+        let mut guard = self.rngit.state.lock().await;
+        let mut next = guard.clone();
+        if let Some(node) = next.nodes.iter_mut().find(|n| n.destination_hash == hash) {
             if node.source == "discover" {
                 node.saved = false;
             } else {
-                state.nodes.retain(|n| n.destination_hash != hash);
+                next.nodes.retain(|n| n.destination_hash != hash);
             }
         }
-        if let Err(error) = save_persisted(&self.storage_dir, &state) {
+        if let Err(error) = save_persisted(&self.storage_dir, &next) {
             return json_err(error);
         }
-        drop(state);
+        *guard = next;
+        drop(guard);
         self.rngit.emit("rngit.nodes_updated", json!({}));
         json!({ "ok": true })
     }
@@ -1384,18 +1470,31 @@ impl StackHandle {
         match op {
             "log" => {
                 let limit = limit.clamp(1, MAX_LOG_LIMIT);
-                match rngit::local::log_page(&dir, ref_name, skip, limit) {
-                    Ok((commits, has_more)) => json!({
+                if skip > rngit::local::MAX_SKIP {
+                    return json!({
                         "ok": true,
-                        "commits": commits.iter().map(|c| json!({
-                            "id": c.id.to_string(),
-                            "short_id": c.id.to_string().chars().take(12).collect::<String>(),
-                            "author": c.author,
-                            "time": c.time,
-                            "subject": c.subject,
-                        })).collect::<Vec<_>>(),
-                        "has_more": has_more,
-                    }),
+                        "commits": [],
+                        "has_more": false,
+                        "history_limit_reached": true,
+                    });
+                }
+                match rngit::local::log_page(&dir, ref_name, skip, limit) {
+                    Ok((commits, has_more)) => {
+                        let reached_limit =
+                            skip.saturating_add(commits.len()) > rngit::local::MAX_SKIP;
+                        json!({
+                            "ok": true,
+                            "commits": commits.iter().map(|c| json!({
+                                "id": c.id.to_string(),
+                                "short_id": c.id.to_string().chars().take(12).collect::<String>(),
+                                "author": c.author,
+                                "time": c.time,
+                                "subject": c.subject,
+                            })).collect::<Vec<_>>(),
+                            "has_more": has_more && !reached_limit,
+                            "history_limit_reached": reached_limit,
+                        })
+                    }
                     Err(error) => json_err(err_code(&error)),
                 }
             }
@@ -1471,36 +1570,103 @@ impl StackHandle {
         }
     }
 
-    async fn insert_job(&self, job: RngitJob) -> String {
+    async fn insert_job_record(&self, job: RngitJob) -> Result<(), String> {
         let id = job.id.clone();
-        let payload = job.to_json();
+        let mut evicted: Vec<String> = Vec::new();
         {
             let mut jobs = self.rngit.jobs.lock().await;
-            jobs.insert(id.clone(), job);
             let mut order = self.rngit.job_order.lock().await;
+            while jobs.len() >= MAX_JOBS {
+                let Some(pos) = order
+                    .iter()
+                    .rposition(|jid| jobs.get(jid).is_some_and(job_is_terminal))
+                else {
+                    return Err("job_limit_reached".into());
+                };
+                let old = order.remove(pos);
+                jobs.remove(&old);
+                evicted.push(old);
+            }
             order.insert(0, id.clone());
-            while order.len() > MAX_JOBS {
-                if let Some(old) = order.pop() {
-                    jobs.remove(&old);
-                }
+            jobs.insert(id, job);
+        }
+        if !evicted.is_empty() {
+            let mut aborts = self.rngit.job_aborts.lock().await;
+            for old in evicted {
+                aborts.remove(&old);
             }
         }
-        self.rngit.job_aborts.lock().await.remove(&id);
-        self.rngit.emit("rngit.job", payload);
-        id
+        Ok(())
     }
 
-    async fn update_job(&self, job_id: &str, apply: impl FnOnce(&mut RngitJob)) {
+    /// Register a queued job, install its cancellation handle, expose it, then
+    /// start its worker. The worker waits on a one-shot gate so cancellation
+    /// and queued-to-running transitions are serialized with publication.
+    async fn spawn_job<F>(self: &Arc<Self>, job: RngitJob, work: F) -> Value
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let job_id = job.id.clone();
+        let queued = job.to_json();
+        if let Err(error) = self.insert_job_record(job).await {
+            return json_err(error);
+        }
+        let (start_tx, start_rx) = oneshot::channel::<()>();
+        let handle = tokio::spawn(async move {
+            if start_rx.await.is_err() {
+                return;
+            }
+            work.await;
+        });
+        self.rngit
+            .job_aborts
+            .lock()
+            .await
+            .insert(job_id, handle.abort_handle());
+        self.rngit.emit("rngit.job", queued.clone());
+        let _ = start_tx.send(());
+        json!({ "ok": true, "job": queued })
+    }
+
+    async fn begin_job(&self, job_id: &str, phase: &str, cancel_blocked: bool) -> bool {
         let snapshot = {
             let mut jobs = self.rngit.jobs.lock().await;
             let Some(job) = jobs.get_mut(job_id) else {
-                return;
+                return false;
             };
-            apply(job);
+            if job.state != "queued" {
+                return false;
+            }
+            job.state = "running".into();
+            job.phase = phase.into();
             job.updated_at_ms = now_ms();
+            job.cancel_blocked = cancel_blocked;
             job.to_json()
         };
         self.rngit.emit("rngit.job", snapshot);
+        true
+    }
+
+    async fn update_job(&self, job_id: &str, apply: impl FnOnce(&mut RngitJob)) -> bool {
+        let result = {
+            let mut jobs = self.rngit.jobs.lock().await;
+            let Some(job) = jobs.get_mut(job_id) else {
+                return false;
+            };
+            if job_is_terminal(job) {
+                return false;
+            }
+            apply(job);
+            job.updated_at_ms = now_ms();
+            let terminal = job_is_terminal(job);
+            (job.to_json(), terminal)
+        };
+        let (snapshot, terminal) = result;
+        if terminal {
+            self.rngit.job_aborts.lock().await.remove(job_id);
+        }
+        self.rngit.emit("rngit.job", snapshot);
+        true
     }
 
     async fn fail_job(&self, job_id: &str, error: String) {
@@ -1508,6 +1674,16 @@ impl StackHandle {
             job.state = "failed".into();
             job.phase = "failed".into();
             job.error = Some(error);
+        })
+        .await;
+    }
+
+    async fn fail_job_with_result(&self, job_id: &str, error: String, result: Value) {
+        self.update_job(job_id, |job| {
+            job.state = "failed".into();
+            job.phase = "failed".into();
+            job.error = Some(error);
+            job.result = Some(result);
         })
         .await;
     }
@@ -1522,49 +1698,63 @@ impl StackHandle {
     }
 
     pub(crate) async fn rngit_job_cancel(&self, job_id: &str) -> Value {
-        let was_active = {
-            let jobs = self.rngit.jobs.lock().await;
-            jobs.get(job_id)
-                .is_some_and(|job| job.state == "running" || job.state == "queued")
-        };
-        self.update_job(job_id, |job| {
-            if job.state == "running" || job.state == "queued" {
-                job.state = "cancelled".into();
-                job.phase = "cancelled".into();
-                job.error = Some("cancelled".into());
+        let outcome = {
+            let mut jobs = self.rngit.jobs.lock().await;
+            let Some(job) = jobs.get_mut(job_id) else {
+                return json_err("job_not_found");
+            };
+            if job.state != "running" && job.state != "queued" {
+                return json!({ "ok": true, "cancelled": false });
             }
-        })
-        .await;
-        if let Some(abort) = self.rngit.job_aborts.lock().await.remove(job_id) {
+            if job.cancel_blocked {
+                return json!({
+                    "ok": false,
+                    "error": "job_cancellation_unavailable",
+                    "cancelled": false,
+                });
+            }
+            job.state = "cancelled".into();
+            job.phase = "cancelled".into();
+            job.error = Some("cancelled".into());
+            job.updated_at_ms = now_ms();
+            Some(job.to_json())
+        };
+        let abort = self.rngit.job_aborts.lock().await.remove(job_id);
+        if let Some(snapshot) = outcome {
+            self.rngit.emit("rngit.job", snapshot);
+        }
+        if let Some(abort) = abort {
             abort.abort();
         }
-        json!({ "ok": true, "cancelled": was_active })
+        json!({ "ok": true, "cancelled": true })
     }
 
     pub(crate) async fn rngit_start_job(self: &Arc<Self>, kind: &str, body: &Value) -> Value {
+        self.rngit_start_job_with_capability(kind, body, None).await
+    }
+
+    pub(crate) async fn rngit_start_job_with_capability(
+        self: &Arc<Self>,
+        kind: &str,
+        body: &Value,
+        capability: Option<ConsumedPathCapability>,
+    ) -> Value {
         match kind {
-            "clone" => self.rngit_start_clone(body).await,
-            "update" => self.rngit_start_update(body).await,
-            "push_all" => self.rngit_start_push_all(body).await,
-            "release_download" => self.rngit_start_release_download(body).await,
+            "clone" => Box::pin(self.rngit_start_clone(body, capability)).await,
+            "update" => Box::pin(self.rngit_start_update(body)).await,
+            "push_all" => Box::pin(self.rngit_start_push_all(body)).await,
+            "release_download" => {
+                Box::pin(self.rngit_start_release_download(body, capability)).await
+            }
             _ => json_err("invalid_job_kind"),
         }
     }
 
-    #[allow(clippy::unused_self)]
-    fn job_abort_registration(
-        &self,
-        job_id: String,
-        abort: tokio::task::AbortHandle,
-        mgr: &Arc<RngitManager>,
-    ) {
-        let mgr = Arc::clone(mgr);
-        tokio::spawn(async move {
-            mgr.job_aborts.lock().await.insert(job_id, abort);
-        });
-    }
-
-    async fn rngit_start_clone(self: &Arc<Self>, body: &Value) -> Value {
+    async fn rngit_start_clone(
+        self: &Arc<Self>,
+        body: &Value,
+        capability: Option<ConsumedPathCapability>,
+    ) -> Value {
         let url = body
             .get("url")
             .and_then(Value::as_str)
@@ -1589,28 +1779,37 @@ impl StackHandle {
             .filter(|s| !s.is_empty())
             .map(|s| s.strip_suffix(".git").unwrap_or(s).to_string())
             .unwrap_or_else(|| repo.repo.clone());
-        if let Err(error) = repo_dir_name(&name) {
-            return json_err(error);
+        let Ok(repo_file_name) = repo_dir_name(&name) else {
+            return json_err("invalid_repo_name");
+        };
+        let target = PathBuf::from(&parent).join(&repo_file_name);
+        if fs::symlink_metadata(&target).is_ok() {
+            return json_err("clone_destination_exists");
         }
         let Ok((runtime, identity)) = self.require_rngit_live() else {
             return json_err("not_live");
         };
         let job_id = self.rngit.next_id("rngit-job");
         let job = RngitJob::new(job_id.clone(), "clone", url.clone());
-        self.insert_job(job.clone()).await;
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
         let task_url = url.clone();
-        let task_name = name.clone();
-        let task_parent = parent.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "connecting".into();
-                })
-                .await;
-            let target = PathBuf::from(&task_parent).join(format!("{task_name}.git"));
+        let task_target = target.clone();
+        let display_parent = capability
+            .as_ref()
+            .and_then(|cap| cap.canonical_path("parent_dir"));
+        Box::pin(self.spawn_job(job, async move {
+            let _capability = capability;
+            if !stack.begin_job(&job_id_task, "connecting", false).await {
+                return;
+            }
+            if fs::symlink_metadata(&task_target).is_ok() {
+                stack
+                    .fail_job(&job_id_task, "clone_destination_exists".into())
+                    .await;
+                return;
+            }
+            let target = task_target;
             let client = client_for(&runtime, &identity, repo.destination);
             stack
                 .update_job(&job_id_task, |j| j.phase = "fetching".into())
@@ -1622,8 +1821,14 @@ impl StackHandle {
                     stack
                         .update_job(&job_id_task, |j| j.phase = "writing".into())
                         .await;
-                    let path = fs::canonicalize(&target)
-                        .unwrap_or(target.clone())
+                    let path = display_parent
+                        .map(|parent| {
+                            target
+                                .file_name()
+                                .map_or(parent.clone(), |name| parent.join(name))
+                        })
+                        .map(|display| fs::canonicalize(&display).unwrap_or(display))
+                        .unwrap_or_else(|| fs::canonicalize(&target).unwrap_or(target.clone()))
                         .to_string_lossy()
                         .into_owned();
                     let id = stack.rngit.next_id("rngit-repo");
@@ -1637,26 +1842,57 @@ impl StackHandle {
                         last_fetched_at_ms: Some(now_ms()),
                         head: refs.head.clone(),
                     };
-                    {
-                        let mut state = stack.rngit.state.lock().await;
-                        state.local_repos.push(record);
-                        if let Err(error) = save_persisted(&stack.storage_dir, &state) {
-                            tracing::warn!(%error, "rngit clone persist failed");
+                    let saved = {
+                        let mut guard = stack.rngit.state.lock().await;
+                        let mut next = guard.clone();
+                        next.local_repos.push(record);
+                        match save_persisted(&stack.storage_dir, &next) {
+                            Ok(()) => {
+                                *guard = next;
+                                true
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, "rngit clone persist failed");
+                                false
+                            }
                         }
+                    };
+                    let refs_json: Vec<Value> = refs
+                        .refs
+                        .iter()
+                        .map(|(sha, name)| json!({ "name": name, "target": sha.to_string() }))
+                        .collect();
+                    if saved {
+                        stack
+                            .finish_job(
+                                &job_id_task,
+                                json!({
+                                    "local_repo_id": id,
+                                    "path": path,
+                                    "head": refs.head,
+                                    "refs": refs_json,
+                                }),
+                            )
+                            .await;
+                    } else {
+                        stack
+                            .fail_job_with_result(
+                                &job_id_task,
+                                "local_repo_save_failed".into(),
+                                json!({
+                                    "path": path,
+                                    "head": refs.head,
+                                    "refs": refs_json,
+                                    "registration_saved": false,
+                                }),
+                            )
+                            .await;
                     }
-                    let result = json!({
-                        "local_repo_id": id,
-                        "path": path,
-                        "head": refs.head,
-                        "refs": refs.refs.iter().map(|(sha, name)| json!({ "name": name, "target": sha.to_string() })).collect::<Vec<_>>(),
-                    });
-                    stack.finish_job(&job_id_task, result).await;
                 }
                 Err(error) => stack.fail_job(&job_id_task, err_code(&error)).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
     async fn rngit_start_update(self: &Arc<Self>, body: &Value) -> Value {
@@ -1685,16 +1921,12 @@ impl StackHandle {
         };
         let job_id = self.rngit.next_id("rngit-job");
         let job = RngitJob::new(job_id.clone(), "update", record.url.clone());
-        self.insert_job(job.clone()).await;
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "connecting".into();
-                })
-                .await;
+        Box::pin(self.spawn_job(job, async move {
+            if !stack.begin_job(&job_id_task, "connecting", false).await {
+                return;
+            }
             let client = client_for(&runtime, &identity, repo.destination);
             stack
                 .update_job(&job_id_task, |j| j.phase = "fetching".into())
@@ -1703,26 +1935,60 @@ impl StackHandle {
             disconnect_client(&client).await;
             match result {
                 Ok(refs) => {
-                    let mut state = stack.rngit.state.lock().await;
-                    if let Some(slot) = state.local_repos.iter_mut().find(|r| r.id == repo_id) {
-                        slot.last_fetched_at_ms = Some(now_ms());
-                        slot.head = refs.head.clone();
+                    let saved = {
+                        let mut guard = stack.rngit.state.lock().await;
+                        let mut next = guard.clone();
+                        if let Some(slot) = next.local_repos.iter_mut().find(|r| r.id == repo_id) {
+                            slot.last_fetched_at_ms = Some(now_ms());
+                            slot.head = refs.head.clone();
+                        }
+                        match save_persisted(&stack.storage_dir, &next) {
+                            Ok(()) => {
+                                *guard = next;
+                                true
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, "rngit update persist failed");
+                                false
+                            }
+                        }
+                    };
+                    let refs_json: Vec<Value> = refs
+                        .refs
+                        .iter()
+                        .map(|(sha, name)| json!({ "name": name, "target": sha.to_string() }))
+                        .collect();
+                    if saved {
+                        stack
+                            .finish_job(
+                                &job_id_task,
+                                json!({
+                                    "repo_id": repo_id,
+                                    "head": refs.head,
+                                    "refs": refs_json,
+                                }),
+                            )
+                            .await;
+                    } else {
+                        stack
+                            .fail_job_with_result(
+                                &job_id_task,
+                                "local_repo_save_failed".into(),
+                                json!({
+                                    "repo_id": repo_id,
+                                    "path": record.path,
+                                    "head": refs.head,
+                                    "refs": refs_json,
+                                    "registration_saved": false,
+                                }),
+                            )
+                            .await;
                     }
-                    if let Err(error) = save_persisted(&stack.storage_dir, &state) {
-                        tracing::warn!(%error, "rngit update persist failed");
-                    }
-                    drop(state);
-                    stack.finish_job(&job_id_task, json!({
-                        "repo_id": repo_id,
-                        "head": refs.head,
-                        "refs": refs.refs.iter().map(|(sha, name)| json!({ "name": name, "target": sha.to_string() })).collect::<Vec<_>>(),
-                    })).await;
                 }
                 Err(error) => stack.fail_job(&job_id_task, err_code(&error)).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
     async fn rngit_start_push_all(self: &Arc<Self>, body: &Value) -> Value {
@@ -1757,16 +2023,12 @@ impl StackHandle {
         };
         let job_id = self.rngit.next_id("rngit-job");
         let job = RngitJob::new(job_id.clone(), "push_all", url.clone());
-        self.insert_job(job.clone()).await;
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "connecting".into();
-                })
-                .await;
+        Box::pin(self.spawn_job(job, async move {
+            if !stack.begin_job(&job_id_task, "connecting", false).await {
+                return;
+            }
             let client = client_for(&runtime, &identity, repo.destination);
             stack
                 .update_job(&job_id_task, |j| j.phase = "fetching".into())
@@ -1783,12 +2045,15 @@ impl StackHandle {
                 }
                 Err(error) => stack.fail_job(&job_id_task, err_code(&error)).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
-    async fn rngit_start_release_download(self: &Arc<Self>, body: &Value) -> Value {
+    async fn rngit_start_release_download(
+        self: &Arc<Self>,
+        body: &Value,
+        capability: Option<ConsumedPathCapability>,
+    ) -> Value {
         let url = body
             .get("url")
             .and_then(Value::as_str)
@@ -1840,16 +2105,17 @@ impl StackHandle {
             "release_download",
             format!("{url} {tag} {artifact}"),
         );
-        self.insert_job(job.clone()).await;
+        let display_dest_dir = capability
+            .as_ref()
+            .and_then(|cap| cap.canonical_path("dest_dir"))
+            .unwrap_or_else(|| PathBuf::from(&dest_dir));
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "connecting".into();
-                })
-                .await;
+        Box::pin(self.spawn_job(job, async move {
+            let _capability = capability;
+            if !stack.begin_job(&job_id_task, "connecting", false).await {
+                return;
+            }
             let client = client_for(&runtime, &identity, repo.destination);
             stack
                 .update_job(&job_id_task, |j| j.phase = "fetching".into())
@@ -1908,7 +2174,11 @@ impl StackHandle {
                         Ok(dest.to_string_lossy().into_owned())
                     })();
                     match write_result {
-                        Ok(path) => {
+                        Ok(_path) => {
+                            let path = display_dest_dir
+                                .join(&artifact)
+                                .to_string_lossy()
+                                .into_owned();
                             stack
                                 .finish_job(
                                     &job_id_task,
@@ -1920,6 +2190,7 @@ impl StackHandle {
                                         "artifact": artifact,
                                         "tag": tag,
                                         "version": version,
+                                        "url": url,
                                     }),
                                 )
                                 .await;
@@ -1929,9 +2200,8 @@ impl StackHandle {
                 }
                 Err(error) => stack.fail_job(&job_id_task, err_code(&error)).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
     // --- hosting -----------------------------------------------------------
@@ -1944,6 +2214,7 @@ impl StackHandle {
         prune_synced: Option<bool>,
         autostart: Option<bool>,
     ) -> Value {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let sanitized: Option<Option<String>> = match display_name {
             Some(raw) => match validate_display_name(raw) {
                 Ok(value) => Some(value),
@@ -1957,25 +2228,27 @@ impl StackHandle {
             return json_err(error);
         }
         {
-            let mut state = self.rngit.state.lock().await;
+            let mut guard = self.rngit.state.lock().await;
+            let mut next = guard.clone();
             if let Some(enabled) = enabled {
-                state.host.enabled = enabled;
+                next.host.enabled = enabled;
             }
             if let Some(value) = sanitized {
-                state.host.display_name = value;
+                next.host.display_name = value;
             }
             if let Some(rules) = default_rules {
-                state.host.default_rules = rules.to_string();
+                next.host.default_rules = rules.to_string();
             }
             if let Some(prune) = prune_synced {
-                state.host.prune_synced = prune;
+                next.host.prune_synced = prune;
             }
             if let Some(value) = autostart {
-                state.host.autostart = value;
+                next.host.autostart = value;
             }
-            if let Err(error) = save_persisted(&self.storage_dir, &state) {
+            if let Err(error) = save_persisted(&self.storage_dir, &next) {
                 return json_err(error);
             }
+            *guard = next;
         }
         let settings = self.rngit.state.lock().await.host.clone();
         if settings.enabled {
@@ -2004,6 +2277,7 @@ impl StackHandle {
     }
 
     pub(crate) async fn rngit_host_set_content_source(&self, path: &str) -> Value {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let trimmed = path.trim();
         if trimmed.is_empty() {
             return json_err("content_source_required");
@@ -2014,11 +2288,13 @@ impl StackHandle {
         }
         let canonical = fs::canonicalize(&root).unwrap_or(root);
         {
-            let mut state = self.rngit.state.lock().await;
-            state.host.content_source = Some(canonical.to_string_lossy().into_owned());
-            if let Err(error) = save_persisted(&self.storage_dir, &state) {
+            let mut guard = self.rngit.state.lock().await;
+            let mut next = guard.clone();
+            next.host.content_source = Some(canonical.to_string_lossy().into_owned());
+            if let Err(error) = save_persisted(&self.storage_dir, &next) {
                 return json_err(error);
             }
+            *guard = next;
         }
         let settings = self.rngit.state.lock().await.host.clone();
         if settings.enabled
@@ -2050,6 +2326,7 @@ impl StackHandle {
     }
 
     pub(crate) async fn rngit_host_auto_restore(&self) {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let settings = self.rngit.state.lock().await.host.clone();
         if !settings.autostart {
             return;
@@ -2067,16 +2344,27 @@ impl StackHandle {
             self.rngit.record_host_error(Some(error)).await;
             return;
         }
-        {
-            let mut state = self.rngit.state.lock().await;
-            state.host.enabled = true;
-            if let Err(error) = save_persisted(&self.storage_dir, &state) {
-                tracing::warn!(%error, "rngit host autostart persist failed");
+        let save_error = {
+            let mut guard = self.rngit.state.lock().await;
+            let mut next = guard.clone();
+            next.host.enabled = true;
+            match save_persisted(&self.storage_dir, &next) {
+                Ok(()) => {
+                    *guard = next;
+                    None
+                }
+                Err(error) => Some(error),
             }
+        };
+        if let Some(error) = save_error {
+            tracing::warn!(%error, "rngit host autostart persist failed");
+            self.rngit.stop_host(false).await;
+            self.rngit.record_host_error(Some(error)).await;
         }
     }
 
     pub(crate) async fn rngit_host_stop_for_detach(&self) {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         self.rngit.stop_host_for_detach().await;
     }
 
@@ -2120,6 +2408,7 @@ impl StackHandle {
         name: &str,
         admin: bool,
         admin_identity: Option<&str>,
+        public_read: bool,
     ) -> Value {
         let Ok(group_name) = plain_group_name(group) else {
             return json_err("invalid_group_name");
@@ -2135,7 +2424,7 @@ impl StackHandle {
                 },
                 _ => match self.require_rngit_live() {
                     Ok((_, identity)) => Some(identity.hash),
-                    Err(_) => None,
+                    Err(error) => return json_err(error),
                 },
             }
         } else {
@@ -2147,8 +2436,14 @@ impl StackHandle {
         };
         let group_for = group_name.clone();
         let repo_for = repo_name.clone();
+        let rules = initial_repo_rules(admin_hash.as_ref(), public_read);
         let result = tokio::task::spawn_blocking(move || {
-            node.make_repository(&group_for, &repo_for, admin_hash.as_ref())
+            node.make_repository(&group_for, &repo_for, admin_hash.as_ref())?;
+            if let Err(error) = node.set_rules(&group_for, Some(&repo_for), &rules) {
+                let _ = node.delete_repository(&group_for, &repo_for);
+                return Err(error);
+            }
+            Ok(())
         })
         .await;
         match result {
@@ -2158,6 +2453,7 @@ impl StackHandle {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn rngit_host_follow(
         self: &Arc<Self>,
         group: &str,
@@ -2166,6 +2462,7 @@ impl StackHandle {
         mirror: bool,
         admin: bool,
         admin_identity: Option<&str>,
+        public_read: bool,
     ) -> Value {
         let Ok(group_name) = plain_group_name(group) else {
             return json_err("invalid_group_name");
@@ -2189,7 +2486,7 @@ impl StackHandle {
                 },
                 _ => match self.require_rngit_live() {
                     Ok((_, identity)) => Some(identity.hash),
-                    Err(_) => None,
+                    Err(error) => return json_err(error),
                 },
             }
         } else {
@@ -2205,21 +2502,18 @@ impl StackHandle {
             "host_follow",
             format!("{group_name}/{repo_name} <- {source_trimmed}"),
         );
-        self.insert_job(job.clone()).await;
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "fetching".into();
-                })
-                .await;
+        Box::pin(self.spawn_job(job, async move {
+            if !stack.begin_job(&job_id_task, "fetching", true).await {
+                return;
+            }
             let kind = if mirror {
                 Follows::Mirror
             } else {
                 Follows::Fork
             };
+            let rules = initial_repo_rules(admin_hash.as_ref(), public_read);
             let result = tokio::task::spawn_blocking(move || {
                 node.follow_source(
                     &group_name,
@@ -2227,7 +2521,12 @@ impl StackHandle {
                     &source_trimmed,
                     kind,
                     admin_hash.as_ref(),
-                )
+                )?;
+                if let Err(error) = node.set_rules(&group_name, Some(&repo_name), &rules) {
+                    let _ = node.delete_repository(&group_name, &repo_name);
+                    return Err(error);
+                }
+                Ok(())
             })
             .await;
             match result {
@@ -2235,9 +2534,8 @@ impl StackHandle {
                 Ok(Err(error)) => stack.fail_job(&job_id_task, error).await,
                 Err(error) => stack.fail_job(&job_id_task, error.to_string()).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
     pub(crate) async fn rngit_host_sync(self: &Arc<Self>, group: &str, name: &str) -> Value {
@@ -2257,16 +2555,12 @@ impl StackHandle {
             "host_sync",
             format!("{group_name}/{repo_name}"),
         );
-        self.insert_job(job.clone()).await;
         let stack = Arc::clone(self);
         let job_id_task = job_id.clone();
-        let handle = tokio::spawn(async move {
-            stack
-                .update_job(&job_id_task, |j| {
-                    j.state = "running".into();
-                    j.phase = "fetching".into();
-                })
-                .await;
+        Box::pin(self.spawn_job(job, async move {
+            if !stack.begin_job(&job_id_task, "fetching", true).await {
+                return;
+            }
             let result =
                 tokio::task::spawn_blocking(move || node.sync_repository(&group_name, &repo_name))
                     .await;
@@ -2275,9 +2569,8 @@ impl StackHandle {
                 Ok(Err(error)) => stack.fail_job(&job_id_task, error).await,
                 Err(error) => stack.fail_job(&job_id_task, error.to_string()).await,
             }
-        });
-        self.job_abort_registration(job_id.clone(), handle.abort_handle(), &self.rngit);
-        json!({ "ok": true, "job": job.to_json() })
+        }))
+        .await
     }
 
     pub(crate) async fn rngit_host_rename(
@@ -2329,6 +2622,7 @@ impl StackHandle {
     }
 
     pub(crate) async fn rngit_host_rules_get(&self, group: &str, name: Option<&str>) -> Value {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let Ok(group_name) = plain_group_name(group) else {
             return json_err("invalid_group_name");
         };
@@ -2345,7 +2639,24 @@ impl StackHandle {
         };
         match node.rules(&group_name, repo_name.as_deref()) {
             Ok(content) => {
-                json!({ "ok": true, "content": content, "parsed": parsed_rules_json(&content) })
+                let anon = rngit::server::NULL_IDENT;
+                let group_public_read =
+                    node.allowed_in_group(&group_name, &anon, rngit::server::Perm::Read);
+                let public_read = match repo_name.as_deref() {
+                    Some(repo) => node.allowed(&group_name, repo, &anon, rngit::server::Perm::Read),
+                    None => group_public_read,
+                };
+                let settings = self.rngit.state.lock().await.host.clone();
+                let target_id = host_rules_target_id(&settings, &group_name, repo_name.as_deref())
+                    .unwrap_or_default();
+                json!({
+                    "ok": true,
+                    "content": content,
+                    "parsed": parsed_rules_json(&content),
+                    "public_read": public_read,
+                    "group_public_read": group_public_read,
+                    "target_id": target_id,
+                })
             }
             Err(error) => json_err(error),
         }
@@ -2356,7 +2667,9 @@ impl StackHandle {
         group: &str,
         name: Option<&str>,
         content: &str,
+        expected_target_id: Option<&str>,
     ) -> Value {
+        let _host_lifecycle = self.rngit.host_lifecycle.lock().await;
         let Ok(group_name) = plain_group_name(group) else {
             return json_err("invalid_group_name");
         };
@@ -2369,6 +2682,18 @@ impl StackHandle {
         };
         if let Err(error) = validate_rules_text(content) {
             return json_err(error);
+        }
+        let Some(expected_target_id) = expected_target_id else {
+            return json_err("rules_target_required");
+        };
+        let settings = self.rngit.state.lock().await.host.clone();
+        let Some(actual_target_id) =
+            host_rules_target_id(&settings, &group_name, repo_name.as_deref())
+        else {
+            return json_err("content_source_required");
+        };
+        if expected_target_id != actual_target_id {
+            return json_err("rules_target_superseded");
         }
         let node = match self.rngit_owner_node().await {
             Ok(node) => node,
@@ -2538,7 +2863,7 @@ mod tests {
             .await,
         );
         let result = stack
-            .rngit_host_create_repo("public", "demo", false, None)
+            .rngit_host_create_repo("public", "demo", false, None, false)
             .await;
         assert_eq!(result["ok"], true, "create failed: {result}");
         assert!(content.path().join("public").join("demo.git").is_dir());
@@ -2569,5 +2894,86 @@ mod tests {
             Box::pin(stack.rngit_host_set_serving(None, None, None, None, Some(false))).await;
         assert_eq!(disabled["serving"]["autostart"], false);
         assert!(!load_persisted(storage.path()).host.autostart);
+    }
+    #[tokio::test]
+    async fn host_rules_set_rejects_superseded_repository_target() {
+        let config = tempfile::tempdir().expect("config tempdir");
+        let storage = tempfile::tempdir().expect("storage tempdir");
+        let first = tempfile::tempdir().expect("first content tempdir");
+        let second = tempfile::tempdir().expect("second content tempdir");
+        let persisted = RngitPersisted {
+            host: RngitHostSettings {
+                enabled: false,
+                content_source: Some(first.path().to_string_lossy().into_owned()),
+                display_name: None,
+                default_rules: String::new(),
+                prune_synced: false,
+                autostart: false,
+            },
+            ..RngitPersisted::default()
+        };
+        save_persisted(storage.path(), &persisted).expect("save state");
+        let (tx, _rx) = broadcast::channel(8);
+        let stack = Arc::new(
+            StackHandle::bootstrap(
+                config.path().to_path_buf(),
+                storage.path().to_path_buf(),
+                tx,
+            )
+            .await,
+        );
+        let created = stack
+            .rngit_host_create_repo("public", "demo", false, None, false)
+            .await;
+        assert_eq!(created["ok"], true, "create failed: {created}");
+        let first_rules = stack.rngit_host_rules_get("public", Some("demo")).await;
+        let first_target = first_rules["target_id"]
+            .as_str()
+            .expect("target id")
+            .to_string();
+        assert_ne!(first_target, "");
+
+        let switched = stack
+            .rngit_host_set_content_source(&second.path().to_string_lossy())
+            .await;
+        assert_eq!(switched["ok"], true, "switch failed: {switched}");
+        let created_second = stack
+            .rngit_host_create_repo("public", "demo", false, None, false)
+            .await;
+        assert_eq!(
+            created_second["ok"], true,
+            "create2 failed: {created_second}"
+        );
+
+        let stale = stack
+            .rngit_host_rules_set("public", Some("demo"), "r:all", Some(&first_target))
+            .await;
+        assert_eq!(stale["ok"], false, "stale target accepted: {stale}");
+        assert_eq!(stale["error"], "rules_target_superseded");
+
+        let second_rules = stack.rngit_host_rules_get("public", Some("demo")).await;
+        let second_target = second_rules["target_id"]
+            .as_str()
+            .expect("second target id");
+        assert_ne!(first_target, second_target);
+        let saved = stack
+            .rngit_host_rules_set("public", Some("demo"), "r:all", Some(second_target))
+            .await;
+        assert_eq!(saved["ok"], true, "current target failed: {saved}");
+    }
+
+    #[test]
+    fn initial_repo_rules_override_public_groups_for_private_repos() {
+        let admin = [7_u8; 16];
+        assert_eq!(
+            initial_repo_rules(Some(&admin), false),
+            format!("adm:{}\nr:{}", hex::encode(admin), hex::encode(admin))
+        );
+        assert_eq!(initial_repo_rules(None, false), "r:none");
+        assert_eq!(
+            initial_repo_rules(Some(&admin), true),
+            format!("adm:{}\nr:all", hex::encode(admin))
+        );
+        assert_eq!(initial_repo_rules(None, true), "r:all");
     }
 }

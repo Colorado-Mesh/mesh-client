@@ -5,7 +5,7 @@ The **Git → Hosting** page runs an rngit node (`git.repositories` destination)
 ## Quick start
 
 1. **Choose a repositories folder.** The native folder picker roots hosted `group/name.git` repositories; `.allowed` rule files, releases, and work documents live beside them. Use the folder-open button to reveal it. Changing the folder while hosting is enabled restarts hosting if valid.
-2. **Create a repository** with a group and name (letters, digits, dot, dash, underscore; spaces are converted to `-`). Optionally check **Anyone can read (public repository)** to add `r:all` — by default new repositories are **private**. Or use **Fork / mirror** with an `rns://` source and fork/mirror kind.
+2. **Create a repository** with a group and name (letters, digits, dot, dash, underscore; spaces are converted to `-`). Optionally check **Anyone can read (public repository)** to grant `r:all` — otherwise new repositories are **private** and are created with an explicit read rule so group or host defaults cannot expose them. Or use **Fork / mirror** with an `rns://` source and fork/mirror kind (the same visibility option applies).
 3. **Start hosting.** The status card shows the node destination and host identity. Check **Start hosting automatically when Reticulum starts** and click **Save settings** to restore hosting on future stack starts.
 4. **Share a repository** using **Copy repository URL** in its row: `rns://NODE_HASH/GROUP/REPO`. The status card shows the node hash as a reference only; a repository URL adds `/GROUP/REPO` and cannot be opened from the bare hash in the Repositories page.
 
@@ -33,7 +33,7 @@ Each row shows the group/repository, disk size, public-read/private badge, follo
 
 ## Permissions and visibility
 
-New repositories start private because the rule file only grants an administrator permission. `public read` means an anonymous peer can list/clone; it does not grant write or release permissions.
+New repositories start private: creation and follow write an explicit read rule for the repository at the same time (`adm:<admin>` plus `r:<admin>` when an administrator identity is available, or `r:none` when no administrator is selected), and public creation writes `r:all`. Because repository rules override group and node defaults for the read permission, a private repository stays private even when its group or host default rules grant `r:all`. Existing repositories with empty or partial rule files still inherit from their group/node defaults; check **Permissions…** for the effective settings before relying on privacy. `public read` means an anonymous peer can list/clone; it does not grant write or release permissions.
 
 Rules are line-based `permission:who` entries:
 
@@ -50,7 +50,7 @@ Rules are line-based `permission:who` entries:
 
 `who` is `all`, `none`, or a 32-hex Reticulum identity hash. Resolution is per permission: work document → repository → group → node default. A repository rule for a permission overrides the group rule; `none` beats `all` beats a named identity at the same level; no read permission hides the repository as `Not found`. Keep node default rules empty (the default-deny behavior); avoid adding a blanket `r:none` fallback because `none` beats named grants.
 
-Use **Preview as peer** with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use **Edit group rules…** to change group-level defaults for a group (the selector currently uses the first group shown; pick a group with multiple groups using the raw rule editor/API if needed — see the IPC doc).
+Rule writes from **Permissions…** are bound to the repository/group instance that was loaded from the current repositories folder; if the folder changes before saving, the sidecar rejects the stale edit instead of writing to a same-named repository in the new folder. Use **Preview as peer** with a 32-hex identity hash to see which repositories that identity can read and the group-level permission summary via the sidecar's access-check endpoint. Use **Edit group rules…** to change group-level defaults for a group (the selector currently uses the first group shown; pick a group with multiple groups using the raw rule editor/API if needed — see the IPC doc).
 
 ## Reserved functions and limits
 

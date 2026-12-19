@@ -49,4 +49,19 @@ describe('rngit permissions model', () => {
     expect(model.extraLines).toContain('w:all');
     expect(generateRngitRules(model, { allowCreate: true })).toContain('w:all');
   });
+
+  it('preserves write permissions from rw rules when changing read visibility', () => {
+    const blockedWrite = parseRngitRules('rw:none');
+    expect(blockedWrite.readMode).toBe('blocked');
+    expect(generateRngitRules(blockedWrite, { allowCreate: true })).toContain('w:none');
+    expect(rewriteRulesPublicRead('rw:none')).toContain('w:none');
+    expect(rewriteRulesPrivate(rewriteRulesPublicRead('rw:none'), true)).toContain('w:none');
+
+    expect(rewriteRulesPublicRead('rw:all')).toBe('w:all\nr:all');
+    expect(rewriteRulesPrivate('rw:all')).toBe('w:all');
+
+    const identity = parseRngitRules(`rw:${BOB}`);
+    expect(identity.identities).toEqual([{ hash: BOB, perms: ['read', 'write'] }]);
+    expect(generateRngitRules(identity)).toBe(`r:${BOB}\nw:${BOB}`);
+  });
 });

@@ -11340,7 +11340,11 @@
       "badRequest": "Het knooppunt wees het verzoek als misvormd af.",
       "serverError": "Het knooppunt meldde een serverfout. Probeer het later nog eens.",
       "transport": "Kon niet met het knooppunt praten: {{detail}}",
-      "git": "Lokale Git-operatie mislukt: {{detail}}"
+      "git": "Lokale Git-operatie mislukt: {{detail}}",
+      "cloneDestinationExists": "Een bestand of repository bestaat al in die doelmap. Kies een andere bovenliggende map of werk de bestaande kopie bij.",
+      "localRepoSaveFailed": "De Git-operatie voltooide, maar de registratie kon niet worden opgeslagen. De bestanden blijven op schijf staan.",
+      "jobLimitReached": "Er lopen te veel actieve banen. Wacht tot er een is en probeer het opnieuw.",
+      "jobCancellationUnavailable": "Deze taak is voorbij het annuleringspunt en zal het resultaat ervan afronden en rapporteren."
     },
     "urlHint": "Volledig repository adres: rns://NODE_HASH/GROUP/REPO. Een kaal knooppuntadres kan niet worden geopend.",
     "ownNode": "Mijn gehoste knooppunt",
@@ -11349,7 +11353,11 @@
     "openOwnRepoAria": "Gehoste repository openen {{repo}}",
     "unnamedNode": "Niet nader genoemd knooppunt",
     "copyRepoUrl": "Kopie repository URL",
-    "copyRepoUrlAria": "Kopie repository URL voor {{repo}}"
+    "copyRepoUrlAria": "Kopie repository URL voor {{repo}}",
+    "downloadResultTitle": "Voltooide download",
+    "downloadSigner": "Geverifieerde ondertekenaar: {{signer}}",
+    "downloadVerified": "Manifest handtekening geverifieerd.",
+    "downloadPath": "Opgeslagen in {{path}}"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
@@ -11429,7 +11437,10 @@
       "invalidGroupName": "Groepsnamen mogen alleen letters, cijfers, stippen, dash en underscore bevatten (ruimtes worden omgezet naar koppeltekens).",
       "invalidRepoName": "Repository-namen mogen alleen letters, cijfers, stippen, dash en underscore bevatten (ruimtes worden omgezet in koppeltekens).",
       "invalidSource": "Voer een rns:// bron repository adres.",
-      "invalidDisplayName": "Weergavenaam is te lang of bevat controletekens."
+      "invalidDisplayName": "Weergavenaam is te lang of bevat controletekens.",
+      "rulesTargetSuperseded": "De doelmap met opslagplaatsen of regels is gewijzigd voordat u opslaat. Heropen de machtigingen-editor om de huidige opslagplaats te bewerken.",
+      "rulesTargetRequired": "Herlaad de machtigingen voordat u opslaat, zodat de zijspan de doelopslagplaats kan verifiëren.",
+      "hostStartSuperseded": "De hoststart werd vervangen door een nieuwere hostingwissel."
     },
     "copyRepoUrl": "Kopie repository URL",
     "guideTitle": "Snelstart",

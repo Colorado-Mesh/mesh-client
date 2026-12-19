@@ -1,5 +1,5 @@
 import { Copy, FolderOpen, RefreshCw } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -59,6 +59,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [urlInput, setUrlInput] = useState('');
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
+  const selectionSeqRef = useRef(0);
+  const refsRequestRef = useRef(0);
+  const permsRequestRef = useRef(0);
   const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
   const [head, setHead] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,12 +100,14 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [releases, setReleases] = useState<RngitReleaseSummary[]>([]);
   const [latestRelease, setLatestRelease] = useState<string | null>(null);
   const [releaseDetail, setReleaseDetail] = useState<RngitReleaseDetail | null>(null);
+  const [releaseDetailUrl, setReleaseDetailUrl] = useState<string | null>(null);
 
   // Work tab state
   const [workActive, setWorkActive] = useState<RngitWorkSummary[]>([]);
   const [workCompleted, setWorkCompleted] = useState<RngitWorkSummary[]>([]);
   const [workProposed, setWorkProposed] = useState<RngitWorkSummary[]>([]);
   const [workDoc, setWorkDoc] = useState<RngitWorkDoc | null>(null);
+  const [workDocUrl, setWorkDocUrl] = useState<string | null>(null);
   const [workTitle, setWorkTitle] = useState('');
   const [workText, setWorkText] = useState('');
   const [workComment, setWorkComment] = useState('');
@@ -113,6 +118,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [permsText, setPermsText] = useState('');
   const [permsParsed, setPermsParsed] = useState<RngitRulesParsed[]>([]);
   const [permsGroup, setPermsGroup] = useState(false);
+  const [permsLoaded, setPermsLoaded] = useState(false);
   const [downloadPrompt, setDownloadPrompt] = useState<{
     url: string;
     tag: string;
@@ -123,6 +129,14 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const selectedRepo = useMemo(
     () => localRepos.find((r) => r.id === selectedRepoId) ?? null,
     [localRepos, selectedRepoId],
+  );
+
+  const failApi = useCallback(
+    (e: unknown, fallback: string) => {
+      console.debug(`[RngitPanel] ${fallback}: ${e instanceof Error ? e.message : String(e)}`);
+      setError(e instanceof Error && e.message ? e.message : fallback);
+    },
+    [setError],
   );
 
   useEffect(() => {
@@ -153,10 +167,13 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
   const loadRefs = useCallback(
     async (url: string) => {
+      const selection = selectionSeqRef.current;
+      const request = ++refsRequestRef.current;
       setBusy(true);
       setError(null);
       try {
         const res = await rngitApi.refs(url);
+        if (selection !== selectionSeqRef.current || request !== refsRequestRef.current) return;
         if (!res.ok) {
           setError(res.error ?? 'refs_failed');
           setRefs([]);
@@ -167,13 +184,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           setSelectedRef('HEAD');
         }
       } catch (e) {
-        console.debug(`[RngitPanel] refs failed: ${e instanceof Error ? e.message : String(e)}`);
-        setError(e instanceof Error ? e.message : String(e));
+        // catch-no-log-ok failApi logs via console.debug
+        if (selection !== selectionSeqRef.current || request !== refsRequestRef.current) return;
+        failApi(e, 'refs_failed');
       } finally {
-        setBusy(false);
+        if (selection === selectionSeqRef.current && request === refsRequestRef.current) {
+          setBusy(false);
+        }
       }
     },
-    [setError],
+    [failApi, setError],
   );
 
   const openUrl = useCallback(
@@ -191,6 +211,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         return;
       }
       const url = check.url;
+      selectionSeqRef.current += 1;
       setSelectedUrl(url);
       setSelectedRepoId(null);
       setRefs([]);
@@ -198,15 +219,23 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setError(null);
       setTab('files');
       setReleases([]);
+      setLatestRelease(null);
       setReleaseDetail(null);
+      setReleaseDetailUrl(null);
       setWorkActive([]);
       setWorkCompleted([]);
       setWorkProposed([]);
       setWorkDoc(null);
+      setWorkDocUrl(null);
       setCommits([]);
       setCommitDetail(null);
       setTreeEntries([]);
       setFileView(null);
+      setPermsText('');
+      setPermsParsed([]);
+      setPermsLoaded(false);
+      permsRequestRef.current += 1;
+      setDownloadPrompt(null);
       void loadRefs(url);
     },
     [loadRefs, setError],
@@ -216,25 +245,49 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     (id: string) => {
       const repo = localRepos.find((r) => r.id === id);
       if (!repo) return;
+      selectionSeqRef.current += 1;
       setSelectedRepoId(id);
       setSelectedUrl(repo.url);
       setSelectedRef('HEAD');
+      setRefs([]);
+      setHead(null);
+      setError(null);
       setCommits([]);
       setCommitDetail(null);
       setTreeEntries([]);
       setFileView(null);
       setTreePath('');
+      setReleases([]);
+      setLatestRelease(null);
+      setReleaseDetail(null);
+      setReleaseDetailUrl(null);
+      setWorkActive([]);
+      setWorkCompleted([]);
+      setWorkProposed([]);
+      setWorkDoc(null);
+      setWorkDocUrl(null);
+      setWorkComment('');
+      setPermsText('');
+      setPermsParsed([]);
+      setPermsLoaded(false);
+      permsRequestRef.current += 1;
+      setDownloadPrompt(null);
       setTab('files');
       void loadRefs(repo.url);
     },
-    [localRepos, loadRefs],
+    [localRepos, loadRefs, setError],
   );
 
   // Load tab data.
   useEffect(() => {
-    if (tab === 'files' && selectedRepo && selectedUrl && isActive) {
-      const loadLog = async (skip: number) => {
+    if (tab !== 'files' || !selectedRepo || !selectedUrl || !isActive) return;
+    const seq = selectionSeqRef.current;
+    let cancelled = false;
+    const isCurrent = () => !cancelled && seq === selectionSeqRef.current;
+    const loadLog = async (skip: number) => {
+      try {
         const res = await rngitApi.localLog(selectedRepo.id, selectedRef, skip, 50);
+        if (!isCurrent()) return;
         if (res.ok) {
           setCommits((prev) =>
             skip === 0 ? (res.commits ?? []) : [...prev, ...(res.commits ?? [])],
@@ -245,37 +298,74 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           setCommits([]);
           setCommitsMore(false);
         }
-      };
-      void loadLog(0);
-      void rngitApi.localTree(selectedRepo.id, selectedRef, '').then((res) => {
-        if (res.ok) setTreeEntries(res.entries ?? []);
-        else setError(res.error ?? 'tree_failed');
-      });
-    }
-  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive, setError]);
+      } catch (e) {
+        // catch-no-log-ok failApi logs via console.debug
+        if (isCurrent()) failApi(e, 'log_failed');
+      }
+    };
+    void loadLog(0);
+    void (async () => {
+      try {
+        const res = await rngitApi.localTree(selectedRepo.id, selectedRef, '');
+        if (!isCurrent()) return;
+        if (res.ok) {
+          setTreeEntries(res.entries ?? []);
+          setTreePath('');
+          setFileView(null);
+        } else {
+          setError(res.error ?? 'tree_failed');
+        }
+      } catch (e) {
+        // catch-no-log-ok failApi logs via console.debug
+        if (isCurrent()) failApi(e, 'tree_failed');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive, setError, failApi]);
 
   useEffect(() => {
     if (tab !== 'releases' || !selectedUrl || !isActive) return;
-    void rngitApi.releases(selectedUrl).then((res) => {
-      if (res.ok) {
-        setReleases(res.releases ?? []);
-        setLatestRelease(res.latest ?? null);
-      } else setError(res.error ?? 'releases_failed');
-    });
-  }, [tab, selectedUrl, isActive, setError]);
+    const seq = selectionSeqRef.current;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await rngitApi.releases(selectedUrl);
+        if (cancelled || seq !== selectionSeqRef.current) return;
+        if (res.ok) {
+          setReleases(res.releases ?? []);
+          setLatestRelease(res.latest ?? null);
+        } else setError(res.error ?? 'releases_failed');
+      } catch (e) {
+        // catch-no-log-ok failApi logs via console.debug
+        if (!cancelled && seq === selectionSeqRef.current) failApi(e, 'releases_failed');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, selectedUrl, isActive, setError, failApi]);
 
   const loadWork = useCallback(
     async (url: string) => {
-      const res = await rngitApi.workList(url, 'all');
-      if (!res.ok) {
-        setError(res.error ?? 'work_list_failed');
-        return;
+      const seq = selectionSeqRef.current;
+      try {
+        const res = await rngitApi.workList(url, 'all');
+        if (seq !== selectionSeqRef.current) return;
+        if (!res.ok) {
+          setError(res.error ?? 'work_list_failed');
+          return;
+        }
+        setWorkActive(res.active ?? []);
+        setWorkCompleted(res.completed ?? []);
+        setWorkProposed(res.proposed ?? []);
+      } catch (e) {
+        // catch-no-log-ok failApi logs via console.debug
+        if (seq === selectionSeqRef.current) failApi(e, 'work_list_failed');
       }
-      setWorkActive(res.active ?? []);
-      setWorkCompleted(res.completed ?? []);
-      setWorkProposed(res.proposed ?? []);
     },
-    [setError],
+    [setError, failApi],
   );
 
   useEffect(() => {
@@ -286,16 +376,37 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
   useEffect(() => {
     if (tab !== 'admin' || !selectedUrl || !isActive) return;
-    void rngitApi
-      .perms(selectedUrl, permsGroup)
-      .then((res) => {
+    const seq = selectionSeqRef.current;
+    const request = ++permsRequestRef.current;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- invalidate permission draft before loading the new selection
+    setPermsLoaded(false);
+    setPermsText('');
+    setPermsParsed([]);
+    void (async () => {
+      try {
+        const res = await rngitApi.perms(selectedUrl, permsGroup);
+        if (cancelled || seq !== selectionSeqRef.current || request !== permsRequestRef.current) {
+          return;
+        }
         if (res.ok) {
           setPermsText(res.content ?? '');
           setPermsParsed(res.parsed ?? []);
-        } else setError(res.error ?? 'perms_failed');
-      })
-      .catch(() => undefined);
-  }, [tab, selectedUrl, isActive, permsGroup, setError]);
+          setPermsLoaded(true);
+        } else {
+          setError(res.error ?? 'perms_failed');
+        }
+      } catch (e) {
+        // catch-no-log-ok failApi logs via console.debug
+        if (!cancelled && seq === selectionSeqRef.current && request === permsRequestRef.current) {
+          failApi(e, 'perms_failed');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, selectedUrl, isActive, permsGroup, setError, failApi]);
 
   const copy = (text: string) => {
     void writeClipboardText(text).catch(() => undefined);
@@ -303,11 +414,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
   const handleClone = async (url: string) => {
     setError(null);
-    const picked = await window.electronAPI.reticulum.rngit.chooseCloneParent();
-    if (picked.canceled || !picked.path) return;
-    const ok = await startClone(url, picked.path);
-    if (!ok) setError(t('rngit.cloneFailed'));
-    else await refreshAll();
+    try {
+      const picked = await window.electronAPI.reticulum.rngit.chooseCloneParent();
+      if (picked.canceled || !picked.path) return;
+      const ok = await startClone(url, picked.path);
+      if (!ok) setError(t('rngit.cloneFailed'));
+      else await refreshAll();
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      failApi(e, 'clone_failed');
+    }
   };
 
   const handleDiscover = async () => {
@@ -317,122 +433,225 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const handleDownload = async (url: string, tag: string, artifact: string) => {
-    const picked = await window.electronAPI.reticulum.rngit.chooseDownloadDir();
-    if (picked.canceled || !picked.path) return;
-    setDownloadPrompt({ url, tag, artifact, destDir: picked.path });
+    try {
+      const picked = await window.electronAPI.reticulum.rngit.chooseDownloadDir();
+      if (picked.canceled || !picked.path) return;
+      setDownloadPrompt({ url, tag, artifact, destDir: picked.path });
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      failApi(e, 'download_failed');
+    }
   };
 
   const openCommit = async (sha: string) => {
     if (!selectedRepo) return;
-    const res = await rngitApi.localCommit(selectedRepo.id, sha);
-    if (res.ok && res.commit) setCommitDetail(res.commit);
-    else setError(res.error ?? 'commit_failed');
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.localCommit(selectedRepo.id, sha);
+      if (seq !== selectionSeqRef.current) return;
+      if (res.ok && res.commit) setCommitDetail(res.commit);
+      else setError(res.error ?? 'commit_failed');
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'commit_failed');
+    }
   };
 
   const openTree = async (path: string) => {
     if (!selectedRepo) return;
+    const seq = selectionSeqRef.current;
     setTreePath(path);
     setFileView(null);
-    const res = await rngitApi.localTree(selectedRepo.id, selectedRef, path);
-    if (res.ok) setTreeEntries(res.entries ?? []);
-    else setError(res.error ?? 'tree_failed');
+    try {
+      const res = await rngitApi.localTree(selectedRepo.id, selectedRef, path);
+      if (seq !== selectionSeqRef.current) return;
+      if (res.ok) setTreeEntries(res.entries ?? []);
+      else setError(res.error ?? 'tree_failed');
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'tree_failed');
+    }
   };
 
   const openFile = async (path: string) => {
     if (!selectedRepo) return;
-    const res = await rngitApi.localFile(selectedRepo.id, selectedRef, path);
-    if (res.ok)
-      setFileView({
-        path,
-        text: res.text,
-        kind: res.kind,
-        size: res.size,
-        truncated: res.truncated,
-      });
-    else setError(res.error ?? 'file_failed');
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.localFile(selectedRepo.id, selectedRef, path);
+      if (seq !== selectionSeqRef.current) return;
+      if (res.ok)
+        setFileView({
+          path,
+          text: res.text,
+          kind: res.kind,
+          size: res.size,
+          truncated: res.truncated,
+        });
+      else setError(res.error ?? 'file_failed');
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'file_failed');
+    }
   };
 
   const openRelease = async (tag: string) => {
     if (!selectedUrl) return;
-    const res = await rngitApi.releaseDetail(selectedUrl, tag);
-    if (res.ok && res.release) setReleaseDetail(res.release);
-    else setError(res.error ?? 'release_failed');
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.releaseDetail(url, tag);
+      if (seq !== selectionSeqRef.current) return;
+      if (res.ok && res.release) {
+        setReleaseDetail(res.release);
+        setReleaseDetailUrl(url);
+      } else setError(res.error ?? 'release_failed');
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'release_failed');
+    }
   };
 
   const openWork = async (doc: RngitWorkSummary, scope: string) => {
     if (!selectedUrl) return;
-    const res = await rngitApi.workView(selectedUrl, doc.id, scope);
-    if (res.ok && res.doc) setWorkDoc(res.doc);
-    else setError(res.error ?? 'work_view_failed');
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.workView(url, doc.id, scope);
+      if (seq !== selectionSeqRef.current) return;
+      if (res.ok && res.doc) {
+        setWorkDoc(res.doc);
+        setWorkDocUrl(url);
+      } else setError(res.error ?? 'work_view_failed');
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'work_view_failed');
+    }
   };
 
   const submitWork = async (kind: 'new' | 'propose') => {
     if (!selectedUrl) return;
-    const res = await rngitApi.workCreate(selectedUrl, kind, workTitle, workText);
-    if (!res.ok) setError(res.error ?? 'work_create_failed');
-    else {
-      setWorkTitle('');
-      setWorkText('');
-      await loadWork(selectedUrl);
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.workCreate(url, kind, workTitle, workText);
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'work_create_failed');
+      else {
+        setWorkTitle('');
+        setWorkText('');
+        await loadWork(url);
+      }
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'work_create_failed');
     }
   };
 
   const submitComment = async () => {
-    if (!selectedUrl || !workDoc) return;
-    const res = await rngitApi.workComment(selectedUrl, workDoc.id, workDoc.scope, workComment);
-    if (!res.ok) setError(res.error ?? 'work_comment_failed');
-    else {
-      setWorkComment('');
-      await openWork({ id: workDoc.id, title: workDoc.title }, workDoc.scope);
+    if (!selectedUrl || !workDoc || workDocUrl !== selectedUrl) return;
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    const doc = workDoc;
+    try {
+      const res = await rngitApi.workComment(url, doc.id, doc.scope, workComment);
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'work_comment_failed');
+      else {
+        setWorkComment('');
+        await openWork({ id: doc.id, title: doc.title }, doc.scope);
+      }
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'work_comment_failed');
     }
   };
 
   const workMove = async (complete: boolean) => {
-    if (!selectedUrl || !workDoc) return;
-    const res = await rngitApi.workMove(selectedUrl, workDoc.id, complete);
-    if (!res.ok) setError(res.error ?? 'work_move_failed');
-    else {
-      setWorkDoc(null);
-      await loadWork(selectedUrl);
+    if (!selectedUrl || !workDoc || workDocUrl !== selectedUrl) return;
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    const doc = workDoc;
+    try {
+      const res = await rngitApi.workMove(url, doc.id, complete);
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'work_move_failed');
+      else {
+        setWorkDoc(null);
+        setWorkDocUrl(null);
+        await loadWork(url);
+      }
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'work_move_failed');
     }
   };
 
   const workDelete = async () => {
-    if (!selectedUrl || !workDoc) return;
+    if (!selectedUrl || !workDoc || workDocUrl !== selectedUrl) return;
     if (!window.confirm(t('rngit.workDeleteConfirm'))) return;
-    const res = await rngitApi.workDelete(selectedUrl, workDoc.id, workDoc.scope);
-    if (!res.ok) setError(res.error ?? 'work_delete_failed');
-    else {
-      setWorkDoc(null);
-      await loadWork(selectedUrl);
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    const doc = workDoc;
+    try {
+      const res = await rngitApi.workDelete(url, doc.id, doc.scope);
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'work_delete_failed');
+      else {
+        setWorkDoc(null);
+        setWorkDocUrl(null);
+        await loadWork(url);
+      }
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'work_delete_failed');
     }
   };
 
   const repoMutation = async (operation: string, extra: Record<string, string> = {}) => {
     if (!selectedUrl) return;
-    const res = await rngitApi.repoMutation(operation, { url: selectedUrl, ...extra });
-    if (!res.ok) setError(res.error ?? 'repo_mutation_failed');
-    else await loadRefs(selectedUrl);
-  };
-
-  const loadPerms = async (groupLevel = permsGroup) => {
-    if (!selectedUrl) return;
-    const res = await rngitApi.perms(selectedUrl, groupLevel);
-    if (res.ok) {
-      setPermsText(res.content ?? '');
-      setPermsParsed(res.parsed ?? []);
-    } else setError(res.error ?? 'perms_failed');
+    const url = selectedUrl;
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.repoMutation(operation, { url, ...extra });
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'repo_mutation_failed');
+      else await loadRefs(url);
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'repo_mutation_failed');
+    }
   };
 
   const savePerms = async () => {
-    if (!selectedUrl) return;
-    const res = await rngitApi.perms(selectedUrl, permsGroup, permsText);
-    if (!res.ok) setError(res.error ?? 'perms_set_failed');
-    else setError(null);
+    if (!selectedUrl || !permsLoaded) return;
+    const seq = selectionSeqRef.current;
+    try {
+      const res = await rngitApi.perms(selectedUrl, permsGroup, permsText);
+      if (seq !== selectionSeqRef.current) return;
+      if (!res.ok) setError(res.error ?? 'perms_set_failed');
+      else setError(null);
+    } catch (e) {
+      // catch-no-log-ok failApi logs via console.debug
+      if (seq === selectionSeqRef.current) failApi(e, 'perms_set_failed');
+    }
   };
 
   const activeJobs = jobs.filter((j) => j.state === 'running' || j.state === 'queued');
   const recentFailed = jobs.find((j) => j.state === 'failed') ?? null;
+  const completedDownload =
+    jobs.find(
+      (j) =>
+        j.kind === 'release_download' &&
+        j.state === 'succeeded' &&
+        j.result?.url === selectedUrl &&
+        typeof j.result?.signer === 'string',
+    ) ?? null;
+  const downloadResult = completedDownload?.result ?? null;
+  const downloadArtifact =
+    typeof downloadResult?.artifact === 'string' ? downloadResult.artifact : '';
+  const downloadTag = typeof downloadResult?.tag === 'string' ? downloadResult.tag : '';
+  const downloadSigner = typeof downloadResult?.signer === 'string' ? downloadResult.signer : '';
+  const downloadPath = typeof downloadResult?.path === 'string' ? downloadResult.path : '';
   const repoReady = Boolean(selectedRepo && selectedRepoId);
 
   return (
@@ -500,7 +719,20 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
               <span className="text-ink-200">{job.kind}</span>
               <span className="text-muted">{job.phase}</span>
               <span className="text-muted truncate">{job.label}</span>
-              <button type="button" className={BTN} onClick={() => void rngitApi.cancelJob(job.id)}>
+              <button
+                type="button"
+                className={BTN}
+                onClick={() => {
+                  void rngitApi
+                    .cancelJob(job.id)
+                    .then((res) => {
+                      if (!res.ok) setError(res.error ?? 'cancel_job_failed');
+                    })
+                    .catch((e: unknown) => {
+                      failApi(e, 'cancel_job_failed');
+                    });
+                }}
+              >
                 {t('rngit.cancelJob')}
               </button>
             </div>
@@ -764,7 +996,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                           aria-label={t('rngit.revealFolder')}
                           onClick={() => {
                             if (selectedRepo.path) {
-                              void window.electronAPI.reticulum.rngit.revealPath(selectedRepo.path);
+                              void window.electronAPI.reticulum.rngit
+                                .revealPath(selectedRepo.path)
+                                .catch((e: unknown) => {
+                                  failApi(e, 'reveal_failed');
+                                });
                             }
                           }}
                         >
@@ -846,13 +1082,20 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         className={`${BTN} mt-2`}
                         onClick={() => {
                           if (!selectedRepo) return;
+                          const seq = selectionSeqRef.current;
                           void rngitApi
                             .localLog(selectedRepo.id, selectedRef, commits.length, 50)
                             .then((res) => {
+                              if (seq !== selectionSeqRef.current) return;
                               if (res.ok) {
                                 setCommits((prev) => [...prev, ...(res.commits ?? [])]);
                                 setCommitsMore(Boolean(res.has_more));
+                              } else {
+                                setError(res.error ?? 'log_failed');
                               }
+                            })
+                            .catch((e: unknown) => {
+                              if (seq === selectionSeqRef.current) failApi(e, 'log_failed');
                             });
                         }}
                       >
@@ -964,8 +1207,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       </ul>
                     )}
                   </div>
-                  <div className={PANEL}>
-                    {releaseDetail ? (
+                  <div className={`${PANEL} space-y-3`}>
+                    {releaseDetail && releaseDetailUrl === selectedUrl ? (
                       <div className="space-y-2 text-xs">
                         <p className="text-ink-100 font-mono text-sm">{releaseDetail.tag}</p>
                         <p className="text-muted">
@@ -997,6 +1240,23 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     ) : (
                       <p className="text-muted text-xs">{t('rngit.selectRelease')}</p>
                     )}
+                    {downloadResult ? (
+                      <div className="border-ink-700 space-y-1 border-t pt-2 text-xs">
+                        <p className="text-ink-200 font-semibold">
+                          {t('rngit.downloadResultTitle')}
+                        </p>
+                        <p className="text-ink-100 font-mono break-all">
+                          {downloadArtifact} {downloadTag}
+                        </p>
+                        <p className="text-muted break-all">
+                          {t('rngit.downloadSigner', { signer: downloadSigner })}
+                        </p>
+                        <p className="text-bright-green">{t('rngit.downloadVerified')}</p>
+                        <p className="text-muted break-all">
+                          {t('rngit.downloadPath', { path: downloadPath })}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1079,7 +1339,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     </div>
                   </div>
                   <div className={PANEL}>
-                    {workDoc ? (
+                    {workDoc && workDocUrl === selectedUrl ? (
                       <div className="space-y-2 text-xs">
                         <p className="text-ink-100 text-sm font-semibold">
                           #{workDoc.id} {workDoc.title}
@@ -1232,7 +1492,6 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         className={permsGroup ? BTN_PRIMARY : BTN}
                         onClick={() => {
                           setPermsGroup(false);
-                          void loadPerms(false);
                         }}
                       >
                         {t('rngit.repoPerms')}
@@ -1242,7 +1501,6 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         className={permsGroup ? BTN_PRIMARY : BTN}
                         onClick={() => {
                           setPermsGroup(true);
-                          void loadPerms(true);
                         }}
                       >
                         {t('rngit.groupPerms')}
@@ -1268,7 +1526,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     <button
                       type="button"
                       className={BTN}
-                      disabled={!status?.live}
+                      disabled={!status?.live || !permsLoaded}
                       onClick={() => void savePerms()}
                     >
                       {t('rngit.savePerms')}

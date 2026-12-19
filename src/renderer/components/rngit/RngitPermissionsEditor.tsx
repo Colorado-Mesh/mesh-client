@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react-motion';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -46,7 +46,21 @@ export function RngitPermissionsEditor({
   currentIdentityHash = null,
 }: Readonly<RngitPermissionsEditorProps>) {
   const { t } = useTranslation();
-  const model = useMemo(() => parseRngitRules(value), [value]);
+  const parsed = useMemo(() => parseRngitRules(value), [value]);
+  const [identities, setIdentities] = useState(parsed.identities);
+  const lastEmittedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastEmittedRef.current === value) {
+      lastEmittedRef.current = null;
+      return;
+    }
+    lastEmittedRef.current = null;
+    setIdentities(parseRngitRules(value).identities);
+  }, [value]);
+  const model = useMemo<RngitPermissionModel>(
+    () => ({ ...parsed, identities }),
+    [parsed, identities],
+  );
   const canonical = useMemo(
     () => generateRngitRules(model, { groupPublicRead, allowCreate }),
     [model, groupPublicRead, allowCreate],
@@ -55,7 +69,16 @@ export function RngitPermissionsEditor({
   const [hashError, setHashError] = useState<string | null>(null);
 
   const emit = (next: RngitPermissionModel) => {
-    onChange(generateRngitRules(next, { groupPublicRead, allowCreate }));
+    const serialized = generateRngitRules(next, { groupPublicRead, allowCreate });
+    lastEmittedRef.current = serialized;
+    setIdentities(next.identities);
+    onChange(serialized);
+  };
+
+  const clearAll = () => {
+    lastEmittedRef.current = '';
+    setIdentities([]);
+    onChange('');
   };
 
   const setReadMode = (readMode: RngitPermissionModel['readMode']) => {
@@ -202,13 +225,7 @@ export function RngitPermissionsEditor({
             {t('rngitPermissions.readBlocked')}
           </button>
           {isHostDefaults ? (
-            <button
-              type="button"
-              className={BTN}
-              onClick={() => {
-                onChange('');
-              }}
-            >
+            <button type="button" className={BTN} onClick={clearAll}>
               {t('rngitPermissions.clearAll')}
             </button>
           ) : null}

@@ -11359,7 +11359,11 @@
       "badRequest": "Le noeud a rejeté la requête comme malformée.",
       "serverError": "Le noeud a signalé une erreur de serveur. Essaie encore plus tard.",
       "transport": "Impossible de parler au nœud: {{detail}}",
-      "git": "Opération Git locale échoué: {{detail}}"
+      "git": "Opération Git locale échoué: {{detail}}",
+      "cloneDestinationExists": "Un fichier ou un dépôt existe déjà dans ce dossier de destination. Choisissez un autre dossier parent ou mettez à jour la copie existante.",
+      "localRepoSaveFailed": "L'opération Git a été terminée, mais son enregistrement n'a pas pu être sauvegardé. Les fichiers restent sur le disque.",
+      "jobLimitReached": "Trop d’emplois actifs sont en cours d’exécution. Attendez qu'un fin soit terminé et essayez à nouveau.",
+      "jobCancellationUnavailable": "Ce travail est passé le point d'annulation et terminera et rapportera son résultat."
     },
     "urlHint": "Adresse de dépôt complète: rns://NODE_HASH/GROUP/REPO. Une adresse de nœud nu ne peut pas être ouverte.",
     "ownNode": "Mon noeud hébergé",
@@ -11368,7 +11372,11 @@
     "openOwnRepoAria": "Ouvrir le dépôt hébergé {{repo}}",
     "unnamedNode": "Noeud sans nom",
     "copyRepoUrl": "Copier l'URL de dépôt",
-    "copyRepoUrlAria": "Copier l'URL du dépôt pour {{repo}}"
+    "copyRepoUrlAria": "Copier l'URL du dépôt pour {{repo}}",
+    "downloadResultTitle": "Téléchargement terminé",
+    "downloadSigner": "Signate du signataire vérifié: {{signer}}",
+    "downloadVerified": "Signature manifeste vérifiée.",
+    "downloadPath": "Enregistré sur {{path}}"
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",
@@ -11448,7 +11456,10 @@
       "invalidGroupName": "Les noms de groupe peuvent contenir uniquement des lettres, des chiffres, un point, un tiret et un soulignement (les espaces sont convertis en traits d'union).",
       "invalidRepoName": "Les noms de dépôt peuvent ne contenir que des lettres, des chiffres, un point, un tiret et un soulignement (les espaces sont convertis en traits d'union).",
       "invalidSource": "Entrez une adresse de dépôt source rns://.",
-      "invalidDisplayName": "No mon nom d'affichage est trop long ou contient des caractères de contrôle."
+      "invalidDisplayName": "No mon nom d'affichage est trop long ou contient des caractères de contrôle.",
+      "rulesTargetSuperseded": "Le dossier ou la cible de règles des dépôts a changé avant d'enregistrer. Rouvrir l'éditeur d'autorisations pour modifier le dépôt actuel.",
+      "rulesTargetRequired": "Rechargez les autorisations avant d'économiser afin que le side-car puisse vérifier le dépôt cible.",
+      "hostStartSuperseded": "Le démarrage de l'hôte a été remplacé par un changement d'hébergement plus récent."
     },
     "copyRepoUrl": "Copier l'URL de dépôt",
     "guideTitle": "Démar",

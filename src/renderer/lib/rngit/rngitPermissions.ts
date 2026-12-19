@@ -111,6 +111,13 @@ export function parseRngitRules(text: string): RngitPermissionModel {
       if (perms.includes('read')) {
         if (isAll) sawPublic = true;
         if (isNone) sawBlocked = true;
+        // Mixed shorthands such as `rw:all` / `rw:none` carry non-read grants
+        // too. Preserve them as standalone rules so editing read visibility
+        // cannot silently widen write access.
+        for (const perm of perms) {
+          if (perm === 'read') continue;
+          extraLines.push(`${RNGIT_PERMISSION_LABELS[perm]}:${isAll ? 'all' : 'none'}`);
+        }
       } else {
         extraLines.push(line);
       }

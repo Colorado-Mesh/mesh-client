@@ -11386,7 +11386,11 @@
       "badRequest": "Node, talebi kötü biçimlendirilmiş olarak reddetti.",
       "serverError": "Node bir sunucu hatası bildirdi. Daha sonra tekrar deneyin.",
       "transport": "Node ile konuşamadım: {{detail}}",
-      "git": "Yerel Git operasyonu başarısız: {{detail}}"
+      "git": "Yerel Git operasyonu başarısız: {{detail}}",
+      "cloneDestinationExists": "Bu hedef klasörde bir dosya veya depo zaten mevcuttur. Başka bir ebeveyn klasörü seçin veya mevcut kopyayı güncelleyin.",
+      "localRepoSaveFailed": "Git operasyonu tamamlandı, ancak kaydı kurtarılanamadı. Dosyalar diskte kalır.",
+      "jobLimitReached": "Çok fazla aktif iş çalışıyor. Birin bitirmeyi bekleyin ve tekrar deneyin.",
+      "jobCancellationUnavailable": "Bu iş iptal noktasının ötesine geçti ve sonucunu bitirecek ve rapor edecek."
     },
     "urlHint": "Tam depo adresi: rns://NODE_HASH/GROUP/REPO. Çıplak düğüm adresi açılamıyor.",
     "ownNode": "Ev sahipliğim düğüm",
@@ -11395,7 +11399,11 @@
     "openOwnRepoAria": "Açık ev sahipliği deposu {{repo}}",
     "unnamedNode": "İsimsiz düğüm",
     "copyRepoUrl": "Depoy URL'Y adresini kopyalayın",
-    "copyRepoUrlAria": "{{repo}} için depo URL'si"
+    "copyRepoUrlAria": "{{repo}} için depo URL'si",
+    "downloadResultTitle": "Tamamlanmış indirme",
+    "downloadSigner": "Doğrulanmış imzacı: {{signer}}",
+    "downloadVerified": "Manifest imza doğrulanmış.",
+    "downloadPath": "Saved to {{path}}"
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",
@@ -11475,7 +11483,10 @@
       "invalidGroupName": "Grup isimleri sadece harfler, basamaklar, dot, dash ve alt çek içerebilir (aylar tirelere dönüştürülebilir).",
       "invalidRepoName": "Depo adları sadece harfler, basamaklar, dot, çizgi ve alt sayı içerebilir (aylar tirelere dönüştürülmüştür).",
       "invalidSource": "bir rns:// kaynak deposu adresini girin.",
-      "invalidDisplayName": "Görüntüleme adı çok uzundur veya kontrol karakterleri içerir."
+      "invalidDisplayName": "Görüntüleme adı çok uzundur veya kontrol karakterleri içerir.",
+      "rulesTargetSuperseded": "Depolar klasörü veya kurallar hedefi kaydetmeden önce değişti. Mevcut deponun düzenlenmesi için izin editörlüğünü yeniden açın.",
+      "rulesTargetRequired": "Tasarruf etmeden önce izinleri yeniden yükleyin, böylece yan araba hedef deponun doğrulayabilir.",
+      "hostStartSuperseded": "Ev sahibi başlangıcı, daha yeni bir barındırma değişikliği ile yerini değiştirdi."
     },
     "copyRepoUrl": "Depoy URL'Y adresini kopyalayın",
     "guideTitle": "Hızlı başlangıç",

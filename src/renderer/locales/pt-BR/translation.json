@@ -11357,7 +11357,11 @@
       "badRequest": "O nó rejeitou o pedido como malformado.",
       "serverError": "O nó relatou um erro de servidor. Tente novamente mais tarde.",
       "transport": "Não foi possível falar com o nó: {{detail}}",
-      "git": "A operação local do Git falhou: {{detail}}"
+      "git": "A operação local do Git falhou: {{detail}}",
+      "cloneDestinationExists": "Um arquivo ou repositório já existe nessa pasta de destino. Escolha outra pasta pai ou atualize a cópia existente.",
+      "localRepoSaveFailed": "A operação do Git terminou, mas seu registro não pôde ser salvo. Os arquivos permanecem no disco.",
+      "jobLimitReached": "Muitos empregos ativos estão em execução. Espere um terminar e tente novamente.",
+      "jobCancellationUnavailable": "Este trabalho passou do ponto de cancelamento e irá terminar e relatará seu resultado."
     },
     "urlHint": "Endereço completo do repositório: rns://NODE_HASH/GROUP/REPO. Um endereço de nó nu não pode ser aberto.",
     "ownNode": "Meu nó hospedado",
@@ -11366,7 +11370,11 @@
     "openOwnRepoAria": "Abrir repositório hospedado {{repo}}",
     "unnamedNode": "nó não nomeado",
     "copyRepoUrl": "Copiada de URL de repositório",
-    "copyRepoUrlAria": "Copiar URL do repositório para {{repo}}"
+    "copyRepoUrlAria": "Copiar URL do repositório para {{repo}}",
+    "downloadResultTitle": "Download concluído",
+    "downloadSigner": "Signatár do versículo: {{signer}}",
+    "downloadVerified": "assinatura manifestate verificada.",
+    "downloadPath": "Salva em {{path}}"
   },
   "rngitHost": {
     "title": "Hospedar um nó rngit",
@@ -11446,7 +11454,10 @@
       "invalidGroupName": "Os nomes de grupos podem conter apenas letras, dígitos, ponto, traço e sublinhado (espaços são convertidos em hífens).",
       "invalidRepoName": "Os nomes do repositório podem conter apenas letras, dígitos, ponto, traço e sublinhado (espaços são convertidos em hífens).",
       "invalidSource": "Insira um endereço de repositório de origem rns://.",
-      "invalidDisplayName": "Nome de exibição é muito longo ou contém caracteres de controle."
+      "invalidDisplayName": "Nome de exibição é muito longo ou contém caracteres de controle.",
+      "rulesTargetSuperseded": "A pasta de repositórios ou o destino de regras alterados antes de salvar. Reabra o editor de permissões para editar o repositório atual.",
+      "rulesTargetRequired": "Recarregue as permissões antes de salvar para que o sidecar possa verificar o repositório de destino.",
+      "hostStartSuperseded": "O início do anfitrião foi substituído por uma mudança de hospedagem mais recente."
     },
     "copyRepoUrl": "Copiada de URL de repositório",
     "guideTitle": "Início rápido",

@@ -11359,7 +11359,11 @@
       "badRequest": "Simpul menolak permintaan tersebut sebagai cacat.",
       "serverError": "Node melaporkan kesalahan server. Coba lagi nanti.",
       "transport": "Tidak bisa berbicara dengan node: {{detail}}",
-      "git": "Operasi Git lokal gagal: {{detail}}"
+      "git": "Operasi Git lokal gagal: {{detail}}",
+      "cloneDestinationExists": "Sebuah file atau repositori sudah ada di folder tujuan itu. Pilih folder induk lain atau perbarui salinan yang ada.",
+      "localRepoSaveFailed": "Operasi Git selesai, tetapi pendaftarannya tidak dapat diselamatkan. File-file tersebut tetap ada di disk.",
+      "jobLimitReached": "Terlalu banyak pekerjaan aktif yang berjalan. Tunggu satu untuk menyelesaikan dan mencoba lagi.",
+      "jobCancellationUnavailable": "Pekerjaan ini melewati titik pembatalan dan akan menyelesaikan dan melaporkan hasilnya."
     },
     "urlHint": "Alamat repositori lengkap: rns://NODE_HASH/GROUP/REPO. Alamat node telanjang tidak dapat dibuka.",
     "ownNode": "Node host saya saya",
@@ -11368,7 +11372,11 @@
     "openOwnRepoAria": "Terbuka diselenggarakan repositori {{repo}}",
     "unnamedNode": "Simpul yang tidak disebutkan namanya",
     "copyRepoUrl": "Salin URL repositori",
-    "copyRepoUrlAria": "Copy URL repositori untuk {{repo}}"
+    "copyRepoUrlAria": "Copy URL repositori untuk {{repo}}",
+    "downloadResultTitle": "Unduh unduhan yang lengkap",
+    "downloadSigner": "Penandatangan yang diverifikasi: {{signer}}",
+    "downloadVerified": "Tanda tangan manifest terverifikasi.",
+    "downloadPath": "Disimpan ke {{path}}"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",
@@ -11448,7 +11456,10 @@
       "invalidGroupName": "Nama grup mungkin hanya berisi huruf, digit, titik, dasbor dan underscore (ruang diubah menjadi tanda hubung).",
       "invalidRepoName": "Nama Repository mungkin hanya berisi huruf, digit, titik, dasbor dan underscore (ruang diubah menjadi tanda hubung).",
       "invalidSource": "Masukkan alamat repositori sumber rns://.",
-      "invalidDisplayName": "Nama tampilan terlalu panjang atau berisi karakter kontrol."
+      "invalidDisplayName": "Nama tampilan terlalu panjang atau berisi karakter kontrol.",
+      "rulesTargetSuperseded": "Folder atau aturan repositori target berubah sebelum disimpan. Buka kembali editor izin untuk mengedit repositori saat ini.",
+      "rulesTargetRequired": "Muat ulang izin sebelum menyimpan sehingga sidecar dapat memverifikasi repositori target.",
+      "hostStartSuperseded": "Awal tuan rumah digantikan oleh perubahan hosting yang lebih baru."
     },
     "copyRepoUrl": "Salin URL repositori",
     "guideTitle": "Mulai cepat",

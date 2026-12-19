@@ -4,12 +4,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::Json;
-use axum::Router;
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
+use axum::{Extension, Json, Router};
 use serde_json::{Value, json};
 
+use crate::api::path_capability::{
+    PathCapabilityOperation, PathCapabilityStore, capability_denied,
+};
 use crate::stack::StackHandle;
 
 type QueryMap = HashMap<String, String>;
@@ -318,11 +322,42 @@ async fn repos(State(stack): State<Arc<StackHandle>>) -> Json<Value> {
     Json(stack.rngit_repos_list().await)
 }
 
+async fn start_clone_with_capability(
+    stack: Arc<StackHandle>,
+    capabilities: &PathCapabilityStore,
+    headers: &HeaderMap,
+    body: Value,
+) -> Response {
+    let Some(capability) =
+        capabilities.consume(headers, PathCapabilityOperation::RngitClone, &body)
+    else {
+        return capability_denied().into_response();
+    };
+    let Some(parent) = capability.runtime_path("parent_dir") else {
+        return capability_denied().into_response();
+    };
+    let mut pinned = body;
+    if let Some(object) = pinned.as_object_mut() {
+        object.insert(
+            "parent_dir".into(),
+            Value::String(parent.to_string_lossy().into_owned()),
+        );
+    }
+    Json(
+        stack
+            .rngit_start_job_with_capability("clone", &pinned, Some(capability))
+            .await,
+    )
+    .into_response()
+}
+
 async fn repos_register(
     State(stack): State<Arc<StackHandle>>,
+    Extension(capabilities): Extension<PathCapabilityStore>,
+    headers: HeaderMap,
     Json(body): Json<Value>,
-) -> Json<Value> {
-    Json(stack.rngit_start_job("clone", &body).await)
+) -> Response {
+    start_clone_with_capability(stack, &capabilities, &headers, body).await
 }
 
 async fn repo_update(
@@ -349,9 +384,42 @@ async fn repo_push(
     Json(stack.rngit_start_job("push_all", &body).await)
 }
 
-async fn start_job(State(stack): State<Arc<StackHandle>>, Json(body): Json<Value>) -> Json<Value> {
+async fn start_job(
+    State(stack): State<Arc<StackHandle>>,
+    Extension(capabilities): Extension<PathCapabilityStore>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
     let kind = str_field(&body, "kind");
-    Json(stack.rngit_start_job(&kind, &body).await)
+    if kind == "clone" {
+        return start_clone_with_capability(stack, &capabilities, &headers, body).await;
+    }
+    if kind == "release_download" {
+        let Some(capability) = capabilities.consume(
+            &headers,
+            PathCapabilityOperation::RngitReleaseDownload,
+            &body,
+        ) else {
+            return capability_denied().into_response();
+        };
+        let Some(dest) = capability.runtime_path("dest_dir") else {
+            return capability_denied().into_response();
+        };
+        let mut pinned = body;
+        if let Some(object) = pinned.as_object_mut() {
+            object.insert(
+                "dest_dir".into(),
+                Value::String(dest.to_string_lossy().into_owned()),
+            );
+        }
+        return Json(
+            stack
+                .rngit_start_job_with_capability("release_download", &pinned, Some(capability))
+                .await,
+        )
+        .into_response();
+    }
+    Json(stack.rngit_start_job(&kind, &body).await).into_response()
 }
 
 async fn list_jobs(
@@ -446,13 +514,29 @@ async fn host_set_serving(
 
 async fn host_set_content_source(
     State(stack): State<Arc<StackHandle>>,
+    Extension(capabilities): Extension<PathCapabilityStore>,
+    headers: HeaderMap,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> Response {
+    let Some(capability) = capabilities.consume(
+        &headers,
+        PathCapabilityOperation::RngitHostContentSource,
+        &body,
+    ) else {
+        return capability_denied().into_response();
+    };
+    if capability.runtime_path("path").is_none() {
+        return capability_denied().into_response();
+    }
+    let Some(canonical) = capability.canonical_path("path") else {
+        return capability_denied().into_response();
+    };
     Json(
         stack
-            .rngit_host_set_content_source(&str_field(&body, "path"))
+            .rngit_host_set_content_source(&canonical.to_string_lossy())
             .await,
     )
+    .into_response()
 }
 
 async fn host_repos(State(stack): State<Arc<StackHandle>>) -> Json<Value> {
@@ -464,6 +548,10 @@ async fn host_create_repo(
     Json(body): Json<Value>,
 ) -> Json<Value> {
     let admin = body.get("admin").and_then(Value::as_bool).unwrap_or(true);
+    let public_read = body
+        .get("public_read")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let admin_identity = opt_str_field(&body, "admin_identity");
     Json(
         stack
@@ -472,6 +560,7 @@ async fn host_create_repo(
                 &str_field(&body, "name"),
                 admin,
                 admin_identity.as_deref(),
+                public_read,
             )
             .await,
     )
@@ -482,6 +571,10 @@ async fn host_follow(
     Json(body): Json<Value>,
 ) -> Json<Value> {
     let admin = body.get("admin").and_then(Value::as_bool).unwrap_or(true);
+    let public_read = body
+        .get("public_read")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let admin_identity = opt_str_field(&body, "admin_identity");
     let mirror = str_field(&body, "kind") == "mirror";
     Json(
@@ -493,6 +586,7 @@ async fn host_follow(
                 mirror,
                 admin,
                 admin_identity.as_deref(),
+                public_read,
             )
             .await,
     )
@@ -542,13 +636,18 @@ async fn host_rules_set(
     State(stack): State<Arc<StackHandle>>,
     Json(body): Json<Value>,
 ) -> Json<Value> {
+    let Some(content) = body.get("content").and_then(Value::as_str) else {
+        return Json(json!({ "ok": false, "error": "content_required" }));
+    };
     let name = opt_str_field(&body, "name");
+    let target_id = opt_str_field(&body, "target_id");
     Json(
         stack
             .rngit_host_rules_set(
                 &str_field(&body, "group"),
                 name.as_deref(),
-                &str_field(&body, "content"),
+                content,
+                target_id.as_deref(),
             )
             .await,
     )

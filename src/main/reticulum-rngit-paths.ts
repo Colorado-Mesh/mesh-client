@@ -8,7 +8,8 @@ import path from 'node:path';
 
 import { dialog } from 'electron';
 
-import { canonicalizePath, isUnderCanonicalRoot } from './pathCanonical';
+import { isPathInsideRoot } from '../shared/pathUnderRoot';
+import { canonicalizePath } from './pathCanonical';
 
 const allowedCloneParents = new Set<string>();
 const allowedDownloadDirs = new Set<string>();
@@ -60,36 +61,66 @@ export async function showRngitHostContentSourceDialog(): Promise<{
   return settlePickedDirectory('rngit host content source', result, allowedHostContentSources);
 }
 
-export function isAllowedRngitCloneParent(candidate: string | null | undefined): boolean {
-  if (!candidate?.trim()) return false;
-  for (const root of allowedCloneParents) {
-    if (isUnderCanonicalRoot(candidate, root)) return true;
+function hasDotDotSegment(candidate: string): boolean {
+  return candidate.split(/[\\/]+/).some((segment) => segment === '..');
+}
+
+function resolveUnderAllowlistedRoots(
+  candidate: string | null | undefined,
+  roots: Set<string>,
+): string | null {
+  if (!candidate?.trim() || candidate.includes('\0') || hasDotDotSegment(candidate)) {
+    return null;
   }
-  return false;
+  const canonical = canonicalizePath(candidate);
+  if (!canonical) return null;
+  for (const root of roots) {
+    if (isPathInsideRoot(root, canonical)) return canonical;
+  }
+  return null;
+}
+
+/** Canonical path under the picked clone parent, or null when unauthorized. */
+export function resolveAllowedRngitCloneParent(
+  candidate: string | null | undefined,
+): string | null {
+  return resolveUnderAllowlistedRoots(candidate, allowedCloneParents);
+}
+
+export function resolveAllowedRngitDownloadDir(
+  candidate: string | null | undefined,
+): string | null {
+  return resolveUnderAllowlistedRoots(candidate, allowedDownloadDirs);
+}
+
+export function resolveAllowedRngitHostContentSource(
+  candidate: string | null | undefined,
+): string | null {
+  return resolveUnderAllowlistedRoots(candidate, allowedHostContentSources);
+}
+
+export function resolveAllowedRngitRevealPath(candidate: string | null | undefined): string | null {
+  return (
+    resolveAllowedRngitCloneParent(candidate) ??
+    resolveAllowedRngitDownloadDir(candidate) ??
+    resolveAllowedRngitHostContentSource(candidate)
+  );
+}
+
+export function isAllowedRngitCloneParent(candidate: string | null | undefined): boolean {
+  return resolveAllowedRngitCloneParent(candidate) !== null;
 }
 
 export function isAllowedRngitDownloadDir(candidate: string | null | undefined): boolean {
-  if (!candidate?.trim()) return false;
-  for (const root of allowedDownloadDirs) {
-    if (isUnderCanonicalRoot(candidate, root)) return true;
-  }
-  return false;
+  return resolveAllowedRngitDownloadDir(candidate) !== null;
 }
 
 export function isAllowedRngitHostContentSource(candidate: string | null | undefined): boolean {
-  if (!candidate?.trim()) return false;
-  for (const root of allowedHostContentSources) {
-    if (isUnderCanonicalRoot(candidate, root)) return true;
-  }
-  return false;
+  return resolveAllowedRngitHostContentSource(candidate) !== null;
 }
 
 export function isAllowedRngitRevealPath(candidate: string | null | undefined): boolean {
-  return (
-    isAllowedRngitCloneParent(candidate) ||
-    isAllowedRngitDownloadDir(candidate) ||
-    isAllowedRngitHostContentSource(candidate)
-  );
+  return resolveAllowedRngitRevealPath(candidate) !== null;
 }
 
 export function clearRngitPickerAllowlist(): void {

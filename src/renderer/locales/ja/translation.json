@@ -11344,7 +11344,11 @@
       "badRequest": "ノードは、そのリクエストを奇形として拒否された。",
       "serverError": "ノードはサーバーのエラーを報告しました。後でもう一度試してみてください。",
       "transport": "ノードとの会話ができなかった:{{detail}}",
-      "git": "ローカルGit操作が失敗:{{detail}}"
+      "git": "ローカルGit操作が失敗:{{detail}}",
+      "cloneDestinationExists": "その宛先フォルダーにはすでにファイルまたはリポジトリが存在します。別の親フォルダーを選択するか、既存のコピーを更新してください。",
+      "localRepoSaveFailed": "Gitの操作は完了しましたが、登録は保存できませんでした。ファイルはディスク上に残ります。",
+      "jobLimitReached": "多くのアクティブな仕事が実行されています。1つが終わるのを待って、もう一度やり直してみてください。",
+      "jobCancellationUnavailable": "この仕事はキャンセル地点を通り過ぎ、終了して結果を報告する。"
     },
     "urlHint": "完全なリポジトリアドレス: rns://NODE_HASH/GROUP/REPO。裸のノードアドレスを開くことはできません。",
     "ownNode": "ホストしたノード",
@@ -11353,7 +11357,11 @@
     "openOwnRepoAria": "ホストリポジトリを開く {{repo}}",
     "unnamedNode": "名前のないノード",
     "copyRepoUrl": "リポジトリURLのコピー",
-    "copyRepoUrlAria": "{{repo}} のリポジトリURLをコピー"
+    "copyRepoUrlAria": "{{repo}} のリポジトリURLをコピー",
+    "downloadResultTitle": "ダウンロード完了",
+    "downloadSigner": "確認済み署名者: {{signer}}",
+    "downloadVerified": "マニフェスト署名が確認済み。",
+    "downloadPath": "{{path}} に保存"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",
@@ -11433,7 +11441,10 @@
       "invalidGroupName": "グループ名には、文字、数字、点、ダッシュ、アンダースコアのみを含める場合があります(スペースはハイフンに変換されます)。",
       "invalidRepoName": "リポジトリ名には、文字、桁、点、ダッシュ、アンダースコアのみを含める場合があります(スペースはハイフンに変換されます)。",
       "invalidSource": "rns:// のソースリポジトリアドレスを入力してください。",
-      "invalidDisplayName": "表示名が長すぎたり、コントロール文字が含まれているりします。"
+      "invalidDisplayName": "表示名が長すぎたり、コントロール文字が含まれているりします。",
+      "rulesTargetSuperseded": "リポジトリフォルダまたはルールのターゲットは保存する前に変更した。権限エディタを再開き、現在のリポジトリを編集して編集しよう。",
+      "rulesTargetRequired": "保存する前に権限を再読み込みし、サイドカーがターゲットリポジトリを確認できるようにする。",
+      "hostStartSuperseded": "ホストのスタートは、新しいホスティングの変更に取ってはならなかった。"
     },
     "copyRepoUrl": "リポジトリURLのコピー",
     "guideTitle": "クイックスタート",

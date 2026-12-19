@@ -1,7 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -45,5 +46,48 @@ describe('RngitPermissionsEditor', () => {
     );
     fireEvent.click(screen.getByText('rngitPermissions.makeCurrentAdmin'));
     expect(onChange).toHaveBeenCalledWith('adm:0123456789abcdef0123456789abcdef');
+  });
+
+  it('keeps zero-permission draft identities when the controlled value is re-applied', async () => {
+    const current = '0123456789abcdef0123456789abcdef';
+    function Controlled() {
+      const [value, setValue] = useState('');
+      return (
+        <RngitPermissionsEditor value={value} onChange={setValue} currentIdentityHash={current} />
+      );
+    }
+    render(<Controlled />);
+    fireEvent.click(screen.getByText('rngitPermissions.addCurrent'));
+    expect(await screen.findByText(current)).toBeTruthy();
+    expect(screen.getByLabelText('rngitPermissions.previewAria').textContent).toBe(
+      'rngitPermissions.previewEmpty',
+    );
+
+    fireEvent.click(screen.getByText('rngitPermissions.permission.admin'));
+    await waitFor(() => {
+      expect(screen.getByLabelText('rngitPermissions.previewAria').textContent).toBe(
+        `adm:${current}`,
+      );
+    });
+    fireEvent.click(screen.getByText('rngitPermissions.permission.admin'));
+    expect(await screen.findByText(current)).toBeTruthy();
+    expect(screen.getByLabelText('rngitPermissions.previewAria').textContent).toBe(
+      'rngitPermissions.previewEmpty',
+    );
+  });
+
+  it('keeps an added identity visible in public/blocked read modes without a read grant', async () => {
+    const hash = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    function Controlled() {
+      const [value, setValue] = useState('r:all');
+      return <RngitPermissionsEditor value={value} onChange={setValue} />;
+    }
+    render(<Controlled />);
+    fireEvent.change(screen.getByLabelText('rngitPermissions.hashAria'), {
+      target: { value: hash },
+    });
+    fireEvent.click(screen.getByText('rngitPermissions.addIdentity'));
+    expect(await screen.findByText(hash)).toBeTruthy();
+    expect(screen.getByLabelText('rngitPermissions.previewAria').textContent).toBe('r:all');
   });
 });

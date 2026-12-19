@@ -11366,7 +11366,11 @@
       "badRequest": "Der Knoten lehnte den Antrag als missgebildet ab.",
       "serverError": "Der Knoten meldete einen Serverfehler. Versuchen Sie es später noch einmal.",
       "transport": "Konnte nicht mit dem Knoten sprechen: {{detail}}",
-      "git": "Lokale Get-Operation fehlgeschlagen: {{detail}}"
+      "git": "Lokale Get-Operation fehlgeschlagen: {{detail}}",
+      "cloneDestinationExists": "Eine Datei oder ein Repository existiert bereits in diesem Zielordner. Wählen Sie einen anderen übergeordnetenen Ordner aus oder aktualisieren Sie die vorhandene Kopie.",
+      "localRepoSaveFailed": "Die Git-Operation wurde abgeschlossen, aber ihre Registrierung konnte nicht gespeichert werden. Die Dateien bleiben auf der Festplatte.",
+      "jobLimitReached": "Zu viele aktive Jobs laufen. Warten Sie, bis einer fertig ist und versuchen Sie es erneut.",
+      "jobCancellationUnavailable": "Dieser Job ist über den Stornierungspunkt hinaus und wird sein Ergebnis beenden und melden."
     },
     "urlHint": "Vollständige Repository-Adresse: rns://NODE_HASH/GROUP/REPO. Eine bloße Knotenadresse kann nicht geöffnet werden.",
     "ownNode": "Mein gehosteter Knoten",
@@ -11375,7 +11379,11 @@
     "openOwnRepoAria": "Geöffnenes Host-Repository {{repo}}",
     "unnamedNode": "Ungenannten Knoten",
     "copyRepoUrl": "Repository URL kopieren",
-    "copyRepoUrlAria": "Repository-URL für {{repo}} kopieren"
+    "copyRepoUrlAria": "Repository-URL für {{repo}} kopieren",
+    "downloadResultTitle": "Kompletter Download",
+    "downloadSigner": "Verifizierter Unterzeichner: {{signer}}",
+    "downloadVerified": "Manifest Signatur verifiziert.",
+    "downloadPath": "Gespeichert in {{path}}"
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",
@@ -11455,7 +11463,10 @@
       "invalidGroupName": "Gruppennamen dürfen nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich enthalten (Leerzeichen werden in Bindestriche umgewandelt).",
       "invalidRepoName": "Repository-Namen dürfen nur Buchstaben, Ziffern, Punkt, Dash und Unterstrich enthalten (Leerzeichen werden in Bindestriche umgewandelt).",
       "invalidSource": "Geben Sie eine rns://-Quellen-Repository-Adresse ein.",
-      "invalidDisplayName": "Bildschirmname ist zu lang oder enthält Steuerzeichen."
+      "invalidDisplayName": "Bildschirmname ist zu lang oder enthält Steuerzeichen.",
+      "rulesTargetSuperseded": "Der Ordner oder die Regeln für Repositorys zielen vor dem Speichern geändert. Öffnen Sie den Berechtigungseditor erneut, um das aktuelle Repository zu bearbeiten.",
+      "rulesTargetRequired": "Laden Sie die Berechtigungen vor dem Speichern erneut, damit der Nebenwagen das Ziel-Repository verifizieren kann.",
+      "hostStartSuperseded": "Der Host-Start wurde durch eine neuere Hosting-Veränderung ersetzt."
     },
     "copyRepoUrl": "Repository URL kopieren",
     "guideTitle": "Schnellstart",

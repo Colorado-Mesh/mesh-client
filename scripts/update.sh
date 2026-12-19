@@ -520,7 +520,7 @@ github_api_get() {
 
 warn_github_api_rate_limit_once() {
   if [[ "${GITHUB_API_RATE_LIMIT_WARNED:-0}" != '1' ]]; then
-    echo -e "  ${YELLOW}GitHub API rate limit:${NC} further Ratspeak upstream checks may be incomplete (retry later or use authenticated gh)."
+    echo -e "  ${YELLOW}GitHub API rate limit:${NC} further Ratspeak upstream checks may be incomplete (retry later or use authenticated gh)." >&2
     GITHUB_API_RATE_LIMIT_WARNED=1
     HAS_WARNING=1
   fi

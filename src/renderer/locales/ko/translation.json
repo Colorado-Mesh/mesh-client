@@ -11378,7 +11378,11 @@
       "badRequest": "노드는 요청을 기형으로 거부했습니다.",
       "serverError": "노드는 서버 오류를 보고했습니다. 나중에 다시 시도해 보세요.",
       "transport": "노드와 대화할 수 없습니다. {{detail}}",
-      "git": "로컬 Git 작동 실패: {{detail}}"
+      "git": "로컬 Git 작동 실패: {{detail}}",
+      "cloneDestinationExists": "파일 또는 저장소는 이미 해당 대상 폴더에 존재합니다. 다른 부모 폴더를 선택하거나 기존 복사본을 업데이트합니다.",
+      "localRepoSaveFailed": "Git 작업은 완료되었지만 등록은 저장할 수 없습니다. 파일이 디스크에 남아 있습니다.",
+      "jobLimitReached": "너무 많은 활동적인 직업이 운영되고 있습니다. 하나가 끝날 때까지 기다렸다가 다시 시도하십시오.",
+      "jobCancellationUnavailable": "이 작업은 취소 지점을 지났으며 결과를 완료하고보고합니다."
     },
     "urlHint": "전체 저장소 주소: rns://NODE_HASH/GROUP/REPO. 맨 노드 주소를 열 수 없습니다.",
     "ownNode": "내 호스팅 노드",
@@ -11387,7 +11391,11 @@
     "openOwnRepoAria": "호스팅 저장소 열기 {{repo}}",
     "unnamedNode": "이름 없는 노드",
     "copyRepoUrl": "저장소 URL 복사",
-    "copyRepoUrlAria": "{{repo}}에 대한 저장소 URL 복사"
+    "copyRepoUrlAria": "{{repo}}에 대한 저장소 URL 복사",
+    "downloadResultTitle": "다운로드 완료",
+    "downloadSigner": "검증된 서명자: {{signer}}",
+    "downloadVerified": "매니피스트 서명 확인.",
+    "downloadPath": "{{path}}로 저장"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",
@@ -11467,7 +11475,10 @@
       "invalidGroupName": "그룹 이름은 문자, 숫자, 점, 대시 및 밑줄만 포함할 수 있습니다(스페이스는 하이픈으로 변환됨).",
       "invalidRepoName": "저장소 이름은 문자, 숫자, 점, 대시 및 밑줄만 포함할 수 있습니다(스페이스는 하이픈으로 변환됨).",
       "invalidSource": "rns:// source repository 주소를 입력합니다.",
-      "invalidDisplayName": "표시 이름이 너무 길거나 컨트롤 문자가 포함되어 있습니다."
+      "invalidDisplayName": "표시 이름이 너무 길거나 컨트롤 문자가 포함되어 있습니다.",
+      "rulesTargetSuperseded": "저장하기 전에 저장소 폴더 또는 규칙 대상이 변경되었습니다. 권한 편집기를 다시 열어 현재 저장소를 편집합니다.Reopen the permissions edit the current repository.",
+      "rulesTargetRequired": "사이드카가 대상 저장소를 확인할 수 있도록 저장하기 전에 권한을 다시 로드합니다.",
+      "hostStartSuperseded": "호스트 시작은 새로운 호스팅 변경으로 대체되었습니다."
     },
     "copyRepoUrl": "저장소 URL 복사",
     "guideTitle": "빠른 시작",

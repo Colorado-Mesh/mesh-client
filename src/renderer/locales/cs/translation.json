@@ -11481,7 +11481,11 @@
       "badRequest": "Uzel žádost zamítl jako chybnou.",
       "serverError": "Uzel hlásil chybu serveru. Zkuste to znovu později.",
       "transport": "Nemohu mluvit s uzlem: {{detail}}",
-      "git": "Místní operace Git selhala: {{detail}}"
+      "git": "Místní operace Git selhala: {{detail}}",
+      "cloneDestinationExists": "Soubor nebo úložiště již v této cílové složce existuje. Zvolte jinou nadřazenou složku nebo aktualiziujte existující kopii.",
+      "localRepoSaveFailed": "Operace Git dokončena, ale její registraci nebylo možné zachránit. Soubory zůstávají na disku.",
+      "jobLimitReached": "Příliš mnoho aktivních pracovních míst běží. Počkejte, až jeden skončí a zkuste to znovu.",
+      "jobCancellationUnavailable": "Tato práce je za bodem zrušení a dokončí a nahlásí svůj výsledek."
     },
     "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu.",
     "ownNode": "Můj hostovaný uzl",
@@ -11490,7 +11494,11 @@
     "openOwnRepoAria": "Otevřené hostované úložiště {{repo}}",
     "unnamedNode": "Nepojmenovaný uzl",
     "copyRepoUrl": "Kopírovat URL úložiště",
-    "copyRepoUrlAria": "Adresa URL úložiště pro kopírování pro {{repo}}"
+    "copyRepoUrlAria": "Adresa URL úložiště pro kopírování pro {{repo}}",
+    "downloadResultTitle": "Dokončit stažení",
+    "downloadSigner": "Ověřený signer: {{signer}}",
+    "downloadVerified": "Manifest podpis ověřen.",
+    "downloadPath": "Uložení na {{path}}"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",
@@ -11570,7 +11578,10 @@
       "invalidGroupName": "názvů skupin mohou obsahovat pouze písmena, číslice, tečku, pomlčku a podtržítko (prostory jsou převedeny na pomlčky).",
       "invalidRepoName": "názvy repozitářů mohou obsahovat pouze písmena, číslice, tečku, pomlčku a podtržítko (prostory jsou převedeny na pomlčky).",
       "invalidSource": "Zadejte adresu zdrojového úložiště rns://.",
-      "invalidDisplayName": "Zobrazeno jméno je příliš dlouhé nebo obsahuje ovládací znaky."
+      "invalidDisplayName": "Zobrazeno jméno je příliš dlouhé nebo obsahuje ovládací znaky.",
+      "rulesTargetSuperseded": "Před uložením se změnila složka nebo pravidla úložiště. Znovu otevřete editor oprávnění pro úpravu aktuálního úložiště.",
+      "rulesTargetRequired": "Znovu načtete oprávnění před uložením, aby sidecar mohl ověřit cílové úložiště.",
+      "hostStartSuperseded": "Hostitelský start byl nahrazen novější změnou hostingu."
     },
     "copyRepoUrl": "Kopírovat URL úložiště",
     "guideTitle": "Rychlý start",

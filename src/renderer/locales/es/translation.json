@@ -11347,7 +11347,11 @@
       "badRequest": "El nodo rechazó la solicitud como mal formada.",
       "serverError": "El nodo reporta un error del servidor. Intenta de nuevo más tarde.",
       "transport": "No se pudo hablar con el nodo: {{detail}}",
-      "git": "Operación de Git local falló: {{detail}}"
+      "git": "Operación de Git local falló: {{detail}}",
+      "cloneDestinationExists": "Ya existe un archivo o repositro en esa carpeta de destino. Elija otra carpeta principal o actualice la copia existente.",
+      "localRepoSaveFailed": "La operación Git se completó, pero su registro no se pudo salvar. Los archivos permanecen en el disco.",
+      "jobLimitReached": "Se están ejecutando demasiados trabajos activos. Espere a que uno termine e intente de nuevo.",
+      "jobCancellationUnavailable": "Este trabajo ha pasado el punto de cancelación y terminará e informará su resultado."
     },
     "urlHint": "Dirección completa del repositorio: rns://NODE_HASH/GROUP/REPO. No se puede abrir una dirección de nodo desnudo.",
     "ownNode": "Mi nodo alojado",
@@ -11356,7 +11360,11 @@
     "openOwnRepoAria": "Abrir el repositorio alojado {{repo}}",
     "unnamedNode": "Nodo sin nombre",
     "copyRepoUrl": "Copiar URL de repositorio",
-    "copyRepoUrlAria": "Copiar la URL del repositorio para {{repo}}"
+    "copyRepoUrlAria": "Copiar la URL del repositorio para {{repo}}",
+    "downloadResultTitle": "Descarga completada",
+    "downloadSigner": "Firmante verificado: {{signer}}",
+    "downloadVerified": "Firma manifiesto verificada.",
+    "downloadPath": "Guardado en {{path}}"
   },
   "rngitHost": {
     "title": "Hostar un nodo rngit",
@@ -11436,7 +11444,10 @@
       "invalidGroupName": "Los nombres de grupo pueden contener solo letras, dígitos, puntos, guiones y subrayados (los espacios se convierten en guiones).",
       "invalidRepoName": "Los nombres de los repositorios pueden contener solo letras, dígitos, puntos, guiones y guiones bajos (los espacios se convierten en guiones).",
       "invalidSource": "Ingrese una dirección de repositorio de origen rns://.",
-      "invalidDisplayName": "Mostrar el nombre es demasiado largo o contiene caracteres de control."
+      "invalidDisplayName": "Mostrar el nombre es demasiado largo o contiene caracteres de control.",
+      "rulesTargetSuperseded": "La carpeta de repositorios o el objetivo de reglas cambiaron antes de guardar. Reabra el editor de permisos para editar el repositorio actual.",
+      "rulesTargetRequired": "Recargue los permisos antes de guardar para que el sidecar pueda verificar el repositorio de destino.",
+      "hostStartSuperseded": "El inicio del host fue reemplazado por un cambio de alojamiento más nuevo."
     },
     "copyRepoUrl": "Copiar URL de repositorio",
     "guideTitle": "Abrilance rápido",

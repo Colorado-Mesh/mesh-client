@@ -150,8 +150,11 @@ function rngitDelete<T>(path: string): Promise<T> {
 export const rngitApi = {
   status: () => rngitGet<RngitStatus>('/api/v1/rngit/status'),
   startDiscover: (seconds = 30) =>
-    rngitPost<{ ok: boolean; error?: string }>('/api/v1/rngit/discover', { seconds }),
-  stopDiscover: () => rngitDelete<{ ok: boolean }>('/api/v1/rngit/discover'),
+    rngitPost<{ ok: boolean; error?: string; discovering_until_ms?: number }>(
+      '/api/v1/rngit/discover',
+      { seconds },
+    ),
+  stopDiscover: () => rngitDelete<{ ok: boolean; error?: string }>('/api/v1/rngit/discover'),
   nodes: (savedOnly = false) =>
     rngitGet<{ ok: boolean; nodes: RngitNode[] }>(
       `/api/v1/rngit/nodes${savedOnly ? '?saved=1' : ''}`,
@@ -162,7 +165,7 @@ export const rngitApi = {
       ...(display_name ? { display_name } : {}),
     }),
   deleteNode: (hash: string) =>
-    rngitDelete<{ ok: boolean }>(`/api/v1/rngit/nodes/${encodeURIComponent(hash)}`),
+    rngitDelete<{ ok: boolean; error?: string }>(`/api/v1/rngit/nodes/${encodeURIComponent(hash)}`),
   refs: (url: string) => rngitPost<RngitRefs>('/api/v1/rngit/refs', { url }),
   releases: (url: string) =>
     rngitPost<{
@@ -234,7 +237,7 @@ export const rngitApi = {
   job: (id: string) =>
     rngitGet<{ ok: boolean; job?: RngitJob }>(`/api/v1/rngit/jobs/${encodeURIComponent(id)}`),
   cancelJob: (id: string) =>
-    rngitDelete<{ ok: boolean }>(`/api/v1/rngit/jobs/${encodeURIComponent(id)}`),
+    rngitDelete<{ ok: boolean; error?: string }>(`/api/v1/rngit/jobs/${encodeURIComponent(id)}`),
   localLog: (repoId: string, ref: string, skip: number, limit: number) =>
     rngitGet<{
       ok: boolean;
@@ -246,6 +249,7 @@ export const rngitApi = {
         subject: string;
       }[];
       has_more?: boolean;
+      history_limit_reached?: boolean;
       error?: string;
     }>(
       `/api/v1/rngit/local/${encodeURIComponent(repoId)}/log?ref=${encodeURIComponent(ref)}&skip=${skip}&limit=${limit}`,
@@ -314,15 +318,23 @@ export const rngitApi = {
       `/api/v1/rngit/host/repos/${encodeURIComponent(group)}/${encodeURIComponent(name)}`,
     ),
   hostRulesGet: (group: string, name?: string) =>
-    rngitGet<{ ok: boolean; content?: string; parsed?: RngitRulesParsed[]; error?: string }>(
+    rngitGet<{
+      ok: boolean;
+      content?: string;
+      parsed?: RngitRulesParsed[];
+      public_read?: boolean;
+      group_public_read?: boolean;
+      target_id?: string;
+      error?: string;
+    }>(
       `/api/v1/rngit/host/repos/rules?group=${encodeURIComponent(group)}${
         name ? `&name=${encodeURIComponent(name)}` : ''
       }`,
     ),
-  hostRulesSet: (group: string, name: string | undefined, content: string) =>
+  hostRulesSet: (group: string, name: string | undefined, content: string, targetId: string) =>
     rngitPut<{ ok: boolean; parsed?: RngitRulesParsed[]; error?: string }>(
       '/api/v1/rngit/host/repos/rules',
-      { group, ...(name ? { name } : {}), content },
+      { group, ...(name ? { name } : {}), content, target_id: targetId },
     ),
   hostReadable: (peer: string) =>
     rngitGet<{ ok: boolean; repos?: { group: string; name: string }[]; error?: string }>(

@@ -14,6 +14,8 @@ function logRngitStoreError(scope: string, code: string): void {
   console.debug(`[rngitStore] ${scope}: ${code}`);
 }
 
+let discoverRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
 export interface RngitStoreState {
   status: RngitStatus | null;
   nodes: RngitNode[];
@@ -21,6 +23,9 @@ export interface RngitStoreState {
   recentRepos: RngitRecentRepo[];
   jobs: RngitJob[];
   lastError: string | null;
+  statusError: string | null;
+  operationError: string | null;
+  completedJobIds: Record<string, true>;
   refreshStatus: () => Promise<void>;
   refreshNodes: () => Promise<void>;
   refreshRepos: () => Promise<void>;
@@ -50,12 +55,120 @@ function isJob(value: unknown): value is RngitJob {
   return typeof v.id === 'string' && typeof v.state === 'string';
 }
 
-function mergeJob(jobs: RngitJob[], next: RngitJob): RngitJob[] {
-  const idx = jobs.findIndex((j) => j.id === next.id);
-  if (idx === -1) return [next, ...jobs].slice(0, 50);
-  const copy = jobs.slice();
-  copy[idx] = next;
-  return copy;
+function isTerminalJob(job: RngitJob): boolean {
+  return job.state === 'succeeded' || job.state === 'failed' || job.state === 'cancelled';
+}
+
+function jobStateRank(job: RngitJob): number {
+  if (isTerminalJob(job)) return 3;
+  if (job.state === 'running') return 2;
+  if (job.state === 'queued') return 1;
+  return 0;
+}
+
+function jobPhaseRank(job: RngitJob): number {
+  switch (job.phase) {
+    case 'queued':
+      return 0;
+    case 'connecting':
+      return 1;
+    case 'fetching':
+      return 2;
+    case 'writing':
+      return 3;
+    case 'done':
+    case 'failed':
+    case 'cancelled':
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+function shouldReplaceJob(existing: RngitJob, incoming: RngitJob): boolean {
+  const existingTerminal = isTerminalJob(existing);
+  const incomingTerminal = isTerminalJob(incoming);
+  // A job ID never restarts; once terminal, stale queued/running snapshots
+  // cannot replace it even when clock values are noisy or equal.
+  if (existingTerminal !== incomingTerminal) return incomingTerminal;
+  if (incoming.updated_at_ms !== existing.updated_at_ms) {
+    return incoming.updated_at_ms > existing.updated_at_ms;
+  }
+  const stateDelta = jobStateRank(incoming) - jobStateRank(existing);
+  if (stateDelta !== 0) return stateDelta > 0;
+  const phaseDelta = jobPhaseRank(incoming) - jobPhaseRank(existing);
+  return phaseDelta > 0;
+}
+
+function mergeIncomingJobs(
+  currentJobs: RngitJob[],
+  incoming: RngitJob[],
+  prependUnknown: boolean,
+): RngitJob[] {
+  const next = currentJobs.slice();
+  for (const job of incoming) {
+    const idx = next.findIndex((existing) => existing.id === job.id);
+    if (idx === -1) {
+      if (prependUnknown) next.unshift(job);
+      else next.push(job);
+    } else if (shouldReplaceJob(next[idx], job)) {
+      next[idx] = job;
+    }
+  }
+  if (!prependUnknown) {
+    next.sort((a, b) => b.created_at_ms - a.created_at_ms);
+  }
+  return next.slice(0, 50);
+}
+
+function errorPatch(
+  state: Pick<RngitStoreState, 'statusError' | 'operationError'>,
+  patch: { statusError?: string | null; operationError?: string | null },
+): Pick<RngitStoreState, 'statusError' | 'operationError' | 'lastError'> {
+  const statusError = patch.statusError !== undefined ? patch.statusError : state.statusError;
+  const operationError =
+    patch.operationError !== undefined ? patch.operationError : state.operationError;
+  return { statusError, operationError, lastError: operationError ?? statusError };
+}
+
+function omitRecordKey(record: Record<string, true>, key: string): Record<string, true> {
+  if (!(key in record)) return record;
+  const next: Record<string, true> = {};
+  for (const [entryKey, value] of Object.entries(record)) {
+    if (entryKey !== key) next[entryKey] = value;
+  }
+  return next;
+}
+
+function reconcileJobsState(
+  state: RngitStoreState,
+  incoming: RngitJob[],
+  prependUnknown: boolean,
+): {
+  jobs: RngitJob[];
+  completedJobIds: Record<string, true>;
+  shouldComplete: boolean;
+} {
+  const previousById = new Map(state.jobs.map((job) => [job.id, job]));
+  const jobs = mergeIncomingJobs(state.jobs, incoming, prependUnknown);
+  let completedJobIds: Record<string, true> = { ...state.completedJobIds };
+  let shouldComplete = false;
+  for (const job of incoming) {
+    const stored = jobs.find((candidate) => candidate.id === job.id);
+    if (!stored) continue;
+    const previous = previousById.get(job.id);
+    if (!previous) {
+      completedJobIds = omitRecordKey(completedJobIds, job.id);
+    }
+    if (isTerminalJob(stored) && !completedJobIds[stored.id]) {
+      completedJobIds[stored.id] = true;
+      shouldComplete = true;
+    }
+  }
+  completedJobIds = Object.fromEntries(
+    Object.entries(completedJobIds).filter(([id]) => jobs.some((job) => job.id === id)),
+  );
+  return { jobs, completedJobIds, shouldComplete };
 }
 
 export const useRngitStore = create<RngitStoreState>((set, get) => ({
@@ -65,6 +178,9 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
   recentRepos: [],
   jobs: [],
   lastError: null,
+  statusError: null,
+  operationError: null,
+  completedJobIds: {},
 
   refreshStatus: async () => {
     try {
@@ -72,43 +188,69 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (!status.ok) {
         const code = status.error ?? 'status_failed';
         logRngitStoreError('status', code);
-        set({ status, lastError: code });
+        set((state) => ({ ...errorPatch(state, { statusError: code }), status }));
       } else {
-        set({ status, lastError: null });
+        set((state) => ({ ...errorPatch(state, { statusError: null }), status }));
       }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { statusError: message }));
     }
   },
 
   refreshNodes: async () => {
     try {
       const res = await rngitApi.nodes();
-      if (res.ok) set({ nodes: res.nodes ?? [] });
+      if (res.ok)
+        set((state) => ({ ...errorPatch(state, { statusError: null }), nodes: res.nodes ?? [] }));
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { statusError: message }));
     }
   },
 
   refreshRepos: async () => {
     try {
       const res = await rngitApi.repos();
-      if (res.ok) set({ localRepos: res.local ?? [], recentRepos: res.recent ?? [] });
+      if (res.ok) {
+        set((state) => ({
+          ...errorPatch(state, { statusError: null }),
+          localRepos: res.local ?? [],
+          recentRepos: res.recent ?? [],
+        }));
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { statusError: message }));
     }
   },
 
   refreshJobs: async () => {
     try {
       const res = await rngitApi.jobs();
-      if (res.ok) set({ jobs: res.jobs ?? [] });
+      if (res.ok) {
+        let shouldComplete = false;
+        set((state) => {
+          const reconciled = reconcileJobsState(state, res.jobs ?? [], false);
+          shouldComplete = reconciled.shouldComplete;
+          return {
+            ...errorPatch(state, { statusError: null }),
+            jobs: reconciled.jobs,
+            completedJobIds: reconciled.completedJobIds,
+          };
+        });
+        if (shouldComplete) {
+          void get().refreshRepos();
+          void get().refreshStatus();
+        }
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { statusError: message }));
     }
   },
 
@@ -127,22 +269,46 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (!res.ok) {
         const code = res.error ?? 'discover_failed';
         logRngitStoreError('discover', code);
-        set({ lastError: code });
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+        if (typeof res.discovering_until_ms === 'number' && res.discovering_until_ms > 0) {
+          if (discoverRefreshTimer) clearTimeout(discoverRefreshTimer);
+          const delay = Math.max(0, res.discovering_until_ms - Date.now()) + 500;
+          discoverRefreshTimer = setTimeout(() => {
+            discoverRefreshTimer = null;
+            void get().refreshStatus();
+            void get().refreshNodes();
+          }, delay);
+        }
       }
       await get().refreshStatus();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
   stopDiscover: async () => {
+    if (discoverRefreshTimer) {
+      clearTimeout(discoverRefreshTimer);
+      discoverRefreshTimer = null;
+    }
     try {
-      await rngitApi.stopDiscover();
+      const res = await rngitApi.stopDiscover();
+      if (!res.ok) {
+        const code = res.error ?? 'stop_discover_failed';
+        logRngitStoreError('stop_discover', code);
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+      }
       await get().refreshStatus();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
@@ -152,22 +318,33 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (!res.ok) {
         const code = res.error ?? 'save_node_failed';
         logRngitStoreError('save_node', code);
-        set({ lastError: code });
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
       }
       await get().refreshNodes();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
   deleteNode: async (hash) => {
     try {
-      await rngitApi.deleteNode(hash);
+      const res = await rngitApi.deleteNode(hash);
+      if (!res.ok) {
+        const code = res.error ?? 'delete_node_failed';
+        logRngitStoreError('delete_node', code);
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+      }
       await get().refreshNodes();
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
@@ -181,14 +358,16 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (res.ok === false) {
         const code = res.error ?? 'clone_failed';
         logRngitStoreError('clone', code);
-        set({ lastError: code });
+        set((state) => errorPatch(state, { operationError: code }));
         return false;
       }
-      if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+      set((state) => errorPatch(state, { operationError: null }));
+      if (res.job) get().applyJobEvent(res.job);
       return true;
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
       return false;
     }
   },
@@ -202,11 +381,15 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (res.ok === false) {
         const code = res.error ?? 'update_failed';
         logRngitStoreError('update', code);
-        set({ lastError: code });
-      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+        if (res.job) get().applyJobEvent(res.job);
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
@@ -222,11 +405,15 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (res.ok === false) {
         const code = res.error ?? 'push_failed';
         logRngitStoreError('push', code);
-        set({ lastError: code });
-      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+        if (res.job) get().applyJobEvent(res.job);
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
@@ -242,11 +429,15 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
       if (res.ok === false) {
         const code = res.error ?? 'download_failed';
         logRngitStoreError('download', code);
-        set({ lastError: code });
-      } else if (res.job) set({ jobs: mergeJob(get().jobs, res.job) });
+        set((state) => errorPatch(state, { operationError: code }));
+      } else {
+        set((state) => errorPatch(state, { operationError: null }));
+        if (res.job) get().applyJobEvent(res.job);
+      }
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
-      set({ lastError: e instanceof Error ? e.message : String(e) });
+      const message = e instanceof Error ? e.message : String(e);
+      set((state) => errorPatch(state, { operationError: message }));
     }
   },
 
@@ -256,12 +447,16 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         ? (payload as { job?: unknown }).job
         : payload;
     if (!isJob(job)) return;
-    const prev = get().jobs.find((j) => j.id === job.id);
-    set({ jobs: mergeJob(get().jobs, job) });
-    const terminal =
-      job.state === 'succeeded' || job.state === 'failed' || job.state === 'cancelled';
-    const wasTerminal = prev ? prev.state !== 'running' && prev.state !== 'queued' : false;
-    if (terminal && !wasTerminal) {
+    let shouldComplete = false;
+    set((state) => {
+      const reconciled = reconcileJobsState(state, [job], true);
+      shouldComplete = reconciled.shouldComplete;
+      return {
+        jobs: reconciled.jobs,
+        completedJobIds: reconciled.completedJobIds,
+      };
+    });
+    if (shouldComplete) {
       void get().refreshRepos();
       void get().refreshStatus();
     }
@@ -269,5 +464,6 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
 
   applyNodesUpdated: () => {
     void get().refreshNodes();
+    void get().refreshStatus();
   },
 }));

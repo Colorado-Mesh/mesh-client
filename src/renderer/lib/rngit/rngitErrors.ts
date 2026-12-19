@@ -98,6 +98,22 @@ export function humanizeRngitError(raw: string | null | undefined, t: TFunction)
     case 'invalid_job_kind':
     case 'invalid_operation':
       return t('rngit.errors.invalidOperation');
+    case 'clone_destination_exists':
+      return t('rngit.errors.cloneDestinationExists');
+    case 'local_repo_save_failed':
+      return t('rngit.errors.localRepoSaveFailed');
+    case 'job_limit_reached':
+      return t('rngit.errors.jobLimitReached');
+    case 'job_cancellation_unavailable':
+      return t('rngit.errors.jobCancellationUnavailable');
+    case 'rules_target_required':
+      return t('rngitHost.errors.rulesTargetRequired');
+    case 'rules_target_superseded':
+    case 'rules_load_failed':
+    case 'rules_save_failed':
+      return t('rngitHost.errors.rulesTargetSuperseded');
+    case 'host_start_superseded':
+      return t('rngitHost.errors.hostStartSuperseded');
     default:
       break;
   }
