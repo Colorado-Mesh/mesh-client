@@ -91,6 +91,21 @@ describe('sanitizeVendoredVault', () => {
     expect(rewritten).not.toContain('std::env::temp_dir');
   });
 
+  it('propagates a failed PIN-attempt reset after a successful counted unlock', () => {
+    const upstream = `            Ok(unlocked) => {
+                if write_pin_attempts(&counter, 0).is_err() {
+                    tracing::warn!(
+                        reason = "pin_count_not_cleared",
+                        "could not clear the wrong-PIN count"
+                    );
+                }
+                Ok(unlocked)
+            }`;
+    const rewritten = sanitizeVendoredVault(upstream);
+    expect(rewritten).toContain('write_pin_attempts(&counter, 0)?;');
+    expect(rewritten).not.toContain('pin_count_not_cleared');
+  });
+
   it('leaves an already-rewritten vault unchanged', () => {
     const local = `    fn temp_id_dir(tag: &str) -> std::path::PathBuf {
         tempfile::Builder::new()

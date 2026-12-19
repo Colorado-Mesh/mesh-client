@@ -155,6 +155,7 @@ pub(crate) enum PeerSyncPhase {
     Idle,
     Establishing,
     Established,
+    OfferAnswered,
     Transferring,
     Complete,
 }
@@ -599,7 +600,8 @@ impl PropagationBridge {
     pub fn progress_for_phase(phase: PeerSyncPhase) -> f64 {
         match phase {
             PeerSyncPhase::Establishing => 10.0,
-            PeerSyncPhase::Established => 25.0,
+            PeerSyncPhase::Established => 15.0,
+            PeerSyncPhase::OfferAnswered => 25.0,
             PeerSyncPhase::Transferring => 70.0,
             PeerSyncPhase::Complete => 100.0,
             PeerSyncPhase::Idle => 0.0,
@@ -677,6 +679,65 @@ impl PropagationBridge {
         }
     }
 
+    fn peer_sync_complete_outcome(outgoing: u64) -> &'static str {
+        if outgoing > 0 { "transfer" } else { "have_all" }
+    }
+
+    fn apply_peer_sync_event(
+        &self,
+        session: &mut PeerSyncSession,
+        event: PeerSyncEvent,
+        peer_hash: Option<[u8; 16]>,
+        handled_batches: &mut Vec<([u8; 16], Vec<PropagationTransientId>)>,
+        terminal_result: &mut Option<PeerSyncTerminalResult>,
+    ) {
+        match event {
+            PeerSyncEvent::Established { .. } => {
+                session.phase = PeerSyncPhase::Established;
+            }
+            PeerSyncEvent::OfferAnswered => {
+                session.phase = PeerSyncPhase::OfferAnswered;
+            }
+            PeerSyncEvent::Handled(ids) => {
+                session.phase = PeerSyncPhase::Transferring;
+                if let Some(peer_hash) = peer_hash {
+                    handled_batches.push((peer_hash, ids));
+                }
+            }
+            PeerSyncEvent::Dropped(_) => {
+                session.phase = PeerSyncPhase::Transferring;
+            }
+            PeerSyncEvent::Terminal(result) => {
+                session.phase = if matches!(result.state, PeerSyncTerminalState::Complete) {
+                    PeerSyncPhase::Complete
+                } else {
+                    PeerSyncPhase::Idle
+                };
+                match result.state {
+                    PeerSyncTerminalState::Throttled => {
+                        if let Ok(mut slot) = self.last_offer_error.lock() {
+                            *slot = Some("ErrorThrottled");
+                        }
+                    }
+                    PeerSyncTerminalState::NoAccess => {
+                        if let Ok(mut slot) = self.last_offer_error.lock() {
+                            *slot = Some("ErrorNoAccess");
+                        }
+                    }
+                    PeerSyncTerminalState::NoPath => {
+                        if let Ok(mut slot) = self.last_establish_error.lock() {
+                            *slot = Some("NoPath");
+                        }
+                    }
+                    PeerSyncTerminalState::Failed | PeerSyncTerminalState::Complete => {}
+                }
+                *terminal_result = Some(result);
+            }
+        }
+        // Record this event's progress before a later event can replace the phase.
+        self.note_peak_progress(Self::progress_for_phase(session.phase));
+    }
+
     /// Peak progress observed for the current/last sync run (survives Idle collapse).
     pub fn last_peak_progress(&self) -> f64 {
         self.peak_progress.lock().map(|p| *p).unwrap_or(0.0)
@@ -686,7 +747,7 @@ impl PropagationBridge {
         // Tip collapses Complete/Failed → Idle in the same tick, so task.state after
         // take_terminal is always Idle (progress 0). Classify from peak instead.
         // Never invent "Unknown" (probe maps that to PROPAGATION_OFFER_UNSUPPORTED).
-        // peak >= 25 (Offering+): leave offer_error unset so probe can treat it as OK.
+        // peak >= 25 (`/offer` answered): leave offer_error unset so probe can treat it as OK.
         if peak >= 25.0 {
             return;
         }
@@ -753,8 +814,8 @@ impl PropagationBridge {
             handle.cancel();
             session.phase = PeerSyncPhase::Idle;
         }
-        // Offer-probe (and other mid-progress cancels after Offering) should not look
-        // like sticky failure — peak ≥ 25 means /offer was accepted enough to proceed.
+        // Offer-probe (and other mid-progress cancels after `/offer`) should not look
+        // like sticky failure — peak ≥ 25 means the peer answered `/offer`.
         let peak = self.last_peak_progress();
         if let Ok(mut slot) = self.last_finished_ok.lock() {
             *slot = Some(peak >= 25.0);
@@ -1699,54 +1760,21 @@ impl PropagationBridge {
                 session.handle = None;
             }
             for event in events {
-                match event {
-                    PeerSyncEvent::Established { .. } => {
-                        session.phase = PeerSyncPhase::Established;
-                    }
-                    PeerSyncEvent::Handled(ids) => {
-                        session.phase = PeerSyncPhase::Transferring;
-                        if let Some(peer_hash) = peer_hash {
-                            handled_batches.push((peer_hash, ids));
-                        }
-                    }
-                    PeerSyncEvent::Dropped(_) => {
-                        session.phase = PeerSyncPhase::Transferring;
-                    }
-                    PeerSyncEvent::Terminal(result) => {
-                        session.phase = if matches!(result.state, PeerSyncTerminalState::Complete) {
-                            PeerSyncPhase::Complete
-                        } else {
-                            PeerSyncPhase::Idle
-                        };
-                        match result.state {
-                            PeerSyncTerminalState::Throttled => {
-                                if let Ok(mut slot) = self.last_offer_error.lock() {
-                                    *slot = Some("ErrorThrottled");
-                                }
-                            }
-                            PeerSyncTerminalState::NoAccess => {
-                                if let Ok(mut slot) = self.last_offer_error.lock() {
-                                    *slot = Some("ErrorNoAccess");
-                                }
-                            }
-                            PeerSyncTerminalState::NoPath => {
-                                if let Ok(mut slot) = self.last_establish_error.lock() {
-                                    *slot = Some("NoPath");
-                                }
-                            }
-                            PeerSyncTerminalState::Failed | PeerSyncTerminalState::Complete => {}
-                        }
-                        terminal_result = Some(result);
-                    }
-                }
+                self.apply_peer_sync_event(
+                    &mut session,
+                    event,
+                    peer_hash,
+                    &mut handled_batches,
+                    &mut terminal_result,
+                );
             }
-            self.note_peak_progress(Self::progress_for_phase(session.phase));
         }
 
         for (peer_hash, updates) in handled_batches {
             apply_peer_handled_updates(router, &self.local_node, peer_hash, &updates);
         }
 
+        let complete_outgoing = terminal_result.as_ref().map(|result| result.outgoing);
         let terminal = terminal_result.map(|result| {
             apply_peer_sync_terminal(router, &self.local_node, &result);
             (
@@ -1764,7 +1792,7 @@ impl PropagationBridge {
                 // inbox retrieval — HaveAll means the peer wanted nothing, transfer means
                 // we pushed blobs to it. Real inbox retrieval is logged by the client
                 // `/get` download path (`propagation-retrieve`) in live.rs.
-                let peer_outcome = if peak >= 70.0 { "transfer" } else { "have_all" };
+                let peer_outcome = Self::peer_sync_complete_outcome(complete_outgoing.unwrap_or(0));
                 tracing::info!(
                     target: "propagation-sync",
                     pn_hash = %hex::encode(peer_hash),
@@ -1867,6 +1895,7 @@ mod tests {
     use std::time::Duration;
 
     use lxmf_core::constants::DeliveryMethod;
+    use lxmf_core::propagation_sync::{PeerSyncEvent, PeerSyncTerminalResult};
 
     #[test]
     fn local_inbox_pending_cap_does_not_admit_a_new_id() {
@@ -2487,10 +2516,17 @@ mod tests {
             &us,
             text,
         );
+        assert!(
+            blob.len() > lxmf_core::constants::LXMF_OVERHEAD,
+            "client blob too short for PN admission: {}",
+            blob.len()
+        );
         {
             let mut node = bridge.local_node.lock().expect("node lock");
             assert!(
-                super::super::propagation_download::deposit_client_blob_for_test(&mut node, &blob)
+                super::super::propagation_download::deposit_client_blob_for_test(&mut node, &blob),
+                "deposit failed for blob_len={}",
+                blob.len()
             );
         }
         assert!(bridge.messagestore_load_pending());
@@ -2773,10 +2809,84 @@ mod tests {
                 < f64::EPSILON
         );
         assert!(
-            (PropagationBridge::progress_for_phase(PeerSyncPhase::Established) - 25.0).abs()
+            (PropagationBridge::progress_for_phase(PeerSyncPhase::Established) - 15.0).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (PropagationBridge::progress_for_phase(PeerSyncPhase::OfferAnswered) - 25.0).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (PropagationBridge::progress_for_phase(PeerSyncPhase::Complete) - 100.0).abs()
                 < f64::EPSILON
         );
         assert!(PropagationBridge::progress_for_phase(PeerSyncPhase::Idle).abs() < f64::EPSILON);
+        assert!(PropagationBridge::progress_for_phase(PeerSyncPhase::Established) < 25.0);
+    }
+
+    #[test]
+    fn complete_outcome_uses_terminal_outgoing() {
+        assert_eq!(PropagationBridge::peer_sync_complete_outcome(0), "have_all");
+        assert_eq!(PropagationBridge::peer_sync_complete_outcome(2), "transfer");
+    }
+
+    #[test]
+    fn established_then_failed_records_link_peak_below_offer_threshold() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-peak-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        let mut session = PeerSyncSession {
+            handle: None,
+            phase: PeerSyncPhase::Establishing,
+        };
+        let mut handled = Vec::new();
+        let mut terminal = None;
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Established {
+                link_id: [0x11; 16],
+                establishment_rate: None,
+            },
+            Some([0x22; 16]),
+            &mut handled,
+            &mut terminal,
+        );
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Terminal(PeerSyncTerminalResult {
+                peer_hash: [0x22; 16],
+                state: PeerSyncTerminalState::Failed,
+                offer_generation: None,
+                generation_exhausted: false,
+                offered: 0,
+                outgoing: 0,
+                tx_bytes: 0,
+                link_establishment_rate: None,
+                sync_transfer_rate: None,
+            }),
+            Some([0x22; 16]),
+            &mut handled,
+            &mut terminal,
+        );
+        assert!((bridge.last_peak_progress() - 15.0).abs() < f64::EPSILON);
+        assert!(bridge.last_peak_progress() < 25.0);
+        bridge.stamp_terminal_failure_from_peak(bridge.last_peak_progress());
+        assert_eq!(bridge.last_establish_error(), Some("NoLinkProof"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -3456,6 +3566,7 @@ mod tests {
                 && bridge.contains("sync_complete")
                 && bridge.contains("mark_offer_generation_processed")
                 && bridge.contains("PeerSyncEvent::Handled")
+                && bridge.contains("PeerSyncEvent::OfferAnswered")
                 && bridge.contains("save_peer"),
             "host sync tick must apply lxmd peer terminal + handled updates"
         );

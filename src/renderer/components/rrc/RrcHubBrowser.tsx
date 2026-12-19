@@ -84,6 +84,15 @@ function HubRow({
         : marker.kind === 'autoJoinNotConnected'
           ? t('rrc.hubMarker.autoJoin')
           : t('rrc.hubMarker.idle');
+  const hubName =
+    unread > 0
+      ? t('rrc.selectHubUnread', {
+          name: label,
+          marker: markerTitle,
+          count: unread > 99 ? '99+' : unread,
+        })
+      : `${t('rrc.selectHub', { name: label })} ${markerTitle}`;
+  const hubAriaLabel = outdated ? `${hubName} ${t('rrc.outdatedHubBadge')}` : hubName;
 
   return (
     <li>
@@ -98,15 +107,7 @@ function HubRow({
         <button
           type="button"
           className="relative min-w-0 flex-1 text-left"
-          aria-label={
-            unread > 0
-              ? t('rrc.selectHubUnread', {
-                  name: label,
-                  marker: markerTitle,
-                  count: unread > 99 ? '99+' : unread,
-                })
-              : `${t('rrc.selectHub', { name: label })} ${markerTitle}`
-          }
+          aria-label={hubAriaLabel}
           onClick={() => {
             onConnect(hub.destination_hash);
           }}

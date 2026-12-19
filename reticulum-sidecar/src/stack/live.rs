@@ -2804,6 +2804,7 @@ impl LiveBridge {
 
     pub fn register_rrc_announce_handler(&self, inner: Arc<RwLock<PersistedState>>) {
         let transport_tx = self.handle.transport_tx.clone();
+        let handle = self.handle.clone();
         let event_tx = self.event_tx.clone();
         self.background_tasks.spawn(async move {
             let (callback_tx, mut callback_rx) =
@@ -2825,7 +2826,17 @@ impl LiveBridge {
                 let hash_hex = hex::encode(evt.destination_hash);
                 let identity_hash_hex = evt.identity_hash.map(hex::encode);
                 let display_name = parse_rrc_hub_announce_name(evt.app_data.as_deref());
-                let announce_stamped = rrc_hub_announce_is_stamped(evt.app_data.as_deref());
+                let recalled_stamp = match handle
+                    .query_control(TransportQuery::RecallStampValue {
+                        dest: evt.destination_hash,
+                    })
+                    .await
+                {
+                    Some(TransportQueryResponse::FloatResult(value)) => value,
+                    _ => None,
+                };
+                let announce_stamped =
+                    rrc_hub_callback_announce_is_stamped(evt.app_data.as_deref(), recalled_stamp);
                 let hops = Some(evt.hops);
                 let payload = {
                     let mut state = inner.write().await;
@@ -5205,7 +5216,8 @@ impl LiveBridge {
             }
             let progress = self.propagation.sync_progress();
             let peak = self.propagation.last_peak_progress();
-            // Offering / later stages prove /offer was accepted enough to proceed.
+            // `/offer` answer / later stages prove the handler ran. Link
+            // establishment alone stays below this threshold.
             // Peak survives tip's Complete/Failed → Idle collapse (live progress drops to 0).
             if progress >= 25.0 || peak >= 25.0 {
                 self.cancel_propagation_sync().await;
@@ -7199,6 +7211,17 @@ fn rrc_hub_announce_is_stamped(app_data: Option<&[u8]>) -> bool {
         rns_identity::announce::parse_announce_ext(Some(bytes)),
         rns_identity::announce::AnnounceExtParse::Present(_)
     ) && bytes.len() >= rns_identity::announce::ANNOUNCE_EXT_LENGTH
+}
+
+/// Stamp status for the announce-handler callback. Validated stamps are
+/// stripped from `app_data` before dispatch, so a recalled stamp value `> 0`
+/// still marks the hub as stamped. Name parsing stays on `app_data`.
+fn rrc_hub_callback_announce_is_stamped(
+    app_data: Option<&[u8]>,
+    recalled_stamp_value: Option<f64>,
+) -> bool {
+    rrc_hub_announce_is_stamped(app_data)
+        || matches!(recalled_stamp_value, Some(value) if value > 0.0)
 }
 
 /// Strip a trailing RNS 1.6 stamp extension when the runtime left it on
@@ -9943,6 +9966,20 @@ mod announce_display_name_tests {
         assert!(rrc_hub_announce_is_stamped(Some(&stamped)));
         assert!(!rrc_hub_announce_is_stamped(Some(b"Legacy Hub")));
         assert!(!rrc_hub_announce_is_stamped(None));
+        // Validated stamps are stripped before the handler callback. Name
+        // parsing still uses the normalized payload; stamp status comes from
+        // the recalled stamp value.
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(&buf)),
+            Some("rnscommunity".into())
+        );
+        assert!(!rrc_hub_callback_announce_is_stamped(Some(&buf), Some(0.0)));
+        assert!(rrc_hub_callback_announce_is_stamped(Some(&buf), Some(8.5)));
+        assert!(rrc_hub_callback_announce_is_stamped(Some(&stamped), None));
+        assert!(!rrc_hub_callback_announce_is_stamped(
+            Some(b"Legacy Hub"),
+            None
+        ));
         assert_eq!(
             parse_rrc_hub_announce_name(Some(b"Legacy Hub")),
             Some("Legacy Hub".into())

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mockConsoleWarn } from '@/renderer/lib/vitestConsoleMock';
+import type { RrcHubInfo } from '@/shared/rrc-types';
+
 import { useRrcHubStore } from './rrcHubStore';
 
 describe('rrcHubStore', () => {
@@ -76,6 +79,73 @@ describe('rrcHubStore', () => {
     expect(
       useRrcHubStore.getState().getHub('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')?.announce_stamped,
     ).toBe(false);
+  });
+
+  it('rolls back only the favorite flag when setFavorite fails', async () => {
+    const warn = mockConsoleWarn();
+    const hash = 'ffffffffffffffffffffffffffffffff';
+    useRrcHubStore.getState().upsertFromEvent({
+      destination_hash: hash,
+      display_name: 'Fav Hub',
+      source: 'discovered',
+      favorited: false,
+      announce_stamped: false,
+    });
+    let resolveFavorite: ((value: { ok: boolean; error?: string }) => void) | undefined;
+    vi.mocked(window.electronAPI.reticulum.rrc.setFavorite).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFavorite = resolve;
+        }),
+    );
+    const pending = useRrcHubStore.getState().toggleFavorite(hash, true);
+    useRrcHubStore.getState().upsertFromEvent({
+      destination_hash: hash,
+      display_name: 'Fav Hub',
+      source: 'discovered',
+      announce_stamped: true,
+    });
+    resolveFavorite?.({ ok: false, error: 'nope' });
+    await pending;
+    const hub = useRrcHubStore.getState().getHub(hash);
+    expect(hub?.favorited).toBe(false);
+    expect(hub?.announce_stamped).toBe(true);
+    warn.restore();
+  });
+
+  it('keeps an announce stamp that arrived while refresh was pending', async () => {
+    const hash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    let resolveList: ((value: { hubs: RrcHubInfo[] }) => void) | undefined;
+    vi.mocked(window.electronAPI.reticulum.rrc.listHubs).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    const pending = useRrcHubStore.getState().refreshFromSidecar();
+    await vi.waitFor(() => {
+      expect(resolveList).toBeTypeOf('function');
+    });
+    useRrcHubStore.getState().upsertFromEvent({
+      destination_hash: hash,
+      display_name: 'Live Hub',
+      source: 'discovered',
+      announce_stamped: true,
+    });
+    resolveList?.({
+      hubs: [
+        {
+          destination_hash: hash,
+          display_name: 'Live Hub',
+          source: 'discovered',
+          hops: 2,
+          announce_stamped: false,
+          favorited: false,
+        },
+      ],
+    });
+    await pending;
+    expect(useRrcHubStore.getState().getHub(hash)?.announce_stamped).toBe(true);
   });
 
   it('applies WELCOME hub name over announce', () => {

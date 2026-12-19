@@ -81,13 +81,21 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
   refreshFromSidecar: async () => {
     try {
       if (!(await isReticulumSidecarRunning())) return;
+      const stampedBefore = new Map(
+        [...get().hubs.entries()].map(([key, hub]) => [key, hub.announce_stamped]),
+      );
       const body = (await window.electronAPI.reticulum.rrc.listHubs()) as {
         hubs?: RrcHubInfo[];
       };
       const map = new Map<string, RrcHubInfo>();
       for (const hub of body.hubs ?? []) {
         const key = hub.destination_hash.toLowerCase();
-        map.set(key, mergeRrcHub(map.get(key), { ...hub, destination_hash: key }));
+        const merged = mergeRrcHub(get().hubs.get(key), { ...hub, destination_hash: key });
+        const live = get().hubs.get(key);
+        if (live && live.announce_stamped !== stampedBefore.get(key)) {
+          merged.announce_stamped = live.announce_stamped;
+        }
+        map.set(key, merged);
       }
       set({ hubs: map, lastRefreshAt: Date.now() });
     } catch (e) {
@@ -145,22 +153,20 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
       const res = await window.electronAPI.reticulum.rrc.setFavorite(key, favorited);
       if (!res.ok) {
         console.warn('mcL1473 [rrcHubStore] favorite not ok ' + (res.error ?? ''));
-        if (prev) {
-          set((s) => {
-            const next = new Map(s.hubs);
-            next.set(key, prev);
-            return { hubs: next };
-          });
-        } else {
-          void get().refreshFromSidecar();
-        }
+        rollbackFavorite();
       }
     } catch (e) {
       console.warn('mcL1474 [rrcHubStore] favorite ' + errLikeToLogString(e));
+      rollbackFavorite();
+    }
+
+    function rollbackFavorite() {
       if (prev) {
         set((s) => {
           const next = new Map(s.hubs);
-          next.set(key, prev);
+          const cur = next.get(key);
+          if (cur) next.set(key, { ...cur, favorited: prev.favorited ?? false });
+          else next.set(key, prev);
           return { hubs: next };
         });
       } else {

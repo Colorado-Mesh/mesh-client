@@ -147,6 +147,17 @@ const LOCAL_VAULT_TEMP_DIR_HELPER = `    fn temp_id_dir(tag: &str) -> std::path:
             .keep()
     }`;
 
+const UPSTREAM_VAULT_UNLOCK_RESET = `                if write_pin_attempts(&counter, 0).is_err() {
+                    tracing::warn!(
+                        reason = "pin_count_not_cleared",
+                        "could not clear the wrong-PIN count"
+                    );
+                }
+                Ok(unlocked)`;
+
+const LOCAL_VAULT_UNLOCK_RESET = `                write_pin_attempts(&counter, 0)?;
+                Ok(unlocked)`;
+
 /**
  * Upstream vault tests still join a predictable name under std::env::temp_dir.
  * Rewrite that helper to tempfile before vendoring so local Semgrep stays green.
@@ -155,9 +166,12 @@ const LOCAL_VAULT_TEMP_DIR_HELPER = `    fn temp_id_dir(tag: &str) -> std::path:
  * @returns {string}
  */
 export function sanitizeVendoredVault(vaultBody) {
-  const rewritten = vaultBody.includes(UPSTREAM_VAULT_TEMP_DIR_HELPER)
+  const rewrittenTemp = vaultBody.includes(UPSTREAM_VAULT_TEMP_DIR_HELPER)
     ? vaultBody.replace(UPSTREAM_VAULT_TEMP_DIR_HELPER, LOCAL_VAULT_TEMP_DIR_HELPER)
     : vaultBody;
+  const rewritten = rewrittenTemp.includes(UPSTREAM_VAULT_UNLOCK_RESET)
+    ? rewrittenTemp.replace(UPSTREAM_VAULT_UNLOCK_RESET, LOCAL_VAULT_UNLOCK_RESET)
+    : rewrittenTemp;
   if (rewritten.includes('std::env::temp_dir')) {
     throw new Error('vendored vault still uses std::env::temp_dir after sanitize');
   }

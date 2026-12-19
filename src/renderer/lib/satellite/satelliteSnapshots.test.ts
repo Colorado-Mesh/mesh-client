@@ -6,6 +6,7 @@ import {
   buildChatSnapshot,
   buildNomadSnapshot,
   buildRoomsSnapshot,
+  buildRrcSnapshot,
   readChatSnapshot,
   readNomadSnapshot,
   readRoomsSnapshot,
@@ -37,6 +38,38 @@ function node(id: number): MeshNode {
     longitude: 2,
   };
 }
+
+describe('buildRrcSnapshot', () => {
+  it('keeps the selected hub inside the 120-hub snapshot limit', () => {
+    const hubs = Array.from({ length: 121 }, (_, index) => ({
+      destination_hash: index.toString(16).padStart(32, '0'),
+      display_name: `Hub ${index}`,
+      favorited: false,
+      source: 'discovered',
+      hops: 1,
+      announce_stamped: index !== 120,
+    }));
+    const selected = hubs[120];
+    const snapshot = buildRrcSnapshot({
+      hubDestHash: selected.destination_hash,
+      hubName: selected.display_name,
+      room: null,
+      status: 'idle',
+      nickname: null,
+      muted: false,
+      hubs,
+      messages: [],
+    });
+    expect(snapshot.hubs).toHaveLength(120);
+    expect(snapshot.hubs.some((hub) => hub.destination_hash === selected.destination_hash)).toBe(
+      true,
+    );
+    expect(
+      snapshot.hubs.find((hub) => hub.destination_hash === selected.destination_hash)
+        ?.announce_stamped,
+    ).toBe(false);
+  });
+});
 
 describe('buildRoomsSnapshot', () => {
   it('carries the selected room id for pop-out restore', () => {

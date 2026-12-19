@@ -1,0 +1,140 @@
+diff --git a/crates/lxmf-core/src/propagation_peering.rs b/crates/lxmf-core/src/propagation_peering.rs
+index 722c64f..1f07825 100644
+--- a/crates/lxmf-core/src/propagation_peering.rs
++++ b/crates/lxmf-core/src/propagation_peering.rs
+@@ -1038,6 +1038,7 @@ impl PropagationPeering {
+                         self.journal.peers.insert(*peer_hash);
+                         continue;
+                     }
++                    PeerSyncEvent::OfferAnswered => continue,
+                     PeerSyncEvent::Terminal(result) => result,
+                 };
+                 finished.push(*peer_hash);
+diff --git a/crates/lxmf-core/src/propagation_sync.rs b/crates/lxmf-core/src/propagation_sync.rs
+index eaa4620..57df619 100644
+--- a/crates/lxmf-core/src/propagation_sync.rs
++++ b/crates/lxmf-core/src/propagation_sync.rs
+@@ -93,6 +93,8 @@ pub enum PeerSyncEvent {
+         link_id: [u8; 16],
+         establishment_rate: Option<f64>,
+     },
++    /// The peer answered `/offer`. Link establishment alone is not this event.
++    OfferAnswered,
+     /// The attempt's only terminal result, always its last event.
+     Terminal(PeerSyncTerminalResult),
+ }
+@@ -214,6 +216,10 @@ impl Events {
+         });
+     }
+ 
++    fn offer_answered(&self) {
++        let _ = self.0.send(PeerSyncEvent::OfferAnswered);
++    }
++
+     fn terminal(self, result: PeerSyncTerminalResult) {
+         let _ = self.0.send(PeerSyncEvent::Terminal(result));
+     }
+@@ -386,10 +392,6 @@ async fn exchange(
+         attempt.generation_exhausted = offer.generation_exhausted;
+         events.handled(offer.terminal_handled_ids);
+         events.dropped(offer.dropped_unhandled_ids);
+-        if offer.transient_ids.is_empty() {
+-            complete_sync(node, &peer_hash);
+-            return PeerSyncTerminalState::Complete;
+-        }
+         attempt.offered = offer.transient_ids.len() as u64;
+ 
+         let request = Value::Array(vec![
+@@ -416,6 +418,7 @@ async fn exchange(
+                 return PeerSyncTerminalState::Failed;
+             }
+         };
++        events.offer_answered();
+         match classify_offer_response(&response.value, &offer.transient_ids) {
+             // Python identifies and offers again without a bound; once here.
+             OfferDecision::Identify if !identified_again => {
+@@ -900,13 +903,14 @@ mod tests {
+         let events = collect(&mut sync).await;
+ 
+         assert!(matches!(events[0], PeerSyncEvent::Established { .. }));
+-        let PeerSyncEvent::Handled(complement) = &events[1] else {
++        assert_eq!(events[1], PeerSyncEvent::OfferAnswered);
++        let PeerSyncEvent::Handled(complement) = &events[2] else {
+             panic!("{events:?}");
+         };
+         assert_eq!(sorted(complement.clone()), sorted(vec![ids[0], ids[2]]));
+-        assert_eq!(events[2], PeerSyncEvent::Handled(vec![wanted]));
++        assert_eq!(events[3], PeerSyncEvent::Handled(vec![wanted]));
+         let result = terminal(&events);
+-        assert_eq!(events.len(), 4);
++        assert_eq!(events.len(), 5);
+         assert_eq!(result.state, PeerSyncTerminalState::Complete);
+         assert_eq!((result.offered, result.outgoing), (3, 1));
+         assert!(result.tx_bytes > 200);
+@@ -953,12 +957,13 @@ mod tests {
+         let mut sync = hub.spawn(&node);
+         let events = collect(&mut sync).await;
+ 
+-        let PeerSyncEvent::Handled(handled) = &events[1] else {
++        assert_eq!(events[1], PeerSyncEvent::OfferAnswered);
++        let PeerSyncEvent::Handled(handled) = &events[2] else {
+             panic!("{events:?}");
+         };
+         assert_eq!(sorted(handled.clone()), sorted(ids));
+         let result = terminal(&events);
+-        assert_eq!(events.len(), 3);
++        assert_eq!(events.len(), 4);
+         assert_eq!(result.state, PeerSyncTerminalState::Complete);
+         assert_eq!(
+             (result.offered, result.outgoing, result.tx_bytes),
+@@ -969,13 +974,13 @@ mod tests {
+     }
+ 
+     #[tokio::test]
+-    async fn offer_filters_reach_the_caller_before_the_result_without_an_offer() {
++    async fn offer_filters_reach_the_caller_before_an_empty_offer() {
+         let node = node();
+         let low = vec![0x12; 160];
+         let oversized = vec![0x22; 700];
+         assert!(node.lock().unwrap().accept_blob_fixture(&low, 0));
+         assert!(node.lock().unwrap().accept_blob_fixture(&oversized, 2));
+-        let hub = Hub::start(vec![Reply::Value(Value::Boolean(true))]).await;
++        let hub = Hub::start(vec![Reply::Value(Value::Boolean(false))]).await;
+         let mut policy = OutboundOfferPolicy::unrestricted(hub.hash());
+         policy.minimum_stamp_cost = 1.0;
+         policy.propagation_transfer_limit = Some(0.5);
+@@ -998,11 +1003,12 @@ mod tests {
+             events[2],
+             PeerSyncEvent::Dropped(vec![rns_crypto::sha::full_hash(&low)])
+         );
++        assert_eq!(events[3], PeerSyncEvent::OfferAnswered);
+         let result = terminal(&events);
+         assert_eq!(result.state, PeerSyncTerminalState::Complete);
+         assert_eq!(result.offered, 0);
+         assert!(result.generation_exhausted);
+-        assert!(hub.offers().is_empty(), "nothing is offered");
++        assert_eq!(hub.offers().len(), 1, "empty inventory still asks /offer");
+         hub.stop().await;
+     }
+ 
+@@ -1021,7 +1027,8 @@ mod tests {
+             let result = terminal(&events);
+             assert_eq!(result.state, state, "{reply:#x}");
+             assert_eq!((result.offered, result.offer_generation), (0, None));
+-            assert_eq!(events.len(), 2, "{events:?}");
++            assert_eq!(events.len(), 3, "{events:?}");
++            assert_eq!(events[1], PeerSyncEvent::OfferAnswered);
+             hub.stop().await;
+         }
+     }
+@@ -1064,8 +1071,9 @@ mod tests {
+         assert_eq!(result.state, PeerSyncTerminalState::Complete);
+         assert_eq!(result.outgoing, 1);
+         assert!(!result.generation_exhausted);
++        assert_eq!(events[1], PeerSyncEvent::OfferAnswered);
+         assert_eq!(
+-            events[1],
++            events[2],
+             PeerSyncEvent::Handled(vec![paths[1].transient_id])
+         );
+         assert_eq!(hub.batch().await.len(), 1);

@@ -2,6 +2,7 @@
 // Upstream commit: e84362a9fc3705a86c8e3902df5006d34d796c9d
 // Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.
 // Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.
+// Local rewrite: counted unlock propagates a failed PIN-attempt reset.
 //! Bounded passcode encryption and recoverable identity-file transitions.
 //!
 //! Version-one Argon2id + HKDF + token bytes remain unchanged. Every derivation
@@ -413,12 +414,7 @@ impl VaultJob {
         write_pin_attempts(&counter, used + 1)?;
         match self.decrypt_identity(passcode, &vault) {
             Ok(unlocked) => {
-                if write_pin_attempts(&counter, 0).is_err() {
-                    tracing::warn!(
-                        reason = "pin_count_not_cleared",
-                        "could not clear the wrong-PIN count"
-                    );
-                }
+                write_pin_attempts(&counter, 0)?;
                 Ok(unlocked)
             }
             Err(VaultError::Auth) if used + 1 >= MAX_PIN_ATTEMPTS => {

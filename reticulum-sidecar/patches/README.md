@@ -723,6 +723,22 @@ Generates LXMF message, propagation-node, and peering stamps over non-expanded w
 
 Remove once the reviewed rsLXMF pin follows LXMF 1.3.2 generation (non-expanded) while keeping legacy validation.
 
+## rsLXMF-peer-sync-offer-answered.patch
+
+Adds `PeerSyncEvent::OfferAnswered` after the peer answers `/offer`, including handler-level refusals, and still sends `/offer` when the local inventory is empty. The sidecar `/offer` capability probe treats that event as proof the handler exists; link establishment alone is not enough.
+
+| Field | Value |
+| ----- | ----- |
+| **Base commit** | `86b65cd` (`ratspeak/rsLXMF` v1.6.1) after the other rsLXMF overlays |
+| **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsLXMF) |
+| **Touches** | `crates/lxmf-core/src/propagation_sync.rs`, `propagation_peering.rs` |
+
+```bash
+./scripts/apply-rsLXMF-peer-sync-offer-answered.sh
+```
+
+Remove once the reviewed rsLXMF pin emits an `/offer` answered event and still probes `/offer` on empty inventory.
+
 ## Removed: rsNomad-request-outcome-reply-value.patch
 
 Sunset with the `1bbbbac` rsNomad pin, whose identity-aware handler update already uses `RequestOutcome::ReplyBytes` / `ReplyFile { source, metadata }` against rsReticulum 1.5.1.

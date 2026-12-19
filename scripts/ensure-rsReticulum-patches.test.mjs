@@ -84,6 +84,7 @@ const APPLY_SCRIPTS = [
   'apply-rsLXMF-propagation-node-policy-setters.sh',
   'apply-rsLXMF-propagation-node-deferred-messagestore-load.sh',
   'apply-rsLXMF-nonexpanded-stamp-generation.sh',
+  'apply-rsLXMF-peer-sync-offer-answered.sh',
   'apply-rsNomad-picker-pinned-roots.sh',
 ];
 

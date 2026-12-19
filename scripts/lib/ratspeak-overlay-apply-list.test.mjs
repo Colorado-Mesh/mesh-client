@@ -45,6 +45,7 @@ describe('ratspeak overlay apply list', () => {
     expect(list).toContain('apply-rsReticulum-nonexpanded-discovery-stamps.sh');
     expect(list).toContain('apply-rsReticulum-ratkey-rsa-0.10.sh');
     expect(list).toContain('apply-rsLXMF-nonexpanded-stamp-generation.sh');
+    expect(list).toContain('apply-rsLXMF-peer-sync-offer-answered.sh');
     expect(list).not.toContain('apply-rsLXMF-link-delivery-has-pending-to.sh');
     expect(list).not.toContain('apply-rsLXMF-propagation-client-link-hops.sh');
     expect(list).not.toContain('apply-rsLXMF-propagation-sync-peering.sh');

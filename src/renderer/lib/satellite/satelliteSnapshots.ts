@@ -217,6 +217,22 @@ export interface SatelliteReticulumMapSnapshot {
   markers: SatelliteReticulumMarker[];
 }
 
+function hubsForSatelliteSnapshot(
+  hubs: readonly SatelliteRrcHub[],
+  selectedHash: string | null,
+): SatelliteRrcHub[] {
+  const limited = hubs.slice(0, SATELLITE_RRC_HUB_LIMIT);
+  const selected = selectedHash?.trim().toLowerCase() ?? '';
+  if (!selected) return limited;
+  if (limited.some((hub) => hub.destination_hash.trim().toLowerCase() === selected)) {
+    return limited;
+  }
+  const found = hubs.find((hub) => hub.destination_hash.trim().toLowerCase() === selected);
+  if (!found) return limited;
+  if (limited.length < SATELLITE_RRC_HUB_LIMIT) return [...limited, found];
+  return [...limited.slice(0, SATELLITE_RRC_HUB_LIMIT - 1), found];
+}
+
 function clip(value: string, max: number): string {
   return value.length > max ? value.slice(0, max) : value;
 }
@@ -634,7 +650,7 @@ export function buildRrcSnapshot(input: {
         ? input.limits.max_msg_body_bytes
         : null,
     },
-    hubs: (input.hubs ?? []).slice(0, SATELLITE_RRC_HUB_LIMIT).map((hub) => ({
+    hubs: hubsForSatelliteSnapshot(input.hubs ?? [], input.hubDestHash).map((hub) => ({
       destination_hash: clip(hub.destination_hash, 128),
       display_name: hub.display_name ? clip(hub.display_name, 128) : null,
       favorited: hub.favorited,

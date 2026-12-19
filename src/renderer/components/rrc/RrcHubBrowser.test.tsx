@@ -181,6 +181,9 @@ describe('RrcHubBrowser', () => {
       hubDestHash: outdated.destination_hash,
     });
     expect(screen.getByText('Out of date')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Select hub Hub C.*Out of date/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/out of date/i);
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
@@ -194,6 +197,9 @@ describe('RrcHubBrowser', () => {
     });
     expect(screen.queryByText('Out of date')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Select hub Hub C/i })).not.toHaveAccessibleName(
+      /Out of date/i,
+    );
   });
 
   it('clicking a connected hub still invokes onConnect (panel focuses without IPC)', async () => {
