@@ -160,6 +160,13 @@ const EXPECTED_MATRIX: Record<Protocol, { radio: string; sections: MatrixSection
       },
       { id: 'nomad', tabs: [] },
       {
+        id: 'git',
+        tabs: [
+          { label: 'Repositories', slot: 'Rngit' },
+          { label: 'Hosting', slot: 'RngitHost' },
+        ],
+      },
+      {
         id: 'monitor',
         tabs: [
           { label: 'Diagnostics', slot: 'Diagnostics' },

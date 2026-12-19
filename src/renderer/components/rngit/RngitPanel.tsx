@@ -439,6 +439,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     <div
       className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3"
       data-testid="rngit-panel"
+      data-panel-anchor="Rngit"
     >
       <div className={`${PANEL} flex flex-wrap items-center gap-2`}>
         <div className="min-w-0 flex-1">

@@ -447,6 +447,7 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     <div
       className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3"
       data-testid="rngit-host-panel"
+      data-panel-anchor="RngitHost"
     >
       <div className={`${PANEL} space-y-2`}>
         <div className="flex flex-wrap items-center gap-2">
