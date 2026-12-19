@@ -56,7 +56,6 @@ import {
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
-  loadPersistedLastReadInitial,
   removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
@@ -95,6 +94,7 @@ import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { getIdentityIdForProtocolClear } from '@/renderer/lib/identityByProtocol';
 import { loadLastChannelLayout } from '@/renderer/lib/lastChannelLayoutStorage';
 import { markLaunchMilestone } from '@/renderer/lib/launchTimings';
+import { publishChannelSendBlockedUntilDump } from '@/renderer/lib/liveChannelDumpGate';
 import { canTransmitLocation } from '@/renderer/lib/locationTransmit';
 import { ownSenderIdSet, resolveIncidentWithBeaconCancel } from '@/renderer/lib/mecp/beaconCancel';
 import {
@@ -176,9 +176,9 @@ import {
 } from '@/renderer/lib/protocolRuntimeAdapters';
 import {
   applyDisconnectedHistoryChannelFallback,
-  channelIndicesFromLastRead,
   chatChannelsFromHistory,
   isChannelSendBlockedUntilLiveDump,
+  mergeIncompleteDumpChatChannels,
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from '@/renderer/lib/resolveDisconnectedChatChannels';
@@ -1518,8 +1518,10 @@ function AppContent() {
   // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
   const meshtasticLiveChannelDumpReady =
     meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
-  const meshcoreLiveChannelDumpReady =
-    meshcoreRuntime.channelDumpReady ?? latest_meshcoreRuntimeRef.current.channels.length > 0;
+  const meshcoreLiveChannelDumpReady = meshcoreRuntime.channelDumpComplete;
+  const meshcoreChannelDumpSendReady = meshcoreRuntime.channelDumpSendReady;
+  const meshcoreChannelDumpIncomplete =
+    meshcoreRuntime.channelDumpReady && !meshcoreLiveChannelDumpReady;
   const meshtasticRfChannelDumpReady =
     meshtasticRuntime.state.status === 'disconnected' || meshtasticLiveChannelDumpReady;
   // MeshCom promotes `configured` on attach, before Serial/BLE/NET Console settings land.
@@ -1570,6 +1572,19 @@ function AppContent() {
             keyByIndex: meshcoreRuntime.restoredChannelKeyByIndex ?? {},
           }
         : null);
+    if (meshcoreChannelDumpIncomplete) {
+      return mergeIncompleteDumpChatChannels({
+        liveChannels: meshcoreLiveChatChannels,
+        liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
+        liveRadioNodeId: meshcoreRadioNodeId,
+        restored: resolveDisconnectedChatChannels({
+          liveChannels: [],
+          liveKeyByIndex: {},
+          liveRadioNodeId: meshcoreRadioNodeId,
+          restored,
+        }),
+      });
+    }
     return resolveDisconnectedChatChannels({
       liveChannels: meshcoreLiveChatChannels,
       liveKeyByIndex: meshcoreLiveChannelKeyByIndex,
@@ -1577,6 +1592,7 @@ function AppContent() {
       restored: meshcoreLiveChannelDumpReady ? null : restored,
     });
   }, [
+    meshcoreChannelDumpIncomplete,
     meshcoreLiveChannelDumpReady,
     meshcoreLiveChannelKeyByIndex,
     meshcoreLiveChatChannels,
@@ -1599,11 +1615,10 @@ function AppContent() {
           receivedAt: record.receivedAt,
           timestamp: record.timestamp,
         })),
-        extraIndices: channelIndicesFromLastRead(loadPersistedLastReadInitial('meshtastic')),
         nameForIndex: (index) => t('charts.channelN', { n: index }),
       }),
-    // last-read is storage; message hydration and identity changes reload history chips.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- last-read map is read from storage.
+    // Identity changes reload history chips for the active mesh profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- identity is the history partition key.
     [meshtasticIdentityId, meshtasticStoreMessages, t],
   );
   const meshcoreHistoryChatChannels = useMemo(
@@ -1619,10 +1634,10 @@ function AppContent() {
           receivedAt: record.receivedAt,
           timestamp: record.timestamp,
         })),
-        extraIndices: channelIndicesFromLastRead(loadPersistedLastReadInitial('meshcore')),
         nameForIndex: (index) => (index === 0 ? 'Public' : t('charts.channelN', { n: index })),
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- last-read map is read from storage.
+    // Identity changes reload history chips for the active mesh profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- identity is the history partition key.
     [meshcoreIdentityId, meshcoreStoreMessages, t],
   );
   const meshtasticDisconnectedChatChannels = useMemo(() => {
@@ -1655,9 +1670,10 @@ function AppContent() {
   const meshtasticChannelKeyByIndex = meshtasticLiveChannelDumpReady
     ? meshtasticDisconnectedChatChannels.keyByIndex
     : (meshtasticRestoredLayout?.keyByIndex ?? {});
-  const meshcoreChannelKeyByIndex = meshcoreLiveChannelDumpReady
-    ? meshcoreDisconnectedChatChannels.keyByIndex
-    : (meshcoreRestoredLayout?.keyByIndex ?? {});
+  const meshcoreChannelKeyByIndex =
+    meshcoreLiveChannelDumpReady || meshcoreChannelDumpIncomplete
+      ? meshcoreDisconnectedChatChannels.keyByIndex
+      : (meshcoreRestoredLayout?.keyByIndex ?? {});
   /** Retained owner of MeshCore channel chips after disconnect (`myNodeNum` is 0 then). */
   const meshcoreChannelListNodeId =
     meshcoreRuntime.channelListNodeId ?? meshcoreDisconnectedChatChannels.radioNodeId;
@@ -2053,7 +2069,7 @@ function AppContent() {
   const meshcoreChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
     operational:
       meshcoreRuntime.state.status === 'configured' || meshcoreRuntime.state.status === 'stale',
-    liveDumpReady: meshcoreLiveChannelDumpReady,
+    liveDumpReady: meshcoreChannelDumpSendReady,
   });
   const meshcomChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
     operational:
@@ -2061,6 +2077,17 @@ function AppContent() {
     liveDumpReady: meshcomLiveChannelDumpReady,
     sendAvailable: isChatOutboxSendAvailable('meshcom', meshcomConnectionView),
   });
+  useLayoutEffect(() => {
+    publishChannelSendBlockedUntilDump({
+      meshtastic: meshtasticChannelSendBlockedUntilDump,
+      meshcore: meshcoreChannelSendBlockedUntilDump,
+      meshcom: meshcomChannelSendBlockedUntilDump,
+    });
+  }, [
+    meshtasticChannelSendBlockedUntilDump,
+    meshcoreChannelSendBlockedUntilDump,
+    meshcomChannelSendBlockedUntilDump,
+  ]);
   /**
    * Per-protocol startup RF auto-connect pending state. Seed from remembered connections so
    * the first render already defers the startup location prompt before the coordinator effect.
@@ -2692,9 +2719,9 @@ function AppContent() {
   const meshcoreConfiguredChannelIndices = useMemo(
     () =>
       resolveDisconnectedConfiguredChannelIndices({
-        liveConfigured: meshcoreConfiguredChannelIndexSet(
-          latest_meshcoreRuntimeRef.current.channels,
-        ),
+        liveConfigured: meshcoreLiveChannelDumpReady
+          ? meshcoreConfiguredChannelIndexSet(latest_meshcoreRuntimeRef.current.channels)
+          : new Set(),
         restoredChannels: meshcoreLiveChannelDumpReady
           ? []
           : meshcoreDisconnectedChatChannels.channels,

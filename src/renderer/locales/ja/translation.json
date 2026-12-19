@@ -1121,7 +1121,7 @@
     "messageRouteUnavailable": "このメッセージのルート情報は利用できません。",
     "composePlaceholderChannelDumpPending": "チャンネルリストを待っています...",
     "readOnlyChannelDumpPending": "このラジオのチャンネルリストを待っている——チャンネルメッセージは読み取り専用です",
-    "channelDumpPending": "このラジオのチャンネルリストを待ってから、チャンネルに送信してください。"
+    "channelDumpPending": "このラジオのチャンネルリストが届くまで、チャンネルへの送信はできません。"
   },
   "chatPayload": {
     "mention": "{{label}} について言及してください",

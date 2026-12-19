@@ -674,9 +674,27 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
   it('persists a completed Meshtastic layout, including a real Primary-only dump', () => {
     expect(SOURCE).toContain("saveLastChannelLayout('meshtastic'");
     expect(SOURCE).toContain("state.status === 'configured' || state.status === 'stale'");
+    expect(SOURCE).toContain('shouldPersistMeshtasticLastChannelLayout');
     expect(SOURCE).not.toContain(
       "pills.length === 1 && pills[0]?.index === 0 && pills[0]?.name === 'Primary'",
     );
+  });
+
+  it('clears MQTT-only hook channels when RF attaches, not while open is pending', () => {
+    expect(SOURCE).toContain('isMeshtasticMqttOnlyChannelDump');
+    const prepareBody = extractUseCallbackBody(SOURCE, 'prepareRfConnect');
+    expect(prepareBody).not.toContain('setChannelConfigs([])');
+    const attachBody = extractUseCallbackBody(SOURCE, 'attachRfSession');
+    expect(attachBody).toContain('setChannelConfigs([])');
+    expect(attachBody).toContain('channelConfigsRef.current = []');
+  });
+
+  it('rebuilds MQTT-only configs when RF connect fails or the link drops', () => {
+    const failureBlock = extractUseCallbackBody(SOURCE, 'handleRfConnectFailure');
+    const lostBlock = extractUseCallbackBody(SOURCE, 'handleConnectionLost');
+    expect(failureBlock).toContain('restoreMqttOnlyChannelConfigs()');
+    expect(lostBlock).toContain('restoreMqttOnlyChannelConfigs()');
+    expect(SOURCE).toContain("mqttStatusRef.current !== 'connected'");
   });
 
   it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {

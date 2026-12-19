@@ -25,6 +25,7 @@ import {
 } from '../chatComposerLimits';
 import { withChatOutboxDrainLock } from '../chatOutboxDrain';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { isIdentityChannelSendBlockedUntilLiveDump } from '../liveChannelDumpGate';
 import { resolveMeshcoreRoomNodeId } from '../meshcoreRoomNodeLookup';
 import { recordMeshcoreSend } from '../meshcoreSendRateNotice';
 import { withMeshtasticTextSendPacing } from '../meshtasticTextSendPacing';
@@ -51,6 +52,7 @@ type ScheduledBroadcastFailReason =
   | 'room-login-required'
   | 'rrc-not-connected'
   | 'channel-missing'
+  | 'channel-dump-pending'
   | 'send-failed';
 
 /** Run-level reasons (no per-target result exists). */
@@ -85,6 +87,8 @@ export interface DeliverDeps {
   getRrcHubRoomState: (hubDestHash: string, room: string) => RrcHubRoomState;
   joinRrcRoom: (hubDestHash: string, room: string) => Promise<{ ok: boolean }>;
   isIdentityConnected: (identityId: IdentityId) => boolean;
+  /** Same live-dump gate Chat uses; channel TX waits until the radio table is ready. */
+  isChannelSendBlockedUntilDump?: (identityId: IdentityId) => boolean;
   /** Resolve a MeshCore room's live node id from the node store; undefined when unknown. */
   resolveRoomNodeId: (identityId: IdentityId, roomPubKeyHex: string) => number | undefined;
   /** Wire sender name used to size the MeshCore channel `Name: ` prefix. */
@@ -138,6 +142,7 @@ function createDefaultDeliverDeps(): DeliverDeps {
     joinRrcRoom: (hubDestHash, room) =>
       window.electronAPI.reticulum.rrc.join({ hub_dest_hash: hubDestHash, room }),
     isIdentityConnected: defaultIsIdentityConnected,
+    isChannelSendBlockedUntilDump: isIdentityChannelSendBlockedUntilLiveDump,
     resolveRoomNodeId: defaultResolveRoomNodeId,
     getSenderDisplayName: defaultGetSenderDisplayName,
     now: () => Date.now(),
@@ -179,6 +184,8 @@ async function sendChannel(
   const isMeshtastic = target.kind === 'meshtastic-channel';
   const isMeshcom = target.kind === 'meshcom-channel';
   if (!deps.isIdentityConnected(identityId)) return fail('not-connected');
+  if (deps.isChannelSendBlockedUntilDump?.(identityId) === true)
+    return fail('channel-dump-pending');
 
   const resolved = resolveChannelTargetIndex(target);
   if (!resolved.ok) return fail(resolved.reason);
@@ -306,7 +313,10 @@ function summarize(results: ScheduledBroadcastTargetResult[]): DeliverResult['ou
   // Nothing went on air: only "couldn't try" reasons → skipped; any real attempt failure → failed.
   const attempted = results.some(
     (r) =>
-      r.reason !== 'not-connected' && r.reason !== 'deferred' && r.reason !== 'rrc-not-connected',
+      r.reason !== 'not-connected' &&
+      r.reason !== 'deferred' &&
+      r.reason !== 'rrc-not-connected' &&
+      r.reason !== 'channel-dump-pending',
   );
   return attempted ? 'failed' : 'skipped';
 }

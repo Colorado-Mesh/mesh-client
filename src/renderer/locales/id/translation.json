@@ -1121,7 +1121,7 @@
     "showMessageRouteOnMap": "Tampilkan rute di peta",
     "messageRouteUnavailable": "Detail rute tidak tersedia untuk pesan ini.",
     "composePlaceholderChannelDumpPending": "Menunggu daftar saluran ...",
-    "readOnlyChannelDumpPending": "Menunggu daftar saluran radio ini — pesan saluran hanya dibaca",
+    "readOnlyChannelDumpPending": "Menunggu daftar saluran radio ini — pesan saluran hanya-baca",
     "channelDumpPending": "Tunggu daftar saluran radio ini sebelum mengirim di saluran."
   },
   "chatPayload": {

@@ -101,7 +101,7 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
     const prepareBody = extractUseCallbackBody(RUNTIME_SOURCE, 'prepareRfConnect');
     expect(prepareBody).toContain('preserveReconnectState');
     expect(prepareBody).toMatch(
-      /const openHopQuietReopen =\s*meshcoreOpenHopUserTxReopenInFlightRef\.current && type === 'tcp';\s*if \(!openHopQuietReopen\) \{\s*setChannelDumpReady\(false\);\s*setChannelDumpComplete\(false\);/,
+      /const openHopQuietReopen =\s*meshcoreOpenHopUserTxReopenInFlightRef\.current && type === 'tcp';\s*if \(!openHopQuietReopen\) \{\s*setChannelDumpReady\(false\);\s*setChannelDumpComplete\(false\);\s*setChannelDumpSendReady\(false\);/,
     );
     expect(prepareBody).toMatch(
       /if \(!opts\?\.preserveReconnectState\) \{[\s\S]*?meshcoreIsReconnectingRef\.current = false/,

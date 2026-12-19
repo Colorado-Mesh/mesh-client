@@ -1119,8 +1119,8 @@
     "showMessageRouteOnMap": "在地图上显示路线",
     "messageRouteUnavailable": "此消息不提供路线详情。",
     "composePlaceholderChannelDumpPending": "等待频道列表......",
-    "readOnlyChannelDumpPending": "等待此电台的频道列表——频道消息仅限阅读",
-    "channelDumpPending": "在发送频道之前,先等待收听此电台的频道列表。"
+    "readOnlyChannelDumpPending": "等待此电台的频道列表——频道消息只读",
+    "channelDumpPending": "请等待此电台的频道列表后再在频道上发送。"
   },
   "chatPayload": {
     "mention": "提及{{label}}",

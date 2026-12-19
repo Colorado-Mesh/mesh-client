@@ -177,6 +177,16 @@ describe('deliverScheduledBroadcast', () => {
     expect(h.sendChat).not.toHaveBeenCalled();
   });
 
+  it('fails channel delivery while the live dump is pending', async () => {
+    const h = harness({ isChannelSendBlockedUntilDump: vi.fn(() => true) });
+    const r = await deliverScheduledBroadcast(slot([target({})]), h.deps);
+    expect(r).toMatchObject({
+      outcome: 'skipped',
+      targets: [{ reason: 'channel-dump-pending' }],
+    });
+    expect(h.sendChat).not.toHaveBeenCalled();
+  });
+
   it('fails when settlement reports failure', async () => {
     const h = harness({ waitForSettlement: vi.fn(() => Promise.resolve(false)) });
     const r = await deliverScheduledBroadcast(slot([target({})]), h.deps);

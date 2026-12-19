@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { isIdentityChannelSendBlockedUntilLiveDump } from '@/renderer/lib/liveChannelDumpGate';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import type { IdentityId } from '@/renderer/lib/types';
@@ -8,6 +9,7 @@ import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connecti
 import type { IdentityRecord } from '@/renderer/stores/identityStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { isMeshProtocol } from '@/shared/meshProtocol';
+import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 
 /**
  * Handles local API send requests from the main-process HTTP server on the active identity.
@@ -51,11 +53,18 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
+        const channelSend =
+          body.toNode == null ||
+          (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));
+        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
+          window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+          return;
+        }
         try {
           const messageId = sendChatOnIdentity(identityId, {
             text: body.text,
             channelIndex: body.channel ?? 0,
-            destination: body.toNode ?? undefined,
+            destination: channelSend ? undefined : (body.toNode ?? undefined),
           });
           if (!messageId) {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });

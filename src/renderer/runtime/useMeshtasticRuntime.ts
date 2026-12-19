@@ -253,6 +253,10 @@ import {
   mergeMeshtasticDbHydrationWithLive,
 } from '../lib/meshtasticDbCacheHydration';
 import {
+  isMeshtasticMqttOnlyChannelDump,
+  shouldPersistMeshtasticLastChannelLayout,
+} from '../lib/meshtasticLastChannelLayoutPersist';
+import {
   findMeshtasticCrossTransportDuplicate,
   findMeshtasticStoreForwardDuplicate,
   mapMeshtasticCrossTransportUpgrade,
@@ -2686,6 +2690,25 @@ export function useMeshtasticRuntime() {
     [meshtasticRuntimeWireEffectsDeps],
   );
 
+  const restoreMqttOnlyChannelConfigs = useCallback(() => {
+    if (deviceRef.current || mqttStatusRef.current !== 'connected') return;
+    const mqttOnlyState = buildMeshtasticMqttOnlyChannelState();
+    if (mqttOnlyState.channelConfigs.length === 0) return;
+    const mqttOnlyConfigs = mqttOnlyState.channelConfigs.map((c) => ({
+      index: c.index,
+      name: c.name,
+      role: c.role,
+      psk: c.psk,
+      uplinkEnabled: c.uplinkEnabled ?? true,
+      downlinkEnabled: c.downlinkEnabled ?? true,
+      positionPrecision: c.positionPrecision ?? 0,
+    }));
+    setChannels(mqttOnlyState.channels);
+    setChannelConfigs(mqttOnlyConfigs);
+    channelConfigsRef.current = mqttOnlyConfigs;
+    pushMqttChannelKeys();
+  }, [pushMqttChannelKeys]);
+
   // ─── Connection lost handler ──────────────────────────────────
   const nobleYieldReconnectNudgeRef = useRef(false);
 
@@ -2754,6 +2777,7 @@ export function useMeshtasticRuntime() {
       stopGpsInterval();
       deviceRef.current = null;
       myNodeNumRef.current = 0;
+      restoreMqttOnlyChannelConfigs();
       // MQTT may stay up across RF link-loss; drop prior radio topic→index / PSKs (rf:none).
       pushMqttChannelKeys();
       meshtasticDriverConnectedRef.current = false;
@@ -2800,6 +2824,7 @@ export function useMeshtasticRuntime() {
     stopGpsInterval,
     clearPostCommitRebootRecovery,
     pushMqttChannelKeys,
+    restoreMqttOnlyChannelConfigs,
   ]);
 
   // Keep the ref in sync
@@ -2987,6 +3012,9 @@ export function useMeshtasticRuntime() {
           throw new Error('Reconnect superseded after open');
         }
         deviceRef.current = opened.device;
+        setChannels([{ index: 0, name: 'Primary' }]);
+        setChannelConfigs([]);
+        channelConfigsRef.current = [];
         // Auto-reconnect does not go through prepareRfConnect — drop prior-radio firmware
         // before wire effects so set_fixed_position cannot use the previous node's version.
         firmwareVersionRef.current = undefined;
@@ -3374,6 +3402,9 @@ export function useMeshtasticRuntime() {
         throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
       }
       deviceRef.current = activeDevice;
+      setChannels([{ index: 0, name: 'Primary' }]);
+      setChannelConfigs([]);
+      channelConfigsRef.current = [];
       if (type === 'ble') {
         bleConnectInProgressRef.current = false;
       }
@@ -3522,9 +3553,16 @@ export function useMeshtasticRuntime() {
       if (connectionParamsRef.current?.type === 'serial') {
         connectionParamsRef.current.serialPort = null;
       }
+      restoreMqttOnlyChannelConfigs();
       pushMqttChannelKeys();
     },
-    [clearConfigureTimeout, cleanupSubscriptions, stopWatchdog, pushMqttChannelKeys],
+    [
+      clearConfigureTimeout,
+      cleanupSubscriptions,
+      stopWatchdog,
+      pushMqttChannelKeys,
+      restoreMqttOnlyChannelConfigs,
+    ],
   );
 
   const finalizeDriverDisconnect = useCallback(
@@ -5603,17 +5641,31 @@ export function useMeshtasticRuntime() {
   // Persist names + channel keys (never PSKs) so Chat can restore chips after a restart.
   useEffect(() => {
     const radioNodeId = state.myNodeNum;
+    const rfDumpReady = state.status === 'configured' || state.status === 'stale';
     const configs = meshtasticDeviceRecord?.channelConfigs.length
       ? meshtasticDeviceRecord.channelConfigs
       : channelConfigs;
-    const pills = meshtasticDeviceRecord?.channels.length
-      ? meshtasticDeviceRecord.channels
-      : channels;
+    const pills = rfDumpReady
+      ? (meshtasticDeviceRecord?.channels ?? [])
+      : meshtasticDeviceRecord?.channels.length
+        ? meshtasticDeviceRecord.channels
+        : channels;
     const keyByIndex = buildMeshtasticChannelKeyByIndex(configs);
-    if (pills.length === 0 || Object.keys(keyByIndex).length === 0) return;
-    const rfDumpReady = state.status === 'configured' || state.status === 'stale';
-    const mqttOnlyDump = !deviceRef.current && configs.length > 0;
-    if (!rfDumpReady && !mqttOnlyDump) return;
+    const mqttOnlyDump = isMeshtasticMqttOnlyChannelDump({
+      rfDevicePresent: deviceRef.current != null,
+      mqttConnected: mqttStatus === 'connected',
+      configCount: configs.length,
+    });
+    if (
+      !shouldPersistMeshtasticLastChannelLayout({
+        pillsLength: pills.length,
+        keyCount: Object.keys(keyByIndex).length,
+        rfDumpReady,
+        mqttOnlyDump,
+      })
+    ) {
+      return;
+    }
     const historyId = getActiveMeshProfileHistoryIdentityId('meshtastic');
     const existing = loadLastChannelLayout('meshtastic', historyId);
     // Disconnect keeps chips while myNodeNum drops to 0; do not forget the last radio id.
@@ -5628,6 +5680,7 @@ export function useMeshtasticRuntime() {
     channels,
     meshtasticDeviceRecord,
     meshtasticIdentityId,
+    mqttStatus,
     state.myNodeNum,
     state.status,
   ]);

@@ -1556,6 +1556,8 @@ export function useMeshcoreRuntime() {
   const [channelDumpComplete, setChannelDumpComplete] = useState(false);
   const channelDumpCompleteRef = useRef(false);
   channelDumpCompleteRef.current = channelDumpComplete;
+  /** Pre-v3 SDK dumps can be send-ready without proving a complete table. */
+  const [channelDumpSendReady, setChannelDumpSendReady] = useState(false);
   const [selfInfo, setSelfInfo] = useState<MeshCoreSelfInfo | null>(null);
   const [meshcoreContactsForTelemetry, setMeshcoreContactsForTelemetry] = useState<
     MeshCoreContactRaw[]
@@ -2809,6 +2811,7 @@ export function useMeshcoreRuntime() {
       setRestoredChannelKeyByIndex({});
       setChannelDumpReady(false);
       setChannelDumpComplete(false);
+      setChannelDumpSendReady(false);
       applyRestoredMeshcoreChannelLayout(detail.meshcore);
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
@@ -4226,8 +4229,11 @@ export function useMeshcoreRuntime() {
                 })(),
               );
               setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
-              setChannelDumpReady(true);
               setChannelDumpComplete(channelDump.complete);
+              setChannelDumpSendReady(channelDump.sendReady);
+              if (channelDump.complete || channelDump.channels.length > 0) {
+                setChannelDumpReady(true);
+              }
               if (myNodeId > 0) {
                 setChannelListNodeId(myNodeId);
                 channelListNodeIdRef.current = myNodeId;
@@ -4285,8 +4291,11 @@ export function useMeshcoreRuntime() {
               }),
             );
             setChannels((previous) => reconcileRadioChatChannels(previous, channelDump.channels));
-            setChannelDumpReady(true);
             setChannelDumpComplete(channelDump.complete);
+            setChannelDumpSendReady(channelDump.sendReady);
+            if (channelDump.complete || channelDump.channels.length > 0) {
+              setChannelDumpReady(true);
+            }
             if (myNodeId > 0) {
               setChannelListNodeId(myNodeId);
               channelListNodeIdRef.current = myNodeId;
@@ -4853,6 +4862,7 @@ export function useMeshcoreRuntime() {
       if (!openHopQuietReopen) {
         setChannelDumpReady(false);
         setChannelDumpComplete(false);
+        setChannelDumpSendReady(false);
       }
       // Drop deferred auto-login from the prior session so it cannot fire mid channel dump.
       if (roomAutoLoginRetryTimerRef.current) {
@@ -5075,6 +5085,9 @@ export function useMeshcoreRuntime() {
       }
       // Keep channel chips after disconnect so unread conversations stay openable
       // while read-only. A different radio's self-info drops them before identity rebind.
+      setChannelDumpReady(false);
+      setChannelDumpComplete(false);
+      setChannelDumpSendReady(false);
       setSelfInfo(null);
       clearRadioSelfPosition('meshcore');
       setMeshcoreContactsForTelemetry([]);
@@ -5455,6 +5468,7 @@ export function useMeshcoreRuntime() {
     initChannelsReadyRef.current = false;
     setChannelDumpReady(false);
     setChannelDumpComplete(false);
+    setChannelDumpSendReady(false);
     if (roomAutoLoginRetryTimerRef.current) {
       clearTimeout(roomAutoLoginRetryTimerRef.current);
       roomAutoLoginRetryTimerRef.current = null;
@@ -6589,6 +6603,7 @@ export function useMeshcoreRuntime() {
         setChannels((previous) => reconcileRadioChatChannels(previous, snapshot.channels));
         setChannelDumpReady(true);
         setChannelDumpComplete(true);
+        setChannelDumpSendReady(true);
         const ownerNodeId = myNodeNumRef.current;
         if (ownerNodeId > 0) {
           setChannelListNodeId(ownerNodeId);
@@ -12498,6 +12513,8 @@ export function useMeshcoreRuntime() {
       restoredChatChannels,
       restoredChannelKeyByIndex,
       channelDumpReady,
+      channelDumpComplete,
+      channelDumpSendReady,
       selfInfo,
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
@@ -12669,6 +12686,8 @@ export function useMeshcoreRuntime() {
       restoredChatChannels,
       restoredChannelKeyByIndex,
       channelDumpReady,
+      channelDumpComplete,
+      channelDumpSendReady,
       selfInfo,
       meshcoreIdentityId,
       connect,
