@@ -249,6 +249,41 @@ describe('Linux packaging config', () => {
     ).toEqual({ productName: 'Mesh-client', executableName: 'mesh#client' });
   });
 
+  it('reads linux.executableName at four-space indent', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        ['productName: Mesh-client', 'linux:', '    executableName: alternate', ''].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'alternate' });
+  });
+
+  it('rejects flow-style linux mappings and escaped identity scalars', () => {
+    expect(() =>
+      readElectronBuilderLinuxIdentity('linux: { executableName: alternate }\n'),
+    ).toThrow(/block style/);
+    expect(() => readElectronBuilderLinuxIdentity('productName: "Mesh\\u002dclient"\n')).toThrow(
+      /plain or simply quoted/,
+    );
+    expect(() => readElectronBuilderLinuxIdentity('productName: "Mesh-client\\\\"\n')).toThrow(
+      /plain or simply quoted/,
+    );
+  });
+
+  it('ignores nested executableName keys under the linux mapping', () => {
+    expect(
+      readElectronBuilderLinuxIdentity(
+        [
+          'productName: Mesh-client',
+          'linux:',
+          '  target:',
+          '    executableName: nested',
+          '  executableName: alternate',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual({ productName: 'Mesh-client', executableName: 'alternate' });
+  });
+
   it.each(['deb', 'rpm'])('wires custom maintainer scripts for %s', (target) => {
     for (const key of ['afterInstall', 'afterRemove']) {
       const scriptPath = path.join(ROOT, config[target][key]);

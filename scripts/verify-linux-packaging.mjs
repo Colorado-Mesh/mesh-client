@@ -66,8 +66,23 @@ export function parseDesktopEntry(text) {
 }
 
 /**
+ * Count consecutive backslashes immediately before `index`.
+ * @param {string} value
+ * @param {number} index
+ * @returns {number}
+ */
+function precedingBackslashCount(value, index) {
+  let count = 0;
+  for (let i = index - 1; i >= 0 && value[i] === '\\'; i -= 1) {
+    count += 1;
+  }
+  return count;
+}
+
+/**
  * Strip YAML quoting and a trailing unquoted comment from a scalar.
  * packaging-smoke runs this script on a checkout with no `node_modules`, so it cannot import js-yaml.
+ * Identity values must be plain or simply quoted; escape sequences fail closed.
  * @param {string} raw
  * @returns {string}
  */
@@ -86,12 +101,18 @@ function unquoteYamlScalar(raw) {
         i += 1;
         continue;
       }
-      if (quote === '"' && value[i - 1] === '\\') {
+      if (quote === '"' && precedingBackslashCount(value, i) % 2 === 1) {
         continue;
       }
-      return value.slice(1, i);
+      const decoded = value.slice(1, i);
+      if (decoded.includes('\\')) {
+        throw new Error(
+          'electron-builder.yml identity values must be plain or simply quoted scalars',
+        );
+      }
+      return decoded;
     }
-    return value;
+    throw new Error('electron-builder.yml identity values must be plain or simply quoted scalars');
   }
   const comment = value.indexOf(' #');
   return comment >= 0 ? value.slice(0, comment).trim() : value;
@@ -99,6 +120,8 @@ function unquoteYamlScalar(raw) {
 
 /**
  * Read `productName` / `executableName` from electron-builder.yml without a YAML library.
+ * packaging-smoke has no node_modules, so this accepts only the block-mapping subset the
+ * checked-in builder config uses and fails closed on flow mappings or escape sequences.
  * @param {string} yamlText
  * @returns {{ productName: string | null, executableName: string | null } | null}
  */
@@ -113,6 +136,8 @@ export function readElectronBuilderLinuxIdentity(yamlText) {
   /** @type {string | null} */
   let linuxExecutableName = null;
   let inLinux = false;
+  /** @type {number | null} */
+  let linuxChildIndent = null;
   for (const rawLine of yamlText.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (trimmed.length === 0 || trimmed.startsWith('#')) {
@@ -120,7 +145,16 @@ export function readElectronBuilderLinuxIdentity(yamlText) {
     }
     const indent = rawLine.length - rawLine.trimStart().length;
     if (indent === 0) {
-      inLinux = trimmed === 'linux:' || trimmed.startsWith('linux: ');
+      linuxChildIndent = null;
+      if (trimmed === 'linux:' || trimmed.startsWith('linux:')) {
+        const rest = trimmed.slice('linux:'.length).trim();
+        if (rest.length > 0 && !rest.startsWith('#')) {
+          throw new Error('electron-builder.yml linux mapping must use block style');
+        }
+        inLinux = true;
+      } else {
+        inLinux = false;
+      }
       if (trimmed.startsWith('productName:')) {
         const value = unquoteYamlScalar(trimmed.slice('productName:'.length));
         productName = value.length > 0 ? value : null;
@@ -130,9 +164,14 @@ export function readElectronBuilderLinuxIdentity(yamlText) {
       }
       continue;
     }
-    if (inLinux && indent === 2 && trimmed.startsWith('executableName:')) {
-      const value = unquoteYamlScalar(trimmed.slice('executableName:'.length));
-      linuxExecutableName = value.length > 0 ? value : null;
+    if (inLinux) {
+      if (linuxChildIndent === null) {
+        linuxChildIndent = indent;
+      }
+      if (indent === linuxChildIndent && trimmed.startsWith('executableName:')) {
+        const value = unquoteYamlScalar(trimmed.slice('executableName:'.length));
+        linuxExecutableName = value.length > 0 ? value : null;
+      }
     }
   }
   return {
