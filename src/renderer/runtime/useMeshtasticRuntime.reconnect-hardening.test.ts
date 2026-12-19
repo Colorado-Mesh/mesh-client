@@ -689,6 +689,12 @@ describe('useMeshtasticRuntime Linux BLE reconnect peripheral id backfill', () =
     expect(prepareWindow).toContain('channelConfigsRef.current = []');
   });
 
+  it('rebuilds MQTT-only configs when RF connect fails and MQTT is still up', () => {
+    const failureBlock = extractUseCallbackBody(SOURCE, 'handleRfConnectFailure');
+    expect(failureBlock).toContain('restoreMqttOnlyChannelConfigs()');
+    expect(SOURCE).toContain("mqttStatusRef.current !== 'connected'");
+  });
+
   it('includes historical own-node IDs from ownNodeNumsForPublicKey in the MQTT third-party DM filter', () => {
     const dmFilterIdx = SOURCE.indexOf('isMeshtasticMqttThirdPartyDm(');
     expect(dmFilterIdx).toBeGreaterThan(-1);

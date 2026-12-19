@@ -180,7 +180,10 @@ describe('deliverScheduledBroadcast', () => {
   it('fails channel delivery while the live dump is pending', async () => {
     const h = harness({ isChannelSendBlockedUntilDump: vi.fn(() => true) });
     const r = await deliverScheduledBroadcast(slot([target({})]), h.deps);
-    expect(r).toMatchObject({ outcome: 'failed', targets: [{ reason: 'send-failed' }] });
+    expect(r).toMatchObject({
+      outcome: 'skipped',
+      targets: [{ reason: 'channel-dump-pending' }],
+    });
     expect(h.sendChat).not.toHaveBeenCalled();
   });
 

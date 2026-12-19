@@ -84,6 +84,7 @@ describe('fetchMeshcoreInitChannels', () => {
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual({
       channels: indexed,
       complete: true,
+      sendReady: true,
     });
     expect(readRadioChannels).toHaveBeenCalled();
     expect(getChannels).not.toHaveBeenCalled();
@@ -100,6 +101,7 @@ describe('fetchMeshcoreInitChannels', () => {
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual({
       channels: fromSdk,
       complete: false,
+      sendReady: message === 'Radio did not report a supported channel capacity',
     });
     if (message === 'Radio did not report a supported channel capacity') {
       expect(readRadioChannels).toHaveBeenCalledTimes(1);
@@ -118,6 +120,7 @@ describe('fetchMeshcoreInitChannels', () => {
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0 })).resolves.toEqual({
       channels: indexed,
       complete: true,
+      sendReady: true,
     });
     expect(getChannels).not.toHaveBeenCalled();
   });
@@ -135,6 +138,7 @@ describe('fetchMeshcoreInitChannels', () => {
     await expect(fetchMeshcoreInitChannels(conn, { delayMs: 0, attempts: 1 })).resolves.toEqual({
       channels: fromSdk,
       complete: true,
+      sendReady: true,
     });
   });
 

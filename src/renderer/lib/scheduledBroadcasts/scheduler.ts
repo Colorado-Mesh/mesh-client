@@ -22,6 +22,7 @@ import {
 } from '../../stores/scheduledBroadcastsStore';
 import { getAppSettingsRaw } from '../appSettingsStorage';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { isIdentityChannelSendBlockedUntilLiveDump } from '../liveChannelDumpGate';
 import { parseStoredJson } from '../parseStoredJson';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '../timeConstants';
 import { MAX_TIMER_DELAY_MS, SCHEDULED_BROADCASTS_ENABLED_SETTING } from './constants';
@@ -66,6 +67,8 @@ export interface SchedulerDeps {
   deliver: (slot: ScheduledBroadcastRow) => Promise<DeliverResult>;
   /** False until App registers MeshCore `sendRoomPost`. Room slots wait instead of failing. */
   isMeshcoreRoomPostReady: () => boolean;
+  /** True while a due channel target is waiting for the live dump. Do not claim yet. */
+  isChannelDumpPending: (row: ScheduledBroadcastRow) => boolean;
 }
 
 export type SendNowResult =
@@ -112,6 +115,15 @@ function createDefaultSchedulerDeps(): SchedulerDeps {
     deliver: (row) => deliverScheduledBroadcast(row, getScheduledBroadcastDeliveryAdapters()),
     isMeshcoreRoomPostReady: () =>
       typeof getScheduledBroadcastDeliveryAdapters().sendRoomPost === 'function',
+    isChannelDumpPending: (row) =>
+      row.targets.some(
+        (target) =>
+          target.enabled &&
+          (target.kind === 'meshtastic-channel' ||
+            target.kind === 'meshcore-channel' ||
+            target.kind === 'meshcom-channel') &&
+          isIdentityChannelSendBlockedUntilLiveDump(target.identityId),
+      ),
   };
 }
 
@@ -145,6 +157,8 @@ export function createScheduledBroadcastScheduler(
   let lastEnabled = false;
   /** A due room slot was not claimed because the room poster is not registered yet. */
   let roomPosterPending = false;
+  /** A due channel slot was not claimed because the live dump is still pending. */
+  let channelDumpPending = false;
 
   const enabledSlots = (): ScheduledBroadcastRow[] => deps.getSlots().filter((s) => s.enabled);
 
@@ -176,7 +190,7 @@ export function createScheduledBroadcastScheduler(
     }
     if (earliest == null) return;
     let delay = Math.min(Math.max(earliest - deps.now(), 0), MAX_TIMER_DELAY_MS);
-    if (roomPosterPending) {
+    if (roomPosterPending || channelDumpPending) {
       const base = delay <= 0 ? SCHEDULER_ROOM_POST_RETRY_MS : delay;
       delay = Math.min(base, SCHEDULER_ROOM_POST_RETRY_MS);
     }
@@ -282,6 +296,10 @@ export function createScheduledBroadcastScheduler(
       roomPosterPending = true;
       return false;
     }
+    if (deps.isChannelDumpPending(row)) {
+      channelDumpPending = true;
+      return false;
+    }
     const seenUpdatedAt = row.updatedAt;
     const now = deps.now();
     const next = computeNextDue(ruleOf(row), Math.max(now, due));
@@ -343,6 +361,7 @@ export function createScheduledBroadcastScheduler(
     }
     running = true;
     roomPosterPending = false;
+    channelDumpPending = false;
     const epoch = resumeEpoch;
     // Slots already attempted this run, keyed by slot+due so an unclaimable slot cannot spin.
     const attempted = new Set<string>();

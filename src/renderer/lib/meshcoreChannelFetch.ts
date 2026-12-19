@@ -75,6 +75,12 @@ export interface MeshcoreInitChannelDump {
    * returns every slot through {@link MESHCORE_CHANNEL_INDEX_MAX} is complete.
    */
   complete: boolean;
+  /**
+   * Channel send may proceed. Complete dumps are send-ready. Pre-v3 firmware
+   * cannot prove a finished table, so a non-empty SDK scan is also send-ready
+   * while `complete` stays false and omitted saved slots are not pruned.
+   */
+  sendReady: boolean;
 }
 
 function sdkScanCoversFullTable(channels: readonly MeshCoreChannelRaw[]): boolean {
@@ -109,23 +115,26 @@ export async function fetchMeshcoreInitChannels(
   const sdkRead = options.sdkRead ?? (() => conn.getChannels());
 
   assertCurrent();
-  if (isCancelled()) return { channels: [], complete: false };
+  if (isCancelled()) return { channels: [], complete: false, sendReady: false };
 
   const readIndexed = () =>
     runRadioChatOperation(conn, () => readRadioChannels(conn, assertCurrent));
 
+  let missingCapacity: boolean;
   try {
     const channels = await readIndexed();
-    return { channels, complete: true };
+    return { channels, complete: true, sendReady: true };
   } catch (e: unknown) {
+    missingCapacity = isMissingChannelCapacityError(e);
     console.debug(
       '[renderer/lib/meshcoreChannelFetch] indexed channel read failed: ' + errLikeToLogString(e),
     );
-    if (!isMissingChannelCapacityError(e) && !isCancelled()) {
+    if (!missingCapacity && !isCancelled()) {
       try {
         const channels = await readIndexed();
-        return { channels, complete: true };
+        return { channels, complete: true, sendReady: true };
       } catch (retryError: unknown) {
+        missingCapacity = isMissingChannelCapacityError(retryError);
         console.debug(
           '[renderer/lib/meshcoreChannelFetch] indexed channel retry failed; falling back to SDK scan: ' +
             errLikeToLogString(retryError),
@@ -138,11 +147,16 @@ export async function fetchMeshcoreInitChannels(
     }
   }
 
-  if (isCancelled()) return { channels: [], complete: false };
+  if (isCancelled()) return { channels: [], complete: false, sendReady: false };
   const channels = await readMeshcoreChannelsWithRetry(() => sdkRead(), {
     isCancelled,
     attempts: options.attempts,
     delayMs: options.delayMs,
   });
-  return { channels, complete: sdkScanCoversFullTable(channels) };
+  const complete = sdkScanCoversFullTable(channels);
+  return {
+    channels,
+    complete,
+    sendReady: complete || (missingCapacity && channels.length > 0),
+  };
 }

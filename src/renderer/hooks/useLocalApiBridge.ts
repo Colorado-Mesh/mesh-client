@@ -9,6 +9,7 @@ import { LINK_UP_STATUSES, useConnectionStore } from '@/renderer/stores/connecti
 import type { IdentityRecord } from '@/renderer/stores/identityStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { isMeshProtocol } from '@/shared/meshProtocol';
+import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 
 /**
  * Handles local API send requests from the main-process HTTP server on the active identity.
@@ -52,7 +53,8 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
-        if (body.toNode == null && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
+        const channelSend = body.toNode == null || isMeshtasticBroadcastNodeNum(body.toNode);
+        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
           return;
         }
@@ -60,7 +62,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
           const messageId = sendChatOnIdentity(identityId, {
             text: body.text,
             channelIndex: body.channel ?? 0,
-            destination: body.toNode ?? undefined,
+            destination: channelSend ? undefined : (body.toNode ?? undefined),
           });
           if (!messageId) {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });

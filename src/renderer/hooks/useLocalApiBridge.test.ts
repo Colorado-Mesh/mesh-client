@@ -94,6 +94,15 @@ describe('useLocalApiBridge channel dump gate', () => {
     });
     expect(sendChatOnIdentity).not.toHaveBeenCalled();
 
+    handler?.({ id: 'bcast', body: { text: 'bcast', channel: 0, toNode: 4294967295 } });
+    await vi.waitFor(() => {
+      expect(window.electronAPI.localApi.respondSend).toHaveBeenCalledWith('bcast', {
+        ok: false,
+        error: 'send_failed',
+      });
+    });
+    expect(sendChatOnIdentity).not.toHaveBeenCalled();
+
     handler?.({ id: 'dm', body: { text: 'dm', toNode: 7 } });
     await vi.waitFor(() => {
       expect(sendChatOnIdentity).toHaveBeenCalledWith('id-mc-local-api', {

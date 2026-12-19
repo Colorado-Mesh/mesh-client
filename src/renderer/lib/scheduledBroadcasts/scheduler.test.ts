@@ -92,6 +92,7 @@ function rig(rows: ScheduledBroadcastRow[], over: Partial<SchedulerDeps> = {}): 
     },
     deliver,
     isMeshcoreRoomPostReady: () => true,
+    isChannelDumpPending: () => false,
     ...over,
   };
   return { slots, enabled, calls, deps, claimDue, saveNextDueAt, setResult, deliver };
@@ -368,6 +369,37 @@ describe('scheduledBroadcast scheduler', () => {
       expect(r.deliver).not.toHaveBeenCalled();
       expect(r.slots.get(1)?.nextDueAt).toBe(at(10, 5));
       ready = true;
+      await vi.advanceTimersByTimeAsync(SCHEDULER_ROOM_POST_RETRY_MS);
+      expect(r.claimDue).toHaveBeenCalledTimes(1);
+      expect(r.deliver).toHaveBeenCalledTimes(1);
+      s.stop();
+    });
+
+    it('does not claim a due channel slot while the live dump is pending', async () => {
+      let dumpPending = true;
+      const r = rig(
+        [
+          row(1, {
+            targets: [
+              {
+                kind: 'meshtastic-channel',
+                identityId: 'mt',
+                label: 'Primary',
+                enabled: true,
+                channelIndex: 0,
+              },
+            ],
+          }),
+        ],
+        { isChannelDumpPending: () => dumpPending },
+      );
+      const s = createScheduledBroadcastScheduler(r.deps);
+      await s.start();
+      await vi.advanceTimersByTimeAsync(at(10, 5) - T0);
+      expect(r.claimDue).not.toHaveBeenCalled();
+      expect(r.deliver).not.toHaveBeenCalled();
+      expect(r.slots.get(1)?.nextDueAt).toBe(at(10, 5));
+      dumpPending = false;
       await vi.advanceTimersByTimeAsync(SCHEDULER_ROOM_POST_RETRY_MS);
       expect(r.claimDue).toHaveBeenCalledTimes(1);
       expect(r.deliver).toHaveBeenCalledTimes(1);

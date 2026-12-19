@@ -52,6 +52,7 @@ type ScheduledBroadcastFailReason =
   | 'room-login-required'
   | 'rrc-not-connected'
   | 'channel-missing'
+  | 'channel-dump-pending'
   | 'send-failed';
 
 /** Run-level reasons (no per-target result exists). */
@@ -183,7 +184,8 @@ async function sendChannel(
   const isMeshtastic = target.kind === 'meshtastic-channel';
   const isMeshcom = target.kind === 'meshcom-channel';
   if (!deps.isIdentityConnected(identityId)) return fail('not-connected');
-  if (deps.isChannelSendBlockedUntilDump?.(identityId) === true) return fail('send-failed');
+  if (deps.isChannelSendBlockedUntilDump?.(identityId) === true)
+    return fail('channel-dump-pending');
 
   const resolved = resolveChannelTargetIndex(target);
   if (!resolved.ok) return fail(resolved.reason);
@@ -311,7 +313,10 @@ function summarize(results: ScheduledBroadcastTargetResult[]): DeliverResult['ou
   // Nothing went on air: only "couldn't try" reasons → skipped; any real attempt failure → failed.
   const attempted = results.some(
     (r) =>
-      r.reason !== 'not-connected' && r.reason !== 'deferred' && r.reason !== 'rrc-not-connected',
+      r.reason !== 'not-connected' &&
+      r.reason !== 'deferred' &&
+      r.reason !== 'rrc-not-connected' &&
+      r.reason !== 'channel-dump-pending',
   );
   return attempted ? 'failed' : 'skipped';
 }

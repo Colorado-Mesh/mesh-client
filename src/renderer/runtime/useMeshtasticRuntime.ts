@@ -3492,6 +3492,25 @@ export function useMeshtasticRuntime() {
     [applyMeshtasticNodesToUi, cleanupSupersededAttachAttempt, markPacketSeen, wireSubscriptions],
   );
 
+  const restoreMqttOnlyChannelConfigs = useCallback(() => {
+    if (deviceRef.current || mqttStatusRef.current !== 'connected') return;
+    const mqttOnlyState = buildMeshtasticMqttOnlyChannelState();
+    if (mqttOnlyState.channelConfigs.length === 0) return;
+    const mqttOnlyConfigs = mqttOnlyState.channelConfigs.map((c) => ({
+      index: c.index,
+      name: c.name,
+      role: c.role,
+      psk: c.psk,
+      uplinkEnabled: c.uplinkEnabled ?? true,
+      downlinkEnabled: c.downlinkEnabled ?? true,
+      positionPrecision: c.positionPrecision ?? 0,
+    }));
+    setChannels(mqttOnlyState.channels);
+    setChannelConfigs(mqttOnlyConfigs);
+    channelConfigsRef.current = mqttOnlyConfigs;
+    pushMqttChannelKeys();
+  }, [pushMqttChannelKeys]);
+
   const handleRfConnectFailure = useCallback(
     async (driverIdentityId?: string, reason?: unknown): Promise<void> => {
       clearConfigureTimeout();
@@ -3536,9 +3555,16 @@ export function useMeshtasticRuntime() {
       if (connectionParamsRef.current?.type === 'serial') {
         connectionParamsRef.current.serialPort = null;
       }
+      restoreMqttOnlyChannelConfigs();
       pushMqttChannelKeys();
     },
-    [clearConfigureTimeout, cleanupSubscriptions, stopWatchdog, pushMqttChannelKeys],
+    [
+      clearConfigureTimeout,
+      cleanupSubscriptions,
+      stopWatchdog,
+      pushMqttChannelKeys,
+      restoreMqttOnlyChannelConfigs,
+    ],
   );
 
   const finalizeDriverDisconnect = useCallback(

@@ -1519,6 +1519,7 @@ function AppContent() {
   const meshtasticLiveChannelDumpReady =
     meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
   const meshcoreLiveChannelDumpReady = meshcoreRuntime.channelDumpComplete;
+  const meshcoreChannelDumpSendReady = meshcoreRuntime.channelDumpSendReady;
   const meshcoreChannelDumpIncomplete =
     meshcoreRuntime.channelDumpReady && !meshcoreLiveChannelDumpReady;
   const meshtasticRfChannelDumpReady =
@@ -2062,7 +2063,7 @@ function AppContent() {
   const meshcoreChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
     operational:
       meshcoreRuntime.state.status === 'configured' || meshcoreRuntime.state.status === 'stale',
-    liveDumpReady: meshcoreLiveChannelDumpReady,
+    liveDumpReady: meshcoreChannelDumpSendReady,
   });
   const meshcomChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
     operational:

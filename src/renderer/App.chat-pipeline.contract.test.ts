@@ -45,5 +45,6 @@ describe('App chat pipeline (source contract)', () => {
     expect(APP_SOURCE).not.toContain('channelIndicesFromLastRead');
     expect(APP_SOURCE).toContain('mergeIncompleteDumpChatChannels');
     expect(APP_SOURCE).toContain('meshcoreRuntime.channelDumpComplete');
+    expect(APP_SOURCE).toContain('meshcoreRuntime.channelDumpSendReady');
   });
 });
