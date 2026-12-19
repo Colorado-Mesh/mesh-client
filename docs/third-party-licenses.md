@@ -115,21 +115,21 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 
 ## Rust sidecar dependencies
 
-Licenses for all 413 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
+Licenses for all 487 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
 
 | License                                             | Crates |
 | --------------------------------------------------- | ------ |
-| MIT OR Apache-2.0                                   | 205    |
-| MIT                                                 | 76     |
-| Apache-2.0 OR MIT                                   | 35     |
-| MIT/Apache-2.0                                      | 11     |
-| LicenseRef-Reticulum                                | 10     |
+| MIT OR Apache-2.0                                   | 261    |
+| MIT                                                 | 81     |
+| Apache-2.0 OR MIT                                   | 38     |
+| MIT/Apache-2.0                                      | 12     |
+| LicenseRef-Reticulum                                | 11     |
+| Unlicense OR MIT                                    | 10     |
+| Apache-2.0                                          | 7      |
 | BSD-3-Clause                                        | 7      |
-| Apache-2.0                                          | 6      |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5      |
 | Apache-2.0/MIT                                      | 5      |
 | MIT OR Apache-2.0 OR Zlib                           | 5      |
-| Unlicense OR MIT                                    | 5      |
 | CC0-1.0                                             | 4      |
 | Zlib OR Apache-2.0 OR MIT                           | 4      |
 | LicenseRef-LXST-Ratspeak                            | 3      |
@@ -142,6 +142,7 @@ Licenses for all 413 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo m
 | MIT/Apache-2.0/BSD-3-Clause                         | 2      |
 | Unlicense/MIT                                       | 2      |
 | Zlib                                                | 2      |
+| (Apache-2.0 OR MIT) AND BSD-3-Clause                | 1      |
 | (MIT OR Apache-2.0) AND Unicode-3.0                 | 1      |
 | 0BSD OR MIT OR Apache-2.0                           | 1      |
 | Apache-2.0 / MIT                                    | 1      |
@@ -149,6 +150,7 @@ Licenses for all 413 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo m
 | BSD-2-Clause                                        | 1      |
 | BSD-2-Clause OR MIT OR Apache-2.0                   | 1      |
 | bzip2-1.0.6                                         | 1      |
+| CC0-1.0 OR MIT-0 OR Apache-2.0                      | 1      |
 | GPL-3.0/MIT                                         | 1      |
 | LGPL-2.1-only AND MIT AND BSD-3-Clause              | 1      |
 | MIT / Apache-2.0                                    | 1      |
