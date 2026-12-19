@@ -5,20 +5,27 @@ import { buildChatSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots';
 
 import { SatelliteChatHost } from './SatelliteChatHost';
 
-const chatProbe = vi.hoisted(() => ({ composerDisabled: undefined as boolean | undefined }));
+const chatProbe = vi.hoisted(() => ({
+  composerDisabled: undefined as boolean | undefined,
+  channelSendBlockedUntilDump: undefined as boolean | undefined,
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 vi.mock('@/renderer/components/ChatPanel', () => ({
-  default: function ChatPanelProbe(props: { composerDisabled?: boolean }) {
+  default: function ChatPanelProbe(props: {
+    composerDisabled?: boolean;
+    channelSendBlockedUntilDump?: boolean;
+  }) {
     chatProbe.composerDisabled = props.composerDisabled;
+    chatProbe.channelSendBlockedUntilDump = props.channelSendBlockedUntilDump;
     return <div>chat-probe</div>;
   },
 }));
 
-function renderHost(isConnected: boolean) {
+function renderHost(isConnected: boolean, channelSendBlockedUntilDump = false) {
   const snapshot = buildChatSnapshot({
     protocol: 'meshcore',
     identityId: 'mc-1',
@@ -27,6 +34,7 @@ function renderHost(isConnected: boolean) {
     channels: [{ index: 0, name: 'Primary' }],
     nodes: new Map(),
     isConnected,
+    channelSendBlockedUntilDump,
   });
   return render(
     <SatelliteChatHost
@@ -44,5 +52,12 @@ describe('SatelliteChatHost composer state', () => {
     expect(chatProbe.composerDisabled).toBe(true);
     renderHost(true);
     expect(chatProbe.composerDisabled).toBe(false);
+  });
+
+  it('keeps channel send blocked in the pop-out until the live dump arrives', () => {
+    renderHost(true, true);
+    expect(chatProbe.channelSendBlockedUntilDump).toBe(true);
+    renderHost(true, false);
+    expect(chatProbe.channelSendBlockedUntilDump).toBe(false);
   });
 });

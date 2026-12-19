@@ -3353,7 +3353,11 @@ function ChatPanel({
     opts?: { keepCaptureFocus?: boolean },
   ) => {
     // Match handleSend: UI uses channel -1 as "primary"; MeshCore/Meshtastic send expects 0.
-    if (channelSendBlockedUntilDump && msgChannel !== -1) return;
+    if (channelSendBlockedUntilDump && msgChannel !== -1) {
+      clearReactionCapture({ refocusComposer: true });
+      setPickerOpenFor(null);
+      return;
+    }
     const sendChannel = msgChannel === -1 ? 0 : msgChannel;
     // Native macOS/Windows capture keeps focus on the hidden input until the OS insertion
     // settles; the caller clears it on the next frame so a duplicate insertion is swallowed
@@ -5029,7 +5033,7 @@ function ChatPanel({
           <p className="text-muted text-sm">{t('chatPanel.readOnlyDisconnected')}</p>
         </div>
       )}
-      {isConnected && channelSendBlockedUntilDump && viewMode === 'channels' && (
+      {isConnected && channelSendBlockedUntilDump && channelViewActive && (
         <div className="bg-deep-black border-ink-800 mb-2 rounded-xl border p-4 text-center">
           <p className="text-muted text-sm">{t('chatPanel.readOnlyChannelDumpPending')}</p>
         </div>
@@ -6163,12 +6167,17 @@ function ChatPanel({
                                         protocol === 'meshtastic' && msg.receivedVia === 'mqtt';
                                       const protocolReactionsUnsupported =
                                         !capabilities.hasTapbackReactions;
+                                      const dumpBlockedChannelReaction =
+                                        channelSendBlockedUntilDump && msg.channel !== -1;
                                       const reactionUnsupported =
                                         protocolReactionsUnsupported ||
-                                        mqttOriginReactionUnsupported;
-                                      const reactionUnsupportedReason = protocolReactionsUnsupported
-                                        ? t('chatPanel.sendErrors.meshcomReactionUnsupported')
-                                        : t('chatPanel.sendErrors.mqttOriginReactionUnsupported');
+                                        mqttOriginReactionUnsupported ||
+                                        dumpBlockedChannelReaction;
+                                      const reactionUnsupportedReason = dumpBlockedChannelReaction
+                                        ? t('chatPanel.channelDumpPending')
+                                        : protocolReactionsUnsupported
+                                          ? t('chatPanel.sendErrors.meshcomReactionUnsupported')
+                                          : t('chatPanel.sendErrors.mqttOriginReactionUnsupported');
                                       const reactLabel = reactionUnsupported
                                         ? reactionUnsupportedReason
                                         : t('chatPanel.addReaction');
@@ -6475,7 +6484,7 @@ function ChatPanel({
           isDmMode={isDmMode}
           disabled={
             composerDisabled ||
-            (channelSendBlockedUntilDump && viewMode === 'channels') ||
+            (channelSendBlockedUntilDump && channelViewActive) ||
             (dmOnlyChat && activeDmNode == null) ||
             reticulumDmMissingLxmf
           }
@@ -6504,7 +6513,7 @@ function ChatPanel({
           onSendLocationWaypoint={
             onSendLocationWaypoint
               ? async (lat, lon) => {
-                  if (channelSendBlockedUntilDump && viewMode === 'channels') {
+                  if (channelSendBlockedUntilDump && channelViewActive) {
                     throw new Error(t('chatPanel.channelDumpPending'));
                   }
                   await onSendLocationWaypoint(lat, lon, channel === -1 ? 0 : channel);

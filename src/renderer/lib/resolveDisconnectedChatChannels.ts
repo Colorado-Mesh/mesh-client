@@ -177,14 +177,16 @@ export function applyDisconnectedHistoryChannelFallback(params: {
 }
 
 /**
- * Restored chips can stay visible while a radio is configured but still dumping
- * channels. Channel TX on those chips is unsafe until the live list arrives.
+ * Restored chips can stay visible while a radio is still dumping channels.
+ * Channel TX on those chips is unsafe until the live list arrives.
+ * `sendAvailable` covers MQTT-hybrid Chat, which can stay enabled before RF is configured.
  */
 export function isChannelSendBlockedUntilLiveDump(params: {
   operational: boolean;
   liveDumpReady: boolean;
+  sendAvailable?: boolean;
 }): boolean {
-  return params.operational && !params.liveDumpReady;
+  return (params.sendAvailable ?? params.operational) && !params.liveDumpReady;
 }
 
 export function channelIndicesFromLastRead(lastRead: Readonly<Record<string, number>>): number[] {

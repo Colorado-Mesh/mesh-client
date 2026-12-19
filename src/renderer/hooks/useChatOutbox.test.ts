@@ -250,6 +250,60 @@ describe('useChatOutbox', () => {
     expect(mockOutbox.remove).not.toHaveBeenCalledWith(21);
   });
 
+  it('replays a drain requested while a previous pass is still sending', async () => {
+    const channelRow = makeEntry({ id: 31, toNode: null, channel: 0, viewKey: 'ch:0' });
+    const dmRow = makeEntry({
+      id: 32,
+      toNode: 42,
+      channel: -1,
+      viewKey: 'dm:42',
+      payload: 'dm',
+    });
+    let remaining = [channelRow, dmRow];
+    vi.mocked(mockOutbox.list).mockImplementation(() => Promise.resolve(remaining));
+    vi.mocked(mockOutbox.remove).mockImplementation((id) => {
+      remaining = remaining.filter((row) => row.id !== id);
+      return Promise.resolve(undefined);
+    });
+    let releaseDm: (() => void) | undefined;
+    const sendFn = vi.fn((text: string) => {
+      if (text === 'dm') {
+        return new Promise<undefined>((resolve) => {
+          releaseDm = () => {
+            resolve(undefined);
+          };
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+    const initialProps: { rowFilter?: (row: OutboxEntry) => boolean } = {
+      rowFilter: (row) => row.toNode != null,
+    };
+    const hook = renderHook(
+      ({ rowFilter }: { rowFilter?: (row: OutboxEntry) => boolean }) =>
+        useChatOutbox({
+          protocol: 'meshcore',
+          isSendAvailable: true,
+          sendFn,
+          rowFilter,
+        }),
+      { initialProps },
+    );
+    await waitFor(() => {
+      expect(sendFn).toHaveBeenCalledTimes(1);
+    });
+    hook.rerender({ rowFilter: undefined });
+    expect(sendFn).toHaveBeenCalledTimes(1);
+    act(() => {
+      releaseDm?.();
+    });
+    await waitFor(() => {
+      expect(sendFn).toHaveBeenCalledTimes(2);
+    });
+    expect(sendFn.mock.calls[1]?.[0]).toBe('hello');
+    expect(mockOutbox.remove).toHaveBeenCalledWith(31);
+  });
+
   it('drain removes row from state on success', async () => {
     const entry = makeEntry({ id: 5 });
     vi.mocked(mockOutbox.list).mockResolvedValue([entry]);

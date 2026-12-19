@@ -41,6 +41,7 @@ export function SatelliteChatHost({
         isMqttOnly={data.isMqttOnly}
         connectionType={data.connectionType}
         composerDisabled={!data.isConnected}
+        channelSendBlockedUntilDump={data.channelSendBlockedUntilDump}
         dmOnlyChat={data.dmOnlyChat}
         protocol={data.protocol}
         identityId={identityId}

@@ -103,7 +103,10 @@ import {
   incidentNeedsBeaconAck,
   resolveIncidentAckRoute,
 } from '@/renderer/lib/mecp/incidentAck';
-import { meshcomListenGroupIdsFromSnapshot } from '@/renderer/lib/meshcom/meshcomDeviceSettings';
+import {
+  isMeshcomLiveChannelDumpReady,
+  meshcomListenGroupIdsFromSnapshot,
+} from '@/renderer/lib/meshcom/meshcomDeviceSettings';
 import {
   buildMeshcomChatChannels,
   formatMeshcomGrcListenList,
@@ -1517,15 +1520,12 @@ function AppContent() {
     meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale';
   const meshcoreLiveChannelDumpReady =
     meshcoreRuntime.channelDumpReady ?? latest_meshcoreRuntimeRef.current.channels.length > 0;
-  const meshtasticChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
-    operational:
-      meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale',
-    liveDumpReady: meshtasticLiveChannelDumpReady,
-  });
-  const meshcoreChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
-    operational:
-      meshcoreRuntime.state.status === 'configured' || meshcoreRuntime.state.status === 'stale',
-    liveDumpReady: meshcoreLiveChannelDumpReady,
+  const meshtasticRfChannelDumpReady =
+    meshtasticRuntime.state.status === 'disconnected' || meshtasticLiveChannelDumpReady;
+  // MeshCom promotes `configured` on attach, before Serial/BLE/NET Console settings land.
+  const meshcomLiveChannelDumpReady = isMeshcomLiveChannelDumpReady({
+    connectionType: meshcomRuntime.state.connectionType,
+    settingsComplete: meshcomPanelActions.deviceCommands.settings?.complete === true,
   });
   const meshtasticRestoredLayout = useMemo(
     () => loadLastChannelLayout('meshtastic', getActiveMeshProfileHistoryIdentityId('meshtastic')),
@@ -2044,6 +2044,23 @@ function AppContent() {
   const meshcoreConnectionView = useConnectionView(meshcoreIdentityId);
   const reticulumConnectionView = useConnectionView(reticulumIdentityId);
   const meshcomConnectionView = useConnectionView(meshcomIdentityId);
+  const meshtasticChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
+    operational:
+      meshtasticRuntime.state.status === 'configured' || meshtasticRuntime.state.status === 'stale',
+    liveDumpReady: meshtasticRfChannelDumpReady,
+    sendAvailable: isChatOutboxSendAvailable('meshtastic', meshtasticConnectionView),
+  });
+  const meshcoreChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
+    operational:
+      meshcoreRuntime.state.status === 'configured' || meshcoreRuntime.state.status === 'stale',
+    liveDumpReady: meshcoreLiveChannelDumpReady,
+  });
+  const meshcomChannelSendBlockedUntilDump = isChannelSendBlockedUntilLiveDump({
+    operational:
+      meshcomRuntime.state.status === 'configured' || meshcomRuntime.state.status === 'stale',
+    liveDumpReady: meshcomLiveChannelDumpReady,
+    sendAvailable: isChatOutboxSendAvailable('meshcom', meshcomConnectionView),
+  });
   /**
    * Per-protocol startup RF auto-connect pending state. Seed from remembered connections so
    * the first render already defers the startup location prompt before the coordinator effect.
@@ -3024,12 +3041,15 @@ function AppContent() {
             ? meshtasticChannelSendBlockedUntilDump
             : p === 'meshcore'
               ? meshcoreChannelSendBlockedUntilDump
-              : false,
+              : p === 'meshcom'
+                ? meshcomChannelSendBlockedUntilDump
+                : false,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [
       chatSendAvailableByProtocol,
       identityIdByProtocol,
+      meshcomChannelSendBlockedUntilDump,
       meshcoreChannelSendBlockedUntilDump,
       meshtasticChannelSendBlockedUntilDump,
       outboxSendFnByProtocol,
@@ -7361,8 +7381,26 @@ function AppContent() {
           (hint.storeId != null && row.storeId === hint.storeId) ||
           (hint.id != null && row.id === hint.id),
       );
-      if (live) latest_chatOnResendByProtocolRef.current[targetProtocol](live);
+      if (!live) return;
+      const channelBlocked =
+        targetProtocol === 'meshtastic'
+          ? meshtasticChannelSendBlockedUntilDump
+          : targetProtocol === 'meshcore'
+            ? meshcoreChannelSendBlockedUntilDump
+            : targetProtocol === 'meshcom'
+              ? meshcomChannelSendBlockedUntilDump
+              : false;
+      if (channelBlocked && live.channel !== -1) return;
+      latest_chatOnResendByProtocolRef.current[targetProtocol](live);
     },
+    channelSendBlockedUntilDump: (targetProtocol) =>
+      targetProtocol === 'meshtastic'
+        ? meshtasticChannelSendBlockedUntilDump
+        : targetProtocol === 'meshcore'
+          ? meshcoreChannelSendBlockedUntilDump
+          : targetProtocol === 'meshcom'
+            ? meshcomChannelSendBlockedUntilDump
+            : false,
     openDm: handleOpenReticulumDmByHash,
     openMeshcoreDm: handleOpenMeshcoreDm,
     selectRoom: setRoomsSelectedRoomId,
@@ -8204,7 +8242,9 @@ function AppContent() {
                                         ? meshtasticChannelSendBlockedUntilDump
                                         : chatProtocol === 'meshcore'
                                           ? meshcoreChannelSendBlockedUntilDump
-                                          : false
+                                          : chatProtocol === 'meshcom'
+                                            ? meshcomChannelSendBlockedUntilDump
+                                            : false
                                     }
                                     onReact={selectByProtocol(
                                       latest_sendReactionByProtocolRef.current,

@@ -4982,7 +4982,7 @@ describe('ChatPanel — draft persistence', () => {
     expect(getComposer()).not.toBeDisabled();
   });
 
-  it.each(['meshtastic', 'meshcore'] as const)(
+  it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
     'keeps %s channel send read-only until the live dump arrives, without blocking DMs',
     async (protocol) => {
       const user = userEvent.setup();
@@ -5040,6 +5040,36 @@ describe('ChatPanel — draft persistence', () => {
       expect(getComposer()).not.toBeDisabled();
     },
   );
+
+  it('keeps MeshCore weather-view channel send read-only until the live dump arrives', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          protocol="meshcore"
+          isConnected
+          channelSendBlockedUntilDump
+          messages={[
+            makeMsg({
+              sender_id: 7,
+              sender_name: 'WxBot',
+              payload: 'Good morning Visalia: Clear. 60F now. Hi 93/Lo 65',
+              packetId: 11,
+            }),
+          ]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Weather view/ }));
+    expect(getComposer()).toBeDisabled();
+    expect(
+      screen.getByText(/Waiting for this radio’s channel list — channel messages are read-only/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTitle('Wait for this radio’s channel list before sending on a channel.'),
+    ).toBeDisabled();
+  });
 
   it('preserves unsent input when switching channels', async () => {
     const user = userEvent.setup();

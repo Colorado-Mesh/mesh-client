@@ -642,6 +642,7 @@ export function useChatOutbox({
   const [rows, setRows] = useState<OutboxEntry[]>([]);
   const rowsRef = useRef<OutboxEntry[]>(rows);
   const drainingRef = useRef(false);
+  const drainAgainRef = useRef(false);
   const isSendAvailableRef = useRef(isSendAvailable);
   const identityIdRef = useRef(identityId);
   const sendFnRef = useRef(sendFn);
@@ -727,7 +728,11 @@ export function useChatOutbox({
   }, []);
 
   const drainOnce = useCallback(async () => {
-    if (drainingRef.current || !isSendAvailable) return;
+    if (!isSendAvailable) return;
+    if (drainingRef.current) {
+      drainAgainRef.current = true;
+      return;
+    }
     drainingRef.current = true;
     try {
       const result = await drainChatOutboxOnce({
@@ -747,6 +752,10 @@ export function useChatOutbox({
       console.warn('mcL0734 [useChatOutbox] drainOnce failed', err);
     } finally {
       drainingRef.current = false;
+      if (drainAgainRef.current) {
+        drainAgainRef.current = false;
+        void drainOnceRef.current();
+      }
     }
   }, [
     protocol,

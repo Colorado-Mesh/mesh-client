@@ -2785,6 +2785,8 @@ export function useMeshcoreRuntime() {
       channelListNodeIdRef.current = null;
       setRestoredChatChannels([]);
       setRestoredChannelKeyByIndex({});
+      setChannelDumpReady(false);
+      setChannelDumpComplete(false);
       applyRestoredMeshcoreChannelLayout(detail.meshcore);
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
@@ -4823,8 +4825,13 @@ export function useMeshcoreRuntime() {
       }
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
-      setChannelDumpReady(false);
-      setChannelDumpComplete(false);
+      // Same-session OpenHop user-TX reopen skips the channel dump. Keep the prior
+      // readiness so Chat does not stay read-only after a DM or channel send.
+      const openHopQuietReopen = meshcoreOpenHopUserTxReopenInFlightRef.current && type === 'tcp';
+      if (!openHopQuietReopen) {
+        setChannelDumpReady(false);
+        setChannelDumpComplete(false);
+      }
       // Drop deferred auto-login from the prior session so it cannot fire mid channel dump.
       if (roomAutoLoginRetryTimerRef.current) {
         clearTimeout(roomAutoLoginRetryTimerRef.current);

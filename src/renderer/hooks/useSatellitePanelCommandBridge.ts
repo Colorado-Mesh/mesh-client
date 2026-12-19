@@ -41,6 +41,8 @@ export interface SatellitePanelCommandHandlers {
     channel: number,
   ) => Promise<void> | void;
   resendChat: (protocol: MeshProtocol, hint: SatelliteResendHint) => void;
+  /** True while Chat must hold channel TX until the connected radio publishes its dump. */
+  channelSendBlockedUntilDump?: (protocol: MeshProtocol) => boolean;
   openDm: (destinationHash: string) => void;
   openMeshcoreDm: (nodeId: number) => void;
   selectRoom?: (roomId: number | null) => void;
@@ -369,6 +371,9 @@ async function dispatchSatelliteCommand(
         typeof payload.replyRef === 'number' || typeof payload.replyRef === 'string'
           ? payload.replyRef
           : undefined;
+      if (destination == null && handlers.channelSendBlockedUntilDump?.(protocol) === true) {
+        return ackFail('channel_dump_pending');
+      }
       const sent = sendChatOnIdentity(identityId, {
         text,
         channelIndex: channel,
@@ -385,6 +390,9 @@ async function dispatchSatelliteCommand(
       const replyId = positiveInt(payload.replyId);
       const channel = payload.channel;
       if (!glyph || replyId == null || typeof channel !== 'number') return ackFail('invalid');
+      if (channel !== -1 && handlers.channelSendBlockedUntilDump?.(protocol) === true) {
+        return ackFail('channel_dump_pending');
+      }
       try {
         await Promise.resolve(handlers.sendReaction(protocol, glyph, replyId, channel));
         return ackOk();

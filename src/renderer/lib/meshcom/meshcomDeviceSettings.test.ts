@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   emptyMeshcomDeviceSettingsAccum,
+  isMeshcomLiveChannelDumpReady,
   mergeMeshcomBleSettingsJson,
   mergeMeshcomSerialInfoText,
   mergeMeshcomSerialWxText,
@@ -154,6 +155,23 @@ describe('meshcomDeviceSettings', () => {
       232, 20,
     ]);
   });
+
+  it.each(['serial', 'ble', 'netconsole'] as const)(
+    'waits for a complete %s settings dump before MeshCom channel send',
+    (connectionType) => {
+      expect(isMeshcomLiveChannelDumpReady({ connectionType, settingsComplete: false })).toBe(
+        false,
+      );
+      expect(isMeshcomLiveChannelDumpReady({ connectionType, settingsComplete: true })).toBe(true);
+    },
+  );
+
+  it.each(['udp', 'tcp', 'http', null] as const)(
+    'treats %s MeshCom links as dump-ready because they never publish listen groups',
+    (connectionType) => {
+      expect(isMeshcomLiveChannelDumpReady({ connectionType, settingsComplete: false })).toBe(true);
+    },
+  );
 
   it('parses serial --wx weather dump', () => {
     const accum = emptyMeshcomDeviceSettingsAccum();

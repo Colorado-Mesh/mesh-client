@@ -147,38 +147,55 @@ describe('useEmergencyOutboxDrain', () => {
     expect(stored.map((r) => r.id)).toEqual([1]);
   });
 
-  it('holds channel-slot emergency rows until the live channel dump arrives', async () => {
-    stored = [
-      makeEntry({
-        id: 11,
-        payload: 'MECP/0/M01',
-        priority: 'emergency',
-        toNode: null,
-        channel: 0,
-      }),
-      makeEntry({
-        id: 12,
-        payload: 'MECP/0/M02',
-        priority: 'emergency',
-        toNode: 42,
-        channel: -1,
-        viewKey: 'dm:42',
-      }),
-    ];
-    const sendFn = vi.fn(ackedSend);
-    renderHook(() => {
-      useEmergencyOutboxDrain({
-        drains: drainsFor({ meshcore: sendFn }, { meshcore: true }).map((drain) =>
-          drain.protocol === 'meshcore' ? { ...drain, channelSendBlockedUntilDump: true } : drain,
-        ),
+  it.each(['meshcore', 'meshcom'] as const)(
+    'holds %s channel-slot emergency rows until the live channel dump arrives',
+    async (protocol) => {
+      stored = [
+        makeEntry({
+          id: 11,
+          protocol,
+          payload: 'MECP/0/M01',
+          priority: 'emergency',
+          toNode: null,
+          channel: 0,
+        }),
+        makeEntry({
+          id: 12,
+          protocol,
+          payload: 'MECP/0/M02',
+          priority: 'emergency',
+          toNode: 42,
+          channel: -1,
+          viewKey: 'dm:42',
+        }),
+      ];
+      const sendFn = vi.fn(ackedSend);
+      renderHook(() => {
+        useEmergencyOutboxDrain({
+          drains: [
+            ...drainsFor({ [protocol]: sendFn }, { [protocol]: true }),
+            ...(protocol === 'meshcom'
+              ? [
+                  {
+                    protocol: 'meshcom' as const,
+                    isSendAvailable: true,
+                    sendFn,
+                    channelSendBlockedUntilDump: true,
+                  },
+                ]
+              : []),
+          ].map((drain) =>
+            drain.protocol === protocol ? { ...drain, channelSendBlockedUntilDump: true } : drain,
+          ),
+        });
       });
-    });
-    await waitFor(() => {
-      expect(mockOutbox.remove).toHaveBeenCalledWith(12);
-    });
-    expect(sendFn).toHaveBeenCalledTimes(1);
-    expect(stored.map((r) => r.id)).toEqual([11]);
-  });
+      await waitFor(() => {
+        expect(mockOutbox.remove).toHaveBeenCalledWith(12);
+      });
+      expect(sendFn).toHaveBeenCalledTimes(1);
+      expect(stored.map((r) => r.id)).toEqual([11]);
+    },
+  );
 
   it('wakes at nextRetryAt for emergency rows when ChatPanel is not mounted', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

@@ -49,10 +49,12 @@ describe('useMeshcoreRuntime retained channel chips across disconnect', () => {
       'const onHistoryIdentity = (ev: Event) => {\n      const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;\n      if (!detail?.meshcore) return;',
     );
     expect(handlerIdx).toBeGreaterThan(-1);
-    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 1400);
+    const handlerWindow = SOURCE.slice(handlerIdx, handlerIdx + 1600);
     expect(handlerWindow).toContain('setChannels([])');
     expect(handlerWindow).toContain('setChannelListNodeId(null)');
     expect(handlerWindow).toContain('setRestoredChatChannels([])');
+    expect(handlerWindow).toContain('setChannelDumpReady(false)');
+    expect(handlerWindow).toContain('setChannelDumpComplete(false)');
     expect(handlerWindow).toContain('applyRestoredMeshcoreChannelLayout(detail.meshcore)');
     expect(handlerWindow).toContain('setMeshcoreIdentityId(detail.meshcore)');
   });

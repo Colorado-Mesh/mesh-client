@@ -1,7 +1,9 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshcoreProtocol } from '@/renderer/lib/protocols/MeshCoreProtocol';
 import { mockConsoleWarn } from '@/renderer/lib/vitestConsoleMock';
+import { useIdentityStore } from '@/renderer/stores/identityStore';
 import type { SatellitePanelCommandEvent } from '@/shared/satellitePanel';
 
 import {
@@ -11,6 +13,11 @@ import {
 
 vi.mock('@/renderer/lib/identityByProtocol', () => ({
   getIdentityIdForProtocol: vi.fn(() => 'mc-1'),
+}));
+
+const sendChatOnIdentity = vi.hoisted(() => vi.fn(() => 'sent'));
+vi.mock('@/renderer/lib/sendChatOnIdentity', () => ({
+  sendChatOnIdentity,
 }));
 
 const api = window.electronAPI.satellitePanel;
@@ -164,5 +171,90 @@ describe('useSatellitePanelCommandBridge rooms commands', () => {
     });
     expect(selectRoom).toHaveBeenNthCalledWith(1, 99);
     expect(selectRoom).toHaveBeenNthCalledWith(2, null);
+  });
+});
+
+describe('useSatellitePanelCommandBridge chat dump gate', () => {
+  beforeEach(() => {
+    sendChatOnIdentity.mockClear();
+    useIdentityStore.setState({
+      identities: {
+        'mc-1': {
+          id: 'mc-1',
+          protocol: meshcoreProtocol,
+          signature: '',
+          transports: [],
+          createdAt: 0,
+          lastSeenAt: 0,
+          selfNodeNum: 1,
+        },
+      },
+      activeIdentityId: 'mc-1',
+    });
+  });
+
+  it('blocks pop-out channel sends and reactions until the dump arrives, without blocking DMs', async () => {
+    const sendReaction = vi.fn().mockResolvedValue(undefined);
+    const emit = mountBridge(
+      baseHandlers({
+        sendReaction,
+        channelSendBlockedUntilDump: () => true,
+      }),
+    );
+    emit({
+      slot: 'chat:meshcore',
+      command: {
+        type: 'sendChat',
+        payload: {
+          text: 'channel',
+          channel: 0,
+          destination: null,
+          identityId: 'mc-1',
+          requestId: 'request-chat-1',
+        },
+      },
+    });
+    emit({
+      slot: 'chat:meshcore',
+      command: {
+        type: 'reactChat',
+        payload: {
+          glyph: '👍',
+          replyId: 9,
+          channel: 0,
+          identityId: 'mc-1',
+          requestId: 'request-react-1',
+        },
+      },
+    });
+    emit({
+      slot: 'chat:meshcore',
+      command: {
+        type: 'sendChat',
+        payload: {
+          text: 'dm',
+          channel: -1,
+          destination: 42,
+          identityId: 'mc-1',
+          requestId: 'request-dm-1',
+        },
+      },
+    });
+    await waitFor(() => {
+      expect(api.ackCommand).toHaveBeenCalledTimes(3);
+    });
+    expect(api.ackCommand).toHaveBeenCalledWith({
+      requestId: 'request-chat-1',
+      ok: false,
+      error: 'channel_dump_pending',
+    });
+    expect(api.ackCommand).toHaveBeenCalledWith({
+      requestId: 'request-react-1',
+      ok: false,
+      error: 'channel_dump_pending',
+    });
+    expect(api.ackCommand).toHaveBeenCalledWith({ requestId: 'request-dm-1', ok: true });
+    expect(sendChatOnIdentity).toHaveBeenCalledTimes(1);
+    expect(sendReaction).not.toHaveBeenCalled();
   });
 });

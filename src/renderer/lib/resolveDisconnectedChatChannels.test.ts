@@ -237,5 +237,12 @@ describe('isChannelSendBlockedUntilLiveDump', () => {
     expect(isChannelSendBlockedUntilLiveDump({ operational: false, liveDumpReady: false })).toBe(
       false,
     );
+    expect(
+      isChannelSendBlockedUntilLiveDump({
+        operational: false,
+        liveDumpReady: false,
+        sendAvailable: true,
+      }),
+    ).toBe(true);
   });
 });

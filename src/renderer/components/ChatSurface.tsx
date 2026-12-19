@@ -40,10 +40,12 @@ function ChatSurface(props: ChatSurfaceProps) {
         isMqttOnly: rest.isMqttOnly,
         connectionType: rest.connectionType,
         dmOnlyChat: rest.dmOnlyChat,
+        channelSendBlockedUntilDump: rest.channelSendBlockedUntilDump,
       }),
     [
       messages,
       protocol,
+      rest.channelSendBlockedUntilDump,
       rest.channels,
       rest.connectionType,
       rest.dmOnlyChat,
