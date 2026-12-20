@@ -119,11 +119,13 @@ export function findDiskMatchForYmlUrl(url, basenames) {
  *   ymlByName: Record<string, string>
  *   basenames: string[]
  *   requiredFiles?: string[]
+ *   allowedBasenames?: string[]
  * }} opts
  * @returns {{ checked: string[], matched: Array<{ yml: string, url: string, disk: string }> }}
  */
 export function assertUpdateYmlUrlsMatchBasenames(opts) {
   const required = opts.requiredFiles ?? [];
+  const candidates = opts.allowedBasenames ?? opts.basenames;
   for (const name of required) {
     if (!(name in opts.ymlByName)) {
       throw new Error(`Missing required update channel file: ${name}`);
@@ -150,11 +152,21 @@ export function assertUpdateYmlUrlsMatchBasenames(opts) {
         );
       }
       // packaging-smoke artifacts omit *.blockmap; verify those on the GitHub release feed.
-      if (url.endsWith('.blockmap')) continue;
-      const disk = findDiskMatchForYmlUrl(url, opts.basenames);
+      if (url.endsWith('.blockmap')) {
+        if (opts.allowedBasenames) {
+          const disk = findDiskMatchForYmlUrl(url, candidates);
+          if (!disk) {
+            throw new Error(
+              `${ymlName} blockmap url ${JSON.stringify(url)} is not in the allowed upload set (found: ${candidates.join(', ') || '(none)'})`,
+            );
+          }
+        }
+        continue;
+      }
+      const disk = findDiskMatchForYmlUrl(url, candidates);
       if (!disk) {
         throw new Error(
-          `${ymlName} url ${JSON.stringify(url)} is not present under the release directory (found: ${opts.basenames.join(', ') || '(none)'})`,
+          `${ymlName} url ${JSON.stringify(url)} is not present under the release directory${opts.allowedBasenames ? ' in the allowed upload set' : ''} (found: ${candidates.join(', ') || '(none)'})`,
         );
       }
       matched.push({ yml: ymlName, url, disk });
@@ -183,7 +195,7 @@ function readUtf8FileIfPresent(filePath) {
 }
 
 /**
- * @param {{ rootDir: string, requiredFiles?: string[] }} opts
+ * @param {{ rootDir: string, requiredFiles?: string[], allowedBasenames?: string[] }} opts
  */
 export function assertUpdateYmlArtifacts(opts) {
   /** @type {Record<string, string>} */
@@ -198,6 +210,7 @@ export function assertUpdateYmlArtifacts(opts) {
     ymlByName,
     basenames: collectReleaseBasenames(opts.rootDir),
     requiredFiles: opts.requiredFiles,
+    allowedBasenames: opts.allowedBasenames,
   });
 }
 
