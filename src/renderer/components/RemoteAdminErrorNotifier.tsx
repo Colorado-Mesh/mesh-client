@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import type { RemoteAdminStatus } from '../lib/types';
 import { useToast } from './Toast';
 
@@ -22,7 +23,7 @@ export default function RemoteAdminErrorNotifier({
     if (status !== 'error' || !errorKey) return;
     if (errorKey === lastNotifiedKeyRef.current) return;
     lastNotifiedKeyRef.current = errorKey;
-    addToast(t(errorKey), 'error', 8000);
+    addToast(t(asAppTranslationKey(errorKey)), 'error', 8000);
   }, [status, errorKey, addToast, t]);
 
   useEffect(() => {

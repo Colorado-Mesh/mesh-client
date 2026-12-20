@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { ElevationProfileResult } from '@/shared/elevation/types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { MAP_OVERLAY_PANEL_CLASS } from './mapControlClasses';
 
 const WIDTH = 320;
@@ -111,7 +112,7 @@ export function TerrainProfileChart({
       ) : null}
       {errorKey ? (
         <p className="text-xs text-red-400" role="alert">
-          {t(errorKey)}
+          {t(asAppTranslationKey(errorKey))}
         </p>
       ) : null}
       {paths ? (

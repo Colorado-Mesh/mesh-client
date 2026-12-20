@@ -1,5 +1,6 @@
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Translate } from '../translateTypes';
 
 const restartStack = vi.fn();
 const onRefresh = vi.fn().mockResolvedValue(undefined);
@@ -76,7 +77,7 @@ describe('isReticulumAutoDataBindBusyError', () => {
 
 describe('humanizeReticulumStackRestartError', () => {
   const t = ((key: string, opts?: { message?: string }) =>
-    opts?.message != null ? `${key}:${opts.message}` : key) as unknown as TFunction;
+    opts?.message != null ? `${key}:${opts.message}` : key) as unknown as Translate;
 
   it('uses dedicated copy for Auto bind busy', () => {
     expect(

@@ -33,6 +33,7 @@ import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemot
 import { formatCoordPair } from '../lib/coordUtils';
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshtasticHwModelDisplay } from '../lib/hardwareModels';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import type { LinkTestTraceResult } from '../lib/linkTestTrace';
 import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
 import { meshcomHwDisplay } from '../lib/meshcom/meshcomHwIds';
@@ -2142,7 +2143,7 @@ export default function NodeDetailModal({
                 {meshcoreStatsErrorFlagKeys(meshcoreRepeaterStatus.errEvents).length > 0 && (
                   <div className="text-muted col-span-2 text-xs">
                     {meshcoreStatsErrorFlagKeys(meshcoreRepeaterStatus.errEvents)
-                      .map((key) => t(key))
+                      .map((key) => t(asAppTranslationKey(key)))
                       .join(' · ')}
                   </div>
                 )}
@@ -2742,7 +2743,7 @@ export default function NodeDetailModal({
                         );
                         setAdminKeyError(
                           msg.startsWith('remoteAdmin.errors.')
-                            ? t(msg)
+                            ? t(asAppTranslationKey(msg))
                             : t('nodeDetailModal.remoteAdminKeyInvalid'),
                         );
                       }
@@ -2770,7 +2771,7 @@ export default function NodeDetailModal({
                           );
                           setAdminKeyError(
                             msg.startsWith('remoteAdmin.errors.')
-                              ? t(msg)
+                              ? t(asAppTranslationKey(msg))
                               : t('nodeDetailModal.remoteAdminKeyInvalid'),
                           );
                         }

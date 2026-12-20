@@ -25,6 +25,8 @@ import {
   tempUnitLabel,
 } from '@/shared/weather/units';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 type LoadState =
   | { status: 'idle' }
   | { status: 'loading'; lat: number; lon: number }
@@ -200,7 +202,7 @@ function ForecastBody({
         <span className="text-title font-semibold">
           {temp != null ? `${roundDisplay(temp, 0)}${tempUnitLabel(tempUnit)}` : '—'}
         </span>
-        <span>{t(`internetWeather.conditions.${codeKey}`)}</span>
+        <span>{t(asAppTranslationKey(`internetWeather.conditions.${codeKey}`))}</span>
       </div>
       {feels != null ? (
         <div className="text-ink-300">
@@ -334,7 +336,7 @@ function ForecastBody({
             return (
               <li key={d.dateIso} className="flex justify-between gap-2">
                 <span>{d.dateIso}</span>
-                <span>{t(`internetWeather.conditions.${dCode}`)}</span>
+                <span>{t(asAppTranslationKey(`internetWeather.conditions.${dCode}`))}</span>
                 <span>
                   {hi != null ? roundDisplay(hi, 0) : '—'} /{' '}
                   {lo != null ? roundDisplay(lo, 0) : '—'}

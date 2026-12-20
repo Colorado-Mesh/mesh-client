@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_SETTINGS_STORAGE_KEY } from '@/renderer/lib/appSettingsStorage';
 import { hydrateDisplayUnits } from '@/renderer/stores/displayUnitsStore';
 
+import type { Translate } from '../translateTypes';
 import type { DiagnosticRemedy, RfDiagnosticRow, RoutingDiagnosticRow } from '../types';
 import {
   formatRoutingPortLabels,
@@ -50,7 +50,7 @@ describe('diagnosticsLabels', () => {
       return `Port${opts.port}`;
     }
     return key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 
   it('translateRfConditionLabel maps known RF conditions', () => {
     expect(translateRfConditionLabel(t, 'Utilization vs. TX')).toBe('UTIL TX');

@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { Activity, Bot, FileDown, MapPin, Plane, Settings, Signal } from 'lucide-react-motion';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +17,7 @@ import {
   type SignalQuality,
   signalQualityFromSnr,
 } from '@/renderer/lib/signalReportParse';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import type { RncpControlKind } from '@/shared/rncpRequestEnable';
 
@@ -239,7 +239,7 @@ function snrPart(key: string, text: string, snr: number): BotReplyPart {
 
 function firmwareBotReplyParts(
   reply: ParsedFirmwareBotReply,
-  t: TFunction,
+  t: Translate,
 ): { title: string; parts: BotReplyPart[] } {
   switch (reply.kind) {
     case 'status':

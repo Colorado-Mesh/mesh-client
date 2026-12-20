@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
-
+import { asAppTranslationKey } from './i18nKeys';
 import type { ProtocolCapabilities } from './radio/BaseRadioProvider';
 import { TAB_SLOT_IDS, type TabIconSlotId } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 import type { MeshProtocol } from './types';
 
 export const CHAT_PANEL_INDEX = TAB_SLOT_IDS.indexOf('Chat');
@@ -130,7 +130,7 @@ export interface ProtocolTabMappings {
 }
 
 export function computeTabMappings(
-  translate: TFunction,
+  translate: Translate,
   _targetProtocol: MeshProtocol,
   targetCapabilities: ProtocolCapabilities,
 ): ProtocolTabMappings {
@@ -139,7 +139,7 @@ export function computeTabMappings(
     const requiredCap = TAB_CAPABILITY_REQUIREMENTS[panelIndex];
     if (requiredCap !== undefined && !tabVisible(targetCapabilities, requiredCap)) return;
     filtered.push({
-      label: translate(tabLabelKey(targetCapabilities, panelIndex)),
+      label: translate(asAppTranslationKey(tabLabelKey(targetCapabilities, panelIndex))),
       slotId: tabIconSlotId(targetCapabilities, panelIndex),
       panelIndex,
     });

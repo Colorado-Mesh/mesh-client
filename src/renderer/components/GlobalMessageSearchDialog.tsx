@@ -14,6 +14,8 @@ import { isTopmostAriaModal, Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIn
 import { PROTOCOL_THEME } from '@/renderer/lib/protocolTheme';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 export interface GlobalMessageSearchDialogProps {
   open: boolean;
   onClose: () => void;
@@ -307,7 +309,7 @@ export function GlobalMessageSearchDialog({
               <option value="all">{t('globalMessageSearch.protocolAll')}</option>
               {enabledProtocols.map((p) => (
                 <option key={p} value={p}>
-                  {t(protocolLabelKey(p))}
+                  {t(asAppTranslationKey(protocolLabelKey(p)))}
                 </option>
               ))}
             </select>
@@ -388,7 +390,7 @@ export function GlobalMessageSearchDialog({
                     <span
                       className={`text-label font-medium ${PROTOCOL_THEME[hit.protocol].nameTextClass}`}
                     >
-                      {t(protocolLabelKey(hit.protocol))}
+                      {t(asAppTranslationKey(protocolLabelKey(hit.protocol)))}
                     </span>
                     <span className="text-2xs text-muted shrink-0">
                       {formatHitTime(hit.timestamp)}

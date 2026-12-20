@@ -41,6 +41,7 @@ import { runTopologyBuild } from '@/renderer/lib/workers/runTopologyBuild';
 import { RETICULUM_TOPOLOGY_DOCS_URL } from '@/shared/docsSite';
 import type { ReticulumPeerWireRow } from '@/shared/reticulum-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { useNomadNetworkStore } from '../stores/nomadNetworkStore';
 import { resolveReticulumPeerLabel, useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { TopologyHopFilterControls } from './TopologyHopFilterControls';
@@ -700,7 +701,10 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
                     stroke={node.online ? '#22c55e' : '#ef4444'}
                     strokeWidth={1.5}
                   />
-                  <InterfaceGlyph glyph={glyph} ariaLabel={t(interfaceGlyphAriaKey(glyph))} />
+                  <InterfaceGlyph
+                    glyph={glyph}
+                    ariaLabel={t(asAppTranslationKey(interfaceGlyphAriaKey(glyph)))}
+                  />
                   <text
                     y={r + 12}
                     textAnchor="middle"

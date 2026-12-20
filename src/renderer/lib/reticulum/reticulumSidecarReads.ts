@@ -1,11 +1,10 @@
-import type { TFunction } from 'i18next';
-
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import {
   registerReticulumDestinationHash,
   reticulumHashToNodeId,
 } from '@/renderer/lib/reticulum/destHash';
 import { formatReticulumProxyErrorMessage } from '@/renderer/lib/reticulum/reticulumProxyErrorHumanize';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { ReticulumRmapDiscoveredWireRow } from '@/shared/reticulum-types';
 import { isExpectedReticulumProxyError } from '@/shared/reticulumProxyIpcError';
 
@@ -444,7 +443,7 @@ export async function pingReticulumDestination(hash: string): Promise<ReticulumP
 }
 
 export function formatReticulumPeerPathToast(
-  t: TFunction,
+  t: Translate,
   result: ReticulumPeerPathResult,
 ): { message: string; variant: 'success' | 'error' } {
   if (result.ok) {
@@ -458,7 +457,7 @@ export function formatReticulumPeerPathToast(
 }
 
 export function formatReticulumPeerProbeToast(
-  t: TFunction,
+  t: Translate,
   result: ReticulumPeerProbeResult,
 ): { message: string; variant: 'success' | 'error' } {
   if (result.ok && result.hops != null) {

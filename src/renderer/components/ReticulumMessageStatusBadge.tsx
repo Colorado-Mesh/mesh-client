@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { DeliveryStatusBadgeFrame } from '@/renderer/components/DeliveryStatusBadgeFrame';
@@ -7,9 +6,12 @@ import {
   parseReticulumViaAtoms,
   type ReticulumVia,
 } from '@/renderer/lib/reticulum/classifyReticulumVia';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { MessageRecord, MessageTransport } from '@/renderer/stores/messageStore';
 import { RETICULUM_MESSAGE_TOO_LARGE_FOR_PROPAGATION } from '@/shared/reticulum-voice-memo-types';
 import { isPnCascadeDeliveryMethod } from '@/shared/reticulumDeliveryMethod';
+
+import { asAppTranslationKey } from '../lib/i18nKeys';
 
 export interface ReticulumMessageStatusBadgeProps {
   status: 'sending' | 'acked' | 'failed' | 'blocked';
@@ -108,7 +110,7 @@ function statusColorClass(
 }
 
 function statusLabelText(
-  t: TFunction,
+  t: Translate,
   status: OutboundStatus,
   deliveryMethod: MessageRecord['reticulumDeliveryMethod'] | undefined,
   error: string | undefined,
@@ -147,7 +149,7 @@ function statusLabelText(
 }
 
 function viaPrefixText(
-  t: TFunction,
+  t: Translate,
   deliveryMethod: MessageRecord['reticulumDeliveryMethod'] | undefined,
   atoms: ReticulumVia[],
   viasLabel: string,
@@ -164,7 +166,7 @@ function viaPrefixText(
   if (atoms.length > 1) {
     return t('chatPanel.sentViaMultiple', { vias: viasLabel });
   }
-  return t(tooltipKeyForVia(atoms[0]));
+  return t(asAppTranslationKey(tooltipKeyForVia(atoms[0])));
 }
 
 export function ReticulumMessageStatusBadge({
@@ -188,7 +190,7 @@ export function ReticulumMessageStatusBadge({
     ? t('chatPanel.voiceMemo.tooLargeForPropagation')
     : status === 'blocked'
       ? error
-        ? t(error)
+        ? t(asAppTranslationKey(error))
         : t('messageStatusBadge.blockedDefault')
       : deliveryMethod === 'paper' && status === 'acked'
         ? viaPrefix

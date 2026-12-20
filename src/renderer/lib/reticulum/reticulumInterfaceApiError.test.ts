@@ -1,10 +1,10 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import { humanizeReticulumInterfaceApiError } from './reticulumInterfaceApiError';
 
-function mockT(): TFunction {
-  return ((key: string) => key) as unknown as TFunction;
+function mockT(): Translate {
+  return (key: string) => key;
 }
 
 describe('humanizeReticulumInterfaceApiError', () => {

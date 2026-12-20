@@ -9,6 +9,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumPropagationMode';
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { useToast } from './Toast';
 
 export interface ReticulumPropagationNoticeProps {
@@ -89,7 +90,7 @@ export function ReticulumPropagationNotice({
                     const errKey =
                       useReticulumPropagationStore.getState().lastAddError ??
                       'reticulumPropagation.addFailed';
-                    addToast(t(errKey), 'error');
+                    addToast(t(asAppTranslationKey(errKey)), 'error');
                   }
                 })
                 .catch((err: unknown) => {

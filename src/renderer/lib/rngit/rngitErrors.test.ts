@@ -1,9 +1,9 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import { analyzeRngitAddress, humanizeRngitError } from './rngitErrors';
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = ((key: string) => key) as unknown as Translate;
 const HASH = '897772eb1331eba09a6fd411fe9f8762';
 
 describe('analyzeRngitAddress', () => {

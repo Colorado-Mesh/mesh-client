@@ -116,6 +116,7 @@ import type { RrcChatMessage, RrcHubInfo, RrcRoomMember } from '@/shared/rrc-typ
 import { touch } from '@/shared/touch';
 
 import { useConversationMutes } from '../hooks/useConversationMutes';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { isRrcRoomMuted, rrcMuteViewKey } from '../lib/rrcMention';
 import { CatchUpButton } from './chat/CatchUpButton';
 import { ChatSummaryCard } from './chat/ChatSummaryCard';
@@ -1073,7 +1074,7 @@ function RrcPanel({
         return;
       };
       const runSlashUsage = (messageKey: string): void => {
-        useRrcSessionStore.getState().setError(t(messageKey));
+        useRrcSessionStore.getState().setError(t(asAppTranslationKey(messageKey)));
         return;
       };
       const runSlashNick = async (nickname: string): Promise<void> => {
@@ -1090,7 +1091,9 @@ function RrcPanel({
             );
           }
           setRrcSendError(
-            applied.message.startsWith('rrc.') ? t(applied.message) : applied.message,
+            applied.message.startsWith('rrc.')
+              ? t(asAppTranslationKey(applied.message))
+              : applied.message,
           );
           return;
         }
@@ -1490,7 +1493,7 @@ function RrcPanel({
 
   const bannerText = moderationBanner
     ? moderationBanner.startsWith('rrc.')
-      ? t(moderationBanner)
+      ? t(asAppTranslationKey(moderationBanner))
       : moderationBanner
     : null;
 

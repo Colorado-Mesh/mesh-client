@@ -4,13 +4,13 @@ import type { NodeSqliteDB } from './db-compat';
 
 /** Read errors propagate: an unreadable record must never become an empty replacement. */
 export function getIncidentsOn(db: NodeSqliteDB): IncidentSnapshot {
-  const rows = db.prepare('SELECT id, payload FROM emergency_incidents').all() as {
+  const rows = db.prepare('SELECT id, payload FROM emergency_incidents').all<{
     id: string;
     payload: string;
-  }[];
+  }>();
   const tombstones = db
     .prepare('SELECT id, resolved_at FROM emergency_incident_tombstones')
-    .all() as { id: string; resolved_at: number }[];
+    .all<{ id: string; resolved_at: number }>();
   return parseIncidentSnapshot({
     incidents: Object.fromEntries(rows.map((row) => [row.id, JSON.parse(row.payload)])),
     resolvedTombstones: Object.fromEntries(tombstones.map((row) => [row.id, row.resolved_at])),

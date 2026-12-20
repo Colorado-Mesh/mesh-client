@@ -133,7 +133,7 @@ export function registerRrcDbIpcHandlers({ ipcMain }: RrcDbIpcDeps): void {
              ORDER BY COALESCE(received_at, timestamp) DESC, id DESC
              LIMIT ?`,
         )
-        .all(hub, roomKey, safeLimit) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(hub, roomKey, safeLimit);
       rows.reverse();
       return rows;
     } catch (err) {
@@ -234,7 +234,7 @@ export function registerRrcDbIpcHandlers({ ipcMain }: RrcDbIpcDeps): void {
              ORDER BY last_seen DESC
              LIMIT ?`,
         )
-        .all(hub, safeLimit) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(hub, safeLimit);
     } catch (err) {
       finishDbIpcHandler('db:listRrcNicks', err);
     }

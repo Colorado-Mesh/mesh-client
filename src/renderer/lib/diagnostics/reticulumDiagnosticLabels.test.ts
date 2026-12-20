@@ -1,8 +1,8 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RfDiagnosticRow } from '@/renderer/lib/types';
 
+import type { Translate } from '../translateTypes';
 import { translateReticulumDiagnosticCause } from './reticulumDiagnosticLabels';
 
 describe('translateReticulumDiagnosticCause', () => {
@@ -11,7 +11,7 @@ describe('translateReticulumDiagnosticCause', () => {
       return key;
     }
     return params ? `${key}:${JSON.stringify(params)}` : key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 
   it('localizes interface type wire value to acronym', () => {
     const row: RfDiagnosticRow = {

@@ -14,6 +14,8 @@ import {
 } from '@/renderer/lib/reticulum/reticulumGamesMetadata';
 import type { GameSession } from '@/shared/games-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 export interface ChessBoardProps {
   session: GameSession;
   /** UCI move string, e.g. `e2e4` or `e7e8q`. */
@@ -128,7 +130,7 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
   } else if (terminal === 'draw') {
     statusText = t('gamesPanel.chess.draw');
   } else if (!isActive) {
-    statusText = t(`gamesPanel.status.${session.status}`, {
+    statusText = t(asAppTranslationKey(`gamesPanel.status.${session.status}`), {
       defaultValue: session.status,
     });
   } else if (isMyTurn) {
@@ -225,7 +227,9 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
                   aria-label={t('gamesPanel.chess.squareAria', {
                     square,
                     piece: piece
-                      ? t(`gamesPanel.chess.pieceNames.${piece}`, { defaultValue: piece })
+                      ? t(asAppTranslationKey(`gamesPanel.chess.pieceNames.${piece}`), {
+                          defaultValue: piece,
+                        })
                       : t('gamesPanel.chess.emptySquare'),
                   })}
                   disabled={disabled || !isMyTurn || !!promoBase}
@@ -264,7 +268,7 @@ export function ChessBoard({ session, onMove, disabled = false }: ChessBoardProp
                     key={p}
                     type="button"
                     className="text-ink-100 hover:bg-ink-800 flex h-10 w-10 items-center justify-center rounded text-2xl disabled:cursor-default disabled:opacity-40"
-                    aria-label={t(`gamesPanel.chess.promoteTo.${p}`)}
+                    aria-label={t(asAppTranslationKey(`gamesPanel.chess.promoteTo.${p}`))}
                     disabled={disabled || !isMyTurn}
                     onClick={() => {
                       commitMove(`${promoBase}${p}`);

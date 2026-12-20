@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -16,8 +15,9 @@ import {
   RETICULUM_CAPABILITIES,
 } from './radio/BaseRadioProvider';
 import { TAB_SLOT_IDS } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 
-const identityT = ((key: string) => key) as unknown as TFunction;
+const identityT = ((key: string) => key) as unknown as Translate;
 
 describe('computeTabMappings', () => {
   it('keeps TAB_CAPABILITY_REQUIREMENTS parallel to TAB_SLOT_IDS', () => {

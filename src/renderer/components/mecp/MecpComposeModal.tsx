@@ -15,6 +15,7 @@ import {
   severityLabelKey,
 } from '@/renderer/lib/mecp/mecpMessages';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { TEXTAREA_BOX_CLASS } from '../ui/formClasses';
 
 const SEVERITY_ORDER: Severity[] = [0, 1, 2, 3];
@@ -265,7 +266,7 @@ export function MecpComposeModal({
             <button
               key={s}
               type="button"
-              aria-label={t(severityLabelKey(s))}
+              aria-label={t(asAppTranslationKey(severityLabelKey(s)))}
               aria-pressed={severity === s}
               onClick={() => {
                 clearError();
@@ -277,7 +278,7 @@ export function MecpComposeModal({
                   : 'bg-ink-800 text-ink-300'
               }`}
             >
-              {t(severityLabelKey(s))}
+              {t(asAppTranslationKey(severityLabelKey(s)))}
             </button>
           ))}
         </div>

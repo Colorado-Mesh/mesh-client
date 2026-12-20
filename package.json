@@ -127,6 +127,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md,sh}\" && sort-package-json --ignore \"**/*.md\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md,sh}\" && sort-package-json --check --ignore \"**/*.md\"",
     "generate:help-topics": "node scripts/generate-help-topics.mjs",
+    "generate:i18n-resources": "node scripts/generate-i18n-resources.mjs",
     "generate:log-message-codes": "node scripts/generate-log-message-codes.mjs",
     "graph:index": "codegraph index",
     "graph:status": "codegraph status",

@@ -1,5 +1,6 @@
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 import { useReticulumStampActivityStore } from '../stores/reticulumStampActivityStore';
 
@@ -18,7 +19,7 @@ export interface ReticulumStampDiagnosticsSnapshot {
 
 function formatEntry(
   entry: ReturnType<typeof useReticulumStampActivityStore.getState>['recent'][number],
-  t: TFunction,
+  t: Translate,
 ): string {
   if (entry.source === 'lxmf') {
     return t('reticulumStamps.entryLxmf', {

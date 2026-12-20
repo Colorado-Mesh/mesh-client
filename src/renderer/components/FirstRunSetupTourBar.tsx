@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MeshProtocol } from '../../shared/meshProtocol';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { PROTOCOL_THEME } from '../lib/protocolTheme';
 import { focusSelectedSectionTabSoon } from './firstRunFocus';
 import { Button } from './ui/Button';
@@ -54,7 +55,7 @@ export function FirstRunSetupTourBar({ protocols, step, onNext, onSkip }: Props)
           {t('firstRun.tourStep', { name, step: step + 1, total: protocols.length })}
         </p>
         <p className="text-muted text-xs leading-relaxed">
-          {t(TOUR_HINT_KEY[protocol])}
+          {t(asAppTranslationKey(TOUR_HINT_KEY[protocol]))}
           {isLast ? ` ${t('firstRun.tourLastHint')}` : ''}
         </p>
       </div>

@@ -24,8 +24,9 @@ export interface MeshProfileStored extends MeshProfileRecord {
 }
 
 function readAppSetting(db: NodeSqliteDB, key: string): string | null {
-  const row = db.prepareOnce('SELECT value FROM app_settings WHERE key = ?').get(key) as
-    { value: string } | undefined;
+  const row = db
+    .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+    .get<{ value: string }>(key);
   return row?.value ?? null;
 }
 

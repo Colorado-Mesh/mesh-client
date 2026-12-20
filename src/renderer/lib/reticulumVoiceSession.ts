@@ -4,6 +4,7 @@
 
 import { pushAppToast } from '@/renderer/components/Toast';
 import i18n from '@/renderer/lib/i18n';
+import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
 import {
   attachVoicePcmCapture,
   type VoicePcmCaptureHandle,
@@ -580,7 +581,7 @@ export async function reticulumVoiceCallPeer(
   });
   if ('errorKey' in resolved) {
     console.warn('mcL1091 [reticulumVoice] dial aborted — no identity or destination hash');
-    pushAppToast(i18n.t(resolved.errorKey), 'error');
+    pushAppToast(i18n.t(asAppTranslationKey(resolved.errorKey)), 'error');
     return;
   }
 

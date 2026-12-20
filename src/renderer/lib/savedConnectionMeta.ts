@@ -1,6 +1,5 @@
-import type { TFunction } from 'i18next';
-
 import { formatRelativeOrIsoDate } from './formatRelativeOrIsoDate';
+import type { Translate } from './translateTypes';
 import type { ConnectionType } from './types';
 
 export interface SavedConnectionMetaInput {
@@ -27,7 +26,7 @@ function isUsbId(value: number | undefined): value is number {
  * (serial only), last BLE signal (BLE only), then last-used time. Empty parts are dropped so a row
  * with no extra data stays compact.
  */
-export function savedConnectionMetaParts(entry: SavedConnectionMetaInput, t: TFunction): string[] {
+export function savedConnectionMetaParts(entry: SavedConnectionMetaInput, t: Translate): string[] {
   const parts: string[] = [];
   const model = entry.manufacturerModel?.trim();
   if (model) parts.push(model);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import {
@@ -20,6 +21,7 @@ import {
   validateXyzTemplate,
 } from '@/shared/offlineMaps/customMapSources';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { CHECKBOX_CLASS, INPUT_BOX_SM_CLASS } from '../ui/formClasses';
 
 export function formatBytes(n: number): string {
@@ -38,7 +40,7 @@ const BUILTIN_LABEL_KEYS: Record<OfflineMapBasemapId, string> = {
   'usgs-topo': 'mapPanel.basemapUsgsTopo',
 };
 
-type TranslateFn = (key: string) => string;
+type TranslateFn = Translate;
 
 /** Literal keys (no dynamic template) so `check:i18n` can see every usage. */
 function customSourceErrorText(
@@ -369,13 +371,13 @@ export function CustomMapSourcesSection() {
           isOfflineMapBasemapId(id) ? (
             <li key={id} className="text-2xs text-ink-300 flex items-center justify-between gap-1">
               <span className="min-w-0 truncate">
-                {t(BUILTIN_LABEL_KEYS[id])} · {formatBytes(bytes)}
+                {t(asAppTranslationKey(BUILTIN_LABEL_KEYS[id]))} · {formatBytes(bytes)}
               </span>
               <button
                 type="button"
                 className={SMALL_BUTTON_CLASS}
                 aria-label={t('mapPanel.customSources.clearCacheAria', {
-                  name: t(BUILTIN_LABEL_KEYS[id]),
+                  name: t(asAppTranslationKey(BUILTIN_LABEL_KEYS[id])),
                 })}
                 onClick={() => {
                   void clearSource(id);

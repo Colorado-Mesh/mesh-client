@@ -42,6 +42,7 @@ import {
   isGamesDeliveryInFlight,
 } from '@/shared/games-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { buttonClassName } from './ui/Button';
 import { INPUT_BOX_SM_CLASS, SELECT_BOX_SM_CLASS } from './ui/formClasses';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -290,7 +291,7 @@ function GamesPanel({ isActive }: GamesPanelProps) {
                         : ''
                     }`}
                     aria-label={t('gamesPanel.sessionRowAria', {
-                      app: t(`gamesPanel.apps.${session.app_id}`, {
+                      app: t(asAppTranslationKey(`gamesPanel.apps.${session.app_id}`), {
                         defaultValue: session.app_id,
                       }),
                       peer: sessionPeerLabel(session),
@@ -301,14 +302,14 @@ function GamesPanel({ isActive }: GamesPanelProps) {
                   >
                     <span className="min-w-0 flex-1 truncate">
                       <span className="text-ink-100 font-medium">
-                        {t(`gamesPanel.apps.${session.app_id}`, {
+                        {t(asAppTranslationKey(`gamesPanel.apps.${session.app_id}`), {
                           defaultValue: session.app_id,
                         })}
                       </span>
                       <span className="text-ink-400 ml-1">{sessionPeerLabel(session)}</span>
                     </span>
                     <span className="text-ink-400">
-                      {t(`gamesPanel.status.${session.status}`, {
+                      {t(asAppTranslationKey(`gamesPanel.status.${session.status}`), {
                         defaultValue: session.status,
                       })}
                     </span>

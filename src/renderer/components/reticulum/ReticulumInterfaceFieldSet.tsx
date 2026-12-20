@@ -9,6 +9,7 @@ import {
   validateReticulumCatalogField,
 } from '@/renderer/lib/reticulum/reticulumInterfaceCatalog';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { INPUT_BOX_CLASS, SELECT_BOX_CLASS } from '../ui/formClasses';
 
 export interface ReticulumSerialPortChoice {
@@ -59,7 +60,9 @@ export function ReticulumInterfaceFieldSet({
   const renderField = (field: ReticulumCatalogField) => {
     const id = `${idPrefix}-${field.key}`;
     const value = fieldValue(field, values);
-    const label = t(reticulumCatalogFieldLabelKey(field), { defaultValue: field.key });
+    const label = t(asAppTranslationKey(reticulumCatalogFieldLabelKey(field)), {
+      defaultValue: field.key,
+    });
     const errorKey = validateReticulumCatalogField(field, value);
     // Only surface an error once the user has typed something; an untouched
     // required field is flagged on submit, not while the form is still blank.
@@ -100,9 +103,14 @@ export function ReticulumInterfaceFieldSet({
           >
             {(field.options ?? []).map((option) => (
               <option key={option} value={option}>
-                {t(`connectionPanel.reticulumInterfaces.fieldOption.${field.key}.${option}`, {
-                  defaultValue: option,
-                })}
+                {t(
+                  asAppTranslationKey(
+                    `connectionPanel.reticulumInterfaces.fieldOption.${field.key}.${option}`,
+                  ),
+                  {
+                    defaultValue: option,
+                  },
+                )}
               </option>
             ))}
           </select>
@@ -167,7 +175,7 @@ export function ReticulumInterfaceFieldSet({
         />
         {showError ? (
           <span id={`${id}-error`} role="alert" className="text-label mt-1 block text-red-300">
-            {t(errorKey)}
+            {t(asAppTranslationKey(errorKey))}
           </span>
         ) : null}
       </label>

@@ -21,8 +21,9 @@ export function writeRendererStorageDeletionState(
   const proposed = parseRendererStorageDeletionState(value);
   return withFullSqliteSync(db, () =>
     db.transaction(() => {
-      const row = db.prepareOnce('SELECT value FROM app_settings WHERE key = ?').get(key) as
-        { value: string } | undefined;
+      const row = db
+        .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+        .get<{ value: string }>(key);
       const previous = parseRendererStorageDeletionState(row?.value);
       if (proposed.secretRevision !== previous.secretRevision) {
         throw new Error('Stale secure credential recovery receipt');
@@ -52,7 +53,7 @@ export function commitImportedRendererStorageIntents(
         if (!isRendererStorageDeletionSetting(key))
           throw new TypeError('Invalid imported renderer storage key');
         const intent = parseRendererStorageIntent(JSON.stringify(pending));
-        const row = read.get(key) as { value: string } | undefined;
+        const row = read.get<{ value: string }>(key);
         const previous = parseRendererStorageDeletionState(row?.value);
         const consumed = hasAppliedRendererStorageIntent(previous, intent);
         const next = {

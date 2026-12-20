@@ -67,6 +67,7 @@ import { buildNomadSnapshot } from '@/renderer/lib/satellite/satelliteSnapshots'
 import { RETICULUM_NOMAD_DOCS_URL } from '@/shared/docsSite';
 import type { NomadNodeRow, NomadPageRequestData } from '@/shared/nomad-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { useNomadNetworkStore } from '../stores/nomadNetworkStore';
 import {
   formatNomadPageCountdown,
@@ -927,7 +928,7 @@ function NomadNetworkPanel({
     [downloadNodeFile],
   );
 
-  const searchPlaceholder = t(nomadNetworkSearchPlaceholderKey(activeTab), {
+  const searchPlaceholder = t(asAppTranslationKey(nomadNetworkSearchPlaceholderKey(activeTab)), {
     count: activeTab === 'favourites' ? favouritesCount : allRows.length,
   });
 
@@ -940,7 +941,7 @@ function NomadNetworkPanel({
       return <p className="text-muted px-3 pb-3 text-sm">{t('nomadNetwork.serving.title')}</p>;
     }
     if (filteredRows.length === 0) {
-      return <p className="text-muted px-3 pb-3 text-sm">{t(emptyKey)}</p>;
+      return <p className="text-muted px-3 pb-3 text-sm">{t(asAppTranslationKey(emptyKey))}</p>;
     }
     return sortedRows.map((node) => {
       const isSelected = selectedHash?.toLowerCase() === node.destination_hash.toLowerCase();
@@ -1085,13 +1086,13 @@ function NomadNetworkPanel({
                         key={key}
                         type="button"
                         aria-pressed={active}
-                        aria-label={t(nomadSortAriaLabelKey(key, dirForAria))}
+                        aria-label={t(asAppTranslationKey(nomadSortAriaLabelKey(key, dirForAria)))}
                         className={`rounded-control inline-flex items-center gap-1 px-2 py-1 transition-colors ${active ? 'bg-sidebar-active-bg text-ink-100' : 'text-muted hover:text-ink-200'}`}
                         onClick={() => {
                           toggleSort(key);
                         }}
                       >
-                        {t(nomadSortLabelKey(key))}
+                        {t(asAppTranslationKey(nomadSortLabelKey(key)))}
                         {active &&
                           (sortDir === 'asc' ? (
                             <ChevronUp aria-hidden size={14} />
@@ -1467,7 +1468,10 @@ function NomadNetworkPanel({
                 <div className="space-y-1">
                   <p className="text-muted text-sm">
                     {pageLoadingProgress
-                      ? t(pageLoadingProgress.messageKey, pageLoadingProgress.messageParams)
+                      ? t(
+                          asAppTranslationKey(pageLoadingProgress.messageKey),
+                          pageLoadingProgress.messageParams,
+                        )
                       : pageLoadingStartedAt == null
                         ? t('nomadNetwork.pageLoading')
                         : pageLoadingRetrying

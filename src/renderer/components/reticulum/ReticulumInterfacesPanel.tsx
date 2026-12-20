@@ -111,6 +111,7 @@ import type {
   ReticulumInterfaceRow,
   ReticulumSerialPortOption,
 } from '@/renderer/lib/reticulum/useReticulumInterfaceSnapshot';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useReticulumUiStore } from '@/renderer/stores/reticulumUiStore';
 import {
   formatConnectHostLiteral,
@@ -135,6 +136,8 @@ import {
   RNODE_ANTENNA_GAIN_DBI_EXTRA_CONFIG_KEY,
   rnodeRfEirpValidationErrorKey,
 } from '@/shared/reticulumRnodeRfProfiles';
+
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 
 const DEFAULT_RNODE_PRESET_FOR_LOCALE =
   defaultReticulumRnodePresetForRegion(regionFromLocales()) || 'rnode_us';
@@ -462,10 +465,13 @@ export function ReticulumInterfacesPanel({
       if (catalogFields.length > 0) {
         const invalid = firstReticulumCatalogFieldError(catalogFields, catalogFieldValues);
         if (invalid) {
-          const label = t(`connectionPanel.reticulumInterfaces.field.${invalid.field.key}`, {
-            defaultValue: invalid.field.key,
-          });
-          setInterfaceError(`${label}: ${t(invalid.errorKey)}`);
+          const label = t(
+            asAppTranslationKey(`connectionPanel.reticulumInterfaces.field.${invalid.field.key}`),
+            {
+              defaultValue: invalid.field.key,
+            },
+          );
+          setInterfaceError(`${label}: ${t(asAppTranslationKey(invalid.errorKey))}`);
           return;
         }
         applyReticulumCatalogFieldsToBody(body, catalogFields, catalogFieldValues);
@@ -480,7 +486,9 @@ export function ReticulumInterfacesPanel({
         } else {
           const i2pErrorKey = validateReticulumI2pPeers(ifaceHost);
           if (i2pErrorKey) {
-            setInterfaceError(t(i2pErrorKey, { max: RETICULUM_I2P_PEERS_MAX_LENGTH }));
+            setInterfaceError(
+              t(asAppTranslationKey(i2pErrorKey), { max: RETICULUM_I2P_PEERS_MAX_LENGTH }),
+            );
             return;
           }
           body.host = ifaceHost.trim();
@@ -888,7 +896,9 @@ export function ReticulumInterfacesPanel({
     } else if (patchType === 'i2p') {
       const i2pErrorKey = validateReticulumI2pPeers(patchHost);
       if (i2pErrorKey) {
-        setInterfaceError(t(i2pErrorKey, { max: RETICULUM_I2P_PEERS_MAX_LENGTH }));
+        setInterfaceError(
+          t(asAppTranslationKey(i2pErrorKey), { max: RETICULUM_I2P_PEERS_MAX_LENGTH }),
+        );
         return;
       }
     } else if (patchType === 'rnode' && isReticulumTcpRnodeSerialPort(patchSerialPort)) {
@@ -2120,7 +2130,9 @@ function InterfaceEditPanel({
               for (const key of catalogOwnedKeys) {
                 const field = catalogFieldByKey.get(key);
                 const label = field
-                  ? t(reticulumCatalogFieldLabelKey(field), { defaultValue: key })
+                  ? t(asAppTranslationKey(reticulumCatalogFieldLabelKey(field)), {
+                      defaultValue: key,
+                    })
                   : key;
                 addToast(
                   t('connectionPanel.reticulumInterfaces.advancedCatalogKeyReserved', {
@@ -2168,9 +2180,14 @@ function InterfaceEditPanel({
               );
               addToast(
                 fieldError
-                  ? `${t(`connectionPanel.reticulumInterfaces.field.${fieldError.field.key}`, {
-                      defaultValue: fieldError.field.key,
-                    })}: ${t(fieldError.errorKey)}`
+                  ? `${t(
+                      asAppTranslationKey(
+                        `connectionPanel.reticulumInterfaces.field.${fieldError.field.key}`,
+                      ),
+                      {
+                        defaultValue: fieldError.field.key,
+                      },
+                    )}: ${t(asAppTranslationKey(fieldError.errorKey))}`
                   : t('connectionPanel.reticulumInterfaces.invalidMode'),
                 'error',
               );
@@ -2194,11 +2211,8 @@ function InterfaceEditPanel({
   );
 }
 
-function interfaceListGroupLabel(
-  t: (key: string) => string,
-  groupId: ReticulumInterfaceListGroupId,
-): string {
-  return t(reticulumInterfaceListGroupLabelKey(groupId));
+function interfaceListGroupLabel(t: Translate, groupId: ReticulumInterfaceListGroupId): string {
+  return t(asAppTranslationKey(reticulumInterfaceListGroupLabelKey(groupId)));
 }
 
 function InterfacesSection({
@@ -3014,7 +3028,7 @@ function InterfacesSection({
                                 </span>
                               ) : null}
                               <HelpTooltip
-                                text={t(help.purposeKey)}
+                                text={t(asAppTranslationKey(help.purposeKey))}
                                 ariaLabel={t('connectionPanel.reticulumInterfaces.purposeAria', {
                                   name: iface.name,
                                 })}
@@ -3107,10 +3121,15 @@ function InterfacesSection({
                                       : 'text-indigo-300/80'
                                 }`}
                               >
-                                {t(`diagnosticsPanel.reticulum.audit.${primaryAudit.kind}`, {
-                                  name: primaryAudit.interface_name ?? iface.name,
-                                  message: primaryAudit.message,
-                                })}
+                                {t(
+                                  asAppTranslationKey(
+                                    `diagnosticsPanel.reticulum.audit.${primaryAudit.kind}`,
+                                  ),
+                                  {
+                                    name: primaryAudit.interface_name ?? iface.name,
+                                    message: primaryAudit.message,
+                                  },
+                                )}
                               </span>
                             ) : null}
                           </span>

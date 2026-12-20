@@ -1,4 +1,5 @@
-import type { TFunction } from 'i18next';
+import { asAppTranslationKey } from '../i18nKeys';
+import type { Translate } from '../translateTypes';
 
 const IDENTITY_NOT_CONFIGURED = 'identity not configured';
 const IDENTITY_NOT_CONFIGURED_LIVE = 'identity not configured for live stack';
@@ -9,7 +10,7 @@ function normalizeApiError(error: string | null | undefined): string {
 
 export function humanizeReticulumInterfaceApiError(
   error: string | null | undefined,
-  t: TFunction,
+  t: Translate,
   fallbackKey: string,
 ): string {
   const normalized = normalizeApiError(error);
@@ -20,5 +21,5 @@ export function humanizeReticulumInterfaceApiError(
   if (trimmed) {
     return trimmed;
   }
-  return t(fallbackKey);
+  return t(asAppTranslationKey(fallbackKey));
 }

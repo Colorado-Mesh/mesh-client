@@ -1,5 +1,6 @@
 import type { UpdateErrorPayload, UpdateManifestErrorCode } from '@/shared/updateManifestProtocol';
 
+import { asAppTranslationKey } from './i18nKeys';
 import type { Translate } from './translateTypes';
 
 const ERROR_KEYS: Record<UpdateManifestErrorCode, string> = {
@@ -19,7 +20,7 @@ const ERROR_KEYS: Record<UpdateManifestErrorCode, string> = {
 /** Renderer-side copy for typed update verification failures; legacy updater errors keep their message. */
 export function resolveUpdateErrorMessage(t: Translate, info: UpdateErrorPayload): string {
   if (info.code) {
-    return t(ERROR_KEYS[info.code]);
+    return t(asAppTranslationKey(ERROR_KEYS[info.code]));
   }
   return info.message.trim() || t('updateStatus.updateError');
 }

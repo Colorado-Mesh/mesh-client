@@ -12,6 +12,7 @@ import {
 } from '@/renderer/lib/meshcom/meshcomGrcGroups';
 import { addMeshcomGrcLocalChannel } from '@/renderer/lib/meshcom/meshcomGrcLocalChannels';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { INPUT_BOX_CLASS, NOTICE_CLASS } from './ui/formClasses';
 
 export interface MeshComGrcChatManagerProps {
@@ -171,11 +172,11 @@ export default function MeshComGrcChatManager({
                         <span className="text-ink-200 min-w-0 flex-1">
                           {meshcomGrcChannelLabel(g.id, (id) => t('meshcom.channelGroup', { id }))}
                           <span className="text-muted block">
-                            {t(`meshcom.grc.notes.${g.noteKey}`)}
+                            {t(asAppTranslationKey(`meshcom.grc.notes.${g.noteKey}`))}
                           </span>
                           {g.reachKey ? (
                             <span className="text-muted block">
-                              {t(`meshcom.grc.reach.${g.reachKey}`)}
+                              {t(asAppTranslationKey(`meshcom.grc.reach.${g.reachKey}`))}
                             </span>
                           ) : null}
                         </span>

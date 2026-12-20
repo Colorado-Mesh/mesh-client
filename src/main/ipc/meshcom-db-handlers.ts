@@ -82,11 +82,10 @@ function pruneMeshcomContactsForIdentityOn(
   identityId: string,
   cap: number,
 ): number {
-  const total = (
+  const total =
     db
       .prepareOnce('SELECT COUNT(*) AS cnt FROM meshcom_contacts WHERE identity_id = ?')
-      .get(identityId) as { cnt: number }
-  ).cnt;
+      .get<{ cnt: number }>(identityId)?.cnt ?? 0;
   if (total <= cap) return 0;
   return Number(
     db
@@ -124,7 +123,7 @@ export function pruneMeshcomContactsByCountOn(
        GROUP BY identity_id
        HAVING COUNT(*) > ?`,
     )
-    .all(cap) as { identity_id: string; cnt: number }[];
+    .all<{ identity_id: string; cnt: number }>(cap);
   if (overCap.length === 0) return 0;
   const deleteExcess = db.prepareOnce(
     `DELETE FROM meshcom_contacts
@@ -153,7 +152,7 @@ export function listMeshcomMessageChannelsOn(
        WHERE identity_id = @identity AND channel_idx IS NOT NULL
        ORDER BY channel_idx`,
     )
-    .all({ identity: identityId }) as { channel: number }[];
+    .all<{ channel: number }>({ identity: identityId });
 }
 
 /** Clear one MeshCom identity's saved messages (all channels). Also drops pre-rebind `*` rows. */
@@ -390,7 +389,7 @@ function loadMeshcomMessageIdentity(
        FROM meshcom_messages
        WHERE identity_id = ? AND msg_id = ?`,
     )
-    .get(identityId, msgId) as MeshcomStoredIdentity | undefined;
+    .get<MeshcomStoredIdentity>(identityId, msgId);
 }
 
 /** Reuse a minted id that already stores this message; otherwise the first free id. */
@@ -504,15 +503,13 @@ export function rebindMeshcomIdentityOn(
   const runRebind = db.transaction((): { changes: number } => {
     const sourceIds: string[] =
       fromId === '*'
-        ? (
-            db
-              .prepareOnce(
-                `SELECT DISTINCT identity_id AS id FROM meshcom_messages WHERE identity_id != ?
+        ? db
+            .prepareOnce(
+              `SELECT DISTINCT identity_id AS id FROM meshcom_messages WHERE identity_id != ?
                  UNION
                  SELECT DISTINCT identity_id AS id FROM meshcom_contacts WHERE identity_id != ?`,
-              )
-              .all(toId, toId) as { id: string | null }[]
-          )
+            )
+            .all<{ id: string | null }>(toId, toId)
             // Keep empty-string identity_id buckets (schema default); drop only non-strings / toId.
             .map((r) => r.id)
             .filter((id): id is string => typeof id === 'string' && id !== toId)
@@ -551,7 +548,7 @@ export function rebindMeshcomIdentityOn(
                WHERE identity_id = @toId AND msg_id IS NOT NULL
              )`,
         )
-        .all({ fromId: source, toId }) as { id: number; msg_id: string }[];
+        .all<{ id: number; msg_id: string }>({ fromId: source, toId });
       if (collidingRows.length > 0) {
         const existsStmt = db.prepareOnce(
           `SELECT 1 FROM meshcom_messages
@@ -782,10 +779,12 @@ export function registerMeshcomDbIpcHandlers({
              WHERE identity_id = @identity AND channel_idx = @channel
              ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
             )
-            .all({ identity, channel, max_receipt: maxReceipt, limit: safeLimit }) as Record<
-            string,
-            unknown
-          >[];
+            .all<Record<string, unknown>>({
+              identity,
+              channel,
+              max_receipt: maxReceipt,
+              limit: safeLimit,
+            });
           rows.reverse();
           return rows;
         }
@@ -795,10 +794,7 @@ export function registerMeshcomDbIpcHandlers({
              WHERE identity_id = @identity
              ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
           )
-          .all({ identity, max_receipt: maxReceipt, limit: safeLimit }) as Record<
-          string,
-          unknown
-        >[];
+          .all<Record<string, unknown>>({ identity, max_receipt: maxReceipt, limit: safeLimit });
         rows.reverse();
         return rows;
       } catch (err) {
@@ -846,7 +842,7 @@ export function registerMeshcomDbIpcHandlers({
              WHERE identity_id = @identity AND ${tokenClauses.join(' AND ')}
              ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
           )
-          .all(params) as Record<string, unknown>[];
+          .all<Record<string, unknown>>(params);
       } catch (err) {
         finishDbIpcHandler('db:searchMeshcomMessages', err);
       }

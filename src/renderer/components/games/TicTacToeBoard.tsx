@@ -8,6 +8,8 @@ import {
 } from '@/renderer/lib/reticulum/reticulumGamesMetadata';
 import type { GameSession } from '@/shared/games-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 export interface TicTacToeBoardProps {
   session: GameSession;
   onMove: (cellIndex: number) => void;
@@ -40,7 +42,7 @@ export function TicTacToeBoard({ session, onMove, disabled = false }: TicTacToeB
   } else if (terminal === 'draw') {
     statusText = t('gamesPanel.ttt.draw');
   } else if (!isActive) {
-    statusText = t(`gamesPanel.status.${session.status}`, {
+    statusText = t(asAppTranslationKey(`gamesPanel.status.${session.status}`), {
       defaultValue: session.status,
     });
   } else if (isMyTurn) {

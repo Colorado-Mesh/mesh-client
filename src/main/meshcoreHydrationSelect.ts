@@ -65,12 +65,12 @@ export function selectMeshcoreMessagesForHydration(
        )
        ORDER BY m.id ASC`,
     )
-    .all({
+    .all<Record<string, unknown>>({
       identity_id: identityId,
       offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
       max_receipt: maxReceipt,
       global_limit: globalLimit,
       room_limit: roomLimit,
       per_channel_limit: perChannelLimit,
-    }) as Record<string, unknown>[];
+    });
 }

@@ -75,13 +75,13 @@ export function readMeshtasticMessages(
       .prepareOnce(
         `SELECT ${MESHTASTIC_MESSAGE_COLUMNS} FROM messages WHERE ${identityMatch} AND channel = @channel ORDER BY COALESCE(received_at, timestamp) DESC, id DESC LIMIT @limit`,
       )
-      .all({ ...identityBind, channel: ch >>> 0, limit: safeLimit }) as Record<string, unknown>[];
+      .all<Record<string, unknown>>({ ...identityBind, channel: ch >>> 0, limit: safeLimit });
   } else {
     rows = db
       .prepareOnce(
         `SELECT ${MESHTASTIC_MESSAGE_COLUMNS} FROM messages WHERE ${identityMatch} ORDER BY COALESCE(received_at, timestamp) DESC, id DESC LIMIT @limit`,
       )
-      .all({ ...identityBind, limit: safeLimit }) as Record<string, unknown>[];
+      .all<Record<string, unknown>>({ ...identityBind, limit: safeLimit });
   }
   return rows.map(mapMeshtasticMessageRow);
 }
@@ -103,8 +103,8 @@ export function readNodesTableForHydration(
   // Meshtastic cold start must not spend the page on Chat/Repeater/Room/Sensor rows the
   // renderer drops. MeshCore hydration still reads those rows (hop overlay).
   if (opts?.listableOnly) {
-    const page = readMeshtasticListableNodesPage(db, limit) as { node_id: number }[];
-    const sourced = readListableMeshcoreSourceNodes(db) as { node_id: number }[];
+    const page = readMeshtasticListableNodesPage(db, limit);
+    const sourced = readListableMeshcoreSourceNodes(db);
     if (sourced.length === 0) return page;
     const pageIds = new Set(page.map((row) => row.node_id));
     const out: { node_id: number }[] = [...page];
@@ -115,10 +115,10 @@ export function readNodesTableForHydration(
   }
   const recent = db
     .prepareOnce('SELECT * FROM nodes ORDER BY last_heard DESC, node_id DESC LIMIT @limit')
-    .all({ limit }) as { node_id: number }[];
+    .all<{ node_id: number }>({ limit });
   const protectedRows = db
     .prepareOnce(`SELECT * FROM nodes WHERE COALESCE(favorited, 0) = 1 OR source = 'meshcore'`)
-    .all() as { node_id: number }[];
+    .all<{ node_id: number }>();
   if (protectedRows.length === 0) return recent;
   // Keep newest-first order for the page, then append protected-only rows.
   const recentIds = new Set(recent.map((r) => r.node_id));

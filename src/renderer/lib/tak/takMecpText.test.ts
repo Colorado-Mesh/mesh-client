@@ -32,7 +32,7 @@ const t = (key: string, opts?: Record<string, unknown>): string => {
   return strings[key] ?? key;
 };
 
-const EN = en as LanguageFile;
+const EN = en satisfies LanguageFile;
 const describeIn = (text: string, lang: LanguageFile = EN) => {
   const parsed = tryParseMecp(text);
   if (!parsed) throw new Error(`not MECP: ${text}`);

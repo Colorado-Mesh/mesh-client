@@ -44,6 +44,7 @@ import { persistSerialPortIdentity } from '@/renderer/lib/serialPortSignature';
 import { FIRMWARE_DOCS_URL } from '@/shared/docsSite';
 import { FIRMWARE_BACKUP_MAX_BYTES } from '@/shared/firmwareBackup';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import CapabilityUnavailableHint from '../CapabilityUnavailableHint';
 import { HelpTopicDocsLink } from '../HelpTopicDocsLink';
 import { DfuModeTrigger } from './DfuModeTrigger';
@@ -303,7 +304,7 @@ export function DeviceFirmwareFlashSection({
 
         setStatus({
           message: isDeviceFirmwareError(e)
-            ? t(ERROR_KEYS[e.code], { detail: e.detail ?? '' })
+            ? t(asAppTranslationKey(ERROR_KEYS[e.code]), { detail: e.detail ?? '' })
             : humanizeFlasherError(e),
           isError: true,
         });
@@ -487,7 +488,9 @@ export function DeviceFirmwareFlashSection({
             ? t('deviceFirmware.errors.readFailed')
             : planState.code === 'IMAGE_BOARD_MISMATCH' && !planState.detail
               ? t('deviceFirmware.errors.imageBoardMismatchGeneric')
-              : t(ERROR_KEYS[planState.code], { detail: planState.detail ?? '' })}
+              : t(asAppTranslationKey(ERROR_KEYS[planState.code]), {
+                  detail: planState.detail ?? '',
+                })}
         </p>
       ) : null}
       {planState.status === 'ready' ? (
@@ -532,7 +535,7 @@ export function DeviceFirmwareFlashSection({
         <h4 className="text-xs font-medium text-orange-200">{t('deviceFirmware.warningsTitle')}</h4>
         <ul className="list-disc space-y-1 pl-4 text-xs text-orange-200">
           {preflight?.warnings.map((id) => (
-            <li key={id}>{t(WARNING_KEYS[id])}</li>
+            <li key={id}>{t(asAppTranslationKey(WARNING_KEYS[id]))}</li>
           ))}
         </ul>
       </div>
@@ -557,7 +560,9 @@ export function DeviceFirmwareFlashSection({
           data-testid="device-firmware-blockers"
         >
           {blockers.map((id) => (
-            <li key={id}>{t(BLOCKER_KEYS[id], { percent: FLASH_MIN_BATTERY_PERCENT })}</li>
+            <li key={id}>
+              {t(asAppTranslationKey(BLOCKER_KEYS[id]), { percent: FLASH_MIN_BATTERY_PERCENT })}
+            </li>
           ))}
         </ul>
       ) : null}

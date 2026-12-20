@@ -7,6 +7,7 @@ import { findRegionalFeedPreset, getRegionalFeedPresets } from '@/renderer/lib/m
 import { parseStoredJson } from '@/renderer/lib/parseStoredJson';
 import { beaconStatusMessageKey, type RegionalFeedProvider } from '@/shared/beacon';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { Button } from '../ui/Button';
 import { INPUT_BOX_SM_CLASS, SELECT_BOX_SM_CLASS } from '../ui/formClasses';
 
@@ -198,7 +199,11 @@ function RegionalConnectionForm({
         {actionError
           ? t('liveTraffic.connectionActionFailed')
           : feed.error
-            ? t(beaconStatusMessageKey(feed.error) ?? 'liveTraffic.beacon.status.error')
+            ? t(
+                asAppTranslationKey(
+                  beaconStatusMessageKey(feed.error) ?? 'liveTraffic.beacon.status.error',
+                ),
+              )
             : statusText}
       </p>
       {feed.directoryLimited && (

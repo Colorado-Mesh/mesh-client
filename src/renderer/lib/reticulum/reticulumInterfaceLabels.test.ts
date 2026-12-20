@@ -1,6 +1,6 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import {
   formatReticulumInterfaceRowSummary,
   reticulumIfaceTypeLabel,
@@ -9,7 +9,7 @@ import {
 describe('reticulumInterfaceLabels', () => {
   const t = vi.fn((key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
-  ) as unknown as TFunction;
+  ) as unknown as Translate;
 
   it('maps wire types to display acronyms', () => {
     expect(reticulumIfaceTypeLabel('tcp')).toBe('TCP');

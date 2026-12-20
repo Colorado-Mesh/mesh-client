@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { TeamMemberLink } from '@/shared/teamRosterTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 const PROTOCOL_BADGE_CLASS: Record<MeshProtocol, string> = {
   meshtastic: 'bg-meshtastic-700 text-white',
   meshcore: 'bg-meshcore-700 text-white',
@@ -31,7 +33,7 @@ export function TeamProtocolBadges({ links }: { links: TeamMemberLink[] }) {
             className={`rounded-badge text-2xs inline-flex px-1.5 py-0.5 font-medium ${PROTOCOL_BADGE_CLASS[link.protocol]}`}
             title={link.longName ?? link.durableKey}
           >
-            {t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol])}
+            {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]))}
           </span>
         </li>
       ))}

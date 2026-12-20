@@ -21,6 +21,8 @@ import {
 } from '@/renderer/lib/navSections';
 import type { TabIconSlotId } from '@/renderer/lib/tabSlotIds';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 /** A panel pinned in the launcher, shown on the rail under the sections. */
 export interface AppRailPin {
   tabIndex: number;
@@ -67,9 +69,9 @@ export function AppRail({
   const footer = sections.filter((section) => NAV_FOOTER_SECTIONS.has(section.id));
 
   const renderSection = (section: NavSection) => {
-    const label = t(NAV_SECTION_LABEL_KEYS[section.id]);
+    const label = t(asAppTranslationKey(NAV_SECTION_LABEL_KEYS[section.id]));
     const railLabelKey = NAV_SECTION_RAIL_LABEL_KEYS[section.id];
-    const visibleLabel = railLabelKey ? t(railLabelKey) : label;
+    const visibleLabel = railLabelKey ? t(asAppTranslationKey(railLabelKey)) : label;
     const isActive = section.id === activeSectionId;
     const badge = sectionBadge(section, badgeCounts);
     const showDeviceAttention = section.id === 'device' && deviceAttention;

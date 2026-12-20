@@ -1,9 +1,15 @@
-import type { TFunction } from 'i18next';
+import type { AppTranslationKey } from './i18nResources.generated';
 
 /**
- * i18next 27 brands `TFunction`, and its overloads require the options object, so a
- * hand-written `(key, options?) => string` is no longer assignable to or from the
- * `t` returned by `useTranslation()`. Share one alias so helpers, components and
- * tests all take the real translator type.
+ * Interpolation bag for `t()`. Existing call sites pass display strings for
+ * `count` (for example `99+`); key existence is the typecheck, and `check:i18n`
+ * still validates placeholders.
  */
-export type Translate = TFunction<'translation', undefined>;
+export type TranslateOptions = object;
+
+/**
+ * App translator. i18next `TFunction` plus `CustomTypeOptions.resources` builds a
+ * 10k-key overload set that crashes tsc, so call sites share this narrower type.
+ * Runtime `t` from `useTranslation()` / `i18n.t` is structurally assignable.
+ */
+export type Translate = (key: AppTranslationKey, options?: TranslateOptions) => string;

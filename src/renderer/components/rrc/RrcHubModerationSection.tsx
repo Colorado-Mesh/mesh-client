@@ -18,6 +18,7 @@ import type {
   RrcHubRoomRow,
 } from '@/shared/rrcHub-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { ConfirmModal } from '../ConfirmModal';
 import { Button } from '../ui/Button';
 import { INPUT_BOX_SM_CLASS, NOTICE_CLASS, SELECT_BOX_SM_CLASS } from '../ui/formClasses';
@@ -227,8 +228,10 @@ export function RrcHubModerationSection({
               {t('rrcHub.refresh')}
             </Button>
           </div>
-          {error ? <p className={NOTICE_CLASS.error}>{t(error)}</p> : null}
-          {peopleError ? <p className={NOTICE_CLASS.error}>{t(peopleError)}</p> : null}
+          {error ? <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(error))}</p> : null}
+          {peopleError ? (
+            <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(peopleError))}</p>
+          ) : null}
           {notice ? <p className={NOTICE_CLASS.info}>{notice}</p> : null}
           {!running ? (
             <p className="text-muted text-sm">{t('rrcHub.moderation.notRunning')}</p>
@@ -442,7 +445,9 @@ export function RrcHubModerationSection({
       </SettingsSection>
 
       <SettingsSection title={t('rrcHub.moderation.bansTitle')}>
-        {bansError ? <p className={NOTICE_CLASS.error}>{t(bansError)}</p> : null}
+        {bansError ? (
+          <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(bansError))}</p>
+        ) : null}
         {bans.length === 0 ? (
           <p className="text-muted text-sm">{t('rrcHub.moderation.noBans')}</p>
         ) : (
@@ -506,7 +511,9 @@ export function RrcHubModerationSection({
               {t('rrcHub.moderation.clearAudit')}
             </Button>
           </div>
-          {auditError ? <p className={NOTICE_CLASS.error}>{t(auditError)}</p> : null}
+          {auditError ? (
+            <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(auditError))}</p>
+          ) : null}
           {audit.length === 0 ? (
             <p className="text-muted text-sm">{t('rrcHub.moderation.noAudit')}</p>
           ) : (

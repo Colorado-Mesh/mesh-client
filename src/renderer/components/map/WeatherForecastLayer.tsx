@@ -19,6 +19,8 @@ import {
 } from '@/renderer/stores/weatherForecastStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 /** Dark pill behind the temperature label (canvas/divIcon cannot read CSS custom properties). */
 const LABEL_BG = '#11151c';
 
@@ -70,7 +72,7 @@ const ForecastArea = memo(function ForecastArea({
   const ariaLabel = tempText
     ? t('weatherForecast.areaAria', { place: title, temp: tempText, period: entry.period })
     : t('weatherForecast.areaAriaNoTemp', { place: title, period: entry.period });
-  const protocolName = t(PROTOCOL_NAME_KEYS[entry.protocol]);
+  const protocolName = t(asAppTranslationKey(PROTOCOL_NAME_KEYS[entry.protocol]));
   const sender = entry.senderName ?? t('weatherForecast.unknownSender');
   const eventHandlers = useMemo(
     () =>

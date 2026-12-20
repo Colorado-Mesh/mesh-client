@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import { formatRawPacketRelativeTime } from './formatRawPacketRelativeTime';
+import type { Translate } from './translateTypes';
 
 describe('formatRawPacketRelativeTime', () => {
   const t = ((key: string, opts?: { count?: number }) => {
@@ -11,7 +11,7 @@ describe('formatRawPacketRelativeTime', () => {
     if (key === 'common.hoursAgo') return `${opts?.count}h ago`;
     if (key === 'common.daysAgo') return `${opts?.count}d ago`;
     return key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 
   const now = 1_710_000_000_000;
 

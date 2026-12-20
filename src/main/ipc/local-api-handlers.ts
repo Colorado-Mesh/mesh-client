@@ -46,8 +46,9 @@ export interface LocalApiIpcDeps {
 }
 
 function readBoolSetting(db: NodeSqliteDB, key: string, fallback: boolean): boolean {
-  const row = db.prepareOnce('SELECT value FROM app_settings WHERE key = ?').get(key) as
-    { value: string } | undefined;
+  const row = db
+    .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+    .get<{ value: string }>(key);
   if (!row) return fallback;
   return row.value === 'true' || row.value === '1';
 }
@@ -55,7 +56,7 @@ function readBoolSetting(db: NodeSqliteDB, key: string, fallback: boolean): bool
 function readPortSetting(db: NodeSqliteDB): number {
   const row = db
     .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-    .get(HOBBYIST_SETTING_KEYS.localApiPort) as { value: string } | undefined;
+    .get<{ value: string }>(HOBBYIST_SETTING_KEYS.localApiPort);
   return clampTcpPort(row?.value ?? LOCAL_API_DEFAULT_PORT, LOCAL_API_DEFAULT_PORT);
 }
 

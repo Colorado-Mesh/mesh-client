@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ChannelConfig } from '@/renderer/stores/deviceStore';
@@ -12,6 +11,7 @@ import {
   setLiveChannelKeys,
 } from '@/renderer/stores/liveChannelKeyStore';
 
+import type { Translate } from '../translateTypes';
 import {
   formatScheduledBroadcastChannelLabel,
   formatScheduledBroadcastRrcRoomLabel,
@@ -19,7 +19,7 @@ import {
   lookupChannelName,
 } from './channelLabel';
 
-function englishT(): TFunction {
+function englishT(): Translate {
   return ((key: string, opts?: Record<string, unknown>) => {
     if (key === 'scheduledBroadcasts.targetKind.meshtasticChannel') return 'Meshtastic channel';
     if (key === 'scheduledBroadcasts.targetKind.meshcoreChannel') return 'MeshCore channel';
@@ -32,7 +32,7 @@ function englishT(): TFunction {
       return `${String(opts.hub)} — ${String(opts.room)}`;
     }
     return key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 }
 
 beforeEach(() => {

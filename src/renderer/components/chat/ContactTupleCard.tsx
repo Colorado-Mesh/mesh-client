@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { MeshcoreContactTuple } from '@/shared/meshcoreContactTuple';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 const TYPE_LABEL_KEYS: Record<MeshcoreContactTuple['type'], string> = {
   1: 'chatPayload.contactCard.typeCompanion',
   2: 'chatPayload.contactCard.typeRepeater',
@@ -52,7 +54,7 @@ export function ContactTupleCard({ tuple, onAdd }: ContactTupleCardProps) {
       <div className="min-w-0 flex-1">
         <div className="text-ink-100 truncate text-xs font-semibold">{tuple.name}</div>
         <div className="text-ink-400 text-2xs truncate">
-          {t(TYPE_LABEL_KEYS[tuple.type])} · {shortKey(tuple.publicKeyHex)}
+          {t(asAppTranslationKey(TYPE_LABEL_KEYS[tuple.type]))} · {shortKey(tuple.publicKeyHex)}
         </div>
       </div>
       <button

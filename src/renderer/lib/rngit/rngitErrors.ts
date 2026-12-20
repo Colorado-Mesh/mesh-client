@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import type { Translate } from '../translateTypes';
 
 export type RngitAddressKind = 'repo' | 'node' | 'incomplete' | 'invalid';
 
@@ -44,7 +44,7 @@ export function analyzeRngitAddress(raw: string): RngitAddressAnalysis {
  * Map raw rngit sidecar error codes to human-readable copy. Unknown node/transport
  * details fall through as plain text; callers render the result as text, never HTML.
  */
-export function humanizeRngitError(raw: string | null | undefined, t: TFunction): string | null {
+export function humanizeRngitError(raw: string | null | undefined, t: Translate): string | null {
   if (!raw) return null;
   const text = raw.trim();
   if (!text) return null;

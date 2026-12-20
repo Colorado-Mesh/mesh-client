@@ -12,10 +12,12 @@ import {
   updateRrcHubConfig,
   upsertRrcHubRoom,
 } from '@/renderer/lib/rrc/rrcHubHostApi';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useRrcHubHostStore } from '@/renderer/stores/rrcHubHostStore';
 import { RETICULUM_RRC_HUB_DOCS_URL } from '@/shared/docsSite';
 import type { RrcHubConfig, RrcHubRoomRow, RrcHubStatus } from '@/shared/rrcHub-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { RrcHubHashListEditor } from './rrc/RrcHubHashListEditor';
 import { RrcHubModerationSection } from './rrc/RrcHubModerationSection';
@@ -90,7 +92,7 @@ function sameStringList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-function modeSummary(room: RrcHubRoomRow, t: (key: string) => string): string {
+function modeSummary(room: RrcHubRoomRow, t: Translate): string {
   const flags: string[] = [];
   if (room.invite_only) flags.push('i');
   if (room.key) flags.push('k');
@@ -432,11 +434,17 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
           </div>
         </header>
 
-        {loadErrorKey ? <p className={NOTICE_CLASS.error}>{t(loadErrorKey)}</p> : null}
-        {lastErrorKey ? (
-          <p className={NOTICE_CLASS.warn}>{t('rrcHub.lastError', { error: t(lastErrorKey) })}</p>
+        {loadErrorKey ? (
+          <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(loadErrorKey))}</p>
         ) : null}
-        {actionErrorKey ? <p className={NOTICE_CLASS.error}>{t(actionErrorKey)}</p> : null}
+        {lastErrorKey ? (
+          <p className={NOTICE_CLASS.warn}>
+            {t('rrcHub.lastError', { error: t(asAppTranslationKey(lastErrorKey)) })}
+          </p>
+        ) : null}
+        {actionErrorKey ? (
+          <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(actionErrorKey))}</p>
+        ) : null}
 
         <SettingsSection
           title={t('rrcHub.hosting.title')}
@@ -926,7 +934,7 @@ function RrcHubPanel({ isActive }: Readonly<{ isActive: boolean }>) {
           initial={roomEditor.row}
           existing={roomEditor.existing}
           busy={busy}
-          error={roomEditorError ? t(roomEditorError) : null}
+          error={roomEditorError ? t(asAppTranslationKey(roomEditorError)) : null}
           onSave={saveRoom}
           onCancel={() => {
             setRoomEditor(null);

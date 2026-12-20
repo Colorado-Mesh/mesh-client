@@ -1,9 +1,10 @@
-import type { TFunction } from 'i18next';
-
 import { reticulumIfaceTypeLabel } from '@/renderer/lib/reticulum/reticulumInterfaceLabels';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { RfDiagnosticRow } from '@/renderer/lib/types';
 
-export function translateReticulumDiagnosticCause(t: TFunction, row: RfDiagnosticRow): string {
+import { asAppTranslationKey } from '../i18nKeys';
+
+export function translateReticulumDiagnosticCause(t: Translate, row: RfDiagnosticRow): string {
   if (!row.causeI18n) {
     return row.cause;
   }
@@ -19,9 +20,12 @@ export function translateReticulumDiagnosticCause(t: TFunction, row: RfDiagnosti
     params.type = reticulumIfaceTypeLabel(params.type);
   }
   if (typeof params.status === 'string') {
-    params.status = t(`connectionPanel.reticulumInterfaces.status.${params.status}`, {
-      defaultValue: params.status,
-    });
+    params.status = t(
+      asAppTranslationKey(`connectionPanel.reticulumInterfaces.status.${params.status}`),
+      {
+        defaultValue: params.status,
+      },
+    );
   }
-  return t(row.causeI18n.key, params);
+  return t(asAppTranslationKey(row.causeI18n.key), params);
 }

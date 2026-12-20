@@ -16,6 +16,8 @@ import { useReticulumPeerStore } from '@/renderer/stores/reticulumPeerStore';
 import { useReticulumVoiceStore } from '@/renderer/stores/reticulumVoiceStore';
 import { isReticulumIncomingRinging } from '@/shared/voice-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 function formatElapsed(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(totalSec / 60);
@@ -167,10 +169,12 @@ export function ReticulumVoiceOverlay() {
     <div
       className="shadow-level-3 border-ink-600 bg-ink-900/95 fixed top-1/2 left-1/2 z-[70] flex -translate-x-1/2 -translate-y-1/2 flex-col gap-1 rounded-lg border px-3 py-2"
       role="status"
-      aria-label={t(phaseLabelKey(active.status))}
+      aria-label={t(asAppTranslationKey(phaseLabelKey(active.status)))}
     >
       <div className="flex items-center gap-2">
-        <span className="text-ink-200 text-xs">{t(phaseLabelKey(active.status))}</span>
+        <span className="text-ink-200 text-xs">
+          {t(asAppTranslationKey(phaseLabelKey(active.status)))}
+        </span>
         <span
           className="text-2xs text-ink-400 font-mono"
           aria-label={t('reticulumVoice.elapsedAria', { time: elapsedLabel })}

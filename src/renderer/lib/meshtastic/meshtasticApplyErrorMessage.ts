@@ -1,9 +1,10 @@
 import { Mesh } from '@meshtastic/protobufs';
-import type { TFunction } from 'i18next';
 
 import { sanitizeLogMessage } from '@/main/sanitize-log-message';
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 import { errLikeToLogString } from '../errLikeToLogString';
+import { asAppTranslationKey } from '../i18nKeys';
 import { peekRecentMeshtasticClientNotification } from './meshtasticClientNotification';
 import { isMeshtasticTransportLostError } from './meshtasticTransportLossDetection';
 
@@ -64,7 +65,7 @@ function appendClientNotificationDetail(base: string, code: number | undefined):
 }
 
 /** User-facing message for module/radio apply failures (local radio, not remote admin). */
-export function formatMeshtasticModuleApplyError(err: unknown, t: TFunction): string {
+export function formatMeshtasticModuleApplyError(err: unknown, t: Translate): string {
   if (isMeshtasticTransportLostError(err)) {
     return t('modulePanel.errors.transportLost');
   }
@@ -73,7 +74,7 @@ export function formatMeshtasticModuleApplyError(err: unknown, t: TFunction): st
   if (code != null) {
     const key = modulePanelErrorKeyForRoutingCode(code);
     const base = key
-      ? t(key)
+      ? t(asAppTranslationKey(key))
       : t('modulePanel.errors.routingError', {
           code,
           name: meshtasticRoutingErrorName(code),

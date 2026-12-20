@@ -390,7 +390,7 @@ export function deleteMeshcoreContactOn(
     const scope = meshcoreContactScope(identityId);
     const row = d
       .prepareOnce(`SELECT contact_type FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`)
-      .get(...scope.binds, nodeId) as { contact_type: number } | undefined;
+      .get<{ contact_type: number }>(...scope.binds, nodeId);
     deleteMeshcoreMessagesForRoomServerIds(
       d,
       [nodeId],
@@ -406,7 +406,7 @@ export function deleteMeshcoreContactOn(
 }
 
 function selectRoomContactIdsMatching(d: NodeSqliteDB, sql: string, params: unknown[]): number[] {
-  const rows = d.prepareOnce(sql).all(...params) as { node_id: number }[];
+  const rows = d.prepareOnce(sql).all<{ node_id: number }>(...params);
   return rows.map((r) => r.node_id);
 }
 
@@ -421,7 +421,7 @@ function distinctMeshcoreContactIdentityIds(
 ): string[] {
   const rows = d
     .prepareOnce(`SELECT DISTINCT identity_id FROM meshcore_contacts WHERE ${whereSql}`)
-    .all(...params) as { identity_id: string }[];
+    .all<{ identity_id: string }>(...params);
   return rows.map((row) => row.identity_id);
 }
 
@@ -569,11 +569,11 @@ export function pruneMeshcoreContactsByCountOn(d: NodeSqliteDB, maxCount: number
        JOIN per_id p ON p.identity_id = r.identity_id
        WHERE p.total > ? AND r.rn <= (p.total - ?)`,
     )
-    .all(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, maxCount, maxCount) as {
-    identity_id: string;
-    node_id: number;
-    contact_type: number;
-  }[];
+    .all<{
+      identity_id: string;
+      node_id: number;
+      contact_type: number;
+    }>(MESHCORE_LAST_ADVERT_MIN_PLAUSIBLE_SEC, maxCount, maxCount);
   if (doomed.length === 0) return 0;
   const roomIds = doomed
     .filter((r) => r.contact_type === MESHCORE_CONTACT_TYPE_ROOM)
@@ -1050,8 +1050,8 @@ export function countMeshcoreContactsOnRadioOn(d: NodeSqliteDB, identityId: stri
     .prepareOnce(
       `SELECT COUNT(*) as cnt FROM meshcore_contacts WHERE ${scope.sql} AND on_radio = 1`,
     )
-    .get(...scope.binds) as { cnt: number };
-  return row.cnt;
+    .get<{ cnt: number }>(...scope.binds);
+  return row?.cnt ?? 0;
 }
 
 /**
@@ -1070,8 +1070,7 @@ export function getMeshcoreContactByIdOn(
     .prepareOnce(
       `SELECT node_id, public_key, on_radio FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`,
     )
-    .get(...scope.binds, nodeId) as
-    { node_id: number; public_key: string; on_radio: number } | undefined;
+    .get<{ node_id: number; public_key: string; on_radio: number }>(...scope.binds, nodeId);
 }
 
 /**
@@ -1091,7 +1090,7 @@ export function deleteMeshcoreContactsWithoutPubkeyOn(
        WHERE ${scope.sql} AND (public_key IS NULL OR public_key = '')
        AND node_id >= ? AND node_id <= ?`,
     )
-    .get(...scope.binds, stubIdMin, stubIdMax) as { cnt: number };
+    .get<{ cnt: number }>(...scope.binds, stubIdMin, stubIdMax);
   const result = d
     .prepareOnce(
       `DELETE FROM meshcore_contacts
@@ -1099,7 +1098,7 @@ export function deleteMeshcoreContactsWithoutPubkeyOn(
        AND NOT (node_id >= ? AND node_id <= ?)`,
     )
     .run(...scope.binds, stubIdMin, stubIdMax);
-  return { deleted: Number(result.changes), excludedStubCount: stubs.cnt };
+  return { deleted: Number(result.changes), excludedStubCount: stubs?.cnt ?? 0 };
 }
 
 /**
@@ -1451,7 +1450,7 @@ export function getContactGroups(
         GROUP BY g.group_id
         ORDER BY g.name ASC`,
     )
-    .all(selfNodeId) as { group_id: number; name: string; member_count: number }[];
+    .all<{ group_id: number; name: string; member_count: number }>(selfNodeId);
 }
 
 export function createContactGroup(selfNodeId: number, name: string): number {
@@ -1487,7 +1486,7 @@ export function removeContactFromGroup(groupId: number, contactNodeId: number): 
 export function getContactGroupMembers(groupId: number): number[] {
   const rows = getDatabase()
     .prepare(`SELECT contact_node_id FROM contact_group_members WHERE group_id = ?`)
-    .all(groupId) as { contact_node_id: number }[];
+    .all<{ contact_node_id: number }>(groupId);
   return rows.map((r) => r.contact_node_id);
 }
 
@@ -1556,7 +1555,7 @@ export function getMeshcoreTraceHistory(nodeId: number): MeshCoreTraceHistoryRow
       `SELECT rowid AS id, node_id, timestamp, path_len, path_snrs, last_snr, tag
        FROM meshcore_trace_history WHERE node_id = ? ORDER BY timestamp DESC`,
     )
-    .all(nodeId) as MeshCoreTraceHistoryRow[];
+    .all<MeshCoreTraceHistoryRow>(nodeId);
   return rows;
 }
 
@@ -1584,15 +1583,16 @@ export function saveMeshcoreHopHistory(
 
 export function getMeshcoreHopHistory(nodeId: number): MeshCoreHopHistoryRow | null {
   const d = getDatabase();
-  const row = d.prepareOnce('SELECT * FROM meshcore_hop_history WHERE node_id = ?').get(nodeId) as
-    MeshCoreHopHistoryRow | undefined;
+  const row = d
+    .prepareOnce('SELECT * FROM meshcore_hop_history WHERE node_id = ?')
+    .get<MeshCoreHopHistoryRow>(nodeId);
   return row ?? null;
 }
 
 /** All hop rows for hydration backfill (one row per node_id). */
 export function getAllMeshcoreHopHistoryRows(): MeshCoreHopHistoryRow[] {
   const d = getDatabase();
-  return d.prepareOnce('SELECT * FROM meshcore_hop_history').all() as MeshCoreHopHistoryRow[];
+  return d.prepareOnce('SELECT * FROM meshcore_hop_history').all<MeshCoreHopHistoryRow>();
 }
 
 export function deleteOrphanMeshcoreHopHistory(): number {
@@ -1703,8 +1703,9 @@ export function upsertMeshcorePathHistory(
   pathHistoryUpsertsSinceGlobalCount += 1;
   if (pathHistoryUpsertsSinceGlobalCount < 32) return;
   pathHistoryUpsertsSinceGlobalCount = 0;
-  const countRow = d.prepareOnce(`SELECT COUNT(*) AS c FROM meshcore_path_history`).get() as
-    { c: number } | undefined;
+  const countRow = d
+    .prepareOnce(`SELECT COUNT(*) AS c FROM meshcore_path_history`)
+    .get<{ c: number }>();
   const count = countRow?.c ?? 0;
   if (count <= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN) {
     return;
@@ -1751,7 +1752,7 @@ export function getMeshcorePathHistory(nodeId: number): MeshcorePathHistoryRow[]
     .prepare(
       `SELECT * FROM meshcore_path_history WHERE node_id = ? ORDER BY updated_at DESC LIMIT ?`,
     )
-    .all(nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT) as MeshcorePathHistoryRow[];
+    .all<MeshcorePathHistoryRow>(nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
   if (rows.length >= MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT) {
     console.warn(
       'mcL0021 [database] getMeshcorePathHistory: row limit reached (results may be truncated)',
@@ -1765,7 +1766,7 @@ export function getMeshcorePathHistory(nodeId: number): MeshcorePathHistoryRow[]
 export function readAllMeshcorePathHistory(d: NodeSqliteDB): MeshcorePathHistoryRow[] {
   return d
     .prepare(`SELECT * FROM meshcore_path_history ORDER BY updated_at DESC, id DESC LIMIT ?`)
-    .all(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) as MeshcorePathHistoryRow[];
+    .all<MeshcorePathHistoryRow>(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
 }
 
 export function getAllMeshcorePathHistory(): MeshcorePathHistoryRow[] {

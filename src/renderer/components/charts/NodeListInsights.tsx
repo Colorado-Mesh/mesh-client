@@ -7,6 +7,7 @@ import { nodeHealthScore } from '@/renderer/lib/nodeHealthScore';
 import { getRoleInfo } from '@/renderer/lib/roleInfo';
 import type { MeshNode } from '@/renderer/lib/types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { PersistedCollapsible } from '../ui/PersistedCollapsible';
 import { ChartFrame } from './ChartFrame';
 import { ChartPieLegend } from './ChartPieLegend';
@@ -105,7 +106,9 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
     const counts = new Map<string, number>();
     for (const n of nodes) {
       const info = getRoleInfo(typeof n.role === 'number' ? n.role : undefined);
-      const role = info.labelParams ? t(info.labelKey, info.labelParams) : t(info.labelKey);
+      const role = info.labelParams
+        ? t(asAppTranslationKey(info.labelKey), info.labelParams)
+        : t(asAppTranslationKey(info.labelKey));
       counts.set(role, (counts.get(role) ?? 0) + 1);
     }
     return topPieSlices(counts, series, t('charts.pieOther'), theme.muted);
@@ -116,7 +119,7 @@ export function NodeListInsights({ nodes, statusCounts, nowMs }: NodeListInsight
     for (const n of nodes) {
       const raw = typeof n.hw_model === 'string' ? n.hw_model : '';
       const key = MESHCORE_HW_LABEL_KEYS[raw];
-      const hw = key ? t(key) : labelOrDash(raw, t('common.emDash'));
+      const hw = key ? t(asAppTranslationKey(key)) : labelOrDash(raw, t('common.emDash'));
       counts.set(hw, (counts.get(hw) ?? 0) + 1);
     }
     return topPieSlices(counts, series, t('charts.pieOther'), theme.muted);

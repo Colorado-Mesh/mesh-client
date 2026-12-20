@@ -33,6 +33,7 @@ import {
 import { resolveRemoteReasonI18nKey } from '@/shared/remote-types';
 import { buildRncpRequestEnableMessageBody } from '@/shared/rncpRequestEnable';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { buttonClassName } from '../ui/Button';
 import { chipClass, INPUT_BOX_CLASS } from '../ui/formClasses';
 
@@ -597,8 +598,10 @@ export function RemoteTransferSection({
             {t('reticulumRemote.transfer.notAllowedHint', {
               reason: capability.reason_key
                 ? t(
-                    resolveRemoteReasonI18nKey(capability.reason_key) ??
-                      'reticulumRemote.reasons.error',
+                    asAppTranslationKey(
+                      resolveRemoteReasonI18nKey(capability.reason_key) ??
+                        'reticulumRemote.reasons.error',
+                    ),
                   )
                 : t('reticulumRemote.reasons.error'),
             })}

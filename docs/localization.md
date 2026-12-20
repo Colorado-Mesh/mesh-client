@@ -75,7 +75,7 @@ For contributors changing UI text. English (`src/renderer/locales/en/translation
 
 ### Adding strings
 
-Add the key to `en/translation.json` and use `t('your.key')` in components. `pnpm run check:i18n` enforces that every call site resolves to an English key, and **fails on unused English keys** (a key with no static `t()` call, registered dynamic prefix, quoted literal in `src/`, or `tabs.*` entry from `TAB_SLOT_IDS`).
+Add the key to `en/translation.json` and use `t('your.key')` in components. Then run `pnpm run generate:i18n-resources` so `t()` stays typed against the English key union. `pnpm run check:i18n` enforces that every call site resolves to an English key, that the generated key union is current, and **fails on unused English keys** (a key with no static `t()` call, registered dynamic prefix, quoted literal in `src/`, or `tabs.*` entry from `TAB_SLOT_IDS`). Runtime-composed keys still go through `tDynamic` / `asAppTranslationKey` in `src/renderer/lib/i18nKeys.ts`.
 
 ### Removing strings
 

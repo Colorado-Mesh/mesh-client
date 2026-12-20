@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +5,7 @@ import { decodeTakPacket, type TakPacketSummary } from '@/renderer/lib/meshtasti
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import { useRadioProvider } from '@/renderer/lib/radio/providerFactory';
 import { MS_PER_MINUTE } from '@/renderer/lib/timeConstants';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { TAK_DOCS_URL } from '@/shared/docsSite';
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 import type { TAKSettings } from '@/shared/tak-types';
@@ -28,7 +28,7 @@ export interface AtakMessage {
   timestamp: number;
 }
 
-function formatDuration(connectedAt: number, t: TFunction): string {
+function formatDuration(connectedAt: number, t: Translate): string {
   const ms = Date.now() - connectedAt;
   const s = Math.floor(ms / 1000);
   if (s < 60) return t('takServerPanel.durationSec', { s });
@@ -39,7 +39,7 @@ function formatDuration(connectedAt: number, t: TFunction): string {
 }
 
 /** One-line description of the newest ATAK packet from a node. */
-function formatTakSummary(summary: TakPacketSummary, t: TFunction): string {
+function formatTakSummary(summary: TakPacketSummary, t: Translate): string {
   const parts: string[] = [];
   if (summary.callsign !== undefined) parts.push(summary.callsign);
   if (summary.cotType !== undefined) parts.push(summary.cotType);
@@ -54,7 +54,7 @@ function formatTakSummary(summary: TakPacketSummary, t: TFunction): string {
   return parts.length > 0 ? parts.join(' · ') : t('takServerPanel.atakUndecodable');
 }
 
-function formatTimeAgo(ts: number, t: TFunction): string {
+function formatTimeAgo(ts: number, t: Translate): string {
   if (!ts) return '—';
   const diff = Date.now() - ts;
   if (diff < MS_PER_MINUTE) return t('common.justNow');

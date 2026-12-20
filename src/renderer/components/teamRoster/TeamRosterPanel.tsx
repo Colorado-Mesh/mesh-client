@@ -32,6 +32,7 @@ import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 import type { TeamMember, TeamMemberLink } from '@/shared/teamRosterTypes';
 import { rosterLinksOf } from '@/shared/teamRosterTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { TeamContactDetailDialog } from './TeamContactDetailDialog';
 import { TeamContactEditorDialog } from './TeamContactEditorDialog';
 import { TeamPresenceDot } from './TeamPresenceDot';
@@ -436,7 +437,7 @@ export default function TeamRosterPanel({
                               className="flex flex-wrap items-center gap-1"
                             >
                               <span className="text-ink-200 text-label">
-                                {t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol])}
+                                {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]))}
                                 {link.longName ? ` · ${link.longName}` : ''}
                               </span>
                               <button
@@ -480,7 +481,11 @@ export default function TeamRosterPanel({
                       </td>
                       <td className="text-ink-300 px-2 py-2 align-top text-sm">
                         {presence?.lastActive
-                          ? t(TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol])
+                          ? t(
+                              asAppTranslationKey(
+                                TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol],
+                              ),
+                            )
                           : '—'}
                       </td>
                       <td className="px-2 py-2 text-end align-top">

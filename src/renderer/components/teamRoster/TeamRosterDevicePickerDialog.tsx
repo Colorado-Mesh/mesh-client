@@ -5,6 +5,7 @@ import { buttonClassName } from '@/renderer/components/ui/Button';
 import { useModalFocusTrap } from '@/renderer/hooks/useModalFocusTrap';
 import type { TeamMember, TeamMemberLink } from '@/shared/teamRosterTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { TEAM_PROTOCOL_LABEL_KEYS } from './TeamProtocolBadges';
 
 /** Stable identity key for a linked device within a card. */
@@ -114,13 +115,13 @@ export function TeamRosterDevicePickerDialog({
                         toggle(link);
                       }}
                       aria-label={t('teamRoster.devicePickerItemAria', {
-                        protocol: t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]),
+                        protocol: t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol])),
                         name: link.longName?.trim() || link.durableKey,
                       })}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="text-ink-100 block text-sm">
-                        {t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol])}
+                        {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]))}
                         {link.longName ? ` · ${link.longName}` : ''}
                       </span>
                       <span className="text-ink-400 text-label font-mono break-all">

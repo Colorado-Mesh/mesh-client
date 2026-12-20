@@ -1,10 +1,11 @@
-import type { TFunction } from 'i18next';
-
 import { RETICULUM_INTERFACE_CATALOG } from '@/renderer/lib/reticulum/reticulumInterfaceCatalog';
 import {
   normalizeReticulumInterfaceMode,
   reticulumInterfaceModeLabelKey,
 } from '@/renderer/lib/reticulum/reticulumInterfaceMode';
+import type { Translate } from '@/renderer/lib/translateTypes';
+
+import { asAppTranslationKey } from '../i18nKeys';
 
 /**
  * Display acronyms for Reticulum interface wire types — not passed through
@@ -24,18 +25,18 @@ function reticulumIfaceStatusKey(status: string): string {
 }
 
 export function formatReticulumInterfaceRowSummary(
-  t: TFunction,
+  t: Translate,
   iface: { name: string; type: string; status: string; mode?: string | null },
 ): string {
   const statusKey = reticulumIfaceStatusKey(iface.status);
-  const statusLabel = t(statusKey, { defaultValue: iface.status });
+  const statusLabel = t(asAppTranslationKey(statusKey), { defaultValue: iface.status });
   const typeLabel = reticulumIfaceTypeLabel(iface.type);
   const mode = normalizeReticulumInterfaceMode(iface.mode);
   if (mode) {
     return t('connectionPanel.reticulumInterfaces.rowSummaryWithMode', {
       name: iface.name,
       type: typeLabel,
-      mode: t(reticulumInterfaceModeLabelKey(mode)),
+      mode: t(asAppTranslationKey(reticulumInterfaceModeLabelKey(mode))),
       status: statusLabel,
     });
   }

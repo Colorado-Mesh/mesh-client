@@ -22,6 +22,7 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { deleteMessage } from '@/renderer/stores/messageStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { useToast } from './Toast';
 
 export interface UnifiedInboxDialogProps {
@@ -128,7 +129,10 @@ function UnifiedInboxDialogBody({
   const selectedItems = useMemo(() => items.filter((i) => selected.has(i.key)), [items, selected]);
   const selectedCount = selectedItems.length;
 
-  const protocolLabel = useCallback((p: MeshProtocol) => t(PROTOCOL_LABEL_KEYS[p]), [t]);
+  const protocolLabel = useCallback(
+    (p: MeshProtocol) => t(asAppTranslationKey(PROTOCOL_LABEL_KEYS[p])),
+    [t],
+  );
 
   const conversationLabel = useCallback(
     (item: UnifiedInboxItem) =>

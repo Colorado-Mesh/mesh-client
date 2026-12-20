@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { OFFLINE_MESHCORE_IDENTITY_ID } from '@/renderer/lib/offlineProtocolIdentities';
@@ -7,13 +6,14 @@ import { setConnection, useConnectionStore } from '@/renderer/stores/connectionS
 import { getIdentity, useIdentityStore } from '@/renderer/stores/identityStore';
 import { upsertNode, useNodeStore } from '@/renderer/stores/nodeStore';
 
+import type { Translate } from '../translateTypes';
 import {
   formatScheduledBroadcastIdentityLegend,
   isScheduledBroadcastIdentityConnected,
   resolveScheduledBroadcastRadioName,
 } from './identityLabel';
 
-function englishT(): TFunction {
+function englishT(): Translate {
   return ((key: string, opts?: Record<string, unknown>) => {
     if (key === 'weatherForecast.protocol.meshcore') return 'MeshCore';
     if (key === 'weatherForecast.protocol.meshtastic') return 'Meshtastic';
@@ -26,7 +26,7 @@ function englishT(): TFunction {
       return `${String(opts.name)} (offline)`;
     }
     return key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 }
 
 beforeEach(() => {

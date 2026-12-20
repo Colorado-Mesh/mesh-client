@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { buildConnectStepper, type ConnectStageId } from '@/renderer/lib/connectStages';
+import type { Translate } from '@/renderer/lib/translateTypes';
 
-function stageLabel(id: ConnectStageId, t: (key: string) => string): string {
+function stageLabel(id: ConnectStageId, t: Translate): string {
   switch (id) {
     case 'scanning':
       return t('connectionPanel.stepper.scanning');

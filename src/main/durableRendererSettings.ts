@@ -93,7 +93,7 @@ export function seedDurableRendererSettings(
       if (databaseKey === DURABLE_RENDERER_STORAGE_KEYS.preferences) {
         const existing = db
           .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-          .get(databaseKey) as { value: string } | undefined;
+          .get<{ value: string }>(databaseKey);
         if (
           hasEstablishedRendererPreferenceValues(value) &&
           !isExplicitResetPreferenceBaseline(existing?.value)

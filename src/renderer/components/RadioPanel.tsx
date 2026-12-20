@@ -2,9 +2,6 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** Catalog UI stays out of the Radio sync graph / App chunk budget. */
-const MeshComDeviceCommandsSection = lazy(() => import('./MeshComDeviceCommandsSection'));
-
 import { ChannelSecurityBadges } from '@/renderer/components/chat/ChannelSecurityBadges';
 import { DocsSiteLink } from '@/renderer/components/ui/DocsSiteLink';
 import { useFloodScopeOverride } from '@/renderer/hooks/useFloodScopeOverride';
@@ -16,6 +13,7 @@ import {
 } from '@/renderer/lib/chatPanelProtocolStorage';
 import { parseDeviceBackupJson } from '@/renderer/lib/deviceBackup/parseDeviceBackup';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
+import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
 import { resolveMtMcDbIdentityId } from '@/renderer/lib/identityByProtocol';
 import {
   meshcorePublicKeyBytesFromUnknown,
@@ -122,6 +120,9 @@ import {
   pskFingerprint,
 } from '@/shared/meshtasticUrlEncoder';
 
+/** Catalog UI stays out of the Radio sync graph / App chunk budget. */
+const MeshComDeviceCommandsSection = lazy(() => import('./MeshComDeviceCommandsSection'));
+
 import { serializeErrorLike } from '../hooks/meshcore/meshcoreHookPreamble';
 
 function setOwnerApplyErrorMessage(err: unknown, t: Translate): string {
@@ -129,7 +130,7 @@ function setOwnerApplyErrorMessage(err: unknown, t: Translate): string {
     err instanceof MeshtasticShortNameValidationError ||
     err instanceof MeshtasticLongNameValidationError
   ) {
-    return t(err.i18nKey);
+    return t(asAppTranslationKey(err.i18nKey));
   }
   return err instanceof Error ? err.message : t('common.unknown');
 }
@@ -533,7 +534,7 @@ function enumOptionLabel(
     i18nGroup === 'regions'
       ? `radioPanel.regions.${option.enumName}.label`
       : `radioPanel.modemPresets.${option.enumName}.label`;
-  return t(key, { defaultValue: '' }) || humanizeEnumName(option.enumName);
+  return t(asAppTranslationKey(key), { defaultValue: '' }) || humanizeEnumName(option.enumName);
 }
 
 /** Reusable select component */
@@ -1448,8 +1449,15 @@ export default function RadioPanel({
     () =>
       DEVICE_ROLE_OPTIONS.map((r) => ({
         value: r.value,
-        label: enumLabel(r, t(`radioPanel.deviceRoles.${r.enumName}.label`, { defaultValue: '' })),
-        description: t(`radioPanel.deviceRoles.${r.enumName}.description`, { defaultValue: '' }),
+        label: enumLabel(
+          r,
+          t(asAppTranslationKey(`radioPanel.deviceRoles.${r.enumName}.label`), {
+            defaultValue: '',
+          }),
+        ),
+        description: t(asAppTranslationKey(`radioPanel.deviceRoles.${r.enumName}.description`), {
+          defaultValue: '',
+        }),
       })),
     [enumLabel, t],
   );
@@ -1459,11 +1467,16 @@ export default function RadioPanel({
         value: m.value,
         label: enumLabel(
           m,
-          t(`radioPanel.rebroadcastModes.${m.enumName}.label`, { defaultValue: '' }),
+          t(asAppTranslationKey(`radioPanel.rebroadcastModes.${m.enumName}.label`), {
+            defaultValue: '',
+          }),
         ),
-        description: t(`radioPanel.rebroadcastModes.${m.enumName}.description`, {
-          defaultValue: '',
-        }),
+        description: t(
+          asAppTranslationKey(`radioPanel.rebroadcastModes.${m.enumName}.description`),
+          {
+            defaultValue: '',
+          },
+        ),
       })),
     [enumLabel, t],
   );
@@ -1471,7 +1484,12 @@ export default function RadioPanel({
     () =>
       DISPLAY_UNIT_OPTIONS.map((u) => ({
         value: u.value,
-        label: enumLabel(u, t(`radioPanel.displayUnits.${u.enumName}.label`, { defaultValue: '' })),
+        label: enumLabel(
+          u,
+          t(asAppTranslationKey(`radioPanel.displayUnits.${u.enumName}.label`), {
+            defaultValue: '',
+          }),
+        ),
       })),
     [enumLabel, t],
   );
@@ -1486,7 +1504,7 @@ export default function RadioPanel({
       REGION_OPTIONS.map((r) => {
         const label = enumLabel(
           r,
-          t(`radioPanel.regions.${r.enumName}.label`, { defaultValue: '' }),
+          t(asAppTranslationKey(`radioPanel.regions.${r.enumName}.label`), { defaultValue: '' }),
         );
         return {
           value: r.value,
@@ -1504,7 +1522,9 @@ export default function RadioPanel({
           value: p.value,
           label: enumLabel(
             p,
-            t(`radioPanel.modemPresets.${p.enumName}.label`, { defaultValue: '' }),
+            t(asAppTranslationKey(`radioPanel.modemPresets.${p.enumName}.label`), {
+              defaultValue: '',
+            }),
           ),
         }),
       ),
@@ -1539,7 +1559,10 @@ export default function RadioPanel({
     () =>
       OLED_TYPE_OPTIONS.map((o) => ({
         value: o.value,
-        label: enumLabel(o, t(`radioPanel.oledTypes.${o.enumName}.label`, { defaultValue: '' })),
+        label: enumLabel(
+          o,
+          t(asAppTranslationKey(`radioPanel.oledTypes.${o.enumName}.label`), { defaultValue: '' }),
+        ),
       })),
     [enumLabel, t],
   );
@@ -1548,7 +1571,7 @@ export default function RadioPanel({
     () =>
       DISPLAY_MODES.map((m) => ({
         value: m.value,
-        label: t(`radioPanel.displayModes.${m.value}.label`),
+        label: t(asAppTranslationKey(`radioPanel.displayModes.${m.value}.label`)),
       })),
     [t],
   );
@@ -1557,7 +1580,7 @@ export default function RadioPanel({
     () =>
       BT_PAIRING_MODES.map((m) => ({
         value: m.value,
-        label: t(`radioPanel.btPairingModes.${m.value}.label`),
+        label: t(asAppTranslationKey(`radioPanel.btPairingModes.${m.value}.label`)),
       })),
     [t],
   );
@@ -2073,7 +2096,7 @@ export default function RadioPanel({
       )}
 
       {configTarget?.mode === 'remote' && configTarget.error && (
-        <p className="text-sm text-red-400">{t(configTarget.error)}</p>
+        <p className="text-sm text-red-400">{t(asAppTranslationKey(configTarget.error))}</p>
       )}
 
       <ConfigApplyNotice />
@@ -2089,7 +2112,7 @@ export default function RadioPanel({
             showSectionStatus(
               'user',
               t('radioPanel.applyStatusFailed', {
-                message: t(ownerValidationError),
+                message: t(asAppTranslationKey(ownerValidationError)),
               }),
               'error',
             );
@@ -2165,7 +2188,7 @@ export default function RadioPanel({
             </p>
             {longNameValidationError ? (
               <p id="radio-long-name-error" className="text-xs text-red-400" role="alert">
-                {t(longNameValidationError)}
+                {t(asAppTranslationKey(longNameValidationError))}
               </p>
             ) : null}
           </div>
@@ -2213,7 +2236,7 @@ export default function RadioPanel({
               <p className="text-muted text-xs">{t('radioPanel.shortNameHint')}</p>
               {shortNameValidationIssue ? (
                 <p id="radio-short-name-error" className="text-xs text-red-400" role="alert">
-                  {t(shortNameValidationError!)}
+                  {t(asAppTranslationKey(shortNameValidationError!))}
                 </p>
               ) : null}
             </div>
@@ -4036,7 +4059,7 @@ export default function RadioPanel({
   );
 }
 
-function radioChannelSecurityLabel(t: (key: string) => string, cfg: ChannelConfig): string {
+function radioChannelSecurityLabel(t: Translate, cfg: ChannelConfig): string {
   const level = channelSecurityLevel(cfg);
   switch (level) {
     case 'encrypted':
@@ -5452,7 +5475,10 @@ function MeshcoreChannelSection({
                 if (parsed.kind === 'meshcoreContactAdd') {
                   if (onImportContactFromQr) {
                     const result = await onImportContactFromQr(text);
-                    addToast(t(result.toastKey), result.ok ? 'success' : 'error');
+                    addToast(
+                      t(asAppTranslationKey(result.toastKey)),
+                      result.ok ? 'success' : 'error',
+                    );
                     return;
                   }
                   const result = await applyMeshcoreContactAdd(parsed, {
@@ -5479,7 +5505,7 @@ function MeshcoreChannelSection({
                   if (result.ok) {
                     addToast(t('qrIngest.meshcoreContactImported'), 'success');
                   } else {
-                    addToast(t(result.errorKey), 'error');
+                    addToast(t(asAppTranslationKey(result.errorKey)), 'error');
                   }
                   return;
                 }

@@ -1,9 +1,9 @@
-import type { TFunction } from 'i18next';
-
+import { asAppTranslationKey } from '../i18nKeys';
 import {
   MESHCORE_REPEATER_PING_SETTLE_SOFT_MS,
   MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
 } from '../timeConstants';
+import type { Translate } from '../translateTypes';
 import type { DiagnosticTextI18n } from '../types';
 
 export const MESHCORE_REPEATER_AUTH_HINT_KEY = 'meshcore.errors.repeaterAuthHint';
@@ -122,21 +122,21 @@ export function deserializeMeshcoreUserMessage(stored: string): MeshcoreUserMess
 }
 
 export function translateMeshcoreUserMessage(
-  t: TFunction,
+  t: Translate,
   ref: MeshcoreUserMessage | string,
   depth = 0,
 ): string {
   if (depth > MAX_I18N_NESTING_DEPTH) return '';
   const msg = typeof ref === 'string' ? deserializeMeshcoreUserMessage(ref) : ref;
   if (typeof msg === 'string') {
-    if (isMeshcoreI18nKey(msg)) return t(msg);
+    if (isMeshcoreI18nKey(msg)) return t(asAppTranslationKey(msg));
     return msg;
   }
   if (isMeshcorePrefixedHint(msg)) {
     const base = translateMeshcoreUserMessage(t, msg.message, depth + 1);
     return t('connectionPanel.humanize.prefixedHint', {
       message: base,
-      hint: t(msg.hintKey),
+      hint: t(asAppTranslationKey(msg.hintKey)),
     });
   }
   if (isDiagnosticTextI18n(msg)) {
@@ -147,7 +147,7 @@ export function translateMeshcoreUserMessage(
         if (isPrimitiveParamValue(v)) safeParams[k] = v;
       }
     }
-    return t(msg.key, safeParams);
+    return t(asAppTranslationKey(msg.key), safeParams);
   }
   return '';
 }
@@ -202,7 +202,7 @@ export function meshcoreRepeaterAdminRpcErrorBudgetMs(
   return rpcTimeoutMs;
 }
 
-export function meshcoreRepeaterAdminErrorMessage(t: TFunction, e: unknown): string {
+export function meshcoreRepeaterAdminErrorMessage(t: Translate, e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   return translateMeshcoreUserMessage(t, raw);
 }
@@ -233,7 +233,7 @@ export function meshcoreRepeaterRpcErrorMessage(
 
 /** Translate `[Error: <serialized i18n>]` CLI history lines; pass firmware text through. */
 export function translateRepeaterCliHistoryText(
-  t: TFunction,
+  t: Translate,
   type: 'sent' | 'received',
   text: string,
 ): string {

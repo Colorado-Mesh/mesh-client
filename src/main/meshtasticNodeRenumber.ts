@@ -50,10 +50,11 @@ export function migrateMeshtasticNodeNumInDb(
 
   const oldRow = db
     .prepare('SELECT public_key, favorited FROM nodes WHERE node_id = ?')
-    .get(oldNum) as { public_key: string | null; favorited: number | null } | undefined;
+    .get<{ public_key: string | null; favorited: number | null }>(oldNum);
   if (oldRow?.public_key?.toLowerCase() !== publicKeyHex) return NOT_MIGRATED;
-  const newRow = db.prepare('SELECT public_key FROM nodes WHERE node_id = ?').get(newNum) as
-    { public_key: string | null } | undefined;
+  const newRow = db
+    .prepare('SELECT public_key FROM nodes WHERE node_id = ?')
+    .get<{ public_key: string | null }>(newNum);
   const newRowKey = meshtasticNodePublicKeyHexOrNull(newRow?.public_key);
   if (newRowKey !== null && newRowKey !== publicKeyHex) return NOT_MIGRATED;
 

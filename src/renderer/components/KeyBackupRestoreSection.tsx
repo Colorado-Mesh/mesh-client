@@ -1,5 +1,4 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,6 +24,7 @@ import {
   migrateLegacyMeshtasticDmKeyBackup,
   saveMeshtasticDmKeyBackup,
 } from '@/renderer/lib/meshtasticDmKeyBackupStorage';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { formatIsoDateTime } from '@/shared/formatIsoDate';
 import { touch } from '@/shared/touch';
 
@@ -39,7 +39,7 @@ function entryNodeKey(entry: BackupIndexEntry, protocol: 'meshtastic' | 'meshcor
 }
 
 /** Map internal error codes (and Error.message) to localized key-backup toast copy. */
-function keyBackupFailureMessage(err: unknown, t: TFunction): string {
+function keyBackupFailureMessage(err: unknown, t: Translate): string {
   const code = err instanceof Error ? err.message : '';
   if (code === 'NO_BACKUP') return t('securityPanel.noBackupFound');
   if (code === 'MISSING_KEYS') return t('securityPanel.missingKeyMaterial');
@@ -50,7 +50,7 @@ function keyBackupFailureMessage(err: unknown, t: TFunction): string {
 function formatEntryLabel(
   entry: BackupIndexEntry,
   protocol: 'meshtastic' | 'meshcore',
-  t: TFunction,
+  t: Translate,
 ): string {
   const detail =
     protocol === 'meshtastic'

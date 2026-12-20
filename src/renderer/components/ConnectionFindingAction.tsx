@@ -8,6 +8,7 @@ import {
   TROUBLESHOOTER_ACTION_LABEL_KEYS,
   type TroubleshooterActionHandlers,
 } from '../lib/connectionTroubleshooterActions';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { HelpTopicDocsLink } from './HelpTopicDocsLink';
 import { buttonClassName } from './ui/Button';
 
@@ -42,9 +43,9 @@ export function ConnectionFindingAction({
           type="button"
           className={buttonClassName('secondary')}
           onClick={onRun}
-          aria-label={t(TROUBLESHOOTER_ACTION_LABEL_KEYS[id])}
+          aria-label={t(asAppTranslationKey(TROUBLESHOOTER_ACTION_LABEL_KEYS[id]))}
         >
-          {t(TROUBLESHOOTER_ACTION_LABEL_KEYS[id])}
+          {t(asAppTranslationKey(TROUBLESHOOTER_ACTION_LABEL_KEYS[id]))}
         </button>
       ) : null}
       <HelpTopicDocsLink topicId={topicId} />

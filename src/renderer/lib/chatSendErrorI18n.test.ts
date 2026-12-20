@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import { serializeMeshcoreUserMessage } from '@/renderer/lib/meshcore/meshcoreMessageI18n';
@@ -16,6 +15,7 @@ import {
   resolveChatSendErrorKey,
   translateChatSendError,
 } from './chatSendErrorI18n';
+import type { Translate } from './translateTypes';
 
 const EN: Record<string, string> = {
   [CHAT_SEND_ERROR_NOT_CONNECTED_KEY]: 'Not connected — connect the radio and try again.',
@@ -32,7 +32,7 @@ const t = ((key: string, opts?: Record<string, unknown>): string => {
     return raw.replace('{{seconds}}', String(opts.seconds));
   }
   return raw;
-}) as unknown as TFunction;
+}) as unknown as Translate;
 
 describe('chatSendErrorI18n', () => {
   it.each([

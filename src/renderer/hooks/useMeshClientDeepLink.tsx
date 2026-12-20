@@ -16,6 +16,8 @@ import { handleReticulumQrIngest } from '@/renderer/lib/reticulum/handleReticulu
 import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticulumQrIngestToast';
 import { classifyMeshClientDeepLink } from '@/shared/meshClientDeepLink';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 type PendingImport =
   | { kind: 'lxmContact'; destinationHash: string; name: string | null }
   | { kind: 'lxmaContact'; destinationHash: string; publicKeyHex: string }
@@ -132,7 +134,7 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
           addToast(t('qrIngest.contactImported'), 'success');
           setPending(null);
         } else {
-          addToast(t(result.errorKey), 'error');
+          addToast(t(asAppTranslationKey(result.errorKey)), 'error');
         }
         return;
       }
@@ -145,7 +147,7 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
           addToast(t('qrIngest.contactImported'), 'success');
           setPending(null);
         } else {
-          addToast(t(result.errorKey), 'error');
+          addToast(t(asAppTranslationKey(result.errorKey)), 'error');
         }
         return;
       }
@@ -180,7 +182,7 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
           addToast(t('qrIngest.meshcoreContactImported'), 'success');
           setPending(null);
         } else {
-          addToast(t(result.errorKey), 'error');
+          addToast(t(asAppTranslationKey(result.errorKey)), 'error');
         }
         return;
       }
@@ -198,7 +200,7 @@ export function MeshClientDeepLinkHost(): ReactElement | null {
         } else {
           const variant =
             result.errorKey === 'qrIngest.meshcoreChannelAlreadyPending' ? 'info' : 'error';
-          addToast(t(result.errorKey), variant);
+          addToast(t(asAppTranslationKey(result.errorKey)), variant);
         }
       }
     } finally {

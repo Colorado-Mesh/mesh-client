@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { PARENT_HOVER_ATTR, X } from 'lucide-react-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +11,7 @@ import {
 import { buildLogAnalysisReport } from '@/renderer/lib/logAnalysisReport';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import { requestOpenTroubleshoot } from '@/renderer/lib/openTroubleshootRequest';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import {
   aiReady,
@@ -24,6 +24,7 @@ import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { troubleshootingDocsUrl } from '@/shared/docsSite';
 import { getHelpTopic, helpTopicIdFromLogCategory } from '@/shared/helpTopics';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   analyzeLogs,
   dedupeRecommendations,
@@ -48,7 +49,7 @@ export interface LogAnalyzeModalProps {
   protocol: MeshProtocol;
 }
 
-function formatLogTimeAgo(ts: number, t: TFunction) {
+function formatLogTimeAgo(ts: number, t: Translate) {
   const diffMs = Date.now() - ts;
   const diffMin = Math.floor(diffMs / 60000);
   const diffHr = Math.floor(diffMs / 3600000);
@@ -354,7 +355,7 @@ export default function LogAnalyzeModal({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-ink-200 text-sm">
-                        {t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id])}
+                        {t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id]))}
                       </span>
                       <span
                         className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${severityBadge(cat.severity)}`}
@@ -379,7 +380,7 @@ export default function LogAnalyzeModal({
                   <details className="pt-1 text-xs">
                     <summary className="text-ink-200 cursor-pointer rounded py-1 focus-visible:outline-2 focus-visible:outline-offset-2">
                       {t('logAnalyzeModal.evidence', {
-                        category: t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id]),
+                        category: t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id])),
                       })}
                     </summary>
                     <p className="text-muted my-2">
@@ -391,7 +392,7 @@ export default function LogAnalyzeModal({
                     <ol
                       className="max-h-64 space-y-2 overflow-y-auto"
                       aria-label={t('logAnalyzeModal.evidence', {
-                        category: t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id]),
+                        category: t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id])),
                       })}
                     >
                       {cat.entries.slice(0, 20).map((entry, index) => (
@@ -434,12 +435,18 @@ export default function LogAnalyzeModal({
                   >
                     <span className={`${severityColor(row.severity)} mt-0.5`}>•</span>
                     <span>
-                      {t(resolveLogAnalyzerRecommendationKey(row.recommendationGroup))}
+                      {t(
+                        asAppTranslationKey(
+                          resolveLogAnalyzerRecommendationKey(row.recommendationGroup),
+                        ),
+                      )}
                       {row.categoryIds.length > 1 ? (
                         <span className="text-muted mt-0.5 block text-xs">
                           {t('logAnalyzeModal.appliesToCategories', {
                             labels: row.categoryIds
-                              .map((id) => t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[id]))
+                              .map((id) =>
+                                t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[id])),
+                              )
                               .join(', '),
                           })}
                         </span>

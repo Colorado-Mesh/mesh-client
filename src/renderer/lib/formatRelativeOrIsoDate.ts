@@ -1,12 +1,11 @@
-import type { TFunction } from 'i18next';
-
 import { formatIsoDate, formatIsoDateTime } from '../../shared/formatIsoDate';
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from '../../shared/timeConstants';
+import type { Translate } from './translateTypes';
 
 /** Relative i18n until 24h, then YYYY-MM-DD (local wall time). */
 export function formatRelativeOrIsoDate(
   ts: number,
-  t: TFunction,
+  t: Translate,
   normalize: (value: number) => number = (value) => value,
 ): string {
   if (!ts) return t('common.never');
@@ -25,7 +24,7 @@ export function formatRelativeOrIsoDate(
 /** Relative i18n until 24h, then YYYY-MM-DD HH:mm (local wall time). */
 export function formatRelativeOrIsoDateTime(
   ts: number,
-  t: TFunction,
+  t: Translate,
   normalize: (value: number) => number = (value) => value,
 ): string {
   if (!ts) return t('common.never');

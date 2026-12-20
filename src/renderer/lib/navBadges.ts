@@ -1,7 +1,6 @@
-import type { TFunction } from 'i18next';
-
 import type { NavSection } from './navSections';
 import type { TabSlotId } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 
 /**
  * `unread` messages, `pending` rncp offers (Remote), `incident` open Incident-panel rows,
@@ -71,7 +70,7 @@ export function formatBadgeCount(count: number): string {
 }
 
 /** Accessible name for a nav item that carries a badge. */
-export function navBadgeAriaLabel(t: TFunction, label: string, badge: NavBadge | null): string {
+export function navBadgeAriaLabel(t: Translate, label: string, badge: NavBadge | null): string {
   if (!badge) return label;
   const count = formatBadgeCount(badge.count);
   switch (badge.tone) {

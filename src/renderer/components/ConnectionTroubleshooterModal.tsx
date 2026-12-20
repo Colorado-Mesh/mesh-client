@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type {
   ConnectionPreflightReport,
   ConnectionPreflightResult,
@@ -27,6 +27,7 @@ import {
   findingTitleParams,
   type TroubleshooterFinding,
 } from '../lib/connectionTroubleshooter';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { LOG_ANALYZER_CATEGORY_LABEL_KEYS } from '../lib/logAnalyzerI18n';
 import { requestOpenTroubleshoot } from '../lib/openTroubleshootRequest';
 import { writeClipboardText } from '../lib/writeClipboardText';
@@ -71,9 +72,9 @@ const STATUS_KEYS: Record<PreflightStatus, string> = {
   skipped: 'connectionTroubleshooter.status.skipped',
 };
 
-function checkLine(t: TFunction, c: PreflightCheck): string {
-  const status = t(STATUS_KEYS[c.status]);
-  const label = t(CHECK_LABEL_KEYS[c.id]);
+function checkLine(t: Translate, c: PreflightCheck): string {
+  const status = t(asAppTranslationKey(STATUS_KEYS[c.status]));
+  const label = t(asAppTranslationKey(CHECK_LABEL_KEYS[c.id]));
   return c.detail ? `${label}: ${status} (${c.detail})` : `${label}: ${status}`;
 }
 
@@ -241,9 +242,9 @@ export function ConnectionTroubleshooterModal({
               {findings.map((f) => (
                 <li key={f.id} className="border-ink-700 rounded-card border p-3">
                   <p className="text-ink-200 text-sm font-medium">
-                    {t(f.titleKey, findingTitleParams(f))}
+                    {t(asAppTranslationKey(f.titleKey), findingTitleParams(f))}
                   </p>
-                  <p className="text-ink-400 mt-1 text-sm">{t(f.fixKey)}</p>
+                  <p className="text-ink-400 mt-1 text-sm">{t(asAppTranslationKey(f.fixKey))}</p>
                   <ConnectionFindingAction
                     finding={f}
                     protocol={protocol}
@@ -274,7 +275,7 @@ export function ConnectionTroubleshooterModal({
                       .slice(0, 3)
                       .map((id) => {
                         const key = LOG_ANALYZER_CATEGORY_LABEL_KEYS[id];
-                        return key ? t(key) : id;
+                        return key ? t(asAppTranslationKey(key)) : id;
                       })
                       .join(', '),
                   })}

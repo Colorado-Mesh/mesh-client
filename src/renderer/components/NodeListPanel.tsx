@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { setDebugSnapshotUiContext } from '@/renderer/lib/debugSnapshotUiContext';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { panelDocsUrl } from '@/shared/docsSite';
 import {
   IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
@@ -61,6 +62,7 @@ import { errLikeToLogString } from '../lib/errLikeToLogString';
 import { EXPORT_FORMAT_VERSION, nodesToCsv, TOPOLOGY_EXPORT_FORMAT } from '../lib/exportFormats';
 import { formatRelativeOrIsoDate } from '../lib/formatRelativeOrIsoDate';
 import { hydrateIdentityStoresFromDb } from '../lib/hydrateIdentityStoresFromDb';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter, type OurPositionReference } from '../lib/locationTrust';
 import { meshcomCallForNodeId } from '../lib/meshcom/meshcomCallRegistry';
@@ -197,10 +199,7 @@ const BUILTIN_TYPE_FILTERS = [
   },
 ] as const;
 
-function meshcoreContactTypeLabel(
-  t: (key: string) => string,
-  hw_model: string | undefined,
-): string {
+function meshcoreContactTypeLabel(t: Translate, hw_model: string | undefined): string {
   if (hw_model === 'Chat') return t('nodeListPanel.meshcoreTypeChat');
   if (hw_model === 'Repeater') return t('nodeListPanel.meshcoreTypeRepeater');
   if (hw_model === 'Room') return t('nodeListPanel.meshcoreTypeRoom');
@@ -1110,7 +1109,10 @@ function NodeListPanel({
                       }
                       return;
                     }
-                    addToast(t(result.toastKey), result.ok ? 'success' : 'error');
+                    addToast(
+                      t(asAppTranslationKey(result.toastKey)),
+                      result.ok ? 'success' : 'error',
+                    );
                   }}
                 />
               ) : null}

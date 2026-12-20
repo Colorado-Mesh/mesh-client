@@ -2234,7 +2234,7 @@ function readCloseToTrayEnabled(): boolean {
   try {
     const row = getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(CLOSE_TO_TRAY_SETTING_KEY) as { value: string } | undefined;
+      .get<{ value: string }>(CLOSE_TO_TRAY_SETTING_KEY);
     return closeToTrayEnabledFromStored(row?.value);
   } catch (e) {
     console.debug(
@@ -2254,7 +2254,7 @@ function readPowerSaveMode(): PowerSaveMode {
   try {
     const row = getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(PREVENT_SLEEP_SETTING_KEY) as { value: string } | undefined;
+      .get<{ value: string }>(PREVENT_SLEEP_SETTING_KEY);
     return powerSaveModeFromStored(row?.value);
   } catch (e) {
     console.debug(
@@ -2659,7 +2659,7 @@ function createWindow() {
       readStorageDeletionStates: () => {
         const rows = getDatabase()
           .prepareOnce('SELECT key, value FROM app_settings WHERE key LIKE ?')
-          .all(`${RENDERER_STORAGE_DELETION_SETTING_PREFIX}%`) as { key: string; value: string }[];
+          .all<{ key: string; value: string }>(`${RENDERER_STORAGE_DELETION_SETTING_PREFIX}%`);
         return Object.fromEntries(
           rows
             .filter((row) => isRendererStorageDeletionSetting(row.key))
@@ -4301,10 +4301,9 @@ registerGpsIpcHandlers();
 registerNotificationSoundHandlers();
 const disposeAi = registerAiHandlers({
   getSetting: (key) =>
-    (
-      getDatabase().prepareOnce('SELECT value FROM app_settings WHERE key = ?').get(key) as
-        { value: string } | undefined
-    )?.value,
+    getDatabase()
+      .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+      .get<{ value: string }>(key)?.value,
   setSetting: (key, value) => {
     getDatabase()
       .prepareOnce('INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)')
@@ -4318,10 +4317,9 @@ app.on('before-quit', () => {
 app.on('before-quit', disposeAi);
 const disposeTranslation = registerTranslationHandlers({
   getSetting: (key) =>
-    (
-      getDatabase().prepareOnce('SELECT value FROM app_settings WHERE key = ?').get(key) as
-        { value: string } | undefined
-    )?.value,
+    getDatabase()
+      .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+      .get<{ value: string }>(key)?.value,
   setSetting: (key, value) => {
     getDatabase()
       .prepareOnce('INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)')
@@ -4581,10 +4579,10 @@ ipcMain.handle('appSettings:get', (event) => {
     throw new Error('IPC sender validation failed');
   }
   try {
-    const rows = getDatabase().prepareOnce('SELECT key, value FROM app_settings').all() as {
+    const rows = getDatabase().prepareOnce('SELECT key, value FROM app_settings').all<{
       key: string;
       value: string;
-    }[];
+    }>();
     const out: Record<string, string> = {};
     for (const row of rows) {
       if (
@@ -4941,8 +4939,9 @@ ipcMain.handle('db:getNodeNote', (event, nodeId: number) => {
     const id = safeNonNegativeInt(nodeId);
     const db = getDbForIpc('db:getNodeNote');
     if (!db) return null;
-    const row = db.prepareOnce('SELECT notes FROM node_notes WHERE node_id = ?').get(id) as
-      { notes: string } | undefined;
+    const row = db
+      .prepareOnce('SELECT notes FROM node_notes WHERE node_id = ?')
+      .get<{ notes: string }>(id);
     return row?.notes ?? null;
   } catch (err) {
     finishDbIpcHandler('db:getNodeNote', err);
@@ -5102,8 +5101,7 @@ ipcMain.handle('db:countNodes', (event) => {
     assertIpcSender(event, 'db:countNodes');
     const db = getDbForIpc('db:countNodes');
     if (!db) return 0;
-    const row = db.prepareOnce('SELECT COUNT(*) AS count FROM nodes').get() as
-      { count: number } | undefined;
+    const row = db.prepareOnce('SELECT COUNT(*) AS count FROM nodes').get<{ count: number }>();
     return typeof row?.count === 'number' ? row.count : 0;
   } catch (err) {
     finishDbIpcHandler('db:countNodes', err);
@@ -5281,14 +5279,13 @@ ipcMain.handle('db:pruneNodesByCount', (event, maxCount: number) => {
     const db = getDbForIpc('db:pruneNodesByCount');
     if (!db) return 0;
     if (typeof maxCount !== 'number' || maxCount < 1 || !isFinite(maxCount)) return { changes: 0 };
-    const total = (db.prepareOnce('SELECT COUNT(*) as cnt FROM nodes').get() as { cnt: number })
-      .cnt;
+    const total =
+      db.prepareOnce('SELECT COUNT(*) as cnt FROM nodes').get<{ cnt: number }>()?.cnt ?? 0;
     if (total <= maxCount) return { changes: 0 };
-    const deletable = (
+    const deletable =
       db
         .prepareOnce('SELECT COUNT(*) as cnt FROM nodes WHERE (favorited IS NULL OR favorited = 0)')
-        .get() as { cnt: number }
-    ).cnt;
+        .get<{ cnt: number }>()?.cnt ?? 0;
     const toDelete = Math.min(total - maxCount, deletable);
     if (toDelete <= 0) return { changes: 0 };
     const result = db
@@ -6055,13 +6052,13 @@ function queryGpsHistoryRows(
       .prepareOnce(
         'SELECT node_id, latitude, longitude, recorded_at, source FROM position_history WHERE recorded_at >= ? AND node_id = ? ORDER BY recorded_at ASC LIMIT ?',
       )
-      .all(sinceMs, nodeId, GPX_EXPORT_MAX_POINTS) as GpsHistoryRow[];
+      .all<GpsHistoryRow>(sinceMs, nodeId, GPX_EXPORT_MAX_POINTS);
   }
   return db
     .prepareOnce(
       'SELECT node_id, latitude, longitude, recorded_at, source FROM position_history WHERE recorded_at >= ? ORDER BY node_id, recorded_at ASC LIMIT ?',
     )
-    .all(sinceMs, GPX_EXPORT_MAX_POINTS) as GpsHistoryRow[];
+    .all<GpsHistoryRow>(sinceMs, GPX_EXPORT_MAX_POINTS);
 }
 
 function parseAttachmentSaveOptions(opts: unknown): {
@@ -6313,7 +6310,7 @@ ipcMain.handle('chat:outbox:list', (event, protocol: unknown) => {
     if (!db) return [];
     const rows = db
       .prepareOnce('SELECT * FROM chat_outbox WHERE protocol = ? ORDER BY created_at ASC')
-      .all(protocol) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(protocol);
     return rows.map(rowToOutboxEntry);
   } catch (err) {
     return finishDbIpcReadHandler('chat:outbox:list', err, []);
@@ -6373,7 +6370,8 @@ ipcMain.handle('chat:outbox:add', (event, entry: unknown) => {
       );
     const row = db
       .prepareOnce('SELECT * FROM chat_outbox WHERE id = ?')
-      .get(result.lastInsertRowid) as Record<string, unknown>;
+      .get<Record<string, unknown>>(result.lastInsertRowid);
+    if (!row) throw new Error('chat:outbox:add: inserted row missing');
     return rowToOutboxEntry(row);
   } catch (err) {
     finishDbIpcHandler('chat:outbox:add', err);
@@ -6519,13 +6517,13 @@ ipcMain.handle(
           .prepareOnce(
             `SELECT * FROM meshcore_messages WHERE ${identityMatch} AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel ${order}`,
           )
-          .all({
+          .all<Record<string, unknown>>({
             identity_id: identity,
             offline_identity_id: offlineIdentityId,
             channel: ch,
             limit: safeLimit,
             max_receipt: maxReceipt,
-          }) as Record<string, unknown>[];
+          });
         rows.reverse();
         return rows.map((row) => ({
           ...row,
@@ -6534,12 +6532,12 @@ ipcMain.handle(
       }
       const rows = db
         .prepareOnce(`SELECT * FROM meshcore_messages WHERE ${identityMatch} ${order}`)
-        .all({
+        .all<Record<string, unknown>>({
           identity_id: identity,
           offline_identity_id: offlineIdentityId,
           limit: safeLimit,
           max_receipt: maxReceipt,
-        }) as Record<string, unknown>[];
+        });
       rows.reverse();
       return rows.map((row) => ({
         ...row,
@@ -8549,7 +8547,7 @@ function loadVerboseLoggingSetting(): void {
   try {
     const verboseRow = getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(VERBOSE_LOGGING_SETTING_KEY) as { value: string } | undefined;
+      .get<{ value: string }>(VERBOSE_LOGGING_SETTING_KEY);
     if (verboseRow?.value === '1' || process.env.MESH_CLIENT_VERBOSE_LOG === '1') {
       setVerboseLoggingEnabled(true);
     } else {

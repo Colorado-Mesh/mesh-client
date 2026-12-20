@@ -197,7 +197,7 @@ export function registerReticulumDbIpcHandlers({
         .prepareOnce(
           'SELECT * FROM reticulum_messages WHERE identity_id = ? ORDER BY COALESCE(received_at, timestamp) DESC, id DESC LIMIT ?',
         )
-        .all(identityId, safeLimit) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(identityId, safeLimit);
       rows.reverse();
       return rows;
     } catch (err) {
@@ -292,7 +292,7 @@ export function registerReticulumDbIpcHandlers({
             .prepareOnce(
               'SELECT id FROM reticulum_messages WHERE identity_id = ? AND message_hash = ? LIMIT 1',
             )
-            .get(identityId, messageHash) as { id?: number } | undefined;
+            .get<{ id?: number }>(identityId, messageHash);
           if (existing?.id != null) {
             // Never demote a delivered Completes back to in-flight (retry/echo saves).
             db.prepareOnce(
@@ -366,7 +366,7 @@ export function registerReticulumDbIpcHandlers({
       if (!db) return [];
       return db
         .prepareOnce('SELECT * FROM reticulum_destinations ORDER BY last_heard DESC')
-        .all() as Record<string, unknown>[];
+        .all<Record<string, unknown>>();
     } catch (err) {
       finishDbIpcHandler('db:getReticulumDestinations', err);
     }
@@ -408,7 +408,7 @@ export function registerReticulumDbIpcHandlers({
              WHERE r.identity_id = ? AND reticulum_messages_fts MATCH ?
              ORDER BY COALESCE(r.received_at, r.timestamp) DESC LIMIT ?`,
             )
-            .all(identityId, ftsQuery, safeLimit) as Record<string, unknown>[];
+            .all<Record<string, unknown>>(identityId, ftsQuery, safeLimit);
         }
         const pattern = `%${query.replace(/[%_]/g, '')}%`;
         return db
@@ -417,7 +417,7 @@ export function registerReticulumDbIpcHandlers({
            WHERE identity_id = ? AND payload LIKE ? COLLATE NOCASE
            ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
           )
-          .all(identityId, pattern, safeLimit) as Record<string, unknown>[];
+          .all<Record<string, unknown>>(identityId, pattern, safeLimit);
       } catch (err) {
         finishDbIpcHandler('db:searchReticulumMessages', err);
       }
@@ -665,13 +665,12 @@ export function registerReticulumDbIpcHandlers({
       const db = getDbForIpc('db:pruneReticulumDestinationsByCount');
       if (!db) return { changes: 0 };
       const safeMax = typeof maxCount === 'number' && maxCount > 0 ? Math.floor(maxCount) : 10_000;
-      const total = (
-        db.prepareOnce('SELECT COUNT(*) as cnt FROM reticulum_destinations').get() as {
+      const total =
+        db.prepareOnce('SELECT COUNT(*) as cnt FROM reticulum_destinations').get<{
           cnt: number;
-        }
-      ).cnt;
+        }>()?.cnt ?? 0;
       if (total <= safeMax) return { changes: 0 };
-      const deletable = (
+      const deletable =
         db
           .prepareOnce(
             `SELECT COUNT(*) as cnt FROM reticulum_destinations
@@ -679,8 +678,7 @@ export function registerReticulumDbIpcHandlers({
                AND (is_contact IS NULL OR is_contact = 0)
                AND last_heard IS NOT NULL`,
           )
-          .get() as { cnt: number }
-      ).cnt;
+          .get<{ cnt: number }>()?.cnt ?? 0;
       const toDelete = Math.min(total - safeMax, deletable);
       if (toDelete <= 0) return { changes: 0 };
       const result = db
@@ -777,7 +775,7 @@ export function registerReticulumDbIpcHandlers({
         .prepareOnce(
           'SELECT blocked_hash, created_at FROM blocked_contacts WHERE protocol = ? AND identity_id = ? ORDER BY created_at DESC',
         )
-        .all(protocol, identityId) as { blocked_hash: string; created_at: number }[];
+        .all<{ blocked_hash: string; created_at: number }>(protocol, identityId);
     } catch (err) {
       finishDbIpcHandler('db:getBlockedContacts', err);
     }
@@ -838,7 +836,7 @@ export function registerReticulumDbIpcHandlers({
         .prepareOnce(
           'SELECT blocked_hash FROM blocked_contacts WHERE protocol = ? AND identity_id = ? ORDER BY created_at DESC',
         )
-        .all(protocol, identityId) as { blocked_hash: string }[];
+        .all<{ blocked_hash: string }>(protocol, identityId);
       return rows.map((r) => r.blocked_hash);
     } catch (err) {
       finishDbIpcHandler('db:exportBlockedContacts', err);
@@ -914,7 +912,7 @@ export function registerReticulumDbIpcHandlers({
         .prepareOnce(
           'SELECT * FROM reticulum_identity_activity WHERE destination_hash = ? ORDER BY last_seen DESC',
         )
-        .all(destinationHash.toLowerCase()) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(destinationHash.toLowerCase());
     } catch (err) {
       finishDbIpcHandler('db:getReticulumIdentityActivity', err);
     }
@@ -932,7 +930,7 @@ export function registerReticulumDbIpcHandlers({
         .prepareOnce(
           'SELECT * FROM reticulum_identity_activity WHERE identity_hash = ? ORDER BY last_seen DESC',
         )
-        .all(key) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(key);
     } catch (err) {
       finishDbIpcHandler('db:getReticulumIdentityActivityByIdentity', err);
     }
@@ -1043,7 +1041,7 @@ export function registerReticulumDbIpcHandlers({
       if (!db) return [];
       return db
         .prepareOnce('SELECT * FROM reticulum_remote_addresses ORDER BY updated_at DESC')
-        .all() as RemoteAddressBookRow[];
+        .all<RemoteAddressBookRow>();
     } catch (err) {
       finishDbIpcHandler('db:listReticulumRemoteAddresses', err);
     }
@@ -1105,7 +1103,7 @@ export function registerReticulumDbIpcHandlers({
       if (!db) return [];
       return db
         .prepareOnce('SELECT * FROM reticulum_inbound_policy ORDER BY updated_at DESC')
-        .all() as RemoteInboundPolicyRow[];
+        .all<RemoteInboundPolicyRow>();
     } catch (err) {
       finishDbIpcHandler('db:listReticulumInboundPolicy', err);
     }

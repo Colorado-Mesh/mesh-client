@@ -1,9 +1,9 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import { validateMeshtasticSerialModuleApply } from './meshtasticSerialModuleApply';
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = ((key: string) => key) as unknown as Translate;
 
 describe('validateMeshtasticSerialModuleApply', () => {
   it('allows disabled module regardless of override settings', () => {

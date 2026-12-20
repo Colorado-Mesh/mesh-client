@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/incompatible-library -- TanStack Virtual useVirtualizer; same as ChatPanel */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { TFunction } from 'i18next';
 import {
   Archive,
   ArchiveRestore,
@@ -130,6 +129,7 @@ import {
   setMeshcoreRoomSyncConfig,
 } from '@/renderer/lib/meshcoreRoomSyncStorage';
 import { isMeshcoreDmExcludedHwModel } from '@/renderer/lib/meshcoreUtils';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { ChatMessage, ConnectionType, MeshNode } from '@/renderer/lib/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
@@ -207,7 +207,7 @@ function RoomUnreadDivider({ label }: { label: string }) {
   );
 }
 
-function formatDayLabel(ts: number, t: TFunction): string {
+function formatDayLabel(ts: number, t: Translate): string {
   const date = new Date(ts);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

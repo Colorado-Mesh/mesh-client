@@ -44,8 +44,98 @@ export interface ReticulumCatalogEntry {
 /** UI type keys, as a literal union inferred from the shared JSON. */
 export type ReticulumIfaceUiType = keyof typeof catalogJson.types;
 
+const CATALOG_CLASSIFY = new Set<ReticulumCatalogEntry['classify']>([
+  'rf',
+  'ble',
+  'tcp',
+  'network',
+]);
+const CATALOG_MODES = new Set<ReticulumInterfaceMode>([
+  'full',
+  'point_to_point',
+  'access_point',
+  'roaming',
+  'boundary',
+  'gateway',
+]);
+const CATALOG_FIELD_KINDS = new Set<ReticulumCatalogFieldKind>([
+  'text',
+  'number',
+  'select',
+  'bool',
+  'serialPort',
+]);
+const CATALOG_FIELD_BINDS = new Set<ReticulumCatalogFieldBind>([
+  'serial_port',
+  'port',
+  'host',
+  'callsign',
+  'flow_control',
+]);
+
+function narrowCatalogField(
+  field: (typeof catalogJson.types)[ReticulumIfaceUiType]['fields'][number],
+): ReticulumCatalogField {
+  if (!CATALOG_FIELD_KINDS.has(field.kind as ReticulumCatalogFieldKind)) {
+    throw new Error(`Unknown Reticulum catalog field kind: ${field.kind}`);
+  }
+  const bind = 'bind' in field ? field.bind : undefined;
+  if (bind !== undefined && !CATALOG_FIELD_BINDS.has(bind as ReticulumCatalogFieldBind)) {
+    throw new Error(`Unknown Reticulum catalog field bind: ${bind}`);
+  }
+  return {
+    key: field.key,
+    kind: field.kind as ReticulumCatalogFieldKind,
+    ...(bind !== undefined ? { bind: bind as ReticulumCatalogFieldBind } : {}),
+    ...('required' in field ? { required: field.required } : {}),
+    ...('default' in field ? { default: field.default } : {}),
+    ...('min' in field ? { min: field.min } : {}),
+    ...('max' in field ? { max: field.max } : {}),
+    ...('maxLength' in field ? { maxLength: field.maxLength } : {}),
+    ...('options' in field ? { options: field.options } : {}),
+    ...('advanced' in field ? { advanced: field.advanced } : {}),
+  };
+}
+
+function narrowCatalogEntry(
+  entry: (typeof catalogJson.types)[ReticulumIfaceUiType],
+): ReticulumCatalogEntry {
+  if (!CATALOG_CLASSIFY.has(entry.classify as ReticulumCatalogEntry['classify'])) {
+    throw new Error(`Unknown Reticulum catalog classify: ${entry.classify}`);
+  }
+  let defaultMode: ReticulumInterfaceMode | null = null;
+  if (entry.defaultMode !== null) {
+    if (!CATALOG_MODES.has(entry.defaultMode as ReticulumInterfaceMode)) {
+      throw new Error(`Unknown Reticulum catalog defaultMode: ${entry.defaultMode}`);
+    }
+    defaultMode = entry.defaultMode as ReticulumInterfaceMode;
+  }
+  return {
+    configType: entry.configType,
+    label: entry.label,
+    defaultMode,
+    classify: entry.classify as ReticulumCatalogEntry['classify'],
+    requiresStackRestart: entry.requiresStackRestart,
+    usesSerialPort: entry.usesSerialPort,
+    supportsFlowControl: entry.supportsFlowControl,
+    defaultFlowControl: entry.defaultFlowControl,
+    purposeKey: entry.purposeKey,
+    fields: entry.fields.map(narrowCatalogField),
+  };
+}
+
+function readReticulumInterfaceCatalog(
+  types: typeof catalogJson.types,
+): Record<ReticulumIfaceUiType, ReticulumCatalogEntry> {
+  const catalog = {} as Record<ReticulumIfaceUiType, ReticulumCatalogEntry>;
+  for (const key of Object.keys(types) as ReticulumIfaceUiType[]) {
+    catalog[key] = narrowCatalogEntry(types[key]);
+  }
+  return catalog;
+}
+
 export const RETICULUM_INTERFACE_CATALOG = Object.freeze(
-  catalogJson.types as unknown as Record<ReticulumIfaceUiType, ReticulumCatalogEntry>,
+  readReticulumInterfaceCatalog(catalogJson.types),
 );
 
 /** Stable, sorted list of UI type keys. */

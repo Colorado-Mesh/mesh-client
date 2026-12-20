@@ -30,6 +30,7 @@ import {
 } from '@/renderer/lib/logAnalyzerI18n';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import type { TroubleshootTab } from '@/renderer/lib/openTroubleshootRequest';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { resolveTroubleshooterPreflightTarget } from '@/renderer/lib/troubleshooterPreflightTarget';
 import {
   topicMatchesGuideFamily,
@@ -53,6 +54,7 @@ import { useTroubleshootStore } from '@/renderer/stores/troubleshootStore';
 import { getHelpTopic, helpTopicIdFromLogCategory, listHelpTopics } from '@/shared/helpTopics';
 import { isMeshProtocol, type MeshProtocol } from '@/shared/meshProtocol';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConnectionFindingAction } from './ConnectionFindingAction';
 import { HelpAiEnableNudge } from './HelpAiEnableNudge';
 import { HelpTopicDocsLink } from './HelpTopicDocsLink';
@@ -348,9 +350,9 @@ export default function TroubleshootOverlay() {
               {findings.map((f) => (
                 <div key={f.id} className="border-ink-700 rounded-card border p-3">
                   <p className="text-ink-200 text-sm font-medium">
-                    {t(f.titleKey, findingTitleParams(f))}
+                    {t(asAppTranslationKey(f.titleKey), findingTitleParams(f))}
                   </p>
-                  <p className="text-ink-400 mt-1 text-sm">{t(f.fixKey)}</p>
+                  <p className="text-ink-400 mt-1 text-sm">{t(asAppTranslationKey(f.fixKey))}</p>
                   <ConnectionFindingAction
                     finding={f}
                     protocol={protocol}
@@ -363,12 +365,16 @@ export default function TroubleshootOverlay() {
                 <div key={cat.id} className="border-ink-700 rounded-card border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-ink-200 text-sm font-medium">
-                      {t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id] ?? cat.id)}
+                      {t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id] ?? cat.id))}
                     </p>
                     <HelpTopicDocsLink topicId={helpTopicIdFromLogCategory(cat.id)} />
                   </div>
                   <p className="text-ink-400 mt-1 text-sm">
-                    {t(resolveLogAnalyzerRecommendationKey(cat.recommendationGroup))}
+                    {t(
+                      asAppTranslationKey(
+                        resolveLogAnalyzerRecommendationKey(cat.recommendationGroup),
+                      ),
+                    )}
                   </p>
                 </div>
               ))}
@@ -486,9 +492,11 @@ export default function TroubleshootOverlay() {
                   {findings.map((f) => (
                     <div key={f.id} className="border-ink-700 rounded-card border p-3">
                       <p className="text-ink-200 text-sm font-medium">
-                        {t(f.titleKey, findingTitleParams(f))}
+                        {t(asAppTranslationKey(f.titleKey), findingTitleParams(f))}
                       </p>
-                      <p className="text-ink-400 mt-1 text-sm">{t(f.fixKey)}</p>
+                      <p className="text-ink-400 mt-1 text-sm">
+                        {t(asAppTranslationKey(f.fixKey))}
+                      </p>
                       <ConnectionFindingAction
                         finding={f}
                         protocol={protocol}
@@ -501,12 +509,18 @@ export default function TroubleshootOverlay() {
                     <div key={cat.id} className="border-ink-700 rounded-card border p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-ink-200 text-sm font-medium">
-                          {t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id] ?? cat.id)}
+                          {t(
+                            asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat.id] ?? cat.id),
+                          )}
                         </p>
                         <HelpTopicDocsLink topicId={helpTopicIdFromLogCategory(cat.id)} />
                       </div>
                       <p className="text-ink-400 mt-1 text-sm">
-                        {t(resolveLogAnalyzerRecommendationKey(cat.recommendationGroup))}
+                        {t(
+                          asAppTranslationKey(
+                            resolveLogAnalyzerRecommendationKey(cat.recommendationGroup),
+                          ),
+                        )}
                       </p>
                     </div>
                   ))}
@@ -642,15 +656,15 @@ export default function TroubleshootOverlay() {
   );
 }
 
-function topicTitle(id: string, t: (key: string) => string): string {
+function topicTitle(id: string, t: Translate): string {
   if (id.startsWith('log:')) {
     const cat = id.slice(4);
     const key = LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat];
-    return key ? t(key) : id;
+    return key ? t(asAppTranslationKey(key)) : id;
   }
   const copy = TROUBLESHOOTER_CAUSE_COPY[id as TroubleshooterCauseId];
-  if (copy) return t(copy.titleKey);
+  if (copy) return t(asAppTranslationKey(copy.titleKey));
   const symptomKey = `help.symptoms.${id}`;
-  const symptom = t(symptomKey);
+  const symptom = t(asAppTranslationKey(symptomKey));
   return symptom !== symptomKey ? symptom : id;
 }

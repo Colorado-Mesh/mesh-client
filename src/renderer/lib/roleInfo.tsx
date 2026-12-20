@@ -18,6 +18,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 
+import { asAppTranslationKey } from './i18nKeys';
+
 export interface RoleInfo {
   labelKey: string;
   labelParams?: Record<string, string | number>;
@@ -120,14 +122,14 @@ export function RoleDisplay({ role }: { role: number | undefined }) {
         className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${info.badgeClass}`}
       >
         <RoleIcon role={role} />
-        {t(info.labelKey, info.labelParams ?? {})}
+        {t(asAppTranslationKey(info.labelKey), info.labelParams ?? {})}
       </span>
     );
   }
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${info.colorClass}`}>
       <RoleIcon role={role} />
-      {t(info.labelKey, info.labelParams ?? {})}
+      {t(asAppTranslationKey(info.labelKey), info.labelParams ?? {})}
     </span>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { reticulumPickerScanErrorI18nKey } from '@/renderer/lib/reticulum/reticulumPickerScanError';
 import { isWeakBleRssi, weakestBleRssi } from '@/renderer/lib/signal';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { BleWeakSignalBanner } from '../BleWeakSignalBanner';
 import { PickerSortControls } from '../PickerSortControls';
 import SignalBars from '../SignalBars';
@@ -109,11 +110,13 @@ export function ReticulumInterfaceDevicePickerModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t(titleKey(mode))}
+        aria-label={t(asAppTranslationKey(titleKey(mode)))}
         className="bg-deep-black rounded-modal shadow-level-4 border-ink-600 relative w-full max-w-lg overflow-hidden border"
       >
         <div className="bg-secondary-dark border-ink-600 flex items-center justify-between border-b px-4 py-2.5">
-          <span className="text-ink-200 text-sm font-medium">{t(titleKey(mode))}</span>
+          <span className="text-ink-200 text-sm font-medium">
+            {t(asAppTranslationKey(titleKey(mode)))}
+          </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-ink-300 text-xs" aria-live="polite">
               {t('connectionPanel.devicesFound', { count })}
@@ -163,7 +166,7 @@ export function ReticulumInterfaceDevicePickerModal({
           <p className="border-ink-700 border-b px-4 py-2 text-xs text-orange-300" role="alert">
             {(() => {
               const { key, params } = reticulumPickerScanErrorI18nKey(scanError);
-              return t(key, params ?? {});
+              return t(asAppTranslationKey(key), params ?? {});
             })()}
           </p>
         ) : null}

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { Severity } from '@/renderer/lib/mecp/mecpMessages';
 import { severityLabelKey } from '@/renderer/lib/mecp/mecpMessages';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 /** Badge fill for MECP severity 0–3 (MAYDAY/URGENT red, SAFETY yellow, ROUTINE blue). */
 export const MECP_SEVERITY_BADGE_CLASSES: Record<Severity, string> = {
   0: 'bg-red-700 text-white',
@@ -45,7 +47,7 @@ export function MecpSeverityBadge({
   pulse?: boolean;
 }) {
   const { t } = useTranslation();
-  const label = t(severityLabelKey(severity));
+  const label = t(asAppTranslationKey(severityLabelKey(severity)));
   return (
     <span className="relative inline-flex items-center">
       {pulse && severity <= 1 ? (

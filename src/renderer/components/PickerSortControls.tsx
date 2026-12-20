@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   defaultPickerSortDir,
   type PickerSortDir,
@@ -52,7 +53,7 @@ export function PickerSortControls({
             key={key}
             type="button"
             aria-pressed={active}
-            aria-label={t(pickerSortAriaKey(key, dirForAria))}
+            aria-label={t(asAppTranslationKey(pickerSortAriaKey(key, dirForAria)))}
             className={`rounded px-2 py-0.5 transition-colors ${
               active ? 'bg-ink-700 text-ink-100' : 'text-muted hover:text-ink-200'
             }`}
@@ -60,7 +61,7 @@ export function PickerSortControls({
               onSortClick(key);
             }}
           >
-            {t(pickerSortLabelKey(key))}
+            {t(asAppTranslationKey(pickerSortLabelKey(key)))}
             {active ? sortDirGlyph(sortDir) : ''}
           </button>
         );

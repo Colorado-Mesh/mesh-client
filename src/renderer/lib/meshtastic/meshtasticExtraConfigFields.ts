@@ -6,6 +6,8 @@
  */
 import { Config, ModuleConfig } from '@meshtastic/protobufs';
 
+import { asAppTranslationKey } from '../i18nKeys';
+import type { Translate } from '../translateTypes';
 import { meshtasticConfigSlice } from './meshtasticConfigApply';
 import { humanizeEnumName, type ProtobufEnumDescriptor } from './protobufEnumOptions';
 
@@ -220,11 +222,10 @@ export function buildExtraFieldOverrides(
   return { ok: true, overrides };
 }
 
-export function extraFieldOptionLabel(
-  option: ExtraFieldOption,
-  t: (key: string) => string,
-): string {
-  return option.labelKey ? t(option.labelKey) : humanizeEnumName(option.enumName);
+export function extraFieldOptionLabel(option: ExtraFieldOption, t: Translate): string {
+  return option.labelKey
+    ? t(asAppTranslationKey(option.labelKey))
+    : humanizeEnumName(option.enumName);
 }
 
 export function toggleFlag(mask: number, flag: number, on: boolean): number {
@@ -509,7 +510,7 @@ const REMOTE_HARDWARE_PIN_TYPE_OPTIONS: readonly ExtraFieldOption[] = enumOption
   ModuleConfig.RemoteHardwarePinTypeSchema,
 );
 
-export function remoteHardwarePinTypeLabel(type: number, t: (key: string) => string): string {
+export function remoteHardwarePinTypeLabel(type: number, t: Translate): string {
   const option = REMOTE_HARDWARE_PIN_TYPE_OPTIONS.find((o) => o.value === type);
   return option ? extraFieldOptionLabel(option, t) : String(type);
 }

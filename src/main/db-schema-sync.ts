@@ -839,18 +839,18 @@ function tableExists(db: NodeSqliteDB, name: string): boolean {
 
 function getColumnNames(db: NodeSqliteDB, table: string): Set<string> {
   if (!tableExists(db, table)) return new Set();
-  const rows = db.prepare(`PRAGMA table_info("${table.replace(/"/g, '""')}")`).all() as {
+  const rows = db.prepare(`PRAGMA table_info("${table.replace(/"/g, '""')}")`).all<{
     name: string;
-  }[];
+  }>();
   return new Set(rows.map((r) => r.name));
 }
 
 function meshcoreContactsNeedsIdentityPkRebuild(db: NodeSqliteDB): boolean {
   if (!tableExists(db, 'meshcore_contacts')) return false;
-  const cols = db.prepareOnce(`PRAGMA table_info('meshcore_contacts')`).all() as {
+  const cols = db.prepareOnce(`PRAGMA table_info('meshcore_contacts')`).all<{
     name: string;
     pk: number;
-  }[];
+  }>();
   const identityCol = cols.find((c) => c.name === 'identity_id');
   const nodeCol = cols.find((c) => c.name === 'node_id');
   if (!identityCol || !nodeCol) return false;
@@ -924,7 +924,7 @@ function ensureColumns(db: NodeSqliteDB): void {
 function normalizedIndexSql(db: NodeSqliteDB, name: string): string | null {
   const row = db
     .prepare(`SELECT sql FROM sqlite_master WHERE type='index' AND name=? LIMIT 1`)
-    .get(name) as { sql: string | null } | undefined;
+    .get<{ sql: string | null }>(name);
   return row?.sql ? row.sql.toLowerCase().replace(/\s+/g, '') : null;
 }
 
@@ -1312,9 +1312,9 @@ function ensureIndexes(db: NodeSqliteDB): void {
     db.execScript(ddl);
   }
   if (tableExists(db, 'node_environment_telemetry')) {
-    const cols = db.prepareOnce(`PRAGMA index_info('idx_node_env_telemetry_node_time')`).all() as {
+    const cols = db.prepareOnce(`PRAGMA index_info('idx_node_env_telemetry_node_time')`).all<{
       name: string;
-    }[];
+    }>();
     if (!cols.some((c) => c.name === 'identity_id')) {
       db.execScript(
         `DROP INDEX IF EXISTS idx_node_env_telemetry_node_time;
@@ -1359,18 +1359,18 @@ function repairReticulumDestinationHashCasing(db: NodeSqliteDB): void {
               verified, verified_identity_hash, verified_at
        FROM reticulum_destinations`,
     )
-    .all() as {
-    destination_hash: string;
-    display_name: string | null;
-    last_heard: number | null;
-    favorited: number | null;
-    is_contact: number | null;
-    icon_name: string | null;
-    icon_color: string | null;
-    verified: number | null;
-    verified_identity_hash: string | null;
-    verified_at: number | null;
-  }[];
+    .all<{
+      destination_hash: string;
+      display_name: string | null;
+      last_heard: number | null;
+      favorited: number | null;
+      is_contact: number | null;
+      icon_name: string | null;
+      icon_color: string | null;
+      verified: number | null;
+      verified_identity_hash: string | null;
+      verified_at: number | null;
+    }>();
 
   type DestRow = (typeof rows)[number];
   const groups = new Map<string, DestRow[]>();

@@ -44,9 +44,21 @@ export interface ReticulumRnodeRfProfileMatch {
   tier: ReticulumRnodeRfProfileTier;
 }
 
-const PROFILES: ReticulumRnodeRfProfile[] = (
-  profilesJson as { profiles: ReticulumRnodeRfProfile[] }
-).profiles;
+function isReticulumRnodeRfProfileTier(value: string): value is ReticulumRnodeRfProfileTier {
+  return value === 'coordinated' || value === 'fallback' || value === 'legacy';
+}
+
+/** JSON widens `tier` to string; narrow it before the profiles leave this module. */
+function readReticulumRnodeRfProfiles(json: typeof profilesJson): ReticulumRnodeRfProfile[] {
+  return json.profiles.map((profile) => {
+    if (!isReticulumRnodeRfProfileTier(profile.tier)) {
+      throw new Error(`Unknown RNode RF profile tier: ${profile.tier}`);
+    }
+    return { ...profile, tier: profile.tier };
+  });
+}
+
+const PROFILES: ReticulumRnodeRfProfile[] = readReticulumRnodeRfProfiles(profilesJson);
 
 const PROFILE_BY_ID = new Map(PROFILES.map((p) => [p.id, p]));
 export function getReticulumRnodeRfProfile(id: string): ReticulumRnodeRfProfile | undefined {

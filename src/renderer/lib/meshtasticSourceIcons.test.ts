@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +6,7 @@ import {
   meshtasticNodeShowsHybridMqttPath,
   resolveMeshtasticPathBadge,
 } from './meshtasticSourceIcons';
+import type { Translate } from './translateTypes';
 import type { MeshNode } from './types';
 
 function node(
@@ -90,7 +90,7 @@ describe('isMeshtasticSelfHybridPath', () => {
 });
 
 describe('meshtasticHybridPathLabels', () => {
-  const t = ((key: string) => key) as unknown as TFunction;
+  const t = ((key: string) => key) as unknown as Translate;
 
   it('returns self hybrid keys when self hybrid', () => {
     expect(meshtasticHybridPathLabels(t, true)).toEqual({

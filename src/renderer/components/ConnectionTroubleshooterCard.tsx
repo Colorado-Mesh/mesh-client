@@ -15,6 +15,7 @@ import {
   findingTitleParams,
 } from '../lib/connectionTroubleshooter';
 import { registerConnectionTroubleshooterModalClose } from '../lib/connectionTroubleshooterModalClose';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   selectProtocolConnectionDiagnostics,
   useConnectionDiagnosticsStore,
@@ -117,7 +118,7 @@ export function ConnectionTroubleshooterCard({
 
   const headingId = `connection-troubleshooter-card-${protocol}`;
   const title = top
-    ? t(top.titleKey, findingTitleParams(top))
+    ? t(asAppTranslationKey(top.titleKey), findingTitleParams(top))
     : connected
       ? t('connectionTroubleshooter.cardTitle')
       : t('connectionTroubleshooter.idleTitle');
@@ -133,7 +134,7 @@ export function ConnectionTroubleshooterCard({
             {title}
           </h3>
           <p className="text-ink-400 text-sm">
-            {top ? t(top.fixKey) : t('connectionTroubleshooter.idleBody')}
+            {top ? t(asAppTranslationKey(top.fixKey)) : t('connectionTroubleshooter.idleBody')}
           </p>
           {reconnectLine ? (
             <p role="status" className="text-ink-300 text-sm">

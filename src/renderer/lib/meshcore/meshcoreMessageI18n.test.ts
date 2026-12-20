@@ -1,6 +1,6 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import {
   deserializeMeshcoreUserMessage,
   isDiagnosticTextI18n,
@@ -58,7 +58,7 @@ describe('meshcoreMessageI18n', () => {
 
   it('meshcoreRepeaterAdminErrorMessage translates i18n keys', () => {
     const t = ((key: string) =>
-      key === 'meshcore.errors.notConnected' ? 'Not connected' : key) as unknown as TFunction;
+      key === 'meshcore.errors.notConnected' ? 'Not connected' : key) as unknown as Translate;
     expect(meshcoreRepeaterAdminErrorMessage(t, new Error('meshcore.errors.notConnected'))).toBe(
       'Not connected',
     );
@@ -85,7 +85,7 @@ describe('meshcoreMessageI18n', () => {
         return `[Error: ${params?.detail ?? ''}]`;
       }
       return key;
-    }) as unknown as TFunction;
+    }) as unknown as Translate;
     const stored = meshcoreStoredUserMessage(
       meshcoreRepeaterRpcErrorMessage('CLI command timed out after 30000ms', 30_000),
     );
@@ -102,7 +102,7 @@ describe('meshcoreMessageI18n', () => {
     const t = ((key: string, params?: Record<string, unknown>) =>
       typeof params?.detail === 'string' || typeof params?.detail === 'number'
         ? `[Error: ${params.detail}]`
-        : key) as unknown as TFunction;
+        : key) as unknown as Translate;
 
     const hostilePayloads = [
       '\x1eMC_I18N:null',

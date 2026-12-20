@@ -8,8 +8,7 @@
  * filters entries; a row the panel hides until connected still opens the panel.
  */
 
-import type { TFunction } from 'i18next';
-
+import { asAppTranslationKey } from './i18nKeys';
 import {
   findLauncherDestinations,
   type LauncherMatches,
@@ -17,6 +16,7 @@ import {
 } from './launcherDestinations';
 import type { ProtocolCapabilities } from './radio/BaseRadioProvider';
 import type { TabSlotId } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 
 export interface SettingsSearchContext {
   /** Static capabilities of the active protocol. */
@@ -62,18 +62,20 @@ export function stripUnfilledInterpolation(label: string): string {
 export function buildSettingSearchItems(
   entries: readonly SettingSearchEntry[],
   ctx: SettingsSearchContext,
-  t: TFunction,
+  t: Translate,
 ): LauncherSettingItem[] {
   const items: LauncherSettingItem[] = [];
   for (const entry of entries) {
     if (!ctx.visibleSlots.has(entry.slot)) continue;
     if (entry.visible && !entry.visible(ctx)) continue;
-    const label = stripUnfilledInterpolation(t(entry.labelKey));
+    const label = stripUnfilledInterpolation(t(asAppTranslationKey(entry.labelKey)));
     items.push({
       id: entry.id,
       slot: entry.slot,
       label,
-      detail: entry.sectionKey ? stripUnfilledInterpolation(t(entry.sectionKey)) : undefined,
+      detail: entry.sectionKey
+        ? stripUnfilledInterpolation(t(asAppTranslationKey(entry.sectionKey)))
+        : undefined,
       search: `${label} ${entry.keywords?.join(' ') ?? ''}`.trim().toLowerCase(),
     });
   }

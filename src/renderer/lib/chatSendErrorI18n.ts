@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
-
 import { CHAT_SEND_ERROR_LOCALE_TEXT_TO_KEY } from './chatSendErrorI18nLocaleValues';
+import { asAppTranslationKey } from './i18nKeys';
 import { isMeshcoreI18nKey, translateMeshcoreUserMessage } from './meshcore/meshcoreMessageI18n';
+import type { Translate } from './translateTypes';
 
 /** Persist / display keys for chat outbox + composer send failures. */
 export const CHAT_SEND_ERROR_FALLBACK_KEY = 'chatPanel.sendFailed';
@@ -142,13 +142,13 @@ export interface TranslateChatSendErrorOptions {
 
 /** User-visible send/outbox/react error — locale text, not raw Error.message. */
 export function translateChatSendError(
-  t: TFunction,
+  t: Translate,
   err: unknown,
   options: TranslateChatSendErrorOptions = {},
 ): string {
   const fallbackKey = options.fallbackKey ?? CHAT_SEND_ERROR_FALLBACK_KEY;
   const raw = errMessage(err).trim();
-  if (!raw) return t(fallbackKey);
+  if (!raw) return t(asAppTranslationKey(fallbackKey));
 
   if (raw.startsWith('\x1eMC_I18N:') || isMeshcoreI18nKey(raw)) {
     return translateMeshcoreUserMessage(t, raw);
@@ -161,5 +161,5 @@ export function translateChatSendError(
       return raw;
     }
   }
-  return t(key);
+  return t(asAppTranslationKey(key));
 }

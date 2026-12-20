@@ -119,6 +119,7 @@ import { registerTroubleshooterActions } from '../lib/connectionTroubleshooterAc
 import { requestCloseConnectionTroubleshooterModal } from '../lib/connectionTroubleshooterModalClose';
 import { connectStageIdFromKey } from '../lib/connectStages';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   BLE_SELECTION_CLEARED_EVENT,
   type BleSelectionClearedDetail,
@@ -365,14 +366,11 @@ function resolveConnectionStageText(
       return t('connectionPanel.stageAutoConnectingBle', { deviceName: autoConnectTarget });
     }
   }
-  return t(stage);
+  return t(asAppTranslationKey(stage));
 }
 
 /** Static-key lookup for the MeshCore device-signing preset deviation banner (keeps i18n scanner happy). */
-function meshcorePresetDeviationText(
-  t: (key: string) => string,
-  preset: MeshcoreMqttPreset,
-): string {
+function meshcorePresetDeviationText(t: Translate, preset: MeshcoreMqttPreset): string {
   switch (preset) {
     case 'coloradomesh':
       return t('connectionPanel.meshcorePresetDeviation.coloradomesh');
@@ -392,7 +390,7 @@ function meshcorePresetDeviationText(
 }
 
 /** User-facing preset name; also the default name for the chat entry. */
-function meshcorePresetLabel(t: (key: string) => string, preset: MeshcoreMqttPreset): string {
+function meshcorePresetLabel(t: Translate, preset: MeshcoreMqttPreset): string {
   switch (preset) {
     case 'letsmesh':
       return t('connectionPanel.meshcorePreset.letsmesh');
@@ -3544,7 +3542,9 @@ function LoraConnectionPanelImpl({
       if (!prepared.ok) {
         const { failure } = prepared;
         setMqttError(
-          failure.errorKey ? t(failure.errorKey, failure.params ?? {}) : failure.message,
+          failure.errorKey
+            ? t(asAppTranslationKey(failure.errorKey), failure.params ?? {})
+            : failure.message,
         );
         return;
       }
@@ -3596,7 +3596,7 @@ function LoraConnectionPanelImpl({
         const failure = e instanceof MeshcoreMqttConnectError ? e.failure : null;
         setMeshcoreFeedError(
           failure?.errorKey
-            ? t(failure.errorKey, failure.params ?? {})
+            ? t(asAppTranslationKey(failure.errorKey), failure.params ?? {})
             : (failure?.message ?? (e instanceof Error ? e.message : String(e))),
         );
         console.warn('mcL1511 [ConnectionPanel] feed connect failed ' + errLikeToLogString(e));

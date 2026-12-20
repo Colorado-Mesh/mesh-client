@@ -21,6 +21,7 @@ import {
 } from '@/renderer/lib/diagnostics/ReticulumDiagnosticEngine';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import i18n from '@/renderer/lib/i18n';
+import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
 import { flushNodeWrites } from '@/renderer/lib/ingest/coalescedNodeWrites';
 import {
   ingestReticulumLxmfPayloadWithSideEffects,
@@ -3170,7 +3171,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
           const userMessage = errStr.includes('no_propagation_node')
             ? i18n.t('chatPanel.reticulumNoPropagationNode')
             : proxyKey
-              ? i18n.t(proxyKey)
+              ? i18n.t(asAppTranslationKey(proxyKey))
               : isReticulumIpcSendTimeout(e)
                 ? i18n.t('chatPanel.reticulumSendTimeout')
                 : i18n.t('chatPanel.reticulumSendFailed');

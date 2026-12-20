@@ -27,6 +27,7 @@ import {
 } from '@/renderer/lib/satellite/satelliteSnapshots';
 import { RETICULUM_NOMAD_DOCS_URL } from '@/shared/docsSite';
 
+import { asAppTranslationKey } from '../../../lib/i18nKeys';
 import type { SatelliteHostProps } from '../SatellitePanelWindow';
 
 function NomadPageDirectory({
@@ -47,7 +48,7 @@ function NomadPageDirectory({
     if (!needle) return true;
     return node.name.toLowerCase().includes(needle) || node.hash.toLowerCase().includes(needle);
   });
-  const searchLabel = t(nomadNetworkSearchPlaceholderKey(tab));
+  const searchLabel = t(asAppTranslationKey(nomadNetworkSearchPlaceholderKey(tab)));
 
   return (
     <aside
@@ -79,7 +80,9 @@ function NomadPageDirectory({
         />
       </div>
       {rows.length === 0 ? (
-        <p className="text-muted px-3 text-sm">{t(nomadNetworkEmptyListKey(tab))}</p>
+        <p className="text-muted px-3 text-sm">
+          {t(asAppTranslationKey(nomadNetworkEmptyListKey(tab)))}
+        </p>
       ) : (
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto px-2 pb-2">
           {rows.map((node) => (

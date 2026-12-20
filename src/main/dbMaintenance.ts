@@ -14,7 +14,7 @@ function envTelemetryTableExists(db: NodeSqliteDB): boolean {
     .prepareOnce(
       `SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='node_environment_telemetry' LIMIT 1`,
     )
-    .get() as { ok: number } | undefined;
+    .get<{ ok: number }>();
   return row?.ok === 1;
 }
 

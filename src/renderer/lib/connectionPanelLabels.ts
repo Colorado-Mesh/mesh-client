@@ -1,11 +1,10 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { TAKRemoteStatus } from '@/shared/tak-types';
 
 import type { ConnectionStatus, ConnectionType, MeshProtocol, MQTTStatus } from './types';
 
 /** Localized radio status for ConnectionPanel (reuses header `app.deviceStatus` keys). */
-export function connectionPanelRadioStatusLabel(t: TFunction, status: ConnectionStatus): string {
+export function connectionPanelRadioStatusLabel(t: Translate, status: ConnectionStatus): string {
   switch (status) {
     case 'disconnected':
       return t('app.deviceStatus.disconnected');
@@ -28,7 +27,7 @@ export function connectionPanelRadioStatusLabel(t: TFunction, status: Connection
 
 /** Localized transport label matching the Connection type selector. */
 export function connectionPanelConnectionTypeLabel(
-  t: TFunction,
+  t: Translate,
   type: ConnectionType,
   protocol: MeshProtocol,
 ): string {
@@ -62,7 +61,7 @@ export function connectionPanelConnectionTypeLabel(
  * TCP (stored as `'http'`) never surfaces as raw "HTTP".
  */
 export function statusBarTransportLabel(
-  t: TFunction,
+  t: Translate,
   type: ConnectionType | null | undefined,
   protocol: MeshProtocol,
 ): string {
@@ -72,7 +71,7 @@ export function statusBarTransportLabel(
 
 /** MQTT link status for the Connection tiles (sentence case, reuses `app.deviceStatus`). */
 export function connectionPanelMqttStatusLabel(
-  t: TFunction,
+  t: Translate,
   status: MQTTStatus,
   connectionLoss = false,
 ): string {
@@ -84,7 +83,7 @@ export function connectionPanelMqttStatusLabel(
 
 /** TAK server status for the Connection tiles. */
 export function connectionPanelTakStatusLabel(
-  t: TFunction,
+  t: Translate,
   running: boolean,
   serverError: boolean,
   clientLoss: boolean,
@@ -109,7 +108,7 @@ function takRemoteLabelState(
 
 /** Remote relay status for the Connection TAK tile, or null while the relay is off. */
 export function connectionPanelTakRemoteLabel(
-  t: TFunction,
+  t: Translate,
   remote: Pick<TAKRemoteStatus, 'state' | 'error'>,
 ): string | null {
   switch (takRemoteLabelState(remote)) {
@@ -126,7 +125,7 @@ export function connectionPanelTakRemoteLabel(
 
 /** Status bar text and accessible name for the single TAK icon (local server + remote relay). */
 export function takStatusBarLabels(
-  t: TFunction,
+  t: Translate,
   running: boolean,
   clientLoss: boolean,
   remote: Pick<TAKRemoteStatus, 'state' | 'error'>,

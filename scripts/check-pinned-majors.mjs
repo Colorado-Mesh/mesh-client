@@ -53,9 +53,9 @@ export const BLOCKED_UPSTREAM_MAJORS = {
       'react-leaflet-cluster 4.1.3 depends on leaflet.markercluster ^1.5.3; v2 is an ESM rewrite its cluster layer does not load',
   },
   typescript: {
-    latest: '7.0.2',
+    latest: '7.1.2',
     reason:
-      'typescript-eslint 8.74 peer range is ">=4.8.4 <6.1.0"; TS 7 is unsupported by the type-aware lint gates',
+      'typescript-eslint 8.76 peer range is ">=4.8.4 <6.1.0" and refuses to run on TS 7; TS 7.1 also drops the compiler API used by source-policy/CodeQL helpers and rejects tsconfig baseUrl/paths',
   },
 };
 

@@ -4,6 +4,7 @@
 
 import { pushAppToast } from '@/renderer/components/Toast';
 import i18n from '@/renderer/lib/i18n';
+import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
 import {
   playVoiceBusyTone,
   playVoiceFailTone,
@@ -46,7 +47,7 @@ export function applyVoiceTerminalFeedback(
   const showToast = opts?.showToast ?? shouldToastVoiceTerminal(kind);
   const toastKey = voiceToastKeyForTerminal(kind);
   if (showToast && toastKey && shouldToastVoiceTerminal(kind)) {
-    pushAppToast(i18n.t(toastKey), 'error');
+    pushAppToast(i18n.t(asAppTranslationKey(toastKey)), 'error');
   }
   return kind;
 }

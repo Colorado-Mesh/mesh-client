@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,10 +9,11 @@ import {
 } from './navBadges';
 import type { NavSection } from './navSections';
 import { TAB_SLOT_IDS, type TabSlotId } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 import { contrastRatio } from './wcagContrast';
 
 const t = ((key: string, opts?: Record<string, unknown>) =>
-  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction;
+  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as Translate;
 
 function section(slots: TabSlotId[]): NavSection {
   return {

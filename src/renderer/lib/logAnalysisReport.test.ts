@@ -5,11 +5,14 @@ import en from '@/renderer/locales/en/translation.json';
 
 import { buildLogAnalysisReport, LOG_REPORT_SAMPLES_PER_CATEGORY } from './logAnalysisReport';
 import { analyzeLogs, type LogEntry } from './logAnalyzer';
+import type { Translate } from './translateTypes';
 
 const i18n = createInstance();
 beforeAll(async () => {
   await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
 });
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options === undefined ? i18n.t(key) : i18n.t(key, options)) as Translate;
 
 describe('troubleshooting report', () => {
   it('includes specific advice, counts, sources and UTC timestamps', () => {
@@ -24,7 +27,7 @@ describe('troubleshooting report', () => {
       ],
       'meshcore',
     );
-    const report = buildLogAnalysisReport(result, 'meshcore', i18n.t);
+    const report = buildLogAnalysisReport(result, 'meshcore', t);
     expect(report).toContain('Log Analysis (meshcore)');
     expect(report).toContain(en.logAnalyzer.categories['database-persistence'].recommendation);
     expect(report).toContain('1970-01-01T00:00:01.000Z [warn] [renderer:dbPersistRetry]');
@@ -39,7 +42,7 @@ describe('troubleshooting report', () => {
       source: 'test',
       message: `failure-${index}\n${'x'.repeat(1000)}`,
     }));
-    const report = buildLogAnalysisReport(analyzeLogs(entries, 'reticulum'), 'reticulum', i18n.t);
+    const report = buildLogAnalysisReport(analyzeLogs(entries, 'reticulum'), 'reticulum', t);
     expect(report).toContain(`Showing ${LOG_REPORT_SAMPLES_PER_CATEGORY} of 30 matching entries`);
     expect(report).toContain('failure-29 ');
     expect(report).not.toContain('failure-0 ');
@@ -48,7 +51,7 @@ describe('troubleshooting report', () => {
   });
 
   it('handles an empty log without inventing evidence', () => {
-    const report = buildLogAnalysisReport(analyzeLogs([], 'meshtastic'), 'meshtastic', i18n.t);
+    const report = buildLogAnalysisReport(analyzeLogs([], 'meshtastic'), 'meshtastic', t);
     expect(report).toContain(en.logAnalyzeModal.emptyState);
     expect(report).not.toContain('[error]');
   });
@@ -72,7 +75,7 @@ describe('troubleshooting report', () => {
       ],
       'meshcore',
     );
-    const report = buildLogAnalysisReport(result, 'meshcore', i18n.t);
+    const report = buildLogAnalysisReport(result, 'meshcore', t);
     expect(report).toContain(en.logAnalyzeModal.ignoredOtherProtocol.replace('{{count}}', '1'));
     expect(result.ignoredOtherProtocol).toBe(1);
   });

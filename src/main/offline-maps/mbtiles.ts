@@ -44,7 +44,7 @@ export interface MbtilesInspection {
 function metaValue(db: NodeSqliteDB, key: string): string | null {
   const row = db
     .prepare('SELECT value FROM metadata WHERE name = ? AND length(value) <= ?')
-    .get(key, MAX_MBTILES_META_CHARS) as { value?: unknown } | undefined;
+    .get<{ value?: unknown }>(key, MAX_MBTILES_META_CHARS);
   return typeof row?.value === 'string' && row.value.trim()
     ? row.value.slice(0, MAX_MBTILES_META_CHARS).trim()
     : null;
@@ -105,11 +105,12 @@ export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspe
   try {
     db = new NodeSqliteDB(filePath, { readonly: true });
     const tables = new Set(
-      (
-        db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all<{
           name: string;
-        }[]
-      ).map((r) => r.name),
+        }>()
+        .map((r) => r.name),
     );
     if (!tables.has('tiles') || !tables.has('metadata')) {
       throw new MbtilesError('mbtiles_invalid', 'Missing tiles/metadata table');
@@ -120,7 +121,7 @@ export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspe
     }
     const sample = db
       .prepare('SELECT tile_data FROM tiles WHERE length(tile_data) <= ? LIMIT 1')
-      .get(CUSTOM_TILE_MAX_BYTES) as { tile_data?: unknown } | undefined;
+      .get<{ tile_data?: unknown }>(CUSTOM_TILE_MAX_BYTES);
     if (!(sample?.tile_data instanceof Uint8Array)) {
       throw new MbtilesError('mbtiles_invalid', 'No tiles');
     }
@@ -129,7 +130,7 @@ export async function inspectMbtilesFile(filePath: string): Promise<MbtilesInspe
     if (!mime) throw new MbtilesError('mbtiles_vector', 'Tiles are not PNG/JPEG/WebP');
     const tileZooms = db
       .prepare('SELECT MIN(zoom_level) AS min_z, MAX(zoom_level) AS max_z FROM tiles')
-      .get() as { min_z?: unknown; max_z?: unknown } | undefined;
+      .get<{ min_z?: unknown; max_z?: unknown }>();
     const minZoom = zoomFromSql(tileZooms?.min_z) ?? parseZoom(metaValue(db, 'minzoom')) ?? 0;
     const maxZoom = zoomFromSql(tileZooms?.max_z) ?? parseZoom(metaValue(db, 'maxzoom')) ?? 18;
     return {
@@ -173,7 +174,7 @@ export class MbtilesReaderPool {
       .prepareOnce(
         'SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
       )
-      .get(z, x, tmsRow) as { tile_data?: unknown } | undefined;
+      .get<{ tile_data?: unknown }>(z, x, tmsRow);
     if (!(row?.tile_data instanceof Uint8Array)) return null;
     assertTileDataWithinCap(row.tile_data);
     return Buffer.from(row.tile_data);

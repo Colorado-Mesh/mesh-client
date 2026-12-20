@@ -1,10 +1,10 @@
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { savedConnectionMetaParts } from './savedConnectionMeta';
+import type { Translate } from './translateTypes';
 
 const t = ((key: string, opts?: Record<string, unknown>) =>
-  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction;
+  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as Translate;
 
 describe('savedConnectionMetaParts', () => {
   const NOW = new Date('2026-12-06T12:00:00Z').getTime();

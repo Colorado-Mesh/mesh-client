@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { meshcoreHwModelIsContactTypeLabel } from '../lib/meshcoreUtils';
 import type { RemoteAdminSessionStatus } from '../lib/meshtasticRemoteAdmin';
 import type { ConfigTargetContext, MeshNode, RemoteAdminStatus } from '../lib/types';
@@ -188,7 +189,7 @@ export default function ConfigureNodeSelector({
           className="rounded-lg border border-red-700/50 bg-red-900/20 px-3 py-2 text-sm text-red-200"
           role="alert"
         >
-          {t(configTarget.error)}
+          {t(asAppTranslationKey(configTarget.error))}
         </div>
       )}
 

@@ -1,6 +1,7 @@
 /**
  * Product qualifiers for known RNS announce aspects (Peer details inventory).
  */
+import type { Translate } from '../translateTypes';
 
 const LXMF_DELIVERY_ASPECT = 'lxmf.delivery';
 const LXST_TELEPHONY_ASPECT = 'lxst.telephony';
@@ -34,7 +35,7 @@ export function reticulumAnnounceAspectQualifier(
  */
 export function reticulumAnnounceAspectLabel(
   aspect: string | null | undefined,
-  t: (key: string) => string,
+  t: Translate,
 ): string {
   const raw = (aspect ?? '').trim();
   switch (reticulumAnnounceAspectQualifier(raw)) {

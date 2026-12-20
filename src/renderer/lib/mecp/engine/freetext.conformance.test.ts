@@ -30,7 +30,7 @@ interface FreetextTestCase {
   expect: Record<string, unknown> | null;
 }
 
-const CASES = tests as FreetextTestCase[];
+const CASES = tests satisfies FreetextTestCase[];
 
 /** Match upstream check-freetext.mjs: omit null expect entries (same as absent). */
 function stripNullExpect(expectMap: Record<string, unknown>): Record<string, unknown> {

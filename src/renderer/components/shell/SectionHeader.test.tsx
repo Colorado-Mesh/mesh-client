@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -9,6 +8,7 @@ import { computeTabMappings } from '@/renderer/lib/appTabMappings';
 import { computeNavSections, type NavSectionId } from '@/renderer/lib/navSections';
 import { MESHCORE_CAPABILITIES } from '@/renderer/lib/radio/BaseRadioProvider';
 
+import type { Translate } from '../../lib/translateTypes';
 import { SectionHeader } from './SectionHeader';
 
 const labelT = ((key: string) =>
@@ -23,7 +23,7 @@ const labelT = ((key: string) =>
     'tabs.rf': 'RF',
     'tabs.graph': 'Graph',
     'tabs.map': 'Map',
-  })[key] ?? key) as unknown as TFunction;
+  })[key] ?? key) as unknown as Translate;
 
 const sections = computeNavSections(
   computeTabMappings(labelT, 'meshcore', MESHCORE_CAPABILITIES),

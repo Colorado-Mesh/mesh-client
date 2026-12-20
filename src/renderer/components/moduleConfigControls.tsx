@@ -1,8 +1,8 @@
-import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { MS_PER_MINUTE } from '@/renderer/lib/timeConstants';
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 import { HelpTooltip } from './HelpTooltip';
 import { buttonClassName } from './ui/Button';
@@ -263,7 +263,7 @@ export function StatusOnlySection({
   );
 }
 
-export function formatTimeAgo(ts: number, t: TFunction): string {
+export function formatTimeAgo(ts: number, t: Translate): string {
   if (!ts) return '—';
   const diff = Date.now() - ts;
   if (diff < MS_PER_MINUTE) return t('common.justNow');

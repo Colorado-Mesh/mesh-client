@@ -27,16 +27,14 @@ import {
 } from '../lib/meshcom/meshcomRmFirmware';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import { listInAppSerialHolders, peekLastSerialClaimPort } from '../lib/serialPortClaim';
+import type { Translate } from '../lib/translateTypes';
 import type { MeshProtocol } from '../lib/types';
 import { ConfirmModal } from './ConfirmModal';
 import MeshComGrcEditor from './MeshComGrcEditor';
 import { SettingsCollapsible } from './ui/SettingsSection';
 import { Switch } from './ui/Switch';
 
-function meshcomSerialHoldProtocolsLabel(
-  holders: readonly MeshProtocol[],
-  t: (key: string) => string,
-): string {
+function meshcomSerialHoldProtocolsLabel(holders: readonly MeshProtocol[], t: Translate): string {
   return holders
     .map((p) => t(`connectionPanel.bleOwner.${p}`))
     .filter((name) => typeof name === 'string' && name.length > 0)

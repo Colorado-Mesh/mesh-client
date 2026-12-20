@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,6 +23,7 @@ import {
   useChartTheme,
 } from '@/renderer/lib/charts';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { MS_PER_HOUR } from '@/shared/timeConstants';
 
@@ -44,7 +44,7 @@ export interface MessageStatsChartsProps {
 
 function channelLabel(
   channel: number,
-  t: TFunction,
+  t: Translate,
   channelNames: ReadonlyMap<number, string>,
 ): string {
   if (channel === -1) return t('charts.directMessages');
@@ -52,7 +52,7 @@ function channelLabel(
   return channelNameForIndex(channel, channelNames) ?? t('charts.channelN', { n: channel });
 }
 
-function deliveryLabel(status: DeliveryStatusKey, t: TFunction): string {
+function deliveryLabel(status: DeliveryStatusKey, t: Translate): string {
   switch (status) {
     case 'acked':
       return t('messageStatusBadge.delivered');

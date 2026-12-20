@@ -1,5 +1,6 @@
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Translate } from '../translateTypes';
 
 const getStatus = vi.fn();
 const proxyGet = vi.fn();
@@ -317,7 +318,7 @@ describe('reticulumSidecarReads', () => {
   });
 
   it('formatReticulumPeerProbeToast treats ok without hops as success', () => {
-    const t = ((key: string) => key) as unknown as TFunction;
+    const t = ((key: string) => key) as unknown as Translate;
     expect(formatReticulumPeerProbeToast(t, { ok: true })).toEqual({
       message: 'peerDetailModal.probeOk',
       variant: 'success',
@@ -326,7 +327,7 @@ describe('reticulumSidecarReads', () => {
 
   it('formatReticulumPeerPathToast humanizes proxy rate-limit errors', () => {
     const t = ((key: string, opts?: { error?: string }) =>
-      opts?.error != null ? `${key}:${opts.error}` : key) as unknown as TFunction;
+      opts?.error != null ? `${key}:${opts.error}` : key) as unknown as Translate;
     expect(
       formatReticulumPeerPathToast(t, {
         ok: false,

@@ -2,6 +2,7 @@ import type { DiagnosticRow } from '@/renderer/lib/types';
 import { rfRowId } from '@/renderer/lib/types';
 import type { ReticulumConfigValidateIssue } from '@/shared/reticulum-types';
 
+import { asAppTranslationKey } from '../i18nKeys';
 import type { Translate } from '../translateTypes';
 
 export type ReticulumConfigAuditSeverity = 'error' | 'warning' | 'info';
@@ -67,7 +68,7 @@ export function translateReticulumAuditIssue(
         : 'networkPanel.reticulumConfigValidate.severityWarning';
   return {
     severityLabel: t(severityKey),
-    message: t(auditI18nKey(issue.kind), {
+    message: t(asAppTranslationKey(auditI18nKey(issue.kind)), {
       name: issue.interface_name ?? '',
       message: issue.message,
     }),

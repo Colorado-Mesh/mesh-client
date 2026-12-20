@@ -27,6 +27,7 @@ import type {
 } from '@/renderer/lib/meshcoreRegionDiscovery';
 import { isDiscoveredMeshcoreRegionsStale } from '@/renderer/lib/meshcoreRegionDiscoveryStorage';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { INPUT_BOX_CLASS, SELECT_BOX_CLASS } from './ui/formClasses';
 
 export interface MeshcoreFloodScopeHandle {
@@ -438,7 +439,7 @@ export const MeshcoreFloodScopeSection = forwardRef<MeshcoreFloodScopeHandle, Pr
                 <ul className="mt-1 space-y-0.5">
                   {displayFailed.map((failure) => (
                     <li key={`${failure.nodeId}-${failure.reason}`}>
-                      {failure.nodeId}: {t(DISCOVER_FAIL_I18N[failure.reason])}
+                      {failure.nodeId}: {t(asAppTranslationKey(DISCOVER_FAIL_I18N[failure.reason]))}
                     </li>
                   ))}
                 </ul>

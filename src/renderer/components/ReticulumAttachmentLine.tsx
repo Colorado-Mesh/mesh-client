@@ -7,6 +7,7 @@ import {
   isReticulumImageAttachment,
   parseReticulumAttachmentPayload,
 } from '@/renderer/lib/reticulum/parseReticulumAttachmentPayload';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { ReticulumCachedAttachment } from '@/shared/reticulumCachedAttachment';
 
 export interface ReticulumAttachmentLineProps {
@@ -17,11 +18,7 @@ export interface ReticulumAttachmentLineProps {
   attachments?: ReticulumCachedAttachment[];
 }
 
-function reticulumAttachmentLabel(
-  t: (key: string, opts: { name: string }) => string,
-  fileName: string,
-  mimeType: string,
-): string {
+function reticulumAttachmentLabel(t: Translate, fileName: string, mimeType: string): string {
   if (isReticulumImageAttachment(mimeType)) {
     return t('chatPanel.reticulumImageAttachment', { name: fileName });
   }

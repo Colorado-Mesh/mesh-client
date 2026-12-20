@@ -31,7 +31,7 @@ function scheduledBroadcastsHasLegacyIntervalCheck(rowSql: string | null | undef
 function readScheduledBroadcastsMasterSql(db: NodeSqliteDB): string | null {
   const row = db
     .prepare(`SELECT sql FROM sqlite_master WHERE type='table' AND name='scheduled_broadcasts'`)
-    .get() as { sql: string | null } | undefined;
+    .get<{ sql: string | null }>();
   return row?.sql ?? null;
 }
 
@@ -61,8 +61,8 @@ export function promoteOrDropOrphanNewTable(
   tableExists: (db: NodeSqliteDB, name: string) => boolean,
 ): void {
   if (!tableExists(db, NEW_TABLE) || tableExists(db, 'scheduled_broadcasts')) return;
-  const row = db.prepare(`SELECT COUNT(*) AS n FROM ${NEW_TABLE}`).get() as { n: number };
-  if (row.n > 0) {
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM ${NEW_TABLE}`).get<{ n: number }>();
+  if ((row?.n ?? 0) > 0) {
     db.execScript(`ALTER TABLE ${NEW_TABLE} RENAME TO scheduled_broadcasts`);
   } else {
     db.execScript(`DROP TABLE ${NEW_TABLE}`);

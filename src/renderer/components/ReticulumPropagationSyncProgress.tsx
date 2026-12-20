@@ -9,6 +9,8 @@ import {
 } from '@/renderer/lib/reticulum/reticulumPropagationSync';
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 /**
  * Name of the node the current (or most recent) sync attempt targeted, or `null` when no
  * node was contacted — the cascade clears the target so "nothing to sync with" errors are
@@ -49,7 +51,7 @@ export function ReticulumPropagationSyncProgress({
   const targetName = useReticulumPropagationSyncTargetName();
   const { t } = useTranslation();
 
-  const status = t(propagationSyncStatusLabel(sync.progress));
+  const status = t(asAppTranslationKey(propagationSyncStatusLabel(sync.progress)));
 
   return (
     <>
@@ -84,9 +86,9 @@ export function ReticulumPropagationSyncProgress({
           {targetName
             ? t('reticulumPropagation.syncErrorWithTarget', {
                 name: targetName,
-                message: t(lastSyncError),
+                message: t(asAppTranslationKey(lastSyncError)),
               })
-            : t(lastSyncError)}
+            : t(asAppTranslationKey(lastSyncError))}
         </p>
       ) : null}
     </>

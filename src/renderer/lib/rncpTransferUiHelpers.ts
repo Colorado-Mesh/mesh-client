@@ -1,7 +1,6 @@
-import type { TFunction } from 'i18next';
-
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import type { SendRncpRequestEnableResult } from '@/renderer/lib/sendRncpRequestEnable';
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 export type AddToast = (message: string, type?: ToastType, duration?: number) => void;
@@ -10,7 +9,7 @@ export type AddToast = (message: string, type?: ToastType, duration?: number) =>
 export function toastRncpRequestEnableResult(
   res: SendRncpRequestEnableResult,
   addToast: AddToast,
-  t: TFunction,
+  t: Translate,
 ): void {
   if (res.ok) {
     addToast(t('reticulumRemote.transfer.requestEnableSent'), 'success');
@@ -33,7 +32,7 @@ export async function acceptRncpOffer(
   opts: {
     removeOffer: (transferId: string) => void;
     addToast: AddToast;
-    t: TFunction;
+    t: Translate;
     logTag: string;
   },
 ): Promise<void> {

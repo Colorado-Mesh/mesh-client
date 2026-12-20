@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +6,7 @@ import {
   rejectRncpOffer,
   toastRncpRequestEnableResult,
 } from './rncpTransferUiHelpers';
+import type { Translate } from './translateTypes';
 
 const t = ((key: string, opts?: Record<string, unknown>) => {
   if (opts && typeof opts === 'object') {
@@ -16,7 +16,7 @@ const t = ((key: string, opts?: Record<string, unknown>) => {
     return parts.length > 0 ? `${key}|${parts.join(',')}` : key;
   }
   return key;
-}) as unknown as TFunction;
+}) as unknown as Translate;
 
 describe('toastRncpRequestEnableResult', () => {
   it('toasts success', () => {

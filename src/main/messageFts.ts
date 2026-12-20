@@ -31,7 +31,7 @@ const FTS_TABLES = [
 function ftsTableExists(db: NodeSqliteDB, name: string): boolean {
   const row = db
     .prepareOnce(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1`)
-    .get(name) as { 1: number } | undefined;
+    .get<{ 1: number }>(name);
   return row != null;
 }
 

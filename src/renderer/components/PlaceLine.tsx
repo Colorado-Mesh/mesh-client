@@ -1,15 +1,15 @@
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { usePlaceAt } from '@/renderer/hooks/usePlaceAt';
 import type { DistanceUnit } from '@/renderer/lib/displayUnits';
 import { formatDroneDistance } from '@/renderer/lib/droneReportParse';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import type { GeoLocatedPlace } from '@/shared/geoPlace';
 
 function placeLineText(
   place: GeoLocatedPlace | null,
-  t: TFunction,
+  t: Translate,
   distanceUnit: DistanceUnit,
   locale: string,
 ): string | null {

@@ -1,5 +1,4 @@
 /* eslint-disable react-hooks/purity */
-import type { TFunction } from 'i18next';
 import { CircleX, Info, TriangleAlert } from 'lucide-react-motion';
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useLatestTrackedPosition } from '@/renderer/hooks/useLatestTrackedPosition';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
 import {
@@ -78,11 +78,11 @@ const CATEGORY_STYLES: Record<string, string> = {
 
 const EMPTY_HOP_HISTORY: HopHistoryPoint[] = [];
 
-function formatTime(ts: number, t: TFunction): string {
+function formatTime(ts: number, t: Translate): string {
   return formatRelativeOrIsoDateTime(ts, t, normalizeLastHeardMs);
 }
 
-export function formatSecondsAgo(seconds: number, t: TFunction): string {
+export function formatSecondsAgo(seconds: number, t: Translate): string {
   if (seconds < 60) return t('common.secondsAgo', { count: seconds });
   if (seconds < 3600) return t('common.minutesAgo', { count: Math.floor(seconds / 60) });
   if (seconds < 86400) return t('common.hoursAgo', { count: Math.floor(seconds / 3600) });
@@ -164,7 +164,7 @@ function NodeSourceBadge({
   );
 }
 
-function iaqLabel(iaq: number, t: TFunction): string {
+function iaqLabel(iaq: number, t: Translate): string {
   if (iaq <= 50) return t('nodeInfoBody.iaqExcellent');
   if (iaq <= 100) return t('nodeInfoBody.iaqGood');
   if (iaq <= 150) return t('nodeInfoBody.iaqLightlyPolluted');
