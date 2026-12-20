@@ -48,6 +48,8 @@ describe('meshcomDeviceSettings', () => {
       PRES: 1013.2,
       GAS: 120000,
       CO2: 410,
+      VOK: 31,
+      VBAD: 0,
     });
     mergeMeshcomBleSettingsJson(accum, {
       TYP: 'SA',
