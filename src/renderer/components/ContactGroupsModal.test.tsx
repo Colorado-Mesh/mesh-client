@@ -28,7 +28,7 @@ const defaultHandlers = {
   onDelete: vi.fn().mockResolvedValue(undefined),
   onAddMember: vi.fn().mockResolvedValue(undefined),
   onRemoveMember: vi.fn().mockResolvedValue(undefined),
-  onLoadMembers: vi.fn().mockResolvedValue(undefined),
+  onLoadMembers: vi.fn().mockResolvedValue(true),
 };
 
 describe('ContactGroupsModal', () => {
@@ -134,7 +134,7 @@ describe('ContactGroupsModal', () => {
 
   it('loads members and toggles checkbox for eligible contact', async () => {
     const user = userEvent.setup();
-    const onLoadMembers = vi.fn().mockResolvedValue(undefined);
+    const onLoadMembers = vi.fn().mockResolvedValue(true);
     const onAddMember = vi.fn().mockResolvedValue(undefined);
     const contacts = new Map<number, MeshNode>([
       [
@@ -172,6 +172,27 @@ describe('ContactGroupsModal', () => {
     await waitFor(() => {
       expect(onAddMember).toHaveBeenCalledWith(10, 2);
     });
+  });
+
+  it('does not open a group whose member load was superseded', async () => {
+    const user = userEvent.setup();
+    const onLoadMembers = vi.fn().mockResolvedValue(false);
+    renderWithToast(
+      <ContactGroupsModal
+        groups={[{ group_id: 10, name: 'Ops', member_count: 0 }]}
+        contacts={new Map()}
+        selfNodeId={1}
+        protocol="meshtastic"
+        memberIds={new Set()}
+        {...defaultHandlers}
+        onLoadMembers={onLoadMembers}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Manage members of Ops' }));
+    await waitFor(() => {
+      expect(onLoadMembers).toHaveBeenCalledWith(10);
+    });
+    expect(screen.getByRole('button', { name: 'Manage members of Ops' })).toBeInTheDocument();
   });
 
   it('shows toast when onLoadMembers rejects', async () => {
