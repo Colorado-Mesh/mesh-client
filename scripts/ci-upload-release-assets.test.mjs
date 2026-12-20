@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -160,13 +160,17 @@ describe('uploadReleaseAssets', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-tag-'));
     const installer = path.join(dir, 'Mesh-client-Setup-2.0.0.exe');
     writeFileSync(installer, 'installer');
-    const upload = vi.fn(async (opts) => ({ id: 1, name: opts.fileName }));
+    let assets = [];
+    const upload = vi.fn(async (opts) => {
+      assets = [{ id: 1, name: opts.fileName, size: statSync(installer).size }];
+      return { id: 1, name: opts.fileName };
+    });
     const count = await uploadReleaseAssets({
       releaseId: 9,
       token: 'token',
       files: [installer],
       expectedTag: 'v2.0.0',
-      get: async () => ({ id: 9, draft: true, tag_name: 'v2.0.0', assets: [] }),
+      get: async () => ({ id: 9, draft: true, tag_name: 'v2.0.0', assets }),
       upload,
       log: () => {},
     });
@@ -197,6 +201,7 @@ describe('uploadReleaseAssets', () => {
     writeFileSync(a, 'a');
     writeFileSync(b, 'b');
     const uploads = [];
+    const uploadedAssets = [];
     const count = await uploadReleaseAssets({
       releaseId: 9,
       token: 'token',
@@ -204,10 +209,15 @@ describe('uploadReleaseAssets', () => {
       get: async () => ({
         id: 9,
         draft: true,
-        assets: [{ id: 3, name: 'a.deb' }],
+        assets: [{ id: 3, name: 'a.deb' }, ...uploadedAssets],
       }),
       upload: async (opts) => {
         uploads.push({ fileName: opts.fileName, filePath: opts.filePath });
+        uploadedAssets.push({
+          id: 10,
+          name: opts.fileName,
+          size: statSync(opts.filePath).size,
+        });
         return { id: 1, name: opts.fileName };
       },
       log: () => {},
@@ -218,6 +228,48 @@ describe('uploadReleaseAssets', () => {
       { fileName: 'a.deb', filePath: a },
       { fileName: 'b.yml', filePath: b },
     ]);
+  });
+
+  it('fails when the re-read draft is missing an uploaded asset', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-verify-fail-'));
+    const a = path.join(dir, 'a.exe');
+    writeFileSync(a, 'a');
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined);
+    const upload = vi.fn(async () => ({ id: 1, name: 'a.exe' }));
+    await uploadReleaseAssets({
+      releaseId: 9,
+      token: 'token',
+      files: [a],
+      get: async () => ({ id: 9, draft: true, assets: [] }),
+      upload,
+      log: () => {},
+    });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    exitSpy.mockRestore();
+  });
+
+  it('validates every file before uploading any of them', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-preflight-'));
+    const a = path.join(dir, 'a.exe');
+    writeFileSync(a, 'a');
+    const missing = path.join(dir, 'missing.exe');
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit:${code}`);
+    });
+    const upload = vi.fn();
+    await expect(
+      uploadReleaseAssets({
+        releaseId: 9,
+        token: 'token',
+        files: [a, missing],
+        get: async () => ({ id: 9, draft: true, assets: [] }),
+        upload,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/exit:1/);
+    expect(upload).not.toHaveBeenCalled();
+    exitSpy.mockRestore();
   });
 
   it('refuses a missing upload path before calling upload (preserves prior assets)', async () => {

@@ -210,14 +210,19 @@ export async function uploadReleaseAssets(opts) {
     return 0;
   }
 
+  // Validate every file before touching the draft so a bad later entry cannot
+  // leave earlier assets replaced/deleted.
+  const planned = opts.files.map((filePath) => {
+    const fileName = assertSafeReleaseAssetName(path.basename(filePath));
+    assertReadableReleaseUploadFile(filePath, fileName);
+    return { filePath, fileName, size: statSync(filePath).size };
+  });
+
   /** @type {Array<{ id: number, name: string }>} */
   let existingAssets = [...(release.assets ?? [])];
   let uploaded = 0;
 
-  for (const filePath of opts.files) {
-    const fileName = assertSafeReleaseAssetName(path.basename(filePath));
-    // Validate readability before upload/replace can delete a prior asset.
-    assertReadableReleaseUploadFile(filePath, fileName);
+  for (const { filePath, fileName } of planned) {
     log(`[ci-upload-release-assets] Uploading ${fileName} → release ${releaseId}`);
     await upload({
       releaseId,
@@ -230,6 +235,30 @@ export async function uploadReleaseAssets(opts) {
     existingAssets = existingAssets.filter((asset) => asset.name !== fileName);
     existingAssets.push({ id: -1, name: fileName });
     uploaded += 1;
+  }
+
+  // Re-read the draft and require every requested asset to be present with the
+  // expected size. Replacement is not transactional on GitHub, so a partial
+  // failure or interruption must be surfaced before a maintainer publishes.
+  let finalRelease;
+  try {
+    finalRelease = await get(releaseId, opts.token);
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    fail(`Could not re-read release ${releaseId} after upload to verify assets: ${detail}`);
+    return 0;
+  }
+  const finalAssets = Array.isArray(finalRelease?.assets) ? finalRelease.assets : [];
+  const missingOrMismatched = planned.filter(({ fileName, size }) => {
+    const asset = finalAssets.find((item) => item && item.name === fileName);
+    if (!asset) return true;
+    return typeof asset.size === 'number' && asset.size !== size;
+  });
+  if (missingOrMismatched.length > 0) {
+    fail(
+      `Upload verification failed for release ${releaseId}: missing or size-mismatched asset(s) ${missingOrMismatched.map((item) => item.fileName).join(', ')}; the draft is incomplete — do not publish it until all assets are re-verified`,
+    );
+    return 0;
   }
 
   log(`[ci-upload-release-assets] Uploaded ${uploaded} asset(s) to release ${releaseId}`);

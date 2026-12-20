@@ -135,6 +135,25 @@ path: Mesh-client-5.36.0-mac.zip
     ).not.toThrow();
   });
 
+  it('rejects yml urls that exist on disk but are outside the allowed upload set', () => {
+    expect(() =>
+      assertUpdateYmlUrlsMatchBasenames({
+        ymlByName: { 'latest.yml': WIN_YML },
+        basenames: ['Mesh-client-Setup-5.36.0.exe', 'Mesh-client-Setup-5.36.0-arm64.exe'],
+        allowedBasenames: ['Mesh-client-Setup-5.36.0.exe'],
+      }),
+    ).toThrow(/is not present under the release directory in the allowed upload set/);
+    expect(() =>
+      assertUpdateYmlUrlsMatchBasenames({
+        ymlByName: {
+          'latest.yml': `${WIN_YML}  - url: Mesh-client-Setup-5.36.0.exe.blockmap\n`,
+        },
+        basenames: ['Mesh-client-Setup-5.36.0.exe', 'Mesh-client-Setup-5.36.0-arm64.exe'],
+        allowedBasenames: ['Mesh-client-Setup-5.36.0.exe', 'Mesh-client-Setup-5.36.0-arm64.exe'],
+      }),
+    ).toThrow(/blockmap url .* is not in the allowed upload set/);
+  });
+
   it('rejects spaces inside yml urls', () => {
     expect(() =>
       assertUpdateYmlUrlsMatchBasenames({

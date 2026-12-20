@@ -1040,8 +1040,14 @@ check_meshcore_upstream() {
       continue
     fi
     if [ -z "${summary}" ]; then
+      # A readable repository with no Latest release still cannot verify a reviewed pin.
       if [ -n "${reviewed}" ]; then
-        echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: no published GitHub release to compare against reviewed-ref ${reviewed} —"
+        echo "    verify the upstream repository has a Latest release and re-run, then review any new release before shipping."
+        HAS_WARNING=1
+        has_upstream_warning=1
       else
         echo "  ${label}: no published GitHub release"
       fi
@@ -1145,8 +1151,14 @@ check_rngit_upstream() {
       continue
     fi
     if [ -z "${summary}" ]; then
+      # A readable repository with no Latest release still cannot verify a reviewed pin.
       if [ -n "${reviewed}" ]; then
-        echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: no published GitHub release to compare against reviewed-ref ${reviewed} —"
+        echo "    verify the upstream repository has a Latest release and re-run, then review any new release before shipping."
+        HAS_WARNING=1
+        has_upstream_warning=1
       else
         echo "  ${label}: no published GitHub release"
       fi
@@ -1310,6 +1322,15 @@ fi
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'upstream-check-only' ]; then
   HAS_WARNING=0
   check_ratspeak_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise the reviewed-pin MeshCore and rngit-rs release watches.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'pinned-release-empty-only' ]; then
+  HAS_WARNING=0
+  check_meshcore_upstream
+  check_rngit_upstream
   printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi
