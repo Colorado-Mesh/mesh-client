@@ -539,7 +539,7 @@ CI focuses on lint, typecheck, build, cheap always-on policy scanners, Flatpak m
 ### Release workflow fails
 
 - Verify the tag follows semantic versioning (`v1.2.3`)
-- Ensure `GH_TOKEN` secret is set in repository settings
+- Release jobs run in the protected `release` environment and use the job-scoped `GITHUB_TOKEN` as `GH_TOKEN` for `ci-upload-release-assets.mjs`; do **not** add a repository-scoped `GH_TOKEN` secret. Confirm the job has `contents: write` and `RELEASE_ID` from `prepare-github-release` (see [Release Process — upload to draft release fails](release-process.md#upload-to-draft-release-fails))
 - Check that `dist:*` / `dist:*:publish` scripts exist in `package.json` (tag release CI uses `dist:*` + `ci-upload-release-assets.mjs`)
 
 ### Docs deployment fails

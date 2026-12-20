@@ -15,6 +15,8 @@ build-options:
   append-path: /usr/lib/sdk/node22/bin
 
 finish-args:
+  # --device=all is required for USB serial adapters and DFU/USB flashing (Flatpak has
+  # no narrower device class for serial); BLE uses the BlueZ D-Bus access below.
   - --device=all
   - --allow=bluetooth
   - --share=network
@@ -23,7 +25,14 @@ finish-args:
   - --socket=fallback-x11
   - --socket=wayland
   - --socket=pulseaudio
-  - --filesystem=home
+  # Host home is not mounted. Only Reticulum config discovery/import reads these
+  # files; app data lives in the sandbox, and file pickers use the XDG portal.
+  - --filesystem=~/.reticulum:ro
+  - --filesystem=~/.config/reticulum:ro
+  - --filesystem=~/.config/rsReticulum:ro
+  - --filesystem=~/.rsReticulum:ro
+  - --filesystem=xdg-download
+  - --env=GTK_USE_PORTAL=1
   - --system-talk-name=org.bluez
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher
@@ -109,15 +118,15 @@ modules:
         strip-components: 0
         only-arches: [aarch64]
       - type: archive
-        url: https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-x64.zip
-        sha256: 36b44cd0c3d355ee74557bea2353e4539f96e1a09733a52a052bd093134a6142
+        url: https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip
+        sha256: fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3
         dest: electron-prebuilt
         # Electron zip has root-level `electron` + `locales/` + `resources/`; default strip-components:1 flattens them.
         strip-components: 0
         only-arches: [x86_64]
       - type: archive
-        url: https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-arm64.zip
-        sha256: f2bd21b4167dbf0d27968347127afa6703161fdb513b1f3c61da5de9289cac0a
+        url: https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-arm64.zip
+        sha256: 95495383472fad0dd0ad369db46ec53b59ec74b47ce44efc3f67011b8b31eecc
         dest: electron-prebuilt
         strip-components: 0
         only-arches: [aarch64]

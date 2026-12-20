@@ -87,6 +87,18 @@ describe('Windows packaging (contract)', () => {
       expect(normalizeIdx).toBeGreaterThan(-1);
       expect(verifyIdx).toBeGreaterThan(normalizeIdx);
     }
+
+    const publish = packageJson.scripts?.['dist:win:publish'];
+    expect(publish).toBeDefined();
+    expect(publish).not.toContain('--publish always');
+    expect(publish).toContain('electron-builder --win --publish never');
+    expect(publish).toContain('ci-upload-release-assets.mjs');
+    expect(publish!.indexOf('verify-win-packaging.mjs')).toBeLessThan(
+      publish!.indexOf('ci-upload-release-assets.mjs'),
+    );
+    expect(publish!.indexOf('normalize-win-setup-artifact-names.mjs')).toBeLessThan(
+      publish!.indexOf('ci-upload-release-assets.mjs'),
+    );
   });
 
   it('strips usocket in beforeBuild so Windows pack-time native rebuild skips it', () => {

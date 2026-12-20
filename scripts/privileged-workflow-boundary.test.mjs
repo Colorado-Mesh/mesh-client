@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 import * as yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
@@ -246,6 +246,21 @@ describe('privileged workflow boundaries', () => {
     expect(existsSync('.github/workflows/migrate-release-secrets.yaml')).toBe(false);
   });
 
+  it('requires the protected release tag to match package.json before draft creation', () => {
+    const workflow = loadWorkflow('release');
+    const steps = workflow.jobs['authorize-release'].steps;
+    const checkoutAt = steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkoutAt).toBeGreaterThanOrEqual(0);
+    const verifyAt = steps.findIndex(
+      (step) =>
+        typeof step.run === 'string' &&
+        step.run.includes('RELEASE_REF_NAME') &&
+        step.run.includes("require('./package.json').version"),
+    );
+    expect(verifyAt).toBeGreaterThan(checkoutAt);
+    expect(workflow.jobs['schema-release-compare'].needs).toBe('authorize-release');
+  });
+
   it('records an active v* tag ruleset that blocks creation, updates, and deletion', () => {
     const ruleset = JSON.parse(read('.github/rulesets/release-tags.json'));
     expect(ruleset).toMatchObject({
@@ -264,13 +279,23 @@ describe('privileged workflow boundaries', () => {
     ]);
   });
 
-  it('does not run Semgrep in GitHub Actions workflows', () => {
-    for (const name of ['ci', 'e2e', 'tests', 'cut-release']) {
-      const source = read(`.github/workflows/${name}.yaml`);
-      expect(source, name).not.toMatch(/requirements-semgrep|check:semgrep|Install Semgrep/i);
+  it('does not run Semgrep in any GitHub Actions workflow or action', () => {
+    const workflowFiles = readdirSync('.github/workflows')
+      .filter((name) => /\.ya?ml$/.test(name))
+      .map((name) => `.github/workflows/${name}`);
+    const actionFiles = readdirSync('.github/actions', { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) =>
+        ['action.yaml', 'action.yml']
+          .map((name) => `.github/actions/${entry.name}/${name}`)
+          .filter((file) => existsSync(file)),
+      );
+    const files = [...workflowFiles, ...actionFiles];
+    expect(files.length).toBeGreaterThan(4);
+    for (const file of files) {
+      const source = read(file);
+      expect(source, file).not.toMatch(/requirements-semgrep|check:semgrep|Install Semgrep/i);
     }
-    const toolchain = read('.github/actions/setup-release-toolchain/action.yaml');
-    expect(toolchain).not.toMatch(/requirements-semgrep|Install Semgrep/i);
   });
 
   it('records an active main merge queue ruleset with admin bypass', () => {

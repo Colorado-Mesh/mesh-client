@@ -181,6 +181,22 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('HAS_WARNING=1');
   });
 
+  it('warns when the MeshCom release lookup cannot be verified', () => {
+    const result = runUpdate([], { UPDATE_SH_TEST_HOOK: 'meshcom-unverified-only' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('could not verify the published release');
+    expect(result.stdout).toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+  });
+
+  it('warns when a MECP vendored-file lookup cannot be verified', () => {
+    const result = runUpdate([], { UPDATE_SH_TEST_HOOK: 'mecp-unverified-only' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('could not verify');
+    expect(result.stdout).toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+  });
+
   it('wires check_meshcom_upstream and check_meshcore_upstream after check_mecp_prs', () => {
     expect(updateScript).toContain('check_meshcom_upstream()');
     expect(updateScript).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES');
@@ -542,7 +558,7 @@ exit 1
   const LXMFACE_REVIEWED_SHA = 'd1af21c4f4d1c2250991b7fe02a23898fe054851';
 
   /**
-   * @param {'release' | 'rate-limit' | 'malformed' | 'missing'} mode
+   * @param {'release' | 'rate-limit' | 'malformed' | 'empty' | 'missing'} mode
    * @param {{
    *   releases?: Record<string, unknown>
    *   commits?: Record<string, unknown>
@@ -574,6 +590,9 @@ exit 1
     } else if (mode === 'malformed') {
       writeFileSync(releasePath, '{not-json');
       writeFileSync(reposPath, '[]');
+    } else if (mode === 'empty') {
+      writeFileSync(releasePath, '');
+      writeFileSync(reposPath, '');
     } else {
       writeFileSync(releasePath, JSON.stringify({ message: 'Not Found' }));
       writeFileSync(reposPath, '[]');
@@ -688,17 +707,46 @@ exit 0
     });
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(result.stderr).toContain('GitHub API rate limit:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
   });
 
-  it('upstream-check-only tolerates malformed repository JSON', () => {
+  it('upstream-check-only fails closed on malformed repository JSON', () => {
     const fixture = prepareUpstreamGhFixture('malformed');
     const result = runUpdate([], {
       UPDATE_SH_TEST_HOOK: 'upstream-check-only',
       PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
     });
     expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(result.stdout).toContain('no published GitHub release');
-    expect(result.stdout).not.toContain('query failed');
+    expect(result.stdout).toContain('could not verify the published release');
+    expect(result.stdout).toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+    expect(result.stdout).not.toContain('reviewed baselines current');
+  });
+
+  it('upstream-check-only fails closed on an empty release response', () => {
+    const fixture = prepareUpstreamGhFixture('empty');
+    const result = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'upstream-check-only',
+      PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+    });
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain('could not verify the published release');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+  });
+
+  it('upstream-check-only warns when a vendored file commit lookup fails', () => {
+    const fixture = prepareUpstreamGhFixture('release', {
+      ...currentBaselineExtra(),
+      commits: { 'ratspeak/LXMFace': '{not-json' },
+    });
+    const result = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'upstream-check-only',
+      PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+    });
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain('could not verify js/lxmface.js changes');
+    expect(result.stdout).toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
   });
 
   it('upstream-check-only tolerates missing releases', () => {
@@ -711,6 +759,7 @@ exit 0
     expect(result.stdout).toContain('no published GitHub release');
     expect(result.stdout).not.toContain('query failed');
     expect(result.stdout).not.toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=0');
   });
 
   it('upstream-check-only stays quiet when published releases match reviewed-ref', () => {
@@ -730,6 +779,7 @@ exit 0
     expect(result.stdout).not.toContain('WARNING:');
     expect(result.stdout).not.toContain('Four in a Row');
     expect(result.stdout).not.toContain('query failed');
+    expect(result.stdout).toContain('HAS_WARNING=0');
   });
 
   it('upstream-check-only warns when a published Ratspeak release is newer than the pin', () => {

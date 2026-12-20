@@ -528,7 +528,11 @@ else
 fi
 
 print_header "Syncing Flatpak Electron vendored archives..."
-node scripts/sync-flatpak-electron.mjs
+if [ "$PREFLIGHT_ONLY" = true ]; then
+  node scripts/sync-flatpak-electron.mjs --check
+else
+  node scripts/sync-flatpak-electron.mjs
+fi
 
 # 4. Get the last tag
 LAST_TAG=$(git describe --tags --abbrev=0 2> /dev/null || echo "")

@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  assertPnpmMeetsRepoRequirement,
   buildPnpmUpgradeHintLines,
   evaluatePnpmRequirement,
   formatPnpmPrepareHint,
   formatPnpmUpgradeMessage,
+  isPnpmUserAgent,
   parseEngineFloor,
   parsePackageManagerField,
   parseSemver,
@@ -44,6 +46,30 @@ describe('check-package-manager pnpmVersionFromUserAgent', () => {
     expect(pnpmVersionFromUserAgent('pnpm/11.15.1 npm/? node/v22.23.1 win32 x64')).toBe('11.15.1');
     expect(pnpmVersionFromUserAgent('npm/10.9.0 node/v22.23.1')).toBeNull();
     expect(pnpmVersionFromUserAgent(undefined)).toBeNull();
+  });
+});
+
+describe('check-package-manager isPnpmUserAgent', () => {
+  it('accepts pnpm lifecycle user agents only', () => {
+    expect(isPnpmUserAgent('pnpm/12.30.1 npm/? node/v22.23.1 darwin arm64')).toBe(true);
+    expect(isPnpmUserAgent('npm/10.9.0 node/v22.23.1')).toBe(false);
+    expect(isPnpmUserAgent('yarn/1.22.22 npm/? node/v22.23.1')).toBe(false);
+    expect(isPnpmUserAgent(undefined)).toBe(false);
+  });
+
+  it('rejects non-pnpm installers before evaluating the version', () => {
+    expect(
+      assertPnpmMeetsRepoRequirement({
+        foundVersion: '12.30.1',
+        userAgent: 'npm/10.9.0 node/v22.23.1',
+      }),
+    ).toBe(1);
+    expect(
+      assertPnpmMeetsRepoRequirement({
+        foundVersion: '12.30.1',
+        userAgent: 'pnpm/12.30.1 npm/? node/v22.23.1',
+      }),
+    ).toBe(0);
   });
 });
 

@@ -10,7 +10,6 @@ pub struct GattRegistry {
     /// Normalized address → owning profile.
     owners: HashMap<String, GattProfile>,
     scan_owner: Option<GattProfile>,
-    scan_depth: u32,
 }
 
 impl GattRegistry {
@@ -65,11 +64,6 @@ impl GattRegistry {
         match self.scan_owner {
             None => {
                 self.scan_owner = Some(profile);
-                self.scan_depth = 1;
-                Ok(())
-            }
-            Some(owner) if owner == profile => {
-                self.scan_depth = self.scan_depth.saturating_add(1);
                 Ok(())
             }
             Some(owner) => Err(GattError::new(
@@ -83,10 +77,7 @@ impl GattRegistry {
     pub fn release_scan(&mut self, profile: GattProfile) -> Result<(), GattError> {
         match self.scan_owner {
             Some(owner) if owner == profile => {
-                self.scan_depth = self.scan_depth.saturating_sub(1);
-                if self.scan_depth == 0 {
-                    self.scan_owner = None;
-                }
+                self.scan_owner = None;
                 Ok(())
             }
             Some(owner) => Err(GattError::new(
@@ -149,17 +140,16 @@ mod tests {
         reg.acquire_scan(GattProfile::Meshtastic).unwrap();
         let err = reg.acquire_scan(GattProfile::Meshcore).unwrap_err();
         assert_eq!(err.code, GattErrorCode::ScanBusy);
+        let err = reg.acquire_scan(GattProfile::Meshtastic).unwrap_err();
+        assert_eq!(err.code, GattErrorCode::ScanBusy);
         reg.release_scan(GattProfile::Meshtastic).unwrap();
         reg.acquire_scan(GattProfile::Meshcore).unwrap();
     }
 
     #[test]
-    fn scan_reentrant_same_owner() {
+    fn scan_release_clears_single_lease() {
         let mut reg = GattRegistry::new();
         reg.acquire_scan(GattProfile::Peer).unwrap();
-        reg.acquire_scan(GattProfile::Peer).unwrap();
-        reg.release_scan(GattProfile::Peer).unwrap();
-        assert!(reg.scan_owner().is_some());
         reg.release_scan(GattProfile::Peer).unwrap();
         assert!(reg.scan_owner().is_none());
     }

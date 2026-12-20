@@ -15,6 +15,7 @@ import {
   flatpakWorkflowSmokeContractViolations,
   flatpakWorkflowTestBuildContractViolations,
   manifestCiBuildInfoExportViolations,
+  manifestFilesystemPermissionViolations,
   stripRunCommentLines,
   wrapperLaunchContractViolations,
 } from './check-flatpak.mjs';
@@ -430,6 +431,33 @@ describe('Electron archive sources', () => {
       // resources/ into dest, and Electron then exits 1 with no output.
       expect(block).toMatch(/strip-components:\s*0\b/);
     }
+  });
+});
+
+describe('Flatpak host filesystem permissions', () => {
+  it('keeps the real manifest off the full host home with scoped Reticulum config access', () => {
+    const manifest = fs.readFileSync(path.join(ROOT, 'org.coloradomesh.MeshClient.yml'), 'utf8');
+    expect(manifestFilesystemPermissionViolations(manifest, 'manifest')).toEqual([]);
+  });
+
+  it('rejects --filesystem=home and missing portal/scoped grants', () => {
+    const messages = manifestFilesystemPermissionViolations(
+      'finish-args:\n  - --filesystem=home\n',
+      'manifest',
+    )
+      .map((v) => v.message)
+      .join('\n');
+    expect(messages).toMatch(/must not grant broad host access/);
+    expect(messages).toMatch(/--filesystem=~\/\.reticulum:ro/);
+    expect(messages).toMatch(/GTK_USE_PORTAL=1/);
+  });
+
+  it('passes check-flatpak against the real manifest and lockfile', () => {
+    const result = spawnSync(process.execPath, ['scripts/check-flatpak.mjs'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    expect(result.status, result.stderr).toBe(0);
   });
 });
 

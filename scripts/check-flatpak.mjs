@@ -15,6 +15,7 @@ import {
   FLATPAK_BUILDER_IMAGE,
 } from './flatpak-builder-provenance.mjs';
 import { metainfoVersionMismatchMessage } from './metainfoRelease.mjs';
+import { readElectronVersionFromProject } from './sync-flatpak-electron.mjs';
 import { FLATPAK_BUILD_INFO_EXPORT_SNIPPET } from './write-flatpak-ci-build-info.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -133,6 +134,8 @@ function checkManifestAppId() {
 }
 
 function electronVersionFromPackage(pkg) {
+  const locked = readElectronVersionFromProject(PKG);
+  if (locked) return locked;
   if (!pkg) return null;
   const spec = pkg.devDependencies?.electron ?? pkg.dependencies?.electron;
   if (typeof spec !== 'string') return null;
@@ -239,6 +242,49 @@ function checkManifestStagesElectronBeforeRebuild() {
   return violations;
 }
 
+/**
+ * Reject broad host home access in the Flatpak manifest and require the scoped
+ * Reticulum config-path grants plus portal-backed file chooser access.
+ * @param {string} yaml
+ * @param {string} rel
+ * @returns {{ file: string, message: string }[]}
+ */
+export function manifestFilesystemPermissionViolations(yaml, rel) {
+  const violations = [];
+  const lines = String(yaml)
+    .split(/\r?\n/)
+    .map((line) => line.trim());
+  const broadHostTargets = new Set(['home', 'host', 'host-os', 'host-resolv']);
+  const grantsBroadHost = lines.some((line) => {
+    if (!line.startsWith('- --filesystem=')) return false;
+    const value = line.slice('- --filesystem='.length);
+    const target = value.split(':', 1)[0];
+    return broadHostTargets.has(target);
+  });
+  if (grantsBroadHost) {
+    violations.push({
+      file: rel,
+      message:
+        'manifest must not grant broad host access (--filesystem=home); use scoped Reticulum config paths and XDG portal access',
+    });
+  }
+  for (const required of [
+    '--filesystem=~/.reticulum:ro',
+    '--filesystem=~/.config/reticulum:ro',
+    '--filesystem=~/.config/rsReticulum:ro',
+    '--filesystem=~/.rsReticulum:ro',
+    '--env=GTK_USE_PORTAL=1',
+  ]) {
+    if (!lines.includes(`- ${required}`)) {
+      violations.push({
+        file: rel,
+        message: `manifest finish-args must include ${required} for scoped Reticulum config/portal access`,
+      });
+    }
+  }
+  return violations;
+}
+
 function checkManifestBranchAndElectronPayload(pkg) {
   const violations = [];
   if (!fs.existsSync(MANIFEST)) return violations;
@@ -325,6 +371,8 @@ function checkManifestBranchAndElectronPayload(pkg) {
         'manifest finish-args must include --system-talk-name=org.bluez for BlueZ D-Bus pairing/GATT',
     });
   }
+
+  violations.push(...manifestFilesystemPermissionViolations(yaml, rel));
 
   return violations;
 }
@@ -439,7 +487,8 @@ export function wrapperLaunchContractViolations(sh, rel) {
 
   // Root-run containers (CI's flatpak-builder image, homelab hosts): Chromium cannot create
   // a sandbox there. Do not silently drop it — the renderer fetches peer-controlled content
-  // (Nomad media) and the outer Flatpak sandbox still grants home/device/network/BlueZ.
+  // (Nomad media) and the outer Flatpak sandbox still grants device/network/BlueZ plus
+  // scoped read-only Reticulum config access.
   if (!/(?:^|\n)\s*if \[ "\$\(id -u\)" = "0" \]/.test(sh)) {
     violations.push({
       file: rel,

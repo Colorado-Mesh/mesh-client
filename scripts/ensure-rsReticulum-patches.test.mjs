@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -191,6 +199,20 @@ describe('ensure-rsReticulum-patches.sh stale pin re-pin', { timeout: 30_000 }, 
     expect(result.status).toBe(0);
     expect(existsSync(join(root, 'clone-ran'))).toBe(false);
     expect(existsSync(join(root, 'applied'))).toBe(true);
+  });
+
+  it('does not reset a dirty external RS_RETICULUM_DIR when an overlay fails', () => {
+    const { root } = makeFixture({ rnsPinIndex: 1 });
+    const external = makeTempDir('mesh-external-rns-dirty-');
+    makeRepo(external);
+    writeFileSync(join(external, 'README'), 'local-wip\n');
+    writeFileSync(join(root, 'scripts', APPLY_SCRIPTS[0]), '#!/usr/bin/env bash\nexit 1\n', {
+      mode: 0o755,
+    });
+    const result = runEnsure(root, { RS_RETICULUM_DIR: external });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).not.toContain('discarding stale overlays');
+    expect(readFileSync(join(external, 'README'), 'utf8')).toBe('local-wip\n');
   });
 
   it('runs clone-ratspeak-stack.sh when lrgp-rs HEAD is not the reviewed pin', () => {

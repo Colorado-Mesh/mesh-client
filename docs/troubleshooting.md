@@ -138,7 +138,7 @@ Attach the GitHub report zip (or paste `debug-snapshot.json` from it; redact `my
 
 ## System requirements
 
-Packaged Mesh-Client (Electron **44**) needs:
+Packaged Mesh-Client (Electron **45**) needs:
 
 | Platform    | Minimum                                                                                         |
 | ----------- | ----------------------------------------------------------------------------------------------- |

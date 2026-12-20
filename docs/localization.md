@@ -37,7 +37,7 @@ To change the interface language:
 
 The application will immediately update the UI strings. Your language preference is saved to your local settings and will persist across app restarts.
 
-If a stored locale value is no longer a supported language code, the app loads **English** for the session immediately. The invalid value is left in storage until you pick a language again (or clear app data); it is not auto-rewritten on boot.
+If a stored locale value is missing or no longer a supported language code, the app normalizes and rewrites it at boot: an existing profile falls back to **English**, while a fresh database detects the system/browser language (from `navigator.languages`, falling back to English). The resolved locale is persisted to app settings immediately, so the invalid value is not left in storage.
 
 ---
 
@@ -130,7 +130,7 @@ Full rule set: `scripts/check-i18n-quality.mjs` and `scripts/check-i18n-quality.
 - **Framework:** i18next + react-i18next; static JSON bundles loaded at startup; `fallbackLng: 'en'`.
 - **Locale files:** `src/renderer/locales/{en,es,uk,de,zh,pt-BR,fr,it,pl,cs,ja,ru,nl,ko,tr,id}/translation.json` — English is source of truth (`pnpm run check:i18n` reports key count).
 - **Locale persistence:** `locale` key in `app_settings` SQLite table (canonical) and `mesh-client:appSettings` localStorage (fast startup read); restored in `main.tsx` (`finishRendererStorage`) and reconciled from SQLite on `LanguageSelector` mount.
-- **Validation:** stored/DB locale values are validated against `SUPPORTED_LANGUAGES`; anything else falls back to English. The app does not auto-detect OS/browser language.
+- **Validation:** stored/DB locale values are validated against `SUPPORTED_LANGUAGES`; an invalid or missing value is normalized and persisted at boot — **English** on an existing database, or the detected OS/browser language (`navigator.languages`, English fallback) on a fresh database.
 - **Reduce motion / 24-hour time:** `reduceMotion` and `use24HourTime` share the same `app_settings` / localStorage bundle (**App → Appearance**, [`AppPanel.tsx`](../src/renderer/components/AppPanel.tsx); `timeFormatStore`, `formatDisplayTime`). Behavior is documented in [accessibility-checklist.md](accessibility-checklist.md).
 - **Unused keys:** `scripts/i18n-unused-keys.mjs` implements unused-key detection.
 - **Language selector:** `src/renderer/components/LanguageSelector.tsx` — globe-icon dropdown in the header; calls `i18n.changeLanguage()` + `mergeAppSetting('locale', ...)` + `electronAPI.appSettings.set('locale', ...)`.

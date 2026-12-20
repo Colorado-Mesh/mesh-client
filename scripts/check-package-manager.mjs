@@ -62,6 +62,16 @@ export function pnpmVersionFromUserAgent(userAgent) {
   return match?.[1] ?? null;
 }
 
+/**
+ * Lifecycle user agents for non-pnpm installers (npm/yarn/bun) must not pass preinstall.
+ * Mirrors `only-allow pnpm` without downloading an unpinned registry package.
+ * @param {string | undefined} userAgent
+ * @returns {boolean}
+ */
+export function isPnpmUserAgent(userAgent) {
+  return typeof userAgent === 'string' && userAgent.startsWith('pnpm/');
+}
+
 /** @returns {boolean} */
 export function hasCorepack() {
   const res = spawnSync(corepackExecutable(), ['--version'], {
@@ -222,10 +232,18 @@ function currentPnpmVersion() {
 }
 
 /**
- * @param {{ repoRoot?: string, foundVersion?: string | null }} [options]
+ * @param {{ repoRoot?: string, foundVersion?: string | null, userAgent?: string }} [options]
  * @returns {number} process exit code
  */
 export function assertPnpmMeetsRepoRequirement(options = {}) {
+  const userAgent =
+    options.userAgent !== undefined ? options.userAgent : process.env.npm_config_user_agent;
+  if (userAgent !== undefined && !isPnpmUserAgent(userAgent)) {
+    process.stderr.write(
+      `\nThis repo must be installed with pnpm (found package-manager user agent: ${userAgent || 'empty'}).\n`,
+    );
+    return 1;
+  }
   const root = options.repoRoot ?? repoRoot;
   const pkg = readPackageJson(root);
   const foundVersion =

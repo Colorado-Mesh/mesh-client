@@ -61,17 +61,24 @@ apply_ratspeak_nomad_overlays() {
   done
 }
 
-# apply_ratspeak_overlays_resetting_stale REPO_DIR APPLY_FN SCRIPT_DIR
+# apply_ratspeak_overlays_resetting_stale REPO_DIR APPLY_FN SCRIPT_DIR [WORKSPACE_ROOT]
 # A revised patch file cannot apply over its previous revision, so a dirty
-# checkout in the disposable .rsstack workspace is reset to HEAD and every
-# overlay re-applied once. Checkouts outside .rsstack may hold real work and
-# keep failing loud.
+# checkout in the repository's own disposable .rsstack workspace is reset to
+# HEAD and every overlay re-applied once. Checkouts outside that canonical
+# workspace (including other projects' .rsstack dirs and RS_*_DIR overrides)
+# may hold real work and keep failing loud.
 apply_ratspeak_overlays_resetting_stale() {
-  local repo_dir="$1" apply_fn="$2" script_dir="$3"
+  local repo_dir="$1" apply_fn="$2" script_dir="$3" workspace_root="${4:-}"
   if "${apply_fn}" "${script_dir}"; then
     return 0
   fi
-  if [[ "$(basename "$(dirname "${repo_dir}")")" != '.rsstack' ]] \
+  local repo_real='' workspace_real=''
+  if [[ -n "${workspace_root}" && -d "${workspace_root}" && -d "${repo_dir}" ]]; then
+    repo_real="$(cd -P -- "${repo_dir}" 2> /dev/null && pwd -P)" || repo_real=''
+    workspace_real="$(cd -P -- "${workspace_root}" 2> /dev/null && pwd -P)" || workspace_real=''
+  fi
+  if [[ -z "${repo_real}" || -z "${workspace_real}" ||
+    "${repo_real}" != "${workspace_real}/"* ]] \
     || [[ -z "$(git -C "${repo_dir}" status --porcelain)" ]]; then
     return 1
   fi
