@@ -3892,7 +3892,6 @@ impl LiveBridge {
                             if ok
                                 && propagation.is_local_serving()
                                 && !driver.has_inflight_delivery_to(&peer_hash)
-                                && !driver.has_inflight_propagation_link_deposit()
                             {
                                 propagation.queue_post_peer_get(peer_hash);
                             }

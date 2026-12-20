@@ -3793,6 +3793,23 @@ mod tests {
                 && live.contains("get_post_peer"),
             "peer /offer Complete must sequence silent client /get"
         );
+        let queue_at = live
+            .find("propagation.queue_post_peer_get(peer_hash);")
+            .expect("post-peer get queue");
+        let queue_gate = &live[queue_at.saturating_sub(280)..queue_at];
+        assert!(
+            !queue_gate.contains("has_inflight_propagation_link_deposit"),
+            "offer Complete must record the peer inbox pull even if another PN deposit holds the Link"
+        );
+        let take_at = live
+            .find("propagation.take_pending_post_peer_get()")
+            .expect("post-peer get take");
+        let take_gate = &live[take_at..take_at.saturating_add(760).min(live.len())];
+        assert!(
+            take_gate.contains("has_inflight_propagation_link_deposit")
+                && take_gate.contains("queue_post_peer_get(peer_hash)"),
+            "queued post-peer /get must defer and requeue while a Link deposit is in flight"
+        );
         assert!(
             live.contains("HOST_PERIODIC_GET_INTERVAL")
                 && live.contains("next_host_periodic_get_target")
