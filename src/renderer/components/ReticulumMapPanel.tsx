@@ -151,13 +151,14 @@ function ReticulumMapPanel({
   }, []);
 
   const refresh = useCallback(async () => {
+    const generation = ++refreshGenerationRef.current;
+    setRefreshError(null);
     if (!stackConfigured) {
+      setLoading(false);
       clearDiscovered();
       return;
     }
-    const generation = ++refreshGenerationRef.current;
     setLoading(true);
-    setRefreshError(null);
     try {
       const running = await isReticulumSidecarRunning();
       if (generation !== refreshGenerationRef.current) return;

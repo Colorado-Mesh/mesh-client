@@ -152,6 +152,26 @@ describe('ChatPayloadText', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
+  it('does not leave an unhandled rejection when a link-preview fetch fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    mockFetch.mockRejectedValue(new Error('preview failed'));
+    try {
+      render(<ChatPayloadText text="see https://example.com out" query="" />);
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledWith('https://example.com');
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('shows preview card when fetch returns metadata', async () => {
     mockFetch.mockResolvedValue({
       title: 'Example Site',

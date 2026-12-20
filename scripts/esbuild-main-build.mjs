@@ -539,6 +539,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Link preview fetch (undici pinned agent, HTML/image caching) — keep out of measured `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/fetchLinkPreview.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'fetch-link-preview.js'),
+    external: [...MAIN_ESBUILD_EXTERNALS],
+    minify,
+    logLevel: 'info',
+  });
   // Shared nodes upsert SQL + batch helpers — keep out of measured main `index.js`.
   // Externalize electron: meshtasticNodeRenumber → log-service imports `app`; bundling the
   // npm launcher into this sibling makes require() run install.js / throw in packaged main.

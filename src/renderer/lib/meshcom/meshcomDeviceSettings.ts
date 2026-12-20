@@ -343,7 +343,7 @@ export function mergeMeshcomBleSettingsJson(
     accum.complete = true;
     return { confFin: true };
   }
-  const handler = MESHCOM_BLE_HANDLERS[typ];
+  const handler = Object.hasOwn(MESHCOM_BLE_HANDLERS, typ) ? MESHCOM_BLE_HANDLERS[typ] : undefined;
   if (handler) handler(accum, doc);
   return { confFin: false };
 }

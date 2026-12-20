@@ -580,11 +580,10 @@ function handleTelemetry(
     return;
   }
   if (telemetry.variantCase === 'localStats') {
-    const myNodeNum = deps.getMyNodeNum();
-    if (telemetry.nodeId === myNodeNum) {
+    if (telemetry.nodeId === deps.getMyNodeNum()) {
       handleLocalStatsTelemetry(identityId, telemetry, deps);
-      return;
     }
+    return;
   }
   handleDeviceMetricsTelemetry(identityId, telemetry, deps);
 }

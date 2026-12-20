@@ -2584,7 +2584,13 @@
     "exportJson": "Esporta in JSON",
     "exportJsonAria": "Esporta le righe di diagnostica visibili come JSON",
     "meshcoreUnknownNode": "Tipo di nodo sconosciuto",
-    "cuHistoryPersistedHint": "I campioni vengono salvati localmente in modo che questo grafico sopravviva al riavvio dell'app (cancellato con Clear diagnostics)."
+    "cuHistoryPersistedHint": "I campioni vengono salvati localmente in modo che questo grafico sopravviva al riavvio dell'app (cancellato con Clear diagnostics).",
+    "remedyCategory": {
+      "configuration": "Configurazione",
+      "physical": "Fisico",
+      "hardware": "Hardware",
+      "software": "Software"
+    }
   },
   "diagnosticsPing": {
     "title": "Ping continuo",
@@ -8423,7 +8429,7 @@
     "roomPostLimit": "Fino a {{max}} byte, incluso il prefisso del comando.",
     "roomPostHeading": "Pubblica come server della room",
     "roomPostSent": "Pubblicato il",
-    "roomPostTooLong": "I post della stanza sono limitati a 151 byte.",
+    "roomPostTooLong": "I post della stanza sono limitati a {{max}} byte.",
     "roomPostFailed": "Il server della stanza non ha accettato il post."
   },
   "chatTranslation": {

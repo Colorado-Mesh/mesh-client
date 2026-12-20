@@ -1,4 +1,5 @@
-import type { OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
+import type { AiProviderStatus } from '@/shared/ai-types';
+import type { ElectronAPI, OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
 import { parseLegacyIncidentStorage } from '@/shared/incidentStorage';
 import type { IncidentSnapshot } from '@/shared/incidentTypes';
 import type { ScheduledBroadcastInput } from '@/shared/scheduledBroadcastTypes';
@@ -8,6 +9,7 @@ import type {
   TeamMemberLinkInput,
   TeamMemberLinkRosterInput,
 } from '@/shared/teamRosterTypes';
+import type { TranslationStatus } from '@/shared/translation-types';
 
 /* eslint-disable @typescript-eslint/require-await -- no-op async IPC stubs for browser dev */
 const noop = (): void => {};
@@ -27,12 +29,72 @@ function stubOutboxEntry(entry: OutboxEntryInput, id: number): OutboxEntry {
 }
 
 /** No-op electronAPI for Vite browser dev when Electron preload is unavailable. */
-export function createDevElectronApiStub(): typeof window.electronAPI {
+export function createDevElectronApiStub(): ElectronAPI {
   let nextOutboxId = 1;
   const secureSecrets = new Map<string, string>();
   let incidents: IncidentSnapshot | null = null;
+  const aiStatus = (): AiProviderStatus => ({
+    enabled: false,
+    engine: null,
+    wireFormat: null,
+    baseUrl: '',
+    model: '',
+    hasApiKey: false,
+    timeoutSeconds: 120,
+    maxCollectedMessages: 2000,
+    allowRemote: false,
+    isRemote: false,
+    localEngine: { ready: false, modelId: null, downloading: false },
+    mlxHelperAvailable: false,
+    mlxHelperStatus: 'unsupported',
+    mlxHelperReason: null,
+    osAi: { available: false, platform: null },
+  });
+  const translationStatus = (): TranslationStatus => ({
+    enabled: false,
+    packs: [],
+    progress: [],
+    diskBytes: 0,
+    libre: { enabled: false, url: '', hasApiKey: false },
+  });
 
   return {
+    translation: {
+      getStatus: async () => translationStatus(),
+      setEnabled: async () => translationStatus(),
+      translate: async () => ({ ok: false, reason: 'disabled' }),
+      detect: async () => null,
+      listPacks: async () => [],
+      installPack: async () => ({ ok: false, reason: 'disabled' }),
+      cancelInstall: noopAsync,
+      deletePack: noopAsync,
+      removeAll: async () => translationStatus(),
+      setLibreConfig: async () => translationStatus(),
+      testLibreConfig: async () => ({ ok: false, reason: 'disabled' }),
+      onPackProgress: noopUnsub,
+    },
+    ai: {
+      getHistory: async () => [],
+      getStatus: async () => aiStatus(),
+      setEnabled: async () => aiStatus(),
+      probeOsAi: async () => ({ available: false, platform: null, reason: 'unsupported-platform' }),
+      setConfig: async () => aiStatus(),
+      testConfig: async () => ({ ok: false, reason: 'disabled' }),
+      listEndpointModels: async () => [],
+      listLocalModels: async () => [],
+      installLocalModel: async () => ({ ok: false, reason: 'disabled' }),
+      cancelLocalModel: noopAsync,
+      removeLocalModel: async () => [],
+      selectLocalModel: async () => aiStatus(),
+      ensureMlxHelper: async () => aiStatus(),
+      summarize: async () => ({ ok: false, reason: 'disabled' }),
+      cancel: noopAsync,
+      onSummaryChunk: noopUnsub,
+      onSummaryDone: noopUnsub,
+      onSummaryError: noopUnsub,
+      onModelProgress: noopUnsub,
+      onStatusChanged: noopUnsub,
+    },
     beacon: {
       connect: async () => ({ ok: false, error: 'Open Mesh Client to connect a Beacon feed.' }),
       disconnect: noopAsync,
@@ -193,6 +255,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       clearMessages: noopAsync,
       clearNodes: noopAsync,
       deleteNode: noopAsync,
+      migrateMeshtasticNodeNum: async () => undefined,
       updateMessageStatus: noopAsync,
       exportDb: async () => null,
       importDb: async () => null,
@@ -216,16 +279,35 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       pruneReticulumIdentityActivityByAge: async () => ({ changes: 0 }),
       deleteNodesBatch: async () => 0,
       clearMessagesByChannel: noopAsync,
+      backfillChannelKeys: async () => ({ changes: 0 }),
       clearMeshtasticDmMessages: async () => ({ changes: 0 }),
       getMessageChannels: async () => [],
       getBlockedContacts: async () => [],
       blockContact: async () => ({ changes: 1 }),
       unblockContact: async () => ({ changes: 1 }),
+      exportBlockedContacts: async () => [],
+      importBlockedContacts: async () => ({ imported: 0, skipped: 0 }),
       listReticulumRemoteAddresses: async () => [],
+      upsertReticulumRemoteAddress: async () => ({ changes: 0 }),
+      deleteReticulumRemoteAddress: async () => ({ changes: 0 }),
       listReticulumInboundPolicy: async () => [],
+      upsertReticulumInboundPolicy: async () => ({ changes: 0 }),
+      deleteReticulumInboundPolicy: async () => ({ changes: 0 }),
       setNodeFavorited: noopAsync,
       getNodeNote: async () => null,
       setNodeNote: noopAsync,
+      recordRendererMemorySample: noopAsync,
+      annotateRendererMemorySample: noopAsync,
+      getRendererMemorySampleSummary: async () => ({
+        count: 0,
+        firstAt: null,
+        lastAt: null,
+        minBytes: null,
+        maxBytes: null,
+        spanMs: null,
+        samples: [],
+      }),
+      onRendererMemoryAutoSample: noopUnsub,
       deleteNodesBySource: async () => 0,
       migrateRfStubNodes: async () => 0,
       deleteNodesWithoutLongname: async () => 0,
@@ -244,6 +326,8 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       }),
       listMeshcoreDmPeers: async () => [],
       getReticulumMessages: async () => [],
+      searchReticulumMessages: async () => [],
+      deleteReticulumMessage: async () => ({ changes: 0 }),
       clearReticulumMessages: async () => ({ changes: 0 }),
       clearReticulumDmMessages: async () => ({ changes: 0 }),
       clearReticulumContactDestinations: async () => ({ changes: 0 }),
@@ -256,6 +340,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       getReticulumIdentityActivityByIdentity: async () => [],
       deleteReticulumDestination: async () => ({ changes: 1 }),
       upsertReticulumDestination: noopAsync,
+      setReticulumDestinationVerified: async () => ({ changes: 0 }),
       upsertReticulumIdentityActivity: async () => ({ changes: 1 }),
       upsertReticulumIdentityActivityBatch: async () => ({ changes: 0 }),
       searchMessages: async () => [],
@@ -284,9 +369,11 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       saveMeshcoreContactsBatch: async () => 0,
       updateMeshcoreContactRfTransport: noopAsync,
       updateMeshcoreContactAdvert: noopAsync,
+      forgetMeshcoreContactAdvert: noopAsync,
       updateMeshcoreContactType: noopAsync,
       updateMeshcoreContactLastRf: noopAsync,
       updateMeshcoreMessageStatus: noopAsync,
+      deleteFailedOutboundMessage: async () => ({ changes: 0 }),
       updateMeshcoreMessageStatusByKey: async () => ({ changes: 1 }),
       deleteMeshcoreContact: noopAsync,
       clearMeshcoreMessages: noopAsync,
@@ -438,6 +525,16 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         sources: {},
       }),
       clear: async () => ({ ok: true }),
+      custom: {
+        list: async () => [],
+        addXyz: async () => ({ ok: false as const, code: 'io' as const }),
+        setAllowOfflineDownload: async () => ({ ok: false as const, code: 'io' as const }),
+        remove: async () => ({ ok: true }),
+        pickMbtiles: async () => ({ ok: false as const, code: 'cancelled' as const }),
+        importMbtiles: async () => ({ ok: false as const, code: 'io' as const }),
+        pickPmtiles: async () => ({ ok: false as const, code: 'cancelled' as const }),
+        importPmtiles: async () => ({ ok: false as const, code: 'io' as const }),
+      },
       onProgress: noopUnsub,
       onDone: noopUnsub,
       onError: noopUnsub,
@@ -449,12 +546,26 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
     restartApp: noopAsync,
     getPlatform: () => 'linux',
     showEmojiPanel: noopAsync,
+    deepLink: {
+      onOpenUrl: noopUnsub,
+    },
     clipboard: {
       writeText: noopAsync,
       readText: async () => '',
     },
     notify: {
       show: noopAsync,
+    },
+    notificationSounds: {
+      choose: async () => null,
+      save: async (_event, sound) => ({ id: '0'.repeat(64), name: sound.name }),
+      read: async () => null,
+      playWav: noopAsync,
+      stopWav: noopAsync,
+    },
+    media: {
+      ensureMicrophoneAccess: async () => ({ granted: false, status: 'unavailable' }),
+      ensureCameraAccess: async () => ({ granted: false, status: 'unavailable' }),
     },
     secureSecrets: {
       status: async () => ({ available: true, persistent: false }),
@@ -576,6 +687,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       saveReticulumAttachment: async () => ({ success: false }),
       showItemInFolder: async () => ({ ok: true }),
       readReticulumAttachmentAsDataUrl: async () => ({ dataUrl: null }),
+      readReticulumAttachmentBytes: async () => ({ dataBase64: null }),
       linkPreview: {
         fetch: async () => null,
       },
@@ -623,6 +735,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       start: noopAsync,
       stop: noopAsync,
       getStatus: async () => ({ running: false, port: 8089, clientCount: 0 }),
+      getSettings: async () => null,
       getConnectedClients: async () => [],
       generateDataPackage: noopAsync,
       regenerateCertificates: noopAsync,
@@ -712,6 +825,24 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         serialPorts: [],
       }),
       showConfigImportDialog: async () => ({ path: null, content: null }),
+      factoryReset: async () => ({ ok: true }),
+      showIdentityImportDialog: async () => ({
+        path: null,
+        contentBase64: null,
+        byteLength: null,
+        error: null,
+      }),
+      showIdentityBackupImportDialog: async () => ({
+        path: null,
+        contentText: null,
+        error: null,
+      }),
+      saveIdentityExportDialog: async () => ({ path: null, error: null }),
+      saveBlocklistDialog: async () => ({ path: null, error: null }),
+      openBlocklistDialog: async () => ({ hashes: null, skipped: 0, error: null }),
+      showNomadContentSourceDialog: async () => ({ canceled: true, path: null }),
+      setNomadContentSource: async () => ({ ok: true }),
+      validateConfig: async () => ({ ok: true, issues: [] }),
       onEvent: noopUnsub,
       onVoiceAudio: noopUnsub,
       onStatus: noopUnsub,
@@ -759,6 +890,70 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         send: async () => ({ ok: false, error: 'stub' }),
         setNickname: async () => ({ ok: false, error: 'stub' }),
         getRooms: async () => ({ rooms: [] }),
+      },
+      rrcHub: {
+        getStatus: async () => ({ ok: false, error: 'stub' }),
+        updateConfig: async () => ({ ok: false, error: 'stub' }),
+        setEnabled: async () => ({ ok: false, error: 'stub' }),
+        announceNow: async () => ({ ok: false, error: 'stub' }),
+        regenerateIdentity: async () => ({ ok: false, error: 'stub' }),
+        listRooms: async () => ({ ok: true, rooms: [] }),
+        upsertRoom: async () => ({ ok: false, error: 'stub' }),
+        deleteRoom: async () => ({ ok: false, error: 'stub' }),
+        listPeople: async () => ({ ok: true, people: [] }),
+        listBans: async () => ({ ok: false, error: 'stub' }),
+        listAudit: async () => ({ ok: false, error: 'stub' }),
+        clearAudit: async () => ({ ok: false, error: 'stub' }),
+        moderate: async () => ({ ok: false, error: 'stub' }),
+      },
+      rnsh: {
+        connect: async () => ({ ok: false, error: 'stub' }),
+        input: async () => ({ ok: false, error: 'stub' }),
+        resize: async () => ({ ok: false, error: 'stub' }),
+        disconnect: async () => ({ ok: false, error: 'stub' }),
+        getStatus: async () => ({ sessions: [] }),
+      },
+      voice: {
+        getStatus: async () => ({
+          available: false,
+          enabled: false,
+          running: false,
+          microphone_muted: false,
+          codec: 'opus',
+          active_call: null,
+        }),
+        call: async () => ({ ok: false, error: 'stub' }),
+        answer: async () => ({ ok: false, error: 'stub' }),
+        reject: async () => ({ ok: false, error: 'stub' }),
+        hangup: async () => ({ ok: false, error: 'stub' }),
+        mute: async () => ({ ok: false, error: 'stub', microphone_muted: false }),
+        sendAudio: async () => ({ ok: false, error: 'stub' }),
+      },
+      voiceMemo: {
+        start: async () => ({ ok: false, error: 'stub' }),
+        sendAudio: async () => ({ ok: false, error: 'stub' }),
+        stop: async () => ({ ok: false, error: 'stub' }),
+        cancel: async () => ({ ok: false, error: 'stub' }),
+      },
+      games: {
+        getStatus: async () => ({ available: false, enabled: false, running: false }),
+        listApps: async () => ({ apps: [] }),
+        listSessions: async () => ({ sessions: [] }),
+        getSession: async () => ({ session: null }),
+        sendAction: async () => ({ ok: false, error: 'stub' }),
+        resend: async () => ({ ok: false, error: 'stub' }),
+        markRead: async () => ({ ok: false, error: 'stub' }),
+        deleteSession: async () => ({ ok: false, error: 'stub' }),
+      },
+      remote: {
+        pathCapability: async () => ({
+          destination_hash: '',
+          speed: 'unknown',
+          via_atoms: [],
+          transfer_allowed: false,
+          shell_allowed: false,
+        }),
+        getIdentity: async () => ({ identity_hash: null, rncp_receive_hash: null }),
       },
     },
     vault: {
@@ -854,6 +1049,42 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
         remove: async () => ({ ok: true }),
       },
     },
+    weather: {
+      pointForecast: async () => ({
+        ok: false as const,
+        error: { code: 'offline' as const, message: 'offline' },
+      }),
+      grid: async () => ({
+        ok: false as const,
+        error: { code: 'offline' as const, message: 'offline' },
+      }),
+      radarFrames: async () => ({
+        ok: false as const,
+        error: { code: 'offline' as const, message: 'offline' },
+      }),
+      clearMemoryCache: async () => ({ ok: true as const }),
+    },
+    elevation: {
+      sampleProfile: async () => ({
+        ok: false as const,
+        error: { code: 'offline' as const, message: 'offline' },
+      }),
+      estimateHgt: async () => ({
+        ok: true as const,
+        data: { tileNames: [], missingTileNames: [], missingBytes: 0 },
+      }),
+      downloadHgt: async () => ({
+        ok: true as const,
+        data: { completed: 0, failed: 0 },
+      }),
+      cancelHgtDownload: async () => ({ ok: true }),
+      cacheStats: async () => ({ sampleEntries: 0, hgtTiles: 0, hgtBytes: 0 }),
+      clearCache: async () => ({ ok: true as const }),
+      onHgtProgress: noopUnsub,
+    },
+    gps: {
+      exportGpx: async () => ({ success: false, reason: 'cancelled' as const }),
+    },
     wardrive: {
       start: async () => ({
         id: 'wd-dev',
@@ -875,7 +1106,7 @@ export function createDevElectronApiStub(): typeof window.electronAPI {
       export: async () => ({ cancelled: true }),
       clearAll: async () => ({ ok: true }),
     },
-  } as unknown as typeof window.electronAPI;
+  } satisfies ElectronAPI;
 }
 
 const DEV_STUB_MARK = Symbol.for('mesh-client.devElectronApiStub');

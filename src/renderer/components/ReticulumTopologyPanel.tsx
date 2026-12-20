@@ -724,6 +724,12 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
                 key={node.id}
                 transform={`translate(${node.x},${node.y})`}
                 onClick={() => onPeerClick?.(node.id)}
+                onKeyDown={(e) => {
+                  if (onPeerClick && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onPeerClick(node.id);
+                  }
+                }}
                 style={{ cursor: onPeerClick ? 'pointer' : undefined }}
                 role={onPeerClick ? 'button' : undefined}
                 tabIndex={onPeerClick ? 0 : undefined}

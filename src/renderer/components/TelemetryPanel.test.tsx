@@ -5,8 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
+import { downloadBlob } from '../lib/downloadBlob';
 import { MESHCORE_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import TelemetryPanel from './TelemetryPanel';
+
+vi.mock('../lib/downloadBlob', () => ({
+  downloadBlob: vi.fn(),
+}));
 
 vi.mock('recharts', async (importOriginal) => {
   const actual = await importOriginal<typeof Recharts>();
@@ -212,6 +217,41 @@ describe('TelemetryPanel', () => {
       expect(w).toHaveStyle({ maxHeight: '64px', overflowY: 'auto' });
     }
     expect(container.querySelector('.recharts-cartesian-grid')).not.toBeNull();
+  });
+
+  it('includes live session environment readings in CSV export when store history is empty', async () => {
+    const { useEnvironmentTelemetryStore } = await import('../stores/environmentTelemetryStore');
+    const { useIdentityStore } = await import('../stores/identityStore');
+    useEnvironmentTelemetryStore.setState({ history: new Map() });
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    vi.mocked(downloadBlob).mockClear();
+    const timestamp = Date.UTC(2026, 0, 2, 3, 4, 5);
+    render(
+      <TelemetryPanel
+        telemetry={[]}
+        signalTelemetry={[]}
+        environmentTelemetry={[
+          {
+            timestamp,
+            nodeNum: 42,
+            temperature: 22.5,
+            relativeHumidity: 48,
+          },
+        ]}
+        useFahrenheit={false}
+        onToggleFahrenheit={() => {}}
+        onRefresh={async () => {}}
+        isConnected
+      />,
+    );
+    const exportButton = screen.getByRole('button', { name: /Export CSV/i });
+    fireEvent.click(exportButton);
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob] = vi.mocked(downloadBlob).mock.calls[0];
+    const csv = await blob.text();
+    expect(csv).toContain('2026-01-02T03:04:05.000Z,environment,42,');
+    expect(csv).toContain('22.5');
+    expect(csv).toContain('48');
   });
 
   it('shows MeshCore flood send percent with raw flood/direct counts', () => {

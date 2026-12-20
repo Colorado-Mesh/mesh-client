@@ -254,6 +254,13 @@ describe('relayMeshtasticChatToTak', () => {
     expect(sent.text).toHaveLength(TAK_GEOCHAT_TEXT_MAX_LEN);
   });
 
+  it('strips control characters from a relayed sender callsign', () => {
+    relayMeshtasticChatToTak(ID, chat({ sender_name: 'Bob\nAlice' }));
+    const sent = pushChatMessage.mock.calls[0]?.[0] as { senderCallsign: string };
+    expect(sent.senderCallsign).toBe('Bob Alice');
+    expect(sent.senderCallsign).not.toMatch(/\p{Cc}/u);
+  });
+
   it.each([
     ['a DM', chat({ to: 0x0badf00d })],
     ['history', chat({ isHistory: true })],

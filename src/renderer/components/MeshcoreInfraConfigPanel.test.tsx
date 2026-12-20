@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -491,6 +491,27 @@ describe('MeshCore infrastructure configuration panel', () => {
     });
     expect(screen.getByLabelText('Guest password')).toHaveAttribute('type', 'password');
     expect(screen.getByText('Room permissions')).toBeInTheDocument();
+  });
+
+  it('normalizes room post newlines and reports the 147-byte message cap', async () => {
+    const user = userEvent.setup();
+    const send = vi.fn((command: string) => Promise.resolve(command === 'room.post' ? 'OK' : 'OK'));
+    render(
+      <MeshcoreInfraConfigPanel
+        {...props({ node: { ...node, hw_model: 'Room' }, onSend: send })}
+      />,
+    );
+    await user.click(screen.getByText('Room access'));
+    const textarea = await screen.findByLabelText('Message');
+    expect(screen.getByText(/147 bytes of message text/)).toBeInTheDocument();
+    await user.type(textarea, 'line one{Enter}line two reboot');
+    expect(textarea).toHaveValue('line one line two reboot');
+    await user.click(screen.getByRole('button', { name: 'Post message' }));
+    await waitFor(() => {
+      expect(send).toHaveBeenCalledWith('room.post line one line two reboot', expect.any(Function));
+    });
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(148) } });
+    expect(screen.getByText('Room posts are limited to 147 bytes.')).toBeInTheDocument();
   });
 
   it('keeps the ACL public key when a permission update fails', async () => {

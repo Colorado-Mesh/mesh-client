@@ -324,7 +324,8 @@ function meshcoreBracketUnresolvedReplyFields(
 /** Rebuild wire text for {@link repairMeshcoreDisplayMessages} without duplicating `Sender: `. */
 export function meshcoreChannelRepairRawText(msg: ChatMessage): string {
   const p = msg.payload.trim();
-  if (/^[^:\n]{1,80}:\s/u.test(p)) return p;
+  const prefix = /^([^:\n]{1,80}):\s/u.exec(p)?.[1]?.trim();
+  if (prefix && prefix === msg.sender_name.trim()) return p;
   return `${msg.sender_name}: ${p}`;
 }
 

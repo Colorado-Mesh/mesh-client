@@ -598,6 +598,43 @@ describe('meshcoreChannelRepairRawText', () => {
     });
     expect(raw).toBe('TB-Dek: @[W0STR mobl] agreed');
   });
+
+  it('does not treat a colon inside a bracket-reply body as a sender prefix', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 2,
+      sender_name: 'Bob',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Bob: @[Ann] Re: agreed');
+  });
+
+  it('keeps the reply link and body colon when repairing a bracket-reply row', () => {
+    const parent: ChatMessage = {
+      sender_id: 1,
+      sender_name: 'Ann',
+      payload: 'morning',
+      channel: 8,
+      timestamp: 3_000_000,
+      status: 'acked',
+      packetId: 77,
+    };
+    const broken: ChatMessage = {
+      sender_id: 2,
+      sender_name: 'Bob',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    };
+    const out = meshcoreChatMessagesForDisplay([parent, broken]);
+    expect(out[1]?.payload).toBe('Re: agreed');
+    expect(out[1]?.replyId).toBe(77);
+    expect(out[1]?.replyPreviewSender).toBe('Ann');
+    expect(out[1]?.sender_name).toBe('Bob');
+  });
 });
 
 describe('sanitizeMeshcoreWireName', () => {

@@ -26,6 +26,7 @@ import {
 } from '@/renderer/stores/environmentTelemetryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { panelDocsUrl } from '@/shared/docsSite';
+import { type EnvironmentReading, sanitizeEnvironmentReading } from '@/shared/environmentTelemetry';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshcoreFloodSendPercent } from '../lib/meshcore/meshcoreFloodSendPercent';
@@ -92,6 +93,7 @@ export interface Props {
 export default function TelemetryPanel({
   telemetry,
   signalTelemetry,
+  environmentTelemetry,
   useFahrenheit,
   onToggleFahrenheit,
   onRefresh,
@@ -116,6 +118,8 @@ export default function TelemetryPanel({
     selectEnvironmentNodes(s, protocol, identityId),
   );
   const hasEnvHistory = envNodes.size > 0;
+  const hasEnvSession = environmentTelemetry.length > 0;
+  const hasEnvData = hasEnvHistory || hasEnvSession;
 
   const chartData = useMemo(
     () =>
@@ -157,7 +161,7 @@ export default function TelemetryPanel({
   });
 
   const handleExportCsv = useCallback(() => {
-    if (telemetry.length === 0 && signalTelemetry.length === 0 && !hasEnvHistory) return;
+    if (telemetry.length === 0 && signalTelemetry.length === 0 && !hasEnvData) return;
 
     function escapeCsvCell(v: string | number | undefined): string {
       const s = String(v ?? '');
@@ -188,20 +192,32 @@ export default function TelemetryPanel({
       ...envPadding,
     ]);
     const envRows: string[][] = [];
+    const seenEnvKeys = new Set<string>();
+    const pushEnvRow = (timestamp: number, nodeId: number, reading: EnvironmentReading) => {
+      envRows.push([
+        escapeCsvCell(new Date(timestamp).toISOString()),
+        escapeCsvCell('environment'),
+        escapeCsvCell(nodeId),
+        escapeCsvCell(''),
+        escapeCsvCell(''),
+        escapeCsvCell(''),
+        escapeCsvCell(''),
+        ...environmentReadingCsvCells(reading, escapeCsvCell),
+      ]);
+    };
     for (const [nodeId, series] of envNodes) {
       for (const p of series) {
-        const reading = p.reading;
-        envRows.push([
-          escapeCsvCell(new Date(p.t).toISOString()),
-          escapeCsvCell('environment'),
-          escapeCsvCell(nodeId),
-          escapeCsvCell(''),
-          escapeCsvCell(''),
-          escapeCsvCell(''),
-          escapeCsvCell(''),
-          ...environmentReadingCsvCells(reading, escapeCsvCell),
-        ]);
+        seenEnvKeys.add(`${nodeId}:${p.t}`);
+        pushEnvRow(p.t, nodeId, p.reading);
       }
+    }
+    for (const point of environmentTelemetry) {
+      const key = `${point.nodeNum}:${point.timestamp}`;
+      if (seenEnvKeys.has(key)) continue;
+      const reading = sanitizeEnvironmentReading(point);
+      if (!reading) continue;
+      seenEnvKeys.add(key);
+      pushEnvRow(point.timestamp, point.nodeNum, reading);
     }
     const rows = [...batteryRows, ...signalRows, ...envRows].sort((a, b) =>
       a[0].localeCompare(b[0]),
@@ -211,7 +227,7 @@ export default function TelemetryPanel({
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     downloadBlob(blob, `mesh-client-telemetry-${new Date().toISOString().slice(0, 10)}.csv`);
-  }, [telemetry, signalTelemetry, envNodes, hasEnvHistory]);
+  }, [telemetry, signalTelemetry, environmentTelemetry, envNodes, hasEnvData]);
 
   return (
     <div data-panel-anchor="Telemetry" className="space-y-6">
@@ -233,7 +249,7 @@ export default function TelemetryPanel({
               {useFahrenheit ? t('telemetryPanel.tempUnitF') : t('telemetryPanel.tempUnitC')}
             </button>
           ) : null}
-          {(telemetry.length > 0 || signalTelemetry.length > 0 || hasEnvHistory) && (
+          {(telemetry.length > 0 || signalTelemetry.length > 0 || hasEnvData) && (
             <button
               type="button"
               onClick={handleExportCsv}
@@ -257,7 +273,7 @@ export default function TelemetryPanel({
 
       {telemetry.length === 0 &&
       signalTelemetry.length === 0 &&
-      !hasEnvHistory &&
+      !hasEnvData &&
       !showPacketStats &&
       !showEnvironment ? (
         <div className="text-muted py-12 text-center">

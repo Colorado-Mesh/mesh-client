@@ -84,6 +84,19 @@ describe('meshcomDeviceSettings', () => {
     expect(snap.updatedAt).toBe(42);
   });
 
+  it.each(['__proto__', 'hasOwnProperty', 'constructor'])(
+    'ignores malformed BLE TYP %s without dispatching an inherited property',
+    (typ) => {
+      const accum = emptyMeshcomDeviceSettingsAccum();
+      expect(() => mergeMeshcomBleSettingsJson(accum, { TYP: typ })).not.toThrow();
+      expect(accum).toEqual({ complete: false });
+      expect(mergeMeshcomBleSettingsJson(accum, { TYP: 'I', CALL: 'OE1ABC-1' }).confFin).toBe(
+        false,
+      );
+      expect(accum.call).toBe('OE1ABC-1');
+    },
+  );
+
   it('merges BLE TYP IS1 BDATE into full firmware revision display', () => {
     const accum = emptyMeshcomDeviceSettingsAccum();
     mergeMeshcomBleSettingsJson(accum, {

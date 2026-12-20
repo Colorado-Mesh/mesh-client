@@ -606,17 +606,6 @@ export function meshcoreSliceContactOutPathForTrace(
     if (byteLen > 0) return outPath.slice(0, byteLen);
     return meshcoreTrimTrailingZerosOutPath(outPath);
   }
-  if (
-    typeof outPathLen === 'number' &&
-    Number.isFinite(outPathLen) &&
-    outPathLen >= 0 &&
-    ((outPathLen >> 6) & 0x03) > 0
-  ) {
-    const { hopCount, hashSizeBytes } = meshcoreUnpackPathLenByte(outPathLen);
-    const byteLen = hopCount * hashSizeBytes;
-    if (byteLen > 0) return outPath.slice(0, byteLen);
-    return meshcoreTrimTrailingZerosOutPath(outPath);
-  }
   const n =
     typeof outPathLen === 'number' && Number.isFinite(outPathLen) ? Math.trunc(outPathLen) : 0;
   const safe = n >= 0 && n <= MESHCORE_OUT_PATH_LEN_MAX ? n : 0;

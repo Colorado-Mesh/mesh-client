@@ -367,16 +367,18 @@ function filterNodeListByGroup({
     }
     return groupMemberIds ? list.filter((n) => groupMemberIds.has(n.node_id)) : list;
   }
-  if (mode !== 'meshtastic') return list;
-  if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_GPS) {
-    return list.filter((n) => meshtasticContactGroupMatchesBuiltinGps(n, myNodeNum));
+  if (mode === 'meshtastic') {
+    if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_GPS) {
+      return list.filter((n) => meshtasticContactGroupMatchesBuiltinGps(n, myNodeNum));
+    }
+    if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_RF_MQTT) {
+      return list.filter((n) => meshtasticContactGroupMatchesBuiltinRfMqtt(n, myNodeNum));
+    }
+    if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_ROUTER) {
+      return list.filter((n) => meshtasticContactGroupMatchesBuiltinRouter(n, myNodeNum));
+    }
   }
-  if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_RF_MQTT) {
-    return list.filter((n) => meshtasticContactGroupMatchesBuiltinRfMqtt(n, myNodeNum));
-  }
-  if (selectedGroupId === MESHTASTIC_CONTACT_GROUP_BUILTIN_ROUTER) {
-    return list.filter((n) => meshtasticContactGroupMatchesBuiltinRouter(n, myNodeNum));
-  }
+  // Positive ids are user-managed contact groups for every protocol (incl. MeshCom).
   return selectedGroupId > 0 && groupMemberIds
     ? list.filter((n) => groupMemberIds.has(n.node_id))
     : list;
@@ -1202,7 +1204,7 @@ function NodeListPanel({
                   className={SELECT_CLASS}
                 >
                   <option value="">
-                    {mode === 'meshcore'
+                    {mode === 'meshcore' || mode === 'meshcom'
                       ? t('nodeListPanel.filterOptionAllContacts')
                       : t('nodeListPanel.filterOptionAllNodes')}
                   </option>
@@ -1212,11 +1214,13 @@ function NodeListPanel({
                           {t('nodeListPanel.filterTypePrefix', { label: t(f.typeKey) })}
                         </option>
                       ))
-                    : MESHTASTIC_BUILTIN_CONTACT_GROUP_FILTERS.map((f) => (
-                        <option key={f.group_id} value={f.group_id}>
-                          {f.label}
-                        </option>
-                      ))}
+                    : mode === 'meshtastic'
+                      ? MESHTASTIC_BUILTIN_CONTACT_GROUP_FILTERS.map((f) => (
+                          <option key={f.group_id} value={f.group_id}>
+                            {f.label}
+                          </option>
+                        ))
+                      : null}
                   {groups?.map((g) => (
                     <option key={g.group_id} value={g.group_id}>
                       {t('nodeListPanel.filterGroupPrefix', {

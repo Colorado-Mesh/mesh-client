@@ -111,6 +111,26 @@ describe('OfflineMapsSection', () => {
     });
   });
 
+  it('clamps the estimated zoom range to the offline max zoom', async () => {
+    useMapViewportStore.setState({
+      viewport: { center: [40.0, -105.0], zoom: 18 },
+      pendingFocus: null,
+    });
+    const user = userEvent.setup();
+    render(<OfflineMapsSection />);
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Estimate and download current map view for offline use',
+      }),
+    );
+    await waitFor(() => {
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledWith(
+        expect.objectContaining({ minZoom: 17, maxZoom: 17 }),
+      );
+    });
+    expect(screen.getByText(/zoom 17–17/)).toBeInTheDocument();
+  });
+
   it('has no axe violations', async () => {
     const { container } = render(<OfflineMapsSection />);
     await waitFor(() => {

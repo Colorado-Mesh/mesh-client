@@ -2583,7 +2583,13 @@
     "exportJson": "Exportar a Json",
     "exportJsonAria": "Exportar filas de diagnóstico visibles como JSON",
     "meshcoreUnknownNode": "Nodo desconocido",
-    "cuHistoryPersistedHint": "Las muestras se guardan localmente para que este cuadro sobreviva a los reinicios de la aplicación (borrado con diagnósticos claros)."
+    "cuHistoryPersistedHint": "Las muestras se guardan localmente para que este cuadro sobreviva a los reinicios de la aplicación (borrado con diagnósticos claros).",
+    "remedyCategory": {
+      "configuration": "Configuración",
+      "physical": "Física",
+      "hardware": "Hardware",
+      "software": "Software"
+    }
   },
   "diagnosticsPing": {
     "title": "Ping continuo",
@@ -8419,7 +8425,7 @@
     "roomPostHint": "Publica un mensaje con el servidor de la sala como autor. La sala lo envía a los clientes conectados como cualquier otra publicación.",
     "roomPostLimit": "Hasta {{max}} bytes, incluido el prefijo del comando.",
     "roomPostSend": "Publicar mensaje",
-    "roomPostTooLong": "Las publicaciones de la sala están limitadas a 151 bytes.",
+    "roomPostTooLong": "Las publicaciones de la sala están limitadas a {{max}} bytes.",
     "roomPostSent": "Publicado",
     "roomPostFailed": "El servidor de la sala no ha aceptado la publicación."
   },

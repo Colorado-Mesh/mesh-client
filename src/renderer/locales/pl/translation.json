@@ -2641,7 +2641,13 @@
     "exportJson": "Eksportowanie jako JSON",
     "exportJsonAria": "Eksportuj widoczne wiersze diagnostyki jako JSON",
     "meshcoreUnknownNode": "Nieznany węzeł",
-    "cuHistoryPersistedHint": "Próbki są zapisywane lokalnie, więc ten wykres przetrwa restart aplikacji (wyczyszczony za pomocą funkcji Clear diagnostics)."
+    "cuHistoryPersistedHint": "Próbki są zapisywane lokalnie, więc ten wykres przetrwa restart aplikacji (wyczyszczony za pomocą funkcji Clear diagnostics).",
+    "remedyCategory": {
+      "configuration": "Konfiguracja",
+      "physical": "Fizyczne",
+      "hardware": "Sprzęt",
+      "software": "Oprogramowanie"
+    }
   },
   "diagnosticsPing": {
     "title": "Ciągły ping",
@@ -8548,7 +8554,7 @@
     "roomPostSent": "Przesłane",
     "roomPostLimit": "Do {{max}} bajtów, w tym prefiks polecenia.",
     "roomPostSend": "Wyślij wiadomość",
-    "roomPostTooLong": "Posty w pokoju mogą mieć maksymalnie 151 bajtów.",
+    "roomPostTooLong": "Posty w pokoju mogą mieć maksymalnie {{max}} bajtów.",
     "roomPostFailed": "Serwer pokoju nie zaakceptował posta."
   },
   "chatTranslation": {

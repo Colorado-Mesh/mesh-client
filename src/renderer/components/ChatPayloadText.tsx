@@ -88,11 +88,14 @@ function fetchLinkPreviewDeduped(url: string): Promise<LinkPreviewData | null> {
   }
   const pending = window.electronAPI.chat.linkPreview.fetch(url);
   linkPreviewFetchByUrl.set(url, pending);
-  void pending.finally(() => {
+  const cleanup = () => {
     if (linkPreviewFetchByUrl.get(url) === pending) {
       linkPreviewFetchByUrl.delete(url);
     }
-  });
+  };
+  // Handle both outcomes on the derived promise so failures do not become unhandled
+  // rejections; the caller still observes rejection via the returned `pending` promise.
+  void pending.then(cleanup, cleanup);
   return pending;
 }
 

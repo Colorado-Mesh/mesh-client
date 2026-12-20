@@ -2582,7 +2582,13 @@
     "exportJson": "JSON のエクスポート",
     "exportJsonAria": "表示されている診断行をJSONとしてエクスポートする",
     "meshcoreUnknownNode": "不明なノード",
-    "cuHistoryPersistedHint": "サンプルはローカルに保存されるため、このチャートはアプリの再起動後も存続します（ Clear diagnosticsでクリアされます）。"
+    "cuHistoryPersistedHint": "サンプルはローカルに保存されるため、このチャートはアプリの再起動後も存続します（ Clear diagnosticsでクリアされます）。",
+    "remedyCategory": {
+      "configuration": "設定",
+      "physical": "物理",
+      "hardware": "ハードウェア",
+      "software": "ソフトウェア"
+    }
   },
   "diagnosticsPing": {
     "title": "連続ping",
@@ -8419,7 +8425,7 @@
     "roomPostSend": "メッセージを投稿",
     "roomPostSent": "投稿",
     "roomPostLimit": "コマンドプレフィックスを含む最大{{max}}バイト。",
-    "roomPostTooLong": "ルームの投稿は151バイトまでに制限されています。",
+    "roomPostTooLong": "ルームの投稿は{{max}}バイトまでに制限されています。",
     "roomPostFailed": "ルームサーバーが投稿を受け付けませんでした。"
   },
   "chatTranslation": {

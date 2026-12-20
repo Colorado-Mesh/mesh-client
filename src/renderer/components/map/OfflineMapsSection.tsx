@@ -130,7 +130,7 @@ export function OfflineMapsSection() {
     if (downloadBasemapId === null || !autoCache || !viewport) return;
     if (progressRef.current != null) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    const z = Math.floor(viewport.zoom);
+    const z = Math.min(OFFLINE_MAP_MAX_ZOOM, Math.floor(viewport.zoom));
     const key = [
       basemapId,
       viewport.center[0].toFixed(4),
@@ -177,7 +177,7 @@ export function OfflineMapsSection() {
         setStatusLine(t('mapPanel.offlineMaps.noViewport'));
         return;
       }
-      const z = Math.floor(viewport.zoom);
+      const z = Math.min(OFFLINE_MAP_MAX_ZOOM, Math.floor(viewport.zoom));
       const minZoom = z;
       const maxZoom = Math.min(OFFLINE_MAP_MAX_ZOOM, z + 3);
       const bounds = boundsFromViewport(viewport.center, viewport.zoom);

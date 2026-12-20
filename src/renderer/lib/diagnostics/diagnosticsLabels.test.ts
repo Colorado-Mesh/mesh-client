@@ -8,6 +8,8 @@ import type { Translate } from '../translateTypes';
 import type { DiagnosticRemedy, RfDiagnosticRow, RoutingDiagnosticRow } from '../types';
 import {
   formatRoutingPortLabels,
+  translateNodeAnomalyDescription,
+  translateRemedyCategory,
   translateRemedyDescription,
   translateRfCauseText,
   translateRfConditionLabel,
@@ -44,6 +46,10 @@ describe('diagnosticsLabels', () => {
     if (key === 'diagnosticsPanel.routingDesc.noisyNode' && opts) {
       return `${key}:${opts.ratePerHour}:${opts.ports}`;
     }
+    if (key === 'diagnosticsPanel.routingDesc.routeFlapping' && opts) {
+      return `flap ${opts.changes}`;
+    }
+    if (key === 'diagnosticsPanel.remedyCategory.physical') return 'PHYS';
     if (key === 'diagnosticsPanel.routingPort.position') return 'Position';
     if (key === 'diagnosticsPanel.routingPort.nodeInfo') return 'NodeInfo';
     if (key === 'diagnosticsPanel.routingPort.generic' && opts) {
@@ -91,6 +97,27 @@ describe('diagnosticsLabels', () => {
       },
     };
     expect(translateRoutingRowDescription(t, row)).toBe('km 1.5 hops 4');
+  });
+
+  it('translateNodeAnomalyDescription uses descriptionI18n when set', () => {
+    expect(
+      translateNodeAnomalyDescription(t, {
+        nodeId: 2,
+        type: 'route_flapping',
+        severity: 'warning',
+        description: 'english',
+        detectedAt: 0,
+        descriptionI18n: {
+          key: 'diagnosticsPanel.routingDesc.routeFlapping',
+          params: { changes: 3 },
+        },
+      }),
+    ).toBe('flap 3');
+  });
+
+  it('translateRemedyCategory localizes remedy category labels', () => {
+    expect(translateRemedyCategory(t, 'Physical')).toBe('PHYS');
+    expect(translateRemedyCategory(t, 'Software')).toBe('diagnosticsPanel.remedyCategory.software');
   });
 
   it('translateRoutingPortLabel maps known portnums', () => {

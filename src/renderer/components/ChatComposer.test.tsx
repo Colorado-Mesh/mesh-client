@@ -21,6 +21,7 @@ import { resetMeshtasticTextSendPacingForTests } from '@/renderer/lib/meshtastic
 import { MESHTASTIC_TEXT_CHUNK_SEND_INTERVAL_MS } from '@/renderer/lib/timeConstants';
 import { useReticulumVoiceMemoStore } from '@/renderer/stores/reticulumVoiceMemoStore';
 import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
+import type { OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
 
 import { ChatComposer } from './ChatComposer';
 
@@ -2104,6 +2105,175 @@ describe('ChatComposer', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('timeout');
     });
     expect(onRememberFloodScopePreset).not.toHaveBeenCalled();
+  });
+
+  it('applies the per-channel flood scope override to GIF and location sends', async () => {
+    localStorage.setItem(
+      'mesh-client:appSettings',
+      JSON.stringify({ meshcoreOpenWireCompatEnabled: true }),
+    );
+    const onSendChunk = vi.fn().mockResolvedValue(undefined);
+    const resolveShareLocation = vi.fn().mockResolvedValue({ lat: 39.7392, lon: -104.9903 });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        showFloodScopeOverride
+        floodScopePresets={['#eu']}
+        onSendChunk={onSendChunk}
+        resolveShareLocation={resolveShareLocation}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Change flood scope for this channel' }));
+    fireEvent.click(screen.getByRole('button', { name: '#eu' }));
+
+    await user.click(screen.getByRole('button', { name: 'Insert Giphy GIF' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Giphy URL or id' }), {
+      target: { value: 'g:a5viI92PAF89q' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Send GIF' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenCalledWith('g:a5viI92PAF89q', { floodScopeOverride: '#eu' });
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Share location' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenLastCalledWith(expect.any(String), {
+        floodScopeOverride: '#eu',
+      });
+    });
+  });
+
+  it('queues an offline draft once and reports queue failures while keeping the draft', async () => {
+    let resolveQueue: ((value: OutboxEntry) => void) | null = null;
+    const queueOutbox = vi.fn(
+      () =>
+        new Promise<OutboxEntry>((resolve) => {
+          resolveQueue = resolve;
+        }),
+    );
+    const onSendChunk = vi.fn();
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected={false}
+        allowOutbox
+        queueOutbox={queueOutbox as unknown as (entry: OutboxEntryInput) => Promise<OutboxEntry>}
+        onSendChunk={onSendChunk}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'offline hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await Promise.resolve();
+    expect(queueOutbox).toHaveBeenCalledTimes(1);
+    act(() => {
+      resolveQueue?.({ id: 1 } as OutboxEntry);
+    });
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    expect(onSendChunk).not.toHaveBeenCalled();
+  });
+
+  it('shows a send error and keeps the draft when queueing the offline outbox fails', async () => {
+    const queueOutbox = vi.fn().mockRejectedValue(new Error('db locked'));
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected={false}
+        allowOutbox
+        queueOutbox={queueOutbox}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'keep me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Send failed');
+    expect(textarea).toHaveValue('keep me');
+  });
+
+  it('queues only unsent chunks when a live multi-chunk send fails partway', async () => {
+    const onSendChunk = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('radio busy'));
+    const queueOutbox = vi.fn().mockResolvedValue({ id: 1 });
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        onSendChunk={onSendChunk}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 parts' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    const sentChunks = onSendChunk.mock.calls.map((call) => call[0] as string);
+    expect(sentChunks.length).toBeGreaterThanOrEqual(2);
+    expect(queueOutbox.mock.calls[0]?.[0]).toMatchObject({ payload: sentChunks[1] });
+  });
+
+  it('resumes only unqueued chunks when a scheduled multi-chunk send fails partway', async () => {
+    const queueOutbox = vi
+      .fn()
+      .mockResolvedValueOnce({ id: 1 })
+      .mockRejectedValueOnce(new Error('db locked'))
+      .mockResolvedValue({ id: 2 });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(3);
+    });
+    const payloads = queueOutbox.mock.calls.map(
+      (call) => (call[0] as { payload: string } | undefined)?.payload,
+    );
+    expect(payloads[0]).not.toBe(payloads[2]);
+    expect(payloads[1]).toBe(payloads[2]);
   });
 
   describe('VoiceMemoComposerButton', () => {

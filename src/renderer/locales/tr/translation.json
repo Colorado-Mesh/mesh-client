@@ -2584,7 +2584,13 @@
     "exportJson": "JSON olarak dışa aktar",
     "exportJsonAria": "Görünür tanılama satırlarını JSON olarak dışa aktar",
     "meshcoreUnknownNode": "Bilinmeyen düğüm",
-    "cuHistoryPersistedHint": "Örnekler yerel olarak kaydedilir, böylece bu grafik uygulamanın yeniden başlatılmasından sonra da geçerliliğini korur (Clear diagnostics ile temizlenir)."
+    "cuHistoryPersistedHint": "Örnekler yerel olarak kaydedilir, böylece bu grafik uygulamanın yeniden başlatılmasından sonra da geçerliliğini korur (Clear diagnostics ile temizlenir).",
+    "remedyCategory": {
+      "configuration": "Yapılandırma",
+      "physical": "Fiziksel",
+      "hardware": "Donanım",
+      "software": "Yazılım"
+    }
   },
   "diagnosticsPing": {
     "title": "Sürekli ping",
@@ -8422,7 +8428,7 @@
     "roomPostSend": "Mesajı gönder",
     "roomPostLimit": "Komut öneki dâhil olmak üzere en fazla {{max}} bayt.",
     "roomPostSent": "Gönderildi",
-    "roomPostTooLong": "Oda gönderileri 151 baytla sınırlıdır.",
+    "roomPostTooLong": "Oda gönderileri {{max}} baytla sınırlıdır.",
     "roomPostFailed": "Oda sunucusu gönderiyi kabul etmedi."
   },
   "chatTranslation": {

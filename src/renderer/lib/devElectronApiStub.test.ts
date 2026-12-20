@@ -1,12 +1,30 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createElectronAPIMock } from '../vitest.electronApiMock';
 import {
   createDevElectronApiStub,
   installDevElectronApiStubIfNeeded,
   isDevElectronApiStub,
 } from './devElectronApiStub';
 import { meshTilesAvailable } from './mapBasemapUtils';
+
+function expectSameApiSurface(expected: unknown, actual: unknown, path: string): void {
+  expect(actual, `${path} is missing`).toBeDefined();
+  if (typeof expected === 'function') {
+    expect(typeof actual, `${path} should be a function`).toBe('function');
+    return;
+  }
+  if (expected && typeof expected === 'object' && !Array.isArray(expected)) {
+    expect(typeof actual === 'object' && actual !== null, `${path} should be an object`).toBe(true);
+    const actualObj = actual as Record<string, unknown>;
+    for (const [key, value] of Object.entries(expected as Record<string, unknown>)) {
+      expectSameApiSurface(value, actualObj[key], `${path}.${key}`);
+    }
+  } else {
+    expect(typeof actual, `${path} type`).toBe(typeof expected);
+  }
+}
 
 describe('devElectronApiStub', () => {
   beforeEach(() => {
@@ -90,6 +108,10 @@ describe('devElectronApiStub', () => {
     await expect(
       api.geo.boundaryPacks.import({ inspectId: 'dev', confirmed: true }),
     ).resolves.toMatchObject({ id: 'dev-boundary-pack' });
+  });
+
+  it('implements every ElectronAPI namespace and method in the typed test mock', () => {
+    expectSameApiSurface(createElectronAPIMock(), createDevElectronApiStub(), 'electronAPI');
   });
 
   it('assigns unique outbox IDs to queued messages', async () => {

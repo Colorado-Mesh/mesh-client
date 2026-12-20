@@ -2583,7 +2583,13 @@
     "exportJson": "Exportieren JSON",
     "exportJsonAria": "Sichtbare Diagnosezeilen als json exportieren",
     "meshcoreUnknownNode": "Unbekannter Knoten",
-    "cuHistoryPersistedHint": "Proben werden lokal gespeichert, so dass dieses Diagramm den Neustart der App übersteht (mit Clear-Diagnose gelöscht)."
+    "cuHistoryPersistedHint": "Proben werden lokal gespeichert, so dass dieses Diagramm den Neustart der App übersteht (mit Clear-Diagnose gelöscht).",
+    "remedyCategory": {
+      "configuration": "Konfiguration",
+      "physical": "Physisch",
+      "hardware": "Hardware",
+      "software": "Software"
+    }
   },
   "diagnosticsPing": {
     "title": "Kontinuierlicher Ping",
@@ -8421,7 +8427,7 @@
     "roomPostSend": "Nachricht posten",
     "roomPostLimit": "Bis zu {{max}} Bytes, einschließlich des Befehlspräfixes.",
     "roomPostSent": "Gebucht.",
-    "roomPostTooLong": "Beiträge in Räumen sind auf 151 Bytes begrenzt.",
+    "roomPostTooLong": "Beiträge in Räumen sind auf {{max}} Bytes begrenzt.",
     "roomPostFailed": "Der Raumserver hat den Beitrag nicht akzeptiert."
   },
   "chatTranslation": {

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -16,6 +16,7 @@ describe('TakServerPanel', () => {
       port: 8089,
       clientCount: 0,
     });
+    vi.mocked(window.electronAPI.tak.getSettings).mockResolvedValue(null);
     vi.mocked(window.electronAPI.tak.getConnectedClients).mockResolvedValue([]);
     vi.mocked(window.electronAPI.tak.onStatus).mockReturnValue(() => {});
     vi.mocked(window.electronAPI.tak.onClientConnected).mockReturnValue(() => {});
@@ -64,6 +65,54 @@ describe('TakServerPanel', () => {
       requireClientCert: true,
       autoStart: false,
     });
+  });
+
+  it('loads persisted TAK settings into the form and sends them on Start', async () => {
+    vi.mocked(window.electronAPI.tak.getSettings).mockResolvedValue({
+      enabled: true,
+      port: 9000,
+      serverName: 'ops',
+      requireClientCert: false,
+      autoStart: true,
+    });
+    const user = userEvent.setup();
+    render(<TakServerPanel />);
+    await waitFor(() => {
+      expect(screen.getByLabelText(/port \(1024/i)).toHaveValue(9000);
+    });
+    expect(screen.getByLabelText('Server Name')).toHaveValue('ops');
+    expect(
+      screen.getByRole('checkbox', { name: 'Require client certificate (mTLS)' }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Auto-start on application launch' }),
+    ).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /start server/i }));
+    expect(window.electronAPI.tak.start).toHaveBeenCalledWith({
+      enabled: true,
+      port: 9000,
+      serverName: 'ops',
+      requireClientCert: false,
+      autoStart: true,
+    });
+  });
+
+  it('does not report package saved when generation fails', async () => {
+    vi.mocked(window.electronAPI.tak.getStatus).mockResolvedValue({
+      running: true,
+      port: 8089,
+      clientCount: 0,
+    });
+    vi.mocked(window.electronAPI.tak.generateDataPackage).mockRejectedValueOnce(
+      new Error('zip failed'),
+    );
+    const user = userEvent.setup();
+    render(<TakServerPanel />);
+    await act(async () => {});
+    await user.click(screen.getByRole('button', { name: /generate & reveal/i }));
+    expect(await screen.findByText('zip failed')).toBeInTheDocument();
+    expect(screen.queryByText(/Package saved/i)).not.toBeInTheDocument();
   });
 
   it('calls tak.stop on Stop click', async () => {
