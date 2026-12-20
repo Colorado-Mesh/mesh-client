@@ -46,8 +46,46 @@ const CLIENT_HAVE_ID_CAP: usize = 8192;
 /// the destination's announced cost on their own task until `lr_stamp_timeout`
 /// (15 s by default); a node may announce up to 40. LXMF announces 3.25, and 12.5
 /// is the default `lr_cost`. A node announcing more is refused before the grind
-/// starts, including autopeer `/offer`, instead of burning CPUs until timeout.
+/// starts, including autopeer `/offer` and automatic PN deposits, instead of
+/// burning CPUs until timeout.
 pub(crate) const MAX_GROUND_LINK_COST: f64 = 12.5;
+
+/// True when the destination announced a link cost above [`MAX_GROUND_LINK_COST`].
+/// Unknown or unrecalled costs stay allowed; runtime then stamps at `lr_cost`.
+pub(crate) fn announced_link_cost_over_budget(
+    transport_tx: &mpsc::Sender<TransportMessage>,
+    dest: [u8; 16],
+) -> bool {
+    let Some(cost) = recall_announced_link_cost(transport_tx, dest) else {
+        return false;
+    };
+    if cost.is_nan() || cost > MAX_GROUND_LINK_COST {
+        tracing::info!(
+            destination = %hex::encode(dest),
+            cost,
+            "link refused: announced link cost above what the sidecar grinds"
+        );
+        return true;
+    }
+    false
+}
+
+fn recall_announced_link_cost(
+    transport_tx: &mpsc::Sender<TransportMessage>,
+    dest: [u8; 16],
+) -> Option<f64> {
+    let handle = tokio::runtime::Handle::try_current().ok()?;
+    if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+        return None;
+    }
+    let transport_tx = transport_tx.clone();
+    tokio::task::block_in_place(|| {
+        handle.block_on(rns_runtime::link_stamp::recall_link_cost(
+            &transport_tx,
+            dest,
+        ))
+    })
+}
 
 /// Test helper for the former sidecar LXMF stamper cap. Runtime Links now stamp
 /// from the destination's announced cost on their own task.
@@ -831,35 +869,13 @@ impl PropagationBridge {
     /// True when the destination announced a link cost above [`MAX_GROUND_LINK_COST`].
     /// Unknown or unrecalled costs stay allowed; runtime then stamps at `lr_cost`.
     fn refuse_over_budget_link_cost(&self, dest: [u8; 16]) -> bool {
-        let Some(cost) = self.recall_announced_link_cost(dest) else {
+        if !announced_link_cost_over_budget(&self.transport_tx, dest) {
             return false;
-        };
-        if cost.is_nan() || cost > MAX_GROUND_LINK_COST {
-            tracing::info!(
-                destination = %hex::encode(dest),
-                cost,
-                "link refused: announced link cost above what the sidecar grinds"
-            );
-            if let Ok(mut slot) = self.last_establish_error.lock() {
-                *slot = Some("LinkCostTooHigh");
-            }
-            return true;
         }
-        false
-    }
-
-    fn recall_announced_link_cost(&self, dest: [u8; 16]) -> Option<f64> {
-        let handle = tokio::runtime::Handle::try_current().ok()?;
-        if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
-            return None;
+        if let Ok(mut slot) = self.last_establish_error.lock() {
+            *slot = Some("LinkCostTooHigh");
         }
-        let transport_tx = self.transport_tx.clone();
-        tokio::task::block_in_place(|| {
-            handle.block_on(rns_runtime::link_stamp::recall_link_cost(
-                &transport_tx,
-                dest,
-            ))
-        })
+        true
     }
 
     fn spawn_peer_sync(&self, session: &mut PeerSyncSession, policy: OutboundOfferPolicy) -> bool {
@@ -2552,6 +2568,32 @@ mod tests {
                 "announced link cost {announced}"
             );
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn announced_link_cost_over_budget_matches_the_sidecar_cap() {
+        for (announced, over) in [
+            (3.25, false),
+            (MAX_GROUND_LINK_COST, false),
+            (12.75, true),
+            (24.0, true),
+            (40.0, true),
+            (f64::NAN, true),
+        ] {
+            let (tx, rx) = mpsc::channel(8);
+            let _requests = link_cost_transport(rx, Some(announced));
+            assert_eq!(
+                announced_link_cost_over_budget(&tx, [0x3D; 16]),
+                over,
+                "announced link cost {announced}"
+            );
+        }
+        let (tx, rx) = mpsc::channel(8);
+        let _requests = link_cost_transport(rx, None);
+        assert!(
+            !announced_link_cost_over_budget(&tx, [0x3D; 16]),
+            "an unrecalled cost stays allowed"
+        );
     }
 
     /// Bridge whose messagestore load was never started, so it reads as still loading,

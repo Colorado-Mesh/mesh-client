@@ -875,6 +875,32 @@ impl LxmfOutboundDriver {
                 return;
             }
         }
+        // Auto deposits open a runtime Link to a discovered PN. Refuse an
+        // announced cost above the sidecar budget before packing or grinding.
+        if !local_in_process
+            && crate::stack::propagation_bridge::announced_link_cost_over_budget(
+                &self.transport_tx,
+                prop_hash,
+            )
+        {
+            tracing::warn!(
+                target: "lxmf-outbound",
+                prop = %prop_hex,
+                dest = %hex::encode(message.destination_hash()),
+                "DeliverPropagated: announced link cost above sidecar budget — advancing PN cascade"
+            );
+            {
+                let hash = message.message_id();
+                self.mark_pn_tried(hash, prop_hash);
+            }
+            match self.try_advance_pn_cascade(router, event_tx, message) {
+                Ok(()) => return,
+                Err(message) => {
+                    self.emit_outbound_failed(router, event_tx, *message);
+                    return;
+                }
+            }
+        }
         // Hosted PN admit floor is min_stamp_cost (stamp_cost − flex). Pack at least that
         // when depositing in-process so accept_stamped_propagated_blob does not reject.
         // try_lock: never block outbound tick on a contended PropagationNode mutex —
@@ -2633,6 +2659,75 @@ mod tests {
         let _ = peer;
     }
 
+    /// Auto deposits must not grind a discovered PN whose announced link cost
+    /// is above the sidecar budget; cascade moves on without a link request.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn propagated_deposit_refuses_an_expensive_pn_before_stamping() {
+        use lxmf_core::constants::DeliveryMethod;
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+        use tokio::sync::broadcast;
+
+        let (tx, mut rx) = mpsc::channel(64);
+        let (requests_tx, requests_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let public_key = Identity::new().get_public_key();
+        let expensive = dest(0x11);
+        let next = dest(0x22);
+        tokio::spawn(async move {
+            while let Some(message) = rx.recv().await {
+                match message {
+                    TransportMessage::Rpc { query, response_tx } => {
+                        let cost = match &query {
+                            TransportQuery::RecallLinkCost { dest } if *dest == expensive => {
+                                Some(24.0)
+                            }
+                            TransportQuery::RecallLinkCost { .. } => Some(12.0),
+                            _ => None,
+                        };
+                        let _ =
+                            response_tx.send(runtime_link_query_response(&query, public_key, cost));
+                    }
+                    TransportMessage::SendLinkRequest { request, .. } => {
+                        let _ = requests_tx.send(request.raw.to_vec());
+                    }
+                    _ => {}
+                }
+            }
+        });
+        let identity = Identity::new();
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        driver.register_identity_key(&hex::encode(expensive), public_key);
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: expensive,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(1),
+                medium: None,
+                id: "pn-expensive".into(),
+            },
+            PnCascadeCandidate {
+                hash: next,
+                is_local: false,
+                is_discovered: true,
+                hops: Some(2),
+                medium: None,
+                id: "pn-next".into(),
+            },
+        ]);
+        let dest_hash = dest(0xcd);
+        let msg =
+            lxmf_compose::test_support::fixed_message(dest_hash, "hi", DeliveryMethod::Propagated);
+        let msg_hash = msg.message_id();
+        let mut router = LxmRouter::new(RouterConfig::default());
+        let (event_tx, _event_rx) = broadcast::channel(8);
+        driver.deliver_propagated(&mut router, &event_tx, msg, expensive);
+        assert_eq!(driver.pending_pn_targets.get(&msg_hash), Some(&next));
+        assert!(
+            requests_rx.try_recv().is_err(),
+            "an expensive PN must not receive a deposit link request"
+        );
+    }
+
     #[test]
     fn path_gate_allows_first_request() {
         let gate = PathRequestGate::new();
@@ -3562,6 +3657,11 @@ mod tests {
         assert!(
             src.contains("pack_for_propagation failed — advancing PN cascade"),
             "pack failure must advance cascade instead of bare requeue"
+        );
+        assert!(
+            src.contains("announced_link_cost_over_budget")
+                && src.contains("announced link cost above sidecar budget — advancing PN cascade"),
+            "automatic PN deposits must refuse announced link costs above the sidecar budget"
         );
         assert!(
             src.contains("\"LXMF outbound delivery failed\"")
