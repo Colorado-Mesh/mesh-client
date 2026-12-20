@@ -124,12 +124,6 @@ function main() {
   assertExe('x64 NSIS installer', path.join(releaseDir, installers.x64));
   assertExe('arm64 NSIS installer', path.join(releaseDir, installers.arm64));
 
-  try {
-    assertUpdateYmlArtifacts({ rootDir: releaseDir, requiredFiles: ['latest.yml'] });
-  } catch (e) {
-    fail(e instanceof Error ? e.message : String(e));
-  }
-
   // Only the verified installers' blockmaps participate in an upload. Any
   // stale/foreign executable or blockmap left in release/ is excluded.
   const blockmaps = [installers.x64, installers.arm64]
@@ -138,11 +132,22 @@ function main() {
   for (const name of blockmaps) {
     assertNonEmptyFile('NSIS blockmap', path.join(releaseDir, name));
   }
+  const verifiedUploadNames = [installers.x64, installers.arm64, ...blockmaps];
+
+  try {
+    assertUpdateYmlArtifacts({
+      rootDir: releaseDir,
+      requiredFiles: ['latest.yml'],
+      allowedBasenames: verifiedUploadNames,
+    });
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
 
   if (uploadManifestPath) {
     mkdirSync(path.dirname(path.resolve(uploadManifestPath)), { recursive: true });
-    const verifiedUploadFiles = [installers.x64, installers.arm64, ...blockmaps, 'latest.yml'].map(
-      (name) => path.join(releaseDir, name),
+    const verifiedUploadFiles = [...verifiedUploadNames, 'latest.yml'].map((name) =>
+      path.join(releaseDir, name),
     );
     writeFileSync(uploadManifestPath, `${verifiedUploadFiles.join('\n')}\n`, 'utf-8');
     console.debug(

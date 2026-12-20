@@ -144,4 +144,21 @@ describe('normalizeWinSetupInstallerNames', () => {
     expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0.exe'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0-arm64.exe'))).toBe(true);
   });
+
+  it('renames matching Setup blockmaps alongside the installers', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'normalize-win-setup-blockmap-'));
+    tempDirs.push(root);
+    fs.writeFileSync(path.join(root, 'Mesh-client Setup 5.36.0.exe'), 'x');
+    fs.writeFileSync(path.join(root, 'Mesh-client Setup 5.36.0.exe.blockmap'), 'bm');
+    fs.writeFileSync(path.join(root, 'Mesh-client Setup 5.36.0-arm64.exe'), 'x');
+    fs.writeFileSync(path.join(root, 'Mesh-client Setup 5.36.0-arm64.exe.blockmap'), 'bm');
+    const result = normalizeWinSetupInstallerNames(root);
+    expect(result.renamed).toHaveLength(4);
+    expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0.exe'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0.exe.blockmap'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0-arm64.exe'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'Mesh-client-Setup-5.36.0-arm64.exe.blockmap'))).toBe(
+      true,
+    );
+  });
 });

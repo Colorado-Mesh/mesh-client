@@ -787,6 +787,23 @@ exit 0
     expect(result.stdout).toContain('HAS_WARNING=0');
   });
 
+  it('pinned MeshCore/rngit release watches warn when a missing release cannot verify the reviewed pin', () => {
+    const fixture = prepareUpstreamGhFixture('missing');
+    const result = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'pinned-release-empty-only',
+      PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+    });
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      'MeshCore companion firmware (wire, CLI, telemetry, boards): could not verify the published release (reviewed companion-v1.19.0)',
+    );
+    expect(result.stdout).toContain(
+      'rngit-rs (Git over Reticulum): could not verify the published release (reviewed v0.5.0)',
+    );
+    expect(result.stdout).toContain('WARNING:');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+  });
+
   it('upstream-check-only treats an inaccessible repository as an unverified release', () => {
     const fixture = prepareUpstreamGhFixture('missing', {
       repoMetaDefault: { message: 'Not Found' },

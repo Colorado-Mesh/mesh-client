@@ -137,6 +137,17 @@ export function normalizeWinSetupInstallerNames(rootDir, opts = {}) {
     }
     renameFile(from, to);
     renamed.push({ from, to });
+    const blockmap = `${name}.blockmap`;
+    if (names.includes(blockmap)) {
+      const nextBlockmap = `${next}.blockmap`;
+      const fromBlockmap = path.join(rootDir, blockmap);
+      const toBlockmap = path.join(rootDir, nextBlockmap);
+      if (names.includes(nextBlockmap) || fs.existsSync(toBlockmap)) {
+        throw new Error(`Refusing to overwrite existing file: ${toBlockmap}`);
+      }
+      renameFile(fromBlockmap, toBlockmap);
+      renamed.push({ from: fromBlockmap, to: toBlockmap });
+    }
   }
   return { renamed };
 }
