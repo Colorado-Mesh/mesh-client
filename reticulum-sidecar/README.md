@@ -42,7 +42,6 @@ Prefer `./scripts/clone-ratspeak-stack.sh` (or `./scripts/ensure-rsReticulum-pat
 ./scripts/apply-rsReticulum-auto-beacon-utun.sh
 ./scripts/apply-rsReticulum-ble-rnode-pairing-transition-debounce.sh
 ./scripts/apply-rsReticulum-discovery-announce-egress.sh
-./scripts/apply-rsLXMF-propagation-sync-peering.sh
 ./scripts/apply-rsLXMF-propagation-node-policy-setters.sh
 ./scripts/apply-rsLXMF-propagation-node-deferred-messagestore-load.sh
 ```

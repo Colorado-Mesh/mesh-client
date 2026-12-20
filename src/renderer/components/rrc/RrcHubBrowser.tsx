@@ -2,6 +2,7 @@ import { Search, Star } from 'lucide-react-motion';
 import { useTranslation } from 'react-i18next';
 
 import { RrcByteLimitHint } from '@/renderer/components/rrc/RrcByteLimitHint';
+import { isOutdatedRrcHub } from '@/renderer/lib/rrc/rrcOutdatedHub';
 import { resolveRrcHubSidebarMarker, type RrcHubSidebarMarker } from '@/renderer/lib/rrcHubPrefs';
 import type { RrcHubInfo } from '@/shared/rrc-types';
 
@@ -34,6 +35,8 @@ export interface RrcHubBrowserProps {
   favourites: RrcHubInfo[];
   discovered: RrcHubInfo[];
   hubDestHash: string | null;
+  /** Unfiltered selected hub, so search cannot hide its outdated warning. */
+  selectedHub?: RrcHubInfo;
   /** Unread count per hub destination hash (lowercase keys preferred). */
   unreadForHub: (hubHash: string) => number;
   /** Session status per hub (active/connecting/…). */
@@ -74,6 +77,7 @@ function HubRow({
   const { t } = useTranslation();
   const label = hub.display_name?.trim() || formatHash(hub.destination_hash);
   const secondary = hub.display_name?.trim() ? formatHash(hub.destination_hash) : null;
+  const outdated = isOutdatedRrcHub(hub);
   const markerTitle =
     marker.kind === 'connected'
       ? t('rrc.hubMarker.connected')
@@ -82,6 +86,15 @@ function HubRow({
         : marker.kind === 'autoJoinNotConnected'
           ? t('rrc.hubMarker.autoJoin')
           : t('rrc.hubMarker.idle');
+  const hubName =
+    unread > 0
+      ? t('rrc.selectHubUnread', {
+          name: label,
+          marker: markerTitle,
+          count: unread > 99 ? '99+' : unread,
+        })
+      : `${t('rrc.selectHub', { name: label })} ${markerTitle}`;
+  const hubAriaLabel = outdated ? `${hubName} ${t('rrc.outdatedHubBadge')}` : hubName;
 
   return (
     <li>
@@ -96,15 +109,7 @@ function HubRow({
         <button
           type="button"
           className="relative min-w-0 flex-1 text-left"
-          aria-label={
-            unread > 0
-              ? t('rrc.selectHubUnread', {
-                  name: label,
-                  marker: markerTitle,
-                  count: unread > 99 ? '99+' : unread,
-                })
-              : `${t('rrc.selectHub', { name: label })} ${markerTitle}`
-          }
+          aria-label={hubAriaLabel}
           onClick={() => {
             onConnect(hub.destination_hash);
           }}
@@ -117,6 +122,11 @@ function HubRow({
             >
               {label}
             </div>
+            {outdated ? (
+              <span className="text-2xs rounded-badge shrink-0 bg-orange-800 px-1.5 font-semibold text-white">
+                {t('rrc.outdatedHubBadge')}
+              </span>
+            ) : null}
             {unread > 0 && (
               <span className="text-2xs shrink-0 rounded-full bg-red-600 px-1.5 font-semibold text-white">
                 {unread > 99 ? '99+' : unread}
@@ -219,6 +229,7 @@ export function RrcHubBrowser({
   favourites,
   discovered,
   hubDestHash,
+  selectedHub: selectedHubProp,
   unreadForHub,
   statusForHub,
   isHubAutoJoin,
@@ -234,6 +245,14 @@ export function RrcHubBrowser({
   const { t } = useTranslation();
   const rows =
     hubTab === 'connected' ? connected : hubTab === 'favourites' ? favourites : discovered;
+  const selectedHub =
+    selectedHubProp ??
+    (hubDestHash
+      ? [...connected, ...favourites, ...discovered].find(
+          (hub) => hub.destination_hash.toLowerCase() === hubDestHash.toLowerCase(),
+        )
+      : undefined);
+  const selectedOutdated = isOutdatedRrcHub(selectedHub);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -242,6 +261,11 @@ export function RrcHubBrowser({
           {t('connectionPanel.reticulumIdentity.startStackFirst')}
         </div>
       )}
+      {selectedOutdated ? (
+        <div className={NOTICE_CLASS.warn} role="status">
+          {t('rrc.outdatedHubWarning')}
+        </div>
+      ) : null}
       <div
         data-setting-anchor="rrc.hubs.connectManual"
         className="border-ink-800 bg-app-bg space-y-1.5 rounded-lg border p-2"

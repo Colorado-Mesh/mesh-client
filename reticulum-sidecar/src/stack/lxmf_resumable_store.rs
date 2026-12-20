@@ -184,14 +184,14 @@ fn now_secs() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_path(label: &str) -> std::path::PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        std::env::temp_dir().join(format!("mesh-lxmf-resumable-{label}-{nanos}.db"))
+        tempfile::Builder::new()
+            .prefix(&format!("mesh-lxmf-resumable-{label}-"))
+            .tempdir()
+            .expect("temp dir")
+            .keep()
+            .join("store.db")
     }
 
     #[test]

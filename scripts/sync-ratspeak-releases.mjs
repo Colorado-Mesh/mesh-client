@@ -3,7 +3,8 @@
  * Resolve the latest published GitHub Release (or default-branch tip when a
  * repo has no releases) for each Ratspeak stack dependency and write
  * reticulum-sidecar/ratspeak-stack-pins.env. Also refreshes the vendored
- * identity vault from the latest ratspeak/Ratspeak release.
+ * identity vault from the latest ratspeak/ratspeak-core release. Ratspeak 2
+ * moved the vault out of the messenger app into Ratspeak Core.
  *
  * Invoked by scripts/update.sh so the stack always tracks current releases
  * rather than hand-held SHA pins.
@@ -16,6 +17,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PINS_FILE = path.join(ROOT, 'reticulum-sidecar', 'ratspeak-stack-pins.env');
 const VAULT_VENDOR = path.join(ROOT, 'reticulum-sidecar', 'vendor', 'ratspeak_vault.rs');
+const VAULT_REPO = 'ratspeak/ratspeak-core';
+const VAULT_PATH = 'crates/ratspeak-runtime/src/vault.rs';
 /** @typedef {{ envKey: string, owner: string, repo: string }} StackRepo */
 
 /** @type {StackRepo[]} */
@@ -125,6 +128,56 @@ export function shouldRefreshVaultAgainstReticulum(vaultBody, persistenceRsBody)
   return persistenceExportsDurableApis(persistenceRsBody);
 }
 
+const UPSTREAM_VAULT_TEMP_DIR_HELPER = `    use std::sync::atomic::{AtomicU64, Ordering};
+    static REVEAL_TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_id_dir(tag: &str) -> std::path::PathBuf {
+        let n = REVEAL_TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("ratspeak-vault-{tag}-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }`;
+
+const LOCAL_VAULT_TEMP_DIR_HELPER = `    fn temp_id_dir(tag: &str) -> std::path::PathBuf {
+        tempfile::Builder::new()
+            .prefix(&format!("ratspeak-vault-{tag}-"))
+            .tempdir()
+            .unwrap()
+            .keep()
+    }`;
+
+const UPSTREAM_VAULT_UNLOCK_RESET = `                if write_pin_attempts(&counter, 0).is_err() {
+                    tracing::warn!(
+                        reason = "pin_count_not_cleared",
+                        "could not clear the wrong-PIN count"
+                    );
+                }
+                Ok(unlocked)`;
+
+const LOCAL_VAULT_UNLOCK_RESET = `                write_pin_attempts(&counter, 0)?;
+                Ok(unlocked)`;
+
+/**
+ * Upstream vault tests still join a predictable name under std::env::temp_dir.
+ * Rewrite that helper to tempfile before vendoring so local Semgrep stays green.
+ *
+ * @param {string} vaultBody
+ * @returns {string}
+ */
+export function sanitizeVendoredVault(vaultBody) {
+  const rewrittenTemp = vaultBody.includes(UPSTREAM_VAULT_TEMP_DIR_HELPER)
+    ? vaultBody.replace(UPSTREAM_VAULT_TEMP_DIR_HELPER, LOCAL_VAULT_TEMP_DIR_HELPER)
+    : vaultBody;
+  const rewritten = rewrittenTemp.includes(UPSTREAM_VAULT_UNLOCK_RESET)
+    ? rewrittenTemp.replace(UPSTREAM_VAULT_UNLOCK_RESET, LOCAL_VAULT_UNLOCK_RESET)
+    : rewrittenTemp;
+  if (rewritten.includes('std::env::temp_dir')) {
+    throw new Error('vendored vault still uses std::env::temp_dir after sanitize');
+  }
+  return rewritten;
+}
+
 /**
  * @param {string} tag
  * @returns {{ sha: string, body: string }}
@@ -133,22 +186,22 @@ function fetchVaultFromRatspeakRelease(tag) {
   const commits = JSON.parse(
     gh([
       'api',
-      `repos/ratspeak/Ratspeak/commits?path=crates/ratspeak-runtime/src/vault.rs&sha=${encodeURIComponent(tag)}&per_page=1`,
+      `repos/${VAULT_REPO}/commits?path=${VAULT_PATH}&sha=${encodeURIComponent(tag)}&per_page=1`,
     ]),
   );
   const sha = String(commits[0]?.sha ?? '');
   if (!/^[0-9a-f]{40}$/.test(sha)) {
-    throw new Error(`Ratspeak@${tag}: could not resolve vault.rs commit`);
+    throw new Error(`Ratspeak Core@${tag}: could not resolve vault.rs commit`);
   }
   const encoded = gh([
     'api',
-    `repos/ratspeak/Ratspeak/contents/crates/ratspeak-runtime/src/vault.rs?ref=${encodeURIComponent(tag)}`,
+    `repos/${VAULT_REPO}/contents/${VAULT_PATH}?ref=${encodeURIComponent(tag)}`,
     '--jq',
     '.content',
   ]);
   const body = Buffer.from(encoded.replace(/\n/g, ''), 'base64').toString('utf8');
   if (!body.includes('encrypt_identity')) {
-    throw new Error(`Ratspeak@${tag}: vault.rs content looks wrong`);
+    throw new Error(`Ratspeak Core@${tag}: vault.rs content looks wrong`);
   }
   return { sha, body };
 }
@@ -199,12 +252,13 @@ function writePinsEnv(resolved) {
  */
 function writeVaultVendor(sha, body) {
   const header = [
-    '// Vendored from ratspeak/Ratspeak crates/ratspeak-runtime/src/vault.rs',
+    `// Vendored from ${VAULT_REPO} ${VAULT_PATH}`,
     `// Upstream commit: ${sha}`,
     '// Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.',
+    '// Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.',
     '',
   ].join('\n');
-  fs.writeFileSync(VAULT_VENDOR, header + body);
+  fs.writeFileSync(VAULT_VENDOR, header + sanitizeVendoredVault(body));
 }
 
 function main() {
@@ -219,18 +273,18 @@ function main() {
   }
   writePinsEnv(resolved);
 
-  const ratspeakTag = gh([
+  const ratspeakCoreTag = gh([
     'release',
     'view',
     '--repo',
-    'ratspeak/Ratspeak',
+    VAULT_REPO,
     '--json',
     'tagName',
     '--jq',
     '.tagName',
   ]);
-  console.log(`Syncing identity vault from ratspeak/Ratspeak ${ratspeakTag}...`);
-  const vault = fetchVaultFromRatspeakRelease(ratspeakTag);
+  console.log(`Syncing identity vault from ${VAULT_REPO} ${ratspeakCoreTag}...`);
+  const vault = fetchVaultFromRatspeakRelease(ratspeakCoreTag);
   const reticulum = resolved.get('RS_RETICULUM_PIN');
   if (!reticulum) throw new Error('missing RS_RETICULUM_PIN resolution');
   const persistenceRs = vaultNeedsDurablePersistence(vault.body)
@@ -238,11 +292,11 @@ function main() {
     : '';
   if (!shouldRefreshVaultAgainstReticulum(vault.body, persistenceRs)) {
     console.warn(
-      `  Skipping vault refresh from ${ratspeakTag}: needs DurableFileReceipt APIs not in rsReticulum @ ${reticulum.sha.slice(0, 12)} (hold until a release includes them).`,
+      `  Skipping vault refresh from ${ratspeakCoreTag}: needs DurableFileReceipt APIs not in rsReticulum @ ${reticulum.sha.slice(0, 12)} (hold until a release includes them).`,
     );
   } else {
     writeVaultVendor(vault.sha, vault.body);
-    console.log(`  vault.rs @ ${vault.sha.slice(0, 12)} (from ${ratspeakTag})`);
+    console.log(`  vault.rs @ ${vault.sha.slice(0, 12)} (from ${ratspeakCoreTag})`);
   }
   console.log(`Wrote ${path.relative(ROOT, PINS_FILE)}`);
 }

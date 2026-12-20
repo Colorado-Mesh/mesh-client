@@ -60,6 +60,7 @@ export default function RrcPanelSatellite(props: RrcPanelProps) {
         favorited: hub.favorited === true,
         source: hub.source ?? null,
         hops: hub.hops ?? null,
+        announce_stamped: hub.announce_stamped ?? null,
       })),
       rooms: [...rooms.values()].map((room) => ({
         name: room.name,

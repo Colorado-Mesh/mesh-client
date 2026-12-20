@@ -231,7 +231,7 @@ fn parse_v2_backup(backup: serde_json::Value, passphrase: &str) -> Result<Parsed
     } else {
         None
     };
-    let key_bytes = Zeroizing::new(identity_import::decode_private_key_bytes(key.as_ref())?);
+    let key_bytes = Zeroizing::new(identity_import::decode_private_key_bytes(key.as_slice())?);
     let identity = identity_apply::identity_from_private_bytes(&key_bytes)?;
     let hash_hex = hex::encode(identity.hash);
     if !parsed.identity_hash.is_empty() && !parsed.identity_hash.eq_ignore_ascii_case(&hash_hex) {
@@ -405,7 +405,7 @@ mod tests {
         let enc: ratspeak_vault::EncryptedVault = serde_json::from_value(vault).unwrap();
         let key = identity.get_private_key().unwrap();
         let decrypted = ratspeak_vault::decrypt_key(pin, &enc).unwrap();
-        assert_eq!(decrypted.as_ref(), key.as_ref());
+        assert_eq!(decrypted.as_slice(), key.as_ref());
 
         // Wipe and re-import.
         fs::remove_file(identity_file_path(&config_dir)).unwrap();

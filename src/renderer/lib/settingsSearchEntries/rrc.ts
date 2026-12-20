@@ -30,6 +30,8 @@ export const rrcSurface: SettingsSearchSurface = {
     'rrc.hopsAway': 'per-hub status text',
     'rrc.userCount': 'per-hub status text',
     'rrc.hubLegend': 'hub list legend',
+    'rrc.outdatedHubBadge': 'per-hub out-of-date badge',
+    'rrc.outdatedHubWarning': 'warning for an out-of-date RRC hub',
     'rrc.searchHubs': 'hub list filter, not a setting',
     'rrc.selectHub': 'per-hub navigation',
     'rrc.selectHubUnread': 'per-hub navigation',

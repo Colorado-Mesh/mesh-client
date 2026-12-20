@@ -548,7 +548,6 @@ mod tests {
     use crate::stack::config::{self, StackSettings};
     use crate::stack::types::InterfaceRow;
     use std::fs;
-    use uuid::Uuid;
 
     fn write_sample_config(dir: &std::path::Path, extra: &str) {
         let content = format!(
@@ -568,7 +567,11 @@ loglevel = 4
 
     #[test]
     fn rmap_missing_coordinates_when_discoverable_without_lat() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -591,7 +594,11 @@ discoverable = Yes
 
     #[test]
     fn rmap_no_tcp_hub_when_discoverable_rnode_only() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -616,7 +623,11 @@ longitude = -105.0
 
     #[test]
     fn rmap_transport_disabled_when_discoverable() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -641,7 +652,11 @@ longitude = -105.0
 
     #[test]
     fn rmap_i2p_not_connectable_when_discoverable() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -666,7 +681,11 @@ longitude = 2.3522
 
     #[test]
     fn rmap_missing_reachable_on_when_backbone_discoverable() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -693,7 +712,11 @@ longitude = -105.0
 
     #[test]
     fn shared_instance_conflict_reported_with_endpoint() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -725,7 +748,11 @@ enabled = Yes
 
     #[test]
     fn share_on_without_conflict_reports_nothing_shared() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -751,7 +778,11 @@ enabled = Yes
 
     #[test]
     fn startup_auto_data_bind_busy_emits_dedicated_issue() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -778,7 +809,11 @@ enabled = Yes
 
     #[test]
     fn startup_generic_interface_failure_emits_issue() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -802,7 +837,11 @@ enabled = Yes
 
     #[test]
     fn shared_instance_unexpected_when_server_live_and_share_off() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -873,7 +912,11 @@ enabled = Yes
 
     #[test]
     fn repair_disable_share_instance_turns_share_off() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -904,7 +947,11 @@ enabled = Yes
 
     #[test]
     fn validate_config_offline_flags_tcp_enable_key() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -923,7 +970,11 @@ target_port = 4242
 
     #[test]
     fn rmap_clean_config_produces_no_rmap_issues() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -955,7 +1006,11 @@ target_port = 4242
 
     #[test]
     fn rmap_mode_autocorrect_when_full_discoverable_without_opt_out() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -988,7 +1043,11 @@ target_port = 4242
 
     #[test]
     fn rmap_mode_autocorrect_absent_when_opt_out_set() {
-        let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_reticulum_audit-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         fs::create_dir_all(&dir).unwrap();
         write_sample_config(
             &dir,
@@ -1023,7 +1082,11 @@ target_port = 4242
     #[test]
     fn rmap_mode_autocorrect_absent_for_ap_or_gateway() {
         for mode in ["access_point", "gateway", "roaming"] {
-            let dir = std::env::temp_dir().join(format!("mesh_reticulum_audit_{}", Uuid::new_v4()));
+            let dir = tempfile::Builder::new()
+                .prefix("mesh_reticulum_audit-")
+                .tempdir()
+                .expect("temp dir")
+                .keep();
             fs::create_dir_all(&dir).unwrap();
             write_sample_config(
                 &dir,

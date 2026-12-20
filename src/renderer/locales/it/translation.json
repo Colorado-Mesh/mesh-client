@@ -7307,7 +7307,9 @@
     "connectByHashTitle": "Connettiti a un hub tramite hash",
     "connectByHashHint": "Inserisci l'hash di destinazione a 32 caratteri dell'hub per connetterti ad esso.",
     "toolbarLabel": "RRC chat controls",
-    "manualHashInputPlaceholder": "32-char hex hash"
+    "manualHashInputPlaceholder": "32-char hex hash",
+    "outdatedHubBadge": "Fuori data",
+    "outdatedHubWarning": "Questo hub RRC non è aggiornato. Ha annunciato senza un francobollo attuale Reticulum. I server più vecchi smetteranno di lavorare con client aggiornati, preferiscono un hub aggiornato."
   },
   "signalMeter": {
     "rssi": "RSSI",

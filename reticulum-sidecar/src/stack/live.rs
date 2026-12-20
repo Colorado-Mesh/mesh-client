@@ -507,6 +507,10 @@ impl LiveBridge {
         let shutdown = startup.shutdown;
         let shutdown_guard = LiveRuntimeShutdown(shutdown.clone());
         let handle = startup.handle;
+        let enforce_stamps = config::get_stack_settings(&config_dir)
+            .map(|settings| settings.enforce_stamps)
+            .unwrap_or(false);
+        super::instance_policy::apply_stamp_enforcement(&handle, &config_dir, enforce_stamps).await;
         let shared_instance_conflict = startup.shared_instance_conflict;
         let instance_mode = super::instance_policy::instance_mode_label(handle.instance_mode);
         let startup_interface_failures: Vec<(String, String)> = handle
@@ -853,6 +857,12 @@ impl LiveBridge {
             shared_instance_conflict,
             startup_interface_failures,
         };
+
+        if let Some(slot) = bridge.propagation.client_link_slot()
+            && let Ok(mut driver) = bridge.outbound.lock()
+        {
+            driver.set_propagation_link_slot(slot);
+        }
 
         // Mode Off keeps Preferred on disk but must not arm an outbound PN at stack start.
         let propagation_mode_off = inner.read().await.propagation_mode.is_off();
@@ -2794,6 +2804,7 @@ impl LiveBridge {
 
     pub fn register_rrc_announce_handler(&self, inner: Arc<RwLock<PersistedState>>) {
         let transport_tx = self.handle.transport_tx.clone();
+        let handle = self.handle.clone();
         let event_tx = self.event_tx.clone();
         self.background_tasks.spawn(async move {
             let (callback_tx, mut callback_rx) =
@@ -2815,6 +2826,20 @@ impl LiveBridge {
                 let hash_hex = hex::encode(evt.destination_hash);
                 let identity_hash_hex = evt.identity_hash.map(hex::encode);
                 let display_name = parse_rrc_hub_announce_name(evt.app_data.as_deref());
+                let (stamp_query_ok, recalled_stamp) = match handle
+                    .query_control(TransportQuery::RecallStampValue {
+                        dest: evt.destination_hash,
+                    })
+                    .await
+                {
+                    Some(TransportQueryResponse::FloatResult(value)) => (true, value),
+                    _ => (false, None),
+                };
+                let announce_stamped = rrc_hub_callback_announce_stamped(
+                    evt.app_data.as_deref(),
+                    stamp_query_ok,
+                    recalled_stamp,
+                );
                 let hops = Some(evt.hops);
                 let payload = {
                     let mut state = inner.write().await;
@@ -2825,12 +2850,16 @@ impl LiveBridge {
                         hops,
                         "discovered",
                     );
+                    if let Some(stamped) = announce_stamped {
+                        state.set_rrc_hub_announce_stamped(&hash_hex, stamped);
+                    }
                     serde_json::json!({
                         "destination_hash": hash_hex,
                         "identity_hash": identity_hash_hex,
                         "display_name": display_name,
                         "hops": evt.hops,
                         "source": "discovered",
+                        "announce_stamped": announce_stamped,
                     })
                 };
                 let frame = serde_json::json!({ "type": "rrc.hub", "payload": payload });
@@ -5192,7 +5221,8 @@ impl LiveBridge {
             }
             let progress = self.propagation.sync_progress();
             let peak = self.propagation.last_peak_progress();
-            // Offering / later stages prove /offer was accepted enough to proceed.
+            // `/offer` answer / later stages prove the handler ran. Link
+            // establishment alone stays below this threshold.
             // Peak survives tip's Complete/Failed → Idle collapse (live progress drops to 0).
             if progress >= 25.0 || peak >= 25.0 {
                 self.cancel_propagation_sync().await;
@@ -7176,9 +7206,58 @@ pub(super) fn emit_lxmf_event(event_tx: &broadcast::Sender<String>, payload: ser
     let _ = event_tx.send(frame.to_string());
 }
 
+/// True when a hub announce carries the RNS 1.6 stamp extension.
+/// Older RRC hubs announce without that extension.
+fn rrc_hub_announce_is_stamped(app_data: Option<&[u8]>) -> bool {
+    let Some(bytes) = app_data else {
+        return false;
+    };
+    matches!(
+        rns_identity::announce::parse_announce_ext(Some(bytes)),
+        rns_identity::announce::AnnounceExtParse::Present(_)
+    ) && bytes.len() >= rns_identity::announce::ANNOUNCE_EXT_LENGTH
+}
+
+/// Stamp status for the announce-handler callback. Validated stamps are
+/// stripped from `app_data` before dispatch, so a recalled stamp value `> 0`
+/// still marks the hub as stamped. A failed query or unknown destination stays
+/// unknown (`None`) unless `app_data` still carries the extension. A successful
+/// recalled value of zero is unstamped. Name parsing stays on `app_data`.
+fn rrc_hub_callback_announce_stamped(
+    app_data: Option<&[u8]>,
+    query_ok: bool,
+    recalled_stamp_value: Option<f64>,
+) -> Option<bool> {
+    if rrc_hub_announce_is_stamped(app_data) {
+        return Some(true);
+    }
+    if !query_ok {
+        return None;
+    }
+    match recalled_stamp_value {
+        Some(value) if value > 0.0 => Some(true),
+        Some(_) => Some(false),
+        None => None,
+    }
+}
+
+/// Strip a trailing RNS 1.6 stamp extension when the runtime left it on
+/// `app_data` (stamp present but not validated). Older unstamped announces
+/// have no extension and pass through unchanged.
+fn rrc_hub_announce_payload(app_data: &[u8]) -> &[u8] {
+    match rns_identity::announce::parse_announce_ext(Some(app_data)) {
+        rns_identity::announce::AnnounceExtParse::Present(_)
+            if app_data.len() >= rns_identity::announce::ANNOUNCE_EXT_LENGTH =>
+        {
+            &app_data[..app_data.len() - rns_identity::announce::ANNOUNCE_EXT_LENGTH]
+        }
+        _ => app_data,
+    }
+}
+
 /// rrcd announces `app_data` as CBOR `{"proto":"rrc","v":1,"hub":"<name>"}`.
 fn parse_rrc_hub_announce_name(app_data: Option<&[u8]>) -> Option<String> {
-    let bytes = app_data?;
+    let bytes = rrc_hub_announce_payload(app_data?);
     if bytes.is_empty() {
         return None;
     }
@@ -7188,7 +7267,7 @@ fn parse_rrc_hub_announce_name(app_data: Option<&[u8]>) -> Option<String> {
         return sanitize_rrc_hub_display_name(&name);
     }
     // Fallback for non-rrcd hubs that use LXMF/Nomad-style announce payloads.
-    parse_announce_display_name(app_data).and_then(|n| sanitize_rrc_hub_display_name(&n))
+    parse_announce_display_name(Some(bytes)).and_then(|n| sanitize_rrc_hub_display_name(&n))
 }
 
 fn rrc_hub_name_from_cbor(value: &ciborium::Value) -> Option<String> {
@@ -8729,6 +8808,17 @@ fn drive_local_host_peer_sync(
             peer = %hex::encode(peer_hash),
             "local host queued outbound peer inventory sync"
         );
+    } else if propagation.last_establish_error() == Some("LinkCostTooHigh")
+        && let Some(peer) = router.peers.get_mut(&peer_hash)
+    {
+        // Alive peers ignore backoff, so skip this generation instead of
+        // reselecting a destination whose announced link cost we will not grind.
+        peer.mark_offer_generation_processed(offer_generation);
+        tracing::info!(
+            target: "propagation-sync",
+            peer = %hex::encode(peer_hash),
+            "local host skipped peer whose announced link cost is above the sidecar budget"
+        );
     }
 }
 
@@ -9890,6 +9980,54 @@ mod announce_display_name_tests {
         assert_eq!(
             parse_rrc_hub_announce_name(Some(&buf)),
             Some("rnscommunity".into())
+        );
+
+        let mut stamped = buf.clone();
+        stamped.extend_from_slice(&[0xC1, 0x00]);
+        stamped.extend_from_slice(&[0x11; 14]);
+        stamped.extend_from_slice(&[0x00, 0x00]);
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(&stamped)),
+            Some("rnscommunity".into())
+        );
+        assert!(!rrc_hub_announce_is_stamped(Some(&buf)));
+        assert!(rrc_hub_announce_is_stamped(Some(&stamped)));
+        assert!(!rrc_hub_announce_is_stamped(Some(b"Legacy Hub")));
+        assert!(!rrc_hub_announce_is_stamped(None));
+        // Validated stamps are stripped before the handler callback. Name
+        // parsing still uses the normalized payload; stamp status comes from
+        // the recalled stamp value.
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(&buf)),
+            Some("rnscommunity".into())
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), true, Some(0.0)),
+            Some(false)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), true, Some(8.5)),
+            Some(true)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&stamped), false, None),
+            Some(true)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), false, None),
+            None
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(b"Legacy Hub"), true, Some(0.0)),
+            Some(false)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(b"Legacy Hub"), true, None),
+            None
+        );
+        assert_eq!(
+            parse_rrc_hub_announce_name(Some(b"Legacy Hub")),
+            Some("Legacy Hub".into())
         );
     }
 

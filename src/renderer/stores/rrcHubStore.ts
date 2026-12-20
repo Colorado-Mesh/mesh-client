@@ -7,6 +7,12 @@ import {
 } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import type { RrcHubInfo, RrcHubNameSource } from '@/shared/rrc-types';
 
+const announceStampEpoch = new Map<string, number>();
+
+function bumpAnnounceStampEpoch(key: string): void {
+  announceStampEpoch.set(key, (announceStampEpoch.get(key) ?? 0) + 1);
+}
+
 const NAME_PRIORITY: Record<RrcHubNameSource, number> = {
   recommended: 40,
   welcome: 30,
@@ -58,6 +64,7 @@ function mergeRrcHub(prev: RrcHubInfo | undefined, next: RrcHubInfo): RrcHubInfo
     status: pickFirst(next.status, prev?.status),
     source: pickFirst(next.source, prev?.source) ?? 'discovered',
     recommended,
+    announce_stamped: pickFirst(next.announce_stamped, prev?.announce_stamped),
   };
 }
 
@@ -79,6 +86,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
 
   refreshFromSidecar: async () => {
     try {
+      const epochBefore = new Map(announceStampEpoch);
       if (!(await isReticulumSidecarRunning())) return;
       const body = (await window.electronAPI.reticulum.rrc.listHubs()) as {
         hubs?: RrcHubInfo[];
@@ -86,7 +94,12 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
       const map = new Map<string, RrcHubInfo>();
       for (const hub of body.hubs ?? []) {
         const key = hub.destination_hash.toLowerCase();
-        map.set(key, mergeRrcHub(map.get(key), { ...hub, destination_hash: key }));
+        const merged = mergeRrcHub(get().hubs.get(key), { ...hub, destination_hash: key });
+        const live = get().hubs.get(key);
+        if (live && (announceStampEpoch.get(key) ?? 0) !== (epochBefore.get(key) ?? 0)) {
+          merged.announce_stamped = live.announce_stamped;
+        }
+        map.set(key, merged);
       }
       set({ hubs: map, lastRefreshAt: Date.now() });
     } catch (e) {
@@ -98,6 +111,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
 
   upsertFromEvent: (hub) => {
     const key = hub.destination_hash.toLowerCase();
+    if (typeof hub.announce_stamped === 'boolean') bumpAnnounceStampEpoch(key);
     set((s) => {
       const next = new Map(s.hubs);
       next.set(key, mergeRrcHub(next.get(key), { ...hub, destination_hash: key }));
@@ -144,22 +158,20 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
       const res = await window.electronAPI.reticulum.rrc.setFavorite(key, favorited);
       if (!res.ok) {
         console.warn('mcL1473 [rrcHubStore] favorite not ok ' + (res.error ?? ''));
-        if (prev) {
-          set((s) => {
-            const next = new Map(s.hubs);
-            next.set(key, prev);
-            return { hubs: next };
-          });
-        } else {
-          void get().refreshFromSidecar();
-        }
+        rollbackFavorite();
       }
     } catch (e) {
       console.warn('mcL1474 [rrcHubStore] favorite ' + errLikeToLogString(e));
+      rollbackFavorite();
+    }
+
+    function rollbackFavorite() {
       if (prev) {
         set((s) => {
           const next = new Map(s.hubs);
-          next.set(key, prev);
+          const cur = next.get(key);
+          if (cur) next.set(key, { ...cur, favorited: prev.favorited ?? false });
+          else next.set(key, prev);
           return { hubs: next };
         });
       } else {
@@ -202,6 +214,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
   getHub: (hash) => get().hubs.get(hash.toLowerCase()),
 
   clear: () => {
+    announceStampEpoch.clear();
     set({ hubs: new Map(), lastRefreshAt: null });
   },
 }));

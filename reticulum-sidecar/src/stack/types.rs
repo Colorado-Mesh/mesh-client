@@ -284,6 +284,10 @@ pub struct RrcHubRow {
     pub source: String,
     #[serde(default)]
     pub recommended: bool,
+    /// True when the last announce carried a RNS 1.6 stamp extension.
+    /// False means the hub is still on a pre-stamp stack. None means unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub announce_stamped: Option<bool>,
 }
 
 fn default_rrc_source() -> String {

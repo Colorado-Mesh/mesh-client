@@ -27,14 +27,10 @@ RS_RETICULUM_APPLY_SCRIPTS=(
 
 RS_LXMF_APPLY_SCRIPTS=(
   apply-rsLXMF-file-attachments-list.sh
-  apply-rsLXMF-propagation-sync-peering.sh
   apply-rsLXMF-propagation-node-policy-setters.sh
   apply-rsLXMF-propagation-node-deferred-messagestore-load.sh
-  apply-rsLXMF-link-delivery-has-pending-to.sh
-  apply-rsLXMF-propagation-client-abort-transfer.sh
-  apply-rsLXMF-propagation-client-lrproof-diagnostics.sh
-  apply-rsLXMF-propagation-client-link-hops.sh
   apply-rsLXMF-nonexpanded-stamp-generation.sh
+  apply-rsLXMF-peer-sync-offer-answered.sh
 )
 
 RS_NOMAD_APPLY_SCRIPTS=(

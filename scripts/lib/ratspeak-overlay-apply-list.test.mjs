@@ -42,11 +42,15 @@ describe('ratspeak overlay apply list', () => {
     expect(list).toContain('apply-rsReticulum-ble-rnode-flow-control-ready-timeout.sh');
     expect(list).toContain('apply-rsReticulum-response-resource-window-fast.sh');
     expect(list).toContain('apply-rsReticulum-rncp-picker-pinned-jail.sh');
-    expect(list).toContain('apply-rsLXMF-link-delivery-has-pending-to.sh');
     expect(list).toContain('apply-rsReticulum-nonexpanded-discovery-stamps.sh');
     expect(list).toContain('apply-rsReticulum-ratkey-rsa-0.10.sh');
-    expect(list).toContain('apply-rsLXMF-propagation-client-link-hops.sh');
     expect(list).toContain('apply-rsLXMF-nonexpanded-stamp-generation.sh');
+    expect(list).toContain('apply-rsLXMF-peer-sync-offer-answered.sh');
+    expect(list).not.toContain('apply-rsLXMF-link-delivery-has-pending-to.sh');
+    expect(list).not.toContain('apply-rsLXMF-propagation-client-link-hops.sh');
+    expect(list).not.toContain('apply-rsLXMF-propagation-sync-peering.sh');
+    expect(list).not.toContain('apply-rsLXMF-propagation-client-abort-transfer.sh');
+    expect(list).not.toContain('apply-rsLXMF-propagation-client-lrproof-diagnostics.sh');
     expect(list).toContain('apply-rsNomad-picker-pinned-roots.sh');
   });
 

@@ -8515,6 +8515,8 @@
     "hubAutoJoinOnHint": "Auto-join on — click to turn off",
     "hubAutoJoinOffHint": "Auto-join off — click to connect this hub when the stack starts",
     "hubLegend": "● connected · ◌ connecting · ◐ auto-join on · ○ idle · A toggles auto-join",
+    "outdatedHubBadge": "Out of date",
+    "outdatedHubWarning": "This RRC hub is out of date. It announced without a current Reticulum stamp. Older servers will stop working with up-to-date clients — prefer an upgraded hub.",
     "hubMarker": {
       "connected": "Connected",
       "connecting": "Connecting",

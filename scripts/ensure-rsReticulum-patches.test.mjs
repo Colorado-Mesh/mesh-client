@@ -81,14 +81,10 @@ const APPLY_SCRIPTS = [
   'apply-rsReticulum-nonexpanded-discovery-stamps.sh',
   'apply-rsReticulum-ratkey-rsa-0.10.sh',
   'apply-rsLXMF-file-attachments-list.sh',
-  'apply-rsLXMF-propagation-sync-peering.sh',
   'apply-rsLXMF-propagation-node-policy-setters.sh',
   'apply-rsLXMF-propagation-node-deferred-messagestore-load.sh',
-  'apply-rsLXMF-link-delivery-has-pending-to.sh',
-  'apply-rsLXMF-propagation-client-abort-transfer.sh',
-  'apply-rsLXMF-propagation-client-lrproof-diagnostics.sh',
-  'apply-rsLXMF-propagation-client-link-hops.sh',
   'apply-rsLXMF-nonexpanded-stamp-generation.sh',
+  'apply-rsLXMF-peer-sync-offer-answered.sh',
   'apply-rsNomad-picker-pinned-roots.sh',
 ];
 

@@ -7,6 +7,7 @@
 //! (`SharedOwner`); if another app already holds them we run `Standalone` and
 //! surface `shared_instance_conflict` instead of silently attaching.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -15,6 +16,8 @@ use rns_runtime::reticulum::{
     self, InitOptions, InstanceMode, ReticulumConfig, ReticulumHandle, SharedInstanceType,
 };
 use rns_runtime::shared_instance::{InstancePolicy, InstanceStartupError, SharedInstanceError};
+use rns_transport::messages::TransportMessage;
+use rns_transport::stamps::StampPolicy;
 
 pub struct OwnedInstanceStartup {
     pub handle: ReticulumHandle,
@@ -125,6 +128,39 @@ async fn init_once(
     }
 }
 
+/// rsReticulum 1.6.1 follows RNS 1.6.2: stamp enforcement is on unless the
+/// process policy clears it. `[stamps] enforce_stamps = No` does not turn the
+/// library default off, so mesh-client applies the saved Require-stamps choice
+/// after init. Emission stays on either way, so this node can still reach
+/// enforcing peers while older unstamped peers remain visible.
+pub fn stamp_policy_for_enforcement(mut policy: StampPolicy, enforce: bool) -> StampPolicy {
+    if enforce {
+        policy.enforce();
+    } else {
+        policy.stamps_enforced = false;
+        policy.lr_stamps_enforced = false;
+    }
+    policy
+}
+
+/// Push the mesh-client enforcement choice onto the live transport and the
+/// destination stamper. Call immediately after init, before destinations accept
+/// links. Stamp files stay under the RNS storage directory (`config/storage`).
+pub async fn apply_stamp_enforcement(handle: &ReticulumHandle, config_dir: &Path, enforce: bool) {
+    let policy = stamp_policy_for_enforcement(handle.config.stamps.clone(), enforce);
+    if let Err(e) = handle
+        .transport_tx
+        .send(TransportMessage::SetStampPolicy {
+            policy: policy.clone(),
+        })
+        .await
+    {
+        tracing::warn!("stamp enforcement policy was not applied: {e}");
+        return;
+    }
+    rns_runtime::destination_stamper::configure(policy, Some(config_dir.join("storage")));
+}
+
 /// Start the runtime as shared-instance owner or standalone — never as a client.
 pub async fn init_owned_or_standalone(
     config_dir: &str,
@@ -180,6 +216,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn enforcement_off_clears_announce_and_link_stamp_checks() {
+        let policy = stamp_policy_for_enforcement(StampPolicy::default(), false);
+        assert!(policy.stamp_destinations);
+        assert!(policy.always_stamp_lrs);
+        assert!(!policy.stamps_enforced);
+        assert!(!policy.lr_stamps_enforced);
+    }
+
+    #[test]
+    fn enforcement_on_keeps_stamp_checks() {
+        let cleared = stamp_policy_for_enforcement(StampPolicy::default(), false);
+        let policy = stamp_policy_for_enforcement(cleared, true);
+        assert!(policy.stamps_enforced);
+        assert!(policy.lr_stamps_enforced);
+    }
+
+    #[test]
     fn share_on_requires_ownership_share_off_is_standalone() {
         assert!(matches!(
             policy_for_share_instance(true),
@@ -227,8 +280,11 @@ mod tests {
 
     #[tokio::test]
     async fn share_on_with_foreign_owner_falls_back_to_standalone() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh_instance_policy_{}", uuid::Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_instance_policy-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         std::fs::create_dir_all(&dir).unwrap();
         let foreign = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .await
@@ -256,8 +312,11 @@ mod tests {
 
     #[tokio::test]
     async fn share_on_with_free_endpoint_owns_shared_instance() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh_instance_policy_{}", uuid::Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_instance_policy-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         std::fs::create_dir_all(&dir).unwrap();
         let port = free_port().await;
         let mut control = free_port().await;
@@ -290,8 +349,11 @@ mod tests {
 
     #[tokio::test]
     async fn share_off_never_attaches_to_running_instance() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh_instance_policy_{}", uuid::Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_instance_policy-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         std::fs::create_dir_all(&dir).unwrap();
         let foreign = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
             .await
@@ -323,10 +385,11 @@ mod tests {
 
     #[test]
     fn init_options_always_keep_starting_after_interface_failure() {
-        let dir = std::env::temp_dir().join(format!(
-            "mesh_instance_policy_opts_{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_instance_policy_opts-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("config"),
@@ -347,8 +410,11 @@ mod tests {
     /// data-port 10048 uses on Windows soft-restart).
     #[tokio::test]
     async fn duplicate_tcp_server_bind_keeps_starting_and_records_failure() {
-        let dir =
-            std::env::temp_dir().join(format!("mesh_instance_policy_{}", uuid::Uuid::new_v4()));
+        let dir = tempfile::Builder::new()
+            .prefix("mesh_instance_policy-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
         std::fs::create_dir_all(&dir).unwrap();
         let shared_port = free_port().await;
         let mut control = free_port().await;

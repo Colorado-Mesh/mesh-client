@@ -120,6 +120,7 @@ export interface SatelliteRrcHub {
   favorited: boolean;
   source: string | null;
   hops: number | null;
+  announce_stamped?: boolean | null;
 }
 
 export interface SatelliteRrcMember {
@@ -214,6 +215,22 @@ export interface SatelliteReticulumMapSnapshot {
   identityId: string | null;
   stackConfigured: boolean;
   markers: SatelliteReticulumMarker[];
+}
+
+function hubsForSatelliteSnapshot(
+  hubs: readonly SatelliteRrcHub[],
+  selectedHash: string | null,
+): SatelliteRrcHub[] {
+  const limited = hubs.slice(0, SATELLITE_RRC_HUB_LIMIT);
+  const selected = selectedHash?.trim().toLowerCase() ?? '';
+  if (!selected) return limited;
+  if (limited.some((hub) => hub.destination_hash.trim().toLowerCase() === selected)) {
+    return limited;
+  }
+  const found = hubs.find((hub) => hub.destination_hash.trim().toLowerCase() === selected);
+  if (!found) return limited;
+  if (limited.length < SATELLITE_RRC_HUB_LIMIT) return [...limited, found];
+  return [...limited.slice(0, SATELLITE_RRC_HUB_LIMIT - 1), found];
 }
 
 function clip(value: string, max: number): string {
@@ -633,12 +650,13 @@ export function buildRrcSnapshot(input: {
         ? input.limits.max_msg_body_bytes
         : null,
     },
-    hubs: (input.hubs ?? []).slice(0, SATELLITE_RRC_HUB_LIMIT).map((hub) => ({
+    hubs: hubsForSatelliteSnapshot(input.hubs ?? [], input.hubDestHash).map((hub) => ({
       destination_hash: clip(hub.destination_hash, 128),
       display_name: hub.display_name ? clip(hub.display_name, 128) : null,
       favorited: hub.favorited,
       source: hub.source ? clip(hub.source, 32) : null,
       hops: finite(hub.hops) ? hub.hops : null,
+      announce_stamped: typeof hub.announce_stamped === 'boolean' ? hub.announce_stamped : null,
     })),
     rooms: (input.rooms ?? []).slice(0, SATELLITE_RRC_ROOM_LIMIT).map((room) => {
       const includeMembers = room.name.trim().toLowerCase() === activeRoomKey;
@@ -957,6 +975,8 @@ export function readRrcSnapshot(value: unknown): SatelliteRrcSnapshot | null {
         favorited: entry.favorited === true,
         source: typeof entry.source === 'string' ? entry.source : null,
         hops: finite(entry.hops) ? entry.hops : null,
+        announce_stamped:
+          typeof entry.announce_stamped === 'boolean' ? entry.announce_stamped : null,
       });
       if (hubs.length >= SATELLITE_RRC_HUB_LIMIT) break;
     }

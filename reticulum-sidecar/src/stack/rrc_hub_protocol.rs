@@ -28,6 +28,11 @@ const NOTICE_CHUNK_MAX_BYTES: usize = 300;
 const SMART_TEXT_THRESHOLD_BYTES: usize = 512;
 /// Bounded work for the local Connected-people snapshot.
 const MAX_RRC_HUB_PEOPLE_SESSIONS: usize = 2048;
+/// Live inbound hub links kept at once. Cost 0 admits unstamped clients, so
+/// this cap is the admission bound that stamp work would otherwise provide.
+pub const MAX_RRC_HUB_LIVE_SESSIONS: usize = MAX_RRC_HUB_PEOPLE_SESSIONS;
+/// Concurrent links from one identified peer.
+pub const MAX_RRC_HUB_SESSIONS_PER_IDENTITY: usize = 16;
 const MAX_RRC_HUB_PEOPLE_NICKNAMES: usize = 8;
 const MAX_RRC_HUB_PEOPLE_ROOMS: usize = 128;
 
@@ -1061,9 +1066,18 @@ impl RrcHubCore {
         }
     }
 
-    pub fn on_link_established(&mut self, link_id: [u8; 16], now: Instant) {
+    pub fn on_link_established(&mut self, link_id: [u8; 16], now: Instant) -> Vec<HubAction> {
+        if self.sessions.len() >= MAX_RRC_HUB_LIVE_SESSIONS {
+            tracing::warn!(
+                link = %hex::encode(link_id),
+                cap = MAX_RRC_HUB_LIVE_SESSIONS,
+                "RRC hub refusing link: session cap reached"
+            );
+            return vec![HubAction::CloseLink { link_id }];
+        }
         let rate = self.config.rate_limit_msgs_per_minute;
         self.sessions.insert(link_id, HubSession::new(rate, now));
+        Vec::new()
     }
 
     pub fn on_link_identified(&mut self, link_id: [u8; 16], identity: [u8; 16]) -> Vec<HubAction> {
@@ -1079,6 +1093,22 @@ impl RrcHubCore {
                 "RRC hub disconnecting banned identity"
             );
             self.emit_error(&mut actions, link_id, None, "banned");
+            actions.push(HubAction::CloseLink { link_id });
+            return actions;
+        }
+        let identified = self
+            .sessions
+            .values()
+            .filter(|session| session.peer_identity == Some(identity))
+            .count();
+        if identified > MAX_RRC_HUB_SESSIONS_PER_IDENTITY {
+            tracing::warn!(
+                peer = %hex::encode(identity),
+                link = %hex::encode(link_id),
+                cap = MAX_RRC_HUB_SESSIONS_PER_IDENTITY,
+                "RRC hub refusing link: identity session cap reached"
+            );
+            self.emit_error(&mut actions, link_id, None, "too many sessions");
             actions.push(HubAction::CloseLink { link_id });
             return actions;
         }
@@ -2407,7 +2437,7 @@ mod tests {
     fn add_link(core: &mut RrcHubCore, id: u8) -> ([u8; 16], [u8; 16]) {
         let link = [id.wrapping_add(0x80); 16];
         let peer = [id; 16];
-        core.on_link_established(link, Instant::now());
+        assert!(core.on_link_established(link, Instant::now()).is_empty());
         let actions = core.on_link_identified(link, peer);
         assert!(actions.is_empty());
         (link, peer)
@@ -2504,7 +2534,7 @@ mod tests {
     fn rejects_non_hello_before_welcome_and_bad_cbor() {
         let mut core = test_core();
         let link = [0x91; 16];
-        core.on_link_established(link, Instant::now());
+        assert!(core.on_link_established(link, Instant::now()).is_empty());
         core.on_link_identified(link, [1; 16]);
         let join_env =
             make_server_envelope(msg_type::JOIN, [1; 16], Some("lobby"), None, None, None);
@@ -3484,5 +3514,49 @@ mod tests {
                 .any(|(_, env)| env.msg_type() == Some(msg_type::NOTICE))
         );
         assert!(core.registry.contains_key(&overflow));
+    }
+
+    #[test]
+    fn refuses_links_once_the_live_session_cap_is_reached() {
+        let mut core = test_core();
+        let now = Instant::now();
+        for i in 0..MAX_RRC_HUB_LIVE_SESSIONS {
+            let mut link = [0u8; 16];
+            link[..8].copy_from_slice(&(i as u64).to_le_bytes());
+            assert!(core.on_link_established(link, now).is_empty());
+        }
+        assert_eq!(core.sessions.len(), MAX_RRC_HUB_LIVE_SESSIONS);
+        let overflow = [0xFF; 16];
+        let actions = core.on_link_established(overflow, now);
+        assert!(matches!(
+            actions.as_slice(),
+            [HubAction::CloseLink { link_id }] if *link_id == overflow
+        ));
+        assert!(!core.sessions.contains_key(&overflow));
+        assert_eq!(core.sessions.len(), MAX_RRC_HUB_LIVE_SESSIONS);
+    }
+
+    #[test]
+    fn refuses_extra_links_from_the_same_identified_peer() {
+        let mut core = test_core();
+        let now = Instant::now();
+        let identity = [0x42; 16];
+        for i in 0..MAX_RRC_HUB_SESSIONS_PER_IDENTITY {
+            let mut link = [0u8; 16];
+            link[0] = i as u8;
+            assert!(core.on_link_established(link, now).is_empty());
+            assert!(core.on_link_identified(link, identity).is_empty());
+        }
+        let overflow = [0xEE; 16];
+        assert!(core.on_link_established(overflow, now).is_empty());
+        let actions = core.on_link_identified(overflow, identity);
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            HubAction::CloseLink { link_id } if *link_id == overflow
+        )));
+        assert!(packets(&actions).iter().any(|(_, env)| {
+            env.msg_type() == Some(msg_type::ERROR)
+                && body_as_text(env.body()).as_deref() == Some("too many sessions")
+        }));
     }
 }

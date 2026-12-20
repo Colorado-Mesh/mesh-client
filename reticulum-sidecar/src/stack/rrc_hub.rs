@@ -291,7 +291,10 @@ impl RrcHubHandle {
             identity_gate: Some(identity_gate),
             channel_message_types: Vec::new(),
             stamp_value: None,
-            link_cost: None,
+            // Cost 0 accepts unstamped link requests from older RRC clients.
+            // Newer clients that see this cost also skip the link-request stamp.
+            // Destination announces are still stamped by the runtime.
+            link_cost: Some(0.0),
             inbound_reassembly_limit: Some(MAX_RRC_HUB_REALTIME_RESOURCE_BYTES),
             endpoint_dispatch: None,
         };
@@ -350,7 +353,7 @@ impl RrcHubHandle {
                         if let Some(link_id) = established
                             && let Ok(mut core) = core.lock()
                         {
-                            core.on_link_established(link_id, Instant::now());
+                            actions = core.on_link_established(link_id, Instant::now());
                         }
                     }
                     identified = registration.events.links_identified.recv() => {
@@ -1321,6 +1324,98 @@ mod tests {
         assert_eq!(echoed.fields.get(&70), Some(&Value::Text("ext".into())));
 
         session.handle.close().await;
+        handle.stop().await.unwrap();
+        transport_tx.send(TransportMessage::Shutdown).await.unwrap();
+        actor_task.await.unwrap();
+    }
+
+    /// Older RRC clients send unstamped link requests. With link-stamp
+    /// enforcement on, the hub still accepts them because it announces cost 0.
+    #[tokio::test]
+    async fn hub_accepts_unstamped_link_when_stamp_enforcement_is_on() {
+        struct RestoreStampPolicy(rns_transport::stamps::StampPolicy);
+        impl Drop for RestoreStampPolicy {
+            fn drop(&mut self) {
+                rns_runtime::destination_stamper::configure(self.0.clone(), None);
+            }
+        }
+
+        let previous = rns_runtime::destination_stamper::policy();
+        let _restore = RestoreStampPolicy(previous);
+        let enforcing = rns_transport::stamps::StampPolicy {
+            stamp_destinations: false,
+            stamp_lrs: false,
+            always_stamp_lrs: false,
+            stamps_enforced: true,
+            lr_stamps_enforced: true,
+            ..rns_transport::stamps::StampPolicy::default()
+        };
+        rns_runtime::destination_stamper::configure(enforcing.clone(), None);
+
+        let temp = tempfile::tempdir().unwrap();
+        let storage = temp.path().to_path_buf();
+        let (actor, transport_tx) = TransportActor::new();
+        let actor_task = tokio::spawn(actor.run());
+        transport_tx
+            .send(TransportMessage::SetStampPolicy { policy: enforcing })
+            .await
+            .unwrap();
+        let (event_tx, _event_rx) = broadcast::channel(16);
+        let persisted = Arc::new(tokio::sync::RwLock::new(
+            crate::stack::persistence::PersistedState::default_empty(),
+        ));
+        let handle = RrcHubHandle::new(
+            storage.clone(),
+            storage.clone(),
+            transport_tx.clone(),
+            event_tx,
+            persisted,
+            Arc::new(tokio::sync::Mutex::new(())),
+        );
+        let mut config = RrcHubConfig {
+            enabled: true,
+            announce_on_start: false,
+            ..RrcHubConfig::default()
+        };
+        config.validate_and_normalize().unwrap();
+        handle
+            .start(config, RrcHubRoomRegistry::new())
+            .await
+            .expect("hub start");
+        let destination_hash = RrcHubHandle::destination_hash_for_identity(
+            identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage))
+                .unwrap()
+                .hash,
+        );
+        let hub_identity =
+            identity_apply::load_identity_from_path(&rrc_hub_identity_path(&storage)).unwrap();
+
+        let session = LinkSession::connect(
+            transport_tx.clone(),
+            Identity::new(),
+            LinkSessionConfig {
+                destination_hash,
+                remote_public_key: hub_identity.get_public_key(),
+                hops: 1,
+                establishment_timeout: Duration::from_secs(5),
+                client_label: "rrc.hub.unstamped".into(),
+                identify: true,
+                track_phy_stats: false,
+                proof_strategy: rns_identity::destination::ProofStrategy::ProveNone,
+                resource_dir: None,
+                inbound_reassembly_limit: Some(MAX_RRC_HUB_REALTIME_RESOURCE_BYTES),
+            },
+        )
+        .await;
+        assert!(
+            session.is_ok(),
+            "unstamped client should link to the hub: {:?}",
+            session.err()
+        );
+
+        if let Ok(session) = session {
+            session.handle.close().await;
+        }
         handle.stop().await.unwrap();
         transport_tx.send(TransportMessage::Shutdown).await.unwrap();
         actor_task.await.unwrap();
