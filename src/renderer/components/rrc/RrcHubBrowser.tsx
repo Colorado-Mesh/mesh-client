@@ -35,6 +35,8 @@ export interface RrcHubBrowserProps {
   favourites: RrcHubInfo[];
   discovered: RrcHubInfo[];
   hubDestHash: string | null;
+  /** Unfiltered selected hub, so search cannot hide its outdated warning. */
+  selectedHub?: RrcHubInfo;
   /** Unread count per hub destination hash (lowercase keys preferred). */
   unreadForHub: (hubHash: string) => number;
   /** Session status per hub (active/connecting/…). */
@@ -227,6 +229,7 @@ export function RrcHubBrowser({
   favourites,
   discovered,
   hubDestHash,
+  selectedHub: selectedHubProp,
   unreadForHub,
   statusForHub,
   isHubAutoJoin,
@@ -242,11 +245,13 @@ export function RrcHubBrowser({
   const { t } = useTranslation();
   const rows =
     hubTab === 'connected' ? connected : hubTab === 'favourites' ? favourites : discovered;
-  const selectedHub = hubDestHash
-    ? [...connected, ...favourites, ...discovered].find(
-        (hub) => hub.destination_hash.toLowerCase() === hubDestHash.toLowerCase(),
-      )
-    : undefined;
+  const selectedHub =
+    selectedHubProp ??
+    (hubDestHash
+      ? [...connected, ...favourites, ...discovered].find(
+          (hub) => hub.destination_hash.toLowerCase() === hubDestHash.toLowerCase(),
+        )
+      : undefined);
   const selectedOutdated = isOutdatedRrcHub(selectedHub);
 
   return (

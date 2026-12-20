@@ -189,6 +189,22 @@ describe('RrcHubBrowser', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('keeps the outdated warning when search hides the selected hub', () => {
+    const outdated: RrcHubInfo = {
+      ...hubC,
+      announce_stamped: false,
+    };
+    renderBrowser({
+      hubTab: 'discovered',
+      discovered: [],
+      hubSearch: 'no-match',
+      hubDestHash: outdated.destination_hash,
+      selectedHub: outdated,
+    });
+    expect(screen.queryByRole('button', { name: /Select hub Hub C/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/out of date/i);
+  });
+
   it('does not warn for a stamped or unknown hub', () => {
     renderBrowser({
       hubTab: 'discovered',

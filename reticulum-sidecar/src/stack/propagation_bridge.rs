@@ -699,13 +699,23 @@ impl PropagationBridge {
                 session.phase = PeerSyncPhase::OfferAnswered;
             }
             PeerSyncEvent::Handled(ids) => {
-                session.phase = PeerSyncPhase::Transferring;
+                if matches!(
+                    session.phase,
+                    PeerSyncPhase::OfferAnswered | PeerSyncPhase::Transferring
+                ) {
+                    session.phase = PeerSyncPhase::Transferring;
+                }
                 if let Some(peer_hash) = peer_hash {
                     handled_batches.push((peer_hash, ids));
                 }
             }
             PeerSyncEvent::Dropped(_) => {
-                session.phase = PeerSyncPhase::Transferring;
+                if matches!(
+                    session.phase,
+                    PeerSyncPhase::OfferAnswered | PeerSyncPhase::Transferring
+                ) {
+                    session.phase = PeerSyncPhase::Transferring;
+                }
             }
             PeerSyncEvent::Terminal(result) => {
                 session.phase = if matches!(result.state, PeerSyncTerminalState::Complete) {
@@ -2886,6 +2896,104 @@ mod tests {
         assert!(bridge.last_peak_progress() < 25.0);
         bridge.stamp_terminal_failure_from_peak(bridge.last_peak_progress());
         assert_eq!(bridge.last_establish_error(), Some("NoLinkProof"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pre_offer_handled_and_dropped_keep_peak_below_offer_threshold() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-pre-offer-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        let mut session = PeerSyncSession {
+            handle: None,
+            phase: PeerSyncPhase::Establishing,
+        };
+        let mut handled = Vec::new();
+        let mut terminal = None;
+        let peer = [0x22; 16];
+        let handled_id = [0x33; 32];
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Established {
+                link_id: [0x11; 16],
+                establishment_rate: None,
+            },
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Handled(vec![handled_id]),
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Dropped(vec![[0x44; 32]]),
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        assert_eq!(session.phase, PeerSyncPhase::Established);
+        assert_eq!(handled, vec![(peer, vec![handled_id])]);
+        assert!((bridge.last_peak_progress() - 15.0).abs() < f64::EPSILON);
+        assert!(bridge.last_peak_progress() < 25.0);
+
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Terminal(PeerSyncTerminalResult {
+                peer_hash: peer,
+                state: PeerSyncTerminalState::Failed,
+                offer_generation: None,
+                generation_exhausted: false,
+                offered: 0,
+                outgoing: 0,
+                tx_bytes: 0,
+                link_establishment_rate: None,
+                sync_transfer_rate: None,
+            }),
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        assert!((bridge.last_peak_progress() - 15.0).abs() < f64::EPSILON);
+        bridge.stamp_terminal_failure_from_peak(bridge.last_peak_progress());
+        assert_eq!(bridge.last_establish_error(), Some("NoLinkProof"));
+
+        bridge.clear_sticky_errors();
+        session.phase = PeerSyncPhase::Established;
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::OfferAnswered,
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        bridge.apply_peer_sync_event(
+            &mut session,
+            PeerSyncEvent::Handled(vec![[0x55; 32]]),
+            Some(peer),
+            &mut handled,
+            &mut terminal,
+        );
+        assert_eq!(session.phase, PeerSyncPhase::Transferring);
+        assert!((bridge.last_peak_progress() - 70.0).abs() < f64::EPSILON);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

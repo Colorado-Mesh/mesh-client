@@ -2826,17 +2826,20 @@ impl LiveBridge {
                 let hash_hex = hex::encode(evt.destination_hash);
                 let identity_hash_hex = evt.identity_hash.map(hex::encode);
                 let display_name = parse_rrc_hub_announce_name(evt.app_data.as_deref());
-                let recalled_stamp = match handle
+                let (stamp_query_ok, recalled_stamp) = match handle
                     .query_control(TransportQuery::RecallStampValue {
                         dest: evt.destination_hash,
                     })
                     .await
                 {
-                    Some(TransportQueryResponse::FloatResult(value)) => value,
-                    _ => None,
+                    Some(TransportQueryResponse::FloatResult(value)) => (true, value),
+                    _ => (false, None),
                 };
-                let announce_stamped =
-                    rrc_hub_callback_announce_is_stamped(evt.app_data.as_deref(), recalled_stamp);
+                let announce_stamped = rrc_hub_callback_announce_stamped(
+                    evt.app_data.as_deref(),
+                    stamp_query_ok,
+                    recalled_stamp,
+                );
                 let hops = Some(evt.hops);
                 let payload = {
                     let mut state = inner.write().await;
@@ -2847,7 +2850,9 @@ impl LiveBridge {
                         hops,
                         "discovered",
                     );
-                    state.set_rrc_hub_announce_stamped(&hash_hex, announce_stamped);
+                    if let Some(stamped) = announce_stamped {
+                        state.set_rrc_hub_announce_stamped(&hash_hex, stamped);
+                    }
                     serde_json::json!({
                         "destination_hash": hash_hex,
                         "identity_hash": identity_hash_hex,
@@ -7215,13 +7220,25 @@ fn rrc_hub_announce_is_stamped(app_data: Option<&[u8]>) -> bool {
 
 /// Stamp status for the announce-handler callback. Validated stamps are
 /// stripped from `app_data` before dispatch, so a recalled stamp value `> 0`
-/// still marks the hub as stamped. Name parsing stays on `app_data`.
-fn rrc_hub_callback_announce_is_stamped(
+/// still marks the hub as stamped. A failed query or unknown destination stays
+/// unknown (`None`) unless `app_data` still carries the extension. A successful
+/// recalled value of zero is unstamped. Name parsing stays on `app_data`.
+fn rrc_hub_callback_announce_stamped(
     app_data: Option<&[u8]>,
+    query_ok: bool,
     recalled_stamp_value: Option<f64>,
-) -> bool {
-    rrc_hub_announce_is_stamped(app_data)
-        || matches!(recalled_stamp_value, Some(value) if value > 0.0)
+) -> Option<bool> {
+    if rrc_hub_announce_is_stamped(app_data) {
+        return Some(true);
+    }
+    if !query_ok {
+        return None;
+    }
+    match recalled_stamp_value {
+        Some(value) if value > 0.0 => Some(true),
+        Some(_) => Some(false),
+        None => None,
+    }
 }
 
 /// Strip a trailing RNS 1.6 stamp extension when the runtime left it on
@@ -9973,13 +9990,30 @@ mod announce_display_name_tests {
             parse_rrc_hub_announce_name(Some(&buf)),
             Some("rnscommunity".into())
         );
-        assert!(!rrc_hub_callback_announce_is_stamped(Some(&buf), Some(0.0)));
-        assert!(rrc_hub_callback_announce_is_stamped(Some(&buf), Some(8.5)));
-        assert!(rrc_hub_callback_announce_is_stamped(Some(&stamped), None));
-        assert!(!rrc_hub_callback_announce_is_stamped(
-            Some(b"Legacy Hub"),
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), true, Some(0.0)),
+            Some(false)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), true, Some(8.5)),
+            Some(true)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&stamped), false, None),
+            Some(true)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(&buf), false, None),
             None
-        ));
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(b"Legacy Hub"), true, Some(0.0)),
+            Some(false)
+        );
+        assert_eq!(
+            rrc_hub_callback_announce_stamped(Some(b"Legacy Hub"), true, None),
+            None
+        );
         assert_eq!(
             parse_rrc_hub_announce_name(Some(b"Legacy Hub")),
             Some("Legacy Hub".into())

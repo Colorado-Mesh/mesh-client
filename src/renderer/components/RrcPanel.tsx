@@ -1648,6 +1648,7 @@ function RrcPanel({
           favourites={hubList.favourites}
           discovered={hubList.discovered}
           hubDestHash={hubDestHash}
+          selectedHub={hubDestHash ? hubs.get(hubDestHash.toLowerCase()) : undefined}
           unreadForHub={unreadForHub}
           statusForHub={(hash) => {
             const key = hash.trim().toLowerCase();

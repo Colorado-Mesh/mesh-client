@@ -7,6 +7,12 @@ import {
 } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import type { RrcHubInfo, RrcHubNameSource } from '@/shared/rrc-types';
 
+const announceStampEpoch = new Map<string, number>();
+
+function bumpAnnounceStampEpoch(key: string): void {
+  announceStampEpoch.set(key, (announceStampEpoch.get(key) ?? 0) + 1);
+}
+
 const NAME_PRIORITY: Record<RrcHubNameSource, number> = {
   recommended: 40,
   welcome: 30,
@@ -80,10 +86,8 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
 
   refreshFromSidecar: async () => {
     try {
+      const epochBefore = new Map(announceStampEpoch);
       if (!(await isReticulumSidecarRunning())) return;
-      const stampedBefore = new Map(
-        [...get().hubs.entries()].map(([key, hub]) => [key, hub.announce_stamped]),
-      );
       const body = (await window.electronAPI.reticulum.rrc.listHubs()) as {
         hubs?: RrcHubInfo[];
       };
@@ -92,7 +96,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
         const key = hub.destination_hash.toLowerCase();
         const merged = mergeRrcHub(get().hubs.get(key), { ...hub, destination_hash: key });
         const live = get().hubs.get(key);
-        if (live && live.announce_stamped !== stampedBefore.get(key)) {
+        if (live && (announceStampEpoch.get(key) ?? 0) !== (epochBefore.get(key) ?? 0)) {
           merged.announce_stamped = live.announce_stamped;
         }
         map.set(key, merged);
@@ -107,6 +111,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
 
   upsertFromEvent: (hub) => {
     const key = hub.destination_hash.toLowerCase();
+    if (typeof hub.announce_stamped === 'boolean') bumpAnnounceStampEpoch(key);
     set((s) => {
       const next = new Map(s.hubs);
       next.set(key, mergeRrcHub(next.get(key), { ...hub, destination_hash: key }));
@@ -209,6 +214,7 @@ export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
   getHub: (hash) => get().hubs.get(hash.toLowerCase()),
 
   clear: () => {
+    announceStampEpoch.clear();
     set({ hubs: new Map(), lastRefreshAt: null });
   },
 }));
