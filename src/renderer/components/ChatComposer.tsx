@@ -455,6 +455,8 @@ export function ChatComposer({
     nextIndex: number;
     groupId: string | null;
     rowIds: number[];
+    /** Cancelled attempt whose outbox cleanup is incomplete; retry rollback before reuse. */
+    abandoned?: boolean;
   } | null>(null);
   const scheduleActiveRef = useRef(false);
   const scheduleCancelledRef = useRef(false);
@@ -1098,25 +1100,34 @@ export function ChatComposer({
    * resumes at the first unqueued chunk so persisted rows are not duplicated. Scheduled outbox
    * entries have no flood-scope field, so the drain uses the radio's default scope.
    */
+  const reportScheduleCleanupFailure = useCallback(() => {
+    const message = t('chatPanel.scheduleSendFailed');
+    if (mountedRef.current && prevViewKeyRef.current === viewKey) {
+      setChatActionError({ message, viewKey });
+    } else {
+      holdSendError(protocol, viewKey, message);
+    }
+  }, [protocol, t, viewKey]);
+
   const rollbackScheduledRows = useCallback(
-    async (ids: readonly number[]): Promise<boolean> => {
-      if (ids.length === 0) return true;
+    async (ids: readonly number[]): Promise<number[]> => {
+      if (ids.length === 0) return [];
       if (!discardOutbox) {
         console.warn('mcL0379 [ChatComposer] cannot roll back partial scheduled send');
-        return false;
+        return [...ids];
       }
-      let ok = true;
+      const remaining: number[] = [];
       for (const id of ids) {
         try {
           await discardOutbox(id);
         } catch (err) {
-          ok = false;
+          remaining.push(id);
           console.warn(
             'mcL0379 [ChatComposer] scheduled send rollback failed ' + errLikeToLogString(err),
           );
         }
       }
-      return ok;
+      return remaining;
     },
     [discardOutbox],
   );
@@ -1129,6 +1140,16 @@ export function ChatComposer({
       scheduleCancelledRef.current = false;
       const cancelled = () => scheduleCancelledRef.current;
       try {
+        const abandonedProgress = scheduleProgressRef.current;
+        if (abandonedProgress?.abandoned) {
+          const remaining = await rollbackScheduledRows(abandonedProgress.rowIds);
+          if (remaining.length > 0) {
+            scheduleProgressRef.current = { ...abandonedProgress, rowIds: remaining };
+            reportScheduleCleanupFailure();
+            return false;
+          }
+          scheduleProgressRef.current = null;
+        }
         const draftSnapshot = input;
         const texts = inputChunks.length === 0 ? [input.trim()] : inputChunks;
         const signature = JSON.stringify([
@@ -1173,8 +1194,12 @@ export function ChatComposer({
             (id) => rowsById == null || rowsById.has(id),
           );
           if (staleIds.length > 0) {
-            const rolledBack = await rollbackScheduledRows(staleIds);
-            if (!rolledBack) return false;
+            const remaining = await rollbackScheduledRows(staleIds);
+            if (remaining.length > 0) {
+              scheduleProgressRef.current = { ...existingProgress, rowIds: remaining };
+              reportScheduleCleanupFailure();
+              return false;
+            }
           }
           scheduleProgressRef.current = null;
           if (cancelled()) return false;
@@ -1187,6 +1212,25 @@ export function ChatComposer({
           groupId: texts.length > 1 ? crypto.randomUUID() : null,
           rowIds: [] as number[],
         };
+        const abandonAttempt = async (snapshot: {
+          signature: string;
+          scheduledAt: number;
+          nextIndex: number;
+          groupId: string | null;
+          rowIds: number[];
+        }): Promise<void> => {
+          const remaining = await rollbackScheduledRows(snapshot.rowIds);
+          if (remaining.length > 0) {
+            scheduleProgressRef.current = {
+              ...snapshot,
+              rowIds: remaining,
+              abandoned: true,
+            };
+            reportScheduleCleanupFailure();
+          } else {
+            scheduleProgressRef.current = null;
+          }
+        };
         if (progress && progress.scheduledAt !== scheduledAt) {
           if (progress.rowIds.length > 0) {
             if (!rescheduleOutbox) {
@@ -1197,8 +1241,7 @@ export function ChatComposer({
             }
             const rescheduled = await rescheduleOutbox(progress.rowIds[0], scheduledAt);
             if (cancelled()) {
-              await rollbackScheduledRows(progress.rowIds);
-              scheduleProgressRef.current = null;
+              await abandonAttempt(progress);
               return false;
             }
             if (!rescheduled) {
@@ -1213,8 +1256,7 @@ export function ChatComposer({
         try {
           for (let i = attempt.nextIndex; i < texts.length; i++) {
             if (cancelled()) {
-              await rollbackScheduledRows(attempt.rowIds);
-              scheduleProgressRef.current = null;
+              await abandonAttempt(attempt);
               return false;
             }
             const entry = await queueOutboxProp(
@@ -1243,22 +1285,19 @@ export function ChatComposer({
             };
             scheduleProgressRef.current = attempt;
             if (cancelled()) {
-              await rollbackScheduledRows(attempt.rowIds);
-              scheduleProgressRef.current = null;
+              await abandonAttempt(attempt);
               return false;
             }
           }
         } catch (err) {
           console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
           if (cancelled()) {
-            await rollbackScheduledRows(attempt.rowIds);
-            scheduleProgressRef.current = null;
+            await abandonAttempt(attempt);
           }
           return false;
         }
         if (cancelled()) {
-          await rollbackScheduledRows(attempt.rowIds);
-          scheduleProgressRef.current = null;
+          await abandonAttempt(attempt);
           return false;
         }
         scheduleProgressRef.current = null;
@@ -1284,6 +1323,7 @@ export function ChatComposer({
       protocol,
       queueOutboxProp,
       replyKey,
+      reportScheduleCleanupFailure,
       rescheduleOutbox,
       rollbackScheduledRows,
       setScheduleDialogOpen,
@@ -1443,10 +1483,20 @@ export function ChatComposer({
       return;
     }
     const progress = scheduleProgressRef.current;
-    scheduleProgressRef.current = null;
-    if (!progress || progress.rowIds.length === 0) return;
-    void rollbackScheduledRows(progress.rowIds);
-  }, [rollbackScheduledRows, setScheduleDialogOpen]);
+    if (!progress || progress.rowIds.length === 0) {
+      scheduleProgressRef.current = null;
+      return;
+    }
+    void (async () => {
+      const remaining = await rollbackScheduledRows(progress.rowIds);
+      if (remaining.length === 0) {
+        if (scheduleProgressRef.current === progress) scheduleProgressRef.current = null;
+        return;
+      }
+      scheduleProgressRef.current = { ...progress, rowIds: remaining, abandoned: true };
+      reportScheduleCleanupFailure();
+    })();
+  }, [reportScheduleCleanupFailure, rollbackScheduledRows, setScheduleDialogOpen]);
 
   const sendGifWire = useCallback(
     async (wireText: string) => {

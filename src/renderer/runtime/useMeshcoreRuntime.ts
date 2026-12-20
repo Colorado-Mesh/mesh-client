@@ -11592,6 +11592,8 @@ export function useMeshcoreRuntime() {
       ) {
         throw new Error('Not connected to radio');
       }
+      const entryConn = connRef.current;
+      const entryIdentityId = meshcoreIdentityIdRef.current;
       const parsed = reactionGlyphFromPicker(glyph);
       if (!parsed) {
         throw new Error('Invalid reaction emoji');
@@ -11721,6 +11723,9 @@ export function useMeshcoreRuntime() {
       };
 
       const sendReactionNow = async (): Promise<void> => {
+        if (connRef.current !== entryConn || meshcoreIdentityIdRef.current !== entryIdentityId) {
+          throw new Error('MeshCore radio changed while preparing the reaction');
+        }
         if (reactedTo.to != null) {
           await sendDmReaction();
           return;

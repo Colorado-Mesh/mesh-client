@@ -11,6 +11,7 @@ import {
   configureUpdaterRuntime,
   getCheckNowFromMenu,
   initUpdater,
+  linuxShellEscapedInstallerPath,
   resetUpdaterForTest,
 } from './updater';
 import { assertIpcSender } from './validate-ipc-sender';
@@ -507,7 +508,7 @@ describe('updater behavior (electron-updater path)', () => {
 
   it('installs a Linux update whose cache path needs shell escaping', async () => {
     const rawPath = '/home/a b/.cache/mesh-client-updater/Mesh-client-9.9.9.deb';
-    const escapedPath = rawPath.replace(/([`$!" ;|&()<>])/g, '\\$1');
+    const escapedPath = linuxShellEscapedInstallerPath(rawPath);
     await checkWithAvailableUpdate('linux', { autoDownload: false });
     await handler('update:download')(trustedEvent);
     harness.send.mockClear();

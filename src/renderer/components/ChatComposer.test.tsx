@@ -123,6 +123,7 @@ vi.mock('react-i18next', () => ({
         'chatPanel.scheduleSendPreset15m': 'In 15 minutes',
         'chatPanel.scheduleSendPreset1h': 'In 1 hour',
         'chatPanel.scheduleSendPresetTomorrow': 'Tomorrow 9:00',
+        'chatPanel.scheduleSendFailed': 'Could not save the scheduled message. Try again.',
         'chatPanel.voiceMemo.recordAria': 'Record voice memo',
         'chatPanel.voiceMemo.sendAria': 'Send voice memo',
         'chatPanel.voiceMemo.recordTooltip': 'Record voice memo tooltip',
@@ -2479,6 +2480,67 @@ describe('ChatComposer', () => {
       expect(discardOutbox).toHaveBeenCalledWith(1);
     });
     expect(rows).toEqual([]);
+  });
+
+  it('reports failed cancellation cleanup and retries rollback on the next cancel', async () => {
+    const rows: OutboxEntry[] = [];
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(rows.length + 1, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const discardOutbox = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('still locked'))
+      .mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save the scheduled message. Try again.',
+    );
+    // Progress is retained for the failed row, so closing a reopened dialog retries cleanup.
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledTimes(2);
+    });
+    expect(rows).toHaveLength(1);
   });
 
   it('waits for an in-flight enqueue before rolling back a cancelled schedule', async () => {

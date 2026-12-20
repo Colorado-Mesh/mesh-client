@@ -115,7 +115,7 @@ export function configureUpdaterRuntime(deps: UpdaterRuntimeDeps): void {
 }
 
 /** LinuxUpdater escapes POSIX shell metacharacters in `installerPath` for shell spawn. */
-function linuxShellEscapedInstallerPath(rawPath: string): string {
+export function linuxShellEscapedInstallerPath(rawPath: string): string {
   return rawPath
     .replace(/\\/g, '\\\\')
     .replace(/([`$!" ;|&()<>])/g, '\\$1')
