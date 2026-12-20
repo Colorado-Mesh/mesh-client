@@ -84,6 +84,23 @@ describe('scheduled send via durable outbox', () => {
     },
   );
 
+  it('re-reads a scheduled row before sending it from a stale drain snapshot', async () => {
+    const due = Date.now() - 1000;
+    const later = Date.now() + HOUR;
+    vi.mocked(outbox.list)
+      .mockResolvedValueOnce([makeEntry({ id: 103, nextRetryAt: due })])
+      .mockResolvedValueOnce([makeEntry({ id: 103, nextRetryAt: later })]);
+    const sendFn = vi.fn().mockResolvedValue('ok');
+    const result = await drainChatOutboxOnce({
+      protocol: 'meshtastic',
+      sendFn,
+      isSendAvailable: () => true,
+    });
+    expect(sendFn).not.toHaveBeenCalled();
+    expect(result.attempted).toBe(0);
+    expect(result.rows.find((r) => r.id === 103)?.nextRetryAt).toBe(later);
+  });
+
   it('sends a row whose nextRetryAt becomes due during the same drain pass', async () => {
     vi.useFakeTimers();
     try {

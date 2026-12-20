@@ -125,6 +125,101 @@ export function findFileSystemReadRaces(filePath, source) {
 }
 
 /**
+ * Detect `.replace(regex, '\\$1')` style escaping that does not escape input backslashes first
+ * (CodeQL js/incomplete-sanitization). A regex that itself matches backslashes, or a preceding
+ * `.replace(/\\/g, '\\\\')` in the same chain, counts as handled.
+ *
+ * @param {string} filePath
+ * @param {string} source
+ * @returns {Array<{ line: number }>}
+ */
+export function findIncompleteStringEscapes(filePath, source) {
+  if (!source.includes('.replace(')) return [];
+  const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
+  /** @type {Array<{ line: number }>} */
+  const violations = [];
+
+  /**
+   * @param {ts.Expression} expr
+   * @returns {boolean}
+   */
+  function chainEscapesBackslashes(expr) {
+    if (
+      ts.isCallExpression(expr) &&
+      ts.isPropertyAccessExpression(expr.expression) &&
+      expr.expression.name.text === 'replace'
+    ) {
+      const pattern = expr.arguments[0];
+      if (pattern && ts.isRegularExpressionLiteral(pattern) && pattern.text.includes('\\\\')) {
+        return true;
+      }
+      return chainEscapesBackslashes(expr.expression.expression);
+    }
+    return false;
+  }
+
+  /**
+   * @param {ts.Expression} arg
+   * @returns {boolean}
+   */
+  function replacementAddsBackslashEscape(arg) {
+    if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
+      return arg.text.includes('\\$');
+    }
+    if (ts.isTemplateExpression(arg)) {
+      return arg.head.text.includes('\\$');
+    }
+    return false;
+  }
+
+  /** @param {ts.Node} node */
+  function visit(node) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'replace'
+    ) {
+      const pattern = node.arguments[0];
+      const replacement = node.arguments[1];
+      if (
+        pattern &&
+        replacement &&
+        ts.isRegularExpressionLiteral(pattern) &&
+        !pattern.text.includes('\\\\') &&
+        replacementAddsBackslashEscape(replacement) &&
+        !chainEscapesBackslashes(node.expression.expression)
+      ) {
+        violations.push({
+          line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  return violations;
+}
+
+/**
+ * @returns {Array<{ file: string, line: number }>}
+ */
+function collectIncompleteStringEscapeViolations() {
+  const violations = [];
+  const files = collectPolicyFiles(ROOT, {
+    extensions: SOURCE_EXTENSIONS,
+    includeRootConfigs: true,
+  });
+  for (const filePath of files) {
+    const relative = path.relative(ROOT, filePath).replace(/\\/g, '/');
+    if (relative.startsWith('scripts/semgrep-tests-run/')) continue;
+    for (const violation of findIncompleteStringEscapes(relative, readText(filePath))) {
+      violations.push({ file: relative, ...violation });
+    }
+  }
+  return violations;
+}
+
+/**
  * @returns {Array<{ file: string, line: number, checkName: string, checkLine: number, useName: string, path: string }>}
  */
 function collectFileSystemReadRaceViolations() {
@@ -263,6 +358,20 @@ function main() {
       );
       process.exit(1);
     }
+  }
+
+  const escapeViolations = collectIncompleteStringEscapeViolations();
+  if (escapeViolations.length > 0) {
+    console.error(
+      'check-codeql-extensions: incomplete backslash escaping in .replace() (CodeQL js/incomplete-sanitization):\n',
+    );
+    for (const v of escapeViolations) {
+      console.error(`  ${v.file}:${v.line}`);
+    }
+    console.error(
+      "\nEscape backslashes first (e.g. .replace(/\\\\/g, '\\\\\\\\')) or match \\\\ in the regex; see .github/codeql/README.md.",
+    );
+    process.exit(1);
   }
 
   const raceViolations = collectFileSystemReadRaceViolations();

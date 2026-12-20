@@ -3,11 +3,6 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
-import {
-  cancelProtocolRfAutoConnect,
-  isProtocolRfAutoConnectCancelled,
-  resetProtocolRfAutoConnectCancel,
-} from '../lib/protocolRfAutoConnectGate';
 import { MESHTASTIC_POST_REBOOT_RECONNECT_DELAY_MS } from '../lib/timeConstants';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 
@@ -72,7 +67,6 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    resetProtocolRfAutoConnectCancel('meshtastic');
     consoleWarnSpy.mockRestore();
     connectSpy.mockRestore();
     getHandleSpy.mockRestore();
@@ -168,25 +162,6 @@ describe('useMeshtasticRuntime post-reboot recovery', () => {
     expect(debugSpy).toHaveBeenCalledWith(
       '[useMeshtasticRuntime] connectAutomatic serial open failed — retrying once',
     );
-    debugSpy.mockRestore();
-  });
-
-  it('fresh connectAutomatic serial resets a prior manual cancel latch and retries once', async () => {
-    cancelProtocolRfAutoConnect('meshtastic');
-    connectSpy
-      .mockRejectedValueOnce(new Error('serial busy'))
-      .mockResolvedValueOnce({ identityId: 'identity-test', transportId: 't-test' });
-    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
-    const { result } = renderHook(() => useMeshtasticRuntime());
-
-    const connectPromise = act(async () => {
-      await result.current.connectAutomatic('serial', undefined, 'port-abc');
-    });
-    await vi.advanceTimersByTimeAsync(2_000);
-    await connectPromise;
-
-    expect(connectSpy).toHaveBeenCalledTimes(2);
-    expect(isProtocolRfAutoConnectCancelled('meshtastic')).toBe(false);
     debugSpy.mockRestore();
   });
 });

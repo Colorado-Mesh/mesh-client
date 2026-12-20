@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { findFileSystemReadRaces } from './check-codeql-extensions.mjs';
+import {
+  findFileSystemReadRaces,
+  findIncompleteStringEscapes,
+} from './check-codeql-extensions.mjs';
 
 describe('check-codeql-extensions filesystem race guard', () => {
   it('flags statSync then readFileSync on the same path in one function', () => {
@@ -98,5 +101,23 @@ const text = fs.readFileSync(filePath, 'utf8');
         path: 'filePath',
       },
     ]);
+  });
+});
+
+describe('check-codeql-extensions incomplete string escape guard', () => {
+  it('flags backslash escaping through .replace() without escaping input backslashes', () => {
+    const source = `const escaped = rawPath.replace(/([\\s;])/g, '\\\\$1');`;
+    expect(findIncompleteStringEscapes('fixture.ts', source)).toEqual([{ line: 1 }]);
+  });
+
+  it('allows escaping backslashes first or matching backslashes in the regex', () => {
+    const source = `
+const first = rawPath
+  .replace(/\\/g, '\\\\')
+  .replace(/([\\s;])/g, '\\\\$1');
+const backslashClass = raw.replace(/[\\\\%_]/g, '\\\\$&');
+const stripping = raw.replace(/[^a-z]/g, '');
+`;
+    expect(findIncompleteStringEscapes('fixture.ts', source)).toEqual([]);
   });
 });

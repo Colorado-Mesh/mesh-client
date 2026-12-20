@@ -271,6 +271,15 @@ describe('GATT pairing IPC (source contract)', () => {
     expect(body.slice(sizeIdx, dialogIdx)).toContain('throw new Error(');
   });
 
+  it('chat:outbox:remove rejects when the database is unavailable or deletion fails', () => {
+    const handlerIdx = INDEX_SOURCE.indexOf("ipcMain.handle('chat:outbox:remove'");
+    expect(handlerIdx).toBeGreaterThan(-1);
+    const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 900);
+    expect(body).toContain('if (!db) {');
+    expect(body).toContain("throw new Error('chat:outbox:remove: database unavailable')");
+    expect(body).toMatch(/finishDbIpcHandler\('chat:outbox:remove', err\);\s*\n\s*throw err;/);
+  });
+
   it('chat:outbox:add rejects an invalid identity id instead of storing it as legacy', () => {
     const handlerIdx = INDEX_SOURCE.indexOf("ipcMain.handle('chat:outbox:add'");
     expect(handlerIdx).toBeGreaterThan(-1);

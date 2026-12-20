@@ -6463,11 +6463,20 @@ ipcMain.handle('chat:outbox:remove', (event, id: unknown) => {
     assertIpcSender(event, 'chat:outbox:remove');
     if (typeof id !== 'number' || !Number.isInteger(id))
       throw new Error('chat:outbox:remove: invalid id');
-    const db = getDbForIpc('chat:outbox:remove');
-    if (!db) return;
+  } catch (err) {
+    finishDbIpcHandler('chat:outbox:remove', err);
+    throw err;
+  }
+  const db = getDbForIpc('chat:outbox:remove');
+  if (!db) {
+    // Renderer's discard() contract must reject when deletion cannot be persisted.
+    throw new Error('chat:outbox:remove: database unavailable');
+  }
+  try {
     db.prepareOnce('DELETE FROM chat_outbox WHERE id = ?').run(id);
   } catch (err) {
     finishDbIpcHandler('chat:outbox:remove', err);
+    throw err;
   }
 });
 

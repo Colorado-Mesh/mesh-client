@@ -596,7 +596,29 @@ export function drainChatOutboxOnce({
           (rowFilter == null || rowFilter(r)),
       );
       if (nextIndex < 0) break;
-      const [row] = remaining.splice(nextIndex, 1);
+      let row = remaining[nextIndex];
+      if (row == null) break;
+      remaining.splice(nextIndex, 1);
+      if (isScheduledOutboxRow(row)) {
+        // A schedule edit can move this row while the drain holds an older snapshot. Re-read
+        // the persisted row (under the drain lock) before treating the snapshot as authorization.
+        const persisted = await window.electronAPI.chat.outbox.list(protocol);
+        const fresh = persisted.find((r) => r.id === row.id);
+        if (!fresh) {
+          trackRemove(row.id);
+          continue;
+        }
+        const freshNow = Date.now();
+        if (
+          !isEligibleForDrain(fresh, freshNow) ||
+          !outboxRowMatchesConnectedIdentity(fresh, identityNow()) ||
+          (rowFilter != null && !rowFilter(fresh))
+        ) {
+          trackUpdate(row.id, fresh);
+          continue;
+        }
+        row = fresh;
+      }
       attempted += 1;
       // Upgrade path: do not TX legacy MeshCore multi-split rows queued before single-packet.
       if (isLegacySinglePacketMultipartOutboxRow(row)) {
@@ -650,6 +672,8 @@ export interface UseChatOutbox {
   queue: (entry: OutboxEntryInput) => Promise<OutboxEntry>;
   retry: (id: number) => void;
   cancel: (id: number) => void;
+  /** Remove a row and wait for persistence; rejects so callers can fail closed. */
+  discard: (id: number) => Promise<void>;
   /**
    * Change a scheduled send's time and/or text (multi-part rows: time only). Resolves false when
    * the row is no longer scheduled, the time is invalid, or persistence failed (row unchanged).
@@ -855,104 +879,108 @@ export function useChatOutbox({
     [drainOnce, updateRow],
   );
 
-  const cancel = useCallback(
-    (id: number) => {
+  const discard = useCallback(
+    async (id: number): Promise<void> => {
       // Stop an in-flight send / network-ACK wait first so the drain does not re-persist it.
       abortOutboxRowSend(id);
-      void window.electronAPI.chat.outbox
-        .remove(id)
-        .then(() => {
-          removeRow(id);
-        })
-        .catch((err: unknown) => {
-          console.warn('mcL0736 [useChatOutbox] cancel failed', err);
-        });
+      await window.electronAPI.chat.outbox.remove(id);
+      removeRow(id);
     },
     [removeRow],
   );
 
+  const cancel = useCallback(
+    (id: number) => {
+      void discard(id).catch((err: unknown) => {
+        console.warn('mcL0736 [useChatOutbox] cancel failed', err);
+      });
+    },
+    [discard],
+  );
+
   const editScheduled = useCallback(
     async (id: number, patch: ScheduledSendPatch): Promise<boolean> => {
-      const current = rowsRef.current;
-      const row = current.find((r) => r.id === id);
-      if (row == null || !isScheduledOutboxRow(row)) return false;
-      const scheduledAt = patch.scheduledAt ?? row.nextRetryAt;
-      if (scheduledAt == null || validateScheduledAt(scheduledAt) !== 'ok') return false;
-      const payload = patch.payload?.trim();
-      const textChanged = payload != null && payload !== row.payload;
-      if (textChanged && (payload.length === 0 || row.groupId != null)) return false;
-      try {
-        if (textChanged) {
-          // Failure point: add-then-remove so a failed add never loses the message. If the old row
-          // cannot be removed we drop the new one, leaving the original untouched.
-          const added = await window.electronAPI.chat.outbox.add({
-            protocol: row.protocol,
-            viewKey: row.viewKey,
-            channel: row.channel,
-            toNode: row.toNode,
-            payload,
-            replyId: row.replyId,
-            status: 'queued',
-            error: null,
-            nextRetryAt: scheduledAt,
-            groupId: null,
-            groupIndex: null,
-            groupTotal: null,
-            // Keep a legacy null. Stamping the current identity would change which radio sends it.
-            identityId: row.identityId ?? null,
-          });
-          try {
-            abortOutboxRowSend(id);
-            await window.electronAPI.chat.outbox.remove(id);
-          } catch (removeErr: unknown) {
-            await window.electronAPI.chat.outbox.remove(added.id).catch((e: unknown) => {
-              console.warn('mcL0737 [useChatOutbox] rollback of edited scheduled row failed', e);
+      return withChatOutboxDrainLock(protocol, async () => {
+        try {
+          const current = await window.electronAPI.chat.outbox.list(protocol);
+          const row = current.find((r) => r.id === id);
+          if (row == null || !isScheduledOutboxRow(row)) return false;
+          const scheduledAt = patch.scheduledAt ?? row.nextRetryAt;
+          if (scheduledAt == null || validateScheduledAt(scheduledAt) !== 'ok') return false;
+          const payload = patch.payload?.trim();
+          const textChanged = payload != null && payload !== row.payload;
+          if (textChanged && (payload.length === 0 || row.groupId != null)) return false;
+          if (textChanged) {
+            // Failure point: add-then-remove so a failed add never loses the message. If the old row
+            // cannot be removed we drop the new one, leaving the original untouched.
+            const added = await window.electronAPI.chat.outbox.add({
+              protocol: row.protocol,
+              viewKey: row.viewKey,
+              channel: row.channel,
+              toNode: row.toNode,
+              payload,
+              replyId: row.replyId,
+              status: 'queued',
+              error: null,
+              nextRetryAt: scheduledAt,
+              groupId: null,
+              groupIndex: null,
+              groupTotal: null,
+              // Keep a legacy null. Stamping the current identity would change which radio sends it.
+              identityId: row.identityId ?? null,
             });
-            throw removeErr;
+            try {
+              abortOutboxRowSend(id);
+              await window.electronAPI.chat.outbox.remove(id);
+            } catch (removeErr: unknown) {
+              await window.electronAPI.chat.outbox.remove(added.id).catch((e: unknown) => {
+                console.warn('mcL0737 [useChatOutbox] rollback of edited scheduled row failed', e);
+              });
+              throw removeErr;
+            }
+            const next = [...current.filter((r) => r.id !== id), added];
+            setRows(next);
+            scheduleRetryTimer(next);
+            return true;
           }
-          const next = [...current.filter((r) => r.id !== id), added];
+          const targets = scheduledGroupRows(current, row).filter(isScheduledOutboxRow);
+          const done: number[] = [];
+          try {
+            for (const target of targets) {
+              await window.electronAPI.chat.outbox.updateStatus(
+                target.id,
+                'queued',
+                undefined,
+                scheduledAt,
+              );
+              done.push(target.id);
+            }
+          } catch (persistErr: unknown) {
+            // Partial multi-part failure: restore the rows already moved so the group stays aligned.
+            await Promise.all(
+              done.map((doneId) =>
+                window.electronAPI.chat.outbox
+                  .updateStatus(doneId, 'queued', undefined, row.nextRetryAt ?? undefined)
+                  .catch((e: unknown) => {
+                    console.warn('mcL0738 [useChatOutbox] reschedule rollback failed', doneId, e);
+                  }),
+              ),
+            );
+            throw persistErr;
+          }
+          const next = current.map((r) =>
+            done.includes(r.id) ? { ...r, nextRetryAt: scheduledAt } : r,
+          );
           setRows(next);
           scheduleRetryTimer(next);
           return true;
+        } catch (err: unknown) {
+          console.warn('mcL0739 [useChatOutbox] editScheduled failed', id, err);
+          return false;
         }
-        const targets = scheduledGroupRows(current, row).filter(isScheduledOutboxRow);
-        const done: number[] = [];
-        try {
-          for (const target of targets) {
-            await window.electronAPI.chat.outbox.updateStatus(
-              target.id,
-              'queued',
-              undefined,
-              scheduledAt,
-            );
-            done.push(target.id);
-          }
-        } catch (persistErr: unknown) {
-          // Partial multi-part failure: restore the rows already moved so the group stays aligned.
-          await Promise.all(
-            done.map((doneId) =>
-              window.electronAPI.chat.outbox
-                .updateStatus(doneId, 'queued', undefined, row.nextRetryAt ?? undefined)
-                .catch((e: unknown) => {
-                  console.warn('mcL0738 [useChatOutbox] reschedule rollback failed', doneId, e);
-                }),
-            ),
-          );
-          throw persistErr;
-        }
-        const next = current.map((r) =>
-          done.includes(r.id) ? { ...r, nextRetryAt: scheduledAt } : r,
-        );
-        setRows(next);
-        scheduleRetryTimer(next);
-        return true;
-      } catch (err: unknown) {
-        console.warn('mcL0739 [useChatOutbox] editScheduled failed', id, err);
-        return false;
-      }
+      });
     },
-    [scheduleRetryTimer],
+    [protocol, scheduleRetryTimer],
   );
-
-  return { rows, queue, retry, cancel, editScheduled, drainNow: drainOnce };
+  return { rows, queue, retry, cancel, discard, editScheduled, drainNow: drainOnce };
 }
