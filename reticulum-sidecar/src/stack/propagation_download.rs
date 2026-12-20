@@ -160,14 +160,24 @@ pub(crate) fn deposit_client_blob_for_test(
     use rns_identity::stamps::StampControl;
     let tid = propagation_transient_id(blob);
     let ctl = StampControl::default();
-    let generated = lxmf_core::stamper::generate_stamp(
-        &tid,
-        node.min_stamp_cost(),
-        STAMP_WORKBLOCK_EXPAND_ROUNDS_PN,
-        &ctl,
-    )
-    .expect("test stamp");
-    let Some((stamp, _)) = generated else {
+    let cost = node.min_stamp_cost();
+    // A cost-0 stamp is random and can measure value 0.0, which a propagation
+    // node refuses as already-processed; retry until the generated stamp is
+    // non-zero so tests are not flaky.
+    let mut stamp = None;
+    for _ in 0..8 {
+        let Some((candidate, value)) =
+            lxmf_core::stamper::generate_stamp(&tid, cost, STAMP_WORKBLOCK_EXPAND_ROUNDS_PN, &ctl)
+                .expect("test stamp")
+        else {
+            return false;
+        };
+        if value > 0.0 {
+            stamp = Some(candidate);
+            break;
+        }
+    }
+    let Some(stamp) = stamp else {
         return false;
     };
     accept_stamped_for_test(node, blob, &stamp)

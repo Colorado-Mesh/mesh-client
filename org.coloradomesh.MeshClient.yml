@@ -25,14 +25,7 @@ finish-args:
   - --socket=fallback-x11
   - --socket=wayland
   - --socket=pulseaudio
-  # Host home is not mounted. Only Reticulum config discovery/import reads these
-  # files; app data lives in the sandbox, and file pickers use the XDG portal.
-  - --filesystem=~/.reticulum:ro
-  - --filesystem=~/.config/reticulum:ro
-  - --filesystem=~/.config/rsReticulum:ro
-  - --filesystem=~/.rsReticulum:ro
-  - --filesystem=xdg-download
-  - --env=GTK_USE_PORTAL=1
+  - --filesystem=home
   - --system-talk-name=org.bluez
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher

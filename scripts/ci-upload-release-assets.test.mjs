@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  expectedPackageTag,
   findDuplicateBasenames,
   parseReleaseId,
   parseUploadArgs,
@@ -32,6 +33,7 @@ describe('parseUploadArgs', () => {
     expect(parseUploadArgs(['a.deb', '--manifest', 'list.txt', 'b.rpm'])).toEqual({
       patterns: ['a.deb', 'b.rpm'],
       manifestPath: 'list.txt',
+      verifyPackageTag: false,
     });
   });
 
@@ -39,7 +41,36 @@ describe('parseUploadArgs', () => {
     expect(parseUploadArgs(['--manifest', 'list.txt'])).toEqual({
       patterns: [],
       manifestPath: 'list.txt',
+      verifyPackageTag: false,
     });
+  });
+
+  it('parses --verify-package-tag', () => {
+    expect(parseUploadArgs(['--verify-package-tag', '--manifest', 'list.txt'])).toEqual({
+      patterns: [],
+      manifestPath: 'list.txt',
+      verifyPackageTag: true,
+    });
+  });
+});
+
+describe('expectedPackageTag', () => {
+  it('derives the v-prefixed tag from package.json', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-pkg-'));
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '1.2.3' }));
+    expect(expectedPackageTag(dir)).toBe('v1.2.3');
+  });
+
+  it('fails closed when package.json is missing or lacks a version', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-pkg-bad-'));
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined);
+    expectedPackageTag(dir);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({}));
+    exitSpy.mockClear();
+    expectedPackageTag(dir);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    exitSpy.mockRestore();
   });
 });
 
@@ -106,6 +137,41 @@ describe('uploadReleaseAssets', () => {
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(upload).not.toHaveBeenCalled();
     exitSpy.mockRestore();
+  });
+
+  it('refuses a draft whose tag does not match the expected package tag', async () => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined);
+    const upload = vi.fn();
+    await uploadReleaseAssets({
+      releaseId: 9,
+      token: 'token',
+      files: ['/tmp/a.exe'],
+      expectedTag: 'v2.0.0',
+      get: async () => ({ id: 9, draft: true, tag_name: 'v1.9.0', assets: [] }),
+      upload,
+      log: () => {},
+    });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(upload).not.toHaveBeenCalled();
+    exitSpy.mockRestore();
+  });
+
+  it('uploads when the draft tag matches the expected package tag', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mesh-upload-tag-'));
+    const installer = path.join(dir, 'Mesh-client-Setup-2.0.0.exe');
+    writeFileSync(installer, 'installer');
+    const upload = vi.fn(async (opts) => ({ id: 1, name: opts.fileName }));
+    const count = await uploadReleaseAssets({
+      releaseId: 9,
+      token: 'token',
+      files: [installer],
+      expectedTag: 'v2.0.0',
+      get: async () => ({ id: 9, draft: true, tag_name: 'v2.0.0', assets: [] }),
+      upload,
+      log: () => {},
+    });
+    expect(count).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('refuses duplicate basenames before uploading', async () => {
