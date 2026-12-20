@@ -9,6 +9,7 @@ import {
   toggleFlag,
 } from '@/renderer/lib/meshtastic/meshtasticExtraConfigFields';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfigNumber, ConfigSelect, ConfigText, ConfigToggle } from './moduleConfigControls';
 
 export function MeshtasticExtraConfigField({
@@ -24,8 +25,8 @@ export function MeshtasticExtraConfigField({
 }) {
   const { t } = useTranslation();
   const legendId = useId();
-  const label = t(spec.labelKey);
-  const description = spec.descKey ? t(spec.descKey) : undefined;
+  const label = t(asAppTranslationKey(spec.labelKey));
+  const description = spec.descKey ? t(asAppTranslationKey(spec.descKey)) : undefined;
   const value = state.values[spec.key];
   const invalid = !state.result.ok && state.result.invalidKey === spec.key;
   const set = (v: boolean | number | string) => {
@@ -57,7 +58,7 @@ export function MeshtasticExtraConfigField({
           min={spec.min}
           max={spec.max}
           step={spec.step}
-          unit={spec.unitKey ? t(spec.unitKey) : undefined}
+          unit={spec.unitKey ? t(asAppTranslationKey(spec.unitKey)) : undefined}
           description={description}
         />
       );

@@ -1,6 +1,6 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
+import type { Translate } from '../translateTypes';
 import {
   buildMeshtasticMqttModuleApplyValue,
   isDefaultMeshtasticMqttServer,
@@ -10,7 +10,7 @@ import {
   validateMeshtasticMqttModuleApply,
 } from './meshtasticMqttModuleApply';
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = ((key: string) => key) as unknown as Translate;
 
 describe('meshtasticMqttModuleApply', () => {
   it('strips protobuf metadata', () => {

@@ -10,6 +10,7 @@ import {
   wadameshConsoleUrlToCompanionWs,
 } from '@/renderer/lib/wadameshConsole';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { INPUT_CLASS } from './ui/formClasses';
 
 type ConsoleTab = 'dashboard' | 'mesh' | 'screen' | 'files' | 'settings';
@@ -313,7 +314,7 @@ function WadameshDeviceCardInner({
                 }}
                 className="border-ink-700 text-ink-100 hover:bg-ink-800 rounded border px-2.5 py-1.5"
               >
-                {t(TAB_LABEL_KEYS[tab])}
+                {t(asAppTranslationKey(TAB_LABEL_KEYS[tab]))}
               </button>
             ))}
           </div>

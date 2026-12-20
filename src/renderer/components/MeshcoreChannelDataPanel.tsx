@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { meshcoreGroupDataApplication } from '@/shared/meshcoreGroupData';
 
 import { writeClipboardText } from '../lib/writeClipboardText';
@@ -14,7 +14,7 @@ export interface MeshcoreChannelDataPanelProps {
   identityId: string | null;
 }
 
-function applicationLabel(entry: MeshcoreChannelDataEntry, t: TFunction): string {
+function applicationLabel(entry: MeshcoreChannelDataEntry, t: Translate): string {
   const app = meshcoreGroupDataApplication(entry.dataType);
   if (app.kind === 'registered' && app.appName) return app.appName;
   if (app.kind === 'internal') return t('meshcoreChannelData.namespaceInternal');
@@ -32,7 +32,7 @@ function dataTypeLabel(dataType: number): string {
   return `0x${dataType.toString(16).padStart(4, '0')}`;
 }
 
-function signalText(entry: MeshcoreChannelDataEntry, t: TFunction): string {
+function signalText(entry: MeshcoreChannelDataEntry, t: Translate): string {
   const parts: string[] = [];
   if (entry.snr != null) parts.push(`SNR ${entry.snr.toFixed(1)}`);
   if (entry.rssi != null) parts.push(`RSSI ${entry.rssi.toFixed(1)}`);

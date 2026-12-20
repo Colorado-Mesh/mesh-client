@@ -58,6 +58,7 @@ import {
 } from '../lib/rawPacketLogSort';
 import { registerReticulumDestinationHash, reticulumHashToNodeId } from '../lib/reticulum/destHash';
 import { formatReticulumWireEnumLabel } from '../lib/reticulum/reticulumRawPacketLog';
+import type { Translate } from '../lib/translateTypes';
 import { ListInsightsToggle } from './charts/ListInsightsToggle';
 import { ListWithInsights } from './charts/ListWithInsights';
 import { PacketLogInsights } from './charts/PacketLogInsights';
@@ -97,7 +98,7 @@ function meshcoreRouteBarClass(route: string | null): string {
   return MESHCORE_ROUTE_BAR[route] ?? 'border-l-ink-600';
 }
 
-function meshcoreRouteBarTooltip(route: string | null, t: (key: string) => string): string {
+function meshcoreRouteBarTooltip(route: string | null, t: Translate): string {
   if (route === 'FLOOD' || route === 'TRANSPORT_FLOOD') {
     return t('rawPacketLog.routeBarFloodTooltip');
   }
@@ -151,10 +152,7 @@ function PacketTypeBadge({
   );
 }
 
-function meshcoreDeviceTypeTooltip(
-  hwModel: string | undefined,
-  t: (key: string) => string,
-): string {
+function meshcoreDeviceTypeTooltip(hwModel: string | undefined, t: Translate): string {
   if (hwModel === 'Repeater') return t('rawPacketLog.deviceTypeRepeaterTooltip');
   if (hwModel === 'Room') return t('rawPacketLog.deviceTypeRoomTooltip');
   if (hwModel === 'Sensor') return t('rawPacketLog.deviceTypeSensorTooltip');

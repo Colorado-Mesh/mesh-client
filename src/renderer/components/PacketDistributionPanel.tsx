@@ -1,10 +1,12 @@
-import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
+import type { Translate } from '@/renderer/lib/translateTypes';
+
 import { DIAGNOSTICS_STATS_DOCS_URL } from '../../shared/docsSite';
 import { chartTooltipStyles } from '../lib/charts';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import type {
   MeshcomRawPacketEntry,
@@ -190,7 +192,7 @@ function resolveNodeKey(
   k: string,
   getNodeLabel: (id: number) => string,
   variant: Variant,
-  t: TFunction,
+  t: Translate,
 ): string {
   if (variant === 'reticulum') return k;
   const id = parseInt(k, 10);
@@ -326,7 +328,10 @@ export default function PacketDistributionPanel({
       .sort((a, b) => b.count - a.count);
     const labelFn =
       variant === 'meshcom'
-        ? (k: string) => t(`rawPacketLog.meshcomKind.${k}`, { defaultValue: k.toUpperCase() })
+        ? (k: string) =>
+            t(asAppTranslationKey(`rawPacketLog.meshcomKind.${k}`), {
+              defaultValue: k.toUpperCase(),
+            })
         : (k: string) => k;
     return buildSlices(sorted, labelFn, t('packetDistribution.other'));
   }, [filtered, t, variant]);

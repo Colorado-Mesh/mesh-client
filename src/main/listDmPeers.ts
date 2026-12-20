@@ -62,10 +62,10 @@ export function listMeshtasticDmPeersFromDb(
        ORDER BY last_message_at DESC
        LIMIT ?`,
     )
-    .all(own, broadcast, ...identityBinds, own, own, own, broadcast, safeLimit) as {
-    node_id: number;
-    last_message_at: number;
-  }[];
+    .all<{
+      node_id: number;
+      last_message_at: number;
+    }>(own, broadcast, ...identityBinds, own, own, own, broadcast, safeLimit);
   return rows.map((r) => ({
     node_id: r.node_id >>> 0,
     last_message_at: r.last_message_at || 0,
@@ -114,10 +114,10 @@ export function listMeshcoreDmPeersFromDb(
        ORDER BY last_message_at DESC
        LIMIT ?`,
     )
-    .all(own, own, own, own, own, ...identityBinds, own, own, own, safeLimit) as {
-    node_id: number;
-    last_message_at: number;
-  }[];
+    .all<{
+      node_id: number;
+      last_message_at: number;
+    }>(own, own, own, own, own, ...identityBinds, own, own, own, safeLimit);
   return rows.map((r) => ({
     node_id: r.node_id >>> 0,
     last_message_at: r.last_message_at || 0,

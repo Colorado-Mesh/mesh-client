@@ -1,16 +1,17 @@
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 
 import type {
   CongestionLine,
   RfDuplicateOriginator,
 } from '../lib/diagnostics/meshCongestionAttribution';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { getRoleInfo } from '../lib/roleInfo';
 import type { MeshNode } from '../lib/types';
 
-function renderCongestionLine(line: CongestionLine, t: TFunction) {
+function renderCongestionLine(line: CongestionLine, t: Translate) {
   switch (line.key) {
     case 'partialSamples':
       return t('meshCongestion.partialSamples', line.values);
@@ -84,7 +85,9 @@ export default function MeshCongestionAttributionBlock({
               return (
                 <li key={o.nodeId} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="text-ink-300">{name}</span>
-                  <span className="text-muted">({t(role.labelKey, role.labelParams ?? {})})</span>
+                  <span className="text-muted">
+                    ({t(asAppTranslationKey(role.labelKey), role.labelParams ?? {})})
+                  </span>
                   <span className="text-ink-600">
                     +{o.echoScore}{' '}
                     {o.echoScore === 1

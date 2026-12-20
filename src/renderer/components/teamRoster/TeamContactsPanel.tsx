@@ -20,6 +20,7 @@ import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { TeamMember, TeamMemberLink } from '@/shared/teamRosterTypes';
 import { rosterLinksOf } from '@/shared/teamRosterTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { TeamContactDetailDialog } from './TeamContactDetailDialog';
 import { TeamContactEditorDialog } from './TeamContactEditorDialog';
 import { TeamPresenceDot } from './TeamPresenceDot';
@@ -218,7 +219,11 @@ export default function TeamContactsPanel({
                       ) : null}
                       {presence?.lastActive ? (
                         <span className="text-ink-400 text-label">
-                          {t(TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol])}
+                          {t(
+                            asAppTranslationKey(
+                              TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol],
+                            ),
+                          )}
                         </span>
                       ) : null}
                     </div>
@@ -311,7 +316,9 @@ export default function TeamContactsPanel({
                           type="button"
                           className={buttonClassName('secondary', 'sm')}
                           aria-label={t('teamRoster.unlinkAria', {
-                            protocol: t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]),
+                            protocol: t(
+                              asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]),
+                            ),
                             name: link.longName?.trim() || link.durableKey,
                           })}
                           onClick={() => {
@@ -319,7 +326,9 @@ export default function TeamContactsPanel({
                           }}
                         >
                           {t('teamRoster.unlink', {
-                            protocol: t(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]),
+                            protocol: t(
+                              asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[link.protocol]),
+                            ),
                           })}
                           {link.longName ? ` · ${link.longName}` : ''}
                         </button>

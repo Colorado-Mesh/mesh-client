@@ -17,6 +17,7 @@ import {
   type ReticulumPropagationMode,
 } from '@/renderer/lib/reticulum/reticulumPropagationMode';
 import { RETICULUM_PROPAGATION_REFRESH_MIN_VISIBLE_MS } from '@/renderer/lib/reticulum/reticulumPropagationSync';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import {
   type DiscoveredPropagationRow,
   useReticulumPropagationStore,
@@ -26,6 +27,7 @@ import {
   reticulumPropagationAutoSyncOptionKey,
 } from '@/shared/reticulumPropagationAutoSync';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { ReticulumPropagationEstablishRecoveryCallout } from './ReticulumPropagationEstablishRecoveryCallout';
 import {
@@ -47,9 +49,9 @@ const PROPAGATION_NODE_STATUS_KEYS = new Set([
   'online',
 ]);
 
-function formatPropagationNodeStatus(status: string, t: (key: string) => string): string {
+function formatPropagationNodeStatus(status: string, t: Translate): string {
   if (PROPAGATION_NODE_STATUS_KEYS.has(status)) {
-    return t(`reticulumPropagation.nodeStatus.${status}`);
+    return t(asAppTranslationKey(`reticulumPropagation.nodeStatus.${status}`));
   }
   return status;
 }
@@ -313,8 +315,11 @@ export default function ReticulumPropagationSection({
             'reticulumPropagation.syncFailed';
           addToast(
             name
-              ? t('reticulumPropagation.syncErrorWithTarget', { name, message: t(errKey) })
-              : t(errKey),
+              ? t('reticulumPropagation.syncErrorWithTarget', {
+                  name,
+                  message: t(asAppTranslationKey(errKey)),
+                })
+              : t(asAppTranslationKey(errKey)),
             'error',
           );
           return;
@@ -425,7 +430,7 @@ export default function ReticulumPropagationSection({
           const errKey =
             useReticulumPropagationStore.getState().lastAddError ??
             'reticulumPropagation.addFailed';
-          addToast(t(errKey), 'error');
+          addToast(t(asAppTranslationKey(errKey)), 'error');
         }
       })
       .catch((err: unknown) => {
@@ -824,7 +829,7 @@ export default function ReticulumPropagationSection({
         >
           {RETICULUM_PROPAGATION_AUTO_SYNC_INTERVALS_SEC.map((sec) => (
             <option key={sec} value={sec}>
-              {t(reticulumPropagationAutoSyncOptionKey(sec))}
+              {t(asAppTranslationKey(reticulumPropagationAutoSyncOptionKey(sec)))}
             </option>
           ))}
         </select>
@@ -920,7 +925,7 @@ export default function ReticulumPropagationSection({
                   const errKey =
                     useReticulumPropagationStore.getState().lastAddError ??
                     'reticulumPropagation.addFailed';
-                  addToast(t(errKey), 'error');
+                  addToast(t(asAppTranslationKey(errKey)), 'error');
                 }
               })
               .catch((err: unknown) => {

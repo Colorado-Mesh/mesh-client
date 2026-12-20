@@ -11,6 +11,8 @@ import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticul
 import { routeScannedQr } from '@/renderer/lib/scanQrRoute';
 import { isSarnegLicensedBlockedNow, useSarnegStore } from '@/renderer/stores/sarnegStore';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 export interface GlobalScanQrControlProps {
   /** MeshCore contact import (DB + store). Omit when protocol lacks contact QR. */
   importMeshcoreContactFromQr?: (text: string) => Promise<MeshcoreQrImportResult>;
@@ -43,7 +45,7 @@ export default function GlobalScanQrControl({
               return;
             }
             const result = await importMeshcoreContactFromQr(action.text);
-            addToast(t(result.toastKey), result.ok ? 'success' : 'error');
+            addToast(t(asAppTranslationKey(result.toastKey)), result.ok ? 'success' : 'error');
             if (result.ok) onHandled?.();
             return;
           }

@@ -88,8 +88,9 @@ export function annotateRendererMemorySample(
 export function pruneRendererMemorySamples(db: NodeSqliteDB, now: number): void {
   const cutoff = now - RENDERER_MEMORY_SAMPLE_MAX_AGE_MS;
   db.prepare(`DELETE FROM renderer_memory_samples WHERE captured_at < ?`).run(cutoff);
-  const countRow = db.prepare(`SELECT COUNT(*) AS c FROM renderer_memory_samples`).get() as
-    { c: number } | undefined;
+  const countRow = db
+    .prepare(`SELECT COUNT(*) AS c FROM renderer_memory_samples`)
+    .get<{ c: number }>();
   const count = countRow?.c ?? 0;
   if (count <= RENDERER_MEMORY_SAMPLE_MAX_ROWS) return;
   const excess = count - RENDERER_MEMORY_SAMPLE_MAX_ROWS;
@@ -110,21 +111,21 @@ export function summarizeRendererMemorySamples(db: NodeSqliteDB): RendererMemory
               MAX(bytes) AS maxBytes
        FROM renderer_memory_samples`,
     )
-    .get() as {
-    count: number;
-    firstAt: number | null;
-    lastAt: number | null;
-    minBytes: number | null;
-    maxBytes: number | null;
-  };
+    .get<{
+      count: number;
+      firstAt: number | null;
+      lastAt: number | null;
+      minBytes: number | null;
+      maxBytes: number | null;
+    }>();
   const spanMs =
-    row.firstAt != null && row.lastAt != null ? Math.max(0, row.lastAt - row.firstAt) : null;
+    row?.firstAt != null && row.lastAt != null ? Math.max(0, row.lastAt - row.firstAt) : null;
   return {
-    count: row.count,
-    firstAt: row.firstAt,
-    lastAt: row.lastAt,
-    minBytes: row.minBytes,
-    maxBytes: row.maxBytes,
+    count: row?.count ?? 0,
+    firstAt: row?.firstAt ?? null,
+    lastAt: row?.lastAt ?? null,
+    minBytes: row?.minBytes ?? null,
+    maxBytes: row?.maxBytes ?? null,
     spanMs,
   };
 }
@@ -166,17 +167,17 @@ export function listRendererMemorySamples(
        ORDER BY captured_at DESC
        LIMIT ?`,
     )
-    .all(limit) as {
-    capturedAt: number;
-    bytes: number;
-    source: RendererMemorySampleSource;
-    appVersion: string | null;
-    sessionId: string | null;
-    jsHeapBytes: number | null;
-    totalJsHeapBytes: number | null;
-    domNodes: number | null;
-    gaugesJson: string | null;
-  }[];
+    .all<{
+      capturedAt: number;
+      bytes: number;
+      source: RendererMemorySampleSource;
+      appVersion: string | null;
+      sessionId: string | null;
+      jsHeapBytes: number | null;
+      totalJsHeapBytes: number | null;
+      domNodes: number | null;
+      gaugesJson: string | null;
+    }>(limit);
   rows.reverse();
   return rows.map(({ gaugesJson, ...row }) => ({
     ...row,

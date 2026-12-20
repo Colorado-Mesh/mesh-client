@@ -22,6 +22,7 @@ import {
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import type { NomadServingPageEntry, NomadServingStatus } from '@/shared/nomad-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import MicronPageEditor from './MicronPageEditor';
 import NomadPageAccessDialog from './NomadPageAccessDialog';
 import { PromptModal } from './PromptModal';
@@ -162,7 +163,7 @@ export default function NomadPageServerPanel({
       try {
         const body = await fn();
         if (!body.ok) {
-          setError(humanizeNomadPageError(body.error, t) || t(failKey));
+          setError(humanizeNomadPageError(body.error, t) || t(asAppTranslationKey(failKey)));
         } else {
           if (body.serving) {
             setStatus(body.serving);
@@ -174,7 +175,7 @@ export default function NomadPageServerPanel({
       } catch (e) {
         console.debug('[renderer/components/NomadPageServerPanel] catch:', e);
 
-        setError(humanizeNomadPageError(String(e), t) || t(failKey));
+        setError(humanizeNomadPageError(String(e), t) || t(asAppTranslationKey(failKey)));
       } finally {
         setBusy(false);
       }

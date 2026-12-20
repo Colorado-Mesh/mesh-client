@@ -9,6 +9,7 @@ import type { MeshProtocol } from '@/renderer/lib/types';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import { RADIO_HEALTH_RETENTION_MS, type RadioHealthSample } from '@/shared/radioHealth';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { ChartFrame } from './ChartFrame';
 
 type RangeKey = '1h' | '24h' | '7d';
@@ -167,7 +168,7 @@ export function RadioHealthCharts({
                   : 'text-muted hover:bg-ink-800 hover:text-ink-100'
               }`}
             >
-              {t(RANGE_LABEL_KEYS[value])}
+              {t(asAppTranslationKey(RANGE_LABEL_KEYS[value]))}
             </button>
           ))}
         </div>

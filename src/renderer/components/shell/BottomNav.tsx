@@ -22,6 +22,8 @@ import {
   type NavSectionId,
 } from '@/renderer/lib/navSections';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 export interface BottomNavProps {
   sections: readonly NavSection[];
   activeSectionId: NavSectionId | undefined;
@@ -64,7 +66,7 @@ export function BottomNav({
       className="bg-deep-black border-ink-800 flex shrink-0 items-stretch border-t px-1 pb-[env(safe-area-inset-bottom)]"
     >
       {primary.map((section) => {
-        const label = t(NAV_SECTION_LABEL_KEYS[section.id]);
+        const label = t(asAppTranslationKey(NAV_SECTION_LABEL_KEYS[section.id]));
         const badge = sectionBadge(section, badgeCounts);
         const isActive = section.id === activeSectionId;
         const showDeviceAttention = section.id === 'device' && deviceAttention;

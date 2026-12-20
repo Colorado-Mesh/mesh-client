@@ -1,6 +1,5 @@
-import type { TFunction } from 'i18next';
-
 import { meshcomGrcChannelLabel } from '@/renderer/lib/meshcom/meshcomGrcGroups';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { DeviceRecord } from '@/renderer/stores/deviceStore';
 import { getDevice } from '@/renderer/stores/deviceStore';
 import { useRrcHubStore } from '@/renderer/stores/rrcHubStore';
@@ -11,7 +10,7 @@ import { resolveChannelTargetIndex } from './resolveChannelTarget';
 /** Localized kind prefix (`Meshtastic channel` / `MeshCore channel` / `MeshCom channel`). */
 function channelKindLabel(
   kind: 'meshtastic-channel' | 'meshcore-channel' | 'meshcom-channel',
-  t: TFunction,
+  t: Translate,
 ): string {
   if (kind === 'meshtastic-channel') return t('scheduledBroadcasts.targetKind.meshtasticChannel');
   if (kind === 'meshcore-channel') return t('scheduledBroadcasts.targetKind.meshcoreChannel');
@@ -43,7 +42,7 @@ export function formatScheduledBroadcastChannelLabel(
     ScheduledBroadcastTarget,
     'kind' | 'identityId' | 'channelIndex' | 'channelKey' | 'grcId'
   >,
-  t: TFunction,
+  t: Translate,
   deviceOverride?: DeviceRecord,
 ): string {
   if (target.kind === 'meshcom-channel') {
@@ -91,7 +90,7 @@ export function resolveRrcHubDisplayLabel(
 export function formatScheduledBroadcastRrcRoomLabel(
   target: Pick<ScheduledBroadcastTarget, 'hubDestHash' | 'room'> &
     Partial<Pick<ScheduledBroadcastTarget, 'label'>>,
-  t: TFunction,
+  t: Translate,
   hubDisplayNameOverride?: string | null,
 ): string {
   const room = (target.room ?? target.label ?? '').trim();
@@ -103,7 +102,7 @@ export function formatScheduledBroadcastRrcRoomLabel(
 /** Refresh display label from live data for any target kind. */
 export function formatScheduledBroadcastTargetLabel(
   target: ScheduledBroadcastTarget,
-  t: TFunction,
+  t: Translate,
   deviceOverride?: DeviceRecord,
   hubDisplayNameOverride?: string | null,
 ): string {

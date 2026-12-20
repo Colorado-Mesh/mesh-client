@@ -1,6 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -9,9 +8,10 @@ import { computeTabMappings } from '@/renderer/lib/appTabMappings';
 import { computeNavSections } from '@/renderer/lib/navSections';
 import { MESHCORE_CAPABILITIES } from '@/renderer/lib/radio/BaseRadioProvider';
 
+import type { Translate } from '../../lib/translateTypes';
 import { BottomNav } from './BottomNav';
 
-const identityT = ((key: string) => key) as unknown as TFunction;
+const identityT = ((key: string) => key) as unknown as Translate;
 const sections = computeNavSections(
   computeTabMappings(identityT, 'meshcore', MESHCORE_CAPABILITIES),
   MESHCORE_CAPABILITIES,

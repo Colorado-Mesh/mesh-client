@@ -29,6 +29,7 @@ import {
 import { AI_CATCH_UP_DOCS_URL } from '@/shared/docsSite';
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { Button } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
 import { CHECKBOX_CLASS, INPUT_BOX_CLASS, SELECT_BOX_CLASS } from './ui/formClasses';
@@ -281,7 +282,11 @@ export function AppAiSection() {
                   {status.mlxHelperStatus === 'unavailable' && status.mlxHelperReason && (
                     <div className="space-y-2">
                       <p role="status" className="text-muted text-xs">
-                        {t(`aiSummary.mlxHelperReason.${status.mlxHelperReason}`)}
+                        {t(
+                          asAppTranslationKey(
+                            `aiSummary.mlxHelperReason.${status.mlxHelperReason}`,
+                          ),
+                        )}
                       </p>
                       <Button
                         size="sm"
@@ -297,7 +302,13 @@ export function AppAiSection() {
                               next.mlxHelperStatus === 'unavailable' &&
                               next.mlxHelperReason
                             ) {
-                              setNotice(t(`aiSummary.mlxHelperReason.${next.mlxHelperReason}`));
+                              setNotice(
+                                t(
+                                  asAppTranslationKey(
+                                    `aiSummary.mlxHelperReason.${next.mlxHelperReason}`,
+                                  ),
+                                ),
+                              );
                             } else {
                               setNotice(t('aiSummary.settingsError'));
                             }

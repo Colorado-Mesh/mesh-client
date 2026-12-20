@@ -13,6 +13,8 @@ import {
 } from '@/renderer/lib/reticulum/reticulumDefaultHubPresets';
 import type { ReticulumInterfaceRow } from '@/renderer/lib/reticulum/useReticulumInterfaceSnapshot';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -245,7 +247,9 @@ function RegionSection({
 
   return (
     <fieldset className="space-y-2">
-      <legend className="sr-only">{t(reticulumDefaultHubRegionLabelKey(region))}</legend>
+      <legend className="sr-only">
+        {t(asAppTranslationKey(reticulumDefaultHubRegionLabelKey(region)))}
+      </legend>
       <label className="text-ink-200 flex cursor-pointer items-center gap-2 text-sm font-medium">
         <input
           ref={regionCheckboxRef}
@@ -255,9 +259,9 @@ function RegionSection({
             onToggleRegion(region, e.target.checked);
           }}
           className="accent-brand-green"
-          aria-label={t(reticulumDefaultHubRegionLabelKey(region))}
+          aria-label={t(asAppTranslationKey(reticulumDefaultHubRegionLabelKey(region)))}
         />
-        <span>{t(reticulumDefaultHubRegionLabelKey(region))}</span>
+        <span>{t(asAppTranslationKey(reticulumDefaultHubRegionLabelKey(region)))}</span>
       </label>
       <ul className="ml-6 space-y-1.5">
         {presets.map((preset) => {

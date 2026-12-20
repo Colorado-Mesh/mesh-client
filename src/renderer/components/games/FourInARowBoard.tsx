@@ -16,6 +16,8 @@ import {
 } from '@/renderer/lib/reticulum/reticulumGamesOptimistic';
 import type { GameSession } from '@/shared/games-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 export interface FourInARowBoardProps {
   session: GameSession;
   onMove: (column: number) => void;
@@ -60,7 +62,9 @@ export function FourInARowBoard({ session, onMove, disabled = false }: FourInARo
   } else if (terminal === 'draw') {
     statusText = t('gamesPanel.fourInARow.draw');
   } else if (!isActive) {
-    statusText = t(`gamesPanel.status.${session.status}`, { defaultValue: session.status });
+    statusText = t(asAppTranslationKey(`gamesPanel.status.${session.status}`), {
+      defaultValue: session.status,
+    });
   } else if (isMyTurn) {
     statusText = t('gamesPanel.fourInARow.yourTurn');
   } else {

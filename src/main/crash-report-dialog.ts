@@ -126,7 +126,7 @@ export function hasStoredCrashReportConsent(): boolean {
   try {
     const row = getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(CRASH_REPORT_CONSENT_SETTING_KEY) as { value: string } | undefined;
+      .get<{ value: string }>(CRASH_REPORT_CONSENT_SETTING_KEY);
     return row?.value === CONSENT_GRANTED_VALUE;
   } catch (e: unknown) {
     console.debug(

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Translate } from './translateTypes';
 import {
   getWindowsBlePairState,
   isWindowsPinRejected,
@@ -73,7 +73,7 @@ describe('windowsBlePairing', () => {
 
   it('uses Linux-neutral copy for a rejected PIN on Linux', () => {
     const t = ((key: string, opts?: { msg?: string }) =>
-      opts?.msg ? `${key}|${opts.msg}` : key) as unknown as TFunction;
+      opts?.msg ? `${key}|${opts.msg}` : key) as unknown as Translate;
     const err = new WindowsBlePairingError('authentication_failed', 'BlueZ rejected the PIN');
     expect(windowsPairingFailureMessage(err, t, 'linux')).toBe(
       'connectionPanel.error.pinPairingFailed|connectionPanel.errors.ble.pairing_required',
@@ -84,7 +84,7 @@ describe('windowsBlePairing', () => {
   });
 
   it('maps Gatt pairing codes to locale keys and leaves sidecar English out', () => {
-    const t = ((key: string) => key) as unknown as TFunction;
+    const t = ((key: string) => key) as unknown as Translate;
     const sidecarEnglish = 'Windows pairing failed (status=NotReadyToPair)';
     expect(
       windowsPairingFailureMessage(

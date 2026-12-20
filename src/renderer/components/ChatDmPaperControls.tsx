@@ -14,6 +14,7 @@ import { showReticulumQrIngestToast } from '@/renderer/lib/reticulum/showReticul
 import { RETICULUM_DM_HEADER_ACTION_CLASS } from '@/renderer/lib/reticulumDmHeaderActions';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { TEXTAREA_BOX_CLASS } from './ui/formClasses';
 
 export interface ChatDmPaperShareControlProps {
@@ -93,7 +94,7 @@ export function ChatDmPaperShareControl({
         text,
       });
       if (!result.ok) {
-        addToast(t(result.errorKey), 'error');
+        addToast(t(asAppTranslationKey(result.errorKey)), 'error');
         return;
       }
       setUri(result.uri);

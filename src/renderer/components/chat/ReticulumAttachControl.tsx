@@ -20,6 +20,7 @@ import {
   RETICULUM_ATTACHMENT_MAX_TOTAL_BYTES,
 } from '@/shared/reticulum-attachment-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { HelpTooltip } from '../HelpTooltip';
 import { useToast } from '../Toast';
 import { Menu } from '../ui/Menu';
@@ -90,7 +91,7 @@ export function ReticulumAttachControl({
   const toastFailure = useCallback(
     (reason: AttachmentFailure) => {
       const key = FAILURE_KEYS[reason];
-      const message = t(key, {
+      const message = t(asAppTranslationKey(key), {
         limitKib: Math.round(RETICULUM_ATTACHMENT_MAX_TOTAL_BYTES / 1024),
         count: RETICULUM_ATTACHMENT_MAX_FILES,
       });

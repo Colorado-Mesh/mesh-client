@@ -10,6 +10,7 @@ import {
   type RngitPermKey,
 } from '@/renderer/lib/rngit/rngitPermissions';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { chipClass, INPUT_CLASS } from '../ui/formClasses';
 
 const BTN =
@@ -359,7 +360,7 @@ export function RngitPermissionsEditor({
                               togglePerm(identity.hash, perm);
                             }}
                           >
-                            {t(`rngitPermissions.perm.${perm}`)}
+                            {t(asAppTranslationKey(`rngitPermissions.perm.${perm}`))}
                           </button>
                         );
                       })

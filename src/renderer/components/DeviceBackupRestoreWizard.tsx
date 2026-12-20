@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +25,7 @@ import {
   saveMeshtasticDmKeyBackup,
 } from '@/renderer/lib/meshtasticDmKeyBackupStorage';
 import { isTopmostAriaModal } from '@/renderer/lib/modalZIndex';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type {
   DeviceBackupApplySummary,
   DeviceBackupConflictMode,
@@ -33,6 +33,7 @@ import type {
 import { formatIsoDateTime } from '@/shared/formatIsoDate';
 import { touch } from '@/shared/touch';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { buttonClassName } from './ui/Button';
 
@@ -56,7 +57,7 @@ function formatEntryLabel(entry: BackupIndexEntry, protocol: 'meshtastic' | 'mes
   return label;
 }
 
-function keyBackupFailureMessage(err: unknown, t: TFunction): string {
+function keyBackupFailureMessage(err: unknown, t: Translate): string {
   const code = err instanceof Error ? err.message : '';
   if (code === 'NO_BACKUP') return t('securityPanel.noBackupFound');
   if (code === 'MISSING_KEYS') return t('securityPanel.missingKeyMaterial');
@@ -361,7 +362,7 @@ export function DeviceBackupRestoreWizard({
         const code = e instanceof Error ? e.message : '';
         addToast(
           code.startsWith('deviceBackup.')
-            ? t(code)
+            ? t(asAppTranslationKey(code))
             : t('deviceBackup.importFailed', {
                 message: e instanceof Error ? e.message : t('common.unknown'),
               }),

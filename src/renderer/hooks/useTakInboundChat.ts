@@ -9,6 +9,7 @@ import type {
 } from '@/shared/tak-types';
 
 import { errLikeToLogString } from '../lib/errLikeToLogString';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { isTakIncidentSenderBlocked } from '../lib/tak/takBlockedSender';
 import { listTakConversationPeers, listTakDmProtocols } from '../lib/tak/takDirectMessages';
 import { startTakDmStatus } from '../lib/tak/takDmStatus';
@@ -181,7 +182,7 @@ export function useTakInboundChat(sources: TakChannelSources): void {
     if (!sinkActive) return;
     let cancelled = false;
     void setTakMecpLocale(i18n.language, (key: string, opts?: Record<string, unknown>) =>
-      t(key, opts ?? {}),
+      t(asAppTranslationKey(key), opts ?? {}),
     ).then(() => {
       if (!cancelled) setMecpLocaleLoads((n) => n + 1);
     });

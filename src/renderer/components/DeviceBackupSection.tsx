@@ -14,6 +14,7 @@ import type {
   DeviceBackupConflictMode,
 } from '@/shared/deviceBackupTypes';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { buttonClassName } from './ui/Button';
 
@@ -145,7 +146,7 @@ export function DeviceBackupSection({
         const code = e instanceof Error ? e.message : '';
         addToast(
           code.startsWith('deviceBackup.')
-            ? t(code)
+            ? t(asAppTranslationKey(code))
             : t('deviceBackup.importFailed', {
                 message: e instanceof Error ? e.message : t('common.unknown'),
               }),

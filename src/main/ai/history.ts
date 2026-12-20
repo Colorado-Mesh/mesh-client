@@ -211,7 +211,7 @@ function meshcomCallsignsForNodeIds(
       `SELECT DISTINCT UPPER(TRIM(callsign)) AS callsign FROM meshcom_contacts
        WHERE (identity_id = ? OR identity_id = '*') AND node_id IN (${marks})`,
     )
-    .all(identityId, ...nodeIds) as { callsign: string }[];
+    .all<{ callsign: string }>(identityId, ...nodeIds);
   return rows.map((row) => row.callsign).filter((call) => call.length > 0 && call !== '*');
 }
 
@@ -302,7 +302,10 @@ export function querySummaryHistory(
       beforeAt !== undefined && beforeId !== undefined
         ? [...args, q.sinceMs, q.untilMs, beforeAt, beforeAt, beforeId, limit]
         : [...args, q.sinceMs, q.untilMs, limit];
-    return (db.prepareOnce(sql).all(...bound) as AiHistoryMessage[]).reverse();
+    return db
+      .prepareOnce(sql)
+      .all<AiHistoryMessage>(...bound)
+      .reverse();
   };
 
   if (q.protocol !== 'meshcom') {

@@ -18,6 +18,7 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 import { RETICULUM_RNGIT_REPOS_DOCS_URL } from '@/shared/docsSite';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { PromptModal } from '../PromptModal';
 import { DocsSiteLink } from '../ui/DocsSiteLink';
 import { INPUT_BOX_CLASS } from '../ui/formClasses';
@@ -1355,7 +1356,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     ).map(([scope, rows]) => (
                       <div key={scope} className="mb-2">
                         <p className="text-muted mb-1 text-xs font-semibold">
-                          {t(`rngit.scope.${scope}`)}
+                          {t(asAppTranslationKey(`rngit.scope.${scope}`))}
                         </p>
                         {rows.length === 0 ? (
                           <p className="text-muted text-xs">{t('rngit.noWorkDocs')}</p>

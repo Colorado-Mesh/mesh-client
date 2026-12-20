@@ -37,8 +37,8 @@ describe('NodeSqliteDB.backup (export snapshot pattern)', () => {
     expect(existsSync(destPath)).toBe(true);
     const verify = new NodeSqliteDB(destPath, { readonly: true });
     try {
-      const row = verify.prepare('SELECT x FROM t LIMIT 1').get() as { x: number };
-      expect(row.x).toBe(42);
+      const row = verify.prepare('SELECT x FROM t LIMIT 1').get<{ x: number }>();
+      expect(row?.x).toBe(42);
     } finally {
       verify.close();
     }
@@ -73,8 +73,8 @@ describe('NodeSqliteDB.backup (export snapshot pattern)', () => {
 
     const verify = new NodeSqliteDB(destPath, { readonly: true });
     try {
-      const rows = verify.prepare('SELECT COUNT(*) as c FROM t').get() as { c: number };
-      expect(rows.c).toBe(1);
+      const rows = verify.prepare('SELECT COUNT(*) as c FROM t').get<{ c: number }>();
+      expect(rows?.c).toBe(1);
     } finally {
       verify.close();
     }
@@ -112,6 +112,33 @@ describe('NodeSqliteDB.backup (export snapshot pattern)', () => {
       }
     } finally {
       live.close();
+    }
+  });
+
+  it('returns typed rows from generic get/all and keeps the untyped unknown path', () => {
+    dir = mkdtempSync(join(tmpdir(), 'mesh-db-compat-generic-'));
+    const db = new NodeSqliteDB(join(dir, 'rows.db'));
+    try {
+      db.execScript('CREATE TABLE t (id INTEGER NOT NULL, name TEXT NOT NULL);');
+      db.prepare('INSERT INTO t (id, name) VALUES (?, ?)').run(1, 'alpha');
+
+      const typed = db
+        .prepare('SELECT id, name FROM t WHERE id = ?')
+        .get<{ id: number; name: string }>(1);
+      expect(typed).toEqual({ id: 1, name: 'alpha' });
+      expect(db.prepare('SELECT id FROM t WHERE id = ?').get<{ id: number }>(99)).toBeUndefined();
+
+      const typedRows = db
+        .prepare('SELECT id, name FROM t ORDER BY id')
+        .all<{ id: number; name: string }>();
+      expect(typedRows).toEqual([{ id: 1, name: 'alpha' }]);
+
+      const untyped = db.prepare('SELECT id, name FROM t WHERE id = ?').get(1);
+      expect(untyped).toEqual({ id: 1, name: 'alpha' });
+      const untypedRows = db.prepare('SELECT id FROM t').all();
+      expect(untypedRows).toEqual([{ id: 1 }]);
+    } finally {
+      db.close();
     }
   });
 

@@ -24,6 +24,9 @@ import path from 'path';
 import { joinUnderRoot } from '../shared/pathUnderRoot';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
+/** Caller-chosen SQLite row shape for `WrappedStatement.get`. */
+export type SqliteStatementRow<T> = T;
+
 // node:sqlite is experimental in Node.js 22; suppress its ExperimentalWarning so
 // it does not pollute dev console output.  (The module is stable in Node.js 24+.)
 // We must load sqlite via require() here (not import) so the suppression override
@@ -124,10 +127,17 @@ export class WrappedStatement {
     }
   }
 
+  // Untyped calls stay first so a row assertion does not infer the generic.
+  // Explicit type arguments still select the typed overload.
+  get(...args: unknown[]): unknown;
+  // Call sites name the row shape; the parameter is the public typing API.
+  get<T>(...args: unknown[]): SqliteStatementRow<T> | undefined;
   get(...args: unknown[]): unknown {
     return (this.stmt.get as (...a: unknown[]) => unknown)(...this.prep(args));
   }
 
+  all(...args: unknown[]): unknown[];
+  all<T>(...args: unknown[]): T[];
   all(...args: unknown[]): unknown[] {
     return (this.stmt.all as (...a: unknown[]) => unknown[])(...this.prep(args));
   }
@@ -210,8 +220,9 @@ export class NodeSqliteDB {
     if (!ALLOWED_PRAGMAS.has(key)) {
       throw new Error(`db-compat: PRAGMA '${key}' is not on the allowed list`);
     }
-    const row = new WrappedStatement(this.db.prepare(`PRAGMA ${key}`), `PRAGMA ${key}`).get() as
-      Record<string, unknown> | undefined;
+    const row = new WrappedStatement(this.db.prepare(`PRAGMA ${key}`), `PRAGMA ${key}`).get<
+      Record<string, unknown>
+    >();
     return opts?.simple ? row?.[key] : row;
   }
 

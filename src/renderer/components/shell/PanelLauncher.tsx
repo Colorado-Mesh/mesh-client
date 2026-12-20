@@ -36,6 +36,7 @@ import {
 import { findSettingMatches } from '@/renderer/lib/settingsSearch';
 import type { TabSlotId } from '@/renderer/lib/tabSlotIds';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { Kbd } from '../ui/Kbd';
 
 export interface PanelLauncherProps {
@@ -237,7 +238,7 @@ export function PanelLauncher({
     const single = sections.filter((s) => s.tabs.length === 1).flatMap((s) => s.tabs);
     const groups: LauncherGroup[] = multi.map((s) => ({
       key: s.id,
-      label: t(NAV_SECTION_LABEL_KEYS[s.id]),
+      label: t(asAppTranslationKey(NAV_SECTION_LABEL_KEYS[s.id])),
       entries: s.tabs,
     }));
     if (single.length > 0) {

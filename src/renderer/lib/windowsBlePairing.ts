@@ -7,8 +7,7 @@
  * Connection panel.
  */
 
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { bleIdMatchKey } from '@/shared/normalizeBleMac';
 
 import { gattBleErrorI18nKey, isBlePairingError } from './bleConnectErrors';
@@ -133,7 +132,7 @@ export async function windowsBleAutoReconnectSkip(
  */
 export function windowsPairingFailureMessage(
   err: unknown,
-  t: TFunction,
+  t: Translate,
   platform: string = window.electronAPI.getPlatform(),
 ): string {
   if (err instanceof WindowsBlePairingError) {

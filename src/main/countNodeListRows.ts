@@ -21,8 +21,9 @@ function meshtasticListableHwModelSql(): { sql: string; binds: readonly string[]
 
 export function countMeshtasticListableNodes(db: NodeSqliteDB): number {
   const { sql, binds } = meshtasticListableHwModelSql();
-  const row = db.prepareOnce(`SELECT COUNT(*) AS count FROM nodes WHERE ${sql}`).get(...binds) as
-    { count: number } | undefined;
+  const row = db
+    .prepareOnce(`SELECT COUNT(*) AS count FROM nodes WHERE ${sql}`)
+    .get<{ count: number }>(...binds);
   return typeof row?.count === 'number' ? row.count : 0;
 }
 
@@ -34,19 +35,24 @@ export function countMeshtasticListableNodes(db: NodeSqliteDB): number {
  * Listable rows stored with `source = 'meshcore'` (hop/position overlay), excluding
  * Chat/Repeater/Room/Sensor labels. Used by the Meshtastic cold snapshot only.
  */
-export function readListableMeshcoreSourceNodes(db: NodeSqliteDB): unknown[] {
+export function readListableMeshcoreSourceNodes(db: NodeSqliteDB): { node_id: number }[] {
   const { sql, binds } = meshtasticListableHwModelSql();
-  return db.prepareOnce(`SELECT * FROM nodes WHERE source = 'meshcore' AND ${sql}`).all(...binds);
+  return db
+    .prepareOnce(`SELECT * FROM nodes WHERE source = 'meshcore' AND ${sql}`)
+    .all<{ node_id: number }>(...binds);
 }
 
-export function readMeshtasticListableNodesPage(db: NodeSqliteDB, limit: number): unknown[] {
+export function readMeshtasticListableNodesPage(
+  db: NodeSqliteDB,
+  limit: number,
+): { node_id: number }[] {
   const { sql, binds } = meshtasticListableHwModelSql();
   const recent = db
     .prepareOnce(`SELECT * FROM nodes WHERE ${sql} ORDER BY last_heard DESC, node_id DESC LIMIT ?`)
-    .all(...binds, limit) as { node_id: number }[];
+    .all<{ node_id: number }>(...binds, limit);
   const favorites = db
     .prepareOnce(`SELECT * FROM nodes WHERE COALESCE(favorited, 0) = 1 AND ${sql}`)
-    .all(...binds) as { node_id: number }[];
+    .all<{ node_id: number }>(...binds);
   if (favorites.length === 0) return recent;
   const recentIds = new Set(recent.map((row) => row.node_id));
   const out: { node_id: number }[] = [...recent];
@@ -60,10 +66,10 @@ export function readMeshtasticListableNodesPage(db: NodeSqliteDB, limit: number)
 export function countMeshcoreListableContacts(db: NodeSqliteDB, identityId: string): number {
   const row = db
     .prepareOnce(`SELECT COUNT(*) AS count FROM meshcore_contacts WHERE ${mtMcIdentityMatchSql()}`)
-    .get({
+    .get<{ count: number }>({
       identity_id: identityId,
       offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
-    }) as { count: number } | undefined;
+    });
   return typeof row?.count === 'number' ? row.count : 0;
 }
 

@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { AiSummaryMessage } from '@/shared/ai-types';
 
+import { asAppTranslationKey } from './i18nKeys';
 import { LOG_REPORT_SAMPLES_PER_CATEGORY } from './logAnalysisReport';
 import type { AnalysisResult } from './logAnalyzer';
 import {
@@ -22,7 +22,7 @@ function oneLine(value: string, max = SAMPLE_MESSAGE_MAX): string {
  */
 export function analysisResultToAiMessages(
   result: AnalysisResult,
-  t: TFunction,
+  t: Translate,
 ): AiSummaryMessage[] {
   if (result.categories.length === 0) {
     return [
@@ -34,8 +34,10 @@ export function analysisResultToAiMessages(
     ];
   }
   return result.categories.map((category) => {
-    const label = t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[category.id]);
-    const advice = t(resolveLogAnalyzerRecommendationKey(category.recommendationGroup));
+    const label = t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[category.id]));
+    const advice = t(
+      asAppTranslationKey(resolveLogAnalyzerRecommendationKey(category.recommendationGroup)),
+    );
     const samples = category.entries
       .slice(0, LOG_REPORT_SAMPLES_PER_CATEGORY)
       .map((entry) => {

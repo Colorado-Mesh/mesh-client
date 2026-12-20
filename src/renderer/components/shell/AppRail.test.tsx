@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -12,9 +11,10 @@ import {
   RETICULUM_CAPABILITIES,
 } from '@/renderer/lib/radio/BaseRadioProvider';
 
+import type { Translate } from '../../lib/translateTypes';
 import { AppRail } from './AppRail';
 
-const identityT = ((key: string) => key) as unknown as TFunction;
+const identityT = ((key: string) => key) as unknown as Translate;
 const meshcoreSections = computeNavSections(
   computeTabMappings(identityT, 'meshcore', MESHCORE_CAPABILITIES),
   MESHCORE_CAPABILITIES,

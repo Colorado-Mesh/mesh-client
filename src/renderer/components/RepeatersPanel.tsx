@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/incompatible-library -- TanStack Virtual useVirtualizer; same as NodeListPanel */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { TFunction } from 'i18next';
 import { ChevronDown, ChevronRight, Ellipsis, Search, Star, Trash2 } from 'lucide-react-motion';
 import {
   Fragment,
@@ -16,12 +15,14 @@ import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { MESHCORE_REPEATERS_DOCS_URL } from '@/shared/docsSite';
 import { hexToBytesExact } from '@/shared/hexBytes';
 
 import { MESHCORE_NEIGHBORS_MAX_RECOMMENDED_HOPS } from '../hooks/meshcore/meshcoreHookPreamble';
 import { useMeshcoreRepeaterRemoteAuth } from '../hooks/useMeshcoreRepeaterRemoteAuth';
 import { formatCoordPair } from '../lib/coordUtils';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import type {
   CliHistoryEntry,
@@ -300,7 +301,7 @@ function isRepeaterCliClockCannotGoBackwards(command: string, response: string):
   return command.trim().toLowerCase() === 'clock sync' && /cannot go backwards/i.test(response);
 }
 
-function formatRelativeTime(t: TFunction, lastHeard: number | null | undefined): string {
+function formatRelativeTime(t: Translate, lastHeard: number | null | undefined): string {
   if (!lastHeard) return t('common.never');
   const lastMs = effectiveLastHeardMs(lastHeard);
   if (!lastMs) return t('common.never');
@@ -315,7 +316,7 @@ function formatRelativeTime(t: TFunction, lastHeard: number | null | undefined):
   return t('common.daysAgo', { count: Math.floor(ageHr / 24) });
 }
 
-function formatUptime(t: TFunction, secs: number | undefined): string {
+function formatUptime(t: Translate, secs: number | undefined): string {
   if (!secs) return '—';
   const days = Math.floor(secs / 86400);
   const hours = Math.floor((secs % 86400) / 3600);
@@ -326,7 +327,7 @@ function formatUptime(t: TFunction, secs: number | undefined): string {
 }
 
 async function runRepeaterAdminAction(
-  t: TFunction,
+  t: Translate,
   nodeId: number,
   nodes: Map<number, MeshNode>,
   orphanLabel: (nodeId: number) => string,
@@ -353,7 +354,10 @@ async function runRepeaterAdminAction(
     await action();
   } catch (e) {
     console.warn(`mcL0535 [RepeatersPanel] ${logTag} ` + errLikeToLogString(e));
-    addToast(t(toastKey, { message: meshcoreRepeaterAdminErrorMessage(t, e) }), 'error');
+    addToast(
+      t(asAppTranslationKey(toastKey), { message: meshcoreRepeaterAdminErrorMessage(t, e) }),
+      'error',
+    );
   }
 }
 
@@ -1407,9 +1411,11 @@ export default function RepeatersPanel({
                           sortDir={sortDir}
                           columnLabel={t(labelKey)}
                           ariaLabel={t(
-                            repeaterSortAriaKey(
-                              columnKey,
-                              sortKey === columnKey ? sortDir : defaultRepeaterSortDir(columnKey),
+                            asAppTranslationKey(
+                              repeaterSortAriaKey(
+                                columnKey,
+                                sortKey === columnKey ? sortDir : defaultRepeaterSortDir(columnKey),
+                              ),
                             ),
                           )}
                           title={titleKey ? t(titleKey) : undefined}
@@ -1537,8 +1543,12 @@ export default function RepeatersPanel({
                         : undefined;
                       const renderCliQuickPill = (cmd: string) => {
                         const label = CLI_QUICK_COMMAND_LABELS[cmd];
-                        const ariaLabel = label?.ariaKey ? t(label.ariaKey) : cmd;
-                        const title = label?.titleKey ? t(label.titleKey) : ariaLabel;
+                        const ariaLabel = label?.ariaKey
+                          ? t(asAppTranslationKey(label.ariaKey))
+                          : cmd;
+                        const title = label?.titleKey
+                          ? t(asAppTranslationKey(label.titleKey))
+                          : ariaLabel;
                         return (
                           <button
                             key={cmd}

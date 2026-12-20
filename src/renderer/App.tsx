@@ -475,6 +475,7 @@ import {
 } from './lib/globalMessageSearchChatRow';
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './lib/globalMessageSearchTypes';
 import { latchHiddenProtocolStop, releaseHiddenProtocolStop } from './lib/hiddenProtocolStop';
+import { asAppTranslationKey } from './lib/i18nKeys';
 import { loadLastConnection, resolveLastBlePeripheralId } from './lib/lastConnectionStorage';
 import {
   buildLauncherMapModeItems,
@@ -7896,7 +7897,11 @@ function AppContent() {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <SectionHeader
               section={activeNavSection}
-              sectionLabel={activeNavSection ? t(NAV_SECTION_LABEL_KEYS[activeNavSection.id]) : ''}
+              sectionLabel={
+                activeNavSection
+                  ? t(asAppTranslationKey(NAV_SECTION_LABEL_KEYS[activeNavSection.id]))
+                  : ''
+              }
               activeTabIndex={activeTab}
               badgeCounts={navBadgeCounts}
               onTabSelect={handleTabSelect}

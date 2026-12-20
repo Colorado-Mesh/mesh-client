@@ -22,6 +22,7 @@ import {
 import { matchTakUnitFilter } from '@/shared/takUnitFilterMatch';
 
 import { useTakStyleSettings } from '../hooks/useTakStyleSettings';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   CHECKBOX_CLASS,
   INPUT_BOX_SM_CLASS,
@@ -269,7 +270,7 @@ function FilterRow({ index, draft, disabled, onChange, onRemove }: RowProps) {
           <option value="">{t('takServerPanel.unitFilterAnyKind')}</option>
           {TAK_NODE_KINDS.map((kind) => (
             <option key={kind} value={kind}>
-              {t(KIND_LABEL_KEYS[kind])}
+              {t(asAppTranslationKey(KIND_LABEL_KEYS[kind]))}
             </option>
           ))}
         </select>
@@ -300,7 +301,7 @@ function FilterRow({ index, draft, disabled, onChange, onRemove }: RowProps) {
         >
           {TAK_MATCH_OPS.map((op) => (
             <option key={op} value={op}>
-              {t(OP_LABEL_KEYS[op])}
+              {t(asAppTranslationKey(OP_LABEL_KEYS[op]))}
             </option>
           ))}
         </select>
@@ -339,7 +340,7 @@ function FilterRow({ index, draft, disabled, onChange, onRemove }: RowProps) {
         >
           {TAK_UNIT_COT_TYPES.map((atom) => (
             <option key={atom} value={atom}>
-              {t(COT_TYPE_LABEL_KEYS[atom])}
+              {t(asAppTranslationKey(COT_TYPE_LABEL_KEYS[atom]))}
             </option>
           ))}
         </select>
@@ -595,7 +596,7 @@ function UnitFiltersForm({ initial, isSaving, onSave }: FormProps) {
           >
             {TAK_NODE_KINDS.map((kind) => (
               <option key={kind} value={kind}>
-                {t(KIND_LABEL_KEYS[kind])}
+                {t(asAppTranslationKey(KIND_LABEL_KEYS[kind]))}
               </option>
             ))}
           </select>

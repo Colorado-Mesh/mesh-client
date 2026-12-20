@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import type { Translate } from '../translateTypes';
 
 function cfgBool(v: unknown, fallback: boolean): boolean {
   return typeof v === 'boolean' ? v : fallback;
@@ -14,7 +14,7 @@ const SERIAL_OVERRIDE_CONSOLE_MODES = new Set([4 /* NMEA */, 5 /* CALTOPO */, 8 
 /** Client-side checks aligned with firmware SerialModule::isValidConfig. */
 export function validateMeshtasticSerialModuleApply(
   value: Record<string, unknown>,
-  t: TFunction,
+  t: Translate,
 ): string | null {
   const enabled = cfgBool(value.enabled, false);
   if (!enabled) return null;

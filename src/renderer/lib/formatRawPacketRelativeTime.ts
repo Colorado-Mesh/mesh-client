@@ -1,9 +1,8 @@
-import type { TFunction } from 'i18next';
-
 import { MS_PER_HOUR, MS_PER_MINUTE, MS_PER_SECOND } from '../../shared/timeConstants';
+import type { Translate } from './translateTypes';
 
 /** Sniffer-friendly relative time with second precision under one minute. */
-export function formatRawPacketRelativeTime(ts: number, t: TFunction, nowMs = Date.now()): string {
+export function formatRawPacketRelativeTime(ts: number, t: Translate, nowMs = Date.now()): string {
   if (!ts) return t('common.never');
   const diff = nowMs - ts;
   if (diff < MS_PER_SECOND) return t('common.justNow');

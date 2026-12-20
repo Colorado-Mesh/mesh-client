@@ -23,6 +23,7 @@ import {
 } from '@/renderer/lib/meshcoreUtils';
 import { bytesToHex, hexToBytesExactOrThrow } from '@/shared/hexBytes';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import ScanQrDisclosure from './ScanQrDisclosure';
 import { useToast } from './Toast';
 import { INPUT_BOX_CLASS, NOTICE_CLASS } from './ui/formClasses';
@@ -303,7 +304,10 @@ export default function MeshcoreChatChannelManager({
                     }
                     if (decoded.kind === 'meshcoreContactAdd' && onImportContactFromQr) {
                       const result = await onImportContactFromQr(text);
-                      addToast(t(result.toastKey), result.ok ? 'success' : 'error');
+                      addToast(
+                        t(asAppTranslationKey(result.toastKey)),
+                        result.ok ? 'success' : 'error',
+                      );
                       return;
                     }
                     addToast(t('qrIngest.unknownLink'), 'error');

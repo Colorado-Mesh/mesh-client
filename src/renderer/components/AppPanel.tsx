@@ -13,6 +13,7 @@ import type { MessageClearRefreshOptions } from '@/renderer/lib/hydrateIdentityS
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import { isLoraBlocklistProtocol } from '@/renderer/lib/loraBlocklist';
 import { MECP_PROTOCOL_VERSION } from '@/renderer/lib/mecp/mecpMessages';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { autoUpdateDownloadEnabledFromStored } from '@/shared/autoUpdateDownload';
 import { closeToTrayEnabledFromStored } from '@/shared/closeToTray';
 import { parseDatabaseSchemaTooNewFromMessage } from '@/shared/databaseSchemaTooNew';
@@ -56,6 +57,7 @@ import {
   resetFontScale,
 } from '../lib/fontScale';
 import type { OurPosition } from '../lib/gpsSource';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { getIdentityIdForProtocol, getIdentityIdForProtocolClear } from '../lib/identityByProtocol';
 import { meshcomGrcChannelLabel } from '../lib/meshcom/meshcomGrcGroups';
 import {
@@ -198,7 +200,7 @@ function readNodesMapForProtocol(protocol: MeshProtocol): Map<number, MeshNode> 
   return nodeRecordBucketToMeshNodeMap(useNodeStore.getState().nodes[identityId]);
 }
 
-function gpsIntervalLabel(t: (key: string) => string, secs: number): string {
+function gpsIntervalLabel(t: Translate, secs: number): string {
   switch (secs) {
     case 0:
       return t('appPanel.gpsIntervalManual');
@@ -1398,9 +1400,11 @@ function AppPanel({
                     id={`theme-color-heading-${meta.key}`}
                     className="max-w-[9rem] min-w-[6.5rem] shrink-0"
                   >
-                    <div className="text-ink-200 text-sm font-medium">{t(meta.labelKey)}</div>
+                    <div className="text-ink-200 text-sm font-medium">
+                      {t(asAppTranslationKey(meta.labelKey))}
+                    </div>
                     <div className="text-muted text-2xs mt-0.5 leading-tight">
-                      {t(meta.descriptionKey)}
+                      {t(asAppTranslationKey(meta.descriptionKey))}
                     </div>
                   </div>
                   {/* Phones (under md, SHELL_COMPACT_QUERY): wraps rather than scrolling on its
@@ -1413,7 +1417,7 @@ function AppPanel({
                   >
                     {THEME_COLOR_PRESETS.map((p) => {
                       const selected = p.hex === hex;
-                      const presetLabel = t(p.labelKey);
+                      const presetLabel = t(asAppTranslationKey(p.labelKey));
                       return (
                         <button
                           key={`${meta.key}-${p.hex}`}

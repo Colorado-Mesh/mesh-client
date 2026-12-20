@@ -19,6 +19,7 @@ import {
 } from '@/renderer/lib/nomad/nomadPageFitWidth';
 import { deleteServingPage, putServingPage } from '@/renderer/lib/nomad/nomadServingApi';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import NomadMicronPageView from './NomadMicronPageView';
 import { PromptModal } from './PromptModal';
 import { FIELD_SURFACE_CLASS } from './ui/formClasses';
@@ -208,10 +209,10 @@ export default function MicronPageEditor({
               onClick={() => {
                 applyEdit(applyMicronWrap(editState(), action));
               }}
-              aria-label={t(labelKey)}
+              aria-label={t(asAppTranslationKey(labelKey))}
               className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
             >
-              {t(labelKey)}
+              {t(asAppTranslationKey(labelKey))}
             </button>
           ))}
           {LINE_ACTIONS.map(({ action, labelKey }) => (
@@ -222,10 +223,10 @@ export default function MicronPageEditor({
               onClick={() => {
                 applyEdit(applyMicronLinePrefix(editState(), action));
               }}
-              aria-label={t(labelKey)}
+              aria-label={t(asAppTranslationKey(labelKey))}
               className="border-ink-600 text-ink-200 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
             >
-              {t(labelKey)}
+              {t(asAppTranslationKey(labelKey))}
             </button>
           ))}
           <button

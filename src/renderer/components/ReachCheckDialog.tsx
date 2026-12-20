@@ -1,6 +1,7 @@
-import type { TFunction } from 'i18next';
 import { type SyntheticEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import type { ReachCheckDialogAnswer, ReachCheckDialogState } from '../hooks/useReachCheck';
@@ -9,7 +10,7 @@ import { INPUT_CLASS } from './ui/formClasses';
 
 type ErrorState = Extract<ReachCheckDialogState, { kind: 'error' }>;
 
-function errorMessage(t: TFunction, state: ErrorState): string {
+function errorMessage(t: Translate, state: ErrorState): string {
   switch (state.error) {
     case 'invalid_url':
       return t('reachCheck.errorInvalidUrl');

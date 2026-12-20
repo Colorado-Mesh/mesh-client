@@ -85,6 +85,8 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useTimeFormatStore } from '@/renderer/stores/timeFormatStore';
 import type { RrcChatMessage, RrcRoomMember } from '@/shared/rrc-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 function formatHash(hash: string): string {
   return hash.slice(0, 8);
 }
@@ -247,7 +249,7 @@ function renderRrcInlineText(text: string, keyPrefix: string, opts: RrcInlineOpt
           key={key}
           type="button"
           className={RRC_LINK_CLASS}
-          aria-label={t(reticulumAddressLabelKey(link), { address: link.url })}
+          aria-label={t(asAppTranslationKey(reticulumAddressLabelKey(link)), { address: link.url })}
           onClick={() => {
             onAddressClick(link);
           }}

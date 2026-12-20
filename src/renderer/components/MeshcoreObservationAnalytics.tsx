@@ -8,6 +8,8 @@ import {
 } from '@/renderer/lib/meshcoreObservationAnalytics';
 import type { MeshNode } from '@/renderer/lib/types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 type WindowKey = '5m' | '15m' | '60m';
 const WINDOW_MS: Record<WindowKey, number> = {
   '5m': 5 * 60 * 1000,
@@ -115,7 +117,7 @@ export function MeshcoreObservationAnalytics({
                   : 'text-muted hover:bg-ink-800 hover:text-ink-100'
               }`}
             >
-              {t(WINDOW_KEYS[value])}
+              {t(asAppTranslationKey(WINDOW_KEYS[value]))}
             </button>
           ))}
         </div>

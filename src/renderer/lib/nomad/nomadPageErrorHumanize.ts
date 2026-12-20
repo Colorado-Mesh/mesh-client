@@ -1,5 +1,8 @@
 /** Map sidecar Nomad page/file error codes to i18n keys / display text. */
 
+import { asAppTranslationKey } from '../i18nKeys';
+import type { Translate as NomadPageErrorTranslateFn } from '../translateTypes';
+
 /** Optional path/link diagnostics from the sidecar Nomad fetch response. */
 export interface NomadPageErrorDiag {
   forcePathOk?: boolean | null;
@@ -10,7 +13,6 @@ export interface NomadPageErrorDiag {
 }
 
 /** i18next-compatible translator (interpolation optional). */
-import type { Translate as NomadPageErrorTranslateFn } from '../translateTypes';
 
 export type { NomadPageErrorTranslateFn };
 
@@ -182,7 +184,7 @@ export function humanizeNomadPageError(
     const ifaces = (diag?.triedInterfaces ?? []).filter((n) => n.trim().length > 0).join(', ');
     return t(key, { ifaces: ifaces || '—' });
   }
-  return t(key);
+  return t(asAppTranslationKey(key));
 }
 
 /** Build diag from a Nomad page/file API response for humanize / store. */

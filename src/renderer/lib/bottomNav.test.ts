@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import { computeTabMappings } from './appTabMappings';
@@ -11,9 +10,10 @@ import {
   MESHTASTIC_CAPABILITIES,
   RETICULUM_CAPABILITIES,
 } from './radio/BaseRadioProvider';
+import type { Translate } from './translateTypes';
 import type { MeshProtocol } from './types';
 
-const identityT = ((key: string) => key) as unknown as TFunction;
+const identityT = ((key: string) => key) as unknown as Translate;
 const CAPS = {
   meshtastic: MESHTASTIC_CAPABILITIES,
   meshcore: MESHCORE_CAPABILITIES,

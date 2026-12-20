@@ -1,3 +1,4 @@
+import { asAppTranslationKey } from './i18nKeys';
 import type { Translate } from './translateTypes';
 /**
  * User-facing TAK remote relay errors are thrown in main as English sentences.
@@ -253,7 +254,7 @@ export function matchTakRemoteUserError(message: string): TakRemoteUserErrorMatc
 export function localizeTakRemoteUserError(message: string, t: Translate): string {
   const match = matchTakRemoteUserError(message);
   if (!match) return message;
-  const translated = t(match.key, match.vars);
+  const translated = t(asAppTranslationKey(match.key), match.vars);
   return translated === match.key ? message : translated;
 }
 

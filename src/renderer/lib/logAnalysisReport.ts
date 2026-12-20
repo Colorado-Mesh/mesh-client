@@ -1,10 +1,10 @@
-import type { TFunction } from 'i18next';
-
+import { asAppTranslationKey } from './i18nKeys';
 import type { AnalysisResult } from './logAnalyzer';
 import {
   LOG_ANALYZER_CATEGORY_LABEL_KEYS,
   resolveLogAnalyzerRecommendationKey,
 } from './logAnalyzerI18n';
+import type { Translate } from './translateTypes';
 import type { MeshProtocol } from './types';
 
 export const LOG_REPORT_SAMPLES_PER_CATEGORY = 3;
@@ -20,7 +20,7 @@ function reportLine(value: string): string {
 export function buildLogAnalysisReport(
   result: AnalysisResult,
   protocol: MeshProtocol,
-  t: TFunction,
+  t: Translate,
 ): string {
   const lines = [
     `${t('logAnalyzeModal.title')} (${protocol})`,
@@ -38,8 +38,13 @@ export function buildLogAnalysisReport(
   }
   if (result.categories.length === 0) lines.push(t('logAnalyzeModal.emptyState'));
   for (const category of result.categories) {
-    lines.push('', `${t(LOG_ANALYZER_CATEGORY_LABEL_KEYS[category.id])} (${category.count})`);
-    lines.push(t(resolveLogAnalyzerRecommendationKey(category.recommendationGroup)));
+    lines.push(
+      '',
+      `${t(asAppTranslationKey(LOG_ANALYZER_CATEGORY_LABEL_KEYS[category.id]))} (${category.count})`,
+    );
+    lines.push(
+      t(asAppTranslationKey(resolveLogAnalyzerRecommendationKey(category.recommendationGroup))),
+    );
     lines.push(
       t('logAnalyzeModal.evidenceShown', {
         shown: Math.min(category.entries.length, LOG_REPORT_SAMPLES_PER_CATEGORY),

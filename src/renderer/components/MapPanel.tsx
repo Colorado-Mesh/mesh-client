@@ -43,6 +43,7 @@ import {
 import { isMapSensorMetric } from '../lib/environmentSensorDisplay';
 import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { resolveIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { homeCoordsForDistanceFilter } from '../lib/locationTrust';
 import {
@@ -885,7 +886,7 @@ function MapPanel(props: MapPanelProps) {
             <button
               key={mode}
               type="button"
-              aria-label={t(labelKey)}
+              aria-label={t(asAppTranslationKey(labelKey))}
               aria-pressed={view === mode}
               onClick={() => {
                 setView(mode);
@@ -893,7 +894,7 @@ function MapPanel(props: MapPanelProps) {
               }}
               className={`rounded-control text-label px-3 py-1.5 font-medium ${view === mode ? 'bg-brand-green text-app-bg' : 'bg-deep-black text-ink-300 hover:bg-ink-800'}`}
             >
-              {t(labelKey)}
+              {t(asAppTranslationKey(labelKey))}
             </button>
           ))}
         </div>

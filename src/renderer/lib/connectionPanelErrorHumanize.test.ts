@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESHCORE_SETUP_ABORT_MESSAGE } from './bleConnectErrors';
@@ -11,8 +10,9 @@ import {
   humanizeSerialError,
   isMeshtasticLocalAddress,
 } from './connectionPanelErrorHumanize';
+import type { Translate } from './translateTypes';
 
-function mockT(): TFunction {
+function mockT(): Translate {
   return ((key: string, opts?: Record<string, unknown>) => {
     if (key === 'connectionPanel.humanize.prefixedHint' && opts) {
       return `${opts.message as string} — ${opts.hint as string}`;
@@ -21,17 +21,17 @@ function mockT(): TFunction {
       return `${key}:${opts.message as string}`;
     }
     return key;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 }
 
 /** Marks every key it translates, so a raw key passed through untranslated is visible. */
-function markT(): TFunction {
+function markT(): Translate {
   return ((key: string, opts?: Record<string, unknown>) => {
     if (key === 'connectionPanel.humanize.prefixedHint' && opts) {
       return `${opts.message as string} — ${opts.hint as string}`;
     }
     return `T(${key})`;
-  }) as unknown as TFunction;
+  }) as unknown as Translate;
 }
 
 function mockPlatform(platform: 'linux' | 'darwin' | 'win32'): void {

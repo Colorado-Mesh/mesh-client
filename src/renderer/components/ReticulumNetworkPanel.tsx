@@ -33,6 +33,7 @@ import {
   type ReticulumIdentityStatus,
   useReticulumSidecarApi,
 } from '@/renderer/lib/reticulum/useReticulumSidecarApi';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { RETICULUM_NETWORK_DOCS_URL } from '@/shared/docsSite';
 import { buildLxmaContactUri, buildLxmIdentityUri } from '@/shared/meshClientDeepLink';
@@ -73,7 +74,7 @@ import { SettingsCollapsible } from './ui/SettingsSection';
 
 type IdentityReplaceAction = 'generate' | 'importPhrase' | 'importBackup' | 'importPrivate';
 
-function formatIdentityApiError(t: (key: string) => string, error: string | undefined): string {
+function formatIdentityApiError(t: Translate, error: string | undefined): string {
   switch (error) {
     case 'identity_already_configured':
       return t('connectionPanel.reticulumIdentity.identityAlreadyConfigured');
@@ -135,11 +136,7 @@ export interface ReticulumNetworkPanelProps {
   onOpenSetupGuide?: () => boolean;
 }
 
-function reticulumExportPinError(
-  passphrase: string,
-  confirm: string,
-  t: (key: string) => string,
-): string | null {
+function reticulumExportPinError(passphrase: string, confirm: string, t: Translate): string | null {
   const pin = passphrase.trim();
   const pinConfirm = confirm.trim();
   if (pin.length < 6) {

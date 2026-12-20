@@ -134,7 +134,7 @@ function withMutationLock<T>(fn: () => Promise<T>): Promise<T> {
 function metaValue(db: NodeSqliteDB, key: string): string | null {
   const row = db
     .prepare('SELECT value FROM metadata WHERE key = ? AND length(value) <= ?')
-    .get(key, MAX_META_VALUE_CHARS) as { value?: unknown } | undefined;
+    .get<{ value?: unknown }>(key, MAX_META_VALUE_CHARS);
   return typeof row?.value === 'string' && row.value.trim()
     ? row.value.slice(0, MAX_META_VALUE_CHARS).trim()
     : null;
@@ -154,13 +154,12 @@ function validatePack(
   fallbackName?: string,
 ): BoundaryPackInspection {
   const tables = new Set(
-    (
-      db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('metadata','places','shapes')",
-        )
-        .all() as { name: string }[]
-    ).map((row) => row.name),
+    db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('metadata','places','shapes')",
+      )
+      .all<{ name: string }>()
+      .map((row) => row.name),
   );
   if (!tables.has('metadata') || !tables.has('places') || !tables.has('shapes')) {
     throw new BoundaryPackError('invalid', 'Missing boundary pack tables');
@@ -169,7 +168,7 @@ function validatePack(
     .prepare(
       "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shapes' AND length(COALESCE(sql, '')) <= ?",
     )
-    .all(MAX_SCHEMA_SQL_CHARS) as { sql?: unknown }[];
+    .all<{ sql?: unknown }>(MAX_SCHEMA_SQL_CHARS);
   const hasBboxIndex = shapeIndexes.some((row) => {
     if (typeof row.sql !== 'string' || /\bwhere\b/i.test(row.sql)) return false;
     const match = /\bon\s+"?shapes"?\s*\(([^)]*)\)/i.exec(row.sql);
@@ -193,13 +192,13 @@ function validatePack(
   }
   const sample = db
     .prepare('SELECT wkb FROM shapes WHERE length(wkb) <= ? LIMIT 1')
-    .get(MAX_WKB_BYTES) as { wkb?: unknown } | undefined;
+    .get<{ wkb?: unknown }>(MAX_WKB_BYTES);
   if (!(sample?.wkb instanceof Uint8Array) || !parseWkb(sample.wkb)) {
     throw new BoundaryPackError('invalid', 'Unreadable boundary geometry');
   }
   const featureCount =
     metaNumber(db, 'feature_count') ??
-    (db.prepare('SELECT COUNT(*) AS count FROM places').get() as { count?: number }).count ??
+    db.prepare('SELECT COUNT(*) AS count FROM places').get<{ count?: number }>()?.count ??
     0;
   if (!featureCount) throw new BoundaryPackError('invalid', 'Empty boundary pack');
   const fallback = fallbackName ?? path.basename(filePath).replace(/\.sqlite$/i, '');
@@ -583,7 +582,7 @@ function locateInPack(
             AND length(COALESCE(p.country, '')) <= ?
           LIMIT ${MAX_CANDIDATES}`,
       )
-      .all(
+      .all<CandidateRow>(
         lon,
         lon,
         lat,
@@ -594,7 +593,7 @@ function locateInPack(
         MAX_PLACE_TEXT_CHARS,
         MAX_PLACE_TEXT_CHARS,
         MAX_PLACE_TEXT_CHARS,
-      ) as CandidateRow[];
+      );
     wkbStatement = db.prepare('SELECT wkb FROM shapes WHERE rowid = ? AND length(wkb) <= ?');
   } catch (error: unknown) {
     console.warn(
@@ -611,7 +610,7 @@ function locateInPack(
     if (!Number.isSafeInteger(rowId) || !Number.isSafeInteger(bytes) || bytes <= 0) continue;
     if (bytes > MAX_WKB_BYTES) continue;
     if (candidateBytes + bytes > MAX_CANDIDATE_WKB_TOTAL_BYTES) break;
-    const wkbRow = wkbStatement.get(rowId, MAX_WKB_BYTES) as { wkb?: unknown } | undefined;
+    const wkbRow = wkbStatement.get<{ wkb?: unknown }>(rowId, MAX_WKB_BYTES);
     if (!(wkbRow?.wkb instanceof Uint8Array) || wkbRow.wkb.byteLength > MAX_WKB_BYTES) continue;
     candidateBytes += wkbRow.wkb.byteLength;
     const geometry = parseWkb(wkbRow.wkb);

@@ -1,5 +1,4 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '../translateTypes';
 import { mergeMeshtasticConfigApplyValue } from './meshtasticConfigApply';
 
 export { stripMeshtasticProtobufMeta } from './meshtasticConfigApply';
@@ -104,7 +103,7 @@ export function parseMeshtasticMqttAddressPort(address: string): number | undefi
 /** Client-side checks aligned with firmware MQTT::isValidConfig. */
 export function validateMeshtasticMqttModuleApply(
   value: Record<string, unknown>,
-  t: TFunction,
+  t: Translate,
   deviceNetwork?: MeshtasticDeviceNetworkCapabilities,
 ): string | null {
   const enabled = cfgBool(value.enabled, false);

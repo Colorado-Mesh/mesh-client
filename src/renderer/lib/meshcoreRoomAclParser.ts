@@ -1,4 +1,6 @@
 /** Parsed ACL row from room server `get acl` CLI output. */
+import type { Translate } from './translateTypes';
+
 export interface MeshcoreRoomAclEntry {
   pubkeyHex: string;
   permissionLevel: number;
@@ -36,7 +38,7 @@ export function parseMeshcoreRoomAclResponse(response: string): MeshcoreRoomAclE
   return entries;
 }
 
-export function meshcoreRoomAclLevelLabel(level: number, t: (key: string) => string): string {
+export function meshcoreRoomAclLevelLabel(level: number, t: Translate): string {
   switch (level) {
     case 0:
       return t('roomsPanel.aclLevelRemove');

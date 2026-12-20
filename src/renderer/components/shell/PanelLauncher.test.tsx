@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -11,6 +10,7 @@ import { computeNavSections } from '@/renderer/lib/navSections';
 import { MESHCORE_CAPABILITIES } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { TabSlotId } from '@/renderer/lib/tabSlotIds';
 
+import type { Translate } from '../../lib/translateTypes';
 import { PanelLauncher } from './PanelLauncher';
 
 const MAP_MODES: LauncherMapModeItem[] = [
@@ -52,7 +52,7 @@ const LABELS: Record<string, string> = {
   'tabs.teamcontacts': 'Contact Cards',
   'tabs.teamroster': 'Team Roster',
 };
-const labelT = ((key: string) => LABELS[key] ?? key) as unknown as TFunction;
+const labelT = ((key: string) => LABELS[key] ?? key) as unknown as Translate;
 const mappings = computeTabMappings(labelT, 'meshcore', MESHCORE_CAPABILITIES);
 const sections = computeNavSections(mappings, MESHCORE_CAPABILITIES);
 const tabIndexOf = (label: string) => mappings.displayTabLabels.indexOf(label);

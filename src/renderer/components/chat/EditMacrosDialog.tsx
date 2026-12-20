@@ -21,6 +21,7 @@ import {
   useChatMacrosStore,
 } from '@/renderer/stores/chatMacrosStore';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { chatMacroKeyName } from './ChatMacroBar';
 import { RoomJumpTargetPicker } from './RoomJumpTargetPicker';
 
@@ -176,7 +177,7 @@ export function EditMacrosDialog({
                   }}
                   className={segmentClass(sendMode === opt.value)}
                 >
-                  {t(opt.labelKey)}
+                  {t(asAppTranslationKey(opt.labelKey))}
                 </button>
               ))}
             </div>
@@ -216,7 +217,7 @@ export function EditMacrosDialog({
                 }}
                 className={segmentClass(size === opt.value)}
               >
-                {t(opt.labelKey)}
+                {t(asAppTranslationKey(opt.labelKey))}
                 <span className="text-label text-ink-300 font-mono">{opt.px}</span>
               </button>
             ))}
@@ -368,7 +369,7 @@ function MacroRow({
             }}
             className={segmentClass(action === opt.value)}
           >
-            {t(opt.labelKey)}
+            {t(asAppTranslationKey(opt.labelKey))}
           </button>
         ))}
       </div>

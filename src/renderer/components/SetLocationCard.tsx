@@ -14,6 +14,7 @@ import {
   updateSavedLocation,
   useSavedLocations,
 } from '../lib/savedLocations';
+import type { Translate } from '../lib/translateTypes';
 import { useCoordFormatStore } from '../stores/coordFormatStore';
 import { useLocationPromptStore } from '../stores/locationPromptStore';
 import { buttonClassName, IconButton } from './ui/Button';
@@ -21,7 +22,7 @@ import { INPUT_CLASS } from './ui/formClasses';
 
 export function savedLocationDisplayName(
   location: Pick<SavedLocation, 'name'>,
-  t: (key: string) => string,
+  t: Translate,
 ): string {
   return location.name.trim() || t('locationPrompt.defaultName');
 }

@@ -24,7 +24,7 @@ function readAppSetting(key: string): string | null {
   try {
     const row = getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(key) as { value: string } | undefined;
+      .get<{ value: string }>(key);
     return typeof row?.value === 'string' && row.value.length > 0 ? row.value : null;
   } catch (e: unknown) {
     console.debug(

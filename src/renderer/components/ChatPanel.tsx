@@ -2,7 +2,6 @@
 import 'emoji-picker-element';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { TFunction } from 'i18next';
 import {
   Archive,
   ArchiveRestore,
@@ -172,6 +171,7 @@ import {
 } from '@/renderer/lib/reticulumDmHeaderActions';
 import { senderInitials } from '@/renderer/lib/senderInitials';
 import { CHAT_SR_ANNOUNCE_WINDOW_MS } from '@/renderer/lib/timeConstants';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
@@ -425,7 +425,7 @@ declare module 'react' {
   }
 }
 
-function DmPeerInfoBar({ dmNode, nowMs, t }: { dmNode: MeshNode; nowMs: number; t: TFunction }) {
+function DmPeerInfoBar({ dmNode, nowMs, t }: { dmNode: MeshNode; nowMs: number; t: Translate }) {
   const parts: string[] = [];
   if (dmNode.battery > 0) parts.push(t('chatPanel.dmNodeBattery', { pct: dmNode.battery }));
   const rel =
@@ -759,7 +759,7 @@ function StoreForwardBadge() {
 }
 
 /** Format a date for day separators */
-function formatDayLabel(ts: number, t: TFunction): string {
+function formatDayLabel(ts: number, t: Translate): string {
   const date = new Date(ts);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

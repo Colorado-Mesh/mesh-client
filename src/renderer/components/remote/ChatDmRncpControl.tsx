@@ -28,6 +28,7 @@ import {
 } from '@/renderer/stores/rncpTransferStore';
 import { resolveRemoteReasonI18nKey } from '@/shared/remote-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { buttonClassName } from '../ui/Button';
 import { INPUT_BOX_SM_CLASS } from '../ui/formClasses';
 
@@ -488,8 +489,10 @@ export function ChatDmRncpControl({
               {t('reticulumRemote.transfer.notAllowedHint', {
                 reason: capability.reason_key
                   ? t(
-                      resolveRemoteReasonI18nKey(capability.reason_key) ??
-                        'reticulumRemote.reasons.pathConstrained',
+                      asAppTranslationKey(
+                        resolveRemoteReasonI18nKey(capability.reason_key) ??
+                          'reticulumRemote.reasons.pathConstrained',
+                      ),
                     )
                   : t('reticulumRemote.reasons.pathConstrained'),
               })}

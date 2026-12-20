@@ -1,7 +1,6 @@
-import type { TFunction } from 'i18next';
-
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { tryGetReticulumSession } from '@/renderer/lib/sessions/reticulumSession';
+import type { Translate } from '@/renderer/lib/translateTypes';
 
 export type RestartReticulumStackResult =
   | { ok: true; restarted: true }
@@ -25,7 +24,7 @@ export function isReticulumAutoDataBindBusyError(message: string): boolean {
 }
 
 /** User-facing toast/copy for stack restart failures (hides raw WSAEADDRINUSE noise). */
-export function humanizeReticulumStackRestartError(message: string, t: TFunction): string {
+export function humanizeReticulumStackRestartError(message: string, t: Translate): string {
   if (isReticulumAutoDataBindBusyError(message)) {
     return t('connectionPanel.reticulumInterfaces.restartStackAutoBindBusy');
   }

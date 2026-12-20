@@ -667,7 +667,7 @@ process.exit(a === b || a.startsWith(b) || b.startsWith(a) ? 0 : 1);
 RATSPEAK_RELEASE_WATCH_ENTRIES=(
   'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0'
   'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3'
-  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.1'
+  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.2'
   'ratspeak/LXMFace||LXMFace identicons (vendored in renderer)|file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851'
   # Identity vault is refreshed from the latest ratspeak/ratspeak-core release by
   # scripts/sync-ratspeak-releases.mjs during `pnpm run update` — no file: watch.
@@ -688,7 +688,7 @@ MECP_UPSTREAM_WATCH_ENTRIES=(
 # On newer tag: review extudp_functions.cpp, phone_commands.cpp, ble_phone_frame.h, country
 # profiles, EXTUDP JSON; update golden fixtures / meshcomCountryProfiles.ts; bump reviewed-ref.
 MESHCOM_UPSTREAM_WATCH_ENTRIES=(
-  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.19.PA'
+  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.20.P'
 )
 
 # MeshCore companion firmware published releases (the repo marks companion-vX.Y.Z as Latest;
@@ -716,7 +716,6 @@ MECP_PR_WATCH_ENTRIES=(
 
 RATSPEAK_KNOWN_ORG_REPOS=(
   '.github'
-  'C6-Reticulum-ASM'
   'LXMFace'
   'Ratspeak'
   'lrgp-py'
@@ -1096,7 +1095,7 @@ check_ratspeak_upstream() {
       echo "  Reason tracked: mesh-client still stubs this feature; review integrating ${repo} @ ${tag}"
     elif [ "${stub}" = 'games-parity' ]; then
       echo "  Reason tracked: compare Ratspeak Games tab with mesh-client:"
-      echo "    crates/ratspeak-tauri/src/commands/games.rs"
+      echo "    crates/ratspeak-host/src/commands/games.rs"
       echo "    dashboard/static/js/games_tab.js"
       echo "    docs/reticulum-games-parity.md"
       cmp_four='0'

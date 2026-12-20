@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { ScheduledBroadcastLastResult } from '@/shared/scheduledBroadcastTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 export function ScheduledBroadcastStatusBadge({
   result,
 }: {
@@ -25,7 +27,7 @@ export function ScheduledBroadcastStatusBadge({
     .map((x) =>
       x.ok
         ? x.label
-        : `${x.label}: ${x.reason ? t(`scheduledBroadcasts.reasons.${reasonKey(x.reason)}`) : ''}`,
+        : `${x.label}: ${x.reason ? t(asAppTranslationKey(`scheduledBroadcasts.reasons.${reasonKey(x.reason)}`)) : ''}`,
     )
     .join('\n');
   const color =

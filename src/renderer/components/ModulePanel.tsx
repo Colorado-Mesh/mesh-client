@@ -42,6 +42,7 @@ import type { ConfigTargetContext } from '@/renderer/lib/types';
 import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 import { MESHTASTIC_MODULES_DOCS_URL } from '@/shared/docsSite';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { MeshBeaconHeardList } from './MeshBeaconHeardList';
@@ -829,7 +830,7 @@ export default function ModulePanel({
       )}
 
       {configTarget?.mode === 'remote' && configTarget.error && (
-        <p className="text-sm text-red-400">{t(configTarget.error)}</p>
+        <p className="text-sm text-red-400">{t(asAppTranslationKey(configTarget.error))}</p>
       )}
 
       <ConfigApplyNotice />

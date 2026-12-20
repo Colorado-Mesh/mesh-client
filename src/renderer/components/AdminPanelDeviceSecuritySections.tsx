@@ -20,6 +20,7 @@ import { base64ToBytes, bytesToBase64, isValidBase64Key } from '@/renderer/lib/s
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { DeviceBackupRestoreWizard } from './DeviceBackupRestoreWizard';
 import { DeviceBackupSection } from './DeviceBackupSection';
@@ -372,7 +373,7 @@ export function AdminPanelDeviceSecuritySections({
       )}
 
       {configTarget?.mode === 'remote' && configTarget.error && (
-        <p className="text-sm text-red-400">{t(configTarget.error)}</p>
+        <p className="text-sm text-red-400">{t(asAppTranslationKey(configTarget.error))}</p>
       )}
 
       {showMeshtasticAdmin && <ConfigApplyNotice />}

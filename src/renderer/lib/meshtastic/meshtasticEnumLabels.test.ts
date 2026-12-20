@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { asAppTranslationKey } from '../i18nKeys';
 import type { Translate } from '../translateTypes';
 import {
   meshtasticModemPresetLabel,
@@ -18,7 +19,7 @@ const untranslated = ((_key: string, options?: Record<string, unknown>): string 
 const translated = ((key: string, options?: Record<string, unknown>): string =>
   key.includes('regions')
     ? 'Translated region'
-    : untranslated(key, options ?? {})) as unknown as Translate;
+    : untranslated(asAppTranslationKey(key), options ?? {})) as unknown as Translate;
 
 describe('meshtasticRegionLabel', () => {
   it('returns the numeric string for unknown region codes', () => {

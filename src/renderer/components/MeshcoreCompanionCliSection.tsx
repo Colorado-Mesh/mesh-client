@@ -5,6 +5,7 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 
 import type { MeshcoreCompanionCliActions } from '../hooks/meshcore/useMeshcoreCompanionCli';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import {
   applyMeshcoreCompanionSetting,
   isWadameshFirmwareSnapshot,
@@ -235,8 +236,10 @@ export default function MeshcoreCompanionCliSection({
 
   const renderField = (s: MeshcoreCompanionSettingDescriptor) => {
     const k = i18nKey(s.key);
-    const label = t(`meshcoreCompanionCli.settings.${k}.label`);
-    const hint = t(`meshcoreCompanionCli.settings.${k}.hint`, { defaultValue: '' });
+    const label = t(asAppTranslationKey(`meshcoreCompanionCli.settings.${k}.label`));
+    const hint = t(asAppTranslationKey(`meshcoreCompanionCli.settings.${k}.hint`), {
+      defaultValue: '',
+    });
     const inputId = `meshcore-companion-${k}`;
     const error = fieldErrors[s.key];
     const unsupported = snapshot?.unsupported.includes(s.key) ?? false;

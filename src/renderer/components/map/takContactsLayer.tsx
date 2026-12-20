@@ -16,6 +16,8 @@ import { useCoordFormatStore } from '@/renderer/stores/coordFormatStore';
 import { useTakContactStore } from '@/renderer/stores/takContactStore';
 import type { TAKContact } from '@/shared/tak-types';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 const TAK_AFFILIATION_LABEL_KEYS: Record<TakAffiliation, string> = {
   friend: 'takContacts.affiliationFriend',
   hostile: 'takContacts.affiliationHostile',
@@ -54,7 +56,8 @@ function TakContactPopup({ contact, symbol }: { contact: TAKContact; symbol: Tak
         <div className="space-y-1 p-2">
           <div className="text-ink-100 text-sm font-medium">{contact.callsign}</div>
           <div className="text-ink-400 text-xs">
-            {t(TAK_AFFILIATION_LABEL_KEYS[symbol.affiliation])} · {contact.type}
+            {t(asAppTranslationKey(TAK_AFFILIATION_LABEL_KEYS[symbol.affiliation]))} ·{' '}
+            {contact.type}
           </div>
           <div className="text-ink-400 text-xs">
             {t(

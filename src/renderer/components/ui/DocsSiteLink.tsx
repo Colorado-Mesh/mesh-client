@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
+
 const DEFAULT_CLASS = 'text-muted hover:text-brand-green text-xs transition-colors';
 
 export interface DocsSiteLinkProps {
@@ -20,7 +22,7 @@ export function DocsSiteLink({
   const { t } = useTranslation();
   return (
     <a href={href} target="_blank" rel="noreferrer" className={className} aria-label={ariaLabel}>
-      {t(labelKey)}
+      {t(asAppTranslationKey(labelKey))}
     </a>
   );
 }

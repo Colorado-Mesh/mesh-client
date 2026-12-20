@@ -27,6 +27,7 @@ import {
 import type { DiagnosticRow, RfDiagnosticRow } from '@/renderer/lib/types';
 import { useReticulumUiStore } from '@/renderer/stores/reticulumUiStore';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ReticulumSystemRnsExplainer } from './reticulum/ReticulumSystemRnsExplainer';
 
 export interface ReticulumDiagnosticsSectionProps {
@@ -224,7 +225,9 @@ export function ReticulumDiagnosticsSection({
   if (reticulumRows.length === 0) {
     return (
       <div className={`rounded-xl border p-4 ${meshHealth.bg}`}>
-        <p className={`text-sm font-semibold ${meshHealth.textColor}`}>{t(meshHealth.labelKey)}</p>
+        <p className={`text-sm font-semibold ${meshHealth.textColor}`}>
+          {t(asAppTranslationKey(meshHealth.labelKey))}
+        </p>
         <p className="text-muted mt-1 text-xs">{t('diagnosticsPanel.reticulum.noIssues')}</p>
       </div>
     );
@@ -238,7 +241,9 @@ export function ReticulumDiagnosticsSection({
   return (
     <div className="space-y-4">
       <div className={`rounded-xl border p-4 ${meshHealth.bg}`}>
-        <p className={`text-sm font-semibold ${meshHealth.textColor}`}>{t(meshHealth.labelKey)}</p>
+        <p className={`text-sm font-semibold ${meshHealth.textColor}`}>
+          {t(asAppTranslationKey(meshHealth.labelKey))}
+        </p>
         <p className="text-muted mt-1 text-xs">
           {t('diagnosticsPanel.reticulum.summary', {
             errors: errorCount,
@@ -266,7 +271,7 @@ export function ReticulumDiagnosticsSection({
                   <tr className={DIAGNOSTICS_SEVERITY_HEADER[severity]}>
                     <td colSpan={4} className="px-4 py-1.5 text-xs font-semibold uppercase">
                       <SeverityIcon severity={severity} />{' '}
-                      {t(severityHeaderKey(severity, groupRows.length), {
+                      {t(asAppTranslationKey(severityHeaderKey(severity, groupRows.length)), {
                         count: groupRows.length,
                       })}
                     </td>
@@ -336,7 +341,11 @@ export function ReticulumDiagnosticsSection({
                           <span
                             className={`text-2xs inline-block rounded px-2 py-0.5 font-medium whitespace-nowrap ${DIAGNOSTICS_CATEGORY_STYLES[category]}`}
                           >
-                            {t(`diagnosticsPanel.reticulum.remedy.${category.toLowerCase()}`)}
+                            {t(
+                              asAppTranslationKey(
+                                `diagnosticsPanel.reticulum.remedy.${category.toLowerCase()}`,
+                              ),
+                            )}
                           </span>
                         </td>
                         <td className="px-4 py-2.5">

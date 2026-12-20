@@ -3,6 +3,7 @@
  */
 import type { ReticulumQrIngestOutcome } from '@/renderer/lib/reticulum/handleReticulumQrIngest';
 
+import { asAppTranslationKey } from '../i18nKeys';
 import type { Translate } from '../translateTypes';
 
 export function showReticulumQrIngestToast(
@@ -13,6 +14,9 @@ export function showReticulumQrIngestToast(
   },
 ): boolean {
   if (!outcome.handled) return false;
-  opts.addToast(opts.t(outcome.toast.key, outcome.toast.params ?? {}), outcome.toast.variant);
+  opts.addToast(
+    opts.t(asAppTranslationKey(outcome.toast.key), outcome.toast.params ?? {}),
+    outcome.toast.variant,
+  );
   return true;
 }

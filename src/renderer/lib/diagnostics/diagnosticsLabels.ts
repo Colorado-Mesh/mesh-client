@@ -1,7 +1,7 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '@/renderer/lib/translateTypes';
 import { useDisplayUnitsStore } from '@/renderer/stores/displayUnitsStore';
 
+import { asAppTranslationKey } from '../i18nKeys';
 import type {
   AnomalyType,
   DiagnosticRemedy,
@@ -29,12 +29,14 @@ function routingPortLabelKey(portnum: number): string {
   return ROUTING_PORT_LABEL_KEY[portnum] ?? 'diagnosticsPanel.routingPort.generic';
 }
 
-export function translateRoutingPortLabel(t: TFunction, portnum: number): string {
+export function translateRoutingPortLabel(t: Translate, portnum: number): string {
   const key = routingPortLabelKey(portnum);
-  return key === 'diagnosticsPanel.routingPort.generic' ? t(key, { port: portnum }) : t(key);
+  return key === 'diagnosticsPanel.routingPort.generic'
+    ? t(key, { port: portnum })
+    : t(asAppTranslationKey(key));
 }
 
-export function formatRoutingPortLabels(t: TFunction, portnums: number[]): string {
+export function formatRoutingPortLabels(t: Translate, portnums: number[]): string {
   return portnums.map((portnum) => translateRoutingPortLabel(t, portnum)).join(', ');
 }
 
@@ -68,16 +70,16 @@ const ROUTING_ANOMALY_TYPE_KEY: Record<AnomalyType, string> = {
   weak_link: 'diagnosticsPanel.routingAnomalyType.weakLink',
 };
 
-export function translateRfConditionLabel(t: TFunction, condition: string): string {
+export function translateRfConditionLabel(t: Translate, condition: string): string {
   const key = RF_CONDITION_LABEL_KEY[condition];
-  return key ? t(key) : condition;
+  return key ? t(asAppTranslationKey(key)) : condition;
 }
 
-export function translateRoutingAnomalyType(t: TFunction, type: AnomalyType): string {
-  return t(ROUTING_ANOMALY_TYPE_KEY[type]);
+export function translateRoutingAnomalyType(t: Translate, type: AnomalyType): string {
+  return t(asAppTranslationKey(ROUTING_ANOMALY_TYPE_KEY[type]));
 }
 
-function translateCauseI18n(t: TFunction, cause: string, causeI18n?: DiagnosticTextI18n): string {
+function translateCauseI18n(t: Translate, cause: string, causeI18n?: DiagnosticTextI18n): string {
   if (!causeI18n) return cause;
   const { key, params } = causeI18n;
   if (
@@ -87,7 +89,9 @@ function translateCauseI18n(t: TFunction, cause: string, causeI18n?: DiagnosticT
   ) {
     const pk = params.proximityKey;
     const proximity =
-      pk === '' ? '' : `${t(`diagnosticsPanel.foreignLoraProximitySnippet.${pk}`)}. `;
+      pk === ''
+        ? ''
+        : `${t(asAppTranslationKey(`diagnosticsPanel.foreignLoraProximitySnippet.${pk}`))}. `;
     return t(key, { sender: params.sender, proximity });
   }
   if (
@@ -97,26 +101,28 @@ function translateCauseI18n(t: TFunction, cause: string, causeI18n?: DiagnosticT
   ) {
     const pk = params.proximityKey;
     const proximity =
-      pk === '' ? '' : `${t(`diagnosticsPanel.foreignLoraProximitySnippet.${pk}`)}. `;
+      pk === ''
+        ? ''
+        : `${t(asAppTranslationKey(`diagnosticsPanel.foreignLoraProximitySnippet.${pk}`))}. `;
     return t(key, { proximity });
   }
-  return t(key, params ?? {});
+  return t(asAppTranslationKey(key), params ?? {});
 }
 
-export function translateRfCauseText(t: TFunction, row: RfDiagnosticRow): string {
+export function translateRfCauseText(t: Translate, row: RfDiagnosticRow): string {
   return translateCauseI18n(t, row.cause, row.causeI18n);
 }
 
 /** RF findings in {@link NodeInfoBody} use the same `causeI18n` shape as {@link RfDiagnosticRow}. */
 export function translateRFDiagnosisCause(
-  t: TFunction,
+  t: Translate,
   cause: string,
   causeI18n?: DiagnosticTextI18n,
 ): string {
   return translateCauseI18n(t, cause, causeI18n);
 }
 
-export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnosticRow): string {
+export function translateRoutingRowDescription(t: Translate, row: RoutingDiagnosticRow): string {
   if (row.descriptionI18n) {
     const { key, keyKm, params } = row.descriptionI18n;
     const distanceUnit = useDisplayUnitsStore.getState().units.distance;
@@ -133,26 +139,26 @@ export function translateRoutingRowDescription(t: TFunction, row: RoutingDiagnos
           .map((p) => Number.parseInt(p, 10))
           .filter((n) => !Number.isNaN(n)),
       );
-      return t(resolvedKey, { ratePerHour: params.ratePerHour, ports });
+      return t(asAppTranslationKey(resolvedKey), { ratePerHour: params.ratePerHour, ports });
     }
-    return t(resolvedKey, params ?? {});
+    return t(asAppTranslationKey(resolvedKey), params ?? {});
   }
   return row.description;
 }
 
-export function translateRemedyTitle(t: TFunction, remedy: DiagnosticRemedy): string {
-  if (remedy.titleKey) return t(remedy.titleKey, remedy.titleParams ?? {});
+export function translateRemedyTitle(t: Translate, remedy: DiagnosticRemedy): string {
+  if (remedy.titleKey) return t(asAppTranslationKey(remedy.titleKey), remedy.titleParams ?? {});
   return remedy.title;
 }
 
-export function translateRemedyDescription(t: TFunction, remedy: DiagnosticRemedy): string {
+export function translateRemedyDescription(t: Translate, remedy: DiagnosticRemedy): string {
   const distanceUnit = useDisplayUnitsStore.getState().units.distance;
   const key =
     distanceUnit === 'km' && remedy.descriptionKeyKm
       ? remedy.descriptionKeyKm
       : remedy.descriptionKey;
   if (key) {
-    return t(key, remedy.descriptionParams ?? {});
+    return t(asAppTranslationKey(key), remedy.descriptionParams ?? {});
   }
   return remedy.description;
 }

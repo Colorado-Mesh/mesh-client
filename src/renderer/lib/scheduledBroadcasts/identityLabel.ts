@@ -1,9 +1,10 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { IdentityId } from '@/renderer/lib/types';
 import { getConnection } from '@/renderer/stores/connectionStore';
 import { getIdentity, type IdentityRecord } from '@/renderer/stores/identityStore';
 import { useNodeStore } from '@/renderer/stores/nodeStore';
+
+import { asAppTranslationKey } from '../i18nKeys';
 
 /** Same connectivity gate as scheduled-broadcast delivery (`deliver.ts`). */
 export function isScheduledBroadcastIdentityConnected(identityId: IdentityId): boolean {
@@ -24,7 +25,7 @@ function protocolNameKey(protocol: string): string {
  * Human radio name for a scheduled-broadcast identity legend.
  * Never returns a truncated `offline-*` hydration-slot id.
  */
-export function resolveScheduledBroadcastRadioName(identity: IdentityRecord, t: TFunction): string {
+export function resolveScheduledBroadcastRadioName(identity: IdentityRecord, t: Translate): string {
   const selfNum = identity.selfNodeNum ?? getConnection(identity.id)?.myNodeNum;
   // Runtime bucket may be missing before hydration; Record indexing types it as present.
   const selfNode =
@@ -36,13 +37,13 @@ export function resolveScheduledBroadcastRadioName(identity: IdentityRecord, t: 
   if (fromNode) return fromNode;
   const fromIdentity = identity.displayName?.trim();
   if (fromIdentity) return fromIdentity;
-  return t(protocolNameKey(identity.protocol.type));
+  return t(asAppTranslationKey(protocolNameKey(identity.protocol.type)));
 }
 
 /** Fieldset legend: radio/protocol name plus connected vs disconnected. */
 export function formatScheduledBroadcastIdentityLegend(
   identity: IdentityRecord,
-  t: TFunction,
+  t: Translate,
 ): string {
   const name = resolveScheduledBroadcastRadioName(identity, t);
   const connected = isScheduledBroadcastIdentityConnected(identity.id);

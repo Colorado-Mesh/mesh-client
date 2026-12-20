@@ -37,7 +37,7 @@ export function listWardriveSessions(db: NodeSqliteDB): WardriveSessionSummary[]
        FROM wardrive_sessions
        ORDER BY started_at DESC`,
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
   return rows.map(rowToSummary);
 }
 
@@ -51,7 +51,7 @@ export function getWardriveSession(
               packet_count, node_count, rf_count, mqtt_count
        FROM wardrive_sessions WHERE id = ?`,
     )
-    .get(sessionId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(sessionId);
   return row ? rowToSummary(row) : null;
 }
 
@@ -65,7 +65,7 @@ export function getActiveWardriveSession(db: NodeSqliteDB): WardriveSessionSumma
        ORDER BY started_at DESC
        LIMIT 1`,
     )
-    .get() as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>();
   return row ? rowToSummary(row) : null;
 }
 
@@ -117,7 +117,7 @@ function refreshWardriveNodeCount(db: NodeSqliteDB, sessionId: WardriveSessionId
        FROM wardrive_sniffer_events
        WHERE session_id = ? AND from_node_id IS NOT NULL`,
     )
-    .get(sessionId) as { n: number } | undefined;
+    .get<{ n: number }>(sessionId);
   db.prepareOnce(`UPDATE wardrive_sessions SET node_count = ? WHERE id = ?`).run(
     row?.n ?? 0,
     sessionId,
@@ -143,7 +143,7 @@ export function endOpenWardriveSessions(db: NodeSqliteDB): number {
        FROM wardrive_sessions s
        WHERE s.ended_at IS NULL`,
     )
-    .all() as { id: unknown; last_at: unknown }[];
+    .all<{ id: unknown; last_at: unknown }>();
   for (const row of rows) {
     stopWardriveSession(db, strField(row.id), Number(row.last_at));
   }
@@ -226,7 +226,7 @@ export function listWardriveTrackPoints(
        WHERE session_id = ?
        ORDER BY recorded_at ASC`,
     )
-    .all(sessionId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(sessionId);
   return rows.map((row) => ({
     recordedAt: Number(row.recorded_at),
     lat: Number(row.lat),
@@ -248,7 +248,7 @@ export function listWardriveSnifferEvents(
        WHERE session_id = ?
        ORDER BY recorded_at ASC`,
     )
-    .all(sessionId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(sessionId);
   return rows.map((row) => ({
     sessionId,
     recordedAt: Number(row.recorded_at),

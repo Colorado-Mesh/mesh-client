@@ -289,15 +289,15 @@ function validateLastResult(raw: unknown): ScheduledBroadcastLastResult {
 }
 
 function readRow(db: NodeSqliteDB, slot: number): ScheduledBroadcastRow | null {
-  const r = db.prepareOnce('SELECT * FROM scheduled_broadcasts WHERE slot = ?').get(slot) as
-    DbRow | undefined;
+  const r = db.prepareOnce('SELECT * FROM scheduled_broadcasts WHERE slot = ?').get<DbRow>(slot);
   return r ? rowFromDb(r) : null;
 }
 
 function listRows(db: NodeSqliteDB): ScheduledBroadcastRow[] {
-  return (
-    db.prepareOnce('SELECT * FROM scheduled_broadcasts ORDER BY slot ASC').all() as DbRow[]
-  ).map(rowFromDb);
+  return db
+    .prepareOnce('SELECT * FROM scheduled_broadcasts ORDER BY slot ASC')
+    .all<DbRow>()
+    .map(rowFromDb);
 }
 
 function mergeScheduledStringField(

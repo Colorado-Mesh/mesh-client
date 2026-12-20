@@ -15,6 +15,7 @@ import type { MemberPresenceSnapshot } from '@/renderer/lib/teamRoster/contactPr
 import type { MeshProtocol } from '@/shared/meshProtocol';
 import type { TeamMember } from '@/shared/teamRosterTypes';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { TeamPresenceDot } from './TeamPresenceDot';
 import { TEAM_PROTOCOL_LABEL_KEYS } from './TeamProtocolBadges';
 
@@ -132,7 +133,11 @@ export function TeamContactDetailDialog({
             {presence.lastActive ? (
               <p className="text-ink-400 text-label mt-1">
                 {t('teamRoster.lastActiveProtocol', {
-                  protocol: t(TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol]),
+                  protocol: t(
+                    asAppTranslationKey(
+                      TEAM_PROTOCOL_LABEL_KEYS[presence.lastActive.link.protocol],
+                    ),
+                  ),
                 })}
               </p>
             ) : null}
@@ -163,7 +168,7 @@ export function TeamContactDetailDialog({
                   >
                     <TeamPresenceDot status={snap.status} />
                     <span className="text-ink-100 min-w-0 flex-1 truncate">
-                      {t(TEAM_PROTOCOL_LABEL_KEYS[snap.link.protocol])}
+                      {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[snap.link.protocol]))}
                       {snap.displayName ? ` · ${snap.displayName}` : ''}
                     </span>
                   </li>
@@ -217,7 +222,7 @@ export function TeamContactDetailDialog({
                     >
                       <span className="text-ink-400 text-label block">
                         {formatTime(item.message.timestamp)} ·{' '}
-                        {t(TEAM_PROTOCOL_LABEL_KEYS[item.protocol])}
+                        {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[item.protocol]))}
                       </span>
                       <span className="text-ink-100 line-clamp-2">
                         {item.message.sender_name}: {item.message.payload}
@@ -249,7 +254,7 @@ export function TeamContactDetailDialog({
                       key={`${snap.link.protocol}:${snap.link.durableKey}`}
                       value={`${snap.link.protocol}:${snap.link.durableKey}`}
                     >
-                      {t(TEAM_PROTOCOL_LABEL_KEYS[snap.link.protocol])}
+                      {t(asAppTranslationKey(TEAM_PROTOCOL_LABEL_KEYS[snap.link.protocol]))}
                       {snap.displayName ? ` — ${snap.displayName}` : ''}
                     </option>
                   ))}

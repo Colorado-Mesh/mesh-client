@@ -100,6 +100,7 @@ import type { RegionalFeedProvider } from '@/shared/beacon';
 import type { LiveMapView } from '@/shared/liveMapWindow';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '@/shared/timeConstants';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { Button, IconButton } from '../ui/Button';
 import { CHECKBOX_CLASS, INPUT_BOX_SM_CLASS, SELECT_BOX_SM_CLASS } from '../ui/formClasses';
 import { BeaconConnectionControls } from './BeaconConnectionControls';
@@ -1063,7 +1064,7 @@ export default function LiveTrafficPanel({
                 : ['all', 'message', 'advert', 'telemetry', 'routing', 'other']
               ).map((category) => (
                 <option key={category} value={category}>
-                  {t(`liveTraffic.kinds.${category}`)}
+                  {t(asAppTranslationKey(`liveTraffic.kinds.${category}`))}
                 </option>
               ))}
             </select>

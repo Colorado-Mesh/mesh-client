@@ -1,8 +1,7 @@
-import type { TFunction } from 'i18next';
-
 import type { MqttLinkStatsSnapshot } from '../../shared/mqttLinkStats';
 import { formatRelativeOrIsoDate } from './formatRelativeOrIsoDate';
 import { MQTT_LINK_STATS_ADVISORY_MS } from './timeConstants';
+import type { Translate } from './translateTypes';
 
 export interface MqttActivitySummary {
   /** Short detail parts (counts, TLS, last message), in display order. */
@@ -21,7 +20,7 @@ export interface MqttActivitySummary {
 export function summarizeMqttActivity(
   snap: MqttLinkStatsSnapshot,
   now: number,
-  t: TFunction,
+  t: Translate,
   opts: { expectsInbound: boolean },
 ): MqttActivitySummary {
   const parts: string[] = [

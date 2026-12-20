@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
 import { type PnHostingPolicy } from '@/shared/pnHostingPolicy';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './Toast';
 
@@ -367,7 +368,7 @@ export default function ReticulumPnHostingDangerZone({
                   const errKey =
                     useReticulumPropagationStore.getState().lastHostingPolicyError ??
                     'networkPanel.reticulumPnHosting.saveFailed';
-                  addToast(t(errKey), 'error');
+                  addToast(t(asAppTranslationKey(errKey)), 'error');
                 }
               } finally {
                 setSaving(false);

@@ -1,10 +1,10 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import { analysisResultToAiMessages, logAnalyzeSummaryKey } from './logAnalysisAiMessages';
 import type { AnalysisResult } from './logAnalyzer';
+import type { Translate } from './translateTypes';
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = ((key: string) => key) as unknown as Translate;
 
 describe('logAnalysisAiMessages', () => {
   it('packs category id into sender and samples into body', () => {

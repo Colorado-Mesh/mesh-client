@@ -8,6 +8,7 @@ import {
   type AppDataCleanupSummary,
 } from '@/shared/appDataCleanup';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './Toast';
 import { SettingsCollapsible } from './ui/SettingsSection';
@@ -165,7 +166,7 @@ export function AppStorageCleanupSection() {
   const confirmMessage = useMemo(() => {
     if (selectedCategories.length === 0) return '';
     const names = selectedCategories
-      .map((category) => t(CATEGORY_KEYS[category.id].label))
+      .map((category) => t(asAppTranslationKey(CATEGORY_KEYS[category.id].label)))
       .join(', ');
     const base = t('storageCleanup.confirmMessage', {
       size: formatSize(selectedBytes),
@@ -185,7 +186,7 @@ export function AppStorageCleanupSection() {
   }, [formatSize, selected, selectedBytes, selectedCategories, t]);
 
   const renderCategoryRow = (category: AppDataCleanupCategorySummary): React.JSX.Element => {
-    const label = t(CATEGORY_KEYS[category.id].label);
+    const label = t(asAppTranslationKey(CATEGORY_KEYS[category.id].label));
     const checkboxId = `storage-cleanup-${category.id}`;
     const isMecp = category.id === 'mecpAuditLog';
     return (
@@ -216,7 +217,7 @@ export function AppStorageCleanupSection() {
             </span>
           </span>
           <span className={`block text-xs ${isMecp ? 'text-orange-300' : 'text-muted'}`}>
-            {t(CATEGORY_KEYS[category.id].desc)}
+            {t(asAppTranslationKey(CATEGORY_KEYS[category.id].desc))}
           </span>
         </label>
       </div>

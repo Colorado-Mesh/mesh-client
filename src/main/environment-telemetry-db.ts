@@ -106,7 +106,7 @@ export function selectEnvironmentTelemetrySinceOn(
 ): EnvironmentTelemetryRow[] {
   return d
     .prepareOnce(SELECT_SQL)
-    .all(sinceMs, maxNodesPerProtocol, sinceMs, maxPerNode) as unknown as EnvironmentTelemetryRow[];
+    .all<EnvironmentTelemetryRow>(sinceMs, maxNodesPerProtocol, sinceMs, maxPerNode);
 }
 
 /**
@@ -173,9 +173,9 @@ export function claimLegacyEnvironmentTelemetryIdentityOn(
  * IPC chunk so measured main `index.js` stays under budget.
  */
 export function ensureEnvironmentTelemetryNodeTimeIndexOn(d: NodeSqliteDB): void {
-  const cols = d.prepareOnce(`PRAGMA index_info('idx_node_env_telemetry_node_time')`).all() as {
+  const cols = d.prepareOnce(`PRAGMA index_info('idx_node_env_telemetry_node_time')`).all<{
     name: string;
-  }[];
+  }>();
   if (cols.some((c) => c.name === 'identity_id')) return;
   d.execScript(
     `DROP INDEX IF EXISTS idx_node_env_telemetry_node_time;

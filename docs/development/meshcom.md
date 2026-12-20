@@ -152,7 +152,7 @@ BLE HELLO `TYP` **MH** JSON and serial `--mheard` rows parse into `node_info` / 
 
 `pnpm run update` runs `check_meshcom_upstream` against [icssw-org/MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) published releases (`MESHCOM_UPSTREAM_WATCH_ENTRIES` in `scripts/update.sh`). On a newer tag, review EXTUDP/BLE/serial wire sources and country profiles, then bump `reviewed-ref`. That pin is for maintainers only — it does not drive the in-app “latest” fetch.
 
-**Reviewed at `v4.41a.12.19.PA`** (wire-compatible; no client changes required). Prior review `v4.41a`:
+**Reviewed at `v4.41a.12.20.P`** (wire-compatible; no client changes required). Prior review `v4.41a.12.19.PA`:
 
 - **Serial:** the console ignores UART input while the node transmits on LoRa and discards what arrived at TX end; lines with control bytes or invalid UTF-8 are dropped whole (`SER-JUNK-01`, `serial_line_guard.h`). Client lines (printable/UTF-8 + CRLF) pass, but a command sent during a beacon/relay TX can be lost — refresh paths (`--info` / `--wx`) already tolerate a missing reply.
 - **Phone session:** one phone session at a time across BLE and the new LAN **AppLink** WebSocket; the newest authenticated session wins and the other transport is closed (`phone_link.h`). A MeshCom phone app on AppLink can bump a mesh-client BLE session and vice versa.
@@ -160,6 +160,7 @@ BLE HELLO `TYP` **MH** JSON and serial `--mheard` rows parse into `node_info` / 
 - **Country:** `EU` (0) is retired and runs as `EU8` (same freq/SF/BW). UK/UK8 nRF52 CR and the EA preamble changed — neither is modeled in `meshcomCountryProfiles.ts`.
 - **EXTUDP:** `msg` cap still 150 bytes; new `ack` / `msgid` / `reg` datagrams (see DM delivery).
 - **`v4.41a.12.19.PA`:** BLE `TYP` `W` keys are unchanged and now always finite (`0` = no reading). EXTUDP `tele` may add `uv` and `pressure_alt`; `parseMeshcomExtUdp` ignores unknown keys. `--nopmother` also drops foreign DMs on KISS when the operator enables it (default off). Country RF profiles are unchanged; the 869.525 MHz band check is a firmware rounding fix.
+- **`v4.41a.12.20` / `v4.41a.12.20.P`:** `phone_commands.cpp` and `ble_phone_frame.h` are unchanged. Country RF profiles are unchanged. BLE `TYP` `W` adds integer `VOK` / `VBAD` sensor-validity masks; `mergeMeshcomBleWeather` reads only the existing TEMP/TOUT/HUM/GAS/CO2/PRES/QNH keys. EXTUDP JSON keys are unchanged; overflowed documents are dropped instead of truncated (`parseMeshcomExtUdp` already rejects invalid JSON). Serial `--info` may add `Low power:` lines; the regex parser ignores them. `--wx` refreshes sensors before the dump. `v4.41a.12.20.P` vs `v4.41a.12.20` is CI, the download helper, and two variant version strings only.
 
 **Connection firmware line:** BLE companion JSON reports spaced `FWVER` (`4.40 a`) plus TYP `IS1` `BDATE` (`YYYYMMDD-HHMMSS`); serial `--info` prints `--MeshCom 4.40a (build: …)`. [`formatMeshcomInstalledFirmware`](../../src/renderer/lib/meshcom/meshcomHwIds.ts) maps those into the same shape as [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware/releases) tags (`4.40a.11.22`), not the raw BDATE stamp.
 

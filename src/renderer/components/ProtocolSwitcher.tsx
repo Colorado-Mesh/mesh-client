@@ -13,6 +13,7 @@ import {
 import { PROTOCOL_THEME, RAIL_PROTOCOL_INACTIVE_CLASS } from '@/renderer/lib/protocolTheme';
 import { type MeshProtocol, REGISTERED_MESH_PROTOCOLS } from '@/renderer/lib/types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ProtocolUnreadBadge } from './ProtocolUnreadBadge';
 
 export interface ProtocolSwitcherProps {
@@ -102,8 +103,8 @@ export function ProtocolSwitcher({
           const showAttention = attentionByProtocol[proto] && !isActive;
           const showFirmware = firmwareUpdateByProtocol[proto];
           const baseAria = showUnread
-            ? t(theme.ariaSwitchWithUnreadKey, { count: unread })
-            : t(theme.ariaSwitchKey);
+            ? t(asAppTranslationKey(theme.ariaSwitchWithUnreadKey), { count: unread })
+            : t(asAppTranslationKey(theme.ariaSwitchKey));
           let ariaLabel = baseAria;
           if (showAttention) {
             ariaLabel = t('shell.navBadgeDetail', {

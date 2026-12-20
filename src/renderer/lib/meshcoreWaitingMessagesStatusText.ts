@@ -1,5 +1,4 @@
-import type { TFunction } from 'i18next';
-
+import type { Translate } from './translateTypes';
 import type { ConnectionType, MeshProtocol } from './types';
 
 export interface MeshcoreWaitingMessagesStatusInput {
@@ -12,7 +11,7 @@ export interface MeshcoreWaitingMessagesStatusInput {
 }
 
 function appendSerialHint(
-  t: TFunction,
+  t: Translate,
   text: string,
   connectionType: MeshcoreWaitingMessagesStatusInput['connectionType'],
   showSerialHint: boolean,
@@ -22,7 +21,7 @@ function appendSerialHint(
 }
 
 export function meshcoreWaitingMessagesStatusText(
-  t: TFunction,
+  t: Translate,
   input: MeshcoreWaitingMessagesStatusInput,
 ): string | null {
   const {

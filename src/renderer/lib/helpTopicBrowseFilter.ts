@@ -1,14 +1,16 @@
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { HelpTopicDefinition } from '@/shared/helpTopics';
 import { HELP_TOPIC_SYMPTOMS } from '@/shared/helpTopicSymptoms';
 
 import { TROUBLESHOOTER_CAUSE_COPY, type TroubleshooterCauseId } from './connectionTroubleshooter';
+import { asAppTranslationKey } from './i18nKeys';
 import {
   LOG_ANALYZER_CATEGORY_LABEL_KEYS,
   resolveLogAnalyzerRecommendationKey,
 } from './logAnalyzerI18n';
 
 export type HelpTopicTitleFn = (id: string) => string;
-export type HelpTopicTranslateFn = (key: string) => string;
+export type HelpTopicTranslateFn = Translate;
 
 /** Collect searchable strings for a help topic (id, title, symptoms, advice). */
 export function helpTopicSearchHaystack(
@@ -23,11 +25,11 @@ export function helpTopicSearchHaystack(
   if (topic.id.startsWith('log:')) {
     const cat = topic.id.slice(4);
     const labelKey = LOG_ANALYZER_CATEGORY_LABEL_KEYS[cat];
-    if (labelKey) parts.push(t(labelKey));
-    parts.push(t(resolveLogAnalyzerRecommendationKey(cat)));
+    if (labelKey) parts.push(t(asAppTranslationKey(labelKey)));
+    parts.push(t(asAppTranslationKey(resolveLogAnalyzerRecommendationKey(cat))));
   } else if (Object.hasOwn(TROUBLESHOOTER_CAUSE_COPY, topic.id)) {
     const copy = TROUBLESHOOTER_CAUSE_COPY[topic.id as TroubleshooterCauseId];
-    parts.push(t(copy.titleKey), t(copy.fixKey));
+    parts.push(t(asAppTranslationKey(copy.titleKey)), t(asAppTranslationKey(copy.fixKey)));
   }
 
   return parts.join('\n').toLowerCase();

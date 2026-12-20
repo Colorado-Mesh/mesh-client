@@ -1,12 +1,12 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import type { MqttLinkStatsSnapshot } from '../../shared/mqttLinkStats';
 import { summarizeMqttActivity } from './mqttLinkActivity';
 import { MQTT_LINK_STATS_ADVISORY_MS } from './timeConstants';
+import type { Translate } from './translateTypes';
 
 const t = ((key: string, opts?: Record<string, unknown>) =>
-  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction;
+  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as Translate;
 
 const NOW = 10_000_000;
 const base: MqttLinkStatsSnapshot = {

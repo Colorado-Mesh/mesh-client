@@ -75,7 +75,7 @@ export function insertRadioHealthSampleOn(
       `SELECT COUNT(*) AS count FROM radio_health_samples
        WHERE protocol = ? AND identity_id = ? AND radio_id = ?`,
     )
-    .get(sample.protocol, sample.identityId, sample.radioId) as { count?: unknown } | undefined;
+    .get<{ count?: unknown }>(sample.protocol, sample.identityId, sample.radioId);
   const excess = Number(countRow?.count ?? 0) - RADIO_HEALTH_MAX_SAMPLES_PER_RADIO;
   if (excess > 0) {
     db.prepare(
@@ -115,7 +115,7 @@ export function selectRadioHealthSamplesOn(
        )
        ORDER BY recorded_at ASC, id ASC`,
     )
-    .all(protocol, identityId, radioId, sinceMs, limit) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(protocol, identityId, radioId, sinceMs, limit);
   return rows.map((row) => ({
     protocol: row.protocol as RadioHealthSample['protocol'],
     identityId: String(row.identity_id),
@@ -196,7 +196,7 @@ export function selectLinkTestRunsOn(
   limit: number = LINK_TEST_MAX_RUNS_PER_TARGET,
 ): LinkTestRun[] {
   ensureRadioHealthTablesOn(db);
-  const rows = (
+  const rows =
     targetId == null
       ? db
           .prepare(
@@ -204,15 +204,14 @@ export function selectLinkTestRunsOn(
              WHERE protocol = ? AND identity_id = ?
              ORDER BY started_at DESC, id DESC LIMIT ?`,
           )
-          .all(protocol, identityId, limit)
+          .all<Record<string, unknown>>(protocol, identityId, limit)
       : db
           .prepare(
             `SELECT * FROM link_test_runs
              WHERE protocol = ? AND identity_id = ? AND target_id = ?
              ORDER BY started_at DESC, id DESC LIMIT ?`,
           )
-          .all(protocol, identityId, targetId, limit)
-  ) as Record<string, unknown>[];
+          .all<Record<string, unknown>>(protocol, identityId, targetId, limit);
   return rows.flatMap((row) => {
     try {
       const samples = JSON.parse(String(row.samples_json)) as LinkTestSample[];

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { TAK_GEOCHAT_ROOM_MAX_LEN } from '@/shared/tak-types';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import type { IdentityId } from '../lib/types';
 import { type TakChannelInfo, useTakChannelStore } from '../stores/takChannelStore';
 import { type TakChannelMode, useTakRelayPrefsStore } from '../stores/takRelayPrefsStore';
@@ -176,7 +177,7 @@ export default function TakChannelRelaySection({
           >
             {(Object.keys(MODE_LABEL_KEYS) as TakChannelMode[]).map((m) => (
               <option key={m} value={m}>
-                {t(MODE_LABEL_KEYS[m])}
+                {t(asAppTranslationKey(MODE_LABEL_KEYS[m]))}
               </option>
             ))}
           </select>

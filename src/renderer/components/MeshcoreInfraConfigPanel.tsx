@@ -24,6 +24,7 @@ import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
 import { errLikeToLogString } from '../lib/errLikeToLogString';
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { translateMeshcoreUserMessage } from '../lib/meshcore/meshcoreMessageI18n';
 import {
   applyInfraConfig,
@@ -246,7 +247,7 @@ function ConfigField({
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const label = t(field.label);
+  const label = t(asAppTranslationKey(field.label));
   return (
     <label className="space-y-1.5">
       <span className={`${FIELD_LABEL_CLASS} flex items-center justify-between gap-2`}>
@@ -338,7 +339,9 @@ function ConfigSection({
   const [rebootRequired, setRebootRequired] = useState(false);
   const [regions, setRegions] = useState<MeshcoreRepeaterRegions | null>(null);
   const [regionsError, setRegionsError] = useState<string | null>(null);
-  const title = t(showRegions ? 'infraConfig.regionsAndScope' : SECTION_LABELS[section]);
+  const title = t(
+    asAppTranslationKey(showRegions ? 'infraConfig.regionsAndScope' : SECTION_LABELS[section]),
+  );
   const fields = INFRA_CONFIG_FIELDS[section];
   const changedCount =
     snapshot == null ? 0 : fields.filter(({ key }) => edited[key] !== snapshot.values[key]).length;
@@ -442,7 +445,11 @@ function ConfigSection({
     >
       <SectionHeading
         title={title}
-        description={t(showRegions ? 'infraConfig.regionsSummary' : SECTION_DESCRIPTIONS[section])}
+        description={t(
+          asAppTranslationKey(
+            showRegions ? 'infraConfig.regionsSummary' : SECTION_DESCRIPTIONS[section],
+          ),
+        )}
         icon={<SectionIcon aria-hidden size={20} />}
         badge={
           dirty ? (
@@ -607,7 +614,10 @@ function RoomPermissions({
       try {
         const successKey = await operation();
         if (!isCurrent()) return;
-        setStatus({ kind: 'success', message: t(successKey ?? 'infraConfig.aclUpdated') });
+        setStatus({
+          kind: 'success',
+          message: t(asAppTranslationKey(successKey ?? 'infraConfig.aclUpdated')),
+        });
         succeeded = true;
       } catch (error) {
         console.debug('[renderer/components/MeshcoreInfraConfigPanel] catch:', error);

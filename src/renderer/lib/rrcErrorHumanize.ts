@@ -4,6 +4,9 @@ import {
   formatReticulumProxyErrorMessage,
   reticulumProxyErrorToI18nKey,
 } from '@/renderer/lib/reticulum/reticulumProxyErrorHumanize';
+import type { Translate } from '@/renderer/lib/translateTypes';
+
+import { asAppTranslationKey } from './i18nKeys';
 
 export function rrcErrorToI18nKey(message: string): string | null {
   const lower = message.toLowerCase();
@@ -21,9 +24,9 @@ export function rrcErrorToI18nKey(message: string): string | null {
   return null;
 }
 
-export function formatRrcErrorMessage(message: string, t: (key: string) => string): string {
+export function formatRrcErrorMessage(message: string, t: Translate): string {
   const key = rrcErrorToI18nKey(message);
-  if (key) return t(key);
+  if (key) return t(asAppTranslationKey(key));
   return formatReticulumProxyErrorMessage(message, t);
 }
 

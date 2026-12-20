@@ -11,6 +11,7 @@ import {
 } from '@/renderer/lib/conversationToolbarPins';
 import { isTopmostAriaModal } from '@/renderer/lib/modalZIndex';
 
+import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { CHECKBOX_CLASS } from '../ui/formClasses';
 
 const FOCUSABLE_SELECTOR =
@@ -173,12 +174,12 @@ export function ConversationToolbarCustomizeDialog({
                   type="checkbox"
                   className={CHECKBOX_CLASS}
                   checked={draft.has(id)}
-                  aria-label={t(ACTION_LABEL_KEYS[id])}
+                  aria-label={t(asAppTranslationKey(ACTION_LABEL_KEYS[id]))}
                   onChange={() => {
                     toggle(id);
                   }}
                 />
-                <span>{t(ACTION_LABEL_KEYS[id])}</span>
+                <span>{t(asAppTranslationKey(ACTION_LABEL_KEYS[id]))}</span>
               </label>
             </li>
           ))}

@@ -146,7 +146,7 @@ function readAutoUpdateDownloadEnabled(): boolean {
     const row = requireUpdaterRuntime()
       .getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(AUTO_UPDATE_DOWNLOAD_SETTING_KEY) as { value: string } | undefined;
+      .get<{ value: string }>(AUTO_UPDATE_DOWNLOAD_SETTING_KEY);
     return autoUpdateDownloadEnabledFromStored(row?.value);
   } catch (e) {
     // A read error is not a stored "on" value; leave auto-download off.
@@ -168,7 +168,7 @@ function readUpdateManifestWatermarkRaw(): string | null {
     row = requireUpdaterRuntime()
       .getDatabase()
       .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get(UPDATE_MANIFEST_STATE_SETTING_KEY) as { value?: unknown } | undefined;
+      .get<{ value?: unknown }>(UPDATE_MANIFEST_STATE_SETTING_KEY);
   } catch (error: unknown) {
     throw new UpdateManifestError(
       'MANIFEST_STATE_UNREADABLE',

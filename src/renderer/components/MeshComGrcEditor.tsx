@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { isMeshcomGroupDest } from '../lib/meshcom/meshcomChannel';
 import {
   compactMeshcomGrcDraftSlots,
@@ -214,10 +215,12 @@ export default function MeshComGrcEditor({
               >
                 <span className="text-bright-green shrink-0 font-mono">{g.prefix}</span>
                 <span className="text-ink-200 min-w-0 flex-1">
-                  {t(`meshcom.grc.notes.${g.noteKey}`)}
+                  {t(asAppTranslationKey(`meshcom.grc.notes.${g.noteKey}`))}
                   <span className="text-muted"> · {g.id}</span>
                   {g.reachKey ? (
-                    <span className="text-muted block">{t(`meshcom.grc.reach.${g.reachKey}`)}</span>
+                    <span className="text-muted block">
+                      {t(asAppTranslationKey(`meshcom.grc.reach.${g.reachKey}`))}
+                    </span>
                   ) : null}
                 </span>
               </button>

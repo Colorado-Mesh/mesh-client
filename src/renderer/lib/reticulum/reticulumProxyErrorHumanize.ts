@@ -1,6 +1,8 @@
 /**
  * Map sidecar / IPC proxy errors shared by Chat LXMF and RRC to i18n keys.
  */
+import { asAppTranslationKey } from '../i18nKeys';
+import type { Translate } from '../translateTypes';
 
 export function reticulumProxyErrorToI18nKey(message: string): string | null {
   const lower = message.toLowerCase();
@@ -25,10 +27,7 @@ export function reticulumProxyErrorToI18nKey(message: string): string | null {
   return null;
 }
 
-export function formatReticulumProxyErrorMessage(
-  message: string,
-  t: (key: string) => string,
-): string {
+export function formatReticulumProxyErrorMessage(message: string, t: Translate): string {
   const key = reticulumProxyErrorToI18nKey(message);
-  return key ? t(key) : message;
+  return key ? t(asAppTranslationKey(key)) : message;
 }

@@ -13,6 +13,7 @@ import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { KEY_BACKUP_DOCS_URL } from '@/shared/docsSite';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from './Toast';
@@ -238,7 +239,7 @@ export default function SecurityPanel({
       )}
 
       {configTarget?.mode === 'remote' && configTarget.error && (
-        <p className="text-sm text-red-400">{t(configTarget.error)}</p>
+        <p className="text-sm text-red-400">{t(asAppTranslationKey(configTarget.error))}</p>
       )}
 
       {!isMeshcore && <ConfigApplyNotice />}

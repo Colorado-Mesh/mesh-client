@@ -183,6 +183,8 @@ function collectFiles(dir) {
 
 // Match t('some.key') / i18n.t('some.key') — only static string literals.
 const T_STATIC_RE = /\b(?:t|i18n\.t)\(\s*['"]([^'"]+)['"]\s*[),]/g;
+const T_STATIC_WRAPPED_RE =
+  /\b(?:t|i18n\.t)\(\s*asAppTranslationKey\(\s*['"]([^'"]+)['"]\s*\)\s*[),]/g;
 
 // Hardcoded English in aria-label/title/placeholder/label JSX attributes — these must always go through t().
 // Plain-string form: aria-label="Some text" (excludes aria-label="" and empty/whitespace-only).
@@ -200,6 +202,8 @@ const OWN_LINE_JSX_ENGLISH_RE =
 
 // Match t(`prefix.${expr}`) or i18n.t(`prefix.${expr}`) — dynamic keys with registered prefixes.
 const T_TEMPLATE_RE = /\b(?:t|i18n\.t)\(\s*`([^`]*)\$\{[^}]+\}([^`]*)`\s*[),]/g;
+const T_TEMPLATE_WRAPPED_RE =
+  /\b(?:t|i18n\.t)\(\s*asAppTranslationKey\(\s*`([^`]*)\$\{[^}]+\}([^`]*)`\s*\)\s*[),]/g;
 
 const en = flatten(readJson(EN_FILE));
 const enKeys = new Set(Object.keys(en));
@@ -301,7 +305,7 @@ for (const file of files) {
   const lines = src.split('\n');
   lines.forEach((line, idx) => {
     if (line.includes('// i18n-ok')) return;
-    for (const m of line.matchAll(T_STATIC_RE)) {
+    for (const m of [...line.matchAll(T_STATIC_RE), ...line.matchAll(T_STATIC_WRAPPED_RE)]) {
       const key = m[1];
       if (!keyExists(key)) {
         console.error(
@@ -310,7 +314,7 @@ for (const file of files) {
         errors++;
       }
     }
-    for (const m of line.matchAll(T_TEMPLATE_RE)) {
+    for (const m of [...line.matchAll(T_TEMPLATE_RE), ...line.matchAll(T_TEMPLATE_WRAPPED_RE)]) {
       const prefix = extractTemplatePrefix(m[1], m[2]);
       if (!prefix) {
         console.error(
@@ -604,6 +608,15 @@ for (const dir of localeDirs) {
     console.error(`Locale quality in "${dir}" (nodeListPanel connection tooltips): ${issue}.`);
     errors++;
   }
+}
+
+const generatedResources = spawnSync(
+  process.execPath,
+  [join(__dirname, 'generate-i18n-resources.mjs'), '--check'],
+  { stdio: 'inherit' },
+);
+if (generatedResources.status !== 0) {
+  errors++;
 }
 
 if (errors > 0) {

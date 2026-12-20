@@ -13,6 +13,8 @@ import {
   type ThemeSurfaceId,
 } from '@/renderer/lib/themePresets';
 
+import { asAppTranslationKey } from '../lib/i18nKeys';
+
 export interface ThemePickerProps {
   colors: Record<ThemeColorKey, string>;
   surfaceId: ThemeSurfaceId;
@@ -98,7 +100,9 @@ export function ThemePicker({
               >
                 <SurfaceSwatch surface={surface} accent={colors.brandGreen} />
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-body text-ink-200 font-medium">{t(surface.labelKey)}</span>
+                  <span className="text-body text-ink-200 font-medium">
+                    {t(asAppTranslationKey(surface.labelKey))}
+                  </span>
                   {active && <Check aria-hidden className={`${ICON_SM} text-bright-green`} />}
                 </span>
               </button>
@@ -139,7 +143,7 @@ export function ThemePicker({
                     boxShadow: `inset 0 0 0 1px ${accent.fill}`,
                   }}
                 />
-                {t(accent.labelKey)}
+                {t(asAppTranslationKey(accent.labelKey))}
               </button>
             );
           })}

@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import en from '../locales/en/translation.json';
@@ -22,8 +21,9 @@ import {
 } from './settingsSearch';
 import { SETTING_SEARCH_ENTRIES, SETTINGS_SEARCH_EXEMPT } from './settingsSearchEntries';
 import { TAB_SLOT_IDS, type TabSlotId } from './tabSlotIds';
+import type { Translate } from './translateTypes';
 
-const keyT = ((key: string) => key) as unknown as TFunction;
+const keyT = ((key: string) => key) as unknown as Translate;
 
 function lookupEn(key: string): unknown {
   let node: unknown = en;
@@ -39,7 +39,7 @@ function lookupEn(key: string): unknown {
 const enT = ((key: string) => {
   const value = lookupEn(key);
   return typeof value === 'string' ? value : key;
-}) as unknown as TFunction;
+}) as unknown as Translate;
 
 function contextFor(
   protocol: 'meshtastic' | 'meshcore' | 'reticulum' | 'meshcom',
@@ -153,7 +153,7 @@ describe('buildSettingSearchItems', () => {
 
   it('strips count placeholders from labels', () => {
     const t = ((key: string) =>
-      key === 'x' ? 'Clear All Nodes ({{count}})' : key) as unknown as TFunction;
+      key === 'x' ? 'Clear All Nodes ({{count}})' : key) as unknown as Translate;
     const [built] = buildSettingSearchItems(
       [{ id: 'app.a.b', slot: 'App', labelKey: 'x' }],
       { capabilities: MESHTASTIC_CAPABILITIES, visibleSlots: new Set<TabSlotId>(['App']) },
