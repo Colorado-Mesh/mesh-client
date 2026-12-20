@@ -325,9 +325,13 @@ function meshcoreBracketUnresolvedReplyFields(
 /** Rebuild wire text for {@link repairMeshcoreDisplayMessages} without duplicating `Sender: `. */
 export function meshcoreChannelRepairRawText(msg: ChatMessage): string {
   const p = msg.payload.trim();
+  const senderName = msg.sender_name.trim();
   const prefix = /^([^:\n]{1,80}):\s/u.exec(p)?.[1]?.trim();
-  if (prefix && prefix === msg.sender_name.trim()) return p;
-  return `${msg.sender_name}: ${p}`;
+  // A payload that already carries `Sender: body` is reusable when the stored sender is missing
+  // (recovers legacy rows), or matches. Bracket reply bodies are not sender prefixes.
+  const usableWirePrefix = Boolean(prefix) && !prefix?.startsWith('@[');
+  if (prefix && usableWirePrefix && (senderName.length === 0 || prefix === senderName)) return p;
+  return `${senderName || 'Unknown'}: ${p}`;
 }
 
 export interface MeshcoreDisplayRepairOpts {

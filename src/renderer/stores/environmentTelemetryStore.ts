@@ -128,6 +128,22 @@ function capLoadedNodes(nodes: Map<number, EnvironmentHistoryPoint[]>): MutableN
   return new Map<number, readonly EnvironmentHistoryPoint[]>(ranked);
 }
 
+const historyClearListeners = new Set<() => void>();
+
+/** Subscribe transient runtime session samples so a successful history clear empties them too. */
+export function subscribeEnvironmentHistoryCleared(listener: () => void): () => void {
+  historyClearListeners.add(listener);
+  return () => {
+    historyClearListeners.delete(listener);
+  };
+}
+
+function notifyEnvironmentHistoryCleared(): void {
+  for (const listener of historyClearListeners) {
+    listener();
+  }
+}
+
 let insertsSincePrune = 0;
 let pruneTimer: ReturnType<typeof setInterval> | null = null;
 /** Bumped on clear so in-flight `loadFromDb` results are discarded. */
@@ -209,6 +225,7 @@ export const useEnvironmentTelemetryStore = create<EnvironmentTelemetryState>((s
     if (typeof clear !== 'function') {
       historyGeneration += 1;
       set({ history: new Map() });
+      notifyEnvironmentHistoryCleared();
       return;
     }
     try {
@@ -219,6 +236,7 @@ export const useEnvironmentTelemetryStore = create<EnvironmentTelemetryState>((s
     }
     historyGeneration += 1;
     set({ history: new Map() });
+    notifyEnvironmentHistoryCleared();
   },
 
   async claimLegacyIdentity(protocol, identityId) {

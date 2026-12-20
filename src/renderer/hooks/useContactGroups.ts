@@ -21,7 +21,8 @@ export interface UseContactGroupsResult {
   deleteGroup: (groupId: number) => Promise<void>;
   addMember: (groupId: number, contactNodeId: number) => Promise<void>;
   removeMember: (groupId: number, contactNodeId: number) => Promise<void>;
-  loadMembers: (groupId: number) => Promise<void>;
+  /** Resolves false when a newer member load superseded this request. */
+  loadMembers: (groupId: number) => Promise<boolean>;
   reloadGroups: () => Promise<void>;
 }
 
@@ -91,13 +92,14 @@ export function useContactGroups(
     }
   }, []);
 
-  const loadMembers = useCallback(async (groupId: number) => {
+  const loadMembers = useCallback(async (groupId: number): Promise<boolean> => {
     loadedGroupIdRef.current = groupId;
     setManagerMemberIds(new Set());
     try {
       const ids = await window.electronAPI.db.getContactGroupMembers(groupId);
-      if (loadedGroupIdRef.current !== groupId) return;
+      if (loadedGroupIdRef.current !== groupId) return false;
       setManagerMemberIds(new Set(ids));
+      return true;
     } catch (e: unknown) {
       if (loadedGroupIdRef.current === groupId) loadedGroupIdRef.current = null;
       throw e;

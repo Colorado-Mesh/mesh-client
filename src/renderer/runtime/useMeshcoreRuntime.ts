@@ -356,6 +356,11 @@ import {
 } from '../lib/meshcoreDualNobleBleInit';
 import { applyMeshcoreFloodScope } from '../lib/meshcoreFloodScope';
 import {
+  clearPendingMeshcoreFloodScopeRestores,
+  hasPendingMeshcoreFloodScopeRestore,
+  withMeshcoreFloodScopeOverride,
+} from '../lib/meshcoreFloodScopeSend';
+import {
   buildMeshcoreGetNeighboursRequest,
   parseMeshcoreGetNeighboursResponse,
 } from '../lib/meshcoreGetNeighboursBinary';
@@ -746,7 +751,10 @@ import type {
 } from '../lib/types';
 import { setConnection } from '../stores/connectionStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
-import { recordEnvironmentReading } from '../stores/environmentTelemetryStore';
+import {
+  recordEnvironmentReading,
+  subscribeEnvironmentHistoryCleared,
+} from '../stores/environmentTelemetryStore';
 import {
   aggregateMeshcoreMqttStatus,
   isMeshcoreMqttPublishEligible,
@@ -1517,6 +1525,16 @@ function buildMeshcoreContactDbRow(
   );
 }
 
+function readMeshcoreFloodScopeHashtagSetting(): string {
+  const settings = parseStoredJson<{ meshcoreFloodScopeHashtag?: string }>(
+    getAppSettingsRaw(),
+    'meshcore flood scope',
+  );
+  return typeof settings?.meshcoreFloodScopeHashtag === 'string'
+    ? settings.meshcoreFloodScopeHashtag
+    : '';
+}
+
 export function useMeshcoreRuntime() {
   // Restore tombstones before any contact/message hydration in this session.
   restoreMeshcoreLocallyDeletedContactsFromStorage();
@@ -1661,6 +1679,13 @@ export function useMeshcoreRuntime() {
   });
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
   const latest_environmentTelemetryRef = useRef(environmentTelemetry);
+  useEffect(
+    () =>
+      subscribeEnvironmentHistoryCleared(() => {
+        setEnvironmentTelemetry([]);
+      }),
+    [],
+  );
   latest_environmentTelemetryRef.current = environmentTelemetry;
   const [mqttStatus, setMqttStatus] = useState<MQTTStatus>('disconnected');
   const [mqttConnectionLoss, setMqttConnectionLoss] = useState(false);
@@ -2852,11 +2877,13 @@ export function useMeshcoreRuntime() {
       // Blocked sender (id, pubkey, or channel name): same drop as the RF router, before any write.
       if (isMeshcoreChannelSenderBlocked({ senderId: resolvedId, displayName })) return;
       const storeId = meshcoreIdentityIdRef.current;
+      const senderDisplayName =
+        m.senderName && m.senderName !== 'Unknown' ? m.senderName : displayName;
       if (resolvedId !== 0 && shouldApplyMeshcoreContact(resolvedId)) {
         if (storeId) {
           ensureMeshcoreChatSenderInNodeStore(storeId, resolvedId, {
             lastHeardAtMs: ts,
-            displayName: m.senderName ?? displayName,
+            displayName: senderDisplayName,
             source: 'mqtt',
             heardViaMqtt: true,
           });
@@ -2872,7 +2899,7 @@ export function useMeshcoreRuntime() {
                   last_heard: Math.max(existing.last_heard ?? 0, tsSec),
                   heard_via_mqtt: true,
                 },
-                m.senderName ?? displayName,
+                senderDisplayName,
               )
             : minimalMeshcoreChatNode(resolvedId, displayName, tsSec, 'mqtt');
           next.set(resolvedId, merged);
@@ -2896,7 +2923,7 @@ export function useMeshcoreRuntime() {
             identity_id: meshcoreDbIdentityId(storeId),
             node_id: resolvedId,
             public_key: meshcoreSyntheticPlaceholderPubKeyHex(resolvedId),
-            adv_name: shouldProtectExistingName ? null : (m.senderName ?? displayName),
+            adv_name: shouldProtectExistingName ? null : senderDisplayName,
             contact_type: 1,
             last_advert: tsSec,
             nickname: null,
@@ -4471,20 +4498,13 @@ export function useMeshcoreRuntime() {
           }
 
           try {
-            const settingsRaw = getAppSettingsRaw();
-            const settings = parseStoredJson<{ meshcoreFloodScopeHashtag?: string }>(
-              settingsRaw,
-              'initConn meshcoreFloodScopeHashtag',
-            );
-            const floodHashtag =
-              typeof settings?.meshcoreFloodScopeHashtag === 'string'
-                ? settings.meshcoreFloodScopeHashtag
-                : '';
-            if (floodHashtag) {
+            const floodHashtag = readMeshcoreFloodScopeHashtagSetting();
+            if (floodHashtag || hasPendingMeshcoreFloodScopeRestore()) {
               await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 applyMeshcoreFloodScope(conn, floodHashtag),
               );
+              clearPendingMeshcoreFloodScopeRestores();
             }
           } catch (e) {
             if (isMeshcoreSetupAbortError(e)) throw e;
@@ -6683,6 +6703,8 @@ export function useMeshcoreRuntime() {
     const conn = connRef.current;
     if (!conn) throw new Error('Not connected to radio');
     await applyMeshcoreFloodScope(conn, hashtag);
+    // An explicit saved-scope apply supersedes any deferred restore of the old setting.
+    clearPendingMeshcoreFloodScopeRestores();
   }, []);
 
   const applyMeshcorePathHashMode = useCallback(
@@ -11698,13 +11720,29 @@ export function useMeshcoreRuntime() {
         });
       };
 
-      if (reactedTo.to != null) {
-        await sendDmReaction();
-        return;
-      }
-      await sendChannelReaction();
+      const sendReactionNow = async (): Promise<void> => {
+        if (reactedTo.to != null) {
+          await sendDmReaction();
+          return;
+        }
+        await sendChannelReaction();
+      };
+      // Reactions bypass ChatPanel's send wrapper, so restore any pending temporary scope here
+      // before transmitting on the same radio.
+      await withMeshcoreFloodScopeOverride(
+        applyMeshcoreFloodScopeHashtag,
+        readMeshcoreFloodScopeHashtagSetting(),
+        undefined,
+        sendReactionNow,
+      );
     },
-    [addMessage, readMeshcoreMessages, runMeshcoreUserTxWithLiveTcp, selfInfo?.name],
+    [
+      addMessage,
+      applyMeshcoreFloodScopeHashtag,
+      readMeshcoreMessages,
+      runMeshcoreUserTxWithLiveTcp,
+      selfInfo?.name,
+    ],
   );
 
   // ─── MeshCore Device Time ────────────────────────────────────────

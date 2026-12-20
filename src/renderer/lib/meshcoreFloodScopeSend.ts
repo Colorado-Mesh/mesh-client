@@ -17,11 +17,25 @@ let floodScopeOverrideActiveCount = 0;
  * per applier and refuse later sends until restoring it succeeds, so later traffic cannot
  * inherit the earlier override.
  */
-const pendingScopeRestores = new Map<FloodScopeApplier, string>();
+const pendingScopeRestores = new Set<FloodScopeApplier>();
 
-/** True while any ephemeral flood-scope override is applied on the radio. */
+/**
+ * True while an ephemeral flood-scope override is actually applied on the radio.
+ * A pending restore does not block automatic receive drains; wrapped sends still retry the
+ * restore (using the current persisted scope) before transmitting.
+ */
 export function isMeshcoreFloodScopeOverrideActive(): boolean {
-  return floodScopeOverrideActiveCount > 0 || pendingScopeRestores.size > 0;
+  return floodScopeOverrideActiveCount > 0;
+}
+
+/** True when a failed restore still needs to be reconciled before the radio is known clean. */
+export function hasPendingMeshcoreFloodScopeRestore(): boolean {
+  return pendingScopeRestores.size > 0;
+}
+
+/** A successful saved-scope apply or reconnect scope reapply resolves any deferred restores. */
+export function clearPendingMeshcoreFloodScopeRestores(): void {
+  pendingScopeRestores.clear();
 }
 
 /** @internal Vitest only */
@@ -49,20 +63,26 @@ async function withMeshcoreFloodScopeMutex<T>(fn: () => Promise<T>): Promise<T> 
   }
 }
 
-async function restorePendingScope(apply: FloodScopeApplier): Promise<void> {
+async function restorePendingScope(
+  apply: FloodScopeApplier,
+  restoreHashtag: string,
+): Promise<void> {
   if (!pendingScopeRestores.has(apply)) return;
-  const hashtag = pendingScopeRestores.get(apply)!;
-  await apply(hashtag);
+  await apply(restoreHashtag);
   pendingScopeRestores.delete(apply);
 }
 
 /**
- * Retry a previously failed restore before sending. Throws (without calling `send`) if the
- * radio still cannot be returned to its persisted scope.
+ * Retry a previously failed restore before sending, using the caller's current persisted scope
+ * so a newer saved selection is never overwritten by a stale cached target. Throws (without
+ * calling `send`) if the radio still cannot be returned to its persisted scope.
  */
-async function ensureFloodScopeRestored(apply: FloodScopeApplier): Promise<void> {
+async function ensureFloodScopeRestored(
+  apply: FloodScopeApplier,
+  restoreHashtag: string,
+): Promise<void> {
   try {
-    await restorePendingScope(apply);
+    await restorePendingScope(apply, restoreHashtag);
   } catch (restoreErr) {
     console.warn(
       'mcL0906 [meshcoreFloodScopeSend] failed to restore flood scope before next send:',
@@ -89,7 +109,7 @@ export async function withMeshcoreFloodScopeOverride(
   // `undefined` = no override; empty string = temporarily clear flood scope.
   if (overrideHashtag === undefined) {
     await withMeshcoreFloodScopeMutex(async () => {
-      await ensureFloodScopeRestored(apply);
+      await ensureFloodScopeRestored(apply, restoreHashtag);
       await send();
     });
     return;
@@ -100,7 +120,7 @@ export async function withMeshcoreFloodScopeOverride(
   }
 
   await withMeshcoreFloodScopeMutex(async () => {
-    await ensureFloodScopeRestored(apply);
+    await ensureFloodScopeRestored(apply, restoreHashtag);
     floodScopeOverrideActiveCount += 1;
     try {
       await apply(overrideHashtag);
@@ -111,7 +131,7 @@ export async function withMeshcoreFloodScopeOverride(
           await apply(restoreHashtag);
           pendingScopeRestores.delete(apply);
         } catch (restoreErr) {
-          pendingScopeRestores.set(apply, restoreHashtag);
+          pendingScopeRestores.add(apply);
           console.warn(
             'mcL0906 [meshcoreFloodScopeSend] failed to restore flood scope after send:',
             restoreErr,

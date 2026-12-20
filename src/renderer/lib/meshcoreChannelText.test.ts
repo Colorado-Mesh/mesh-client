@@ -609,6 +609,30 @@ describe('meshcoreChannelRepairRawText', () => {
     expect(raw).toBe('TB-Dek: @[W0STR mobl] agreed');
   });
 
+  it('preserves a usable wire sender prefix when the stored sender name is empty', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 0,
+      sender_name: '',
+      payload: 'Alice: hello',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Alice: hello');
+  });
+
+  it('does not treat a bracket-reply body as a sender prefix when the sender name is empty', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 0,
+      sender_name: '',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Unknown: @[Ann] Re: agreed');
+  });
+
   it('does not treat a colon inside a bracket-reply body as a sender prefix', () => {
     const raw = meshcoreChannelRepairRawText({
       sender_id: 2,

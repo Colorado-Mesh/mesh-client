@@ -15,6 +15,7 @@ import {
   latestEnvironmentValue,
   selectEnvironmentNodes,
   selectEnvironmentSeries,
+  subscribeEnvironmentHistoryCleared,
   useEnvironmentTelemetryStore,
 } from './environmentTelemetryStore';
 
@@ -159,6 +160,25 @@ describe('environmentTelemetryStore', () => {
       selectEnvironmentSeries(useEnvironmentTelemetryStore.getState(), 'meshcore', ID_MC, 9),
     ).toHaveLength(1);
     restore();
+  });
+
+  it('notifies session-sample subscribers only after history clear succeeds', async () => {
+    const onCleared = vi.fn();
+    const unsubscribe = subscribeEnvironmentHistoryCleared(onCleared);
+    try {
+      vi.mocked(window.electronAPI.db.clearEnvironmentTelemetry).mockResolvedValue(undefined);
+      await useEnvironmentTelemetryStore.getState().clearHistory();
+      expect(onCleared).toHaveBeenCalledTimes(1);
+      vi.mocked(window.electronAPI.db.clearEnvironmentTelemetry).mockRejectedValueOnce(
+        new Error('db locked'),
+      );
+      await expect(useEnvironmentTelemetryStore.getState().clearHistory()).rejects.toThrow(
+        'db locked',
+      );
+      expect(onCleared).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
   });
 
   it('returns stable empty selectors when there is no data', () => {

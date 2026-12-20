@@ -34,6 +34,31 @@ describe('repairMeshcoreChannelSenderIdsInStore', () => {
     expect(useMessageStore.getState().messages[ID]['ch:0:100'].from).toBe(stubId);
   });
 
+  it('recovers a sender from a wire prefix when the stored sender name is empty', () => {
+    const stubId = meshcoreChatStubNodeIdFromDisplayName('Alice');
+    useMessageStore.setState({
+      messages: {
+        [ID]: {
+          'ch:0:102': {
+            id: 'ch:0:102',
+            from: 0,
+            senderName: '',
+            to: 0,
+            payload: 'Alice: hello',
+            channelIndex: 0,
+            timestamp: 102_000,
+          },
+        },
+      },
+    });
+
+    repairMeshcoreChannelSenderIdsInStore(ID);
+
+    const row = useMessageStore.getState().messages[ID]['ch:0:102'];
+    expect(row.from).toBe(stubId);
+    expect(row.senderName).toBe('Alice');
+  });
+
   it('does not invent a sender from a colon in an unknown row body', () => {
     useMessageStore.setState({
       messages: {
