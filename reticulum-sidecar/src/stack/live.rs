@@ -8531,10 +8531,10 @@ fn spawn_client_download_driver_task(
                         current_iface.as_deref(),
                         current_via.as_deref(),
                     );
-                    bridge.note_client_establish_timeout();
-                    let message =
-                        terminal_establish_failure(&bridge, failover_round, &tried_interfaces);
                     run_guarded(&|| {
+                        bridge.note_client_establish_timeout();
+                        let message =
+                            terminal_establish_failure(&bridge, failover_round, &tried_interfaces);
                         emit_progress(false, 0.0, Some(&message));
                     });
                     break 'attempt;

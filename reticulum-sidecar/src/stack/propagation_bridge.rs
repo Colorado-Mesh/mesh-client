@@ -3164,6 +3164,55 @@ mod tests {
             bridge.last_establish_error(),
             Some("LrproofIdentityMissing")
         );
+        bridge.note_client_establish_timeout();
+        assert_eq!(
+            bridge.last_establish_error(),
+            Some("LrproofIdentityMissing"),
+            "timeout must not replace a more specific establish error"
+        );
+        bridge.clear_sticky_errors();
+        bridge.note_client_establish_timeout();
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stale_sync_run_cannot_write_establish_timeout() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-stale-timeout-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        let active = AtomicU64::new(2);
+        assert!(!bridge.run_if_current(&active, 1, || {
+            bridge.note_client_establish_timeout();
+        }));
+        assert_eq!(bridge.last_establish_error(), None);
+        assert!(bridge.run_if_current(&active, 2, || {
+            bridge.note_client_establish_timeout();
+        }));
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        let live = include_str!("live.rs");
+        let call = live
+            .find("bridge.note_client_establish_timeout();")
+            .expect("stall timeout write");
+        let before = &live[call.saturating_sub(80)..call];
+        assert!(
+            before.contains("run_guarded"),
+            "exhausted establish stall must write LinkEstablishTimeout under the owning run guard"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
