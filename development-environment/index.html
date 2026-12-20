@@ -5333,7 +5333,7 @@
 <h3 id="1-required-software">1) Required software<a class="headerlink" href="#1-required-software" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Git</li>
-<li>Node.js <strong>22.15.0+</strong> and pnpm <strong>12+</strong> (<code>package.json</code> <code>engines</code>; the repo pins <strong><code>packageManager</code></strong> to a specific pnpm release — use <a href="https://nodejs.org/api/corepack.html">Corepack</a> when available, or <code>npm install -g corepack@latest</code> / <code>npm install -g pnpm@&lt;pin&gt;</code> on Node 25+ where Corepack is not bundled). <code>pnpm install</code> fails on engine mismatch. After pulling a pnpm major bump, <code>preinstall</code> and <code>pnpm run dev</code> print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.</li>
+<li>Node.js <strong>22.19.0+</strong> and pnpm <strong>12+</strong> (<code>package.json</code> <code>engines</code>; the repo pins <strong><code>packageManager</code></strong> to a specific pnpm release — use <a href="https://nodejs.org/api/corepack.html">Corepack</a> when available, or <code>npm install -g corepack@latest</code> / <code>npm install -g pnpm@&lt;pin&gt;</code> on Node 25+ where Corepack is not bundled). <code>pnpm install</code> fails on engine mismatch. After pulling a pnpm major bump, <code>preinstall</code> and <code>pnpm run dev</code> print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.</li>
 <li><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml">CI</a> uses Node 22</li>
 <li>Python <strong>3.x</strong> + <code>pip</code> (needed for MkDocs documentation build and yamllint; docs/yamllint installs use <code>--only-binary</code> with hash-locked requirements)</li>
 </ul>
@@ -6187,7 +6187,7 @@ to verify each mode.</p>
 <tbody>
 <tr>
 <td><code>preinstall</code></td>
-<td>Require pnpm 12+ (<code>check-package-manager.mjs</code>) then <code>only-allow pnpm</code></td>
+<td>Require pnpm 12+ and reject non-pnpm install user agents (<code>check-package-manager.mjs</code>)</td>
 </tr>
 <tr>
 <td><code>postinstall</code></td>
@@ -6350,7 +6350,7 @@ to verify each mode.</p>
 </code></pre></div>
 <p>Output goes to the <code>release/</code> directory.</p>
 <p><strong>macOS (<code>dist:mac</code>)</strong> runs <code>electron-builder --mac --x64 --arm64 --publish never</code> (Intel + Apple Silicon DMG/ZIP pairs), then <strong><code>node scripts/verify-mac-packaging.mjs</code></strong>. Verify stages <strong><code>00-READ-ME-BEFORE-EXTRACTING-macOS-ZIP.txt</code></strong> for GitHub Releases, asserts both arch <code>.dmg</code> + <code>.zip</code> artifacts, deep-validates every archive (symlink-preserving ZIP extract via <code>ditto -xk</code>, DMG mount including <strong>IMPORTANT-Read-Me.txt</strong>), launcher/framework sizes, Squirrel/Mantle/ReactiveObjC framework symlinks, and bundled Reticulum sidecar — same checks CI <code>packaging-smoke</code> uses on downloaded artifacts. <strong>Developer ID–signed</strong> builds also run <code>codesign --verify --deep --strict</code> and <code>xcrun stapler validate</code> on the finished <code>.app</code>, plus <code>codesign --verify --strict</code> on the bundled Reticulum sidecar; unsigned or ad-hoc (non–Developer ID) local builds skip that gate and are still expected to pass verify. Building both arches is slower than a single-arch pack.</p>
-<p><strong>Optional macOS signing (release parity):</strong> export the same env vars CI uses before <code>pnpm run dist:mac</code>. <code>dist:mac:publish</code> requires them and also requires <code>RELEASE_ID</code> plus <code>GH_TOKEN</code> for an existing draft release; it builds with publishing disabled, verifies every artifact in required Developer ID mode, and only then uploads through the controlled release uploader. <code>dist:linux:publish</code> follows the same pattern: it requires <code>RELEASE_ID</code> plus <code>GH_TOKEN</code>, builds with <code>--publish never</code>, verifies the Linux packages, writes an exact manifest of the verified artifacts, and uploads only those files through <code>ci-upload-release-assets.mjs</code>.</p>
+<p><strong>Optional macOS signing (release parity):</strong> export the same env vars CI uses before <code>pnpm run dist:mac</code>. <code>dist:mac:publish</code> requires them and also requires <code>RELEASE_ID</code> plus <code>GH_TOKEN</code> for an existing draft release; it builds with publishing disabled, verifies every artifact in required Developer ID mode, and only then uploads through the controlled release uploader. <code>dist:linux:publish</code> follows the same pattern: it requires <code>RELEASE_ID</code> plus <code>GH_TOKEN</code>, builds with <code>--publish never</code>, verifies the Linux packages, writes an exact manifest of the verified artifacts, and uploads only those files through <code>ci-upload-release-assets.mjs</code>. <code>dist:win:publish</code> likewise requires <code>RELEASE_ID</code> plus <code>GH_TOKEN</code>, builds with <code>--publish never</code>, normalizes and verifies the Windows packages (including matching Setup <code>.blockmap</code> renames), writes an exact manifest of the verified installers, their blockmaps, and <code>latest.yml</code>, restores <code>node_modules</code>, then requires the draft release tag to match <code>v&lt;package.json version&gt;</code> (<code>--verify-package-tag</code>), uploads only that manifest through <code>ci-upload-release-assets.mjs</code>, and re-reads the draft to verify every uploaded asset is present. Because GitHub asset replacement is not transactional, if any upload or verification fails, do not publish the draft until its complete asset set is re-verified (or re-run against the same draft).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CSC_LINK</span><span class="o">=</span><span class="s1">'…'</span><span class="w"> </span><span class="c1"># base64 .p12 Developer ID Application cert</span>
 <a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CSC_KEY_PASSWORD</span><span class="o">=</span><span class="s1">'…'</span>
 <a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CSC_IDENTITY_AUTO_DISCOVERY</span><span class="o">=</span><span class="nb">true</span>
@@ -6536,13 +6536,13 @@ never tracked, per worktree — and is only written after a passing run.</p>
 <li>React DevTools for renderer debugging</li>
 </ul>
 <h2 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h2>
-<p>Electron <strong>44</strong> (this repo’s runtime) requires <strong>macOS 13 Ventura</strong> or later for both <code>pnpm run dev</code> and packaged builds. Monterey hosts are unsupported.</p>
+<p>Electron <strong>45</strong> (this repo’s runtime) requires <strong>macOS 13 Ventura</strong> or later for both <code>pnpm run dev</code> and packaged builds. Monterey hosts are unsupported.</p>
 <h3 id="install-prerequisites">Install prerequisites<a class="headerlink" href="#install-prerequisites" title="Permanent link">&para;</a></h3>
 <ol>
 <li>Install Git (Xcode CLT includes it):
    <div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>xcode-select<span class="w"> </span>--install
 </code></pre></div></li>
-<li>Install Node 22 (22.15.0+ recommended via nvm) and npm:</li>
+<li>Install Node 22 (22.19.0+ required via nvm) and npm:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh<span class="w"> </span>-o<span class="w"> </span>install_nvm.sh
 <a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>
@@ -6604,7 +6604,7 @@ never tracked, per worktree — and is only written after a passing run.</p>
 <p>See <a href="#windows-could-not-find-any-visual-studio-installation-to-use">Build troubleshooting</a> (Visual Studio), <a href="#windows-could-not-find-any-python-installation-to-use-eg-when-building-serialportbindings-cpp">Python</a>, and <a href="#distwin-fails-with-space-in-the-path-or-eperm-on-native-modules"><code>dist:win</code> path / <code>EPERM</code></a>.</p>
 <h2 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h2>
 <h3 id="install-prerequisites_2">Install prerequisites<a class="headerlink" href="#install-prerequisites_2" title="Permanent link">&para;</a></h3>
-<p>Install Node 22 (22.15.0+ recommended), <code>make</code>, and C++ build tools (<code>g++</code>/<code>gcc-c++</code>) with native build dependencies.</p>
+<p>Install Node 22 (22.19.0+ required), <code>make</code>, and C++ build tools (<code>g++</code>/<code>gcc-c++</code>) with native build dependencies.</p>
 <p>NixOS: use <code>nix develop</code> instead of the package lists below; see <a href="#nix-nixos-and-macos">Nix (NixOS and macOS)</a>.</p>
 <p>Debian/Ubuntu:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
@@ -6789,7 +6789,7 @@ never tracked, per worktree — and is only written after a passing run.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 19, 2026 02:14:37 UTC">December 19, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 20, 2026 21:50:30 UTC">December 20, 2026</span>
   </span>
 
     

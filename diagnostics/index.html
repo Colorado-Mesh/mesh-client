@@ -5091,29 +5091,32 @@
 </tr>
 <tr>
 <td>Attention</td>
-<td>Any errors or warnings (routing errors &lt; 3)</td>
+<td>Any routing or RF errors or warnings (errors &lt; 3)</td>
 <td>Yellow</td>
 </tr>
 <tr>
 <td>Degraded</td>
-<td>≥ 3 routing errors</td>
+<td>≥ 3 routing or RF error rows</td>
 <td>Red</td>
 </tr>
 </tbody>
 </table>
-<p>The panel also shows a breakdown of error and warning counts, and a "This node" line when your connected device has its own issues separate from the mesh-wide picture.</p>
+<p>Routing and RF error rows both contribute to the health band and the error count, and routing and RF warning rows both contribute to the warning count. The panel also shows a breakdown of those error and warning counts, and a "This node" line when your connected device has its own issues separate from the mesh-wide picture; its connected-node error and warning counts include non-foreign RF rows (foreign-LoRa rows are excluded).</p>
 <hr />
 <h2 id="2-routing-anomalies">2. Routing Anomalies<a class="headerlink" href="#2-routing-anomalies" title="Permanent link">&para;</a></h2>
 <p>Routing anomaly detection runs on Meshtastic nodes. MeshCore also has <code>hasHopCount: true</code> (hops via <code>outPathLen</code>), so hop-count-based findings that remain meaningful on MeshCore still run (<code>impossible_hop</code>, <code>route_flapping</code> / <code>path_instability</code>, <code>weak_link</code>). Distance-based GPS+hop heuristics (<code>hop_goblin</code>, close-in <code>bad_route</code> warning) are gated by <code>hasDistanceBasedHopAnomalies</code> — <strong>true</strong> for Meshtastic, <strong>false</strong> for MeshCore (nearby multi-hop contacts are poorly connected / repeater-mediated, not Meshtastic-style critical over-hopping). Protocols where <code>hasHopCount</code> is <code>false</code> (currently Reticulum) skip hop-based LoRa routing anomalies entirely.</p>
 <p>Detection is run in priority order; first match wins:</p>
 <ol>
 <li><code>impossible_hop</code></li>
+<li><code>noisy_node</code> (error variant — MeshCore flood pseudo-ports at or above the error rate)</li>
 <li><code>bad_route</code> (error variant — e.g. high duplication)</li>
 <li><code>route_flapping</code> / <code>path_instability</code> (MeshCore: prefers PathUpdated event timestamps when available)</li>
 <li><code>hop_goblin</code> (Meshtastic only — requires <code>hasDistanceBasedHopAnomalies</code>)</li>
 <li><code>weak_link</code> (MeshCore only, requires <code>hasPerHopSnr</code> capability and a completed trace)</li>
 <li><code>bad_route</code> (warning variant — close-in over-hopping; Meshtastic only — requires <code>hasDistanceBasedHopAnomalies</code>)</li>
+<li><code>noisy_node</code> (warning variant — final fallback; any earlier finding preempts it)</li>
 </ol>
+<p>A <code>noisy_node</code> warning can therefore be suppressed by a coexisting <code>bad_route</code>, <code>route_flapping</code>, <code>hop_goblin</code>, or <code>weak_link</code> finding, while a <code>noisy_node</code> error still takes precedence over those findings.</p>
 <p>Routing rows persist for up to <strong>24 hours</strong> by default (configurable 1–168 h in DiagnosticsPanel → Display Settings).</p>
 <hr />
 <h3 id="hop_goblin-error">hop_goblin: Error<a class="headerlink" href="#hop_goblin-error" title="Permanent link">&para;</a></h3>
@@ -6236,7 +6239,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 18:12:30 UTC">December 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 20, 2026 21:50:30 UTC">December 20, 2026</span>
   </span>
 
     
