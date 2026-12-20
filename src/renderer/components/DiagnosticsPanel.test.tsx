@@ -7,6 +7,7 @@ import { formatMeshtasticNodeId } from '@/shared/nodeNameUtils';
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { setMeshtasticConnectedMyNodeNum } from '../lib/meshtasticConnectedNodeRef';
 import {
+  MESHCOM_CAPABILITIES,
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
   RETICULUM_CAPABILITIES,
@@ -145,6 +146,37 @@ describe('DiagnosticsPanel accessibility', () => {
     const input = screen.getByLabelText(/distance offset/i);
     expect(input).toBeInTheDocument();
     expect(input).toHaveValue(0);
+  });
+
+  it('hides the auto-traceroute toggle for protocols without trace-route support', () => {
+    diagnosticsStoreState.diagnosticRows = [];
+    const { rerender } = render(
+      <DiagnosticsPanel
+        nodes={new Map()}
+        myNodeNum={0}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected={false}
+        traceRouteResults={new Map()}
+        getFullNodeLabel={vi.fn().mockReturnValue('Unknown')}
+        protocol="meshcom"
+        capabilities={MESHCOM_CAPABILITIES}
+      />,
+    );
+    expect(screen.queryByLabelText('Auto-traceroute')).toBeNull();
+
+    rerender(
+      <DiagnosticsPanel
+        nodes={new Map()}
+        myNodeNum={0}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected={false}
+        traceRouteResults={new Map()}
+        getFullNodeLabel={vi.fn().mockReturnValue('Unknown')}
+        protocol="meshtastic"
+        capabilities={MESHTASTIC_CAPABILITIES}
+      />,
+    );
+    expect(screen.getByLabelText('Auto-traceroute')).toBeInTheDocument();
   });
 });
 
@@ -698,6 +730,42 @@ describe('DiagnosticsPanel cross-protocol RF', () => {
       screen.getByRole('heading', { name: /other foreign lora overheard \(1\)/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('Meshtastic Traffic')).toBeInTheDocument();
+  });
+
+  it('shows MeshCore repeater-conflict RF rows on the Meshtastic diagnostics tab', () => {
+    const myId = 0xface;
+    diagnosticsStoreState.foreignLoraDetections = new Map();
+    diagnosticsStoreState.diagnosticRows = [
+      {
+        kind: 'rf',
+        id: 'rf:face:Potential MeshCore Repeater Conflict',
+        nodeId: myId,
+        condition: 'Potential MeshCore Repeater Conflict',
+        cause:
+          'High MeshCore packet rate detected (>5/min). A nearby MeshCore repeater may be causing packet collisions.',
+        severity: 'warning',
+        detectedAt: Date.now(),
+      },
+    ];
+
+    render(
+      <DiagnosticsPanel
+        nodes={new Map([[myId, minimalNode(myId)]])}
+        myNodeNum={myId}
+        meshtasticListenerNodeId={myId}
+        onTraceRoute={vi.fn().mockResolvedValue(undefined)}
+        isConnected
+        traceRouteResults={new Map()}
+        getFullNodeLabel={vi.fn().mockReturnValue('Home')}
+        protocol="meshtastic"
+        capabilities={MESHTASTIC_CAPABILITIES}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /other on-frequency \/ cross-stack traffic \(1\)/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Potential MeshCore Repeater Conflict/).length).toBeGreaterThan(0);
   });
 
   it('matches MeshCore repeater conflicts to the active foreign-LoRa listener', () => {

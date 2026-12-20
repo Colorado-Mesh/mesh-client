@@ -120,6 +120,32 @@ describe('mergeReticulumPeerRouteFields', () => {
     expect(merged.interface).toBe('ttyUSB0');
     expect(merged.via_hash).toBe('b9bd85e63543d48087c2cf60e02502d0');
   });
+
+  it('keeps the newer last_seen when an older route or probe patch arrives', () => {
+    const base = { destination_hash: hash, last_seen: 1_700_000_500 };
+    expect(
+      mergeReticulumPeerRouteFields(base, {
+        destination_hash: hash,
+        last_seen: 1_700_000_000,
+      }).last_seen,
+    ).toBe(1_700_000_500);
+    expect(
+      mergeReticulumPeerRouteFields(base, {
+        destination_hash: hash,
+        last_seen: 1_700_000_000_000,
+      }).last_seen,
+    ).toBe(1_700_000_500);
+  });
+
+  it('adopts a newer last_seen from the patch', () => {
+    const base = { destination_hash: hash, last_seen: 1_700_000_000 };
+    expect(
+      mergeReticulumPeerRouteFields(base, {
+        destination_hash: hash,
+        last_seen: 1_700_000_500,
+      }).last_seen,
+    ).toBe(1_700_000_500);
+  });
 });
 
 describe('capReticulumPeerMaps', () => {
@@ -475,6 +501,18 @@ describe('mergeReticulumPeerMaps', () => {
     expect(history.get(hash)?.display_name).toBe('Real Alias');
     expect(peers.get(hash)?.display_name).toBe('Real Alias');
   });
+
+  it('keeps a newer prior last_seen when a refresh reports an older one', () => {
+    const hash = 'ab'.repeat(16);
+    const { peers } = mergeReticulumPeerMaps(
+      [{ destination_hash: hash, display_name: 'Peer', last_seen: 1_700_000_000 }],
+      [],
+      [],
+      new Set(),
+      new Map([[hash, { destination_hash: hash, last_seen: 1_700_000_500 }]]),
+    );
+    expect(peers.get(hash)?.last_seen).toBe(1_700_000_500);
+  });
 });
 
 describe('reticulumPeerStore', () => {
@@ -656,6 +694,74 @@ describe('reticulumPeerStore', () => {
     );
     expect(contacts.has(hash)).toBe(false);
     expect(history.get(hash)?.last_heard).toBe(50);
+  });
+
+  it('setCustomDisplayName rolls back and rejects when the DB write fails', async () => {
+    const hash = 'ad'.repeat(16);
+    const upsert = vi.fn().mockRejectedValue(new Error('db down'));
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: { upsertReticulumDestination: upsert },
+      },
+    });
+    useReticulumPeerStore.setState({
+      peers: new Map([
+        [
+          hash,
+          {
+            destination_hash: hash,
+            display_name: 'Wire Name',
+            custom_display_name: 'Old Name',
+            favorited: true,
+          },
+        ],
+      ]),
+      contacts: new Map(),
+      history: new Map(),
+      dismissedContactHashes: new Set(),
+    });
+
+    await expect(
+      useReticulumPeerStore.getState().setCustomDisplayName(hash, 'New Name'),
+    ).rejects.toThrow('db down');
+
+    const peer = useReticulumPeerStore.getState().peers.get(hash);
+    expect(peer?.custom_display_name).toBe('Old Name');
+    expect(upsert).toHaveBeenCalledWith({
+      destination_hash: hash,
+      display_name: 'New Name',
+      favorited: true,
+      last_heard: undefined,
+    });
+  });
+
+  it('removeContact restores contact and dismissal state when the DB write fails', async () => {
+    const hash = 'ae'.repeat(16);
+    const upsert = vi.fn().mockRejectedValue(new Error('db down'));
+    vi.stubGlobal('window', {
+      electronAPI: {
+        db: { upsertReticulumDestination: upsert },
+      },
+    });
+    localStorage.removeItem('mesh-client:reticulumDismissedContacts');
+    const contact: ReticulumContact = {
+      destination_hash: hash,
+      last_heard: 50,
+      display_name: 'Saved',
+      is_contact: true,
+    };
+    useReticulumPeerStore.setState({
+      contacts: new Map([[hash, contact]]),
+      history: new Map([[hash, { destination_hash: hash, last_heard: 50 }]]),
+      dismissedContactHashes: new Set(),
+    });
+
+    await expect(useReticulumPeerStore.getState().removeContact(hash)).rejects.toThrow('db down');
+
+    const state = useReticulumPeerStore.getState();
+    expect(state.contacts.get(hash)).toEqual(contact);
+    expect(state.dismissedContactHashes.has(hash)).toBe(false);
+    expect(state.history.get(hash)?.last_heard).toBe(50);
   });
 
   it('saveContact restores a dismissed contact and promotes it immediately', async () => {

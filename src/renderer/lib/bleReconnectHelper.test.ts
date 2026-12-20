@@ -279,6 +279,19 @@ describe('reconnectBleWithScan', () => {
     expect(window.electronAPI.startGattScanning).toHaveBeenCalled();
   });
 
+  it('rejects promptly when the fallback scan completes without a matching device', async () => {
+    vi.useFakeTimers();
+    try {
+      const connect = vi.fn().mockRejectedValueOnce(new Error('not found — scan first'));
+      const pending = reconnectBleWithScan('meshcore', 'abc', connect);
+      const rejection = expect(pending).rejects.toThrow(/no matching BLE device/i);
+      await vi.advanceTimersByTimeAsync(1);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retries a long scan when connect fails after discovery-first with not-found', async () => {
     const connect = vi
       .fn()

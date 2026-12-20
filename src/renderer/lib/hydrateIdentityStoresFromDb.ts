@@ -503,6 +503,7 @@ function hydrateReticulumIdentity(
 ): Promise<void> {
   const loadNodes = opts.nodes !== false;
   const loadMessages = opts.messages !== false;
+  const messagesMode = opts.messagesMode ?? 'upsert';
   return (async () => {
     const tasks: Promise<void>[] = [];
     if (loadNodes) {
@@ -515,7 +516,7 @@ function hydrateReticulumIdentity(
               last_heard?: number | null;
               favorited?: number | null;
             }[];
-            applyReticulumDestinationRows(identityId, rows, isCurrent);
+            applyReticulumDestinationRows(identityId, rows, isCurrent.nodes);
           } catch (e) {
             console.warn(
               'mcL0845 [hydrateReticulumIdentity] destinations ' + errLikeToLogString(e),
@@ -536,10 +537,12 @@ function hydrateReticulumIdentity(
               to_hash?: string;
             }[];
             if (!isCurrent.messages()) return;
-            replaceMessageRecordsForIdentity(
-              identityId,
-              rows.map((row) => reticulumDbRowToMessageRecord(row)),
-            );
+            const records = rows.map((row) => reticulumDbRowToMessageRecord(row));
+            if (messagesMode === 'replace') {
+              replaceMessageRecordsForIdentity(identityId, records);
+            } else {
+              upsertMessageRecordsForIdentity(identityId, records);
+            }
           } catch (e) {
             console.warn('mcL0846 [hydrateReticulumIdentity] messages ' + errLikeToLogString(e));
           }

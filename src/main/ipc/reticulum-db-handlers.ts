@@ -6,6 +6,10 @@ import { randomUUID } from 'node:crypto';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 
 import { isValidBlockedContactHash, normalizeBlockedHash } from '../../shared/blockedContactHash';
+import {
+  maxQueryableChatReceiptMs,
+  SQL_CHAT_RECEIPT_ORDER_MS,
+} from '../../shared/chatReceiptDbOrder';
 import { chatReceivedAtForDb } from '../../shared/chatReceivedAt';
 import { clampQueryLimit } from '../../shared/clampQueryLimit';
 import { isMeshProtocol } from '../../shared/meshProtocol';
@@ -99,6 +103,30 @@ export function sanitizeAttachmentsJsonForDb(raw: unknown): string | null {
     return null;
   }
   return trimmed;
+}
+
+/**
+ * Delete oldest Reticulum rows, keeping the newest `cap` **per `identity_id`** by local receipt
+ * order (not the peer-supplied LXMF timestamp) so one mesh-profile partition cannot evict
+ * another's history and a skewed sender clock cannot pin or delete rows.
+ */
+export function pruneReticulumMessagesByCountOn(db: NodeSqliteDB, cap: number): number {
+  return Number(
+    db
+      .prepareOnce(
+        `DELETE FROM reticulum_messages WHERE id IN (
+           SELECT id FROM (
+             SELECT id,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY identity_id
+                      ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC
+                    ) AS rn
+             FROM reticulum_messages
+           ) WHERE rn > @cap
+         )`,
+      )
+      .run({ max_receipt: maxQueryableChatReceiptMs(), cap }).changes,
+  );
 }
 
 interface ParsedRemoteAddressUpsert {
@@ -272,7 +300,7 @@ export function registerReticulumDbIpcHandlers({
       const deliveryAttempts =
         m.delivery_attempts != null && Number.isFinite(Number(m.delivery_attempts))
           ? Math.trunc(Number(m.delivery_attempts))
-          : 0;
+          : null;
       const nextDeliveryAttemptAt =
         m.next_delivery_attempt_at != null && Number.isFinite(Number(m.next_delivery_attempt_at))
           ? Math.trunc(Number(m.next_delivery_attempt_at))
@@ -309,7 +337,9 @@ export function registerReticulumDbIpcHandlers({
                    attachment_path = COALESCE(?, attachment_path),
                    attachments_json = COALESCE(?, attachments_json),
                    audio_mode = COALESCE(?, audio_mode),
-                   audio_duration_sec = COALESCE(?, audio_duration_sec)
+                   audio_duration_sec = COALESCE(?, audio_duration_sec),
+                   delivery_attempts = COALESCE(?, delivery_attempts),
+                   next_delivery_attempt_at = COALESCE(?, next_delivery_attempt_at)
                WHERE id = ?`,
             ).run(
               deliveryStatus,
@@ -321,6 +351,8 @@ export function registerReticulumDbIpcHandlers({
               attachmentsJson,
               audioMode,
               audioDurationSec,
+              deliveryAttempts,
+              nextDeliveryAttemptAt,
               existing.id,
             );
             return { changes: 1 };
@@ -342,7 +374,7 @@ export function registerReticulumDbIpcHandlers({
           messageHash,
           receivedVia,
           deliveryStatus,
-          deliveryAttempts,
+          deliveryAttempts ?? 0,
           nextDeliveryAttemptAt,
           attachmentPath,
           attachmentsJson,
@@ -517,7 +549,11 @@ export function registerReticulumDbIpcHandlers({
              THEN excluded.display_name
              ELSE reticulum_destinations.display_name
            END,
-           last_heard = COALESCE(excluded.last_heard, reticulum_destinations.last_heard),
+           last_heard = CASE
+             WHEN excluded.last_heard IS NULL THEN reticulum_destinations.last_heard
+             WHEN reticulum_destinations.last_heard IS NULL THEN excluded.last_heard
+             ELSE MAX(excluded.last_heard, reticulum_destinations.last_heard)
+           END,
            favorited = CASE
              WHEN ? = 1 THEN excluded.favorited
              ELSE reticulum_destinations.favorited
@@ -643,17 +679,13 @@ export function registerReticulumDbIpcHandlers({
         return { changes: 0 };
       }
       const cap = Math.floor(maxCount);
-      const result = db
-        .prepareOnce(
-          'DELETE FROM reticulum_messages WHERE id NOT IN (SELECT id FROM reticulum_messages ORDER BY timestamp DESC, id DESC LIMIT ?)',
-        )
-        .run(cap);
-      if (result.changes > 0) {
+      const changes = pruneReticulumMessagesByCountOn(db, cap);
+      if (changes > 0) {
         console.debug(
-          `[IPC] db:pruneReticulumMessagesByCount: pruned ${result.changes} messages, keeping newest ${cap}`,
+          `[IPC] db:pruneReticulumMessagesByCount: pruned ${changes} messages, keeping newest ${cap} per identity`,
         );
       }
-      return { changes: Number(result.changes) };
+      return { changes };
     } catch (err) {
       finishDbIpcHandler('db:pruneReticulumMessagesByCount', err);
     }
@@ -664,7 +696,10 @@ export function registerReticulumDbIpcHandlers({
       assertIpcSender(event, 'db:pruneReticulumDestinationsByCount');
       const db = getDbForIpc('db:pruneReticulumDestinationsByCount');
       if (!db) return { changes: 0 };
-      const safeMax = typeof maxCount === 'number' && maxCount > 0 ? Math.floor(maxCount) : 10_000;
+      const safeMax =
+        typeof maxCount === 'number' && Number.isFinite(maxCount) && maxCount > 0
+          ? Math.max(1, Math.floor(maxCount))
+          : 10_000;
       const total =
         db.prepareOnce('SELECT COUNT(*) as cnt FROM reticulum_destinations').get<{
           cnt: number;
@@ -708,7 +743,10 @@ export function registerReticulumDbIpcHandlers({
       assertIpcSender(event, 'db:deleteReticulumDestinationsByAge');
       const db = getDbForIpc('db:deleteReticulumDestinationsByAge');
       if (!db) return { changes: 0 };
-      const safeDays = typeof days === 'number' && days > 0 ? Math.floor(days) : 30;
+      const safeDays =
+        typeof days === 'number' && Number.isFinite(days) && days > 0
+          ? Math.max(1, Math.floor(days))
+          : 30;
       // reticulum_destinations.last_heard is Unix seconds (history stamp / contact activity).
       const cutoff = Math.floor(Date.now() / 1000) - safeDays * 86_400;
       const result = db
@@ -735,7 +773,10 @@ export function registerReticulumDbIpcHandlers({
       assertIpcSender(event, 'db:pruneReticulumIdentityActivityByAge');
       const db = getDbForIpc('db:pruneReticulumIdentityActivityByAge');
       if (!db) return { changes: 0 };
-      const safeDays = typeof days === 'number' && days > 0 ? Math.floor(days) : 30;
+      const safeDays =
+        typeof days === 'number' && Number.isFinite(days) && days > 0
+          ? Math.max(1, Math.floor(days))
+          : 30;
       // Identity activity last_seen is epoch milliseconds (Date.now() / WS timestamps).
       const cutoff = Date.now() - safeDays * 86_400_000;
       const result = db

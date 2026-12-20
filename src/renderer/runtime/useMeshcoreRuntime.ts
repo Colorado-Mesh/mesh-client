@@ -652,6 +652,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialAutoConnectOpenRejected,
   isProtocolSerialRfAutoConnectInFlight,
+  resetProtocolRfAutoConnectCancel,
 } from '../lib/protocolRfAutoConnectGate';
 import {
   clearRadioSelfPosition,
@@ -5924,6 +5925,11 @@ export function useMeshcoreRuntime() {
       }
       if (type === 'serial') {
         const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcore');
+        if (serialOpenGuard === undefined) {
+          // Fresh automatic reconnect (power resume / banner): an earlier manual cancel or peer
+          // serial claim must not suppress this attempt's single open retry.
+          resetProtocolRfAutoConnectCancel('meshcore');
+        }
         await prepareRfConnect('serial');
         const autoConnectSetupGen = meshcoreSetupGenerationRef.current;
         const serialAttemptEpoch = isProtocolSerialRfAutoConnectInFlight('meshcore')

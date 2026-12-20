@@ -784,6 +784,24 @@ describe('MeshtasticProtocol Date-shaped rxTime', () => {
     teardown();
   });
 
+  it('drops a waypoint whose scaled coordinates are out of range', () => {
+    const { device, emit } = mockMeshDevice();
+    const events: DomainEvent[] = [];
+    const teardown = meshtasticProtocol.subscribe(device, (e) => events.push(e));
+    emit('onWaypointPacket', {
+      from: 7,
+      to: 0xffffffff,
+      data: {
+        id: 1002,
+        name: 'Bad WP',
+        latitudeI: 2_000_000_000,
+        longitudeI: -2_000_000_000,
+      },
+    });
+    expect(events.some((e) => e.type === 'waypoint')).toBe(false);
+    teardown();
+  });
+
   it('maps waypoint rxTime Date to epoch ms', () => {
     const { device, emit } = mockMeshDevice();
     const events: DomainEvent[] = [];

@@ -363,6 +363,79 @@ describe('configured notification playback', () => {
     expect(window.electronAPI.notificationSounds.playWav).toHaveBeenCalledOnce();
   });
 
+  it('catches rejected native stopWav calls for alerts and preview stop', async () => {
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
+    vi.mocked(window.electronAPI.notificationSounds.stopWav).mockRejectedValue(
+      new Error('rate limited'),
+    );
+    let finishPlay!: () => void;
+    vi.mocked(window.electronAPI.notificationSounds.playWav)
+      .mockImplementationOnce(() => Promise.resolve())
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishPlay = resolve;
+          }),
+      );
+    const startRendering = vi.fn().mockResolvedValue({
+      length: 8,
+      numberOfChannels: 1,
+      sampleRate: 44_100,
+      getChannelData: () => new Float32Array(8),
+      duration: 8 / 44_100,
+    });
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      class {
+        currentTime = 0;
+        destination = {};
+        createOscillator = createOscillator;
+        createBufferSource = createBufferSource;
+        createGain() {
+          return {
+            connect: vi.fn(),
+            disconnect: vi.fn(),
+            gain: {
+              setValueAtTime: vi.fn(),
+              exponentialRampToValueAtTime: vi.fn(),
+            },
+          };
+        }
+        startRendering = startRendering;
+      },
+    );
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      playMessageNotification('channel');
+      await vi.waitFor(() => {
+        expect(window.electronAPI.notificationSounds.playWav).toHaveBeenCalledTimes(1);
+      });
+      await vi.waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(
+          expect.stringContaining('stopWav failed'),
+          expect.any(Error),
+        );
+      });
+
+      debugSpy.mockClear();
+      const playing = previewNotificationSound('dm', { sound: 'chime', volume: 80 });
+      await vi.waitFor(() => {
+        expect(window.electronAPI.notificationSounds.playWav).toHaveBeenCalledTimes(2);
+      });
+      stopNotificationSoundPreview();
+      await vi.waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(
+          expect.stringContaining('stopWav failed'),
+          expect.any(Error),
+        );
+      });
+      finishPlay();
+      await playing;
+    } finally {
+      debugSpy.mockRestore();
+    }
+  });
+
   it('cancels Windows preview after render completes and stops in-flight native play', async () => {
     vi.mocked(window.electronAPI.getPlatform).mockReturnValue('win32');
     let finishRender!: (value: {

@@ -143,7 +143,7 @@ function parseReticulumStartOptions(opts: unknown): ReticulumSidecarStartOptions
 function logReticulumProxyFailure(method: string, err: unknown, apiPath?: string): void {
   const message = err instanceof Error ? err.message : String(err);
   const log = isExpectedReticulumProxyError(err) ? console.debug : console.error;
-  const pathSuffix = apiPath ? ` path=${apiPath}` : '';
+  const pathSuffix = apiPath ? ` path=${sanitizeLogMessage(apiPath)}` : '';
   log(`[ReticulumIPC] ${method} failed${pathSuffix}:`, sanitizeLogMessage(message));
 }
 

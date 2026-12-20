@@ -6204,6 +6204,8 @@ function AppContent() {
               latest_protocolConnectRef.current(protocol, 'tcp', httpAddress),
             connectUdp: (httpAddress) =>
               latest_protocolConnectRef.current(protocol, 'udp', httpAddress),
+            connectNetconsole: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'netconsole', httpAddress),
           })
             .catch((err: unknown) => {
               logRfReconnectFailure('[App] handleReconnect failed', err);

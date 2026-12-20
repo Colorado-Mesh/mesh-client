@@ -1035,6 +1035,57 @@ describe('hydrateIdentityStoresFromDb', () => {
     expect(nodes[0]?.reticulumDestinationHash).toBe(upper.toLowerCase());
   });
 
+  it('keeps Reticulum destination hydration when a messages-only load overlaps it', async () => {
+    const validHash = 'c'.repeat(32);
+    type DestinationRows = Awaited<
+      ReturnType<typeof window.electronAPI.db.getReticulumDestinations>
+    >;
+    let resolveDestinations!: (rows: DestinationRows) => void;
+    const pendingDestinations = new Promise<DestinationRows>((resolve) => {
+      resolveDestinations = resolve;
+    });
+    vi.spyOn(window.electronAPI.db, 'getReticulumDestinations').mockReturnValue(
+      pendingDestinations,
+    );
+    vi.spyOn(window.electronAPI.db, 'getReticulumMessages').mockResolvedValue([]);
+
+    const startup = hydrateIdentityStoresFromDb('reticulum', ID_RT, {
+      nodes: true,
+      messages: true,
+    });
+    await hydrateIdentityStoresFromDb('reticulum', ID_RT, { nodes: false, messages: true });
+    resolveDestinations([{ destination_hash: validHash, display_name: 'Peer', last_heard: 1000 }]);
+    await startup;
+
+    const nodes = Object.values(useNodeStore.getState().nodes[ID_RT] ?? {});
+    expect(nodes.some((node) => node.reticulumDestinationHash === validHash)).toBe(true);
+  });
+
+  it('preserves live Reticulum messages in upsert mode and replaces them in replace mode', async () => {
+    upsertMessageRecordsForIdentity(ID_RT, [
+      {
+        id: 'live-rt',
+        from: 1,
+        to: 0,
+        payload: 'live',
+        channelIndex: 0,
+        timestamp: 1,
+      },
+    ]);
+    vi.spyOn(window.electronAPI.db, 'getReticulumDestinations').mockResolvedValue([]);
+    vi.spyOn(window.electronAPI.db, 'getReticulumMessages').mockResolvedValue([]);
+
+    await hydrateIdentityStoresFromDb('reticulum', ID_RT, { nodes: false, messages: true });
+    expect(useMessageStore.getState().messages[ID_RT]['live-rt'].payload).toBe('live');
+
+    await hydrateIdentityStoresFromDb('reticulum', ID_RT, {
+      nodes: false,
+      messages: true,
+      messagesMode: 'replace',
+    });
+    expect(Object.keys(useMessageStore.getState().messages[ID_RT] ?? {})).not.toContain('live-rt');
+  });
+
   it('upsertNodeRecordsForIdentity merges large batches in one store update', () => {
     const records = Array.from({ length: 350 }, (_, i) => ({
       nodeId: i + 1,

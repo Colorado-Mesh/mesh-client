@@ -297,6 +297,7 @@ import {
   consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialAutoConnectOpenRejected,
+  resetProtocolRfAutoConnectCancel,
 } from '../lib/protocolRfAutoConnectGate';
 import { MESHTASTIC_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import { clearRadioSelfPosition, readRadioSelfPosition } from '../lib/radioSelfPosition';
@@ -3718,6 +3719,11 @@ export function useMeshtasticRuntime() {
     ) => {
       const serialOpenGuard =
         type === 'serial' ? consumeProtocolSerialAutoConnectOpenGuard('meshtastic') : undefined;
+      if (type === 'serial' && serialOpenGuard === undefined) {
+        // Fresh automatic reconnect (power resume / banner): an earlier manual cancel or peer
+        // serial claim must not suppress this attempt's single open retry.
+        resetProtocolRfAutoConnectCancel('meshtastic');
+      }
       const attemptGeneration = await prepareRfConnect(
         type,
         httpAddress,

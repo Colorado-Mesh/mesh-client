@@ -114,20 +114,41 @@ export function configureUpdaterRuntime(deps: UpdaterRuntimeDeps): void {
   runtimeDeps = deps;
 }
 
+/** LinuxUpdater escapes POSIX shell metacharacters in `installerPath` for shell spawn. */
+function linuxShellEscapedInstallerPath(rawPath: string): string {
+  return rawPath
+    .replace(/\\/g, '\\\\')
+    .replace(/([`$!" ;|&()<>])/g, '\\$1')
+    .replace(/[\r\n]/g, '');
+}
+
 /**
- * File `quitAndInstall` will run. Windows/Linux `BaseUpdater` exposes `installerPath`.
- * `MacUpdater` does not; Squirrel is served `downloadedUpdateHelper.file`.
+ * File `quitAndInstall` will run. `downloadedUpdateHelper.file` is the real filesystem path;
+ * Linux overrides `installerPath` with a shell-escaped form of that same path. Windows/Linux
+ * `BaseUpdater` exposes `installerPath`, while `MacUpdater` relies on the helper file.
  */
 function updaterExecutablePath(updater: AppUpdater): string | null {
   const candidate = updater as AppUpdater & {
     readonly installerPath?: unknown;
     readonly downloadedUpdateHelper?: { readonly file?: unknown } | null;
   };
-  if (typeof candidate.installerPath === 'string' && candidate.installerPath.length > 0) {
-    return candidate.installerPath;
-  }
+  const installerPath =
+    typeof candidate.installerPath === 'string' && candidate.installerPath.length > 0
+      ? candidate.installerPath
+      : null;
   const helperFile = candidate.downloadedUpdateHelper?.file;
-  return typeof helperFile === 'string' && helperFile.length > 0 ? helperFile : null;
+  if (typeof helperFile === 'string' && helperFile.length > 0) {
+    if (
+      installerPath === null ||
+      installerPath === helperFile ||
+      installerPath === linuxShellEscapedInstallerPath(helperFile)
+    ) {
+      return helperFile;
+    }
+    // A different installerPath means electron-updater would run an unverified file.
+    return installerPath;
+  }
+  return installerPath;
 }
 
 function requireUpdaterRuntime(): UpdaterRuntimeDeps {

@@ -1666,15 +1666,25 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         console.warn(`mcL1188 [useMeshcomRuntime] deleteNode: no callsign for node ${nodeId}`);
         return;
       }
-      // Tombstone first so concurrent MHEARD/ingest cannot resurrect during awaits.
+      // Tombstone first so concurrent MHEARD/ingest cannot resurrect during the DB await.
       markMeshcomLocallyDeletedContact(callsign);
+      let result: { changes: number } | undefined;
+      try {
+        result = await window.electronAPI.db.deleteMeshcomContact(
+          meshcomPersistIdentityId(),
+          callsign,
+        );
+      } catch (e: unknown) {
+        clearMeshcomLocallyDeletedContact(callsign);
+        console.warn('mcL1189 [useMeshcomRuntime] deleteMeshcomContact ' + errLikeToLogString(e));
+        throw e;
+      }
+      if (result == null || typeof result.changes !== 'number') {
+        clearMeshcomLocallyDeletedContact(callsign);
+        throw new Error('db:deleteMeshcomContact: database unavailable');
+      }
       for (const id of syncIdentityIds) {
         removeNode(id, nodeId);
-      }
-      try {
-        await window.electronAPI.db.deleteMeshcomContact(meshcomPersistIdentityId(), callsign);
-      } catch (e: unknown) {
-        console.warn('mcL1189 [useMeshcomRuntime] deleteMeshcomContact ' + errLikeToLogString(e));
       }
     },
     [resolveIdentityId],

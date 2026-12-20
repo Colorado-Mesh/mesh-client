@@ -129,10 +129,17 @@ export function resolveLastBlePeripheralId(protocol: MeshProtocol): string | und
   return deviceId ?? mac ?? undefined;
 }
 
-/** Meshtastic HTTP/TCP, MeshCore TCP, or MeshCom KISS/TCP / EXTUDP host. */
+/** Meshtastic HTTP/TCP, MeshCore TCP, or MeshCom KISS/TCP / EXTUDP / NET Console host. */
 export function resolveLastHttpAddress(protocol: MeshProtocol): string | undefined {
   const last = loadLastConnection(protocol);
-  if (last?.type !== 'http' && last?.type !== 'tcp' && last?.type !== 'udp') return undefined;
+  if (
+    last?.type !== 'http' &&
+    last?.type !== 'tcp' &&
+    last?.type !== 'udp' &&
+    last?.type !== 'netconsole'
+  ) {
+    return undefined;
+  }
   if (typeof last.httpAddress !== 'string') return undefined;
   const addr = last.httpAddress.trim();
   return addr || undefined;

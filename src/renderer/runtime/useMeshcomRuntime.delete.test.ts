@@ -56,4 +56,42 @@ describe('useMeshcomRuntime deleteNode', () => {
       CALLSIGN,
     );
   });
+
+  it('rejects, keeps the contact, and clears the tombstone when SQLite delete rejects', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      vi.mocked(window.electronAPI.db.deleteMeshcomContact).mockRejectedValueOnce(
+        new Error('database busy'),
+      );
+      const { result } = renderHook(() => useMeshcomRuntime());
+
+      await act(async () => {
+        await expect(result.current.deleteNode?.(NODE_ID)).rejects.toThrow('database busy');
+      });
+
+      expect(useNodeStore.getState().nodes[OFFLINE_MESHCOM_IDENTITY_ID][NODE_ID]).toBeDefined();
+      expect(isMeshcomLocallyDeletedContact(CALLSIGN)).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('rejects when the DB handler acknowledges no delete (closed database)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      vi.mocked(window.electronAPI.db.deleteMeshcomContact).mockResolvedValueOnce(
+        undefined as unknown as { changes: number },
+      );
+      const { result } = renderHook(() => useMeshcomRuntime());
+
+      await act(async () => {
+        await expect(result.current.deleteNode?.(NODE_ID)).rejects.toThrow(/database unavailable/);
+      });
+
+      expect(useNodeStore.getState().nodes[OFFLINE_MESHCOM_IDENTITY_ID][NODE_ID]).toBeDefined();
+      expect(isMeshcomLocallyDeletedContact(CALLSIGN)).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });

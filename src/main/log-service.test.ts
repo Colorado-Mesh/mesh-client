@@ -644,6 +644,35 @@ describe('initLogFile previous-session preserve', () => {
     );
   });
 
+  it('does not truncate prior log when moving current log to staging fails', async () => {
+    vi.mocked(fs.statSync).mockReturnValue({ size: 128 } as fs.Stats);
+    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
+      throw new Error('rename failed');
+    });
+
+    const { initLogFile } = await import('./log-service');
+    initLogFile();
+
+    const truncatedCurrent = vi
+      .mocked(fs.writeFileSync)
+      .mock.calls.some((args) => String(args[0]).endsWith('mesh-client.log') && args[1] === '');
+    expect(truncatedCurrent).toBe(false);
+  });
+
+  it('does not truncate prior log when statting the current log fails', async () => {
+    vi.mocked(fs.statSync).mockImplementation(() => {
+      throw new Error('stat failed');
+    });
+
+    const { initLogFile } = await import('./log-service');
+    initLogFile();
+
+    const truncatedCurrent = vi
+      .mocked(fs.writeFileSync)
+      .mock.calls.some((args) => String(args[0]).endsWith('mesh-client.log') && args[1] === '');
+    expect(truncatedCurrent).toBe(false);
+  });
+
   it('does not truncate prior log when staging→backup promote fails and restore succeeds', async () => {
     const prior = 'PRIOR-SESSION-LOG-BYTES';
     let currentExists = true;

@@ -77,6 +77,25 @@ describe('registerMeshcomDbIpcHandlers sender guard', () => {
     expect(getDbForIpc).toHaveBeenCalledWith('db:getMeshcomContacts');
   });
 
+  it('does not acknowledge db:deleteMeshcomContact as a no-op when the database is closed', () => {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+    registerMeshcomDbIpcHandlers({
+      ipcMain: {
+        handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => {
+          handlers.set(channel, fn);
+        },
+      } as unknown as Parameters<typeof registerMeshcomDbIpcHandlers>[0]['ipcMain'],
+      assertIpcSender: vi.fn(),
+      getDbForIpc: () => null,
+      finishDbIpcHandler: (_channel, err) => {
+        throw err;
+      },
+    });
+    expect(() =>
+      handlers.get('db:deleteMeshcomContact')?.({}, 'offline-meshcom', 'W1AW-1'),
+    ).toThrow(/database unavailable/);
+  });
+
   it('orders db:getMeshcomMessages by COALESCE(received_at, timestamp) DESC', () => {
     const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
     const db = new NodeSqliteDB(':memory:');

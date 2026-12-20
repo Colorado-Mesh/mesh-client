@@ -102,3 +102,13 @@ export function parseTakNodeUpdate(raw: unknown): TakNodeUpdate | null {
 
   return update;
 }
+
+/** Whitelist an MQTT-originated Meshtastic node update before it reaches the TAK node cache. */
+export function parseMeshtasticMqttTakNodeUpdate(raw: unknown): TakNodeUpdate | null {
+  if (!raw || typeof raw !== 'object') return null;
+  return parseTakNodeUpdate({
+    ...(raw as Record<string, unknown>),
+    protocol: 'meshtastic',
+    source: 'mqtt',
+  });
+}

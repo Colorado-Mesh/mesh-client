@@ -51,6 +51,7 @@ import {
   LINK_PREVIEW_MAX_REDIRECTS,
   LINK_PREVIEW_RATE_LIMIT_MAX,
   parseMetaTagAttributes,
+  resetLinkPreviewRateLimitForTests,
   scanNextMetaTag,
   shouldProxyPreviewImageUrl,
 } from './fetchLinkPreview';
@@ -585,6 +586,42 @@ describe('fetchLinkPreview', () => {
       );
     }
     expect(imageFetches).toBe(delta <= 0 ? 1 : 2);
+  });
+
+  it('evicts negative image cache entries at the same cap as cached images', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7]);
+    const firstUrl = 'https://cdn.example.com/negative-first.png';
+    let firstSucceeds = false;
+    let firstFetches = 0;
+    mockFetch.mockImplementation(((input: string | URL | Request) => {
+      const href =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (href === firstUrl) {
+        firstFetches++;
+        if (firstSucceeds) return Promise.resolve(makeImageResponse([png]));
+      }
+      return Promise.resolve(mockUndiciResponse({ ok: false, status: 404 }));
+    }) as typeof undiciFetch);
+
+    // Populate both caches past their caps with distinct failed images. The preview cache cap
+    // (256) is larger than the image cache cap (128), so the first preview entry is evicted and
+    // the re-fetch below reaches the image cache.
+    resetLinkPreviewRateLimitForTests();
+    expect(await fetchLinkPreview(firstUrl)).toBeNull();
+    for (let i = 0; i < 300; i++) {
+      resetLinkPreviewRateLimitForTests();
+      await fetchLinkPreview(`https://cdn.example.com/negative-${i}.png`);
+    }
+    expect(firstFetches).toBeGreaterThan(0);
+
+    firstSucceeds = true;
+    resetLinkPreviewRateLimitForTests();
+    const result = await fetchLinkPreview(firstUrl);
+    expect(result).toEqual({
+      title: 'negative-first.png',
+      image: expect.stringMatching(/^data:image\/png;base64,/),
+      kind: 'image',
+    });
   });
 
   it('caps image bytes and cancels the reader at the same limit', async () => {

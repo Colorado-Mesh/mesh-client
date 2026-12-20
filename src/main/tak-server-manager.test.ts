@@ -1707,6 +1707,19 @@ describe('TakServerManager direct messages', () => {
     expect(notes[1]).toContain('chatroom="VIPER" id="ANDROID-1" senderCallsign="Hilltop"');
   });
 
+  it('answers a direct-chat refusal to a client that has not reported a callsign yet', () => {
+    const manager = chatManager([]);
+    manager.setDirectMessaging(['meshcore']);
+    const sender = connect(manager);
+    sender.emit('data', Buffer.from(DM('anyone?', 'MC-999')));
+
+    const notes = chats(sender);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('uid0="MC-999"');
+    expect(notes[0]).toContain('chatroom="VIPER" id="ANDROID-1"');
+    expect(notes[0]).toContain('mesh-client: Not sent: not a mesh contact this radio can message.');
+  });
+
   it('still passes a direct message between two TAK devices on to the other clients', () => {
     const manager = dmManager();
     const inbound = listen(manager);

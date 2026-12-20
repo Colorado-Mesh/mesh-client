@@ -181,14 +181,38 @@ async function recoverStuckSendingRows(listed: OutboxEntry[]): Promise<OutboxEnt
   return listed.map((r) => (r.status === 'sending' ? { ...r, status: 'queued' as const } : r));
 }
 
-function isEligibleForDrain(row: OutboxEntry, now: number): boolean {
+function isRetryableOutboxRow(row: OutboxEntry, now: number): boolean {
   return (
     (row.status === 'queued' || row.status === 'failed') &&
-    (row.nextRetryAt == null || row.nextRetryAt <= now) &&
     (isAppManagedOutboxRow(row) || now - outboxRowAgeAnchorMs(row) <= OUTBOX_MAX_AGE_MS) &&
     // Exhausted normal rows stay out of automatic drain; manual retry resets attemptCount to 0.
     (isAppManagedOutboxRow(row) || row.attemptCount < MAX_ATTEMPTS)
   );
+}
+
+function isEligibleForDrain(row: OutboxEntry, now: number): boolean {
+  return isRetryableOutboxRow(row, now) && (row.nextRetryAt == null || row.nextRetryAt <= now);
+}
+
+/**
+ * Earliest `nextRetryAt` among queued/failed rows that `isDrainable` accepts. A row already
+ * due (nextRetryAt <= now) clamps to `now` so the timer fires immediately; callers must apply
+ * the same identity/row-filter gate as their drain so an excluded row cannot hot-loop.
+ */
+export function earliestOutboxRetryAt(
+  rows: readonly OutboxEntry[],
+  now: number,
+  isDrainable: (row: OutboxEntry) => boolean,
+): number | null {
+  let earliest: number | null = null;
+  for (const r of rows) {
+    if (!isRetryableOutboxRow(r, now)) continue;
+    if (r.nextRetryAt == null) continue;
+    if (!isDrainable(r)) continue;
+    const at = r.nextRetryAt <= now ? now : r.nextRetryAt;
+    if (earliest == null || at < earliest) earliest = at;
+  }
+  return earliest;
 }
 
 /** Drain order: emergency rows first, then oldest first. */
@@ -555,21 +579,24 @@ export function drainChatOutboxOnce({
       current = current.filter((r) => r.id !== id);
       removeRow?.(id);
     };
-    const now = Date.now();
     const identityNow = () =>
       getConnectedIdentityId ? getConnectedIdentityId() : connectedIdentityId;
-    const eligible = current
-      .filter(
+    const remaining = [...current].sort(compareDrainOrder);
+    let attempted = 0;
+    for (;;) {
+      if (!isSendAvailable()) break;
+      // Recompute the due time each pass so a row that becomes due while another row drains
+      // is still sent in this pass.
+      const now = Date.now();
+      const identity = identityNow();
+      const nextIndex = remaining.findIndex(
         (r) =>
           isEligibleForDrain(r, now) &&
-          outboxRowMatchesConnectedIdentity(r, identityNow()) &&
+          outboxRowMatchesConnectedIdentity(r, identity) &&
           (rowFilter == null || rowFilter(r)),
-      )
-      .sort(compareDrainOrder);
-    let attempted = 0;
-    for (const row of eligible) {
-      if (!isSendAvailable()) break;
-      if (!outboxRowMatchesConnectedIdentity(row, identityNow())) break;
+      );
+      if (nextIndex < 0) break;
+      const [row] = remaining.splice(nextIndex, 1);
       attempted += 1;
       // Upgrade path: do not TX legacy MeshCore multi-split rows queued before single-packet.
       if (isLegacySinglePacketMultipartOutboxRow(row)) {
@@ -664,7 +691,12 @@ export function useChatOutbox({
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
-    const at = earliestEmergencyRetryAt(snapshot);
+    const identity = identityIdRef.current;
+    const filter = rowFilterRef.current;
+    const at = earliestOutboxRetryAt(snapshot, Date.now(), (row) => {
+      if (!outboxRowMatchesConnectedIdentity(row, identity)) return false;
+      return filter == null || filter(row);
+    });
     if (at == null) return;
     retryTimerRef.current = setTimeout(() => {
       retryTimerRef.current = null;

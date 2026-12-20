@@ -449,6 +449,12 @@ function hasHigherPriorityActiveAlert(incomingPriority: number): boolean {
   return activeAlertPriority > incomingPriority;
 }
 
+function stopNativeWavQuietly(): void {
+  void window.electronAPI.notificationSounds.stopWav().catch((e: unknown) => {
+    console.debug('[renderer/lib/chatNotifications] stopWav failed', e);
+  });
+}
+
 function stopActiveAlertPlayback(): void {
   alertPlaybackGeneration++;
   activeAlertPlayback?.stop();
@@ -456,7 +462,7 @@ function stopActiveAlertPlayback(): void {
   activeAlertPriority = null;
   activeAlertEndsAtMs = 0;
   if (usesNativeNotificationPlayback()) {
-    void window.electronAPI.notificationSounds.stopWav();
+    stopNativeWavQuietly();
   }
 }
 /** Preview-owned native (SoundPlayer) stop; never wired into incoming-alert playback. */
@@ -729,7 +735,7 @@ export async function previewNotificationSound(
     // Recheck after OfflineAudioContext rendering — Stop may have fired while WAV was building.
     if (version !== previewVersion) return;
     const stopNative = (): void => {
-      void window.electronAPI.notificationSounds.stopWav();
+      stopNativeWavQuietly();
     };
     previewNativeStop = stopNative;
     try {

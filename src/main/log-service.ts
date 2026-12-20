@@ -163,7 +163,7 @@ export function initLogFile(): void {
   recentEntries.length = 0;
   const p = getLogFilePath();
   const backup = path.join(path.dirname(p), LOG_BACKUP_FILENAME);
-  /** When true, prior session bytes remain on `p` after a failed promote+restore — do not wipe. */
+  /** When true, prior session bytes remain on `p` after a failed preserve — do not wipe. */
   let skipFreshTruncate = false;
   try {
     const stat = fs.statSync(p, { throwIfNoEntry: false });
@@ -192,6 +192,8 @@ export function initLogFile(): void {
       }
     }
   } catch (e) {
+    // Stat or the first rename failed: whatever is on `p` may be the prior session log.
+    skipFreshTruncate = true;
     debugLogService('[log-service] initLogFile preserve previous session failed', e);
   }
   if (!skipFreshTruncate) {
@@ -202,7 +204,7 @@ export function initLogFile(): void {
     }
   } else {
     console.debug(
-      '[log-service] initLogFile skipped truncate; prior session log restored on current path',
+      '[log-service] initLogFile skipped truncate; prior session log preserved on current path',
     );
   }
   flushPendingBuffer();

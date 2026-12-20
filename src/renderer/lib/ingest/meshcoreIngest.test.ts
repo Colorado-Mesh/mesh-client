@@ -9,6 +9,7 @@ import { useBlockStore } from '../../stores/blockStore';
 import { setConnection, useConnectionStore } from '../../stores/connectionStore';
 import { addIdentity } from '../../stores/identityStore';
 import {
+  deleteMessage,
   upsertMessage,
   upsertMessageRecordsForIdentity,
   useMessageStore,
@@ -757,6 +758,42 @@ describe('attachMeshcoreIngest', () => {
       detach();
       expect(roomRows()).toEqual([
         { sender_id: 0, sender_name: 'Unknown', payload: 'unrelated from someone else' },
+      ]);
+    });
+
+    it('forgets the remembered prefix when the unresolved room post is deleted', () => {
+      seedRoomAndKnownAuthor();
+      const detach = attachMeshcoreIngest(ID);
+      const lateAuthorId = 0x7a797877;
+      const unknownId = deliverRoomPost('zyxwhello from a stranger');
+      deleteMessage(ID, unknownId);
+      upsertMessage(ID, {
+        id: unknownId,
+        from: 0,
+        senderName: 'Unknown',
+        to: 0,
+        payload: 'hello from a stranger',
+        channelIndex: -2,
+        timestamp: postSec * 1000,
+        roomServerId: roomId,
+      });
+      addContact(lateAuthorId, 'Zed Late', pubKeyStartingWith([0x7a, 0x79, 0x78, 0x77]));
+      const nameKey = meshcoreChannelNameBlockKey('Zed Late');
+      expect(nameKey).not.toBeNull();
+      useBlockStore.setState({
+        byProtocol: {
+          meshcore: {
+            identityId: LORA_BLOCKLIST_SCOPE_ID,
+            hashes: new Set([nameKey ?? '']),
+            entries: [],
+            loaded: true,
+          },
+        },
+      });
+      deliverRoomPost('zyxwhello from a stranger');
+      detach();
+      expect(roomRows()).toEqual([
+        { sender_id: 0, sender_name: 'Unknown', payload: 'hello from a stranger' },
       ]);
     });
 

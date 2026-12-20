@@ -71,14 +71,6 @@ function isForeignLoraRfRow(r: DiagnosticRow): boolean {
   return r.kind === 'rf' && FOREIGN_LORA_RF_CONDITIONS.has(r.condition);
 }
 
-function isMeshCoreInterferenceRow(r: DiagnosticRow): boolean {
-  return (
-    r.kind === 'rf' &&
-    (r.condition === 'MeshCore Activity Detected' ||
-      r.condition === 'Potential MeshCore Repeater Conflict')
-  );
-}
-
 function meshcoreHeardDisplay(
   d: ForeignLoraDetection,
   meshcoreNodes: Map<number, MeshNode>,
@@ -697,8 +689,12 @@ export default function DiagnosticsPanel({
   );
   const autoTracerouteEnabledMeshcore = useDiagnosticsStore((s) => s.autoTracerouteEnabledMeshcore);
   const setAutoTracerouteEnabled = useDiagnosticsStore((s) => s.setAutoTracerouteEnabled);
-  const autoTracerouteEnabled =
-    protocol === 'meshcore' ? autoTracerouteEnabledMeshcore : autoTracerouteEnabledMeshtastic;
+  const autoTracerouteSupported = capabilities?.hasTraceRoute === true;
+  const autoTracerouteEnabled = !autoTracerouteSupported
+    ? false
+    : protocol === 'meshcore'
+      ? autoTracerouteEnabledMeshcore
+      : autoTracerouteEnabledMeshtastic;
   const setAnomalyHalosEnabled = useDiagnosticsStore((s) => s.setAnomalyHalosEnabled);
   const ignoreMqttEnabled = useDiagnosticsStore((s) => s.ignoreMqttEnabled);
   const setIgnoreMqttEnabled = useDiagnosticsStore((s) => s.setIgnoreMqttEnabled);
@@ -979,8 +975,7 @@ export default function DiagnosticsPanel({
   const foreignLoraListenerId =
     foreignLoraListenerNodeId > 0 ? foreignLoraListenerNodeId : myNodeNum;
   const otherCrossProtocolRows = anomalyList.filter(
-    (r) =>
-      r.nodeId === foreignLoraListenerId && isForeignLoraRfRow(r) && !isMeshCoreInterferenceRow(r),
+    (r) => r.nodeId === foreignLoraListenerId && isForeignLoraRfRow(r),
   );
   // Reticulum interface/stack rows belong in ReticulumDiagnosticsSection only —
   // never as peer Node/Offense rows (avoids !00000000 self placeholders).
@@ -1498,27 +1493,32 @@ export default function DiagnosticsPanel({
                   <span className="text-muted text-xs">{t('diagnosticsPanel.ignoreMqttHelp')}</span>
                 </div>
               )}
-              <div
-                className="flex items-center gap-2"
-                data-setting-anchor="diagnostics.display.autoTraceroute"
-              >
-                <input
-                  type="checkbox"
-                  id="autoTraceroute"
-                  checked={autoTracerouteEnabled}
-                  onChange={(e) => {
-                    setAutoTracerouteEnabled(protocol, e.target.checked);
-                  }}
-                  className="accent-brand-green"
-                />
-                <label htmlFor="autoTraceroute" className="text-ink-300 cursor-pointer text-sm">
-                  {t('diagnosticsPanel.autoTraceroute')}
-                </label>
-                <span className="text-muted text-xs">
-                  {t('diagnosticsPanel.autoTracerouteHelp')}
-                  {lastDiscoveryTs !== null && <> · last: {formatRowTime(lastDiscoveryTs)}</>}
-                </span>
-              </div>
+              {autoTracerouteSupported && (
+                <div
+                  className="flex items-center gap-2"
+                  data-setting-anchor="diagnostics.display.autoTraceroute"
+                >
+                  <input
+                    type="checkbox"
+                    id="autoTraceroute"
+                    checked={autoTracerouteEnabled}
+                    onChange={(e) => {
+                      setAutoTracerouteEnabled(
+                        protocol === 'meshcore' ? 'meshcore' : 'meshtastic',
+                        e.target.checked,
+                      );
+                    }}
+                    className="accent-brand-green"
+                  />
+                  <label htmlFor="autoTraceroute" className="text-ink-300 cursor-pointer text-sm">
+                    {t('diagnosticsPanel.autoTraceroute')}
+                  </label>
+                  <span className="text-muted text-xs">
+                    {t('diagnosticsPanel.autoTracerouteHelp')}
+                    {lastDiscoveryTs !== null && <> · last: {formatRowTime(lastDiscoveryTs)}</>}
+                  </span>
+                </div>
+              )}
               <div
                 className="flex flex-col gap-1.5"
                 data-setting-anchor="diagnostics.display.environmentProfile"

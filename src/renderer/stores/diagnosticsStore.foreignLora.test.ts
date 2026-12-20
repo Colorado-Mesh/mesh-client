@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { rfRowId } from '../lib/types';
 import {
+  type ForeignLoraDetection,
   foreignLoraSenderKey,
   isLocallyDisplayableMeshcoreForeignLora,
   isPersistableForeignLoraDetection,
@@ -147,5 +149,95 @@ describe('getMeshcoreHeardByMeshtasticList', () => {
       .getState()
       .recordForeignLora(100, 'unknown-lora', -60, 5, undefined, undefined, 'meshtastic-rf');
     expect(useDiagnosticsStore.getState().foreignLoraDetections.get(100)?.size ?? 0).toBe(0);
+  });
+});
+
+describe('migrateForeignLoraFromZero', () => {
+  beforeEach(() => {
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  afterEach(() => {
+    useDiagnosticsStore.getState().clearDiagnostics();
+  });
+
+  it('merges target detections and dedupes remapped RF rows by id', () => {
+    const now = Date.now();
+    const base: ForeignLoraDetection = {
+      detectedAt: now - 1_000,
+      count: 1,
+      packetClass: 'meshtastic',
+      proximity: 'nearby',
+      source: 'meshtastic-rf',
+    };
+    const newer: ForeignLoraDetection = { ...base, detectedAt: now, count: 3 };
+    const condition = 'Meshtastic Traffic Detected';
+    useDiagnosticsStore.setState({
+      foreignLoraDetections: new Map([
+        [
+          0,
+          new Map<string, ForeignLoraDetection>([
+            ['meshtastic:1', base],
+            ['meshtastic:2', newer],
+          ]),
+        ],
+        [
+          42,
+          new Map<string, ForeignLoraDetection>([
+            ['meshtastic:1', newer],
+            ['meshtastic:3', base],
+          ]),
+        ],
+      ]),
+      diagnosticRows: [
+        {
+          kind: 'rf',
+          id: rfRowId(42, condition),
+          nodeId: 42,
+          condition,
+          cause: 'existing target row',
+          severity: 'info',
+          detectedAt: now - 500,
+        },
+        {
+          kind: 'rf',
+          id: rfRowId(0, condition),
+          nodeId: 0,
+          condition,
+          cause: 'legacy row',
+          severity: 'info',
+          detectedAt: now,
+        },
+        {
+          kind: 'rf',
+          id: rfRowId(0, 'Other Condition'),
+          nodeId: 0,
+          condition: 'Other Condition',
+          cause: 'other',
+          severity: 'warning',
+          detectedAt: now,
+        },
+      ],
+    });
+
+    useDiagnosticsStore.getState().migrateForeignLoraFromZero(42);
+
+    const state = useDiagnosticsStore.getState();
+    expect(state.foreignLoraDetections.has(0)).toBe(false);
+    const target = state.foreignLoraDetections.get(42);
+    expect([...(target?.keys() ?? [])].sort()).toEqual([
+      'meshtastic:1',
+      'meshtastic:2',
+      'meshtastic:3',
+    ]);
+    expect(target?.get('meshtastic:1')?.count).toBe(3);
+    expect(target?.get('meshtastic:2')?.count).toBe(3);
+    expect(target?.get('meshtastic:3')?.count).toBe(1);
+
+    const targetRows = state.diagnosticRows.filter((r) => r.id === rfRowId(42, condition));
+    expect(targetRows).toHaveLength(1);
+    expect(targetRows[0]?.detectedAt).toBe(now);
+    expect(targetRows[0]).toMatchObject({ cause: 'legacy row' });
+    expect(state.diagnosticRows.some((r) => r.id === rfRowId(0, 'Other Condition'))).toBe(true);
   });
 });

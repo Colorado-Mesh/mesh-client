@@ -5,6 +5,7 @@ import {
   clearMeshcoreRepeaterRouteEscalationStateForTests,
   isMeshcoreRepeaterTimeoutError,
   meshcoreLearnedPathSinceRadioReset,
+  MeshcoreRepeaterEscalationStaleError,
   meshcoreRepeaterRouteKind,
   type MeshcoreRepeaterRouteMode,
   MeshcoreRepeaterRoutePrepError,
@@ -531,6 +532,111 @@ describe('withMeshcoreRepeaterLoginFallback', () => {
     });
     await expect(withMeshcoreRepeaterLoginFallback(17, deps, request)).rejects.toThrow(/timeout/);
     expect(order).toEqual(['request', 'login']);
+  });
+
+  it('does not log in or resend when the context goes stale during the first timeout', async () => {
+    let current = true;
+    const request = vi.fn(() => {
+      current = false;
+      return Promise.reject(new Error('timeout'));
+    });
+    const login = vi.fn(() => Promise.resolve());
+    await expect(
+      withMeshcoreRepeaterLoginFallback(
+        41,
+        {
+          resetContactPath: vi.fn(() => Promise.resolve(true)),
+          resolveRouteKind: () => 'direct',
+          routeMode: () => 'auto',
+          captureEscalationContext: () => ({ identity: 'id-a', connection: { id: 1 } }),
+          isEscalationContextCurrent: () => current,
+          canLogin: () => true,
+          login,
+        },
+        request,
+      ),
+    ).rejects.toBeInstanceOf(MeshcoreRepeaterEscalationStaleError);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('stops before the fallback request when the context changes during login', async () => {
+    const connection = { id: 'conn-a' };
+    let live = connection;
+    const request = vi.fn(() => Promise.reject(new Error('timeout')));
+    const login = vi.fn(() => {
+      live = { id: 'conn-b' };
+      return Promise.resolve();
+    });
+    await expect(
+      withMeshcoreRepeaterLoginFallback(
+        42,
+        {
+          resetContactPath: vi.fn(() => Promise.resolve(true)),
+          resolveRouteKind: () => 'flood',
+          captureEscalationContext: () => ({ identity: 'id-a', connection }),
+          isEscalationContextCurrent: (ctx) => ctx.connection === live,
+          canLogin: () => true,
+          login,
+        },
+        request,
+      ),
+    ).rejects.toThrow(/stale/);
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops before a same-route retry when the context changes during login', async () => {
+    const connection = { id: 'conn-a' };
+    let live = connection;
+    const request = vi.fn(() => Promise.reject(new Error('timeout')));
+    const login = vi.fn(() => {
+      live = { id: 'conn-b' };
+      return Promise.resolve();
+    });
+    await expect(
+      withMeshcoreRepeaterLoginFallback(
+        43,
+        {
+          resetContactPath: vi.fn(() => Promise.resolve(true)),
+          resolveRouteKind: () => 'direct',
+          routeMode: () => 'direct',
+          captureEscalationContext: () => ({ identity: 'id-a', connection }),
+          isEscalationContextCurrent: (ctx) => ctx.connection === live,
+          canLogin: () => true,
+          login,
+        },
+        request,
+      ),
+    ).rejects.toThrow(/stale/);
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send the first request when the context goes stale during zero-hop prep', async () => {
+    const connection = { id: 'conn-a' };
+    let live = connection;
+    const request = vi.fn(() => Promise.resolve('ok'));
+    const ensureZeroHopRoute = vi.fn(() => {
+      live = { id: 'conn-b' };
+      return Promise.resolve();
+    });
+    await expect(
+      withMeshcoreRepeaterRouteEscalation(
+        44,
+        {
+          resetContactPath: vi.fn(() => Promise.resolve(true)),
+          resolveRouteKind: () => 'direct',
+          routeMode: () => 'zeroHop',
+          ensureZeroHopRoute,
+          captureEscalationContext: () => ({ identity: 'id-a', connection }),
+          isEscalationContextCurrent: (ctx) => ctx.connection === live,
+        },
+        request,
+      ),
+    ).rejects.toThrow(/stale/);
+    expect(ensureZeroHopRoute).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
   });
 });
 

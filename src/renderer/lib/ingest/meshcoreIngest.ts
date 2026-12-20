@@ -11,7 +11,12 @@ import {
 } from '../../hooks/meshcore/meshcoreHookPreamble';
 import { getConnection } from '../../stores/connectionStore';
 import { useDiagnosticsStore } from '../../stores/diagnosticsStore';
-import { deleteMessage, type MessageRecord, useMessageStore } from '../../stores/messageStore';
+import {
+  deleteMessage,
+  type MessageRecord,
+  subscribeMessageStoreEvents,
+  useMessageStore,
+} from '../../stores/messageStore';
 import {
   type NodeRecord,
   patchMeshcoreNodeLastHeardAt,
@@ -58,6 +63,7 @@ import {
 } from '../meshcoreUtils';
 import { effectiveMessageTimestampMs } from '../nodeStatus';
 import type { DomainEvent } from '../protocols/Protocol';
+import { setWithMaxSize } from '../sessionMemoryCaps';
 import { messageRecordToChatMessage } from '../storeRecordAdapters';
 import { relayMeshcoreChannelToTak } from '../tak/takChannelRelay';
 import { relayDirectMessageToTak } from '../tak/takDirectMessages';
@@ -68,8 +74,21 @@ import {
   retractMeshcoreMessageWrite,
 } from './coalescedMeshcoreMessageWrites';
 
-/** Original 4-byte author prefix for an unresolved room post, keyed by its sender-0 store id. */
+const MAX_UNRESOLVED_ROOM_AUTHOR_PREFIXES = 2_000;
+
+/** Original 4-byte author prefix for an unresolved room post, scoped by identity + sender-0 store id. */
 const unresolvedRoomAuthorPrefix = new Map<string, string>();
+
+function unresolvedRoomAuthorPrefixKey(identityId: IdentityId, messageId: string): string {
+  return `${identityId}\u0000${messageId}`;
+}
+
+subscribeMessageStoreEvents((event) => {
+  if (event.type !== 'deleted') return;
+  unresolvedRoomAuthorPrefix.delete(
+    unresolvedRoomAuthorPrefixKey(event.identityId, event.messageId),
+  );
+});
 
 export function resetUnresolvedRoomAuthorPrefixesForTests(): void {
   unresolvedRoomAuthorPrefix.clear();
@@ -87,6 +106,7 @@ function unresolvedRoomAuthorPrefixFromWire(
 }
 
 function rememberUnresolvedRoomAuthorPrefix(
+  identityId: IdentityId,
   roomServerId: number,
   wireTimestampMs: number,
   payload: string,
@@ -102,7 +122,10 @@ function rememberUnresolvedRoomAuthorPrefix(
     undefined,
     payload,
   );
-  if (!unresolvedRoomAuthorPrefix.has(id)) unresolvedRoomAuthorPrefix.set(id, prefix);
+  const key = unresolvedRoomAuthorPrefixKey(identityId, id);
+  if (!unresolvedRoomAuthorPrefix.has(key)) {
+    setWithMaxSize(unresolvedRoomAuthorPrefix, key, prefix, MAX_UNRESOLVED_ROOM_AUTHOR_PREFIXES);
+  }
 }
 
 export interface MeshcoreIngestOptions {
@@ -545,7 +568,8 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
         event.payload.txtType,
         isKnownRoomNode,
       );
-      const rememberedPrefix = unresolvedRoomAuthorPrefix.get(unresolvedId);
+      const unresolvedKey = unresolvedRoomAuthorPrefixKey(identityId, unresolvedId);
+      const rememberedPrefix = unresolvedRoomAuthorPrefix.get(unresolvedKey);
       // The unresolved id omits the author, so the same body and second can belong to someone else.
       if (
         prior?.from === 0 &&
@@ -554,7 +578,7 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
         rememberedPrefix === incomingPrefix
       ) {
         deleteMessage(identityId, unresolvedId);
-        unresolvedRoomAuthorPrefix.delete(unresolvedId);
+        unresolvedRoomAuthorPrefix.delete(unresolvedKey);
         void retractMeshcoreMessageWrite(
           messageToDbRow(messageRecordToChatMessage(prior), myNodeNum, identityId),
         );
@@ -600,6 +624,7 @@ function handleMeshcoreRoomIngest(ctx: MeshcoreRoomIngestContext): void {
   }
   if (authorId === 0) {
     rememberUnresolvedRoomAuthorPrefix(
+      identityId,
       roomServerId,
       wireTimestampMs,
       payload,

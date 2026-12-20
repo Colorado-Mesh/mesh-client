@@ -35,6 +35,10 @@ vi.mock('../tak/remote-settings', async (importOriginal) => ({
   loadTakRemoteSettings: vi.fn(() => null),
 }));
 
+vi.mock('../tak/settings', () => ({
+  loadSavedTakSettingsRaw: vi.fn(() => null),
+}));
+
 vi.mock('../tak/style-settings', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadTakStyleSettings: vi.fn(() => ({ filters: [], sendUnmatched: true })),
@@ -50,6 +54,7 @@ import { dialog } from 'electron';
 
 import { enrollTakClientCertificate } from '../tak/enrollment';
 import { parseTakCredentialFiles, saveTakRemoteCredentials } from '../tak/remote-credentials';
+import { loadSavedTakSettingsRaw } from '../tak/settings';
 import { saveTakStyleSettings } from '../tak/style-settings';
 import { assertIpcSender } from '../validate-ipc-sender';
 import { registerTakIpcHandlers } from './tak-handlers';
@@ -76,6 +81,7 @@ describe('tak-handlers', () => {
         'tak:start',
         'tak:stop',
         'tak:getStatus',
+        'tak:getSettings',
         'tak:getConnectedClients',
         'tak:getContacts',
         'tak:generateDataPackage',
@@ -110,6 +116,47 @@ describe('tak-handlers', () => {
     expect(assertIpcSender).toHaveBeenCalledWith({}, 'tak:getContacts');
     manager = null;
     expect(handler({})).toEqual([]);
+  });
+
+  it('tak:getSettings returns validated persisted settings or null', async () => {
+    const { ipcMain } = await import('electron');
+    const handle = vi.mocked(ipcMain.handle);
+    const validateTakSettings = vi.fn();
+    registerTakIpcHandlers({
+      idleTakStatus: { running: false, port: 8089, clientCount: 0 },
+      ensureTakServerManager: vi.fn(),
+      getTakServerManager: () => null,
+      validateTakSettings,
+    });
+    const handler = handle.mock.calls.find((c) => c[0] === 'tak:getSettings')?.[1] as (
+      event: unknown,
+    ) => unknown;
+    const saved = {
+      enabled: true,
+      port: 9000,
+      serverName: 'ops',
+      requireClientCert: false,
+      autoStart: true,
+    };
+    vi.mocked(loadSavedTakSettingsRaw).mockReturnValueOnce(saved);
+    expect(handler({})).toEqual(saved);
+    expect(assertIpcSender).toHaveBeenCalledWith({}, 'tak:getSettings');
+    expect(validateTakSettings).toHaveBeenCalledWith(saved);
+
+    vi.mocked(loadSavedTakSettingsRaw).mockReturnValueOnce(null);
+    expect(handler({})).toBeNull();
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(loadSavedTakSettingsRaw).mockReturnValueOnce({ invalid: true });
+    validateTakSettings.mockImplementationOnce(() => {
+      throw new Error('bad settings');
+    });
+    expect(handler({})).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('mcL1657'),
+      expect.stringContaining('bad settings'),
+    );
+    warnSpy.mockRestore();
   });
 });
 
@@ -304,6 +351,23 @@ describe('remote relay handlers', () => {
     finishChooser?.({ canceled: true, filePaths: [] });
     await expect(importing).resolves.toBeNull();
     await expect(get('tak:remoteClearCredentials')(event)).resolves.toBeDefined();
+  });
+
+  it('refuses credential import while an enrollment is in flight', async () => {
+    let finishEnroll!: (value: { ca: string; cert: string; key: string }) => void;
+    vi.mocked(enrollTakClientCertificate).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishEnroll = resolve;
+      }),
+    );
+    const { get } = await register();
+    const enrolling = get('tak:remoteEnroll')(event, ENROLL);
+    await expect(get('tak:remoteImportCredentials')(event)).rejects.toThrow(
+      /Wait for the current certificate import/,
+    );
+    expect(dialog.showOpenDialog).not.toHaveBeenCalled();
+    finishEnroll({ ca: 'enrolled-ca', cert: 'enrolled-cert', key: 'enrolled-key' });
+    await expect(enrolling).resolves.toBeDefined();
   });
 
   it('reports an idle relay before the TAK module loads', async () => {

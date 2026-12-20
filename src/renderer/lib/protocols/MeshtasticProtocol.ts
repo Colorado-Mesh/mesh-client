@@ -1099,6 +1099,8 @@ class MeshtasticProtocol implements Protocol {
     if (!waypointId) return [];
     const latitudeI = isFiniteNumber(p.data.latitudeI) ? p.data.latitudeI : 0;
     const longitudeI = isFiniteNumber(p.data.longitudeI) ? p.data.longitudeI : 0;
+    const { latitude, longitude } = boundedLatLonFromScaledI(latitudeI, longitudeI);
+    if (latitude === undefined || longitude === undefined) return [];
     const geo = readWaypointGeofenceFromDecoded(p.data);
     return [
       {
@@ -1107,8 +1109,8 @@ class MeshtasticProtocol implements Protocol {
           id: waypointId,
           name: p.data.name ?? '',
           description: p.data.description,
-          latitude: latitudeI / 1e7,
-          longitude: longitudeI / 1e7,
+          latitude,
+          longitude,
           latitudeI,
           longitudeI,
           icon: p.data.icon,

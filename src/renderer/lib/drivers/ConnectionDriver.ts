@@ -242,98 +242,116 @@ class ConnectionDriver {
         throw err;
       }
 
-      let info: DiscoveryInfo | undefined;
-      // OpenHop user-TX reopen: skip getSelfInfo so the parked user command is the first RPC.
-      if (protocol.discoverSelf && !opts?.skipDiscoverSelf) {
-        try {
+      let teardown: (() => void) | undefined;
+      let slotRegistered = false;
+      let transportId = '';
+      try {
+        let info: DiscoveryInfo | undefined;
+        // OpenHop user-TX reopen: skip getSelfInfo so the parked user command is the first RPC.
+        if (protocol.discoverSelf && !opts?.skipDiscoverSelf) {
           info = await protocol.discoverSelf(handle);
-        } catch (err) {
-          await protocol.destroyDevice(handle).catch((e: unknown) => {
-            console.warn(
-              'mcL0820 [ConnectionDriver] destroy after discoverSelf failure ' + String(e),
-            );
+        }
+
+        if (info) {
+          const resolvedKey = protocol.identitySignature(params, info);
+          if (resolvedKey !== provisionalKey) {
+            const matched = findIdentityBySignature(resolvedKey);
+            if (matched && matched.id !== identityId && !boundToMeshProfile) {
+              if (createdProvisional) removeIdentityFromStore(identityId);
+              createdProvisional = false;
+              identityId = matched.id;
+            }
+          }
+          updateIdentity(identityId, {
+            signature: resolvedKey,
+            publicKey: info.publicKey,
+            selfNodeNum: info.myNodeNum,
           });
-          if (createdProvisional) removeIdentityFromStore(identityId);
-          throw err;
+          this.registerTransportKeys(identityId, provisionalKey, resolvedKey);
+        } else {
+          this.registerTransportKeys(identityId, provisionalKey);
         }
-      }
 
-      if (info) {
-        const resolvedKey = protocol.identitySignature(params, info);
-        if (resolvedKey !== provisionalKey) {
-          const matched = findIdentityBySignature(resolvedKey);
-          if (matched && matched.id !== identityId && !boundToMeshProfile) {
-            if (createdProvisional) removeIdentityFromStore(identityId);
-            identityId = matched.id;
-          }
+        transportId = randomPrefixedId('t');
+        const resolvedIdentityId = identityId;
+        const touch = () => {
+          const slot = this.slots.get(transportId);
+          if (slot) slot.lastDataAt = Date.now();
+        };
+        // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
+        // Destination matching needs the stored operator callsign already on the handle.
+        if (protocol.type === 'meshcom') {
+          const { applyStoredMeshcomOperatorCallsign } =
+            await import('../meshcom/meshcomOperatorCallsign');
+          applyStoredMeshcomOperatorCallsign(handle, resolvedIdentityId);
         }
-        updateIdentity(identityId, {
-          signature: resolvedKey,
-          publicKey: info.publicKey,
-          selfNodeNum: info.myNodeNum,
+        teardown = protocol.subscribe(
+          handle,
+          (event: DomainEvent) => {
+            touch();
+            try {
+              packetRouter.dispatch(event, resolvedIdentityId);
+            } catch (err) {
+              console.error(
+                'mcL0821 [ConnectionDriver] packetRouter.dispatch failed:',
+                err instanceof Error ? err.message : String(err),
+              );
+            }
+          },
+          touch,
+        );
+
+        const transportRef: TransportRef = {
+          transportId,
+          type: params.type,
+          status: 'connected',
+          params,
+          lastDataReceivedAt: Date.now(),
+        };
+        addTransport(identityId, transportRef);
+
+        this.slots.set(transportId, {
+          transportId,
+          identityId,
+          protocol,
+          handle,
+          type: params.type,
+          params,
+          teardown,
+          lastDataAt: Date.now(),
         });
-        this.registerTransportKeys(identityId, provisionalKey, resolvedKey);
-      } else {
-        this.registerTransportKeys(identityId, provisionalKey);
-      }
+        slotRegistered = true;
 
-      const transportId = randomPrefixedId('t');
-      const resolvedIdentityId = identityId;
-      const touch = () => {
-        const slot = this.slots.get(transportId);
-        if (slot) slot.lastDataAt = Date.now();
-      };
-      // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
-      // Destination matching needs the stored operator callsign already on the handle.
-      if (protocol.type === 'meshcom') {
-        const { applyStoredMeshcomOperatorCallsign } =
-          await import('../meshcom/meshcomOperatorCallsign');
-        applyStoredMeshcomOperatorCallsign(handle, resolvedIdentityId);
-      }
-      const teardown = protocol.subscribe(
-        handle,
-        (event: DomainEvent) => {
-          touch();
+        setConnection(identityId, {
+          status: 'connecting',
+          connectionType: transportTypeToConnectionType(params.type),
+        });
+        setActiveIdentity(identityId);
+        mergeOfflineStoreIntoIdentity(protocol.type as MeshProtocol, identityId);
+
+        return { identityId, transportId };
+      } catch (err) {
+        if (teardown) {
           try {
-            packetRouter.dispatch(event, resolvedIdentityId);
-          } catch (err) {
-            console.error(
-              'mcL0821 [ConnectionDriver] packetRouter.dispatch failed:',
-              err instanceof Error ? err.message : String(err),
+            teardown();
+          } catch (teardownErr) {
+            console.warn(
+              'mcL0822 [ConnectionDriver] teardown error ' + errLikeToLogString(teardownErr),
             );
           }
-        },
-        touch,
-      );
-
-      const transportRef: TransportRef = {
-        transportId,
-        type: params.type,
-        status: 'connected',
-        params,
-        lastDataReceivedAt: Date.now(),
-      };
-      addTransport(identityId, transportRef);
-
-      this.slots.set(transportId, {
-        transportId,
-        identityId,
-        protocol,
-        handle,
-        type: params.type,
-        params,
-        teardown,
-        lastDataAt: Date.now(),
-      });
-
-      setConnection(identityId, {
-        status: 'connecting',
-        connectionType: transportTypeToConnectionType(params.type),
-      });
-      setActiveIdentity(identityId);
-      mergeOfflineStoreIntoIdentity(protocol.type as MeshProtocol, identityId);
-
-      return { identityId, transportId };
+        }
+        if (slotRegistered) {
+          this.slots.delete(transportId);
+          removeTransport(identityId, transportId);
+        }
+        await protocol.destroyDevice(handle).catch((e: unknown) => {
+          console.warn(
+            'mcL0820 [ConnectionDriver] destroy after connect setup failure ' + String(e),
+          );
+        });
+        if (createdProvisional) removeIdentityFromStore(identityId);
+        throw err;
+      }
     });
   }
 

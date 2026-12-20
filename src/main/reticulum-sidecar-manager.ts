@@ -123,12 +123,16 @@ export function sidecarChildEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
+function isSidecarExitDiagnostic(message: string | undefined): message is string {
+  return message != null && /^(exit |signal |spawn )/.test(message);
+}
+
 /** Prefer a prior child-exit reason over a bare undici "fetch failed" health-poll message. */
 export function preferSidecarExitErrorOverFetch(
   exitLastError: string | undefined,
   pollError: unknown,
 ): string {
-  if (exitLastError && /^(exit |signal )/.test(exitLastError)) {
+  if (isSidecarExitDiagnostic(exitLastError)) {
     return exitLastError;
   }
   const pollMsg = pollError instanceof Error ? pollError.message : String(pollError);
@@ -232,7 +236,7 @@ async function pollSidecarHealth(
 
   while (Date.now() < deadline) {
     const exitError = opts?.getExitError?.();
-    if (exitError && /^(exit |signal )/.test(exitError)) {
+    if (isSidecarExitDiagnostic(exitError)) {
       throw new Error(exitError);
     }
     if (opts?.isAlive && !opts.isAlive()) {
@@ -756,6 +760,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     this.exitRequested = false;
     // Child-local exit diagnostic — do not read this._status.lastError (prior spawn poison).
     let childExitError: string | undefined;
+    let spawnError: string | undefined;
     let pendingExit: { code: number | null; signal: NodeJS.Signals | null } | null = null;
     let stdoutEnded = proc.stdout == null;
     let stderrEnded = proc.stderr == null;
@@ -809,10 +814,12 @@ export class ReticulumSidecarManager extends EventEmitter {
       // Stop/quit kills the child on purpose: do not report the SIGTERM as a crash or attach
       // the recent output ring (which holds unrelated delivery warnings from minutes earlier).
       const expectedExit = this.exitRequested || this.quitting;
-      const lastError = expectedExit ? undefined : this.formatExitLastError(code, signal);
+      const lastError = expectedExit
+        ? undefined
+        : (spawnError ?? this.formatExitLastError(code, signal));
       childExitError = lastError;
       const abnormal = lastError != null;
-      const exitSummary = `exited code=${code ?? 'null'} signal=${signal ?? 'null'}`;
+      const exitSummary = spawnError ?? `exited code=${code ?? 'null'} signal=${signal ?? 'null'}`;
       if (abnormal) {
         const tail = this.formatRecentSidecarOutput();
         console.warn(
@@ -855,9 +862,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     };
     bindOutputLines(proc.stdout, 'stdout');
     bindOutputLines(proc.stderr, 'stderr');
-    proc.on('exit', (code, signal) => {
-      // Prompt detection: drop proc immediately so isAlive() fails; diagnostic waits for drain.
-      pendingExit = { code, signal };
+    const detachChild = (): void => {
       if (!isCurrentChild()) return;
       this.teardownWs();
       // The watchdog no-ops once proc is null, but leaving it armed leaks its interval
@@ -878,6 +883,26 @@ export class ReticulumSidecarManager extends EventEmitter {
         pid: null,
         lastError: undefined,
       };
+    };
+    proc.on('exit', (code, signal) => {
+      // Prompt detection: drop proc immediately so isAlive() fails; diagnostic waits for drain.
+      pendingExit = { code, signal };
+      if (!isCurrentChild()) return;
+      detachChild();
+      this.emit('status', this.getStatus());
+      finalizeChildExit();
+    });
+    // Spawn/exec failures (EACCES, ENOEXEC, wrong arch, EMFILE) arrive as an async 'error'
+    // with no 'exit'. Record the sanitized OS error as this child's exit diagnostic and
+    // settle immediately instead of waiting out the health poll and stop grace timers.
+    proc.on('error', (err: Error) => {
+      if (!isCurrentChild()) return;
+      const message = sanitizeLogMessage(err instanceof Error ? err.message : String(err));
+      spawnError = `spawn error: ${message}`;
+      pendingExit = { code: null, signal: null };
+      stdoutEnded = true;
+      stderrEnded = true;
+      detachChild();
       this.emit('status', this.getStatus());
       finalizeChildExit();
     });
@@ -1123,6 +1148,10 @@ export class ReticulumSidecarManager extends EventEmitter {
       };
 
       proc.once('exit', () => {
+        clearTimeout(killTimer);
+        resolve();
+      });
+      proc.once('error', () => {
         clearTimeout(killTimer);
         resolve();
       });

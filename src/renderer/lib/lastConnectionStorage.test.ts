@@ -255,6 +255,14 @@ describe('lastConnectionStorage reconnect rehydrate', () => {
     expect(resolveLastSerialPortId('meshcom')).toBe('meshcom-usb-port');
   });
 
+  it('resolveLastHttpAddress accepts netconsole for MeshCom NET Console reconnect', () => {
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcom',
+      JSON.stringify({ type: 'netconsole', httpAddress: '192.168.1.20:2323' }),
+    );
+    expect(resolveLastHttpAddress('meshcom')).toBe('192.168.1.20:2323');
+  });
+
   it('resolveLastHttpAddress accepts tcp type and ignores ble leftovers', () => {
     localStorage.setItem(
       'mesh-client:lastConnection:meshcore',

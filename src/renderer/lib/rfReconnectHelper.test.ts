@@ -14,6 +14,7 @@ describe('reconnectRfFromLastConnection', () => {
     connectHttp: vi.fn().mockResolvedValue(undefined),
     connectTcp: vi.fn().mockResolvedValue(undefined),
     connectUdp: vi.fn().mockResolvedValue(undefined),
+    connectNetconsole: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(() => {
@@ -80,6 +81,23 @@ describe('reconnectRfFromLastConnection', () => {
     localStorage.setItem(STORAGE_KEY('meshcom'), JSON.stringify({ type: 'udp' }));
     await expect(reconnectRfFromLastConnection('meshcom', 'udp', handlers)).rejects.toThrow(
       /missing UDP address/,
+    );
+  });
+
+  it('reconnects MeshCom NET Console using stored address without routing to UDP', async () => {
+    localStorage.setItem(
+      STORAGE_KEY('meshcom'),
+      JSON.stringify({ type: 'netconsole', httpAddress: '192.168.1.20:2323' }),
+    );
+    await reconnectRfFromLastConnection('meshcom', 'netconsole', handlers);
+    expect(handlers.connectNetconsole).toHaveBeenCalledWith('192.168.1.20:2323');
+    expect(handlers.connectUdp).not.toHaveBeenCalled();
+  });
+
+  it('throws when reconnecting MeshCom NET Console with no stored address', async () => {
+    localStorage.setItem(STORAGE_KEY('meshcom'), JSON.stringify({ type: 'netconsole' }));
+    await expect(reconnectRfFromLastConnection('meshcom', 'netconsole', handlers)).rejects.toThrow(
+      /missing NET Console address/,
     );
   });
 

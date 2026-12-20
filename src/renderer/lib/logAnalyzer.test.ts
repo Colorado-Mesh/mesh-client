@@ -191,6 +191,26 @@ describe('analyzeLogs', () => {
     expect(cat?.count).toBe(1);
   });
 
+  it('classifies MeshCom MQTT failures and attributes them to MeshCom', () => {
+    const entries: LogEntry[] = [
+      makeEntry('[MeshCom MQTT] Network error (will reconnect): socket hang up', 'warn'),
+      makeEntry(
+        '[MeshCom MQTT] Broker sent an MQTT packet larger than the 1024-byte safety limit; automatic reconnect is disabled',
+        'error',
+      ),
+      makeEntry('[MeshCom MQTT] Connection lost after 5 reconnect attempts', 'warn'),
+    ];
+    const meshcom = analyzeLogs(entries, 'meshcom');
+    expect(meshcom.ignoredOtherProtocol).toBe(0);
+    expect(meshcom.categories.find((c) => c.id === 'mqtt')?.count).toBe(1);
+    expect(meshcom.categories.find((c) => c.id === 'mqtt-packet-limit')?.count).toBe(1);
+    expect(meshcom.categories.find((c) => c.id === 'mqtt-retries-exhausted')?.count).toBe(1);
+
+    const meshcore = analyzeLogs(entries, 'meshcore');
+    expect(meshcore.ignoredOtherProtocol).toBe(3);
+    expect(meshcore.categories.find((c) => c.id === 'mqtt')).toBeUndefined();
+  });
+
   it('detects native module failure message and recommends pnpm', () => {
     const entries: LogEntry[] = [
       makeEntry('A native module failed to load. Run npm install.', 'error'),

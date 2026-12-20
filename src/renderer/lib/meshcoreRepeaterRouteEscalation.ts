@@ -188,6 +188,28 @@ export class MeshcoreRepeaterRoutePrepError extends Error {
   }
 }
 
+/**
+ * The captured identity/connection is no longer current. Never treated as a request timeout, so
+ * no login or same-route resend may follow it.
+ */
+export class MeshcoreRepeaterEscalationStaleError extends Error {
+  constructor() {
+    super('meshcore escalation context stale');
+    this.name = 'MeshcoreRepeaterEscalationStaleError';
+  }
+}
+
+function isEscalationContextStale(
+  requestContext: MeshcoreRepeaterEscalationContext | undefined,
+  deps: Pick<MeshcoreRepeaterRouteEscalationDeps, 'isEscalationContextCurrent'>,
+): boolean {
+  return (
+    requestContext != null &&
+    deps.isEscalationContextCurrent != null &&
+    !deps.isEscalationContextCurrent(requestContext)
+  );
+}
+
 /** Run the Zero-hop route write; any failure becomes a {@link MeshcoreRepeaterRoutePrepError}. */
 async function prepareZeroHopRoute(
   deps: MeshcoreRepeaterRouteEscalationDeps,
@@ -218,7 +240,12 @@ export async function prepareMeshcoreZeroHopRouteAfterLogin(
 }
 
 export function isMeshcoreRepeaterTimeoutError(error: unknown): boolean {
-  if (error instanceof MeshcoreRepeaterRoutePrepError) return false;
+  if (
+    error instanceof MeshcoreRepeaterRoutePrepError ||
+    error instanceof MeshcoreRepeaterEscalationStaleError
+  ) {
+    return false;
+  }
   const msg = errLikeToLogString(error).toLowerCase();
   // SENT-ack failures are local companion/queue stalls — flooding the RF path will not help.
   if (msg.includes('waiting for sent acknowledgment')) return false;
@@ -247,12 +274,8 @@ export async function withMeshcoreRepeaterRouteEscalation<T>(
   const identityForCooldown = requestContext?.identity ?? deps.escalationScope?.() ?? undefined;
 
   const abortIfStale = (): void => {
-    if (
-      requestContext &&
-      deps.isEscalationContextCurrent &&
-      !deps.isEscalationContextCurrent(requestContext)
-    ) {
-      throw new Error('meshcore escalation context stale');
+    if (isEscalationContextStale(requestContext, deps)) {
+      throw new MeshcoreRepeaterEscalationStaleError();
     }
   };
 
@@ -261,17 +284,14 @@ export async function withMeshcoreRepeaterRouteEscalation<T>(
   };
 
   await ensureZeroHop();
+  abortIfStale();
   try {
     return await fn({ escalated: false, sameRouteRetry: false });
   } catch (firstErr) {
     if (!isMeshcoreRepeaterTimeoutError(firstErr)) {
       throw firstErr;
     }
-    try {
-      abortIfStale();
-    } catch {
-      throw firstErr;
-    }
+    abortIfStale();
     if (mode !== 'auto') {
       // A Direct only route the radio already floods gets no help from a resend here; the
       // login fallback still asks again after a login, as it does in Auto.
@@ -285,11 +305,7 @@ export async function withMeshcoreRepeaterRouteEscalation<T>(
         `mcL1506 [meshcoreRepeaterRouteEscalation] timeout node=${normalizedId} mode=${mode}; resending on the same route`,
       );
       await ensureZeroHop();
-      try {
-        abortIfStale();
-      } catch {
-        throw firstErr;
-      }
+      abortIfStale();
       return fn({ escalated: false, sameRouteRetry: true });
     }
     const routeKind = deps.resolveRouteKind(normalizedId);
@@ -357,6 +373,13 @@ export async function withMeshcoreRepeaterLoginFallback<T>(
   const normalizedId = nodeId >>> 0;
   // One mode for the whole call, shared with the escalation below.
   const mode = deps.routeMode?.(normalizedId) ?? 'auto';
+  // Capture once so both the escalation and the login fallback check the same snapshot.
+  const requestContext = deps.captureEscalationContext?.();
+  const abortIfStale = (): void => {
+    if (isEscalationContextStale(requestContext, deps)) {
+      throw new MeshcoreRepeaterEscalationStaleError();
+    }
+  };
   // Held in an object so the catch below reads the value the closure wrote.
   const state = { loggedIn: false };
   const loginOnce = async (): Promise<void> => {
@@ -364,14 +387,22 @@ export async function withMeshcoreRepeaterLoginFallback<T>(
     await deps.login(normalizedId);
     if (mode === 'zeroHop') await prepareZeroHopRoute(deps, normalizedId);
   };
-  const escalationDeps = { ...deps, routeMode: () => mode };
+  const escalationDeps = {
+    ...deps,
+    routeMode: () => mode,
+    ...(requestContext != null ? { captureEscalationContext: () => requestContext } : {}),
+  };
   try {
     return await withMeshcoreRepeaterRouteEscalation(
       normalizedId,
       escalationDeps,
       async (attempt) => {
         const isRetry = attempt.escalated || attempt.sameRouteRetry;
-        if (isRetry && !state.loggedIn && deps.canLogin(normalizedId)) await loginOnce();
+        if (isRetry && !state.loggedIn && deps.canLogin(normalizedId)) {
+          abortIfStale();
+          await loginOnce();
+          abortIfStale();
+        }
         return fn({ ...attempt, loggedIn: state.loggedIn });
       },
     );
@@ -379,10 +410,12 @@ export async function withMeshcoreRepeaterLoginFallback<T>(
     if (state.loggedIn || !isMeshcoreRepeaterTimeoutError(err) || !deps.canLogin(normalizedId)) {
       throw err;
     }
+    abortIfStale();
     console.warn(
       `mcL0922 [meshcoreRepeaterRouteEscalation] timeout node=${normalizedId}; logging in before one more attempt`,
     );
     await loginOnce();
+    abortIfStale();
     return fn({ escalated: false, sameRouteRetry: false, loggedIn: state.loggedIn });
   }
 }

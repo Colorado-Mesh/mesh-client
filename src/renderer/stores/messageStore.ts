@@ -145,7 +145,8 @@ export const useMessageStore = create<MessageStoreState>()(() => defaultState);
 /** Live record lifecycle events (not emitted for bulk DB hydration writers). */
 export type MessageStoreEvent =
   | { type: 'added'; identityId: IdentityId; record: MessageRecord }
-  | { type: 'renamed'; identityId: IdentityId; fromId: string; toId: string };
+  | { type: 'renamed'; identityId: IdentityId; fromId: string; toId: string }
+  | { type: 'deleted'; identityId: IdentityId; messageId: string };
 
 export type MessageStoreEventListener = (event: MessageStoreEvent) => void;
 
@@ -170,7 +171,7 @@ function emitMessageStoreEvent(event: MessageStoreEvent): void {
   }
 }
 
-const MESSAGE_RECORD_KEYS: (keyof MessageRecord)[] = [
+const MESSAGE_RECORD_KEYS = [
   'id',
   'from',
   'senderName',
@@ -212,7 +213,15 @@ const MESSAGE_RECORD_KEYS: (keyof MessageRecord)[] = [
   'sfppPhase',
   'channelKey',
   'radioNodeId',
-];
+  'meshcoreDedupeKey',
+  'meshcoreWireText',
+] as const satisfies readonly (keyof MessageRecord)[];
+
+type AssertMissingMessageRecordKeysAreNever<T extends never> = T;
+type MissingMessageRecordKey = Exclude<keyof MessageRecord, (typeof MESSAGE_RECORD_KEYS)[number]>;
+// Compile-time guard: a new MessageRecord field fails here until it is listed above.
+export type MessageRecordKeysExhaustive =
+  AssertMissingMessageRecordKeysAreNever<MissingMessageRecordKey>;
 
 function messageRecordFieldsEqual(a: MessageRecord, b: MessageRecord): boolean {
   // Most MessageRecord fields are primitives; reticulumAttachments is a small object array.
@@ -539,6 +548,7 @@ function cleanupEvictedLiveMessages(identityId: IdentityId, evictedIds: string[]
   for (const id of evictedIds) {
     relay.remove(identityId, id);
     clearHeardRepeatWindowIfMessage(identityId, id);
+    emitMessageStoreEvent({ type: 'deleted', identityId, messageId: id });
   }
   removeMeshcoreDedupeIndexByMessageIds(identityId, evictedIds);
 }
@@ -1032,9 +1042,11 @@ export function updateMeshtasticDeliveryMeta(
 }
 
 export function deleteMessage(identityId: IdentityId, messageId: string): void {
+  let deleted = false;
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId];
     if (!byIdentity?.[messageId]) return s;
+    deleted = true;
     const nextBucket = omitRecordKey(byIdentity, messageId);
     const prevOrdered = s.orderedMessageIds[identityId];
     const nextOrdered =
@@ -1043,6 +1055,7 @@ export function deleteMessage(identityId: IdentityId, messageId: string): void {
         : buildOrderedMessageIds(nextBucket);
     return mergeIdentityMessages(s, identityId, nextBucket, nextOrdered);
   });
+  if (deleted) emitMessageStoreEvent({ type: 'deleted', identityId, messageId });
 }
 
 /** Rewrite sender, recipient, and recording-radio ids after a node number change; message ids stay stable. */
@@ -1082,9 +1095,13 @@ export function remapMessageNodeId(
 }
 
 export function clearMessageIdentity(identityId: IdentityId): void {
+  const removedIds = Object.keys(useMessageStore.getState().messages[identityId] ?? {});
   clearMeshcoreDedupeIndex(identityId);
   useMessageStore.setState((s) => ({
     messages: omitRecordKey(s.messages, identityId),
     orderedMessageIds: omitRecordKey(s.orderedMessageIds, identityId),
   }));
+  for (const messageId of removedIds) {
+    emitMessageStoreEvent({ type: 'deleted', identityId, messageId });
+  }
 }

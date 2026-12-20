@@ -96,7 +96,7 @@ describe('mesh-tiles protocol', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
     roots.push(root);
     const cache = createTileCache(root);
-    const png = Buffer.from([9, 8, 7]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 8, 7]);
     const fetchImpl = vi.fn((_url: string, init?: RequestInit) => {
       const headers = new Headers(init?.headers);
       expect(headers.get('User-Agent')).toContain('mesh-client/9.9.9');
@@ -113,6 +113,81 @@ describe('mesh-tiles protocol', () => {
     expect(res.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await cache.getCachedTile({ basemapId: 'osm', z: 3, x: 1, y: 1 })).toEqual(png);
+  });
+
+  it('serves built-in tiles with the sniffed raster MIME', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
+    roots.push(root);
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const handler = createMeshTilesProtocolHandler({
+      cache: createTileCache(root),
+      getAppVersion: () => '9.9.9',
+      isOnline: () => true,
+      fetchImpl: vi.fn().mockResolvedValue(
+        new Response(jpeg, {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    });
+    const res = await handler(new Request('mesh-tiles://osm/3/1/1.png'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+  });
+
+  it('does not cache or serve non-raster or oversized built-in tile responses', async () => {
+    const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+    const htmlFetch = vi
+      .fn()
+      .mockResolvedValue(new Response('<html>denied</html>', { status: 200 }));
+    const htmlRoot = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
+    roots.push(htmlRoot);
+    const htmlCache = createTileCache(htmlRoot);
+    const htmlHandler = createMeshTilesProtocolHandler({
+      cache: htmlCache,
+      getAppVersion: () => '9.9.9',
+      isOnline: () => true,
+      fetchImpl: htmlFetch,
+    });
+    expect((await htmlHandler(new Request('mesh-tiles://osm/3/1/1.png'))).status).toBe(404);
+    expect(await htmlCache.getCachedTile({ basemapId: 'osm', z: 3, x: 1, y: 1 })).toBeNull();
+
+    const bigRoot = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
+    roots.push(bigRoot);
+    const bigCache = createTileCache(bigRoot);
+    const bigHandler = createMeshTilesProtocolHandler({
+      cache: bigCache,
+      getAppVersion: () => '9.9.9',
+      isOnline: () => true,
+      fetchImpl: vi.fn().mockResolvedValue(
+        new Response(Buffer.from(pngMagic), {
+          status: 200,
+          headers: { 'content-length': String(10 * 1024 * 1024) },
+        }),
+      ),
+    });
+    expect((await bigHandler(new Request('mesh-tiles://osm/3/1/1.png'))).status).toBe(404);
+    expect(await bigCache.getCachedTile({ basemapId: 'osm', z: 3, x: 1, y: 1 })).toBeNull();
+
+    const oversize = Buffer.alloc(3 * 1024 * 1024, 0x89);
+    oversize.set(pngMagic);
+    const streamRoot = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
+    roots.push(streamRoot);
+    const streamCache = createTileCache(streamRoot);
+    const streamHandler = createMeshTilesProtocolHandler({
+      cache: streamCache,
+      getAppVersion: () => '9.9.9',
+      isOnline: () => true,
+      fetchImpl: vi.fn().mockResolvedValue(
+        new Response(oversize, {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    });
+    expect((await streamHandler(new Request('mesh-tiles://osm/3/1/1.png'))).status).toBe(404);
+    expect(await streamCache.getCachedTile({ basemapId: 'osm', z: 3, x: 1, y: 1 })).toBeNull();
   });
 
   it('sets CORP on invalid requests and failed remote fetches', async () => {

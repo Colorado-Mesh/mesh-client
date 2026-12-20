@@ -1368,7 +1368,9 @@ export class TakServerManager extends EventEmitter {
     const { protocol, nodeId } = target;
     const uid = cotUidFor({ node_id: nodeId }, protocol);
     const note = (text: string): void => {
-      const recipient = this.recipientFor(client);
+      const recipient =
+        this.recipientFor(client) ??
+        (client.selfUid ? { uid: client.selfUid, callsign: senderCallsign } : null);
       if (!recipient) return;
       const contact = { uid, callsign: this.directCallsign(protocol, nodeId, chat.room) };
       const line = { text: `${CHANNEL_NOTE_SENDER}: ${text}`, timeMs: nowMs };

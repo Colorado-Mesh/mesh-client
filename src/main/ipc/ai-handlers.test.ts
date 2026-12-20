@@ -78,7 +78,7 @@ afterEach(async () => {
   await fs.rm(fixture.directory, { recursive: true, force: true });
 });
 describe('AI IPC lifecycle and opt-in', () => {
-  it('counts a multi-pass job once without rate-limiting its child map steps', async () => {
+  it('charges the summarize limiter for every multi-pass child map step', async () => {
     settings.set('aiEnabled', '1');
     settings.set(
       'aiProviderConfig',
@@ -91,7 +91,7 @@ describe('AI IPC lifecycle and opt-in', () => {
     );
     const verify = vi.spyOn(AiModelPackManager.prototype, 'verify').mockResolvedValue(true);
     try {
-      for (let index = 0; index < 181; index++) {
+      for (let index = 0; index < 120; index++) {
         expect(
           await handler('ai:summarize')(
             {},
@@ -99,22 +99,31 @@ describe('AI IPC lifecycle and opt-in', () => {
           ),
         ).toMatchObject({ ok: true });
       }
-      for (let index = 0; index < 119; index++)
-        expect(
-          await handler('ai:summarize')(
-            {},
-            { ...request, requestId: `new-${index}`, jobId: `new-job-${index}`, mode: 'map' },
-          ),
-        ).toMatchObject({ ok: true });
       await expect(
         handler('ai:summarize')(
           {},
-          { ...request, requestId: 'too-many', jobId: 'too-many', mode: 'map' },
+          { ...request, requestId: 'too-many-same-job', jobId: 'one-job', mode: 'map' },
         ),
-      ).rejects.toThrow();
+      ).rejects.toThrow(/rate limit exceeded/);
+      await expect(
+        handler('ai:summarize')(
+          {},
+          { ...request, requestId: 'too-many-new-job', jobId: 'new-job', mode: 'map' },
+        ),
+      ).rejects.toThrow(/rate limit exceeded/);
     } finally {
       verify.mockRestore();
     }
+  });
+  it('charges the summarize limiter before rejecting malformed payloads', async () => {
+    for (let index = 0; index < 120; index++) {
+      await expect(handler('ai:summarize')({}, { requestId: `bad-${index}` })).rejects.toThrow(
+        'Invalid AI summary request',
+      );
+    }
+    await expect(handler('ai:summarize')({}, { requestId: 'too-many-bad' })).rejects.toThrow(
+      /rate limit exceeded/,
+    );
   });
   it.each(['linux', 'darwin', 'win32'])('keeps disabled operations inert on %s', async () => {
     expect(await handler('ai:getStatus')({})).toMatchObject({ enabled: false, engine: null });

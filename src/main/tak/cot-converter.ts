@@ -149,8 +149,8 @@ function staleWindowMs(node: CotRelayNode): number {
   return Math.min(Math.max(s * 1000, MIN_TRACKER_STALE_MS), MAX_TRACKER_STALE_MS);
 }
 
-function finite(n: number | undefined): n is number {
-  return n != null && Number.isFinite(n);
+function finite(n: number | null | undefined): n is number {
+  return typeof n === 'number' && Number.isFinite(n);
 }
 
 /** Event type an EUD sends as a keepalive when its streaming connection is quiet. */
@@ -198,7 +198,7 @@ export function meshNodeToCot(
   protocol: MeshProtocol = 'meshtastic',
   opts: CotRenderOptions = {},
 ): string | null {
-  if (node.latitude == null || node.longitude == null) return null;
+  if (!finite(node.latitude) || !finite(node.longitude)) return null;
 
   const now = opts.nowMs ?? Date.now();
   const heardMs = lastHeardMs(node.last_heard, now);
@@ -206,11 +206,11 @@ export function meshNodeToCot(
   const start = new Date(heardMs ?? now).toISOString();
   const stale = new Date(now + staleWindowMs(node)).toISOString();
   const style = opts.style ?? advertisedTakStyle(node, protocol);
-  const hae = node.altitude ?? 0;
+  const hae = finite(node.altitude) ? node.altitude : 0;
   const uid = escapeXml(cotUidFor(node, protocol));
   const callsign = escapeXml(opts.callsign || cotCallsignFor(node, protocol));
   const remarks = escapeXml(heardRemarks(node, protocol, heardMs));
-  const battery = node.battery ?? 0;
+  const battery = finite(node.battery) ? node.battery : 0;
 
   const endpoint = opts.chatEndpoint ? ` endpoint="${COT_CHAT_ENDPOINT}"` : '';
   let detail = `<contact callsign="${callsign}"${endpoint}/>`;

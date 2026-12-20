@@ -505,6 +505,30 @@ describe('updater behavior (electron-updater path)', () => {
     });
   });
 
+  it('installs a Linux update whose cache path needs shell escaping', async () => {
+    const rawPath = '/home/a b/.cache/mesh-client-updater/Mesh-client-9.9.9.deb';
+    const escapedPath = rawPath.replace(/([`$!" ;|&()<>])/g, '\\$1');
+    await checkWithAvailableUpdate('linux', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    harness.send.mockClear();
+    harness.autoUpdater.downloadedUpdateHelper.file = rawPath;
+    harness.autoUpdater.installerPath = escapedPath;
+    emitUpdaterEvent('update-downloaded', { version: '9.9.9', downloadedFile: rawPath });
+    await flushMicrotasks();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+    expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenCalledWith(
+      rawPath,
+      manifestHarness.manifest,
+    );
+
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+    expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenLastCalledWith(
+      rawPath,
+      manifestHarness.manifest,
+    );
+  });
+
   it('re-hashes the installer and blocks quitAndInstall when that check fails', async () => {
     await checkWithAvailableUpdate('darwin', { autoDownload: false });
     await handler('update:download')(trustedEvent);

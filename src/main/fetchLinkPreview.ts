@@ -273,6 +273,11 @@ const imageCache = new Map<string, TimedCacheEntry<string | null>>();
 const previewInFlight = new Map<string, Promise<LinkPreviewMetadata | null>>();
 const imageInFlight = new Map<string, Promise<string | undefined>>();
 
+function setImageCacheEntry(imageUrl: string, value: string | null, expires: number): void {
+  evictOldestCacheEntry(imageCache, LINK_PREVIEW_MAX_IMAGE_CACHE_ENTRIES);
+  imageCache.set(imageUrl, { value, expires });
+}
+
 /** Timestamps of recent uncached IPC preview attempts (sliding window). */
 const linkPreviewRateTimestamps: number[] = [];
 
@@ -457,10 +462,7 @@ async function fetchPreviewImageAsDataUrl(imageUrl: string): Promise<string | un
       const response = fetched?.response;
       if (!response?.ok) {
         if (response) await discardResponseBody(response);
-        imageCache.set(imageUrl, {
-          value: null,
-          expires: now + LINK_PREVIEW_IMAGE_NEGATIVE_CACHE_MS,
-        });
+        setImageCacheEntry(imageUrl, null, now + LINK_PREVIEW_IMAGE_NEGATIVE_CACHE_MS);
         return undefined;
       }
       const contentType = response.headers.get('content-type') ?? '';
@@ -474,8 +476,7 @@ async function fetchPreviewImageAsDataUrl(imageUrl: string): Promise<string | un
       const { dataUrl, size } = image;
       // Only cache payloads within the tighter cache ceiling to bound main-process memory.
       if (size <= LINK_PREVIEW_IMAGE_CACHE_MAX_BYTES) {
-        evictOldestCacheEntry(imageCache, LINK_PREVIEW_MAX_IMAGE_CACHE_ENTRIES);
-        imageCache.set(imageUrl, { value: dataUrl, expires: now + LINK_PREVIEW_CACHE_TTL_MS });
+        setImageCacheEntry(imageUrl, dataUrl, now + LINK_PREVIEW_CACHE_TTL_MS);
       }
       return dataUrl;
     } catch (err) {
@@ -483,10 +484,7 @@ async function fetchPreviewImageAsDataUrl(imageUrl: string): Promise<string | un
         '[chat] fetchLinkPreview image error:',
         sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
       );
-      imageCache.set(imageUrl, {
-        value: null,
-        expires: now + LINK_PREVIEW_IMAGE_NEGATIVE_CACHE_MS,
-      });
+      setImageCacheEntry(imageUrl, null, now + LINK_PREVIEW_IMAGE_NEGATIVE_CACHE_MS);
       return undefined;
     }
   });

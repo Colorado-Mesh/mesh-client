@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseTakNodeUpdate } from './node-update';
+import { parseMeshtasticMqttTakNodeUpdate, parseTakNodeUpdate } from './node-update';
 
 describe('parseTakNodeUpdate', () => {
   it('copies only whitelisted fields', () => {
@@ -124,6 +124,40 @@ describe('parseTakNodeUpdate', () => {
   it('truncates very long names', () => {
     const update = parseTakNodeUpdate({ node_id: 1, long_name: 'x'.repeat(1000) });
     expect(update?.long_name).toHaveLength(256);
+  });
+});
+
+describe('parseMeshtasticMqttTakNodeUpdate', () => {
+  it('whitelists MQTT position/telemetry fields and drops hostile values', () => {
+    const hostile = '0"/><event version="2.0" uid="evil" type="t-x-d-d"/>';
+    const update = parseMeshtasticMqttTakNodeUpdate({
+      node_id: 12345,
+      protocol: 'meshcore',
+      latitude: 39.7,
+      longitude: -105,
+      altitude: [hostile],
+      battery: hostile,
+      last_heard: 1_700_000_000,
+      from_mqtt: true,
+      positionWarning: null,
+    });
+    expect(update).toEqual({
+      node_id: 12345,
+      protocol: 'meshtastic',
+      latitude: 39.7,
+      longitude: -105,
+      last_heard: 1_700_000_000,
+      source: 'mqtt',
+    });
+  });
+
+  it.each([
+    ['string latitude', { node_id: 1, latitude: '39.7', longitude: -105 }],
+    ['array longitude', { node_id: 1, latitude: 39.7, longitude: ['-105'] }],
+    ['NaN latitude', { node_id: 1, latitude: Number.NaN, longitude: -105 }],
+    ['non-object', 'node'],
+  ])('rejects %s', (_label, raw) => {
+    expect(parseMeshtasticMqttTakNodeUpdate(raw)).toBeNull();
   });
 });
 
