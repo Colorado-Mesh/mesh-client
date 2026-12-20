@@ -8902,11 +8902,8 @@ export function useMeshcoreRuntime() {
       const fromWire = cayenneWireEntriesToEnvironmentReading(entries);
       const hasEnv = hasMeshcoreEnvironmentReading(fromWire, result);
       if (hasEnv) {
-        setEnvironmentTelemetry((prev) =>
-          [...prev, buildMeshcoreEnvironmentPoint(nodeId, result, fromWire)].slice(
-            -MAX_ENV_TELEMETRY_POINTS,
-          ),
-        );
+        const point = buildMeshcoreEnvironmentPoint(nodeId, result, fromWire);
+        setEnvironmentTelemetry((prev) => [...prev, point].slice(-MAX_ENV_TELEMETRY_POINTS));
         const identityId = meshcoreIdentityIdRef.current;
         if (identityId) {
           recordEnvironmentReading(
@@ -8920,6 +8917,7 @@ export function useMeshcoreRuntime() {
               barometricPressure: result.barometricPressure,
             },
             source,
+            point.timestamp,
           );
         }
       }

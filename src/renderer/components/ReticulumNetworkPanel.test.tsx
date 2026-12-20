@@ -500,6 +500,8 @@ describe('ReticulumNetworkPanel', () => {
       name: 'networkPanel.reticulumStackSettings.enableTransport',
     });
     expect(enableTransport).toBeDisabled();
+    const retry = screen.getByRole('button', { name: 'common.retry' });
+    expect(retry).toBeDisabled();
     resolveSettings?.({
       enable_transport: true,
       share_instance: false,
@@ -508,6 +510,7 @@ describe('ReticulumNetworkPanel', () => {
     await waitFor(() => {
       expect(enableTransport).not.toBeDisabled();
     });
+    expect(screen.queryByRole('button', { name: 'common.retry' })).not.toBeInTheDocument();
     expect(enableTransport).toBeChecked();
   });
 
@@ -534,6 +537,48 @@ describe('ReticulumNetworkPanel', () => {
       });
       const retry = screen.getByRole('button', { name: 'common.retry' });
       await user.click(retry);
+      const enableTransport = screen.getByRole('checkbox', {
+        name: 'networkPanel.reticulumStackSettings.enableTransport',
+      });
+      await waitFor(() => {
+        expect(enableTransport).not.toBeDisabled();
+      });
+      expect(enableTransport).toBeChecked();
+    } finally {
+      debugSpy.mockRestore();
+    }
+  });
+
+  it('disables Retry while a retry request is pending', async () => {
+    const user = userEvent.setup();
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    let calls = 0;
+    let resolveRetry: ((value: unknown) => void) | undefined;
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new Error('proxy down'));
+        return new Promise((resolve) => {
+          resolveRetry = resolve;
+        });
+      }
+      return Promise.resolve({});
+    });
+    try {
+      render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+      await waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('stack settings proxy down'));
+      });
+      const retry = screen.getByRole('button', { name: 'common.retry' });
+      expect(retry).toBeEnabled();
+      await user.click(retry);
+      expect(retry).toBeDisabled();
+      expect(calls).toBe(2);
+      resolveRetry?.({
+        enable_transport: true,
+        share_instance: false,
+        loglevel: 3,
+      });
       const enableTransport = screen.getByRole('checkbox', {
         name: 'networkPanel.reticulumStackSettings.enableTransport',
       });

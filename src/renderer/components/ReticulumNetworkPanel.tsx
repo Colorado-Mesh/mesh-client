@@ -235,7 +235,9 @@ export function ReticulumNetworkPanel({
   const transportTablesGenerationRef = useRef(0);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
   const stackSettingsBaselineRef = useRef<typeof stackSettings | null>(null);
+  const stackSettingsRequestSeqRef = useRef(0);
   const [stackSettingsBaselineReady, setStackSettingsBaselineReady] = useState(false);
+  const [stackSettingsLoading, setStackSettingsLoading] = useState(false);
   const [discoverySourcesError, setDiscoverySourcesError] = useState<string | null>(null);
   const [pathMediumPreference, setPathMediumPreferenceState] =
     useState<PathMediumPreference>('lowest');
@@ -246,10 +248,13 @@ export function ReticulumNetworkPanel({
 
   const refreshStackSettings = useCallback(async () => {
     if (!sidecarApiReady) return;
+    const requestSeq = ++stackSettingsRequestSeqRef.current;
+    setStackSettingsLoading(true);
     try {
       const body = parseReticulumStackSettingsPayload(
         await window.electronAPI.reticulum.proxyGet('/api/v1/stack/settings'),
       );
+      if (requestSeq !== stackSettingsRequestSeqRef.current) return;
       const next = {
         enable_transport: body.enable_transport,
         share_instance: body.share_instance,
@@ -270,9 +275,14 @@ export function ReticulumNetworkPanel({
       setStackSettingsBaselineReady(true);
       setDiscoverySourcesError(null);
       const pref = await fetchPathMediumPreference();
+      if (requestSeq !== stackSettingsRequestSeqRef.current) return;
       if (pref.ok) setPathMediumPreferenceState(pref.preference);
     } catch (e) {
-      console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
+      if (requestSeq === stackSettingsRequestSeqRef.current) {
+        console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
+      }
+    } finally {
+      if (requestSeq === stackSettingsRequestSeqRef.current) setStackSettingsLoading(false);
     }
   }, [sidecarApiReady]);
 
@@ -319,8 +329,10 @@ export function ReticulumNetworkPanel({
   useEffect(() => {
     transportTablesGenerationRef.current += 1;
     if (sidecarApiReady) return;
+    stackSettingsRequestSeqRef.current += 1;
     stackSettingsBaselineRef.current = null;
     setStackSettingsBaselineReady(false);
+    setStackSettingsLoading(false);
     setTransportTables(null);
     setStampDiagnostics(null);
   }, [sidecarApiReady]);
@@ -1264,10 +1276,11 @@ export function ReticulumNetworkPanel({
             {sidecarApiReady && !stackSettingsBaselineReady ? (
               <button
                 type="button"
+                disabled={stackSettingsLoading}
                 onClick={() => {
                   void refreshStackSettings();
                 }}
-                className="border-ink-600 text-ink-300 hover:bg-ink-800 rounded border px-2 py-1 text-xs"
+                className="border-ink-600 text-ink-300 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
               >
                 {t('common.retry')}
               </button>

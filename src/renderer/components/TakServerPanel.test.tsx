@@ -98,6 +98,31 @@ describe('TakServerPanel', () => {
     });
   });
 
+  it('disables Auto-start while Start is pending so completion cannot overwrite an edit', async () => {
+    let resolveStart!: () => void;
+    vi.mocked(window.electronAPI.tak.start).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStart = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    render(<TakServerPanel />);
+    await waitFor(() => {
+      expect(screen.getByLabelText(/port \(1024/i)).not.toBeDisabled();
+    });
+    const autoStart = screen.getByRole('checkbox', {
+      name: 'Auto-start on application launch',
+    });
+    expect(autoStart).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /start server/i }));
+    expect(autoStart).toBeDisabled();
+    resolveStart();
+    await waitFor(() => {
+      expect(autoStart).toBeEnabled();
+    });
+  });
+
   it('does not report package saved when generation fails', async () => {
     vi.mocked(window.electronAPI.tak.getStatus).mockResolvedValue({
       running: true,

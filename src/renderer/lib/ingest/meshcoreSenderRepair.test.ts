@@ -35,7 +35,6 @@ describe('repairMeshcoreChannelSenderIdsInStore', () => {
   });
 
   it('does not invent a sender from a colon in an unknown row body', () => {
-    const bogusReId = meshcoreChatStubNodeIdFromDisplayName('Re');
     useMessageStore.setState({
       messages: {
         [ID]: {
@@ -55,8 +54,8 @@ describe('repairMeshcoreChannelSenderIdsInStore', () => {
     repairMeshcoreChannelSenderIdsInStore(ID);
 
     const row = useMessageStore.getState().messages[ID]['ch:0:101'];
-    expect(row.from).not.toBe(bogusReId);
-    expect(row.senderName).not.toBe('Re');
+    expect(row.from).toBe(0);
+    expect(row.senderName).toBe('Unknown');
     expect(row.payload).toBe('Re: hello');
   });
 });

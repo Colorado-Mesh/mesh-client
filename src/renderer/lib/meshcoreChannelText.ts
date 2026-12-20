@@ -160,11 +160,12 @@ export function resolveMeshcoreChannelMessageSender(opts: {
   const normalized = normalizeMeshcoreIncomingText(opts.rawText);
   const from = opts.fromNodeId ?? 0;
   let senderId = opts.rfFromNodeId ?? (from !== 0 ? from : 0);
-  let displayName =
-    opts.recordSenderName?.trim() ||
-    normalized.senderName?.trim() ||
-    opts.rfAdvertName?.trim() ||
-    undefined;
+  const candidates = [
+    opts.recordSenderName?.trim(),
+    normalized.senderName?.trim(),
+    opts.rfAdvertName?.trim(),
+  ];
+  let displayName = candidates.find((name) => Boolean(name) && name !== 'Unknown');
   if (senderId !== 0 && !displayName) {
     const node = opts.nodes?.get(senderId);
     displayName = node?.long_name.trim() || node?.short_name.trim() || undefined;

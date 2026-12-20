@@ -650,6 +650,8 @@ export interface UseChatOutbox {
   queue: (entry: OutboxEntryInput) => Promise<OutboxEntry>;
   retry: (id: number) => void;
   cancel: (id: number) => void;
+  /** Remove a row and wait for persistence; rejects so callers can fail closed. */
+  discard: (id: number) => Promise<void>;
   /**
    * Change a scheduled send's time and/or text (multi-part rows: time only). Resolves false when
    * the row is no longer scheduled, the time is invalid, or persistence failed (row unchanged).
@@ -855,20 +857,23 @@ export function useChatOutbox({
     [drainOnce, updateRow],
   );
 
-  const cancel = useCallback(
-    (id: number) => {
+  const discard = useCallback(
+    async (id: number): Promise<void> => {
       // Stop an in-flight send / network-ACK wait first so the drain does not re-persist it.
       abortOutboxRowSend(id);
-      void window.electronAPI.chat.outbox
-        .remove(id)
-        .then(() => {
-          removeRow(id);
-        })
-        .catch((err: unknown) => {
-          console.warn('mcL0736 [useChatOutbox] cancel failed', err);
-        });
+      await window.electronAPI.chat.outbox.remove(id);
+      removeRow(id);
     },
     [removeRow],
+  );
+
+  const cancel = useCallback(
+    (id: number) => {
+      void discard(id).catch((err: unknown) => {
+        console.warn('mcL0736 [useChatOutbox] cancel failed', err);
+      });
+    },
+    [discard],
   );
 
   const editScheduled = useCallback(
@@ -954,5 +959,5 @@ export function useChatOutbox({
     [scheduleRetryTimer],
   );
 
-  return { rows, queue, retry, cancel, editScheduled, drainNow: drainOnce };
+  return { rows, queue, retry, cancel, discard, editScheduled, drainNow: drainOnce };
 }

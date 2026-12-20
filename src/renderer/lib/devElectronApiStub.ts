@@ -565,7 +565,8 @@ export function createDevElectronApiStub(): ElectronAPI {
     },
     media: {
       ensureMicrophoneAccess: async () => ({ granted: false, status: 'unavailable' }),
-      ensureCameraAccess: async () => ({ granted: false, status: 'unavailable' }),
+      // Browser getUserMedia owns camera permission prompts in the dev stub; pass the native preflight.
+      ensureCameraAccess: async () => ({ granted: true, status: 'granted' }),
     },
     secureSecrets: {
       status: async () => ({ available: true, persistent: false }),

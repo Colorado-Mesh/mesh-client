@@ -10457,7 +10457,7 @@ function AppContent() {
             onAddMember={contactGroups.addMember}
             onRemoveMember={contactGroups.removeMember}
             onLoadMembers={contactGroups.loadMembers}
-            memberIds={contactGroups.groupMemberIds}
+            memberIds={contactGroups.managerMemberIds}
           />
         </Suspense>
       )}

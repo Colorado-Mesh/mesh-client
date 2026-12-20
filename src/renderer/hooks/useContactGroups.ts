@@ -11,7 +11,10 @@ export type { BuiltinContactGroupFilterId };
 export interface UseContactGroupsResult {
   groups: ContactGroup[];
   selectedGroupId: number | null;
+  /** Members of the active list filter group. */
   groupMemberIds: Set<number>;
+  /** Members of the group currently inspected in the group manager modal. */
+  managerMemberIds: Set<number>;
   setSelectedGroupId: (id: number | null) => void;
   createGroup: (name: string) => Promise<number>;
   updateGroup: (groupId: number, name: string) => Promise<void>;
@@ -31,10 +34,12 @@ export function useContactGroups(
     defaultSelectedGroupId,
   );
   const [groupMemberIds, setGroupMemberIds] = useState<Set<number>>(new Set());
+  const [managerMemberIds, setManagerMemberIds] = useState<Set<number>>(new Set());
   const selfNodeIdRef = useRef(selfNodeId);
   selfNodeIdRef.current = selfNodeId;
   const defaultSelectedGroupIdRef = useRef(defaultSelectedGroupId);
   defaultSelectedGroupIdRef.current = defaultSelectedGroupId;
+  const selectedGroupIdRef = useRef<number | null>(defaultSelectedGroupId);
   const loadedGroupIdRef = useRef<number | null>(null);
   const pendingGroupIdRef = useRef<number | null>(null);
 
@@ -54,8 +59,11 @@ export function useContactGroups(
 
   useEffect(() => {
     setGroups([]);
+    selectedGroupIdRef.current = defaultSelectedGroupId;
     setSelectedGroupIdState(defaultSelectedGroupId);
     setGroupMemberIds(new Set());
+    setManagerMemberIds(new Set());
+    loadedGroupIdRef.current = null;
     // Drop in-flight member loads so a late response cannot repopulate after reset.
     pendingGroupIdRef.current = null;
     void reloadGroups();
@@ -63,6 +71,7 @@ export function useContactGroups(
   }, [selfNodeId, defaultSelectedGroupId]);
 
   const setSelectedGroupId = useCallback((id: number | null) => {
+    selectedGroupIdRef.current = id;
     setSelectedGroupIdState(id);
     setGroupMemberIds(new Set());
     pendingGroupIdRef.current = id;
@@ -84,8 +93,15 @@ export function useContactGroups(
 
   const loadMembers = useCallback(async (groupId: number) => {
     loadedGroupIdRef.current = groupId;
-    const ids = await window.electronAPI.db.getContactGroupMembers(groupId);
-    setGroupMemberIds(new Set(ids));
+    setManagerMemberIds(new Set());
+    try {
+      const ids = await window.electronAPI.db.getContactGroupMembers(groupId);
+      if (loadedGroupIdRef.current !== groupId) return;
+      setManagerMemberIds(new Set(ids));
+    } catch (e: unknown) {
+      if (loadedGroupIdRef.current === groupId) loadedGroupIdRef.current = null;
+      throw e;
+    }
   }, []);
 
   const createGroup = useCallback(
@@ -110,13 +126,17 @@ export function useContactGroups(
   const deleteGroup = useCallback(
     async (groupId: number): Promise<void> => {
       await window.electronAPI.db.deleteContactGroup(groupId);
-      setSelectedGroupIdState((prev) => {
-        if (prev === groupId) {
-          setGroupMemberIds(new Set());
-          return defaultSelectedGroupIdRef.current;
-        }
-        return prev;
-      });
+      if (selectedGroupIdRef.current === groupId) {
+        const nextDefault = defaultSelectedGroupIdRef.current;
+        selectedGroupIdRef.current = nextDefault;
+        pendingGroupIdRef.current = null;
+        setSelectedGroupIdState(nextDefault);
+        setGroupMemberIds(new Set());
+      }
+      if (loadedGroupIdRef.current === groupId) {
+        loadedGroupIdRef.current = null;
+        setManagerMemberIds(new Set());
+      }
       await reloadGroups();
     },
     [reloadGroups],
@@ -125,12 +145,12 @@ export function useContactGroups(
   const addMember = useCallback(
     async (groupId: number, contactNodeId: number): Promise<void> => {
       await window.electronAPI.db.addContactToGroup(groupId, contactNodeId);
-      setSelectedGroupIdState((prev) => {
-        if (prev === groupId || loadedGroupIdRef.current === groupId) {
-          setGroupMemberIds((ids) => new Set([...ids, contactNodeId]));
-        }
-        return prev;
-      });
+      if (selectedGroupIdRef.current === groupId) {
+        setGroupMemberIds((ids) => new Set([...ids, contactNodeId]));
+      }
+      if (loadedGroupIdRef.current === groupId) {
+        setManagerMemberIds((ids) => new Set([...ids, contactNodeId]));
+      }
       await reloadGroups();
     },
     [reloadGroups],
@@ -139,16 +159,20 @@ export function useContactGroups(
   const removeMember = useCallback(
     async (groupId: number, contactNodeId: number): Promise<void> => {
       await window.electronAPI.db.removeContactFromGroup(groupId, contactNodeId);
-      setSelectedGroupIdState((prev) => {
-        if (prev === groupId || loadedGroupIdRef.current === groupId) {
-          setGroupMemberIds((ids) => {
-            const next = new Set(ids);
-            next.delete(contactNodeId);
-            return next;
-          });
-        }
-        return prev;
-      });
+      if (selectedGroupIdRef.current === groupId) {
+        setGroupMemberIds((ids) => {
+          const next = new Set(ids);
+          next.delete(contactNodeId);
+          return next;
+        });
+      }
+      if (loadedGroupIdRef.current === groupId) {
+        setManagerMemberIds((ids) => {
+          const next = new Set(ids);
+          next.delete(contactNodeId);
+          return next;
+        });
+      }
       await reloadGroups();
     },
     [reloadGroups],
@@ -158,6 +182,7 @@ export function useContactGroups(
     groups,
     selectedGroupId,
     groupMemberIds,
+    managerMemberIds,
     setSelectedGroupId,
     createGroup,
     updateGroup,

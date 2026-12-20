@@ -273,7 +273,7 @@ export default function TakServerPanel({
               onChange={(e) => {
                 setLocalAutoStart(e.target.checked);
               }}
-              disabled={!settingsLoaded}
+              disabled={!settingsLoaded || isLoading}
               className="accent-brand-green"
             />
             <label htmlFor={`${id}-autostart`} className="text-ink-300 cursor-pointer text-sm">

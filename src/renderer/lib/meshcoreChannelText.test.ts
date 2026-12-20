@@ -75,6 +75,16 @@ describe('resolveMeshcoreChannelMessageSender', () => {
     expect(r.senderId).toBe(0x12345678);
     expect(r.displayName).toBe('RF Name');
   });
+
+  it('keeps the Unknown fallback label out of sender resolution', () => {
+    const r = resolveMeshcoreChannelMessageSender({
+      rawText: 'Unknown: Re: hello',
+      recordSenderName: 'Unknown',
+    });
+    expect(r.senderId).toBe(0);
+    expect(r.displayName).toBe('Unknown');
+    expect(r.payload).toBe('Re: hello');
+  });
 });
 
 describe('normalizeMeshcoreIncomingText', () => {

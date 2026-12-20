@@ -449,7 +449,7 @@ function handleEnvironmentTelemetry(
     pmNoxIdx: telemetry.pmNoxIdx,
   };
   deps.setEnvironmentTelemetry((prev) => [...prev, point].slice(-MAX_TELEMETRY_POINTS));
-  recordEnvironmentReading('meshtastic', identityId, nodeNum, point, 'rf');
+  recordEnvironmentReading('meshtastic', identityId, nodeNum, point, 'rf', point.timestamp);
   const existing = getIdentityNode(identityId, nodeNum) ?? deps.emptyNode(nodeNum);
   saveNode(identityId, {
     ...existing,

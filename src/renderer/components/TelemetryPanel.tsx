@@ -26,7 +26,12 @@ import {
 } from '@/renderer/stores/environmentTelemetryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { panelDocsUrl } from '@/shared/docsSite';
-import { type EnvironmentReading, sanitizeEnvironmentReading } from '@/shared/environmentTelemetry';
+import {
+  ENVIRONMENT_TELEMETRY_DEDUP_WINDOW_MS,
+  type EnvironmentReading,
+  environmentReadingsEqual,
+  sanitizeEnvironmentReading,
+} from '@/shared/environmentTelemetry';
 
 import { downloadBlob } from '../lib/downloadBlob';
 import { meshcoreFloodSendPercent } from '../lib/meshcore/meshcoreFloodSendPercent';
@@ -205,11 +210,19 @@ export default function TelemetryPanel({
         ...environmentReadingCsvCells(reading, escapeCsvCell),
       ]);
     };
+    interface StoredEnvPoint {
+      t: number;
+      reading: EnvironmentReading;
+    }
+    const storedEnvByNode = new Map<number, StoredEnvPoint[]>();
     for (const [nodeId, series] of envNodes) {
+      const stored: StoredEnvPoint[] = [];
       for (const p of series) {
         seenEnvKeys.add(`${nodeId}:${p.t}`);
+        stored.push({ t: p.t, reading: p.reading });
         pushEnvRow(p.t, nodeId, p.reading);
       }
+      storedEnvByNode.set(nodeId, stored);
     }
     for (const point of environmentTelemetry) {
       const key = `${point.nodeNum}:${point.timestamp}`;
@@ -217,6 +230,16 @@ export default function TelemetryPanel({
       const reading = sanitizeEnvironmentReading(point);
       if (!reading) continue;
       seenEnvKeys.add(key);
+      // The store persists its own write clock; match the same acquisition by reading within
+      // the store's dedup window when the two timestamps differ.
+      const represented = storedEnvByNode
+        .get(point.nodeNum)
+        ?.some(
+          (stored) =>
+            Math.abs(stored.t - point.timestamp) <= ENVIRONMENT_TELEMETRY_DEDUP_WINDOW_MS &&
+            environmentReadingsEqual(stored.reading, reading),
+        );
+      if (represented) continue;
       pushEnvRow(point.timestamp, point.nodeNum, reading);
     }
     const rows = [...batteryRows, ...signalRows, ...envRows].sort((a, b) =>

@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   isMeshcoreFloodScopeOverrideActive,
+  resetMeshcoreFloodScopeOverrideForTests,
   withMeshcoreFloodScopeOverride,
 } from './meshcoreFloodScopeSend';
 
@@ -13,6 +14,10 @@ import { meshcoreCompanionRepeaterRfBusy } from './meshcoreRepeaterRpcInFlight';
 import { withMockedConsoleWarn } from './vitestConsoleMock';
 
 describe('withMeshcoreFloodScopeOverride', () => {
+  beforeEach(() => {
+    resetMeshcoreFloodScopeOverrideForTests();
+  });
+
   it('skips apply when no override', async () => {
     const apply = vi.fn();
     const send = vi.fn().mockResolvedValue(undefined);
@@ -134,7 +139,44 @@ describe('withMeshcoreFloodScopeOverride', () => {
         else await expect(result).resolves.toBeUndefined();
       });
       expect(apply.mock.calls).toEqual([[''], ['#us-co']]);
-      expect(isMeshcoreFloodScopeOverrideActive()).toBe(false);
+      expect(isMeshcoreFloodScopeOverrideActive()).toBe(true);
     },
   );
+
+  it('restores a previously failed scope before allowing later unscoped traffic', async () => {
+    let restoreAttempts = 0;
+    const apply = vi.fn((hashtag: string) => {
+      if (hashtag === '#us-co' && restoreAttempts++ === 0) {
+        return Promise.reject(new Error('reconnect'));
+      }
+      return Promise.resolve();
+    });
+    const send = vi.fn().mockResolvedValue(undefined);
+    await withMockedConsoleWarn(async () => {
+      await withMeshcoreFloodScopeOverride(apply, '#us-co', '', send);
+      expect(isMeshcoreFloodScopeOverrideActive()).toBe(true);
+      await withMeshcoreFloodScopeOverride(apply, '#us-co', undefined, send);
+    });
+    expect(apply.mock.calls).toEqual([[''], ['#us-co'], ['#us-co']]);
+    expect(apply.mock.invocationCallOrder[2]).toBeLessThan(send.mock.invocationCallOrder[1]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(isMeshcoreFloodScopeOverrideActive()).toBe(false);
+  });
+
+  it('blocks later unscoped traffic while the failed scope still cannot be restored', async () => {
+    const apply = vi.fn((hashtag: string) => {
+      if (hashtag === '#us-co') return Promise.reject(new Error('still disconnected'));
+      return Promise.resolve();
+    });
+    const send = vi.fn().mockResolvedValue(undefined);
+    await withMockedConsoleWarn(async () => {
+      await withMeshcoreFloodScopeOverride(apply, '#us-co', '', send);
+      expect(isMeshcoreFloodScopeOverrideActive()).toBe(true);
+      await expect(
+        withMeshcoreFloodScopeOverride(apply, '#us-co', undefined, send),
+      ).rejects.toThrow('still disconnected');
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(isMeshcoreFloodScopeOverrideActive()).toBe(true);
+  });
 });

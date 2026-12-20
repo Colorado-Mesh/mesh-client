@@ -630,7 +630,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           ...reading,
         });
         if (nodeId > 0) {
-          recordEnvironmentReading('meshcom', identityId, nodeId, reading, 'rf');
+          recordEnvironmentReading('meshcom', identityId, nodeId, reading, 'rf', snap.updatedAt);
         }
       }
       if (snap.mheard?.length) {

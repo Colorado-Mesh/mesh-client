@@ -72,6 +72,14 @@ describe('devElectronApiStub', () => {
     expect(typeof api.onGattDisconnected(() => {})).toBe('function');
   });
 
+  it('lets browser development reach getUserMedia for camera QR scanning', async () => {
+    const api = createDevElectronApiStub();
+    await expect(api.media.ensureCameraAccess()).resolves.toEqual({
+      granted: true,
+      status: 'granted',
+    });
+  });
+
   it('cancels native file-transfer pickers in browser development', async () => {
     const api = createDevElectronApiStub();
     await expect(api.reticulum.rncp.showSaveDirectoryDialog()).resolves.toEqual({

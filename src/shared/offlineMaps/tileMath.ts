@@ -25,7 +25,8 @@ export const OFFLINE_MAP_DOWNLOAD_CONCURRENCY = 4;
 
 export const OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS = 15 * MS_PER_SECOND;
 
-export const OFFLINE_MAP_MAX_ZOOM = 17;
+/** Highest zoom the map renders (CUSTOM_MAP_UI_MAX_ZOOM); region downloads match it. */
+export const OFFLINE_MAP_MAX_ZOOM = 18;
 
 export interface LatLonBounds {
   north: number;

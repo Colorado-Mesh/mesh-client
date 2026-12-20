@@ -106,7 +106,7 @@ import { isMeshcoreSendTooFast, recordMeshcoreSend } from '../lib/meshcoreSendRa
 import { withMeshtasticTextSendPacing } from '../lib/meshtasticTextSendPacing';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import { insertRrcNickMention, nextRrcNickCompleteIndex } from '../lib/rrcNickComplete';
-import { toScheduledEntry } from '../lib/scheduledSend';
+import { isScheduledOutboxRow, toScheduledEntry } from '../lib/scheduledSend';
 import { MESHCORE_FAST_SEND_WARN_INTERVAL_MS } from '../lib/timeConstants';
 import { ChatMacroBar } from './chat/ChatMacroBar';
 import { ChatMarkdownToolbar } from './chat/ChatMarkdownToolbar';
@@ -224,6 +224,12 @@ export interface ChatComposerProps {
   outboxDestination?: number;
   /** When provided, used instead of an internal outbox hook (ChatPanel shares one instance for message list). */
   queueOutbox?: (entry: OutboxEntryInput) => Promise<OutboxEntry>;
+  /** Shared outbox rows used to validate a partially persisted scheduled send before resuming. */
+  outboxRows?: readonly OutboxEntry[];
+  /** Reschedule an already persisted scheduled row/group when the chosen time changes on retry. */
+  rescheduleOutbox?: (id: number, scheduledAt: number) => Promise<boolean>;
+  /** Remove a persisted row when abandoning or restarting a partial scheduled send. */
+  discardOutbox?: (id: number) => Promise<void>;
   onSendChunk: (text: string, opts?: ChatComposerSendOpts) => Promise<void>;
   /** Called after a successful send (e.g. clear unread divider). */
   onSendSuccess?: () => void;
@@ -337,6 +343,9 @@ export function ChatComposer({
   outboxChannel = 0,
   outboxDestination,
   queueOutbox: queueOutboxProp,
+  outboxRows,
+  rescheduleOutbox,
+  discardOutbox,
   onSendChunk,
   onSendSuccess,
   lxmfReplyHashReplies = false,
@@ -442,8 +451,10 @@ export function ChatComposer({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const scheduleProgressRef = useRef<{
     signature: string;
+    scheduledAt: number;
     nextIndex: number;
     groupId: string | null;
+    rowIds: number[];
   } | null>(null);
   const meshcoreFastSendWarnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLElement | null>(null);
@@ -1098,13 +1109,85 @@ export function ChatComposer({
         replyKey ?? null,
         texts,
       ]);
-      const progress =
+      const existingProgress =
         scheduleProgressRef.current?.signature === signature ? scheduleProgressRef.current : null;
-      const startIndex = progress?.nextIndex ?? 0;
-      const groupId = progress?.groupId ?? (texts.length > 1 ? crypto.randomUUID() : null);
+      const rowsById = outboxRows ? new Map(outboxRows.map((row) => [row.id, row])) : null;
+      const prefixValid =
+        existingProgress != null &&
+        existingProgress.rowIds.length === existingProgress.nextIndex &&
+        existingProgress.nextIndex <= texts.length &&
+        existingProgress.rowIds.every((id, index) => {
+          if (rowsById == null) return true;
+          const row = rowsById.get(id);
+          if (row == null) return false;
+          return (
+            row.protocol === protocol &&
+            row.viewKey === viewKey &&
+            row.channel === outboxChannel &&
+            row.toNode === (outboxDestination ?? null) &&
+            row.payload === texts[index] &&
+            row.priority === 'normal' &&
+            isScheduledOutboxRow(row) &&
+            row.groupId === existingProgress.groupId &&
+            (existingProgress.groupId == null ||
+              (row.groupIndex === index && row.groupTotal === texts.length))
+          );
+        });
+
+      const progress = prefixValid ? existingProgress : null;
+      if (existingProgress && !progress) {
+        // The acknowledged prefix no longer matches the outbox (e.g. a row was cancelled).
+        // Roll back any rows still owned by this attempt before starting the full draft again.
+        const staleIds = existingProgress.rowIds.filter(
+          (id) => rowsById == null || rowsById.has(id),
+        );
+        if (staleIds.length > 0) {
+          if (!discardOutbox) {
+            console.warn(
+              'mcL0379 [ChatComposer] cannot roll back partial scheduled send without discardOutbox',
+            );
+            return false;
+          }
+          try {
+            for (const id of staleIds) await discardOutbox(id);
+          } catch (err) {
+            console.warn(
+              'mcL0379 [ChatComposer] scheduled send rollback failed ' + errLikeToLogString(err),
+            );
+            return false;
+          }
+        }
+        scheduleProgressRef.current = null;
+      }
+
+      let attempt = progress ?? {
+        signature,
+        scheduledAt,
+        nextIndex: 0,
+        groupId: texts.length > 1 ? crypto.randomUUID() : null,
+        rowIds: [] as number[],
+      };
+      if (progress && progress.scheduledAt !== scheduledAt) {
+        if (progress.rowIds.length > 0) {
+          if (!rescheduleOutbox) {
+            console.warn(
+              'mcL0379 [ChatComposer] cannot change scheduled time without rescheduleOutbox',
+            );
+            return false;
+          }
+          const rescheduled = await rescheduleOutbox(progress.rowIds[0], scheduledAt);
+          if (!rescheduled) {
+            console.warn('mcL0379 [ChatComposer] reschedule of partial scheduled send failed');
+            return false;
+          }
+        }
+        attempt = { ...progress, scheduledAt };
+        scheduleProgressRef.current = attempt;
+      }
+
       try {
-        for (let i = startIndex; i < texts.length; i++) {
-          await queueOutboxProp(
+        for (let i = attempt.nextIndex; i < texts.length; i++) {
+          const entry = await queueOutboxProp(
             toScheduledEntry(
               {
                 protocol,
@@ -1116,14 +1199,19 @@ export function ChatComposer({
                 status: 'queued',
                 error: null,
                 nextRetryAt: null,
-                groupId,
-                groupIndex: groupId ? i : null,
-                groupTotal: groupId ? texts.length : null,
+                groupId: attempt.groupId,
+                groupIndex: attempt.groupId ? i : null,
+                groupTotal: attempt.groupId ? texts.length : null,
               },
               scheduledAt,
             ),
           );
-          scheduleProgressRef.current = { signature, nextIndex: i + 1, groupId };
+          attempt = {
+            ...attempt,
+            nextIndex: i + 1,
+            rowIds: [...attempt.rowIds, entry.id],
+          };
+          scheduleProgressRef.current = attempt;
         }
       } catch (err) {
         console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
@@ -1138,14 +1226,17 @@ export function ChatComposer({
     },
     [
       clearSentDraft,
+      discardOutbox,
       input,
       inputChunks,
       onReplyClear,
       outboxChannel,
       outboxDestination,
+      outboxRows,
       protocol,
       queueOutboxProp,
       replyKey,
+      rescheduleOutbox,
       setScheduleDialogOpen,
       viewKey,
     ],
@@ -1297,7 +1388,27 @@ export function ChatComposer({
 
   const closeScheduleDialog = useCallback(() => {
     setScheduleDialogOpen(false);
-  }, [setScheduleDialogOpen]);
+    const progress = scheduleProgressRef.current;
+    scheduleProgressRef.current = null;
+    if (!progress || progress.rowIds.length === 0) return;
+    if (!discardOutbox) {
+      console.warn('mcL0379 [ChatComposer] cannot roll back partial scheduled send on cancel');
+      return;
+    }
+    const ids = progress.rowIds;
+    void (async () => {
+      for (const id of ids) {
+        try {
+          await discardOutbox(id);
+        } catch (err) {
+          console.warn(
+            'mcL0379 [ChatComposer] scheduled send cancel rollback failed ' +
+              errLikeToLogString(err),
+          );
+        }
+      }
+    })();
+  }, [discardOutbox, setScheduleDialogOpen]);
 
   const sendGifWire = useCallback(
     async (wireText: string) => {

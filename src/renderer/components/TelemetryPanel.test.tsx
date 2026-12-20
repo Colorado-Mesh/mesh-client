@@ -6,7 +6,7 @@ import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { downloadBlob } from '../lib/downloadBlob';
-import { MESHCORE_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
+import { MESHCORE_CAPABILITIES, MESHTASTIC_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import TelemetryPanel from './TelemetryPanel';
 
 vi.mock('../lib/downloadBlob', () => ({
@@ -250,6 +250,66 @@ describe('TelemetryPanel', () => {
     const [blob] = vi.mocked(downloadBlob).mock.calls[0];
     const csv = await blob.text();
     expect(csv).toContain('2026-01-02T03:04:05.000Z,environment,42,');
+    expect(csv).toContain('22.5');
+    expect(csv).toContain('48');
+  });
+
+  it('exports a live environment reading once when acquisition and persistence times differ', async () => {
+    const { useEnvironmentTelemetryStore } = await import('../stores/environmentTelemetryStore');
+    const { addIdentity, setActiveIdentity, useIdentityStore } =
+      await import('../stores/identityStore');
+    const { meshtasticProtocol } = await import('../lib/protocols/MeshtasticProtocol');
+    useEnvironmentTelemetryStore.setState({ history: new Map() });
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    addIdentity({
+      id: 'id-mt-merge',
+      protocol: meshtasticProtocol,
+      signature: 'test-merge',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    setActiveIdentity('id-mt-merge');
+    const acquisition = Date.UTC(2026, 0, 2, 3, 4, 5);
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(acquisition + 1234);
+    try {
+      useEnvironmentTelemetryStore
+        .getState()
+        .recordReading(
+          'meshtastic',
+          'id-mt-merge',
+          42,
+          { temperature: 22.5, relativeHumidity: 48 },
+          'rf',
+        );
+    } finally {
+      nowSpy.mockRestore();
+    }
+    vi.mocked(downloadBlob).mockClear();
+    render(
+      <TelemetryPanel
+        telemetry={[]}
+        signalTelemetry={[]}
+        environmentTelemetry={[
+          {
+            timestamp: acquisition,
+            nodeNum: 42,
+            temperature: 22.5,
+            relativeHumidity: 48,
+          },
+        ]}
+        useFahrenheit={false}
+        onToggleFahrenheit={() => {}}
+        onRefresh={async () => {}}
+        isConnected
+        capabilities={MESHTASTIC_CAPABILITIES}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/i }));
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob] = vi.mocked(downloadBlob).mock.calls[0];
+    const csv = await blob.text();
+    expect(csv.match(/,environment,42,/g)).toHaveLength(1);
     expect(csv).toContain('22.5');
     expect(csv).toContain('48');
   });
