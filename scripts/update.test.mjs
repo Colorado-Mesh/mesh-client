@@ -563,6 +563,8 @@ exit 1
    *   releases?: Record<string, unknown>
    *   commits?: Record<string, unknown>
    *   compare?: unknown
+   *   repoMetaDefault?: unknown
+   *   repoMeta?: Record<string, unknown>
    * }} [extra]
    */
   function prepareUpstreamGhFixture(mode, extra = {}) {
@@ -572,8 +574,20 @@ exit 1
     mkdirSync(binDir, { recursive: true });
     mkdirSync(path.join(work, 'releases'), { recursive: true });
     mkdirSync(path.join(work, 'commits'), { recursive: true });
+    mkdirSync(path.join(work, 'repo-meta'), { recursive: true });
     const releasePath = path.join(work, 'release.json');
     const reposPath = path.join(work, 'repos.json');
+    const repoMetaDefaultPath = path.join(work, 'repo-meta-default.json');
+    writeFileSync(
+      repoMetaDefaultPath,
+      JSON.stringify(extra.repoMetaDefault ?? { id: 1, full_name: 'fixture/repo' }),
+    );
+    for (const [repo, payload] of Object.entries(extra.repoMeta ?? {})) {
+      writeFileSync(
+        path.join(work, 'repo-meta', `${repo.replaceAll('/', '-')}.json`),
+        typeof payload === 'string' ? payload : JSON.stringify(payload),
+      );
+    }
     if (mode === 'release') {
       writeFileSync(
         releasePath,
@@ -620,6 +634,17 @@ if [[ "\${1:-}" != "api" ]]; then
   exit 1
 fi
 path="\${2:-}"
+if [[ "$path" =~ ^repos/[^/]+/[^/]+$ ]]; then
+  repo="\${path#repos/}"
+  slug="\${repo//\\//-}"
+  per=${JSON.stringify(path.join(work, 'repo-meta'))}/"\${slug}.json"
+  if [[ -f "$per" ]]; then
+    cat "$per"
+    exit 0
+  fi
+  cat ${JSON.stringify(repoMetaDefaultPath)}
+  exit 0
+fi
 if [[ "$path" == repos/*/releases/latest ]]; then
   repo="\${path#repos/}"
   repo="\${repo%/releases/latest}"
@@ -760,6 +785,20 @@ exit 0
     expect(result.stdout).not.toContain('query failed');
     expect(result.stdout).not.toContain('WARNING:');
     expect(result.stdout).toContain('HAS_WARNING=0');
+  });
+
+  it('upstream-check-only treats an inaccessible repository as an unverified release', () => {
+    const fixture = prepareUpstreamGhFixture('missing', {
+      repoMetaDefault: { message: 'Not Found' },
+    });
+    const result = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'upstream-check-only',
+      PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+    });
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain('could not verify the published release');
+    expect(result.stdout).toContain('HAS_WARNING=1');
+    expect(result.stdout).not.toContain('no published GitHub release');
   });
 
   it('upstream-check-only stays quiet when published releases match reviewed-ref', () => {

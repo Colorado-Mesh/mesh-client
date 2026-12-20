@@ -522,6 +522,44 @@ warn_github_api_rate_limit_once() {
   fi
 }
 
+# Verify a GitHub repository is readable (not renamed, deleted, or inaccessible).
+# Exit status: 0 = accessible, 1 = unavailable/unknown, 2 = GitHub API rate limit.
+github_repo_accessible() {
+  local repo="$1" json='' api_rc=0 node_rc=0
+  json="$(github_api_get "repos/${repo}")" || api_rc=$?
+  if [ "${api_rc}" -eq 2 ]; then
+    return 2
+  fi
+  if [ "${api_rc}" -ne 0 ] || [ -z "${json}" ]; then
+    return 1
+  fi
+  printf '%s' "${json}" | node -e '
+let s = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { s += c; });
+process.stdin.on("end", () => {
+  let j;
+  try {
+    j = JSON.parse(s);
+  } catch {
+    process.exit(1);
+  }
+  if (!j || typeof j !== "object" || Array.isArray(j) || j.message === "Not Found") {
+    process.exit(1);
+  }
+  if (typeof j.full_name !== "string" && typeof j.id !== "number") {
+    process.exit(1);
+  }
+  process.exit(0);
+});
+' 2> /dev/null
+  node_rc=$?
+  if [ "${node_rc}" -eq 0 ]; then
+    return 0
+  fi
+  return 1
+}
+
 # Latest release summary: "tag|published_at|first_body_line|four" or empty for a
 # verified "Not Found". Exit status: 0 = verified (possibly empty), 1 = lookup/parse
 # failure, 2 = GitHub API rate limit. four is 1 when the published release body
@@ -571,6 +609,16 @@ process.stdin.on("end", () => {
   )" || node_rc=$?
   if [ "${node_rc}" -ne 0 ]; then
     return 1
+  fi
+  if [ -z "${out}" ]; then
+    # GitHub returns "Not Found" both for a repo without releases and for a
+    # renamed/deleted/inaccessible repo. Verify access before treating it as
+    # verified absence so pinned upstreams cannot look current by mistake.
+    local access_rc=0
+    github_repo_accessible "${repo}" || access_rc=$?
+    if [ "${access_rc}" -ne 0 ]; then
+      return "${access_rc}"
+    fi
   fi
   printf '%s' "${out}"
   return 0
