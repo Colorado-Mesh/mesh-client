@@ -34,7 +34,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.5             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
-| react-i18next              | MIT                           | ^18.0.3         | 18.0.3            | git+https://github.com/i18next/react-i18next.git              |
+| react-i18next              | MIT                           | ^18.0.4         | 18.0.4            | git+https://github.com/i18next/react-i18next.git              |
 | react-leaflet-cluster      | SEE LICENSE IN LICENSE        | ^4.1.3          | 4.1.3             | git+https://github.com/akursat/react-leaflet-cluster.git      |
 | readable-stream            | MIT                           | ^4.8.0          | 4.8.0             | git+https://github.com/nodejs/readable-stream.git             |
 | semver                     | ISC                           | ^7.8.6          | 7.8.6             | git+https://github.com/npm/node-semver.git                    |
