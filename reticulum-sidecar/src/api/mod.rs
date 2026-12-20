@@ -32,6 +32,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post, put};
 use axum::{Router, middleware};
 use http::HeaderValue;
+use http::header;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
 use crate::stack::StackHandle;
@@ -474,7 +475,9 @@ fn localhost_cors_layer() -> CorsLayer {
             |origin: &HeaderValue, _request_parts| is_localhost_origin(origin),
         ))
         .allow_methods(Any)
-        .allow_headers(Any)
+        // Browsers do not treat `*` as covering Authorization on credentialed
+        // preflights, so list the headers the API actually accepts.
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
 }
 
 fn is_localhost_origin(origin: &HeaderValue) -> bool {
@@ -542,6 +545,14 @@ mod tests {
                 .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
                 .expect("allow-origin header"),
             "http://localhost:5173"
+        );
+        assert!(
+            response
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_HEADERS)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.to_ascii_lowercase().contains("authorization")),
+            "localhost preflight must allow the Authorization header"
         );
     }
 

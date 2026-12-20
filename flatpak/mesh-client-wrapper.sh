@@ -53,9 +53,8 @@ fi
 # Containers and some homelab hosts run the app as uid 0. Chromium cannot create its
 # sandbox there and Electron fatals ("Running as root without --no-sandbox"). Do NOT
 # silently drop the renderer sandbox for that: the renderer fetches peer-controlled
-# content (Nomad media), and the outer Flatpak sandbox still grants device, network,
-# BlueZ, and scoped read-only Reticulum config access. Refuse, and require the
-# documented explicit opt-in.
+# content (Nomad media), and the outer Flatpak sandbox still grants home, device,
+# network, and BlueZ access. Refuse, and require the documented explicit opt-in.
 if [ "$(id -u)" = "0" ] && [ "${MESH_CLIENT_NO_SANDBOX:-}" != "1" ]; then
   echo "mesh-client: running as root — Chromium cannot create its sandbox." >&2
   echo "mesh-client: launch as a non-root user, or set MESH_CLIENT_NO_SANDBOX=1 to run" >&2

@@ -158,11 +158,8 @@ exit ${exitCode}
   describe('apply_ratspeak_overlays_resetting_stale', () => {
     const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 
-    /** @param {string} parentName */
-    function makeRepo(parentName) {
-      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-stale-'));
-      tempDirs.push(work);
-      const repo = path.join(work, parentName, 'rsReticulum');
+    /** @param {string} repo */
+    function initRepoAt(repo) {
       const git = (/** @type {string[]} */ args) =>
         spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
       mkdirSync(repo, { recursive: true });
@@ -173,6 +170,13 @@ exit ${exitCode}
       git(['add', '.']);
       expect(git(['commit', '-q', '-m', 'init']).status).toBe(0);
       return repo;
+    }
+
+    /** @param {string} parentName */
+    function makeRepo(parentName) {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-stale-'));
+      tempDirs.push(work);
+      return initRepoAt(path.join(work, parentName, 'rsReticulum'));
     }
 
     // Fake overlay: applies only on a pristine tree, like a revised patch over its old revision.
@@ -247,6 +251,30 @@ exit ${exitCode}
       expect(result.status).not.toBe(0);
       expect(result.stderr).not.toMatch(/discarding stale overlays/);
       expect(readFileSync(path.join(external, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset a separate checkout nested under the workspace root', () => {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-nested-'));
+      tempDirs.push(work);
+      const workspace = path.join(work, '.rsstack');
+      const repo = initRepoAt(path.join(workspace, 'manual', 'rsReticulum'));
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const result = run(repo, workspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset a direct child of the workspace with an unexpected clone name', () => {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-label-'));
+      tempDirs.push(work);
+      const workspace = path.join(work, '.rsstack');
+      const repo = initRepoAt(path.join(workspace, 'rsReticulum-custom'));
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const result = run(repo, workspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
     });
 
     it('does not retry when a clean checkout fails to apply', () => {
