@@ -15,8 +15,11 @@ const MESHCORE_REPEATER_CLI_CONFIRM_COMMANDS = new Set([
 
 export function isMeshcoreRepeaterCliDangerCommand(command: string): boolean {
   const trimmed = command.trim().toLowerCase();
-  // These setters consume the remainder as data, even when it contains a destructive verb.
-  if (/^set (?:name|owner\.info|guest\.password) /.test(trimmed) && !/[\r\n]/.test(trimmed))
+  // These setters/commands consume the remainder as data, even when it contains a destructive verb.
+  if (
+    /^(?:set (?:name|owner\.info|guest\.password|ro\.password) |room\.post )/.test(trimmed) &&
+    !/[\r\n]/.test(trimmed)
+  )
     return false;
   // A flood-scope label, not a destructive verb, even when the name contains one.
   if (/^region default \S+$/.test(trimmed) && !/[\r\n]/.test(trimmed)) return false;

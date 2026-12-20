@@ -29,6 +29,12 @@ vi.mock('react-i18next', () => ({
       if (key === 'meshcomDeviceCommands.consoleSend') {
         return 'console-send';
       }
+      if (key === 'meshcomDeviceCommands.runCommand') {
+        return `run-${opts?.command ?? ''}`;
+      }
+      if (key === 'meshcomDeviceCommands.confirmDanger.message') {
+        return `confirm:${opts?.command ?? ''}`;
+      }
       if (key === 'meshcomDeviceCommands.sent') return 'sent';
       if (key === 'meshcomDeviceCommands.serialHeldByOtherProtocol') {
         return `held-by:${opts?.protocols ?? ''}`;
@@ -128,6 +134,74 @@ describe('MeshComDeviceCommandsSection RM gating', () => {
 
     await waitFor(() => {
       expect(run).toHaveBeenCalledWith('--battcal 4.1');
+    });
+  });
+});
+
+describe('MeshComDeviceCommandsSection command gating and redaction', () => {
+  function deferredRun() {
+    let resolve!: (value: { command: string; transport: 'serial' }) => void;
+    const promise = new Promise<{ command: string; transport: 'serial' }>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  it('shares one busy gate between descriptor and console commands', async () => {
+    const user = userEvent.setup();
+    const first = deferredRun();
+    const run = vi.fn(() => first.promise);
+    render(<MeshComDeviceCommandsSection commands={actions({ run })} disabled={false} />);
+    await user.click(screen.getByText('meshcomDeviceCommands.groups.advanced'));
+    const runOwnIp = screen.getByRole('button', { name: 'run---setownip' });
+    const ownIp = runOwnIp.parentElement?.querySelector('input');
+    expect(ownIp).not.toBeNull();
+    await user.type(ownIp!, '1.2.3.4');
+    await user.click(runOwnIp);
+    await waitFor(() => {
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByLabelText('console-input')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'console-send' })).toBeDisabled();
+    first.resolve({ command: '--setownip 1.2.3.4', transport: 'serial' });
+    await waitFor(() => {
+      expect(screen.getByLabelText('console-input')).toBeEnabled();
+    });
+
+    const second = deferredRun();
+    run.mockImplementationOnce(() => second.promise);
+    const consoleInput = screen.getByLabelText('console-input');
+    await user.type(consoleInput, '--gps');
+    await user.click(screen.getByRole('button', { name: 'console-send' }));
+    await waitFor(() => {
+      expect(run).toHaveBeenCalledWith('--gps');
+    });
+    expect(screen.getByRole('button', { name: 'run---setownip' })).toBeDisabled();
+    expect(screen.getByLabelText('console-input')).toBeDisabled();
+    second.resolve({ command: '--gps', transport: 'serial' });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'run---setownip' })).toBeEnabled();
+    });
+  });
+
+  it('redacts sensitive arguments in the danger confirmation while sending the raw command', async () => {
+    const user = userEvent.setup();
+    const run = vi.fn((command: string) =>
+      Promise.resolve({ command, transport: 'serial' as const }),
+    );
+    render(<MeshComDeviceCommandsSection commands={actions({ run })} disabled={false} />);
+    const runPwd = screen.getByRole('button', { name: 'run---setpwd' });
+    const input = runPwd.parentElement?.querySelector('input');
+    expect(input).not.toBeNull();
+    await user.type(input!, 'hunter2');
+    await user.click(runPwd);
+    expect(await screen.findByText('confirm:--setpwd [redacted]')).toBeInTheDocument();
+    expect(screen.queryByText(/hunter2/)).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'meshcomDeviceCommands.confirmDanger.confirm' }),
+    );
+    await waitFor(() => {
+      expect(run).toHaveBeenCalledWith('--setpwd hunter2');
     });
   });
 });

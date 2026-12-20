@@ -2585,7 +2585,13 @@
     "exportJson": "Ekspor ke JSON",
     "exportJsonAria": "Ekspor baris diagnostik yang terlihat sebagai JSON",
     "meshcoreUnknownNode": "Node tidak dikenal",
-    "cuHistoryPersistedHint": "Sampel disimpan secara lokal sehingga bagan ini bertahan dari restart aplikasi (dibersihkan dengan diagnostik Clear)."
+    "cuHistoryPersistedHint": "Sampel disimpan secara lokal sehingga bagan ini bertahan dari restart aplikasi (dibersihkan dengan diagnostik Clear).",
+    "remedyCategory": {
+      "configuration": "Konfigurasi",
+      "physical": "Fisik",
+      "hardware": "Perangkat Keras",
+      "software": "Perangkat Lunak"
+    }
   },
   "diagnosticsPing": {
     "title": "Ping berkelanjutan",
@@ -8422,7 +8428,7 @@
     "roomPostLimit": "Hingga {{max}} byte, termasuk awalan perintah.",
     "roomPostSent": "Diposting",
     "roomPostSend": "Kirim pesan",
-    "roomPostTooLong": "Postingan ruang dibatasi hingga 151 byte.",
+    "roomPostTooLong": "Postingan ruang dibatasi hingga {{max}} byte.",
     "roomPostFailed": "Server ruang tidak menerima postingan."
   },
   "chatTranslation": {

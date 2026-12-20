@@ -151,6 +151,8 @@ async function refreshViaBle(handle: MeshComDeviceHandle): Promise<MeshcomDevice
   const sendMeshcomDeviceCommand = await loadSendMeshcomDeviceCommand();
   if (!handle.deviceSettings.call) {
     // Fallback: `--info` returns TYP I over BLE even when HELLO burst was missed.
+    // Clear the stale CONFFIN flag so the wait blocks for this response's CONFFIN.
+    handle.deviceSettings.complete = false;
     await sendMeshcomDeviceCommand(handle, '--info');
     await waitForBleConffin(handle, MESHCOM_BLE_SETTINGS_WAIT_MS);
   }

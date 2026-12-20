@@ -2857,6 +2857,12 @@
         "rmap_missing_reachable_on": "Backbone interface \"{{name}}\" is discoverable but reachable_on is missing.",
         "rmap_mode_autocorrect": "Interface \"{{name}}\" is discoverable with a non-AP/Gateway mode — Reticulum will run it as Access Point unless ignore_config_warnings is set. Edit the interface or restart the stack so mesh-client can stamp the opt-out."
       }
+    },
+    "remedyCategory": {
+      "configuration": "Configuration",
+      "physical": "Physical",
+      "hardware": "Hardware",
+      "software": "Software"
     }
   },
   "diagnosticsPing": {
@@ -10296,9 +10302,9 @@
     "roomPostHeading": "Post as the room server",
     "roomPostHint": "Publishes a message with the room server as its author. The room pushes it to logged-in clients like any other post.",
     "roomPostLabel": "Message",
-    "roomPostLimit": "Up to {{max}} bytes, including the command prefix.",
+    "roomPostLimit": "Up to {{max}} bytes of message text (command prefix not counted).",
     "roomPostSend": "Post message",
-    "roomPostTooLong": "Room posts are limited to 151 bytes.",
+    "roomPostTooLong": "Room posts are limited to {{max}} bytes.",
     "roomPostSent": "Posted.",
     "roomPostFailed": "The room server did not accept the post."
   },

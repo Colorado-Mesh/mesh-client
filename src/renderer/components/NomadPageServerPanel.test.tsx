@@ -126,6 +126,76 @@ describe('NomadPageServerPanel', () => {
     expect(executableSwitch).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('runs a trailing refresh after an action triggered while a refresh is in flight', async () => {
+    const user = userEvent.setup();
+    const statusCb: { current: ((status: { running: boolean; port: number }) => void) | null } = {
+      current: null,
+    };
+    onReticulumStatus.mockImplementation(
+      (cb: (status: { running: boolean; port: number }) => void) => {
+        statusCb.current = cb;
+        return () => {};
+      },
+    );
+    let resolveDeferredPages: ((value: unknown) => void) | undefined;
+    let pagesCalls = 0;
+    proxyGet.mockImplementation((path: string) => {
+      if (path === '/api/v1/nomadnetwork/serving') {
+        return Promise.resolve({ ok: true, serving: servingStatus });
+      }
+      if (path === '/api/v1/nomadnetwork/serving/pages') {
+        pagesCalls += 1;
+        if (pagesCalls === 1) {
+          return Promise.resolve({
+            ok: true,
+            pages: [
+              { path: 'index.mu', size: 12 },
+              { path: 'about.mu', size: 8 },
+            ],
+          });
+        }
+        if (pagesCalls === 2) {
+          return new Promise((resolve) => {
+            resolveDeferredPages = resolve;
+          });
+        }
+        return Promise.resolve({ ok: true, pages: [{ path: 'about.mu', size: 8 }] });
+      }
+      return Promise.resolve({ ok: false, error: 'unexpected' });
+    });
+
+    render(<NomadPageServerPanel isActive />);
+    await waitFor(() => {
+      expect(screen.getByText('index.mu')).toBeInTheDocument();
+    });
+
+    statusCb.current?.({ running: true, port: 7700 });
+    await waitFor(() => {
+      expect(pagesCalls).toBe(2);
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'nomadNetwork.serving.deletePage:index.mu' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'nomadNetwork.serving.deleteConfirmAria' }),
+    );
+    await waitFor(() => {
+      expect(proxyDelete).toHaveBeenCalledWith('/api/v1/nomadnetwork/serving/pages?path=index.mu');
+    });
+
+    // The in-flight refresh returns the pre-delete list; the queued trailing refresh then applies
+    // the post-delete list.
+    resolveDeferredPages?.({ ok: true, pages: [{ path: 'index.mu', size: 12 }] });
+    await waitFor(() => {
+      expect(pagesCalls).toBe(3);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('index.mu')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('about.mu')).toBeInTheDocument();
+  });
+
   it('toggles allow executable pages via serving PUT', async () => {
     const user = userEvent.setup();
     proxyPut.mockResolvedValueOnce({

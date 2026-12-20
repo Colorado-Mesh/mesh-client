@@ -150,6 +150,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
   };
 });
 
+import {
+  cancelProtocolRfAutoConnect,
+  isProtocolRfAutoConnectCancelled,
+  resetProtocolRfAutoConnectCancel,
+} from '../lib/protocolRfAutoConnectGate';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
@@ -172,6 +177,7 @@ function makeMockSerialPort(portId = 'port-1'): MockSerialPort {
 describe('useMeshcoreRuntime serial cleanup', () => {
   beforeEach(() => {
     resetMeshcoreRuntimeElectronMocks();
+    resetProtocolRfAutoConnectCancel('meshcore');
     serialConnGetSelfInfoMock.mockClear();
     serialConnCloseMock.mockClear();
     serialConnGetSelfInfoMock.mockRejectedValue(new Error('serial init failed'));
@@ -234,6 +240,42 @@ describe('useMeshcoreRuntime serial cleanup', () => {
       debugSpy.mockRestore();
       warnSpy.mockRestore();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fresh connectAutomatic serial resets a prior manual cancel latch and retries once', async () => {
+    vi.useFakeTimers();
+    resetProtocolRfAutoConnectCancel('meshcore');
+    try {
+      const port = makeMockSerialPort('auto-port');
+      Object.defineProperty(navigator, 'serial', {
+        configurable: true,
+        value: {
+          getPorts: vi.fn().mockResolvedValue([port]),
+        },
+      });
+      serialConnGetSelfInfoMock.mockReset();
+      serialConnGetSelfInfoMock.mockRejectedValue(new Error('open failed'));
+
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      cancelProtocolRfAutoConnect('meshcore');
+      const { result } = renderHook(() => useMeshcoreRuntime());
+
+      const connectPromise = result.current.connectAutomatic('serial', undefined, 'auto-port');
+      const rejectionHandled = expect(connectPromise).rejects.toThrow('open failed');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      await rejectionHandled;
+
+      expect(serialConnGetSelfInfoMock).toHaveBeenCalledTimes(2);
+      expect(isProtocolRfAutoConnectCancelled('meshcore')).toBe(false);
+      debugSpy.mockRestore();
+      warnSpy.mockRestore();
+    } finally {
+      resetProtocolRfAutoConnectCancel('meshcore');
       vi.useRealTimers();
     }
   });

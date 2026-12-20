@@ -6,9 +6,12 @@ import type {
   AnomalyType,
   DiagnosticRemedy,
   DiagnosticTextI18n,
+  NodeAnomaly,
+  RemediationCategory,
   RfDiagnosticRow,
   RoutingDiagnosticRow,
 } from '../types';
+import { nodeAnomalyToRoutingRow } from '../types';
 import { MESHCORE_NOISY_PORTS, NOISY_PORTNUMS } from './RoutingDiagnosticEngine';
 
 const ROUTING_PORT_LABEL_KEY: Record<number, string> = {
@@ -146,9 +149,24 @@ export function translateRoutingRowDescription(t: Translate, row: RoutingDiagnos
   return row.description;
 }
 
+export function translateNodeAnomalyDescription(t: Translate, anomaly: NodeAnomaly): string {
+  return translateRoutingRowDescription(t, nodeAnomalyToRoutingRow(anomaly));
+}
+
 export function translateRemedyTitle(t: Translate, remedy: DiagnosticRemedy): string {
   if (remedy.titleKey) return t(asAppTranslationKey(remedy.titleKey), remedy.titleParams ?? {});
   return remedy.title;
+}
+
+const REMEDY_CATEGORY_KEYS: Record<RemediationCategory, string> = {
+  Configuration: 'diagnosticsPanel.remedyCategory.configuration',
+  Physical: 'diagnosticsPanel.remedyCategory.physical',
+  Hardware: 'diagnosticsPanel.remedyCategory.hardware',
+  Software: 'diagnosticsPanel.remedyCategory.software',
+};
+
+export function translateRemedyCategory(t: Translate, category: RemediationCategory): string {
+  return t(asAppTranslationKey(REMEDY_CATEGORY_KEYS[category]));
 }
 
 export function translateRemedyDescription(t: Translate, remedy: DiagnosticRemedy): string {

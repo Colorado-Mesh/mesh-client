@@ -374,7 +374,10 @@ import type {
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
-import { recordEnvironmentReading } from '../stores/environmentTelemetryStore';
+import {
+  recordEnvironmentReading,
+  subscribeEnvironmentHistoryCleared,
+} from '../stores/environmentTelemetryStore';
 import {
   isMeshtasticMqttUplinkAvailable,
   useMeshtasticMqttFeedStatusStore,
@@ -897,6 +900,13 @@ export function useMeshtasticRuntime() {
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
+  useEffect(
+    () =>
+      subscribeEnvironmentHistoryCleared(() => {
+        setEnvironmentTelemetry([]);
+      }),
+    [],
+  );
   const [traceRouteResults, setTraceRouteResults] = useState<
     Map<number, { route: number[]; from: number; timestamp: number }>
   >(new Map());

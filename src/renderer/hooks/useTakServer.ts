@@ -14,13 +14,15 @@ export interface UseTakServerResult {
   status: TAKServerStatus;
   clients: TAKClientInfo[];
   settings: TAKSettings;
+  /** True after the persisted settings read settled (saved values or defaults applied). */
+  settingsLoaded: boolean;
   isLoading: boolean;
   error: string | null;
   takClientLoss: boolean;
   setSettings: (s: TAKSettings) => void;
   start: (s: TAKSettings) => Promise<void>;
   stop: () => Promise<void>;
-  generateDataPackage: () => Promise<void>;
+  generateDataPackage: () => Promise<boolean>;
   regenerateCertificates: () => Promise<void>;
 }
 
@@ -32,6 +34,7 @@ export function useTakServer(): UseTakServerResult {
   });
   const [clients, setClients] = useState<TAKClientInfo[]>([]);
   const [settings, setSettings] = useState<TAKSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [takClientLoss, setTakClientLoss] = useState(false);
@@ -42,6 +45,18 @@ export function useTakServer(): UseTakServerResult {
   }, [status]);
 
   useEffect(() => {
+    let cancelled = false;
+    void window.electronAPI.tak
+      .getSettings()
+      .then((saved) => {
+        if (!cancelled && saved) setSettings(saved);
+      })
+      .catch((e: unknown) => {
+        console.debug('[TakServer] getSettings error:', e instanceof Error ? e.message : e);
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoaded(true);
+      });
     void window.electronAPI.tak
       .getStatus()
       .then(setStatus)
@@ -74,6 +89,7 @@ export function useTakServer(): UseTakServerResult {
     });
 
     return () => {
+      cancelled = true;
       unsubStatus();
       unsubConnected();
       unsubDisconnected();
@@ -110,17 +126,19 @@ export function useTakServer(): UseTakServerResult {
     }
   };
 
-  const generateDataPackage = async () => {
+  const generateDataPackage = async (): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
       await window.electronAPI.tak.generateDataPackage();
+      return true;
     } catch (err) {
       console.debug(
         '[TakServer] generateDataPackage error:',
         err instanceof Error ? err.message : err,
       );
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -146,6 +164,7 @@ export function useTakServer(): UseTakServerResult {
     status,
     clients,
     settings,
+    settingsLoaded,
     isLoading,
     error,
     takClientLoss,

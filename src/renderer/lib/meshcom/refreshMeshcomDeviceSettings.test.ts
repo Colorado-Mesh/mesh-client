@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeshComDeviceHandle } from '../protocols/MeshComProtocol';
 import {
+  MESHCOM_BLE_SETTINGS_WAIT_MS,
   MESHCOM_SERIAL_INFO_BUDGET_MS,
   MESHCOM_SERIAL_INFO_COLLECT_MS,
   MESHCOM_SERIAL_POST_OPEN_SETTLE_MS,
@@ -269,5 +270,55 @@ describe('refreshMeshcomDeviceSettings', () => {
     expect(snap.callsign).toBe('N1NET');
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('mcL1545'));
     warn.mockRestore();
+  });
+
+  it('waits for a fresh fallback --info response after an earlier CONFFIN left complete true', async () => {
+    const handle = {
+      transport: 'ble',
+      connection: { write: vi.fn().mockResolvedValue(undefined) },
+      deviceSettings: { complete: true },
+      deviceSettingsWaiters: [],
+      mheardInFlight: null,
+    } as unknown as MeshComDeviceHandle;
+
+    const pending = refreshMeshcomDeviceSettings(handle, 'meshcom:test');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(sendMeshcomDeviceCommand).toHaveBeenCalledWith(handle, '--info');
+    expect(handle.deviceSettings.complete).toBe(false);
+    expect(handle.deviceSettingsWaiters).toHaveLength(1);
+    expect(handle.connection.write).not.toHaveBeenCalled();
+
+    // Fallback response (TYP I + CONFFIN) arrives after the wait starts.
+    handle.deviceSettings.call = 'N1BLE';
+    handle.deviceSettings.complete = true;
+    for (const done of handle.deviceSettingsWaiters.splice(0)) done();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(handle.connection.write).toHaveBeenCalled();
+    expect(sendMeshcomDeviceCommand).toHaveBeenCalledWith(handle, '--wx');
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_WX_COLLECT_MS);
+
+    const snap = await pending;
+    expect(snap.callsign).toBe('N1BLE');
+    expect(snap.complete).toBe(true);
+  });
+
+  it('times out the fallback wait after resetting a stale complete flag', async () => {
+    const handle = {
+      transport: 'ble',
+      connection: { write: vi.fn().mockResolvedValue(undefined) },
+      deviceSettings: { complete: true },
+      deviceSettingsWaiters: [],
+      mheardInFlight: null,
+    } as unknown as MeshComDeviceHandle;
+
+    const pending = refreshMeshcomDeviceSettings(handle, 'meshcom:test');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handle.connection.write).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(MESHCOM_BLE_SETTINGS_WAIT_MS);
+    expect(handle.connection.write).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(MESHCOM_SERIAL_WX_COLLECT_MS);
+    await pending;
   });
 });

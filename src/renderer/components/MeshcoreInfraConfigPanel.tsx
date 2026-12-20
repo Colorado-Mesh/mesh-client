@@ -160,13 +160,18 @@ function RoomPostForm({
         value={text}
         disabled={disabled || busy}
         onChange={(e) => {
-          setText(e.target.value);
+          // Repeater CLI commands are single-line; collapse newlines from typing/paste.
+          setText(e.target.value.replace(/\r\n?|\n/g, ' '));
           setStatus(null);
         }}
         aria-invalid={tooLong ? true : undefined}
         className="bg-secondary-dark border-ink-600 text-ink-200 rounded-control w-full border px-3 py-2 text-sm"
       />
-      {tooLong && <p className="text-xs text-red-400">{t('infraConfig.roomPostTooLong')}</p>}
+      {tooLong && (
+        <p className="text-xs text-red-400">
+          {t('infraConfig.roomPostTooLong', { max: MESHCORE_ROOM_POST_MAX_TEXT_BYTES })}
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <Button
           disabled={disabled || busy || !sanitized || tooLong}

@@ -21,6 +21,8 @@ import {
   MESHCORE_CHANNEL_NAME_MAX_LEN,
   meshcoreDeriveChannelKeyHexFromName,
 } from '@/renderer/lib/meshcoreUtils';
+import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
+import { offerMeshcoreChannelQr } from '@/renderer/lib/qrChannelHandoff';
 import { bytesToHex, hexToBytesExactOrThrow } from '@/shared/hexBytes';
 
 import { asAppTranslationKey } from '../lib/i18nKeys';
@@ -293,13 +295,26 @@ export default function MeshcoreChatChannelManager({
                   onDecoded={async (text) => {
                     const decoded = classifyMeshcoreQr(text);
                     if (decoded.kind === 'meshcoreChannelAdd') {
-                      setPrivateChannel(true);
-                      setName(decoded.name);
-                      setKeyHex(decoded.secretHex);
-                      setFeedback({
-                        message: t('qrIngest.meshcoreChannelPrefill'),
-                        type: 'success',
+                      requestOpenSetting({ slot: 'Radio', id: 'radio.channels.meshcoreScan' });
+                      const outcome = await offerMeshcoreChannelQr({
+                        name: decoded.name,
+                        secretHex: decoded.secretHex,
+                        ...(decoded.regionScope !== undefined
+                          ? { regionScope: decoded.regionScope }
+                          : {}),
                       });
+                      if (outcome === 'alreadyPending') {
+                        addToast(t('qrIngest.meshcoreChannelAlreadyPending'), 'info');
+                        return;
+                      }
+                      if (outcome === 'rejected') {
+                        addToast(t('qrIngest.meshcoreChannelImportFailed'), 'error');
+                        return;
+                      }
+                      if (outcome === 'deferred') {
+                        addToast(t('qrIngest.meshcoreChannelPending'), 'info');
+                      }
+                      closeDialog();
                       return;
                     }
                     if (decoded.kind === 'meshcoreContactAdd' && onImportContactFromQr) {

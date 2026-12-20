@@ -95,6 +95,7 @@ vi.mock('../stores/reticulumPeerStore', async (importOriginal) => {
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { reticulumHashToNodeId } from '../lib/reticulum/destHash';
+import { notifyReticulumDestinationVerificationChanged } from '../lib/reticulum/reticulumDestinationVerificationEvents';
 import {
   dismissReticulumStaleAlternate,
   resetReticulumStaleAlternateDismissForTests,
@@ -316,6 +317,73 @@ describe('ReticulumPeerListPanel', () => {
     expect(screen.getByText('peerListPanel.colLastHeard')).toBeInTheDocument();
     expect(screen.getByText('Contact Peer')).toBeInTheDocument();
     expect(screen.queryByText('History Peer')).not.toBeInTheDocument();
+  });
+
+  it('shows no contacts when the selected contact group is empty', async () => {
+    const user = userEvent.setup();
+    render(
+      <ReticulumPeerListPanel
+        isConnected={false}
+        onPeerClick={vi.fn()}
+        onSendMessage={vi.fn()}
+        contactGroupsEnabled
+        groups={[{ group_id: 1, name: 'Empty', member_count: 0 }]}
+        selectedGroupId={1}
+        groupMemberIds={new Set()}
+        onGroupChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: 'peerListPanel.tabContacts' }));
+    expect(screen.getByText('peerListPanel.emptyContacts')).toBeInTheDocument();
+    expect(screen.queryByText('Contact Peer')).not.toBeInTheDocument();
+  });
+
+  it('handles favorite-toggle persistence failures without an unhandled rejection', async () => {
+    const user = userEvent.setup();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(window.electronAPI.db.upsertReticulumDestination).mockRejectedValueOnce(
+      new Error('db locked'),
+    );
+    try {
+      render(
+        <ReticulumPeerListPanel
+          isConnected={false}
+          onPeerClick={vi.fn()}
+          onSendMessage={vi.fn()}
+        />,
+      );
+      await user.click(screen.getByRole('radio', { name: 'peerListPanel.tabContacts' }));
+      await user.click(screen.getByRole('button', { name: 'peerListPanel.toggleFavorite' }));
+      await waitFor(() => {
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('mcL1656 [ReticulumPeerListPanel] toggle favorite'),
+        );
+      });
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('reloads verified destinations on verification changes, not every peer patch', async () => {
+    const getDestinations = vi.mocked(window.electronAPI.db.getReticulumDestinations);
+    getDestinations.mockClear();
+    getDestinations.mockResolvedValue([]);
+    render(
+      <ReticulumPeerListPanel isConnected={false} onPeerClick={vi.fn()} onSendMessage={vi.fn()} />,
+    );
+    await waitFor(() => {
+      expect(getDestinations).toHaveBeenCalledTimes(1);
+    });
+
+    useReticulumPeerStore.setState({ peersRevision: 99 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getDestinations).toHaveBeenCalledTimes(1);
+
+    getDestinations.mockResolvedValue([{ destination_hash: 'abc', verified: 1 }]);
+    notifyReticulumDestinationVerificationChanged();
+    await waitFor(() => {
+      expect(getDestinations).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('renders favorited history-only peers on Favorites tab', async () => {

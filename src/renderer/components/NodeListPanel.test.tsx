@@ -463,6 +463,36 @@ describe('NodeListPanel import contacts', () => {
     expect(screen.queryByText('RoomPeer')).not.toBeInTheDocument();
   });
 
+  it('filters MeshCom contacts by user-managed group and hides Meshtastic built-ins', () => {
+    const nodes = new Map<number, MeshNode>([
+      [1, makeNode({ node_id: 1, long_name: 'Self', hw_model: 'HELTEC-V3' })],
+      [2, makeNode({ node_id: 2, long_name: 'GroupPeer', hw_model: 'HELTEC-V3' })],
+      [3, makeNode({ node_id: 3, long_name: 'OtherPeer', hw_model: 'HELTEC-V3' })],
+    ]);
+    render(
+      <NodeListPanel
+        nodes={nodes}
+        myNodeNum={1}
+        onNodeClick={vi.fn()}
+        locationFilter={defaultFilter}
+        onToggleFavorite={vi.fn()}
+        mode="meshcom"
+        contactGroupsEnabled
+        selectedGroupId={5}
+        onGroupChange={vi.fn()}
+        onManageGroups={vi.fn()}
+        groups={[{ group_id: 5, name: 'Ops', member_count: 1 }]}
+        groupMemberIds={new Set([2])}
+      />,
+    );
+    expect(screen.getByText('GroupPeer')).toBeInTheDocument();
+    expect(screen.queryByText('OtherPeer')).not.toBeInTheDocument();
+    expect(screen.queryByText('Self')).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'GPS' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'RF+MQTT' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Router' })).not.toBeInTheDocument();
+  });
+
   it('filters Meshtastic nodes by GPS built-in group', () => {
     const nodes = new Map<number, MeshNode>([
       [1, makeNode({ node_id: 1, long_name: 'Me', latitude: 40, longitude: -74 })],

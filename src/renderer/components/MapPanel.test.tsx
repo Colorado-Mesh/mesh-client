@@ -615,7 +615,7 @@ describe('MapPanel accessibility', () => {
       usePathHistoryStore.setState({ records: new Map([[3, [pathRecord]]]), lruOrder: [3] });
     });
 
-    expect(mapContainerMock.mock.calls.length).toBeLessThanOrEqual(initialMapContainerRenders + 1);
+    expect(mapContainerMock.mock.calls.length).toBe(initialMapContainerRenders);
   });
 
   it('routes marker click to node detail modal via onNodeClick', () => {

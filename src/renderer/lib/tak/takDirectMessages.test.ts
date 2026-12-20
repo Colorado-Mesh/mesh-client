@@ -16,6 +16,7 @@ import {
   registerReticulumDestinationHash,
 } from '../reticulum/destHash';
 import type { MeshNode } from '../types';
+import { mockConsoleWarn } from '../vitestConsoleMock';
 import {
   canTakDirectMessage,
   listTakConversationPeers,
@@ -302,6 +303,32 @@ describe('relayDirectMessageToTak', () => {
   it('names an unnamed sender by its node id', () => {
     relayDirectMessageToTak(MC, 'meshcore', { ...heard, senderName: '  ' });
     expect(pushDirectMessage.mock.calls[0]?.[0]).toMatchObject({ senderCallsign: '123' });
+  });
+
+  it('strips control characters from a relayed sender callsign', () => {
+    relayDirectMessageToTak(MC, 'meshcore', { ...heard, senderName: 'Alice\nBob' });
+    expect(pushDirectMessage.mock.calls[0]?.[0]).toMatchObject({
+      senderCallsign: 'Alice Bob',
+    });
+  });
+
+  it('leaves a direct message eligible for retry when the TAK hand-off fails', async () => {
+    const warn = mockConsoleWarn();
+    pushDirectMessage.mockRejectedValueOnce(new Error('offline'));
+    try {
+      relayDirectMessageToTak(MC, 'meshcore', heard);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      expect(pushDirectMessage).toHaveBeenCalledTimes(1);
+      relayDirectMessageToTak(MC, 'meshcore', heard);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      expect(pushDirectMessage).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.restore();
+    }
   });
 
   it.each([

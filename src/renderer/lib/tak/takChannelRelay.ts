@@ -179,7 +179,10 @@ function bridgeChannelToGeochat(
 ): void {
   const channel = findServedChannel(identityId, msg.channelIndex);
   const text = capTakText(msg.text.trim(), TAK_GEOCHAT_TEXT_MAX_LEN);
-  const sender = msg.senderName.trim().slice(0, TAK_GEOCHAT_CALLSIGN_MAX_LEN);
+  const sender = msg.senderName
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, TAK_GEOCHAT_CALLSIGN_MAX_LEN);
   if (!channel || !text) return;
   const wireBody = extractWireBody(msg.wireText, sender);
   const echoCandidates: string[] = [text];

@@ -225,6 +225,25 @@ describe('attachMeshtasticNodeSideEffects', () => {
     detach();
   });
 
+  it('ignores non-self localStats telemetry without charting an empty point', () => {
+    const { deps } = makeDeps();
+    const detach = attachMeshtasticNodeSideEffects(IDENTITY, deps);
+    packetRouter.dispatch(
+      {
+        type: 'telemetry',
+        payload: {
+          nodeId: PEER,
+          timestamp: Date.now(),
+          variantCase: 'localStats',
+          channelUtilization: 12,
+        },
+      },
+      IDENTITY,
+    );
+    expect(deps.setTelemetry).not.toHaveBeenCalled();
+    detach();
+  });
+
   it('patches self-node noise_floor from localStats telemetry', async () => {
     upsertNodeRecord(IDENTITY, meshNodeToNodeRecord(emptyNode(MY_NODE)));
     const { deps } = makeDeps();

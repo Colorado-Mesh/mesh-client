@@ -77,7 +77,7 @@ function makeDeps(opts?: { isBleReconnectAttemptActive?: () => boolean }) {
     lastSfHeartbeatPeriodRef: { current: 0 },
     lastSfHeartbeatServerRef: { current: null },
     localLoraConfigTimerRef: { current: undefined },
-    meshtasticIdentityIdRef: { current: 'id-1' },
+    meshtasticIdentityIdRef: { current: 'id-1' as string | null },
     meshtasticIngestSessionRef,
     meshtasticIngressDetachRef: { current: null },
     mqttStatusRef: { current: 'disconnected' as const },
@@ -461,6 +461,10 @@ describe('meshtasticRuntimeWireEffects region presets lifecycle', () => {
 
   it('stores regionPresets in the identity slice and clears it on DeviceDisconnected', () => {
     const { deps } = makeDeps();
+    // Production cleanupSubscriptions nulls the shared identity ref while cleaning up.
+    deps.cleanupSubscriptions.mockImplementation(() => {
+      deps.meshtasticIdentityIdRef.current = null;
+    });
     const subscribers = new Map<string, Set<(value: unknown) => void>>();
     const device = {
       events: new Proxy({} as MeshDevice['events'], {

@@ -2681,6 +2681,7 @@ function ChatPanel({
     queue: queueOutbox,
     retry: retryOutbox,
     cancel: cancelOutbox,
+    discard: discardOutbox,
     editScheduled: editScheduledOutbox,
   } = useChatOutbox({
     protocol,
@@ -2698,6 +2699,11 @@ function ChatPanel({
   const viewOutboxRows = useMemo(
     () => outboxRows.filter((r) => outboxRowVisibleForConversation(r, viewKey, identityId)),
     [identityId, outboxRows, viewKey],
+  );
+
+  const rescheduleOutboxRow = useCallback(
+    (id: number, scheduledAt: number): Promise<boolean> => editScheduledOutbox(id, { scheduledAt }),
+    [editScheduledOutbox],
   );
 
   const markCurrentViewRead = useCallback(() => {
@@ -6499,6 +6505,9 @@ function ChatPanel({
           outboxChannel={channel}
           outboxDestination={viewMode === 'dm' && activeDmNode != null ? activeDmNode : undefined}
           queueOutbox={queueOutbox}
+          outboxRows={outboxRows}
+          rescheduleOutbox={rescheduleOutboxRow}
+          discardOutbox={discardOutbox}
           allowScheduledSend
           onSendChunk={handleSendChunk}
           payloadLimit={effectiveComposerPayloadLimit}

@@ -2616,7 +2616,13 @@
     "exportJson": "Exportovat JSON",
     "exportJsonAria": "Exportovat viditelné diagnostické řádky jako JSON",
     "meshcoreUnknownNode": "Neznámý uzel",
-    "cuHistoryPersistedHint": "Vzorky jsou uloženy lokálně, takže tento graf přežije restart aplikace (vymazáno s Vymazat diagnostiku)."
+    "cuHistoryPersistedHint": "Vzorky jsou uloženy lokálně, takže tento graf přežije restart aplikace (vymazáno s Vymazat diagnostiku).",
+    "remedyCategory": {
+      "configuration": "Konfigurace",
+      "physical": "Fyzické",
+      "hardware": "Hardware",
+      "software": "Software"
+    }
   },
   "diagnosticsPing": {
     "title": "Kontinuální ping",
@@ -8494,7 +8500,7 @@
     "roomPostSend": "Odeslat zprávu",
     "roomPostLimit": "Až {{max}} bajtů, včetně předpony příkazu.",
     "roomPostSent": "Zveřejněno",
-    "roomPostTooLong": "Příspěvky v místnosti jsou omezeny na 151 bajtů.",
+    "roomPostTooLong": "Příspěvky v místnosti jsou omezeny na {{max}} bajtů.",
     "roomPostFailed": "Server místnosti příspěvek nepřijal."
   },
   "chatTranslation": {

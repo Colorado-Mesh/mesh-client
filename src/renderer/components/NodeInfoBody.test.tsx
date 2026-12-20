@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
-import type { MeshNode } from '../lib/types';
+import type { DiagnosticRow, MeshNode } from '../lib/types';
 import NodeInfoBody from './NodeInfoBody';
 
 function makeNode(partial: Partial<MeshNode> & Pick<MeshNode, 'node_id'>): MeshNode {
@@ -22,7 +22,7 @@ function makeNode(partial: Partial<MeshNode> & Pick<MeshNode, 'node_id'>): MeshN
 }
 
 const diagnosticsStoreState = {
-  diagnosticRows: [],
+  diagnosticRows: [] as DiagnosticRow[],
   packetStats: new Map(),
   hopHistory: new Map(),
   nodeRedundancy: new Map(),
@@ -87,6 +87,49 @@ describe('NodeInfoBody', () => {
     const { container } = render(<NodeInfoBody node={self} homeNode={self} protocol="meshcore" />);
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('renders localized diagnostic remedy and anomaly description text', () => {
+    diagnosticsStoreState.diagnosticRows = [
+      {
+        kind: 'routing',
+        id: 'routing:9',
+        nodeId: 9,
+        type: 'route_flapping',
+        severity: 'warning',
+        description: 'RAW fallback description',
+        detectedAt: Date.now(),
+        descriptionI18n: {
+          key: 'diagnosticsPanel.routingDesc.routeFlapping',
+          params: { changes: 3 },
+        },
+      },
+    ];
+    try {
+      render(
+        <NodeInfoBody
+          node={makeNode({
+            node_id: 9,
+            long_name: 'Flapper',
+            hops_away: 0,
+            latitude: 40.5,
+            longitude: -105,
+          })}
+          homeNode={makeNode({ node_id: 1, latitude: 40, longitude: -105 })}
+          protocol="meshtastic"
+        />,
+      );
+      expect(
+        screen.getByText('Hop count changed 3 times in the last 10 minutes — unstable route'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('RAW fallback description')).not.toBeInTheDocument();
+      expect(
+        screen.getByText("MQTT Detected: Toggle 'Ignore MQTT' for this ID"),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Software')).toBeInTheDocument();
+    } finally {
+      diagnosticsStoreState.diagnosticRows = [];
+    }
   });
 
   it('shows last tracked position when live position is missing', () => {

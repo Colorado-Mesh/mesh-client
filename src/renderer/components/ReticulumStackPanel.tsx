@@ -214,8 +214,11 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
         if (cancelled) return;
         setShareInstanceSetting(parseReticulumStackSettingsPayload(raw).share_instance);
       })
-      .catch(() => {
-        if (!cancelled) setShareInstanceSetting(false);
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          console.debug('[ReticulumStackPanel] stack settings ' + errLikeToLogString(e));
+          setShareInstanceSetting(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -407,7 +410,11 @@ export const ReticulumStackPanel = memo(function ReticulumStackPanel({
                 disabled={connecting}
                 onClick={() => {
                   notifyManualStackStart();
-                  void onStartStack();
+                  void onStartStack().catch((e: unknown) => {
+                    console.debug(
+                      '[ReticulumStackPanel] start stack failed ' + errLikeToLogString(e),
+                    );
+                  });
                 }}
               >
                 {connecting

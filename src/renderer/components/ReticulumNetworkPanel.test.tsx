@@ -448,6 +448,149 @@ describe('ReticulumNetworkPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('serializes identity generate and disables other identity actions while in flight', async () => {
+    identityState.lxmf_hash = '';
+    const user = userEvent.setup();
+    let resolveGenerate: ((value: unknown) => void) | undefined;
+    const proxyPost = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/identity/generate') {
+        return new Promise((resolve) => {
+          resolveGenerate = resolve;
+        });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    window.electronAPI.reticulum.proxyPost = proxyPost;
+    render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+
+    const generateBtn = await screen.findByRole('button', {
+      name: 'connectionPanel.reticulumIdentity.generate',
+    });
+    const importBtn = screen.getByRole('button', {
+      name: 'connectionPanel.reticulumIdentity.import',
+    });
+    await user.click(generateBtn);
+    await waitFor(() => {
+      expect(proxyPost).toHaveBeenCalledTimes(1);
+    });
+    expect(generateBtn).toBeDisabled();
+    expect(importBtn).toBeDisabled();
+    await user.click(importBtn);
+    expect(proxyPost).toHaveBeenCalledTimes(1);
+
+    resolveGenerate?.({ ok: true, mnemonic: 'test mnemonic' });
+    await waitFor(() => {
+      expect(generateBtn).not.toBeDisabled();
+    });
+  });
+
+  it('gates stack settings controls until the baseline snapshot has loaded', async () => {
+    let resolveSettings: ((value: unknown) => void) | undefined;
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        return new Promise((resolve) => {
+          resolveSettings = resolve;
+        });
+      }
+      return Promise.resolve({});
+    });
+    render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+
+    const enableTransport = await screen.findByRole('checkbox', {
+      name: 'networkPanel.reticulumStackSettings.enableTransport',
+    });
+    expect(enableTransport).toBeDisabled();
+    const retry = screen.getByRole('button', { name: 'common.retry' });
+    expect(retry).toBeDisabled();
+    resolveSettings?.({
+      enable_transport: true,
+      share_instance: false,
+      loglevel: 4,
+    });
+    await waitFor(() => {
+      expect(enableTransport).not.toBeDisabled();
+    });
+    expect(screen.queryByRole('button', { name: 'common.retry' })).not.toBeInTheDocument();
+    expect(enableTransport).toBeChecked();
+  });
+
+  it('offers retry after the initial stack settings load fails', async () => {
+    const user = userEvent.setup();
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    let calls = 0;
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new Error('proxy down'));
+        return Promise.resolve({
+          enable_transport: true,
+          share_instance: false,
+          loglevel: 3,
+        });
+      }
+      return Promise.resolve({});
+    });
+    try {
+      render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+      await waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('stack settings proxy down'));
+      });
+      const retry = screen.getByRole('button', { name: 'common.retry' });
+      await user.click(retry);
+      const enableTransport = screen.getByRole('checkbox', {
+        name: 'networkPanel.reticulumStackSettings.enableTransport',
+      });
+      await waitFor(() => {
+        expect(enableTransport).not.toBeDisabled();
+      });
+      expect(enableTransport).toBeChecked();
+    } finally {
+      debugSpy.mockRestore();
+    }
+  });
+
+  it('disables Retry while a retry request is pending', async () => {
+    const user = userEvent.setup();
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    let calls = 0;
+    let resolveRetry: ((value: unknown) => void) | undefined;
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new Error('proxy down'));
+        return new Promise((resolve) => {
+          resolveRetry = resolve;
+        });
+      }
+      return Promise.resolve({});
+    });
+    try {
+      render(<ReticulumNetworkPanel connecting={false} onStartStack={async () => {}} />);
+      await waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('stack settings proxy down'));
+      });
+      const retry = screen.getByRole('button', { name: 'common.retry' });
+      expect(retry).toBeEnabled();
+      await user.click(retry);
+      expect(retry).toBeDisabled();
+      expect(calls).toBe(2);
+      resolveRetry?.({
+        enable_transport: true,
+        share_instance: false,
+        loglevel: 3,
+      });
+      const enableTransport = screen.getByRole('checkbox', {
+        name: 'networkPanel.reticulumStackSettings.enableTransport',
+      });
+      await waitFor(() => {
+        expect(enableTransport).not.toBeDisabled();
+      });
+      expect(enableTransport).toBeChecked();
+    } finally {
+      debugSpy.mockRestore();
+    }
+  });
+
   it('shows replace confirm when importing private key over existing identity', async () => {
     const user = userEvent.setup();
     window.electronAPI.reticulum.proxyPost = vi.fn().mockResolvedValue({

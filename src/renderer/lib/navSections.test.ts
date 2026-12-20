@@ -10,6 +10,7 @@ import {
   resolveSectionTargetTab,
 } from './navSections';
 import {
+  MESHCOM_CAPABILITIES,
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
   RETICULUM_CAPABILITIES,
@@ -23,6 +24,7 @@ const PROTOCOLS = [
   ['meshtastic', MESHTASTIC_CAPABILITIES],
   ['meshcore', MESHCORE_CAPABILITIES],
   ['reticulum', RETICULUM_CAPABILITIES],
+  ['meshcom', MESHCOM_CAPABILITIES],
 ] as const;
 
 function slotsBySection(protocol: (typeof PROTOCOLS)[number]) {

@@ -38,6 +38,7 @@ import {
   resolveReticulumStaleChatDest,
 } from '@/renderer/lib/reticulum/resolveReticulumStaleChatDest';
 import { parseReticulumDestinationInput } from '@/renderer/lib/reticulum/reticulumDestinationInput';
+import { subscribeReticulumDestinationVerificationChanged } from '@/renderer/lib/reticulum/reticulumDestinationVerificationEvents';
 import {
   refreshReticulumPeerRouteFromPaths,
   RETICULUM_PATH_RETRY_MS,
@@ -358,7 +359,7 @@ function buildSourcePeerRows(
   }
   if (activeTab === 'contacts') {
     let rows = [...contacts.values()];
-    if (selectedGroupId != null && groupMemberIds?.size) {
+    if (selectedGroupId != null && groupMemberIds != null) {
       rows = rows.filter((c) => groupMemberIds.has(reticulumHashToNodeId(c.destination_hash)));
     }
     return rows;
@@ -407,11 +408,15 @@ function ReticulumPeerListPanel({
     async (peer: ReticulumPeer) => {
       const nodeId = peerHashToNodeNum(peer.destination_hash);
       const nextFavorited = !peer.favorited;
-      if (onToggleFavorite) {
-        await onToggleFavorite(nodeId, nextFavorited);
-        return;
+      try {
+        if (onToggleFavorite) {
+          await onToggleFavorite(nodeId, nextFavorited);
+          return;
+        }
+        await useReticulumPeerStore.getState().toggleFavorite(peer.destination_hash, nextFavorited);
+      } catch (e) {
+        console.warn('mcL1656 [ReticulumPeerListPanel] toggle favorite ' + errLikeToLogString(e));
       }
-      await useReticulumPeerStore.getState().toggleFavorite(peer.destination_hash, nextFavorited);
     },
     [onToggleFavorite],
   );
@@ -436,10 +441,12 @@ function ReticulumPeerListPanel({
   useEffect(() => {
     if (!isActive) return;
     let cancelled = false;
-    void (async () => {
+    let loadSeq = 0;
+    const loadVerifiedHashes = async () => {
+      const seq = ++loadSeq;
       try {
         const rows = await window.electronAPI.db.getReticulumDestinations();
-        if (cancelled) return;
+        if (cancelled || seq !== loadSeq) return;
         const next = new Set<string>();
         for (const row of rows) {
           const r = row as {
@@ -461,11 +468,16 @@ function ReticulumPeerListPanel({
             errLikeToLogString(err),
         );
       }
-    })();
+    };
+    void loadVerifiedHashes();
+    const unsubscribe = subscribeReticulumDestinationVerificationChanged(() => {
+      void loadVerifiedHashes();
+    });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
-  }, [isActive, peersRevision, contacts, history]);
+  }, [isActive]);
 
   const runForcedRefresh = useCallback(async () => {
     setRefreshing(true);

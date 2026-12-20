@@ -113,7 +113,10 @@ import type {
   TelemetryPoint,
 } from '../lib/types';
 import { getConnection, setConnection } from '../stores/connectionStore';
-import { recordEnvironmentReading } from '../stores/environmentTelemetryStore';
+import {
+  recordEnvironmentReading,
+  subscribeEnvironmentHistoryCleared,
+} from '../stores/environmentTelemetryStore';
 import { useMessageStore } from '../stores/messageStore';
 import { mirrorMqttStatusForProtocol } from '../stores/mqttConnectionMirror';
 import {
@@ -244,6 +247,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
+  useEffect(
+    () =>
+      subscribeEnvironmentHistoryCleared(() => {
+        setEnvironmentTelemetry([]);
+      }),
+    [],
+  );
   const [rawPackets, setRawPackets] = useState<MeshcomRawPacketEntry[]>([]);
   const rawPacketsRef = useRef<MeshcomRawPacketEntry[]>([]);
   const [mqttStatus, setMqttStatus] = useState<MQTTStatus>('disconnected');
@@ -630,7 +640,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           ...reading,
         });
         if (nodeId > 0) {
-          recordEnvironmentReading('meshcom', identityId, nodeId, reading, 'rf');
+          recordEnvironmentReading('meshcom', identityId, nodeId, reading, 'rf', snap.updatedAt);
         }
       }
       if (snap.mheard?.length) {

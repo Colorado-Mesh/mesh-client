@@ -2124,6 +2124,8 @@ export interface ElectronAPI {
     start: (settings: TAKSettings) => Promise<void>;
     stop: () => Promise<void>;
     getStatus: () => Promise<TAKServerStatus>;
+    /** Persisted server settings, or null when none were saved. */
+    getSettings: () => Promise<TAKSettings | null>;
     getConnectedClients: () => Promise<TAKClientInfo[]>;
     generateDataPackage: () => Promise<void>;
     regenerateCertificates: () => Promise<void>;
