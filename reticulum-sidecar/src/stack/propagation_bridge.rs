@@ -1765,7 +1765,10 @@ impl PropagationBridge {
     fn note_client_establish_error(&self, state: PropagationClientState) {
         let mapped = match state {
             PropagationClientState::NoPath => Some("NoPath"),
-            PropagationClientState::LinkFailed => Some("NoLinkProof"),
+            // rsLXMF 1.6.1 LinkFailed is "Link closed before it was established"
+            // (establishment timeout / unreachable). Reverse-path proof failures
+            // surface as NoIdentityReceived / invalid proof, not this state.
+            PropagationClientState::LinkFailed => Some("LinkEstablishTimeout"),
             PropagationClientState::NoIdentityReceived => Some("LrproofIdentityMissing"),
             PropagationClientState::NoAccess => Some("NoAccess"),
             PropagationClientState::TransferFailed | PropagationClientState::Failed => {
@@ -1786,6 +1789,16 @@ impl PropagationBridge {
 
     pub fn last_establish_error(&self) -> Option<&'static str> {
         self.last_establish_error.lock().ok().and_then(|slot| *slot)
+    }
+
+    /// Record a hop-budget establish stall when the client never reported a
+    /// more specific sticky error.
+    pub fn note_client_establish_timeout(&self) {
+        if let Ok(mut slot) = self.last_establish_error.lock()
+            && slot.is_none()
+        {
+            *slot = Some("LinkEstablishTimeout");
+        }
     }
 
     /// Terminal establish failure message for WS / UI (granular LRPROOF when available).
@@ -3117,6 +3130,40 @@ mod tests {
         bridge.stamp_terminal_failure_from_peak(40.0);
         assert_eq!(bridge.last_establish_error(), None);
         assert_eq!(bridge.last_offer_error(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn client_link_failed_maps_to_establish_timeout() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-link-failed-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        bridge.note_client_establish_error(PropagationClientState::LinkFailed);
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        assert_eq!(
+            bridge.propagation_establish_fail_message(),
+            "propagation establish failed: LinkEstablishTimeout"
+        );
+        bridge.clear_sticky_errors();
+        bridge.note_client_establish_error(PropagationClientState::NoIdentityReceived);
+        assert_eq!(
+            bridge.last_establish_error(),
+            Some("LrproofIdentityMissing")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

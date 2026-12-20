@@ -497,6 +497,27 @@ impl LxmfOutboundDriver {
         )
     }
 
+    /// In-process local PN deposits never open the shared Offline Inbox Link.
+    fn deposit_uses_propagation_link(&self, msg_hash: &[u8; 32]) -> bool {
+        !(self.pn_cascade_local.contains(msg_hash) && self.local_prop_node.is_some())
+    }
+
+    /// True when a Link-using deposit to any PN currently holds the shared slot.
+    pub fn has_inflight_propagation_link_deposit(&self) -> bool {
+        self.pending_pn_deposits
+            .keys()
+            .any(|msg_hash| self.deposit_uses_propagation_link(msg_hash))
+    }
+
+    /// Link-using deposit in flight to a PN other than `dest`.
+    pub fn has_inflight_propagation_link_deposit_except(&self, dest: &[u8; 16]) -> bool {
+        self.pending_pn_deposits
+            .iter()
+            .any(|(msg_hash, (pn_hash, _))| {
+                pn_hash != dest && self.deposit_uses_propagation_link(msg_hash)
+            })
+    }
+
     /// Deposit over the Offline Inbox Link shared with `PropagationClient`.
     pub fn set_propagation_link_slot(&mut self, slot: PropagationLinkSlot) {
         self.link_delivery.set_propagation_link_slot(slot);
@@ -769,24 +790,35 @@ impl LxmfOutboundDriver {
         let is_local_cascade = self.pn_cascade_local.contains(&message.message_id());
         // In-process local PN deposit does not need the PN Link — skip busy deferral.
         let local_in_process = is_local_cascade && self.local_prop_node.is_some();
-        // Avoid racing a second LinkRequest to the same PN (sync or another deposit).
-        let sync_blocks = self.propagation_sync_target == Some(prop_hash);
-        let pending_blocks = self.has_inflight_delivery_to(&prop_hash);
+        // The shared PropagationLinkSlot holds one Link. A /get or deposit to any
+        // PN occupies it; opening another node tears the active Link down.
+        let sync_blocks = self.propagation_sync_target.is_some();
+        let pending_blocks = self.has_inflight_delivery_to(&prop_hash)
+            || self.has_inflight_propagation_link_deposit_except(&prop_hash);
+        let cross_pn_slot_busy = self
+            .propagation_sync_target
+            .is_some_and(|target| target != prop_hash)
+            || self.has_inflight_propagation_link_deposit_except(&prop_hash);
         if !local_in_process && should_defer_propagated_for_pn_link(sync_blocks, pending_blocks) {
             {
                 let msg_hash = message.message_id();
-                let defer_count = self
-                    .pn_deposit_defer_counts
-                    .entry(msg_hash)
-                    .and_modify(|c| *c = c.saturating_add(1))
-                    .or_insert(1);
-                if *defer_count >= PN_DEPOSIT_DEFER_ADVANCE_AFTER {
+                // Cross-PN slot holds are temporary; do not burn cascade budget on them.
+                let defer_count = if cross_pn_slot_busy {
+                    1
+                } else {
+                    *self
+                        .pn_deposit_defer_counts
+                        .entry(msg_hash)
+                        .and_modify(|c| *c = c.saturating_add(1))
+                        .or_insert(1)
+                };
+                if defer_count >= PN_DEPOSIT_DEFER_ADVANCE_AFTER {
                     tracing::warn!(
                         target: "lxmf-outbound",
                         prop = %prop_hex,
                         dest = %hex::encode(message.destination_hash()),
                         msg = %hex::encode(msg_hash),
-                        defer_count = *defer_count,
+                        defer_count,
                         sync_blocks,
                         pending_blocks,
                         "DeliverPropagated: PN link busy too long — advancing PN cascade"
@@ -4030,6 +4062,103 @@ mod tests {
             Some(&next),
             "after PN_DEPOSIT_DEFER_ADVANCE_AFTER busy defers, cascade advances"
         );
+    }
+
+    #[test]
+    fn cross_pn_sync_defers_deposit_without_advancing_cascade() {
+        use lxmf_core::router::{LxmRouter, RouterConfig};
+        use tokio::sync::broadcast;
+
+        let identity = Identity::new();
+        let (tx, _rx) = mpsc::channel(8);
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let dest_hash = dest(0xcd);
+        let pn_a = dest(0xaa);
+        let pn_b = dest(0xbb);
+        driver.register_identity_key(&hex::encode(dest_hash), Identity::new().get_public_key());
+        driver.register_identity_key(&hex::encode(pn_a), Identity::new().get_public_key());
+        driver.register_identity_key(&hex::encode(pn_b), Identity::new().get_public_key());
+
+        let mut router = LxmRouter::new(RouterConfig::default());
+        let (event_tx, _event_rx) = broadcast::channel(16);
+        driver.set_propagation_node(&mut router, Some(pn_a));
+        driver.set_pn_cascade_candidates(vec![
+            PnCascadeCandidate {
+                hash: pn_a,
+                is_local: false,
+                is_discovered: false,
+                hops: Some(1),
+                medium: None,
+                id: "pn-a".into(),
+            },
+            PnCascadeCandidate {
+                hash: pn_b,
+                is_local: false,
+                is_discovered: false,
+                hops: Some(2),
+                medium: None,
+                id: "pn-b".into(),
+            },
+        ]);
+        driver.set_propagation_sync_target(Some(pn_b));
+
+        let msg = lxmf_compose::test_support::fixed_message(
+            dest_hash,
+            "cross-pn",
+            DeliveryMethod::Propagated,
+        );
+        let msg_hash = msg.message_id();
+        for _ in 0..PN_DEPOSIT_DEFER_ADVANCE_AFTER {
+            driver.deliver_propagated(&mut router, &event_tx, msg.clone(), pn_a);
+        }
+        assert_eq!(
+            driver.pending_pn_targets.get(&msg_hash),
+            Some(&pn_a),
+            "cross-PN /get must defer the deposit without cascading off PN A"
+        );
+        assert!(driver.pending_pn_deposits.is_empty());
+    }
+
+    #[test]
+    fn inflight_deposit_to_other_pn_marks_shared_slot_busy() {
+        let identity = Identity::new();
+        let (tx, _rx) = mpsc::channel(8);
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let pn_a = dest(0xaa);
+        let pn_b = dest(0xbb);
+        let msg_hash = [0x11; 32];
+        driver
+            .pending_pn_deposits
+            .insert(msg_hash, (pn_a, Some([0x22; 32])));
+        assert!(driver.has_inflight_propagation_link_deposit());
+        assert!(driver.has_inflight_propagation_link_deposit_except(&pn_b));
+        assert!(!driver.has_inflight_delivery_to(&pn_b));
+        assert!(
+            driver.has_inflight_delivery_to(&pn_a)
+                || driver.has_inflight_propagation_link_deposit(),
+            "/get to PN B must see the shared slot as busy while PN A deposit is in flight"
+        );
+    }
+
+    #[test]
+    fn local_in_process_deposit_does_not_hold_shared_propagation_slot() {
+        use lxmf_core::propagation_node::{PropagationNode, PropagationNodeConfig};
+
+        let identity = Identity::new();
+        let (tx, _rx) = mpsc::channel(8);
+        let mut driver = LxmfOutboundDriver::new(tx, &identity, &"aabb".repeat(8));
+        let local_pn = dest(0xcc);
+        let msg_hash = [0x33; 32];
+        driver.set_local_prop_node(Some(Arc::new(Mutex::new(PropagationNode::new(
+            PropagationNodeConfig::default(),
+            local_pn,
+        )))));
+        driver.pn_cascade_local.insert(msg_hash);
+        driver
+            .pending_pn_deposits
+            .insert(msg_hash, (local_pn, Some([0x44; 32])));
+        assert!(!driver.has_inflight_propagation_link_deposit());
+        assert!(!driver.has_inflight_propagation_link_deposit_except(&dest(0xbb)));
     }
 
     /// T1: outbound DeliverPropagated → in-process local accept → stored_locally → drain.

@@ -189,6 +189,48 @@ describe('rrcHubStore', () => {
     expect(useRrcHubStore.getState().getHub(hash)?.announce_stamped).toBe(false);
   });
 
+  it('keeps a satellite-hydrated announce stamp when a stale refresh finishes later', async () => {
+    const hash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    let resolveList: ((value: { hubs: RrcHubInfo[] }) => void) | undefined;
+    vi.mocked(window.electronAPI.reticulum.rrc.listHubs).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    const pending = useRrcHubStore.getState().refreshFromSidecar();
+    await vi.waitFor(() => {
+      expect(resolveList).toBeTypeOf('function');
+    });
+    useRrcHubStore.getState().hydrateSatelliteHubs(
+      new Map([
+        [
+          hash,
+          {
+            destination_hash: hash,
+            display_name: 'Live Hub',
+            source: 'discovered',
+            announce_stamped: false,
+          },
+        ],
+      ]),
+    );
+    resolveList?.({
+      hubs: [
+        {
+          destination_hash: hash,
+          display_name: 'Live Hub',
+          source: 'discovered',
+          hops: 2,
+          announce_stamped: true,
+          favorited: false,
+        },
+      ],
+    });
+    await pending;
+    expect(useRrcHubStore.getState().getHub(hash)?.announce_stamped).toBe(false);
+  });
+
   it('applies WELCOME hub name over announce', () => {
     useRrcHubStore.getState().upsertFromEvent({
       destination_hash: 'cccccccccccccccccccccccccccccccc',

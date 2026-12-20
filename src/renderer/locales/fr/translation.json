@@ -7307,8 +7307,8 @@
     "connectByHashHint": "Entrez le hachage de destination de 32 caractères du hub pour vous connecter à celui-là.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Hors de date",
-    "outdatedHubWarning": "Ce hub RRC est obsolète. Il a annoncé sans timbre actuel Reticulum. Les serveurs plus anciens cesseront de fonctionner avec des clients à jour – préférez un hub mis à niveau."
+    "outdatedHubBadge": "Obsolète",
+    "outdatedHubWarning": "Ce hub RRC est obsolète. Il s'est annoncé sans stamp Reticulum actuel. Les anciens serveurs cesseront de fonctionner avec les clients à jour — préférez un hub mis à niveau."
   },
   "signalMeter": {
     "rssi": "RSSI",

@@ -7421,8 +7421,8 @@
     "connectByHashHint": "Введите 32-схамный хэш назначения хаба, чтобы подключиться к нему.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Устарее",
-    "outdatedHubWarning": "Этот центр RRC устарел. Объявлено без текущей Reticulum марки. Старые серверы перестанут работать с современными клиентами — предпочтут модернизированный концентратор."
+    "outdatedHubBadge": "Устарело",
+    "outdatedHubWarning": "Этот RRC-хаб устарел. Он анонсировался без актуального stamp Reticulum. Старые серверы перестанут работать с современными клиентами — предпочтите обновлённый хаб."
   },
   "signalMeter": {
     "rssi": "РССИ",
