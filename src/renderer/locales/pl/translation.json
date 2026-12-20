@@ -7417,8 +7417,8 @@
     "connectByHashHint": "Wprowadź 32-znakowy skrót docelowy centrum, aby się z nim połączyć.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Nieaktualne",
-    "outdatedHubWarning": "Ten hub RRC jest nieaktualny. Zapowiedział bez aktualnego znaczka Reticulum. Starsze serwery przestaną działać z aktualnymi klientami — preferują ulepszony hub."
+    "outdatedHubBadge": "Nieaktualny",
+    "outdatedHubWarning": "Ten hub RRC jest nieaktualny. Ogłosił się bez aktualnego stampu Reticulum. Starsze serwery przestaną działać z aktualnymi klientami — wybierz zaktualizowany hub."
   },
   "signalMeter": {
     "rssi": "RSSI",

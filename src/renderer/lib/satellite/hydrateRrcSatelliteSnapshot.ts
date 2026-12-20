@@ -57,7 +57,7 @@ export function hydrateRrcSatelliteSnapshot(data: SatelliteRrcSnapshot): void {
       announce_stamped: hub.announce_stamped,
     });
   }
-  useRrcHubStore.setState({ hubs, lastRefreshAt: Date.now() });
+  useRrcHubStore.getState().hydrateSatelliteHubs(hubs);
 
   const focused = data.hubDestHash?.trim().toLowerCase() || null;
   const rooms = new Map<string, RrcRoomInfo>();

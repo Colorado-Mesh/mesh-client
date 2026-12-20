@@ -7307,8 +7307,8 @@
     "connectByHashHint": "Hub'ın 32 karakterli hedef hash'i ile bağlantı kurmak için girin.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Çıkış tarihi",
-    "outdatedHubWarning": "Bu RRC merkezi güncel değil. Güncel Reticulum damgası olmadan duyurulu. Eski sunucular güncel müşterilerle çalışmayı durduracak - yükseltilmiş bir hub tercih ediyor."
+    "outdatedHubBadge": "Güncel değil",
+    "outdatedHubWarning": "Bu RRC hub güncel değil. Güncel bir Reticulum stamp olmadan duyuru yaptı. Eski sunucular güncel istemcilerle çalışmayı bırakacak — yükseltilmiş bir hub tercih edin."
   },
   "signalMeter": {
     "rssi": "RSSI",

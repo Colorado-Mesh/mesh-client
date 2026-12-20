@@ -1836,6 +1836,27 @@ describe('RrcPanel', () => {
     });
     expect(window.electronAPI.reticulum.rrc.send).not.toHaveBeenCalled();
   });
+
+  it('does not refresh hubs from the sidecar in satellite pop-out mode', async () => {
+    vi.mocked(isReticulumSidecarRunning).mockResolvedValue(true);
+    vi.mocked(window.electronAPI.reticulum.rrc.listHubs).mockClear();
+    const remoteSession = {
+      connectHub: vi.fn(),
+      disconnectHub: vi.fn(),
+      joinRoom: vi.fn(),
+      partRoom: vi.fn(),
+      selectRoom: vi.fn(),
+      refreshHubs: vi.fn(),
+      listRooms: vi.fn(),
+      requestWho: vi.fn(),
+      setNickname: vi.fn(),
+    };
+    render(<RrcPanel isActive remoteSession={remoteSession} />);
+    await waitFor(() => {
+      expect(isReticulumSidecarRunning).toHaveBeenCalled();
+    });
+    expect(window.electronAPI.reticulum.rrc.listHubs).not.toHaveBeenCalled();
+  });
 });
 
 describe('RrcPanel v6 layout', () => {

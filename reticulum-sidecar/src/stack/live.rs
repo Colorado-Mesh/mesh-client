@@ -3900,6 +3900,7 @@ impl LiveBridge {
                             if propagation.is_local_serving()
                                 && !propagation.sync_active()
                                 && !driver.has_inflight_delivery_to(&peer_hash)
+                                && !driver.has_inflight_propagation_link_deposit()
                                 && driver.propagation_sync_target().is_none()
                             {
                                 driver.set_propagation_sync_target(Some(peer_hash));
@@ -3924,7 +3925,9 @@ impl LiveBridge {
                                 &driver,
                                 &mut host_periodic_get_rr,
                             ) {
-                                if !driver.has_inflight_delivery_to(&peer_hash) {
+                                if !driver.has_inflight_delivery_to(&peer_hash)
+                                    && !driver.has_inflight_propagation_link_deposit()
+                                {
                                     driver.set_propagation_sync_target(Some(peer_hash));
                                     start_silent_get = Some((peer_hash, "get_periodic"));
                                     last_host_periodic_get_at = Some(Instant::now());
@@ -5305,7 +5308,9 @@ impl LiveBridge {
             if !driver.owns_propagation_sync(token) {
                 return Err("PROPAGATION_SYNC_SUPERSEDED".into());
             }
-            if driver.has_inflight_delivery_to(&hash) {
+            if driver.has_inflight_delivery_to(&hash)
+                || driver.has_inflight_propagation_link_deposit()
+            {
                 driver.release_propagation_sync_owner(token, hash);
                 tracing::info!(
                     target: "propagation-sync",
@@ -5359,7 +5364,7 @@ impl LiveBridge {
         let outbound_busy = self
             .outbound
             .lock()
-            .map(|d| d.has_inflight_delivery_to(&hash))
+            .map(|d| d.has_inflight_delivery_to(&hash) || d.has_inflight_propagation_link_deposit())
             .unwrap_or(false);
         if outbound_busy {
             release_claim();
@@ -8526,9 +8531,10 @@ fn spawn_client_download_driver_task(
                         current_iface.as_deref(),
                         current_via.as_deref(),
                     );
-                    let message =
-                        terminal_establish_failure(&bridge, failover_round, &tried_interfaces);
                     run_guarded(&|| {
+                        bridge.note_client_establish_timeout();
+                        let message =
+                            terminal_establish_failure(&bridge, failover_round, &tried_interfaces);
                         emit_progress(false, 0.0, Some(&message));
                     });
                     break 'attempt;

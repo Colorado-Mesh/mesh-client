@@ -7371,8 +7371,8 @@
     "connectByHashHint": "Zadejte 32-znakový cílový hash rozbočovače a připojte se k němu.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Zastaralé",
-    "outdatedHubWarning": "Tento RRC hub je zastaralý. Oznámila bez aktuálního razítka Reticulum. Starší servery přestanou pracovat s aktuálními klienty – preferují upgradovaný rozbočovač."
+    "outdatedHubBadge": "Zastaralý",
+    "outdatedHubWarning": "Tento RRC hub je zastaralý. Oznámil se bez aktuálního stampu Reticulum. Starší servery přestanou fungovat s aktuálními klienty — upřednostněte upgradovaný hub."
   },
   "signalMeter": {
     "rssi": "\"RSSI\"",

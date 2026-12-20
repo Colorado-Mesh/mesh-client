@@ -1765,7 +1765,10 @@ impl PropagationBridge {
     fn note_client_establish_error(&self, state: PropagationClientState) {
         let mapped = match state {
             PropagationClientState::NoPath => Some("NoPath"),
-            PropagationClientState::LinkFailed => Some("NoLinkProof"),
+            // rsLXMF 1.6.1 LinkFailed is "Link closed before it was established"
+            // (establishment timeout / unreachable). Reverse-path proof failures
+            // surface as NoIdentityReceived / invalid proof, not this state.
+            PropagationClientState::LinkFailed => Some("LinkEstablishTimeout"),
             PropagationClientState::NoIdentityReceived => Some("LrproofIdentityMissing"),
             PropagationClientState::NoAccess => Some("NoAccess"),
             PropagationClientState::TransferFailed | PropagationClientState::Failed => {
@@ -1786,6 +1789,16 @@ impl PropagationBridge {
 
     pub fn last_establish_error(&self) -> Option<&'static str> {
         self.last_establish_error.lock().ok().and_then(|slot| *slot)
+    }
+
+    /// Record a hop-budget establish stall when the client never reported a
+    /// more specific sticky error.
+    pub fn note_client_establish_timeout(&self) {
+        if let Ok(mut slot) = self.last_establish_error.lock()
+            && slot.is_none()
+        {
+            *slot = Some("LinkEstablishTimeout");
+        }
     }
 
     /// Terminal establish failure message for WS / UI (granular LRPROOF when available).
@@ -3121,6 +3134,89 @@ mod tests {
     }
 
     #[test]
+    fn client_link_failed_maps_to_establish_timeout() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-link-failed-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        bridge.note_client_establish_error(PropagationClientState::LinkFailed);
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        assert_eq!(
+            bridge.propagation_establish_fail_message(),
+            "propagation establish failed: LinkEstablishTimeout"
+        );
+        bridge.clear_sticky_errors();
+        bridge.note_client_establish_error(PropagationClientState::NoIdentityReceived);
+        assert_eq!(
+            bridge.last_establish_error(),
+            Some("LrproofIdentityMissing")
+        );
+        bridge.note_client_establish_timeout();
+        assert_eq!(
+            bridge.last_establish_error(),
+            Some("LrproofIdentityMissing"),
+            "timeout must not replace a more specific establish error"
+        );
+        bridge.clear_sticky_errors();
+        bridge.note_client_establish_timeout();
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stale_sync_run_cannot_write_establish_timeout() {
+        let dir = tempfile::Builder::new()
+            .prefix("mesh-prop-bridge-stale-timeout-")
+            .tempdir()
+            .expect("temp dir")
+            .keep();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("tmpdir");
+        let (tx, _rx) = mpsc::channel(8);
+        let identity = rns_identity::identity::Identity::new();
+        let bridge = PropagationBridge::new(
+            tx,
+            [0xab; 16],
+            dir.join("store"),
+            &identity,
+            &zero_cost_policy(),
+        )
+        .expect("bridge");
+        let active = AtomicU64::new(2);
+        assert!(!bridge.run_if_current(&active, 1, || {
+            bridge.note_client_establish_timeout();
+        }));
+        assert_eq!(bridge.last_establish_error(), None);
+        assert!(bridge.run_if_current(&active, 2, || {
+            bridge.note_client_establish_timeout();
+        }));
+        assert_eq!(bridge.last_establish_error(), Some("LinkEstablishTimeout"));
+        let live = include_str!("live.rs");
+        let call = live
+            .find("bridge.note_client_establish_timeout();")
+            .expect("stall timeout write");
+        let before = &live[call.saturating_sub(80)..call];
+        assert!(
+            before.contains("run_guarded"),
+            "exhausted establish stall must write LinkEstablishTimeout under the owning run guard"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn propagation_establish_fail_message_prefers_sticky_error() {
         let dir = tempfile::Builder::new()
             .prefix("mesh-prop-bridge-failmsg-")
@@ -3745,6 +3841,23 @@ mod tests {
                 && live.contains("emit_ui")
                 && live.contains("get_post_peer"),
             "peer /offer Complete must sequence silent client /get"
+        );
+        let queue_at = live
+            .find("propagation.queue_post_peer_get(peer_hash);")
+            .expect("post-peer get queue");
+        let queue_gate = &live[queue_at.saturating_sub(280)..queue_at];
+        assert!(
+            !queue_gate.contains("has_inflight_propagation_link_deposit"),
+            "offer Complete must record the peer inbox pull even if another PN deposit holds the Link"
+        );
+        let take_at = live
+            .find("propagation.take_pending_post_peer_get()")
+            .expect("post-peer get take");
+        let take_gate = &live[take_at..take_at.saturating_add(760).min(live.len())];
+        assert!(
+            take_gate.contains("has_inflight_propagation_link_deposit")
+                && take_gate.contains("queue_post_peer_get(peer_hash)"),
+            "queued post-peer /get must defer and requeue while a Link deposit is in flight"
         );
         assert!(
             live.contains("HOST_PERIODIC_GET_INTERVAL")

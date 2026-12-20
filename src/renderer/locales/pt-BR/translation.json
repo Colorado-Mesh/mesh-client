@@ -7308,7 +7308,7 @@
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
     "outdatedHubBadge": "Desatualizado",
-    "outdatedHubWarning": "Este hub RRC está desatualizado. Ele anunciou sem um selo Reticulum atual. Os servidores mais antigos deixarão de trabalhar com clientes atualizados – prefira um hub atualizado."
+    "outdatedHubWarning": "Este hub RRC está desatualizado. Ele se anunciou sem um stamp Reticulum atual. Servidores antigos deixarão de funcionar com clientes atualizados — prefira um hub atualizado."
   },
   "signalMeter": {
     "rssi": "RSSI",

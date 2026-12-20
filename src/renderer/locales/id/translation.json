@@ -7307,8 +7307,8 @@
     "connectByHashHint": "Masukkan pusat 32-karakter tujuan hash untuk terhubung ke sana.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "Kedaluwarcanan",
-    "outdatedHubWarning": "Hub RRC ini sudah ketinggalan zaman. Ini diumumkan tanpa stempel Reticulum saat ini. Server yang lebih tua akan berhenti bekerja dengan klien terbaru – lebih memilih hub yang ditingkatkan."
+    "outdatedHubBadge": "Usang",
+    "outdatedHubWarning": "Hub RRC ini sudah usang. Hub ini mengumumkan tanpa stamp Reticulum terkini. Server lama akan berhenti bekerja dengan klien mutakhir — utamakan hub yang sudah ditingkatkan."
   },
   "signalMeter": {
     "rssi": "RSSI",

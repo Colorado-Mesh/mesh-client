@@ -351,7 +351,7 @@ function RrcPanel({
         const running = await isReticulumSidecarRunning();
         if (!cancelled) {
           setSidecarRunning(running);
-          if (running) await refreshFromSidecar();
+          if (running && !remoteSession) await refreshFromSidecar();
         }
       } catch (e) {
         console.debug('[RrcPanel] sidecar status ' + errLikeToLogString(e));
@@ -359,7 +359,7 @@ function RrcPanel({
     })();
     const unsub = window.electronAPI.reticulum.onStatus((s) => {
       setSidecarRunning(s.running);
-      if (s.running) {
+      if (s.running && !remoteSession) {
         void refreshFromSidecar().catch((e: unknown) => {
           console.debug('[RrcPanel] refresh on status ' + errLikeToLogString(e));
         });
@@ -369,7 +369,7 @@ function RrcPanel({
       cancelled = true;
       unsub();
     };
-  }, [refreshFromSidecar]);
+  }, [refreshFromSidecar, remoteSession]);
 
   // The selected room only counts as seen while its conversation is on screen: the compact layout
   // shows the room list instead, and a message arriving then must still raise an unread.

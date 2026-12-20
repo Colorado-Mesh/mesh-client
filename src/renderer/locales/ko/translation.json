@@ -7307,8 +7307,8 @@
     "connectByHashHint": "허브의 32자 대상 해시를 입력하여 연결합니다.",
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
-    "outdatedHubBadge": "아웃 오브 데이트",
-    "outdatedHubWarning": "이 RRC 허브는 구식입니다. 현재 Reticulum 스탬프 없이 발표했습니다. 이전 서버는 최신 클라이언트와의 작업을 중지합니다. 업그레이드 된 허브를 선호합니다."
+    "outdatedHubBadge": "오래됨",
+    "outdatedHubWarning": "이 RRC 허브는 오래되었습니다. 현재 Reticulum stamp 없이 아나운스했습니다. 이전 서버는 최신 클라이언트와 더 이상 동작하지 않습니다. 업그레이드된 허브를 우선하세요."
   },
   "signalMeter": {
     "rssi": "RSSI",

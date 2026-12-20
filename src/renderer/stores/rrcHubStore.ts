@@ -72,6 +72,7 @@ export interface RrcHubStoreState {
   hubs: Map<string, RrcHubInfo>;
   lastRefreshAt: number | null;
   refreshFromSidecar: () => Promise<void>;
+  hydrateSatelliteHubs: (hubs: Map<string, RrcHubInfo>) => void;
   upsertFromEvent: (hub: RrcHubInfo) => void;
   applyWelcomeName: (hash: string, hubName: string) => void;
   toggleFavorite: (hash: string, favorited: boolean) => Promise<void>;
@@ -83,6 +84,13 @@ export interface RrcHubStoreState {
 export const useRrcHubStore = create<RrcHubStoreState>((set, get) => ({
   hubs: new Map(),
   lastRefreshAt: null,
+
+  hydrateSatelliteHubs: (hubs) => {
+    for (const [key, hub] of hubs) {
+      if (typeof hub.announce_stamped === 'boolean') bumpAnnounceStampEpoch(key);
+    }
+    set({ hubs, lastRefreshAt: Date.now() });
+  },
 
   refreshFromSidecar: async () => {
     try {

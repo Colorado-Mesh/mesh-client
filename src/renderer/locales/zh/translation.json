@@ -7303,7 +7303,7 @@
     "toolbarLabel": "RRC chat controls",
     "manualHashInputPlaceholder": "32-char hex hash",
     "outdatedHubBadge": "过时",
-    "outdatedHubWarning": "这个RRC中心已过时。未发布当前Reticulum盖章的公告。较老的服务器将停止与最新客户端的处理——更希望升级后的服务器集线器。"
+    "outdatedHubWarning": "此 RRC 集线器已过时。它在公告中未包含当前的 Reticulum stamp。较旧的服务器将无法与最新客户端配合工作——请优先使用已升级的集线器。"
   },
   "signalMeter": {
     "rssi": "RSSI",
