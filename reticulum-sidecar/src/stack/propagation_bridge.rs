@@ -42,14 +42,11 @@ const MAX_PEERING_KEY_JOBS: usize = 8;
 /// Bound growth on long-lived stacks while covering multi-PN re-sync.
 const CLIENT_HAVE_ID_CAP: usize = 8192;
 
-/// Most announced link cost the sidecar grinds a link request stamp for. Link owners open
-/// links with their locks held (the outbound driver with the router lock too), and a grind
-/// doubles in time with each unit of cost, on every CPU from cost 10, until
-/// `lr_stamp_timeout` (15 s by default); a node may announce up to 40. LXMF announces 3.25,
-/// and 12.5 is the default `lr_cost`, what the sidecar already grinds for a node that
-/// announced none. A node announcing more gets an unstamped request, which Reticulum 1.6.2
-/// refuses, instead of holding those locks and the CPUs.
-#[cfg(test)]
+/// Most announced link cost the sidecar will open a link for. Runtime Links grind
+/// the destination's announced cost on their own task until `lr_stamp_timeout`
+/// (15 s by default); a node may announce up to 40. LXMF announces 3.25, and 12.5
+/// is the default `lr_cost`. A node announcing more is refused before the grind
+/// starts, including autopeer `/offer`, instead of burning CPUs until timeout.
 pub(crate) const MAX_GROUND_LINK_COST: f64 = 12.5;
 
 /// Test helper for the former sidecar LXMF stamper cap. Runtime Links now stamp
@@ -774,6 +771,20 @@ impl PropagationBridge {
         remote_hash: [u8; 16],
         peering: Option<([u8; 16], [u8; 16], f64, Option<Vec<u8>>)>,
     ) -> bool {
+        if let Ok(mut slot) = self.last_establish_error.lock() {
+            *slot = None;
+        }
+        {
+            let Ok(session) = self.sync.lock() else {
+                return false;
+            };
+            if session.handle.is_some() {
+                return false;
+            }
+        }
+        if self.refuse_over_budget_link_cost(remote_hash) {
+            return false;
+        }
         let Ok(mut session) = self.sync.lock() else {
             return false;
         };
@@ -793,6 +804,20 @@ impl PropagationBridge {
 
     /// Start outbound peer sync with a fully-built offer policy (local host peer loop).
     pub fn start_sync_with_policy(&self, policy: OutboundOfferPolicy) -> bool {
+        if let Ok(mut slot) = self.last_establish_error.lock() {
+            *slot = None;
+        }
+        {
+            let Ok(session) = self.sync.lock() else {
+                return false;
+            };
+            if session.handle.is_some() {
+                return false;
+            }
+        }
+        if self.refuse_over_budget_link_cost(policy.peer_hash) {
+            return false;
+        }
         let Ok(mut session) = self.sync.lock() else {
             return false;
         };
@@ -801,6 +826,40 @@ impl PropagationBridge {
         }
         self.clear_sticky_errors();
         self.spawn_peer_sync(&mut session, policy)
+    }
+
+    /// True when the destination announced a link cost above [`MAX_GROUND_LINK_COST`].
+    /// Unknown or unrecalled costs stay allowed; runtime then stamps at `lr_cost`.
+    fn refuse_over_budget_link_cost(&self, dest: [u8; 16]) -> bool {
+        let Some(cost) = self.recall_announced_link_cost(dest) else {
+            return false;
+        };
+        if cost.is_nan() || cost > MAX_GROUND_LINK_COST {
+            tracing::info!(
+                destination = %hex::encode(dest),
+                cost,
+                "link refused: announced link cost above what the sidecar grinds"
+            );
+            if let Ok(mut slot) = self.last_establish_error.lock() {
+                *slot = Some("LinkCostTooHigh");
+            }
+            return true;
+        }
+        false
+    }
+
+    fn recall_announced_link_cost(&self, dest: [u8; 16]) -> Option<f64> {
+        let handle = tokio::runtime::Handle::try_current().ok()?;
+        if handle.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+            return None;
+        }
+        let transport_tx = self.transport_tx.clone();
+        tokio::task::block_in_place(|| {
+            handle.block_on(rns_runtime::link_stamp::recall_link_cost(
+                &transport_tx,
+                dest,
+            ))
+        })
     }
 
     fn spawn_peer_sync(&self, session: &mut PeerSyncSession, policy: OutboundOfferPolicy) -> bool {
@@ -849,6 +908,9 @@ impl PropagationBridge {
     pub fn start_client_download(&self, pn_hash: [u8; 16], link_hops: u8) -> bool {
         if let Ok(mut slot) = self.last_establish_error.lock() {
             *slot = None;
+        }
+        if self.refuse_over_budget_link_cost(pn_hash) {
+            return false;
         }
         let Ok(mut client) = self.client.lock() else {
             return false;
@@ -2363,7 +2425,7 @@ mod tests {
     }
 
     /// Bridge wired to [`link_cost_transport`]; must run on a multi-thread runtime, where
-    /// the link stamper may block in place while it recalls the node's cost.
+    /// start may block in place while it recalls the node's announced link cost.
     fn stamp_test_bridge(
         tag: &str,
         link_cost: Option<f64>,
@@ -2439,45 +2501,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Runtime Links stamp off the sidecar locks. An expensive announced cost may
-    /// grind until `lr_stamp_timeout`; polling must stay responsive either way.
+    /// An announced cost above the sidecar budget is refused before runtime
+    /// starts a link-request grind.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn client_get_poll_stays_responsive_for_an_expensive_node() {
+    async fn client_get_refuses_an_expensive_node_before_stamping() {
         let (bridge, dir, requests) = stamp_test_bridge("get-expensive", Some(24.0));
         let pn = [0x5B; 16];
-        assert!(bridge.start_client_download(pn, 1));
-        for _ in 0..50 {
-            let started = std::time::Instant::now();
-            let _ = bridge.poll_client_download(&HashMap::new());
-            assert!(
-                started.elapsed() < Duration::from_secs(1),
-                "client download poll blocked on an expensive link-request stamp"
-            );
-            if requests.try_recv().is_ok() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        assert!(!bridge.start_client_download(pn, 1));
+        assert_eq!(bridge.last_establish_error(), Some("LinkCostTooHigh"));
+        assert!(requests.try_recv().is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn peer_offer_poll_stays_responsive_for_an_expensive_node() {
+    async fn peer_offer_refuses_an_expensive_node_before_stamping() {
         let (bridge, dir, requests) = stamp_test_bridge("offer-expensive", Some(24.0));
         let peer = [0x6C; 16];
-        assert!(bridge.start_sync(peer, None));
-        for _ in 0..50 {
-            let started = std::time::Instant::now();
-            let _ = bridge.sync_progress();
-            assert!(
-                started.elapsed() < Duration::from_secs(1),
-                "peer sync poll blocked on an expensive link-request stamp"
-            );
-            if requests.try_recv().is_ok() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        assert!(!bridge.start_sync(peer, None));
+        assert_eq!(bridge.last_establish_error(), Some("LinkCostTooHigh"));
+        assert!(requests.try_recv().is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn host_peer_sync_refuses_an_expensive_node_before_stamping() {
+        let (bridge, dir, requests) = stamp_test_bridge("offer-policy-expensive", Some(24.0));
+        let peer = [0x6D; 16];
+        assert!(!bridge.start_sync_with_policy(OutboundOfferPolicy::unrestricted(peer)));
+        assert_eq!(bridge.last_establish_error(), Some("LinkCostTooHigh"));
+        assert!(requests.try_recv().is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3641,6 +3693,11 @@ mod tests {
             "host peer loop must start policy-aware sync"
         );
         assert!(
+            live.contains("LinkCostTooHigh")
+                && live.contains("mark_offer_generation_processed(offer_generation)"),
+            "host peer loop must skip a peer whose announced link cost is above the sidecar budget"
+        );
+        assert!(
             live.contains("queue_post_peer_get")
                 && live.contains("take_pending_post_peer_get")
                 && live.contains("emit_ui")
@@ -3668,6 +3725,14 @@ mod tests {
         assert!(
             bridge.contains("start_sync_with_policy"),
             "bridge must expose policy sync for host peer loop"
+        );
+        assert!(
+            !bridge.contains("#[cfg(test)]\npub(crate) const MAX_GROUND_LINK_COST")
+                && bridge.contains("fn refuse_over_budget_link_cost")
+                && bridge.contains("refuse_over_budget_link_cost(remote_hash)")
+                && bridge.contains("refuse_over_budget_link_cost(policy.peer_hash)")
+                && bridge.contains("refuse_over_budget_link_cost(pn_hash)"),
+            "production peer /offer and client /get must refuse announced link costs above the sidecar budget"
         );
         assert!(
             bridge.contains("apply_peer_sync_terminal")

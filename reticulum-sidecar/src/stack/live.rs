@@ -8808,6 +8808,17 @@ fn drive_local_host_peer_sync(
             peer = %hex::encode(peer_hash),
             "local host queued outbound peer inventory sync"
         );
+    } else if propagation.last_establish_error() == Some("LinkCostTooHigh")
+        && let Some(peer) = router.peers.get_mut(&peer_hash)
+    {
+        // Alive peers ignore backoff, so skip this generation instead of
+        // reselecting a destination whose announced link cost we will not grind.
+        peer.mark_offer_generation_processed(offer_generation);
+        tracing::info!(
+            target: "propagation-sync",
+            peer = %hex::encode(peer_hash),
+            "local host skipped peer whose announced link cost is above the sidecar budget"
+        );
     }
 }
 

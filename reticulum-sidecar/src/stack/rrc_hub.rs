@@ -353,7 +353,7 @@ impl RrcHubHandle {
                         if let Some(link_id) = established
                             && let Ok(mut core) = core.lock()
                         {
-                            core.on_link_established(link_id, Instant::now());
+                            actions = core.on_link_established(link_id, Instant::now());
                         }
                     }
                     identified = registration.events.links_identified.recv() => {
