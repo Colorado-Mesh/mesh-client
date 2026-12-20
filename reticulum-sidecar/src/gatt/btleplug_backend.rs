@@ -566,6 +566,63 @@ fn connect_address_for(
     ble_id_match_key(&format!("{:?}", peripheral.id()))
 }
 
+const MAX_SCANNED_RSSI_KEYS: usize = 512;
+
+#[derive(Default)]
+struct ScannedRssiCache {
+    entries: HashMap<String, i16>,
+}
+
+impl ScannedRssiCache {
+    fn insert_bounded(&mut self, key: String, rssi: i16) {
+        if self.entries.len() < MAX_SCANNED_RSSI_KEYS || self.entries.contains_key(&key) {
+            self.entries.insert(key, rssi);
+        }
+    }
+
+    fn remember_latest(&mut self, devices: &[ScannedDevice]) {
+        // Keep only the latest scan so rotating BLE addresses and long-running sessions
+        // cannot grow the cache indefinitely.
+        self.entries.clear();
+        for d in devices {
+            let Some(rssi) = d.rssi else { continue };
+            // Match connect-time `normalize_address` keys (MAC punctuation stripped).
+            if let Ok(norm) = normalize_address(&d.address) {
+                self.insert_bounded(norm, rssi);
+            }
+            let lower = d.address.to_ascii_lowercase();
+            self.insert_bounded(lower.clone(), rssi);
+            let compact: String = lower.chars().filter(char::is_ascii_hexdigit).collect();
+            if compact.len() >= 12 {
+                self.insert_bounded(compact, rssi);
+            }
+        }
+    }
+
+    fn get(&self, address: &str) -> Option<i16> {
+        let key = address.to_ascii_lowercase();
+        if let Some(rssi) = self.entries.get(&key).copied() {
+            return Some(rssi);
+        }
+        if let Some(rssi) = normalize_address(address)
+            .ok()
+            .and_then(|norm| self.entries.get(&norm).copied())
+        {
+            return Some(rssi);
+        }
+        let compact: String = key.chars().filter(char::is_ascii_hexdigit).collect();
+        if compact.len() >= 12 {
+            return self.entries.get(&compact).copied();
+        }
+        None
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
 struct OpenConn {
     peripheral: Peripheral,
     write_char: Characteristic,
@@ -591,7 +648,7 @@ pub struct BtleplugBackend {
     open: Mutex<HashMap<String, OpenConn>>,
     /// RSSI from the most recent advertisement / scan, keyed by normalized connect address.
     /// `std` mutex: sync helpers must not silently drop samples via `try_lock`.
-    last_seen_rssi: std::sync::Mutex<HashMap<String, i16>>,
+    last_seen_rssi: std::sync::Mutex<ScannedRssiCache>,
 }
 
 /// Outcome of the adapter scan sleep. A cancelled wait must not treat the
@@ -632,7 +689,7 @@ impl BtleplugBackend {
             scan_abort,
             scan_abort_pending,
             open: Mutex::new(HashMap::new()),
-            last_seen_rssi: std::sync::Mutex::new(HashMap::new()),
+            last_seen_rssi: std::sync::Mutex::new(ScannedRssiCache::default()),
         })
     }
 
@@ -872,53 +929,17 @@ impl BtleplugBackend {
     }
 
     fn remember_scanned_rssi(&self, devices: &[ScannedDevice]) {
-        let mut map = self
-            .last_seen_rssi
+        self.last_seen_rssi
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for d in devices {
-            let Some(rssi) = d.rssi else { continue };
-            // Match connect-time `normalize_address` keys (MAC punctuation stripped).
-            if let Ok(norm) = normalize_address(&d.address) {
-                map.insert(norm, rssi);
-            }
-            let lower = d.address.to_ascii_lowercase();
-            map.insert(lower.clone(), rssi);
-            let compact: String = lower.chars().filter(char::is_ascii_hexdigit).collect();
-            if compact.len() >= 12 {
-                map.insert(compact, rssi);
-            }
-        }
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remember_latest(devices);
     }
 
     fn cached_rssi_for(&self, address: &str) -> Option<i16> {
-        let map = self
-            .last_seen_rssi
+        self.last_seen_rssi
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let key = address.to_ascii_lowercase();
-        if let Some(rssi) = map.get(&key).copied() {
-            return Some(rssi);
-        }
-        if let Some(rssi) = normalize_address(address)
-            .ok()
-            .and_then(|norm| map.get(&norm).copied())
-        {
-            return Some(rssi);
-        }
-        let compact: String = key.chars().filter(char::is_ascii_hexdigit).collect();
-        if compact.len() >= 12 {
-            if let Some(rssi) = map.get(&compact).copied() {
-                return Some(rssi);
-            }
-            for (map_key, rssi) in map.iter() {
-                let map_compact: String = map_key.chars().filter(char::is_ascii_hexdigit).collect();
-                if map_compact == compact {
-                    return Some(*rssi);
-                }
-            }
-        }
-        None
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(address)
     }
 }
 
@@ -1430,24 +1451,27 @@ impl BleBackend for BtleplugBackend {
     }
 
     async fn rssi(&self, conn: &BackendConnId) -> Result<i16, GattError> {
-        let mut open = self.open.lock().await;
-        let session = open
-            .get_mut(&conn.0)
-            .ok_or_else(|| GattError::new(GattErrorCode::SessionNotFound, "not connected"))?;
-        if let Some(rssi) = session
-            .peripheral
+        let (peripheral, last_rssi) = {
+            let open = self.open.lock().await;
+            let session = open
+                .get(&conn.0)
+                .ok_or_else(|| GattError::new(GattErrorCode::SessionNotFound, "not connected"))?;
+            (session.peripheral.clone(), session.last_rssi)
+        };
+        if let Some(rssi) = peripheral
             .properties()
             .await
             .ok()
             .flatten()
             .and_then(|p| p.rssi)
         {
-            session.last_rssi = Some(rssi);
+            let mut open = self.open.lock().await;
+            if let Some(session) = open.get_mut(&conn.0) {
+                session.last_rssi = Some(rssi);
+            }
             return Ok(rssi);
         }
-        session
-            .last_rssi
-            .ok_or_else(|| GattError::new(GattErrorCode::Internal, "rssi unavailable"))
+        last_rssi.ok_or_else(|| GattError::new(GattErrorCode::Internal, "rssi unavailable"))
     }
 }
 
@@ -1460,6 +1484,43 @@ mod tests {
         assert!(!scan_wait_reads_peripherals(None));
         assert!(!scan_wait_reads_peripherals(Some(ScanWait::Aborted)));
         assert!(scan_wait_reads_peripherals(Some(ScanWait::Finished)));
+    }
+
+    #[test]
+    fn scanned_rssi_cache_is_bounded_and_evicts_rotating_addresses() {
+        let mut cache = ScannedRssiCache::default();
+        let devices: Vec<_> = (0..300)
+            .map(|i| ScannedDevice {
+                address: format!("AA:BB:CC:DD:{:02X}:{:02X}", (i >> 8) & 0xff, i & 0xff),
+                name: None,
+                rssi: Some(-40 - (i % 40) as i16),
+                service_uuids: Vec::new(),
+            })
+            .collect();
+        cache.remember_latest(&devices);
+        assert!(cache.len() <= MAX_SCANNED_RSSI_KEYS);
+        assert_eq!(cache.get(&devices[0].address), Some(-40));
+        assert_eq!(cache.get("aabbccdd0000"), Some(-40));
+        assert_eq!(cache.get(&devices[299].address), None);
+    }
+
+    #[test]
+    fn scanned_rssi_cache_keeps_only_the_latest_scan() {
+        let mut cache = ScannedRssiCache::default();
+        cache.remember_latest(&[ScannedDevice {
+            address: "AA:BB:CC:DD:EE:01".into(),
+            name: None,
+            rssi: Some(-50),
+            service_uuids: Vec::new(),
+        }]);
+        cache.remember_latest(&[ScannedDevice {
+            address: "AA:BB:CC:DD:EE:02".into(),
+            name: None,
+            rssi: Some(-60),
+            service_uuids: Vec::new(),
+        }]);
+        assert_eq!(cache.get("AA:BB:CC:DD:EE:01"), None);
+        assert_eq!(cache.get("AA:BB:CC:DD:EE:02"), Some(-60));
     }
 
     #[test]

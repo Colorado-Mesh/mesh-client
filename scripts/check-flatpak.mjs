@@ -15,6 +15,7 @@ import {
   FLATPAK_BUILDER_IMAGE,
 } from './flatpak-builder-provenance.mjs';
 import { metainfoVersionMismatchMessage } from './metainfoRelease.mjs';
+import { readElectronVersionFromProject } from './sync-flatpak-electron.mjs';
 import { FLATPAK_BUILD_INFO_EXPORT_SNIPPET } from './write-flatpak-ci-build-info.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -133,6 +134,8 @@ function checkManifestAppId() {
 }
 
 function electronVersionFromPackage(pkg) {
+  const locked = readElectronVersionFromProject(PKG);
+  if (locked) return locked;
   if (!pkg) return null;
   const spec = pkg.devDependencies?.electron ?? pkg.dependencies?.electron;
   if (typeof spec !== 'string') return null;

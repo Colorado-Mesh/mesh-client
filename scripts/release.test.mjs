@@ -491,4 +491,56 @@ exit 1
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('--preflight-only runs the Flatpak sync in --check mode', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-release-preflight-'));
+    try {
+      const bin = path.join(tmp, 'bin');
+      const callLog = path.join(tmp, 'calls.log');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(
+        path.join(bin, 'git'),
+        `#!/usr/bin/env bash
+set -e
+case "$*" in
+  *rev-parse*abbrev-ref*) echo main; exit 0 ;;
+  *) exit 0 ;;
+esac
+`,
+        { mode: 0o755 },
+      );
+      fs.writeFileSync(
+        path.join(bin, 'pnpm'),
+        `#!/usr/bin/env bash
+printf 'pnpm %s\\n' "$*" >> ${JSON.stringify(callLog)}
+exit 1
+`,
+        { mode: 0o755 },
+      );
+      fs.writeFileSync(
+        path.join(bin, 'node'),
+        `#!/usr/bin/env bash
+printf 'node %s\\n' "$*" >> ${JSON.stringify(callLog)}
+exit 1
+`,
+        { mode: 0o755 },
+      );
+      const r = spawnSync('bash', [RELEASE_SH, '--yes', '--preflight-only'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 15_000,
+        env: {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+          MESH_CLIENT_RELEASE_YES: '1',
+        },
+      });
+      expect(r.error).toBeUndefined();
+      expect(r.status).not.toBe(0);
+      const log = fs.existsSync(callLog) ? fs.readFileSync(callLog, 'utf8') : '';
+      expect(log).toMatch(/^node scripts\/sync-flatpak-electron\.mjs --check$/m);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

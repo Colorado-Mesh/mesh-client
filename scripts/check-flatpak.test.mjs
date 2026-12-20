@@ -433,6 +433,16 @@ describe('Electron archive sources', () => {
   });
 });
 
+describe('Flatpak manifest check', () => {
+  it('passes check-flatpak against the real manifest and lockfile', () => {
+    const result = spawnSync(process.execPath, ['scripts/check-flatpak.mjs'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    expect(result.status, result.stderr).toBe(0);
+  });
+});
+
 describe('Flatpak wrapper exit code propagation & smoke test fail-closed', () => {
   it('propagates non-sandbox crash exit codes and cleans up mktemp logs', () => {
     if (process.platform === 'win32') return;

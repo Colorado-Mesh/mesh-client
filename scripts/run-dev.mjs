@@ -18,8 +18,8 @@ const projectRoot = path.resolve(__dirname, '..');
 /** @param {number | null} code @param {NodeJS.Signals | null} signal */
 export function resolveDevExitCode(code, signal) {
   if (signal === 'SIGINT' || signal === 'SIGTERM') return 0;
-  if (code === 0 || code === null) return 0;
-  return code;
+  if (signal === null && code === 0) return 0;
+  return code ?? 1;
 }
 
 export function buildDevConcurrentlyArgs() {

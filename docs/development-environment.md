@@ -9,7 +9,7 @@ These requirements apply to all platforms.
 ### 1) Required software
 
 - Git
-- Node.js **22.15.0+** and pnpm **12+** (`package.json` `engines`; the repo pins **`packageManager`** to a specific pnpm release — use [Corepack](https://nodejs.org/api/corepack.html) when available, or `npm install -g corepack@latest` / `npm install -g pnpm@<pin>` on Node 25+ where Corepack is not bundled). `pnpm install` fails on engine mismatch. After pulling a pnpm major bump, `preinstall` and `pnpm run dev` print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.
+- Node.js **22.19.0+** and pnpm **12+** (`package.json` `engines`; the repo pins **`packageManager`** to a specific pnpm release — use [Corepack](https://nodejs.org/api/corepack.html) when available, or `npm install -g corepack@latest` / `npm install -g pnpm@<pin>` on Node 25+ where Corepack is not bundled). `pnpm install` fails on engine mismatch. After pulling a pnpm major bump, `preinstall` and `pnpm run dev` print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.
 - [CI](https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml) uses Node 22
 - Python **3.x** + `pip` (needed for MkDocs documentation build and yamllint; docs/yamllint installs use `--only-binary` with hash-locked requirements)
 
@@ -554,7 +554,7 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 
 | Script        | Description                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------------- |
-| `preinstall`  | Require pnpm 12+ (`check-package-manager.mjs`) then `only-allow pnpm`                               |
+| `preinstall`  | Require pnpm 12+ and reject non-pnpm install user agents (`check-package-manager.mjs`)              |
 | `postinstall` | Rebuild native Node modules for Electron + apply pnpm patches                                       |
 | `prepare`     | Soft `scripts/setup-dev-tools.mjs`: hooksPath in Node; optional Bash warn helper (no PyPI installs) |
 | `predist`     | Run `dedupe:dist` before `dist` packaging                                                           |
@@ -710,7 +710,7 @@ Output goes to the `release/` directory.
 
 **macOS (`dist:mac`)** runs `electron-builder --mac --x64 --arm64 --publish never` (Intel + Apple Silicon DMG/ZIP pairs), then **`node scripts/verify-mac-packaging.mjs`**. Verify stages **`00-READ-ME-BEFORE-EXTRACTING-macOS-ZIP.txt`** for GitHub Releases, asserts both arch `.dmg` + `.zip` artifacts, deep-validates every archive (symlink-preserving ZIP extract via `ditto -xk`, DMG mount including **IMPORTANT-Read-Me.txt**), launcher/framework sizes, Squirrel/Mantle/ReactiveObjC framework symlinks, and bundled Reticulum sidecar — same checks CI `packaging-smoke` uses on downloaded artifacts. **Developer ID–signed** builds also run `codesign --verify --deep --strict` and `xcrun stapler validate` on the finished `.app`, plus `codesign --verify --strict` on the bundled Reticulum sidecar; unsigned or ad-hoc (non–Developer ID) local builds skip that gate and are still expected to pass verify. Building both arches is slower than a single-arch pack.
 
-**Optional macOS signing (release parity):** export the same env vars CI uses before `pnpm run dist:mac`. `dist:mac:publish` requires them and also requires `RELEASE_ID` plus `GH_TOKEN` for an existing draft release; it builds with publishing disabled, verifies every artifact in required Developer ID mode, and only then uploads through the controlled release uploader. `dist:linux:publish` follows the same pattern: it requires `RELEASE_ID` plus `GH_TOKEN`, builds with `--publish never`, verifies the Linux packages, writes an exact manifest of the verified artifacts, and uploads only those files through `ci-upload-release-assets.mjs`.
+**Optional macOS signing (release parity):** export the same env vars CI uses before `pnpm run dist:mac`. `dist:mac:publish` requires them and also requires `RELEASE_ID` plus `GH_TOKEN` for an existing draft release; it builds with publishing disabled, verifies every artifact in required Developer ID mode, and only then uploads through the controlled release uploader. `dist:linux:publish` follows the same pattern: it requires `RELEASE_ID` plus `GH_TOKEN`, builds with `--publish never`, verifies the Linux packages, writes an exact manifest of the verified artifacts, and uploads only those files through `ci-upload-release-assets.mjs`. `dist:win:publish` likewise requires `RELEASE_ID` plus `GH_TOKEN`, builds with `--publish never`, normalizes and verifies the Windows packages (including matching Setup `.blockmap` renames), writes an exact manifest of the verified installers, their blockmaps, and `latest.yml`, restores `node_modules`, then requires the draft release tag to match `v<package.json version>` (`--verify-package-tag`), uploads only that manifest through `ci-upload-release-assets.mjs`, and re-reads the draft to verify every uploaded asset is present. Because GitHub asset replacement is not transactional, if any upload or verification fails, do not publish the draft until its complete asset set is re-verified (or re-run against the same draft).
 
 ```bash
 export CSC_LINK='…' # base64 .p12 Developer ID Application cert
@@ -900,7 +900,7 @@ Auto-translation runs offline on Mozilla's Bergamot engine (packs from `pnpm run
 
 ## macOS
 
-Electron **44** (this repo’s runtime) requires **macOS 13 Ventura** or later for both `pnpm run dev` and packaged builds. Monterey hosts are unsupported.
+Electron **45** (this repo’s runtime) requires **macOS 13 Ventura** or later for both `pnpm run dev` and packaged builds. Monterey hosts are unsupported.
 
 ### Install prerequisites
 
@@ -908,7 +908,7 @@ Electron **44** (this repo’s runtime) requires **macOS 13 Ventura** or later f
    ```bash
    xcode-select --install
    ```
-2. Install Node 22 (22.15.0+ recommended via nvm) and npm:
+2. Install Node 22 (22.19.0+ required via nvm) and npm:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh -o install_nvm.sh
@@ -998,7 +998,7 @@ See [Build troubleshooting](#windows-could-not-find-any-visual-studio-installati
 
 ### Install prerequisites
 
-Install Node 22 (22.15.0+ recommended), `make`, and C++ build tools (`g++`/`gcc-c++`) with native build dependencies.
+Install Node 22 (22.19.0+ required), `make`, and C++ build tools (`g++`/`gcc-c++`) with native build dependencies.
 
 NixOS: use `nix develop` instead of the package lists below; see [Nix (NixOS and macOS)](#nix-nixos-and-macos).
 

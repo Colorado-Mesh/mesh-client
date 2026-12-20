@@ -33,7 +33,41 @@ export function assertSafeElectronSemverVersion(version) {
   return version;
 }
 
-export function electronVersionFromPackage(pkg) {
+const LOCKFILE_ELECTRON_RE = /^ {2}electron@(\d+\.\d+\.\d+):$/gm;
+
+/**
+ * Resolve Electron from the pnpm-lock package entry, never the caret range floor.
+ * Returns null when the lockfile has no single resolved Electron package entry.
+ * @param {string | null | undefined} lockfileText
+ * @returns {string | null}
+ */
+export function electronVersionFromLockfile(lockfileText) {
+  if (typeof lockfileText !== 'string') return null;
+  const versions = new Set();
+  for (const match of lockfileText.matchAll(LOCKFILE_ELECTRON_RE)) {
+    versions.add(match[1]);
+  }
+  if (versions.size !== 1) return null;
+  return [...versions][0] ?? null;
+}
+
+/** Read the lockfile beside package.json and return its resolved Electron version. */
+export function readElectronVersionFromProject(packagePath) {
+  try {
+    const lockfileText = fs.readFileSync(
+      path.join(path.dirname(packagePath), 'pnpm-lock.yaml'),
+      'utf8',
+    );
+    return electronVersionFromLockfile(lockfileText);
+  } catch {
+    // catch-no-log-ok optional lockfile in standalone fixture directories
+    return null;
+  }
+}
+
+export function electronVersionFromPackage(pkg, lockfileText = null) {
+  const locked = electronVersionFromLockfile(lockfileText);
+  if (locked) return locked;
   if (!pkg) return null;
   const spec = pkg.devDependencies?.electron ?? pkg.dependencies?.electron;
   if (typeof spec !== 'string') return null;
@@ -346,9 +380,9 @@ export async function syncFlatpakElectron({
   write = true,
 } = {}) {
   const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
-  const versionRaw = electronVersionFromPackage(pkg);
+  const versionRaw = readElectronVersionFromProject(packagePath) ?? electronVersionFromPackage(pkg);
   if (!versionRaw) {
-    throw new Error('package.json is missing a semver electron devDependency');
+    throw new Error('package.json/pnpm-lock.yaml is missing a semver electron version');
   }
   const version = assertSafeElectronSemverVersion(versionRaw);
 

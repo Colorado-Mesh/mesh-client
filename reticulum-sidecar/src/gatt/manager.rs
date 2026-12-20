@@ -951,6 +951,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn same_profile_overlapping_scan_is_busy_and_cancel_affects_only_active() {
+        let mgr = Arc::new(GattManager::new(GattBackend::fake()));
+        let fake = mgr.fake_backend().unwrap();
+        fake.add_device(meshcore_dev("aa:bb:cc:dd:ee:20")).await;
+        fake.set_block_scan_until_abort(true);
+
+        let scan_mgr = Arc::clone(&mgr);
+        let first = tokio::spawn(async move { scan_mgr.scan("meshcore", 1).await });
+        fake.wait_for_scan_hold().await;
+
+        let busy = mgr.scan("meshcore", 1).await.unwrap_err();
+        assert_eq!(busy.code, GattErrorCode::ScanBusy);
+
+        mgr.cancel_scan();
+        let devices = first.await.unwrap().unwrap();
+        assert!(devices.is_empty(), "{devices:?}");
+
+        fake.set_block_scan_until_abort(false);
+        assert_eq!(mgr.scan("meshcore", 1).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn cancelled_scan_returns_empty_instead_of_cached_devices() {
         let mgr = Arc::new(GattManager::new(GattBackend::fake()));
         let fake = mgr.fake_backend().unwrap();

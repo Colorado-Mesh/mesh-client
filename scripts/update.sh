@@ -522,83 +522,152 @@ warn_github_api_rate_limit_once() {
   fi
 }
 
-# Latest release summary: "tag|published_at|first_body_line|four" or empty.
-# four is 1 when the published release body mentions Four in a Row.
-# /releases/latest ignores drafts and prereleases (in-flight tags/main/RCs).
-github_latest_release_summary() {
-  local repo="$1"
-  local json=''
-  local api_rc=0
-  json="$(github_api_get "repos/${repo}/releases/latest")" || api_rc=$?
+# Verify a GitHub repository is readable (not renamed, deleted, or inaccessible).
+# Exit status: 0 = accessible, 1 = unavailable/unknown, 2 = GitHub API rate limit.
+github_repo_accessible() {
+  local repo="$1" json='' api_rc=0 node_rc=0
+  json="$(github_api_get "repos/${repo}")" || api_rc=$?
   if [ "${api_rc}" -eq 2 ]; then
-    warn_github_api_rate_limit_once
-    echo ''
-    return 0
+    return 2
   fi
-  if [ -z "${json}" ]; then
-    echo ''
-    return 0
+  if [ "${api_rc}" -ne 0 ] || [ -z "${json}" ]; then
+    return 1
   fi
   printf '%s' "${json}" | node -e '
 let s = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => { s += c; });
 process.stdin.on("end", () => {
+  let j;
   try {
-    const j = JSON.parse(s);
-    if (j.message === "Not Found" || (!j.tag_name && !j.name)) {
-      process.stdout.write("");
-      return;
-    }
-    const tag = String(j.tag_name || j.name || "").replace(/\|/g, "/");
-    const published = String(j.published_at || "").slice(0, 10);
-    const rawBody = String(j.body || "");
-    const body = rawBody.split(/\r?\n/).find((l) => l.trim()) || "";
-    const first = body
-      .replace(/[\u0000-\u001F\u007F]/g, "")
-      .replace(/\|/g, "/")
-      .slice(0, 120);
-    const four = /four[\s_-]*in[\s_-]*a[\s_-]*row/i.test(rawBody) ? "1" : "0";
-    process.stdout.write(`${tag}|${published}|${first}|${four}`);
+    j = JSON.parse(s);
   } catch {
-    process.stdout.write("");
+    process.exit(1);
   }
+  if (!j || typeof j !== "object" || Array.isArray(j) || j.message === "Not Found") {
+    process.exit(1);
+  }
+  if (typeof j.full_name !== "string" && typeof j.id !== "number") {
+    process.exit(1);
+  }
+  process.exit(0);
 });
-' 2> /dev/null || echo ''
+' 2> /dev/null
+  node_rc=$?
+  if [ "${node_rc}" -eq 0 ]; then
+    return 0
+  fi
+  return 1
 }
 
-# Latest commit SHA that touched path, or empty.
-github_file_latest_commit() {
-  local repo="$1" file_path="$2"
-  local json=''
-  local api_rc=0
-  json="$(github_api_get "repos/${repo}/commits?path=${file_path}&per_page=1")" || api_rc=$?
+# Latest release summary: "tag|published_at|first_body_line|four" or empty for a
+# verified "Not Found". Exit status: 0 = verified (possibly empty), 1 = lookup/parse
+# failure, 2 = GitHub API rate limit. four is 1 when the published release body
+# mentions Four in a Row. /releases/latest ignores drafts/prereleases.
+github_latest_release_summary() {
+  local repo="$1"
+  local json='' out=''
+  local api_rc=0 node_rc=0
+  json="$(github_api_get "repos/${repo}/releases/latest")" || api_rc=$?
   if [ "${api_rc}" -eq 2 ]; then
-    warn_github_api_rate_limit_once
-    echo ''
-    return 0
+    return 2
   fi
-  if [ -z "${json}" ]; then
-    echo ''
-    return 0
+  if [ "${api_rc}" -ne 0 ] || [ -z "${json}" ]; then
+    return 1
   fi
-  printf '%s' "${json}" | node -e '
+  out="$(
+    printf '%s' "${json}" | node -e '
 let s = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => { s += c; });
 process.stdin.on("end", () => {
+  let j;
   try {
-    const j = JSON.parse(s);
-    if (!Array.isArray(j) || !j[0] || !j[0].sha) {
-      process.stdout.write("");
-      return;
-    }
-    process.stdout.write(String(j[0].sha).replace(/\|/g, ""));
+    j = JSON.parse(s);
   } catch {
-    process.stdout.write("");
+    process.exit(1);
   }
+  if (j && j.message === "Not Found") {
+    process.stdout.write("");
+    return;
+  }
+  if (!j || typeof j !== "object" || Array.isArray(j) || (!j.tag_name && !j.name)) {
+    process.exit(1);
+  }
+  const tag = String(j.tag_name || j.name || "").replace(/\|/g, "/");
+  const published = String(j.published_at || "").slice(0, 10);
+  const rawBody = String(j.body || "");
+  const body = rawBody.split(/\r?\n/).find((l) => l.trim()) || "";
+  const first = body
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/\|/g, "/")
+    .slice(0, 120);
+  const four = /four[\s_-]*in[\s_-]*a[\s_-]*row/i.test(rawBody) ? "1" : "0";
+  process.stdout.write(`${tag}|${published}|${first}|${four}`);
 });
-' 2> /dev/null || echo ''
+' 2> /dev/null
+  )" || node_rc=$?
+  if [ "${node_rc}" -ne 0 ]; then
+    return 1
+  fi
+  if [ -z "${out}" ]; then
+    # GitHub returns "Not Found" both for a repo without releases and for a
+    # renamed/deleted/inaccessible repo. Verify access before treating it as
+    # verified absence so pinned upstreams cannot look current by mistake.
+    local access_rc=0
+    github_repo_accessible "${repo}" || access_rc=$?
+    if [ "${access_rc}" -ne 0 ]; then
+      return "${access_rc}"
+    fi
+  fi
+  printf '%s' "${out}"
+  return 0
+}
+
+# Latest commit SHA that touched path, or empty for a verified empty history.
+# Exit status: 0 = verified (possibly empty), 1 = lookup/parse failure, 2 = rate limit.
+github_file_latest_commit() {
+  local repo="$1" file_path="$2"
+  local json='' out=''
+  local api_rc=0 node_rc=0
+  json="$(github_api_get "repos/${repo}/commits?path=${file_path}&per_page=1")" || api_rc=$?
+  if [ "${api_rc}" -eq 2 ]; then
+    return 2
+  fi
+  if [ "${api_rc}" -ne 0 ] || [ -z "${json}" ]; then
+    return 1
+  fi
+  out="$(
+    printf '%s' "${json}" | node -e '
+let s = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { s += c; });
+process.stdin.on("end", () => {
+  let j;
+  try {
+    j = JSON.parse(s);
+  } catch {
+    process.exit(1);
+  }
+  if (!Array.isArray(j)) {
+    process.exit(1);
+  }
+  if (j.length === 0) {
+    process.stdout.write("");
+    return;
+  }
+  if (!j[0] || !j[0].sha) {
+    process.exit(1);
+  }
+  process.stdout.write(String(j[0].sha).replace(/\|/g, ""));
+});
+' 2> /dev/null
+  )" || node_rc=$?
+  if [ "${node_rc}" -ne 0 ]; then
+    return 1
+  fi
+  printf '%s' "${out}"
+  return 0
 }
 
 # 1 if GitHub compare base...head mentions Four in a Row; else 0.
@@ -775,7 +844,7 @@ print_ratspeak_upstream_catalog() {
 # Returns: 0 = current/skipped, 2 = drift warning emitted, 1 = not a file: ref.
 check_vendored_file_watch_entry() {
   local repo="$1" label="$2" reviewed="$3"
-  local file_spec file_path file_sha latest_sha short_pin short_latest
+  local file_spec file_path file_sha latest_sha latest_rc=0 short_pin short_latest
 
   if [[ "${reviewed}" != file:* ]]; then
     return 1
@@ -786,7 +855,18 @@ check_vendored_file_watch_entry() {
   if [ -z "${file_path}" ] || [ -z "${file_sha}" ] || [ "${file_path}" = "${file_spec}" ]; then
     return 0
   fi
-  latest_sha="$(github_file_latest_commit "${repo}" "${file_path}")"
+  latest_sha="$(github_file_latest_commit "${repo}" "${file_path}")" || latest_rc=$?
+  if [ "${latest_rc}" -eq 2 ]; then
+    warn_github_api_rate_limit_once
+  fi
+  if [ "${latest_rc}" -ne 0 ]; then
+    short_pin="${file_sha:0:12}"
+    echo "  ${label}: could not verify ${file_path} changes (reviewed ${short_pin})"
+    warn_box "${label}" "${short_pin}" "lookup failed" "https://github.com/${repo}/commits?path=${file_path}"
+    echo "  Reason tracked: could not query commits for vendored ${file_path} — verify GitHub access and re-run"
+    HAS_WARNING=1
+    return 2
+  fi
   if [ -z "${latest_sha}" ]; then
     return 0
   fi
@@ -872,7 +952,7 @@ check_btleplug_upstream() {
 
 # Warn when a published MeshCom firmware release differs from reviewed-ref.
 check_meshcom_upstream() {
-  local entry repo stub label reviewed summary tag published first four url
+  local entry repo stub label reviewed summary summary_rc tag published first four url
   local has_upstream_warning=0
 
   echo ''
@@ -882,7 +962,24 @@ check_meshcom_upstream() {
     IFS='|' read -r repo stub label reviewed <<< "${entry}"
     url="https://github.com/${repo}/releases"
 
-    summary="$(github_latest_release_summary "${repo}")"
+    summary_rc=0
+    summary="$(github_latest_release_summary "${repo}")" || summary_rc=$?
+    if [ "${summary_rc}" -eq 2 ]; then
+      warn_github_api_rate_limit_once
+    fi
+    if [ "${summary_rc}" -ne 0 ]; then
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: could not query the latest MeshCom firmware release —"
+        echo "    verify GitHub access and re-run, then review any new release before shipping."
+      else
+        echo "  ${label}: could not verify the published release"
+      fi
+      HAS_WARNING=1
+      has_upstream_warning=1
+      continue
+    fi
     if [ -z "${summary}" ]; then
       if [ -n "${reviewed}" ]; then
         echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
@@ -913,7 +1010,7 @@ check_meshcom_upstream() {
 
 # Warn when a published MeshCore companion firmware release differs from reviewed-ref.
 check_meshcore_upstream() {
-  local entry repo stub label reviewed summary tag published first four url
+  local entry repo stub label reviewed summary summary_rc tag published first four url
   local has_upstream_warning=0
 
   echo ''
@@ -923,15 +1020,32 @@ check_meshcore_upstream() {
     IFS='|' read -r repo stub label reviewed <<< "${entry}"
     url="https://github.com/${repo}/releases"
 
-    summary="$(github_latest_release_summary "${repo}")"
-    if [ -z "${summary}" ]; then
-      # A missing release here is a lookup failure, not "no release yet": never report the
-      # reviewed baseline as current when the upstream release could not be verified.
+    summary_rc=0
+    summary="$(github_latest_release_summary "${repo}")" || summary_rc=$?
+    if [ "${summary_rc}" -eq 2 ]; then
+      warn_github_api_rate_limit_once
+    fi
+    if [ "${summary_rc}" -ne 0 ]; then
+      # A failed release lookup must never report the reviewed baseline as current.
       if [ -n "${reviewed}" ]; then
         echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
         warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
         echo "  Reason tracked: could not query the latest MeshCore companion release —"
         echo "    verify GitHub access and re-run, then review any new release before shipping."
+      else
+        echo "  ${label}: could not verify the published release"
+      fi
+      HAS_WARNING=1
+      has_upstream_warning=1
+      continue
+    fi
+    if [ -z "${summary}" ]; then
+      # A readable repository with no Latest release still cannot verify a reviewed pin.
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: no published GitHub release to compare against reviewed-ref ${reviewed} —"
+        echo "    verify the upstream repository has a Latest release and re-run, then review any new release before shipping."
         HAS_WARNING=1
         has_upstream_warning=1
       else
@@ -1011,20 +1125,38 @@ check_mecp_prs() {
 
 # Warn when the latest published rngit-rs GitHub Release differs from reviewed-ref.
 check_rngit_upstream() {
-  local entry repo stub label reviewed summary tag published first four url
+  local entry repo stub label reviewed summary summary_rc tag published first four url
   local has_upstream_warning=0
   echo ''
   echo 'Checking rngit-rs upstream published releases...'
   for entry in "${RNGIT_UPSTREAM_WATCH_ENTRIES[@]}"; do
     IFS='|' read -r repo stub label reviewed <<< "${entry}"
     url="https://github.com/${repo}/releases"
-    summary="$(github_latest_release_summary "${repo}")"
-    if [ -z "${summary}" ]; then
+    summary_rc=0
+    summary="$(github_latest_release_summary "${repo}")" || summary_rc=$?
+    if [ "${summary_rc}" -eq 2 ]; then
+      warn_github_api_rate_limit_once
+    fi
+    if [ "${summary_rc}" -ne 0 ]; then
       if [ -n "${reviewed}" ]; then
         echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
         warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
         echo "  Reason tracked: could not query the latest rngit-rs release —"
         echo "    verify GitHub access and re-run, then review any new release before bumping the pin."
+      else
+        echo "  ${label}: could not verify the published release"
+      fi
+      HAS_WARNING=1
+      has_upstream_warning=1
+      continue
+    fi
+    if [ -z "${summary}" ]; then
+      # A readable repository with no Latest release still cannot verify a reviewed pin.
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: no published GitHub release to compare against reviewed-ref ${reviewed} —"
+        echo "    verify the upstream repository has a Latest release and re-run, then review any new release before shipping."
         HAS_WARNING=1
         has_upstream_warning=1
       else
@@ -1055,7 +1187,7 @@ check_rngit_upstream() {
 # Warn only when a published GitHub Release (or vendored file commit) differs from reviewed-ref.
 check_ratspeak_upstream() {
   local has_upstream_warning=0
-  local entry repo stub label reviewed summary tag published first four url
+  local entry repo stub label reviewed summary summary_rc tag published first four url
   local file_spec file_path file_sha latest_sha short_pin short_latest cmp_four
 
   echo ''
@@ -1075,7 +1207,24 @@ check_ratspeak_upstream() {
       continue
     fi
 
-    summary="$(github_latest_release_summary "${repo}")"
+    summary_rc=0
+    summary="$(github_latest_release_summary "${repo}")" || summary_rc=$?
+    if [ "${summary_rc}" -eq 2 ]; then
+      warn_github_api_rate_limit_once
+    fi
+    if [ "${summary_rc}" -ne 0 ]; then
+      if [ -n "${reviewed}" ]; then
+        echo "  ${label}: could not verify the published release (reviewed ${reviewed})"
+        warn_box "${label}" "${reviewed}" "release lookup failed" "${url}"
+        echo "  Reason tracked: could not query the latest Ratspeak release —"
+        echo "    verify GitHub access and re-run, then review any new release before bumping the pin."
+      else
+        echo "  ${label}: could not verify the published release"
+      fi
+      HAS_WARNING=1
+      has_upstream_warning=1
+      continue
+    fi
     if [ -z "${summary}" ]; then
       if [ -n "${reviewed}" ]; then
         echo "  ${label}: no published GitHub release (reviewed ${reviewed})"
@@ -1171,7 +1320,18 @@ fi
 
 # Test hook: exercise check_ratspeak_upstream (fake gh/curl via PATH).
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'upstream-check-only' ]; then
+  HAS_WARNING=0
   check_ratspeak_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise the reviewed-pin MeshCore and rngit-rs release watches.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'pinned-release-empty-only' ]; then
+  HAS_WARNING=0
+  check_meshcore_upstream
+  check_rngit_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi
 
@@ -1185,7 +1345,13 @@ fi
 
 # Test hook: exercise check_rngit_upstream with a controlled release summary.
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'rngit-release-only' ]; then
-  github_latest_release_summary() { printf '%s' "${RNGIT_TEST_LATEST_RELEASE:-}"; }
+  github_latest_release_summary() {
+    if [ -n "${RNGIT_TEST_LATEST_RELEASE:-}" ]; then
+      printf '%s' "${RNGIT_TEST_LATEST_RELEASE}"
+      return 0
+    fi
+    return 1
+  }
   HAS_WARNING=0
   check_rngit_upstream
   printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
@@ -1194,9 +1360,27 @@ fi
 
 # Test hook: exercise check_meshcore_upstream with an unverifiable release lookup.
 if [ "${UPDATE_SH_TEST_HOOK:-}" = 'meshcore-unverified-only' ]; then
-  github_latest_release_summary() { :; }
+  github_latest_release_summary() { return 1; }
   HAS_WARNING=0
   check_meshcore_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise check_meshcom_upstream with an unverifiable release lookup.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'meshcom-unverified-only' ]; then
+  github_latest_release_summary() { return 1; }
+  HAS_WARNING=0
+  check_meshcom_upstream
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
+# Test hook: exercise check_mecp_upstream with an unverifiable vendored-file lookup.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'mecp-unverified-only' ]; then
+  github_file_latest_commit() { return 1; }
+  HAS_WARNING=0
+  check_mecp_upstream
   printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
   exit 0
 fi

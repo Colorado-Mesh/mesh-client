@@ -38,13 +38,13 @@ All four protocols share one **Diagnostics** tab in the Monitor section; section
 
 The network health band summarizes the current diagnostic state of the mesh in the DiagnosticsPanel header.
 
-| Badge     | Condition                                   | Color  |
-| --------- | ------------------------------------------- | ------ |
-| Healthy   | 0 errors, 0 warnings                        | Green  |
-| Attention | Any errors or warnings (routing errors < 3) | Yellow |
-| Degraded  | ≥ 3 routing errors                          | Red    |
+| Badge     | Condition                                         | Color  |
+| --------- | ------------------------------------------------- | ------ |
+| Healthy   | 0 errors, 0 warnings                              | Green  |
+| Attention | Any routing or RF errors or warnings (errors < 3) | Yellow |
+| Degraded  | ≥ 3 routing or RF error rows                      | Red    |
 
-The panel also shows a breakdown of error and warning counts, and a "This node" line when your connected device has its own issues separate from the mesh-wide picture.
+Routing and RF error rows both contribute to the health band and the error count, and routing and RF warning rows both contribute to the warning count. The panel also shows a breakdown of those error and warning counts, and a "This node" line when your connected device has its own issues separate from the mesh-wide picture; its connected-node error and warning counts include non-foreign RF rows (foreign-LoRa rows are excluded).
 
 ---
 
@@ -55,11 +55,15 @@ Routing anomaly detection runs on Meshtastic nodes. MeshCore also has `hasHopCou
 Detection is run in priority order; first match wins:
 
 1. `impossible_hop`
-2. `bad_route` (error variant — e.g. high duplication)
-3. `route_flapping` / `path_instability` (MeshCore: prefers PathUpdated event timestamps when available)
-4. `hop_goblin` (Meshtastic only — requires `hasDistanceBasedHopAnomalies`)
-5. `weak_link` (MeshCore only, requires `hasPerHopSnr` capability and a completed trace)
-6. `bad_route` (warning variant — close-in over-hopping; Meshtastic only — requires `hasDistanceBasedHopAnomalies`)
+2. `noisy_node` (error variant — MeshCore flood pseudo-ports at or above the error rate)
+3. `bad_route` (error variant — e.g. high duplication)
+4. `route_flapping` / `path_instability` (MeshCore: prefers PathUpdated event timestamps when available)
+5. `hop_goblin` (Meshtastic only — requires `hasDistanceBasedHopAnomalies`)
+6. `weak_link` (MeshCore only, requires `hasPerHopSnr` capability and a completed trace)
+7. `bad_route` (warning variant — close-in over-hopping; Meshtastic only — requires `hasDistanceBasedHopAnomalies`)
+8. `noisy_node` (warning variant — final fallback; any earlier finding preempts it)
+
+A `noisy_node` warning can therefore be suppressed by a coexisting `bad_route`, `route_flapping`, `hop_goblin`, or `weak_link` finding, while a `noisy_node` error still takes precedence over those findings.
 
 Routing rows persist for up to **24 hours** by default (configurable 1–168 h in DiagnosticsPanel → Display Settings).
 

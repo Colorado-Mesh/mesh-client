@@ -117,7 +117,7 @@
     "dist:mac": "pnpm run dedupe:dist && pnpm run build && electron-builder --mac --x64 --arm64 --publish never && node scripts/verify-mac-packaging.mjs",
     "dist:mac:publish": "pnpm run dedupe:dist && pnpm run build && electron-builder --mac --x64 --arm64 --publish never && MESH_CLIENT_MAC_SIGNATURE_POLICY=required node scripts/verify-mac-packaging.mjs && node scripts/ci-upload-release-assets.mjs \"release/*.dmg\" \"release/*.zip\" \"release/*.blockmap\" \"release/latest-mac.yml\" \"release/mac*/*.dmg\" \"release/mac*/*.zip\" \"release/mac*/*.blockmap\" \"release/00-READ-ME-BEFORE-EXTRACTING-macOS-ZIP.txt\"",
     "dist:win": "pnpm run build && node scripts/dist-win-hoisted-install.mjs && electron-builder --win --publish never && node scripts/normalize-win-setup-artifact-names.mjs && node scripts/verify-win-packaging.mjs && node scripts/dist-win-restore-node-modules.mjs",
-    "dist:win:publish": "pnpm run build && node scripts/dist-win-hoisted-install.mjs && electron-builder --win --publish always && node scripts/normalize-win-setup-artifact-names.mjs && node scripts/verify-win-packaging.mjs && node scripts/dist-win-restore-node-modules.mjs",
+    "dist:win:publish": "pnpm run build && node scripts/dist-win-hoisted-install.mjs && electron-builder --win --publish never && node scripts/normalize-win-setup-artifact-names.mjs && node scripts/verify-win-packaging.mjs --upload-manifest .cache/win-upload-files.txt && node scripts/dist-win-restore-node-modules.mjs && node scripts/ci-upload-release-assets.mjs --verify-package-tag --manifest .cache/win-upload-files.txt",
     "docs:build": "node scripts/run-mkdocs.mjs build",
     "docs:iata-airports": "node scripts/generate-meshcore-iata-airports.mjs",
     "docs:install": "node scripts/install-mkdocs-deps.mjs",
@@ -135,7 +135,7 @@
     "graphify:build": "graphify extract . --code-only",
     "i18n:auto-translate": "node scripts/i18n-auto-translate.mjs",
     "i18n:prune-unused": "node scripts/prune-i18n-unused.mjs",
-    "preinstall": "node scripts/check-package-manager.mjs && pnpm dlx only-allow pnpm",
+    "preinstall": "node scripts/check-package-manager.mjs",
     "postinstall": "node scripts/rebuild-native.mjs",
     "lint": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --max-warnings 0 --concurrency=4",
     "lint:fix": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --fix --max-warnings 0 --concurrency=4",
@@ -281,7 +281,7 @@
   },
   "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
   "engines": {
-    "node": ">=22.15.0",
+    "node": ">=22.19.0",
     "pnpm": ">=12.0.0"
   },
   "desktopName": "mesh-client.desktop"

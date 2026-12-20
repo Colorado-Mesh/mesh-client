@@ -158,11 +158,8 @@ exit ${exitCode}
   describe('apply_ratspeak_overlays_resetting_stale', () => {
     const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 
-    /** @param {string} parentName */
-    function makeRepo(parentName) {
-      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-stale-'));
-      tempDirs.push(work);
-      const repo = path.join(work, parentName, 'rsReticulum');
+    /** @param {string} repo */
+    function initRepoAt(repo) {
       const git = (/** @type {string[]} */ args) =>
         spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
       mkdirSync(repo, { recursive: true });
@@ -175,15 +172,26 @@ exit ${exitCode}
       return repo;
     }
 
+    /** @param {string} parentName */
+    function makeRepo(parentName) {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-stale-'));
+      tempDirs.push(work);
+      return initRepoAt(path.join(work, parentName, 'rsReticulum'));
+    }
+
     // Fake overlay: applies only on a pristine tree, like a revised patch over its old revision.
-    /** @param {string} repo */
-    function run(repo) {
+    /**
+     * @param {string} repo
+     * @param {string} [workspaceRoot]
+     */
+    function run(repo, workspaceRoot) {
       const fn = `fake_apply() { git -C ${JSON.stringify(repo)} diff --quiet || return 1; echo overlay-v2 >> ${JSON.stringify(path.join(repo, 'src.rs'))}; }`;
+      const workspaceArg = workspaceRoot ? ` ${JSON.stringify(workspaceRoot)}` : '';
       return spawnSync(
         'bash',
         [
           '-c',
-          `set -euo pipefail; source ${JSON.stringify(listPath)}; ${fn}; apply_ratspeak_overlays_resetting_stale ${JSON.stringify(repo)} fake_apply /unused`,
+          `set -euo pipefail; source ${JSON.stringify(listPath)}; ${fn}; apply_ratspeak_overlays_resetting_stale ${JSON.stringify(repo)} fake_apply /unused${workspaceArg}`,
         ],
         { encoding: 'utf8', env: gitEnv },
       );
@@ -193,7 +201,7 @@ exit ${exitCode}
       const repo = makeRepo('.rsstack');
       writeFileSync(path.join(repo, 'src.rs'), 'base\noverlay-v1\n');
       writeFileSync(path.join(repo, 'leftover.rs'), 'x\n');
-      const result = run(repo);
+      const result = run(repo, path.dirname(repo));
       expect(result.status).toBe(0);
       expect(result.stderr).toMatch(/discarding stale overlays/);
       expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\noverlay-v2\n');
@@ -203,8 +211,69 @@ exit ${exitCode}
     it('keeps local changes and fails outside the .rsstack workspace', () => {
       const repo = makeRepo('siblings');
       writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const workspace = path.join(path.dirname(path.dirname(repo)), '.rsstack');
+      mkdirSync(workspace, { recursive: true });
+      const result = run(repo, workspace);
+      expect(result.status).not.toBe(0);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset another project checkout whose parent is named .rsstack', () => {
+      const repo = makeRepo('.rsstack');
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const otherWorkspace = mkdtempSync(path.join(os.tmpdir(), 'mesh-other-workspace-'));
+      tempDirs.push(otherWorkspace);
+      const result = run(repo, otherWorkspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('fails closed when no workspace root is supplied', () => {
+      const repo = makeRepo('.rsstack');
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
       const result = run(repo);
       expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset a symlink that escapes the workspace root', () => {
+      const external = makeRepo('external');
+      writeFileSync(path.join(external, 'src.rs'), 'base\nlocal-wip\n');
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-symlink-'));
+      tempDirs.push(work);
+      const workspace = path.join(work, '.rsstack');
+      mkdirSync(workspace, { recursive: true });
+      const linked = path.join(workspace, 'rsReticulum');
+      spawnSync('ln', ['-s', external, linked]);
+      const result = run(linked, workspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(external, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset a separate checkout nested under the workspace root', () => {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-nested-'));
+      tempDirs.push(work);
+      const workspace = path.join(work, '.rsstack');
+      const repo = initRepoAt(path.join(workspace, 'manual', 'rsReticulum'));
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const result = run(repo, workspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
+      expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
+    });
+
+    it('does not reset a direct child of the workspace with an unexpected clone name', () => {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'mesh-overlay-label-'));
+      tempDirs.push(work);
+      const workspace = path.join(work, '.rsstack');
+      const repo = initRepoAt(path.join(workspace, 'rsReticulum-custom'));
+      writeFileSync(path.join(repo, 'src.rs'), 'base\nlocal-wip\n');
+      const result = run(repo, workspace);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toMatch(/discarding stale overlays/);
       expect(readFileSync(path.join(repo, 'src.rs'), 'utf8')).toBe('base\nlocal-wip\n');
     });
 
@@ -214,7 +283,7 @@ exit ${exitCode}
         'bash',
         [
           '-c',
-          `set -euo pipefail; source ${JSON.stringify(listPath)}; fake_apply() { return 1; }; apply_ratspeak_overlays_resetting_stale ${JSON.stringify(repo)} fake_apply /unused`,
+          `set -euo pipefail; source ${JSON.stringify(listPath)}; fake_apply() { return 1; }; apply_ratspeak_overlays_resetting_stale ${JSON.stringify(repo)} fake_apply /unused ${JSON.stringify(path.dirname(repo))}`,
         ],
         { encoding: 'utf8', env: gitEnv },
       );

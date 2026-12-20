@@ -9,6 +9,8 @@ import {
   assertSafePnpmSemverVersion,
   buildElectronArchiveSourcesYaml,
   buildPnpmArchiveSourcesYaml,
+  electronVersionFromLockfile,
+  electronVersionFromPackage,
   parseElectronSha256s,
   parsePnpmSha256s,
   pnpmVersionFromPackage,
@@ -149,6 +151,32 @@ describe('sync-flatpak-electron.mjs', () => {
 
     expect(blocks).toHaveLength(2);
     for (const block of blocks) expect(block).toMatch(/strip-components:\s*0\b/);
+  });
+
+  it('resolves Electron from pnpm-lock.yaml instead of the caret range floor', () => {
+    const lock = [
+      'lockfileVersion: 9.0',
+      'packages:',
+      '  electron@45.8.2:',
+      '    resolution: {integrity: sha512-test}',
+      'snapshots:',
+      '  electron@45.8.2(supports-color@11.0.0):',
+    ].join('\n');
+    expect(electronVersionFromLockfile(lock)).toBe('45.8.2');
+    expect(electronVersionFromPackage({ devDependencies: { electron: '^45.5.0' } }, lock)).toBe(
+      '45.8.2',
+    );
+    expect(electronVersionFromLockfile('')).toBeNull();
+  });
+
+  it('keeps the real manifest Electron archives aligned with the lockfile version', () => {
+    const root = path.join(import.meta.dirname, '..');
+    const lock = fs.readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8');
+    const manifest = fs.readFileSync(path.join(root, 'org.coloradomesh.MeshClient.yml'), 'utf8');
+    const version = electronVersionFromLockfile(lock);
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(manifest).toContain(`electron-v${version}-linux-x64.zip`);
+    expect(manifest).toContain(`electron-v${version}-linux-arm64.zip`);
   });
 });
 
@@ -310,7 +338,7 @@ describe('syncFlatpakElectron integration', () => {
     }
   });
 
-  it('updates a temp manifest when electron version drifts', async () => {
+  it('updates a temp manifest to the lockfile-resolved Electron version', async () => {
     const { syncFlatpakElectron } = await import('./sync-flatpak-electron.mjs');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-flatpak-electron-'));
     tempDirs.push(dir);
@@ -320,7 +348,12 @@ describe('syncFlatpakElectron integration', () => {
     fs.writeFileSync(manifestPath, SAMPLE_MANIFEST, 'utf8');
     fs.writeFileSync(
       packagePath,
-      JSON.stringify({ devDependencies: { electron: '^41.10.1' } }, null, 2),
+      JSON.stringify({ devDependencies: { electron: '^41.10.0' } }, null, 2),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'pnpm-lock.yaml'),
+      'lockfileVersion: 9.0\npackages:\n  electron@41.10.1:\n',
       'utf8',
     );
 

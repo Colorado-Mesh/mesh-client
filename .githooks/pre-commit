@@ -22,7 +22,16 @@ fail() {
 STAGED_LIST=$(mktemp)
 # Deletion-aware list for gates whose inputs can be removed (e.g. Semgrep rules).
 STAGED_ALL_LIST=$(mktemp)
-trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST"' EXIT
+cleanup() {
+  if [ -n "${STAGED_LIST:-}" ]; then rm -f "$STAGED_LIST"; fi
+  if [ -n "${STAGED_ALL_LIST:-}" ]; then rm -f "$STAGED_ALL_LIST"; fi
+  if [ -n "${PRETTIER_LIST:-}" ]; then rm -f "$PRETTIER_LIST"; fi
+  if [ -n "${MARKDOWN_LIST:-}" ]; then rm -f "$MARKDOWN_LIST"; fi
+  if [ -n "${ESLINT_LIST:-}" ]; then rm -f "$ESLINT_LIST"; fi
+  if [ -n "${OXLINT_LIST:-}" ]; then rm -f "$OXLINT_LIST"; fi
+  if [ -n "${SEMGREP_LIST:-}" ]; then rm -f "$SEMGREP_LIST"; fi
+}
+trap cleanup EXIT
 git diff --cached --name-only --diff-filter=ACM > "$STAGED_LIST" || fail 'git diff --cached (staged file list)'
 git diff --cached --no-renames --name-only --diff-filter=ACMRD > "$STAGED_ALL_LIST" || fail 'git diff --cached (staged+deleted file list)'
 
@@ -86,7 +95,6 @@ skip_manifest_only() {
 if [ -s "$STAGED_LIST" ]; then
   # Format staged files in one Prettier process (avoids per-file node SIGKILL under memory pressure).
   PRETTIER_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$PRETTIER_LIST"' EXIT
   while IFS= read -r f || [ -n "$f" ]; do
     [ -n "$f" ] || continue
     [ -e "$f" ] || continue
@@ -100,7 +108,6 @@ if [ -s "$STAGED_LIST" ]; then
 
   # Lint only staged .md files
   MARKDOWN_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$PRETTIER_LIST" "$MARKDOWN_LIST"' EXIT
   while IFS= read -r f || [ -n "$f" ]; do
     case "$f" in
       *.md)
@@ -140,7 +147,6 @@ fi
 
 # ESLint: staged JS/TS only with cache (CI still runs full `pnpm run lint`).
 ESLINT_LIST=$(mktemp)
-trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST"' EXIT
 : > "$ESLINT_LIST"
 if [ -s "$STAGED_LIST" ]; then
   while IFS= read -r f || [ -n "$f" ]; do
@@ -182,7 +188,6 @@ fi
 # suspicious as errors) and vendor ignores live in .oxlintrc.json.
 if [ "$manifest_only" -eq 0 ] && [ -s "$STAGED_LIST" ]; then
   OXLINT_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$OXLINT_LIST"' EXIT
   : > "$OXLINT_LIST"
   while IFS= read -r f || [ -n "$f" ]; do
     case "$f" in
@@ -339,7 +344,6 @@ if [ "$manifest_only" -eq 0 ]; then
   # Semgrep: scan only staged JS/TS/JSX/MJS/CJS/TSX/CTS/MTS files.
   # Falls back to no-op when no code is staged, so docs-only commits keep their green.
   SEMGREP_LIST=$(mktemp)
-  trap 'rm -f "$STAGED_LIST" "$STAGED_ALL_LIST" "$MARKDOWN_LIST" "$ESLINT_LIST" "$SEMGREP_LIST"' EXIT
   : > "$SEMGREP_LIST"
   if [ -s "$STAGED_LIST" ]; then
     while IFS= read -r f || [ -n "$f" ]; do

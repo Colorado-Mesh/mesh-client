@@ -593,7 +593,7 @@ See [Troubleshooting; macOS: File is damaged…](docs/troubleshooting.md#macos-f
 
 ## Run Locally
 
-**Prerequisites:** [Node.js 22.19.0+](https://nodejs.org/) (to satisfy the locked dependencies) and the [pnpm version pinned in `package.json`](package.json) (currently **12.14.0**). Use Corepack, or `npm i -g pnpm@12.14.0`; Node 25+ needs Corepack installed separately if you choose that route. After a pnpm major bump, `pnpm install` / `pnpm run dev` print upgrade instructions if your local pnpm is too old.
+**Prerequisites:** [Node.js 22.19.0+](https://nodejs.org/) (to satisfy the locked dependencies) and the [pnpm version pinned in `package.json`](package.json) (currently **12.30.1**). Use Corepack, or `npm i -g pnpm@12.30.1`; Node 25+ needs Corepack installed separately if you choose that route. After a pnpm major bump, `pnpm install` / `pnpm run dev` print upgrade instructions if your local pnpm is too old.
 
 ```bash
 git clone https://github.com/Colorado-Mesh/mesh-client

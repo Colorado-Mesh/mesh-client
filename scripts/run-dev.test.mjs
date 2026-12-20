@@ -1,9 +1,12 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildDevConcurrentlyArgs, resolveDevExitCode, runDev } from './run-dev.mjs';
 import { DEV_ELECTRON_BUNDLE_PATHS } from './wait-for-dev.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('run-dev', () => {
   it('buildDevConcurrentlyArgs kills siblings when electron exits and uses direct esbuild', () => {
@@ -231,11 +234,34 @@ describe('run-dev', () => {
     expect(waited.filter((name) => !built.has(name))).toEqual([]);
   });
 
+  it('wait-for-dev gates on every bundle built by run-dev', () => {
+    const args = buildDevConcurrentlyArgs();
+    const built = new Set(
+      args.flatMap((arg) =>
+        [...arg.matchAll(/--outfile=(dist-electron\/[^\s]+\.js)/g)].map((m) =>
+          m[1].replaceAll('\\', '/'),
+        ),
+      ),
+    );
+    const waited = new Set(
+      Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) =>
+        path.relative(REPO_ROOT, p).replaceAll('\\', '/'),
+      ),
+    );
+    expect([...built].filter((file) => !waited.has(file))).toEqual([]);
+  });
+
   it('resolveDevExitCode treats intentional signals as success', () => {
     expect(resolveDevExitCode(null, 'SIGINT')).toBe(0);
     expect(resolveDevExitCode(null, 'SIGTERM')).toBe(0);
     expect(resolveDevExitCode(0, null)).toBe(0);
     expect(resolveDevExitCode(1, null)).toBe(1);
+  });
+
+  it('resolveDevExitCode reports unexpected termination signals as failure', () => {
+    expect(resolveDevExitCode(null, 'SIGKILL')).toBe(1);
+    expect(resolveDevExitCode(null, 'SIGSEGV')).toBe(1);
+    expect(resolveDevExitCode(null, 'SIGABRT')).toBe(1);
   });
 
   it('runDev exits on pnpm preflight failure without spawning concurrently', () => {

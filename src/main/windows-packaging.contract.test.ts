@@ -87,6 +87,26 @@ describe('Windows packaging (contract)', () => {
       expect(normalizeIdx).toBeGreaterThan(-1);
       expect(verifyIdx).toBeGreaterThan(normalizeIdx);
     }
+
+    const publish = packageJson.scripts?.['dist:win:publish'];
+    expect(publish).toBeDefined();
+    expect(publish).not.toContain('--publish always');
+    expect(publish).toContain('electron-builder --win --publish never');
+    expect(publish).toContain('ci-upload-release-assets.mjs');
+    expect(publish!.indexOf('verify-win-packaging.mjs')).toBeLessThan(
+      publish!.indexOf('ci-upload-release-assets.mjs'),
+    );
+    expect(publish!.indexOf('normalize-win-setup-artifact-names.mjs')).toBeLessThan(
+      publish!.indexOf('ci-upload-release-assets.mjs'),
+    );
+    expect(publish).toContain(
+      'verify-win-packaging.mjs --upload-manifest .cache/win-upload-files.txt',
+    );
+    expect(publish).toContain(
+      'ci-upload-release-assets.mjs --verify-package-tag --manifest .cache/win-upload-files.txt',
+    );
+    expect(publish).not.toContain('release/*.exe');
+    expect(publish).not.toContain('release/*.blockmap');
   });
 
   it('strips usocket in beforeBuild so Windows pack-time native rebuild skips it', () => {
@@ -138,6 +158,8 @@ describe('Windows packaging (contract)', () => {
     expect(verifyScript).toContain("requiredFiles: ['latest.yml']");
     expect(verifyScript).toContain('reticulum-sidecar');
     expect(verifyScript).toContain('assertBundledReticulumSidecarInBundle');
+    expect(verifyScript).toContain('--upload-manifest');
+    expect(verifyScript).toContain('.blockmap');
     expect(verifyScript).not.toContain('resedit');
 
     const setupNamesScript = readFileSync(

@@ -35,23 +35,52 @@ export function parseUploadArgs(args) {
   const patterns = [];
   /** @type {string | null} */
   let manifestPath = null;
+  let verifyPackageTag = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--manifest') {
       const value = args[i + 1];
       if (!value) {
-        fail('Usage: ci-upload-release-assets.mjs [--manifest <file>] <file-or-glob>...');
+        fail(
+          'Usage: ci-upload-release-assets.mjs [--verify-package-tag] [--manifest <file>] <file-or-glob>...',
+        );
       }
       manifestPath = value;
       i += 1;
+    } else if (arg === '--verify-package-tag') {
+      verifyPackageTag = true;
     } else {
       patterns.push(arg);
     }
   }
   if (patterns.length === 0 && manifestPath === null) {
-    fail('Usage: ci-upload-release-assets.mjs [--manifest <file>] <file-or-glob>...');
+    fail(
+      'Usage: ci-upload-release-assets.mjs [--verify-package-tag] [--manifest <file>] <file-or-glob>...',
+    );
   }
-  return { patterns, manifestPath };
+  return { patterns, manifestPath, verifyPackageTag };
+}
+
+/**
+ * Expected release tag for the package in `cwd` (v<package.json version>).
+ * @param {string} [cwd]
+ * @returns {string}
+ */
+export function expectedPackageTag(cwd = process.cwd()) {
+  let pkg;
+  try {
+    pkg = JSON.parse(readFileSync(path.resolve(cwd, 'package.json'), 'utf-8'));
+  } catch (e) {
+    fail(
+      `Could not read package.json for --verify-package-tag: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return '';
+  }
+  if (!pkg || typeof pkg !== 'object' || typeof pkg.version !== 'string' || !pkg.version.trim()) {
+    fail('package.json has no version for --verify-package-tag');
+    return '';
+  }
+  return `v${pkg.version.trim()}`;
 }
 
 /**
@@ -151,6 +180,7 @@ export function findDuplicateBasenames(files) {
  *   releaseId: number | string,
  *   token: string,
  *   files: string[],
+ *   expectedTag?: string | null,
  *   get?: typeof getRelease,
  *   upload?: typeof uploadOrReplaceReleaseAsset,
  *   log?: (...args: unknown[]) => void,
@@ -167,6 +197,12 @@ export async function uploadReleaseAssets(opts) {
     fail(`Release ${releaseId} is not a draft; refusing to upload`);
     return 0;
   }
+  if (opts.expectedTag && release.tag_name !== opts.expectedTag) {
+    fail(
+      `Release ${releaseId} tag ${release.tag_name ?? '(none)'} does not match expected ${opts.expectedTag}; refusing to upload`,
+    );
+    return 0;
+  }
 
   const duplicates = findDuplicateBasenames(opts.files);
   if (duplicates.length > 0) {
@@ -174,14 +210,19 @@ export async function uploadReleaseAssets(opts) {
     return 0;
   }
 
+  // Validate every file before touching the draft so a bad later entry cannot
+  // leave earlier assets replaced/deleted.
+  const planned = opts.files.map((filePath) => {
+    const fileName = assertSafeReleaseAssetName(path.basename(filePath));
+    assertReadableReleaseUploadFile(filePath, fileName);
+    return { filePath, fileName, size: statSync(filePath).size };
+  });
+
   /** @type {Array<{ id: number, name: string }>} */
   let existingAssets = [...(release.assets ?? [])];
   let uploaded = 0;
 
-  for (const filePath of opts.files) {
-    const fileName = assertSafeReleaseAssetName(path.basename(filePath));
-    // Validate readability before upload/replace can delete a prior asset.
-    assertReadableReleaseUploadFile(filePath, fileName);
+  for (const { filePath, fileName } of planned) {
     log(`[ci-upload-release-assets] Uploading ${fileName} → release ${releaseId}`);
     await upload({
       releaseId,
@@ -196,6 +237,30 @@ export async function uploadReleaseAssets(opts) {
     uploaded += 1;
   }
 
+  // Re-read the draft and require every requested asset to be present with the
+  // expected size. Replacement is not transactional on GitHub, so a partial
+  // failure or interruption must be surfaced before a maintainer publishes.
+  let finalRelease;
+  try {
+    finalRelease = await get(releaseId, opts.token);
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    fail(`Could not re-read release ${releaseId} after upload to verify assets: ${detail}`);
+    return 0;
+  }
+  const finalAssets = Array.isArray(finalRelease?.assets) ? finalRelease.assets : [];
+  const missingOrMismatched = planned.filter(({ fileName, size }) => {
+    const asset = finalAssets.find((item) => item && item.name === fileName);
+    if (!asset) return true;
+    return typeof asset.size === 'number' && asset.size !== size;
+  });
+  if (missingOrMismatched.length > 0) {
+    fail(
+      `Upload verification failed for release ${releaseId}: missing or size-mismatched asset(s) ${missingOrMismatched.map((item) => item.fileName).join(', ')}; the draft is incomplete — do not publish it until all assets are re-verified`,
+    );
+    return 0;
+  }
+
   log(`[ci-upload-release-assets] Uploaded ${uploaded} asset(s) to release ${releaseId}`);
   return uploaded;
 }
@@ -203,9 +268,11 @@ export async function uploadReleaseAssets(opts) {
 async function main() {
   const releaseId = parseReleaseId(process.env.RELEASE_ID);
   const token = authToken(process.env);
-  const { patterns, manifestPath } = parseUploadArgs(process.argv.slice(2));
+  const { patterns, manifestPath, verifyPackageTag } = parseUploadArgs(process.argv.slice(2));
   const files = resolveUploadFiles(patterns, process.cwd(), manifestPath);
-  await uploadReleaseAssets({ releaseId, token, files });
+  const expectedTag = verifyPackageTag ? expectedPackageTag(process.cwd()) : null;
+  if (verifyPackageTag && !expectedTag) return;
+  await uploadReleaseAssets({ releaseId, token, files, expectedTag });
 }
 
 const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
