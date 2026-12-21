@@ -1757,10 +1757,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" class="md-nav__link">
+  <a href="#noisy_node-warning--error-meshtastic-noisy-portnums-and-meshcore-flood-pseudo-ports" class="md-nav__link">
     <span class="md-ellipsis">
       
-        noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+        noisy_node: Warning / Error (Meshtastic noisy portnums and MeshCore flood pseudo-ports)
       
     </span>
   </a>
@@ -4322,10 +4322,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" class="md-nav__link">
+  <a href="#noisy_node-warning--error-meshtastic-noisy-portnums-and-meshcore-flood-pseudo-ports" class="md-nav__link">
     <span class="md-ellipsis">
       
-        noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+        noisy_node: Warning / Error (Meshtastic noisy portnums and MeshCore flood pseudo-ports)
       
     </span>
   </a>
@@ -5108,7 +5108,7 @@
 <p>Detection is run in priority order; first match wins:</p>
 <ol>
 <li><code>impossible_hop</code></li>
-<li><code>noisy_node</code> (error variant — MeshCore flood pseudo-ports at or above the error rate)</li>
+<li><code>noisy_node</code> (error variant — any tracked noisy portnum at or above its error rate: Meshtastic noisy app ports and MeshCore flood pseudo-ports)</li>
 <li><code>bad_route</code> (error variant — e.g. high duplication)</li>
 <li><code>route_flapping</code> / <code>path_instability</code> (MeshCore: prefers PathUpdated event timestamps when available)</li>
 <li><code>hop_goblin</code> (Meshtastic only — requires <code>hasDistanceBasedHopAnomalies</code>)</li>
@@ -5179,8 +5179,8 @@
 <p><strong>Meaning:</strong> There is a weak relay in the traced path. The hop number and SNR are reported. The link may degrade further under noise or when the node moves.</p>
 <p><strong>Confidence:</strong> <code>proven</code> (requires observed trace data, not a heuristic).</p>
 <hr />
-<h3 id="noisy_node-warning--error-meshcore-flood-pseudo-ports">noisy_node: Warning / Error (MeshCore flood pseudo-ports)<a class="headerlink" href="#noisy_node-warning--error-meshcore-flood-pseudo-ports" title="Permanent link">&para;</a></h3>
-<p>Per-sender rate findings for MeshCore on-air floods. These are detection-only signals: the row reports the node and rate, and the action cell can <strong>Block</strong> the sender (messages only — RF counters keep sampling).</p>
+<h3 id="noisy_node-warning--error-meshtastic-noisy-portnums-and-meshcore-flood-pseudo-ports">noisy_node: Warning / Error (Meshtastic noisy portnums and MeshCore flood pseudo-ports)<a class="headerlink" href="#noisy_node-warning--error-meshtastic-noisy-portnums-and-meshcore-flood-pseudo-ports" title="Permanent link">&para;</a></h3>
+<p>Per-sender rate findings for tracked noisy portnums. Meshtastic tracks noisy app ports (position, telemetry, node info, neighbor info, admin, traceroute, and remote hardware); MeshCore tracks on-air floods via pseudo-ports below. These are detection-only signals: the row reports the node and rate, and the action cell can <strong>Block</strong> the sender (messages only — RF counters keep sampling).</p>
 <table>
 <thead>
 <tr>
@@ -6239,7 +6239,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 20, 2026 21:50:30 UTC">December 20, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 19:45:52 UTC">December 21, 2026</span>
   </span>
 
     
