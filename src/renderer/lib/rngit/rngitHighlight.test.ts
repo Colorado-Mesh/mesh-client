@@ -20,8 +20,8 @@ describe('rngit syntax highlighting', () => {
     expect(tokens?.some((token) => token.className?.includes('hljs-keyword'))).toBe(true);
   });
 
-  it('returns null for unknown extensions and never throws', async () => {
+  it('returns null for unknown extensions and oversized previews', async () => {
     await expect(highlightRngitCode('LICENSE', 'plain text')).resolves.toBeNull();
-    await expect(highlightRngitCode('broken.ts', 'const x = 1')).resolves.not.toBeNull();
+    await expect(highlightRngitCode('large.ts', 'x'.repeat(128 * 1024 + 1))).resolves.toBeNull();
   });
 });

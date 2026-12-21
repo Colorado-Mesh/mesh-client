@@ -8,20 +8,16 @@ const refs = [
 ];
 
 describe('rngit refs', () => {
-  it('resolves HEAD to the local copy head before the remote head', () => {
-    expect(resolveRngitLocalRef('HEAD', 'refs/heads/local', 'refs/heads/remote', refs)).toBe(
-      'refs/heads/local',
-    );
-    expect(resolveRngitLocalRef('HEAD', null, 'refs/heads/remote', refs)).toBe('refs/heads/remote');
-    expect(resolveRngitLocalRef('HEAD', null, null, refs)).toBe('refs/heads/main');
-    expect(resolveRngitLocalRef('HEAD', null, null, [])).toBeNull();
+  it('resolves HEAD only from the local copy head', () => {
+    expect(resolveRngitLocalRef('HEAD', 'refs/heads/local')).toBe('refs/heads/local');
+    expect(resolveRngitLocalRef('HEAD', null)).toBeNull();
+    expect(resolveRngitLocalRef('HEAD', undefined)).toBeNull();
+    expect(resolveRngitLocalRef('HEAD', 'HEAD')).toBeNull();
   });
 
   it('passes an explicitly selected branch or tag through unchanged', () => {
-    expect(resolveRngitLocalRef('refs/heads/dev', 'refs/heads/main', null, refs)).toBe(
-      'refs/heads/dev',
-    );
-    expect(resolveRngitLocalRef('refs/tags/v1.0', null, null, refs)).toBe('refs/tags/v1.0');
+    expect(resolveRngitLocalRef('refs/heads/dev', 'refs/heads/main')).toBe('refs/heads/dev');
+    expect(resolveRngitLocalRef('refs/tags/v1.0', null)).toBe('refs/tags/v1.0');
   });
 
   it('keeps a selected ref on refresh and falls back to HEAD when it disappears', () => {

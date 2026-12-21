@@ -177,9 +177,11 @@ function flattenNode(node: HighlightNode, out: RngitHighlightToken[]): void {
   }
 }
 
+const MAX_HIGHLIGHT_TEXT_CHARS = 128 * 1024;
+
 /**
  * Lazily load the grammar for a path and return flat, safe token spans.
- * Returns null for unknown languages or when highlighting fails.
+ * Returns null for unknown languages, oversized previews, or when highlighting fails.
  */
 export async function highlightRngitCode(
   path: string,
@@ -187,6 +189,7 @@ export async function highlightRngitCode(
 ): Promise<RngitHighlightToken[] | null> {
   const language = rngitLanguageForPath(path);
   if (!language) return null;
+  if (text.length > MAX_HIGHLIGHT_TEXT_CHARS) return null;
   const key = cacheKey(language, text);
   const cached = readCache(key);
   if (cached) return cached;

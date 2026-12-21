@@ -2,7 +2,6 @@ import { Copy, FolderOpen, RefreshCw } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 import {
   rngitApi,
   type RngitJob,
@@ -39,7 +38,8 @@ const PANEL = 'border-ink-700 bg-ink-850 rounded-lg border p-3';
 type RepoTab = 'files' | 'releases' | 'work' | 'admin';
 
 function logRngitApiFailure(operation: string, code: string): void {
-  console.warn(`mcL1658 [RngitPanel] ${operation} failed: ${sanitizeLogMessage(code)}`);
+  const safeCode = /^[a-z][a-z0-9_]{0,63}$/.test(code) ? code : 'error';
+  console.warn(`mcL1658 [RngitPanel] ${operation} failed: ${safeCode}`);
 }
 
 function fmtTime(sec?: number): string {
@@ -87,6 +87,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     jobId: string;
     identity: string | null;
     selectionSeq: number;
+    refreshRequested: boolean;
   } | null>(null);
   const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
   const [head, setHead] = useState<string | null>(null);
@@ -157,8 +158,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     [localRepos, selectedRepoId],
   );
   const localRef = useMemo(
-    () => (selectedRepo ? resolveRngitLocalRef(selectedRef, selectedRepo.head, head, refs) : null),
-    [selectedRepo, selectedRef, head, refs],
+    () => (selectedRepo ? resolveRngitLocalRef(selectedRef, selectedRepo.head) : null),
+    [selectedRepo, selectedRef],
   );
 
   const failApi = useCallback(
@@ -247,7 +248,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         if (selection !== selectionSeqRef.current || request !== refsRequestRef.current) return;
         failApi(e, 'refs_failed');
       } finally {
-        if (selection === selectionSeqRef.current && request === refsRequestRef.current) {
+        if (request === refsRequestRef.current) {
           setBusy(false);
         }
       }
@@ -303,7 +304,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const selectLocalRepo = useCallback(
     (id: string) => {
       const repo = useRngitStore.getState().localRepos.find((r) => r.id === id);
-      if (!repo) return;
+      if (!repo) return false;
       selectionSeqRef.current += 1;
       setSelectedRepoId(id);
       setSelectedUrl(repo.url);
@@ -333,6 +334,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setDownloadPrompt(null);
       setTab('files');
       void loadRefs(repo.url);
+      return true;
     },
     [loadRefs, setError],
   );
@@ -386,7 +388,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     return () => {
       cancelled = true;
     };
-  }, [tab, selectedRepo, selectedUrl, localRef, isActive, setError, failApi]);
+  }, [tab, selectedRepo, selectedUrl, localRef, selectedRef, isActive, setError, failApi]);
 
   useEffect(() => {
     if (tab !== 'releases' || !selectedUrl || !isActive) return;
@@ -476,6 +478,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const handleClone = async (url: string) => {
+    const selectionSeq = selectionSeqRef.current;
+    const identity = status?.identity_hash ?? null;
     setError(null);
     try {
       const picked = await window.electronAPI.reticulum.rngit.chooseCloneParent();
@@ -487,8 +491,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       }
       pendingCloneRef.current = {
         jobId: job.id,
-        identity: status?.identity_hash ?? null,
-        selectionSeq: selectionSeqRef.current,
+        identity,
+        selectionSeq,
+        refreshRequested: false,
       };
       await refreshAll();
     } catch (e) {
@@ -500,6 +505,13 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   useEffect(() => {
     const pending = pendingCloneRef.current;
     if (!pending) return;
+    if (
+      pending.identity !== (status?.identity_hash ?? null) ||
+      pending.selectionSeq !== selectionSeqRef.current
+    ) {
+      pendingCloneRef.current = null;
+      return;
+    }
     const job = jobs.find((candidate) => candidate.id === pending.jobId);
     if (!job) return;
     if (job.state === 'failed' || job.state === 'cancelled') {
@@ -507,18 +519,20 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       return;
     }
     if (job.state !== 'succeeded') return;
-    pendingCloneRef.current = null;
-    if (pending.identity !== (status?.identity_hash ?? null)) return;
-    if (pending.selectionSeq !== selectionSeqRef.current) return;
     const repoId = typeof job.result?.local_repo_id === 'string' ? job.result.local_repo_id : null;
-    if (!repoId) return;
-    void (async () => {
-      await refreshRepos();
-      if (pending.identity !== (status?.identity_hash ?? null)) return;
-      if (pending.selectionSeq !== selectionSeqRef.current) return;
-      selectLocalRepo(repoId);
-    })();
-  }, [jobs, status?.identity_hash, refreshRepos, selectLocalRepo]);
+    if (!repoId) {
+      pendingCloneRef.current = null;
+      return;
+    }
+    if (!localRepos.some((repo) => repo.id === repoId)) {
+      if (!pending.refreshRequested) {
+        pending.refreshRequested = true;
+        void refreshRepos();
+      }
+      return;
+    }
+    if (selectLocalRepo(repoId)) pendingCloneRef.current = null;
+  }, [jobs, localRepos, status?.identity_hash, refreshRepos, selectLocalRepo]);
 
   const handleDiscover = async () => {
     setError(null);

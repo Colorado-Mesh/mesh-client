@@ -211,6 +211,17 @@ describe('rngit panels', () => {
       );
     });
     expect(proxyGet.mock.calls.some(([path]) => String(path).includes('ref=HEAD'))).toBe(false);
+    const treeCallsBeforeMain = proxyGet.mock.calls.filter(([path]) =>
+      String(path).includes('/api/v1/rngit/local/r1/tree?'),
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: 'refs/heads/main' }));
+    await waitFor(() => {
+      expect(
+        proxyGet.mock.calls.filter(([path]) =>
+          String(path).includes('/api/v1/rngit/local/r1/tree?'),
+        ).length,
+      ).toBeGreaterThan(treeCallsBeforeMain);
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'refs/heads/dev' }));
     await waitFor(() => {
@@ -273,15 +284,6 @@ describe('rngit panels', () => {
       expect(rngit.clone).toHaveBeenCalled();
     });
 
-    mockLocalRepos = [
-      {
-        id: 'r1',
-        url,
-        label: 'rettui-dev/rettui',
-        path: '/tmp/clones/rettui.git',
-        head: 'refs/heads/main',
-      },
-    ];
     act(() => {
       useRngitStore.getState().applyJobEvent({
         id: 'clone-1',
@@ -294,7 +296,22 @@ describe('rngit panels', () => {
         result: { local_repo_id: 'r1' },
       });
     });
+    await waitFor(() => {
+      expect(
+        proxyGet.mock.calls.filter(([path]) => path === '/api/v1/rngit/repos').length,
+      ).toBeGreaterThanOrEqual(2);
+    });
 
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url,
+        label: 'rettui-dev/rettui',
+        path: '/tmp/clones/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    fireEvent.click(screen.getByLabelText('rngit.refresh'));
     await waitFor(() => {
       expect(proxyGet).toHaveBeenCalledWith(
         expect.stringContaining('/api/v1/rngit/local/r1/tree?ref=refs%2Fheads%2Fmain'),
