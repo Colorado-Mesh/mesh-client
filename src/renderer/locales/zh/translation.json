@@ -11391,7 +11391,9 @@
       "localRepoSaveFailed": "Git 操作已完成,但其注册无法保存。文件仍保存在磁盘上。",
       "jobLimitReached": "太多活跃的工作正在招聘。等待完成并再次尝试。",
       "jobCancellationUnavailable": "此工作已超过取消点,将完成并报告其结果。",
-      "invalidRef": "该分支或标签名称过长。"
+      "invalidRef": "该分支或标签名称过长。",
+      "permsAdminOnly": "此节点上的权限规则仅对仓库管理员可见。公共存储库仍然可以被读取和克隆。",
+      "permsGroupNotFound": "节点上没有为该组发现组权限规则。"
     },
     "urlHint": "完整仓库地址:rns://NODE_HASH/GROUP/REPO。无法打开一个裸露的节点地址。",
     "ownNode": "我的托管节点",
@@ -11405,7 +11407,16 @@
     "downloadSigner": "已验证的签名:{{signer}}",
     "downloadVerified": "已验证的签名。",
     "downloadPath": "保存到{{path}}",
-    "urlPlaceholder": "rns://<目标>/<组>/<仓库>"
+    "urlPlaceholder": "rns://<目标>/<组>/<仓库>",
+    "collapseSidebar": "隐藏仓库侧边栏",
+    "expandSidebar": "显示仓库边栏",
+    "collapseRepoTasks": "隐藏仓库操作",
+    "expandRepoTasks": "显示仓库操作",
+    "collapseHistory": "隐藏历史",
+    "collapseFiles": "隐藏文件列表",
+    "expandFiles": "显示文件列表",
+    "fileContents": "文件内容",
+    "selectFile": "选择一个文件以查看其内容。"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",

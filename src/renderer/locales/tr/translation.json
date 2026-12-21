@@ -11404,7 +11404,9 @@
       "localRepoSaveFailed": "Git operasyonu tamamlandı, ancak kaydı kurtarılanamadı. Dosyalar diskte kalır.",
       "jobLimitReached": "Çok fazla aktif iş çalışıyor. Birin bitirmeyi bekleyin ve tekrar deneyin.",
       "jobCancellationUnavailable": "Bu iş iptal noktasının ötesine geçti ve sonucunu bitirecek ve rapor edecek.",
-      "invalidRef": "Bu dal veya etiket adı çok uzun."
+      "invalidRef": "Bu dal veya etiket adı çok uzun.",
+      "permsAdminOnly": "Bu düğümde izin kuralları sadece depo yöneticileri ile görülebilir. Kamuoyu depoları hala okunabilir ve klonlanmış olabilir.",
+      "permsGroupNotFound": "Bu grup için düğümde herhangi bir grup izin kuralı bulunamadı."
     },
     "urlHint": "Tam depo adresi: rns://NODE_HASH/GROUP/REPO. Çıplak düğüm adresi açılamıyor.",
     "ownNode": "Ev sahipliğim düğüm",
@@ -11418,7 +11420,16 @@
     "downloadSigner": "Doğrulanmış imzacı: {{signer}}",
     "downloadVerified": "Manifest imza doğrulanmış.",
     "downloadPath": "Saved to {{path}}",
-    "urlPlaceholder": "rns://<hedef>/<grup>/<depo>"
+    "urlPlaceholder": "rns://<hedef>/<grup>/<depo>",
+    "collapseSidebar": "Depozitif kenar çubuğu gizle",
+    "expandSidebar": "Depozitif kenar çubuğu göster",
+    "collapseRepoTasks": "Depozitif eylemleri gizle",
+    "expandRepoTasks": "Depozitif eylemleri göster",
+    "collapseHistory": "Tarihi gizle",
+    "collapseFiles": "Dosya listesini gizle",
+    "expandFiles": "Dosya listesini göster",
+    "fileContents": "Dosya içeriği",
+    "selectFile": "İçeriği görüntülemek için bir dosya seçin."
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",

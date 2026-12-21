@@ -57,6 +57,10 @@ export function humanizeRngitError(raw: string | null | undefined, t: Translate)
       return t('rngit.errors.addressNeedsRepo');
     case 'not_live':
       return t('rngit.errors.notLive');
+    case 'perms_admin_only':
+      return t('rngit.errors.permsAdminOnly');
+    case 'perms_group_not_found':
+      return t('rngit.errors.permsGroupNotFound');
     case 'content_source_required':
       return t('rngitHost.errors.contentSourceRequired');
     case 'content_source_invalid':

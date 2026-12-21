@@ -11391,7 +11391,9 @@
       "localRepoSaveFailed": "Completata l'operazione Git, ma la sua registrazione non poteva essere salvata. I file rimangono su disco.",
       "jobLimitReached": "Troppi lavori attivi sono in esecuzione. Aspetta che uno finisa e riprova.",
       "jobCancellationUnavailable": "Questo lavoro è passato il punto di cancellazione e terminerà e segnalerà il suo risultato.",
-      "invalidRef": "Il nome del branch o del tag è troppo lungo."
+      "invalidRef": "Il nome del branch o del tag è troppo lungo.",
+      "permsAdminOnly": "Le regole di autorizzazione su questo nodo sono visibili solo agli amministratori dei repository. I depositi pubblici possono ancora essere letti e clonati.",
+      "permsGroupNotFound": "Non sono state trovate regole di autorizzazione di gruppo per questo gruppo sul nodo."
     },
     "urlHint": "Indirizzo del repository completo: rns://NODE_HASH/GROUP/REPO. Un indirizzo nodo nudo non può essere aperto.",
     "ownNode": "Il mio nodo ospitato",
@@ -11405,7 +11407,16 @@
     "downloadSigner": "Firmatore verificato: {{signer}}",
     "downloadVerified": "Firme manifesta verificata.",
     "downloadPath": "Salvato in {{path}}",
-    "urlPlaceholder": "rns://<destinazione>/<gruppo>/<repo>"
+    "urlPlaceholder": "rns://<destinazione>/<gruppo>/<repo>",
+    "collapseSidebar": "Nascondi la barra laterale del repository",
+    "expandSidebar": "Mostra la barra laterale dei repository",
+    "collapseRepoTasks": "Nascondi le azioni di repository",
+    "expandRepoTasks": "Mostra azioni di repository",
+    "collapseHistory": "Nascondere la storia",
+    "collapseFiles": "Nascondi file list",
+    "expandFiles": "Mostra elenco file",
+    "fileContents": "Contenuto del file",
+    "selectFile": "Selezionare un file per visualizzarne il contenuto."
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",

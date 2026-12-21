@@ -11498,7 +11498,9 @@
       "localRepoSaveFailed": "Operace Git dokončena, ale její registraci nebylo možné zachránit. Soubory zůstávají na disku.",
       "jobLimitReached": "Příliš mnoho aktivních pracovních míst běží. Počkejte, až jeden skončí a zkuste to znovu.",
       "jobCancellationUnavailable": "Tato práce je za bodem zrušení a dokončí a nahlásí svůj výsledek.",
-      "invalidRef": "Název větve nebo značky je příliš dlouhý."
+      "invalidRef": "Název větve nebo značky je příliš dlouhý.",
+      "permsAdminOnly": "Pravidla oprávnění na tomto uzlu jsou viditelná pouze pro správce úložiště. Veřejné úložiště lze stále číst a klonovat.",
+      "permsGroupNotFound": "Pro tuto skupinu nebyla v uzlu nalezena žádná pravidla oprávnění skupiny."
     },
     "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu.",
     "ownNode": "Můj hostovaný uzl",
@@ -11512,7 +11514,16 @@
     "downloadSigner": "Ověřený signer: {{signer}}",
     "downloadVerified": "Manifest podpis ověřen.",
     "downloadPath": "Uložení na {{path}}",
-    "urlPlaceholder": "rns://<cíl>/<skupina>/<repozitář>"
+    "urlPlaceholder": "rns://<cíl>/<skupina>/<repozitář>",
+    "collapseSidebar": "Skrýt boční panel úložiště",
+    "expandSidebar": "Zobrazit boční panel úložiště",
+    "collapseRepoTasks": "Skrýt akce úložiště",
+    "expandRepoTasks": "Zobrazit akce úložiště",
+    "collapseHistory": "Skrýt historii",
+    "collapseFiles": "Skrýt seznam souborů",
+    "expandFiles": "Zobrazit seznam souborů",
+    "fileContents": "Obsah souboru",
+    "selectFile": "Vyberte soubor pro zobrazení jeho obsahu."
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",

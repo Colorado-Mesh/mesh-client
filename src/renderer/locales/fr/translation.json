@@ -11376,7 +11376,9 @@
       "localRepoSaveFailed": "L'opération Git a été terminée, mais son enregistrement n'a pas pu être sauvegardé. Les fichiers restent sur le disque.",
       "jobLimitReached": "Trop d’emplois actifs sont en cours d’exécution. Attendez qu'un fin soit terminé et essayez à nouveau.",
       "jobCancellationUnavailable": "Ce travail est passé le point d'annulation et terminera et rapportera son résultat.",
-      "invalidRef": "Ce nom de branche ou de tag est trop long."
+      "invalidRef": "Ce nom de branche ou de tag est trop long.",
+      "permsAdminOnly": "Les règles d'autorisation sur ce nœud ne sont visibles que par les administrateurs de dépôt. Les dépôts publics peuvent toujours être lus et clonés.",
+      "permsGroupNotFound": "Aucune règle d'autorisation de groupe n'a été trouvée pour ce groupe sur le nœud."
     },
     "urlHint": "Adresse de dépôt complète: rns://NODE_HASH/GROUP/REPO. Une adresse de nœud nu ne peut pas être ouverte.",
     "ownNode": "Mon noeud hébergé",
@@ -11390,7 +11392,16 @@
     "downloadSigner": "Signate du signataire vérifié: {{signer}}",
     "downloadVerified": "Signature manifeste vérifiée.",
     "downloadPath": "Enregistré sur {{path}}",
-    "urlPlaceholder": "rns://<destination>/<groupe>/<dépôt>"
+    "urlPlaceholder": "rns://<destination>/<groupe>/<dépôt>",
+    "collapseSidebar": "Masquer le dépôt sidebar",
+    "expandSidebar": "Afficher des dépôts sidebar",
+    "collapseRepoTasks": "Masquer les actions de dépôt",
+    "expandRepoTasks": "Afficher les actions de dépôt",
+    "collapseHistory": "Cachez l'histoire",
+    "collapseFiles": "Masquer ses fichiers",
+    "expandFiles": "Afficher une liste de fichiers",
+    "fileContents": "Contenu de fichier",
+    "selectFile": "Sélectionnez un fichier pour afficher son contenu."
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",

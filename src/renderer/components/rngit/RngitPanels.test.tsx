@@ -25,6 +25,13 @@ let mockLocalRepos: {
   path?: string;
   head?: string | null;
 }[] = [];
+let mockRecentRepos: { url: string; last_opened_ms?: number }[] = [];
+let mockNodes: {
+  destination_hash: string;
+  display_name?: string | null;
+  saved?: boolean;
+  source?: string;
+}[] = [];
 const rngit = {
   chooseCloneParent: vi.fn(),
   clone: vi.fn(),
@@ -40,6 +47,12 @@ describe('rngit panels', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockLocalRepos = [];
+    mockRecentRepos = [];
+    mockNodes = [];
+    localStorage.removeItem('mesh-client:rngit:sidebarCollapsed');
+    localStorage.removeItem('mesh-client:rngit:repoTasksCollapsed');
+    localStorage.removeItem('mesh-client:rngit:historyOpen');
+    localStorage.removeItem('mesh-client:rngit:filesColumnCollapsed');
     useRngitStore.setState({
       status: null,
       nodes: [],
@@ -59,9 +72,9 @@ describe('rngit panels', () => {
           active_jobs: 0,
         });
       }
-      if (path === '/api/v1/rngit/nodes') return Promise.resolve({ ok: true, nodes: [] });
+      if (path === '/api/v1/rngit/nodes') return Promise.resolve({ ok: true, nodes: mockNodes });
       if (path === '/api/v1/rngit/repos') {
-        return Promise.resolve({ ok: true, local: mockLocalRepos, recent: [] });
+        return Promise.resolve({ ok: true, local: mockLocalRepos, recent: mockRecentRepos });
       }
       if (path === '/api/v1/rngit/jobs') return Promise.resolve({ ok: true, jobs: [] });
       if (path.startsWith('/api/v1/rngit/local/')) {
@@ -358,5 +371,228 @@ describe('rngit panels', () => {
     expect(
       screen.getByText((_, el) => el?.tagName === 'PRE' && el.textContent === '# hello'),
     ).toBeTruthy();
+  });
+
+  it('collapses the whole left sidebar at once and restores it', async () => {
+    render(<RngitPanel isActive />);
+    expect(await screen.findByText('rngit.localCopies')).toBeTruthy();
+    const hide = await screen.findByRole('button', { name: 'rngit.collapseSidebar' });
+    fireEvent.click(hide);
+    expect(screen.queryByText('rngit.localCopies')).toBeNull();
+    expect(screen.queryByText('rngit.recent')).toBeNull();
+    expect(screen.queryByText('rngit.nodes')).toBeNull();
+    expect(localStorage.getItem('mesh-client:rngit:sidebarCollapsed')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandSidebar' }));
+    expect(await screen.findByText('rngit.localCopies')).toBeTruthy();
+    expect(localStorage.getItem('mesh-client:rngit:sidebarCollapsed')).toBe('0');
+  });
+
+  it('collapses the repository actions and refs panel to give files more room', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) =>
+      path === '/api/v1/rngit/refs'
+        ? Promise.resolve({
+            ok: true,
+            head: 'refs/heads/main',
+            refs: [{ name: 'refs/tags/v2.3.0', target: 'a'.repeat(40) }],
+          })
+        : Promise.resolve({ ok: true }),
+    );
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    expect(await screen.findByRole('button', { name: 'rngit.copyUrl' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'refs/tags/v2.3.0' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseRepoTasks' }));
+    expect(screen.queryByRole('button', { name: 'rngit.copyUrl' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'refs/tags/v2.3.0' })).toBeNull();
+    expect(screen.getByText(url)).toBeTruthy();
+    expect(localStorage.getItem('mesh-client:rngit:repoTasksCollapsed')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandRepoTasks' }));
+    expect(await screen.findByRole('button', { name: 'rngit.copyUrl' })).toBeTruthy();
+  });
+
+  it('shows public names with address tooltips for recent repos and hosting nodes', async () => {
+    const hash = '6a847c8191a8f9674795f4e36da1c420';
+    const url = `rns://${hash}/rettui-dev/rettui`;
+    mockRecentRepos = [{ url, last_opened_ms: 1 }];
+    mockNodes = [
+      {
+        destination_hash: hash,
+        display_name: "Zeva's Git Node",
+        saved: false,
+        source: 'discover',
+      },
+    ];
+    render(<RngitPanel isActive />);
+    const recent = await screen.findByRole('button', { name: 'rngit.openRecentAria' });
+    expect(recent.getAttribute('title')).toBe(url);
+    expect(recent.textContent).toContain('rettui-dev/rettui');
+    expect(recent.textContent).toContain("Zeva's Git Node");
+    const nodeLabel = document.querySelector(`span[title="rns://${hash}"]`);
+    expect(nodeLabel?.textContent).toBe("Zeva's Git Node");
+  });
+
+  it('places active job status in the repository section below the open dialog', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) =>
+      path === '/api/v1/rngit/refs'
+        ? Promise.resolve({ ok: true, head: 'refs/heads/main', refs: [] })
+        : Promise.resolve({ ok: true }),
+    );
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    const cloneButton = await screen.findByRole('button', { name: 'rngit.cloneLocal' });
+    act(() => {
+      useRngitStore.setState({
+        jobs: [
+          {
+            id: 'job-1',
+            kind: 'clone',
+            state: 'running',
+            phase: 'fetching',
+            label: url,
+            created_at_ms: 1,
+            updated_at_ms: 2,
+          },
+        ],
+      });
+    });
+    const status = await screen.findByTestId('rngit-job-status');
+    expect(status.parentElement?.contains(cloneButton)).toBe(true);
+    expect(input.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps active client jobs cancellable without a repository selection', async () => {
+    proxyDelete.mockResolvedValue({ ok: true });
+    useRngitStore.setState({
+      jobs: [
+        {
+          id: 'queued-1',
+          kind: 'clone',
+          state: 'queued',
+          phase: 'queued',
+          label: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+          created_at_ms: 1,
+          updated_at_ms: 1,
+        },
+      ],
+    });
+    render(<RngitPanel isActive />);
+    const status = await screen.findByTestId('rngit-job-status');
+    expect(status.textContent).toContain('clone');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.cancelJob' }));
+    await waitFor(() => {
+      expect(proxyDelete).toHaveBeenCalledWith('/api/v1/rngit/jobs/queued-1');
+    });
+  });
+
+  it('offers cancel for queued hosting jobs only', async () => {
+    proxyDelete.mockResolvedValue({ ok: true });
+    useRngitStore.setState({
+      jobs: [
+        {
+          id: 'host-q',
+          kind: 'host_follow',
+          state: 'queued',
+          phase: 'queued',
+          label: 'public/demo',
+          created_at_ms: 1,
+          updated_at_ms: 1,
+        },
+        {
+          id: 'host-r',
+          kind: 'host_sync',
+          state: 'running',
+          phase: 'fetching',
+          label: 'public/demo',
+          created_at_ms: 2,
+          updated_at_ms: 2,
+        },
+      ],
+    });
+    render(<RngitHostPanel isActive />);
+    expect(await screen.findByText(/host_follow: queued/)).toBeTruthy();
+    expect(screen.getByText(/host_sync: fetching/)).toBeTruthy();
+    const cancelButtons = screen.getAllByRole('button', { name: 'rngit.cancelJob' });
+    expect(cancelButtons).toHaveLength(1);
+    fireEvent.click(cancelButtons[0]);
+    await waitFor(() => {
+      expect(proxyDelete).toHaveBeenCalledWith('/api/v1/rngit/jobs/host-q');
+    });
+  });
+
+  it('shows an inline explanation when repo permissions are admin-only', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) => {
+      if (path === '/api/v1/rngit/refs') {
+        return Promise.resolve({ ok: true, head: 'refs/heads/main', refs: [] });
+      }
+      if (path === '/api/v1/rngit/perms/repo') {
+        return Promise.resolve({ ok: false, error: 'node_not allowed: Not allowed' });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    fireEvent.click(await screen.findByRole('button', { name: 'rngit.tab.admin' }));
+    expect(await screen.findByText('rngit.errors.permsAdminOnly')).toBeTruthy();
+    expect(screen.queryByText('rngit.errors.notAllowed')).toBeNull();
+  });
+
+  it('defaults the Files tab to files and contents with optional collapsible history', async () => {
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+        label: 'rettui-dev/rettui',
+        path: '/tmp/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    proxyPost.mockResolvedValue({
+      ok: true,
+      head: 'refs/heads/main',
+      refs: [{ name: 'refs/heads/main', target: 'a'.repeat(40) }],
+    });
+    render(<RngitPanel isActive />);
+    fireEvent.click(await screen.findByLabelText('rngit.openLocalRepoAria'));
+    expect(await screen.findByText('rngit.fileContents')).toBeTruthy();
+    expect(screen.getByText('rngit.selectFile')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'rngit.openEntryAria' })).toBeTruthy();
+    expect(screen.queryByText('Initial')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.history' }));
+    expect(await screen.findByRole('button', { name: 'rngit.openCommitAria' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseHistory' }));
+    expect(screen.queryByRole('button', { name: 'rngit.openCommitAria' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseFiles' }));
+    expect(screen.queryByRole('button', { name: 'rngit.openEntryAria' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandFiles' }));
+    expect(await screen.findByRole('button', { name: 'rngit.openEntryAria' })).toBeTruthy();
+  });
+
+  it('uses full-width work document fields', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) =>
+      path === '/api/v1/rngit/refs'
+        ? Promise.resolve({ ok: true, head: 'refs/heads/main', refs: [] })
+        : Promise.resolve({ ok: true }),
+    );
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    fireEvent.click(await screen.findByRole('button', { name: 'rngit.tab.work' }));
+    const title = await screen.findByLabelText('rngit.workTitleAria');
+    const text = screen.getByLabelText('rngit.workTextAria');
+    expect(title.className).toContain('w-full');
+    expect(text.className).toContain('w-full');
   });
 });

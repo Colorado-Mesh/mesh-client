@@ -11357,7 +11357,9 @@
       "localRepoSaveFailed": "De Git-operatie voltooide, maar de registratie kon niet worden opgeslagen. De bestanden blijven op schijf staan.",
       "jobLimitReached": "Er lopen te veel actieve banen. Wacht tot er een is en probeer het opnieuw.",
       "jobCancellationUnavailable": "Deze taak is voorbij het annuleringspunt en zal het resultaat ervan afronden en rapporteren.",
-      "invalidRef": "Die branch- of tagnaam is te lang."
+      "invalidRef": "Die branch- of tagnaam is te lang.",
+      "permsAdminOnly": "Toestemmingsregels op dit knooppunt zijn alleen zichtbaar voor repositorybeheerders. Openbare opslagplaatsen kunnen nog steeds worden gelezen en gekloond.",
+      "permsGroupNotFound": "Voor deze groep op het knooppunt werden geen groepsvergunningsregels gevonden."
     },
     "urlHint": "Volledig repository adres: rns://NODE_HASH/GROUP/REPO. Een kaal knooppuntadres kan niet worden geopend.",
     "ownNode": "Mijn gehoste knooppunt",
@@ -11371,7 +11373,16 @@
     "downloadSigner": "Geverifieerde ondertekenaar: {{signer}}",
     "downloadVerified": "Manifest handtekening geverifieerd.",
     "downloadPath": "Opgeslagen in {{path}}",
-    "urlPlaceholder": "rns://<bestemming>/<groep>/<repo>"
+    "urlPlaceholder": "rns://<bestemming>/<groep>/<repo>",
+    "collapseSidebar": "Verberg de zijbalk",
+    "expandSidebar": "Toon repository zijbalk",
+    "collapseRepoTasks": "Bewaarplaatsacties verbergen",
+    "expandRepoTasks": "Opsepotacties weergeven",
+    "collapseHistory": "Geschiedenis verbergen",
+    "collapseFiles": "Bestandslijst verbergen",
+    "expandFiles": "Bestandslijst weergeven",
+    "fileContents": "Bestand inhoud",
+    "selectFile": "Selecteer een bestand om de inhoud ervan te bekijken."
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",
