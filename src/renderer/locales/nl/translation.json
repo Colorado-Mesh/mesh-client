@@ -11256,6 +11256,7 @@
     "localPath": "Lokale kopie: {{path}}",
     "remoteRepo": "Externe repository",
     "head": "HOOFD {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Bestanden",
       "releases": "Vrijlatingen",

@@ -11276,6 +11276,7 @@
     "localPath": "Salinan lokal: {{path}}",
     "remoteRepo": "Repositori jarak jauh",
     "head": "PADA {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Berkas",
       "releases": "Rilis",

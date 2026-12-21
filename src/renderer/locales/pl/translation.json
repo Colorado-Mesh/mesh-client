@@ -11466,6 +11466,7 @@
     "localPath": "Kopia lokali: {{path}}",
     "remoteRepo": "Zdalne repozytorium",
     "head": "GŁÓWĘ {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Pliki",
       "releases": "Wydania",

@@ -2,6 +2,7 @@ import { Copy, FolderOpen, RefreshCw } from 'lucide-react-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 import {
   rngitApi,
   type RngitJob,
@@ -13,6 +14,11 @@ import {
 } from '@/renderer/lib/rngit/rngitApi';
 import { analyzeRngitAddress, humanizeRngitError } from '@/renderer/lib/rngit/rngitErrors';
 import { canonicalizeRngitRules } from '@/renderer/lib/rngit/rngitPermissions';
+import {
+  resolveRngitLocalRef,
+  resolveRngitRefAfterLoad,
+  RNGIT_HEAD_REF,
+} from '@/renderer/lib/rngit/rngitRefs';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
@@ -22,6 +28,7 @@ import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { PromptModal } from '../PromptModal';
 import { DocsSiteLink } from '../ui/DocsSiteLink';
 import { INPUT_BOX_CLASS } from '../ui/formClasses';
+import RngitCodePreview from './RngitCodePreview';
 
 const BTN =
   'border-ink-600 text-ink-200 hover:bg-ink-700 rounded border px-2.5 py-1 text-xs disabled:opacity-50';
@@ -30,6 +37,10 @@ const BTN_PRIMARY =
 const PANEL = 'border-ink-700 bg-ink-850 rounded-lg border p-3';
 
 type RepoTab = 'files' | 'releases' | 'work' | 'admin';
+
+function logRngitApiFailure(operation: string, code: string): void {
+  console.warn(`mcL1658 [RngitPanel] ${operation} failed: ${sanitizeLogMessage(code)}`);
+}
 
 function fmtTime(sec?: number): string {
   if (!sec || !Number.isFinite(sec)) return '';
@@ -50,6 +61,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const jobs = useRngitStore((s) => s.jobs);
   const lastError = useRngitStore((s) => s.lastError);
   const refreshAll = useRngitStore((s) => s.refreshAll);
+  const refreshRepos = useRngitStore((s) => s.refreshRepos);
   const startDiscover = useRngitStore((s) => s.startDiscover);
   const stopDiscover = useRngitStore((s) => s.stopDiscover);
   const saveNode = useRngitStore((s) => s.saveNode);
@@ -71,6 +83,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const releaseRequestRef = useRef(0);
   const workRequestRef = useRef(0);
   const identityHashRef = useRef<string | null>(null);
+  const pendingCloneRef = useRef<{
+    jobId: string;
+    identity: string | null;
+    selectionSeq: number;
+  } | null>(null);
   const [refs, setRefs] = useState<{ name: string; target: string }[]>([]);
   const [head, setHead] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,6 +156,10 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     () => localRepos.find((r) => r.id === selectedRepoId) ?? null,
     [localRepos, selectedRepoId],
   );
+  const localRef = useMemo(
+    () => (selectedRepo ? resolveRngitLocalRef(selectedRef, selectedRepo.head, head, refs) : null),
+    [selectedRepo, selectedRef, head, refs],
+  );
 
   const failApi = useCallback(
     (e: unknown, fallback: string) => {
@@ -162,6 +183,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     if (identityHashRef.current === next) return;
     identityHashRef.current = next;
     selectionSeqRef.current += 1;
+    pendingCloneRef.current = null;
     setSelectedUrl(null);
     setSelectedRepoId(null);
     setRefs([]);
@@ -200,7 +222,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   }, [isActive, ownDestination]);
 
   const loadRefs = useCallback(
-    async (url: string) => {
+    async (url: string, preserveRef: string | null = null) => {
       const selection = selectionSeqRef.current;
       const request = ++refsRequestRef.current;
       setBusy(true);
@@ -209,13 +231,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         const res = await rngitApi.refs(url);
         if (selection !== selectionSeqRef.current || request !== refsRequestRef.current) return;
         if (!res.ok) {
-          setError(res.error ?? 'refs_failed');
+          const code = res.error ?? 'refs_failed';
+          logRngitApiFailure('refs', code);
+          setError(code);
           setRefs([]);
           setHead(null);
         } else {
-          setRefs(res.refs ?? []);
+          const loadedRefs = res.refs ?? [];
+          setRefs(loadedRefs);
           setHead(res.head ?? null);
-          setSelectedRef('HEAD');
+          setSelectedRef(resolveRngitRefAfterLoad(preserveRef, loadedRefs));
         }
       } catch (e) {
         // catch-no-log-ok failApi logs via console.debug
@@ -277,12 +302,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
   const selectLocalRepo = useCallback(
     (id: string) => {
-      const repo = localRepos.find((r) => r.id === id);
+      const repo = useRngitStore.getState().localRepos.find((r) => r.id === id);
       if (!repo) return;
       selectionSeqRef.current += 1;
       setSelectedRepoId(id);
       setSelectedUrl(repo.url);
-      setSelectedRef('HEAD');
+      setSelectedRef(RNGIT_HEAD_REF);
       setRefs([]);
       setHead(null);
       setError(null);
@@ -309,18 +334,18 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setTab('files');
       void loadRefs(repo.url);
     },
-    [localRepos, loadRefs, setError],
+    [loadRefs, setError],
   );
 
   // Load tab data.
   useEffect(() => {
-    if (tab !== 'files' || !selectedRepo || !selectedUrl || !isActive) return;
+    if (tab !== 'files' || !selectedRepo || !selectedUrl || !isActive || !localRef) return;
     const seq = selectionSeqRef.current;
     let cancelled = false;
     const isCurrent = () => !cancelled && seq === selectionSeqRef.current;
     const loadLog = async (skip: number) => {
       try {
-        const res = await rngitApi.localLog(selectedRepo.id, selectedRef, skip, 50);
+        const res = await rngitApi.localLog(selectedRepo.id, localRef, skip, 50);
         if (!isCurrent()) return;
         if (res.ok) {
           setCommits((prev) =>
@@ -328,7 +353,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           );
           setCommitsMore(Boolean(res.has_more));
         } else {
-          setError(res.error ?? 'log_failed');
+          const code = res.error ?? 'log_failed';
+          logRngitApiFailure('local log', code);
+          setError(code);
           setCommits([]);
           setCommitsMore(false);
         }
@@ -340,14 +367,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     void loadLog(0);
     void (async () => {
       try {
-        const res = await rngitApi.localTree(selectedRepo.id, selectedRef, '');
+        const res = await rngitApi.localTree(selectedRepo.id, localRef, '');
         if (!isCurrent()) return;
         if (res.ok) {
           setTreeEntries(res.entries ?? []);
           setTreePath('');
           setFileView(null);
         } else {
-          setError(res.error ?? 'tree_failed');
+          const code = res.error ?? 'tree_failed';
+          logRngitApiFailure('local tree', code);
+          setError(code);
         }
       } catch (e) {
         // catch-no-log-ok failApi logs via console.debug
@@ -357,7 +386,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     return () => {
       cancelled = true;
     };
-  }, [tab, selectedRepo, selectedUrl, selectedRef, isActive, setError, failApi]);
+  }, [tab, selectedRepo, selectedUrl, localRef, isActive, setError, failApi]);
 
   useEffect(() => {
     if (tab !== 'releases' || !selectedUrl || !isActive) return;
@@ -451,14 +480,45 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     try {
       const picked = await window.electronAPI.reticulum.rngit.chooseCloneParent();
       if (picked.canceled || !picked.path) return;
-      const ok = await startClone(url, picked.path);
-      if (!ok) setError(t('rngit.cloneFailed'));
-      else await refreshAll();
+      const job = await startClone(url, picked.path);
+      if (!job) {
+        setError(t('rngit.cloneFailed'));
+        return;
+      }
+      pendingCloneRef.current = {
+        jobId: job.id,
+        identity: status?.identity_hash ?? null,
+        selectionSeq: selectionSeqRef.current,
+      };
+      await refreshAll();
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
       failApi(e, 'clone_failed');
     }
   };
+
+  useEffect(() => {
+    const pending = pendingCloneRef.current;
+    if (!pending) return;
+    const job = jobs.find((candidate) => candidate.id === pending.jobId);
+    if (!job) return;
+    if (job.state === 'failed' || job.state === 'cancelled') {
+      pendingCloneRef.current = null;
+      return;
+    }
+    if (job.state !== 'succeeded') return;
+    pendingCloneRef.current = null;
+    if (pending.identity !== (status?.identity_hash ?? null)) return;
+    if (pending.selectionSeq !== selectionSeqRef.current) return;
+    const repoId = typeof job.result?.local_repo_id === 'string' ? job.result.local_repo_id : null;
+    if (!repoId) return;
+    void (async () => {
+      await refreshRepos();
+      if (pending.identity !== (status?.identity_hash ?? null)) return;
+      if (pending.selectionSeq !== selectionSeqRef.current) return;
+      selectLocalRepo(repoId);
+    })();
+  }, [jobs, status?.identity_hash, refreshRepos, selectLocalRepo]);
 
   const handleDiscover = async () => {
     setError(null);
@@ -496,11 +556,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const openTree = async (path: string) => {
-    if (!selectedRepo) return;
+    if (!selectedRepo || !localRef) return;
     const seq = selectionSeqRef.current;
     const request = ++treeRequestRef.current;
     const repoId = selectedRepo.id;
-    const refName = selectedRef;
+    const refName = localRef;
     setTreePath(path);
     setFileView(null);
     try {
@@ -508,12 +568,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       if (
         seq !== selectionSeqRef.current ||
         request !== treeRequestRef.current ||
-        selectedRef !== refName
+        localRef !== refName
       ) {
         return;
       }
       if (res.ok) setTreeEntries(res.entries ?? []);
-      else setError(res.error ?? 'tree_failed');
+      else {
+        const code = res.error ?? 'tree_failed';
+        logRngitApiFailure('tree', code);
+        setError(code);
+      }
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
       if (seq === selectionSeqRef.current && request === treeRequestRef.current) {
@@ -523,17 +587,17 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const openFile = async (path: string) => {
-    if (!selectedRepo) return;
+    if (!selectedRepo || !localRef) return;
     const seq = selectionSeqRef.current;
     const request = ++fileRequestRef.current;
     const repoId = selectedRepo.id;
-    const refName = selectedRef;
+    const refName = localRef;
     try {
       const res = await rngitApi.localFile(repoId, refName, path);
       if (
         seq !== selectionSeqRef.current ||
         request !== fileRequestRef.current ||
-        selectedRef !== refName
+        localRef !== refName
       ) {
         return;
       }
@@ -545,7 +609,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           size: res.size,
           truncated: res.truncated,
         });
-      else setError(res.error ?? 'file_failed');
+      else {
+        const code = res.error ?? 'file_failed';
+        logRngitApiFailure('file', code);
+        setError(code);
+      }
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
       if (seq === selectionSeqRef.current && request === fileRequestRef.current) {
@@ -682,7 +750,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       const res = await rngitApi.repoMutation(operation, { url, ...extra });
       if (seq !== selectionSeqRef.current) return;
       if (!res.ok) setError(res.error ?? 'repo_mutation_failed');
-      else await loadRefs(url);
+      else await loadRefs(url, selectedRef);
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
       if (seq === selectionSeqRef.current) failApi(e, 'repo_mutation_failed');
@@ -701,6 +769,15 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       // catch-no-log-ok failApi logs via console.debug
       if (seq === selectionSeqRef.current) failApi(e, 'perms_set_failed');
     }
+  };
+
+  const chooseRef = (name: string) => {
+    selectionSeqRef.current += 1;
+    setSelectedRef(name);
+    setCommitDetail(null);
+    setFileView(null);
+    setTreePath('');
+    setError(null);
   };
 
   const activeJobs = jobs.filter((j) => j.state === 'running' || j.state === 'queued');
@@ -992,7 +1069,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           </div>
         </div>
 
-        <div className="min-w-0 space-y-3">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {!selectedUrl ? (
             <div className={PANEL}>
               <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
@@ -1036,7 +1113,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       type="button"
                       className={BTN}
                       disabled={busy || !status?.live}
-                      onClick={() => void loadRefs(selectedUrl)}
+                      onClick={() => void loadRefs(selectedUrl, selectedRef)}
                     >
                       {t('rngit.refreshRefs')}
                     </button>
@@ -1079,19 +1156,26 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                   </div>
                 </div>
 
-                {refs.length > 0 ? (
+                {refs.length > 0 || head ? (
                   <div className="mt-2 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      className={`${BTN} ${selectedRef === RNGIT_HEAD_REF ? 'bg-ink-700' : ''}`}
+                      aria-pressed={selectedRef === RNGIT_HEAD_REF}
+                      onClick={() => {
+                        chooseRef(RNGIT_HEAD_REF);
+                      }}
+                    >
+                      {t('rngit.defaultRef')}
+                    </button>
                     {refs.slice(0, 40).map((r) => (
                       <button
                         key={r.name}
                         type="button"
                         className={`${BTN} ${selectedRef === r.name ? 'bg-ink-700' : ''}`}
+                        aria-pressed={selectedRef === r.name}
                         onClick={() => {
-                          selectionSeqRef.current += 1;
-                          setSelectedRef(r.name);
-                          setCommitDetail(null);
-                          setFileView(null);
-                          setTreePath('');
+                          chooseRef(r.name);
                         }}
                       >
                         {r.name}
@@ -1119,15 +1203,15 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
               </div>
 
               {tab === 'files' ? (
-                <div className="grid gap-3 lg:grid-cols-2">
-                  <div className={PANEL}>
+                <div className="grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-2">
+                  <div className={`${PANEL} flex min-h-0 flex-col`}>
                     <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.history')}</p>
                     {!repoReady ? (
                       <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
                     ) : commits.length === 0 ? (
                       <p className="text-muted text-xs">{t('rngit.noCommits')}</p>
                     ) : (
-                      <ul className="max-h-96 space-y-1 overflow-y-auto">
+                      <ul className="max-h-96 space-y-1 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
                         {commits.map((c) => (
                           <li key={c.id}>
                             <button
@@ -1150,11 +1234,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         type="button"
                         className={`${BTN} mt-2`}
                         onClick={() => {
-                          if (!selectedRepo) return;
+                          if (!selectedRepo || !localRef) return;
                           const seq = selectionSeqRef.current;
                           const request = ++logMoreRequestRef.current;
                           const repoId = selectedRepo.id;
-                          const refName = selectedRef;
+                          const refName = localRef;
                           void rngitApi
                             .localLog(repoId, refName, commits.length, 50)
                             .then((res) => {
@@ -1207,7 +1291,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     ) : null}
                   </div>
 
-                  <div className={PANEL}>
+                  <div className={`${PANEL} flex min-h-0 flex-col`}>
                     <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.files')}</p>
                     {!repoReady ? (
                       <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
@@ -1219,7 +1303,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                           </button>
                           <span className="text-muted truncate">/{treePath}</span>
                         </div>
-                        <ul className="max-h-64 space-y-1 overflow-y-auto text-xs">
+                        <ul className="max-h-64 space-y-1 overflow-y-auto text-xs lg:max-h-none lg:min-h-0 lg:flex-1">
                           {treeEntries.map((entry) => (
                             <li key={entry.name}>
                               <button
@@ -1242,13 +1326,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                           ))}
                         </ul>
                         {fileView ? (
-                          <div className="border-ink-700 mt-2 border-t pt-2">
-                            <p className="text-ink-100 mb-1 font-mono text-xs">{fileView.path}</p>
+                          <div className="border-ink-700 mt-2 flex min-h-0 flex-col border-t pt-2 lg:flex-1">
+                            <p className="text-ink-100 mb-1 shrink-0 font-mono text-xs">
+                              {fileView.path}
+                            </p>
                             {fileView.text != null ? (
-                              <pre className="text-ink-200 max-h-72 overflow-auto text-xs whitespace-pre-wrap">
-                                {fileView.text}
-                                {fileView.truncated ? `\n… (${t('rngit.truncated')})` : ''}
-                              </pre>
+                              <RngitCodePreview
+                                path={fileView.path}
+                                text={fileView.text}
+                                truncated={fileView.truncated}
+                              />
                             ) : (
                               <p className="text-muted text-xs">
                                 {t('rngit.binaryFile', { size: fileView.size ?? 0 })}

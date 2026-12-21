@@ -11378,7 +11378,8 @@
     "downloadPath": "{{path}} に保存",
     "notLive": "rngit を使うには Reticulum スタックを起動してください",
     "urlPlaceholder": "rns://<宛先>/<グループ>/<リポジトリ>",
-    "head": "HEAD {{head}}"
+    "head": "HEAD {{head}}",
+    "defaultRef": "HEAD"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",

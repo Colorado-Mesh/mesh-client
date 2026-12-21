@@ -11263,6 +11263,7 @@
     "localPath": "Cop, copia local: {{path}}",
     "remoteRepo": "Repositorio remoto",
     "head": "CABEZA {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Archivos",
       "releases": "Liberaciones",

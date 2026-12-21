@@ -11397,6 +11397,7 @@
     "localPath": "Místní kopie: {{path}}",
     "remoteRepo": "Vzdáleného úložiště",
     "head": "HLAVNA {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Soubory",
       "releases": "Vydání",

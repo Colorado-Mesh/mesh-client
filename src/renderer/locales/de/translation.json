@@ -11282,6 +11282,7 @@
     "localPath": "Lokale Kopie: {{path}}",
     "remoteRepo": "Remote-Repository",
     "head": "KOPF {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Dateien",
       "releases": "Freigaben",

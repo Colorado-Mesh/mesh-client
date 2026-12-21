@@ -1655,6 +1655,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1655: 'src/renderer/components/ChatComposer.tsx:outboxQueueFailed',
   mcL1656: 'src/renderer/components/ReticulumPeerListPanel.tsx:toggleFavorite',
   mcL1657: 'src/main/ipc/tak-handlers.ts:getSettings',
+  mcL1658: 'src/renderer/components/rngit/RngitPanel.tsx:apiFailure',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

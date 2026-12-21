@@ -11303,6 +11303,7 @@
     "localPath": "Yerel kopya: {{path}}",
     "remoteRepo": "Uzaktan depo",
     "head": "BAŞIN {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Dosyalar",
       "releases": "Serbest bırakmalar",
