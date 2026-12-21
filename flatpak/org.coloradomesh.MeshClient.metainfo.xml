@@ -19,6 +19,7 @@
   <url type="bugtracker">https://github.com/Colorado-Mesh/mesh-client/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="6.18.0" date="2026-12-21"/>
     <release version="6.17.2" date="2026-12-16"/>
     <release version="6.17.1" date="2026-12-15"/>
     <release version="6.17.0" date="2026-12-13"/>
