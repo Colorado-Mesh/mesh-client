@@ -813,7 +813,12 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
                   {j.kind}: {j.phase} — {j.label}
                 </span>
                 {j.state === 'queued' ? (
-                  <button type="button" className={BTN} onClick={() => void cancelHostJob(j.id)}>
+                  <button
+                    type="button"
+                    className={BTN}
+                    aria-label={t('rngit.cancelJob')}
+                    onClick={() => void cancelHostJob(j.id)}
+                  >
                     {t('rngit.cancelJob')}
                   </button>
                 ) : null}
