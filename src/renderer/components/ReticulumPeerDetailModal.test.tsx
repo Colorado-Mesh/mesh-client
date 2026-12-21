@@ -62,6 +62,7 @@ vi.mock('./QrCodeImage', () => ({
   ),
 }));
 
+import { mockConsoleWarn } from '@/renderer/lib/vitestConsoleMock';
 import { formatReticulumIdentityFingerprint } from '@/shared/reticulumIdentityFingerprint';
 
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
@@ -334,6 +335,64 @@ describe('ReticulumPeerDetailModal — copy hash', () => {
       expect(changed).toHaveBeenCalledTimes(1);
     } finally {
       unsubscribe();
+    }
+  });
+
+  it('does not mark verified when persistence reports no changes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.db.getReticulumIdentityActivity).mockResolvedValue([
+      {
+        destination_hash: PEER_HASH,
+        aspect: 'lxmf.delivery',
+        identity_hash: IDENTITY_HASH,
+        last_seen: 100,
+      },
+    ]);
+    vi.mocked(window.electronAPI.db.setReticulumDestinationVerified).mockResolvedValueOnce({
+      changes: 0,
+    });
+    const changed = vi.fn();
+    const unsubscribe = subscribeReticulumDestinationVerificationChanged(changed);
+    try {
+      render(
+        <ReticulumPeerDetailModal peerHash={PEER_HASH} onClose={vi.fn()} onSendMessage={vi.fn()} />,
+      );
+      const verifyButton = await screen.findByRole('button', {
+        name: 'peerDetailModal.verifyMark',
+      });
+      await waitFor(() => {
+        expect(verifyButton).toBeEnabled();
+      });
+      await user.click(verifyButton);
+      await waitFor(() => {
+        expect(window.electronAPI.db.setReticulumDestinationVerified).toHaveBeenCalled();
+      });
+      expect(changed).not.toHaveBeenCalled();
+      expect(screen.queryByText('peerDetailModal.verifiedBadge')).not.toBeInTheDocument();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('logs favorite toggle failure without an unhandled rejection', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.db.upsertReticulumDestination).mockRejectedValueOnce(
+      new Error('db down'),
+    );
+    const warn = mockConsoleWarn();
+    try {
+      render(
+        <ReticulumPeerDetailModal peerHash={PEER_HASH} onClose={vi.fn()} onSendMessage={vi.fn()} />,
+      );
+      await user.click(screen.getByRole('button', { name: 'peerListPanel.toggleFavorite' }));
+      await waitFor(() => {
+        expect(warn.spy).toHaveBeenCalledWith(
+          expect.stringContaining('mcL1659 [ReticulumPeerDetailModal] toggle favorite'),
+        );
+      });
+      expect(useReticulumPeerStore.getState().peers.get(PEER_HASH)?.favorited).not.toBe(true);
+    } finally {
+      warn.restore();
     }
   });
 

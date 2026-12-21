@@ -138,6 +138,45 @@ export function subscribeOutboxAwaitingAck(listener: () => void): () => void {
 export function resetOutboxRowSendStateForTests(): void {
   inFlightRowAborts.clear();
   awaitingAckRowIds.clear();
+  revokedOutboxRowIds.clear();
+  pendingOutboxRemovals.clear();
+}
+
+const revokedOutboxRowIds = new Set<number>();
+const pendingOutboxRemovals = new Map<number, MeshProtocol>();
+
+/** Mark a row revoked so a concurrent drain cannot send it while deletion is pending. */
+export function markOutboxRowRevoked(rowId: number): void {
+  revokedOutboxRowIds.add(rowId);
+}
+
+export function isOutboxRowRevoked(rowId: number): boolean {
+  return revokedOutboxRowIds.has(rowId);
+}
+
+/** Remember a failed deletion so a later drain or outbox mount can retry it. */
+export function registerPendingOutboxRemoval(protocol: MeshProtocol, rowId: number): void {
+  revokedOutboxRowIds.add(rowId);
+  pendingOutboxRemovals.set(rowId, protocol);
+}
+
+export function clearOutboxRowRevocation(rowId: number): void {
+  revokedOutboxRowIds.delete(rowId);
+  pendingOutboxRemovals.delete(rowId);
+}
+
+/** Retry pending deletions for a protocol; rows stay revoked until removal succeeds. */
+export async function retryPendingOutboxRemovals(protocol: MeshProtocol): Promise<void> {
+  for (const [rowId, rowProtocol] of [...pendingOutboxRemovals]) {
+    if (rowProtocol !== protocol) continue;
+    try {
+      await window.electronAPI.chat.outbox.remove(rowId);
+      clearOutboxRowRevocation(rowId);
+      notifyChatOutboxRowsChanged(protocol);
+    } catch (err: unknown) {
+      console.debug('[chatOutboxDrain] pending outbox removal retry failed', rowId, err);
+    }
+  }
 }
 
 /** Request an immediate outbox drain for the given protocol (e.g. after peer announce). */

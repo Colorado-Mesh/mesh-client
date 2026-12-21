@@ -471,6 +471,19 @@ describe('withMeshcoreRepeaterLoginFallback', () => {
     expect(order).toEqual(['request']);
   });
 
+  it('status login and escalated retry bind to the same live handle', () => {
+    const body = extractUseCallbackBody(
+      loadRuntimeSource('useMeshcoreRuntime.ts'),
+      'requestRepeaterStatus',
+    );
+    expect(body).toContain('let loginConn: MeshCoreConnection | null = null;');
+    expect(body).toContain('const loginHandle = resolveMeshcoreConn() ?? conn;');
+    expect(body).toContain('loginConn = loginHandle;');
+    expect(body).toContain('async ({ escalated, loggedIn }) => {');
+    expect(body).toContain('if (loggedIn && loginConn != null && sendConn !== loginConn) {');
+    expect(body).toContain('throw new MeshcoreRepeaterEscalationStaleError();');
+  });
+
   it('logs in on the flood retry of a direct route, after the path reset', async () => {
     const { deps, request, order } = harness({
       route: 'direct',
@@ -479,6 +492,42 @@ describe('withMeshcoreRepeaterLoginFallback', () => {
     });
     await expect(withMeshcoreRepeaterLoginFallback(12, deps, request)).resolves.toBe('ok');
     expect(order).toEqual(['request', 'reset', 'login', 'request']);
+  });
+
+  it('logs in and floods when the connection handle was rewritten during reset', async () => {
+    const connection = { id: 'conn-1' };
+    let live: unknown = connection;
+    const order: string[] = [];
+    const login = vi.fn(() => {
+      order.push('login');
+      return Promise.resolve();
+    });
+    const request = vi.fn(() => {
+      order.push('request');
+      return order.filter((step) => step === 'request').length === 1
+        ? Promise.reject(new Error('timeout'))
+        : Promise.resolve('ok');
+    });
+    const result = await withMeshcoreRepeaterLoginFallback(
+      18,
+      {
+        resetContactPath: vi.fn(() => {
+          order.push('reset');
+          live = { id: 'conn-2' };
+          return Promise.resolve(true);
+        }),
+        resolveRouteKind: () => 'direct',
+        routeMode: () => 'auto',
+        captureEscalationContext: () => ({ identity: 'id-a', connection }),
+        isEscalationContextCurrent: (ctx) => ctx.connection === live,
+        canLogin: () => true,
+        login,
+      },
+      request,
+    );
+    expect(result).toBe('ok');
+    expect(order).toEqual(['request', 'reset', 'login', 'request']);
+    expect(login).toHaveBeenCalledTimes(1);
   });
 
   it('logs in and asks again when an already-flooding route times out', async () => {

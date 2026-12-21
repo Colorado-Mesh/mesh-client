@@ -222,7 +222,7 @@ export function createMeshTilesProtocolHandler(
     try {
       const hit = await deps.cache.getCachedTile(coords);
       if (hit) {
-        return pngResponse(hit);
+        return pngResponse(hit, 200, sniffRasterTileMime(hit) ?? 'image/png');
       }
     } catch (e: unknown) {
       console.warn(

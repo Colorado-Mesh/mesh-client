@@ -503,13 +503,34 @@ export function registerReticulumDbIpcHandlers({
       if (!db) return { changes: 0 };
       const result = db
         .prepareOnce(
-          `UPDATE reticulum_destinations
-           SET verified = ?,
-               verified_identity_hash = ?,
-               verified_at = ?
-           WHERE destination_hash = ?`,
+          `INSERT INTO reticulum_destinations (
+             destination_hash,
+             verified,
+             verified_identity_hash,
+             verified_at
+           )
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(destination_hash) DO UPDATE SET
+             verified = excluded.verified,
+             verified_identity_hash = excluded.verified_identity_hash,
+             verified_at = excluded.verified_at`,
         )
-        .run(verified ? 1 : 0, verified ? identityHash : null, verified ? Date.now() : null, hash);
+        .run(hash, verified ? 1 : 0, verified ? identityHash : null, verified ? Date.now() : null);
+      if (!verified) {
+        // Revoking a verification-only row (created by verifying a sidecar-discovered peer)
+        // leaves no history to keep; drop it so it cannot accumulate or pressure retention.
+        db.prepareOnce(
+          `DELETE FROM reticulum_destinations
+           WHERE destination_hash = ?
+             AND last_heard IS NULL
+             AND (display_name IS NULL OR display_name = '')
+             AND (favorited IS NULL OR favorited = 0)
+             AND (is_contact IS NULL OR is_contact = 0)
+             AND icon_name IS NULL
+             AND icon_color IS NULL
+             AND (verified IS NULL OR verified = 0)`,
+        ).run(hash);
+      }
       return { changes: result.changes ?? 0 };
     } catch (err) {
       finishDbIpcHandler('db:setReticulumDestinationVerified', err);
@@ -701,9 +722,11 @@ export function registerReticulumDbIpcHandlers({
           ? Math.max(1, Math.floor(maxCount))
           : 10_000;
       const total =
-        db.prepareOnce('SELECT COUNT(*) as cnt FROM reticulum_destinations').get<{
-          cnt: number;
-        }>()?.cnt ?? 0;
+        db
+          .prepareOnce(
+            'SELECT COUNT(*) as cnt FROM reticulum_destinations WHERE last_heard IS NOT NULL',
+          )
+          .get<{ cnt: number }>()?.cnt ?? 0;
       if (total <= safeMax) return { changes: 0 };
       const deletable =
         db
@@ -711,6 +734,7 @@ export function registerReticulumDbIpcHandlers({
             `SELECT COUNT(*) as cnt FROM reticulum_destinations
              WHERE (favorited IS NULL OR favorited = 0)
                AND (is_contact IS NULL OR is_contact = 0)
+               AND (verified IS NULL OR verified = 0)
                AND last_heard IS NOT NULL`,
           )
           .get<{ cnt: number }>()?.cnt ?? 0;
@@ -722,6 +746,7 @@ export function registerReticulumDbIpcHandlers({
             SELECT destination_hash FROM reticulum_destinations
             WHERE (favorited IS NULL OR favorited = 0)
               AND (is_contact IS NULL OR is_contact = 0)
+              AND (verified IS NULL OR verified = 0)
               AND last_heard IS NOT NULL
             ORDER BY last_heard ASC LIMIT ?
           )`,
@@ -754,7 +779,8 @@ export function registerReticulumDbIpcHandlers({
           `DELETE FROM reticulum_destinations
            WHERE last_heard IS NOT NULL AND last_heard < ?
              AND (favorited IS NULL OR favorited = 0)
-             AND (is_contact IS NULL OR is_contact = 0)`,
+             AND (is_contact IS NULL OR is_contact = 0)
+             AND (verified IS NULL OR verified = 0)`,
         )
         .run(cutoff);
       if (result.changes > 0) {

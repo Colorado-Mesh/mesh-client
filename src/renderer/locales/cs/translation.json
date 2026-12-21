@@ -8498,7 +8498,7 @@
     "roomPostLabel": "Zpráva",
     "roomPostHint": "Zveřejní zprávu s serverem místnosti jako jejím autorem. Místnost ji odešle přihlášeným klientům jako jakýkoli jiný příspěvek.",
     "roomPostSend": "Odeslat zprávu",
-    "roomPostLimit": "Až {{max}} bajtů, včetně předpony příkazu.",
+    "roomPostLimit": "Až {{max}} bajtů textu zprávy (předpona příkazu se nepočítá).",
     "roomPostSent": "Zveřejněno",
     "roomPostTooLong": "Příspěvky v místnosti jsou omezeny na {{max}} bajtů.",
     "roomPostFailed": "Server místnosti příspěvek nepřijal."

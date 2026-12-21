@@ -8427,7 +8427,7 @@
     "roomPostHint": "룸 서버를 작성자로 하여 메시지를 게시합니다. 채팅방은 다른 게시물과 마찬가지로 로그인한 클라이언트에 메시지를 푸시합니다.",
     "roomPostSent": "발행",
     "roomPostSend": "메시지 게시",
-    "roomPostLimit": "명령어 접두사를 포함하여 최대 {{max}}바이트.",
+    "roomPostLimit": "메시지 본문 최대 {{max}}바이트(명령어 접두사는 포함하지 않음).",
     "roomPostTooLong": "룸 게시물은 {{max}}바이트로 제한됩니다.",
     "roomPostFailed": "룸 서버가 게시물을 수락하지 않았습니다."
   },

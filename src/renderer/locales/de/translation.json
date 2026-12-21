@@ -8425,7 +8425,7 @@
     "roomPostHeading": "Als Raumserver posten",
     "roomPostHint": "Veröffentlicht eine Nachricht mit dem Raumserver als Autor. Der Raum schiebt sie wie jeden anderen Beitrag an angemeldete Clients weiter.",
     "roomPostSend": "Nachricht posten",
-    "roomPostLimit": "Bis zu {{max}} Bytes, einschließlich des Befehlspräfixes.",
+    "roomPostLimit": "Bis zu {{max}} Bytes Nachrichtentext (Befehlspräfix wird nicht mitgezählt).",
     "roomPostSent": "Gebucht.",
     "roomPostTooLong": "Beiträge in Räumen sind auf {{max}} Bytes begrenzt.",
     "roomPostFailed": "Der Raumserver hat den Beitrag nicht akzeptiert."

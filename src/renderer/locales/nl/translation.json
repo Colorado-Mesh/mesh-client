@@ -8426,7 +8426,7 @@
     "roomPostLabel": "Bericht",
     "roomPostSend": "Plaatsen bericht",
     "roomPostSent": "Geboekt",
-    "roomPostLimit": "Maximaal {{max}} bytes, inclusief het opdrachtvoorvoegsel.",
+    "roomPostLimit": "Maximaal {{max}} bytes berichttekst (opdrachtvoorvoegsel wordt niet meegerekend).",
     "roomPostTooLong": "Berichten in ruimtes zijn beperkt tot {{max}} bytes.",
     "roomPostFailed": "De roomserver heeft het bericht niet geaccepteerd."
   },

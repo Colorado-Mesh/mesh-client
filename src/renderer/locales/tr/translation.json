@@ -8426,7 +8426,7 @@
     "roomPostLabel": "Mesaj",
     "roomPostHint": "Oda sunucusunu yazar olarak gösteren bir mesaj yayınlar. Oda, diğer tüm gönderiler gibi bunu da oturum açmış istemcilere iletir.",
     "roomPostSend": "Mesajı gönder",
-    "roomPostLimit": "Komut öneki dâhil olmak üzere en fazla {{max}} bayt.",
+    "roomPostLimit": "En fazla {{max}} bayt mesaj metni (komut öneki sayılmaz).",
     "roomPostSent": "Gönderildi",
     "roomPostTooLong": "Oda gönderileri {{max}} baytla sınırlıdır.",
     "roomPostFailed": "Oda sunucusu gönderiyi kabul etmedi."

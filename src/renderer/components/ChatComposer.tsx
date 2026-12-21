@@ -230,6 +230,10 @@ export interface ChatComposerProps {
   rescheduleOutbox?: (id: number, scheduledAt: number) => Promise<boolean>;
   /** Remove a persisted row when abandoning or restarting a partial scheduled send. */
   discardOutbox?: (id: number) => Promise<void>;
+  /** Synchronously revoke rows before awaiting deletion/cleanup (keeps later targets non-drainable). */
+  revokeOutboxRows?: (ids: readonly number[]) => void;
+  /** Publish staged scheduled rows once every chunk is persisted. */
+  publishScheduledOutboxRows?: (ids: readonly number[], scheduledAt: number) => Promise<void>;
   onSendChunk: (text: string, opts?: ChatComposerSendOpts) => Promise<void>;
   /** Called after a successful send (e.g. clear unread divider). */
   onSendSuccess?: () => void;
@@ -346,6 +350,8 @@ export function ChatComposer({
   outboxRows,
   rescheduleOutbox,
   discardOutbox,
+  revokeOutboxRows,
+  publishScheduledOutboxRows,
   onSendChunk,
   onSendSuccess,
   lxmfReplyHashReplies = false,
@@ -1116,6 +1122,9 @@ export function ChatComposer({
         console.warn('mcL0379 [ChatComposer] cannot roll back partial scheduled send');
         return [...ids];
       }
+      // Revoke every target synchronously before awaiting any lock/deletion so a drain holding
+      // the lock cannot send a later chunk while the first discard is still waiting.
+      revokeOutboxRows?.(ids);
       const remaining: number[] = [];
       for (const id of ids) {
         try {
@@ -1129,7 +1138,7 @@ export function ChatComposer({
       }
       return remaining;
     },
-    [discardOutbox],
+    [discardOutbox, revokeOutboxRows],
   );
 
   const handleScheduleSend = useCallback(
@@ -1162,6 +1171,23 @@ export function ChatComposer({
         ]);
         const existingProgress =
           scheduleProgressRef.current?.signature === signature ? scheduleProgressRef.current : null;
+        const mismatchedProgress = existingProgress ? null : scheduleProgressRef.current;
+        if (mismatchedProgress && mismatchedProgress.rowIds.length > 0) {
+          // The draft/view changed after a partial schedule failure. Do not leave those
+          // persisted rows drainable as a partial message while a different draft is scheduled.
+          const remaining = await rollbackScheduledRows(mismatchedProgress.rowIds);
+          if (remaining.length > 0) {
+            scheduleProgressRef.current = {
+              ...mismatchedProgress,
+              rowIds: remaining,
+              abandoned: true,
+            };
+            reportScheduleCleanupFailure();
+            return false;
+          }
+          scheduleProgressRef.current = null;
+          if (cancelled()) return false;
+        }
         const rowsById = outboxRows ? new Map(outboxRows.map((row) => [row.id, row])) : null;
         const prefixValid =
           existingProgress != null &&
@@ -1259,24 +1285,31 @@ export function ChatComposer({
               await abandonAttempt(attempt);
               return false;
             }
+            const scheduledEntry = toScheduledEntry(
+              {
+                protocol,
+                viewKey,
+                channel: outboxChannel,
+                toNode: outboxDestination ?? null,
+                payload: texts[i],
+                replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
+                status: 'queued',
+                error: null,
+                nextRetryAt: null,
+                groupId: attempt.groupId,
+                groupIndex: attempt.groupId ? i : null,
+                groupTotal: attempt.groupId ? texts.length : null,
+              },
+              scheduledAt,
+            );
             const entry = await queueOutboxProp(
-              toScheduledEntry(
-                {
-                  protocol,
-                  viewKey,
-                  channel: outboxChannel,
-                  toNode: outboxDestination ?? null,
-                  payload: texts[i],
-                  replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
-                  status: 'queued',
-                  error: null,
-                  nextRetryAt: null,
-                  groupId: attempt.groupId,
-                  groupIndex: attempt.groupId ? i : null,
-                  groupTotal: attempt.groupId ? texts.length : null,
-                },
-                scheduledAt,
-              ),
+              publishScheduledOutboxRows
+                ? {
+                    ...scheduledEntry,
+                    status: 'blocked',
+                    error: 'chatPanel.scheduleSendFailed',
+                  }
+                : scheduledEntry,
             );
             attempt = {
               ...attempt,
@@ -1289,11 +1322,14 @@ export function ChatComposer({
               return false;
             }
           }
+          if (publishScheduledOutboxRows && attempt.rowIds.length > 0) {
+            await publishScheduledOutboxRows(attempt.rowIds, scheduledAt);
+          }
         } catch (err) {
           console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
-          if (cancelled()) {
-            await abandonAttempt(attempt);
-          }
+          // Fail closed: a partial multi-chunk schedule that could not be completed must not
+          // leave its acknowledged prefix drainable at scheduledAt.
+          await abandonAttempt(attempt);
           return false;
         }
         if (cancelled()) {
@@ -1321,6 +1357,7 @@ export function ChatComposer({
       outboxDestination,
       outboxRows,
       protocol,
+      publishScheduledOutboxRows,
       queueOutboxProp,
       replyKey,
       reportScheduleCleanupFailure,
@@ -1331,6 +1368,29 @@ export function ChatComposer({
     ],
   );
   const macroComposerId = useId();
+  const rollbackScheduledRowsRef = useRef(rollbackScheduledRows);
+  useEffect(() => {
+    rollbackScheduledRowsRef.current = rollbackScheduledRows;
+  }, [rollbackScheduledRows]);
+  useEffect(
+    () => () => {
+      // An in-flight attempt observes scheduleCancelledRef and rolls back its own rows.
+      if (scheduleActiveRef.current) {
+        scheduleCancelledRef.current = true;
+        return;
+      }
+      const progress = scheduleProgressRef.current;
+      if (!progress || progress.rowIds.length === 0) return;
+      void rollbackScheduledRowsRef.current(progress.rowIds).then((remaining) => {
+        if (remaining.length > 0) {
+          scheduleProgressRef.current = { ...progress, rowIds: remaining, abandoned: true };
+        } else if (scheduleProgressRef.current === progress) {
+          scheduleProgressRef.current = null;
+        }
+      });
+    },
+    [],
+  );
   const [macroDialogFocus, setMacroDialogFocus] = useState<number | null>(null);
   /** Macro text waiting for the `input` state update before Send now fires. */
   const pendingMacroSendRef = useRef<string | null>(null);

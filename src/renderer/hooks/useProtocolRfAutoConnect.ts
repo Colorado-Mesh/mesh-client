@@ -162,6 +162,8 @@ export function useProtocolRfAutoConnect({
 
     const lastBleId = lastConnection.bleDeviceId ?? loadLastBleDeviceId(protocol);
     let cancelled = false;
+    /** True once this effect instance is cleaned up; late settlement must not clear a newer latch. */
+    let effectDisposed = false;
     /** True while the remembered-serial open has not settled. */
     let serialOpenPending = false;
     /** 30s abort of a still-hung serial open; the rejection may still fall back to BLE. */
@@ -208,8 +210,9 @@ export function useProtocolRfAutoConnect({
         cancelStartupAttemptRef.current = null;
       }
       // Scope the cancel latch to this startup attempt so a later automatic serial reconnect
-      // still gets its single open retry.
-      resetProtocolRfAutoConnectCancel(protocol);
+      // still gets its single open retry. A disposed effect instance must not clear a newer
+      // attempt's manual-cancel latch.
+      if (!effectDisposed) resetProtocolRfAutoConnectCancel(protocol);
       notifyPrimaryAutoConnectSettledIfNeeded(protocol);
     };
     const startAutoConnectTimeout = () => {
@@ -220,6 +223,9 @@ export function useProtocolRfAutoConnect({
         );
         // Manual Cancel/Connect only flips the gate — do not tear down that newer session.
         if (isProtocolRfAutoConnectCancelled(protocol)) {
+          // Keep this attempt dead for any still-pending serial/BLE continuation even after
+          // settle clears the global latch below.
+          cancelled = true;
           setAutoConnectPending(false);
           clearAutoConnectTimeout();
           settleStartupAttempt();
@@ -252,6 +258,7 @@ export function useProtocolRfAutoConnect({
       }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
+      cancelled = true;
       setAutoConnectPending(false);
       clearAutoConnectTimeout();
       settleStartupAttempt();
@@ -575,6 +582,7 @@ export function useProtocolRfAutoConnect({
 
     return () => {
       cancelled = true;
+      effectDisposed = true;
       if (cancelStartupAttemptRef.current === cancelStartupAttempt) {
         cancelStartupAttemptRef.current = null;
       }
