@@ -25,8 +25,10 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | emoji-picker-element       | Apache-2.0                    | ^1.30.2         | 1.30.2            | git+https://github.com/nolanlawson/emoji-picker-element.git   |
 | esptool-js                 | Apache-2.0                    | ^0.7.1          | 0.7.1             | git+https://github.com/espressif/esptool-js.git               |
 | fflate                     | MIT                           | ^0.8.4          | 0.8.4             | git+https://github.com/101arrowz/fflate.git                   |
+| highlight.js               | BSD-3-Clause                  | ^11.13.0        | 11.13.0           | git://github.com/highlightjs/highlight.js.git                 |
 | i18next                    | MIT                           | ^27.2.15        | 27.2.15           | git+https://github.com/i18next/i18next.git                    |
 | leaflet.markercluster      | MIT                           | ^1.5.3          | 1.5.3             | git+https://github.com/Leaflet/Leaflet.markercluster.git      |
+| lowlight                   | MIT                           | ^3.3.0          | 3.3.0             | git+https://github.com/wooorm/lowlight.git                    |
 | lucide-react-motion        | MIT                           | ^0.5.1          | 0.5.1             | git+https://github.com/Aadil1505/Lucide-React-Motion.git      |
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
 | motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
