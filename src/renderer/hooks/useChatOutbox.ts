@@ -8,8 +8,13 @@ import { REGULAR_MESSAGE_MAX_AUTO_RESENDS } from '../lib/autoResend/autoResendPo
 import {
   abortOutboxRowSend,
   beginOutboxRowSend,
+  clearOutboxRowRevocation,
   endOutboxRowSend,
+  isOutboxRowRevoked,
+  markOutboxRowRevoked,
   registerChatOutboxDrainListener,
+  registerPendingOutboxRemoval,
+  retryPendingOutboxRemovals,
   setOutboxRowAwaitingAck,
   subscribeChatOutboxRowsChanged,
   withChatOutboxDrainLock,
@@ -439,6 +444,10 @@ async function sendOneOutboxRow(
   updateRow: (id: number, patch: Partial<OutboxEntry>) => void,
   removeRow: (id: number) => void,
 ): Promise<void> {
+  if (isOutboxRowRevoked(row.id)) {
+    removeRow(row.id);
+    return;
+  }
   if (
     getRadioCapabilities(protocol).hasReticulumInterfaceConfig &&
     isEmergencyOutboxPriority(row) &&
@@ -449,10 +458,18 @@ async function sendOneOutboxRow(
   }
   await window.electronAPI.chat.outbox.updateStatus(row.id, 'sending');
   updateRow(row.id, { status: 'sending' });
+  if (isOutboxRowRevoked(row.id)) {
+    removeRow(row.id);
+    return;
+  }
   const signal = beginOutboxRowSend(row.id);
   let locallyBlocked = false;
   try {
     await withOutboxDrainRowTimeout(async () => {
+      if (isOutboxRowRevoked(row.id)) {
+        removeRow(row.id);
+        return;
+      }
       const reticulumIdentityId = protocol === 'reticulum' ? resolveReticulumIdentityId() : null;
       const sendResult = await sendFn(
         row.payload,
@@ -568,8 +585,9 @@ export function drainChatOutboxOnce({
 }: DrainChatOutboxOnceOptions): Promise<DrainChatOutboxOnceResult> {
   return withChatOutboxDrainLock(protocol, async () => {
     if (!isSendAvailable()) return { rows: [], attempted: 0 };
+    await retryPendingOutboxRemovals(protocol);
     const listed = await window.electronAPI.chat.outbox.list(protocol);
-    let current = await recoverStuckSendingRows(listed);
+    let current = (await recoverStuckSendingRows(listed)).filter((r) => !isOutboxRowRevoked(r.id));
     onRowsListed?.(current);
     const trackUpdate: OutboxRowPatchFn = (id, patch) => {
       current = current.map((r) => (r.id === id ? { ...r, ...patch } : r));
@@ -610,6 +628,7 @@ export function drainChatOutboxOnce({
         }
         const freshNow = Date.now();
         if (
+          isOutboxRowRevoked(fresh.id) ||
           !isEligibleForDrain(fresh, freshNow) ||
           !outboxRowMatchesConnectedIdentity(fresh, identityNow()) ||
           (rowFilter != null && !rowFilter(fresh))
@@ -618,6 +637,10 @@ export function drainChatOutboxOnce({
           continue;
         }
         row = fresh;
+      }
+      if (isOutboxRowRevoked(row.id)) {
+        trackRemove(row.id);
+        continue;
       }
       attempted += 1;
       // Upgrade path: do not TX legacy MeshCore multi-split rows queued before single-packet.
@@ -740,6 +763,8 @@ export function useChatOutbox({
 
   // Load outbox rows on mount; reset any 'sending' rows left from a prior crash to 'queued'
   useEffect(() => {
+    // Retry failed revocations in parallel; a successful retry notifies rows-changed to reload.
+    void retryPendingOutboxRemovals(protocol);
     window.electronAPI.chat.outbox
       .list(protocol)
       .then(async (loaded) => {
@@ -883,10 +908,38 @@ export function useChatOutbox({
     async (id: number): Promise<void> => {
       // Stop an in-flight send / network-ACK wait first so the drain does not re-persist it.
       abortOutboxRowSend(id);
-      await window.electronAPI.chat.outbox.remove(id);
-      removeRow(id);
+      // Revoke before taking the drain lock so a drain that already passed its fresh-row
+      // check still refuses to send this row.
+      markOutboxRowRevoked(id);
+      await withChatOutboxDrainLock(protocol, async () => {
+        try {
+          await window.electronAPI.chat.outbox.remove(id);
+          clearOutboxRowRevocation(id);
+          removeRow(id);
+        } catch (err: unknown) {
+          // Deletion failed: keep the row revoked and hand retry ownership to the module-level
+          // pending registry so it stays retryable after this composer/panel unmounts.
+          registerPendingOutboxRemoval(protocol, id);
+          try {
+            await window.electronAPI.chat.outbox.updateStatus(
+              id,
+              'blocked',
+              'chatPanel.scheduleSendFailed',
+              undefined,
+            );
+          } catch (persistErr: unknown) {
+            console.debug('[useChatOutbox] mark revoked row blocked failed', id, persistErr);
+          }
+          updateRow(id, {
+            status: 'blocked',
+            error: 'chatPanel.scheduleSendFailed',
+            nextRetryAt: null,
+          });
+          throw err;
+        }
+      });
     },
-    [removeRow],
+    [protocol, removeRow, updateRow],
   );
 
   const cancel = useCallback(

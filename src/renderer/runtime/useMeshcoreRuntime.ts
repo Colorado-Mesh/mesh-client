@@ -421,6 +421,7 @@ import {
   clearMeshcoreRepeaterRouteEscalationForScope,
   MESHCORE_OUT_PATH_UNKNOWN_BYTE,
   meshcoreLearnedPathSinceRadioReset,
+  MeshcoreRepeaterEscalationStaleError,
   type MeshcoreRepeaterRouteEscalationDeps,
   type MeshcoreRepeaterRouteKind,
   meshcoreRepeaterRouteKind,
@@ -8742,6 +8743,7 @@ export function useMeshcoreRuntime() {
                 }
                 return roomRaw;
               }
+              let loginConn: MeshCoreConnection | null = null;
               return withMeshcoreRepeaterLoginFallback(
                 nodeId,
                 {
@@ -8749,21 +8751,30 @@ export function useMeshcoreRuntime() {
                   // Rooms keep their own BBS session; only repeater passwords are used here.
                   canLogin: (id) =>
                     statusHwModel !== 'Room' && meshcoreRepeaterHasResolvablePassword(id),
-                  login: () =>
-                    meshcoreTryRemoteServerLogin(
-                      conn,
+                  login: () => {
+                    const loginHandle = resolveMeshcoreConn() ?? conn;
+                    loginConn = loginHandle;
+                    return meshcoreTryRemoteServerLogin(
+                      loginHandle,
                       nodeId,
                       pubKey,
                       statusHwModel,
                       repeaterRemoteRpcRef.current,
-                      makeRepeaterLoginOpts(conn, nodeId, pubKey),
-                    ),
+                      makeRepeaterLoginOpts(loginHandle, nodeId, pubKey),
+                    );
+                  },
                 },
-                async ({ escalated }) => {
+                async ({ escalated, loggedIn }) => {
                   if (escalated) markMeshcoreRepeaterTimingPhase(timing, 'escalated');
                   // Prefer the live handle after resetPath: configure can rewrite connRef while
                   // CMD_RESET_PATH is in flight; the closed-over conn may no longer write frames.
                   const sendConn = resolveMeshcoreConn() ?? conn;
+                  // Login must authorize the same session that sends. If the handle changed
+                  // between login and send, stop rather than send from an unauthenticated
+                  // replacement session.
+                  if (loggedIn && loginConn != null && sendConn !== loginConn) {
+                    throw new MeshcoreRepeaterEscalationStaleError();
+                  }
                   // Bounded idle returns promptly when no TraceData is in flight.
                   return runMeshcoreRepeaterStatusRequest(sendConn, pubKey, {
                     hopsAway: escalated ? resolveAdminHopsForNode(nodeId) : hopsAway,

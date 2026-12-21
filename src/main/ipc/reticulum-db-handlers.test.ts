@@ -1055,7 +1055,7 @@ describe('reticulum destination / activity prune IPC', () => {
     expect(rows.map((r) => r.aspect)).toEqual(['nomadnetwork.node']);
   });
 
-  it('setReticulumDestinationVerified upserts a row for a sidecar-discovered peer', () => {
+  it('setReticulumDestinationVerified upserts a row for a sidecar-discovered peer and drops it on revoke', () => {
     const setVerified = handlers.get('db:setReticulumDestinationVerified');
     const hash = 'ab'.repeat(16);
     const identityHash = 'cd'.repeat(16);
@@ -1076,12 +1076,87 @@ describe('reticulum destination / activity prune IPC', () => {
       verified: false,
     }) as { changes: number };
     expect(revoked.changes).toBe(1);
-    const after = db!
+    expect(
+      db!.prepareOnce('SELECT * FROM reticulum_destinations WHERE destination_hash = ?').get(hash),
+    ).toBeUndefined();
+  });
+
+  it('revoking verification keeps a peer row that has history', () => {
+    const setVerified = handlers.get('db:setReticulumDestinationVerified');
+    const upsert = handlers.get('db:upsertReticulumDestination');
+    const hash = 'ac'.repeat(16);
+    const identityHash = 'ce'.repeat(16);
+    upsert?.(event, { destination_hash: hash, display_name: 'Peer', last_heard: 1_700_000_000 });
+    setVerified?.(event, { destination_hash: hash, verified: true, identity_hash: identityHash });
+    setVerified?.(event, { destination_hash: hash, verified: false });
+    const row = db!
       .prepareOnce('SELECT * FROM reticulum_destinations WHERE destination_hash = ?')
       .get(hash) as Record<string, unknown>;
-    expect(after.verified).toBe(0);
-    expect(after.verified_identity_hash).toBeNull();
-    expect(after.verified_at).toBeNull();
+    expect(row).toBeDefined();
+    expect(row.verified).toBe(0);
+    expect(row.verified_identity_hash).toBeNull();
+    expect(row.display_name).toBe('Peer');
+  });
+
+  it('pruneReticulumDestinationsByCount protects verified rows and ignores verification-only rows', () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    insertDestination('61'.repeat(16), nowSec - 300);
+    insertDestination('62'.repeat(16), nowSec - 200);
+    insertDestination('63'.repeat(16), nowSec - 100);
+    db!
+      .prepareOnce(
+        `INSERT INTO reticulum_destinations (destination_hash, verified, verified_identity_hash, verified_at)
+         VALUES (?, 1, ?, ?)`,
+      )
+      .run('64'.repeat(16), 'ef'.repeat(16), Date.now());
+    const result = handlers.get('db:pruneReticulumDestinationsByCount')?.(event, 2) as {
+      changes: number;
+    };
+    // total heard=3 (verification-only row not counted), max=2 -> delete 1 oldest heard row.
+    expect(result.changes).toBe(1);
+    const remaining = db!
+      .prepareOnce('SELECT destination_hash FROM reticulum_destinations ORDER BY destination_hash')
+      .all() as { destination_hash: string }[];
+    expect(remaining.map((r) => r.destination_hash)).toEqual([
+      '62'.repeat(16),
+      '63'.repeat(16),
+      '64'.repeat(16),
+    ]);
+  });
+
+  it('pruneReticulumDestinationsByCount keeps a verified heard row over older unverified history', () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    insertDestination('71'.repeat(16), nowSec - 300);
+    insertDestination('72'.repeat(16), nowSec - 200);
+    db!
+      .prepareOnce('UPDATE reticulum_destinations SET verified = 1 WHERE destination_hash = ?')
+      .run('71'.repeat(16));
+    const result = handlers.get('db:pruneReticulumDestinationsByCount')?.(event, 1) as {
+      changes: number;
+    };
+    // total heard=2, max=1 -> can delete only unverified row 72; verified 71 stays.
+    expect(result.changes).toBe(1);
+    const remaining = db!
+      .prepareOnce('SELECT destination_hash FROM reticulum_destinations ORDER BY destination_hash')
+      .all() as { destination_hash: string }[];
+    expect(remaining.map((r) => r.destination_hash)).toEqual(['71'.repeat(16)]);
+  });
+
+  it('deleteReticulumDestinationsByAge protects verified rows', () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    insertDestination('81'.repeat(16), nowSec - 40 * 86_400);
+    insertDestination('82'.repeat(16), nowSec - 40 * 86_400);
+    db!
+      .prepareOnce('UPDATE reticulum_destinations SET verified = 1 WHERE destination_hash = ?')
+      .run('81'.repeat(16));
+    const result = handlers.get('db:deleteReticulumDestinationsByAge')?.(event, 30) as {
+      changes: number;
+    };
+    expect(result.changes).toBe(1);
+    const remaining = db!
+      .prepareOnce('SELECT destination_hash FROM reticulum_destinations')
+      .all() as { destination_hash: string }[];
+    expect(remaining.map((r) => r.destination_hash)).toEqual(['81'.repeat(16)]);
   });
 
   it('upsertReticulumDestination normalizes hash casing into one row', () => {

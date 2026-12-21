@@ -471,6 +471,19 @@ describe('withMeshcoreRepeaterLoginFallback', () => {
     expect(order).toEqual(['request']);
   });
 
+  it('status login and escalated retry bind to the same live handle', () => {
+    const body = extractUseCallbackBody(
+      loadRuntimeSource('useMeshcoreRuntime.ts'),
+      'requestRepeaterStatus',
+    );
+    expect(body).toContain('let loginConn: MeshCoreConnection | null = null;');
+    expect(body).toContain('const loginHandle = resolveMeshcoreConn() ?? conn;');
+    expect(body).toContain('loginConn = loginHandle;');
+    expect(body).toContain('async ({ escalated, loggedIn }) => {');
+    expect(body).toContain('if (loggedIn && loginConn != null && sendConn !== loginConn) {');
+    expect(body).toContain('throw new MeshcoreRepeaterEscalationStaleError();');
+  });
+
   it('logs in on the flood retry of a direct route, after the path reset', async () => {
     const { deps, request, order } = harness({
       route: 'direct',

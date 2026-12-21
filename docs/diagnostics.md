@@ -135,7 +135,7 @@ If your GPS source is IP-geolocation (low accuracy), the distance threshold is d
 
 ### noisy_node: Warning / Error (Meshtastic noisy portnums and MeshCore flood pseudo-ports)
 
-Per-sender rate findings for tracked noisy portnums. Meshtastic tracks noisy app ports (position, telemetry, node info, neighbor info); MeshCore tracks on-air floods via pseudo-ports below. These are detection-only signals: the row reports the node and rate, and the action cell can **Block** the sender (messages only — RF counters keep sampling).
+Per-sender rate findings for tracked noisy portnums. Meshtastic tracks noisy app ports (position, telemetry, node info, neighbor info, admin, traceroute, and remote hardware); MeshCore tracks on-air floods via pseudo-ports below. These are detection-only signals: the row reports the node and rate, and the action cell can **Block** the sender (messages only — RF counters keep sampling).
 
 | Pseudo-port           | Meaning                                                                         | Warning | Error   |
 | --------------------- | ------------------------------------------------------------------------------- | ------- | ------- |

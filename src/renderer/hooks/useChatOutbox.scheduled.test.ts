@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resetChatOutboxDrainLocksForTests } from '@/renderer/lib/chatOutboxDrain';
+import {
+  resetChatOutboxDrainLocksForTests,
+  resetOutboxRowSendStateForTests,
+} from '@/renderer/lib/chatOutboxDrain';
 import { resetMeshcoreSendRateForTests } from '@/renderer/lib/meshcoreSendRateNotice';
 import { resetMeshtasticTextSendPacingForTests } from '@/renderer/lib/meshtasticTextSendPacing';
 import type { MeshProtocol } from '@/renderer/lib/types';
@@ -47,6 +50,7 @@ describe('scheduled send via durable outbox', () => {
     resetMeshtasticTextSendPacingForTests();
     resetMeshcoreSendRateForTests();
     resetChatOutboxDrainLocksForTests();
+    resetOutboxRowSendStateForTests();
     vi.mocked(outbox.list).mockReset().mockResolvedValue([]);
     vi.mocked(outbox.add).mockReset();
     vi.mocked(outbox.updateStatus).mockReset().mockResolvedValue(undefined);
@@ -186,6 +190,45 @@ describe('scheduled send via durable outbox', () => {
     expect(updated?.status).toBe('failed');
     expect(updated?.attemptCount).toBe(1);
     expect(updated?.nextRetryAt).not.toBeNull();
+  });
+
+  it('keeps a revoked row out of drain and retries its removal after the hook unmounts', async () => {
+    const due = Date.now() - 1000;
+    const row = makeEntry({ id: 70, nextRetryAt: due, payload: 'revoked' });
+    let storedRows: OutboxEntry[] = [row];
+    vi.mocked(outbox.list).mockImplementation(() => Promise.resolve([...storedRows]));
+    let removeCalls = 0;
+    vi.mocked(outbox.remove).mockImplementation((id: number) => {
+      removeCalls += 1;
+      if (removeCalls <= 2) return Promise.reject(new Error('db locked'));
+      storedRows = storedRows.filter((r) => r.id !== id);
+      return Promise.resolve(undefined);
+    });
+    const sendFn = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() =>
+      useChatOutbox({ protocol: 'meshtastic', isSendAvailable: false, sendFn }),
+    );
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(1);
+    });
+    await act(async () => {
+      await expect(result.current.discard(70)).rejects.toThrow('db locked');
+    });
+    expect(outbox.updateStatus).toHaveBeenCalledWith(
+      70,
+      'blocked',
+      'chatPanel.scheduleSendFailed',
+      undefined,
+    );
+    // The failed deletion stays owned by the outbox module; drain must not send the row.
+    await drainChatOutboxOnce({ protocol: 'meshtastic', sendFn, isSendAvailable: () => true });
+    expect(sendFn).not.toHaveBeenCalled();
+    expect(outbox.remove).toHaveBeenCalledTimes(2);
+    unmount();
+    await drainChatOutboxOnce({ protocol: 'meshtastic', sendFn, isSendAvailable: () => true });
+    expect(outbox.remove).toHaveBeenCalledTimes(3);
+    expect(storedRows).toEqual([]);
+    expect(sendFn).not.toHaveBeenCalled();
   });
 
   describe('editScheduled', () => {
