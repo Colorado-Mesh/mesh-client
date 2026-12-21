@@ -56,6 +56,44 @@ describe('PacketDistributionPanel', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('ignores the hidden Overall time filter in the by-type view and matches type counts', async () => {
+    const user = userEvent.setup();
+    const now = Date.now();
+    render(
+      <PacketDistributionPanel
+        variant="meshtastic"
+        packets={[
+          {
+            ts: now - 2 * 60 * 60 * 1000,
+            snr: 5,
+            rssi: -80,
+            raw: new Uint8Array([1]),
+            fromNodeId: 1,
+            portLabel: 'OLD_APP',
+            viaMqtt: false,
+          },
+          {
+            ts: now,
+            snr: 5,
+            rssi: -80,
+            raw: new Uint8Array([2]),
+            fromNodeId: 2,
+            portLabel: 'NEW_APP',
+            viaMqtt: false,
+          },
+        ]}
+        getNodeLabel={(id) => `Node ${id}`}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Last Hour' }));
+    expect(screen.getByText('1 packet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Distribution by Type' }));
+    expect(screen.getByText('2 packets')).toBeInTheDocument();
+    const typeSelect = screen.getByRole('combobox', { name: 'Filter packets by type' });
+    expect(typeSelect).toHaveTextContent('OLD_APP (1)');
+    expect(typeSelect).toHaveTextContent('NEW_APP (1)');
+  });
+
   it('uses accessible text-muted contrast for empty states with zero axe violations', async () => {
     const user = userEvent.setup();
     const { container } = render(

@@ -11,6 +11,7 @@ import {
   configureUpdaterRuntime,
   getCheckNowFromMenu,
   initUpdater,
+  linuxShellEscapedInstallerPath,
   resetUpdaterForTest,
 } from './updater';
 import { assertIpcSender } from './validate-ipc-sender';
@@ -503,6 +504,30 @@ describe('updater behavior (electron-updater path)', () => {
       message: 'Update installer does not match the verified download',
       code: 'UPDATE_NOT_VERIFIED',
     });
+  });
+
+  it('installs a Linux update whose cache path needs shell escaping', async () => {
+    const rawPath = '/home/a b/.cache/mesh-client-updater/Mesh-client-9.9.9.deb';
+    const escapedPath = linuxShellEscapedInstallerPath(rawPath);
+    await checkWithAvailableUpdate('linux', { autoDownload: false });
+    await handler('update:download')(trustedEvent);
+    harness.send.mockClear();
+    harness.autoUpdater.downloadedUpdateHelper.file = rawPath;
+    harness.autoUpdater.installerPath = escapedPath;
+    emitUpdaterEvent('update-downloaded', { version: '9.9.9', downloadedFile: rawPath });
+    await flushMicrotasks();
+    expect(harness.send).toHaveBeenCalledWith('update:downloaded');
+    expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenCalledWith(
+      rawPath,
+      manifestHarness.manifest,
+    );
+
+    await handler('update:install')(trustedEvent);
+    expect(harness.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false, true);
+    expect(manifestHarness.verifyDownloadedUpdateFile).toHaveBeenLastCalledWith(
+      rawPath,
+      manifestHarness.manifest,
+    );
   });
 
   it('re-hashes the installer and blocks quitAndInstall when that check fails', async () => {

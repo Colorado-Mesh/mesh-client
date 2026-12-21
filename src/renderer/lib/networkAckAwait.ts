@@ -303,6 +303,7 @@ export function awaitNetworkAck(opts: AwaitNetworkAckOptions): Promise<void> {
           onPeerRecord(event.record);
           return;
         }
+        if (event.type !== 'renamed') return;
         if (event.identityId !== identityId) return;
         if (event.fromId === trackedId) trackedId = event.toId;
         evaluate();

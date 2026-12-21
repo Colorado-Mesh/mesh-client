@@ -62,6 +62,7 @@ import type { RxPacketEntry } from '../lib/meshcore/meshcoreHookTypes';
 import { meshcoreHwModelIsContactTypeLabel } from '../lib/meshcoreUtils';
 import { NODE_BADGE_PATHS } from '../lib/nodeIcons';
 import { effectiveLastHeardMs, getNodeStatus, haversineDistanceKm } from '../lib/nodeStatus';
+import type { PathRecord } from '../lib/pathHistoryTypes';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { MeshcomRawPacketEntry, MeshtasticRawPacketEntry } from '../lib/rawPacketLogConstants';
 import { routeWeightToColor, routeWeightToStroke } from '../lib/routeWeightUtils';
@@ -216,6 +217,7 @@ function getMarkerIcon(
 }
 
 const MAX_PATH_POINTS_RENDER = 500; // Avoid huge polyline arrays in renderer memory
+const EMPTY_PATH_RECORDS = new Map<number, PathRecord[]>();
 
 function downsamplePathPoints(points: [number, number][], maxPoints: number): [number, number][] {
   if (points.length <= maxPoints) return points;
@@ -1071,7 +1073,12 @@ export function OverviewMapPanel({
     },
     [nodes, positionHistory],
   );
-  const pathRecords = usePathHistoryStore((s) => s.records);
+  const [showRouteWeights, setShowRouteWeights] = useState(false);
+  // Only subscribe to path-history updates while route-weight overlays are enabled; returning a
+  // stable empty map keeps sibling subscribers from re-rendering MapContainer when disabled.
+  const pathRecords = usePathHistoryStore((s) =>
+    showRouteWeights ? s.records : EMPTY_PATH_RECORDS,
+  );
   const loadPathHistoryForNode = usePathHistoryStore((s) => s.loadForNode);
   const showPaths = usePositionHistoryStore((s) => s.showPaths);
   const loadHistoryFromDb = usePositionHistoryStore((s) => s.loadHistoryFromDb);
@@ -1085,7 +1092,6 @@ export function OverviewMapPanel({
   const basemap = useMapBasemap(basemapId);
   const overlayColors = useMemo(() => getMapOverlayColors(basemap.isDark), [basemap.isDark]);
 
-  const [showRouteWeights, setShowRouteWeights] = useState(false);
   const [gpxExporting, setGpxExporting] = useState(false);
   const { addToast } = useToast();
   const routeWeightLoadedNodeIdsRef = useRef<Set<number>>(new Set());

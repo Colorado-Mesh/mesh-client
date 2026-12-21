@@ -182,6 +182,11 @@ describe('prepareMqttProtobufBytes', () => {
 });
 
 describe('parsePsk', () => {
+  it('returns null for non-string input instead of throwing', () => {
+    expect(parsePsk(undefined as unknown as string)).toBeNull();
+    expect(parsePsk(null as unknown as string)).toBeNull();
+  });
+
   it('returns null for empty string', () => {
     expect(parsePsk('')).toBeNull();
     expect(parsePsk('   ')).toBeNull();
@@ -2148,6 +2153,27 @@ describe('updateChannelKeys', () => {
   });
 });
 
+describe('updateChannelKeys malformed entries', () => {
+  it('skips entries without a string pskBase64 instead of throwing', () => {
+    const manager = new MQTTManager();
+    (manager as any)._doConnect = () => {};
+    manager.connect({
+      server: 'localhost',
+      port: 1883,
+      username: '',
+      password: '',
+      topicPrefix: 'msh/',
+      autoLaunch: false,
+    });
+    expect(() => {
+      manager.updateChannelKeys([
+        { name: 'Custom' } as unknown as { name: string; pskBase64: string },
+      ]);
+    }).not.toThrow();
+    expect((manager as any).channelKeysByName.has('Custom')).toBe(false);
+  });
+});
+
 describe('publish — decrypt round-trip (explicit PSK)', () => {
   it('decrypts broker echo of publish when pskBase64 is only passed on publish IPC', () => {
     const manager = new MQTTManager();
@@ -3211,6 +3237,57 @@ describe('onMessage — JSON sampled handling', () => {
     (manager as any).onMessage('msh/US/CO/2/json/LongFast/!698524e8', payload);
 
     expect(debugSpy).not.toHaveBeenCalled();
+  });
+
+  it('bounds sampled-debug keys and sanitizes the unhandled portnum log field', () => {
+    const longType = 'x'.repeat(5000);
+    (manager as any).onMessage(
+      'msh/US/CO/2/json/LongFast/!698524e8',
+      Buffer.from(JSON.stringify({ type: longType, portnum: 'line1\nline2' })),
+    );
+
+    const sampled = (manager as any).sampledDebugLogs as Map<string, unknown>;
+    expect(sampled.size).toBe(1);
+    for (const key of sampled.keys()) {
+      expect(key.length).toBeLessThanOrEqual(64);
+      expect(key).not.toContain('xxxx');
+    }
+    const messages = debugSpy.mock.calls.map((call: unknown[]) => String(call[0]));
+    const unhandled = messages.find((message: string) =>
+      message.includes('JSON message unhandled'),
+    );
+    expect(unhandled).toBeDefined();
+    expect(unhandled).toContain('portnum=line1 line2');
+    expect(unhandled).not.toMatch(/[\r\n]/);
+  });
+
+  it('keeps service-envelope decode failure keys free of raw topic text', () => {
+    const topic = `msh/US/2/e/${'t'.repeat(400)}/!12345678`;
+    const key = (manager as any).serviceEnvelopeDecodeFailureLogKey(
+      topic,
+      new Uint8Array([0x0a, 0x05, 0xff]),
+    ) as string;
+    expect(key.length).toBeLessThan(100);
+    expect(key).not.toContain('tttt');
+  });
+});
+
+describe('node cache retention cap', () => {
+  it('evicts oldest last_heard entries above 500 instead of retaining all fresh nodes', () => {
+    const manager = new MQTTManager();
+    const access = manager as unknown as {
+      upsertNodeCache: (update: Record<string, unknown>) => void;
+      nodeCache: Map<number, { last_heard: number }>;
+    };
+    const base = Date.now();
+    for (let i = 0; i < 650; i++) {
+      access.upsertNodeCache({ node_id: i + 1, long_name: `Node ${i}`, last_heard: base + i });
+    }
+    expect(access.nodeCache.size).toBe(500);
+    expect(access.nodeCache.has(1)).toBe(false);
+    expect(access.nodeCache.has(150)).toBe(false);
+    expect(access.nodeCache.has(151)).toBe(true);
+    expect(access.nodeCache.has(650)).toBe(true);
   });
 });
 

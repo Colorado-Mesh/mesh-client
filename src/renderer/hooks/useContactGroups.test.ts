@@ -12,6 +12,10 @@ describe('useContactGroups', () => {
     vi.mocked(window.electronAPI.db.deleteContactGroup).mockResolvedValue(undefined);
     vi.mocked(window.electronAPI.db.getContactGroupMembers).mockReset();
     vi.mocked(window.electronAPI.db.getContactGroupMembers).mockResolvedValue([]);
+    vi.mocked(window.electronAPI.db.addContactToGroup).mockReset();
+    vi.mocked(window.electronAPI.db.addContactToGroup).mockResolvedValue(undefined);
+    vi.mocked(window.electronAPI.db.removeContactFromGroup).mockReset();
+    vi.mocked(window.electronAPI.db.removeContactFromGroup).mockResolvedValue(undefined);
   });
 
   it('defaults selectedGroupId to null when no default is passed', () => {
@@ -71,6 +75,63 @@ describe('useContactGroups', () => {
     await waitFor(() => {
       expect(result.current.selectedGroupId).toBeNull();
     });
+  });
+
+  it('keeps the active filter members separate from the group manager membership', async () => {
+    vi.mocked(window.electronAPI.db.getContactGroupMembers).mockImplementation((groupId: number) =>
+      Promise.resolve(groupId === 10 ? [1, 2] : [3]),
+    );
+    const { result } = renderHook(() => useContactGroups(1));
+
+    act(() => {
+      result.current.setSelectedGroupId(10);
+    });
+    await waitFor(() => {
+      expect([...result.current.groupMemberIds]).toEqual([1, 2]);
+    });
+
+    await act(async () => {
+      await result.current.loadMembers(20);
+    });
+    expect([...result.current.managerMemberIds]).toEqual([3]);
+    expect([...result.current.groupMemberIds]).toEqual([1, 2]);
+
+    await act(async () => {
+      await result.current.addMember(20, 4);
+    });
+    expect([...result.current.managerMemberIds]).toEqual([3, 4]);
+    expect([...result.current.groupMemberIds]).toEqual([1, 2]);
+
+    await act(async () => {
+      await result.current.removeMember(10, 1);
+    });
+    expect([...result.current.groupMemberIds]).toEqual([2]);
+    expect([...result.current.managerMemberIds]).toEqual([3, 4]);
+  });
+
+  it('reports a superseded member load as not applied', async () => {
+    let resolveFirst: ((ids: number[]) => void) | undefined;
+    vi.mocked(window.electronAPI.db.getContactGroupMembers).mockImplementation((groupId: number) =>
+      groupId === 10
+        ? new Promise<number[]>((resolve) => {
+            resolveFirst = resolve;
+          })
+        : Promise.resolve([3]),
+    );
+    const { result } = renderHook(() => useContactGroups(1));
+    let firstPromise: Promise<boolean> | undefined;
+    act(() => {
+      firstPromise = result.current.loadMembers(10);
+    });
+    await act(async () => {
+      expect(await result.current.loadMembers(20)).toBe(true);
+    });
+    expect([...result.current.managerMemberIds]).toEqual([3]);
+    await act(async () => {
+      resolveFirst?.([1, 2]);
+      expect(await firstPromise).toBe(false);
+    });
+    expect([...result.current.managerMemberIds]).toEqual([3]);
   });
 
   it('returns to defaultSelectedGroupId after deleting the selected custom group', async () => {

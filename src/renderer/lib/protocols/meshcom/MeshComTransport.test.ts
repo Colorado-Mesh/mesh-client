@@ -605,6 +605,72 @@ describe('MeshComTransport', () => {
     resolveHello();
   });
 
+  it('buffers UDP datagrams until Protocol.subscribe attaches onData', async () => {
+    let onDataCb: ((bytes: Uint8Array) => void) | undefined;
+    vi.mocked(window.electronAPI.meshcom.udp.onData).mockImplementation((cb) => {
+      onDataCb = cb;
+      return () => {};
+    });
+    vi.mocked(window.electronAPI.meshcom.udp.onDisconnected).mockReturnValue(() => {});
+
+    const conn = await createMeshComConnection({ transport: 'udp', host: '10.0.0.1' });
+    const early = new TextEncoder().encode('{"type":"msg"}');
+    onDataCb?.(early);
+
+    const onData = vi.fn();
+    conn.onData = onData;
+    expect(onData).toHaveBeenCalledTimes(1);
+    expect(Array.from(onData.mock.calls[0]?.[0] as Uint8Array)).toEqual(Array.from(early));
+    await conn.close();
+  });
+
+  it('buffers serial chunks until Protocol.subscribe attaches onData', async () => {
+    let readResolve: ((result: ReadableStreamReadResult<Uint8Array>) => void) | undefined;
+    const reader = {
+      read: vi.fn(
+        () =>
+          new Promise<ReadableStreamReadResult<Uint8Array>>((resolve) => {
+            readResolve = resolve;
+          }),
+      ),
+      cancel: vi.fn().mockResolvedValue(undefined),
+      releaseLock: vi.fn(),
+    };
+    const port = {
+      readable: { getReader: () => reader },
+      writable: new WritableStream<Uint8Array>(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      getInfo: () => ({}),
+      open: vi.fn(),
+      close: vi.fn(),
+      forget: vi.fn(),
+      setSignals: vi.fn().mockResolvedValue(undefined),
+    } as unknown as SerialPort;
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        requestPort: vi.fn().mockResolvedValue(port),
+        getPorts: vi.fn().mockResolvedValue([]),
+      },
+    });
+
+    const conn = await createMeshComConnection({ transport: 'serial' });
+    const early = new Uint8Array([0x41, 0x42]);
+    readResolve?.({ value: early, done: false });
+    await vi.waitFor(() => {
+      expect(reader.read).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+
+    const onData = vi.fn();
+    conn.onData = onData;
+    expect(onData).toHaveBeenCalledTimes(1);
+    expect(onData.mock.calls[0]?.[0]).toEqual(early);
+    readResolve?.({ value: undefined, done: true });
+    await conn.close();
+  });
+
   it('unsubscribes UDP IPC listeners when udp.connect rejects', async () => {
     const offData = vi.fn();
     const offDisc = vi.fn();

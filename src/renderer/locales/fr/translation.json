@@ -2584,7 +2584,13 @@
     "exportJson": "Exporter JSON",
     "exportJsonAria": "Exporter les lignes de diagnostics visibles au format JSON",
     "meshcoreUnknownNode": "Nœud inconnu",
-    "cuHistoryPersistedHint": "Les échantillons sont enregistrés localement afin que ce graphique survive aux redémarrages de l'application (effacé avec Clear diagnostics)."
+    "cuHistoryPersistedHint": "Les échantillons sont enregistrés localement afin que ce graphique survive aux redémarrages de l'application (effacé avec Clear diagnostics).",
+    "remedyCategory": {
+      "configuration": "Configuration",
+      "physical": "Physique",
+      "hardware": "Matériel",
+      "software": "Logiciel"
+    }
   },
   "diagnosticsPing": {
     "title": "Ping continu",
@@ -8422,7 +8428,7 @@
     "roomPostSend": "Publier un message",
     "roomPostLimit": "Jusqu’à {{max}} octets, y compris le préfixe de commande.",
     "roomPostSent": "Posté",
-    "roomPostTooLong": "Les publications dans les salons sont limitées à 151 octets.",
+    "roomPostTooLong": "Les publications dans les salons sont limitées à {{max}} octets.",
     "roomPostFailed": "Le serveur de la salle n'a pas accepté la publication."
   },
   "chatTranslation": {

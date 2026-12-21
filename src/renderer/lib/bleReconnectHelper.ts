@@ -327,8 +327,21 @@ export async function reconnectBleWithScan(
       });
     }, remainingDiscoveryMs);
 
-    void startGattScanningWithRetry(sessionId, { maxWaitMs: scanBusyMaxWaitMs }).catch(
-      (err: unknown) => {
+    void startGattScanningWithRetry(sessionId, { maxWaitMs: scanBusyMaxWaitMs })
+      .then(() => {
+        // The fallback scan finished. Yield once so discovery IPC already in flight can match;
+        // then fail promptly instead of waiting out the 60s budget for a scan that ended.
+        setTimeout(() => {
+          finish(() => {
+            reject(
+              new Error(
+                `BLE auto-reconnect failed: no matching BLE device found for ${peripheralId}`,
+              ),
+            );
+          });
+        }, 0);
+      })
+      .catch((err: unknown) => {
         finish(() => {
           const message = err instanceof Error ? err.message : String(err);
           if (isBleScanBusyErrorMessage(message)) {
@@ -337,7 +350,6 @@ export async function reconnectBleWithScan(
           }
           reject(err instanceof Error ? err : new Error(String(err)));
         });
-      },
-    );
+      });
   });
 }

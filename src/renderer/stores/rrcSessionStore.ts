@@ -1235,7 +1235,11 @@ export const useRrcSessionStore = create<RrcSessionStoreState>((set, get) => ({
 
       const messages = new Map(s.messages);
       if (!opts?.forced) {
-        for (const alias of aliases) messages.delete(msgKey(hub, alias));
+        for (const alias of aliases) {
+          const key = msgKey(hub, alias);
+          messages.delete(key);
+          unmarkHydratedRrcRoomKey(key);
+        }
       }
 
       const unreadByRoom = new Map(existing.unreadByRoom);

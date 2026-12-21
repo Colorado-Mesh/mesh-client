@@ -1091,7 +1091,8 @@ export function registerMeshcomDbIpcHandlers({
     try {
       const args = validateDeleteMeshcomContact(identityId, callsign);
       const db = getDbForIpc('db:deleteMeshcomContact');
-      if (!db) return { changes: 0 };
+      // Do not acknowledge a closed/degraded DB as a successful no-op delete.
+      if (!db) throw new Error('db:deleteMeshcomContact: database unavailable');
       const result = db
         .prepareOnce('DELETE FROM meshcom_contacts WHERE identity_id = ? AND callsign = ?')
         .run(args.identityId, args.callsign);

@@ -319,6 +319,7 @@ function handleTelemetry(
         co2: t.co2,
       },
       'rf',
+      t.timestamp,
     );
   }
 

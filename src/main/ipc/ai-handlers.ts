@@ -141,11 +141,19 @@ export function registerAiHandlers(deps: Dependencies): () => void {
     windowMs: MS_PER_MINUTE,
     label: 'ai:summarize',
   });
-  /** Parent Catch up jobs whose child map/reduce passes skip the summarize rate limiter. */
-  const multiPassJobs = new Set<string>();
+  /** Server-owned state for multi-pass summarize jobs (bounded child-pass budget + expiry). */
+  const SUMMARIZE_JOB_TTL_MS = 10 * MS_PER_MINUTE;
+  const SUMMARIZE_JOB_MAX_PASSES = 128;
+  const SUMMARIZE_JOB_MAX_TRACKED = 32;
+  const multiPassJobs = new Map<string, { remainingPasses: number; expiresAt: number }>();
+  const pruneExpiredMultiPassJobs = (now: number) => {
+    for (const [jobId, state] of multiPassJobs) {
+      if (state.expiresAt <= now) multiPassJobs.delete(jobId);
+    }
+  };
   const guard = (event: IpcMainInvokeEvent, channel: string, write = false) => {
     assertIpcSender(event, channel);
-    // Summary passes share the parent's admission; other calls use the read/write limits.
+    // Summary calls charge the dedicated limiter explicitly in the handler.
     if (channel !== 'ai:summarize') (write ? writes : reads).checkOrThrow();
   };
   const stop = () => {
@@ -505,18 +513,31 @@ export function registerAiHandlers(deps: Dependencies): () => void {
   });
   ipcMain.handle('ai:summarize', async (event, value: unknown): Promise<AiActionResult> => {
     guard(event, 'ai:summarize');
+    // Charge before validation so malformed payloads cannot flood validation for free.
+    summaries.checkOrThrow();
     const request = validateAiRequest(value);
     const mode = request.mode ?? 'final';
     const followUp = request.followUp;
-    if (request.jobId && multiPassJobs.has(request.jobId)) {
-      // Child multi-pass step — already counted when the first map registered the job.
-    } else if (request.jobId && mode === 'map') {
-      summaries.checkOrThrow();
-      if (multiPassJobs.size >= 32) multiPassJobs.delete(multiPassJobs.values().next().value!);
-      multiPassJobs.add(request.jobId);
-    } else {
-      // Follow-ups are single-pass and count like a final pass.
-      summaries.checkOrThrow();
+    const now = Date.now();
+    pruneExpiredMultiPassJobs(now);
+    if (request.jobId) {
+      const existingJob = multiPassJobs.get(request.jobId);
+      if (existingJob) {
+        if (existingJob.remainingPasses <= 0) {
+          throw new Error('ai:summarize: job pass limit exceeded');
+        }
+        existingJob.remainingPasses -= 1;
+        existingJob.expiresAt = now + SUMMARIZE_JOB_TTL_MS;
+      } else if (mode === 'map') {
+        if (multiPassJobs.size >= SUMMARIZE_JOB_MAX_TRACKED) {
+          const oldestJob = multiPassJobs.keys().next().value;
+          if (oldestJob !== undefined) multiPassJobs.delete(oldestJob);
+        }
+        multiPassJobs.set(request.jobId, {
+          remainingPasses: SUMMARIZE_JOB_MAX_PASSES - 1,
+          expiresAt: now + SUMMARIZE_JOB_TTL_MS,
+        });
+      }
     }
     if (active.size >= 1) return { ok: false, reason: 'busy' };
     const controller = new AbortController();

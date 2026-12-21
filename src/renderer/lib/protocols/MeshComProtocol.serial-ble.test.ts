@@ -130,6 +130,35 @@ describe('MeshComProtocol serial/BLE', () => {
     expect(new TextDecoder().decode(writes[0])).toBe('{OE1CCC-1}ping\r\n');
   });
 
+  it.each(['udp', 'serial', 'netconsole', 'ble'] as const)(
+    'failed write does not rewind firmwareMsgSeq past a concurrent send (%s)',
+    async (transport) => {
+      const { conn } = mockConnection(transport);
+      let rejectFirst: (err: Error) => void = () => {};
+      let writes = 0;
+      conn.write = vi.fn(() => {
+        writes += 1;
+        if (writes === 1) {
+          return new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        return Promise.resolve();
+      });
+      const handle = makeHandle(transport, conn);
+
+      const first = meshcomProtocol.sendMessage(handle, { text: 'first' });
+      const second = await meshcomProtocol.sendMessage(handle, { text: 'second' });
+      rejectFirst(new Error('write failed'));
+      await expect(first).rejects.toThrow('write failed');
+      const third = await meshcomProtocol.sendMessage(handle, { text: 'third' });
+      const fourth = await meshcomProtocol.sendMessage(handle, { text: 'fourth' });
+
+      const ids = [second.packetId, third.packetId, fourth.packetId];
+      expect(new Set(ids).size).toBe(ids.length);
+    },
+  );
+
   it('ble sendMessage wraps with encodeMeshcomBleCommand', async () => {
     const { conn, writes } = mockConnection('ble');
     const handle = makeHandle('ble', conn);

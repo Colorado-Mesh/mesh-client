@@ -84,6 +84,48 @@ describe('scheduled send via durable outbox', () => {
     },
   );
 
+  it('re-reads a scheduled row before sending it from a stale drain snapshot', async () => {
+    const due = Date.now() - 1000;
+    const later = Date.now() + HOUR;
+    vi.mocked(outbox.list)
+      .mockResolvedValueOnce([makeEntry({ id: 103, nextRetryAt: due })])
+      .mockResolvedValueOnce([makeEntry({ id: 103, nextRetryAt: later })]);
+    const sendFn = vi.fn().mockResolvedValue('ok');
+    const result = await drainChatOutboxOnce({
+      protocol: 'meshtastic',
+      sendFn,
+      isSendAvailable: () => true,
+    });
+    expect(sendFn).not.toHaveBeenCalled();
+    expect(result.attempted).toBe(0);
+    expect(result.rows.find((r) => r.id === 103)?.nextRetryAt).toBe(later);
+  });
+
+  it('sends a row whose nextRetryAt becomes due during the same drain pass', async () => {
+    vi.useFakeTimers();
+    try {
+      const base = 1_000_000;
+      vi.setSystemTime(base);
+      vi.mocked(outbox.list).mockResolvedValue([
+        makeEntry({ id: 101, protocol: 'meshcore', payload: 'first', nextRetryAt: base }),
+        makeEntry({ id: 102, protocol: 'meshcore', payload: 'second', nextRetryAt: base + 1 }),
+      ]);
+      const sendFn = vi.fn((text: string) => {
+        if (text === 'first') vi.setSystemTime(base + 2);
+        return 'ok';
+      });
+      const result = await drainChatOutboxOnce({
+        protocol: 'meshcore',
+        sendFn,
+        isSendAvailable: () => true,
+      });
+      expect(sendFn.mock.calls.map((call) => call[0])).toEqual(['first', 'second']);
+      expect(result.attempted).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('treats a scheduled row as App-drained and arms the retry timer for it', () => {
     const at = Date.now() + HOUR;
     const scheduled = makeEntry({ id: 2, nextRetryAt: at });

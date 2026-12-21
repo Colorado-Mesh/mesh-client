@@ -1652,6 +1652,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1652: 'src/main/ipc/reticulum-handlers.ts:rngitHostContentSourceRejected',
   mcL1653: 'src/main/ipc/reticulum-handlers.ts:rngitRevealPathRejected',
   mcL1654: 'src/renderer/lib/lastChannelLayoutStorage.ts:saveLastChannelLayout',
+  mcL1655: 'src/renderer/components/ChatComposer.tsx:outboxQueueFailed',
+  mcL1656: 'src/renderer/components/ReticulumPeerListPanel.tsx:toggleFavorite',
+  mcL1657: 'src/main/ipc/tak-handlers.ts:getSettings',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

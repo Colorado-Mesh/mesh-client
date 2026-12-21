@@ -31,7 +31,7 @@ export interface ContactGroupsModalProps {
   onDelete: (groupId: number) => Promise<void>;
   onAddMember: (groupId: number, contactNodeId: number) => Promise<void>;
   onRemoveMember: (groupId: number, contactNodeId: number) => Promise<void>;
-  onLoadMembers: (groupId: number) => Promise<void>;
+  onLoadMembers: (groupId: number) => Promise<boolean>;
   memberIds: Set<number>;
 }
 
@@ -157,7 +157,8 @@ export default function ContactGroupsModal({
 
   async function handleOpenMembers(group: ContactGroup) {
     try {
-      await onLoadMembers(group.group_id);
+      const applied = await onLoadMembers(group.group_id);
+      if (!applied) return;
       setManagingGroup(group);
     } catch (e) {
       console.warn('mcL0418 [ContactGroupsModal] loadMembers failed: ' + errLikeToLogString(e));

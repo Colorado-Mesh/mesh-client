@@ -44,6 +44,10 @@ describe('meshcoreRepeaterCliDanger', () => {
     expect(isMeshcoreRepeaterCliDangerCommand('region default')).toBe(false);
     expect(isMeshcoreRepeaterCliDangerCommand('set owner.info Reboot contact')).toBe(false);
     expect(isMeshcoreRepeaterCliDangerCommand('set guest.password reboot')).toBe(false);
+    expect(isMeshcoreRepeaterCliDangerCommand('set ro.password factory')).toBe(false);
+    expect(isMeshcoreRepeaterCliDangerCommand('room.post Repeater will reboot soon')).toBe(false);
+    expect(isMeshcoreRepeaterCliDangerCommand('room.post erase shutdown')).toBe(false);
+    expect(isMeshcoreRepeaterCliDangerCommand('room.post reboot\nreboot')).toBe(true);
     expect(isMeshcoreRepeaterCliDangerCommand('set name test\nreboot')).toBe(true);
     expect(isMeshcoreRepeaterCliDangerCommand('factory')).toBe(true);
   });

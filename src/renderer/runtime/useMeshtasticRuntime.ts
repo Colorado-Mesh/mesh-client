@@ -297,6 +297,7 @@ import {
   consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialAutoConnectOpenRejected,
+  resetProtocolRfAutoConnectCancel,
 } from '../lib/protocolRfAutoConnectGate';
 import { MESHTASTIC_CAPABILITIES } from '../lib/radio/BaseRadioProvider';
 import { clearRadioSelfPosition, readRadioSelfPosition } from '../lib/radioSelfPosition';
@@ -373,7 +374,10 @@ import type {
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
-import { recordEnvironmentReading } from '../stores/environmentTelemetryStore';
+import {
+  recordEnvironmentReading,
+  subscribeEnvironmentHistoryCleared,
+} from '../stores/environmentTelemetryStore';
 import {
   isMeshtasticMqttUplinkAvailable,
   useMeshtasticMqttFeedStatusStore,
@@ -896,6 +900,13 @@ export function useMeshtasticRuntime() {
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
   const [signalTelemetry, setSignalTelemetry] = useState<TelemetryPoint[]>([]);
   const [environmentTelemetry, setEnvironmentTelemetry] = useState<EnvironmentTelemetryPoint[]>([]);
+  useEffect(
+    () =>
+      subscribeEnvironmentHistoryCleared(() => {
+        setEnvironmentTelemetry([]);
+      }),
+    [],
+  );
   const [traceRouteResults, setTraceRouteResults] = useState<
     Map<number, { route: number[]; from: number; timestamp: number }>
   >(new Map());
@@ -3718,6 +3729,11 @@ export function useMeshtasticRuntime() {
     ) => {
       const serialOpenGuard =
         type === 'serial' ? consumeProtocolSerialAutoConnectOpenGuard('meshtastic') : undefined;
+      if (type === 'serial' && serialOpenGuard === undefined) {
+        // Fresh automatic reconnect (power resume / banner): an earlier manual cancel or peer
+        // serial claim must not suppress this attempt's single open retry.
+        resetProtocolRfAutoConnectCancel('meshtastic');
+      }
       const attemptGeneration = await prepareRfConnect(
         type,
         httpAddress,

@@ -114,7 +114,7 @@ const DEFAULT_PSK = MESHTASTIC_DEFAULT_PSK;
  * Other lengths are rejected (returns null).
  */
 export function parsePsk(b64: string): Buffer | null {
-  if (!b64.trim()) return null;
+  if (typeof b64 !== 'string' || !b64.trim()) return null;
   let raw: Buffer;
   try {
     raw = Buffer.from(b64, 'base64');
@@ -672,7 +672,7 @@ export class MQTTManager extends EventEmitter {
     const radioPskByName = new Map<string, Buffer>();
     for (const entry of entries) {
       const name = entry.name.trim();
-      const psk = parsePsk(entry.pskBase64);
+      const psk = typeof entry.pskBase64 === 'string' ? parsePsk(entry.pskBase64) : null;
       if (!name || !psk) continue;
       if (entry.index !== undefined && Number.isInteger(entry.index)) {
         const idx = entry.index >>> 0;
@@ -1576,6 +1576,19 @@ export class MQTTManager extends EventEmitter {
     for (const [id, node] of this.nodeCache) {
       if (node.last_heard < cutoff) this.nodeCache.delete(id);
     }
+    // Hard cap: evict the oldest last_heard entries until within NODE_CACHE_MAX_SIZE.
+    while (this.nodeCache.size > NODE_CACHE_MAX_SIZE) {
+      let oldestId: number | undefined;
+      let oldestHeard = Infinity;
+      for (const [id, node] of this.nodeCache) {
+        if (oldestId === undefined || node.last_heard < oldestHeard) {
+          oldestHeard = node.last_heard;
+          oldestId = id;
+        }
+      }
+      if (oldestId === undefined) break;
+      this.nodeCache.delete(oldestId);
+    }
   }
 
   private signatureFromPayload(topic: string, bytes: Uint8Array): string {
@@ -1585,7 +1598,9 @@ export class MQTTManager extends EventEmitter {
     const tail = Array.from(bytes.subarray(Math.max(0, bytes.length - 8)))
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
-    return `${topic}|${bytes.length}|${head}|${tail}`;
+    return createHash('sha256')
+      .update(`${topic}|${bytes.length}|${head}|${tail}`, 'utf8')
+      .digest('hex');
   }
 
   private shouldSkipKnownBadEnvelope(topic: string, bytes: Uint8Array): boolean {
@@ -1600,8 +1615,8 @@ export class MQTTManager extends EventEmitter {
   /** Sampled debug key so unrelated decode failures do not share one suppression bucket. */
   private serviceEnvelopeDecodeFailureLogKey(topic: string, bytes: Uint8Array): string {
     const sig = this.signatureFromPayload(topic, bytes);
-    const digest8 = createHash('sha256').update(sig, 'utf8').digest('hex').slice(0, 8);
-    return `service-envelope-decode-failed|${topic}|${bytes.length}|${digest8}`;
+    const digest8 = sig.slice(0, 8);
+    return `service-envelope-decode-failed|${bytes.length}|${digest8}`;
   }
 
   private rememberBadEnvelope(topic: string, bytes: Uint8Array): void {
@@ -1816,9 +1831,10 @@ export class MQTTManager extends EventEmitter {
       return;
     }
 
+    const safePortnum = sanitizeLogMessage(String(portnumRaw));
     this.logSampledDebug(
-      `json-unhandled:${typeLower || 'empty'}:${String(portnumRaw)}`,
-      `[Meshtastic MQTT] JSON message unhandled: type="${sanitizeLogMessage(type || '<empty>')}" portnum=${String(portnumRaw)} topic=${sanitizeLogMessage(topic)}`,
+      `json-unhandled:${typeLower || 'empty'}:${safePortnum}`,
+      `[Meshtastic MQTT] JSON message unhandled: type="${sanitizeLogMessage(type || '<empty>')}" portnum=${safePortnum} topic=${sanitizeLogMessage(topic)}`,
     );
   }
 
@@ -2611,10 +2627,12 @@ export class MQTTManager extends EventEmitter {
     intervalMs = NOISY_DEBUG_LOG_INTERVAL_MS,
   ): void {
     const now = Date.now();
-    const state = this.sampledDebugLogs.get(key);
+    // Hash caller-supplied (often broker-derived) keys so retained Map keys are fixed-size.
+    const boundedKey = createHash('sha256').update(key, 'utf8').digest('hex');
+    const state = this.sampledDebugLogs.get(boundedKey);
     if (!state) {
       this.pruneSampledLogs();
-      this.sampledDebugLogs.set(key, { lastLoggedAt: now, suppressedCount: 0 });
+      this.sampledDebugLogs.set(boundedKey, { lastLoggedAt: now, suppressedCount: 0 });
       console.debug(message); // log-filter-ok Meshtastic MQTT logs → App log panel
       return;
     }

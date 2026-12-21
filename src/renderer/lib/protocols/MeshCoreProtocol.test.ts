@@ -61,6 +61,8 @@ describe('MeshCoreProtocol.subscribe', () => {
     });
     expect(events.some((e) => e.type === 'node_info')).toBe(true);
     expect(events.some((e) => e.type === 'position')).toBe(true);
+    const pos = events.find((e) => e.type === 'position');
+    expect(pos?.type === 'position' && pos.payload.timestamp).toBe(1_700_000_000_000);
     teardown();
   });
 

@@ -1377,6 +1377,58 @@ describe('useProtocolRfAutoConnect pending state', () => {
     });
   });
 
+  it('clears pending and cancels a stale hung attempt when a manual connect configures', async () => {
+    const {
+      cancelProtocolRfAutoConnect,
+      isProtocolRfAutoConnectCancelled,
+      resetProtocolRfAutoConnectCancel,
+    } = await import('@/renderer/lib/protocolRfAutoConnectGate');
+    vi.useFakeTimers();
+    resetProtocolRfAutoConnectCancel('meshcore');
+    try {
+      const finalizeDriverDisconnect = vi.fn(async () => {});
+      mocks.tryGetMeshcoreSession.mockReturnValue({
+        connectAutomatic: vi.fn(),
+        finalizeDriverDisconnect,
+        latchExplicitDisconnect: vi.fn(() => true),
+      });
+      mocks.loadLastConnection.mockReturnValue({
+        type: 'http',
+        httpAddress: '10.0.0.1:5000',
+      });
+      const connectAutomatic = vi.fn(() => new Promise<void>(() => {}));
+      const { result, rerender } = renderHook(
+        ({ state }) =>
+          useProtocolRfAutoConnect({
+            protocol: 'meshcore',
+            state,
+            connectAutomatic,
+          }),
+        { initialProps: { state: disconnected } },
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(connectAutomatic).toHaveBeenCalledWith('http', '10.0.0.1:5000');
+      expect(result.current).toBe(true);
+
+      cancelProtocolRfAutoConnect('meshcore');
+      rerender({ state: { ...disconnected, status: 'configured' } });
+      expect(isProtocolRfAutoConnectCancelled('meshcore')).toBe(false);
+      rerender({ state: disconnected });
+      expect(result.current).toBe(false);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(finalizeDriverDisconnect).not.toHaveBeenCalled();
+    } finally {
+      resetProtocolRfAutoConnectCancel('meshcore');
+      vi.useRealTimers();
+    }
+  });
+
   it('is not pending without a remembered connection or when disabled', () => {
     const { result, rerender } = renderHook(
       ({ enabled }) =>

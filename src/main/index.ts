@@ -199,7 +199,6 @@ import {
 } from './dmMessageClear';
 import { resetDurableRendererData, seedDurableRendererSettings } from './durableRendererSettings';
 import { formatDatabaseSchemaTooNewMessage, showFatalStartupError } from './fatal-startup-dialog';
-import { fetchLinkPreview } from './fetchLinkPreview';
 import {
   type GattDiscoveredDevice,
   type GattSessionProfile,
@@ -251,6 +250,7 @@ import { registerWeatherIpcHandlers } from './ipc/weather-handlers';
 import { createIpcRateLimiter } from './ipcRateLimit';
 import { listMeshcoreDmPeersFromDb, listMeshtasticDmPeersFromDb } from './listDmPeers';
 import { snapshotLiveSessionMeter } from './live-session-meter';
+import { fetchLinkPreview } from './loadFetchLinkPreview';
 import { loadMeshcoreMqttAdapterClass, loadMeshcoreMqttPoolClass } from './loadMeshcoreMqttPool';
 import { loadMeshtasticFeedPoolClass } from './loadMeshtasticFeedPool';
 import {
@@ -379,6 +379,7 @@ import {
   defaultSupportBundleFilename,
   isSupportBundleMode,
 } from './support-bundle';
+import { parseMeshtasticMqttTakNodeUpdate } from './tak/node-update';
 import { canAutoConnectTakRemote, loadTakRemoteSettings } from './tak/remote-settings';
 import type { TakServerManager } from './tak-server-manager';
 import { updateUnreadAppBadge } from './unreadAppBadge';
@@ -473,7 +474,7 @@ const meshtasticFeedPool = new (loadMeshtasticFeedPoolClass())();
 /** Chat connection + publish-only analyzer feeds (N brokers). */
 const meshcoreMqttPool = new (loadMeshcoreMqttPoolClass())();
 /** MeshCom uses the same generic MQTT.js adapter; envelopes are MeshCore-specific and ignored. */
-const meshcomMqttAdapter = new (loadMeshcoreMqttAdapterClass())();
+const meshcomMqttAdapter = new (loadMeshcoreMqttAdapterClass())('meshcom');
 
 /** TAK status before the lazy-loaded `TakServerManager` module is imported. */
 const IDLE_TAK_STATUS: TAKServerStatus = { running: false, port: 8089, clientCount: 0 };
@@ -1545,6 +1546,8 @@ function validateMqttChannelKeyEntry(entry: unknown): void {
     ],
     [typeof e.name === 'string' && e.name.length <= 64, 'mqtt:updateChannelKeys: name too long'],
   ]);
+  if (typeof e.pskBase64 !== 'string')
+    throw new Error('mqtt:updateChannelKeys: pskBase64 must be a string');
   validateOptionalPskBase64(e.pskBase64, 'mqtt:updateChannelKeys');
   assertValidationRules([
     [
@@ -3377,13 +3380,8 @@ function deliverMeshtasticMqttNodeUpdate(n: Record<string, unknown> & { node_id:
   } else {
     console.debug('[main] mqtt:node-update dropped (mainWindow not ready)');
   }
-  const altitude = typeof n.altitude === 'number' || n.altitude === null ? n.altitude : undefined;
-  takServerManager?.onNodeUpdate({
-    ...n,
-    altitude: altitude ?? undefined,
-    protocol: 'meshtastic',
-    source: 'mqtt',
-  });
+  const takUpdate = parseMeshtasticMqttTakNodeUpdate(n);
+  if (takUpdate) takServerManager?.onNodeUpdate(takUpdate);
 }
 
 mqttManager.on('status', (s: string) => {
@@ -6465,11 +6463,20 @@ ipcMain.handle('chat:outbox:remove', (event, id: unknown) => {
     assertIpcSender(event, 'chat:outbox:remove');
     if (typeof id !== 'number' || !Number.isInteger(id))
       throw new Error('chat:outbox:remove: invalid id');
-    const db = getDbForIpc('chat:outbox:remove');
-    if (!db) return;
+  } catch (err) {
+    finishDbIpcHandler('chat:outbox:remove', err);
+    throw err;
+  }
+  const db = getDbForIpc('chat:outbox:remove');
+  if (!db) {
+    // Renderer's discard() contract must reject when deletion cannot be persisted.
+    throw new Error('chat:outbox:remove: database unavailable');
+  }
+  try {
     db.prepareOnce('DELETE FROM chat_outbox WHERE id = ?').run(id);
   } catch (err) {
     finishDbIpcHandler('chat:outbox:remove', err);
+    throw err;
   }
 });
 

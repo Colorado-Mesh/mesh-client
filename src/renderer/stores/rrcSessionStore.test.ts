@@ -855,6 +855,28 @@ describe('rrcSessionStore', () => {
     expect(useRrcSessionStore.getState().messages.get(key)?.[0]?.body).toBe('secret');
   });
 
+  it('clears the room hydration marker when a voluntary PART deletes the transcript', () => {
+    const hub = '28c7c1a68c735693aa8e6b8193ed44b2';
+    const store = useRrcSessionStore.getState();
+    store.applyStatus('active', hub, 'Community');
+    store.roomJoined('#lobby');
+    store.setActiveRoom('#lobby');
+    store.addMessage({
+      id: '1',
+      room: '#lobby',
+      kind: 'msg',
+      body: 'saved history',
+      timestamp: 1,
+    });
+    const key = useRrcSessionStore.getState().roomMessageKey('#lobby')!;
+    markHydratedRrcRoomKey(key);
+
+    store.roomParted('#lobby');
+
+    expect(useRrcSessionStore.getState().messages.has(key)).toBe(false);
+    expect(hasHydratedRrcRoomKey(key)).toBe(false);
+  });
+
   it('preserves /who roster when a later empty JOINED arrives', () => {
     const store = useRrcSessionStore.getState();
     store.applyStatus('active', '28c7c1a68c735693aa8e6b8193ed44b2', 'Community');

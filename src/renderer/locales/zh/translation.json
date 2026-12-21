@@ -2579,7 +2579,13 @@
     "exportJson": "导出JSON",
     "exportJsonAria": "将可见诊断行导出为JSON",
     "meshcoreUnknownNode": "未知节点",
-    "cuHistoryPersistedHint": "样本保存在本地，因此此图表在应用程序重新启动后仍然存在（通过清除诊断清除）。"
+    "cuHistoryPersistedHint": "样本保存在本地，因此此图表在应用程序重新启动后仍然存在（通过清除诊断清除）。",
+    "remedyCategory": {
+      "configuration": "配置",
+      "physical": "物理",
+      "hardware": "硬件",
+      "software": "软件"
+    }
   },
   "diagnosticsPing": {
     "title": "持续ping",
@@ -8417,7 +8423,7 @@
     "roomPostHint": "发布一条以房间服务器为作者的消息。房间像推送任何其他帖子一样，将其推送到已登录的客户端。",
     "roomPostLimit": "最多{{max}}字节，包括命令前缀。",
     "roomPostSent": "已发布",
-    "roomPostTooLong": "房间帖子限制为 151 字节。",
+    "roomPostTooLong": "房间帖子限制为 {{max}} 字节。",
     "roomPostFailed": "房间服务器未接受该帖子。"
   },
   "chatTranslation": {

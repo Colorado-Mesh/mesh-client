@@ -20,6 +20,8 @@ export interface RfReconnectHandlers {
   connectTcp: (httpAddress: string) => Promise<void>;
   /** MeshCom EXTUDP (and other UDP RF links) — same address storage as HTTP/TCP. */
   connectUdp: (httpAddress: string) => Promise<void>;
+  /** MeshCom NET Console TCP (:2323) — same address storage as HTTP/TCP. */
+  connectNetconsole: (httpAddress: string) => Promise<void>;
 }
 
 /**
@@ -70,7 +72,16 @@ export async function reconnectRfFromLastConnection(
     return;
   }
 
-  // Remaining ConnectionType after ble/serial/http/tcp is MeshCom EXTUDP.
+  if (rfType === 'netconsole') {
+    const netconsoleAddress = resolveLastHttpAddress(protocol);
+    if (!netconsoleAddress) {
+      throw new Error(`[rfReconnectHelper] missing NET Console address for ${protocol}`);
+    }
+    await handlers.connectNetconsole(netconsoleAddress);
+    return;
+  }
+
+  // Remaining ConnectionType after ble/serial/http/tcp/netconsole is MeshCom EXTUDP.
   const udpAddress = resolveLastHttpAddress(protocol);
   if (!udpAddress) {
     throw new Error(`[rfReconnectHelper] missing UDP address for ${protocol}`);

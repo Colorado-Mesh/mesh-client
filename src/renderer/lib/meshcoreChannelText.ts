@@ -160,11 +160,12 @@ export function resolveMeshcoreChannelMessageSender(opts: {
   const normalized = normalizeMeshcoreIncomingText(opts.rawText);
   const from = opts.fromNodeId ?? 0;
   let senderId = opts.rfFromNodeId ?? (from !== 0 ? from : 0);
-  let displayName =
-    opts.recordSenderName?.trim() ||
-    normalized.senderName?.trim() ||
-    opts.rfAdvertName?.trim() ||
-    undefined;
+  const candidates = [
+    opts.recordSenderName?.trim(),
+    normalized.senderName?.trim(),
+    opts.rfAdvertName?.trim(),
+  ];
+  let displayName = candidates.find((name) => Boolean(name) && name !== 'Unknown');
   if (senderId !== 0 && !displayName) {
     const node = opts.nodes?.get(senderId);
     displayName = node?.long_name.trim() || node?.short_name.trim() || undefined;
@@ -324,8 +325,13 @@ function meshcoreBracketUnresolvedReplyFields(
 /** Rebuild wire text for {@link repairMeshcoreDisplayMessages} without duplicating `Sender: `. */
 export function meshcoreChannelRepairRawText(msg: ChatMessage): string {
   const p = msg.payload.trim();
-  if (/^[^:\n]{1,80}:\s/u.test(p)) return p;
-  return `${msg.sender_name}: ${p}`;
+  const senderName = msg.sender_name.trim();
+  const prefix = /^([^:\n]{1,80}):\s/u.exec(p)?.[1]?.trim();
+  // A payload that already carries `Sender: body` is reusable when the stored sender is missing
+  // (recovers legacy rows), or matches. Bracket reply bodies are not sender prefixes.
+  const usableWirePrefix = Boolean(prefix) && !prefix?.startsWith('@[');
+  if (prefix && usableWirePrefix && (senderName.length === 0 || prefix === senderName)) return p;
+  return `${senderName || 'Unknown'}: ${p}`;
 }
 
 export interface MeshcoreDisplayRepairOpts {

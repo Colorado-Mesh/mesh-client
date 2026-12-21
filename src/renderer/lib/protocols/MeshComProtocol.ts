@@ -277,8 +277,18 @@ function allocateMeshcomOutboundPacketId(handle: MeshComDeviceHandle): number {
   return seq;
 }
 
-function advanceMeshcomOutboundMsgSeq(handle: MeshComDeviceHandle): void {
+function advanceMeshcomOutboundMsgSeq(handle: MeshComDeviceHandle): number {
   handle.firmwareMsgSeq = meshcomMsgIdAdvance(handle.firmwareMsgSeq);
+  return handle.firmwareMsgSeq;
+}
+
+/** Rewind only if no concurrent send advanced the sequence past this send's value. */
+function rollbackMeshcomOutboundMsgSeqIfUnchanged(
+  handle: MeshComDeviceHandle,
+  seq: number,
+  advancedSeq: number,
+): void {
+  if (handle.firmwareMsgSeq === advancedSeq) handle.firmwareMsgSeq = seq;
 }
 
 function rememberCallsign(handle: MeshComDeviceHandle, callsign: string): number {
@@ -1434,12 +1444,12 @@ export const meshcomProtocol: Protocol = {
     if (device.transport === 'udp') {
       const json = serializeMeshcomExtUdp({ type: 'msg', dst, msg: text });
       const seq = device.firmwareMsgSeq;
-      advanceMeshcomOutboundMsgSeq(device);
+      const advancedSeq = advanceMeshcomOutboundMsgSeq(device);
       const packetId = allocateMeshcomOutboundPacketId({ ...device, firmwareMsgSeq: seq });
       try {
         await device.connection.write(new TextEncoder().encode(json));
       } catch (err) {
-        device.firmwareMsgSeq = seq;
+        rollbackMeshcomOutboundMsgSeqIfUnchanged(device, seq, advancedSeq);
         throw err;
       }
       noteRecentOutbound(device, dst, text);
@@ -1520,7 +1530,7 @@ export const meshcomProtocol: Protocol = {
 
     if (device.transport === 'serial' || device.transport === 'netconsole') {
       const seq = device.firmwareMsgSeq;
-      advanceMeshcomOutboundMsgSeq(device);
+      const advancedSeq = advanceMeshcomOutboundMsgSeq(device);
       const packetId = allocateMeshcomOutboundPacketId({ ...device, firmwareMsgSeq: seq });
       try {
         const bytes =
@@ -1529,7 +1539,7 @@ export const meshcomProtocol: Protocol = {
             : meshcomSerialSendText(dst, text);
         await device.connection.write(bytes);
       } catch (err) {
-        device.firmwareMsgSeq = seq;
+        rollbackMeshcomOutboundMsgSeqIfUnchanged(device, seq, advancedSeq);
         throw err;
       }
       noteRecentOutbound(device, dst, text);
@@ -1540,7 +1550,7 @@ export const meshcomProtocol: Protocol = {
     // ICSSW HELLO/settings carry no authoritative outbound msg_id — seed seq=1 until
     // local TX_RESULT or echoed own traffic is observed (`noteLocalMeshcomFirmwareMsgId`).
     const seq = device.firmwareMsgSeq;
-    advanceMeshcomOutboundMsgSeq(device);
+    const advancedSeq = advanceMeshcomOutboundMsgSeq(device);
     const packetId = allocateMeshcomOutboundPacketId({ ...device, firmwareMsgSeq: seq });
     const line = new TextDecoder('utf-8', { fatal: false }).decode(
       meshcomSerialSendText(dst, text),
@@ -1548,7 +1558,7 @@ export const meshcomProtocol: Protocol = {
     try {
       await device.connection.write(encodeMeshcomBleCommand(line.replace(/\r?\n$/, '')));
     } catch (err) {
-      device.firmwareMsgSeq = seq;
+      rollbackMeshcomOutboundMsgSeqIfUnchanged(device, seq, advancedSeq);
       throw err;
     }
     noteRecentOutbound(device, dst, text);

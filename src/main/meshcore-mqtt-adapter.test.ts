@@ -12,7 +12,7 @@ import {
 } from './mqtt-packet-limits';
 
 vi.mock('mqtt', () => {
-  const mockClient = {
+  const makeClient = () => ({
     on: vi.fn(),
     end: vi.fn(),
     removeAllListeners: vi.fn(),
@@ -20,8 +20,9 @@ vi.mock('mqtt', () => {
     publish: vi.fn(),
     subscribe: vi.fn(),
     reschedulePing: vi.fn(),
-  };
-  return { connect: vi.fn(() => mockClient) };
+    options: {},
+  });
+  return { connect: vi.fn(() => makeClient()) };
 });
 
 const BASE_SETTINGS: MQTTSettings = {
@@ -147,6 +148,20 @@ describe('MeshcoreMqttAdapter — PING logging', () => {
     const reqLogs = debugSpy.mock.calls.filter((c) => String(c[0]).includes('PINGREQ'));
     expect(reqLogs).toHaveLength(2);
   });
+
+  it('uses the MeshCom MQTT log prefix when constructed for MeshCom', () => {
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const meshcomAdapter = new MeshcoreMqttAdapter('meshcom');
+    meshcomAdapter.on('error', () => {});
+    try {
+      meshcomAdapter.connect({ ...BASE_SETTINGS });
+      const prefixes = debugSpy.mock.calls.map((c) => String(c[0]));
+      expect(prefixes.some((line) => line.startsWith('[MeshCom MQTT] connect start'))).toBe(true);
+      expect(prefixes.some((line) => line.startsWith('[MeshCore MQTT]'))).toBe(false);
+    } finally {
+      meshcomAdapter.disconnect();
+    }
+  });
 });
 
 describe('MeshcoreMqttAdapter — stale client isolation', () => {
@@ -227,6 +242,11 @@ describe('MeshcoreMqttAdapter — clientId', () => {
     const mqtt = await import('mqtt');
     vi.mocked(mqtt.connect).mockClear();
     adapter = new MeshcoreMqttAdapter();
+    adapter.on('error', () => {});
+  });
+
+  afterEach(() => {
+    adapter.disconnect();
   });
 
   it('uses username as clientId if it matches v1_ pattern', async () => {
@@ -267,6 +287,65 @@ describe('MeshcoreMqttAdapter — clientId', () => {
     };
     expect(opts.maximumPacketSize).toBe(MQTT_MAX_PACKET_BYTES);
     expect(opts.wsOptions.maxPayload).toBe(MQTT_MAX_PACKET_BYTES);
+  });
+
+  it('honors tlsInsecure on WebSocket port 443', async () => {
+    const mqtt = await import('mqtt');
+    adapter.connect({ ...BASE_SETTINGS, useWebSocket: true, port: 443, tlsInsecure: true });
+    const opts = vi.mocked(mqtt.connect).mock.calls.at(-1)![0] as mqtt.IClientOptions;
+    expect(opts.rejectUnauthorized).toBe(false);
+  });
+});
+
+describe('MeshcoreMqttAdapter — subscribe timer session guard', () => {
+  let adapter: MeshcoreMqttAdapter;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    const mqtt = await import('mqtt');
+    vi.mocked(mqtt.connect).mockClear();
+    adapter = new MeshcoreMqttAdapter();
+    adapter.on('error', () => {});
+  });
+
+  afterEach(() => {
+    adapter.disconnect();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const lastHandler = (
+    client: { on: ReturnType<typeof vi.fn> },
+    event: string,
+  ): ((...args: unknown[]) => void) => {
+    const hits = client.on.mock.calls.filter((c: unknown[]) => c[0] === event);
+    const handler = hits[hits.length - 1]?.[1];
+    if (typeof handler !== 'function') throw new Error(`no ${event} handler`);
+    return handler as (...args: unknown[]) => void;
+  };
+
+  it('does not subscribe a replacement broker session with the stale prefix', async () => {
+    const mqttMod = await import('mqtt');
+    adapter.connect({ ...BASE_SETTINGS, topicPrefix: 'old' });
+    const first = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+      on: ReturnType<typeof vi.fn>;
+      subscribe: ReturnType<typeof vi.fn>;
+    };
+    lastHandler(first, 'connect')();
+
+    adapter.connect({ ...BASE_SETTINGS, topicPrefix: 'new' });
+    const second = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+      on: ReturnType<typeof vi.fn>;
+      subscribe: ReturnType<typeof vi.fn>;
+    };
+    lastHandler(second, 'connect')();
+
+    vi.advanceTimersByTime(500);
+
+    expect(first.subscribe).not.toHaveBeenCalled();
+    expect(second.subscribe).toHaveBeenCalledTimes(1);
+    expect(second.subscribe).toHaveBeenCalledWith('new/#', expect.any(Function));
+    expect(second.subscribe).not.toHaveBeenCalledWith('old/#', expect.any(Function));
   });
 });
 
@@ -511,10 +590,10 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
         tokenExpiresAt: expiresAt,
         maxRetries,
       });
-      const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
-        on: ReturnType<typeof vi.fn>;
-      };
       const lastHandler = (event: string) => {
+        const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+          on: ReturnType<typeof vi.fn>;
+        };
         const hits = client.on.mock.calls.filter((c: unknown[]) => c[0] === event);
         return hits[hits.length - 1]?.[1] as () => void;
       };

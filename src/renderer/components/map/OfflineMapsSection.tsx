@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { boundsFromViewport } from '@/renderer/lib/map/mapViewportBounds';
+import { resolveMapBasemap } from '@/renderer/lib/mapBasemapUtils';
 import { useCustomMapSourcesStore } from '@/renderer/stores/customMapSourcesStore';
 import { useMapLayerStore } from '@/renderer/stores/mapLayerStore';
 import { useMapViewportStore } from '@/renderer/stores/mapViewportStore';
@@ -82,6 +83,10 @@ export function OfflineMapsSection() {
     return supportsOfflineMapDownload(basemapId, custom) ? basemapId : null;
   }, [basemapId, customSources]);
   const downloadSupported = downloadBasemapId !== null;
+  const basemapMaxNativeZoom = useMemo(
+    () => resolveMapBasemap(basemapId, customSources).maxNativeZoom,
+    [basemapId, customSources],
+  );
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -130,23 +135,33 @@ export function OfflineMapsSection() {
     if (downloadBasemapId === null || !autoCache || !viewport) return;
     if (progressRef.current != null) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    const z = Math.floor(viewport.zoom);
+    const floorZoom = Math.max(0, Math.floor(viewport.zoom));
+    const z = basemapMaxNativeZoom != null ? Math.min(floorZoom, basemapMaxNativeZoom) : floorZoom;
+    if (z > OFFLINE_MAP_MAX_ZOOM) return;
+    const bounds = boundsFromViewport(viewport.center, viewport.zoom);
+    const maxZoom = Math.min(
+      OFFLINE_MAP_MAX_ZOOM,
+      basemapMaxNativeZoom ?? OFFLINE_MAP_MAX_ZOOM,
+      z + 1,
+    );
     const key = [
       basemapId,
-      viewport.center[0].toFixed(4),
-      viewport.center[1].toFixed(4),
+      bounds.north.toFixed(4),
+      bounds.south.toFixed(4),
+      bounds.east.toFixed(4),
+      bounds.west.toFixed(4),
       String(z),
+      String(maxZoom),
     ].join(':');
     if (lastAutoCacheKeyRef.current === key) return;
     const timer = setTimeout(() => {
       void (async () => {
         try {
           if (progressRef.current != null) return;
-          const bounds = boundsFromViewport(viewport.center, viewport.zoom);
           const est = await window.electronAPI.offlineMaps.estimate({
             bounds,
             minZoom: z,
-            maxZoom: Math.min(OFFLINE_MAP_MAX_ZOOM, z + 1),
+            maxZoom,
             basemapId: downloadBasemapId,
           });
           if (!est.withinCaps || est.tileCount > 500) return;
@@ -154,7 +169,7 @@ export function OfflineMapsSection() {
           await window.electronAPI.offlineMaps.download({
             bounds,
             minZoom: z,
-            maxZoom: Math.min(OFFLINE_MAP_MAX_ZOOM, z + 1),
+            maxZoom,
             basemapId: downloadBasemapId,
           });
         } catch (e: unknown) {
@@ -165,7 +180,7 @@ export function OfflineMapsSection() {
     return () => {
       clearTimeout(timer);
     };
-  }, [autoCache, viewport, basemapId, downloadBasemapId]);
+  }, [autoCache, viewport, basemapId, basemapMaxNativeZoom, downloadBasemapId]);
 
   const startEstimate = async () => {
     if (downloadBasemapId === null) return;
@@ -177,9 +192,19 @@ export function OfflineMapsSection() {
         setStatusLine(t('mapPanel.offlineMaps.noViewport'));
         return;
       }
-      const z = Math.floor(viewport.zoom);
+      const floorZoom = Math.max(0, Math.floor(viewport.zoom));
+      const z =
+        basemapMaxNativeZoom != null ? Math.min(floorZoom, basemapMaxNativeZoom) : floorZoom;
+      if (z > OFFLINE_MAP_MAX_ZOOM) {
+        setStatusLine(t('mapPanel.offlineMaps.tooLarge'));
+        return;
+      }
       const minZoom = z;
-      const maxZoom = Math.min(OFFLINE_MAP_MAX_ZOOM, z + 3);
+      const maxZoom = Math.min(
+        OFFLINE_MAP_MAX_ZOOM,
+        basemapMaxNativeZoom ?? OFFLINE_MAP_MAX_ZOOM,
+        z + 3,
+      );
       const bounds = boundsFromViewport(viewport.center, viewport.zoom);
       const est = await window.electronAPI.offlineMaps.estimate({
         bounds,

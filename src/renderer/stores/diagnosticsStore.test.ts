@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
 import { MESHCORE_NOISY_PORTS } from '../lib/diagnostics/RoutingDiagnosticEngine';
 import {
   MESHCORE_CAPABILITIES,
@@ -1062,5 +1063,101 @@ describe('diagnosticsStore audit regressions (MAP-21, MAP-23, MAP-25, MAP-26)', 
     ]);
     expect(stats?.sampleCount).toBe(2);
     expect(stats?.average).toBeCloseTo(15);
+  });
+});
+
+describe('diagnosticsStore auto-traceroute preference routing', () => {
+  beforeEach(() => {
+    localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
+    useDiagnosticsStore.setState({
+      autoTracerouteEnabledMeshtastic: false,
+      autoTracerouteEnabledMeshcore: false,
+    });
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
+  });
+
+  it('writes each supported protocol to its own preference key', () => {
+    useDiagnosticsStore.getState().setAutoTracerouteEnabled('meshtastic', true);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshtastic).toBe(true);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshcore).toBe(false);
+
+    useDiagnosticsStore.getState().setAutoTracerouteEnabled('meshcore', true);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshcore).toBe(true);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshtastic).toBe(true);
+
+    useDiagnosticsStore.getState().setAutoTracerouteEnabled('meshcore', false);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshcore).toBe(false);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshtastic).toBe(true);
+  });
+
+  it('ignores unsupported protocols instead of writing the Meshtastic preference', () => {
+    useDiagnosticsStore
+      .getState()
+      .setAutoTracerouteEnabled('meshcom' as unknown as 'meshtastic', true);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshtastic).toBe(false);
+    expect(useDiagnosticsStore.getState().autoTracerouteEnabledMeshcore).toBe(false);
+    expect(localStorage.getItem(APP_SETTINGS_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('diagnosticsStore snapshot entry validation', () => {
+  const FOREIGN_KEY = 'mesh-client:foreignLoraDetectionsSnapshot';
+  const CU_KEY = 'mesh-client:cuHistorySnapshot';
+
+  afterEach(() => {
+    localStorage.removeItem(FOREIGN_KEY);
+    localStorage.removeItem(CU_KEY);
+    vi.resetModules();
+  });
+
+  it('skips malformed foreign-LoRa and CU snapshot entry tuples on load', async () => {
+    const now = Date.now();
+    localStorage.setItem(
+      FOREIGN_KEY,
+      JSON.stringify({
+        v: 1,
+        savedAt: now,
+        entries: [
+          null,
+          [0, null],
+          [
+            42,
+            [
+              null,
+              [
+                'meshtastic:2748',
+                {
+                  detectedAt: now,
+                  count: 1,
+                  packetClass: 'meshtastic',
+                  proximity: 'nearby',
+                  source: 'meshtastic-rf',
+                },
+              ],
+            ],
+          ],
+        ],
+      }),
+    );
+    localStorage.setItem(
+      CU_KEY,
+      JSON.stringify({
+        v: 1,
+        savedAt: now,
+        entries: [null, [0, null], [7, [null, { t: now, cu: 25 }]]],
+      }),
+    );
+
+    vi.resetModules();
+    const reloaded = await import('./diagnosticsStore');
+
+    expect(reloaded.useDiagnosticsStore.getState().foreignLoraDetections.get(42)?.size).toBe(1);
+    expect(
+      reloaded.useDiagnosticsStore.getState().foreignLoraDetections.get(42)?.has('meshtastic:2748'),
+    ).toBe(true);
+    expect(reloaded.useDiagnosticsStore.getState().cuHistory.get(7)).toEqual([{ t: now, cu: 25 }]);
   });
 });

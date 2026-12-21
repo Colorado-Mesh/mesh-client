@@ -16,6 +16,7 @@ import {
 } from '@/renderer/lib/reticulum/destHash';
 import { resolveReticulumChatLxmfDestination } from '@/renderer/lib/reticulum/resolveReticulumChatLxmfDest';
 import { reticulumAnnounceAspectLabel } from '@/renderer/lib/reticulum/reticulumAnnounceAspectLabel';
+import { notifyReticulumDestinationVerificationChanged } from '@/renderer/lib/reticulum/reticulumDestinationVerificationEvents';
 import {
   isDefaultReticulumProfileIcon,
   resolveReticulumProfileIconName,
@@ -649,6 +650,7 @@ export default function ReticulumPeerDetailModal({
                       });
                       setVerified(true);
                       setVerifiedIdentityHash(liveIdentityHash);
+                      notifyReticulumDestinationVerificationChanged();
                     } catch (err) {
                       console.error(
                         'mcL0574 [ReticulumPeerDetailModal] verify failed: ' +
@@ -676,6 +678,7 @@ export default function ReticulumPeerDetailModal({
                       });
                       setVerified(false);
                       setVerifiedIdentityHash(null);
+                      notifyReticulumDestinationVerificationChanged();
                     } catch (err) {
                       console.error(
                         'mcL0575 [ReticulumPeerDetailModal] revoke verify failed: ' +

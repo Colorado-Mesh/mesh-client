@@ -11,9 +11,10 @@ import {
 import {
   type ChatOutboxSendFn,
   drainChatOutboxOnce,
-  earliestEmergencyRetryAt,
+  earliestOutboxRetryAt,
   isAppDrainedOutboxRow,
   outboxRetryTimerDelayMs,
+  outboxRowMatchesConnectedIdentity,
 } from './useChatOutbox';
 
 export interface EmergencyOutboxDrainTarget {
@@ -135,7 +136,14 @@ export function useEmergencyOutboxDrain({
             ),
           ...(reticulumReceiptTimeoutMs != null ? { reticulumReceiptTimeoutMs } : {}),
         });
-        const at = earliestEmergencyRetryAt(result.rows);
+        const at = earliestOutboxRetryAt(
+          result.rows,
+          Date.now(),
+          (row) =>
+            isAppDrainedOutboxRow(row) &&
+            !(target?.channelSendBlockedUntilDump === true && row.toNode == null) &&
+            outboxRowMatchesConnectedIdentity(row, target?.connectedIdentityId),
+        );
         if (at == null) retryAtByProtocolRef.current.delete(protocol);
         else retryAtByProtocolRef.current.set(protocol, at);
         scheduleTimer();

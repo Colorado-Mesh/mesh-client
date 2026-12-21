@@ -235,7 +235,9 @@ export function ReticulumNetworkPanel({
   const transportTablesGenerationRef = useRef(0);
   /** Last GET snapshot — save only sends keys that differ so concurrent patches are preserved. */
   const stackSettingsBaselineRef = useRef<typeof stackSettings | null>(null);
+  const stackSettingsRequestSeqRef = useRef(0);
   const [stackSettingsBaselineReady, setStackSettingsBaselineReady] = useState(false);
+  const [stackSettingsLoading, setStackSettingsLoading] = useState(false);
   const [discoverySourcesError, setDiscoverySourcesError] = useState<string | null>(null);
   const [pathMediumPreference, setPathMediumPreferenceState] =
     useState<PathMediumPreference>('lowest');
@@ -246,10 +248,13 @@ export function ReticulumNetworkPanel({
 
   const refreshStackSettings = useCallback(async () => {
     if (!sidecarApiReady) return;
+    const requestSeq = ++stackSettingsRequestSeqRef.current;
+    setStackSettingsLoading(true);
     try {
       const body = parseReticulumStackSettingsPayload(
         await window.electronAPI.reticulum.proxyGet('/api/v1/stack/settings'),
       );
+      if (requestSeq !== stackSettingsRequestSeqRef.current) return;
       const next = {
         enable_transport: body.enable_transport,
         share_instance: body.share_instance,
@@ -270,9 +275,14 @@ export function ReticulumNetworkPanel({
       setStackSettingsBaselineReady(true);
       setDiscoverySourcesError(null);
       const pref = await fetchPathMediumPreference();
+      if (requestSeq !== stackSettingsRequestSeqRef.current) return;
       if (pref.ok) setPathMediumPreferenceState(pref.preference);
     } catch (e) {
-      console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
+      if (requestSeq === stackSettingsRequestSeqRef.current) {
+        console.debug('[ReticulumNetworkPanel] stack settings ' + errLikeToLogString(e));
+      }
+    } finally {
+      if (requestSeq === stackSettingsRequestSeqRef.current) setStackSettingsLoading(false);
     }
   }, [sidecarApiReady]);
 
@@ -319,8 +329,10 @@ export function ReticulumNetworkPanel({
   useEffect(() => {
     transportTablesGenerationRef.current += 1;
     if (sidecarApiReady) return;
+    stackSettingsRequestSeqRef.current += 1;
     stackSettingsBaselineRef.current = null;
     setStackSettingsBaselineReady(false);
+    setStackSettingsLoading(false);
     setTransportTables(null);
     setStampDiagnostics(null);
   }, [sidecarApiReady]);
@@ -511,8 +523,9 @@ export function ReticulumNetworkPanel({
   };
 
   const handleGenerate = async (replace = false) => {
-    if (!sidecarApiReady) return;
+    if (!sidecarApiReady || identityActionBusy) return;
     setIdentityError(null);
+    setIdentityActionBusy(true);
     try {
       const res = (await window.electronAPI.reticulum.proxyPost('/api/v1/identity/generate', {
         display_name: displayName.trim() || null,
@@ -540,12 +553,15 @@ export function ReticulumNetworkPanel({
       console.debug('[renderer/components/ReticulumNetworkPanel] catch:', e);
 
       setIdentityError(errLikeToLogString(e));
+    } finally {
+      setIdentityActionBusy(false);
     }
   };
 
   const handleImportIdentity = async (replace = false) => {
-    if (!sidecarApiReady) return;
+    if (!sidecarApiReady || identityActionBusy) return;
     setIdentityError(null);
+    setIdentityActionBusy(true);
     try {
       const res = (await window.electronAPI.reticulum.proxyPost('/api/v1/identity/import', {
         mnemonic: importPhrase.trim(),
@@ -570,6 +586,8 @@ export function ReticulumNetworkPanel({
       console.debug('[renderer/components/ReticulumNetworkPanel] catch:', e);
 
       setIdentityError(errLikeToLogString(e));
+    } finally {
+      setIdentityActionBusy(false);
     }
   };
 
@@ -648,10 +666,11 @@ export function ReticulumNetworkPanel({
   };
 
   const handleImportPrivateKey = async (replace = false, privateKeyValue?: string) => {
-    if (!sidecarApiReady) return;
+    if (!sidecarApiReady || identityActionBusy) return;
     const privateKey = (privateKeyValue ?? importPrivateKey).trim();
     if (!privateKey) return;
     setIdentityError(null);
+    setIdentityActionBusy(true);
     try {
       const res = (await window.electronAPI.reticulum.proxyPost('/api/v1/identity/import-private', {
         private_key: privateKey,
@@ -678,6 +697,8 @@ export function ReticulumNetworkPanel({
       console.debug('[renderer/components/ReticulumNetworkPanel] catch:', e);
 
       setIdentityError(errLikeToLogString(e));
+    } finally {
+      setIdentityActionBusy(false);
     }
   };
 
@@ -911,7 +932,7 @@ export function ReticulumNetworkPanel({
             <input
               type="checkbox"
               checked={stackSettings.enable_transport}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, enable_transport: e.target.checked }));
               }}
@@ -925,7 +946,7 @@ export function ReticulumNetworkPanel({
             <input
               type="checkbox"
               checked={stackSettings.share_instance}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, share_instance: e.target.checked }));
               }}
@@ -939,7 +960,7 @@ export function ReticulumNetworkPanel({
             <input
               type="checkbox"
               checked={stackSettings.slow_rf_announce_filter}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, slow_rf_announce_filter: e.target.checked }));
               }}
@@ -957,7 +978,7 @@ export function ReticulumNetworkPanel({
               type="checkbox"
               className="mt-0.5"
               checked={stackSettings.enable_stamping}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, enable_stamping: e.target.checked }));
               }}
@@ -980,7 +1001,7 @@ export function ReticulumNetworkPanel({
               type="checkbox"
               className="mt-0.5"
               checked={stackSettings.enforce_stamps}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, enforce_stamps: e.target.checked }));
               }}
@@ -1003,7 +1024,7 @@ export function ReticulumNetworkPanel({
               type="checkbox"
               className="mt-0.5"
               checked={stackSettings.link_mtu_discovery}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, link_mtu_discovery: e.target.checked }));
               }}
@@ -1029,7 +1050,7 @@ export function ReticulumNetworkPanel({
               max={50_000_000}
               step={1000}
               value={stackSettings.hashlist_maxsize}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({
                   ...s,
@@ -1069,7 +1090,7 @@ export function ReticulumNetworkPanel({
             {t('networkPanel.reticulumStackSettings.logLevel')}
             <select
               value={stackSettings.loglevel}
-              disabled={!sidecarApiReady}
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
               onChange={(e) => {
                 setStackSettings((s) => ({ ...s, loglevel: Number(e.target.value) }));
               }}
@@ -1125,7 +1146,7 @@ export function ReticulumNetworkPanel({
                 min={0}
                 max={32}
                 value={stackSettings.autoconnect_discovered_interfaces}
-                disabled={!sidecarApiReady}
+                disabled={!sidecarApiReady || !stackSettingsBaselineReady}
                 onChange={(e) => {
                   setStackSettings((s) => ({
                     ...s,
@@ -1149,7 +1170,7 @@ export function ReticulumNetworkPanel({
                 type="checkbox"
                 className="mt-0.5"
                 checked={stackSettings.autoconnect_unverified_implementations}
-                disabled={!sidecarApiReady}
+                disabled={!sidecarApiReady || !stackSettingsBaselineReady}
                 onChange={(e) => {
                   setStackSettings((s) => ({
                     ...s,
@@ -1178,7 +1199,7 @@ export function ReticulumNetworkPanel({
                 max={100}
                 step="any"
                 value={stackSettings.required_discovery_value}
-                disabled={!sidecarApiReady}
+                disabled={!sidecarApiReady || !stackSettingsBaselineReady}
                 onChange={(e) => {
                   setStackSettings((s) => ({
                     ...s,
@@ -1196,7 +1217,7 @@ export function ReticulumNetworkPanel({
               {t('networkPanel.reticulumStackSettings.discoverySources')}
               <textarea
                 value={stackSettings.interface_discovery_sources}
-                disabled={!sidecarApiReady}
+                disabled={!sidecarApiReady || !stackSettingsBaselineReady}
                 rows={2}
                 onChange={(e) => {
                   setStackSettings((s) => ({
@@ -1228,7 +1249,7 @@ export function ReticulumNetworkPanel({
               <input
                 type="text"
                 value={stackSettings.network_identity}
-                disabled={!sidecarApiReady}
+                disabled={!sidecarApiReady || !stackSettingsBaselineReady}
                 onChange={(e) => {
                   setStackSettings((s) => ({ ...s, network_identity: e.target.value }));
                 }}
@@ -1241,16 +1262,30 @@ export function ReticulumNetworkPanel({
               </span>
             </label>
           </div>
-          <button
-            type="button"
-            disabled={!sidecarApiReady || !stackSettingsBaselineReady}
-            onClick={() => {
-              void saveStackSettings();
-            }}
-            className="border-ink-600 text-ink-300 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
-          >
-            {t('networkPanel.reticulumStackSettings.save')}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!sidecarApiReady || !stackSettingsBaselineReady}
+              onClick={() => {
+                void saveStackSettings();
+              }}
+              className="border-ink-600 text-ink-300 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
+            >
+              {t('networkPanel.reticulumStackSettings.save')}
+            </button>
+            {sidecarApiReady && !stackSettingsBaselineReady ? (
+              <button
+                type="button"
+                disabled={stackSettingsLoading}
+                onClick={() => {
+                  void refreshStackSettings();
+                }}
+                className="border-ink-600 text-ink-300 hover:bg-ink-800 rounded border px-2 py-1 text-xs disabled:opacity-40"
+              >
+                {t('common.retry')}
+              </button>
+            ) : null}
+          </div>
         </div>
       </ReticulumCollapsibleSection>
 

@@ -825,6 +825,7 @@ export function createElectronAPIMock(): ElectronAPI {
       start: vi.fn().mockResolvedValue(undefined),
       stop: vi.fn().mockResolvedValue(undefined),
       getStatus: vi.fn().mockResolvedValue({ running: false, port: 8089, clientCount: 0 }),
+      getSettings: vi.fn().mockResolvedValue(null),
       getConnectedClients: vi.fn().mockResolvedValue([]),
       generateDataPackage: vi.fn().mockResolvedValue(undefined),
       regenerateCertificates: vi.fn().mockResolvedValue(undefined),

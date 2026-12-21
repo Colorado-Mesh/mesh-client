@@ -991,6 +991,35 @@ describe('ReticulumSidecarManager', () => {
     mkdirSpy.mockRestore();
   });
 
+  it('rejects start promptly with the spawn OS error when the child emits error', async () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const proc = mockSidecarProc();
+    spawnMock.mockReturnValue(proc);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })),
+    );
+
+    const manager = new ReticulumSidecarManager();
+    const startPromise = manager.start();
+    await vi.waitFor(() => {
+      expect(spawnMock).toHaveBeenCalled();
+    });
+    const startedAt = Date.now();
+    proc.emit('error', Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }));
+
+    await expect(startPromise).rejects.toThrow(/spawn error: spawn EACCES/);
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+    expect(manager.getStatus().lastError).toMatch(/spawn error: spawn EACCES/);
+    await manager.stop();
+
+    warnSpy.mockRestore();
+    existsSpy.mockRestore();
+    mkdirSpy.mockRestore();
+  });
+
   it('includes an unterminated stderr line in the exit diagnostic after drain', async () => {
     const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
     const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
@@ -1070,6 +1099,9 @@ describe('ReticulumSidecarManager', () => {
     expect(preferSidecarExitErrorOverFetch('exit 1: boom', new TypeError('fetch failed'))).toBe(
       'exit 1: boom',
     );
+    expect(
+      preferSidecarExitErrorOverFetch('spawn error: EACCES', new TypeError('fetch failed')),
+    ).toBe('spawn error: EACCES');
     expect(
       preferSidecarExitErrorOverFetch(
         undefined,

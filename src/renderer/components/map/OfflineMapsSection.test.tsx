@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -109,6 +109,98 @@ describe('OfflineMapsSection', () => {
         expect.objectContaining({ basemapId: 'xyz-0123456789ab' }),
       );
     });
+  });
+
+  it('downloads USGS at its rendered native zoom when the viewport is zoomed further in', async () => {
+    useMapViewportStore.setState({
+      viewport: { center: [40.0, -105.0], zoom: 18 },
+      pendingFocus: null,
+    });
+    const user = userEvent.setup();
+    render(<OfflineMapsSection />);
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Estimate and download current map view for offline use',
+      }),
+    );
+    await waitFor(() => {
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledWith(
+        expect.objectContaining({ minZoom: 16, maxZoom: 16 }),
+      );
+    });
+    expect(screen.getByText(/zoom 16–16/)).toBeInTheDocument();
+  });
+
+  it('downloads an attested custom XYZ source at its rendered zoom', async () => {
+    const { useCustomMapSourcesStore } = await import('@/renderer/stores/customMapSourcesStore');
+    const attested = {
+      id: 'xyz-0123456789ab' as const,
+      kind: 'xyz' as const,
+      name: 'Trail',
+      attribution: 'Trail maps',
+      addedAt: 1,
+      host: 'tiles.example.com',
+      maxNativeZoom: 18,
+      allowOfflineDownload: true,
+    };
+    vi.mocked(window.electronAPI.offlineMaps.custom.list).mockResolvedValue([attested]);
+    useCustomMapSourcesStore.setState({ sources: [attested], loadError: false });
+    useMapLayerStore.setState({ basemapId: 'xyz-0123456789ab' });
+    useMapViewportStore.setState({
+      viewport: { center: [40.0, -105.0], zoom: 18 },
+      pendingFocus: null,
+    });
+    const user = userEvent.setup();
+    render(<OfflineMapsSection />);
+    const downloadBtn = await screen.findByRole('button', {
+      name: 'Estimate and download current map view for offline use',
+    });
+    await waitFor(() => {
+      expect(downloadBtn).not.toBeDisabled();
+    });
+    await user.click(downloadBtn);
+    await waitFor(() => {
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          basemapId: 'xyz-0123456789ab',
+          minZoom: 18,
+          maxZoom: 18,
+        }),
+      );
+    });
+    expect(screen.getByText(/zoom 18–18/)).toBeInTheDocument();
+  });
+
+  it('auto-caches again when zooming out at the same center', async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('mesh-client:offlineMapsAutoCache', '1');
+      useMapViewportStore.setState({
+        viewport: { center: [40.0, -105.0], zoom: 18 },
+        pendingFocus: null,
+      });
+      render(<OfflineMapsSection />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledTimes(1);
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ minZoom: 16, maxZoom: 16 }),
+      );
+
+      act(() => {
+        useMapViewportStore.setState({
+          viewport: { center: [40.0, -105.0], zoom: 17 },
+          pendingFocus: null,
+        });
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      expect(window.electronAPI.offlineMaps.estimate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('has no axe violations', async () => {

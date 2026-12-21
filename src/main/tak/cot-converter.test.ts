@@ -119,6 +119,29 @@ describe('meshNodeToCot', () => {
     const cot = meshNodeToCot(node);
     expect(cot).toContain('callsign="42"');
   });
+
+  it.each([
+    ['NaN latitude', { latitude: Number.NaN }],
+    ['Infinity longitude', { longitude: Number.POSITIVE_INFINITY }],
+    ['string latitude', { latitude: '39.7' }],
+    ['array longitude', { longitude: [-105] }],
+  ])('returns null for a non-finite %s', (_label, overrides) => {
+    const node = makeNode(overrides as unknown as Partial<MeshNode>);
+    expect(meshNodeToCot(node)).toBeNull();
+  });
+
+  it('defaults non-finite altitude and battery instead of interpolating them', () => {
+    const hostile = '0"/><event version="2.0" uid="evil" type="t-x-d-d"/>';
+    const node = makeNode({
+      altitude: [hostile] as unknown as number,
+      battery: hostile as unknown as number,
+    });
+    const cot = meshNodeToCot(node);
+    expect(cot).not.toBeNull();
+    expect(cot).toContain('hae="0"');
+    expect(cot).toContain('<status battery="0"/>');
+    expect(cot).not.toContain('evil');
+  });
 });
 
 describe('meshNodeToCot per protocol', () => {

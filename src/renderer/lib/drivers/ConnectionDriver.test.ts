@@ -141,6 +141,25 @@ describe('ConnectionDriver', () => {
     expect(useConnectionStore.getState().connections[identityId].status).toBe('disconnected');
   });
 
+  it('destroys the handle and removes a provisional identity when post-discover setup fails', async () => {
+    const host = `setup-fail-${Date.now()}`;
+    const params: TransportParams = { type: 'tcp', host };
+    const fakeHandle = { kind: 'mock-meshcore-tcp' } as unknown as Connection;
+    const provisionalKey = meshcoreProtocol.identitySignature(params);
+    vi.spyOn(meshcoreProtocol, 'createDevice').mockResolvedValue(fakeHandle);
+    vi.spyOn(meshcoreProtocol, 'discoverSelf').mockResolvedValue({
+      publicKey: new Uint8Array(32).fill(5),
+    });
+    const destroySpy = vi.spyOn(meshcoreProtocol, 'destroyDevice').mockResolvedValue(undefined);
+    vi.spyOn(meshcoreProtocol, 'subscribe').mockImplementation(() => {
+      throw new Error('subscribe failed');
+    });
+
+    await expect(connectionDriver.connect('meshcore', params)).rejects.toThrow('subscribe failed');
+    expect(destroySpy).toHaveBeenCalledWith(fakeHandle);
+    expect(connectionDriver.lookupIdentityId(provisionalKey)).toBeNull();
+  });
+
   it('binds RF reconnect to the active mesh profile history identity (A→B)', async () => {
     const peripheralId = `profile-rf-${Date.now()}`;
     const params: TransportParams = { type: 'ble', peripheralId };

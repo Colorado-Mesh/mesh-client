@@ -519,7 +519,7 @@ class MeshCoreProtocol implements Protocol {
           nodeId,
           latitude: d.advLat! / MESHCORE_COORD_SCALE,
           longitude: d.advLon! / MESHCORE_COORD_SCALE,
-          timestamp: d.lastAdvert ?? Date.now(),
+          timestamp: d.lastAdvert != null ? d.lastAdvert * 1000 : Date.now(),
         },
       });
     }

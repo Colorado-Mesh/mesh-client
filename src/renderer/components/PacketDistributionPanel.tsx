@@ -301,10 +301,11 @@ export default function PacketDistributionPanel({
   const normalized = useMemo(() => normalize(variant, packets), [variant, packets]);
 
   const filtered = useMemo(() => {
-    let result = applyTimeFilter(normalized, timeFilter);
+    // Time controls are Overall-view only; do not apply a hidden time window in by-type view.
+    let result = applyTimeFilter(normalized, mainView === 'overall' ? timeFilter : 'all');
     result = applySourceFilter(result, sourceFilter, variant);
     return result;
-  }, [normalized, timeFilter, sourceFilter, variant]);
+  }, [mainView, normalized, timeFilter, sourceFilter, variant]);
 
   // ── Overall Distribution data ─────────────────────────────────────────────
 
@@ -339,11 +340,11 @@ export default function PacketDistributionPanel({
   // ── Distribution by Type data ─────────────────────────────────────────────
 
   const typeOptions = useMemo(() => {
-    const counts = countBy(normalized, 'packetType');
+    const counts = countBy(filtered, 'packetType');
     return [...counts.entries()]
       .map(([k, count]) => ({ value: k, label: `${k} (${count.toLocaleString()})` }))
       .sort((a, b) => b.label.localeCompare(a.label));
-  }, [normalized]);
+  }, [filtered]);
 
   const effectiveType =
     selectedType && typeOptions.some((o) => o.value === selectedType)

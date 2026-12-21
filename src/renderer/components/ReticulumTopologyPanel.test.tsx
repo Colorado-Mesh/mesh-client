@@ -100,6 +100,18 @@ describe('ReticulumTopologyPanel', () => {
     expect(onPeerClick).toHaveBeenCalledWith('peeraaaa');
   });
 
+  it('activates a focused peer node with Enter and Space', async () => {
+    const onPeerClick = vi.fn();
+    render(<ReticulumTopologyPanel onPeerClick={onPeerClick} />);
+
+    const node = await screen.findByRole('button', { name: 'Mother' });
+    fireEvent.keyDown(node, { key: 'Enter' });
+    expect(onPeerClick).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(node, { key: ' ' });
+    expect(onPeerClick).toHaveBeenCalledTimes(2);
+    expect(onPeerClick).toHaveBeenNthCalledWith(2, 'peeraaaa');
+  });
+
   it('renders interface tooltip title for interface nodes', async () => {
     fetchReticulumInterfaces.mockResolvedValue([
       {

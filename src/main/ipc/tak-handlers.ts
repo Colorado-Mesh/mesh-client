@@ -41,6 +41,7 @@ import {
   loadTakRemoteSettings,
   validateTakRemoteSettings,
 } from '../tak/remote-settings';
+import { loadSavedTakSettingsRaw } from '../tak/settings';
 import {
   loadTakStyleSettings,
   parseTakStyleSettings,
@@ -184,6 +185,19 @@ export function registerTakIpcHandlers(deps: TakIpcDeps): void {
   ipcMain.handle('tak:getConnectedClients', (event) => {
     assertIpcSender(event, 'tak:getConnectedClients');
     return getTakServerManager()?.getConnectedClients() ?? [];
+  });
+
+  ipcMain.handle('tak:getSettings', (event) => {
+    assertIpcSender(event, 'tak:getSettings');
+    try {
+      const raw = loadSavedTakSettingsRaw();
+      if (raw == null) return null;
+      validateTakSettings(raw);
+      return raw;
+    } catch (err) {
+      console.warn('mcL1657 [IPC] tak:getSettings: saved settings unreadable:', errorMessage(err));
+      return null;
+    }
   });
 
   ipcMain.handle('tak:getContacts', (event) => {
@@ -443,6 +457,7 @@ export function registerTakIpcHandlers(deps: TakIpcDeps): void {
       throw new Error('tak:remoteImportCredentials: password must be a string');
     }
     if (choosingCredentials) throw new Error('Certificate chooser is already open');
+    if (enrolling) throw new Error('Wait for the current certificate import to finish');
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window) return null;
     choosingCredentials = true;

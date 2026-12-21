@@ -65,6 +65,7 @@ export default function NomadPageServerPanel({
   /** Page whose `.allowed` access list is open for editing, if any. */
   const [accessTarget, setAccessTarget] = useState<string | null>(null);
   const refreshInFlightRef = useRef(false);
+  const refreshQueuedRef = useRef(false);
   const refreshSeqRef = useRef(0);
   /** Prefer local edits over poll/status refresh until Start/Stop serving succeeds. */
   const displayNameDirtyRef = useRef(false);
@@ -83,47 +84,57 @@ export default function NomadPageServerPanel({
   );
 
   const refresh = useCallback(async () => {
-    if (refreshInFlightRef.current) return;
+    if (refreshInFlightRef.current) {
+      refreshQueuedRef.current = true;
+      return;
+    }
     refreshInFlightRef.current = true;
-    const seq = ++refreshSeqRef.current;
+    let seq = 0;
     try {
-      const statusRes = await getServingStatus();
-      if (seq !== refreshSeqRef.current) return;
+      for (;;) {
+        refreshQueuedRef.current = false;
+        seq = ++refreshSeqRef.current;
+        const statusRes = await getServingStatus();
+        if (seq !== refreshSeqRef.current) return;
 
-      const statusPlan = planServingStatusApply(statusRes, displayNameDirtyRef.current);
-      if (statusPlan.kind === 'sidecar_down') {
-        setSidecarRunning(false);
-        return;
-      }
-      setSidecarRunning(true);
-      if (statusPlan.kind === 'status') {
-        setStatus(statusPlan.serving as NomadServingStatus);
-        if (statusPlan.displayName !== undefined) {
-          setDisplayName(statusPlan.displayName);
+        const statusPlan = planServingStatusApply(statusRes, displayNameDirtyRef.current);
+        if (statusPlan.kind === 'sidecar_down') {
+          setSidecarRunning(false);
+          return;
         }
-        if (statusPlan.statusError) {
-          applyStatusError(statusPlan.serving as NomadServingStatus);
-        } else if (statusPlan.clearHostingErrorLog) {
-          lastLoggedHostingError = null;
+        setSidecarRunning(true);
+        if (statusPlan.kind === 'status') {
+          setStatus(statusPlan.serving as NomadServingStatus);
+          if (statusPlan.displayName !== undefined) {
+            setDisplayName(statusPlan.displayName);
+          }
+          if (statusPlan.statusError) {
+            applyStatusError(statusPlan.serving as NomadServingStatus);
+          } else if (statusPlan.clearHostingErrorLog) {
+            lastLoggedHostingError = null;
+          }
+        } else if (statusPlan.kind === 'status_error') {
+          setError(humanizeNomadPageError(statusPlan.error, t));
         }
-      } else if (statusPlan.kind === 'status_error') {
-        setError(humanizeNomadPageError(statusPlan.error, t));
-      }
 
-      const pagesRes = await listServingPages();
-      if (seq !== refreshSeqRef.current) return;
-      const listsPlan = planServingListsApply(statusRes, pagesRes);
-      if (listsPlan.pages) {
-        setPages(listsPlan.pages as NomadServingPageEntry[]);
-      }
-      if (listsPlan.clearError) {
-        setError(null);
-      } else if (listsPlan.pagesError) {
-        setError(humanizeNomadPageError(listsPlan.pagesError, t));
+        const pagesRes = await listServingPages();
+        if (seq !== refreshSeqRef.current) return;
+        const listsPlan = planServingListsApply(statusRes, pagesRes);
+        if (listsPlan.pages) {
+          setPages(listsPlan.pages as NomadServingPageEntry[]);
+        }
+        if (listsPlan.clearError) {
+          setError(null);
+        } else if (listsPlan.pagesError) {
+          setError(humanizeNomadPageError(listsPlan.pagesError, t));
+        }
+        if (seq !== refreshSeqRef.current) return;
+        if (!refreshQueuedRef.current) break;
       }
     } finally {
       if (seq === refreshSeqRef.current) {
         refreshInFlightRef.current = false;
+        refreshQueuedRef.current = false;
       }
     }
   }, [applyStatusError, t]);
@@ -148,6 +159,7 @@ export default function NomadPageServerPanel({
       cancelled = true;
       refreshSeqRef.current += 1;
       refreshInFlightRef.current = false;
+      refreshQueuedRef.current = false;
       unsub();
     };
   }, [isActive, refresh]);

@@ -9,6 +9,7 @@ import {
 } from '@/shared/offlineMaps/basemapRegistry';
 import {
   buildCustomRemoteTileUrl,
+  CUSTOM_TILE_MAX_BYTES,
   customMapSourceKind,
   isCustomMapSourceId,
   sniffRasterTileMime,
@@ -17,6 +18,7 @@ import {
 import { OFFLINE_MAP_TILE_FETCH_TIMEOUT_MS } from '@/shared/offlineMaps/tileMath';
 
 import { sanitizeLogMessage } from '../log-service';
+import { readBoundedResponseBody } from './boundedResponseBody';
 import type { CustomMapSourceRecord } from './custom-sources';
 import { fetchPinnedCustomXyzTile } from './pmtiles-runtime';
 import { parseTileCoords, type TileCache } from './tile-cache';
@@ -246,7 +248,14 @@ export function createMeshTilesProtocolHandler(
       if (!res.ok) {
         return emptyResponse(404);
       }
-      const buf = Buffer.from(await res.arrayBuffer());
+      const declared = Number(res.headers.get('content-length') ?? '0');
+      if (Number.isFinite(declared) && declared > CUSTOM_TILE_MAX_BYTES) {
+        return emptyResponse(404);
+      }
+      const buf = await readBoundedResponseBody(res, CUSTOM_TILE_MAX_BYTES);
+      if (!buf) return emptyResponse(404);
+      const mime = sniffRasterTileMime(buf);
+      if (!mime) return emptyResponse(404);
       try {
         await deps.cache.putCachedTile(coords, buf);
       } catch (e: unknown) {
@@ -255,7 +264,7 @@ export function createMeshTilesProtocolHandler(
           sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
         );
       }
-      return pngResponse(buf);
+      return pngResponse(buf, 200, mime);
     } catch (e: unknown) {
       console.debug(
         '[mesh-tiles] fetch failed:',

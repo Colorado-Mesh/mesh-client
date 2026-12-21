@@ -167,7 +167,7 @@ export function mergeReticulumPeerRouteFields<T extends ReticulumPeer>(
     live.interface != null && base.interface != null && live.interface !== base.interface;
   const path_hash = routeMoved ? (live.path_hash ?? null) : (live.path_hash ?? base.path_hash);
   const via_hash = routeMoved ? (live.via_hash ?? null) : (live.via_hash ?? base.via_hash);
-  const last_seen = live.last_seen ?? base.last_seen;
+  const last_seen = newestPeerLastSeen(live.last_seen, base.last_seen);
   const path_hops = live.path_hops ?? base.path_hops;
   if (
     hops === base.hops &&
@@ -363,12 +363,11 @@ export function mergeReticulumPeerMaps(
   for (const peer of peers) {
     const hash = normalizeHash(peer.destination_hash);
     const mergedPeer: ReticulumPeer = { ...peer, destination_hash: hash };
-    // A forced refresh from /peers may omit last_seen. Keep the announce
-    // emission time learned optimistically instead of replacing it with null.
-    if (mergedPeer.last_seen == null) {
-      const priorSeen = priorPeers.get(hash)?.last_seen;
-      if (priorSeen != null) mergedPeer.last_seen = priorSeen;
-    }
+    // A forced refresh from /peers may omit last_seen or report an older route timestamp.
+    // Keep the newer announce emission time learned optimistically.
+    const priorSeen = priorPeers.get(hash)?.last_seen;
+    const lastSeen = newestPeerLastSeen(mergedPeer.last_seen, priorSeen);
+    if (lastSeen != null) mergedPeer.last_seen = lastSeen;
     peerMap.set(hash, overlayDbMeta(mergedPeer, dbByHash));
   }
 
@@ -443,6 +442,20 @@ function peerTimestampSeconds(value: number | null | undefined): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
   // Tolerate accidental millisecond timestamps from older in-memory rows.
   return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value);
+}
+
+/** Newest valid timestamp wins so an older route/probe patch cannot roll last_seen back. */
+function newestPeerLastSeen(
+  first: number | null | undefined,
+  second: number | null | undefined,
+): number | null | undefined {
+  const firstSec = peerTimestampSeconds(first);
+  const secondSec = peerTimestampSeconds(second);
+  if (firstSec === 0 && secondSec === 0) {
+    return first === undefined && second === undefined ? undefined : null;
+  }
+  if (firstSec >= secondSec && firstSec > 0) return first ?? null;
+  return second ?? null;
 }
 
 function capContactMapToNewest(
@@ -793,6 +806,8 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
   setCustomDisplayName: async (hash, name) => {
     const key = normalizeHash(hash);
     const trimmed = name?.trim() || null;
+    const seed = get().peers.get(key) ?? get().contacts.get(key) ?? get().history.get(key);
+    const previousCustomDisplayName = seed?.custom_display_name;
     get().updatePeer(key, { custom_display_name: trimmed });
     const peer = get().peers.get(key);
     try {
@@ -803,7 +818,9 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
         last_heard: hasReticulumHistory(peer) ? peer.last_heard : undefined,
       });
     } catch (e) {
+      get().updatePeer(key, { custom_display_name: previousCustomDisplayName });
       console.warn('mcL1446 [reticulumPeerStore] setCustomDisplayName ' + errLikeToLogString(e));
+      throw e;
     }
   },
 
@@ -900,6 +917,8 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
 
   removeContact: async (hash) => {
     const key = normalizeHash(hash);
+    const wasDismissed = get().dismissedContactHashes.has(key);
+    const priorContact = get().contacts.get(key);
     const dismissed = new Set(get().dismissedContactHashes);
     dismissed.add(key);
     persistDismissedContactHashes(dismissed);
@@ -915,7 +934,18 @@ export const useReticulumPeerStore = create<ReticulumPeerStoreState>((set, get) 
         is_contact: false,
       });
     } catch (e) {
+      const restoredDismissed = new Set(get().dismissedContactHashes);
+      if (wasDismissed) restoredDismissed.add(key);
+      else restoredDismissed.delete(key);
+      persistDismissedContactHashes(restoredDismissed);
+      set((s) => {
+        const contacts = new Map(s.contacts);
+        if (priorContact) contacts.set(key, priorContact);
+        else contacts.delete(key);
+        return { contacts, dismissedContactHashes: restoredDismissed };
+      });
       console.warn('mcL1447 [reticulumPeerStore] removeContact db ' + errLikeToLogString(e));
+      throw e;
     }
   },
 

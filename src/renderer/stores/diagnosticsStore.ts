@@ -62,7 +62,6 @@ import type {
   DiagnosticRow,
   HopHistoryPoint,
   MeshNode,
-  MeshProtocol,
   NodeAnomaly,
   RfDiagnosticRow,
 } from '../lib/types';
@@ -388,10 +387,14 @@ function loadForeignLoraSnapshot(): Map<number, Map<string, ForeignLoraDetection
   const now = Date.now();
   const cutoff = now - FOREIGN_LORA_WINDOW_MS;
   const out = new Map<number, Map<string, ForeignLoraDetection>>();
-  for (const [nodeId, pairs] of parsed.entries) {
+  for (const entry of parsed.entries as unknown[]) {
+    if (!Array.isArray(entry) || entry.length !== 2) continue;
+    const [nodeId, pairs] = entry as [unknown, unknown];
     if (typeof nodeId !== 'number' || !Array.isArray(pairs)) continue;
     const bySender = new Map<string, ForeignLoraDetection>();
-    for (const [key, det] of pairs) {
+    for (const pair of pairs as unknown[]) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [key, det] = pair as [unknown, unknown];
       if (typeof key !== 'string' || !isValidForeignLoraDetection(det)) continue;
       if (det.detectedAt < cutoff) continue;
       if (!isPersistableForeignLoraDetection(det)) continue;
@@ -494,7 +497,9 @@ function loadCuHistorySnapshot(): Map<number, CuSample[]> {
   const now = Date.now();
   const cutoff = now - TWENTY_FOUR_HOURS;
   const out = new Map<number, CuSample[]>();
-  for (const [nodeId, samples] of parsed.entries) {
+  for (const entry of parsed.entries as unknown[]) {
+    if (!Array.isArray(entry) || entry.length !== 2) continue;
+    const [nodeId, samples] = entry as [unknown, unknown];
     if (typeof nodeId !== 'number' || !Array.isArray(samples)) continue;
     const pruned = samples.filter(isValidCuSample).filter((s) => s.t > cutoff);
     if (pruned.length > 0) out.set(nodeId, pruned);
@@ -787,7 +792,7 @@ export interface DiagnosticsState {
   ): void;
   setCongestionHalosEnabled(enabled: boolean): void;
   setAnomalyHalosEnabled(enabled: boolean): void;
-  setAutoTracerouteEnabled(protocol: MeshProtocol, enabled: boolean): void;
+  setAutoTracerouteEnabled(protocol: 'meshtastic' | 'meshcore', enabled: boolean): void;
   setIgnoreMqttEnabled(enabled: boolean): void;
   setNodeMqttIgnored(nodeId: number, ignored: boolean): void;
   /** Reference position for distance checks; untrusted references skip those checks. */
@@ -1885,21 +1890,26 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
     set({ anomalyHalosEnabled: enabled });
   },
 
-  setAutoTracerouteEnabled(protocol: MeshProtocol, enabled: boolean) {
-    if (protocol === 'meshcore') {
-      mergeAppSetting(
-        'autoTracerouteEnabledMeshcore',
-        enabled,
-        'diagnosticsStore setAutoTracerouteEnabled meshcore',
-      );
-      set({ autoTracerouteEnabledMeshcore: enabled });
-    } else {
-      mergeAppSetting(
-        'autoTracerouteEnabledMeshtastic',
-        enabled,
-        'diagnosticsStore setAutoTracerouteEnabled meshtastic',
-      );
-      set({ autoTracerouteEnabledMeshtastic: enabled });
+  setAutoTracerouteEnabled(protocol: 'meshtastic' | 'meshcore', enabled: boolean) {
+    switch (protocol) {
+      case 'meshcore':
+        mergeAppSetting(
+          'autoTracerouteEnabledMeshcore',
+          enabled,
+          'diagnosticsStore setAutoTracerouteEnabled meshcore',
+        );
+        set({ autoTracerouteEnabledMeshcore: enabled });
+        return;
+      case 'meshtastic':
+        mergeAppSetting(
+          'autoTracerouteEnabledMeshtastic',
+          enabled,
+          'diagnosticsStore setAutoTracerouteEnabled meshtastic',
+        );
+        set({ autoTracerouteEnabledMeshtastic: enabled });
+        return;
+      default:
+        return;
     }
   },
 
@@ -2031,13 +2041,24 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
       if (!bySenderAtZero) return state;
       const nextDetections = new Map(state.foreignLoraDetections);
       nextDetections.delete(0);
-      nextDetections.set(toNodeId, new Map(bySenderAtZero));
-      const diagnosticRows = state.diagnosticRows.map((r) => {
-        if (r.kind === 'rf' && r.nodeId === 0 && FOREIGN_LORA_RF_CONDITIONS.has(r.condition)) {
-          return { ...r, nodeId: toNodeId, id: rfRowId(toNodeId, r.condition) };
+      const mergedAtTarget = new Map(nextDetections.get(toNodeId) ?? []);
+      for (const [key, detection] of bySenderAtZero) {
+        const existing = mergedAtTarget.get(key);
+        if (!existing || detection.detectedAt >= existing.detectedAt) {
+          mergedAtTarget.set(key, detection);
         }
-        return r;
-      });
+      }
+      nextDetections.set(toNodeId, mergedAtTarget);
+      const rowsById = new Map<string, DiagnosticRow>();
+      for (const r of state.diagnosticRows) {
+        const row =
+          r.kind === 'rf' && r.nodeId === 0 && FOREIGN_LORA_RF_CONDITIONS.has(r.condition)
+            ? { ...r, nodeId: toNodeId, id: rfRowId(toNodeId, r.condition) }
+            : r;
+        const existing = rowsById.get(row.id);
+        if (!existing || row.detectedAt > existing.detectedAt) rowsById.set(row.id, row);
+      }
+      const diagnosticRows = [...rowsById.values()];
       schedulePersistDiagnosticRows(() => get().diagnosticRows);
       return { foreignLoraDetections: nextDetections, diagnosticRows };
     });

@@ -2584,7 +2584,13 @@
     "exportJson": "JSON 내보내기",
     "exportJsonAria": "눈에 보이는 진단 행을 JSON으로 내보내기",
     "meshcoreUnknownNode": "알 수 없는 노드",
-    "cuHistoryPersistedHint": "샘플은 로컬에 저장되므로 이 차트는 앱 재시작 후에도 유지됩니다 (Clear 진단으로 지움)."
+    "cuHistoryPersistedHint": "샘플은 로컬에 저장되므로 이 차트는 앱 재시작 후에도 유지됩니다 (Clear 진단으로 지움).",
+    "remedyCategory": {
+      "configuration": "구성",
+      "physical": "물리",
+      "hardware": "하드웨어",
+      "software": "소프트웨어"
+    }
   },
   "diagnosticsPing": {
     "title": "연속 핑",
@@ -8422,7 +8428,7 @@
     "roomPostSent": "발행",
     "roomPostSend": "메시지 게시",
     "roomPostLimit": "명령어 접두사를 포함하여 최대 {{max}}바이트.",
-    "roomPostTooLong": "룸 게시물은 151바이트로 제한됩니다.",
+    "roomPostTooLong": "룸 게시물은 {{max}}바이트로 제한됩니다.",
     "roomPostFailed": "룸 서버가 게시물을 수락하지 않았습니다."
   },
   "chatTranslation": {

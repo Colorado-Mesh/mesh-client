@@ -106,7 +106,7 @@ import { isMeshcoreSendTooFast, recordMeshcoreSend } from '../lib/meshcoreSendRa
 import { withMeshtasticTextSendPacing } from '../lib/meshtasticTextSendPacing';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import { insertRrcNickMention, nextRrcNickCompleteIndex } from '../lib/rrcNickComplete';
-import { toScheduledEntry } from '../lib/scheduledSend';
+import { isScheduledOutboxRow, toScheduledEntry } from '../lib/scheduledSend';
 import { MESHCORE_FAST_SEND_WARN_INTERVAL_MS } from '../lib/timeConstants';
 import { ChatMacroBar } from './chat/ChatMacroBar';
 import { ChatMarkdownToolbar } from './chat/ChatMarkdownToolbar';
@@ -224,6 +224,12 @@ export interface ChatComposerProps {
   outboxDestination?: number;
   /** When provided, used instead of an internal outbox hook (ChatPanel shares one instance for message list). */
   queueOutbox?: (entry: OutboxEntryInput) => Promise<OutboxEntry>;
+  /** Shared outbox rows used to validate a partially persisted scheduled send before resuming. */
+  outboxRows?: readonly OutboxEntry[];
+  /** Reschedule an already persisted scheduled row/group when the chosen time changes on retry. */
+  rescheduleOutbox?: (id: number, scheduledAt: number) => Promise<boolean>;
+  /** Remove a persisted row when abandoning or restarting a partial scheduled send. */
+  discardOutbox?: (id: number) => Promise<void>;
   onSendChunk: (text: string, opts?: ChatComposerSendOpts) => Promise<void>;
   /** Called after a successful send (e.g. clear unread divider). */
   onSendSuccess?: () => void;
@@ -337,6 +343,9 @@ export function ChatComposer({
   outboxChannel = 0,
   outboxDestination,
   queueOutbox: queueOutboxProp,
+  outboxRows,
+  rescheduleOutbox,
+  discardOutbox,
   onSendChunk,
   onSendSuccess,
   lxmfReplyHashReplies = false,
@@ -410,6 +419,9 @@ export function ChatComposer({
     protocol,
     showFloodScopeOverride ? scopeKey : null,
   );
+  /** `ChatComposerSendOpts.floodScopeOverride` value for the active per-channel selection. */
+  const floodScopeOverrideSendValue =
+    floodScopeOverride === FLOOD_SCOPE_OVERRIDE_UNSCOPED ? '' : floodScopeOverride || undefined;
   const [floodScopeMenuOpen, setFloodScopeMenuOpen] = useState(false);
   const [floodScopeCustomEditing, setFloodScopeCustomEditing] = useState(false);
   const [floodScopeCustomDraft, setFloodScopeCustomDraft] = useState('');
@@ -437,6 +449,17 @@ export function ChatComposer({
   const [meshcoreFastSendWarn, setMeshcoreFastSendWarn] = useState(false);
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const scheduleProgressRef = useRef<{
+    signature: string;
+    scheduledAt: number;
+    nextIndex: number;
+    groupId: string | null;
+    rowIds: number[];
+    /** Cancelled attempt whose outbox cleanup is incomplete; retry rollback before reuse. */
+    abandoned?: boolean;
+  } | null>(null);
+  const scheduleActiveRef = useRef(false);
+  const scheduleCancelledRef = useRef(false);
   const meshcoreFastSendWarnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLElement | null>(null);
   const floodScopeMenuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -867,7 +890,8 @@ export function ChatComposer({
         holdSendError(protocol, viewKey, message);
       }
     };
-    const queueChunks = async (texts: string[]): Promise<void> => {
+    const fallbackKey = variant === 'room' ? 'roomsPanel.postFailed' : 'chatPanel.sendFailed';
+    const queueChunks = async (texts: string[], startIndex = 0): Promise<void> => {
       const groupId = texts.length > 1 ? crypto.randomUUID() : null;
       for (let i = 0; i < texts.length; i++) {
         await queueOutbox({
@@ -876,16 +900,28 @@ export function ChatComposer({
           channel: outboxChannel,
           toNode: outboxDestination ?? null,
           payload: texts[i],
-          replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
+          replyId: startIndex + i === 0 && typeof replyKey === 'number' ? replyKey : null,
           status: 'queued',
           error: null,
           nextRetryAt: null,
           groupId,
-          groupIndex: groupId ? i : null,
-          groupTotal: groupId ? texts.length : null,
+          groupIndex: groupId ? startIndex + i : null,
+          groupTotal: groupId ? startIndex + texts.length : null,
         });
       }
       markSent();
+    };
+    const queueChunksSafely = async (texts: string[], startIndex = 0): Promise<boolean> => {
+      try {
+        await queueChunks(texts, startIndex);
+        return true;
+      } catch (queueErr) {
+        console.error(
+          'mcL1655 [ChatComposer] Outbox queue failed: ' + errLikeToLogString(queueErr),
+        );
+        reportSendError(translateChatSendError(t, queueErr, { fallbackKey }));
+        return false;
+      }
     };
     const runInterceptedSend = async (text: string): Promise<'sent' | 'declined' | 'failed'> => {
       if (!onInterceptSend) return 'declined';
@@ -927,6 +963,7 @@ export function ChatComposer({
       // Advisory fast-send cadence: capture before recording this send so the warning reflects
       // proximity to the *previous* single-packet-protocol send. Never blocks or delays the send.
       const sendTooFast = tracksSendCadence && isMeshcoreSendTooFast();
+      let nextChunkIndex = 0;
       try {
         for (let i = 0; i < texts.length; i++) {
           const sendChunk = () =>
@@ -934,12 +971,7 @@ export function ChatComposer({
               replyId: i === 0 && typeof replyKey === 'number' ? replyKey : undefined,
               replyHash: i === 0 ? reticulumReplyHash : undefined,
               chunkIndex: i,
-              floodScopeOverride:
-                floodScopeOverride === FLOOD_SCOPE_OVERRIDE_UNSCOPED
-                  ? ''
-                  : floodScopeOverride
-                    ? floodScopeOverride
-                    : undefined,
+              floodScopeOverride: floodScopeOverrideSendValue,
             });
           // Shared Meshtastic TEXT_MESSAGE_APP pacing (with outbox drain) — firmware rejects
           // a second locally-originated text within ~2s (RATE_LIMIT_EXCEEDED).
@@ -948,16 +980,17 @@ export function ChatComposer({
           } else {
             await sendChunk();
           }
+          nextChunkIndex = i + 1;
         }
         finishSendCadence(sendTooFast);
         rememberFloodScopeIfNeeded(floodScopeOverride);
         markSent();
       } catch (err) {
         console.error('mcL0378 [ChatComposer] Send failed: ' + errLikeToLogString(err));
-        const fallbackKey = variant === 'room' ? 'roomsPanel.postFailed' : 'chatPanel.sendFailed';
         const errMsg = translateChatSendError(t, err, { fallbackKey });
-        if (allowOutbox && queueOutboxProp) {
-          await queueChunks(texts);
+        // Only queue chunks that were not already transmitted live.
+        if (allowOutbox && queueOutboxProp && nextChunkIndex < texts.length) {
+          await queueChunksSafely(texts.slice(nextChunkIndex), nextChunkIndex);
           return;
         }
         reportSendError(errMsg);
@@ -1006,7 +1039,13 @@ export function ChatComposer({
       allowOutbox && (!isConnected || (isMqttOnly && !protocolMqttProvidesChatSend(protocol)));
     if (shouldQueue) {
       if (!queueOutboxProp) return;
-      await queueChunks(textsToSend);
+      setSending(true);
+      setChatActionError(null);
+      try {
+        await queueChunksSafely(textsToSend);
+      } finally {
+        setSending(false);
+      }
       return;
     }
     if (!isConnected) {
@@ -1022,6 +1061,7 @@ export function ChatComposer({
     clearSentDraft,
     disabled,
     floodScopeOverride,
+    floodScopeOverrideSendValue,
     input,
     isConnected,
     isMqttOnly,
@@ -1056,61 +1096,240 @@ export function ChatComposer({
   /**
    * Queue the current draft for `scheduledAt` via the durable outbox (survives restart; the
    * shared drain sends it once due and a link is available). Resolves false on failure so the
-   * dialog stays open and the draft is kept.
+   * dialog stays open and the draft is kept. Retrying after a partial multi-chunk failure
+   * resumes at the first unqueued chunk so persisted rows are not duplicated. Scheduled outbox
+   * entries have no flood-scope field, so the drain uses the radio's default scope.
    */
+  const reportScheduleCleanupFailure = useCallback(() => {
+    const message = t('chatPanel.scheduleSendFailed');
+    if (mountedRef.current && prevViewKeyRef.current === viewKey) {
+      setChatActionError({ message, viewKey });
+    } else {
+      holdSendError(protocol, viewKey, message);
+    }
+  }, [protocol, t, viewKey]);
+
+  const rollbackScheduledRows = useCallback(
+    async (ids: readonly number[]): Promise<number[]> => {
+      if (ids.length === 0) return [];
+      if (!discardOutbox) {
+        console.warn('mcL0379 [ChatComposer] cannot roll back partial scheduled send');
+        return [...ids];
+      }
+      const remaining: number[] = [];
+      for (const id of ids) {
+        try {
+          await discardOutbox(id);
+        } catch (err) {
+          remaining.push(id);
+          console.warn(
+            'mcL0379 [ChatComposer] scheduled send rollback failed ' + errLikeToLogString(err),
+          );
+        }
+      }
+      return remaining;
+    },
+    [discardOutbox],
+  );
+
   const handleScheduleSend = useCallback(
     async (scheduledAt: number): Promise<boolean> => {
       if (!queueOutboxProp || !input.trim() || inputChunks === null) return false;
-      const draftSnapshot = input;
-      const texts = inputChunks.length === 0 ? [input.trim()] : inputChunks;
-      const groupId = texts.length > 1 ? crypto.randomUUID() : null;
+      if (scheduleActiveRef.current) return false;
+      scheduleActiveRef.current = true;
+      scheduleCancelledRef.current = false;
+      const cancelled = () => scheduleCancelledRef.current;
       try {
-        for (let i = 0; i < texts.length; i++) {
-          await queueOutboxProp(
-            toScheduledEntry(
-              {
-                protocol,
-                viewKey,
-                channel: outboxChannel,
-                toNode: outboxDestination ?? null,
-                payload: texts[i],
-                replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
-                status: 'queued',
-                error: null,
-                nextRetryAt: null,
-                groupId,
-                groupIndex: groupId ? i : null,
-                groupTotal: groupId ? texts.length : null,
-              },
-              scheduledAt,
-            ),
-          );
+        const abandonedProgress = scheduleProgressRef.current;
+        if (abandonedProgress?.abandoned) {
+          const remaining = await rollbackScheduledRows(abandonedProgress.rowIds);
+          if (remaining.length > 0) {
+            scheduleProgressRef.current = { ...abandonedProgress, rowIds: remaining };
+            reportScheduleCleanupFailure();
+            return false;
+          }
+          scheduleProgressRef.current = null;
         }
-      } catch (err) {
-        console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
-        return false;
+        const draftSnapshot = input;
+        const texts = inputChunks.length === 0 ? [input.trim()] : inputChunks;
+        const signature = JSON.stringify([
+          protocol,
+          viewKey,
+          outboxChannel ?? null,
+          outboxDestination ?? null,
+          replyKey ?? null,
+          texts,
+        ]);
+        const existingProgress =
+          scheduleProgressRef.current?.signature === signature ? scheduleProgressRef.current : null;
+        const rowsById = outboxRows ? new Map(outboxRows.map((row) => [row.id, row])) : null;
+        const prefixValid =
+          existingProgress != null &&
+          existingProgress.rowIds.length === existingProgress.nextIndex &&
+          existingProgress.nextIndex <= texts.length &&
+          existingProgress.rowIds.every((id, index) => {
+            if (rowsById == null) return true;
+            const row = rowsById.get(id);
+            if (row == null) return false;
+            return (
+              row.protocol === protocol &&
+              row.viewKey === viewKey &&
+              row.channel === outboxChannel &&
+              row.toNode === (outboxDestination ?? null) &&
+              (row.identityId ?? null) === (identityId ?? null) &&
+              row.payload === texts[index] &&
+              row.priority === 'normal' &&
+              isScheduledOutboxRow(row) &&
+              row.groupId === existingProgress.groupId &&
+              (existingProgress.groupId == null ||
+                (row.groupIndex === index && row.groupTotal === texts.length))
+            );
+          });
+
+        const progress = prefixValid ? existingProgress : null;
+        if (existingProgress && !progress) {
+          // The acknowledged prefix no longer matches the outbox (e.g. a row was cancelled).
+          // Roll back any rows still owned by this attempt before starting the full draft again.
+          const staleIds = existingProgress.rowIds.filter(
+            (id) => rowsById == null || rowsById.has(id),
+          );
+          if (staleIds.length > 0) {
+            const remaining = await rollbackScheduledRows(staleIds);
+            if (remaining.length > 0) {
+              scheduleProgressRef.current = { ...existingProgress, rowIds: remaining };
+              reportScheduleCleanupFailure();
+              return false;
+            }
+          }
+          scheduleProgressRef.current = null;
+          if (cancelled()) return false;
+        }
+
+        let attempt = progress ?? {
+          signature,
+          scheduledAt,
+          nextIndex: 0,
+          groupId: texts.length > 1 ? crypto.randomUUID() : null,
+          rowIds: [] as number[],
+        };
+        const abandonAttempt = async (snapshot: {
+          signature: string;
+          scheduledAt: number;
+          nextIndex: number;
+          groupId: string | null;
+          rowIds: number[];
+        }): Promise<void> => {
+          const remaining = await rollbackScheduledRows(snapshot.rowIds);
+          if (remaining.length > 0) {
+            scheduleProgressRef.current = {
+              ...snapshot,
+              rowIds: remaining,
+              abandoned: true,
+            };
+            reportScheduleCleanupFailure();
+          } else {
+            scheduleProgressRef.current = null;
+          }
+        };
+        if (progress && progress.scheduledAt !== scheduledAt) {
+          if (progress.rowIds.length > 0) {
+            if (!rescheduleOutbox) {
+              console.warn(
+                'mcL0379 [ChatComposer] cannot change scheduled time without rescheduleOutbox',
+              );
+              return false;
+            }
+            const rescheduled = await rescheduleOutbox(progress.rowIds[0], scheduledAt);
+            if (cancelled()) {
+              await abandonAttempt(progress);
+              return false;
+            }
+            if (!rescheduled) {
+              console.warn('mcL0379 [ChatComposer] reschedule of partial scheduled send failed');
+              return false;
+            }
+          }
+          attempt = { ...progress, scheduledAt };
+          scheduleProgressRef.current = attempt;
+        }
+
+        try {
+          for (let i = attempt.nextIndex; i < texts.length; i++) {
+            if (cancelled()) {
+              await abandonAttempt(attempt);
+              return false;
+            }
+            const entry = await queueOutboxProp(
+              toScheduledEntry(
+                {
+                  protocol,
+                  viewKey,
+                  channel: outboxChannel,
+                  toNode: outboxDestination ?? null,
+                  payload: texts[i],
+                  replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
+                  status: 'queued',
+                  error: null,
+                  nextRetryAt: null,
+                  groupId: attempt.groupId,
+                  groupIndex: attempt.groupId ? i : null,
+                  groupTotal: attempt.groupId ? texts.length : null,
+                },
+                scheduledAt,
+              ),
+            );
+            attempt = {
+              ...attempt,
+              nextIndex: i + 1,
+              rowIds: [...attempt.rowIds, entry.id],
+            };
+            scheduleProgressRef.current = attempt;
+            if (cancelled()) {
+              await abandonAttempt(attempt);
+              return false;
+            }
+          }
+        } catch (err) {
+          console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
+          if (cancelled()) {
+            await abandonAttempt(attempt);
+          }
+          return false;
+        }
+        if (cancelled()) {
+          await abandonAttempt(attempt);
+          return false;
+        }
+        scheduleProgressRef.current = null;
+        clearSentDraft(draftSnapshot);
+        setMentionQuery(null);
+        onReplyClear?.();
+        setScheduleDialogOpen(false);
+        return true;
+      } finally {
+        scheduleActiveRef.current = false;
+        scheduleCancelledRef.current = false;
       }
-      clearSentDraft(draftSnapshot);
-      setMentionQuery(null);
-      onReplyClear?.();
-      setScheduleDialogOpen(false);
-      return true;
     },
     [
       clearSentDraft,
+      identityId,
       input,
       inputChunks,
       onReplyClear,
       outboxChannel,
       outboxDestination,
+      outboxRows,
       protocol,
       queueOutboxProp,
       replyKey,
+      reportScheduleCleanupFailure,
+      rescheduleOutbox,
+      rollbackScheduledRows,
       setScheduleDialogOpen,
       viewKey,
     ],
   );
-
   const macroComposerId = useId();
   const [macroDialogFocus, setMacroDialogFocus] = useState<number | null>(null);
   /** Macro text waiting for the `input` state update before Send now fires. */
@@ -1257,7 +1476,27 @@ export function ChatComposer({
 
   const closeScheduleDialog = useCallback(() => {
     setScheduleDialogOpen(false);
-  }, [setScheduleDialogOpen]);
+    if (scheduleActiveRef.current) {
+      // The in-flight attempt observes this flag after its pending enqueue settles, then rolls
+      // back every acknowledged row without clearing the draft.
+      scheduleCancelledRef.current = true;
+      return;
+    }
+    const progress = scheduleProgressRef.current;
+    if (!progress || progress.rowIds.length === 0) {
+      scheduleProgressRef.current = null;
+      return;
+    }
+    void (async () => {
+      const remaining = await rollbackScheduledRows(progress.rowIds);
+      if (remaining.length === 0) {
+        if (scheduleProgressRef.current === progress) scheduleProgressRef.current = null;
+        return;
+      }
+      scheduleProgressRef.current = { ...progress, rowIds: remaining, abandoned: true };
+      reportScheduleCleanupFailure();
+    })();
+  }, [reportScheduleCleanupFailure, rollbackScheduledRows, setScheduleDialogOpen]);
 
   const sendGifWire = useCallback(
     async (wireText: string) => {
@@ -1273,7 +1512,11 @@ export function ChatComposer({
       setChatActionError(null);
       const sendTooFast = tracksSendCadence && isMeshcoreSendTooFast();
       try {
-        await onSendChunk(wireText);
+        if (floodScopeOverrideSendValue !== undefined) {
+          await onSendChunk(wireText, { floodScopeOverride: floodScopeOverrideSendValue });
+        } else {
+          await onSendChunk(wireText);
+        }
         // GIF is a live send on single-packet protocols — same cadence check/record/warn as text.
         finishSendCadence(sendTooFast);
         setShowGifModal(false);
@@ -1293,6 +1536,7 @@ export function ChatComposer({
       allowOutbox,
       disabled,
       finishSendCadence,
+      floodScopeOverrideSendValue,
       isConnected,
       onSendChunk,
       onSendSuccess,
@@ -1376,7 +1620,11 @@ export function ChatComposer({
         return;
       }
       const sendTooFast = tracksSendCadence && isMeshcoreSendTooFast();
-      await onSendChunk(text);
+      if (floodScopeOverrideSendValue !== undefined) {
+        await onSendChunk(text, { floodScopeOverride: floodScopeOverrideSendValue });
+      } else {
+        await onSendChunk(text);
+      }
       // Live location send on single-packet protocols uses the same cadence sequence as text.
       finishSendCadence(sendTooFast);
       if (
@@ -1422,6 +1670,7 @@ export function ChatComposer({
     disabled,
     enqueueLocationText,
     finishSendCadence,
+    floodScopeOverrideSendValue,
     isConnected,
     isMqttOnly,
     onSendChunk,

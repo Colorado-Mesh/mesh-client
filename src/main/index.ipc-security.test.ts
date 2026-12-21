@@ -271,6 +271,15 @@ describe('GATT pairing IPC (source contract)', () => {
     expect(body.slice(sizeIdx, dialogIdx)).toContain('throw new Error(');
   });
 
+  it('chat:outbox:remove rejects when the database is unavailable or deletion fails', () => {
+    const handlerIdx = INDEX_SOURCE.indexOf("ipcMain.handle('chat:outbox:remove'");
+    expect(handlerIdx).toBeGreaterThan(-1);
+    const body = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 900);
+    expect(body).toContain('if (!db) {');
+    expect(body).toContain("throw new Error('chat:outbox:remove: database unavailable')");
+    expect(body).toMatch(/finishDbIpcHandler\('chat:outbox:remove', err\);\s*\n\s*throw err;/);
+  });
+
   it('chat:outbox:add rejects an invalid identity id instead of storing it as legacy', () => {
     const handlerIdx = INDEX_SOURCE.indexOf("ipcMain.handle('chat:outbox:add'");
     expect(handlerIdx).toBeGreaterThan(-1);
@@ -465,6 +474,7 @@ describe('GPS/TAK IPC sender validation (source contract)', () => {
     'tak:start',
     'tak:stop',
     'tak:getStatus',
+    'tak:getSettings',
     'tak:getConnectedClients',
     'tak:getContacts',
     'tak:generateDataPackage',
@@ -1043,6 +1053,15 @@ describe('MQTT mutator IPC sender validation (source contract, H2)', () => {
     }
     const handlerBody = INDEX_SOURCE.slice(handlerIdx, handlerIdx + 300);
     expect(handlerBody).toContain(`assertIpcSender(event, '${channel}')`);
+  });
+
+  it('mqtt:updateChannelKeys requires a string pskBase64 before parsing', () => {
+    const fnIdx = INDEX_SOURCE.indexOf('function validateMqttChannelKeyEntry(');
+    expect(fnIdx).toBeGreaterThan(-1);
+    const body = INDEX_SOURCE.slice(fnIdx, fnIdx + 900);
+    const typeCheckIdx = body.indexOf("typeof e.pskBase64 !== 'string'");
+    expect(typeCheckIdx).toBeGreaterThan(-1);
+    expect(typeCheckIdx).toBeLessThan(body.indexOf('validateOptionalPskBase64(e.pskBase64'));
   });
 
   it('mqtt:updateMeshcoreToken validates token is a non-empty, length-capped string', () => {

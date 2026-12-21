@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { decodeTakPacket, type TakPacketSummary } from '@/renderer/lib/meshtastic/takPacketDecode';
@@ -87,6 +87,7 @@ export default function TakServerPanel({
     status,
     clients,
     settings,
+    settingsLoaded,
     isLoading,
     error,
     start,
@@ -100,6 +101,16 @@ export default function TakServerPanel({
   const [localRequireCert, setLocalRequireCert] = useState(settings.requireClientCert);
   const [localAutoStart, setLocalAutoStart] = useState(settings.autoStart);
   const [packageGenerated, setPackageGenerated] = useState(false);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    // Sync the form once persisted settings arrive from main.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLocalPort(String(settings.port));
+    setLocalServerName(settings.serverName);
+    setLocalRequireCert(settings.requireClientCert);
+    setLocalAutoStart(settings.autoStart);
+  }, [settings, settingsLoaded]);
   // Applies at once, running or not: main sounds or cancels ATAK's alarm as it changes.
   const mecpAlarm = useTakRelayPrefsStore((s) => s.mecpAlarm);
   const setMecpAlarm = useTakRelayPrefsStore((s) => s.setMecpAlarm);
@@ -136,7 +147,8 @@ export default function TakServerPanel({
 
   const handleGeneratePackage = async () => {
     setPackageGenerated(false);
-    await generateDataPackage();
+    const ok = await generateDataPackage();
+    if (!ok) return;
     setPackageGenerated(true);
     setTimeout(() => {
       setPackageGenerated(false);
@@ -212,7 +224,7 @@ export default function TakServerPanel({
               onChange={(e) => {
                 setLocalPort(e.target.value);
               }}
-              disabled={status.running || isLoading}
+              disabled={status.running || isLoading || !settingsLoaded}
               className={`${INPUT_BOX_CLASS} w-32`}
             />
             {localPort !== '' && !portValid && (
@@ -232,7 +244,7 @@ export default function TakServerPanel({
               onChange={(e) => {
                 setLocalServerName(e.target.value);
               }}
-              disabled={status.running || isLoading}
+              disabled={status.running || isLoading || !settingsLoaded}
               className={`${INPUT_BOX_CLASS} w-full max-w-xs`}
             />
           </div>
@@ -245,7 +257,7 @@ export default function TakServerPanel({
               onChange={(e) => {
                 setLocalRequireCert(e.target.checked);
               }}
-              disabled={status.running || isLoading}
+              disabled={status.running || isLoading || !settingsLoaded}
               className="border-ink-600 rounded disabled:opacity-50"
             />
             <label htmlFor={`${id}-cert`} className="text-ink-300 cursor-pointer text-sm">
@@ -261,6 +273,7 @@ export default function TakServerPanel({
               onChange={(e) => {
                 setLocalAutoStart(e.target.checked);
               }}
+              disabled={!settingsLoaded || isLoading}
               className="accent-brand-green"
             />
             <label htmlFor={`${id}-autostart`} className="text-ink-300 cursor-pointer text-sm">
@@ -295,7 +308,9 @@ export default function TakServerPanel({
             <button
               type="button"
               onClick={handleStart}
-              disabled={isLoading || !portValid || localServerName.trim().length === 0}
+              disabled={
+                !settingsLoaded || isLoading || !portValid || localServerName.trim().length === 0
+              }
               className="bg-brand-green hover:bg-brand-green/90 text-app-bg rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
             >
               {isLoading ? t('takServerPanel.starting') : t('takServerPanel.startServer')}

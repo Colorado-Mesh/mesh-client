@@ -20,6 +20,9 @@ import {
   getRoutingRowForNode,
 } from '../lib/diagnostics/diagnosticRows';
 import {
+  translateNodeAnomalyDescription,
+  translateRemedyCategory,
+  translateRemedyTitle,
   translateRfConditionLabel,
   translateRFDiagnosisCause,
 } from '../lib/diagnostics/diagnosticsLabels';
@@ -1083,14 +1086,15 @@ function NodeRoutingRemedyBadge({
   homeNode?: MeshNode | null;
   nodePacketStats: NonNullable<Parameters<typeof meshtasticEchoLossProxy>[0]> | null;
 }) {
+  const { t } = useTranslation();
   const remedy = getRecommendedAction(node, homeNode ?? null, nodePacketStats ?? undefined);
   if (!remedy) return null;
   return (
     <div
       className={`mb-2 flex items-start gap-2 rounded-lg border p-2 text-xs ${CATEGORY_STYLES[remedy.category]}`}
     >
-      <span className="shrink-0 font-semibold">{remedy.category}</span>
-      <span>{remedy.title}</span>
+      <span className="shrink-0 font-semibold">{translateRemedyCategory(t, remedy.category)}</span>
+      <span>{translateRemedyTitle(t, remedy)}</span>
     </div>
   );
 }
@@ -1133,7 +1137,7 @@ function NodeAnomalyOffenseRow({
           )}
           <div>
             <div className="mb-0.5 font-medium">{offenseSummary}</div>
-            <div className="text-ink-400">{anomaly.description}</div>
+            <div className="text-ink-400">{translateNodeAnomalyDescription(t, anomaly)}</div>
           </div>
         </div>
       ) : (

@@ -17,7 +17,9 @@ vi.mock('./QrIngestControl', () => ({
       disabled={disabled}
       aria-label="mock-qr-ingest"
       onClick={() => {
-        onDecoded('meshcore://channel/add?name=FromQr&secret=' + 'ab'.repeat(16));
+        onDecoded(
+          'meshcore://channel/add?name=FromQr&secret=' + 'ab'.repeat(16) + '&region_scope=%23metro',
+        );
       }}
     >
       ingest
@@ -510,20 +512,32 @@ describe('MeshcoreChatChannelManager', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
-  it('prefills private channel name and key from a channel QR without submitting', async () => {
+  it('hands off a channel QR with its regionScope to Radio and closes the manager', async () => {
     const user = userEvent.setup();
     const props = renderManager();
-    await user.click(screen.getByRole('button', { name: '+ Add Channel' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Scan a channel QR code to add or join it' }),
-    );
-    await user.click(screen.getByLabelText('mock-qr-ingest'));
-    expect(screen.getByRole('checkbox', { name: 'Private channel (enter key)' })).toBeChecked();
-    expect(screen.getByLabelText('Name')).toHaveValue('FromQr');
-    expect(screen.getByLabelText('Key (32 hex chars = 16 bytes)')).toHaveValue('ab'.repeat(16));
-    expect(props.onSetChannel).not.toHaveBeenCalled();
-    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent(
-      'Channel details filled from QR — save to apply',
-    );
+    const offers: Record<string, unknown>[] = [];
+    const listener = (event: Event) => {
+      offers.push((event as CustomEvent<Record<string, unknown>>).detail);
+    };
+    window.addEventListener('mesh-client:meshcoreChannelFromQr', listener);
+    try {
+      await user.click(screen.getByRole('button', { name: '+ Add Channel' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Scan a channel QR code to add or join it' }),
+      );
+      await user.click(screen.getByLabelText('mock-qr-ingest'));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(offers).toHaveLength(1);
+      expect(offers[0]).toMatchObject({
+        name: 'FromQr',
+        secretHex: 'ab'.repeat(16),
+        regionScope: '#metro',
+      });
+      expect(props.onSetChannel).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('mesh-client:meshcoreChannelFromQr', listener);
+    }
   });
 });

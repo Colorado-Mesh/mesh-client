@@ -42,7 +42,7 @@ vi.mock('../validate-ipc-sender', () => ({
 }));
 
 vi.mock('../log-service', () => ({
-  sanitizeLogMessage: (s: string) => s,
+  sanitizeLogMessage: vi.fn((s: string) => s),
 }));
 
 vi.mock('../reticulum-config-paths', () => ({
@@ -99,6 +99,7 @@ import {
   VOICE_MEMO_STOP_API_PATH,
 } from '../../shared/reticulum-voice-memo-types';
 import { reticulumStartAbortError } from '../../shared/reticulumStartAbort';
+import { sanitizeLogMessage } from '../log-service';
 import {
   isAllowedNomadContentSourcePath,
   readFirstExistingConfig,
@@ -438,6 +439,21 @@ describe('registerReticulumIpcHandlers', () => {
         __reticulumProxyError: true,
         message: 'Reticulum sidecar is not running',
       });
+    });
+
+    it('sanitizes renderer-supplied proxy path before appending it to failure logs', async () => {
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      manager.proxyPost.mockRejectedValueOnce(new Error('Reticulum sidecar is not running'));
+      const apiPath = '/api/v1/peers?x=\nFORGED LINE';
+      try {
+        await expect(handlers.get('reticulum:proxyPost')?.(event, apiPath, {})).resolves.toEqual({
+          __reticulumProxyError: true,
+          message: 'Reticulum sidecar is not running',
+        });
+        expect(sanitizeLogMessage).toHaveBeenCalledWith(apiPath);
+      } finally {
+        debugSpy.mockRestore();
+      }
     });
 
     it('proxyGet rethrows unexpected manager failures', async () => {

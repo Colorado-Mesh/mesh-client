@@ -495,6 +495,7 @@ import {
   rememberMeshcoreFloodScopePreset,
   saveMeshcoreFloodScopePresets,
 } from './lib/meshcoreFloodScopePresetsStorage';
+import { withMeshcoreFloodScopeOverride } from './lib/meshcoreFloodScopeSend';
 import {
   filterMeshcoreLocalTerminalMessages,
   isMeshcoreLocalTerminalNode,
@@ -1212,6 +1213,8 @@ function AppContent() {
       ? parsed.meshcoreFloodScopeHashtag
       : DEFAULT_APP_SETTINGS_SHARED.meshcoreFloodScopeHashtag;
   });
+  const latest_meshcoreFloodScopeHashtagRef = useRef(meshcoreFloodScopeHashtag);
+  latest_meshcoreFloodScopeHashtagRef.current = meshcoreFloodScopeHashtag;
   const [meshcoreFloodScopePresets, setMeshcoreFloodScopePresets] = useState(() =>
     loadMeshcoreFloodScopePresets(),
   );
@@ -3048,9 +3051,32 @@ function AppContent() {
       (send: typeof meshtasticSendMessage): ChatOutboxSendFn =>
       (text, channel, destination, replyId) =>
         send(text, channel, destination, replyId == null ? undefined : String(replyId));
+    const wrapMeshcore =
+      (send: typeof meshcoreSendMessage): ChatOutboxSendFn =>
+      async (text, channel, destination, replyId) => {
+        let result: string | null | undefined;
+        const doSend = (): Promise<void> => {
+          result = send(text, channel, destination, replyId == null ? undefined : String(replyId));
+          return Promise.resolve();
+        };
+        const apply = latest_meshcorePanelActionsRef.current.applyMeshcoreFloodScopeHashtag;
+        if (typeof apply === 'function') {
+          // Background emergency/scheduled rows must also serialize with temporary media scope
+          // overrides and retry any pending scope restore before transmitting.
+          await withMeshcoreFloodScopeOverride(
+            apply,
+            latest_meshcoreFloodScopeHashtagRef.current,
+            undefined,
+            doSend,
+          );
+        } else {
+          await doSend();
+        }
+        return result;
+      };
     return protocolRecord(
       wrap(meshtasticSendMessage),
-      wrap(meshcoreSendMessage),
+      wrapMeshcore(meshcoreSendMessage),
       wrap(reticulumSendMessage),
       wrap(meshcomSendMessage),
     );
@@ -6204,6 +6230,8 @@ function AppContent() {
               latest_protocolConnectRef.current(protocol, 'tcp', httpAddress),
             connectUdp: (httpAddress) =>
               latest_protocolConnectRef.current(protocol, 'udp', httpAddress),
+            connectNetconsole: (httpAddress) =>
+              latest_protocolConnectRef.current(protocol, 'netconsole', httpAddress),
           })
             .catch((err: unknown) => {
               logRfReconnectFailure('[App] handleReconnect failed', err);
@@ -10455,7 +10483,7 @@ function AppContent() {
             onAddMember={contactGroups.addMember}
             onRemoveMember={contactGroups.removeMember}
             onLoadMembers={contactGroups.loadMembers}
-            memberIds={contactGroups.groupMemberIds}
+            memberIds={contactGroups.managerMemberIds}
           />
         </Suspense>
       )}

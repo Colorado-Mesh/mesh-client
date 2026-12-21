@@ -123,6 +123,7 @@ export function useProtocolRfAutoConnect({
 }: UseProtocolRfAutoConnectOptions): boolean {
   const firedRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelStartupAttemptRef = useRef<(() => void) | null>(null);
   const connectAutomaticRef = useRef(connectAutomatic);
   /**
    * True from the first render until the startup auto-connect attempt settles (or the
@@ -169,6 +170,7 @@ export function useProtocolRfAutoConnect({
     let serialAbortSettled: Promise<void> = Promise.resolve();
     /** Armed for this serial open. Rejection stays on this id until the open settles. */
     let serialOpenGuard: number | undefined;
+    let serialAutoConnectEpoch: number | null = null;
 
     const clearSerialOpenGuard = () => {
       if (serialOpenGuard === undefined) return;
@@ -184,6 +186,32 @@ export function useProtocolRfAutoConnect({
         timeoutRef.current = null;
       }
     };
+    const cancelStartupAttempt = () => {
+      if (cancelled) return;
+      cancelled = true;
+      clearSerialOpenGuard();
+      if (serialAutoConnectEpoch != null) {
+        endProtocolSerialRfAutoConnectAttempt(protocol, serialAutoConnectEpoch);
+        serialAutoConnectEpoch = null;
+      }
+      serialOpenPending = false;
+      clearAutoConnectTimeout();
+      setAutoConnectPending(false);
+      if (cancelStartupAttemptRef.current === cancelStartupAttempt) {
+        cancelStartupAttemptRef.current = null;
+      }
+      notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+    };
+    cancelStartupAttemptRef.current = cancelStartupAttempt;
+    const settleStartupAttempt = () => {
+      if (cancelStartupAttemptRef.current === cancelStartupAttempt) {
+        cancelStartupAttemptRef.current = null;
+      }
+      // Scope the cancel latch to this startup attempt so a later automatic serial reconnect
+      // still gets its single open retry.
+      resetProtocolRfAutoConnectCancel(protocol);
+      notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+    };
     const startAutoConnectTimeout = () => {
       clearAutoConnectTimeout();
       timeoutRef.current = setTimeout(() => {
@@ -194,7 +222,7 @@ export function useProtocolRfAutoConnect({
         if (isProtocolRfAutoConnectCancelled(protocol)) {
           setAutoConnectPending(false);
           clearAutoConnectTimeout();
-          notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+          settleStartupAttempt();
           return;
         }
         if (serialOpenPending) {
@@ -210,7 +238,7 @@ export function useProtocolRfAutoConnect({
             if (!lastBleId) {
               // No BLE fallback will run; settle pending even if the serial open never rejects.
               setAutoConnectPending(false);
-              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+              settleStartupAttempt();
             }
           });
           return;
@@ -219,14 +247,14 @@ export function useProtocolRfAutoConnect({
         setAutoConnectPending(false);
         void abortProtocolRfAutoConnectSession(protocol).finally(() => {
           clearAutoConnectTimeout();
-          notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+          settleStartupAttempt();
         });
       }, PROTOCOL_RF_AUTO_CONNECT_TIMEOUT_MS);
     };
     const onAutoConnectCancelled = () => {
       setAutoConnectPending(false);
       clearAutoConnectTimeout();
-      notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+      settleStartupAttempt();
     };
     const onAutoConnectFailed = (
       error: unknown,
@@ -247,7 +275,7 @@ export function useProtocolRfAutoConnect({
       console.warn(
         `mcL0763 [useProtocolRfAutoConnect] ${protocol} ${transport} auto-connect failed: ${errLikeToLogString(error)}`,
       );
-      notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+      settleStartupAttempt();
     };
     const isAutoConnectAbortError = (error: unknown): boolean =>
       error instanceof DOMException && error.name === 'AbortError';
@@ -373,7 +401,7 @@ export function useProtocolRfAutoConnect({
               });
               setAutoConnectPending(false);
               clearAutoConnectTimeout();
-              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+              settleStartupAttempt();
             })
             .catch((bleError: unknown) => {
               if (isCancelled() || isAutoConnectAbortError(bleError)) {
@@ -401,8 +429,6 @@ export function useProtocolRfAutoConnect({
       const transport = lastConnection.type === 'http' ? 'http' : 'tcp';
       onAutoConnectFailed(error, transport);
     };
-
-    let serialAutoConnectEpoch: number | null = null;
 
     const runStartupAutoConnect = async (): Promise<void> => {
       if (protocol !== 'meshtastic' && protocol !== 'meshcore' && protocol !== 'meshcom') {
@@ -457,7 +483,7 @@ export function useProtocolRfAutoConnect({
             }
             setAutoConnectPending(false);
             clearAutoConnectTimeout();
-            notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+            settleStartupAttempt();
           })
           .catch(onSerialAutoConnectFailed);
         return;
@@ -469,7 +495,7 @@ export function useProtocolRfAutoConnect({
             if (!finished) return;
             setAutoConnectPending(false);
             clearAutoConnectTimeout();
-            notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+            settleStartupAttempt();
           })
           .catch((error: unknown) => {
             if (isCancelled() || isAutoConnectAbortError(error)) {
@@ -509,7 +535,7 @@ export function useProtocolRfAutoConnect({
                 }
                 setAutoConnectPending(false);
                 clearAutoConnectTimeout();
-                notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+                settleStartupAttempt();
               })
               .catch(onTcpAutoConnectFailed);
             return;
@@ -529,7 +555,7 @@ export function useProtocolRfAutoConnect({
               }
               setAutoConnectPending(false);
               clearAutoConnectTimeout();
-              notifyPrimaryAutoConnectSettledIfNeeded(protocol);
+              settleStartupAttempt();
             })
             .catch(onTcpAutoConnectFailed);
           return;
@@ -549,6 +575,9 @@ export function useProtocolRfAutoConnect({
 
     return () => {
       cancelled = true;
+      if (cancelStartupAttemptRef.current === cancelStartupAttempt) {
+        cancelStartupAttemptRef.current = null;
+      }
     };
     // Intentionally omit state.status: connectAutomatic → prepareRfConnect flips status to
     // connecting and must not re-run cleanup (that would set cancelled and skip serial→BLE
@@ -565,11 +594,24 @@ export function useProtocolRfAutoConnect({
   );
 
   useEffect(() => {
-    if (state.status === 'configured' && timeoutRef.current) {
+    if (state.status !== 'configured') return;
+    if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
     }
-  }, [state.status]);
+    if (isProtocolRfAutoConnectCancelled(protocol)) {
+      // Manual Connect/Cancel owns the live session; settle any stale startup attempt (and its
+      // pending state) without tearing that session down.
+      cancelStartupAttemptRef.current?.();
+    } else {
+      // The configured connection defers the prompt; clear startup pending once this effect
+      // returns so a configured session never leaves it set after a later disconnect.
+      queueMicrotask(() => {
+        setAutoConnectPending(false);
+      });
+    }
+    resetProtocolRfAutoConnectCancel(protocol);
+  }, [state.status, protocol]);
 
   return enabled && state.status === 'disconnected' && autoConnectPending;
 }

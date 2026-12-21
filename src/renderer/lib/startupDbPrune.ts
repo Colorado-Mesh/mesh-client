@@ -7,6 +7,7 @@ import { errLikeToLogString } from './errLikeToLogString';
 import { fetchMessageRetention, RRC_MESSAGE_RETENTION_DEFAULT_AGE_DAYS } from './messageRetention';
 import { parseStoredJson } from './parseStoredJson';
 import { measureRendererTimingAsync } from './rendererTimings';
+import { notifyReticulumDestinationVerificationChanged } from './reticulum/reticulumDestinationVerificationEvents';
 import { MAX_MESH_ENTITY_CAP, SESSION_DB_PRUNE_INTERVAL_MS } from './sessionMemoryCaps';
 
 let startupDbPrunePromise: Promise<void> | null = null;
@@ -295,12 +296,19 @@ function buildPreHydrateRetentionTasks(
         : 30;
     tasks.push(
       () =>
-        window.electronAPI.db.deleteReticulumDestinationsByAge(days).catch((e: unknown) => {
-          console.warn(
-            `mcL1154 [App] ${label} deleteReticulumDestinationsByAge failed ` +
-              errLikeToLogString(e),
-          );
-        }),
+        window.electronAPI.db
+          .deleteReticulumDestinationsByAge(days)
+          .then((res) => {
+            if (res.changes > 0) {
+              notifyReticulumDestinationVerificationChanged();
+            }
+          })
+          .catch((e: unknown) => {
+            console.warn(
+              `mcL1154 [App] ${label} deleteReticulumDestinationsByAge failed ` +
+                errLikeToLogString(e),
+            );
+          }),
       () =>
         window.electronAPI.db.pruneReticulumIdentityActivityByAge(days).catch((e: unknown) => {
           console.warn(
@@ -316,12 +324,19 @@ function buildPreHydrateRetentionTasks(
         ? Math.min(100_000, s.reticulumDestinationCapCount)
         : DEFAULT_APP_SETTINGS_SHARED.reticulumDestinationCapCount;
     tasks.push(() =>
-      window.electronAPI.db.pruneReticulumDestinationsByCount(cap).catch((e: unknown) => {
-        console.warn(
-          `mcL1156 [App] ${label} pruneReticulumDestinationsByCount failed ` +
-            errLikeToLogString(e),
-        );
-      }),
+      window.electronAPI.db
+        .pruneReticulumDestinationsByCount(cap)
+        .then((res) => {
+          if (res.changes > 0) {
+            notifyReticulumDestinationVerificationChanged();
+          }
+        })
+        .catch((e: unknown) => {
+          console.warn(
+            `mcL1156 [App] ${label} pruneReticulumDestinationsByCount failed ` +
+              errLikeToLogString(e),
+          );
+        }),
     );
   }
   // Always bound MeshCom contacts (DoS: unique spoofed callsigns).

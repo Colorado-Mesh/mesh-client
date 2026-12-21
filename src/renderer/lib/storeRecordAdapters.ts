@@ -663,6 +663,21 @@ export function chatMessageToMessageRecord(msg: ChatMessage): MessageRecord {
     ...(msg.channelKey ? { channelKey: msg.channelKey } : {}),
     ...(msg.radioNodeId != null ? { radioNodeId: msg.radioNodeId } : {}),
     ...(msg.meshcoreDedupeKey ? { meshcoreDedupeKey: msg.meshcoreDedupeKey } : {}),
+    ...(msg.meshcoreWireText ? { meshcoreWireText: msg.meshcoreWireText } : {}),
+    ...(msg.reticulumDeliveryMethod
+      ? { reticulumDeliveryMethod: msg.reticulumDeliveryMethod }
+      : {}),
+    ...(msg.reticulumAttachmentPath
+      ? { reticulumAttachmentPath: msg.reticulumAttachmentPath }
+      : {}),
+    ...(msg.reticulumAttachments?.length ? { reticulumAttachments: msg.reticulumAttachments } : {}),
+    ...(msg.reticulumAttachmentKind
+      ? { reticulumAttachmentKind: msg.reticulumAttachmentKind }
+      : {}),
+    ...(msg.reticulumAudioMode != null ? { reticulumAudioMode: msg.reticulumAudioMode } : {}),
+    ...(msg.reticulumAudioDurationSec != null
+      ? { reticulumAudioDurationSec: msg.reticulumAudioDurationSec }
+      : {}),
   };
 }
 

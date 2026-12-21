@@ -222,16 +222,40 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
 
 class IpcUdpConnection implements MeshComConnection {
   readonly transport = 'udp' as const;
-  onData: ((bytes: Uint8Array) => void) | null = null;
   onDisconnected: (() => void) | null = null;
   private cleanupFns: (() => void)[] = [];
+  private _onData: ((bytes: Uint8Array) => void) | null = null;
+  /** Datagrams that arrive after connect but before Protocol.subscribe sets onData. */
+  private pendingInbound: Uint8Array[] = [];
 
   constructor(private readonly host: string) {}
+
+  get onData(): ((bytes: Uint8Array) => void) | null {
+    return this._onData;
+  }
+
+  set onData(handler: ((bytes: Uint8Array) => void) | null) {
+    this._onData = handler;
+    if (!handler || this.pendingInbound.length === 0) return;
+    const queued = this.pendingInbound;
+    this.pendingInbound = [];
+    for (const chunk of queued) {
+      handler(chunk);
+    }
+  }
+
+  private deliverInbound(frame: Uint8Array): void {
+    if (this._onData) {
+      this._onData(frame);
+      return;
+    }
+    pushBoundedPendingFrame(this.pendingInbound, frame);
+  }
 
   async connect(): Promise<void> {
     const offData = window.electronAPI.meshcom.udp.onData((bytes) => {
       const frame = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-      this.onData?.(frame);
+      this.deliverInbound(frame);
     });
     const offDisc = window.electronAPI.meshcom.udp.onDisconnected(() => {
       this.onDisconnected?.();
@@ -251,7 +275,8 @@ class IpcUdpConnection implements MeshComConnection {
 
   /** Unsubscribe this open only. The shared UDP socket stays up for the live sibling. */
   releaseLocal(): void {
-    this.onData = null;
+    this._onData = null;
+    this.pendingInbound = [];
     this.onDisconnected = null;
     releaseCleanupFns(this.cleanupFns);
   }
@@ -293,7 +318,6 @@ class IpcNetConsoleConnection extends IpcMeshcomTcpConnectionBase {
 /** Web Serial console at {@link MESHCOM_SERIAL_BAUD}. */
 class WebSerialMeshComConnection implements MeshComConnection {
   readonly transport = 'serial' as const;
-  onData: ((bytes: Uint8Array) => void) | null = null;
   onDisconnected: (() => void) | null = null;
 
   private port: SerialPort | null = null;
@@ -301,11 +325,36 @@ class WebSerialMeshComConnection implements MeshComConnection {
   private writable: WritableStream<Uint8Array> | null = null;
   private closed = false;
   private disconnectListener: ((event: Event) => void) | null = null;
+  private _onData: ((bytes: Uint8Array) => void) | null = null;
+  /** Chunks that arrive after connect but before Protocol.subscribe sets onData. */
+  private pendingInbound: Uint8Array[] = [];
 
   constructor(
     private readonly portSignature?: string | null,
     private readonly allowPortPicker = true,
   ) {}
+
+  get onData(): ((bytes: Uint8Array) => void) | null {
+    return this._onData;
+  }
+
+  set onData(handler: ((bytes: Uint8Array) => void) | null) {
+    this._onData = handler;
+    if (!handler || this.pendingInbound.length === 0) return;
+    const queued = this.pendingInbound;
+    this.pendingInbound = [];
+    for (const chunk of queued) {
+      handler(chunk);
+    }
+  }
+
+  private deliverInbound(frame: Uint8Array): void {
+    if (this._onData) {
+      this._onData(frame);
+      return;
+    }
+    pushBoundedPendingFrame(this.pendingInbound, frame);
+  }
 
   async connect(): Promise<void> {
     if (!navigator.serial) {
@@ -389,7 +438,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
         const { value, done } = await reader.read();
         if (done || this.closed) break;
         if (value.byteLength > 0) {
-          this.onData?.(value);
+          this.deliverInbound(value);
         }
       }
     } catch (err) {

@@ -583,6 +583,16 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/updater.ts'),
             ['export function initUpdater() {}', ''].join('\n'),
           );
+          const fetchLinkPreviewPad = 'x'.repeat(400);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/fetchLinkPreview.ts'),
+            [
+              'export async function fetchLinkPreview() {',
+              `  return '${fetchLinkPreviewPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
         }
 
         // Existing shard artifacts must remain untouched, even under CI defaults.

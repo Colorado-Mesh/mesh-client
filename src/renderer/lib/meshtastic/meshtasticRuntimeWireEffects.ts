@@ -537,6 +537,9 @@ export function attachMeshtasticRuntimeWireEffects(
       meshtasticIngestSessionRef.current?.setConfiguring(false);
       stopWatchdog();
       stopGpsInterval();
+      // cleanupSubscriptions nulls the shared identity ref, so capture it first for the
+      // per-identity config slices cleared below.
+      const disconnectedIdentityId = meshtasticIdentityIdRef.current;
       cleanupSubscriptions();
       setTraceRouteResults(new Map());
       setQueueStatus(null);
@@ -546,13 +549,13 @@ export function attachMeshtasticRuntimeWireEffects(
       setWaypoints(new Map());
       setModuleConfigs({});
       setSecurityConfig(null);
-      if (meshtasticIdentityIdRef.current) {
+      if (disconnectedIdentityId) {
         setMeshtasticConfigSlice(
-          meshtasticIdentityIdRef.current,
+          disconnectedIdentityId,
           MESHTASTIC_REGION_PRESETS_SLICE_KEY,
           undefined,
         );
-        setMeshtasticConfigSlice(meshtasticIdentityIdRef.current, 'lora', undefined);
+        setMeshtasticConfigSlice(disconnectedIdentityId, 'lora', undefined);
       }
       setLoraConfig(null);
       setConfigureTargetNodeNumState(null);

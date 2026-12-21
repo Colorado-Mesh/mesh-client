@@ -75,6 +75,16 @@ describe('resolveMeshcoreChannelMessageSender', () => {
     expect(r.senderId).toBe(0x12345678);
     expect(r.displayName).toBe('RF Name');
   });
+
+  it('keeps the Unknown fallback label out of sender resolution', () => {
+    const r = resolveMeshcoreChannelMessageSender({
+      rawText: 'Unknown: Re: hello',
+      recordSenderName: 'Unknown',
+    });
+    expect(r.senderId).toBe(0);
+    expect(r.displayName).toBe('Unknown');
+    expect(r.payload).toBe('Re: hello');
+  });
 });
 
 describe('normalizeMeshcoreIncomingText', () => {
@@ -597,6 +607,67 @@ describe('meshcoreChannelRepairRawText', () => {
       status: 'acked',
     });
     expect(raw).toBe('TB-Dek: @[W0STR mobl] agreed');
+  });
+
+  it('preserves a usable wire sender prefix when the stored sender name is empty', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 0,
+      sender_name: '',
+      payload: 'Alice: hello',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Alice: hello');
+  });
+
+  it('does not treat a bracket-reply body as a sender prefix when the sender name is empty', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 0,
+      sender_name: '',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Unknown: @[Ann] Re: agreed');
+  });
+
+  it('does not treat a colon inside a bracket-reply body as a sender prefix', () => {
+    const raw = meshcoreChannelRepairRawText({
+      sender_id: 2,
+      sender_name: 'Bob',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    });
+    expect(raw).toBe('Bob: @[Ann] Re: agreed');
+  });
+
+  it('keeps the reply link and body colon when repairing a bracket-reply row', () => {
+    const parent: ChatMessage = {
+      sender_id: 1,
+      sender_name: 'Ann',
+      payload: 'morning',
+      channel: 8,
+      timestamp: 3_000_000,
+      status: 'acked',
+      packetId: 77,
+    };
+    const broken: ChatMessage = {
+      sender_id: 2,
+      sender_name: 'Bob',
+      payload: '@[Ann] Re: agreed',
+      channel: 8,
+      timestamp: 3_000_001,
+      status: 'acked',
+    };
+    const out = meshcoreChatMessagesForDisplay([parent, broken]);
+    expect(out[1]?.payload).toBe('Re: agreed');
+    expect(out[1]?.replyId).toBe(77);
+    expect(out[1]?.replyPreviewSender).toBe('Ann');
+    expect(out[1]?.sender_name).toBe('Bob');
   });
 });
 

@@ -21,8 +21,32 @@ import { resetMeshtasticTextSendPacingForTests } from '@/renderer/lib/meshtastic
 import { MESHTASTIC_TEXT_CHUNK_SEND_INTERVAL_MS } from '@/renderer/lib/timeConstants';
 import { useReticulumVoiceMemoStore } from '@/renderer/stores/reticulumVoiceMemoStore';
 import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
+import type { OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
 
 import { ChatComposer } from './ChatComposer';
+
+function outboxEntryFromInput(id: number, entry: OutboxEntryInput): OutboxEntry {
+  return {
+    id,
+    protocol: entry.protocol,
+    viewKey: entry.viewKey,
+    channel: entry.channel,
+    toNode: entry.toNode,
+    payload: entry.payload,
+    replyId: entry.replyId,
+    status: entry.status,
+    error: entry.error,
+    attemptCount: 0,
+    nextRetryAt: entry.nextRetryAt,
+    createdAt: 1,
+    updatedAt: 1,
+    groupId: entry.groupId,
+    groupIndex: entry.groupIndex,
+    groupTotal: entry.groupTotal,
+    priority: entry.priority ?? 'normal',
+    identityId: entry.identityId,
+  };
+}
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -99,6 +123,7 @@ vi.mock('react-i18next', () => ({
         'chatPanel.scheduleSendPreset15m': 'In 15 minutes',
         'chatPanel.scheduleSendPreset1h': 'In 1 hour',
         'chatPanel.scheduleSendPresetTomorrow': 'Tomorrow 9:00',
+        'chatPanel.scheduleSendFailed': 'Could not save the scheduled message. Try again.',
         'chatPanel.voiceMemo.recordAria': 'Record voice memo',
         'chatPanel.voiceMemo.sendAria': 'Send voice memo',
         'chatPanel.voiceMemo.recordTooltip': 'Record voice memo tooltip',
@@ -2104,6 +2129,538 @@ describe('ChatComposer', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('timeout');
     });
     expect(onRememberFloodScopePreset).not.toHaveBeenCalled();
+  });
+
+  it('applies the per-channel flood scope override to GIF and location sends', async () => {
+    localStorage.setItem(
+      'mesh-client:appSettings',
+      JSON.stringify({ meshcoreOpenWireCompatEnabled: true }),
+    );
+    const onSendChunk = vi.fn().mockResolvedValue(undefined);
+    const resolveShareLocation = vi.fn().mockResolvedValue({ lat: 39.7392, lon: -104.9903 });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        showFloodScopeOverride
+        floodScopePresets={['#eu']}
+        onSendChunk={onSendChunk}
+        resolveShareLocation={resolveShareLocation}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Change flood scope for this channel' }));
+    fireEvent.click(screen.getByRole('button', { name: '#eu' }));
+
+    await user.click(screen.getByRole('button', { name: 'Insert Giphy GIF' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Giphy URL or id' }), {
+      target: { value: 'g:a5viI92PAF89q' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Send GIF' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenCalledWith('g:a5viI92PAF89q', { floodScopeOverride: '#eu' });
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Share location' }));
+    await waitFor(() => {
+      expect(onSendChunk).toHaveBeenLastCalledWith(expect.any(String), {
+        floodScopeOverride: '#eu',
+      });
+    });
+  });
+
+  it('queues an offline draft once and reports queue failures while keeping the draft', async () => {
+    let resolveQueue: ((value: OutboxEntry) => void) | null = null;
+    const queueOutbox = vi.fn(
+      () =>
+        new Promise<OutboxEntry>((resolve) => {
+          resolveQueue = resolve;
+        }),
+    );
+    const onSendChunk = vi.fn();
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected={false}
+        allowOutbox
+        queueOutbox={queueOutbox as unknown as (entry: OutboxEntryInput) => Promise<OutboxEntry>}
+        onSendChunk={onSendChunk}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'offline hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await Promise.resolve();
+    expect(queueOutbox).toHaveBeenCalledTimes(1);
+    act(() => {
+      resolveQueue?.({ id: 1 } as OutboxEntry);
+    });
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    expect(onSendChunk).not.toHaveBeenCalled();
+  });
+
+  it('shows a send error and keeps the draft when queueing the offline outbox fails', async () => {
+    const queueOutbox = vi.fn().mockRejectedValue(new Error('db locked'));
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected={false}
+        allowOutbox
+        queueOutbox={queueOutbox}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'keep me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Send failed');
+    expect(textarea).toHaveValue('keep me');
+  });
+
+  it('queues only unsent chunks when a live multi-chunk send fails partway', async () => {
+    const onSendChunk = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('radio busy'));
+    const queueOutbox = vi.fn().mockResolvedValue({ id: 1 });
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        onSendChunk={onSendChunk}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 parts' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(1);
+    });
+    const sentChunks = onSendChunk.mock.calls.map((call) => call[0] as string);
+    expect(sentChunks.length).toBeGreaterThanOrEqual(2);
+    expect(queueOutbox.mock.calls[0]?.[0]).toMatchObject({ payload: sentChunks[1] });
+  });
+
+  it('resumes only unqueued chunks when a scheduled multi-chunk send fails partway', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(nextId++, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const rescheduleOutbox = vi.fn().mockResolvedValue(true);
+    const discardOutbox = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        rescheduleOutbox={rescheduleOutbox}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(3);
+    });
+    const payloads = queueOutbox.mock.calls.map(
+      (call) => (call[0] as { payload: string } | undefined)?.payload,
+    );
+    expect(payloads[0]).not.toBe(payloads[2]);
+    expect(payloads[1]).toBe(payloads[2]);
+    expect(rescheduleOutbox).not.toHaveBeenCalled();
+    expect(discardOutbox).not.toHaveBeenCalled();
+  });
+
+  it('reschedules persisted prefix chunks when the chosen time changes on retry', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(nextId++, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const rescheduleOutbox = vi.fn((id: number, scheduledAt: number) => {
+      const row = rows.find((r) => r.id === id);
+      if (!row) return Promise.resolve(false);
+      row.nextRetryAt = scheduledAt;
+      return Promise.resolve(true);
+    });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        rescheduleOutbox={rescheduleOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    const firstTime = queueOutbox.mock.calls[0]?.[0]?.nextRetryAt;
+    fireEvent.click(screen.getByRole('button', { name: 'In 1 hour' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(3);
+    });
+    const retryEntry = queueOutbox.mock.calls[2]?.[0];
+    if (!retryEntry) throw new Error('missing retry entry');
+    expect(retryEntry.nextRetryAt).not.toBe(firstTime);
+    expect(rescheduleOutbox).toHaveBeenCalledWith(1, retryEntry.nextRetryAt);
+    expect(rows.map((r) => r.nextRetryAt)).toEqual([
+      retryEntry.nextRetryAt,
+      retryEntry.nextRetryAt,
+    ]);
+  });
+
+  it('restarts the full draft when a persisted prefix row is gone before retry', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(nextId++, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const discardOutbox = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    // Simulate the user cancelling the queued prefix row from the outbox list.
+    rows.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(4);
+    });
+    const payloads = queueOutbox.mock.calls.map(
+      (call) => (call[0] as { payload: string } | undefined)?.payload,
+    );
+    expect(payloads[2]).toBe(payloads[0]);
+    expect(payloads[3]).toBe(payloads[1]);
+    expect(discardOutbox).not.toHaveBeenCalled();
+  });
+
+  it('rolls back partial scheduled rows when cancelling the dialog', async () => {
+    const rows: OutboxEntry[] = [];
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(rows.length + 1, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const discardOutbox = vi.fn((id: number) => {
+      const index = rows.findIndex((r) => r.id === id);
+      if (index >= 0) rows.splice(index, 1);
+      return Promise.resolve();
+    });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledWith(1);
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it('reports failed cancellation cleanup and retries rollback on the next cancel', async () => {
+    const rows: OutboxEntry[] = [];
+    let failed = false;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = outboxEntryFromInput(rows.length + 1, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const discardOutbox = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('still locked'))
+      .mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save the scheduled message. Try again.',
+    );
+    // Progress is retained for the failed row, so closing a reopened dialog retries cleanup.
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledTimes(2);
+    });
+    expect(rows).toHaveLength(1);
+  });
+
+  it('waits for an in-flight enqueue before rolling back a cancelled schedule', async () => {
+    const rows: OutboxEntry[] = [];
+    let resolveSecond: ((row: OutboxEntry) => void) | undefined;
+    let call = 0;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      call += 1;
+      if (call === 1) {
+        const row = outboxEntryFromInput(1, entry);
+        rows.push(row);
+        return Promise.resolve(row);
+      }
+      return new Promise<OutboxEntry>((resolve) => {
+        resolveSecond = resolve;
+      });
+    });
+    const discardOutbox = vi.fn((id: number) => {
+      const index = rows.findIndex((r) => r.id === id);
+      if (index >= 0) rows.splice(index, 1);
+      return Promise.resolve();
+    });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(discardOutbox).not.toHaveBeenCalled();
+    const secondEntry = queueOutbox.mock.calls[1]?.[0];
+    if (!secondEntry) throw new Error('missing second entry');
+    const secondRow = outboxEntryFromInput(2, secondEntry);
+    rows.push(secondRow);
+    resolveSecond?.(secondRow);
+    await waitFor(() => {
+      expect(discardOutbox.mock.calls.map((c) => c[0])).toEqual([1, 2]);
+    });
+    expect(rows).toEqual([]);
+    expect(screen.getByRole('textbox')).toHaveValue('a'.repeat(60));
+  });
+
+  it('rejects scheduled prefix rows owned by another identity and restarts the full draft', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    let failed = false;
+    let currentIdentity = 'id-a';
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (!failed && rows.length === 1) {
+        failed = true;
+        return Promise.reject(new Error('db locked'));
+      }
+      const row = { ...outboxEntryFromInput(nextId++, entry), identityId: currentIdentity };
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const discardOutbox = vi.fn((id: number) => {
+      const index = rows.findIndex((r) => r.id === id);
+      if (index >= 0) rows.splice(index, 1);
+      return Promise.resolve();
+    });
+    const user = userEvent.setup();
+    const props = {
+      protocol: 'reticulum' as const,
+      viewKey: 'rrc:hub:general',
+      isConnected: true,
+      allowOutbox: true,
+      allowScheduledSend: true,
+      payloadLimit: 50,
+      useWireByteCount: true,
+      shouldSuppressLimits: () => false,
+      queueOutbox,
+      outboxRows: rows,
+      discardOutbox,
+      onSendChunk: vi.fn(),
+      sendButtonLabel: 'Send',
+    };
+    const { rerender } = render(<ChatComposer {...props} identityId="id-a" />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(2);
+    });
+    currentIdentity = 'id-b';
+    rerender(<ChatComposer {...props} identityId="id-b" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(queueOutbox).toHaveBeenCalledTimes(4);
+    });
+    expect(discardOutbox).toHaveBeenCalledWith(1);
+    const payloads = queueOutbox.mock.calls.map(
+      (call) => (call[0] as { payload: string } | undefined)?.payload,
+    );
+    expect(payloads[2]).toBe(payloads[0]);
+    expect(payloads[3]).toBe(payloads[1]);
   });
 
   describe('VoiceMemoComposerButton', () => {

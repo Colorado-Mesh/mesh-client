@@ -70,6 +70,20 @@ describe('messageStore structural sharing', () => {
 
     expect(useMessageStore.getState()).toBe(stateBefore);
   });
+
+  it('updates an existing record when only MeshCore wire/dedupe metadata changes', () => {
+    const base: MessageRecord = {
+      ...sampleRecord('metadata'),
+      meshcoreDedupeKey: 'Alice: hi',
+    };
+    upsertMessage(ID_A, base);
+
+    upsertMessage(ID_A, { ...base, meshcoreWireText: '@[Bob] hi' });
+    expect(useMessageStore.getState().messages[ID_A]?.metadata?.meshcoreWireText).toBe('@[Bob] hi');
+
+    upsertMessage(ID_A, { ...base, meshcoreWireText: '@[Bob] hi', meshcoreDedupeKey: 'new-key' });
+    expect(useMessageStore.getState().messages[ID_A]?.metadata?.meshcoreDedupeKey).toBe('new-key');
+  });
 });
 
 describe('messageStore replace and prune', () => {

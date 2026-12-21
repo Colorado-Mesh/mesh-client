@@ -351,6 +351,7 @@ export function startAutoResend(
       onRenamed(event.identityId, event.fromId, event.toId);
       return;
     }
+    if (event.type !== 'added') return;
     const record = event.record;
     if (record.status !== 'sending') return;
     const protocol = protocolOf(event.identityId);

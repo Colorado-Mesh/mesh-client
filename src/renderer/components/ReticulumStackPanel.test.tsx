@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -727,5 +727,65 @@ describe('ReticulumStackPanel', () => {
     expect(vi.mocked(window.electronAPI.reticulum.getStatus).mock.calls.length).toBeGreaterThan(
       callsBeforeTtl,
     );
+  });
+
+  it('consumes a rejected Start Stack promise and logs it', async () => {
+    vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
+      running: false,
+      port: 0,
+      pid: null,
+      interfaceIssueAlert: null,
+    });
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      render(
+        <ReticulumStackPanel
+          connecting={false}
+          onStartStack={() => Promise.reject(new Error('sidecar missing'))}
+          onStopStack={async () => {}}
+        />,
+      );
+      const startButton = await screen.findByRole('button', {
+        name: 'connectionPanel.reticulumStartStack',
+      });
+      fireEvent.click(startButton);
+      await waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('start stack failed'));
+      });
+    } finally {
+      debugSpy.mockRestore();
+    }
+  });
+
+  it('logs a stack settings fetch failure instead of swallowing it', async () => {
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockImplementation((path: string) => {
+      if (path === '/api/v1/stack/settings') {
+        return Promise.reject(new Error('proxy unavailable'));
+      }
+      if (path === '/api/v1/interfaces') {
+        return Promise.resolve({ interfaces: [] });
+      }
+      if (path === '/api/v1/serial/ports') {
+        return Promise.resolve({ ports: [] });
+      }
+      return Promise.resolve({});
+    });
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    try {
+      render(
+        <ReticulumStackPanel
+          connecting={false}
+          onStartStack={async () => {}}
+          onStopStack={async () => {}}
+        />,
+      );
+      await waitFor(() => {
+        expect(debugSpy).toHaveBeenCalledWith(
+          expect.stringContaining('stack settings proxy unavailable'),
+        );
+      });
+    } finally {
+      debugSpy.mockRestore();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { subscribeReticulumDestinationVerificationChanged } from './reticulum/reticulumDestinationVerificationEvents';
 import {
   afterStartupDbPrune,
   resetDbMaintenanceScheduleForTests,
@@ -140,6 +141,33 @@ describe('runStartupDbPrune', () => {
     await runSessionDbPrune();
     expect(deleteByAge).toHaveBeenCalledTimes(1);
     expect(vacuum).not.toHaveBeenCalled();
+  });
+
+  it('notifies Reticulum verification subscribers when destination retention deletes rows', async () => {
+    localStorage.setItem(
+      'mesh-client:appSettings',
+      JSON.stringify({
+        reticulumAutoPruneEnabled: true,
+        reticulumAutoPruneDays: 14,
+        reticulumDestinationCapEnabled: true,
+        reticulumDestinationCapCount: 1234,
+      }),
+    );
+    const deleteByAge = vi.fn().mockResolvedValue({ changes: 2 });
+    const pruneByCount = vi.fn().mockResolvedValue({ changes: 1 });
+    vi.mocked(window.electronAPI.db).deleteReticulumDestinationsByAge = deleteByAge;
+    vi.mocked(window.electronAPI.db).pruneReticulumIdentityActivityByAge = vi
+      .fn()
+      .mockResolvedValue({ changes: 0 });
+    vi.mocked(window.electronAPI.db).pruneReticulumDestinationsByCount = pruneByCount;
+    const onVerificationChanged = vi.fn();
+    const unsubscribe = subscribeReticulumDestinationVerificationChanged(onVerificationChanged);
+    try {
+      await runStartupDbPrune();
+      expect(onVerificationChanged).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
   });
 
   it('runs all protocol retention IPCs regardless of last-active tab', async () => {

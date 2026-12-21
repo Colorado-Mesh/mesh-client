@@ -1442,6 +1442,48 @@ describe('useChatOutbox', () => {
       }
     });
 
+    it('wakes a drain at the earliest normal nextRetryAt after a failed send', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { restore } = mockConsoleWarn();
+      try {
+        const entry = makeEntry({ id: 801, protocol: 'meshcore', priority: 'normal' });
+        vi.mocked(mockOutbox.list).mockResolvedValue([entry]);
+        const sendFn = vi
+          .fn()
+          .mockRejectedValueOnce(new Error('radio busy'))
+          .mockResolvedValue(undefined);
+        renderHook(() => useChatOutbox({ protocol: 'meshcore', isSendAvailable: true, sendFn }));
+        await waitFor(() => {
+          expect(sendFn).toHaveBeenCalledTimes(1);
+        });
+        await waitFor(() => {
+          expect(mockOutbox.updateStatus).toHaveBeenCalledWith(
+            801,
+            'failed',
+            expect.any(String),
+            expect.any(Number),
+            1,
+          );
+        });
+        const retryAt = Number(
+          vi
+            .mocked(mockOutbox.updateStatus)
+            .mock.calls.find((call: unknown[]) => call[0] === 801 && call[1] === 'failed')?.[3],
+        );
+        expect(retryAt - Date.now()).toBeGreaterThan(29_000);
+        vi.mocked(mockOutbox.list).mockResolvedValue([
+          { ...entry, status: 'failed', attemptCount: 1, nextRetryAt: retryAt },
+        ]);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await waitFor(() => {
+          expect(sendFn).toHaveBeenCalledTimes(2);
+        });
+      } finally {
+        restore();
+        vi.useRealTimers();
+      }
+    });
+
     it('does not enforce the soft cap at or below the limit', async () => {
       const existing = Array.from({ length: EMERGENCY_OUTBOX_SOFT_CAP - 1 }, (_, i) =>
         makeEntry({ id: 300 + i, priority: 'emergency', status: 'failed' }),

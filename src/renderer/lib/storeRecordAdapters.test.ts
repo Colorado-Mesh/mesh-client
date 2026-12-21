@@ -163,6 +163,44 @@ describe('store record adapters (merge precedence)', () => {
     expect(messageRecordToChatMessage(record).rxPathCallsigns).toEqual(['IW5EIA-12']);
   });
 
+  it('round-trips meshcoreWireText and Reticulum delivery/attachment fields through MessageRecord', () => {
+    const msg: ChatMessage = {
+      sender_id: 1,
+      sender_name: 'Me',
+      payload: 'hi',
+      channel: 0,
+      timestamp: 1,
+      meshcoreDedupeKey: 'Me: hi',
+      meshcoreWireText: '@[Bob] hi',
+      reticulumDeliveryMethod: 'propagated',
+      reticulumAttachmentPath: '/cache/memo.ogg',
+      reticulumAttachments: [
+        { path: '/cache/memo.ogg', fileName: 'memo.ogg', mimeType: 'audio/ogg' },
+      ],
+      reticulumAttachmentKind: 'audio',
+      reticulumAudioMode: 16,
+      reticulumAudioDurationSec: 1.2,
+    };
+    const record = chatMessageToMessageRecord(msg);
+    expect(record.meshcoreWireText).toBe('@[Bob] hi');
+    expect(record.reticulumDeliveryMethod).toBe('propagated');
+    expect(record.reticulumAttachmentPath).toBe('/cache/memo.ogg');
+    expect(record.reticulumAttachments).toEqual(msg.reticulumAttachments);
+    expect(record.reticulumAttachmentKind).toBe('audio');
+    expect(record.reticulumAudioMode).toBe(16);
+    expect(record.reticulumAudioDurationSec).toBe(1.2);
+
+    const back = messageRecordToChatMessage(record);
+    expect(back.meshcoreDedupeKey).toBe('Me: hi');
+    expect(back.meshcoreWireText).toBe('@[Bob] hi');
+    expect(back.reticulumDeliveryMethod).toBe('propagated');
+    expect(back.reticulumAttachmentPath).toBe('/cache/memo.ogg');
+    expect(back.reticulumAttachments).toEqual(msg.reticulumAttachments);
+    expect(back.reticulumAttachmentKind).toBe('audio');
+    expect(back.reticulumAudioMode).toBe(16);
+    expect(back.reticulumAudioDurationSec).toBe(1.2);
+  });
+
   it('round-trips Meshtastic node metrics between NodeRecord and MeshNode', () => {
     const record: NodeRecord = {
       nodeId: 1,
