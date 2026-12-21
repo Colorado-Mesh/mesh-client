@@ -11396,7 +11396,12 @@
     "collapseSidebar": "Masquer le dépôt sidebar",
     "expandSidebar": "Afficher des dépôts sidebar",
     "collapseRepoTasks": "Masquer les actions de dépôt",
-    "expandRepoTasks": "Afficher les actions de dépôt"
+    "expandRepoTasks": "Afficher les actions de dépôt",
+    "collapseHistory": "Cachez l'histoire",
+    "collapseFiles": "Masquer ses fichiers",
+    "expandFiles": "Afficher une liste de fichiers",
+    "fileContents": "Contenu de fichier",
+    "selectFile": "Sélectionnez un fichier pour afficher son contenu."
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",

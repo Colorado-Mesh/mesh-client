@@ -11411,7 +11411,12 @@
     "collapseSidebar": "隐藏仓库侧边栏",
     "expandSidebar": "显示仓库边栏",
     "collapseRepoTasks": "隐藏仓库操作",
-    "expandRepoTasks": "显示仓库操作"
+    "expandRepoTasks": "显示仓库操作",
+    "collapseHistory": "隐藏历史",
+    "collapseFiles": "隐藏文件列表",
+    "expandFiles": "显示文件列表",
+    "fileContents": "文件内容",
+    "selectFile": "选择一个文件以查看其内容。"
   },
   "rngitHost": {
     "title": "托管一个 rngit 节点",

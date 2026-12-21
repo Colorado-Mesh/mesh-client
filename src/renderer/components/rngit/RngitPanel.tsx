@@ -48,19 +48,22 @@ type RepoTab = 'files' | 'releases' | 'work' | 'admin';
 const RNGIT_CLIENT_JOB_KINDS = new Set(['clone', 'update', 'push_all', 'release_download']);
 const RNGIT_SIDEBAR_COLLAPSED_KEY = 'mesh-client:rngit:sidebarCollapsed';
 const RNGIT_REPO_TASKS_COLLAPSED_KEY = 'mesh-client:rngit:repoTasksCollapsed';
+const RNGIT_HISTORY_OPEN_KEY = 'mesh-client:rngit:historyOpen';
+const RNGIT_FILES_COLUMN_COLLAPSED_KEY = 'mesh-client:rngit:filesColumnCollapsed';
 
-function readStoredCollapsed(key: string): boolean {
+function readStoredFlag(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(key) === '1';
+    const stored = localStorage.getItem(key);
+    return stored === null ? fallback : stored === '1';
   } catch (e: unknown) {
     console.debug('[renderer/components/rngit/RngitPanel] catch:', e);
-    return false;
+    return fallback;
   }
 }
 
-function persistStoredCollapsed(key: string, collapsed: boolean): void {
+function persistStoredFlag(key: string, value: boolean): void {
   try {
-    localStorage.setItem(key, collapsed ? '1' : '0');
+    localStorage.setItem(key, value ? '1' : '0');
   } catch (e: unknown) {
     console.debug('[renderer/components/rngit/RngitPanel] catch:', e);
   }
@@ -110,10 +113,16 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
   const [urlInput, setUrlInput] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    readStoredCollapsed(RNGIT_SIDEBAR_COLLAPSED_KEY),
+    readStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, false),
   );
   const [repoTasksCollapsed, setRepoTasksCollapsed] = useState(() =>
-    readStoredCollapsed(RNGIT_REPO_TASKS_COLLAPSED_KEY),
+    readStoredFlag(RNGIT_REPO_TASKS_COLLAPSED_KEY, false),
+  );
+  const [historyOpen, setHistoryOpen] = useState(() =>
+    readStoredFlag(RNGIT_HISTORY_OPEN_KEY, false),
+  );
+  const [filesColumnCollapsed, setFilesColumnCollapsed] = useState(() =>
+    readStoredFlag(RNGIT_FILES_COLUMN_COLLAPSED_KEY, false),
   );
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
@@ -906,25 +915,6 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
               : ''}
           </p>
         </div>
-        <button
-          type="button"
-          className={BTN}
-          aria-label={t(sidebarCollapsed ? 'rngit.expandSidebar' : 'rngit.collapseSidebar')}
-          title={t(sidebarCollapsed ? 'rngit.expandSidebar' : 'rngit.collapseSidebar')}
-          onClick={() => {
-            setSidebarCollapsed((prev) => {
-              const next = !prev;
-              persistStoredCollapsed(RNGIT_SIDEBAR_COLLAPSED_KEY, next);
-              return next;
-            });
-          }}
-        >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen size={14} aria-hidden />
-          ) : (
-            <PanelLeftClose size={14} aria-hidden />
-          )}
-        </button>
         {status?.identity_hash ? (
           <button
             type="button"
@@ -1003,6 +993,21 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       >
         {!sidebarCollapsed ? (
           <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted text-xs font-semibold">{t('tabs.rngit')}</span>
+              <button
+                type="button"
+                className={BTN}
+                aria-label={t('rngit.collapseSidebar')}
+                title={t('rngit.collapseSidebar')}
+                onClick={() => {
+                  setSidebarCollapsed(true);
+                  persistStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, true);
+                }}
+              >
+                <PanelLeftClose size={14} aria-hidden />
+              </button>
+            </div>
             <div className={PANEL}>
               <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.localCopies')}</p>
               {localRepos.length === 0 ? (
@@ -1178,23 +1183,55 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {!selectedUrl ? (
             <div className={PANEL}>
-              <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
+              <div className="flex items-center gap-2">
+                {sidebarCollapsed ? (
+                  <button
+                    type="button"
+                    className={BTN}
+                    aria-label={t('rngit.expandSidebar')}
+                    title={t('rngit.expandSidebar')}
+                    onClick={() => {
+                      setSidebarCollapsed(false);
+                      persistStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, false);
+                    }}
+                  >
+                    <PanelLeftOpen size={14} aria-hidden />
+                  </button>
+                ) : null}
+                <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
+              </div>
               <p className="text-muted mt-1 text-xs">{t('rngit.emptyHint')}</p>
             </div>
           ) : (
             <>
               <div className={PANEL}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-ink-100 truncate text-sm font-semibold">{selectedUrl}</p>
-                    <p className="text-muted text-xs">
-                      {selectedRepo?.path
-                        ? t('rngit.localPath', { path: selectedRepo.path })
-                        : t('rngit.remoteRepo')}
-                    </p>
-                    {head ? (
-                      <p className="text-muted font-mono text-xs">{t('rngit.head', { head })}</p>
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    {sidebarCollapsed ? (
+                      <button
+                        type="button"
+                        className={BTN}
+                        aria-label={t('rngit.expandSidebar')}
+                        title={t('rngit.expandSidebar')}
+                        onClick={() => {
+                          setSidebarCollapsed(false);
+                          persistStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, false);
+                        }}
+                      >
+                        <PanelLeftOpen size={14} aria-hidden />
+                      </button>
                     ) : null}
+                    <div className="min-w-0">
+                      <p className="text-ink-100 truncate text-sm font-semibold">{selectedUrl}</p>
+                      <p className="text-muted text-xs">
+                        {selectedRepo?.path
+                          ? t('rngit.localPath', { path: selectedRepo.path })
+                          : t('rngit.remoteRepo')}
+                      </p>
+                      {head ? (
+                        <p className="text-muted font-mono text-xs">{t('rngit.head', { head })}</p>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     {!repoTasksCollapsed ? (
@@ -1275,7 +1312,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       onClick={() => {
                         setRepoTasksCollapsed((prev) => {
                           const next = !prev;
-                          persistStoredCollapsed(RNGIT_REPO_TASKS_COLLAPSED_KEY, next);
+                          persistStoredFlag(RNGIT_REPO_TASKS_COLLAPSED_KEY, next);
                           return next;
                         });
                       }}
@@ -1377,151 +1414,243 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
               </div>
 
               {tab === 'files' ? (
-                <div className="grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-2">
-                  <div className={`${PANEL} flex min-h-0 flex-col`}>
-                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.history')}</p>
-                    {!repoReady ? (
-                      <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
-                    ) : commits.length === 0 ? (
-                      <p className="text-muted text-xs">{t('rngit.noCommits')}</p>
-                    ) : (
-                      <ul className="max-h-96 space-y-1 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
-                        {commits.map((c) => (
-                          <li key={c.id}>
-                            <button
-                              type="button"
-                              className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
-                              aria-label={t('rngit.openCommitAria', { subject: c.subject })}
-                              onClick={() => void openCommit(c.id)}
-                            >
-                              <span className="text-ink-100 block truncate">{c.subject}</span>
-                              <span className="text-muted block truncate font-mono">
-                                {c.short_id} {c.author} {fmtTime(c.time)}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {commitsMore && repoReady ? (
-                      <button
-                        type="button"
-                        className={`${BTN} mt-2`}
-                        onClick={() => {
-                          if (!selectedRepo || !localRef) return;
-                          const seq = selectionSeqRef.current;
-                          const request = ++logMoreRequestRef.current;
-                          const repoId = selectedRepo.id;
-                          const refName = localRef;
-                          void rngitApi
-                            .localLog(repoId, refName, commits.length, 50)
-                            .then((res) => {
-                              if (
-                                seq !== selectionSeqRef.current ||
-                                request !== logMoreRequestRef.current ||
-                                localRefRef.current !== refName
-                              ) {
-                                return;
-                              }
-                              if (res.ok) {
-                                setCommits((prev) => [...prev, ...(res.commits ?? [])]);
-                                setCommitsMore(Boolean(res.has_more));
-                              } else {
-                                setError(res.error ?? 'log_failed');
-                              }
-                            })
-                            .catch((e: unknown) => {
-                              if (
-                                seq === selectionSeqRef.current &&
-                                request === logMoreRequestRef.current &&
-                                localRefRef.current === refName
-                              ) {
-                                failApi(e, 'log_failed');
-                              }
-                            });
-                        }}
-                      >
-                        {t('rngit.loadMore')}
-                      </button>
-                    ) : null}
-                    {commitDetail ? (
-                      <div className="border-ink-700 mt-2 space-y-1 border-t pt-2 text-xs">
-                        <p className="text-ink-100 font-mono">{commitDetail.id}</p>
-                        <p className="text-ink-200">{commitDetail.subject}</p>
-                        <p className="text-muted">
-                          {commitDetail.author} &lt;{commitDetail.email}&gt; ·{' '}
-                          {fmtTime(commitDetail.time)}
-                        </p>
-                        <pre className="text-ink-200 max-h-40 overflow-auto whitespace-pre-wrap">
-                          {commitDetail.message}
-                        </pre>
-                        <ul className="space-y-1">
-                          {commitDetail.changes.slice(0, 50).map((ch) => (
-                            <li key={`${ch.kind}-${ch.path}`} className="font-mono">
-                              <span className="text-muted">{ch.kind} </span>
-                              {ch.path}
-                            </li>
-                          ))}
-                        </ul>
+                <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+                  {historyOpen ? (
+                    <section
+                      className={`${PANEL} flex min-h-0 w-72 shrink-0 flex-col overflow-hidden`}
+                    >
+                      <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+                        <p className="text-ink-200 text-xs font-semibold">{t('rngit.history')}</p>
+                        <button
+                          type="button"
+                          className={BTN}
+                          aria-label={t('rngit.collapseHistory')}
+                          title={t('rngit.collapseHistory')}
+                          onClick={() => {
+                            setHistoryOpen(false);
+                            persistStoredFlag(RNGIT_HISTORY_OPEN_KEY, false);
+                          }}
+                        >
+                          <PanelLeftClose size={14} aria-hidden />
+                        </button>
                       </div>
-                    ) : null}
-                  </div>
-
-                  <div className={`${PANEL} flex min-h-0 flex-col`}>
-                    <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.files')}</p>
-                    {!repoReady ? (
-                      <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
-                    ) : (
-                      <>
-                        <div className="mb-2 flex items-center gap-1 text-xs">
-                          <button type="button" className={BTN} onClick={() => void openTree('')}>
-                            /
+                      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                        {!repoReady ? (
+                          <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
+                        ) : commits.length === 0 ? (
+                          <p className="text-muted text-xs">{t('rngit.noCommits')}</p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {commits.map((c) => (
+                              <li key={c.id}>
+                                <button
+                                  type="button"
+                                  className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                                  aria-label={t('rngit.openCommitAria', { subject: c.subject })}
+                                  onClick={() => void openCommit(c.id)}
+                                >
+                                  <span className="text-ink-100 block truncate">{c.subject}</span>
+                                  <span className="text-muted block truncate font-mono">
+                                    {c.short_id} {c.author} {fmtTime(c.time)}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {commitsMore && repoReady ? (
+                          <button
+                            type="button"
+                            className={BTN}
+                            onClick={() => {
+                              if (!selectedRepo || !localRef) return;
+                              const seq = selectionSeqRef.current;
+                              const request = ++logMoreRequestRef.current;
+                              const repoId = selectedRepo.id;
+                              const refName = localRef;
+                              void rngitApi
+                                .localLog(repoId, refName, commits.length, 50)
+                                .then((res) => {
+                                  if (
+                                    seq !== selectionSeqRef.current ||
+                                    request !== logMoreRequestRef.current ||
+                                    localRefRef.current !== refName
+                                  ) {
+                                    return;
+                                  }
+                                  if (res.ok) {
+                                    setCommits((prev) => [...prev, ...(res.commits ?? [])]);
+                                    setCommitsMore(Boolean(res.has_more));
+                                  } else {
+                                    setError(res.error ?? 'log_failed');
+                                  }
+                                })
+                                .catch((e: unknown) => {
+                                  if (
+                                    seq === selectionSeqRef.current &&
+                                    request === logMoreRequestRef.current &&
+                                    localRefRef.current === refName
+                                  ) {
+                                    failApi(e, 'log_failed');
+                                  }
+                                });
+                            }}
+                          >
+                            {t('rngit.loadMore')}
                           </button>
-                          <span className="text-muted truncate">/{treePath}</span>
-                        </div>
-                        <ul className="max-h-64 space-y-1 overflow-y-auto text-xs lg:max-h-none lg:min-h-0 lg:flex-1">
-                          {treeEntries.map((entry) => (
-                            <li key={entry.name}>
-                              <button
-                                type="button"
-                                className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left"
-                                aria-label={t('rngit.openEntryAria', { name: entry.name })}
-                                onClick={() => {
-                                  const next = treePath ? `${treePath}/${entry.name}` : entry.name;
-                                  if (entry.kind === 'dir') void openTree(next);
-                                  else void openFile(next);
-                                }}
-                              >
-                                <span className="font-mono">{entry.name}</span>
-                                <span className="text-muted"> {entry.kind}</span>
-                                {entry.size != null ? (
-                                  <span className="text-muted"> {entry.size} B</span>
-                                ) : null}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                        {fileView ? (
-                          <div className="border-ink-700 mt-2 flex min-h-0 flex-col border-t pt-2 lg:flex-1">
-                            <p className="text-ink-100 mb-1 shrink-0 font-mono text-xs">
-                              {fileView.path}
+                        ) : null}
+                        {commitDetail ? (
+                          <div className="border-ink-700 space-y-1 border-t pt-2 text-xs">
+                            <p className="text-ink-100 font-mono">{commitDetail.id}</p>
+                            <p className="text-ink-200">{commitDetail.subject}</p>
+                            <p className="text-muted">
+                              {commitDetail.author} &lt;{commitDetail.email}&gt; ·{' '}
+                              {fmtTime(commitDetail.time)}
                             </p>
-                            {fileView.text != null ? (
-                              <RngitCodePreview
-                                path={fileView.path}
-                                text={fileView.text}
-                                truncated={fileView.truncated}
-                              />
-                            ) : (
-                              <p className="text-muted text-xs">
-                                {t('rngit.binaryFile', { size: fileView.size ?? 0 })}
-                              </p>
-                            )}
+                            <pre className="text-ink-200 max-h-40 overflow-auto whitespace-pre-wrap">
+                              {commitDetail.message}
+                            </pre>
+                            <ul className="space-y-1">
+                              {commitDetail.changes.slice(0, 50).map((ch) => (
+                                <li key={`${ch.kind}-${ch.path}`} className="font-mono">
+                                  <span className="text-muted">{ch.kind} </span>
+                                  {ch.path}
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         ) : null}
-                      </>
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {!filesColumnCollapsed ? (
+                    <section
+                      className={`${PANEL} flex min-h-0 w-72 shrink-0 flex-col overflow-hidden`}
+                    >
+                      <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+                        <p className="text-ink-200 text-xs font-semibold">{t('rngit.files')}</p>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            className={`${BTN} ${historyOpen ? 'bg-ink-700' : ''}`}
+                            aria-pressed={historyOpen}
+                            onClick={() => {
+                              const next = !historyOpen;
+                              setHistoryOpen(next);
+                              persistStoredFlag(RNGIT_HISTORY_OPEN_KEY, next);
+                            }}
+                          >
+                            {t('rngit.history')}
+                          </button>
+                          <button
+                            type="button"
+                            className={BTN}
+                            aria-label={t('rngit.collapseFiles')}
+                            title={t('rngit.collapseFiles')}
+                            onClick={() => {
+                              setFilesColumnCollapsed(true);
+                              persistStoredFlag(RNGIT_FILES_COLUMN_COLLAPSED_KEY, true);
+                            }}
+                          >
+                            <PanelLeftClose size={14} aria-hidden />
+                          </button>
+                        </div>
+                      </div>
+                      {!repoReady ? (
+                        <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
+                      ) : (
+                        <>
+                          <div className="mb-2 flex shrink-0 items-center gap-1 text-xs">
+                            <button type="button" className={BTN} onClick={() => void openTree('')}>
+                              /
+                            </button>
+                            <span className="text-muted truncate">/{treePath}</span>
+                          </div>
+                          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto text-xs">
+                            {treeEntries.map((entry) => (
+                              <li key={entry.name}>
+                                <button
+                                  type="button"
+                                  className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left"
+                                  aria-label={t('rngit.openEntryAria', { name: entry.name })}
+                                  onClick={() => {
+                                    const next = treePath
+                                      ? `${treePath}/${entry.name}`
+                                      : entry.name;
+                                    if (entry.kind === 'dir') void openTree(next);
+                                    else void openFile(next);
+                                  }}
+                                >
+                                  <span className="font-mono">{entry.name}</span>
+                                  <span className="text-muted"> {entry.kind}</span>
+                                  {entry.size != null ? (
+                                    <span className="text-muted"> {entry.size} B</span>
+                                  ) : null}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </section>
+                  ) : null}
+
+                  <section
+                    className={`${PANEL} flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
+                  >
+                    <div className="mb-2 flex shrink-0 items-center gap-2">
+                      {filesColumnCollapsed ? (
+                        <button
+                          type="button"
+                          className={BTN}
+                          aria-label={t('rngit.expandFiles')}
+                          title={t('rngit.expandFiles')}
+                          onClick={() => {
+                            setFilesColumnCollapsed(false);
+                            persistStoredFlag(RNGIT_FILES_COLUMN_COLLAPSED_KEY, false);
+                          }}
+                        >
+                          <PanelLeftOpen size={14} aria-hidden />
+                        </button>
+                      ) : null}
+                      {filesColumnCollapsed && !historyOpen ? (
+                        <button
+                          type="button"
+                          className={BTN}
+                          aria-pressed={false}
+                          onClick={() => {
+                            setHistoryOpen(true);
+                            persistStoredFlag(RNGIT_HISTORY_OPEN_KEY, true);
+                          }}
+                        >
+                          {t('rngit.history')}
+                        </button>
+                      ) : null}
+                      <p className="text-ink-200 min-w-0 flex-1 truncate text-xs font-semibold">
+                        {fileView ? fileView.path : t('rngit.fileContents')}
+                      </p>
+                    </div>
+                    {!repoReady ? (
+                      <p className="text-muted text-xs">{t('rngit.cloneToBrowse')}</p>
+                    ) : fileView ? (
+                      fileView.text != null ? (
+                        <div className="flex min-h-0 flex-1 flex-col">
+                          <RngitCodePreview
+                            path={fileView.path}
+                            text={fileView.text}
+                            truncated={fileView.truncated}
+                          />
+                        </div>
+                      ) : (
+                        <p className="text-muted text-xs">
+                          {t('rngit.binaryFile', { size: fileView.size ?? 0 })}
+                        </p>
+                      )
+                    ) : (
+                      <p className="text-muted text-xs">{t('rngit.selectFile')}</p>
                     )}
-                  </div>
+                  </section>
                 </div>
               ) : null}
 

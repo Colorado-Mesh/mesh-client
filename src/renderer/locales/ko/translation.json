@@ -11415,7 +11415,12 @@
     "collapseSidebar": "저장소 사이드바 숨기기",
     "expandSidebar": "저장소 사이드바 표시",
     "collapseRepoTasks": "저장소 작업 숨기기",
-    "expandRepoTasks": "저장소 작업 표시"
+    "expandRepoTasks": "저장소 작업 표시",
+    "collapseHistory": "역사 숨기기",
+    "collapseFiles": "파일 목록 숨기기",
+    "expandFiles": "파일 목록 표시",
+    "fileContents": "파일 내용",
+    "selectFile": "그 내용을 볼 파일을 선택합니다."
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",

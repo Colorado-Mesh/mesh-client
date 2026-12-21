@@ -11385,7 +11385,12 @@
     "collapseSidebar": "リポジトリサイドバーを隠す",
     "expandSidebar": "リポジトリサイドバーを表示",
     "collapseRepoTasks": "リポジトリアクションを隠す",
-    "expandRepoTasks": "リポジトリアクションを表示する"
+    "expandRepoTasks": "リポジトリアクションを表示する",
+    "collapseHistory": "履歴を隠す",
+    "collapseFiles": "ファイルリストを非表示",
+    "expandFiles": "ファイル一覧を表示",
+    "fileContents": "ファイルの内容",
+    "selectFile": "ファイルを選択して、その内容を表示してください。"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",

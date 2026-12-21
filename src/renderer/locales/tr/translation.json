@@ -11424,7 +11424,12 @@
     "collapseSidebar": "Depozitif kenar çubuğu gizle",
     "expandSidebar": "Depozitif kenar çubuğu göster",
     "collapseRepoTasks": "Depozitif eylemleri gizle",
-    "expandRepoTasks": "Depozitif eylemleri göster"
+    "expandRepoTasks": "Depozitif eylemleri göster",
+    "collapseHistory": "Tarihi gizle",
+    "collapseFiles": "Dosya listesini gizle",
+    "expandFiles": "Dosya listesini göster",
+    "fileContents": "Dosya içeriği",
+    "selectFile": "İçeriği görüntülemek için bir dosya seçin."
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",

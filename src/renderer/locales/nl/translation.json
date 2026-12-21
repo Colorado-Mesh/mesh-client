@@ -11377,7 +11377,12 @@
     "collapseSidebar": "Verberg de zijbalk",
     "expandSidebar": "Toon repository zijbalk",
     "collapseRepoTasks": "Bewaarplaatsacties verbergen",
-    "expandRepoTasks": "Opsepotacties weergeven"
+    "expandRepoTasks": "Opsepotacties weergeven",
+    "collapseHistory": "Geschiedenis verbergen",
+    "collapseFiles": "Bestandslijst verbergen",
+    "expandFiles": "Bestandslijst weergeven",
+    "fileContents": "Bestand inhoud",
+    "selectFile": "Selecteer een bestand om de inhoud ervan te bekijken."
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",

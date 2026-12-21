@@ -11403,7 +11403,12 @@
     "collapseSidebar": "Repository Sidebar ausblenden",
     "expandSidebar": "Repository Sidebar anzeigen",
     "collapseRepoTasks": "Repository-Aktionen ausblenden",
-    "expandRepoTasks": "Repository Aktionen anzeigen"
+    "expandRepoTasks": "Repository Aktionen anzeigen",
+    "collapseHistory": "Geschichte ausblenden",
+    "collapseFiles": "Dateiliste ausblenden",
+    "expandFiles": "Dateiliste anzeigen",
+    "fileContents": "Dateiinhalt",
+    "selectFile": "Wählen Sie eine Datei aus, um den Inhalt anzuzeigen."
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",

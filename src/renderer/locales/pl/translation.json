@@ -11587,7 +11587,12 @@
     "collapseSidebar": "Ukryty pasek boczny repozytorium",
     "expandSidebar": "Pokaż paska boczny repozytorium",
     "collapseRepoTasks": "Ukryjania działań repozytorium",
-    "expandRepoTasks": "Pokaż działania repozytorium"
+    "expandRepoTasks": "Pokaż działania repozytorium",
+    "collapseHistory": "Ukryjanek historii",
+    "collapseFiles": "Ukryjanek listy plików",
+    "expandFiles": "Pokaż listę plików",
+    "fileContents": "Zawartość pliku",
+    "selectFile": "Wybierz plik, aby wyświetlić jego zawartość."
   },
   "rngitHost": {
     "title": "Hosta węzła angit",

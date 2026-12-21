@@ -11591,7 +11591,12 @@
     "collapseSidebar": "Приховати бічну панель сховища",
     "expandSidebar": "Показати бічну панель сховища",
     "collapseRepoTasks": "Приховати дії сховища",
-    "expandRepoTasks": "Показати дії сховища"
+    "expandRepoTasks": "Показати дії сховища",
+    "collapseHistory": "Приховати історію",
+    "collapseFiles": "Приховати список файлів",
+    "expandFiles": "Показати список файлів",
+    "fileContents": "Зміст файлів",
+    "selectFile": "Виберіть файл для перегляду його вмісту."
   },
   "rngitHost": {
     "title": "Організуй вузол rngit",

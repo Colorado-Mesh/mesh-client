@@ -11518,7 +11518,12 @@
     "collapseSidebar": "Skrýt boční panel úložiště",
     "expandSidebar": "Zobrazit boční panel úložiště",
     "collapseRepoTasks": "Skrýt akce úložiště",
-    "expandRepoTasks": "Zobrazit akce úložiště"
+    "expandRepoTasks": "Zobrazit akce úložiště",
+    "collapseHistory": "Skrýt historii",
+    "collapseFiles": "Skrýt seznam souborů",
+    "expandFiles": "Zobrazit seznam souborů",
+    "fileContents": "Obsah souboru",
+    "selectFile": "Vyberte soubor pro zobrazení jeho obsahu."
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",

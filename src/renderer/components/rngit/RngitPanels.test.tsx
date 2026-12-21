@@ -51,6 +51,8 @@ describe('rngit panels', () => {
     mockNodes = [];
     localStorage.removeItem('mesh-client:rngit:sidebarCollapsed');
     localStorage.removeItem('mesh-client:rngit:repoTasksCollapsed');
+    localStorage.removeItem('mesh-client:rngit:historyOpen');
+    localStorage.removeItem('mesh-client:rngit:filesColumnCollapsed');
     useRngitStore.setState({
       status: null,
       nodes: [],
@@ -482,6 +484,39 @@ describe('rngit panels', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'rngit.tab.admin' }));
     expect(await screen.findByText('rngit.errors.permsAdminOnly')).toBeTruthy();
     expect(screen.queryByText('rngit.errors.notAllowed')).toBeNull();
+  });
+
+  it('defaults the Files tab to files and contents with optional collapsible history', async () => {
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+        label: 'rettui-dev/rettui',
+        path: '/tmp/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    proxyPost.mockResolvedValue({
+      ok: true,
+      head: 'refs/heads/main',
+      refs: [{ name: 'refs/heads/main', target: 'a'.repeat(40) }],
+    });
+    render(<RngitPanel isActive />);
+    fireEvent.click(await screen.findByLabelText('rngit.openLocalRepoAria'));
+    expect(await screen.findByText('rngit.fileContents')).toBeTruthy();
+    expect(screen.getByText('rngit.selectFile')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'rngit.openEntryAria' })).toBeTruthy();
+    expect(screen.queryByText('Initial')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.history' }));
+    expect(await screen.findByRole('button', { name: 'rngit.openCommitAria' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseHistory' }));
+    expect(screen.queryByRole('button', { name: 'rngit.openCommitAria' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseFiles' }));
+    expect(screen.queryByRole('button', { name: 'rngit.openEntryAria' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandFiles' }));
+    expect(await screen.findByRole('button', { name: 'rngit.openEntryAria' })).toBeTruthy();
   });
 
   it('uses full-width work document fields', async () => {

@@ -11397,7 +11397,12 @@
     "collapseSidebar": "Menyembunyikan sidebar repositori",
     "expandSidebar": "Tampilkan sidebar repositori",
     "collapseRepoTasks": "Menyembunyikan tindakan repositori",
-    "expandRepoTasks": "Tampilkan tindakan repositori"
+    "expandRepoTasks": "Tampilkan tindakan repositori",
+    "collapseHistory": "Menyembunyikan sejarah",
+    "collapseFiles": "Menyembunyikan daftar file",
+    "expandFiles": "Tampilkan daftar file",
+    "fileContents": "Isi file",
+    "selectFile": "Pilih file untuk melihat isinya."
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",

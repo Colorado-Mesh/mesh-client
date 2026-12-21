@@ -11411,7 +11411,12 @@
     "collapseSidebar": "Nascondi la barra laterale del repository",
     "expandSidebar": "Mostra la barra laterale dei repository",
     "collapseRepoTasks": "Nascondi le azioni di repository",
-    "expandRepoTasks": "Mostra azioni di repository"
+    "expandRepoTasks": "Mostra azioni di repository",
+    "collapseHistory": "Nascondere la storia",
+    "collapseFiles": "Nascondi file list",
+    "expandFiles": "Mostra elenco file",
+    "fileContents": "Contenuto del file",
+    "selectFile": "Selezionare un file per visualizzarne il contenuto."
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",
