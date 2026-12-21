@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -18,6 +18,13 @@ const proxyGet = vi.fn();
 const proxyPost = vi.fn();
 const proxyPut = vi.fn();
 const proxyDelete = vi.fn();
+let mockLocalRepos: {
+  id: string;
+  url: string;
+  label?: string;
+  path?: string;
+  head?: string | null;
+}[] = [];
 const rngit = {
   chooseCloneParent: vi.fn(),
   clone: vi.fn(),
@@ -32,6 +39,7 @@ const rngit = {
 describe('rngit panels', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLocalRepos = [];
     useRngitStore.setState({
       status: null,
       nodes: [],
@@ -53,9 +61,27 @@ describe('rngit panels', () => {
       }
       if (path === '/api/v1/rngit/nodes') return Promise.resolve({ ok: true, nodes: [] });
       if (path === '/api/v1/rngit/repos') {
-        return Promise.resolve({ ok: true, local: [], recent: [] });
+        return Promise.resolve({ ok: true, local: mockLocalRepos, recent: [] });
       }
       if (path === '/api/v1/rngit/jobs') return Promise.resolve({ ok: true, jobs: [] });
+      if (path.startsWith('/api/v1/rngit/local/')) {
+        if (path.includes('/log?')) {
+          return Promise.resolve({
+            ok: true,
+            commits: [{ id: 'abc', short_id: 'abc', author: 'A', time: 1, subject: 'Initial' }],
+            has_more: false,
+          });
+        }
+        if (path.includes('/tree?')) {
+          return Promise.resolve({
+            ok: true,
+            entries: [{ name: 'README.md', kind: 'file', size: 7 }],
+          });
+        }
+        if (path.includes('/file?')) {
+          return Promise.resolve({ ok: true, text: '# hello', kind: 'text', size: 7 });
+        }
+      }
       if (path === '/api/v1/rngit/host/status') {
         return Promise.resolve({
           ok: true,
@@ -142,5 +168,195 @@ describe('rngit panels', () => {
       ).toBeGreaterThanOrEqual(2);
     });
     expect(input.value).toBe('My Mesh Git');
+  });
+
+  it('opens a local copy on HEAD, resolves the real local ref, and keeps branch selection on refresh', async () => {
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+        label: 'rettui-dev/rettui',
+        path: '/tmp/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    const refsResponse = {
+      ok: true,
+      head: 'refs/heads/main',
+      refs: [
+        { name: 'refs/heads/main', target: 'a'.repeat(40) },
+        { name: 'refs/heads/dev', target: 'b'.repeat(40) },
+      ],
+    };
+    proxyPost.mockImplementation((path: string) =>
+      path === '/api/v1/rngit/refs' ? Promise.resolve(refsResponse) : Promise.resolve({ ok: true }),
+    );
+
+    render(<RngitPanel isActive />);
+    fireEvent.click(await screen.findByLabelText('rngit.openLocalRepoAria'));
+
+    const headButton = await screen.findByRole('button', { name: 'rngit.defaultRef' });
+    await waitFor(() => {
+      expect(headButton.getAttribute('aria-pressed')).toBe('true');
+    });
+    expect(
+      screen.getByRole('button', { name: 'refs/heads/main' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    await waitFor(() => {
+      expect(proxyGet).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/rngit/local/r1/log?ref=refs%2Fheads%2Fmain'),
+      );
+      expect(proxyGet).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/rngit/local/r1/tree?ref=refs%2Fheads%2Fmain'),
+      );
+    });
+    expect(proxyGet.mock.calls.some(([path]) => String(path).includes('ref=HEAD'))).toBe(false);
+    const treeCallsBeforeMain = proxyGet.mock.calls.filter(([path]) =>
+      String(path).includes('/api/v1/rngit/local/r1/tree?'),
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: 'refs/heads/main' }));
+    await waitFor(() => {
+      expect(
+        proxyGet.mock.calls.filter(([path]) =>
+          String(path).includes('/api/v1/rngit/local/r1/tree?'),
+        ).length,
+      ).toBeGreaterThan(treeCallsBeforeMain);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'refs/heads/dev' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'refs/heads/dev' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(proxyGet).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/rngit/local/r1/log?ref=refs%2Fheads%2Fdev'),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.refreshRefs' }));
+    await waitFor(() => {
+      expect(proxyPost.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+    expect(
+      screen.getByRole('button', { name: 'refs/heads/dev' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      screen.getByRole('button', { name: 'rngit.defaultRef' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('auto-selects the new local copy at HEAD when a clone job succeeds', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) => {
+      if (path === '/api/v1/rngit/refs') {
+        return Promise.resolve({
+          ok: true,
+          head: 'refs/heads/main',
+          refs: [{ name: 'refs/heads/main', target: 'a'.repeat(40) }],
+        });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    rngit.chooseCloneParent.mockResolvedValue({ canceled: false, path: '/tmp/clones' });
+    rngit.clone.mockResolvedValue({
+      ok: true,
+      job: {
+        id: 'clone-1',
+        kind: 'clone',
+        state: 'running',
+        phase: 'queued',
+        label: url,
+        created_at_ms: 1,
+        updated_at_ms: 1,
+      },
+    });
+
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    const cloneButton = await screen.findByRole('button', { name: 'rngit.cloneLocal' });
+    await waitFor(() => {
+      expect(cloneButton).not.toBeDisabled();
+    });
+    fireEvent.click(cloneButton);
+    await waitFor(() => {
+      expect(rngit.clone).toHaveBeenCalled();
+    });
+
+    act(() => {
+      useRngitStore.getState().applyJobEvent({
+        id: 'clone-1',
+        kind: 'clone',
+        state: 'succeeded',
+        phase: 'done',
+        label: url,
+        created_at_ms: 1,
+        updated_at_ms: 2,
+        result: { local_repo_id: 'r1' },
+      });
+    });
+    await waitFor(() => {
+      expect(
+        proxyGet.mock.calls.filter(([path]) => path === '/api/v1/rngit/repos').length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url,
+        label: 'rettui-dev/rettui',
+        path: '/tmp/clones/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    fireEvent.click(screen.getByLabelText('rngit.refresh'));
+    await waitFor(() => {
+      expect(proxyGet).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/rngit/local/r1/tree?ref=refs%2Fheads%2Fmain'),
+      );
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'rngit.defaultRef' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+  });
+
+  it('keeps the file tree visible while a highlighted file preview is open', async () => {
+    mockLocalRepos = [
+      {
+        id: 'r1',
+        url: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+        label: 'rettui-dev/rettui',
+        path: '/tmp/rettui.git',
+        head: 'refs/heads/main',
+      },
+    ];
+    proxyPost.mockResolvedValue({
+      ok: true,
+      head: 'refs/heads/main',
+      refs: [{ name: 'refs/heads/main', target: 'a'.repeat(40) }],
+    });
+
+    render(<RngitPanel isActive />);
+    fireEvent.click(await screen.findByLabelText('rngit.openLocalRepoAria'));
+    fireEvent.click(await screen.findByRole('button', { name: 'rngit.openEntryAria' }));
+    await waitFor(() => {
+      expect(proxyGet).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/rngit/local/r1/file?ref=refs%2Fheads%2Fmain'),
+      );
+    });
+    expect(screen.getByRole('button', { name: 'rngit.openEntryAria' })).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        screen.getByText((_, el) => el?.tagName === 'PRE' && el.textContent === '# hello'),
+      ).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.defaultRef' }));
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'PRE' && el.textContent === '# hello'),
+    ).toBeTruthy();
   });
 });

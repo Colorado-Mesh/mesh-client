@@ -11290,6 +11290,7 @@
     "localPath": "Copio locale: {{path}}",
     "remoteRepo": "Repository remoto",
     "head": "TESTA {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "File",
       "releases": "Liberazioni",

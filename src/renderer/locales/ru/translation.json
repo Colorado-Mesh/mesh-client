@@ -11449,6 +11449,7 @@
     "localPath": "Местная копия: {{path}}",
     "remoteRepo": "Удаленое хранилище",
     "head": "ГОЛАВА {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Файлы",
       "releases": "Релизы",

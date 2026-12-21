@@ -39,7 +39,7 @@ export interface RngitStoreState {
   stopDiscover: () => Promise<void>;
   saveNode: (hash: string, name?: string) => Promise<void>;
   deleteNode: (hash: string) => Promise<void>;
-  startClone: (url: string, parentDir: string, name?: string) => Promise<boolean>;
+  startClone: (url: string, parentDir: string, name?: string) => Promise<RngitJob | null>;
   updateRepo: (repoId: string) => Promise<void>;
   pushRepo: (repoId: string, url?: string, force?: boolean, prune?: boolean) => Promise<void>;
   downloadRelease: (
@@ -375,16 +375,16 @@ export const useRngitStore = create<RngitStoreState>((set, get) => ({
         const code = res.error ?? 'clone_failed';
         logRngitStoreError('clone', code);
         set((state) => errorPatch(state, { operationError: code }));
-        return false;
+        return null;
       }
       set((state) => errorPatch(state, { operationError: null }));
       if (res.job) get().applyJobEvent(res.job);
-      return true;
+      return res.job ?? null;
     } catch (e) {
       console.debug(`[rngitStore] ${errLikeToLogString(e)}`);
       const message = e instanceof Error ? e.message : String(e);
       set((state) => errorPatch(state, { operationError: message }));
-      return false;
+      return null;
     }
   },
 

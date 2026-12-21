@@ -8267,6 +8267,7 @@ export type AppTranslationKey =
   | 'rngit.copyRepoUrlAria'
   | 'rngit.copyUrl'
   | 'rngit.createRepo'
+  | 'rngit.defaultRef'
   | 'rngit.deleteRef'
   | 'rngit.deleteRefConfirm'
   | 'rngit.discover'

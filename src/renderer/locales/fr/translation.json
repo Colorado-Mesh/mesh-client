@@ -11275,6 +11275,7 @@
     "localPath": "Copie locale: {{path}}",
     "remoteRepo": "Référentiel à distance",
     "head": "TÊTE {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Fichiers",
       "releases": "Libérations",

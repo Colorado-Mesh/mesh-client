@@ -11303,6 +11303,7 @@
     "localPath": "Local copy: {{path}}",
     "remoteRepo": "Remote repository",
     "head": "HEAD {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Files",
       "releases": "Releases",

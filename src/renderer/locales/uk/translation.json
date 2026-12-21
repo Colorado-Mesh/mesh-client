@@ -11471,6 +11471,7 @@
     "localPath": "Локальна копія: {{path}}",
     "remoteRepo": "Дистанційне сховище",
     "head": "ГОВОРА {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "Файли",
       "releases": "Релізи",

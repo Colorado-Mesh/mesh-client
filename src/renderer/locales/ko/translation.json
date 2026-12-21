@@ -11294,6 +11294,7 @@
     "localPath": "로컬 사본: {{path}}",
     "remoteRepo": "원격 저장소",
     "head": "머리 {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "파일",
       "releases": "릴리즈",

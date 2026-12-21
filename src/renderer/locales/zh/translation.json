@@ -11290,6 +11290,7 @@
     "localPath": "本地副本:{{path}}",
     "remoteRepo": "远程仓库",
     "head": "头 {{head}}",
+    "defaultRef": "HEAD",
     "tab": {
       "files": "文件",
       "releases": "发布",
