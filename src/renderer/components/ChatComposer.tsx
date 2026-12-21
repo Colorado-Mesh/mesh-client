@@ -230,6 +230,10 @@ export interface ChatComposerProps {
   rescheduleOutbox?: (id: number, scheduledAt: number) => Promise<boolean>;
   /** Remove a persisted row when abandoning or restarting a partial scheduled send. */
   discardOutbox?: (id: number) => Promise<void>;
+  /** Synchronously revoke rows before awaiting deletion/cleanup (keeps later targets non-drainable). */
+  revokeOutboxRows?: (ids: readonly number[]) => void;
+  /** Publish staged scheduled rows once every chunk is persisted. */
+  publishScheduledOutboxRows?: (ids: readonly number[], scheduledAt: number) => Promise<void>;
   onSendChunk: (text: string, opts?: ChatComposerSendOpts) => Promise<void>;
   /** Called after a successful send (e.g. clear unread divider). */
   onSendSuccess?: () => void;
@@ -346,6 +350,8 @@ export function ChatComposer({
   outboxRows,
   rescheduleOutbox,
   discardOutbox,
+  revokeOutboxRows,
+  publishScheduledOutboxRows,
   onSendChunk,
   onSendSuccess,
   lxmfReplyHashReplies = false,
@@ -1116,6 +1122,9 @@ export function ChatComposer({
         console.warn('mcL0379 [ChatComposer] cannot roll back partial scheduled send');
         return [...ids];
       }
+      // Revoke every target synchronously before awaiting any lock/deletion so a drain holding
+      // the lock cannot send a later chunk while the first discard is still waiting.
+      revokeOutboxRows?.(ids);
       const remaining: number[] = [];
       for (const id of ids) {
         try {
@@ -1129,7 +1138,7 @@ export function ChatComposer({
       }
       return remaining;
     },
-    [discardOutbox],
+    [discardOutbox, revokeOutboxRows],
   );
 
   const handleScheduleSend = useCallback(
@@ -1276,24 +1285,31 @@ export function ChatComposer({
               await abandonAttempt(attempt);
               return false;
             }
+            const scheduledEntry = toScheduledEntry(
+              {
+                protocol,
+                viewKey,
+                channel: outboxChannel,
+                toNode: outboxDestination ?? null,
+                payload: texts[i],
+                replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
+                status: 'queued',
+                error: null,
+                nextRetryAt: null,
+                groupId: attempt.groupId,
+                groupIndex: attempt.groupId ? i : null,
+                groupTotal: attempt.groupId ? texts.length : null,
+              },
+              scheduledAt,
+            );
             const entry = await queueOutboxProp(
-              toScheduledEntry(
-                {
-                  protocol,
-                  viewKey,
-                  channel: outboxChannel,
-                  toNode: outboxDestination ?? null,
-                  payload: texts[i],
-                  replyId: i === 0 && typeof replyKey === 'number' ? replyKey : null,
-                  status: 'queued',
-                  error: null,
-                  nextRetryAt: null,
-                  groupId: attempt.groupId,
-                  groupIndex: attempt.groupId ? i : null,
-                  groupTotal: attempt.groupId ? texts.length : null,
-                },
-                scheduledAt,
-              ),
+              publishScheduledOutboxRows
+                ? {
+                    ...scheduledEntry,
+                    status: 'blocked',
+                    error: 'chatPanel.scheduleSendFailed',
+                  }
+                : scheduledEntry,
             );
             attempt = {
               ...attempt,
@@ -1305,6 +1321,9 @@ export function ChatComposer({
               await abandonAttempt(attempt);
               return false;
             }
+          }
+          if (publishScheduledOutboxRows && attempt.rowIds.length > 0) {
+            await publishScheduledOutboxRows(attempt.rowIds, scheduledAt);
           }
         } catch (err) {
           console.warn('mcL0379 [ChatComposer] schedule send failed ' + errLikeToLogString(err));
@@ -1338,6 +1357,7 @@ export function ChatComposer({
       outboxDestination,
       outboxRows,
       protocol,
+      publishScheduledOutboxRows,
       queueOutboxProp,
       replyKey,
       reportScheduleCleanupFailure,

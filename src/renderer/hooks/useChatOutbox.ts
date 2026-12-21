@@ -697,6 +697,10 @@ export interface UseChatOutbox {
   cancel: (id: number) => void;
   /** Remove a row and wait for persistence; rejects so callers can fail closed. */
   discard: (id: number) => Promise<void>;
+  /** Synchronously revoke rows so a concurrent drain cannot send them before cleanup. */
+  revokeRows: (ids: readonly number[]) => void;
+  /** Publish staged scheduled rows once every chunk is persisted, under the drain lock. */
+  publishScheduled: (ids: readonly number[], scheduledAt: number) => Promise<void>;
   /**
    * Change a scheduled send's time and/or text (multi-part rows: time only). Resolves false when
    * the row is no longer scheduled, the time is invalid, or persistence failed (row unchanged).
@@ -888,8 +892,56 @@ export function useChatOutbox({
     [drainOnce, isSendAvailable, updateRow, scheduleRetryTimer],
   );
 
+  const revokeRows = useCallback((ids: readonly number[]) => {
+    for (const id of ids) {
+      abortOutboxRowSend(id);
+      markOutboxRowRevoked(id);
+    }
+  }, []);
+
+  const publishScheduled = useCallback(
+    async (ids: readonly number[], scheduledAt: number): Promise<void> => {
+      if (ids.length === 0) return;
+      await withChatOutboxDrainLock(protocol, async () => {
+        const published: number[] = [];
+        try {
+          for (const id of ids) {
+            if (isOutboxRowRevoked(id)) {
+              throw new Error('scheduled row revoked before publish');
+            }
+            await window.electronAPI.chat.outbox.updateStatus(id, 'queued', undefined, scheduledAt);
+            published.push(id);
+          }
+        } catch (err: unknown) {
+          for (const id of published) {
+            await window.electronAPI.chat.outbox
+              .updateStatus(id, 'blocked', 'chatPanel.scheduleSendFailed', undefined)
+              .catch((revertErr: unknown) => {
+                console.debug('[useChatOutbox] revert staged scheduled row failed', id, revertErr);
+              });
+          }
+          throw err;
+        }
+        const publishedIds = new Set(ids);
+        const nextRows = rowsRef.current.map((r) =>
+          publishedIds.has(r.id)
+            ? { ...r, status: 'queued' as const, error: null, nextRetryAt: scheduledAt }
+            : r,
+        );
+        rowsRef.current = nextRows;
+        setRows(nextRows);
+        scheduleRetryTimer(nextRows);
+      });
+    },
+    [protocol, scheduleRetryTimer],
+  );
+
   const retry = useCallback(
     (id: number) => {
+      if (isOutboxRowRevoked(id)) {
+        void retryPendingOutboxRemovals(protocol);
+        return;
+      }
       // Reset status + attempt budget so an exhausted row can enter automatic drain again.
       void window.electronAPI.chat.outbox
         .updateStatus(id, 'queued', undefined, undefined, 0)
@@ -901,7 +953,7 @@ export function useChatOutbox({
           console.warn('mcL0735 [useChatOutbox] retry failed', err);
         });
     },
-    [drainOnce, updateRow],
+    [drainOnce, protocol, updateRow],
   );
 
   const discard = useCallback(
@@ -1035,5 +1087,15 @@ export function useChatOutbox({
     },
     [protocol, scheduleRetryTimer],
   );
-  return { rows, queue, retry, cancel, discard, editScheduled, drainNow: drainOnce };
+  return {
+    rows,
+    queue,
+    retry,
+    cancel,
+    discard,
+    revokeRows,
+    publishScheduled,
+    editScheduled,
+    drainNow: drainOnce,
+  };
 }

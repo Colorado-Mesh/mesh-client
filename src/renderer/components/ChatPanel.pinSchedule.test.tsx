@@ -145,6 +145,7 @@ describe.each<MeshProtocol>(['meshtastic', 'meshcore', 'reticulum'])(
       localStorage.clear();
       vi.mocked(window.electronAPI.chat.outbox.list).mockResolvedValue([]);
       vi.mocked(window.electronAPI.chat.outbox.add).mockReset();
+      vi.mocked(window.electronAPI.chat.outbox.updateStatus).mockClear();
       vi.mocked(window.electronAPI.chat.outbox.remove).mockReset().mockResolvedValue(undefined);
     });
 
@@ -184,9 +185,18 @@ describe.each<MeshProtocol>(['meshtastic', 'meshcore', 'reticulum'])(
         protocol,
         viewKey: 'ch:0',
         payload: 'remind the net',
-        status: 'queued',
+        status: 'blocked',
+        error: 'chatPanel.scheduleSendFailed',
       });
       expect(entry.nextRetryAt).toBeGreaterThan(Date.now() + HOUR / 2);
+      await waitFor(() => {
+        expect(window.electronAPI.chat.outbox.updateStatus).toHaveBeenCalledWith(
+          501,
+          'queued',
+          undefined,
+          entry.nextRetryAt,
+        );
+      });
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: 'Schedule message' })).toBeNull();
       });

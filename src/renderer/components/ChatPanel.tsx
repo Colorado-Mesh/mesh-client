@@ -2682,6 +2682,8 @@ function ChatPanel({
     retry: retryOutbox,
     cancel: cancelOutbox,
     discard: discardOutbox,
+    revokeRows: revokeOutboxRows,
+    publishScheduled: publishScheduledOutboxRows,
     editScheduled: editScheduledOutbox,
   } = useChatOutbox({
     protocol,
@@ -6508,6 +6510,8 @@ function ChatPanel({
           outboxRows={outboxRows}
           rescheduleOutbox={rescheduleOutboxRow}
           discardOutbox={discardOutbox}
+          revokeOutboxRows={revokeOutboxRows}
+          publishScheduledOutboxRows={publishScheduledOutboxRows}
           allowScheduledSend
           onSendChunk={handleSendChunk}
           payloadLimit={effectiveComposerPayloadLimit}

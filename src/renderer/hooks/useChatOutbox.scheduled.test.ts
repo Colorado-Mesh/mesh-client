@@ -231,6 +231,58 @@ describe('scheduled send via durable outbox', () => {
     expect(sendFn).not.toHaveBeenCalled();
   });
 
+  it('refuses retry on a row owned by a pending deletion', async () => {
+    const row = makeEntry({ id: 71, nextRetryAt: Date.now() - 1000, payload: 'revoked' });
+    vi.mocked(outbox.list).mockResolvedValue([row]);
+    vi.mocked(outbox.remove).mockRejectedValue(new Error('db locked'));
+    const sendFn = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useChatOutbox({ protocol: 'meshtastic', isSendAvailable: false, sendFn }),
+    );
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(1);
+    });
+    await act(async () => {
+      await expect(result.current.discard(71)).rejects.toThrow('db locked');
+    });
+    vi.mocked(outbox.updateStatus).mockClear();
+    await act(async () => {
+      result.current.retry(71);
+      await Promise.resolve();
+    });
+    expect(outbox.updateStatus).not.toHaveBeenCalledWith(
+      71,
+      'queued',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('publishes staged scheduled rows under the drain lock', async () => {
+    const at = Date.now() + HOUR;
+    const staged = makeEntry({
+      id: 72,
+      status: 'blocked',
+      error: 'chatPanel.scheduleSendFailed',
+      nextRetryAt: at,
+    });
+    vi.mocked(outbox.list).mockResolvedValue([staged]);
+    const sendFn = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useChatOutbox({ protocol: 'meshtastic', isSendAvailable: false, sendFn }),
+    );
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(1);
+    });
+    await act(async () => {
+      await result.current.publishScheduled([72], at);
+    });
+    expect(outbox.updateStatus).toHaveBeenCalledWith(72, 'queued', undefined, at);
+    expect(result.current.rows[0]?.status).toBe('queued');
+    expect(result.current.rows[0]?.nextRetryAt).toBe(at);
+  });
+
   describe('editScheduled', () => {
     async function setup(rows: OutboxEntry[]) {
       vi.mocked(outbox.list).mockResolvedValue(rows);

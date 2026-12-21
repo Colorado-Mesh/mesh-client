@@ -2321,6 +2321,109 @@ describe('ChatComposer', () => {
     expect(rescheduleOutbox).not.toHaveBeenCalled();
   });
 
+  it('stages scheduled chunks as blocked and publishes only after all chunks are queued', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      const row = outboxEntryFromInput(nextId++, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const publishScheduledOutboxRows = vi.fn((ids: readonly number[], scheduledAt: number) => {
+      for (const id of ids) {
+        const row = rows.find((r) => r.id === id);
+        if (row) {
+          row.status = 'queued';
+          row.error = null;
+          row.nextRetryAt = scheduledAt;
+        }
+      }
+      return Promise.resolve();
+    });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={vi.fn()}
+        publishScheduledOutboxRows={publishScheduledOutboxRows}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(60) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(publishScheduledOutboxRows).toHaveBeenCalledWith([1, 2], expect.any(Number));
+    });
+    expect(queueOutbox.mock.calls.map((call) => call[0]?.status)).toEqual(['blocked', 'blocked']);
+    expect(rows.map((row) => row.status)).toEqual(['queued', 'queued']);
+  });
+
+  it('revokes every rollback target before awaiting the first discard', async () => {
+    const rows: OutboxEntry[] = [];
+    let nextId = 1;
+    const queueOutbox = vi.fn((entry: OutboxEntryInput) => {
+      if (rows.length === 2) return Promise.reject(new Error('db locked'));
+      const row = outboxEntryFromInput(nextId++, entry);
+      rows.push(row);
+      return Promise.resolve(row);
+    });
+    const revokeOutboxRows = vi.fn();
+    const discardOutbox = vi.fn((id: number) => {
+      rows.splice(
+        rows.findIndex((r) => r.id === id),
+        1,
+      );
+      return Promise.resolve();
+    });
+    const user = userEvent.setup();
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="rrc:hub:general"
+        isConnected
+        allowOutbox
+        allowScheduledSend
+        payloadLimit={50}
+        useWireByteCount
+        shouldSuppressLimits={() => false}
+        queueOutbox={queueOutbox}
+        outboxRows={rows}
+        discardOutbox={discardOutbox}
+        revokeOutboxRows={revokeOutboxRows}
+        publishScheduledOutboxRows={vi.fn()}
+        onSendChunk={vi.fn()}
+        sendButtonLabel="Send"
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(120) } });
+    await user.click(screen.getByRole('button', { name: 'Send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Send later' }));
+    await screen.findByRole('heading', { name: 'Schedule message' });
+    fireEvent.click(screen.getByRole('button', { name: 'In 15 minutes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => {
+      expect(discardOutbox).toHaveBeenCalledWith(2);
+    });
+    expect(revokeOutboxRows).toHaveBeenCalledWith([1, 2]);
+    expect(revokeOutboxRows.mock.invocationCallOrder[0]).toBeLessThan(
+      discardOutbox.mock.invocationCallOrder[0],
+    );
+  });
+
   it('re-queues the full draft at a new time after rolling back a failed schedule', async () => {
     const rows: OutboxEntry[] = [];
     let nextId = 1;
