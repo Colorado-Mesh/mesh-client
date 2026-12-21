@@ -11387,6 +11387,8 @@
       "nodeAddressNotRepo": "That is a node address, not a repository address. Add a group and repository name: rns://NODE_HASH/GROUP/REPO (for example rns://897772eb1331eba09a6fd411fe9f8762/public/demo). A node address alone cannot be opened because rngit has no node-wide repository directory.",
       "addressNeedsRepo": "Add a repository name after the group: rns://NODE_HASH/GROUP/REPO.",
       "notLive": "Start the Reticulum stack before using rngit.",
+      "permsAdminOnly": "Permission rules on this node are only visible to repository admins. Public repositories can still be read and cloned.",
+      "permsGroupNotFound": "No group permission rules were found for this group on the node.",
       "invalidTag": "Enter a valid release tag.",
       "invalidArtifactName": "That release artifact name is not safe to save.",
       "invalidPath": "Choose a folder with the picker button.",

@@ -11567,7 +11567,9 @@
       "localRepoSaveFailed": "Operacja Git zakończona, ale jej rejestracji nie udało się zapisać. Pliki pozostają na dysku.",
       "jobLimitReached": "Zbyt wiele aktywnych miejsc pracy jest uruchomionych. Poczekaj, aż ktoś skończy i spróbuj jeszcze raz.",
       "jobCancellationUnavailable": "Ta praca jest po punkcie anulowania i zakończy i zgłosi swój wynik.",
-      "invalidRef": "Ta nazwa gałęzi lub tagu jest za długa."
+      "invalidRef": "Ta nazwa gałęzi lub tagu jest za długa.",
+      "permsAdminOnly": "Zasady uprawnień na tym węzłu są widoczne tylko dla administratorów repozytorium. Publiczne repozytoria można jeszcze czytać i klonować.",
+      "permsGroupNotFound": "Nie znaleziono żadnych zasad pozwolenia grupowym dla tej grupy na węzłu."
     },
     "urlHint": "Pełny adres repozytorium: rns://NODE_HASH/GROUP/REPO. Nie można otworzyć adresu węzła gołego.",
     "ownNode": "Mój hostowy węzeł",

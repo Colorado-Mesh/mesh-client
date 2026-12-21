@@ -11377,7 +11377,9 @@
       "jobLimitReached": "Terlalu banyak pekerjaan aktif yang berjalan. Tunggu satu untuk menyelesaikan dan mencoba lagi.",
       "jobCancellationUnavailable": "Pekerjaan ini melewati titik pembatalan dan akan menyelesaikan dan melaporkan hasilnya.",
       "invalidRef": "Nama cabang atau tag itu terlalu panjang.",
-      "invalidIdentityHash": "Masukkan hash identitas Reticulum heksadesimal 32 karakter."
+      "invalidIdentityHash": "Masukkan hash identitas Reticulum heksadesimal 32 karakter.",
+      "permsAdminOnly": "Aturan izin pada node ini hanya terlihat oleh admin repositori. Repositori publik masih bisa dibaca dan dikloning.",
+      "permsGroupNotFound": "Tidak ada aturan izin kelompok yang ditemukan untuk grup ini di node."
     },
     "urlHint": "Alamat repositori lengkap: rns://NODE_HASH/GROUP/REPO. Alamat node telanjang tidak dapat dibuka.",
     "ownNode": "Node host saya saya",

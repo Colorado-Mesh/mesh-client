@@ -11374,7 +11374,9 @@
       "localRepoSaveFailed": "A operação do Git terminou, mas seu registro não pôde ser salvo. Os arquivos permanecem no disco.",
       "jobLimitReached": "Muitos empregos ativos estão em execução. Espere um terminar e tente novamente.",
       "jobCancellationUnavailable": "Este trabalho passou do ponto de cancelamento e irá terminar e relatará seu resultado.",
-      "invalidRef": "Esse nome de branch ou tag é longo demais."
+      "invalidRef": "Esse nome de branch ou tag é longo demais.",
+      "permsAdminOnly": "As regras de permissão neste nó são visíveis apenas para administradores de repositório. Repositórios públicos ainda podem ser lidos e clonados.",
+      "permsGroupNotFound": "Nenhuma regra de permissão de grupo foi encontrada para este grupo no nó."
     },
     "urlHint": "Endereço completo do repositório: rns://NODE_HASH/GROUP/REPO. Um endereço de nó nu não pode ser aberto.",
     "ownNode": "Meu nó hospedado",

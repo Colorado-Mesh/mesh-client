@@ -11362,7 +11362,9 @@
       "jobCancellationUnavailable": "この仕事はキャンセル地点を通り過ぎ、終了して結果を報告する。",
       "invalidRef": "ブランチ名またはタグ名が長すぎます。",
       "notLive": "rngit を使う前に Reticulum スタックを起動してください。",
-      "invalidIdentityHash": "32文字の16進 Reticulum identity hash を入力してください。"
+      "invalidIdentityHash": "32文字の16進 Reticulum identity hash を入力してください。",
+      "permsAdminOnly": "このノードの権限ルールはリポジトリ管理者にのみ表示されます。公開リポジトリは引き続き読み取りおよびクローンできます。",
+      "permsGroupNotFound": "このグループに対してノード上のグループ権限ルールは見つかなかった。"
     },
     "urlHint": "完全なリポジトリアドレス: rns://NODE_HASH/GROUP/REPO。裸のノードアドレスを開くことはできません。",
     "ownNode": "ホストしたノード",

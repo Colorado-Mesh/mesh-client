@@ -11498,7 +11498,9 @@
       "localRepoSaveFailed": "Operace Git dokončena, ale její registraci nebylo možné zachránit. Soubory zůstávají na disku.",
       "jobLimitReached": "Příliš mnoho aktivních pracovních míst běží. Počkejte, až jeden skončí a zkuste to znovu.",
       "jobCancellationUnavailable": "Tato práce je za bodem zrušení a dokončí a nahlásí svůj výsledek.",
-      "invalidRef": "Název větve nebo značky je příliš dlouhý."
+      "invalidRef": "Název větve nebo značky je příliš dlouhý.",
+      "permsAdminOnly": "Pravidla oprávnění na tomto uzlu jsou viditelná pouze pro správce úložiště. Veřejné úložiště lze stále číst a klonovat.",
+      "permsGroupNotFound": "Pro tuto skupinu nebyla v uzlu nalezena žádná pravidla oprávnění skupiny."
     },
     "urlHint": "Úplná adresa úložiště: rns://NODE_HASH/GROUP/REPO. Nelíte otevřít adresu holého uzlu.",
     "ownNode": "Můj hostovaný uzl",

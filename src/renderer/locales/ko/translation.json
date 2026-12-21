@@ -11395,7 +11395,9 @@
       "localRepoSaveFailed": "Git 작업은 완료되었지만 등록은 저장할 수 없습니다. 파일이 디스크에 남아 있습니다.",
       "jobLimitReached": "너무 많은 활동적인 직업이 운영되고 있습니다. 하나가 끝날 때까지 기다렸다가 다시 시도하십시오.",
       "jobCancellationUnavailable": "이 작업은 취소 지점을 지났으며 결과를 완료하고보고합니다.",
-      "invalidRef": "브랜치 또는 태그 이름이 너무 깁니다."
+      "invalidRef": "브랜치 또는 태그 이름이 너무 깁니다.",
+      "permsAdminOnly": "이 노드의 권한 규칙은 저장소 관리자에만 표시됩니다. 공공 저장소는 여전히 읽고 복제 할 수 있습니다.",
+      "permsGroupNotFound": "노드에서 이 그룹에 대한 그룹 권한 규칙은 발견되지 않았습니다."
     },
     "urlHint": "전체 저장소 주소: rns://NODE_HASH/GROUP/REPO. 맨 노드 주소를 열 수 없습니다.",
     "ownNode": "내 호스팅 노드",

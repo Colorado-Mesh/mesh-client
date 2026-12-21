@@ -34,6 +34,8 @@ describe('humanizeRngitError', () => {
     expect(humanizeRngitError('invalid_url', t)).toBe('rngit.errors.invalidUrl');
     expect(humanizeRngitError('node_address_not_repo', t)).toBe('rngit.errors.nodeAddressNotRepo');
     expect(humanizeRngitError('not_live', t)).toBe('rngit.errors.notLive');
+    expect(humanizeRngitError('perms_admin_only', t)).toBe('rngit.errors.permsAdminOnly');
+    expect(humanizeRngitError('perms_group_not_found', t)).toBe('rngit.errors.permsGroupNotFound');
     expect(humanizeRngitError('verification_failed: bad hash', t)).toBe(
       'rngit.errors.verificationFailed',
     );

@@ -8300,6 +8300,8 @@ export type AppTranslationKey =
   | 'rngit.errors.notAllowed'
   | 'rngit.errors.notFound'
   | 'rngit.errors.notLive'
+  | 'rngit.errors.permsAdminOnly'
+  | 'rngit.errors.permsGroupNotFound'
   | 'rngit.errors.rulesTooLong'
   | 'rngit.errors.serverError'
   | 'rngit.errors.transport'

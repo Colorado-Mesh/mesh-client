@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;
+use std::future::Future;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -45,6 +46,7 @@ const MAX_DISPLAY_NAME_CHARS: usize = 128;
 const MAX_NODES: usize = 200;
 const MAX_LOCAL_REPOS: usize = 100;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+const PATH_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 static HOST_IDENTITY_INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn now_ms() -> u64 {
@@ -614,18 +616,70 @@ fn push_report_json(report: &PushReport) -> Value {
     })
 }
 
+/// Wait for a current path before request/connect. Without this, a cached
+/// identity with an expired path lets rsReticulum resolve the destination and
+/// fall back to `PATHFINDER_M` hops, turning link establishment into a ~13
+/// minute wait instead of requesting a path.
+trait RngitPathGate: Send + Sync {
+    fn ensure_path(&self, destination: [u8; 16])
+    -> impl Future<Output = Result<(), String>> + Send;
+}
+
+struct ReticulumPathGate(ReticulumHandle);
+
+impl RngitPathGate for ReticulumPathGate {
+    fn ensure_path(
+        &self,
+        destination: [u8; 16],
+    ) -> impl Future<Output = Result<(), String>> + Send {
+        let runtime = self.0.clone();
+        async move {
+            runtime
+                .await_path(destination, PATH_WAIT_TIMEOUT)
+                .await
+                .map_err(|error| format!("no path to the node: {error}"))
+        }
+    }
+}
+
+struct RngitTransport<T, G> {
+    inner: T,
+    path_gate: G,
+    destination: [u8; 16],
+}
+
+impl<T: rngit::Transport, G: RngitPathGate> rngit::Transport for RngitTransport<T, G> {
+    async fn request(&self, path: &str, data: Vec<u8>) -> Result<rngit::Response, rngit::Error> {
+        self.path_gate
+            .ensure_path(self.destination)
+            .await
+            .map_err(rngit::Error::Transport)?;
+        self.inner.request(path, data).await
+    }
+}
+
+impl RngitTransport<RnsTransport, ReticulumPathGate> {
+    async fn disconnect(&self) {
+        self.inner.disconnect().await;
+    }
+}
+
+type RngitClient = Client<RngitTransport<RnsTransport, ReticulumPathGate>>;
+
 fn client_for(
     runtime: &ReticulumHandle,
     identity: &Identity,
     destination: [u8; 16],
-) -> Client<RnsTransport> {
-    Client::new(
-        RnsTransport::new(runtime.clone(), identity.clone(), destination)
+) -> RngitClient {
+    Client::new(RngitTransport {
+        inner: RnsTransport::new(runtime.clone(), identity.clone(), destination)
             .with_request_timeout(REQUEST_TIMEOUT),
-    )
+        path_gate: ReticulumPathGate(runtime.clone()),
+        destination,
+    })
 }
 
-async fn disconnect_client(client: &Client<RnsTransport>) {
+async fn disconnect_client(client: &RngitClient) {
     client.transport().disconnect().await;
 }
 
@@ -3048,6 +3102,94 @@ mod tests {
         assert!(parse_identity_hex("0123456789abcdef0123456789abcdef").is_ok());
         assert!(parse_identity_hex("not-a-hash").is_err());
         assert!(validate_display_name(&"x".repeat(129)).is_err());
+    }
+
+    struct TestPathGate {
+        result: Result<(), String>,
+        destinations: std::sync::Mutex<Vec<[u8; 16]>>,
+    }
+
+    impl RngitPathGate for TestPathGate {
+        fn ensure_path(
+            &self,
+            destination: [u8; 16],
+        ) -> impl Future<Output = Result<(), String>> + Send {
+            self.destinations.lock().expect("lock").push(destination);
+            std::future::ready(self.result.clone())
+        }
+    }
+
+    struct TestTransport {
+        requests: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl rngit::Transport for TestTransport {
+        fn request(
+            &self,
+            _path: &str,
+            _data: Vec<u8>,
+        ) -> impl Future<Output = Result<rngit::Response, rngit::Error>> + Send {
+            self.requests.fetch_add(1, Ordering::SeqCst);
+            std::future::ready(Ok(rngit::Response::Packet(vec![0])))
+        }
+    }
+
+    #[tokio::test]
+    async fn transport_waits_for_path_before_request() {
+        use rngit::Transport as _;
+
+        let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let destination = [0x42_u8; 16];
+        let transport = RngitTransport {
+            inner: TestTransport {
+                requests: Arc::clone(&requests),
+            },
+            path_gate: TestPathGate {
+                result: Ok(()),
+                destinations: std::sync::Mutex::new(Vec::new()),
+            },
+            destination,
+        };
+
+        let response = transport.request("/git/list", vec![0x80]).await;
+        assert!(matches!(response, Ok(rngit::Response::Packet(_))));
+        assert_eq!(
+            transport
+                .path_gate
+                .destinations
+                .lock()
+                .expect("lock")
+                .as_slice(),
+            &[destination]
+        );
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn transport_fails_without_sending_when_path_times_out() {
+        use rngit::Transport as _;
+
+        let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let transport = RngitTransport {
+            inner: TestTransport {
+                requests: Arc::clone(&requests),
+            },
+            path_gate: TestPathGate {
+                result: Err("no path to the node: timed out waiting for path".into()),
+                destinations: std::sync::Mutex::new(Vec::new()),
+            },
+            destination: [0x42_u8; 16],
+        };
+
+        let error = transport
+            .request("/git/list", vec![0x80])
+            .await
+            .expect_err("path timeout must fail the request");
+        assert!(matches!(
+            error,
+            rngit::Error::Transport(message) if message.contains("timed out waiting for path")
+        ));
+        assert_eq!(requests.load(Ordering::SeqCst), 0);
     }
     #[tokio::test]
     async fn host_owner_creates_repository_with_admin_rules() {

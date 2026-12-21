@@ -11383,7 +11383,9 @@
       "localRepoSaveFailed": "Die Git-Operation wurde abgeschlossen, aber ihre Registrierung konnte nicht gespeichert werden. Die Dateien bleiben auf der Festplatte.",
       "jobLimitReached": "Zu viele aktive Jobs laufen. Warten Sie, bis einer fertig ist und versuchen Sie es erneut.",
       "jobCancellationUnavailable": "Dieser Job ist über den Stornierungspunkt hinaus und wird sein Ergebnis beenden und melden.",
-      "invalidRef": "Dieser Branch- oder Tag-Name ist zu lang."
+      "invalidRef": "Dieser Branch- oder Tag-Name ist zu lang.",
+      "permsAdminOnly": "Berechtigungsregeln für diesen Knoten sind nur für Repository-Administratoren sichtbar. Öffentliche Repositorys können weiterhin gelesen und geklont werden.",
+      "permsGroupNotFound": "Für diese Gruppe wurden keine Gruppenberechtigungsregeln auf dem Knoten gefunden."
     },
     "urlHint": "Vollständige Repository-Adresse: rns://NODE_HASH/GROUP/REPO. Eine bloße Knotenadresse kann nicht geöffnet werden.",
     "ownNode": "Mein gehosteter Knoten",

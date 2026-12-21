@@ -1,7 +1,9 @@
 import { Copy, FolderOpen, RefreshCw } from 'lucide-react-motion';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
 import {
   rngitApi,
   type RngitJob,
@@ -20,13 +22,14 @@ import {
 } from '@/renderer/lib/rngit/rngitRefs';
 import { useRngitUiError } from '@/renderer/lib/rngit/useRngitUiError';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { useListInsightsStore } from '@/renderer/stores/listInsightsStore';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 import { RETICULUM_RNGIT_REPOS_DOCS_URL } from '@/shared/docsSite';
 
 import { asAppTranslationKey } from '../../lib/i18nKeys';
 import { PromptModal } from '../PromptModal';
 import { DocsSiteLink } from '../ui/DocsSiteLink';
-import { INPUT_BOX_CLASS } from '../ui/formClasses';
+import { INPUT_BOX_CLASS, INPUT_CLASS, TEXTAREA_CLASS } from '../ui/formClasses';
 import RngitCodePreview from './RngitCodePreview';
 
 const BTN =
@@ -36,6 +39,51 @@ const BTN_PRIMARY =
 const PANEL = 'border-ink-700 bg-ink-850 rounded-lg border p-3';
 
 type RepoTab = 'files' | 'releases' | 'work' | 'admin';
+
+const RNGIT_CLIENT_JOB_KINDS = new Set(['clone', 'update', 'push_all', 'release_download']);
+
+function rngitRepoPublicLabel(url: string): string {
+  const parsed = analyzeRngitAddress(url);
+  if (parsed.kind === 'repo' && parsed.url && parsed.hash) {
+    const prefix = `rns://${parsed.hash}/`;
+    if (parsed.url.startsWith(prefix)) return parsed.url.slice(prefix.length);
+  }
+  return url;
+}
+
+function RngitSidebarSection({
+  sectionId,
+  title,
+  children,
+}: Readonly<{ sectionId: string; title: string; children: ReactNode }>) {
+  const panelId = useId();
+  const collapsed = useListInsightsStore((s) => s.collapsedSections[sectionId]);
+  const setSectionCollapsed = useListInsightsStore((s) => s.setSectionCollapsed);
+  const open = !collapsed;
+  return (
+    <div className={PANEL}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="group flex w-full items-center justify-between gap-2 text-left"
+        onClick={() => {
+          setSectionCollapsed(sectionId, open);
+        }}
+      >
+        <span className="text-ink-200 group-hover:text-ink-100 text-xs font-semibold">{title}</span>
+        <DetailsChevron
+          className={`text-muted h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open ? (
+        <div id={panelId} className="mt-2">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function logRngitApiFailure(operation: string, code: string): void {
   const safeCode = /^[a-z][a-z0-9_]{0,63}$/.test(code) ? code : 'error';
@@ -147,6 +195,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [permsParsed, setPermsParsed] = useState<RngitRulesParsed[]>([]);
   const [permsGroup, setPermsGroup] = useState(false);
   const [permsLoaded, setPermsLoaded] = useState(false);
+  const [permsError, setPermsError] = useState<string | null>(null);
   const [downloadPrompt, setDownloadPrompt] = useState<{
     url: string;
     tag: string;
@@ -299,6 +348,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setPermsText('');
       setPermsParsed([]);
       setPermsLoaded(false);
+      setPermsError(null);
       permsRequestRef.current += 1;
       setDownloadPrompt(null);
       void loadRefs(url);
@@ -335,6 +385,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       setPermsText('');
       setPermsParsed([]);
       setPermsLoaded(false);
+      setPermsError(null);
       permsRequestRef.current += 1;
       setDownloadPrompt(null);
       setTab('files');
@@ -453,6 +504,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     setPermsLoaded(false);
     setPermsText('');
     setPermsParsed([]);
+    setPermsError(null);
     void (async () => {
       try {
         const res = await rngitApi.perms(selectedUrl, permsGroup);
@@ -463,20 +515,33 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
           setPermsText(canonicalizeRngitRules(res.content ?? '', { allowCreate: permsGroup }));
           setPermsParsed(res.parsed ?? []);
           setPermsLoaded(true);
+          setPermsError(null);
         } else {
-          setError(res.error ?? 'perms_failed');
+          const code = res.error ?? 'perms_failed';
+          if (
+            code.startsWith('node_not allowed') ||
+            code === 'not_allowed' ||
+            code === 'Not allowed'
+          ) {
+            setPermsError('perms_admin_only');
+          } else if (code.startsWith('node_not found')) {
+            setPermsError('perms_group_not_found');
+          } else {
+            setPermsError(code);
+          }
         }
       } catch (e) {
         // catch-no-log-ok failApi logs via console.debug
         if (!cancelled && seq === selectionSeqRef.current && request === permsRequestRef.current) {
-          failApi(e, 'perms_failed');
+          console.debug(`[RngitPanel] perms_failed: ${e instanceof Error ? e.message : String(e)}`);
+          setPermsError(e instanceof Error && e.message ? e.message : 'perms_failed');
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [tab, selectedUrl, isActive, permsGroup, setError, failApi]);
+  }, [tab, selectedUrl, isActive, permsGroup]);
 
   const copy = (text: string) => {
     void writeClipboardText(text).catch(() => undefined);
@@ -808,9 +873,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     setError(null);
   };
 
-  const activeJobs = jobs.filter((j) => j.state === 'running' || j.state === 'queued');
-  const latestJob = jobs[0] ?? null;
+  const clientJobs = jobs.filter((j) => RNGIT_CLIENT_JOB_KINDS.has(j.kind));
+  const activeJobs = clientJobs.filter((j) => j.state === 'running' || j.state === 'queued');
+  const latestJob = clientJobs[0] ?? null;
   const recentFailed = latestJob?.state === 'failed' ? latestJob : null;
+  const ownNodeDisplayName = status?.host?.display_name?.trim() || t('rngit.unnamedNode');
   const completedDownload =
     jobs.find(
       (j) =>
@@ -885,44 +952,6 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
         </p>
       ) : null}
 
-      {activeJobs.length > 0 || recentFailed ? (
-        <div className={`${PANEL} space-y-1`}>
-          {activeJobs.map((job: RngitJob) => (
-            <div key={job.id} className="flex items-center gap-2 text-xs">
-              <span className="text-ink-200">{job.kind}</span>
-              <span className="text-muted">{job.phase}</span>
-              <span className="text-muted truncate">{job.label}</span>
-              <button
-                type="button"
-                className={BTN}
-                onClick={() => {
-                  void rngitApi
-                    .cancelJob(job.id)
-                    .then((res) => {
-                      if (!res.ok) setError(res.error ?? 'cancel_job_failed');
-                    })
-                    .catch((e: unknown) => {
-                      failApi(e, 'cancel_job_failed');
-                    });
-                }}
-              >
-                {t('rngit.cancelJob')}
-              </button>
-            </div>
-          ))}
-          {recentFailed ? (
-            <p className="text-xs text-red-300">
-              {t('rngit.jobFailed', {
-                error:
-                  humanizeRngitError(recentFailed.error, t) ??
-                  recentFailed.error ??
-                  recentFailed.kind,
-              })}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
       <div className="flex flex-wrap gap-2">
         <input
           className={`${INPUT_BOX_CLASS} min-w-64 flex-1`}
@@ -954,8 +983,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-3">
-          <div className={PANEL}>
-            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.localCopies')}</p>
+          <RngitSidebarSection sectionId="rngit.localCopies" title={t('rngit.localCopies')}>
             {localRepos.length === 0 ? (
               <p className="text-muted text-xs">{t('rngit.noLocalCopies')}</p>
             ) : (
@@ -966,51 +994,74 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       type="button"
                       className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
                       aria-label={t('rngit.openLocalRepoAria', { label: repo.label ?? repo.url })}
+                      title={repo.url}
                       onClick={() => {
                         selectLocalRepo(repo.id);
                       }}
                     >
-                      <span className="text-ink-100 block truncate">{repo.label ?? repo.url}</span>
+                      <span className="text-ink-100 block truncate">
+                        {repo.label ?? rngitRepoPublicLabel(repo.url)}
+                      </span>
                       <span className="text-muted block truncate">{repo.url}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </RngitSidebarSection>
 
-          <div className={PANEL}>
-            <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.recent')}</p>
+          <RngitSidebarSection sectionId="rngit.recent" title={t('rngit.recent')}>
             {recentRepos.length === 0 ? (
               <p className="text-muted text-xs">{t('rngit.noRecent')}</p>
             ) : (
               <ul className="space-y-1">
-                {recentRepos.slice(0, 10).map((r) => (
-                  <li key={r.url}>
-                    <button
-                      type="button"
-                      className="hover:bg-ink-700 w-full truncate rounded px-2 py-1 text-left text-xs"
-                      aria-label={t('rngit.openRecentAria', { url: r.url })}
-                      onClick={() => {
-                        openUrl(r.url);
-                      }}
-                    >
-                      {r.url}
-                    </button>
-                  </li>
-                ))}
+                {recentRepos.slice(0, 10).map((r) => {
+                  const parsed = analyzeRngitAddress(r.url);
+                  const node =
+                    parsed.kind === 'repo' && parsed.hash
+                      ? nodes.find((n) => n.destination_hash === parsed.hash)
+                      : undefined;
+                  const nodeName =
+                    node?.display_name?.trim() ||
+                    (parsed.kind === 'repo' && parsed.hash === ownDestination
+                      ? status?.host?.display_name?.trim()
+                      : '') ||
+                    '';
+                  return (
+                    <li key={r.url}>
+                      <button
+                        type="button"
+                        className="hover:bg-ink-700 w-full rounded px-2 py-1 text-left text-xs"
+                        aria-label={t('rngit.openRecentAria', { url: r.url })}
+                        title={r.url}
+                        onClick={() => {
+                          openUrl(r.url);
+                        }}
+                      >
+                        <span className="text-ink-100 block truncate">
+                          {rngitRepoPublicLabel(r.url)}
+                        </span>
+                        {nodeName ? (
+                          <span className="text-muted block truncate">{nodeName}</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
-          </div>
+          </RngitSidebarSection>
 
-          <div className={PANEL}>
-            <p className="text-ink-200 mb-1 text-xs font-semibold">{t('rngit.nodes')}</p>
+          <RngitSidebarSection sectionId="rngit.nodes" title={t('rngit.nodes')}>
             <p className="text-muted mb-2 text-xs">{t('rngit.nodesHint')}</p>
             {ownDestination ? (
               <div className="border-ink-700 mb-3 space-y-2 border-b pb-3">
-                <p className="text-ink-100 text-xs font-semibold">{t('rngit.ownNode')}</p>
-                <span className="text-muted block font-mono text-xs break-all">
-                  rns://{ownDestination}
+                <p className="text-muted text-xs">{t('rngit.ownNode')}</p>
+                <span
+                  className="text-ink-100 block truncate text-xs font-semibold"
+                  title={`rns://${ownDestination}`}
+                >
+                  {ownNodeDisplayName}
                 </span>
                 {ownRepos.length === 0 ? (
                   <p className="text-muted text-xs">{t('rngit.ownNodeNoRepos')}</p>
@@ -1029,6 +1080,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                               aria-label={t('rngit.openOwnRepoAria', {
                                 repo: `${repo.group}/${shortName}`,
                               })}
+                              title={fullUrl}
                               onClick={() => {
                                 setUrlInput(fullUrl);
                                 openUrl(fullUrl);
@@ -1070,11 +1122,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       key={n.destination_hash}
                       className="border-ink-700 space-y-1 border-b pb-2 text-xs last:border-b-0"
                     >
-                      <span className="text-ink-100 block font-medium break-words">
+                      <span
+                        className="text-ink-100 block truncate font-medium"
+                        title={`rns://${n.destination_hash}`}
+                      >
                         {n.display_name || t('rngit.unnamedNode')}
-                      </span>
-                      <span className="text-muted block font-mono break-all">
-                        {n.destination_hash}
                       </span>
                       <div className="flex flex-wrap gap-1">
                         <button
@@ -1094,7 +1146,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                 </ul>
               );
             })()}
-          </div>
+          </RngitSidebarSection>
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
@@ -1183,6 +1235,47 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     ) : null}
                   </div>
                 </div>
+
+                {activeJobs.length > 0 || recentFailed ? (
+                  <div
+                    className="border-ink-700 mt-2 space-y-1 border-t pt-2"
+                    data-testid="rngit-job-status"
+                  >
+                    {activeJobs.map((job: RngitJob) => (
+                      <div key={job.id} className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="text-ink-200">{job.kind}</span>
+                        <span className="text-muted">{job.phase}</span>
+                        <span className="text-muted min-w-0 flex-1 truncate">{job.label}</span>
+                        <button
+                          type="button"
+                          className={BTN}
+                          onClick={() => {
+                            void rngitApi
+                              .cancelJob(job.id)
+                              .then((res) => {
+                                if (!res.ok) setError(res.error ?? 'cancel_job_failed');
+                              })
+                              .catch((e: unknown) => {
+                                failApi(e, 'cancel_job_failed');
+                              });
+                          }}
+                        >
+                          {t('rngit.cancelJob')}
+                        </button>
+                      </div>
+                    ))}
+                    {recentFailed ? (
+                      <p className="text-xs text-red-300">
+                        {t('rngit.jobFailed', {
+                          error:
+                            humanizeRngitError(recentFailed.error, t) ??
+                            recentFailed.error ??
+                            recentFailed.kind,
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {refs.length > 0 || head ? (
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -1461,8 +1554,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
               ) : null}
 
               {tab === 'work' ? (
-                <div className="grid gap-3 lg:grid-cols-2">
-                  <div className={PANEL}>
+                <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+                  <div className={`${PANEL} min-w-0`}>
                     <p className="text-ink-200 mb-2 text-xs font-semibold">{t('rngit.work')}</p>
                     {(
                       [
@@ -1471,7 +1564,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         ['proposed', workProposed],
                       ] as [string, RngitWorkSummary[]][]
                     ).map(([scope, rows]) => (
-                      <div key={scope} className="mb-2">
+                      <div key={scope} className="mb-3">
                         <p className="text-muted mb-1 text-xs font-semibold">
                           {t(asAppTranslationKey(`rngit.scope.${scope}`))}
                         </p>
@@ -1500,7 +1593,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                     ))}
                     <div className="border-ink-700 mt-2 space-y-2 border-t pt-2">
                       <input
-                        className={INPUT_BOX_CLASS}
+                        className={INPUT_CLASS}
                         aria-label={t('rngit.workTitleAria')}
                         placeholder={t('rngit.workTitlePlaceholder')}
                         value={workTitle}
@@ -1509,7 +1602,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                         }}
                       />
                       <textarea
-                        className={`${INPUT_BOX_CLASS} min-h-20`}
+                        className={`${TEXTAREA_CLASS} min-h-24`}
                         aria-label={t('rngit.workTextAria')}
                         placeholder={t('rngit.workTextPlaceholder')}
                         value={workText}
@@ -1517,7 +1610,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                           setWorkText(e.target.value);
                         }}
                       />
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           className={BTN_PRIMARY}
@@ -1537,7 +1630,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       </div>
                     </div>
                   </div>
-                  <div className={PANEL}>
+                  <div className={`${PANEL} min-w-0`}>
                     {workDoc && workDocUrl === selectedUrl ? (
                       <div className="space-y-2 text-xs">
                         <p className="text-ink-100 text-sm font-semibold">
@@ -1562,7 +1655,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                           </pre>
                         ) : null}
                         <textarea
-                          className={`${INPUT_BOX_CLASS} min-h-16`}
+                          className={`${TEXTAREA_CLASS} min-h-16`}
                           aria-label={t('rngit.workCommentAria')}
                           placeholder={t('rngit.workCommentPlaceholder')}
                           value={workComment}
@@ -1685,6 +1778,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                   </div>
                   <div className={`${PANEL} space-y-2`}>
                     <p className="text-ink-200 text-xs font-semibold">{t('rngit.permissions')}</p>
+                    {permsError ? (
+                      <p className="text-muted text-xs">{humanizeRngitError(permsError, t)}</p>
+                    ) : null}
                     <div className="flex gap-1">
                       <button
                         type="button"
@@ -1706,8 +1802,9 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                       </button>
                     </div>
                     <textarea
-                      className={`${INPUT_BOX_CLASS} min-h-24 font-mono`}
+                      className={`${INPUT_BOX_CLASS} min-h-24 w-full font-mono`}
                       aria-label={t('rngit.permsTextAria')}
+                      disabled={Boolean(permsError)}
                       value={permsText}
                       onChange={(e) => {
                         setPermsText(e.target.value);
