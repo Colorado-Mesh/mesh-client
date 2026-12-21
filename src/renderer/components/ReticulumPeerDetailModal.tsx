@@ -546,7 +546,16 @@ export default function ReticulumPeerDetailModal({
                 className={peer?.favorited ? 'text-yellow-400' : 'text-muted'}
                 aria-label={t('peerListPanel.toggleFavorite')}
                 onClick={() => {
-                  void toggleFavorite(peerHash, !peer?.favorited);
+                  void (async () => {
+                    try {
+                      await toggleFavorite(peerHash, !peer?.favorited);
+                    } catch (e) {
+                      console.warn(
+                        'mcL1659 [ReticulumPeerDetailModal] toggle favorite ' +
+                          errLikeToLogString(e),
+                      );
+                    }
+                  })();
                 }}
               >
                 <Star className="h-5 w-5" fill={peer?.favorited ? 'currentColor' : 'none'} />
@@ -643,11 +652,14 @@ export default function ReticulumPeerDetailModal({
                   void (async () => {
                     setBusy(true);
                     try {
-                      await window.electronAPI.db.setReticulumDestinationVerified({
+                      const result = await window.electronAPI.db.setReticulumDestinationVerified({
                         destination_hash: peerHash,
                         verified: true,
                         identity_hash: liveIdentityHash,
                       });
+                      if (result.changes === 0) {
+                        throw new Error('verification was not persisted');
+                      }
                       setVerified(true);
                       setVerifiedIdentityHash(liveIdentityHash);
                       notifyReticulumDestinationVerificationChanged();
@@ -672,10 +684,13 @@ export default function ReticulumPeerDetailModal({
                   void (async () => {
                     setBusy(true);
                     try {
-                      await window.electronAPI.db.setReticulumDestinationVerified({
+                      const result = await window.electronAPI.db.setReticulumDestinationVerified({
                         destination_hash: peerHash,
                         verified: false,
                       });
+                      if (result.changes === 0) {
+                        throw new Error('verification was not persisted');
+                      }
                       setVerified(false);
                       setVerifiedIdentityHash(null);
                       notifyReticulumDestinationVerificationChanged();

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -232,6 +233,23 @@ describe('run-dev', () => {
     );
     const waited = Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p));
     expect(waited.filter((name) => !built.has(name))).toEqual([]);
+  });
+
+  it('builds and waits for every production main sibling', () => {
+    const source = fs.readFileSync(path.join(REPO_ROOT, 'scripts/esbuild-main-build.mjs'), 'utf8');
+    const siblings = [
+      ...source.matchAll(/outfile:\s*path\.join\(path\.dirname\(outfile\),\s*'([^']+\.js)'\)/g),
+    ].map((m) => m[1]);
+    expect(siblings).toContain('fetch-link-preview.js');
+    const args = buildDevConcurrentlyArgs();
+    const built = new Set(
+      args.flatMap((arg) =>
+        [...arg.matchAll(/--outfile=dist-electron\/main\/([A-Za-z0-9._-]+\.js)/g)].map((m) => m[1]),
+      ),
+    );
+    const waited = new Set(Object.values(DEV_ELECTRON_BUNDLE_PATHS).map((p) => path.basename(p)));
+    expect(siblings.filter((name) => !built.has(name))).toEqual([]);
+    expect(siblings.filter((name) => !waited.has(name))).toEqual([]);
   });
 
   it('wait-for-dev gates on every bundle built by run-dev', () => {

@@ -119,20 +119,25 @@ describe('mesh-tiles protocol', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'mesh-tile-proto-'));
     roots.push(root);
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(jpeg, {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      }),
+    );
     const handler = createMeshTilesProtocolHandler({
       cache: createTileCache(root),
       getAppVersion: () => '9.9.9',
       isOnline: () => true,
-      fetchImpl: vi.fn().mockResolvedValue(
-        new Response(jpeg, {
-          status: 200,
-          headers: { 'content-type': 'image/png' },
-        }),
-      ),
+      fetchImpl,
     });
     const res = await handler(new Request('mesh-tiles://osm/3/1/1.png'));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
+    const cached = await handler(new Request('mesh-tiles://osm/3/1/1.png'));
+    expect(cached.status).toBe(200);
+    expect(cached.headers.get('content-type')).toBe('image/jpeg');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('does not cache or serve non-raster or oversized built-in tile responses', async () => {

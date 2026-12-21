@@ -1055,6 +1055,35 @@ describe('reticulum destination / activity prune IPC', () => {
     expect(rows.map((r) => r.aspect)).toEqual(['nomadnetwork.node']);
   });
 
+  it('setReticulumDestinationVerified upserts a row for a sidecar-discovered peer', () => {
+    const setVerified = handlers.get('db:setReticulumDestinationVerified');
+    const hash = 'ab'.repeat(16);
+    const identityHash = 'cd'.repeat(16);
+    const result = setVerified?.(event, {
+      destination_hash: hash,
+      verified: true,
+      identity_hash: identityHash,
+    }) as { changes: number };
+    expect(result.changes).toBe(1);
+    const row = db!
+      .prepareOnce('SELECT * FROM reticulum_destinations WHERE destination_hash = ?')
+      .get(hash) as Record<string, unknown>;
+    expect(row.verified).toBe(1);
+    expect(row.verified_identity_hash).toBe(identityHash);
+    expect(row.verified_at).toEqual(expect.any(Number));
+    const revoked = setVerified?.(event, {
+      destination_hash: hash,
+      verified: false,
+    }) as { changes: number };
+    expect(revoked.changes).toBe(1);
+    const after = db!
+      .prepareOnce('SELECT * FROM reticulum_destinations WHERE destination_hash = ?')
+      .get(hash) as Record<string, unknown>;
+    expect(after.verified).toBe(0);
+    expect(after.verified_identity_hash).toBeNull();
+    expect(after.verified_at).toBeNull();
+  });
+
   it('upsertReticulumDestination normalizes hash casing into one row', () => {
     const upsert = handlers.get('db:upsertReticulumDestination');
     const mixed = 'AABBCCDDEEFF00112233445566778899';

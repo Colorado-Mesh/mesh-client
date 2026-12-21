@@ -8425,7 +8425,7 @@
     "roomPostHeading": "Posting sebagai server ruang",
     "roomPostLabel": "Pesan",
     "roomPostHint": "Memublikasikan pesan dengan server ruang sebagai penulisnya. Ruangan mengirimkannya ke klien yang masuk seperti postingan lainnya.",
-    "roomPostLimit": "Hingga {{max}} byte, termasuk awalan perintah.",
+    "roomPostLimit": "Hingga {{max}} byte teks pesan (awalan perintah tidak dihitung).",
     "roomPostSent": "Diposting",
     "roomPostSend": "Kirim pesan",
     "roomPostTooLong": "Postingan ruang dibatasi hingga {{max}} byte.",

@@ -8421,7 +8421,7 @@
     "roomPostLabel": "信息",
     "roomPostSend": "发表留言",
     "roomPostHint": "发布一条以房间服务器为作者的消息。房间像推送任何其他帖子一样，将其推送到已登录的客户端。",
-    "roomPostLimit": "最多{{max}}字节，包括命令前缀。",
+    "roomPostLimit": "消息文本最多{{max}}字节（不计入命令前缀）。",
     "roomPostSent": "已发布",
     "roomPostTooLong": "房间帖子限制为 {{max}} 字节。",
     "roomPostFailed": "房间服务器未接受该帖子。"

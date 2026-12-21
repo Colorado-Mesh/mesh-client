@@ -8426,7 +8426,7 @@
     "roomPostLabel": "Messaggio",
     "roomPostHint": "Pubblica un messaggio con il server della room come autore. La room lo invia ai client connessi come qualsiasi altro post.",
     "roomPostSend": "Pubblica messaggio",
-    "roomPostLimit": "Fino a {{max}} byte, incluso il prefisso del comando.",
+    "roomPostLimit": "Fino a {{max}} byte di testo del messaggio (il prefisso del comando non viene conteggiato).",
     "roomPostHeading": "Pubblica come server della room",
     "roomPostSent": "Pubblicato il",
     "roomPostTooLong": "I post della stanza sono limitati a {{max}} byte.",

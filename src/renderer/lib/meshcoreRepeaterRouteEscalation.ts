@@ -399,9 +399,13 @@ export async function withMeshcoreRepeaterLoginFallback<T>(
       async (attempt) => {
         const isRetry = attempt.escalated || attempt.sameRouteRetry;
         if (isRetry && !state.loggedIn && deps.canLogin(normalizedId)) {
-          abortIfStale();
+          // A successful resetPath already left the radio flooding; the escalation deliberately
+          // skips the stale check there because configure may rewrite connRef during the reset
+          // await while the closed-over handle still sends. Same-route retries still require
+          // the captured context.
+          if (attempt.sameRouteRetry) abortIfStale();
           await loginOnce();
-          abortIfStale();
+          if (attempt.sameRouteRetry) abortIfStale();
         }
         return fn({ ...attempt, loggedIn: state.loggedIn });
       },

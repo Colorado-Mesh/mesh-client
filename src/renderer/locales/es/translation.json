@@ -8423,7 +8423,7 @@
     "roomPostHeading": "Publicar como servidor de la sala",
     "roomPostLabel": "Mensaje",
     "roomPostHint": "Publica un mensaje con el servidor de la sala como autor. La sala lo envía a los clientes conectados como cualquier otra publicación.",
-    "roomPostLimit": "Hasta {{max}} bytes, incluido el prefijo del comando.",
+    "roomPostLimit": "Hasta {{max}} bytes de texto del mensaje (el prefijo del comando no se cuenta).",
     "roomPostSend": "Publicar mensaje",
     "roomPostTooLong": "Las publicaciones de la sala están limitadas a {{max}} bytes.",
     "roomPostSent": "Publicado",

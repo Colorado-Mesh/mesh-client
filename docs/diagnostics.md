@@ -55,7 +55,7 @@ Routing anomaly detection runs on Meshtastic nodes. MeshCore also has `hasHopCou
 Detection is run in priority order; first match wins:
 
 1. `impossible_hop`
-2. `noisy_node` (error variant — MeshCore flood pseudo-ports at or above the error rate)
+2. `noisy_node` (error variant — any tracked noisy portnum at or above its error rate: Meshtastic noisy app ports and MeshCore flood pseudo-ports)
 3. `bad_route` (error variant — e.g. high duplication)
 4. `route_flapping` / `path_instability` (MeshCore: prefers PathUpdated event timestamps when available)
 5. `hop_goblin` (Meshtastic only — requires `hasDistanceBasedHopAnomalies`)
@@ -133,9 +133,9 @@ If your GPS source is IP-geolocation (low accuracy), the distance threshold is d
 
 ---
 
-### noisy_node: Warning / Error (MeshCore flood pseudo-ports)
+### noisy_node: Warning / Error (Meshtastic noisy portnums and MeshCore flood pseudo-ports)
 
-Per-sender rate findings for MeshCore on-air floods. These are detection-only signals: the row reports the node and rate, and the action cell can **Block** the sender (messages only — RF counters keep sampling).
+Per-sender rate findings for tracked noisy portnums. Meshtastic tracks noisy app ports (position, telemetry, node info, neighbor info); MeshCore tracks on-air floods via pseudo-ports below. These are detection-only signals: the row reports the node and rate, and the action cell can **Block** the sender (messages only — RF counters keep sampling).
 
 | Pseudo-port           | Meaning                                                                         | Warning | Error   |
 | --------------------- | ------------------------------------------------------------------------------- | ------- | ------- |

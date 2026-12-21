@@ -8552,7 +8552,7 @@
     "roomPostHint": "Publikuje wiadomość z serwerem pokoju jako jej autorem. Pokój przesyła ją do zalogowanych klientów, podobnie jak każdy inny post.",
     "roomPostHeading": "Opublikuj jako serwer pokoju",
     "roomPostSent": "Przesłane",
-    "roomPostLimit": "Do {{max}} bajtów, w tym prefiks polecenia.",
+    "roomPostLimit": "Do {{max}} bajtów tekstu wiadomości (prefiks polecenia nie jest liczony).",
     "roomPostSend": "Wyślij wiadomość",
     "roomPostTooLong": "Posty w pokoju mogą mieć maksymalnie {{max}} bajtów.",
     "roomPostFailed": "Serwer pokoju nie zaakceptował posta."

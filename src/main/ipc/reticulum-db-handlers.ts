@@ -503,13 +503,19 @@ export function registerReticulumDbIpcHandlers({
       if (!db) return { changes: 0 };
       const result = db
         .prepareOnce(
-          `UPDATE reticulum_destinations
-           SET verified = ?,
-               verified_identity_hash = ?,
-               verified_at = ?
-           WHERE destination_hash = ?`,
+          `INSERT INTO reticulum_destinations (
+             destination_hash,
+             verified,
+             verified_identity_hash,
+             verified_at
+           )
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(destination_hash) DO UPDATE SET
+             verified = excluded.verified,
+             verified_identity_hash = excluded.verified_identity_hash,
+             verified_at = excluded.verified_at`,
         )
-        .run(verified ? 1 : 0, verified ? identityHash : null, verified ? Date.now() : null, hash);
+        .run(hash, verified ? 1 : 0, verified ? identityHash : null, verified ? Date.now() : null);
       return { changes: result.changes ?? 0 };
     } catch (err) {
       finishDbIpcHandler('db:setReticulumDestinationVerified', err);

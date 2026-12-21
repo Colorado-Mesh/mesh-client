@@ -115,6 +115,10 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/updateManifest.ts --bundle --platform=node --outfile=dist-electron/main/update-manifest.js --format=cjs --watch';
   const updaterBuild =
     'esbuild src/main/updater.ts --bundle --platform=node --outfile=dist-electron/main/updater.js --external:electron --external:electron-updater --format=cjs --define:process.env.VITEST=undefined --watch';
+  const fetchLinkPreviewBuild = `esbuild src/main/fetchLinkPreview.ts --bundle --platform=node --outfile=dist-electron/main/fetch-link-preview.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
+  const geoBoundaryServiceBuild = `esbuild src/main/geo/boundary-service.ts --bundle --platform=node --outfile=dist-electron/main/geo-boundary-service.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
+  const geoBoundaryHandlersBuild = `esbuild src/main/ipc/geo-boundary-handlers.ts --bundle --platform=node --outfile=dist-electron/main/geo-boundary-handlers.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
+  const geoHandlersBuild = `esbuild src/main/ipc/geo-handlers.ts --bundle --platform=node --outfile=dist-electron/main/geo-handlers.js ${mainEsbuildExternalArgs().join(' ')} --format=cjs --watch`;
   const electronLaunch =
     'node scripts/wait-for-dev.mjs && VITE_DEV_SERVER_URL=http://localhost:5173 ELECTRON_ENABLE_SECURITY_WARNINGS=1 electron .';
 
@@ -123,7 +127,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -170,6 +174,10 @@ export function buildDevConcurrentlyArgs() {
     pmtilesBuild,
     updateManifestBuild,
     updaterBuild,
+    fetchLinkPreviewBuild,
+    geoBoundaryServiceBuild,
+    geoBoundaryHandlersBuild,
+    geoHandlersBuild,
     'vite',
     electronLaunch,
   ];

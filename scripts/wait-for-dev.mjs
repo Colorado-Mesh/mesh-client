@@ -82,6 +82,10 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   pmtiles: path.join(projectRoot, 'dist-electron/main/pmtiles-service.js'),
   updateManifest: path.join(projectRoot, 'dist-electron/main/update-manifest.js'),
   updater: path.join(projectRoot, 'dist-electron/main/updater.js'),
+  fetchLinkPreview: path.join(projectRoot, 'dist-electron/main/fetch-link-preview.js'),
+  geoBoundaryService: path.join(projectRoot, 'dist-electron/main/geo-boundary-service.js'),
+  geoBoundaryHandlers: path.join(projectRoot, 'dist-electron/main/geo-boundary-handlers.js'),
+  geoHandlers: path.join(projectRoot, 'dist-electron/main/geo-handlers.js'),
 };
 
 /**

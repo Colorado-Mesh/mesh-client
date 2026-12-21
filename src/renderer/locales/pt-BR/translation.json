@@ -8426,7 +8426,7 @@
     "roomPostHeading": "Publicar como servidor da sala",
     "roomPostHint": "Publica uma mensagem com o servidor da sala como seu autor. A sala a envia para os clientes conectados como qualquer outra publicação.",
     "roomPostSend": "Enviar Mensagem",
-    "roomPostLimit": "Até {{max}} bytes, incluindo o prefixo do comando.",
+    "roomPostLimit": "Até {{max}} bytes de texto da mensagem (o prefixo do comando não é contado).",
     "roomPostTooLong": "As publicações da sala estão limitadas a {{max}} bytes.",
     "roomPostSent": "Postado",
     "roomPostFailed": "O servidor da sala não aceitou a publicação."

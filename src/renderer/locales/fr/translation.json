@@ -8426,7 +8426,7 @@
     "roomPostLabel": "Message",
     "roomPostHint": "Publie un message dont l’auteur est le serveur du salon. La salle le transmet aux clients connectés comme n’importe quelle autre publication.",
     "roomPostSend": "Publier un message",
-    "roomPostLimit": "Jusqu’à {{max}} octets, y compris le préfixe de commande.",
+    "roomPostLimit": "Jusqu’à {{max}} octets de texte du message (le préfixe de commande n’est pas compté).",
     "roomPostSent": "Posté",
     "roomPostTooLong": "Les publications dans les salons sont limitées à {{max}} octets.",
     "roomPostFailed": "Le serveur de la salle n'a pas accepté la publication."
