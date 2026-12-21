@@ -10,6 +10,9 @@ describe('rngit syntax highlighting', () => {
     expect(rngitLanguageForPath('Dockerfile')).toBe('dockerfile');
     expect(rngitLanguageForPath('config.toml')).toBe('ini');
     expect(rngitLanguageForPath('LICENSE')).toBeNull();
+    expect(rngitLanguageForPath('constructor')).toBeNull();
+    expect(rngitLanguageForPath('notes.constructor')).toBeNull();
+    expect(rngitLanguageForPath('__proto__')).toBeNull();
   });
 
   it('returns token spans that preserve the original source text', async () => {

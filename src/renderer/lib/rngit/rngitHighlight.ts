@@ -81,10 +81,11 @@ const LANGUAGE_LOADERS: Partial<Record<string, () => Promise<{ default: Language
 export function rngitLanguageForPath(path: string): string | null {
   const base = (path.split('/').pop() ?? '').toLowerCase();
   if (!base) return null;
-  if (base in LANGUAGE_BY_BASENAME) return LANGUAGE_BY_BASENAME[base];
+  if (Object.hasOwn(LANGUAGE_BY_BASENAME, base)) return LANGUAGE_BY_BASENAME[base];
   const dot = base.lastIndexOf('.');
   if (dot < 0) return null;
-  return LANGUAGE_BY_EXTENSION[base.slice(dot + 1)] ?? null;
+  const extension = base.slice(dot + 1);
+  return Object.hasOwn(LANGUAGE_BY_EXTENSION, extension) ? LANGUAGE_BY_EXTENSION[extension] : null;
 }
 
 type Lowlight = ReturnType<typeof createLowlight>;

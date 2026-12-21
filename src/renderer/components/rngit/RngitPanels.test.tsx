@@ -354,5 +354,9 @@ describe('rngit panels', () => {
         screen.getByText((_, el) => el?.tagName === 'PRE' && el.textContent === '# hello'),
       ).toBeTruthy();
     });
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.defaultRef' }));
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'PRE' && el.textContent === '# hello'),
+    ).toBeTruthy();
   });
 });

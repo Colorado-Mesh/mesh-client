@@ -75,6 +75,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
   const selectionSeqRef = useRef(0);
   const refsRequestRef = useRef(0);
+  const localRefRef = useRef<string | null>(null);
   const permsRequestRef = useRef(0);
   const commitRequestRef = useRef(0);
   const treeRequestRef = useRef(0);
@@ -161,6 +162,10 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
     () => (selectedRepo ? resolveRngitLocalRef(selectedRef, selectedRepo.head) : null),
     [selectedRepo, selectedRef],
   );
+
+  useEffect(() => {
+    localRefRef.current = localRef;
+  }, [localRef]);
 
   const failApi = useCallback(
     (e: unknown, fallback: string) => {
@@ -582,7 +587,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       if (
         seq !== selectionSeqRef.current ||
         request !== treeRequestRef.current ||
-        localRef !== refName
+        localRefRef.current !== refName
       ) {
         return;
       }
@@ -594,7 +599,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       }
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current && request === treeRequestRef.current) {
+      if (
+        seq === selectionSeqRef.current &&
+        request === treeRequestRef.current &&
+        localRefRef.current === refName
+      ) {
         failApi(e, 'tree_failed');
       }
     }
@@ -611,7 +620,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       if (
         seq !== selectionSeqRef.current ||
         request !== fileRequestRef.current ||
-        localRef !== refName
+        localRefRef.current !== refName
       ) {
         return;
       }
@@ -630,7 +639,11 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
       }
     } catch (e) {
       // catch-no-log-ok failApi logs via console.debug
-      if (seq === selectionSeqRef.current && request === fileRequestRef.current) {
+      if (
+        seq === selectionSeqRef.current &&
+        request === fileRequestRef.current &&
+        localRefRef.current === refName
+      ) {
         failApi(e, 'file_failed');
       }
     }
@@ -786,6 +799,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   };
 
   const chooseRef = (name: string) => {
+    if (name === selectedRef) return;
     selectionSeqRef.current += 1;
     setSelectedRef(name);
     setCommitDetail(null);
@@ -1258,7 +1272,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                             .then((res) => {
                               if (
                                 seq !== selectionSeqRef.current ||
-                                request !== logMoreRequestRef.current
+                                request !== logMoreRequestRef.current ||
+                                localRefRef.current !== refName
                               ) {
                                 return;
                               }
@@ -1272,7 +1287,8 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                             .catch((e: unknown) => {
                               if (
                                 seq === selectionSeqRef.current &&
-                                request === logMoreRequestRef.current
+                                request === logMoreRequestRef.current &&
+                                localRefRef.current === refName
                               ) {
                                 failApi(e, 'log_failed');
                               }
