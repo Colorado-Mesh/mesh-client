@@ -11381,7 +11381,11 @@
     "notLive": "rngit を使うには Reticulum スタックを起動してください",
     "urlPlaceholder": "rns://<宛先>/<グループ>/<リポジトリ>",
     "head": "HEAD {{head}}",
-    "defaultRef": "HEAD"
+    "defaultRef": "HEAD",
+    "collapseSidebar": "リポジトリサイドバーを隠す",
+    "expandSidebar": "リポジトリサイドバーを表示",
+    "collapseRepoTasks": "リポジトリアクションを隠す",
+    "expandRepoTasks": "リポジトリアクションを表示する"
   },
   "rngitHost": {
     "title": "rngit ノードをホストする",

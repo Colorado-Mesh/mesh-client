@@ -11420,7 +11420,11 @@
     "downloadSigner": "Doğrulanmış imzacı: {{signer}}",
     "downloadVerified": "Manifest imza doğrulanmış.",
     "downloadPath": "Saved to {{path}}",
-    "urlPlaceholder": "rns://<hedef>/<grup>/<depo>"
+    "urlPlaceholder": "rns://<hedef>/<grup>/<depo>",
+    "collapseSidebar": "Depozitif kenar çubuğu gizle",
+    "expandSidebar": "Depozitif kenar çubuğu göster",
+    "collapseRepoTasks": "Depozitif eylemleri gizle",
+    "expandRepoTasks": "Depozitif eylemleri göster"
   },
   "rngitHost": {
     "title": "bir rngit node'a ev sahipliği yapın",

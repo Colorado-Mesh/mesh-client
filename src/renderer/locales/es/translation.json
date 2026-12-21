@@ -11381,7 +11381,11 @@
     "downloadVerified": "Firma manifiesto verificada.",
     "downloadPath": "Guardado en {{path}}",
     "copyIdentityAria": "Copy my Reticulum identity hash",
-    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>"
+    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>",
+    "collapseSidebar": "Ocultar la barra lateral de repositorio",
+    "expandSidebar": "Mostrar la barra lateral de repositorio",
+    "collapseRepoTasks": "Ocultar acciones de repositorio",
+    "expandRepoTasks": "Mostrar acciones de repositorio"
   },
   "rngitHost": {
     "title": "Hostar un nodo rngit",

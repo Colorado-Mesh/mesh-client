@@ -11407,7 +11407,11 @@
     "downloadSigner": "Firmatore verificato: {{signer}}",
     "downloadVerified": "Firme manifesta verificata.",
     "downloadPath": "Salvato in {{path}}",
-    "urlPlaceholder": "rns://<destinazione>/<gruppo>/<repo>"
+    "urlPlaceholder": "rns://<destinazione>/<gruppo>/<repo>",
+    "collapseSidebar": "Nascondi la barra laterale del repository",
+    "expandSidebar": "Mostra la barra laterale dei repository",
+    "collapseRepoTasks": "Nascondi le azioni di repository",
+    "expandRepoTasks": "Mostra azioni di repository"
   },
   "rngitHost": {
     "title": "Ospita un nodo rngit",

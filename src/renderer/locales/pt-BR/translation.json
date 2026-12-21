@@ -11390,7 +11390,11 @@
     "downloadSigner": "Signatár do versículo: {{signer}}",
     "downloadVerified": "assinatura manifestate verificada.",
     "downloadPath": "Salva em {{path}}",
-    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>"
+    "urlPlaceholder": "rns://<destino>/<grupo>/<repo>",
+    "collapseSidebar": "Ocultar barra lateral de repositório",
+    "expandSidebar": "Mostrar barra lateral de repositório",
+    "collapseRepoTasks": "Ocultar ações do repositório",
+    "expandRepoTasks": "Mostrar ações de repositório"
   },
   "rngitHost": {
     "title": "Hospedar um nó rngit",

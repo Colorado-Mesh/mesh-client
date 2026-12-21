@@ -11373,7 +11373,11 @@
     "downloadSigner": "Geverifieerde ondertekenaar: {{signer}}",
     "downloadVerified": "Manifest handtekening geverifieerd.",
     "downloadPath": "Opgeslagen in {{path}}",
-    "urlPlaceholder": "rns://<bestemming>/<groep>/<repo>"
+    "urlPlaceholder": "rns://<bestemming>/<groep>/<repo>",
+    "collapseSidebar": "Verberg de zijbalk",
+    "expandSidebar": "Toon repository zijbalk",
+    "collapseRepoTasks": "Bewaarplaatsacties verbergen",
+    "expandRepoTasks": "Opsepotacties weergeven"
   },
   "rngitHost": {
     "title": "Organeer een rngit-knooppunt",

@@ -11566,7 +11566,11 @@
     "downloadSigner": "Проверенный подписант: {{signer}}",
     "downloadVerified": "Проверена явнаявка подпись.",
     "downloadPath": "Сохранено на {{path}}",
-    "urlPlaceholder": "rns://<назначение>/<группа>/<репо>"
+    "urlPlaceholder": "rns://<назначение>/<группа>/<репо>",
+    "collapseSidebar": "Сопочный хранилищо хранилища боковой панели",
+    "expandSidebar": "Показать хранилищо боковата",
+    "collapseRepoTasks": "Сопотвоить действия репозитории",
+    "expandRepoTasks": "Показать действия репозитории"
   },
   "rngitHost": {
     "title": "Разместить узел rngit",

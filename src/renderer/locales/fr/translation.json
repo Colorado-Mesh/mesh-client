@@ -11392,7 +11392,11 @@
     "downloadSigner": "Signate du signataire vérifié: {{signer}}",
     "downloadVerified": "Signature manifeste vérifiée.",
     "downloadPath": "Enregistré sur {{path}}",
-    "urlPlaceholder": "rns://<destination>/<groupe>/<dépôt>"
+    "urlPlaceholder": "rns://<destination>/<groupe>/<dépôt>",
+    "collapseSidebar": "Masquer le dépôt sidebar",
+    "expandSidebar": "Afficher des dépôts sidebar",
+    "collapseRepoTasks": "Masquer les actions de dépôt",
+    "expandRepoTasks": "Afficher les actions de dépôt"
   },
   "rngitHost": {
     "title": "Héberger un nœud rngit",

@@ -11411,7 +11411,11 @@
     "downloadSigner": "검증된 서명자: {{signer}}",
     "downloadVerified": "매니피스트 서명 확인.",
     "downloadPath": "{{path}}로 저장",
-    "urlPlaceholder": "rns://<대상>/<그룹>/<저장소>"
+    "urlPlaceholder": "rns://<대상>/<그룹>/<저장소>",
+    "collapseSidebar": "저장소 사이드바 숨기기",
+    "expandSidebar": "저장소 사이드바 표시",
+    "collapseRepoTasks": "저장소 작업 숨기기",
+    "expandRepoTasks": "저장소 작업 표시"
   },
   "rngitHost": {
     "title": "rngit 노드 호스트",

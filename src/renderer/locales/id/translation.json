@@ -11393,7 +11393,11 @@
     "downloadSigner": "Penandatangan yang diverifikasi: {{signer}}",
     "downloadVerified": "Tanda tangan manifest terverifikasi.",
     "downloadPath": "Disimpan ke {{path}}",
-    "urlPlaceholder": "rns://<tujuan>/<grup>/<repo>"
+    "urlPlaceholder": "rns://<tujuan>/<grup>/<repo>",
+    "collapseSidebar": "Menyembunyikan sidebar repositori",
+    "expandSidebar": "Tampilkan sidebar repositori",
+    "collapseRepoTasks": "Menyembunyikan tindakan repositori",
+    "expandRepoTasks": "Tampilkan tindakan repositori"
   },
   "rngitHost": {
     "title": "Host sebuah rngit node",

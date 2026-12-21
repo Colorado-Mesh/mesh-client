@@ -11399,7 +11399,11 @@
     "downloadSigner": "Verifizierter Unterzeichner: {{signer}}",
     "downloadVerified": "Manifest Signatur verifiziert.",
     "downloadPath": "Gespeichert in {{path}}",
-    "urlPlaceholder": "rns://<Ziel>/<Gruppe>/<Repository>"
+    "urlPlaceholder": "rns://<Ziel>/<Gruppe>/<Repository>",
+    "collapseSidebar": "Repository Sidebar ausblenden",
+    "expandSidebar": "Repository Sidebar anzeigen",
+    "collapseRepoTasks": "Repository-Aktionen ausblenden",
+    "expandRepoTasks": "Repository Aktionen anzeigen"
   },
   "rngitHost": {
     "title": "Veranstalten einen rngit-Knoten",

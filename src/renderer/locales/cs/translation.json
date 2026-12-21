@@ -11514,7 +11514,11 @@
     "downloadSigner": "Ověřený signer: {{signer}}",
     "downloadVerified": "Manifest podpis ověřen.",
     "downloadPath": "Uložení na {{path}}",
-    "urlPlaceholder": "rns://<cíl>/<skupina>/<repozitář>"
+    "urlPlaceholder": "rns://<cíl>/<skupina>/<repozitář>",
+    "collapseSidebar": "Skrýt boční panel úložiště",
+    "expandSidebar": "Zobrazit boční panel úložiště",
+    "collapseRepoTasks": "Skrýt akce úložiště",
+    "expandRepoTasks": "Zobrazit akce úložiště"
   },
   "rngitHost": {
     "title": "Hostovat rngit uzel",

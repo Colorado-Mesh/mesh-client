@@ -11274,6 +11274,10 @@
   },
   "rngit": {
     "title": "Git over Reticulum",
+    "collapseSidebar": "Hide repository sidebar",
+    "expandSidebar": "Show repository sidebar",
+    "collapseRepoTasks": "Hide repository actions",
+    "expandRepoTasks": "Show repository actions",
     "liveReady": "Reticulum stack ready",
     "notLive": "Start the Reticulum stack to use rngit",
     "identityHash": "Identity {{hash}}",

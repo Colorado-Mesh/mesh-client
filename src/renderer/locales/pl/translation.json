@@ -11583,7 +11583,11 @@
     "downloadSigner": "Sprawniony sygnator: {{signer}}",
     "downloadVerified": "Manifest podpis zweryfikowany.",
     "downloadPath": "Zapisane do {{path}}",
-    "urlPlaceholder": "rns://<cel>/<grupa>/<repo>"
+    "urlPlaceholder": "rns://<cel>/<grupa>/<repo>",
+    "collapseSidebar": "Ukryty pasek boczny repozytorium",
+    "expandSidebar": "Pokaż paska boczny repozytorium",
+    "collapseRepoTasks": "Ukryjania działań repozytorium",
+    "expandRepoTasks": "Pokaż działania repozytorium"
   },
   "rngitHost": {
     "title": "Hosta węzła angit",

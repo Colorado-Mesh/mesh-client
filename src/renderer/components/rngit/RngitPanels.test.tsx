@@ -9,7 +9,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { rewriteRulesPrivate, rewriteRulesPublicRead } from '@/renderer/lib/rngit/rngitPermissions';
-import { useListInsightsStore } from '@/renderer/stores/listInsightsStore';
 import { useRngitStore } from '@/renderer/stores/rngitStore';
 
 import RngitHostPanel, { sanitizeRngitNameInput } from './RngitHostPanel';
@@ -50,9 +49,8 @@ describe('rngit panels', () => {
     mockLocalRepos = [];
     mockRecentRepos = [];
     mockNodes = [];
-    for (const sectionId of ['rngit.localCopies', 'rngit.recent', 'rngit.nodes']) {
-      useListInsightsStore.getState().setSectionCollapsed(sectionId, false);
-    }
+    localStorage.removeItem('mesh-client:rngit:sidebarCollapsed');
+    localStorage.removeItem('mesh-client:rngit:repoTasksCollapsed');
     useRngitStore.setState({
       status: null,
       nodes: [],
@@ -373,21 +371,44 @@ describe('rngit panels', () => {
     ).toBeTruthy();
   });
 
-  it('collapses each left sidebar section independently', async () => {
+  it('collapses the whole left sidebar at once and restores it', async () => {
     render(<RngitPanel isActive />);
-    const sections = [
-      ['rngit.localCopies', 'rngit.noLocalCopies'],
-      ['rngit.recent', 'rngit.noRecent'],
-      ['rngit.nodes', 'rngit.nodesHint'],
-    ] as const;
-    for (const [title, body] of sections) {
-      const toggle = await screen.findByRole('button', { name: title });
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(screen.getByText(body)).toBeTruthy();
-      fireEvent.click(toggle);
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(screen.queryByText(body)).toBeNull();
-    }
+    expect(await screen.findByText('rngit.localCopies')).toBeTruthy();
+    const hide = await screen.findByRole('button', { name: 'rngit.collapseSidebar' });
+    fireEvent.click(hide);
+    expect(screen.queryByText('rngit.localCopies')).toBeNull();
+    expect(screen.queryByText('rngit.recent')).toBeNull();
+    expect(screen.queryByText('rngit.nodes')).toBeNull();
+    expect(localStorage.getItem('mesh-client:rngit:sidebarCollapsed')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandSidebar' }));
+    expect(await screen.findByText('rngit.localCopies')).toBeTruthy();
+    expect(localStorage.getItem('mesh-client:rngit:sidebarCollapsed')).toBe('0');
+  });
+
+  it('collapses the repository actions and refs panel to give files more room', async () => {
+    const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
+    proxyPost.mockImplementation((path: string) =>
+      path === '/api/v1/rngit/refs'
+        ? Promise.resolve({
+            ok: true,
+            head: 'refs/heads/main',
+            refs: [{ name: 'refs/tags/v2.3.0', target: 'a'.repeat(40) }],
+          })
+        : Promise.resolve({ ok: true }),
+    );
+    render(<RngitPanel isActive />);
+    const input = await screen.findByLabelText<HTMLInputElement>('rngit.urlAria');
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.click(screen.getByText('rngit.open'));
+    expect(await screen.findByRole('button', { name: 'rngit.copyUrl' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'refs/tags/v2.3.0' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.collapseRepoTasks' }));
+    expect(screen.queryByRole('button', { name: 'rngit.copyUrl' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'refs/tags/v2.3.0' })).toBeNull();
+    expect(screen.getByText(url)).toBeTruthy();
+    expect(localStorage.getItem('mesh-client:rngit:repoTasksCollapsed')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.expandRepoTasks' }));
+    expect(await screen.findByRole('button', { name: 'rngit.copyUrl' })).toBeTruthy();
   });
 
   it('shows public names with address tooltips for recent repos and hosting nodes', async () => {
