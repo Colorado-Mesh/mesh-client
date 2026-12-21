@@ -466,6 +466,65 @@ describe('rngit panels', () => {
     expect(input.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('keeps active client jobs cancellable without a repository selection', async () => {
+    proxyDelete.mockResolvedValue({ ok: true });
+    useRngitStore.setState({
+      jobs: [
+        {
+          id: 'queued-1',
+          kind: 'clone',
+          state: 'queued',
+          phase: 'queued',
+          label: 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui',
+          created_at_ms: 1,
+          updated_at_ms: 1,
+        },
+      ],
+    });
+    render(<RngitPanel isActive />);
+    const status = await screen.findByTestId('rngit-job-status');
+    expect(status.textContent).toContain('clone');
+    fireEvent.click(screen.getByRole('button', { name: 'rngit.cancelJob' }));
+    await waitFor(() => {
+      expect(proxyDelete).toHaveBeenCalledWith('/api/v1/rngit/jobs/queued-1');
+    });
+  });
+
+  it('offers cancel for queued hosting jobs only', async () => {
+    proxyDelete.mockResolvedValue({ ok: true });
+    useRngitStore.setState({
+      jobs: [
+        {
+          id: 'host-q',
+          kind: 'host_follow',
+          state: 'queued',
+          phase: 'queued',
+          label: 'public/demo',
+          created_at_ms: 1,
+          updated_at_ms: 1,
+        },
+        {
+          id: 'host-r',
+          kind: 'host_sync',
+          state: 'running',
+          phase: 'fetching',
+          label: 'public/demo',
+          created_at_ms: 2,
+          updated_at_ms: 2,
+        },
+      ],
+    });
+    render(<RngitHostPanel isActive />);
+    expect(await screen.findByText(/host_follow: queued/)).toBeTruthy();
+    expect(screen.getByText(/host_sync: fetching/)).toBeTruthy();
+    const cancelButtons = screen.getAllByRole('button', { name: 'rngit.cancelJob' });
+    expect(cancelButtons).toHaveLength(1);
+    fireEvent.click(cancelButtons[0]);
+    await waitFor(() => {
+      expect(proxyDelete).toHaveBeenCalledWith('/api/v1/rngit/jobs/host-q');
+    });
+  });
+
   it('shows an inline explanation when repo permissions are admin-only', async () => {
     const url = 'rns://6a847c8191a8f9674795f4e36da1c420/rettui-dev/rettui';
     proxyPost.mockImplementation((path: string) => {

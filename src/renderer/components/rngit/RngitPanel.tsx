@@ -898,6 +898,44 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const downloadSigner = typeof downloadResult?.signer === 'string' ? downloadResult.signer : '';
   const downloadPath = typeof downloadResult?.path === 'string' ? downloadResult.path : '';
   const repoReady = Boolean(selectedRepo && selectedRepoId);
+  const jobStatusContent =
+    activeJobs.length > 0 || recentFailed ? (
+      <>
+        {activeJobs.map((job: RngitJob) => (
+          <div key={job.id} className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-ink-200">{job.kind}</span>
+            <span className="text-muted">{job.phase}</span>
+            <span className="text-muted min-w-0 flex-1 truncate">{job.label}</span>
+            <button
+              type="button"
+              className={BTN}
+              onClick={() => {
+                void rngitApi
+                  .cancelJob(job.id)
+                  .then((res) => {
+                    if (!res.ok) setError(res.error ?? 'cancel_job_failed');
+                  })
+                  .catch((e: unknown) => {
+                    failApi(e, 'cancel_job_failed');
+                  });
+              }}
+            >
+              {t('rngit.cancelJob')}
+            </button>
+          </div>
+        ))}
+        {recentFailed ? (
+          <p className="text-xs text-red-300">
+            {t('rngit.jobFailed', {
+              error:
+                humanizeRngitError(recentFailed.error, t) ??
+                recentFailed.error ??
+                recentFailed.kind,
+            })}
+          </p>
+        ) : null}
+      </>
+    ) : null;
 
   return (
     <div
@@ -1182,26 +1220,33 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
 
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {!selectedUrl ? (
-            <div className={PANEL}>
-              <div className="flex items-center gap-2">
-                {sidebarCollapsed ? (
-                  <button
-                    type="button"
-                    className={BTN}
-                    aria-label={t('rngit.expandSidebar')}
-                    title={t('rngit.expandSidebar')}
-                    onClick={() => {
-                      setSidebarCollapsed(false);
-                      persistStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, false);
-                    }}
-                  >
-                    <PanelLeftOpen size={14} aria-hidden />
-                  </button>
-                ) : null}
-                <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
+            <>
+              <div className={PANEL}>
+                <div className="flex items-center gap-2">
+                  {sidebarCollapsed ? (
+                    <button
+                      type="button"
+                      className={BTN}
+                      aria-label={t('rngit.expandSidebar')}
+                      title={t('rngit.expandSidebar')}
+                      onClick={() => {
+                        setSidebarCollapsed(false);
+                        persistStoredFlag(RNGIT_SIDEBAR_COLLAPSED_KEY, false);
+                      }}
+                    >
+                      <PanelLeftOpen size={14} aria-hidden />
+                    </button>
+                  ) : null}
+                  <p className="text-ink-200 text-sm font-medium">{t('rngit.emptyTitle')}</p>
+                </div>
+                <p className="text-muted mt-1 text-xs">{t('rngit.emptyHint')}</p>
               </div>
-              <p className="text-muted mt-1 text-xs">{t('rngit.emptyHint')}</p>
-            </div>
+              {jobStatusContent ? (
+                <div className={`${PANEL} space-y-1`} data-testid="rngit-job-status">
+                  {jobStatusContent}
+                </div>
+              ) : null}
+            </>
           ) : (
             <>
               <div className={PANEL}>
@@ -1326,44 +1371,12 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
                   </div>
                 </div>
 
-                {activeJobs.length > 0 || recentFailed ? (
+                {jobStatusContent ? (
                   <div
                     className="border-ink-700 mt-2 space-y-1 border-t pt-2"
                     data-testid="rngit-job-status"
                   >
-                    {activeJobs.map((job: RngitJob) => (
-                      <div key={job.id} className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="text-ink-200">{job.kind}</span>
-                        <span className="text-muted">{job.phase}</span>
-                        <span className="text-muted min-w-0 flex-1 truncate">{job.label}</span>
-                        <button
-                          type="button"
-                          className={BTN}
-                          onClick={() => {
-                            void rngitApi
-                              .cancelJob(job.id)
-                              .then((res) => {
-                                if (!res.ok) setError(res.error ?? 'cancel_job_failed');
-                              })
-                              .catch((e: unknown) => {
-                                failApi(e, 'cancel_job_failed');
-                              });
-                          }}
-                        >
-                          {t('rngit.cancelJob')}
-                        </button>
-                      </div>
-                    ))}
-                    {recentFailed ? (
-                      <p className="text-xs text-red-300">
-                        {t('rngit.jobFailed', {
-                          error:
-                            humanizeRngitError(recentFailed.error, t) ??
-                            recentFailed.error ??
-                            recentFailed.kind,
-                        })}
-                      </p>
-                    ) : null}
+                    {jobStatusContent}
                   </div>
                 ) : null}
 

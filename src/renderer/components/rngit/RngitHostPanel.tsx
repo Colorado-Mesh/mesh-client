@@ -195,6 +195,18 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
     void writeClipboardText(text).catch(() => undefined);
   };
 
+  const cancelHostJob = async (id: string) => {
+    setError(null);
+    try {
+      const res = await rngitApi.cancelJob(id);
+      if (!res.ok) setError(res.error ?? 'cancel_job_failed');
+      await refreshJobs();
+    } catch (e) {
+      console.debug(`[RngitHostPanel] ${e instanceof Error ? e.message : String(e)}`);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const chooseSource = async () => {
     const picked = await window.electronAPI.reticulum.rngit.chooseHostContentSource();
     if (picked.canceled || !picked.path) return;
@@ -796,8 +808,15 @@ export default function RngitHostPanel({ isActive }: Readonly<{ isActive?: boole
         {activeHostJobs.length > 0 ? (
           <ul className="space-y-1 text-xs">
             {activeHostJobs.map((j) => (
-              <li key={j.id} className="text-muted">
-                {j.kind}: {j.phase} — {j.label}
+              <li key={j.id} className="text-muted flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  {j.kind}: {j.phase} — {j.label}
+                </span>
+                {j.state === 'queued' ? (
+                  <button type="button" className={BTN} onClick={() => void cancelHostJob(j.id)}>
+                    {t('rngit.cancelJob')}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
