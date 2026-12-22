@@ -1,4 +1,4 @@
-import { sanitizeLogMessage } from '@/main/sanitize-log-message';
+import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
 const AUTO_TRACEROUTE_INTERVAL_MS = 30 * 60 * 1_000; // 30 minutes
 const INTER_NODE_STAGGER_MS = 1_500; // stagger trace starts to avoid simultaneous mesh flood
@@ -42,7 +42,7 @@ export function startNetworkDiscovery(
           console.warn(
             'mcL0984 [networkDiscovery] traceroute failed for node',
             nodeId,
-            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+            errLikeToLogString(e),
           );
         }
       }),
@@ -57,10 +57,7 @@ export function startNetworkDiscovery(
         try {
           await runSweep();
         } catch (e) {
-          console.warn(
-            'mcL0985 [networkDiscovery] sweep failed',
-            sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-          );
+          console.warn('mcL0985 [networkDiscovery] sweep failed', errLikeToLogString(e));
         }
         scheduleNext();
       })();
@@ -73,10 +70,7 @@ export function startNetworkDiscovery(
       if (!stopped) scheduleNext();
     })
     .catch((e: unknown) => {
-      console.warn(
-        'mcL0986 [networkDiscovery] initial sweep failed',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
+      console.warn('mcL0986 [networkDiscovery] initial sweep failed', errLikeToLogString(e));
       if (!stopped) scheduleNext();
     });
 

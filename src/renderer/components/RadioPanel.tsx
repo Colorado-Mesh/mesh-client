@@ -162,6 +162,7 @@ import {
 } from '../lib/meshcom/meshcomCountryProfiles';
 import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
+import { type MeshcoreDefaultFloodScope } from '../lib/meshcoreDefaultFloodScope';
 import {
   isMeshcoreOffloadAbortError,
   meshcoreOffloadAbortRemovedCount,
@@ -191,6 +192,10 @@ import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
 import LockdownSection from './LockdownSection';
+import {
+  type MeshcoreAdvertFloodScopeHandle,
+  MeshcoreAdvertFloodScopeSection,
+} from './MeshcoreAdvertFloodScopeSection';
 import MeshcoreCompanionCliSection from './MeshcoreCompanionCliSection';
 import MeshcoreContactSettingsSection from './MeshcoreContactSettingsSection';
 import {
@@ -340,6 +345,12 @@ export interface Props {
   onSendZeroHopAdvert?: () => Promise<void>;
   onApplyMeshcoreFloodScopeHashtag?: (hashtag: string) => Promise<void>;
   meshcoreFloodScopeHashtag?: string;
+  /** MeshCore: persisted radio default flood scope used by flood adverts (firmware v1.15+). */
+  meshcoreDefaultFloodScope?: MeshcoreDefaultFloodScope | null;
+  /** False when the default flood scope was not verified on the active connection. */
+  meshcoreDefaultFloodScopeKnown?: boolean;
+  meshcoreDefaultFloodScopeSupported?: boolean;
+  onApplyMeshcoreDefaultFloodScope?: (name: string) => Promise<void>;
   onMeshcoreFloodScopeHashtagChange?: (hashtag: string) => void;
   meshcoreFloodScopePresets?: string[];
   onMeshcoreFloodScopePresetsChange?: (presets: string[]) => void;
@@ -995,6 +1006,10 @@ export default function RadioPanel({
   onSendZeroHopAdvert,
   onApplyMeshcoreFloodScopeHashtag,
   meshcoreFloodScopeHashtag = '',
+  meshcoreDefaultFloodScope,
+  meshcoreDefaultFloodScopeKnown = true,
+  meshcoreDefaultFloodScopeSupported = false,
+  onApplyMeshcoreDefaultFloodScope,
   onMeshcoreFloodScopeHashtagChange,
   meshcoreFloodScopePresets = [],
   onMeshcoreFloodScopePresetsChange,
@@ -1089,6 +1104,7 @@ export default function RadioPanel({
   );
   const meshcoreTxPowerMax = meshcoreTxPowerLimit.max;
   const floodScopeRef = useRef<MeshcoreFloodScopeHandle>(null);
+  const advertFloodScopeRef = useRef<MeshcoreAdvertFloodScopeHandle>(null);
   const [rxBoostedGain, setRxBoostedGain] = useState(false);
   const [txEnabled, setTxEnabled] = useState(true);
   const [channelNum, setChannelNum] = useState(0);
@@ -1397,6 +1413,11 @@ export default function RadioPanel({
   // ─── Shared state ─────────────────────────────────────────────
   const [applyingSection, setApplyingSection] = useState<string | null>(null);
   const applyGenerationRef = useRef(0);
+  const beginSectionApply = (section: string): number => {
+    const gen = ++applyGenerationRef.current;
+    setApplyingSection(section);
+    return gen;
+  };
   // Unlock Apply when the radio drops mid-setConfig/commit (SDK promise may never settle).
   useEffect(() => {
     if (isConnected) return;
@@ -1697,8 +1718,7 @@ export default function RadioPanel({
       return false;
     }
     clearMeshtasticClientNotification();
-    const applyGen = ++applyGenerationRef.current;
-    setApplyingSection(configCase);
+    const applyGen = beginSectionApply(configCase);
     const stillCurrent = () => applyGen === applyGenerationRef.current;
     const formatApplyErr = (err: unknown): string =>
       isMeshtasticConfigApplyTimeout(err)
@@ -2118,12 +2138,15 @@ export default function RadioPanel({
             );
             return;
           }
-          setApplyingSection('user');
+          const applyGen = beginSectionApply('user');
+          const stillCurrent = () => applyGen === applyGenerationRef.current;
           showSectionStatus('user', t('radioPanel.applyUserApplying'), 'neutral');
           try {
             await onSetOwner({ longName, shortName, isLicensed });
+            if (!stillCurrent()) return;
             showSectionStatus('user', t('radioPanel.applyUserSuccess'), 'success');
           } catch (err) {
+            if (!stillCurrent()) return;
             console.warn(
               'mcL0519 [RadioPanel] setOwner failed:',
               err instanceof Error ? err.message : err,
@@ -2136,7 +2159,7 @@ export default function RadioPanel({
               'error',
             );
           } finally {
-            setApplyingSection(null);
+            if (stillCurrent()) setApplyingSection(null);
           }
         }}
         applying={applyingSection === 'user'}
@@ -2257,7 +2280,8 @@ export default function RadioPanel({
           anchorId="radio.meshcom.country"
           title={t('meshcom.countrySettingLabel')}
           onApply={async () => {
-            setApplyingSection('meshcomCountry');
+            const applyGen = beginSectionApply('meshcomCountry');
+            const stillCurrent = () => applyGen === applyGenerationRef.current;
             try {
               mergeAppSetting(
                 'meshcomCountryCode',
@@ -2266,12 +2290,14 @@ export default function RadioPanel({
               );
               if (meshcomDeviceCommands?.available) {
                 await meshcomDeviceCommands.run(`--setctry ${meshcomCountryCode}`);
+                if (!stillCurrent()) return;
                 showSectionStatus(
                   'meshcomCountry',
                   t('meshcomDeviceCommands.setctrySent', { code: meshcomCountryCode }),
                   'success',
                 );
               } else {
+                if (!stillCurrent()) return;
                 showSectionStatus(
                   'meshcomCountry',
                   t('meshcomDeviceCommands.setctrySavedLocal'),
@@ -2279,6 +2305,7 @@ export default function RadioPanel({
                 );
               }
             } catch (e) {
+              if (!stillCurrent()) return;
               const detail = errLikeToLogString(e);
               console.warn('mcL0520 [RadioPanel] meshcom setctry failed ' + detail);
               showSectionStatus(
@@ -2287,7 +2314,7 @@ export default function RadioPanel({
                 'error',
               );
             } finally {
-              setApplyingSection(null);
+              if (stillCurrent()) setApplyingSection(null);
             }
           }}
           applying={applyingSection === 'meshcomCountry'}
@@ -2336,7 +2363,8 @@ export default function RadioPanel({
                 radioFreqInputRef.current?.focus();
                 return;
               }
-              setApplyingSection('lora');
+              const applyGen = beginSectionApply('lora');
+              const stillCurrent = () => applyGen === applyGenerationRef.current;
               showSectionStatus(
                 'lora',
                 t('radioPanel.applyStatusApplying', { section: t('radioPanel.sectionLora') }),
@@ -2351,8 +2379,10 @@ export default function RadioPanel({
                   cr: codingRate,
                   txPower: clampedTxPower,
                 });
+                if (!stillCurrent()) return;
                 showSectionStatus('lora', t('radioPanel.applyLoraSuccess'), 'success');
               } catch (err) {
+                if (!stillCurrent()) return;
                 console.warn(
                   'mcL0521 [RadioPanel] setLoRaConfig failed:',
                   err instanceof Error ? err.message : err,
@@ -2365,7 +2395,7 @@ export default function RadioPanel({
                   'error',
                 );
               } finally {
-                setApplyingSection(null);
+                if (stillCurrent()) setApplyingSection(null);
               }
             }}
             applying={applyingSection === 'lora'}
@@ -2467,7 +2497,8 @@ export default function RadioPanel({
             title={t('radioPanel.sectionTxPower')}
             onApply={async () => {
               if (!onApplyLoraParams) return;
-              setApplyingSection('txPower');
+              const applyGen = beginSectionApply('txPower');
+              const stillCurrent = () => applyGen === applyGenerationRef.current;
               showSectionStatus(
                 'txPower',
                 t('radioPanel.applyStatusApplying', { section: t('radioPanel.sectionTxPower') }),
@@ -2482,8 +2513,10 @@ export default function RadioPanel({
                   cr: codingRate,
                   txPower: clampedTxPower,
                 });
+                if (!stillCurrent()) return;
                 showSectionStatus('txPower', t('radioPanel.applyTxPowerSuccess'), 'success');
               } catch (err) {
+                if (!stillCurrent()) return;
                 console.warn(
                   'mcL0522 [RadioPanel] setTxPower failed:',
                   err instanceof Error ? err.message : err,
@@ -2496,7 +2529,7 @@ export default function RadioPanel({
                   'error',
                 );
               } finally {
-                setApplyingSection(null);
+                if (stillCurrent()) setApplyingSection(null);
               }
             }}
             applying={applyingSection === 'txPower'}
@@ -2527,25 +2560,85 @@ export default function RadioPanel({
               </p>
             )}
           </ConfigSection>
+          {onApplyMeshcoreDefaultFloodScope && (
+            <ConfigSection
+              anchorId="radio.advertFloodScope.section"
+              title={t('radioPanel.advertFloodScopeTitle')}
+              onApply={async () => {
+                const applyGen = beginSectionApply('advertFloodScope');
+                const stillCurrent = () => applyGen === applyGenerationRef.current;
+                showSectionStatus(
+                  'advertFloodScope',
+                  t('radioPanel.applyStatusApplying', {
+                    section: t('radioPanel.advertFloodScopeTitle'),
+                  }),
+                  'neutral',
+                );
+                try {
+                  await advertFloodScopeRef.current?.apply();
+                  if (!stillCurrent()) return;
+                  showSectionStatus(
+                    'advertFloodScope',
+                    t('radioPanel.advertFloodScopeApplySuccess'),
+                    'success',
+                  );
+                } catch (err) {
+                  if (!stillCurrent()) return;
+                  console.debug('[renderer/components/RadioPanel] catch:', err);
+
+                  showSectionStatus(
+                    'advertFloodScope',
+                    t('radioPanel.applyStatusFailed', {
+                      message: err instanceof Error ? err.message : t('common.unknown'),
+                    }),
+                    'error',
+                  );
+                } finally {
+                  if (stillCurrent()) setApplyingSection(null);
+                }
+              }}
+              applying={applyingSection === 'advertFloodScope'}
+              status={sectionStatus('advertFloodScope')}
+              disabled={loraDisabled || !meshcoreDefaultFloodScopeSupported}
+            >
+              <MeshcoreAdvertFloodScopeSection
+                key={identityId ?? 'meshcore-advert-flood-scope'}
+                ref={advertFloodScopeRef}
+                embedded
+                disabled={loraDisabled}
+                isConnected={isConnected}
+                supported={meshcoreDefaultFloodScopeSupported}
+                currentScopeName={meshcoreDefaultFloodScope?.name ?? null}
+                currentScopeKnown={meshcoreDefaultFloodScopeKnown}
+                savedPresets={meshcoreFloodScopePresets}
+                onApplyFloodScope={onApplyMeshcoreDefaultFloodScope}
+              />
+            </ConfigSection>
+          )}
           {onApplyMeshcoreFloodScopeHashtag && (
             <ConfigSection
               anchorId="radio.floodScope.section"
               title={t('radioPanel.floodScopeTitle')}
               onApply={async () => {
-                setApplyingSection('floodScope');
+                const applyGen = beginSectionApply('floodScope');
+                const stillCurrent = () => applyGen === applyGenerationRef.current;
                 showSectionStatus(
                   'floodScope',
-                  t('radioPanel.applyStatusApplying', { section: t('radioPanel.floodScopeTitle') }),
+                  t('radioPanel.applyStatusApplying', {
+                    section: t('radioPanel.floodScopeTitle'),
+                  }),
                   'neutral',
                 );
                 try {
                   await floodScopeRef.current?.apply();
+                  if (!stillCurrent()) return;
                   showSectionStatus(
                     'floodScope',
                     t('radioPanel.floodScopeApplySuccess'),
                     'success',
                   );
                 } catch (err) {
+                  if (!stillCurrent()) return;
                   console.debug('[renderer/components/RadioPanel] catch:', err);
 
                   showSectionStatus(
@@ -2556,7 +2649,7 @@ export default function RadioPanel({
                     'error',
                   );
                 } finally {
-                  setApplyingSection(null);
+                  if (stillCurrent()) setApplyingSection(null);
                 }
               }}
               applying={applyingSection === 'floodScope'}
@@ -2961,12 +3054,15 @@ export default function RadioPanel({
               onSetModuleConfig &&
               mqttModuleConfigReady
             ) {
+              const applyGen = beginSectionApply('clientMuteGps');
+              const stillCurrent = () => applyGen === applyGenerationRef.current;
               try {
                 clearMeshtasticClientNotification();
-                setApplyingSection('clientMuteGps');
                 await applyClientMuteGpsSuppression();
+                if (!stillCurrent()) return;
                 showSectionStatus('device', t('radioPanel.clientMuteGpsSuppressed'), 'success');
               } catch (err) {
+                if (!stillCurrent()) return;
                 console.warn(
                   'mcL0524 [RadioPanel] Client Mute GPS suppression failed ' +
                     errLikeToLogString(err),
@@ -2979,7 +3075,7 @@ export default function RadioPanel({
                   'error',
                 );
               } finally {
-                setApplyingSection(null);
+                if (stillCurrent()) setApplyingSection(null);
               }
             }
           }}

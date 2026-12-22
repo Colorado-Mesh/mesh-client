@@ -1,7 +1,13 @@
 // @vitest-environment node
 /* eslint-disable no-secrets/no-secrets -- regression fixtures use reporter-shaped base64, not live credentials */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
-import { Mesh, Mqtt as MqttProto, Portnums, Telemetry } from '@meshtastic/protobufs';
+import {
+  Mesh,
+  MeshBeacon as MeshBeaconProto,
+  Mqtt as MqttProto,
+  Portnums,
+  Telemetry,
+} from '@meshtastic/protobufs';
 import { createCipheriv } from 'crypto';
 import * as mqtt from 'mqtt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +49,7 @@ vi.mock('mqtt', () => {
 
 const { ServiceEnvelopeSchema } = MqttProto;
 const { UserSchema, PositionSchema, DataSchema, MeshPacketSchema } = Mesh;
+const { MeshBeaconSchema } = MeshBeaconProto;
 const { PortNum } = Portnums;
 
 // The real firmware default channel key (Channels.h `defaultpsk`) — matches production
@@ -1786,6 +1793,66 @@ describe('updateChannelKeys', () => {
       { name: 'cm-west-slp', pskBase64: Buffer.alloc(16, 0x22).toString('base64'), index: 2 },
     ]);
     expect(manager.getChannelNameToIndex().LongFast).toBe(1);
+  });
+
+  it('emits port-37 Mesh Beacon packets with safe display metadata (encrypted)', () => {
+    const manager = new MQTTManager();
+    stubMqttConnect(manager);
+    manager.connect({
+      server: 'localhost',
+      port: 1883,
+      username: '',
+      password: '',
+      topicPrefix: 'msh/',
+      autoLaunch: false,
+    });
+    const nodeId = 0xa6d7c69b;
+    const packetId = 0x2468;
+    const dataBytes = toBinary(
+      DataSchema,
+      create(DataSchema, {
+        portnum: PortNum.MESH_BEACON_APP,
+        payload: toBinary(
+          MeshBeaconSchema,
+          create(MeshBeaconSchema, {
+            message: 'coloradomesh.org',
+            offerChannel: { name: 'Ops' } as never,
+            offerRegion: 1 as never,
+            offerPreset: 3 as never,
+            offerFrequencySlot: 2,
+          }),
+        ),
+      }),
+    );
+    const payload = buildEnvelope({
+      nodeId,
+      packetId,
+      dataBytes,
+      psk: DEFAULT_PSK,
+      channelName: 'LongFast',
+      channel: 0,
+    });
+    const messages: unknown[] = [];
+    manager.on('message', (m) => messages.push(m));
+    (manager as unknown as { onMessage: (topic: string, payload: Buffer) => void }).onMessage(
+      'msh/US/CO/2/e/LongFast/!a6d7c69b',
+      payload,
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({
+      sender_id: nodeId,
+      packetId,
+      payload: 'coloradomesh.org',
+      channel: 0,
+      meshBeacon: {
+        source: 'port37',
+        offerChannelName: 'Ops',
+        offerRegion: 1,
+        offerPreset: 3,
+        offerFrequencySlot: 2,
+      },
+    });
+    expect(JSON.stringify(messages[0])).not.toContain('9,8,7');
   });
 
   it('layout change: LongFast@1 then LongFast@0 updates topic map to slot 0', () => {

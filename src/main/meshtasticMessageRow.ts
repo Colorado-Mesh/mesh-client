@@ -29,6 +29,10 @@ export interface MeshtasticMessageRowParams {
    * save's row, so a later save of the same packet never moves it.
    */
   received_at: number | null;
+  /** JSON display metadata for a Mesh Beacon row; never channel PSKs. */
+  mesh_beacon: string | null;
+  /** 1 when this app originated the outbound message. */
+  local_outbound: 0 | 1;
 }
 
 export function persistMeshtasticMessage(db: NodeSqliteDB, params: MeshtasticMessageRowParams) {
@@ -40,8 +44,8 @@ export function persistMeshtasticMessage(db: NodeSqliteDB, params: MeshtasticMes
   };
   const inserted = db
     .prepareOnce(
-      `INSERT OR IGNORE INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, status, error, emoji, reply_id, to_node, mqtt_status, received_via, reply_preview_text, reply_preview_sender, rx_hops, via_store_forward, radio_node_id, channel_key, received_at)
-      VALUES (@identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp, @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mqtt_status, @received_via, @reply_preview_text, @reply_preview_sender, @rx_hops, @via_store_forward, @radio_node_id, @channel_key, @received_at)`,
+      `INSERT OR IGNORE INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, status, error, emoji, reply_id, to_node, mqtt_status, received_via, reply_preview_text, reply_preview_sender, rx_hops, via_store_forward, radio_node_id, channel_key, received_at, mesh_beacon, local_outbound)
+      VALUES (@identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp, @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mqtt_status, @received_via, @reply_preview_text, @reply_preview_sender, @rx_hops, @via_store_forward, @radio_node_id, @channel_key, @received_at, @mesh_beacon, @local_outbound)`,
     )
     .run(bindParams);
   return inserted.changes > 0 || params.packet_id == null || params.received_at == null
@@ -99,8 +103,17 @@ export function updateMeshtasticMessageReceivedViaOn(
   identityId: string,
   packetId: number,
   rxHops: number | null,
+  senderId?: number,
 ): { changes: number } {
   const scope = identityScopeBinds(identityId);
+  if (senderId != null) {
+    const run = db
+      .prepareOnce(
+        `UPDATE messages SET received_via = 'both', rx_hops = COALESCE(@rx_hops, rx_hops) WHERE ${mtMcIdentityMatchSql()} AND sender_id = @sender_id AND packet_id = @packet_id AND received_via != 'both'`,
+      )
+      .run({ ...scope, sender_id: senderId >>> 0, rx_hops: rxHops, packet_id: packetId });
+    return { changes: Number(run.changes) };
+  }
   const run = db
     .prepareOnce(
       `UPDATE messages SET received_via = 'both', rx_hops = COALESCE(@rx_hops, rx_hops) WHERE ${mtMcIdentityMatchSql()} AND packet_id = @packet_id AND received_via != 'both'`,

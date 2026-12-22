@@ -1,3 +1,4 @@
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import {
   isMeshProtocol,
   type MeshProtocol,
@@ -509,6 +510,10 @@ export interface ChatMessage {
   channelKey?: string;
   /** Radio (local node number) that recorded this message, when known. */
   radioNodeId?: number;
+  /** Meshtastic Mesh Beacon annotation (port 37 or own-node configured text). */
+  meshBeacon?: MeshBeaconMessageMeta;
+  /** True when this app originated the outbound message (survives transport upgrades). */
+  localOutbound?: boolean;
 }
 
 export interface TelemetryPoint {
@@ -579,6 +584,13 @@ export interface DeviceState {
   pathHashMode?: 0 | 1 | 2 | null;
   /** MeshCore: companion protocol version (`deviceQuery().firmwareVer`); gates companion CLI (v14+). */
   companionProtocolVersion?: number | null;
+  /**
+   * MeshCore: persisted radio default flood scope used by flood adverts (firmware v1.15+).
+   * `undefined` = not read / unknown; `null` = verified unscoped.
+   */
+  meshcoreDefaultFloodScope?: { name: string; keyHex: string } | null;
+  /** True only after a successful read-back on the active radio connection. */
+  meshcoreDefaultFloodScopeVerified?: boolean;
   /** MeshCore: a planned reboot is in progress; the link drop reconnects instead of erroring. */
   plannedReboot?: boolean;
   /** 0–100 from device metrics; omit until first reading */

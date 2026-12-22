@@ -361,29 +361,31 @@ Reticulum message rows include `attachment_path` and `attachments_json`, which a
 
 ### Meshtastic `/messages` fields
 
-| Field                  | Type            | Notes                                     |
-| ---------------------- | --------------- | ----------------------------------------- |
-| `id`                   | integer         | Local SQLite row ID.                      |
-| `identity_id`          | string          |                                           |
-| `sender_id`            | integer \| null | Node number.                              |
-| `sender_name`          | string \| null  |                                           |
-| `payload`              | string          | Message text.                             |
-| `channel`              | integer         | Channel index; direct messages use `-1`.  |
-| `timestamp`            | integer         | Message stamp in epoch milliseconds.      |
-| `packet_id`            | integer \| null |                                           |
-| `status`               | string \| null  | Delivery/queue status.                    |
-| `error`                | string \| null  |                                           |
-| `emoji`                | integer \| null |                                           |
-| `reply_id`             | integer \| null |                                           |
-| `to_node`              | integer \| null |                                           |
-| `mqtt_status`          | string \| null  |                                           |
-| `received_via`         | string \| null  |                                           |
-| `reply_preview_text`   | string \| null  |                                           |
-| `reply_preview_sender` | string \| null  |                                           |
-| `rx_hops`              | integer \| null |                                           |
-| `via_store_forward`    | integer         | `0` or `1`.                               |
-| `radio_node_id`        | integer \| null |                                           |
-| `received_at`          | integer \| null | Local receipt time in epoch milliseconds. |
+| Field                  | Type            | Notes                                       |
+| ---------------------- | --------------- | ------------------------------------------- |
+| `id`                   | integer         | Local SQLite row ID.                        |
+| `identity_id`          | string          |                                             |
+| `sender_id`            | integer \| null | Node number.                                |
+| `sender_name`          | string \| null  |                                             |
+| `payload`              | string          | Message text.                               |
+| `channel`              | integer         | Channel index; direct messages use `-1`.    |
+| `timestamp`            | integer         | Message stamp in epoch milliseconds.        |
+| `packet_id`            | integer \| null |                                             |
+| `status`               | string \| null  | Delivery/queue status.                      |
+| `error`                | string \| null  |                                             |
+| `emoji`                | integer \| null |                                             |
+| `reply_id`             | integer \| null |                                             |
+| `to_node`              | integer \| null |                                             |
+| `mqtt_status`          | string \| null  |                                             |
+| `received_via`         | string \| null  |                                             |
+| `reply_preview_text`   | string \| null  |                                             |
+| `reply_preview_sender` | string \| null  |                                             |
+| `rx_hops`              | integer \| null |                                             |
+| `via_store_forward`    | integer         | `0` or `1`.                                 |
+| `radio_node_id`        | integer \| null |                                             |
+| `received_at`          | integer \| null | Local receipt time in epoch milliseconds.   |
+| `mesh_beacon`          | string \| null  | JSON Mesh Beacon display metadata (no PSK). |
+| `local_outbound`       | integer         | `1` when this app originated the message.   |
 
 ### MeshCore `/nodes` fields
 

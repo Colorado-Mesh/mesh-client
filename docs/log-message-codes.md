@@ -1647,3 +1647,7 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1657` | src/main/ipc/tak-handlers.ts:getSettings                                            |
 | `mcL1658` | src/renderer/components/rngit/RngitPanel.tsx:apiFailure                             |
 | `mcL1659` | src/renderer/components/ReticulumPeerDetailModal.tsx:toggleFavorite                 |
+| `mcL1660` | src/renderer/components/NodeDetailModal.tsx:traceRoute                              |
+| `mcL1661` | src/renderer/runtime/useMeshcoreRuntime.ts:readDefaultFloodScope                    |
+| `mcL1662` | src/renderer/components/MeshcoreAdvertFloodScopeSection.tsx:apply                   |
+| `mcL1663` | src/renderer/components/MeshcoreFloodAdvertHeaderButton.tsx:changeScope             |

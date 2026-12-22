@@ -86,6 +86,29 @@ describe('local-api-reads', () => {
     expect(columns('reticulum_destinations')).not.toContain('identity_id');
   });
 
+  it('sanitizes malformed stored mesh beacon metadata in Meshtastic rows', () => {
+    run(
+      'INSERT INTO messages (identity_id, payload, timestamp, mesh_beacon) VALUES (?, ?, 1, ?)',
+      'api-mt',
+      'beacon',
+      JSON.stringify({ source: 'port37', offerChannelName: 'Ops', psk: 'secret' }),
+    );
+    run(
+      'INSERT INTO messages (identity_id, payload, timestamp, mesh_beacon) VALUES (?, ?, 2, ?)',
+      'api-mt',
+      'bad',
+      JSON.stringify({ source: 'evil', psk: 'secret' }),
+    );
+    const rows = readLocalApiMessages(db, { identityId: 'api-mt', protocol: 'meshtastic' }, 10) as {
+      payload: string;
+      mesh_beacon: string | null;
+    }[];
+    expect(rows.map((r) => r.mesh_beacon)).toEqual([
+      null,
+      JSON.stringify({ source: 'port37', offerChannelName: 'Ops' }),
+    ]);
+  });
+
   it.each([
     [null, null],
     [{ identityId: 'x', protocol: 'carrier-pigeon' }, null],

@@ -43,6 +43,8 @@ export const LOG_TAG_SCOPE: Readonly<Record<string, LogScope>> = Object.freeze({
   '[meshtasticKeyVerification]': { protocol: 'meshtastic', surface: 'device' },
   '[meshtasticMqttChatNormalize]': { protocol: 'meshtastic', surface: 'app' },
   '[meshBeaconCodec]': { protocol: 'meshtastic', surface: 'device' },
+  '[meshBeaconStore]': { protocol: 'meshtastic', surface: 'app' },
+  '[meshBeaconChatIngest]': { protocol: 'meshtastic', surface: 'app' },
   '[remoteShell]': { protocol: 'meshtastic', surface: 'app' },
   '[remoteShellSession]': { protocol: 'meshtastic', surface: 'app' },
   '[useMeshtasticRuntime]': { protocol: 'meshtastic', surface: 'device' },

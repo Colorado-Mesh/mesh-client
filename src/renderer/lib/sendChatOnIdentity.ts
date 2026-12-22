@@ -434,6 +434,7 @@ export function sendChatOnIdentity(
     // holds; it can run ahead of the stamp (a same-millisecond backlog, or a clock set back).
     receivedAt: nextChatReceivedAt(),
     status: 'sending' as const,
+    localOutbound: true,
     replyTo,
   };
   addMessage(identityId, record);
