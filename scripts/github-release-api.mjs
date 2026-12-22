@@ -17,6 +17,22 @@ const OWNER = 'Colorado-Mesh';
 const REPO = 'mesh-client';
 const API_ROOT = `https://api.github.com/repos/${OWNER}/${REPO}`;
 
+/** Bounded retry for idempotent GitHub API reads (transient network/5xx blips). */
+const DEFAULT_GET_RETRY_ATTEMPTS = 5;
+const DEFAULT_GET_RETRY_DELAY_MS = 1000;
+const TRANSIENT_NETWORK_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
 /** Release tags must be vX.Y.Z — validated before any GitHub API call (CodeQL file-access-to-http). */
 export const SAFE_RELEASE_TAG_RE = /^v\d+\.\d+\.\d+$/;
 
@@ -153,35 +169,124 @@ export function authToken(env) {
   return token;
 }
 
-async function githubRequest(path, { token, method = 'GET', body, headers = {} } = {}) {
-  const response = await fetch(`${API_ROOT}${path}`, {
-    method,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...headers,
-      ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body:
-      body instanceof FormData
-        ? body
-        : body && !(body instanceof FormData)
-          ? JSON.stringify(body)
-          : undefined,
-  });
+function isTransientHttpStatus(status) {
+  return status === 408 || status === 429 || (status >= 500 && status <= 599);
+}
 
-  const text = await response.text();
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = { message: text };
+function isTransientFetchError(error) {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  if (/^(fetch failed|terminated|socket hang up)$/i.test(error.message.trim())) {
+    return true;
+  }
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+    return true;
+  }
+  let current = /** @type {unknown} */ (error);
+  for (let depth = 0; current && depth < 4; depth += 1) {
+    const code =
+      current && typeof current === 'object' && 'code' in current ? String(current.code) : '';
+    if (TRANSIENT_NETWORK_CODES.has(code)) {
+      return true;
     }
+    current = current && typeof current === 'object' ? current.cause : undefined;
+  }
+  return false;
+}
+
+function describeErrorWithCause(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const parts = [];
+  let current = error && typeof error === 'object' ? error.cause : undefined;
+  for (let depth = 0; current && depth < 4; depth += 1) {
+    const code =
+      current && typeof current === 'object' && 'code' in current ? String(current.code) : '';
+    const text =
+      current instanceof Error ? current.message : typeof current === 'string' ? current : '';
+    const part = [code, text].filter(Boolean).join(': ');
+    if (part && !parts.includes(part)) {
+      parts.push(part);
+    }
+    current = current && typeof current === 'object' ? current.cause : undefined;
+  }
+  if (parts.length === 0) {
+    return message;
+  }
+  const detail = parts.join('; ');
+  return message.includes(detail) ? message : `${message} (${detail})`;
+}
+
+/**
+ * @param {string} path
+ * @param {{
+ *   token: string,
+ *   method?: string,
+ *   body?: unknown,
+ *   headers?: Record<string, string>,
+ *   retry?: { attempts?: number, delayMs?: number, sleep?: (ms: number) => Promise<void> },
+ * }} [opts]
+ */
+async function githubRequest(path, { token, method = 'GET', body, headers = {}, retry } = {}) {
+  const canRetry = method === 'GET';
+  const attempts = canRetry ? Math.max(1, retry?.attempts ?? DEFAULT_GET_RETRY_ATTEMPTS) : 1;
+  const delayMs = retry?.delayMs ?? DEFAULT_GET_RETRY_DELAY_MS;
+  const sleep = retry?.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    let response;
+    let text;
+    try {
+      response = await fetch(`${API_ROOT}${path}`, {
+        method,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...headers,
+          ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body:
+          body instanceof FormData
+            ? body
+            : body && !(body instanceof FormData)
+              ? JSON.stringify(body)
+              : undefined,
+      });
+      text = await response.text();
+    } catch (error) {
+      if (attempt < attempts && isTransientFetchError(error)) {
+        await sleep(delayMs * 2 ** (attempt - 1));
+        continue;
+      }
+      if (attempt > 1) {
+        throw new Error(
+          `GitHub API ${method} ${path} failed after ${attempt} attempt(s): ${describeErrorWithCause(error)}`,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+
+    if (attempt < attempts && isTransientHttpStatus(response.status)) {
+      await sleep(delayMs * 2 ** (attempt - 1));
+      continue;
+    }
+
+    let json = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = { message: text };
+      }
+    }
+
+    return { response, json };
   }
 
-  return { response, json };
+  // Unreachable: the loop either returns or throws on the final attempt.
+  throw new Error(`GitHub API ${method} ${path} failed after ${attempts} attempt(s)`);
 }
 
 export async function listReleasesForTag(tag, token) {
@@ -564,8 +669,8 @@ async function patchReleaseMetadataBestEffort(releaseId, token, patch, log = con
   return null;
 }
 
-export async function getRelease(releaseId, token) {
-  const { response, json } = await githubRequest(`/releases/${releaseId}`, { token });
+export async function getRelease(releaseId, token, retry) {
+  const { response, json } = await githubRequest(`/releases/${releaseId}`, { token, retry });
   if (!response.ok) {
     fail(
       `GET release ${releaseId} failed (${response.status}): ${json?.message ?? response.statusText}`,
