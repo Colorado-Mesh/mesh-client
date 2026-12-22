@@ -1,0 +1,473 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { MQTTSettings } from '../renderer/lib/types';
+import type { MeshcoreObserverConfig } from '../shared/meshcoreObserver';
+import {
+  MESHCORE_OBSERVER_STALE_MS,
+  MESHCORE_OBSERVER_STATUS_INTERVAL_MS,
+  meshcoreObserverConnectionId,
+} from '../shared/meshcoreObserver';
+import { MESHCORE_MQTT_CHAT_CONNECTION_ID, MeshcoreMqttPool } from './meshcore-mqtt-pool';
+
+interface MockClient {
+  handlers: Map<string, (...args: unknown[]) => void>;
+  publish: ReturnType<typeof vi.fn>;
+  end: ReturnType<typeof vi.fn>;
+  options: { clientId: string; username?: string; will?: { topic: string; payload: string } };
+}
+
+const clients: MockClient[] = [];
+
+vi.mock('mqtt', () => ({
+  connect: vi.fn((options: MockClient['options']) => {
+    const client: MockClient = {
+      handlers: new Map(),
+      publish: vi.fn(),
+      end: vi.fn((...args: unknown[]) => {
+        const done = args.find((arg) => typeof arg === 'function') as (() => void) | undefined;
+        done?.();
+      }),
+      options,
+    };
+    const emitter = {
+      on: (event: string, cb: (...a: unknown[]) => void) => {
+        client.handlers.set(event, cb);
+      },
+      subscribe: vi.fn(),
+      removeAllListeners: vi.fn(),
+      stream: {},
+    };
+    clients.push(client);
+    return Object.assign(client, emitter);
+  }),
+}));
+
+const KEY = 'AB'.repeat(32);
+const OTHER_KEY = 'CD'.repeat(32);
+const LETSMESH = 'mqtt-us-v1.letsmesh.net';
+const MESHMAPPER = 'mqtt.meshmapper.net';
+const LETSMESH_ID = meshcoreObserverConnectionId('letsmesh-us');
+const MESHMAPPER_ID = meshcoreObserverConnectionId('meshmapper');
+const FRAME = '0900aabbccddeeff0102';
+
+const CONFIG: MeshcoreObserverConfig = {
+  publicKey: KEY,
+  origin: 'Base',
+  topicPrefix: 'meshcore/DEN',
+  servers: [LETSMESH],
+  model: 'Heltec V3',
+  firmwareVersion: 'v1.12.0',
+  radio: '910.525,62.5,7,5',
+};
+
+function settings(server: string, overrides: Partial<MQTTSettings> = {}): MQTTSettings {
+  return {
+    server,
+    port: 443,
+    username: `v1_${KEY}`,
+    password: 'token',
+    topicPrefix: 'meshcore/DEN',
+    autoLaunch: false,
+    useWebSocket: true,
+    wsPath: '/ws',
+    tlsEnabled: true,
+    ...overrides,
+  };
+}
+
+function accept(client: MockClient): void {
+  client.handlers.get('connect')?.();
+}
+
+/** Messages one client published, newest last, as `[topic tail, parsed body]`. */
+function sent(client: MockClient): [string, Record<string, unknown>][] {
+  return client.publish.mock.calls.map(([topic, body]) => [
+    topic as string,
+    JSON.parse(body as string) as Record<string, unknown>,
+  ]);
+}
+
+function statuses(client: MockClient): unknown[] {
+  return sent(client)
+    .filter(([topic]) => topic.endsWith('/status'))
+    .map(([, body]) => body.status);
+}
+
+describe('MeshcoreMqttPool observer', () => {
+  let pool: MeshcoreMqttPool;
+  let warnings: string[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-22T03:04:05Z'));
+    clients.length = 0;
+    warnings = [];
+    pool = new MeshcoreMqttPool();
+    pool.on('error', () => undefined);
+    pool.setClientVersion('mesh-client/6.5.0');
+    pool.setDuplicateFeedWarningHandler((message) => warnings.push(message));
+  });
+
+  afterEach(() => {
+    pool.disconnect();
+    vi.useRealTimers();
+  });
+
+  /** Turn the observer on and let its own LetsMesh session connect. */
+  function startObserver(config: MeshcoreObserverConfig = CONFIG): MockClient {
+    pool.setObserver(config);
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    const client = clients.at(-1)!;
+    accept(client);
+    return client;
+  }
+
+  it('is off by default: a connected feed never sends status', () => {
+    pool.connect('feed-1', settings(LETSMESH, { meshcorePacketLoggerEnabled: true }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    accept(clients[0]);
+    vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS * 3);
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+
+    expect(sent(clients[0]).map(([topic]) => topic)).toEqual([`meshcore/DEN/${KEY}/packets`]);
+    expect(pool.getObserverState()).toEqual({
+      active: false,
+      packetsShared: 0,
+      lastPacketAt: null,
+      lastStatusAt: null,
+      servers: {},
+    });
+  });
+
+  it('opens no session for an observer that is off', () => {
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    expect(clients).toHaveLength(0);
+  });
+
+  it('reports online on connect and every five minutes', () => {
+    const client = startObserver();
+    expect(sent(client)).toEqual([
+      [
+        `meshcore/DEN/${KEY}/status`,
+        expect.objectContaining({
+          status: 'online',
+          origin: 'Base',
+          origin_id: KEY,
+          model: 'Heltec V3',
+          client_version: 'mesh-client/6.5.0',
+          timestamp: '2026-12-22T03:04:05.000Z',
+        }),
+      ],
+    ]);
+
+    vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
+    expect(statuses(client)).toEqual(['online', 'online']);
+    expect(sent(client)[1][1].timestamp).toBe('2026-12-22T03:09:05.000Z');
+  });
+
+  it('uploads heard packets and counts each once, however many analyzers get it', () => {
+    const letsmesh = startObserver({ ...CONFIG, servers: [LETSMESH, MESHMAPPER] });
+    pool.connect(MESHMAPPER_ID, settings(MESHMAPPER), { role: 'feed', publishOnly: true });
+    const meshmapper = clients[1];
+    accept(meshmapper);
+
+    pool.publishPacketLog({
+      origin: 'Base',
+      publicKey: KEY,
+      snr: 6.25,
+      rssi: -91,
+      rawHex: FRAME,
+    });
+
+    for (const client of [letsmesh, meshmapper]) {
+      expect(sent(client).at(-1)).toEqual([
+        `meshcore/DEN/${KEY}/packets`,
+        expect.objectContaining({ origin_id: KEY, route: 'F', hash: '5F5DB182B2F8C503' }),
+      ]);
+    }
+    expect(pool.getObserverState()).toEqual({
+      active: true,
+      packetsShared: 1,
+      lastPacketAt: Date.now(),
+      lastStatusAt: Date.now(),
+      servers: { [LETSMESH]: 'connected', [MESHMAPPER]: 'connected' },
+    });
+  });
+
+  it('uses the chat connection when chat already holds the analyzer', () => {
+    pool.connect(
+      MESHCORE_MQTT_CHAT_CONNECTION_ID,
+      settings(LETSMESH, { topicPrefix: 'meshcore/SEA' }),
+      { role: 'chat' },
+    );
+    const chat = clients[0];
+    accept(chat);
+    pool.setObserver(CONFIG);
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+
+    expect(clients).toHaveLength(1);
+    // The observer's own area wins over the chat topic, for status and packets alike.
+    expect(sent(chat).map(([topic]) => topic)).toEqual([
+      `meshcore/DEN/${KEY}/status`,
+      `meshcore/DEN/${KEY}/packets`,
+    ]);
+
+    pool.setObserver(null);
+    expect(statuses(chat)).toEqual(['online', 'offline']);
+    expect(chat.end).not.toHaveBeenCalled();
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+    expect(chat.publish).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [
+      'another area',
+      'meshcore/SEA',
+      [`meshcore/DEN/${KEY}/packets`, `meshcore/SEA/${KEY}/packets`],
+    ],
+    ['the same area', 'meshcore/DEN', [`meshcore/DEN/${KEY}/packets`]],
+  ])('keeps a feed it shares supplied when the feed is set to %s', (_name, topicPrefix, topics) => {
+    pool.connect('feed-1', settings(LETSMESH, { topicPrefix, meshcorePacketLoggerEnabled: true }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    const feed = clients[0];
+    accept(feed);
+    pool.setObserver(CONFIG);
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+
+    expect(clients).toHaveLength(1);
+    expect(sent(feed).flatMap(([topic]) => (topic.endsWith('/packets') ? [topic] : []))).toEqual(
+      topics,
+    );
+    expect(pool.getObserverState().packetsShared).toBe(1);
+  });
+
+  it('gives the broker up when chat wants it', () => {
+    const own = startObserver();
+    pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH), { role: 'chat' });
+    expect(own.end).toHaveBeenCalled();
+    // Still observing, so no "offline" goes out during the handover.
+    expect(statuses(own)).toEqual(['online']);
+
+    const chat = clients[1];
+    accept(chat);
+    expect(statuses(chat)).toEqual(['online']);
+    expect(pool.getStatus(LETSMESH_ID)).toBe('disconnected');
+    expect(warnings).toEqual([]);
+  });
+
+  it('takes over again after chat gives up or is disconnected', () => {
+    pool.setObserver(CONFIG);
+    pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH), { role: 'chat' });
+    accept(clients[0]);
+    pool.disconnect(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+    expect(statuses(clients[0])).toEqual(['online', 'offline']);
+
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    accept(clients[1]);
+    expect(statuses(clients[1])).toEqual(['online']);
+  });
+
+  it('leaves a session that is connected or backing off alone', () => {
+    const client = startObserver();
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    expect(clients).toHaveLength(1);
+
+    client.handlers.get('close')?.();
+    expect(pool.getStatus(LETSMESH_ID)).toBe('disconnected');
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    expect(clients).toHaveLength(1);
+  });
+
+  it('announces changed radio details at once, but not every new counter', () => {
+    const client = startObserver();
+    // The radio's first counters arrive a moment after it connects.
+    pool.setObserver({ ...CONFIG, stats: { uptimeSecs: 30 } });
+    expect(statuses(client)).toEqual(['online', 'online']);
+    expect(sent(client).at(-1)?.[1]).toMatchObject({ stats: { uptime_secs: 30 } });
+    pool.setObserver({ ...CONFIG, stats: { uptimeSecs: 60 } });
+    expect(statuses(client)).toEqual(['online', 'online']);
+
+    pool.setObserver({ ...CONFIG, origin: 'Roof', stats: { uptimeSecs: 90 } });
+    expect(sent(client).at(-1)?.[1]).toMatchObject({
+      origin: 'Roof',
+      stats: { uptime_secs: 90 },
+    });
+    expect(statuses(client)).toEqual(['online', 'online', 'online']);
+  });
+
+  it('says offline and closes its own sessions when switched off', async () => {
+    const client = startObserver();
+    vi.advanceTimersByTime(1_000);
+    pool.setObserver(null);
+
+    const last = sent(client).at(-1)!;
+    expect(last[0]).toBe(`meshcore/DEN/${KEY}/status`);
+    expect(last[1]).toMatchObject({
+      status: 'offline',
+      timestamp: '2026-12-22T03:04:06.000Z',
+    });
+    // Sent before the session closes, and closed without cutting the message off.
+    expect(client.publish.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      client.end.mock.invocationCallOrder[0],
+    );
+    expect(client.end.mock.calls[0][0]).toBe(false);
+    await expect(pool.settleGracefulEnds()).resolves.toBeUndefined();
+
+    vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS * 2);
+    expect(statuses(client)).toEqual(['online', 'offline']);
+    expect(pool.getObserverState().active).toBe(false);
+  });
+
+  it('drops one analyzer without touching the other', () => {
+    const letsmesh = startObserver({ ...CONFIG, servers: [LETSMESH, MESHMAPPER] });
+    pool.connect(MESHMAPPER_ID, settings(MESHMAPPER), { role: 'feed', publishOnly: true });
+    const meshmapper = clients[1];
+    accept(meshmapper);
+
+    pool.setObserver({ ...CONFIG, servers: [MESHMAPPER] });
+    expect(statuses(letsmesh)).toEqual(['online', 'offline']);
+    expect(letsmesh.end).toHaveBeenCalled();
+    expect(statuses(meshmapper)).toEqual(['online']);
+    expect(meshmapper.end).not.toHaveBeenCalled();
+  });
+
+  it('signs off under the old area, and its next session leaves the new one behind', () => {
+    const old = startObserver();
+    pool.setObserver({ ...CONFIG, topicPrefix: 'meshcore/APA' });
+    expect(sent(old).map(([topic, body]) => [topic, body.status])).toEqual([
+      [`meshcore/DEN/${KEY}/status`, 'online'],
+      [`meshcore/DEN/${KEY}/status`, 'offline'],
+    ]);
+    expect(old.end).toHaveBeenCalled();
+
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    const next = clients.at(-1)!;
+    accept(next);
+    expect(next.options.will!.topic).toBe(`meshcore/APA/${KEY}/status`);
+    expect(sent(next).map(([topic]) => topic)).toEqual([`meshcore/APA/${KEY}/status`]);
+  });
+
+  it('moves a session chat holds to the new area without closing it', () => {
+    pool.setObserver(CONFIG);
+    pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH), { role: 'chat' });
+    const chat = clients.at(-1)!;
+    accept(chat);
+    pool.setObserver({ ...CONFIG, topicPrefix: 'meshcore/APA' });
+    expect(sent(chat).map(([topic, body]) => [topic, body.status])).toEqual([
+      [`meshcore/DEN/${KEY}/status`, 'online'],
+      [`meshcore/DEN/${KEY}/status`, 'offline'],
+      [`meshcore/APA/${KEY}/status`, 'online'],
+    ]);
+    expect(chat.end).not.toHaveBeenCalled();
+  });
+
+  it('signs the old radio off and sends nothing more under its key', () => {
+    const old = startObserver();
+    pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY, origin: 'Truck' });
+
+    expect(sent(old).at(-1)).toEqual([
+      `meshcore/DEN/${KEY}/status`,
+      expect.objectContaining({ status: 'offline', origin: 'Base', origin_id: KEY }),
+    ]);
+    pool.publishPacketLog({
+      origin: 'Truck',
+      publicKey: OTHER_KEY,
+      snr: 1,
+      rssi: -90,
+      rawHex: FRAME,
+    });
+    expect(old.publish).toHaveBeenCalledTimes(2);
+    // A login prepared for the old radio arrives late: it must not open.
+    pool.connect(LETSMESH_ID, settings(LETSMESH), { role: 'feed', publishOnly: true });
+    expect(clients).toHaveLength(1);
+    expect(pool.getObserverState()).toMatchObject({ active: true, packetsShared: 0 });
+  });
+
+  it.each([
+    ['another radio', OTHER_KEY],
+    ['a radio that has not said who it is', undefined],
+  ])('never uploads what %s heard under the login of the last one', (_name, publicKey) => {
+    pool.connect('feed-1', settings(MESHMAPPER, { meshcorePacketLoggerEnabled: true }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    accept(clients[0]);
+    const own = startObserver();
+    pool.publishPacketLog({ origin: 'Truck', publicKey, snr: 1, rssi: -90, rawHex: FRAME });
+
+    expect(clients[0].publish).not.toHaveBeenCalled();
+    expect(statuses(own)).toEqual(['online']);
+    expect(own.publish).toHaveBeenCalledTimes(1);
+    expect(pool.getObserverState().packetsShared).toBe(0);
+  });
+
+  it('reports offline when the window that owns the radio stops renewing', () => {
+    const client = startObserver();
+    vi.advanceTimersByTime(MESHCORE_OBSERVER_STALE_MS + MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
+    expect(statuses(client).at(-1)).toBe('offline');
+    expect(pool.getObserverState().active).toBe(false);
+
+    // Renewing keeps it alive.
+    const renewed = startObserver();
+    for (let i = 0; i < 4; i += 1) {
+      vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
+      pool.setObserver(CONFIG);
+    }
+    expect(statuses(renewed)).toEqual(['online', 'online', 'online', 'online', 'online']);
+  });
+
+  it('says offline on every analyzer when everything disconnects', () => {
+    const client = startObserver();
+    pool.disconnect();
+    expect(statuses(client)).toEqual(['online', 'offline']);
+    expect(client.end.mock.calls[0][0]).toBe(false);
+    expect(pool.getObserverState().active).toBe(false);
+  });
+
+  it('leaves an offline message with the broker for a dropped line', () => {
+    startObserver();
+    const will = clients[0].options.will!;
+    expect(will.topic).toBe(`meshcore/DEN/${KEY}/status`);
+    expect(JSON.parse(will.payload)).toMatchObject({ status: 'offline', origin_id: KEY });
+
+    pool.setObserver(null);
+    pool.connect('feed-1', settings(LETSMESH), { role: 'feed', publishOnly: true });
+    expect(clients[1].options.will).toBeUndefined();
+  });
+
+  it('takes the offline message back when a session it shared closes later', () => {
+    pool.setObserver(CONFIG);
+    pool.connect('feed-1', settings(LETSMESH), { role: 'feed', publishOnly: true });
+    const feed = clients[0];
+    accept(feed);
+    expect(feed.options.will).toBeDefined();
+    pool.setObserver(null);
+    pool.disconnect('feed-1');
+    // A clean goodbye: a cut connection would make the broker publish the message.
+    expect(feed.end.mock.calls[0][0]).toBe(false);
+  });
+
+  it('renews its login without the broker announcing it as offline', () => {
+    const client = startObserver();
+    pool.updateToken(LETSMESH_ID, 'fresh', Date.now() + 3_600_000, LETSMESH);
+    // A clean goodbye: the broker discards the stored offline message.
+    expect(client.end.mock.calls[0][0]).toBe(false);
+    accept(clients[1]);
+    expect(statuses(clients[1])).toEqual(['online']);
+  });
+
+  it('refuses a malformed config and keeps running on the last good one', () => {
+    const client = startObserver();
+    expect(() => {
+      pool.setObserver({ ...CONFIG, topicPrefix: 'meshcore/#' });
+    }).toThrow(/topicPrefix/);
+    vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
+    expect(statuses(client)).toEqual(['online', 'online']);
+  });
+});

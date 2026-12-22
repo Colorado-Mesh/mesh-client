@@ -8,11 +8,17 @@ import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import {
+  loadMeshcoreObserverSettings,
+  MESHCORE_OBSERVER_ANALYZERS,
+  saveMeshcoreObserverSettings,
+} from '@/renderer/lib/meshcoreObserverSettings';
 import { registerMeshtasticSerialDisconnectTarget } from '@/renderer/lib/serialDisconnectRouter';
 import { listAnyInAppSerialHolders } from '@/renderer/lib/serialPortClaim';
 import type { GattBleDevice, SerialPort } from '@/shared/electron-api.types';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '../../shared/meshcoreMqttConnections';
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { useTroubleshooterActionsStore } from '../lib/connectionTroubleshooterActions';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
@@ -1497,6 +1503,9 @@ describe('ConnectionPanel MQTT cancel while connecting', () => {
   it('calls mqtt.disconnect with meshcore when Cancel is pressed', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.mqtt.disconnect).mockClear();
+    useMeshcoreMqttFeedStatusStore
+      .getState()
+      .setStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID, 'connecting');
     render(
       <ConnectionPanel
         state={disconnectedState}
@@ -1509,6 +1518,9 @@ describe('ConnectionPanel MQTT cancel while connecting', () => {
     );
     await user.click(screen.getByRole('button', { name: /^Cancel / }));
     expect(window.electronAPI.mqtt.disconnect).toHaveBeenCalledWith('meshcore', 'chat');
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().reset();
+    });
   });
 });
 
@@ -3964,6 +3976,16 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
       />,
     );
 
+  const advanced = (): HTMLDetailsElement => {
+    const section = document.querySelector('[data-setting-anchor="connection.mqtt.meshcoreFeeds"]');
+    if (!(section instanceof HTMLDetailsElement)) throw new Error('no Advanced section');
+    return section;
+  };
+
+  /** The open settings editor of one broker, wherever it is on the card. */
+  const editorOf = (name: string): HTMLDetailsElement | null =>
+    screen.getByText(`Edit ${name} settings`).closest('details');
+
   const seededFeed = (index: number, enabled: boolean) => ({
     id: `feed-${index}`,
     name: `Feed ${index}`,
@@ -4011,20 +4033,171 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     vi.restoreAllMocks();
   });
 
-  it('adds a connection without opening the editor', async () => {
-    const user = userEvent.setup();
-    const { container } = renderPanel();
+  it('keeps feeds out of the way in a closed Advanced section', () => {
+    renderPanel();
 
-    expect(screen.getByText('MQTT connections')).toBeInTheDocument();
+    const chat = screen.getByRole('list', { name: 'Chat connection' });
+    expect(within(chat).getAllByRole('listitem')).toHaveLength(1);
+    expect(advanced().open).toBe(false);
+    expect(advanced()).not.toContainElement(chat);
+    expect(advanced()).toContainElement(screen.getByText('Add feed'));
+    expect(screen.queryByRole('list', { name: 'Advanced: manual feeds' })).toBeNull();
+  });
+
+  it('opens Advanced by itself for someone who already has feeds', () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, false)] }));
+    renderPanel();
+
+    expect(advanced().open).toBe(true);
+    const feeds = screen.getByRole('list', { name: 'Advanced: manual feeds' });
+    expect(within(feeds).getByText('Feed 0')).toBeVisible();
+    const chat = screen.getByRole('list', { name: 'Chat connection' });
+    expect(within(chat).queryByText('Feed 0')).toBeNull();
+  });
+
+  it('edits a feed inside Advanced while the rest of the card stays on chat', async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    act(() => {
+      useMeshcoreMqttFeedStatusStore
+        .getState()
+        .setStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID, 'connected');
+    });
+    const user = userEvent.setup();
+    renderPanel('connected');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Feed 0' }));
+    expect(advanced()).toContainElement(screen.getByLabelText('Server'));
+    expect(editorOf('mqtt-us-v1.letsmesh.net')?.open).toBe(false);
+    expect(screen.getByTestId('mqtt-broker-summary')).toHaveTextContent(
+      'mqtt-us-v1.letsmesh.net:443',
+    );
+    expect(screen.getByRole('group', { name: 'Link status' })).toHaveTextContent(
+      'mqtt-us-v1.letsmesh.net:443',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit mqtt-us-v1.letsmesh.net' }));
+    expect(advanced()).not.toContainElement(screen.getByLabelText('Server'));
+    expect(screen.queryByText('Edit Feed 0 settings')).toBeNull();
+  });
+
+  it('opens a feed editor under its own row, and Edit closes it again', async () => {
+    localStorage.setItem(
+      FEEDS_KEY,
+      JSON.stringify({ version: 1, feeds: [seededFeed(0, true), seededFeed(1, false)] }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    const edit = screen.getByRole('button', { name: 'Edit Feed 0' });
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(edit);
+    expect(edit).toHaveAttribute('aria-expanded', 'true');
+    expect(edit.closest('li')).toContainElement(screen.getByLabelText('Server'));
+
+    await user.click(screen.getByRole('button', { name: 'Edit Feed 1' }));
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Server')).toHaveValue('broker-1.local');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Feed 1' }));
+    expect(screen.queryByText('Edit Feed 1 settings')).toBeNull();
+  });
+
+  it('hands over from a feed to chat when the chat settings are opened by their bar', async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Edit Feed 0' }));
+    expect(screen.getByLabelText('Server')).toHaveValue('broker-0.local');
+
+    const bar = editorOf('mqtt-us-v1.letsmesh.net')!;
+    await act(async () => {
+      bar.open = true;
+      await Promise.resolve();
+      fireEvent(bar, new Event('toggle'));
+    });
+    expect(screen.getByLabelText('Server')).toHaveValue('mqtt-us-v1.letsmesh.net');
+    expect(bar).toContainElement(screen.getByLabelText('Server'));
+    // Same element, so keyboard focus on the bar survives.
+    expect(bar.isConnected).toBe(true);
+    expect(bar.open).toBe(true);
+    expect(screen.queryByText('Edit Feed 0 settings')).toBeNull();
+  });
+
+  it('keeps the retry limits of chat and a feed apart', async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Edit Feed 0' }));
+
+    const [chat, feed] = screen.getAllByLabelText<HTMLInputElement>('Max Retries');
+    expect(advanced()).not.toContainElement(chat);
+    expect(advanced()).toContainElement(feed);
+    const [moreChat, moreFeed] = screen.getAllByRole('button', { name: 'Increase Max Retries' });
+    const before = Number(chat.value);
+    expect(Number(feed.value)).toBe(before);
+
+    await user.click(moreChat);
+    expect([Number(chat.value), Number(feed.value)]).toEqual([before + 1, before]);
+    await user.click(moreFeed);
+    await user.click(moreFeed);
+    expect([Number(chat.value), Number(feed.value)]).toEqual([before + 1, before + 2]);
+  });
+
+  it('opens a closed Advanced to show why a feed failed', () => {
+    let emit: Parameters<typeof window.electronAPI.mqtt.onError>[0] = () => {};
+    vi.mocked(window.electronAPI.mqtt.onError).mockImplementation((cb) => {
+      emit = cb;
+      return () => {};
+    });
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    renderPanel();
+    advanced().open = false;
+    const fail = () => {
+      act(() => {
+        emit({ error: 'connect ECONNREFUSED', protocol: 'meshcore', connectionId: 'feed-0' });
+      });
+    };
+    fail();
+    expect(advanced().open).toBe(true);
+    expect(advanced()).toContainElement(screen.getByText(/^Feed 0: /));
+
+    // The same failure again, on the next retry, does not undo closing it by hand.
+    advanced().open = false;
+    fail();
+    expect(advanced().open).toBe(false);
+  });
+
+  it('takes the error away with the feed it was about', async () => {
+    let emit: Parameters<typeof window.electronAPI.mqtt.onError>[0] = () => {};
+    vi.mocked(window.electronAPI.mqtt.onError).mockImplementation((cb) => {
+      emit = cb;
+      return () => {};
+    });
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    const user = userEvent.setup();
+    renderPanel();
+    act(() => {
+      emit({ error: 'connect ECONNREFUSED', protocol: 'meshcore', connectionId: 'feed-0' });
+    });
+    expect(screen.getByText(/^Feed 0: /)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Delete Feed 0' }));
+    expect(screen.queryByText(/^Feed 0: /)).toBeNull();
+  });
+
+  it('adds a feed without opening its editor', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
     expect(screen.getByRole('button', { name: 'Edit mqtt-us-v1.letsmesh.net' })).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Add MQTT connection' }));
+    await user.click(screen.getByText('Advanced: manual feeds'));
+    await user.click(screen.getByRole('button', { name: 'Add feed' }));
 
-    expect(screen.getByText('New broker')).toBeInTheDocument();
-    expect(container.querySelector('details')?.open).toBe(false);
+    expect(screen.getByText('New broker')).toBeVisible();
+    expect(editorOf('mqtt-us-v1.letsmesh.net')?.open).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Edit New broker' }));
-    expect(container.querySelector('details')?.open).toBe(true);
+    expect(editorOf('New broker')?.open).toBe(true);
     expect(screen.getByLabelText('Name')).toHaveValue('New broker');
     const preset = screen.getByRole('combobox', { name: 'Network Preset' });
     expect(within(preset).getAllByRole('option')).toHaveLength(9);
@@ -4059,20 +4232,20 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
       useMeshcoreMqttFeedStatusStore.getState().setStatus('feed-0', 'connected');
     });
     const user = userEvent.setup();
-    const { container } = renderPanel('connected');
+    renderPanel('connected');
 
     expect(screen.getByText('Home mesh')).toBeInTheDocument();
     expect(screen.getByText('Feed 0')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Reconnect Feed 0$/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Edit Feed 0' }));
-    expect(container.querySelector('details')?.open).toBe(true);
+    expect(editorOf('Feed 0')?.open).toBe(true);
     const preset = screen.getByRole('combobox', { name: 'Network Preset' });
     expect(preset).toHaveValue('custom');
     expect(screen.getByLabelText('Server')).toHaveValue('broker-0.local');
-    // The summary follows the broker whose editor is open.
-    expect(screen.getAllByText('broker-0.local:1883').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('meshcore/DEN/meshcore/packets').length).toBeGreaterThan(0);
+    const row = within(screen.getByRole('list', { name: 'Advanced: manual feeds' }));
+    expect(row.getByText('broker-0.local:1883', { exact: false })).toBeInTheDocument();
+    expect(row.getByText('meshcore/DEN/meshcore/packets', { exact: false })).toBeInTheDocument();
 
     const name = screen.getByLabelText('Name');
     await user.clear(name);
@@ -4147,7 +4320,7 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     );
     localStorage.setItem('mesh-client:coloradoMqttRegionAck-v1', '1');
     renderPanel();
-    const list = screen.getByRole('list', { name: 'MeshCore MQTT brokers' });
+    const list = screen.getByRole('list', { name: 'Chat connection' });
     expect(within(list).getByText('Colorado Mesh')).toBeInTheDocument();
     expect(within(list).getByText('Chat')).toBeInTheDocument();
   });
@@ -4190,6 +4363,156 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     });
     renderPanel();
     expect(screen.getByText('Connected')).toBeInTheDocument();
+  });
+
+  describe('packet logger on the chat connection', () => {
+    const LOGGER = { name: /^Packet logger/ };
+
+    const openChatEditor = async (preset: string, logger: boolean) => {
+      localStorage.setItem('mesh-client:mqttPreset:meshcore', preset);
+      const saved = JSON.parse(
+        localStorage.getItem('mesh-client:mqttSettings:meshcore') ?? '{}',
+      ) as Record<string, unknown>;
+      localStorage.setItem(
+        'mesh-client:mqttSettings:meshcore',
+        JSON.stringify({ ...saved, meshcorePacketLoggerEnabled: logger }),
+      );
+      localStorage.setItem(
+        FEEDS_KEY,
+        JSON.stringify({ version: 1, chatName: 'Home mesh', feeds: [] }),
+      );
+      const user = userEvent.setup();
+      renderPanel();
+      await user.click(screen.getByRole('button', { name: 'Edit Home mesh' }));
+      return user;
+    };
+
+    it.each([...new Set(MESHCORE_OBSERVER_ANALYZERS.map(({ preset }) => preset))])(
+      'points to the observer instead for %s, which the observer covers',
+      async (preset) => {
+        await openChatEditor(preset, false);
+        expect(screen.queryByRole('checkbox', LOGGER)).toBeNull();
+        const pointer = document.querySelector(
+          '[data-setting-anchor="connection.mqtt.meshcorePacketLogger"]',
+        );
+        expect(pointer).toHaveTextContent(/turn on the Observer below/);
+      },
+    );
+
+    it.each(['custom', 'ripple'])(
+      'stays for %s, which the observer cannot reach',
+      async (preset) => {
+        const user = await openChatEditor(preset, false);
+        const logger = screen.getByRole('checkbox', LOGGER);
+        expect(logger).not.toBeChecked();
+        expect(screen.queryByText(/turn on the Observer below/)).toBeNull();
+        await user.click(logger);
+        expect(screen.getByRole('checkbox', LOGGER)).toBeChecked();
+      },
+    );
+
+    it('stays for someone who already uses it, also right after switching it off', async () => {
+      const user = await openChatEditor('letsmesh', true);
+      const logger = screen.getByRole('checkbox', LOGGER);
+      expect(logger).toBeChecked();
+      await user.click(logger);
+      expect(screen.getByRole('checkbox', LOGGER)).not.toBeChecked();
+      expect(screen.getByRole('checkbox', LOGGER)).toHaveFocus();
+    });
+  });
+
+  it('offers the observer, off, for MeshCore only', () => {
+    const { unmount } = renderPanel();
+    expect(screen.getByRole('switch', { name: 'Observer' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    unmount();
+    for (const protocol of ['meshtastic', 'meshcom'] as const) {
+      const other = render(
+        <ConnectionPanel
+          state={disconnectedState}
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+          mqttStatus="disconnected"
+          protocol={protocol}
+        />,
+      );
+      expect(screen.queryByRole('switch', { name: 'Observer' })).toBeNull();
+      other.unmount();
+    }
+  });
+
+  it('leaves observer errors to the observer section', () => {
+    let emit: Parameters<typeof window.electronAPI.mqtt.onError>[0] = () => {};
+    vi.mocked(window.electronAPI.mqtt.onError).mockImplementation((cb) => {
+      emit = cb;
+      return () => {};
+    });
+    renderPanel();
+    act(() => {
+      emit({
+        error: 'Connection refused: Not authorized',
+        protocol: 'meshcore',
+        connectionId: 'observer:waev',
+      });
+    });
+    expect(screen.queryByText(/Unnamed feed/)).toBeNull();
+    act(() => {
+      emit({
+        error: 'Connection refused: Not authorized',
+        protocol: 'meshcore',
+        connectionId: 'feed-9',
+      });
+    });
+    expect(screen.getByText(/Unnamed feed/)).toBeInTheDocument();
+  });
+
+  it('shows the chat broker as connected only when chat is, not for an analyzer', () => {
+    // `mqttStatus` covers every MeshCore broker, so an analyzer alone makes it connected.
+    const chatHost = 'mqtt-us-v1.letsmesh.net';
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().setStatus('observer:meshmapper', 'connected');
+    });
+    renderPanel('connected');
+    const tiles = screen.getByRole('group', { name: 'Link status' });
+    expect(screen.getByRole('button', { name: `Connect ${chatHost}` })).toBeInTheDocument();
+    expect(tiles).not.toHaveTextContent(chatHost);
+
+    act(() => {
+      useMeshcoreMqttFeedStatusStore
+        .getState()
+        .setStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID, 'connected');
+    });
+    expect(screen.getByRole('button', { name: `Disconnect ${chatHost}` })).toBeInTheDocument();
+    expect(tiles).toHaveTextContent(`${chatHost}:443`);
+  });
+
+  it('turns the observer off with Disconnect all, not with a single feed', async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: ['waev'],
+    });
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().setStatus('feed-0', 'connected');
+    });
+    const user = userEvent.setup();
+    renderPanel('connected');
+    await user.click(screen.getByRole('button', { name: 'Disconnect Feed 0' }));
+    expect(loadMeshcoreObserverSettings().enabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Disconnect all' }));
+    expect(loadMeshcoreObserverSettings()).toEqual({
+      enabled: false,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: ['waev'],
+    });
+    expect(screen.getByRole('switch', { name: 'Observer' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   });
 });
 
@@ -4477,11 +4800,20 @@ describe('ConnectionPanel MQTT layout order', () => {
     });
   });
 
-  it('orders MeshCore as brokers → summary → editor when idle', () => {
+  it('orders MeshCore as chat → summary → editor → options → observer → feeds when idle', () => {
     renderMqttPanel('meshcore');
     const summary = screen.getByTestId('mqtt-broker-summary');
-    expectBefore(mqttAnchor('connection.mqtt.meshcoreFeeds'), summary);
+    expectBefore(mqttAnchor('connection.mqtt.meshcoreChat'), summary);
+    expectBefore(
+      mqttAnchor('connection.mqtt.meshcoreObserver'),
+      mqttAnchor('connection.mqtt.meshcoreFeeds'),
+    );
     expectBefore(summary, mqttAnchor('connection.mqtt.meshcoreFeedName'));
+    // Between the chat row and its editor, the chat broker's settings read as the observer's.
+    expectBefore(
+      mqttAnchor('connection.mqtt.maxRetries'),
+      mqttAnchor('connection.mqtt.meshcoreObserver'),
+    );
   });
 
   it('orders MeshCom as brokers → summary → fields when idle', () => {
@@ -4500,14 +4832,14 @@ describe('ConnectionPanel MQTT layout order', () => {
     expect(mqttAnchor('connection.mqtt.server')).toBeNull();
   });
 
-  it('puts the chart before the MeshCore broker list on a live session', () => {
+  it('puts the chart before the MeshCore chat connection on a live session', () => {
     renderMqttPanel('meshcore', 'connected');
     const summary = screen.getByTestId('mqtt-broker-summary');
     expectBefore(
       mqttAnchor('connection.mqtt.protocolRate'),
-      mqttAnchor('connection.mqtt.meshcoreFeeds'),
+      mqttAnchor('connection.mqtt.meshcoreChat'),
     );
-    expectBefore(mqttAnchor('connection.mqtt.meshcoreFeeds'), summary);
+    expectBefore(mqttAnchor('connection.mqtt.meshcoreChat'), summary);
   });
 
   it('does not render an empty connection-hints notice for MeshCom', () => {

@@ -1927,7 +1927,8 @@
       "copyClientKey": "复制客户端密钥"
     },
     "meshcorePacketLogger": {
-      "label": "数据包记录器 — 当连接到无线电和 MQTT 时，将 RX 数据包摘要转发到 {{topic}}，其 JSON 形状与 meshcoretomqtt 相同。默认关闭；仅当您打算与数据包分析器共享听到的空中交通时才启用。"
+      "label": "数据包记录器 — 当连接到无线电和 MQTT 时，将 RX 数据包摘要转发到 {{topic}}，其 JSON 形状与 meshcoretomqtt 相同。默认关闭；仅当您打算与数据包分析器共享听到的空中交通时才启用。",
+      "useObserver": "要向此分析平台分享电台收到的数据包，请打开下方的观察者。"
     },
     "hintAdaDfuBle": "在 macOS 上，如果设备显示为“AdaDFU”，请首先在“系统设置”→“蓝牙”中将其配对以查看其 Meshtastic 名称。",
     "authTokenFailed": "身份验证令牌生成失败：{{message}}",
@@ -2091,7 +2092,6 @@
     "netConsole": "NET 控制台",
     "meshcoreFeeds": {
       "chatOption": "聊天连接",
-      "listLabel": "MeshCore MQTT家经纪公司",
       "editAria": "编辑{{name}}",
       "enabledAria": "启动时连接{{name}}",
       "connectAria": "连接{{name}}",
@@ -2102,7 +2102,6 @@
       "nameLabel": "Name",
       "savedLimit": "您最多可以保存{{max}}个数据包源。",
       "enabledLimit": "请先禁用另一个源 — 一次最多连接 {{max}} 个源（聊天代理占用一个槽位）。",
-      "help": "摘要仅发布数据包摘要——聊天仍保留在聊天连接上。最多保存{{maxSaved}}个，同时连接{{maxEnabled}}个，外加聊天代理。",
       "packetLoggerAlwaysOn": "数据包馈送始终将 RX 数据包摘要转发到{{topic}}。它们绝不会订阅或发送聊天。",
       "statusConnected": "已連線",
       "statusConnecting": "连接",
@@ -2113,11 +2112,8 @@
       "unnamedFeed": "未命名订阅源",
       "editSettingsFor": "编辑{{name}}设置",
       "saveFailed": "无法保存经纪商设置。请检查存储空间，然后重试。",
-      "connectionsLabel": "MQTT 个联系人",
-      "addConnection": "添加连接",
-      "addConnectionAria": "添加MQTT连接",
       "roleChat": "聊天",
-      "roleFeed": "订阅",
+      "roleFeed": "源",
       "autoConnect": "自动连接",
       "edit": "修改",
       "newBrokerName": "新经纪商类型",
@@ -2125,7 +2121,25 @@
       "done": "完成",
       "cancelAria": "取消{{name}}",
       "duplicateWarning": "另一个已启用的连接指向同一代理（服务器和端口），因此数据包将被发布两次。",
-      "brokerError": "{{name}}：{{reason}}"
+      "brokerError": "{{name}}：{{reason}}",
+      "advancedTitle": "高级：手动源",
+      "advancedHelp": "用于观察者不支持的代理，例如您自己的服务器。源只发送电台收到的数据包，不包含电台状态。最多保存 {{maxSaved}} 个；与观察者合计最多同时连接 {{maxEnabled}} 个。",
+      "addFeed": "添加源"
+    },
+    "meshcoreObserver": {
+      "title": "观察者",
+      "shares": "将您的电台收到的 MeshCore 数据包分享给您选择的分析平台，同时发送电台的名称、公钥、型号、固件、无线电设置和电量。不会添加您的位置。",
+      "analyzers": "分析平台",
+      "coloradoOnly": "仅限科罗拉多",
+      "statusSetup": "请选择一个区域和至少一个分析平台。在此之前不会分享任何内容。",
+      "statusRadio": "连接 MeshCore 电台后，分享会自动开始。",
+      "statusKey": "此电台尚未向应用提供私钥，登录分析平台需要用到它。请在无线电面板中导入其 MeshCore 配置。私钥只保留在这台电脑上。",
+      "statusConnecting": "尚未连接任何分析平台。",
+      "statusSharing": "正在分享此电台收到的内容。",
+      "noPackets": "尚未收到数据包。",
+      "packets": "已分享数据包：{{packets}}。最近一次：{{when}}。",
+      "limit": "所有连接槽位都在使用中。请断开一个源，然后重试。",
+      "help": "最多选择 {{max}} 个；它们与源共用连接槽位。最适合固定在一处的电台。"
     },
     "iataPicklist": {
       "label": "IATA区域",

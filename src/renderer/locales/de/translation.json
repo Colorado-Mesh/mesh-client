@@ -1926,7 +1926,8 @@
       "copyClientKey": "Client-Schlüssel kopieren"
     },
     "meshcorePacketLogger": {
-      "label": "Paketlogger – wenn Sie mit Ihrem Radio und MQTT verbunden sind, leiten Sie RX-Paketzusammenfassungen an {{topic}} in derselben JSON-Form wie meshcoretomqtt weiter. Standardmäßig deaktiviert; Aktivieren Sie diese Funktion nur, wenn Sie den abgehörten Flugverkehr mit einem Paketanalysator teilen möchten."
+      "label": "Paketlogger – wenn Sie mit Ihrem Radio und MQTT verbunden sind, leiten Sie RX-Paketzusammenfassungen an {{topic}} in derselben JSON-Form wie meshcoretomqtt weiter. Standardmäßig deaktiviert; Aktivieren Sie diese Funktion nur, wenn Sie den abgehörten Flugverkehr mit einem Paketanalysator teilen möchten.",
+      "useObserver": "Um die Pakete, die Ihr Funkgerät hört, mit diesem Analysedienst zu teilen, schalten Sie unten den Beobachter ein."
     },
     "hintAdaDfuBle": "Wenn ein Gerät unter macOS als „AdaDFU“ angezeigt wird, koppeln Sie es zunächst unter Systemeinstellungen → Bluetooth, um seinen Meshtastic-Namen anzuzeigen.",
     "authTokenFailed": "Generierung des Authentifizierungstokens fehlgeschlagen: {{message}}",
@@ -2092,7 +2093,6 @@
     "netConsole": "NET-Konsole",
     "meshcoreFeeds": {
       "chatOption": "Chatverbindung",
-      "listLabel": "MeshCore MQTT Broker",
       "editAria": "{{name}} bearbeiten",
       "enabledAria": "{{name}} beim Start verbinden",
       "connectAria": "{{name}} verbinden",
@@ -2103,7 +2103,6 @@
       "nameLabel": "Name",
       "savedLimit": "Sie können bis zu {{max}} Packet-Feeds speichern.",
       "enabledLimit": "Deaktivieren Sie zuerst einen anderen Feed – es können maximal {{max}} Feeds gleichzeitig verbunden werden (der Chat-Broker belegt einen Slot).",
-      "help": "Feeds veröffentlichen nur Paketübersichten – der Chat bleibt auf der Chat-Verbindung. Bis zu {{maxSaved}} gespeichert, {{maxEnabled}} gleichzeitig verbunden plus der Chat-Broker.",
       "packetLoggerAlwaysOn": "Paket-Feeds leiten RX-Paketübersichten immer an {{topic}} weiter. Sie abonnieren oder senden niemals Chats.",
       "statusConnected": "Verbunden",
       "statusConnecting": "Verbinden",
@@ -2114,11 +2113,8 @@
       "unnamedFeed": "Unbenannter Feed",
       "editSettingsFor": "{{name}}-Einstellungen bearbeiten",
       "saveFailed": "Die Broker-Einstellungen konnten nicht gespeichert werden. Überprüfen Sie den Speicherplatz und versuchen Sie es erneut.",
-      "connectionsLabel": "MQTT Verbindungen",
-      "addConnection": "Anbindung hinzufügen",
-      "addConnectionAria": "MQTT-Verbindung hinzufügen",
       "roleChat": "Chat",
-      "roleFeed": "Beschickung",
+      "roleFeed": "Feed",
       "autoConnect": "Automatische Verbindung",
       "edit": "Bearbeiten",
       "newBrokerName": "Neuer Broker",
@@ -2126,7 +2122,25 @@
       "done": "Erledigt",
       "cancelAria": "{{name}} abbrechen",
       "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Erweitert: manuelle Feeds",
+      "advancedHelp": "Für Broker, die der Beobachter nicht abdeckt, zum Beispiel Ihr eigener Server. Ein Feed sendet die Pakete, die Ihr Funkgerät hört, ohne dessen Status. Bis zu {{maxSaved}} speicherbar; höchstens {{maxEnabled}} gleichzeitig verbunden, gemeinsam mit dem Beobachter.",
+      "addFeed": "Feed hinzufügen"
+    },
+    "meshcoreObserver": {
+      "title": "Beobachter",
+      "shares": "Teilt die MeshCore-Pakete, die Ihr Funkgerät hört, mit den von Ihnen gewählten Analysediensten, zusammen mit dessen Namen, öffentlichem Schlüssel, Modell, Firmware, Funkeinstellungen und Akkustand. Ihr Standort wird nicht hinzugefügt.",
+      "analyzers": "Analysedienste",
+      "coloradoOnly": "nur Colorado",
+      "statusSetup": "Wählen Sie ein Gebiet und mindestens einen Analysedienst. Bis dahin wird nichts geteilt.",
+      "statusRadio": "Verbinden Sie ein MeshCore-Funkgerät, dann beginnt das Teilen von selbst.",
+      "statusKey": "Dieses Funkgerät hat der App seinen privaten Schlüssel nicht gegeben, mit dem Sie bei den Analysediensten angemeldet werden. Importieren Sie seine MeshCore-Konfiguration im Radio-Panel. Der Schlüssel bleibt auf diesem Computer.",
+      "statusConnecting": "Noch ist kein Analysedienst verbunden.",
+      "statusSharing": "Was dieses Funkgerät hört, wird geteilt.",
+      "noPackets": "Noch keine Pakete gehört.",
+      "packets": "Geteilte Pakete: {{packets}}. Letztes: {{when}}.",
+      "limit": "Alle Verbindungsplätze sind belegt. Trennen Sie einen Feed und versuchen Sie es erneut.",
+      "help": "Wählen Sie bis zu {{max}}; sie nutzen dieselben Verbindungsplätze wie Feeds. Am besten mit einem Funkgerät, das an einem Ort bleibt."
     },
     "iataPicklist": {
       "label": "Gebiet IATA",

@@ -1928,7 +1928,8 @@
       "copyClientKey": "İstemci anahtarını kopyala"
     },
     "meshcorePacketLogger": {
-      "label": "Paket kaydedici — radyonuza ve MQTT'nize bağlandığında, RX paket özetlerini meshcoretomqtt ile aynı JSON biçiminde {{topic}}'ye iletin. Varsayılan olarak kapalı; yalnızca duyulan hava trafiğini bir paket analizörüyle paylaşmak istiyorsanız etkinleştirin."
+      "label": "Paket kaydedici — radyonuza ve MQTT'nize bağlandığında, RX paket özetlerini meshcoretomqtt ile aynı JSON biçiminde {{topic}}'ye iletin. Varsayılan olarak kapalı; yalnızca duyulan hava trafiğini bir paket analizörüyle paylaşmak istiyorsanız etkinleştirin.",
+      "useObserver": "Telsizinizin duyduğu paketleri bu analizciyle paylaşmak için aşağıdaki Gözlemci’yi açın."
     },
     "hintAdaDfuBle": "MacOS'ta bir cihaz \"AdaDFU\" olarak görünüyorsa, Meshtastic adını görmek için önce onu Sistem Ayarları → Bluetooth'ta eşleştirin.",
     "authTokenFailed": "Kimlik doğrulama jetonu oluşturulamadı: {{message}}",
@@ -2092,7 +2093,6 @@
     "netConsole": "NET Konsolu",
     "meshcoreFeeds": {
       "chatOption": "Chat Bağlantısı",
-      "listLabel": "MeshCore MQTT broker",
       "editAria": "{{name}} öğesini düzenle",
       "enabledAria": "Başlatıldığında {{name}} ile bağlan",
       "connectAria": "{{name}} ile bağlantı kurun",
@@ -2103,7 +2103,6 @@
       "nameLabel": "Adı",
       "savedLimit": "En fazla {{max}} paket akışını kaydedebilirsiniz.",
       "enabledLimit": "Önce başka bir yayını devre dışı bırakın. Aynı anda en fazla {{max}} yayın bağlanabilir (sohbet aracı bir yuva kullanır).",
-      "help": "Yayınlar yalnızca paket özetlerini yayımlar; sohbet, sohbet bağlantısında kalır. En fazla {{maxSaved}} kaydedildi, {{maxEnabled}} sohbet aracısıyla birlikte aynı anda bağlandı.",
       "packetLoggerAlwaysOn": "Paket yayınları, RX paket özetlerini her zaman {{topic}} adresine iletir. Asla sohbete abone olmaz veya sohbet göndermezler.",
       "statusConnected": "Bağlandı",
       "statusConnecting": "Bağlanıyor",
@@ -2114,11 +2113,8 @@
       "unnamedFeed": "Adsız akış",
       "editSettingsFor": "{{name}} ayarlarını düzenleyin",
       "saveFailed": "Broker ayarları kaydedilemedi. Depolama alanını kontrol edin ve tekrar deneyin.",
-      "connectionsLabel": "MQTT bağlantı",
-      "addConnection": "Bağlantı ekle",
-      "addConnectionAria": "MQTT bağlantısı ekleyin",
       "roleChat": "Sohbet",
-      "roleFeed": "Besleme",
+      "roleFeed": "Yayın",
       "autoConnect": "Otomatik Bağlanma",
       "edit": "Düzenle",
       "newBrokerName": "Yeni acente",
@@ -2126,7 +2122,25 @@
       "done": "Bitti",
       "cancelAria": "{{name}} öğesini iptal et",
       "duplicateWarning": "Etkinleştirilmiş başka bir bağlantı aynı aracıyı (sunucu ve bağlantı noktası) hedefler, bu nedenle paketler iki kez yayınlanacaktır.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Gelişmiş: elle eklenen yayınlar",
+      "advancedHelp": "Kendi sunucunuz gibi, Gözlemci’nin kapsamadığı aracılar içindir. Bir yayın, telsizinizin duyduğu paketleri telsizin durumu olmadan gönderir. En fazla {{maxSaved}} tane kaydedin; Gözlemci ile birlikte aynı anda en fazla {{maxEnabled}} tanesi bağlanır.",
+      "addFeed": "Yayın ekle"
+    },
+    "meshcoreObserver": {
+      "title": "Gözlemci",
+      "shares": "Telsizinizin duyduğu MeshCore paketlerini, telsizin adı, genel anahtarı, modeli, donanım yazılımı, radyo ayarları ve pil durumuyla birlikte seçtiğiniz analizcilerle paylaşır. Konumunuz eklenmez.",
+      "analyzers": "Analizciler",
+      "coloradoOnly": "yalnızca Colorado",
+      "statusSetup": "Bir bölge ve en az bir analizci seçin. O zamana kadar hiçbir şey paylaşılmaz.",
+      "statusRadio": "Bir MeshCore telsizi bağlayın, paylaşım kendiliğinden başlar.",
+      "statusKey": "Bu telsiz, analizcilerde oturum açmak için kullanılan özel anahtarını uygulamaya vermedi. MeshCore yapılandırmasını Radyo panelinde içe aktarın. Anahtar bu bilgisayarda kalır.",
+      "statusConnecting": "Henüz bağlı bir analizci yok.",
+      "statusSharing": "Bu telsizin duydukları paylaşılıyor.",
+      "noPackets": "Henüz paket duyulmadı.",
+      "packets": "Paylaşılan paketler: {{packets}}. Sonuncusu: {{when}}.",
+      "limit": "Tüm bağlantı yuvaları kullanımda. Bir yayının bağlantısını kesip tekrar deneyin.",
+      "help": "En fazla {{max}} tane seçin; yayınlarla aynı bağlantı yuvalarını kullanırlar. En iyi sonuç, tek bir yerde duran telsizle alınır."
     },
     "iataPicklist": {
       "label": "Bölge IATA kodu",

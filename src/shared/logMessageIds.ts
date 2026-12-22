@@ -1661,6 +1661,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1661: 'src/renderer/runtime/useMeshcoreRuntime.ts:readDefaultFloodScope',
   mcL1662: 'src/renderer/components/MeshcoreAdvertFloodScopeSection.tsx:apply',
   mcL1663: 'src/renderer/components/MeshcoreFloodAdvertHeaderButton.tsx:changeScope',
+  mcL1664: 'src/renderer/lib/meshcoreObserverEngine.ts:reconcileMeshcoreObserver',
+  mcL1665: 'src/renderer/hooks/useMeshcoreObserver.ts:startWhenEnabled',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

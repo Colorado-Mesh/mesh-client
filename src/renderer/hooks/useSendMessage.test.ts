@@ -150,7 +150,7 @@ function attachDmAckSideEffects(
     meshcoreSessionPathUpdatedNodeIdsRef: ref(new Set<number>()),
     meshcoreWaitingMessagesPollRef: ref<ReturnType<typeof setInterval> | null>(null),
     meshcoreConnectTypeRef: ref<'ble' | 'serial' | 'tcp'>('ble'),
-    mqttStatusRef: ref('disconnected' as const),
+    isMqttPublishEligible: () => false,
     myNodeNumRef: ref(selfId),
     nicknameMapRef: ref(new Map<number, string>()),
     readNodes: () => new Map(),

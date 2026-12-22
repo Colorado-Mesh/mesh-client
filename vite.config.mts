@@ -172,6 +172,14 @@ export default defineConfig({
               priority: 24,
             },
             {
+              // Trace path helpers have almost no imports of their own and are shared by the
+              // MeshCore runtime, the packet receive path and the Repeaters tab. Split out for
+              // the same limit.
+              name: 'trace-path',
+              test: /[\\/]meshcoreRepeaterTracePath\.ts$/,
+              priority: 24,
+            },
+            {
               // Mesh Beacon codecs/detection are shared by App, the protocol runtimes, and chat
               // UI; keep them together so they do not tip protocol-runtimes-config over budget.
               name: 'mesh-beacon',

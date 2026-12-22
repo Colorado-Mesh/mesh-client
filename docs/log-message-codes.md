@@ -1651,3 +1651,5 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1661` | src/renderer/runtime/useMeshcoreRuntime.ts:readDefaultFloodScope                    |
 | `mcL1662` | src/renderer/components/MeshcoreAdvertFloodScopeSection.tsx:apply                   |
 | `mcL1663` | src/renderer/components/MeshcoreFloodAdvertHeaderButton.tsx:changeScope             |
+| `mcL1664` | src/renderer/lib/meshcoreObserverEngine.ts:reconcileMeshcoreObserver                |
+| `mcL1665` | src/renderer/hooks/useMeshcoreObserver.ts:startWhenEnabled                          |

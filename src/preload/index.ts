@@ -86,6 +86,7 @@ import type {
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
 import type { MeshBeaconMessageMeta } from '../shared/meshBeaconMessage';
+import type { MeshcoreObserverConfig, MeshcoreObserverState } from '../shared/meshcoreObserver';
 import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import type {
@@ -1385,16 +1386,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }) => ipcRenderer.invoke('mqtt:publishMeshcore', args),
     publishMeshcorePacketLog: (args: {
       origin: string;
+      publicKey?: string;
       snr: number;
       rssi: number;
-      rawHex?: string;
-      len?: number;
-      packetType?: number;
-      route?: string;
-      payloadLen?: number;
-      hash?: string;
-      direction?: 'rx' | 'tx';
+      rawHex: string;
     }) => ipcRenderer.invoke('mqtt:publishMeshcorePacketLog', args),
+    setMeshcoreObserver: (config: MeshcoreObserverConfig | null): Promise<void> =>
+      ipcRenderer.invoke('mqtt:setMeshcoreObserver', config),
+    getMeshcoreObserverState: (): Promise<MeshcoreObserverState> =>
+      ipcRenderer.invoke('mqtt:getMeshcoreObserverState'),
     onMeshcoreChat: (cb: (msg: unknown) => void) => {
       const handler = (_: unknown, m: unknown) => {
         cb(m);

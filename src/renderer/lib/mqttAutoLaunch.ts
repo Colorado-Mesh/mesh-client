@@ -89,17 +89,22 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   // entry chunk (loaded only when MeshCore actually auto-launches).
   const settings = readMeshcoreMqttSettingsFromStorage();
   const [
-    { connectEnabledMeshcoreMqttFeeds, prepareMeshcoreMqttConnect },
+    { connectEnabledMeshcoreMqttFeeds, meshcoreMqttFeedHasStaleLogin, prepareMeshcoreMqttConnect },
     { loadMeshcoreMqttFeeds },
   ] = await Promise.all([import('./meshcoreMqttConnect'), import('./meshcoreMqttFeeds')]);
   const feeds = loadMeshcoreMqttFeeds();
   const startFeeds = async (): Promise<void> => {
     const statuses = useMeshcoreMqttFeedStatusStore.getState().statuses;
+    const isLive = (feed: { id: string }) =>
+      statuses[feed.id] === 'connected' || statuses[feed.id] === 'connecting';
     // Do not replace live sessions during startup; error/disconnected feeds still get a try.
+    // A different radio is the exception: its packets need its own login.
     const pendingFeeds = feeds.filter(
-      (feed) =>
-        feed.enabled && statuses[feed.id] !== 'connected' && statuses[feed.id] !== 'connecting',
+      (feed) => feed.enabled && (!isLive(feed) || meshcoreMqttFeedHasStaleLogin(feed)),
     );
+    for (const feed of pendingFeeds.filter(isLive)) {
+      await window.electronAPI.mqtt.disconnect('meshcore', feed.id);
+    }
     const { failures } = await connectEnabledMeshcoreMqttFeeds(pendingFeeds);
     if (failures.length > 0) {
       console.warn(`mcL0980 [App] ${failures.length} MeshCore MQTT feed(s) failed to auto-launch`);

@@ -118,12 +118,24 @@ describe('MeshcoreMqttPool', () => {
       expect(feed.publish).not.toHaveBeenCalled();
 
       // Packet logs fan out to every connected logger.
-      pool.publishPacketLog({ origin: 'me', snr: 1, rssi: -90 });
+      pool.publishPacketLog({ origin: 'me', snr: 1, rssi: -90, rawHex: '0900aabb' });
       expect(chat.publish).toHaveBeenCalledTimes(2);
       expect(feed.publish).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('publishes nothing for a frame it cannot decode', () => {
+    pool.connect('feed-1', { ...BASE, username: pubKey('a') }, { role: 'feed', publishOnly: true });
+    const feed = connectedClient(0);
+
+    const publicKey = 'A'.repeat(64);
+    pool.publishPacketLog({ origin: 'me', publicKey, snr: 1, rssi: -90, rawHex: '093faabb' });
+    expect(feed.publish).not.toHaveBeenCalled();
+
+    pool.publishPacketLog({ origin: 'me', publicKey, snr: 1, rssi: -90, rawHex: '0900aabb' });
+    expect(feed.publish).toHaveBeenCalledTimes(1);
   });
 
   it('exposes per-feed link stats, defaulting to chat, and null for unknown ids', () => {

@@ -357,7 +357,7 @@ describe('esbuild-main-build', () => {
       const meshcoreMqttPoolBytes = fs.readFileSync(path.join(tempDir, 'meshcore-mqtt-pool.js'));
       expect(meshcoreMqttPoolBytes.length).toBeGreaterThan(500);
       expect(meshcoreMqttPoolBytes.toString('utf8')).toContain('MeshcoreMqttPool');
-      expect(meshcoreMqttPoolBytes.toString('utf8')).toContain('publishPacketPayload');
+      expect(meshcoreMqttPoolBytes.toString('utf8')).toContain('publishAnalyzer');
       const meshtasticFeedPoolBytes = fs.readFileSync(
         path.join(tempDir, 'meshtastic-mqtt-feed-pool.js'),
       );

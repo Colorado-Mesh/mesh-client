@@ -89,7 +89,8 @@ export function MqttBrokerRow({
   return (
     <li className="space-y-1.5">
       <div className="border-ink-700 bg-ink-950/40 flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1.5">
-        <span className="flex min-w-0 flex-1 items-start gap-2">
+        {/* The minimum width sends the actions to their own line on a phone. */}
+        <span className="flex min-w-[10rem] flex-1 items-start gap-2">
           <span
             aria-hidden
             className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${statusDotClass(status)}`}

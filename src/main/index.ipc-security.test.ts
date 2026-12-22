@@ -597,6 +597,8 @@ describe('privileged IPC sender validation (source contract)', () => {
     'mqtt:setBrokerRawInterest',
     'mqtt:publishMeshcore',
     'mqtt:publishMeshcorePacketLog',
+    'mqtt:setMeshcoreObserver',
+    'mqtt:getMeshcoreObserverState',
     'secureSecrets:status',
     'secureSecrets:list',
     'secureSecrets:getAll',

@@ -1,9 +1,9 @@
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { EventEmitter } from 'events';
 import * as mqtt from 'mqtt';
 
 import type { MQTTSettings, MQTTStatus } from '../renderer/lib/types';
-import { formatIsoDate } from '../shared/formatIsoDate';
+import { meshcoreAnalyzerPacketFields } from '../shared/meshcoreAnalyzerPacket';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
 import { tryParseMeshcoreMqttChatEnvelope } from '../shared/meshcoreMqttEnvelope';
 import {
@@ -15,7 +15,7 @@ import { computeMqttReconnectDelayMs } from '../shared/mqttReconnectSchedule';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { isTransientNetworkError } from '../shared/networkTransientErrors';
 import { sanitizeLogMessage } from './log-service';
-import { forceEndMqttClient } from './mqtt-client-teardown';
+import { endMqttClientGracefully, forceEndMqttClient } from './mqtt-client-teardown';
 import { attachMqttLinkStats, createMqttLinkStats } from './mqtt-link-stats';
 import {
   isMqttPacketTooLargeError,
@@ -34,15 +34,11 @@ function normalizePrefix(prefix: string): string {
 
 export interface MeshcorePacketLogArgs {
   origin: string;
+  /** Public key (hex) of the radio that heard the packet, once it has said who it is. */
+  publicKey?: string;
   snr: number;
   rssi: number;
-  rawHex?: string;
-  len?: number;
-  packetType?: number;
-  route?: string;
-  payloadLen?: number;
-  hash?: string;
-  direction?: 'rx' | 'tx';
+  rawHex: string;
 }
 
 /**
@@ -56,35 +52,37 @@ export function meshcorePacketTopicTail(settings: MQTTSettings): string {
 }
 
 /**
- * Serialize one packet-log payload. Multi-broker fan-out serializes once so N feeds do not
- * re-stringify every RX packet.
+ * Serialize one heard packet the way the reference observers (meshcore-packet-capture,
+ * meshcoretomqtt) do: every field comes from the raw frame, clock fields are UTC, and `hash` is
+ * the firmware packet hash. Null when the frame cannot be decoded.
  */
 export function buildMeshcorePacketLogPayload(
   args: MeshcorePacketLogArgs,
   pubKey?: string,
-): string {
-  const now = new Date();
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  const date = formatIsoDate(now);
+  now = new Date(),
+): string | null {
+  const raw = Buffer.from(args.rawHex, 'hex');
+  const fields = meshcoreAnalyzerPacketFields(raw);
+  if (!fields) return null;
+  const timestamp = now.toISOString();
+  const [year, month, day] = timestamp.slice(0, 10).split('-');
   const payload: Record<string, string> = {
-    ...(pubKey ? { origin_id: pubKey } : {}),
     origin: args.origin.slice(0, 200),
-    timestamp: now.toISOString(),
+    ...(pubKey ? { origin_id: pubKey } : {}),
+    timestamp,
     type: 'PACKET',
-    direction: args.direction ?? 'rx',
-    time,
-    date,
-    ...(args.len != null ? { len: String(args.len) } : {}),
-    ...(args.packetType != null ? { packet_type: String(args.packetType) } : {}),
-    ...(args.route != null ? { route: args.route } : {}),
-    ...(args.payloadLen != null ? { payload_len: String(args.payloadLen) } : {}),
-    ...(args.rawHex
-      ? { raw: args.rawHex.length > 2048 ? args.rawHex.slice(0, 2048) : args.rawHex }
-      : {}),
+    direction: 'rx',
+    time: timestamp.slice(11, 19),
+    date: `${day}/${month}/${year}`,
+    len: String(fields.len),
+    packet_type: String(fields.packetType),
+    route: fields.route,
+    payload_len: String(fields.payloadLen),
+    raw: raw.toString('hex').toUpperCase(),
     SNR: String(args.snr),
     RSSI: String(args.rssi),
-    ...(args.hash ? { hash: args.hash } : {}),
+    hash: createHash('sha256').update(fields.hashInput).digest('hex').slice(0, 16).toUpperCase(),
+    ...(fields.path === undefined ? {} : { path: fields.path }),
   };
   return JSON.stringify(payload);
 }
@@ -92,6 +90,12 @@ export function buildMeshcorePacketLogPayload(
 /** v1_ username pubkey used for `origin_id` + per-pubkey topic segments. */
 export function meshcoreMqttPubKey(settings: MQTTSettings): string | undefined {
   return /^v1_([0-9a-f]{64})$/i.exec(settings.username ?? '')?.[1]?.toUpperCase();
+}
+
+/** Message the broker publishes for us if the connection drops without a goodbye. */
+export interface MeshcoreMqttWill {
+  topic: string;
+  payload: string;
 }
 
 /** For debug logs only — actual connect uses the same option-object shape as MQTTManager. */
@@ -126,6 +130,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   private lastSettings: MQTTSettings | null = null;
   /** Packet-analyzer feeds never subscribe or ingest chat — publish-only like v1_ brokers. */
   private publishOnly = false;
+  /** Asked on every connect, so a will always matches the state at that moment. */
+  private resolveWill: (() => MeshcoreMqttWill | null) | null = null;
   private connectAckTimer: ReturnType<typeof setTimeout> | null = null;
   private subscribeTimer: ReturnType<typeof setTimeout> | null = null;
   /** True when a watchdog tore the client down — suppress noisy subscribe(err) after. */
@@ -327,6 +333,27 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   }
 
   disconnect(): void {
+    const stale = this.detachClient();
+    if (stale) forceEndMqttClient(stale);
+    this.finishDisconnect();
+  }
+
+  /** Whether the broker would announce this session as offline if it were simply cut. */
+  hasWill(): boolean {
+    return this.client?.options.will !== undefined;
+  }
+
+  /** Like {@link disconnect}, but messages already published still reach the broker. */
+  async disconnectGracefully(): Promise<void> {
+    const live = this.status === 'connected';
+    const stale = this.detachClient();
+    this.finishDisconnect();
+    if (!stale) return;
+    if (live) await endMqttClientGracefully(stale);
+    else forceEndMqttClient(stale);
+  }
+
+  private detachClient(): mqtt.MqttClient | null {
     this.clearTokenRefreshTimer();
     this.clearConnectTimers();
     this.clearWssPing();
@@ -340,16 +367,21 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     this.retryCount = 0;
     this.publishOnly = false;
-    if (this.client) {
-      const stale = this.client;
-      this.client = null;
-      forceEndMqttClient(stale);
-    }
+    this.resolveWill = null;
+    const stale = this.client;
+    this.client = null;
+    return stale;
+  }
+
+  private finishDisconnect(): void {
     this.lastSettings = null;
     this.setStatus('disconnected');
   }
 
-  connect(settings: MQTTSettings, options?: { publishOnly?: boolean }): void {
+  connect(
+    settings: MQTTSettings,
+    options?: { publishOnly?: boolean; will?: () => MeshcoreMqttWill | null },
+  ): void {
     const topicPrefix = settings.topicPrefix ?? '';
     if (topicPrefix.includes('+') || topicPrefix.includes('#')) {
       this.disconnect();
@@ -360,6 +392,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     this.disconnect();
     this.publishOnly = options?.publishOnly === true;
+    this.resolveWill = options?.will ?? null;
     this.lastSettings = settings;
     this.linkStats.beginSession(mqttUsesTls(settings));
     this.retryCount = 0;
@@ -381,7 +414,10 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         }
       }
       this.lastConnected = null;
-      forceEndMqttClient(this.client);
+      // A session that left a will says goodbye first, or a login renewal would make the
+      // broker announce it as offline.
+      if (this.client.options.will) void endMqttClientGracefully(this.client);
+      else forceEndMqttClient(this.client);
       this.client = null;
     }
     const isV1Username = /^v1_[0-9a-f]{64}$/i.test(settings.username ?? '');
@@ -401,6 +437,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     const wsEnabled = settings.useWebSocket === true;
     const wsPath = settings.wsPath ?? '/mqtt';
     const wsScheme = usesTls ? 'wss' : 'ws';
+    const will = this.resolveWill?.() ?? null;
     let connectOpts: PacketLimitedMqttClientOptions = {
       maximumPacketSize: MQTT_MAX_PACKET_BYTES,
       clientId,
@@ -411,6 +448,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       reconnectPeriod: 0,
       connectTimeout: MESHCORE_MQTT_CONNECT_ACK_MS,
       protocolVersion: 4,
+      ...(will ? { will: { ...will, qos: 0, retain: false } } : {}),
     };
     if (wsEnabled) {
       connectOpts = {
@@ -769,15 +807,14 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   }
 
   /**
-   * Publish an already-serialized packet-log payload on this connection's analyzer topic.
-   * The pool builds the JSON once and fans it out to every feed.
+   * Publish an already-serialized analyzer message (heard packet or observer status). The pool
+   * builds the JSON once and fans it out.
    */
-  publishPacketPayload(payloadJson: string): void {
-    if (!this.client || this.status !== 'connected' || !this.lastSettings) {
+  publishAnalyzer(topic: string, payloadJson: string): void {
+    if (!this.client || this.status !== 'connected') {
       throw new Error('MeshCore MQTT not connected');
     }
-    if (!this.lastSettings.meshcorePacketLoggerEnabled) return;
-    this.client.publish(meshcorePacketTopicTail(this.lastSettings), payloadJson, { qos: 0 });
+    this.client.publish(topic, payloadJson, { qos: 0 });
   }
 
   /** True when this session forwards RX packet summaries (analyzer feed enabled). */

@@ -22,3 +22,25 @@ export function forceEndMqttClient(client: MqttClient): void {
     );
   }
 }
+
+/** Long enough for a last message to leave on a slow link, short enough not to hold up quit. */
+const GRACEFUL_END_TIMEOUT_MS = 1_000;
+
+/**
+ * Close with an MQTT DISCONNECT, so queued messages leave and the broker drops the last will.
+ * Resolves when the session is closed, or after a second when the broker does not answer.
+ */
+export function endMqttClientGracefully(client: MqttClient): Promise<void> {
+  attachMqttClientErrorSink(client);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      // end(true) is ignored while a graceful end is pending, so drop the socket itself.
+      client.stream.destroy();
+      resolve();
+    }, GRACEFUL_END_TIMEOUT_MS);
+    client.end(false, {}, () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}

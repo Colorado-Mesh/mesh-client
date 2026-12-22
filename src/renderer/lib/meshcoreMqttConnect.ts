@@ -7,6 +7,7 @@ import {
   generateLetsMeshAuthToken,
   letsMeshMqttUsernameFromIdentity,
   meshcoreIdentityHasFullKeyPair,
+  readMeshcoreIdentity,
   readMeshcoreIdentityAsync,
 } from './letsMeshJwt';
 import { loadMeshcoreMqttFeeds, type MeshcoreMqttFeed } from './meshcoreMqttFeeds';
@@ -131,6 +132,20 @@ export async function prepareMeshcoreMqttConnect(args: {
   return { ok: true, settings };
 }
 
+/** Login each feed last connected with, by feed id. */
+const feedLogins = new Map<string, string>();
+
+/**
+ * True when a feed signed in with an earlier radio's key. Left alone, it would keep uploading the
+ * new radio's packets under the old radio's name.
+ */
+export function meshcoreMqttFeedHasStaleLogin(feed: MeshcoreMqttFeed): boolean {
+  const login = feedLogins.get(feed.id);
+  if (!login || !usesMeshcoreDeviceSigningMqtt(feed.preset, feed.settings)) return false;
+  const current = letsMeshMqttUsernameFromIdentity(readMeshcoreIdentity());
+  return current !== null && login.toUpperCase() !== current.toUpperCase();
+}
+
 /** Prepare + connect one publish-only analyzer feed. Returns false when the feed was deleted. */
 export async function connectMeshcoreMqttFeed(
   feed: MeshcoreMqttFeed,
@@ -158,6 +173,7 @@ export async function connectMeshcoreMqttFeed(
     connectionId: feed.id,
     role: 'feed',
   });
+  feedLogins.set(feed.id, prepared.settings.username);
   return true;
 }
 

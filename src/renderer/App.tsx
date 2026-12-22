@@ -270,6 +270,7 @@ import { MeshClientDeepLinkHost } from './hooks/useMeshClientDeepLink';
 import type { useMeshcomPanelActions } from './hooks/useMeshcomPanelActions';
 import { useMeshcoreChannelsDeviceSync } from './hooks/useMeshcoreChannelsDeviceSync';
 import { useMeshcoreDistanceFilterHint } from './hooks/useMeshcoreDistanceFilterHint';
+import { useMeshcoreObserver } from './hooks/useMeshcoreObserver';
 import type { useMeshcorePanelActions } from './hooks/useMeshcorePanelActions';
 import type { useMeshtasticPanelActions } from './hooks/useMeshtasticPanelActions';
 import { useMessageCount } from './hooks/useMessageCount';
@@ -917,6 +918,7 @@ function AppContent() {
   const meshcoreRuntime = runtimes.meshcore;
   const latest_meshcoreRuntimeRef = useRef(meshcoreRuntime);
   latest_meshcoreRuntimeRef.current = meshcoreRuntime;
+  useMeshcoreObserver(meshcoreRuntime);
   const reticulumRuntime = runtimes.reticulum;
   const latest_reticulumRuntimeRef = useRef(reticulumRuntime);
   latest_reticulumRuntimeRef.current = reticulumRuntime;

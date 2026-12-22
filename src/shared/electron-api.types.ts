@@ -61,6 +61,7 @@ import type { IncidentSnapshot } from './incidentTypes';
 import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
 import type { MeshcoreMqttConnectionRole } from './meshcoreMqttConnections';
+import type { MeshcoreObserverConfig, MeshcoreObserverState } from './meshcoreObserver';
 import type { MeshProtocol } from './meshProtocol';
 import type { MeshtasticWaypointInput } from './meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from './mqttLinkStats';
@@ -1599,16 +1600,15 @@ export interface ElectronAPI {
     }) => Promise<void>;
     publishMeshcorePacketLog: (args: {
       origin: string;
+      /** Radio that heard the packet; logins of another radio skip it. */
+      publicKey?: string;
       snr: number;
       rssi: number;
-      rawHex?: string;
-      len?: number;
-      packetType?: number;
-      route?: string;
-      payloadLen?: number;
-      hash?: string;
-      direction?: 'rx' | 'tx';
+      rawHex: string;
     }) => Promise<void>;
+    /** Start, update, renew or (null) stop the MeshCore observer. */
+    setMeshcoreObserver: (config: MeshcoreObserverConfig | null) => Promise<void>;
+    getMeshcoreObserverState: () => Promise<MeshcoreObserverState>;
     onMeshcoreChat: (cb: (msg: unknown) => void) => () => void;
     refreshMeshcoreToken: (
       connectionId: string,

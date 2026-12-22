@@ -1955,7 +1955,8 @@
       "copyClientKey": "Kopírovat klíč klienta"
     },
     "meshcorePacketLogger": {
-      "label": "Záznamník paketů – po připojení k rádiu a MQTT přepošle souhrny paketů RX do {{topic}} ve stejném tvaru JSON jako meshcoretomqtt. Ve výchozím nastavení vypnuto; povolit pouze v případě, že máte v úmyslu sdílet slyšený letový provoz s analyzátorem paketů."
+      "label": "Záznamník paketů – po připojení k rádiu a MQTT přepošle souhrny paketů RX do {{topic}} ve stejném tvaru JSON jako meshcoretomqtt. Ve výchozím nastavení vypnuto; povolit pouze v případě, že máte v úmyslu sdílet slyšený letový provoz s analyzátorem paketů.",
+      "useObserver": "Chcete-li s tímto analyzátorem sdílet pakety, které vaše rádio zachytí, zapněte níže Pozorovatele."
     },
     "hintAdaDfuBle": "Pokud se v systému macOS zařízení zobrazuje jako „AdaDFU“, nejprve ho spárujte v Nastavení systému → Bluetooth, abyste viděli jeho název Meshtastic.",
     "authTokenFailed": "Generování ověřovacího tokenu se nezdařilo: {{message}}",
@@ -2120,7 +2121,6 @@
     "netConsole": "Konzole NET",
     "meshcoreFeeds": {
       "chatOption": "Připojení k chatu",
-      "listLabel": "MeshCore MQTT makléři",
       "editAria": "Upravit {{name}}",
       "enabledAria": "Připojit {{name}} při spuštění",
       "connectAria": "Připojit {{name}}",
@@ -2131,7 +2131,6 @@
       "nameLabel": "Jméno",
       "savedLimit": "Můžete si uložit až {{max}} kanálů balíčků.",
       "enabledLimit": "Nejprve deaktivujte jiný feed – současně lze připojit maximálně {{max}} feedů (chatovací broker zabírá jedno místo).",
-      "help": "Kanály zveřejňují pouze souhrny paketů – chat zůstává na připojení chatu. Uloženo až {{maxSaved}}, {{maxEnabled}} připojeno najednou plus chatový broker.",
       "packetLoggerAlwaysOn": "Feedy paketů vždy předávají souhrny paketů RX do {{topic}}. Nikdy se nepřihlašují k odběru ani neodesílají chat.",
       "statusConnected": "Připojeno",
       "statusConnecting": "Připojovací",
@@ -2142,11 +2141,8 @@
       "unnamedFeed": "Nepojmenovaný informační kanál",
       "editSettingsFor": "Upravit nastavení {{name}}",
       "saveFailed": "Nastavení brokera se nepodařilo uložit. Zkontrolujte úložný prostor a zkuste to znovu.",
-      "connectionsLabel": "MQTT spojení",
-      "addConnection": "Přidat spojení",
-      "addConnectionAria": "Přidat připojení MQTT",
       "roleChat": "Chat",
-      "roleFeed": "Zpětná vazba",
+      "roleFeed": "Kanál",
       "autoConnect": "Automatické připojení",
       "edit": "Upravit",
       "newBrokerName": "Nový makléř",
@@ -2154,7 +2150,25 @@
       "done": "Hotovo",
       "cancelAria": "Zrušit {{name}}",
       "duplicateWarning": "Další povolené připojení směřuje na stejného brokera (server a port), takže by byly pakety publikovány dvakrát.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Pokročilé: ruční kanály",
+      "advancedHelp": "Pro brokery, které Pozorovatel nepokrývá, například váš vlastní server. Kanál odesílá pakety, které vaše rádio zachytí, bez stavu rádia. Uložit lze až {{maxSaved}}; najednou se připojí nejvýše {{maxEnabled}}, společně s Pozorovatelem.",
+      "addFeed": "Přidat kanál"
+    },
+    "meshcoreObserver": {
+      "title": "Pozorovatel",
+      "shares": "Sdílí pakety MeshCore, které vaše rádio zachytí, s analyzátory, které vyberete, spolu s jeho názvem, veřejným klíčem, modelem, firmwarem, nastavením rádia a stavem baterie. Vaše poloha se nepřidává.",
+      "analyzers": "Analyzátory",
+      "coloradoOnly": "pouze Colorado",
+      "statusSetup": "Vyberte oblast a alespoň jeden analyzátor. Do té doby se nic nesdílí.",
+      "statusRadio": "Připojte rádio MeshCore a sdílení se spustí samo.",
+      "statusKey": "Toto rádio nepředalo aplikaci svůj soukromý klíč, kterým se přihlašujete k analyzátorům. Importujte jeho konfiguraci MeshCore v panelu Rádio. Klíč zůstává v tomto počítači.",
+      "statusConnecting": "Zatím není připojen žádný analyzátor.",
+      "statusSharing": "Sdílí se to, co toto rádio zachytí.",
+      "noPackets": "Zatím nebyly zachyceny žádné pakety.",
+      "packets": "Sdílené pakety: {{packets}}. Poslední: {{when}}.",
+      "limit": "Všechna místa pro připojení jsou obsazená. Odpojte některý kanál a zkuste to znovu.",
+      "help": "Vyberte nejvýše {{max}}; používají stejná místa pro připojení jako kanály. Nejlépe funguje s rádiem, které zůstává na jednom místě."
     },
     "iataPicklist": {
       "label": "Oblast IATA",

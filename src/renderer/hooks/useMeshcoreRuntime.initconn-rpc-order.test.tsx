@@ -7,9 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { touch } from '@/shared/touch';
 
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
+import { useConnectionStore } from '../stores/connectionStore';
+import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 
 const webSerialBox = vi.hoisted(() => ({
   current: null as { emit: (event: string | number, payload?: unknown) => void } | null,
@@ -558,6 +561,7 @@ describe('useMeshcoreRuntime initConn RPC ordering', () => {
     await waitFor(() => {
       expect(callOrder).toContain('getContacts:end');
     });
+    expect(result.current.isRadioLinkClosed()).toBe(false);
 
     await act(async () => {
       for (const cb of discCallbacks) cb();
@@ -572,7 +576,80 @@ describe('useMeshcoreRuntime initConn RPC ordering', () => {
     await waitFor(() => {
       expect(result.current.state.status).toBe('configured');
     });
+    // Still shown as configured, but nothing can be heard over it.
+    expect(result.current.isRadioLinkClosed()).toBe(true);
     unmount();
+  });
+
+  it.each([
+    ['its version', { firmwareVersion: 'v1.12.0' }, 'v1.12.0'],
+    ['the build date when it names no version', {}, '27 Oct 2026'],
+  ])('takes %s from the first DeviceInfo', async (_name, extra, expected) => {
+    webSerialBox.current = null;
+    getSelfInfoMock.mockImplementation(() => new Promise(() => {}));
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    void result.current.connect('serial').catch(() => {});
+    await waitFor(() => {
+      expect(getSelfInfoMock).toHaveBeenCalled();
+    });
+    const conn = webSerialBox.current as {
+      emit: (event: string | number, payload?: unknown) => void;
+    } | null;
+    act(() => {
+      conn?.emit(13, { firmware_build_date: '27 Oct 2026', firmwareVer: 14, ...extra });
+    });
+    expect(result.current.state.firmwareVersion).toBe(expected);
+    unmount();
+  });
+
+  it('keeps MQTT shown as connected for an analyzer when the radio reports something new', async () => {
+    webSerialBox.current = null;
+    getSelfInfoMock.mockImplementation(() => new Promise(() => {}));
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+    const onStatus = vi.mocked(window.electronAPI.mqtt.onStatus);
+    onStatus.mockClear();
+    useMeshcoreMqttFeedStatusStore.getState().reset();
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    void result.current.connect('serial').catch(() => {});
+    await waitFor(() => {
+      expect(getSelfInfoMock).toHaveBeenCalled();
+    });
+    const shown = () => {
+      const id = getIdentityIdForProtocol('meshcore');
+      return id ? useConnectionStore.getState().connections[id] : undefined;
+    };
+    act(() => {
+      for (const [listener] of onStatus.mock.calls) {
+        listener({
+          status: 'connected',
+          protocol: 'meshcore',
+          connectionId: 'observer:letsmesh-us',
+          role: 'feed',
+        });
+      }
+    });
+    expect(shown()?.mqttStatus).toBe('connected');
+
+    const conn = webSerialBox.current as {
+      emit: (event: string | number, payload?: unknown) => void;
+    } | null;
+    act(() => {
+      conn?.emit(13, { firmwareVersion: 'v1.12.0', firmwareVer: 14 });
+    });
+    expect(shown()).toMatchObject({ firmwareVersion: 'v1.12.0', mqttStatus: 'connected' });
+    unmount();
+    useMeshcoreMqttFeedStatusStore.getState().reset();
   });
 
   it('ignores DeviceInfo from a connection that is no longer current', async () => {

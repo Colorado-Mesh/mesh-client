@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
 import { encodeMeshcoreGroupData } from '@/shared/meshcoreGroupData';
 import { encodeMeshcoreGroupText } from '@/shared/meshcoreGroupText';
 
@@ -39,6 +40,14 @@ import {
 
 const ID = 'meshcore-rf-rx-runtime-test';
 
+/** Two radios' keys. A key of one repeated byte would fold to node number 0. */
+const RADIO_KEY = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+const OTHER_RADIO_KEY = Uint8Array.from({ length: 32 }, (_, i) => i * 3 + 7);
+/** Flood text packet, no hops, eight payload bytes. */
+const MESHCORE_FRAME = Uint8Array.from([
+  0x09, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x02,
+]);
+
 function ref<T>(current: T) {
   return { current };
 }
@@ -76,7 +85,7 @@ function makeDeps(overrides?: Partial<MeshcoreRfRxDeps>): {
     nicknameMapRef: ref(new Map<number, string>()),
     selfInfoRef: ref<MeshCoreSelfInfo | null>(null),
     rawPacketsRef: ref(rawPackets),
-    mqttStatusRef: ref('disconnected' as const),
+    isMqttPublishEligible: () => false,
     lastPacketLogPublishFailureLogAtRef: ref(0),
     mqttPacketLogBucket: createMeshcoreMqttPacketLogBucket(),
     setDeviceLogs: (updater) => {
@@ -227,35 +236,85 @@ describe('handleMeshcoreRfRx', () => {
   });
 
   it('publishes an MQTT packet log when MQTT is connected and the throttle allows it', () => {
-    const { deps } = makeDeps({ mqttStatusRef: ref('connected' as const) });
+    const { deps } = makeDeps({
+      isMqttPublishEligible: () => true,
+      myNodeNumRef: ref(pubkeyToNodeId(RADIO_KEY)),
+      selfInfoRef: ref({ name: 'Me', publicKey: RADIO_KEY } as MeshCoreSelfInfo),
+    });
     const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
     publish.mockClear();
 
-    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: null }, deps);
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
 
     expect(publish).toHaveBeenCalledTimes(1);
-    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ snr: 3, rssi: -70 }));
+    expect(publish).toHaveBeenCalledWith({
+      origin: 'Me',
+      publicKey: bytesToHex(RADIO_KEY),
+      snr: 3,
+      rssi: -70,
+      rawHex: '0900aabbccddeeff0102',
+    });
+  });
+
+  it.each([
+    ['is still connecting', 0],
+    ['has connected', pubkeyToNodeId(OTHER_RADIO_KEY)],
+  ])('does not sign a packet as the last radio when another one %s', (_name, myNodeNum) => {
+    const { deps } = makeDeps({
+      isMqttPublishEligible: () => true,
+      myNodeNumRef: ref(myNodeNum),
+      selfInfoRef: ref({ name: 'Last radio', publicKey: RADIO_KEY } as MeshCoreSelfInfo),
+    });
+    const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
+    publish.mockClear();
+
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith({
+      origin: 'mesh-client',
+      snr: 3,
+      rssi: -70,
+      rawHex: '0900aabbccddeeff0102',
+    });
+  });
+
+  it.each([
+    ['no raw bytes', null],
+    ['a path longer than the frame', Uint8Array.from([0x09, 0x3f, 0xaa, 0xbb])],
+    [
+      'a payload version no MeshCore firmware sends',
+      Uint8Array.from([0x49, 0x00, 0xaa, 0xbb, 0xcc, 0xdd]),
+    ],
+  ])('uploads nothing for %s and keeps the rate limit for real packets', (_name, raw) => {
+    const { deps } = makeDeps({ isMqttPublishEligible: () => true });
+    const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
+    publish.mockClear();
+    const tokens = deps.mqttPacketLogBucket.tokens;
+
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw }, deps);
+
+    expect(publish).not.toHaveBeenCalled();
+    expect(deps.mqttPacketLogBucket.tokens).toBe(tokens);
   });
 
   it('publishes an MQTT packet log when only an analyzer feed is connected', () => {
     const { deps } = makeDeps({
-      mqttStatusRef: ref('disconnected' as const),
       isMqttPublishEligible: () => true,
     });
     const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
     publish.mockClear();
 
-    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: null }, deps);
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
 
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it('does not publish an MQTT packet log when MQTT is disconnected', () => {
-    const { deps } = makeDeps({ mqttStatusRef: ref('disconnected' as const) });
+    const { deps } = makeDeps({ isMqttPublishEligible: () => false });
     const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
     publish.mockClear();
 
-    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: null }, deps);
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
 
     expect(publish).not.toHaveBeenCalled();
   });

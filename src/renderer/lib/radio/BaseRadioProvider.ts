@@ -32,6 +32,8 @@ export interface ProtocolCapabilities {
   hasMqttHybrid: boolean;
   /** Whether the Connection panel exposes MQTT connect/disconnect UI and header status */
   hasMqttConnectionPanel: boolean;
+  /** Whether the app can act as an MQTT observer for this protocol's packet analyzers */
+  hasMqttObserver: boolean;
   /** Whether environment sensor telemetry (temp, humidity, pressure, IAQ) is available */
   hasEnvironmentTelemetry: boolean;
   /** Whether LocalStats RF diagnostics (channel_utilization, air_util_tx, rx_bad, rx_dupe) are available */
@@ -275,6 +277,7 @@ export const MESHTASTIC_CAPABILITIES: ProtocolCapabilities = {
   hopLimitRange: [1, 7],
   hasMqttHybrid: true,
   hasMqttConnectionPanel: true,
+  hasMqttObserver: false,
   hasEnvironmentTelemetry: true,
   hasRfStats: true,
   hasNeighborInfo: true,
@@ -376,6 +379,7 @@ export const MESHCORE_CAPABILITIES: ProtocolCapabilities = {
   /** MeshCore session is RF-first; MQTT bridge is optional and not shown as a node column. */
   hasMqttHybrid: false,
   hasMqttConnectionPanel: true,
+  hasMqttObserver: true,
   hasEnvironmentTelemetry: true,
   hasRfStats: true,
   hasNeighborInfo: false,
@@ -485,6 +489,7 @@ export const MESHCOM_CAPABILITIES: ProtocolCapabilities = {
   hasMqttHybrid: false,
   // Custom broker form + own saved-profile list (no Meshtastic/MeshCore network presets).
   hasMqttConnectionPanel: true,
+  hasMqttObserver: false,
   hasEnvironmentTelemetry: true,
   hasRfStats: true,
   hasNeighborInfo: false,
@@ -590,6 +595,7 @@ export const RETICULUM_CAPABILITIES: ProtocolCapabilities = {
   hopLimitRange: [1, 128],
   hasMqttHybrid: false,
   hasMqttConnectionPanel: false,
+  hasMqttObserver: false,
   hasEnvironmentTelemetry: false,
   hasRfStats: false,
   hasNeighborInfo: false,

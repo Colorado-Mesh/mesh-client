@@ -1927,7 +1927,8 @@
       "copyClientKey": "Copia chiave client"
     },
     "meshcorePacketLogger": {
-      "label": "Registratore di pacchetti: quando sei connesso alla radio e a MQTT, inoltra i riepiloghi dei pacchetti RX a {{topic}} nella stessa forma JSON di meshcoretomqtt. Disattivato per impostazione predefinita; abilitalo solo se intendi condividere il traffico aereo ascoltato con un analizzatore di pacchetti."
+      "label": "Registratore di pacchetti: quando sei connesso alla radio e a MQTT, inoltra i riepiloghi dei pacchetti RX a {{topic}} nella stessa forma JSON di meshcoretomqtt. Disattivato per impostazione predefinita; abilitalo solo se intendi condividere il traffico aereo ascoltato con un analizzatore di pacchetti.",
+      "useObserver": "Per condividere con questo analizzatore i pacchetti che la radio riceve, attiva l’Osservatore qui sotto."
     },
     "hintAdaDfuBle": "Su macOS, se un dispositivo viene visualizzato come \"AdaDFU\", associalo prima in Impostazioni di sistema → Bluetooth per vedere il suo nome Meshtastic.",
     "authTokenFailed": "Generazione del token di autenticazione non riuscita: {{message}}",
@@ -2093,7 +2094,6 @@
     "netConsole": "Console NET",
     "meshcoreFeeds": {
       "chatOption": "Connessione alla chat",
-      "listLabel": "MeshCore MQTT broker",
       "editAria": "Modifica {{name}}",
       "enabledAria": "Connetti {{name}} all'avvio",
       "connectAria": "Collega {{name}}",
@@ -2104,7 +2104,6 @@
       "nameLabel": "Nome",
       "savedLimit": "Puoi salvare fino a {{max}} feed di pacchetti.",
       "enabledLimit": "Disattiva prima un altro feed: è possibile collegare al massimo {{max}} feed contemporaneamente (il broker di chat utilizza uno slot).",
-      "help": "I feed pubblicano solo i riepiloghi dei pacchetti: la chat rimane sulla connessione chat. Fino a {{maxSaved}} salvati, {{maxEnabled}} connessi contemporaneamente più il broker di chat.",
       "packetLoggerAlwaysOn": "I feed dei pacchetti inoltrano sempre i riepiloghi dei pacchetti RX a {{topic}}. Non si abbonano mai né inviano chat.",
       "statusConnected": "Connesso",
       "statusConnecting": "Connessione in corso...",
@@ -2115,9 +2114,6 @@
       "unnamedFeed": "Feed senza nome",
       "editSettingsFor": "Modifica le impostazioni di {{name}}",
       "saveFailed": "Impossibile salvare le impostazioni del broker. Controlla lo spazio di archiviazione e riprova.",
-      "connectionsLabel": "MQTT connessioni",
-      "addConnection": "Aggiungi connessione",
-      "addConnectionAria": "Aggiungi MQTT connessione",
       "roleChat": "Chat",
       "roleFeed": "Feed",
       "autoConnect": "Connessione automatica",
@@ -2127,7 +2123,25 @@
       "done": "Fine",
       "cancelAria": "Annulla {{name}}",
       "duplicateWarning": "Un'altra connessione abilitata è diretta allo stesso broker (server e porta), quindi i pacchetti verrebbero pubblicati due volte.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Avanzate: feed manuali",
+      "advancedHelp": "Per i broker che l’Osservatore non copre, come un tuo server. Un feed invia i pacchetti che la radio riceve, senza lo stato della radio. Puoi salvarne fino a {{maxSaved}}; se ne collegano al massimo {{maxEnabled}} alla volta, condivisi con l’Osservatore.",
+      "addFeed": "Aggiungi feed"
+    },
+    "meshcoreObserver": {
+      "title": "Osservatore",
+      "shares": "Condivide i pacchetti MeshCore che la tua radio riceve con gli analizzatori che scegli, insieme a nome, chiave pubblica, modello, firmware, impostazioni radio e batteria. La tua posizione non viene aggiunta.",
+      "analyzers": "Analizzatori",
+      "coloradoOnly": "solo Colorado",
+      "statusSetup": "Scegli un'area e almeno un analizzatore. Fino ad allora non viene condiviso nulla.",
+      "statusRadio": "Collega una radio MeshCore e la condivisione parte da sola.",
+      "statusKey": "Questa radio non ha fornito all'app la sua chiave privata, che serve per accedere agli analizzatori. Importa la sua configurazione MeshCore nel pannello Radio. La chiave resta su questo computer.",
+      "statusConnecting": "Nessun analizzatore è ancora connesso.",
+      "statusSharing": "Condivisione di ciò che questa radio riceve.",
+      "noPackets": "Nessun pacchetto ricevuto finora.",
+      "packets": "Pacchetti condivisi: {{packets}}. Ultimo: {{when}}.",
+      "limit": "Tutti gli slot di connessione sono in uso. Disconnetti un feed, poi riprova.",
+      "help": "Scegline fino a {{max}}; usano gli stessi slot di connessione dei feed. Funziona meglio con una radio che resta in un unico posto."
     },
     "iataPicklist": {
       "label": "Area IATA",

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useMeshcoreMqttFeedStatusStore } from '../stores/meshcoreMqttFeedStatusStore';
 import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedStatusStore';
 import { APP_SETTINGS_STORAGE_KEY } from './appSettingsStorage';
 import { COLORADO_MQTT_REGION_ACK_KEY } from './connectionPanelStorageMigrations';
@@ -15,6 +16,7 @@ describe('tryAutoLaunchMqtt', () => {
     localStorage.removeItem('mesh-client:mqttPreset:meshcore');
     localStorage.removeItem('mesh-client:mqttFeeds:meshcore');
     localStorage.removeItem('mesh-client:mqttFeeds:meshtastic');
+    useMeshcoreMqttFeedStatusStore.getState().reset();
     useMeshtasticMqttFeedStatusStore.getState().reset();
     localStorage.removeItem(COLORADO_MQTT_REGION_ACK_KEY);
     localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
@@ -212,6 +214,63 @@ describe('tryAutoLaunchMqtt', () => {
       role: 'feed',
       mqttTransportProtocol: 'meshcore',
     });
+  });
+
+  it('moves a connected feed to the login of a newly connected radio', async () => {
+    const first = new Array<number>(32).fill(0xab);
+    const second = new Array<number>(32).fill(0xcd);
+    const useRadio = async (publicKey: number[]) => {
+      localStorage.setItem(
+        MESHCORE_IDENTITY_STORAGE_KEY,
+        JSON.stringify({ public_key: publicKey }),
+      );
+      await setSecureSecret(
+        MESHCORE_IDENTITY_SECRET_KEY,
+        JSON.stringify(new Array<number>(64).fill(1)),
+      );
+    };
+    localStorage.setItem(
+      'mesh-client:mqttFeeds:meshcore',
+      JSON.stringify({
+        version: 1,
+        feeds: [
+          {
+            id: 'waev-feed',
+            name: 'Waev',
+            preset: 'waev',
+            enabled: true,
+            settings: {
+              server: WAEV_HOST,
+              port: 443,
+              username: '',
+              topicPrefix: 'meshcore/DEN',
+              useWebSocket: true,
+              tlsEnabled: true,
+              wsPath: '/mqtt',
+            },
+          },
+        ],
+      }),
+    );
+    const connect = vi.mocked(window.electronAPI.mqtt.connect);
+    const disconnect = vi.mocked(window.electronAPI.mqtt.disconnect);
+    connect.mockReset().mockResolvedValue(undefined);
+    disconnect.mockReset().mockResolvedValue(undefined);
+
+    await useRadio(first);
+    await tryAutoLaunchMqtt('meshcore');
+    expect(connect.mock.calls.at(-1)?.[0].username).toBe(`v1_${'AB'.repeat(32)}`);
+    useMeshcoreMqttFeedStatusStore.getState().setStatus('waev-feed', 'connected');
+
+    // Same radio again: the live session stays.
+    await tryAutoLaunchMqtt('meshcore');
+    expect(connect).toHaveBeenCalledTimes(1);
+
+    await useRadio(second);
+    await tryAutoLaunchMqtt('meshcore');
+    expect(disconnect).toHaveBeenCalledWith('meshcore', 'waev-feed');
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(connect.mock.calls.at(-1)?.[0].username).toBe(`v1_${'CD'.repeat(32)}`);
   });
 
   it('starts feeds when chat preparation fails', async () => {
