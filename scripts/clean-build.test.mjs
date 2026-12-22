@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { Readable } from 'stream';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   confirmProceed,
@@ -54,9 +54,18 @@ describe('clean-build', () => {
 
   it('parseFlags rejects unknown flags', () => {
     expect(() => parseFlags(['--bogus'])).toThrow(/unknown argument/);
-    expect(parseFlags(['--full', '-y'])).toEqual({ full: true, yes: true });
-    expect(parseFlags([])).toEqual({ full: false, yes: false });
-    expect(parseFlags(['--', '-y'])).toEqual({ full: false, yes: true });
+    expect(parseFlags(['--full', '-y'])).toEqual({
+      full: true,
+      yes: true,
+      noRestore: false,
+    });
+    expect(parseFlags([])).toEqual({ full: false, yes: false, noRestore: false });
+    expect(parseFlags(['--', '-y'])).toEqual({ full: false, yes: true, noRestore: false });
+    expect(parseFlags(['--full', '--no-restore'])).toEqual({
+      full: true,
+      yes: false,
+      noRestore: true,
+    });
   });
 
   it('resolvePaths stays inside rootDir and rejects escapes', () => {
@@ -145,6 +154,7 @@ describe('clean-build', () => {
     expect(lines.join('')).toContain('  - pnpm run setup:translation-packs');
     expect(lines.join('')).toContain('This will remove:');
     expect(lines.join('')).toContain('  - node_modules');
+    expect(lines.join('')).toContain('  - bash scripts/clone-ratspeak-stack.sh');
     expect(lines.join('')).toContain('  - pnpm run reticulum:sidecar:build');
   });
 
@@ -239,7 +249,124 @@ describe('clean-build', () => {
 
     expect(result.reinstalled).toBe(true);
     expect(result.removed.sort()).toEqual(['dist', 'node_modules']);
-    expect(calls).toEqual(['pnpm install', 'pnpm run reticulum:sidecar:build']);
+    expect(calls).toEqual([
+      'pnpm install',
+      'bash scripts/clone-ratspeak-stack.sh',
+      'pnpm run reticulum:sidecar:build',
+    ]);
+  });
+
+  it('shallow clean removes nested .rsstack target dirs and the lrgp-rs lockfile', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, '.rsstack/rsReticulum/target'), { recursive: true });
+    mkdirSync(join(root, '.rsstack/rsNomad/target'), { recursive: true });
+    mkdirSync(join(root, '.rsstack/rsReticulum/.git'), { recursive: true });
+    mkdirSync(join(root, '.rsstack/lrgp-rs'), { recursive: true });
+    writeFileSync(join(root, '.rsstack/lrgp-rs/Cargo.lock'), 'lock');
+    const run = () => {
+      throw new Error('no reinstall expected for shallow');
+    };
+
+    const result = await runClean(root, ['-y'], { stdin: process.stdin, stdout: silent, run });
+
+    expect(result.removed.sort()).toEqual([
+      '.rsstack/lrgp-rs/Cargo.lock',
+      '.rsstack/rsNomad/target',
+      '.rsstack/rsReticulum/target',
+    ]);
+    expect(existsSync(join(root, '.rsstack/rsReticulum/.git'))).toBe(true);
+  });
+
+  it('full clean removes the .rsstack workspace and re-clones it before rebuilding', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, '.rsstack/rsReticulum/target'), { recursive: true });
+    writeFileSync(join(root, '.rsstack/RESOLVED_SHAS.txt'), 'shas');
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd.join(' '));
+      return 0;
+    };
+
+    const result = await runClean(root, ['--full', '-y'], {
+      stdin: process.stdin,
+      stdout: silent,
+      run,
+    });
+
+    expect(result.removed.sort()).toEqual(['.rsstack', '.rsstack/rsReticulum/target']);
+    expect(existsSync(join(root, '.rsstack'))).toBe(false);
+    expect(calls).toEqual([
+      'pnpm install',
+      'bash scripts/clone-ratspeak-stack.sh',
+      'pnpm run reticulum:sidecar:build',
+    ]);
+  });
+
+  it('shallow clean removes generated docs, helpers, fixtures, and caches', async () => {
+    const root = makeTempDir();
+    const generated = [
+      'coverage-json',
+      '.vitest',
+      '.fallow',
+      'meta.json',
+      'site',
+      'docs/contributing.md',
+      'docs/install.md',
+      'docs/features.md',
+      '__pycache__',
+      'scripts/semgrep-tests-run',
+      'flatpak/generated-sources.json',
+      'flatpak/pnpm-lock.project.yaml',
+      'flatpak/ci-build-info.json',
+      'resources/SCHEMA-UPGRADE.txt',
+      'READ-ME-FIRST-test-build.md',
+      'resources/ai-helper/staged',
+      'resources/ai-helper/.swift-cache',
+      'native/ai/mlx/.build',
+      'native/ai/windows/obj',
+      '.codegraph',
+      'graphify-out',
+      '.cache/flatpak-node-venv',
+      '.cache/tsconfig.tsbuildinfo',
+      '.cache/translation-runtime',
+    ];
+    for (const rel of generated) {
+      mkdirSync(join(root, dirname(rel)), { recursive: true });
+      writeFileSync(join(root, rel), 'generated');
+    }
+    mkdirSync(join(root, 'resources/ai-helper'), { recursive: true });
+    writeFileSync(join(root, 'resources/ai-helper/README.md'), 'keep');
+    const run = () => {
+      throw new Error('no reinstall expected for shallow');
+    };
+
+    const result = await runClean(root, ['-y'], { stdin: process.stdin, stdout: silent, run });
+
+    expect(result.removed.sort()).toEqual([...generated].sort());
+    for (const rel of generated) expect(existsSync(join(root, rel))).toBe(false);
+    expect(existsSync(join(root, 'resources/ai-helper/README.md'))).toBe(true);
+  });
+
+  it('--no-restore removes tier 1 + tier 2 without restoring the environment', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, 'dist'), { recursive: true });
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    mkdirSync(join(root, '.rsstack'), { recursive: true });
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd.join(' '));
+      return 0;
+    };
+
+    const result = await runClean(root, ['--full', '--yes', '--no-restore'], {
+      stdin: process.stdin,
+      stdout: silent,
+      run,
+    });
+
+    expect(result.reinstalled).toBe(false);
+    expect(result.removed.sort()).toEqual(['.rsstack', 'dist', 'node_modules']);
+    expect(calls).toEqual([]);
   });
 
   it('shallow clean removes the translation runtime bundle but keeps the downloaded packs', async () => {
@@ -277,6 +404,7 @@ describe('clean-build', () => {
     expect(calls).toEqual([
       'pnpm install',
       'pnpm run setup:translation-packs',
+      'bash scripts/clone-ratspeak-stack.sh',
       'pnpm run reticulum:sidecar:build',
     ]);
   });
@@ -323,7 +451,26 @@ describe('clean-build', () => {
     await expect(
       runClean(root, ['--full', '-y'], { stdin: process.stdin, stdout: silent, run }),
     ).rejects.toMatchObject({ code: 'RESTORE_FAILED', removed: ['node_modules'] });
-    expect(calls).toEqual(['pnpm install', 'pnpm run reticulum:sidecar:build']);
+    expect(calls).toEqual([
+      'pnpm install',
+      'bash scripts/clone-ratspeak-stack.sh',
+      'pnpm run reticulum:sidecar:build',
+    ]);
+  });
+
+  it('full clean throws RESTORE_FAILED when the Ratspeak stack clone fails', async () => {
+    const root = makeTempDir();
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd.join(' '));
+      return cmd[0] === 'bash' ? 1 : 0;
+    };
+
+    await expect(
+      runClean(root, ['--full', '-y'], { stdin: process.stdin, stdout: silent, run }),
+    ).rejects.toMatchObject({ code: 'RESTORE_FAILED', removed: ['node_modules'] });
+    expect(calls).toEqual(['pnpm install', 'bash scripts/clone-ratspeak-stack.sh']);
   });
 
   it('does not reinstall when nothing existed to clean', async () => {

@@ -2,17 +2,23 @@
 /**
  * Cross-platform build-artifact cleanup (linux / darwin / win32).
  *
- * `pnpm run clean:build`      — shallow: remove build dists, test output, and caches.
- * `pnpm run clean:build:full` — full: also remove node_modules + Reticulum sidecar build
- *                               output, then reinstall dependencies and rebuild the sidecar
- *                               so the developer environment is left in a working state.
+ * `pnpm run clean:build`      — shallow: remove build dists, test output, generated files,
+ *                               and caches.
+ * `pnpm run clean:build:full` — full: also remove node_modules, the Ratspeak `.rsstack/`
+ *                               workspace, and Reticulum sidecar build output, then reinstall
+ *                               dependencies, re-clone the stack, and rebuild the sidecar so the
+ *                               developer environment is left in a working state.
+ * `pnpm run clean`            — full removal without restore (`--full --yes --no-restore`).
  *
  * Both always prompt for confirmation (`[y/N]`, default No) before deleting anything.
  * Pass `-y` / `--yes` to skip the prompt (the planned removals are still printed).
+ * Pass `--no-restore` to skip the post-removal restore for `--full`.
  * If stdin is not a TTY (e.g. CI) and `-y` is not given, this aborts instead of hanging.
  *
  * Safety: only a fixed allowlist of paths is removed, always resolved under the repo root
  * and asserted to stay inside it. Symlinks are removed as links, never followed.
+ * Local tooling state and user data (`.hermes/`, `.ori/`, `.rtk/`, `.cursor/`, `.claude/`,
+ * `reticulum-sidecar/reticulum-config/`, keys/certs/databases) are intentionally never removed.
  */
 import { lstatSync, rmSync } from 'fs';
 import { createInterface } from 'readline';
@@ -26,23 +32,75 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const TRANSLATION_PACKS_PATH = '.cache/translation-packs';
 
-/** Tier 1 — build dists, test output, caches. Safe to remove with deps + sidecar intact. */
+/** Tier 1 — build dists, test output, generated files, and caches. Safe with deps + sidecar intact. */
 const TIER1_PATHS = [
+  // Build and packaging outputs.
   'dist',
   'dist-electron',
   'release',
+  'meta.json',
+  'READ-ME-FIRST-test-build.md',
+  'READ-ME-FIRST-schema.md',
+  'READ-ME-FIRST-flatpak.md',
+  'resources/SCHEMA-UPGRADE.txt',
+  'flatpak/generated-sources.json',
+  'flatpak/pnpm-lock.project.yaml',
+  'flatpak/ci-build-info.json',
+  // Test output and caches.
   'coverage',
+  'coverage-json',
+  '.vitest',
   '.vitest-reports',
   'test-results',
   'playwright-report',
   '.eslintcache',
+  '.fallow',
   // Esbuild bundle of the Bergamot runtime used by i18n scripts; rebuilt on demand.
   '.cache/translation-runtime',
+  // Local flatpak-node-generator venv and incremental TypeScript build info.
+  '.cache/flatpak-node-venv',
+  '.cache/tsconfig.tsbuildinfo',
+  '.cache/tsconfig.main.tsbuildinfo',
+  '.cache/tsconfig.e2e.tsbuildinfo',
+  // Generated MkDocs site and pages from scripts/prepare-mkdocs.mjs.
+  'site',
+  'docs/contributing.md',
+  'docs/install.md',
+  'docs/features.md',
+  '__pycache__',
+  // Generated native AI helpers and SwiftPM build artifacts (README stays tracked).
+  'resources/ai-helper/.swift-cache',
+  'resources/ai-helper/active',
+  'resources/ai-helper/staged',
+  'resources/ai-helper/mesh-ai',
+  'resources/ai-helper/mesh-ai-arm64',
+  'resources/ai-helper/mesh-ai-x86_64',
+  'native/ai/mlx/.build',
+  'native/ai/mlx/Package.resolved',
+  'native/ai/windows/bin',
+  'native/ai/windows/obj',
+  '.build',
+  '.swiftpm',
+  'Package.resolved',
+  // Materialized Semgrep rule fixtures and local code-intel indexes.
+  'scripts/semgrep-tests-run',
+  '.codegraph',
+  'graphify-out',
+  // Rust target dirs inside the Ratspeak workspace checkouts (rebuilt on demand by
+  // check:ratspeak-overlays / check:rsnomad) plus cargo's untracked lrgp-rs lockfile.
+  '.rsstack/rsReticulum/target',
+  '.rsstack/rsLXMF/target',
+  '.rsstack/rsNomad/target',
+  '.rsstack/rsLXST/target',
+  '.rsstack/lrgp-rs/target',
+  '.rsstack/lrgp-rs/Cargo.lock',
 ].map((name) => ({ name, tier: 1 }));
 
-/** Tier 2 — dependency install + sidecar build output (recreated by `--full`). */
+/** Tier 2 — dependency install + Ratspeak workspace + sidecar build output (recreated by `--full`). */
 const TIER2_PATHS = [
   'node_modules',
+  // Repo-local Ratspeak checkouts; `--full` re-clones through clone-ratspeak-stack.sh.
+  '.rsstack',
   'reticulum-sidecar/target',
   'resources/reticulum-sidecar/staged',
   'resources/reticulum-sidecar/mesh-client-reticulum',
@@ -148,17 +206,19 @@ export function printPlan(out, full, removals, reinstall) {
     out.write('After removal, a working environment will be restored:\n');
     if (reinstall.sidecar) out.write('  - pnpm install\n');
     if (reinstall.packs) out.write('  - pnpm run setup:translation-packs\n');
+    if (reinstall.sidecar) out.write('  - bash scripts/clone-ratspeak-stack.sh\n');
     if (reinstall.sidecar) out.write('  - pnpm run reticulum:sidecar:build\n');
   }
 }
 
 /** @param {string[]} argv */
 export function parseFlags(argv = process.argv.slice(2)) {
-  const flags = { full: false, yes: false };
+  const flags = { full: false, yes: false, noRestore: false };
   for (const arg of argv) {
     if (arg === '--') continue;
     if (arg === '--full') flags.full = true;
     else if (arg === '-y' || arg === '--yes') flags.yes = true;
+    else if (arg === '--no-restore') flags.noRestore = true;
     else throw new Error(`clean-build: unknown argument '${arg}'`);
   }
   return flags;
@@ -211,7 +271,9 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
   const paths = resolvePaths(rootDir, ALL_PATHS);
   const candidates = filterPaths(flags.full, paths);
   const existing = existingPaths(paths);
-  const reinstall = planReinstall(flags.full, existing);
+  const reinstall = flags.noRestore
+    ? { install: false, sidecar: false, packs: false }
+    : planReinstall(flags.full, existing);
 
   printPlan(stdout, flags.full, candidates, reinstall);
 
@@ -249,6 +311,13 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
     }
     let sidecarOk = true;
     if (reinstall.sidecar) {
+      const stackOk = run(['bash', 'scripts/clone-ratspeak-stack.sh'], rootDir) === 0;
+      if (!stackOk) {
+        throw restorationError(
+          'clean-build: Ratspeak stack clone failed — .rsstack was not restored.',
+          removed,
+        );
+      }
       sidecarOk = run(['pnpm', 'run', 'reticulum:sidecar:build'], rootDir) === 0;
       if (!sidecarOk) {
         throw restorationError(
