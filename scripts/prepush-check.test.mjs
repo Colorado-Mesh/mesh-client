@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   collectChangedPathNames,
@@ -7,11 +12,160 @@ import {
   computePrepushCacheKey,
   isPrepushCacheValid,
   PREPUSH_CACHE_VERSION,
+  readPrepushCache,
   runAstGrepOnChangedFiles,
   runCheckChanged,
   runEslintOnChangedFiles,
+  runPrettierCheckOnChangedFiles,
   spawnExitCode,
+  writePrepushCache,
 } from './prepush-check.mjs';
+
+const tempDirs = [];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function makeTempDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-check-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+/** Stands in for every tool the gate runs: builds a throwaway repository like the script tests do. */
+const FIXTURE_TOOL = `const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = process.env.PREPUSH_FIXTURE_ROOT;
+fs.appendFileSync(path.join(root, 'tools.log'), process.argv.slice(2, 4).join(' ') + '\\n');
+const cwd = fs.mkdtempSync(path.join(root, 'fixture-'));
+const git = (...args) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+git('init');
+git('config', 'user.name', 'test');
+git('config', 'user.email', 'test@example.com');
+git('commit', '--allow-empty', '-m', 'fixture');
+git('tag', 'v1.2.3');
+`;
+
+/** A throwaway repository with one commit to push from a linked worktree. */
+function createPushingWorktree() {
+  const root = makeTempDir();
+  const repo = path.join(root, 'repo');
+  const worktree = path.join(root, 'worktree');
+  const localNames = execFileSync('git', ['rev-parse', '--local-env-vars'], { encoding: 'utf8' })
+    .trim()
+    .split('\n');
+  const isolated = { GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !localNames.includes(key))),
+    ...isolated,
+  };
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env }).trim();
+  const commit = (cwd, message) => {
+    git(cwd, 'add', '.');
+    git(cwd, '-c', 'user.name=dev', '-c', 'user.email=dev@example.com', 'commit', '-m', message);
+    return git(cwd, 'rev-parse', 'HEAD');
+  };
+
+  const tool = path.join(root, 'fixture-tool.cjs');
+  fs.writeFileSync(tool, FIXTURE_TOOL);
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, 'pnpm'),
+    `#!/bin/sh\nexec "${process.execPath}" "${tool}" "$@"\n`,
+    { mode: 0o755 },
+  );
+
+  fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+  git(repo, 'init', '-b', 'main');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules/\n');
+  fs.writeFileSync(path.join(repo, 'docs/troubleshooting.md'), 'before\n');
+  const mergeBase = commit(repo, 'base');
+  git(repo, 'worktree', 'add', '-b', 'feature', worktree);
+  fs.writeFileSync(path.join(worktree, 'docs/troubleshooting.md'), 'after\n');
+  fs.writeFileSync(path.join(worktree, 'changed.mjs'), 'export {};\n');
+  commit(worktree, 'feature');
+  const eslintBin = path.join(worktree, 'node_modules/eslint/bin');
+  fs.mkdirSync(eslintBin, { recursive: true });
+  fs.writeFileSync(
+    path.join(eslintBin, 'eslint.js'),
+    `process.argv.splice(2, Infinity, 'exec', 'eslint');\nrequire(${JSON.stringify(tool)});\n`,
+  );
+
+  const gitDir = git(worktree, 'rev-parse', '--absolute-git-dir');
+  return {
+    worktree,
+    gitDir,
+    mergeBase,
+    /** What git exports to a pre-push hook started from this worktree, plus the stand-in tools. */
+    hookEnv: {
+      ...isolated,
+      GIT_DIR: gitDir,
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      PREPUSH_FIXTURE_ROOT: root,
+    },
+    toolsRun: () => fs.readFileSync(path.join(root, 'tools.log'), 'utf8').trim().split('\n'),
+    snapshot: () => ({
+      branch: git(worktree, 'symbolic-ref', '--short', 'HEAD'),
+      head: git(worktree, 'rev-parse', 'HEAD'),
+      tags: git(repo, 'tag'),
+      config: fs.readFileSync(path.join(repo, '.git/config'), 'utf8'),
+    }),
+  };
+}
+
+describe('prepush-check in a pre-push hook', () => {
+  // OS-specific: the stand-in pnpm is a shell script; the variable filter itself is
+  // covered per platform in precommit-tests.test.mjs.
+  it.skipIf(process.platform === 'win32')(
+    'keeps Git fixtures of every tool out of the pushing repository',
+    { timeout: 30_000 },
+    () => {
+      const push = createPushingWorktree();
+      const before = push.snapshot();
+      for (const [name, value] of Object.entries(push.hookEnv)) vi.stubEnv(name, value);
+
+      const code = runCheckChanged({ cwd: push.worktree, mergeBase: push.mergeBase });
+
+      expect(push.snapshot()).toEqual(before);
+      expect(code).toBe(0);
+      expect(push.toolsRun()).toEqual([
+        'exec prettier',
+        'exec eslint',
+        'exec oxlint',
+        'exec ast-grep',
+        'run check:help-topics',
+        'run typecheck',
+        'exec vitest',
+      ]);
+    },
+  );
+
+  it('keeps the cache in the Git directory of the pushing worktree', { timeout: 30_000 }, () => {
+    const push = createPushingWorktree();
+    vi.stubEnv('GIT_DIR', push.gitDir);
+
+    writePrepushCache('tree-key', { cwd: push.worktree });
+
+    expect(fs.existsSync(path.join(push.gitDir, 'prepush-check-cache.json'))).toBe(true);
+    expect(isPrepushCacheValid(readPrepushCache({ cwd: push.worktree }), 'tree-key')).toBe(true);
+  });
+
+  it('fails without running the tool when Git cannot name its variables', () => {
+    vi.stubEnv('PATH', makeTempDir());
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spawnSyncFn = vi.fn(() => ({ status: 0, signal: null }));
+
+    expect(runPrettierCheckOnChangedFiles(['AGENTS.md'], { spawnSyncFn })).toBe(1);
+
+    expect(spawnSyncFn).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalled();
+  });
+});
 
 describe('prepush-check', () => {
   it('spawnExitCode treats signals and null status as failure', () => {
