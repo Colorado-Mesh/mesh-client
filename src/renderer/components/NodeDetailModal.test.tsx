@@ -516,6 +516,23 @@ describe('NodeDetailModal MeshCore actions', () => {
     expect(onTraceRoute).toHaveBeenCalledWith(meshcoreRepeaterNode.node_id);
   });
 
+  it('handles a rejected traceRoute without an unhandled rejection', async () => {
+    const user = userEvent.setup();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const onTraceRoute = vi.fn().mockRejectedValue({ id: 108571944, error: 0 });
+    renderMeshcoreModal({ onTraceRoute });
+
+    await user.click(screen.getByRole('button', { name: 'Trace Route' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Trace route timed out')).toBeInTheDocument();
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      'mcL1660 [NodeDetailModal] trace route failed {"id":108571944,"error":0}',
+    );
+    warnSpy.mockRestore();
+  });
+
   it('hides Message button for MeshCore Repeater nodes', () => {
     seedMeshcoreContactPubkey();
     const onMessageNode = vi.fn();

@@ -1567,13 +1567,14 @@ function AppContent() {
     [meshcoreRuntime.channels],
   );
   const meshcoreChatChannelView = useMemo(() => {
+    const runtime = latest_meshcoreRuntimeRef.current;
     const restored =
       meshcoreRestoredLayout ??
-      (meshcoreRuntime.restoredChatChannels?.length
+      (runtime.restoredChatChannels?.length
         ? {
-            radioNodeId: meshcoreRuntime.channelListNodeId ?? 0,
-            channels: meshcoreRuntime.restoredChatChannels,
-            keyByIndex: meshcoreRuntime.restoredChannelKeyByIndex ?? {},
+            radioNodeId: runtime.channelListNodeId ?? 0,
+            channels: runtime.restoredChatChannels,
+            keyByIndex: runtime.restoredChannelKeyByIndex ?? {},
           }
         : null);
     if (meshcoreChannelDumpIncomplete) {
@@ -1595,6 +1596,7 @@ function AppContent() {
       liveRadioNodeId: meshcoreRadioNodeId,
       restored: meshcoreLiveChannelDumpReady ? null : restored,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcoreChannelDumpIncomplete,
     meshcoreLiveChannelDumpReady,
@@ -1610,7 +1612,7 @@ function AppContent() {
     () =>
       chatChannelsFromHistory({
         protocol: 'meshtastic',
-        messages: meshtasticStoreMessages.map((record) => ({
+        messages: latest_meshtasticStoreMessagesRef.current.map((record) => ({
           channel: record.channelIndex,
           channelKey: record.channelKey,
           radioNodeId: record.radioNodeId,
@@ -1622,14 +1624,14 @@ function AppContent() {
         nameForIndex: (index) => t('charts.channelN', { n: index }),
       }),
     // Identity changes reload history chips for the active mesh profile.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- identity is the history partition key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; identity is the history partition key.
     [meshtasticIdentityId, meshtasticStoreMessages, t],
   );
   const meshcoreHistoryChatChannels = useMemo(
     () =>
       chatChannelsFromHistory({
         protocol: 'meshcore',
-        messages: meshcoreStoreMessages.map((record) => ({
+        messages: latest_meshcoreStoreMessagesRef.current.map((record) => ({
           channel: record.channelIndex,
           channelKey: record.channelKey,
           radioNodeId: record.radioNodeId,
@@ -1721,6 +1723,8 @@ function AppContent() {
     remap: meshcoreRemapCtx,
     meshcoreSelfNodeId: meshcoreRuntime.selfNodeId,
   });
+  const latest_meshcoreUiMessagesRawRef = useRef(meshcoreUiMessagesRaw);
+  latest_meshcoreUiMessagesRawRef.current = meshcoreUiMessagesRaw;
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
   const latest_reticulumUiMessagesRef = useRef(reticulumUiMessages);
   latest_reticulumUiMessagesRef.current = reticulumUiMessages;
@@ -1743,7 +1747,12 @@ function AppContent() {
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
   // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
   const meshcoreUiMessages = useMemo(
-    () => filterMeshcoreLocalTerminalMessages(meshcoreUiMessagesRaw, meshcoreUiNodes),
+    () =>
+      filterMeshcoreLocalTerminalMessages(
+        latest_meshcoreUiMessagesRawRef.current,
+        latest_meshcoreUiNodesRef.current,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreUiMessagesRaw, meshcoreUiNodes],
   );
   const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
