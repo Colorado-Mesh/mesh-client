@@ -21,7 +21,7 @@ describe('wardrive-db', () => {
     const db = new NodeSqliteDB(':memory:');
     try {
       runSchemaUpgrade(db);
-      expect(CURRENT_SCHEMA_VERSION).toBe(59);
+      expect(CURRENT_SCHEMA_VERSION).toBe(60);
       for (const table of [
         'wardrive_sessions',
         'wardrive_track_points',

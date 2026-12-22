@@ -19,6 +19,8 @@ export interface Props {
   supported: boolean;
   /** Persisted radio default scope name (plain form), or null when unscoped. */
   currentScopeName?: string | null;
+  /** False when the radio scope was not verified (unread/read failed). */
+  currentScopeKnown?: boolean;
   /** Existing saved region presets (stored with `#`); displayed here as plain names. */
   savedPresets: readonly string[];
   onApplyFloodScope: (name: string) => Promise<void>;
@@ -33,6 +35,7 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
       isConnected,
       supported,
       currentScopeName = null,
+      currentScopeKnown = true,
       savedPresets,
       onApplyFloodScope,
       embedded = false,
@@ -51,10 +54,15 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
       }
       return out;
     }, [savedPresets]);
-    const currentPlain = normalizeMeshcoreDefaultFloodScopeName(currentScopeName ?? '');
+    const currentPlain = currentScopeKnown
+      ? normalizeMeshcoreDefaultFloodScopeName(currentScopeName ?? '')
+      : '';
     const currentPlainValid =
-      currentPlain !== '' && isValidMeshcoreDefaultFloodScopeName(currentPlain);
-    const [mode, setMode] = useState<'none' | 'saved' | 'custom'>(() => {
+      currentScopeKnown &&
+      currentPlain !== '' &&
+      isValidMeshcoreDefaultFloodScopeName(currentPlain);
+    const [mode, setMode] = useState<'unknown' | 'none' | 'saved' | 'custom'>(() => {
+      if (!currentScopeKnown) return 'unknown';
       if (!currentPlainValid) return 'none';
       return plainPresets.includes(currentPlain) ? 'saved' : 'custom';
     });
@@ -68,6 +76,10 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
     const [status, setStatus] = useState<string | null>(null);
 
     useEffect(() => {
+      if (!currentScopeKnown) {
+        setMode('unknown');
+        return;
+      }
       if (!currentPlainValid) {
         setMode('none');
         return;
@@ -79,7 +91,7 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
         setMode('custom');
         setCustomName(currentPlain);
       }
-    }, [currentPlain, currentPlainValid, plainPresets]);
+    }, [currentPlain, currentPlainValid, currentScopeKnown, plainPresets]);
 
     useEffect(() => {
       if (mode !== 'saved') return;
@@ -94,6 +106,7 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
     }, [mode, plainPresets, selectedSaved]);
 
     const resolveName = useCallback((): string => {
+      if (mode === 'unknown') return '';
       if (mode === 'none') return '';
       if (mode === 'saved') return selectedSaved;
       return normalizeMeshcoreDefaultFloodScopeName(customName);
@@ -105,6 +118,11 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
         throw new Error(t(asAppTranslationKey('radioPanel.advertFloodScopeUnsupported')));
       }
       if (!isConnected) return;
+      if (mode === 'unknown') {
+        const message = t(asAppTranslationKey('radioPanel.advertFloodScopeSelectMode'));
+        setStatus(message);
+        throw new Error(message);
+      }
       const name = resolveName();
       if (mode === 'custom' && name && !isValidMeshcoreDefaultFloodScopeName(name)) {
         const message = t(asAppTranslationKey('radioPanel.advertFloodScopeInvalidName'));
@@ -143,9 +161,11 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
         </p>
         <p className="text-muted text-xs">
           {t(asAppTranslationKey('radioPanel.advertFloodScopeCurrent'), {
-            scope: currentPlainValid
-              ? currentPlain
-              : t(asAppTranslationKey('radioPanel.advertFloodScopeNone')),
+            scope: !currentScopeKnown
+              ? t(asAppTranslationKey('radioPanel.advertFloodScopeUnknown'))
+              : currentPlainValid
+                ? currentPlain
+                : t(asAppTranslationKey('radioPanel.advertFloodScopeNone')),
           })}
         </p>
         <fieldset className="space-y-2" disabled={disabled || applying}>
@@ -252,7 +272,7 @@ export const MeshcoreAdvertFloodScopeSection = forwardRef<MeshcoreAdvertFloodSco
               console.debug('[renderer/components/MeshcoreAdvertFloodScopeSection] catch:', e);
             });
           }}
-          disabled={disabled || !isConnected || applying}
+          disabled={disabled || !isConnected || applying || mode === 'unknown'}
           className="bg-brand-green/20 text-brand-green border-brand-green/30 hover:bg-brand-green/30 rounded border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40"
           aria-label={t(asAppTranslationKey('radioPanel.advertFloodScopeApply'))}
         >

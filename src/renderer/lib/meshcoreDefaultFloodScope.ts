@@ -20,6 +20,10 @@ const MESHCORE_DEFAULT_FLOOD_SCOPE_NAME_MAX_BYTES = 30;
 
 const MESHCORE_DEFAULT_FLOOD_SCOPE_TIMEOUT_MS = 5 * MS_PER_SECOND;
 
+/** Distinct error when the active radio connection was superseded during verification. */
+const MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE =
+  'Connection changed before flood advert scope verification completed';
+
 const NAME_FIELD_BYTES = 31;
 const KEY_BYTES = 16;
 const REPLY_FIELD_BYTES = 1 + NAME_FIELD_BYTES + KEY_BYTES;
@@ -107,12 +111,15 @@ export function decodeMeshcoreDefaultFloodScopeReply(
   if (frame.length === 0 || frame[0] !== MC_RESP_DEFAULT_FLOOD_SCOPE) {
     throw new Error('Not a MeshCore default flood scope reply');
   }
-  if (frame.length < REPLY_FIELD_BYTES) return null;
+  if (frame.length === 1) return null;
+  if (frame.length !== REPLY_FIELD_BYTES) {
+    throw new Error('Malformed MeshCore default flood scope reply');
+  }
   const nameField = frame.subarray(1, 1 + NAME_FIELD_BYTES);
   const nul = nameField.indexOf(0);
   const nameBytes = nul >= 0 ? nameField.subarray(0, nul) : nameField;
   const name = new TextDecoder().decode(nameBytes);
-  if (!name) return null;
+  if (!name) throw new Error('Malformed MeshCore default flood scope reply');
   const keyHex = bytesToHex(frame.subarray(1 + NAME_FIELD_BYTES, REPLY_FIELD_BYTES));
   return { name, keyHex };
 }
@@ -235,6 +242,150 @@ function setOnce(
         });
       });
   });
+}
+
+async function requireCurrentConnection<T>(
+  run: () => Promise<T>,
+  isCurrent: () => boolean,
+): Promise<T> {
+  try {
+    const result = await run();
+    if (!isCurrent()) {
+      throw new Error(MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE);
+    }
+    return result;
+  } catch (e) {
+    if (!isCurrent()) {
+      if (e instanceof Error && e.message === MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE) {
+        throw e;
+      }
+      throw new Error(MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE, { cause: e });
+    }
+    throw e;
+  }
+}
+
+/** Mutable per-runtime record of the connection whose scope was last verified. */
+export interface MeshcoreDefaultFloodScopeVerification {
+  conn: MeshcoreRadioConnection | null;
+}
+
+/** Scope fields managed on the protocol runtime's device state. */
+export interface MeshcoreFloodScopeStatePatch {
+  meshcoreDefaultFloodScope?: MeshcoreDefaultFloodScope | null;
+  meshcoreDefaultFloodScopeVerified?: boolean;
+}
+
+function setScopeState<S extends MeshcoreFloodScopeStatePatch>(
+  setState: (updater: (prev: S) => S) => void,
+  scope: MeshcoreDefaultFloodScope | null,
+  verified: boolean,
+): void {
+  setState((prev) => ({
+    ...prev,
+    meshcoreDefaultFloodScope: verified ? scope : undefined,
+    meshcoreDefaultFloodScopeVerified: verified,
+  }));
+}
+
+async function runScopeUpdate<S extends MeshcoreFloodScopeStatePatch>(
+  conn: MeshcoreRadioConnection,
+  verification: MeshcoreDefaultFloodScopeVerification,
+  isCurrent: () => boolean,
+  setState: (updater: (prev: S) => S) => void,
+  run: () => Promise<MeshcoreDefaultFloodScope | null>,
+): Promise<void> {
+  try {
+    const scope = await run();
+    verification.conn = conn;
+    setScopeState(setState, scope, true);
+  } catch (e) {
+    if (isCurrent()) {
+      verification.conn = null;
+      setScopeState(setState, null, false);
+    }
+    throw e;
+  }
+}
+
+/** Reset scope state for a new connection, then read it when companion firmware supports it. */
+export async function loadMeshcoreDefaultFloodScopeForConnection<
+  S extends MeshcoreFloodScopeStatePatch,
+>(
+  conn: MeshcoreRadioConnection,
+  supported: boolean,
+  verification: MeshcoreDefaultFloodScopeVerification,
+  isCurrent: () => boolean,
+  read: () => Promise<MeshcoreDefaultFloodScope | null>,
+  setState: (updater: (prev: S) => S) => void,
+): Promise<void> {
+  if (!isCurrent()) return;
+  verification.conn = null;
+  setScopeState(setState, null, false);
+  if (!supported) return;
+  try {
+    const scope = await read();
+    if (!isCurrent()) return;
+    verification.conn = conn;
+    setScopeState(setState, scope, true);
+  } catch (e) {
+    if (isCurrent()) {
+      verification.conn = null;
+      setScopeState(setState, null, false);
+    }
+    throw e;
+  }
+}
+
+/** Read the default flood scope, failing distinctly if the active connection was superseded. */
+function readMeshcoreDefaultFloodScopeChecked(
+  conn: MeshcoreRadioConnection,
+  isCurrent: () => boolean,
+): Promise<MeshcoreDefaultFloodScope | null> {
+  return requireCurrentConnection(() => readMeshcoreDefaultFloodScope(conn), isCurrent);
+}
+
+/** Write the default flood scope, failing distinctly if the active connection was superseded. */
+function setMeshcoreDefaultFloodScopeChecked(
+  conn: MeshcoreRadioConnection,
+  input: string | null,
+  isCurrent: () => boolean,
+): Promise<MeshcoreDefaultFloodScope | null> {
+  return requireCurrentConnection(
+    () => setMeshcoreDefaultFloodScopeOnRadio(conn, input),
+    isCurrent,
+  );
+}
+
+/** Re-read the scope once per connection before a flood advert when it is not verified yet. */
+export async function ensureMeshcoreDefaultFloodScopeForConnection<
+  S extends MeshcoreFloodScopeStatePatch,
+>(
+  conn: MeshcoreRadioConnection,
+  supported: boolean,
+  verification: MeshcoreDefaultFloodScopeVerification,
+  isCurrent: () => boolean,
+  setState: (updater: (prev: S) => S) => void,
+): Promise<void> {
+  if (!supported || verification.conn === conn) return;
+  await runScopeUpdate(conn, verification, isCurrent, setState, () =>
+    readMeshcoreDefaultFloodScopeChecked(conn, isCurrent),
+  );
+}
+
+/** Write the scope, updating verification state only for the still-current connection. */
+export async function setMeshcoreDefaultFloodScopeForConnection<
+  S extends MeshcoreFloodScopeStatePatch,
+>(
+  conn: MeshcoreRadioConnection,
+  input: string | null,
+  verification: MeshcoreDefaultFloodScopeVerification,
+  isCurrent: () => boolean,
+  setState: (updater: (prev: S) => S) => void,
+): Promise<void> {
+  await runScopeUpdate(conn, verification, isCurrent, setState, () =>
+    setMeshcoreDefaultFloodScopeChecked(conn, input, isCurrent),
+  );
 }
 
 /** Read the persisted radio default flood scope (firmware v1.15+). */

@@ -1819,6 +1819,7 @@ describe('App accessibility', () => {
         connectionType: 'serial',
         companionProtocolVersion: 11,
         meshcoreDefaultFloodScope: { name: 'no-oslo', keyHex: '01'.repeat(16) },
+        meshcoreDefaultFloodScopeVerified: true,
       },
     });
     setConnection(OFFLINE_MESHCORE_IDENTITY_ID, {

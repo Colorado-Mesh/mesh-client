@@ -385,6 +385,7 @@ Reticulum message rows include `attachment_path` and `attachments_json`, which a
 | `radio_node_id`        | integer \| null |                                             |
 | `received_at`          | integer \| null | Local receipt time in epoch milliseconds.   |
 | `mesh_beacon`          | string \| null  | JSON Mesh Beacon display metadata (no PSK). |
+| `local_outbound`       | integer         | `1` when this app originated the message.   |
 
 ### MeshCore `/nodes` fields
 

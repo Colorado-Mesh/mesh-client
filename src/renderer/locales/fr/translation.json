@@ -4647,7 +4647,8 @@
     "advertFloodScopeCleared": "Flood advert portée dégagée (nonscopique)",
     "advertFloodScopeChangeFailed": "Impossible de modifier flood advert portée: {{message}}",
     "sendFloodAdvertWithScope": "Envoyer flood advert (portage: {{scope}})",
-    "sendFloodAdvertUnscoped": "Envoyer flood advert (nonscopique)"
+    "sendFloodAdvertUnscoped": "Envoyer flood advert (nonscopique)",
+    "sendFloodAdvertScopeUnknown": "Envoyer flood advert (scope inconnu)"
   },
   "nomadNetwork": {
     "showBrowser": "Afficher le navigateur",
@@ -5822,6 +5823,8 @@
     "advertFloodScopeTitle": "Flood advert scope (radio par défaut)",
     "advertFloodScopeHelp": "Persisté sur la radio (firmware v1.15+). Flood adverts utiliser cette portée; les messages utilisent la portée d'envoi ci-dessus. Entrez un nom de région simple tel que no-oslo ou us-co – la clé est dérivée avec un # leader pour correspondre aux régions répétitrices.",
     "advertFloodScopeUnsupported": "Flood advert scope nécessite MeshCore firmware v1.15.0 ou version plus récente.",
+    "advertFloodScopeSelectMode": "Choisissez d'abord une option de scope d'advert.",
+    "advertFloodScopeUnknown": "Inconnu (non vérifié)",
     "advertFloodScopeCurrent": "Radio advert portée: {{scope}}",
     "advertFloodScopeNone": "Aucun (nonscopique)",
     "advertFloodScopeSaved": "Portée sauvegardée",

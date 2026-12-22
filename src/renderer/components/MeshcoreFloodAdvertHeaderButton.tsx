@@ -23,6 +23,8 @@ export interface Props {
   floodScopeSupported?: boolean;
   /** Current radio default flood scope name (plain or with `#`), or null when unscoped. */
   floodScopeName?: string | null;
+  /** False when the current radio scope was not verified (unread/read failed). */
+  floodScopeKnown?: boolean;
   /** Saved region presets shown as quick choices in the advert scope dropdown. */
   floodScopePresets?: readonly string[];
   /** Persist a new default flood scope for flood adverts; empty string clears it. */
@@ -38,6 +40,7 @@ export function MeshcoreFloodAdvertHeaderButton({
   onSendZeroHop,
   floodScopeSupported = false,
   floodScopeName = null,
+  floodScopeKnown = true,
   floodScopePresets = [],
   onChangeFloodScope,
 }: Props) {
@@ -49,9 +52,11 @@ export function MeshcoreFloodAdvertHeaderButton({
   const { open, close, toggle, menuId } = useMenuState();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const currentScope = normalizeMeshcoreDefaultFloodScopeName(floodScopeName ?? '');
+  const currentScope = floodScopeKnown
+    ? normalizeMeshcoreDefaultFloodScopeName(floodScopeName ?? '')
+    : '';
   const currentScopeValid =
-    currentScope !== '' && isValidMeshcoreDefaultFloodScopeName(currentScope);
+    floodScopeKnown && currentScope !== '' && isValidMeshcoreDefaultFloodScopeName(currentScope);
   const hasScopeControl = Boolean(floodScopeSupported && onChangeFloodScope);
   const hasMenu = Boolean(onSendZeroHop ?? hasScopeControl);
 
@@ -121,7 +126,7 @@ export function MeshcoreFloodAdvertHeaderButton({
       {
         id: 'flood-advert-scope-none',
         label: t('nodeListPanel.advertFloodScopeNone'),
-        checked: !currentScopeValid,
+        checked: currentScopeValid ? false : floodScopeKnown,
         disabled: scopeBusy,
         onSelect: () => {
           void applyScope('');
@@ -167,9 +172,11 @@ export function MeshcoreFloodAdvertHeaderButton({
   const floodButtonTitle = disabled
     ? t('nodeListPanel.sendFloodAdvertUnavailable')
     : hasScopeControl
-      ? currentScopeValid
-        ? t('nodeListPanel.sendFloodAdvertWithScope', { scope: currentScope })
-        : t('nodeListPanel.sendFloodAdvertUnscoped')
+      ? !floodScopeKnown
+        ? t('nodeListPanel.sendFloodAdvertScopeUnknown')
+        : currentScopeValid
+          ? t('nodeListPanel.sendFloodAdvertWithScope', { scope: currentScope })
+          : t('nodeListPanel.sendFloodAdvertUnscoped')
       : t('nodeListPanel.sendFloodAdvert');
 
   // Disabled, the tooltips say why instead of naming an action that cannot run.

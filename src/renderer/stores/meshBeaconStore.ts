@@ -22,11 +22,28 @@ interface MeshBeaconState {
   setChannelHidden: (token: string, hidden: boolean) => void;
 }
 
+function trimFingerprintMap(
+  fingerprints: Readonly<Record<number, MeshBeaconOwnNodeFingerprint>>,
+  keepNode?: number,
+): Record<number, MeshBeaconOwnNodeFingerprint> {
+  const entries = Object.entries(fingerprints);
+  entries.sort(([, a], [, b]) => {
+    if (a.nodeNum === keepNode && b.nodeNum !== keepNode) return -1;
+    if (b.nodeNum === keepNode && a.nodeNum !== keepNode) return 1;
+    return b.updatedAt - a.updatedAt || b.nodeNum - a.nodeNum;
+  });
+  const out: Record<number, MeshBeaconOwnNodeFingerprint> = {};
+  for (const [key, value] of entries.slice(0, MAX_FINGERPRINTS)) {
+    out[Number(key)] = value;
+  }
+  return out;
+}
+
 function loadPrefs(): {
   fingerprints: Record<number, MeshBeaconOwnNodeFingerprint>;
   hiddenChannels: Set<string>;
 } {
-  const fingerprints: Record<number, MeshBeaconOwnNodeFingerprint> = {};
+  let fingerprints: Record<number, MeshBeaconOwnNodeFingerprint> = {};
   const hiddenChannels = new Set<string>();
   if (typeof window === 'undefined') return { fingerprints, hiddenChannels };
   try {
@@ -39,10 +56,12 @@ function loadPrefs(): {
       typeof obj.fingerprints === 'object' && obj.fingerprints !== null
         ? (obj.fingerprints as Record<string, unknown>)
         : {};
-    for (const value of Object.values(rawFingerprints).slice(0, MAX_FINGERPRINTS)) {
+    const loaded: Record<number, MeshBeaconOwnNodeFingerprint> = {};
+    for (const value of Object.values(rawFingerprints)) {
       const fp = normalizeMeshBeaconOwnNodeFingerprint(value);
-      if (fp) fingerprints[fp.nodeNum] = fp;
+      if (fp) loaded[fp.nodeNum] = fp;
     }
+    fingerprints = trimFingerprintMap(loaded);
     if (Array.isArray(obj.hiddenChannels)) {
       for (const token of obj.hiddenChannels) {
         if (typeof token !== 'string' || token.trim() === '') continue;
@@ -63,7 +82,7 @@ function persistPrefs(
   if (typeof window === 'undefined') return;
   try {
     const payload: PersistedMeshBeaconPrefs = {
-      fingerprints: Object.fromEntries(Object.entries(fingerprints).slice(-MAX_FINGERPRINTS)),
+      fingerprints: Object.fromEntries(Object.entries(trimFingerprintMap(fingerprints))),
       hiddenChannels: [...hiddenChannels].slice(-MAX_HIDDEN_CHANNELS),
     };
     window.localStorage.setItem(MESH_BEACON_PREFS_KEY, JSON.stringify(payload));
@@ -100,7 +119,7 @@ export const useMeshBeaconStore = create<MeshBeaconState>()((set, get) => ({
     ) {
       return;
     }
-    const next = { ...current, [node]: fingerprint };
+    const next = trimFingerprintMap({ ...current, [node]: fingerprint }, node);
     persistPrefs(next, get().hiddenChannels);
     set({ fingerprints: next });
   },

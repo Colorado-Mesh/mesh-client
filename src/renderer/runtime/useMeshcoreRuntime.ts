@@ -349,9 +349,12 @@ import {
   repairMeshcoreHydratedMessages,
 } from '../lib/meshcoreDbCacheHydration';
 import {
+  ensureMeshcoreDefaultFloodScopeForConnection,
   isMeshcoreDefaultFloodScopeSupported,
+  loadMeshcoreDefaultFloodScopeForConnection,
+  type MeshcoreDefaultFloodScopeVerification,
   readMeshcoreDefaultFloodScope,
-  setMeshcoreDefaultFloodScopeOnRadio,
+  setMeshcoreDefaultFloodScopeForConnection,
 } from '../lib/meshcoreDefaultFloodScope';
 import { setMeshcoreDmAckPendingImpl } from '../lib/meshcoreDmAckDelivery';
 import {
@@ -1709,6 +1712,10 @@ export function useMeshcoreRuntime() {
   const mqttStatusRef = useRef<MQTTStatus>('disconnected');
 
   const connRef = useRef<MeshCoreConnection | null>(null);
+  /** Connection on which the default flood scope was last successfully read/written. */
+  const meshcoreDefaultFloodScopeVerificationRef = useRef<MeshcoreDefaultFloodScopeVerification>({
+    conn: null,
+  });
   /** True once this connection's DeviceInfo carried a path hash mode byte (v1.14+ frame). */
   const meshcoreDeviceReportedPathHashModeRef = useRef(false);
   const meshcoreConnectTypeRef = useRef<'ble' | 'serial' | 'tcp'>('ble');
@@ -4581,28 +4588,22 @@ export function useMeshcoreRuntime() {
             setMeshcoreRadioMaxContacts(null);
           }
 
-          if (isMeshcoreDefaultFloodScopeSupported(connectedCompanionProtocolVersion)) {
-            try {
-              const defaultScope = await awaitUnlessMeshcoreSetupCancelled(
-                setupGen,
-                readMeshcoreDefaultFloodScope(conn),
-              );
-              if (meshcoreSetupGenerationRef.current === setupGen && connRef.current === conn) {
-                setState((prev) => ({ ...prev, meshcoreDefaultFloodScope: defaultScope }));
-              }
-            } catch (e) {
-              if (isMeshcoreSetupAbortError(e)) throw e;
-              rethrowMeshcoreSetupAbortFromTcpDead(e);
-              console.warn(
-                'mcL1661 [useMeshcoreRuntime] initConn read default flood scope failed ' +
-                  errLikeToLogString(e),
-              );
-            }
-          } else {
-            setState((prev) =>
-              prev.meshcoreDefaultFloodScope == null
-                ? prev
-                : { ...prev, meshcoreDefaultFloodScope: null },
+          try {
+            await loadMeshcoreDefaultFloodScopeForConnection(
+              conn,
+              isMeshcoreDefaultFloodScopeSupported(connectedCompanionProtocolVersion),
+              meshcoreDefaultFloodScopeVerificationRef.current,
+              () => meshcoreSetupGenerationRef.current === setupGen && connRef.current === conn,
+              () =>
+                awaitUnlessMeshcoreSetupCancelled(setupGen, readMeshcoreDefaultFloodScope(conn)),
+              setState,
+            );
+          } catch (e) {
+            if (isMeshcoreSetupAbortError(e)) throw e;
+            rethrowMeshcoreSetupAbortFromTcpDead(e);
+            console.warn(
+              'mcL1661 [useMeshcoreRuntime] initConn read default flood scope failed ' +
+                errLikeToLogString(e),
             );
           }
 
@@ -6698,6 +6699,13 @@ export function useMeshcoreRuntime() {
     if (!conn) {
       throw new Error('Not connected to radio');
     }
+    await ensureMeshcoreDefaultFloodScopeForConnection(
+      conn,
+      isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
+      meshcoreDefaultFloodScopeVerificationRef.current,
+      () => connRef.current === conn,
+      setState,
+    );
     try {
       await withTimeout(
         conn.sendFloodAdvert(),
@@ -6711,7 +6719,7 @@ export function useMeshcoreRuntime() {
       }
       throw e;
     }
-  }, []);
+  }, [state.companionProtocolVersion]);
 
   const sendZeroHopAdvert = useCallback(async () => {
     const conn = connRef.current;
@@ -6748,9 +6756,13 @@ export function useMeshcoreRuntime() {
       if (!isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion)) {
         throw new Error('Flood advert scope requires companion firmware v1.15.0 or newer');
       }
-      const applied = await setMeshcoreDefaultFloodScopeOnRadio(conn, name.trim() ? name : null);
-      if (connRef.current !== conn) return;
-      setState((prev) => ({ ...prev, meshcoreDefaultFloodScope: applied }));
+      await setMeshcoreDefaultFloodScopeForConnection(
+        conn,
+        name.trim() ? name : null,
+        meshcoreDefaultFloodScopeVerificationRef.current,
+        () => connRef.current === conn,
+        setState,
+      );
     },
     [state.companionProtocolVersion],
   );

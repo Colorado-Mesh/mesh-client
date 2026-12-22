@@ -51,6 +51,8 @@ export type MessageTransport =
 /** Records are immutable once stored — writers always replace. Do not mutate in place. */
 export interface MessageRecord {
   id: string;
+  /** Wire packet id when the store key is not a bare numeric packet id (e.g. beacon rows). */
+  packetId?: number;
   from: number;
   senderName?: string;
   to: number;
@@ -128,6 +130,8 @@ export interface MessageRecord {
   meshcoreWireText?: string;
   /** Meshtastic Mesh Beacon annotation (port 37 or own-node configured text). */
   meshBeacon?: MeshBeaconMessageMeta;
+  /** True when this app originated the outbound message (survives transport upgrades). */
+  localOutbound?: boolean;
 }
 
 interface MessageStoreState {
@@ -176,6 +180,7 @@ function emitMessageStoreEvent(event: MessageStoreEvent): void {
 
 const MESSAGE_RECORD_KEYS = [
   'id',
+  'packetId',
   'from',
   'senderName',
   'to',
@@ -219,6 +224,7 @@ const MESSAGE_RECORD_KEYS = [
   'meshcoreDedupeKey',
   'meshcoreWireText',
   'meshBeacon',
+  'localOutbound',
 ] as const satisfies readonly (keyof MessageRecord)[];
 
 type AssertMissingMessageRecordKeysAreNever<T extends never> = T;

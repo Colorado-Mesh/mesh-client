@@ -4723,7 +4723,8 @@
     "advertFloodScopeCleared": "Flood advert luneta wyczyszcona (nieogranicona)",
     "advertFloodScopeChangeFailed": "Nie można zmienić zakresu flood advert: {{message}}",
     "sendFloodAdvertWithScope": "Wyślij flood advert (miejscy: {{scope}})",
-    "sendFloodAdvertUnscoped": "Wyślij flood advert (nieobsługiwane)"
+    "sendFloodAdvertUnscoped": "Wyślij flood advert (nieobsługiwane)",
+    "sendFloodAdvertScopeUnknown": "Wyślij flood advert (zakres nieznany)"
   },
   "nomadNetwork": {
     "showBrowser": "Pokaż przeglądarkę",
@@ -5910,6 +5911,8 @@
     "advertFloodScopeTitle": "Zakres Flood advert (domyślnie radio)",
     "advertFloodScopeHelp": "Utrzymywane w radiu (firmware v1.15+). Flood adverts użyj tego zakresu; wiadomości używają powyższego zakresu wysyłania. Wprowadź zwykłą nazwę regionu, taką jak no-oslo lub us-co - klucz pochodzi z wiodącym #, aby dopasować regiony repeater.",
     "advertFloodScopeUnsupported": "Zakres Flood advert wymaga MeshCore firmware v1.15.0 lub nowsze.",
+    "advertFloodScopeSelectMode": "Najpierw wybierz opcję zakresu advert.",
+    "advertFloodScopeUnknown": "Nieznany (niezweryfikowany)",
     "advertFloodScopeCurrent": "Zakres radiowy advert: {{scope}}",
     "advertFloodScopeNone": "Żaden (nieogniszony)",
     "advertFloodScopeSaved": "Zaoszczędzone zakresy",

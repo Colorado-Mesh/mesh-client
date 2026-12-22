@@ -4642,7 +4642,8 @@
     "advertFloodScopeCleared": "范围清除(未占)",
     "advertFloodScopeChangeFailed": "无法更改flood advert范围:{{message}}",
     "sendFloodAdvertWithScope": "发送 flood advert(范围:{{scope}})",
-    "sendFloodAdvertUnscoped": "发送 flood advert(未 scoped)"
+    "sendFloodAdvertUnscoped": "发送 flood advert(未 scoped)",
+    "sendFloodAdvertScopeUnknown": "发送 flood advert（作用域未知）"
   },
   "nomadNetwork": {
     "showBrowser": "显示浏览器",
@@ -5817,6 +5818,8 @@
     "advertFloodScopeTitle": "Flood advert 范围(无线电默认值)",
     "advertFloodScopeHelp": "依靠收音机(固件 v1.15+)。Flood 使用此作用域;消息使用上方的发送范围。输入一个普通区域名称,例如 no-oslo 或 us-co——该键通过与中继器区域匹配的领先 # 来导出。",
     "advertFloodScopeUnsupported": "_PHP0__ 作用域需要 MeshCore 固件 v1.15.0 或更高版本。",
+    "advertFloodScopeSelectMode": "请先选择 advert 作用域选项。",
+    "advertFloodScopeUnknown": "未知（未验证）",
     "advertFloodScopeCurrent": "无线电_PHP1__范围:{{scope}}",
     "advertFloodScopeNone": "无(无范围)",
     "advertFloodScopeSaved": "保存范围",

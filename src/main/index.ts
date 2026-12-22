@@ -1094,6 +1094,10 @@ function validateSaveMessage(message: unknown): asserts message is SaveMessageIn
       m.meshBeacon == null || normalizeMeshBeaconMessageMeta(m.meshBeacon) != null,
       'db:saveMessage: invalid meshBeacon metadata',
     ],
+    [
+      m.localOutbound == null || typeof m.localOutbound === 'boolean',
+      'db:saveMessage: localOutbound must be a boolean',
+    ],
   ]);
 }
 
@@ -1283,6 +1287,7 @@ function buildMeshtasticMessageMeta(
   | 'channel_key'
   | 'received_at'
   | 'mesh_beacon'
+  | 'local_outbound'
 > {
   const radioNodeId = message.radioNodeId != null ? Number(message.radioNodeId) >>> 0 : 0;
   const validReceivedVia = ['rf', 'mqtt', 'both'];
@@ -1307,6 +1312,7 @@ function buildMeshtasticMessageMeta(
     channel_key: isChannelIdentityKey(message.channelKey) ? message.channelKey : null,
     received_at: chatReceivedAtForDb(message.receivedAt),
     mesh_beacon: serializeMeshBeaconMessageMeta(message.meshBeacon),
+    local_outbound: message.localOutbound === true ? 1 : 0,
   };
 }
 
@@ -5670,19 +5676,20 @@ ipcMain.handle(
 // ─── IPC: Upgrade received_via to 'both' when packet arrives on second transport ─
 ipcMain.handle(
   'db:updateMessageReceivedVia',
-  (event, identityId: unknown, packetId: number, rxHops?: number | null) => {
+  (event, identityId: unknown, packetId: number, rxHops?: number | null, senderId?: number) => {
     if (!validateIpcSender(event))
       throw new Error('db:updateMessageReceivedVia: unauthorized sender');
     try {
       const identity = resolvePersistedMtMcIdentityId(identityId, 'db:updateMessageReceivedVia');
       const pid = safeNonNegativeInt(packetId);
+      const sender = senderId != null ? safeNonNegativeInt(senderId) : undefined;
       const db = getDbForIpc('db:updateMessageReceivedVia');
       if (!db) return { changes: 0 };
       const hopBind =
         rxHops != null && typeof rxHops === 'number' && Number.isFinite(rxHops)
           ? Math.trunc(rxHops)
           : null;
-      return updateMeshtasticMessageReceivedViaOn(db, identity, pid, hopBind);
+      return updateMeshtasticMessageReceivedViaOn(db, identity, pid, hopBind, sender);
     } catch (err) {
       finishDbIpcHandler('db:updateMessageReceivedVia', err);
     }

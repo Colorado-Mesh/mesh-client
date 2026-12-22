@@ -65,6 +65,7 @@ export interface MeshtasticSearchRow {
   status?: string | null;
   mqtt_status?: string | null;
   received_via?: string | null;
+  local_outbound?: number | boolean | null;
 }
 
 export interface MeshcoreSearchRow {
@@ -165,6 +166,7 @@ export function normalizeMeshtasticSearchRow(
     ...(typeof row.status === 'string' ? { status: row.status } : {}),
     ...(typeof row.mqtt_status === 'string' ? { mqttStatus: row.mqtt_status } : {}),
     ...(typeof row.received_via === 'string' ? { receivedVia: row.received_via } : {}),
+    ...(row.local_outbound === 1 || row.local_outbound === true ? { localOutbound: true } : {}),
   };
 }
 
@@ -191,6 +193,7 @@ export function isHiddenMeshBeaconSearchHit(hit: GlobalMessageSearchHit): boolea
       status: hit.status as never,
       mqttStatus: hit.mqttStatus as never,
       receivedVia: hit.receivedVia as never,
+      localOutbound: hit.localOutbound,
       meshBeacon: undefined,
     },
     fingerprint,
@@ -433,12 +436,26 @@ export async function runGlobalMessageSearch(opts: {
   const tasks: Promise<GlobalMessageSearchHit[]>[] = [];
   if (want('meshtastic') && opts.meshtasticIdentityId) {
     const own = opts.filters.ownNodeIdsByProtocol?.meshtastic;
+    const identityId = opts.meshtasticIdentityId;
     tasks.push(
-      opts.api
-        .searchMessages(opts.meshtasticIdentityId, q, limit)
-        .then((rows) =>
-          (rows as MeshtasticSearchRow[]).map((row) => normalizeMeshtasticSearchRow(row, own)),
-        ),
+      (async () => {
+        const maxFetch = 200;
+        let fetchLimit = Math.min(limit, maxFetch);
+        for (;;) {
+          const rows = (await opts.api.searchMessages(
+            identityId,
+            q,
+            fetchLimit,
+          )) as MeshtasticSearchRow[];
+          const visible = rows
+            .map((row) => normalizeMeshtasticSearchRow(row, own))
+            .filter((hit) => !isHiddenMeshBeaconSearchHit(hit));
+          if (visible.length >= limit || rows.length < fetchLimit || fetchLimit >= maxFetch) {
+            return visible.slice(0, limit);
+          }
+          fetchLimit = Math.min(maxFetch, fetchLimit * 2);
+        }
+      })(),
     );
   }
   if (want('meshcore') && opts.meshcoreIdentityId) {
@@ -493,9 +510,7 @@ export async function runGlobalMessageSearch(opts: {
 
   const nested = await Promise.all(tasks);
   const merged = nested.flat();
-  const filtered = filterGlobalMessageSearchHits(merged, opts.filters).filter(
-    (hit) => !isHiddenMeshBeaconSearchHit(hit),
-  );
+  const filtered = filterGlobalMessageSearchHits(merged, opts.filters);
   filtered.sort((a, b) => compareChatReceiveOrder(b, a));
   return filtered.slice(0, limit * 4);
 }

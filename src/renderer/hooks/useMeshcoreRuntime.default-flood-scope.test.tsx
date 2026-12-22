@@ -17,6 +17,8 @@ let radioScope: { name: string; keyHex: string } | null = {
   name: 'no-oslo',
   keyHex: initialKeyHex,
 };
+let failScopeRead = false;
+let floodAdvertSends = 0;
 
 function makeScopeReply(scope: { name: string; keyHex: string } | null): Uint8Array {
   if (!scope) return new Uint8Array([28]);
@@ -103,12 +105,15 @@ vi.mock('@liamcottle/meshcore.js', () => {
         nRecvErrors: 0,
       },
     });
-    sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
+    sendFloodAdvert = vi.fn(() => {
+      floodAdvertSends += 1;
+      return Promise.resolve();
+    });
     exportPrivateKey = vi.fn().mockResolvedValue({ privateKey: new Uint8Array(64) });
     sendToRadioFrame = vi.fn((data: Uint8Array) => {
       touch(data);
       if (data[0] === 64) {
-        const reply = makeScopeReply(radioScope);
+        const reply = failScopeRead ? new Uint8Array([1, 6]) : makeScopeReply(radioScope);
         queueMicrotask(() => {
           this.emit('rx', reply);
         });
@@ -183,6 +188,8 @@ describe('useMeshcoreRuntime default flood scope', () => {
   beforeEach(() => {
     resetMeshcoreRuntimeElectronMocks();
     radioScope = { name: 'no-oslo', keyHex: initialKeyHex };
+    failScopeRead = false;
+    floodAdvertSends = 0;
     vi.mocked(window.electronAPI.db.getNodes).mockResolvedValue([]);
     subscribeSpy = vi.spyOn(meshcoreProtocol, 'subscribe').mockReturnValue(() => {});
     destroySpy = vi.spyOn(meshcoreProtocol, 'destroyDevice').mockResolvedValue(undefined);
@@ -223,6 +230,7 @@ describe('useMeshcoreRuntime default flood scope', () => {
         keyHex: initialKeyHex,
       });
     });
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(true);
 
     await act(async () => {
       await result.current.applyMeshcoreDefaultFloodScope('no-0301');
@@ -241,7 +249,45 @@ describe('useMeshcoreRuntime default flood scope', () => {
       await result.current.applyMeshcoreDefaultFloodScope('');
     });
     expect(result.current.state.meshcoreDefaultFloodScope).toBeNull();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(true);
     expect(radioScope).toBeNull();
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    unmount();
+  });
+
+  it('leaves the scope unknown on read failure and reconciles before sending a flood advert', async () => {
+    failScopeRead = true;
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    let connectPromise: Promise<void> | undefined;
+    await act(async () => {
+      connectPromise = result.current.connect('serial');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await connectPromise;
+    });
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    failScopeRead = false;
+    await act(async () => {
+      await result.current.sendAdvert();
+    });
+    expect(result.current.state.meshcoreDefaultFloodScope).toEqual({
+      name: 'no-oslo',
+      keyHex: initialKeyHex,
+    });
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(true);
+    expect(floodAdvertSends).toBe(1);
 
     await act(async () => {
       await result.current.disconnect();

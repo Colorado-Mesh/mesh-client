@@ -4727,7 +4727,8 @@
     "advertFloodScopeCleared": "Flood advert область очищена (неохоплена)",
     "advertFloodScopeChangeFailed": "Не вдалося змінити flood advert область: {{message}}",
     "sendFloodAdvertWithScope": "Відправити flood advert (сфера застосування: {{scope}})",
-    "sendFloodAdvertUnscoped": "Відправити flood advert (необізнаний)"
+    "sendFloodAdvertUnscoped": "Відправити flood advert (необізнаний)",
+    "sendFloodAdvertScopeUnknown": "Надіслати flood advert (область невідома)"
   },
   "nomadNetwork": {
     "showBrowser": "Показати браузер",
@@ -5914,6 +5915,8 @@
     "advertFloodScopeTitle": "Flood advert область (радіо за замовчуванням)",
     "advertFloodScopeHelp": "Збережені на радіо (проганувала v1.15+). Flood adverts використовуйте цю область; повідомлення використовують область надсилання вище. Введіть звичайне ім'я регіону, наприклад no-oslo або us-co — ключ походить із провідним #, щоб відповідати регіонам ретрансляторів.",
     "advertFloodScopeUnsupported": "Flood advert область застосування вимагає MeshCore прошивка v1.15.0 або новіше.",
+    "advertFloodScopeSelectMode": "Спочатку виберіть параметр області advert.",
+    "advertFloodScopeUnknown": "Невідомо (не перевірено)",
     "advertFloodScopeCurrent": "Радіо advert область: {{scope}}",
     "advertFloodScopeNone": "Немає (неоскопований)",
     "advertFloodScopeSaved": "Економований обсяг",

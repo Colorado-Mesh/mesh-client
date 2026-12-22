@@ -121,6 +121,7 @@ export function ownNodeMeshBeaconTextMeta(
     | 'status'
     | 'mqttStatus'
     | 'receivedVia'
+    | 'localOutbound'
     | 'meshBeacon'
   >,
   fingerprint: MeshBeaconOwnNodeFingerprint,
@@ -130,8 +131,9 @@ export function ownNodeMeshBeaconTextMeta(
   if (msg.to != null && msg.to !== 0 && msg.to !== 0xffffffff) return null;
   if (!fingerprint.channelIndices.includes(msg.channel)) return null;
   if (msg.payload !== fingerprint.message) return null;
-  // Radio-transmitted outbound rows came from this app, not the firmware beacon scheduler.
+  // Outbound origin survives RF/MQTT transport upgrades; status/MQTT/RF checks cover old rows.
   if (
+    msg.localOutbound ||
     msg.status === 'sending' ||
     msg.status === 'failed' ||
     msg.mqttStatus != null ||

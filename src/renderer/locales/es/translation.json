@@ -4646,7 +4646,8 @@
     "advertFloodScopeCleared": "Flood advertalcance descartado (no ascopio)",
     "advertFloodScopeChangeFailed": "No se pudo cambiar flood advert alcance: {{message}}",
     "sendFloodAdvertWithScope": "Enviar flood advert (alcance: {{scope}})",
-    "sendFloodAdvertUnscoped": "Enviar flood advert (no ascopio)"
+    "sendFloodAdvertUnscoped": "Enviar flood advert (no ascopio)",
+    "sendFloodAdvertScopeUnknown": "Enviar flood advert (alcance desconocido)"
   },
   "nomadNetwork": {
     "showBrowser": "Mostrar navegador",
@@ -5821,6 +5822,8 @@
     "advertFloodScopeTitle": "Flood advert alcance (radio por defecto)",
     "advertFloodScopeHelp": "Persistió en la radio (firmware v1.15+). Flood adverts usar este alcance; los mensajes utilizan el ámbito de envío anterior. Ingrese un nombre de región simple como no-oslo o us-co: la clave se deriva con un # líder para que coincida con las regiones de repetidor.",
     "advertFloodScopeUnsupported": "Flood advert el alcance requiere MeshCore firmware v1.15.0 o posterior.",
+    "advertFloodScopeSelectMode": "Elija primero una opción de alcance del advert.",
+    "advertFloodScopeUnknown": "Desconocido (no verificado)",
     "advertFloodScopeCurrent": "Radio advert alcance: {{scope}}",
     "advertFloodScopeNone": "Ninguno (no es desconscretado)",
     "advertFloodScopeSaved": "Savend scope",

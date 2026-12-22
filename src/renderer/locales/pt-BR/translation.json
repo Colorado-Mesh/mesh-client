@@ -4648,7 +4648,8 @@
     "advertFloodScopeCleared": "Flood advert escopo limpo (descomposto)",
     "advertFloodScopeChangeFailed": "Não foi possível alterar o escopo flood advert: {{message}}",
     "sendFloodAdvertWithScope": "Enviar flood advert (escopo: {{scope}})",
-    "sendFloodAdvertUnscoped": "Enviar flood advert (descomposo)"
+    "sendFloodAdvertUnscoped": "Enviar flood advert (descomposo)",
+    "sendFloodAdvertScopeUnknown": "Enviar flood advert (escopo desconhecido)"
   },
   "nomadNetwork": {
     "showBrowser": "Mostrar navegador",
@@ -5823,6 +5824,8 @@
     "advertFloodScopeTitle": "escopo Flood advert (padrão de rádio)",
     "advertFloodScopeHelp": "Persistiu no rádio (firmware v1.15+). Flood adverts use esse escopo; as mensagens usam o escopo de envio acima. Digite um nome de região simples, como no-oslo ou us-co — a chave é derivada com um # líder para corresponder a regiões repetidoras.",
     "advertFloodScopeUnsupported": "Flood advert escopo requer MeshCore firmware v1.15.0 ou mais recente.",
+    "advertFloodScopeSelectMode": "Escolha primeiro uma opção de escopo do advert.",
+    "advertFloodScopeUnknown": "Desconhecido (não verificado)",
     "advertFloodScopeCurrent": "Âmbitos de rádio advert: {{scope}}",
     "advertFloodScopeNone": "Nenhum (descomposo)",
     "advertFloodScopeSaved": "Escopar espaço",

@@ -734,7 +734,9 @@ export function attachMeshtasticRuntimeWireEffects(
         setSignalTelemetry,
         touchLastData,
       }),
-      attachMeshtasticMeshBeaconChatIngest(identityId),
+      attachMeshtasticMeshBeaconChatIngest(identityId, {
+        getIsConfiguring: getMeshtasticConfigurePhase,
+      }),
       attachMeshtasticModulePortSideEffects(identityId, {
         touchLastData,
         setRemoteHardwareMessages,

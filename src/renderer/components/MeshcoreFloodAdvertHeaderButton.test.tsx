@@ -247,6 +247,21 @@ describe('MeshcoreFloodAdvertHeaderButton flood advert scope', () => {
     warn.mockRestore();
   });
 
+  it('does not mark Unscoped checked while the radio scope is unknown', async () => {
+    const user = userEvent.setup();
+    renderScoped({ floodScopeKnown: false, floodScopeName: null });
+    expect(screen.getByRole('button', { name: 'Send flood advert' })).toHaveAttribute(
+      'title',
+      'Send flood advert (scope unknown)',
+    );
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    expect(
+      screen
+        .getByRole('menuitemradio', { name: 'Unscoped (no region filter)' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+  });
+
   it('gates the scope menu until the radio reports firmware support', async () => {
     const user = userEvent.setup();
     renderScoped({ floodScopeSupported: false });

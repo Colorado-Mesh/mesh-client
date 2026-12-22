@@ -93,6 +93,13 @@ describe('MeshcoreAdvertFloodScopeSection', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it('shows an unknown current scope and blocks applying the default selection', () => {
+    const onApply = renderSection({ currentScopeKnown: false, currentScopeName: null });
+    expect(screen.getByText('Radio advert scope: Unknown (not verified)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply advert scope' })).toBeDisabled();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it('omits the standalone Apply button in embedded mode', () => {
     renderSection({ embedded: true, currentScopeName: 'no-oslo' });
     expect(screen.queryByRole('button', { name: 'Apply advert scope' })).not.toBeInTheDocument();

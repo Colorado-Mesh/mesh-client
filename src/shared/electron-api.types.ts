@@ -281,6 +281,8 @@ export interface SavedMessage {
   receivedAt?: number | null;
   /** Meshtastic Mesh Beacon annotation; absent for ordinary rows. */
   meshBeacon?: MeshBeaconMessageMeta | null;
+  /** True when this app originated the outbound message. */
+  localOutbound?: boolean | null;
 }
 
 export interface SavedNode {
@@ -570,6 +572,8 @@ export interface ElectronAPI {
       receivedAt?: number;
       /** Meshtastic Mesh Beacon annotation (display-only, never channel PSKs). */
       meshBeacon?: MeshBeaconMessageMeta;
+      /** True when this app originated the outbound message. */
+      localOutbound?: boolean;
     }) => Promise<void>;
 
     getMessages: (identityId: string, channel?: number, limit?: number) => Promise<SavedMessage[]>;
@@ -787,6 +791,7 @@ export interface ElectronAPI {
       identityId: string,
       packetId: number,
       rxHops?: number | null,
+      senderId?: number,
     ) => Promise<void>;
     /** Meshtastic: replace optimistic temp `packet_id` with RF `sendText()` id for `reply_id` / tapback matching. */
     updateMessagePacketId: (

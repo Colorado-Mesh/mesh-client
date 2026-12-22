@@ -129,12 +129,14 @@ export function useProtocolChatMessages(
   const chatMessages = useMemo(() => {
     if (protocol === 'meshtastic') {
       return perfSpanSync('store->chat:meshtastic', () => {
-        const remapped = remapChannelMessagesToLiveSlots(
+        // Annotate against the stored physical slots first; remapping to live slots after
+        // must not break matching with the fingerprint owner's saved channel indices.
+        const annotated = annotateOwnMeshBeaconTextMessages(
           repairMeshtasticReplyPreviews(messageRecordsToChatMessages(storeMessages)),
-          remap,
+          meshBeaconFingerprints,
         );
-        const annotated = annotateOwnMeshBeaconTextMessages(remapped, meshBeaconFingerprints);
-        return filterHiddenMeshBeaconMessages(annotated, hiddenMeshBeaconChannels);
+        const remapped = remapChannelMessagesToLiveSlots(annotated, remap);
+        return filterHiddenMeshBeaconMessages(remapped, hiddenMeshBeaconChannels);
       });
     }
     if (protocol === 'meshcore') {

@@ -29,7 +29,7 @@ import { ensureMessageFtsTables } from './messageFts';
 import { backfillV56MtMcOfflineIdentityIds } from './mtMcIdentityDb';
 
 /** Bumped when ensureSchema behavior changes in a non-idempotent way (rare). */
-export const CURRENT_SCHEMA_VERSION = 59;
+export const CURRENT_SCHEMA_VERSION = 60;
 
 /** Thrown when on-disk `user_version` exceeds this build's {@link CURRENT_SCHEMA_VERSION}. */
 export class DatabaseSchemaTooNewError extends Error {
@@ -77,7 +77,8 @@ export const CANONICAL_TABLES_DDL = `
         radio_node_id INTEGER,
         channel_key TEXT,
         received_at INTEGER,
-        mesh_beacon TEXT
+        mesh_beacon TEXT,
+        local_outbound INTEGER DEFAULT 0
       );
 
       CREATE TABLE IF NOT EXISTS nodes (
@@ -584,6 +585,7 @@ export const DESIRED_COLUMNS: Readonly<Record<string, Readonly<Record<string, st
     channel_key: 'TEXT',
     received_at: 'INTEGER',
     mesh_beacon: 'TEXT',
+    local_outbound: 'INTEGER DEFAULT 0',
   },
   nodes: {
     long_name: 'TEXT',

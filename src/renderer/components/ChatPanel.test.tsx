@@ -4806,6 +4806,30 @@ describe('ChatPanel — Mesh Beacon badges and per-channel visibility', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('resolves a hidden keyed channel from the retained key map after its rows are filtered out', async () => {
+    const user = userEvent.setup();
+    const KEY = 'abcdef0123456789';
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set([KEY]) });
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          protocol="meshtastic"
+          messages={[]}
+          channelKeyByIndex={{ 0: KEY }}
+        />
+      </ToastProvider>,
+    );
+    const chip = screen.getByRole('button', { name: /General/ });
+    fireEvent.contextMenu(chip);
+    const toggle = await screen.findByRole('menuitemradio', { name: 'Show mesh beacons' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(useMeshBeaconStore.getState().hiddenChannels.has(KEY)).toBe(false);
+    });
+  });
+
   it('toggles Show mesh beacons from the channel menu and hides only that channel’s beacons', async () => {
     const user = userEvent.setup();
     const messages = [

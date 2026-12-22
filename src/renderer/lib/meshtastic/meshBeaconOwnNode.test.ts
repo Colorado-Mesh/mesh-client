@@ -74,6 +74,23 @@ describe('meshBeaconOwnNode', () => {
     expect(ownNodeMeshBeaconTextMeta(ownMsg({ status: 'sending' }), fp)).toBeNull();
   });
 
+  it('keeps an acknowledged app send ordinary after an MQTT duplicate upgrades it to both', () => {
+    const fp = buildMeshBeaconOwnNodeFingerprint(SELF, {
+      flags: 2,
+      broadcastMessage: 'coloradomesh.org',
+      broadcastIntervalSecs: 3600,
+    })!;
+    const outbound = ownMsg({
+      localOutbound: true,
+      status: 'acked',
+      receivedVia: 'both',
+      timestamp: 2000,
+    });
+    expect(ownNodeMeshBeaconTextMeta(outbound, fp)).toBeNull();
+    const annotated = annotateOwnMeshBeaconTextMessages([outbound], { [SELF]: fp });
+    expect(annotated[0]?.meshBeacon).toBeUndefined();
+  });
+
   it('annotates matching rows without overwriting real port-37 beacons', () => {
     const fp = buildMeshBeaconOwnNodeFingerprint(SELF, {
       flags: 2,

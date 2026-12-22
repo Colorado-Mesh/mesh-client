@@ -4647,7 +4647,8 @@
     "advertFloodScopeCleared": "Flood advert lingkup dibersihkan (tanpa diskorped)",
     "advertFloodScopeChangeFailed": "Tidak dapat mengubah flood advert lingkup: {{message}}",
     "sendFloodAdvertWithScope": "Kirim flood advert (kual pada {{scope}})",
-    "sendFloodAdvertUnscoped": "Kirim flood advert (tanpa dikosping)"
+    "sendFloodAdvertUnscoped": "Kirim flood advert (tanpa dikosping)",
+    "sendFloodAdvertScopeUnknown": "Kirim flood advert (cakupan tidak diketahui)"
   },
   "nomadNetwork": {
     "showBrowser": "Tampilkan browser",
@@ -5822,6 +5823,8 @@
     "advertFloodScopeTitle": "Flood advert lingkup (radio default)",
     "advertFloodScopeHelp": "Bertahan di radio (firmware v1.15+). Flood adverts menggunakan ruang lingkup ini; pesan menggunakan ruang lingkup kirim di atas. Masukkan nama wilayah polos seperti no-oslo atau us-co - kuncinya berasal dengan daerah repeater # untuk mencocokkan.",
     "advertFloodScopeUnsupported": "Ruang lingkup Flood advert membutuhkan firmware MeshCore v1.15.0 atau yang lebih baru.",
+    "advertFloodScopeSelectMode": "Pilih opsi cakupan advert terlebih dahulu.",
+    "advertFloodScopeUnknown": "Tidak diketahui (belum diverifikasi)",
     "advertFloodScopeCurrent": "Radio advert lingkup: {{scope}}",
     "advertFloodScopeNone": "Tidak ada (tanpa dikukus)",
     "advertFloodScopeSaved": "Ruang lingkup yang disimpan",

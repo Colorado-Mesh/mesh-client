@@ -35,6 +35,7 @@ export interface GlobalMessageSearchHit {
   status?: string | null;
   mqttStatus?: string | null;
   receivedVia?: string | null;
+  localOutbound?: boolean;
 }
 
 /** Pending ChatPanel focus after opening a search hit. */

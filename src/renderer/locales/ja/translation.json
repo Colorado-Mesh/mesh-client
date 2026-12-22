@@ -4645,7 +4645,8 @@
     "advertFloodScopeCleared": "__PHP__ スコープクリア(未スコープ)",
     "advertFloodScopeChangeFailed": "flood advert のスコープを変更できなかった:{{message}}",
     "sendFloodAdvertWithScope": "flood advert を送信 (スコープ: {{scope}})",
-    "sendFloodAdvertUnscoped": "flood advert(未スコープ)を送信"
+    "sendFloodAdvertUnscoped": "flood advert(未スコープ)を送信",
+    "sendFloodAdvertScopeUnknown": "flood advert(スコープ不明)を送信"
   },
   "nomadNetwork": {
     "showBrowser": "ブラウザーを表示",
@@ -5820,6 +5821,8 @@
     "advertFloodScopeTitle": "Flood advert スコープ(ラジオデフォルト)",
     "advertFloodScopeHelp": "ラジオでの投稿(ファームウェア v1.15+)。Flood adverts はこのスコープを使用します。メッセージは上記の送信スコープを使用します。ノーオズロや so-co などのプレーンリージョン名を入力してください。キーは、リピータ領域に一致する主要な # で生成されます。",
     "advertFloodScopeUnsupported": "Flood advert スコープには、v1.15.0 以降の MeshCore ファームウェアが必要です。",
+    "advertFloodScopeSelectMode": "先に advert スコープオプションを選択してください。",
+    "advertFloodScopeUnknown": "不明（未検証）",
     "advertFloodScopeCurrent": "ラジオ advert 範囲: {{scope}}",
     "advertFloodScopeNone": "なし(未スコープ)",
     "advertFloodScopeSaved": "サブドスコープ",

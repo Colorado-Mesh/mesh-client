@@ -50,9 +50,10 @@ describe('attachMeshtasticMeshBeaconChatIngest', () => {
       IDENTITY,
     );
 
-    const row = useMessageStore.getState().messages[IDENTITY]['777'];
+    const row = useMessageStore.getState().messages[IDENTITY][`mesh-beacon-${SENDER}-777`];
     expect(row).toMatchObject({
-      id: '777',
+      id: `mesh-beacon-${SENDER}-777`,
+      packetId: 777,
       from: SENDER,
       payload: 'coloradomesh.org',
       channelIndex: 2,
@@ -78,7 +79,8 @@ describe('attachMeshtasticMeshBeaconChatIngest', () => {
   it('upgrades an MQTT copy to both when the RF copy arrives', () => {
     const data = encodeMeshBeacon({ message: 'hello' });
     upsertMessage(IDENTITY, {
-      id: '888',
+      id: `mesh-beacon-${SENDER}-888`,
+      packetId: 888,
       from: SENDER,
       to: 0xffffffff,
       payload: 'hello',
@@ -102,7 +104,9 @@ describe('attachMeshtasticMeshBeaconChatIngest', () => {
       },
       IDENTITY,
     );
-    expect(useMessageStore.getState().messages[IDENTITY]['888']).toMatchObject({
+    expect(
+      useMessageStore.getState().messages[IDENTITY][`mesh-beacon-${SENDER}-888`],
+    ).toMatchObject({
       receivedVia: 'both',
       payload: 'hello',
     });
@@ -110,7 +114,105 @@ describe('attachMeshtasticMeshBeaconChatIngest', () => {
       IDENTITY,
       888,
       null,
+      SENDER,
     );
+    detach();
+  });
+
+  it('keeps the existing receipt time and saves the merged row', () => {
+    upsertMessage(IDENTITY, {
+      id: `mesh-beacon-${SENDER}-888`,
+      packetId: 888,
+      from: SENDER,
+      to: 0xffffffff,
+      payload: 'hello',
+      channelIndex: 0,
+      timestamp: 4000,
+      receivedAt: 1_700_000_111_000,
+      receivedVia: 'mqtt',
+      meshBeacon: { source: 'port37' },
+    });
+    const data = encodeMeshBeacon({ message: 'hello' });
+    const detach = attachMeshtasticMeshBeaconChatIngest(IDENTITY);
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_module_port',
+        payload: {
+          portLabel: 'meshBeacon',
+          from: SENDER,
+          data,
+          channel: 0,
+          packetId: 888,
+          timestamp: 4000,
+        },
+      },
+      IDENTITY,
+    );
+    const row = useMessageStore.getState().messages[IDENTITY][`mesh-beacon-${SENDER}-888`];
+    expect(row).toMatchObject({
+      receivedVia: 'both',
+      receivedAt: 1_700_000_111_000,
+    });
+    const save = vi.mocked(window.electronAPI.db.saveMessage);
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
+      receivedVia: 'both',
+      receivedAt: 1_700_000_111_000,
+      packetId: 888,
+    });
+    detach();
+  });
+
+  it('does not overwrite an unrelated live row whose packet id collides with another sender', () => {
+    upsertMessage(IDENTITY, {
+      id: '999',
+      from: 0x2020,
+      to: 0xffffffff,
+      payload: 'ordinary chat',
+      channelIndex: 0,
+      timestamp: 3000,
+      receivedVia: 'rf',
+    });
+    const data = encodeMeshBeacon({ message: 'beacon' });
+    const detach = attachMeshtasticMeshBeaconChatIngest(IDENTITY);
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_module_port',
+        payload: {
+          portLabel: 'meshBeacon',
+          from: SENDER,
+          data,
+          channel: 0,
+          packetId: 999,
+          timestamp: 3000,
+        },
+      },
+      IDENTITY,
+    );
+    const bucket = useMessageStore.getState().messages[IDENTITY];
+    expect(bucket['999']).toMatchObject({ from: 0x2020, payload: 'ordinary chat' });
+    expect(bucket['999'].meshBeacon).toBeUndefined();
+    expect(bucket[`mesh-beacon-${SENDER}-999`]).toMatchObject({
+      from: SENDER,
+      payload: 'beacon',
+      meshBeacon: { source: 'port37' },
+    });
+    detach();
+  });
+
+  it('skips port-37 rows replayed during the radio configure phase', () => {
+    const data = encodeMeshBeacon({ message: 'replayed beacon' });
+    const detach = attachMeshtasticMeshBeaconChatIngest(IDENTITY, {
+      getIsConfiguring: () => true,
+    });
+    packetRouter.dispatch(
+      {
+        type: 'meshtastic_module_port',
+        payload: { portLabel: 'meshBeacon', from: SENDER, data, timestamp: 1, packetId: 777 },
+      },
+      IDENTITY,
+    );
+    expect(useMessageStore.getState().messages[IDENTITY]).toBeUndefined();
+    expect(window.electronAPI.db.saveMessage).not.toHaveBeenCalled();
     detach();
   });
 

@@ -882,6 +882,8 @@ export interface ChatPanelProps {
   /** Live message list for unread badges when `messages` is frozen (leaving Chat tab). */
   messagesForUnread?: ChatMessage[];
   channels: { index: number; name: string }[];
+  /** Current retained channel identity keys by slot (unfiltered; menu lookup after hiding beacons). */
+  channelKeyByIndex?: Readonly<Record<number, string>>;
   /** Meshtastic channel security inputs keyed by channel index (PSK / location / MQTT). */
   channelSecurityByIndex?: ReadonlyMap<
     number,
@@ -1034,6 +1036,7 @@ function ChatPanel({
   onShowMessageRouteOnMap,
   messagesForUnread,
   channels,
+  channelKeyByIndex,
   channelSecurityByIndex,
   meshcoreChannelSources,
   onSetMeshcoreChannel,
@@ -1462,6 +1465,7 @@ function ChatPanel({
     // stays open cannot pair the old channel with the new radio.
     const channelKey =
       getLiveChannelKey('meshtastic', target.index) ??
+      channelKeyByIndex?.[target.index] ??
       messages.find((m) => m.channel === target.index && m.channelKey)?.channelKey;
     setChannelMenu({
       index: target.index,

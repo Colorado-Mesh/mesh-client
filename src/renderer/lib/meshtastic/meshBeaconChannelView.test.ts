@@ -50,6 +50,13 @@ describe('meshBeaconChannelView', () => {
       keyByIndex: { 1: 'abcdef0123456789' },
     });
     expect(isMeshBeaconHiddenInChannel(beaconMsg({ channel: 1 }), hidden)).toBe(true);
+    // A known key decides alone; stale live-slot/fallback matches must not hide it.
+    expect(
+      isMeshBeaconHiddenInChannel(
+        beaconMsg({ channel: 1, channelKey: '1111111111111111' }),
+        hidden,
+      ),
+    ).toBe(false);
   });
 
   it('filters hidden beacon rows from the chat list', () => {

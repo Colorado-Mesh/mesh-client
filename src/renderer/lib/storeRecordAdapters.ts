@@ -129,7 +129,7 @@ export function messageRecordToChatMessageCached(record: MessageRecord): ChatMes
 }
 
 export function messageRecordToChatMessage(record: MessageRecord): ChatMessage {
-  const packetId = /^\d+$/.test(record.id) ? Number(record.id) : undefined;
+  const packetId = record.packetId ?? (/^\d+$/.test(record.id) ? Number(record.id) : undefined);
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   const to = record.to != null && !isMeshtasticBroadcastNodeNum(record.to) ? record.to : undefined;
   const reactionScalar = record.tapback
@@ -186,6 +186,7 @@ export function messageRecordToChatMessage(record: MessageRecord): ChatMessage {
     ...(record.channelKey ? { channelKey: record.channelKey } : {}),
     ...(record.radioNodeId != null ? { radioNodeId: record.radioNodeId } : {}),
     ...(record.meshBeacon ? { meshBeacon: { ...record.meshBeacon } } : {}),
+    ...(record.localOutbound ? { localOutbound: true } : {}),
     ...(record.meshcoreDedupeKey ? { meshcoreDedupeKey: record.meshcoreDedupeKey } : {}),
     ...(record.meshcoreWireText ? { meshcoreWireText: record.meshcoreWireText } : {}),
     ...(record.reticulumDeliveryMethod
@@ -613,18 +614,25 @@ export function traceRouteEventsToResultsMap(
 }
 
 export function chatMessageToMessageRecord(msg: ChatMessage): MessageRecord {
+  const beaconPacketId =
+    msg.meshBeacon != null && msg.packetId != null && msg.packetId > 0 ? msg.packetId : undefined;
   const id =
     msg.storeId ??
     msg.reticulum_message_hash ??
-    (msg.packetId != null
-      ? String(msg.packetId)
-      : `${msg.sender_id}-${msg.timestamp}-${msg.channel}`);
+    (msg.meshBeacon != null
+      ? beaconPacketId != null
+        ? `mesh-beacon-${msg.sender_id}-${beaconPacketId}`
+        : `mesh-beacon-${msg.sender_id}-${msg.timestamp}`
+      : msg.packetId != null
+        ? String(msg.packetId)
+        : `${msg.sender_id}-${msg.timestamp}-${msg.channel}`);
   const to =
     msg.to != null && !isMeshtasticBroadcastNodeNum(msg.to)
       ? msg.to
       : MESHTASTIC_BROADCAST_NODE_NUM;
   return {
     id,
+    ...(beaconPacketId != null ? { packetId: beaconPacketId } : {}),
     from: msg.sender_id,
     senderName: msg.sender_name,
     to,
@@ -664,6 +672,7 @@ export function chatMessageToMessageRecord(msg: ChatMessage): MessageRecord {
     ...(msg.channelKey ? { channelKey: msg.channelKey } : {}),
     ...(msg.radioNodeId != null ? { radioNodeId: msg.radioNodeId } : {}),
     ...(msg.meshBeacon ? { meshBeacon: { ...msg.meshBeacon } } : {}),
+    ...(msg.localOutbound ? { localOutbound: true } : {}),
     ...(msg.meshcoreDedupeKey ? { meshcoreDedupeKey: msg.meshcoreDedupeKey } : {}),
     ...(msg.meshcoreWireText ? { meshcoreWireText: msg.meshcoreWireText } : {}),
     ...(msg.reticulumDeliveryMethod

@@ -4647,7 +4647,8 @@
     "advertFloodScopeCleared": "Flood advert kapsam temizlendi (skapma)",
     "advertFloodScopeChangeFailed": "flood advert kapsam değişikliği değil: {{message}}",
     "sendFloodAdvertWithScope": "flood advert (skapsam: {{scope}})",
-    "sendFloodAdvertUnscoped": "Gönder flood advert (kapıtsız)"
+    "sendFloodAdvertUnscoped": "Gönder flood advert (kapıtsız)",
+    "sendFloodAdvertScopeUnknown": "Flood advert gönder (kapsam bilinmiyor)"
   },
   "nomadNetwork": {
     "showBrowser": "Tarayıcıyı göster",
@@ -5822,6 +5823,8 @@
     "advertFloodScopeTitle": "Flood advert kapsam (radyo varsayılan)",
     "advertFloodScopeHelp": "Radyoda ısrarlı (sağda yazılım v115+). Flood bu kapsamı kullanın; iletiler yukarıdaki gönderi kapsamı kullanır. No-oslo veya us-co gibi düz bir bölge adını girin - anahtar, tekrarlayan bölgelerle eşleşen lider bir # ile türetilmiştir.",
     "advertFloodScopeUnsupported": "Flood advert kapsamı MeshCore firmware v1.15.0 veya daha yeni.",
+    "advertFloodScopeSelectMode": "Önce bir advert kapsam seçeneği seçin.",
+    "advertFloodScopeUnknown": "Bilinmiyor (doğrulanmadı)",
     "advertFloodScopeCurrent": "Radyo advert kapsam: {{scope}}",
     "advertFloodScopeNone": "Hiç (s.opunmadı)",
     "advertFloodScopeSaved": "Kaydedildi kapsam",

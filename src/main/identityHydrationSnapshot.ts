@@ -36,7 +36,7 @@ const MESHTASTIC_MESSAGE_COLUMNS = `id, sender_id, sender_name, payload, channel
          reply_preview_text AS replyPreviewText, reply_preview_sender AS replyPreviewSender,
          rx_hops AS rxHops, via_store_forward AS viaStoreForward,
          radio_node_id AS radioNodeId, channel_key AS channelKey, received_at AS receivedAt,
-         mesh_beacon AS meshBeacon`;
+         mesh_beacon AS meshBeacon, local_outbound AS localOutbound`;
 
 function mapMeshtasticMessageRow(r: Record<string, unknown>): Record<string, unknown> {
   const {
@@ -44,6 +44,7 @@ function mapMeshtasticMessageRow(r: Record<string, unknown>): Record<string, unk
     emoji: emojiRaw,
     viaStoreForward: viaSfRaw,
     meshBeacon: meshBeaconRaw,
+    localOutbound: localOutboundRaw,
     ...rest
   } = r;
   const emoji =
@@ -56,6 +57,7 @@ function mapMeshtasticMessageRow(r: Record<string, unknown>): Record<string, unk
     to: to_node ?? undefined,
     ...(viaStoreForward ? { viaStoreForward: true } : {}),
     ...(meshBeacon ? { meshBeacon } : {}),
+    ...(localOutboundRaw === 1 || localOutboundRaw === true ? { localOutbound: true } : {}),
   };
 }
 

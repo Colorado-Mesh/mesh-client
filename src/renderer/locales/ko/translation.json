@@ -4647,7 +4647,8 @@
     "advertFloodScopeCleared": "Flood advert 범위 정리 (unscoped)",
     "advertFloodScopeChangeFailed": "flood advert 범위를 변경할 수 없습니다: {{message}}",
     "sendFloodAdvertWithScope": "flood advert(범위: {{scope}}) 보내기",
-    "sendFloodAdvertUnscoped": "flood advert(unscoped) 보내기"
+    "sendFloodAdvertUnscoped": "flood advert(unscoped) 보내기",
+    "sendFloodAdvertScopeUnknown": "flood advert(범위 알 수 없음) 보내기"
   },
   "nomadNetwork": {
     "showBrowser": "브라우저 표시",
@@ -5822,6 +5823,8 @@
     "advertFloodScopeTitle": "Flood advert 범위(라디오 기본)",
     "advertFloodScopeHelp": "라디오에 지속 (firmware v1.15+). Flood adverts 이 범위를 사용합니다. 메시지는 위의 전송 범위를 사용합니다. no-oslo 또는 us-co와 같은 일반 영역 이름을 입력하십시오. 키는 리피터 영역과 일치하는 선행 #로 파생됩니다.",
     "advertFloodScopeUnsupported": "Flood advert 범위는 MeshCore 펌웨어 v1.15.0 이상이 필요합니다.",
+    "advertFloodScopeSelectMode": "먼저 advert 범위 옵션을 선택하세요.",
+    "advertFloodScopeUnknown": "알 수 없음(검증되지 않음)",
     "advertFloodScopeCurrent": "라디오 advert 범위: {{scope}}",
     "advertFloodScopeNone": "없음 (unscoped)",
     "advertFloodScopeSaved": "저장 범위",

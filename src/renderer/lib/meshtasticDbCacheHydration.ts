@@ -221,6 +221,7 @@ export function savedMessageToChatMessage(m: SavedMessage): ChatMessage {
     ...(isChannelIdentityKey(m.channelKey) ? { channelKey: m.channelKey } : {}),
     ...(m.radioNodeId != null && m.radioNodeId > 0 ? { radioNodeId: m.radioNodeId } : {}),
     ...(m.receivedAt != null ? { receivedAt: m.receivedAt } : {}),
+    ...(m.localOutbound ? { localOutbound: true } : {}),
     ...(() => {
       const meshBeacon = parseMeshBeaconMessageMeta(m.meshBeacon);
       return meshBeacon ? { meshBeacon } : {};

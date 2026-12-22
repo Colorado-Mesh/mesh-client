@@ -1525,6 +1525,8 @@ function AppContent() {
   const meshcoreDefaultFloodScopeSupported = isMeshcoreDefaultFloodScopeSupported(
     meshcoreRuntime.state.companionProtocolVersion,
   );
+  const meshcoreDefaultFloodScopeKnown =
+    meshcoreRuntime.state.meshcoreDefaultFloodScopeVerified === true;
   // Meshtastic `Primary` is a real programmed list once the radio is configured. MeshCore
   // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
   const meshtasticLiveChannelDumpReady =
@@ -7968,7 +7970,8 @@ function AppContent() {
                       onSend={meshcorePanelActions.sendAdvert}
                       onSendZeroHop={meshcorePanelActions.sendZeroHopAdvert}
                       floodScopeSupported={meshcoreDefaultFloodScopeSupported}
-                      floodScopeName={meshcoreRuntime.state.meshcoreDefaultFloodScope?.name ?? null}
+                      floodScopeName={meshcoreRuntime.state.meshcoreDefaultFloodScope?.name}
+                      floodScopeKnown={meshcoreDefaultFloodScopeKnown}
                       floodScopePresets={meshcoreFloodScopePresets}
                       onChangeFloodScope={
                         meshcoreDefaultFloodScopeSupported &&
@@ -8267,6 +8270,11 @@ function AppContent() {
                                             : undefined
                                     }
                                     channels={chatChannelsForProtocol}
+                                    channelKeyByIndex={
+                                      chatProtocol === 'meshtastic'
+                                        ? meshtasticChannelKeyByIndex
+                                        : undefined
+                                    }
                                     channelSecurityByIndex={
                                       chatCapabilities.hasChannelConfig
                                         ? meshtasticChannelSecurityByIndex
@@ -9253,8 +9261,9 @@ function AppContent() {
                                         : ''
                                     }
                                     meshcoreDefaultFloodScope={
-                                      meshcoreRuntime.state.meshcoreDefaultFloodScope ?? null
+                                      meshcoreRuntime.state.meshcoreDefaultFloodScope
                                     }
+                                    meshcoreDefaultFloodScopeKnown={meshcoreDefaultFloodScopeKnown}
                                     meshcoreDefaultFloodScopeSupported={
                                       !isOperational || meshcoreDefaultFloodScopeSupported
                                     }

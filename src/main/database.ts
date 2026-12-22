@@ -4,6 +4,10 @@ import path from 'path';
 
 import { maxQueryableChatReceiptMs, SQL_CHAT_RECEIPT_ORDER_MS } from '../shared/chatReceiptDbOrder';
 import { normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
+import {
+  parseMeshBeaconMessageMeta,
+  serializeMeshBeaconMessageMeta,
+} from '../shared/meshBeaconMessage';
 import { meshcoreContactsAgeCutoffSec } from '../shared/meshcoreContactAgeCutoff';
 import {
   MESHCORE_CONTACT_TYPE_ROOM,
@@ -1285,10 +1289,10 @@ export function mergeDatabase(sourcePath: string) {
       const insertMessage = targetDb.prepare(`
         INSERT INTO messages (
           identity_id, sender_id, sender_name, payload, channel, timestamp,
-          packet_id, status, error, emoji, reply_id, to_node, mesh_beacon
+          packet_id, status, error, emoji, reply_id, to_node, mesh_beacon, local_outbound
         ) VALUES (
           @identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp,
-          @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mesh_beacon
+          @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mesh_beacon, @local_outbound
         )
       `);
 
@@ -1336,7 +1340,17 @@ export function mergeDatabase(sourcePath: string) {
             payload,
           );
           if (!seen) {
-            insertMessage.run({ ...(msg as object), identity_id: identityId });
+            const rawBeacon = (msg as { mesh_beacon?: unknown }).mesh_beacon;
+            const sanitizedBeacon =
+              rawBeacon == null
+                ? null
+                : serializeMeshBeaconMessageMeta(parseMeshBeaconMessageMeta(rawBeacon));
+            insertMessage.run({
+              ...(msg as object),
+              identity_id: identityId,
+              mesh_beacon: sanitizedBeacon,
+              local_outbound: (msg as { local_outbound?: unknown }).local_outbound === 1 ? 1 : 0,
+            });
             messagesAdded++;
           }
         } catch (e) {
@@ -1368,7 +1382,7 @@ export function searchMessages(identityId: string, query: string, limit = 50): u
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
       .prepare(
-        `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at, m.mesh_beacon, m.channel_key, m.status, m.mqtt_status, m.received_via
+        `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at, m.mesh_beacon, m.channel_key, m.status, m.mqtt_status, m.received_via, m.local_outbound
          FROM messages m
          INNER JOIN messages_fts ON messages_fts.rowid = m.id
          WHERE ${identityMatch} AND messages_fts MATCH ?
@@ -1380,7 +1394,7 @@ export function searchMessages(identityId: string, query: string, limit = 50): u
   const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
-      `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at, mesh_beacon, channel_key, status, mqtt_status, received_via
+      `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at, mesh_beacon, channel_key, status, mqtt_status, received_via, local_outbound
        FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
     .all(...identityBind, like, limit);

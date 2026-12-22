@@ -149,7 +149,8 @@ describe('meshcoreDefaultFloodScope frames', () => {
       name: 'no-oslo',
       keyHex: '07'.repeat(16),
     });
-    expect(decodeMeshcoreDefaultFloodScopeReply(new Uint8Array([28, 0, 0]))).toBeNull();
+    expect(() => decodeMeshcoreDefaultFloodScopeReply(new Uint8Array([28, 0, 0]))).toThrow();
+    expect(() => decodeMeshcoreDefaultFloodScopeReply(new Uint8Array([28, 110, 111]))).toThrow();
     expect(() => decodeMeshcoreDefaultFloodScopeReply(new Uint8Array([0]))).toThrow();
   });
 });

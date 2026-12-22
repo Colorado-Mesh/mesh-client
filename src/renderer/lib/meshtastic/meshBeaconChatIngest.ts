@@ -18,6 +18,11 @@ import type { IdentityId } from '../types';
 import { decodeMeshBeacon, meshBeaconHasOffer, type MeshBeaconPayload } from './meshBeaconCodec';
 import { ensureMeshtasticChatSenderInNodeStore } from './meshtasticChatSenderNode';
 
+export interface MeshBeaconChatIngestOptions {
+  /** Suppress port-37 rows replayed during the radio configure phase (matches text ingest). */
+  getIsConfiguring?: () => boolean;
+}
+
 interface MeshBeaconChatInput {
   from: number;
   data: Uint8Array;
@@ -57,7 +62,8 @@ function mergedReceivedVia(
   incoming: 'rf' | 'mqtt',
 ): NonNullable<MessageRecord['receivedVia']> {
   const current = existing?.receivedVia;
-  if (current === 'both' || current === undefined) return incoming;
+  if (current === 'both') return 'both';
+  if (current === undefined) return incoming;
   if ((current === 'rf' && incoming === 'mqtt') || (current === 'mqtt' && incoming === 'rf')) {
     return 'both';
   }
@@ -82,17 +88,19 @@ function ingestMeshtasticMeshBeaconChat(identityId: IdentityId, input: MeshBeaco
       ? Math.trunc(input.channel)
       : 0;
   const timestamp = Number.isFinite(input.timestamp) ? Math.trunc(input.timestamp) : Date.now();
-  const id = packetId > 0 ? String(packetId) : `mesh-beacon-${from}-${timestamp}`;
+  const id = packetId > 0 ? `mesh-beacon-${from}-${packetId}` : `mesh-beacon-${from}-${timestamp}`;
   const meta = meshBeaconMetaFromPayload(beacon);
 
   ensureMeshtasticChatSenderInNodeStore(identityId, from, {
     lastHeardAt: timestamp,
     source: input.receivedVia,
   });
-  const existing = findStoredMeshBeaconRecord(identityId, id);
+  const existingCandidate = findStoredMeshBeaconRecord(identityId, id);
+  const existing = existingCandidate?.from === from ? existingCandidate : undefined;
   const receivedVia = mergedReceivedVia(existing, input.receivedVia);
   const record: MessageRecord = {
     id,
+    ...(packetId > 0 ? { packetId } : {}),
     from,
     senderName: resolveMeshtasticSenderName(identityId, from),
     to: MESHTASTIC_BROADCAST_NODE_NUM,
@@ -116,8 +124,9 @@ function ingestMeshtasticMeshBeaconChat(identityId: IdentityId, input: MeshBeaco
     return;
   }
   upsertMessage(identityId, record);
+  const merged = findStoredMeshBeaconRecord(identityId, id) ?? record;
 
-  const chat = withMeshtasticChannelIdentity(messageRecordToChatMessage(record));
+  const chat = withMeshtasticChannelIdentity(messageRecordToChatMessage(merged));
   persistDbWrite('meshtastic mesh beacon message', () =>
     window.electronAPI.db.saveMessage({
       ...chat,
@@ -131,7 +140,7 @@ function ingestMeshtasticMeshBeaconChat(identityId: IdentityId, input: MeshBeaco
     (existing.receivedVia === 'rf' || existing.receivedVia === 'mqtt')
   ) {
     void window.electronAPI.db
-      .updateMessageReceivedVia(identityId, packetId, input.hopCount ?? null)
+      .updateMessageReceivedVia(identityId, packetId, input.hopCount ?? null, from)
       .catch((e: unknown) => {
         console.debug('[meshBeaconChatIngest] updateMessageReceivedVia failed', e);
       });
@@ -139,8 +148,12 @@ function ingestMeshtasticMeshBeaconChat(identityId: IdentityId, input: MeshBeaco
 }
 
 /** Attach RF port-37 chat ingestion for one Meshtastic identity. */
-export function attachMeshtasticMeshBeaconChatIngest(identityId: IdentityId): () => void {
+export function attachMeshtasticMeshBeaconChatIngest(
+  identityId: IdentityId,
+  options?: MeshBeaconChatIngestOptions,
+): () => void {
   return attachTypedPacketListener(identityId, 'meshtastic_module_port', (payload) => {
+    if (options?.getIsConfiguring?.()) return;
     if (payload.portLabel !== 'meshBeacon') return;
     ingestMeshtasticMeshBeaconChat(identityId, {
       from: payload.from,

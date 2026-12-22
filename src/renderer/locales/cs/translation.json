@@ -4689,7 +4689,8 @@
     "advertFloodScopeCleared": "Flood advert rozsah vymazán (bez rozsahu)",
     "advertFloodScopeChangeFailed": "Nelze změnit rozsah flood advert: {{message}}",
     "sendFloodAdvertWithScope": "Odeslat flood advert (rozsah: {{scope}})",
-    "sendFloodAdvertUnscoped": "Odeslat flood advert (bez rozmešití)"
+    "sendFloodAdvertUnscoped": "Odeslat flood advert (bez rozmešití)",
+    "sendFloodAdvertScopeUnknown": "Odeslat flood advert (rozsah neznámý)"
   },
   "nomadNetwork": {
     "showBrowser": "Zobrazit prohlížeč",
@@ -5870,6 +5871,8 @@
     "advertFloodScopeTitle": "Flood advert rozsah (standard rádia)",
     "advertFloodScopeHelp": "Přetrvává v rádiu (firmware v1.15+). Flood adverts použijte tento obor; zprávy používají výše uvedený rozsah odeslání. Zadejte název prosté oblasti, jako je no-oslo nebo us-co - klíč je odvozen s předními oblastmi opakování #.",
     "advertFloodScopeUnsupported": "Flood advert rozsah vyžaduje MeshCore firmware v1.15.0 nebo novější.",
+    "advertFloodScopeSelectMode": "Nejprve vyberte možnost rozsahu advertu.",
+    "advertFloodScopeUnknown": "Neznámé (neověřeno)",
     "advertFloodScopeCurrent": "Radio advert rozsah: {{scope}}",
     "advertFloodScopeNone": "Žádné (bez rozsahu)",
     "advertFloodScopeSaved": "Ušetý rozsah",

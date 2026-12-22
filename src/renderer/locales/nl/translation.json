@@ -4647,7 +4647,8 @@
     "advertFloodScopeCleared": "Flood advert scope gewist (ongescoopt)",
     "advertFloodScopeChangeFailed": "Kon flood advert scope: {{message}} niet wijzigen",
     "sendFloodAdvertWithScope": "Stuur flood advert (scope: {{scope}})",
-    "sendFloodAdvertUnscoped": "Verstuur flood advert (niet gescoopt)"
+    "sendFloodAdvertUnscoped": "Verstuur flood advert (niet gescoopt)",
+    "sendFloodAdvertScopeUnknown": "Verstuur flood advert (scope onbekend)"
   },
   "nomadNetwork": {
     "showBrowser": "Browser tonen",
@@ -5822,6 +5823,8 @@
     "advertFloodScopeTitle": "Flood advert scope (radio standaard)",
     "advertFloodScopeHelp": "Volhardd op de radio (firmware v1.15+). Flood adverts gebruik deze scope; berichten gebruiken de bovenstaande verzend scope. Voer een gewone regionaam in, zoals no-oslo of us-co - de sleutel is afgeleid met een toonaangevende # om te matchen met repeaterregio's.",
     "advertFloodScopeUnsupported": "Flood advert scope vereist MeshCore firmware v1.15.0 of nieuwer.",
+    "advertFloodScopeSelectMode": "Kies eerst een advert-scopeoptie.",
+    "advertFloodScopeUnknown": "Onbekend (niet geverifieerd)",
     "advertFloodScopeCurrent": "Radio advert scope: {{scope}}",
     "advertFloodScopeNone": "Geen (ongescopt)",
     "advertFloodScopeSaved": "Opgeslagen scope",

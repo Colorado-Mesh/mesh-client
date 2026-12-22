@@ -5,6 +5,10 @@
  */
 import { maxQueryableChatReceiptMs, SQL_CHAT_RECEIPT_ORDER_MS } from '../shared/chatReceiptDbOrder';
 import type { LocalApiFocus } from '../shared/hobbyistGapsContracts';
+import {
+  parseMeshBeaconMessageMeta,
+  serializeMeshBeaconMessageMeta,
+} from '../shared/meshBeaconMessage';
 import { isMeshProtocol } from '../shared/meshProtocol';
 import {
   OFFLINE_MESHCOM_IDENTITY_ID,
@@ -73,6 +77,7 @@ export const LOCAL_API_COLUMNS = {
     'radio_node_id',
     'received_at',
     'mesh_beacon',
+    'local_outbound',
   ],
   meshcore_contacts: [
     'identity_id',
@@ -251,6 +256,14 @@ export function readLocalApiMessages(
           identity_id: focus.identityId,
           offline_identity_id: OFFLINE_MESHTASTIC_IDENTITY_ID,
           limit,
+        })
+        .map((row) => {
+          const raw = (row as { mesh_beacon?: unknown }).mesh_beacon;
+          if (raw == null) return row;
+          return {
+            ...(row as object),
+            mesh_beacon: serializeMeshBeaconMessageMeta(parseMeshBeaconMessageMeta(raw)),
+          };
         });
     case 'meshcore':
       return db

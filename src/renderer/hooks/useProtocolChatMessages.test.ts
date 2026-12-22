@@ -75,6 +75,44 @@ describe('useProtocolChatMessages', () => {
     useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set<string>() });
   });
 
+  it('annotates own-node beacon text before remapping stored slots to live slots', () => {
+    const self = 0x12345678;
+    const key = 'abcdef0123456789';
+    useMeshBeaconStore.setState({
+      fingerprints: {
+        [self]: {
+          nodeNum: self,
+          message: 'coloradomesh.org',
+          channelIndices: [0],
+          intervalSecs: 3600,
+          updatedAt: 1,
+        },
+      },
+      hiddenChannels: new Set<string>(),
+    });
+    addMessage(OFFLINE_MESHTASTIC_IDENTITY_ID, {
+      id: '13',
+      from: self,
+      senderName: 'ME',
+      to: 0xffffffff,
+      payload: 'coloradomesh.org',
+      channelIndex: 0,
+      channelKey: key,
+      timestamp: 300,
+      receivedVia: 'mqtt',
+    });
+    const { result } = renderHook(() =>
+      useProtocolChatMessages('meshtastic', OFFLINE_MESHTASTIC_IDENTITY_ID, {
+        remap: { radioNodeId: 2, keyByIndex: { 1: key } },
+      }),
+    );
+    expect(result.current[0]).toMatchObject({
+      channel: 1,
+      meshBeacon: { source: 'own-text', ownBroadcastIntervalSecs: 3600 },
+    });
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set<string>() });
+  });
+
   it('maps store records to ChatMessage for Meshtastic', () => {
     addMessage(OFFLINE_MESHTASTIC_IDENTITY_ID, {
       id: '11',

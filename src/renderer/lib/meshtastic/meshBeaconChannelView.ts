@@ -17,9 +17,10 @@ export function isMeshBeaconHiddenInChannel(
   hiddenChannels: ReadonlySet<string>,
 ): boolean {
   if (!msg.meshBeacon || hiddenChannels.size === 0) return false;
-  if (msg.channelKey && hiddenChannels.has(msg.channelKey)) return true;
+  // A known channel identity is authoritative; live/fallback lookups are only for old keyless rows.
+  if (msg.channelKey) return hiddenChannels.has(msg.channelKey);
   const liveKey = getLiveChannelKey('meshtastic', msg.channel);
-  if (liveKey && hiddenChannels.has(liveKey)) return true;
+  if (liveKey) return hiddenChannels.has(liveKey);
   return hiddenChannels.has(`${MESHTASTIC_CHANNEL_TOKEN_PREFIX}${msg.channel}`);
 }
 

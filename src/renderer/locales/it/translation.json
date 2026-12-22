@@ -4648,7 +4648,8 @@
     "advertFloodScopeCleared": "Flood advert ambito cancellato (non con la portata)",
     "advertFloodScopeChangeFailed": "Impossito da modificare flood advert ambito: {{message}}",
     "sendFloodAdvertWithScope": "Invia flood advert (scope: {{scope}})",
-    "sendFloodAdvertUnscoped": "Invia flood advert (non-scoped)"
+    "sendFloodAdvertUnscoped": "Invia flood advert (non-scoped)",
+    "sendFloodAdvertScopeUnknown": "Invia flood advert (ambito sconosciuto)"
   },
   "nomadNetwork": {
     "showBrowser": "Mostra browser",
@@ -5823,6 +5824,8 @@
     "advertFloodScopeTitle": "Flood advert ambito (radio default)",
     "advertFloodScopeHelp": "Persistito alla radio (firmware v1.15+). Flood adverts utilizza questo ambito; i messaggi utilizzano l'ambito di invio sopra. Inserisci un nome di regione semplice come no-oslo o us-co - la chiave è derivata con un leader # per abbinare le regioni ripetitrici.",
     "advertFloodScopeUnsupported": "L'ambito Flood advert richiede MeshCore firmware v1.15.0 o più recente.",
+    "advertFloodScopeSelectMode": "Seleziona prima un'opzione di ambito advert.",
+    "advertFloodScopeUnknown": "Sconosciuto (non verificato)",
     "advertFloodScopeCurrent": "advert ambito: {{scope}}",
     "advertFloodScopeNone": "Nessuno (non discoperato)",
     "advertFloodScopeSaved": "Campo di applicazione salvato",
