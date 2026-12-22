@@ -5362,7 +5362,13 @@ export function useMeshcoreRuntime() {
         // from the contacts burst — accept that session. Forcing an immediate live-socket retry
         // loops forever on companions that FIN after every contacts dump (WAN :5054 / OpenHop).
         // OpenHop-accepted: keep configured; background write-dead must not reconnect-loop.
-        if (params.rfType === 'tcp' && meshcoreDeferredReconnectRef.current) {
+        // Deferred alone does not mean this socket closed: main also reports the close of an earlier
+        // refused try, which lands between tries. bridgeDead is cleared before every open.
+        if (
+          params.rfType === 'tcp' &&
+          meshcoreDeferredReconnectRef.current &&
+          meshcoreTcpBridgeDeadRef.current
+        ) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
           console.debug(
