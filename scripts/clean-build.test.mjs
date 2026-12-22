@@ -187,6 +187,35 @@ describe('clean-build', () => {
     expect(await confirmProceed(Readable.from(''), silent, true)).toBe(true);
   });
 
+  it('skips symlinked .rsstack targets without aborting other cleanup', async () => {
+    const root = makeTempDir();
+    const outside = makeTempRoot();
+    mkdirSync(join(outside, 'rsReticulum/target'), { recursive: true });
+    writeFileSync(join(outside, 'rsReticulum/target/artifact'), 'keep');
+    mkdirSync(join(root, 'dist'), { recursive: true });
+    writeFileSync(join(root, 'dist/bundle.js'), 'x');
+    try {
+      symlinkSync(outside, join(root, '.rsstack'), 'dir');
+    } catch {
+      return; // symlinks unavailable on this platform
+    }
+    const out = [];
+    const run = () => {
+      throw new Error('no reinstall expected for shallow');
+    };
+
+    const result = await runClean(root, ['-y'], {
+      stdin: process.stdin,
+      stdout: { write: (s) => out.push(s) },
+      run,
+    });
+
+    expect(result.removed).toEqual(['dist']);
+    expect(existsSync(join(root, 'dist'))).toBe(false);
+    expect(existsSync(join(outside, 'rsReticulum/target/artifact'))).toBe(true);
+    expect(out.join('')).toContain('skipping .rsstack/rsReticulum/target (symlink ancestor)');
+  });
+
   it('shallow clean (-y) removes tier 1, keeps node_modules and unlisted files', async () => {
     const root = makeTempRoot();
     mkdirSync(join(root, 'dist'), { recursive: true });
@@ -328,6 +357,68 @@ describe('clean-build', () => {
     expect(isConfirmedUntracked(lockPath, () => ({ status: 0 }))).toBe(false);
     expect(isConfirmedUntracked(lockPath, () => ({ status: 128 }))).toBe(false);
     expect(isConfirmedUntracked(lockPath, () => ({ status: 1 }))).toBe(true);
+  });
+
+  it('isConfirmedUntracked ignores inherited Git index overrides pointing elsewhere', () => {
+    const root = makeTempDir();
+    const checkout = join(root, '.rsstack/lrgp-rs');
+    mkdirSync(checkout, { recursive: true });
+    expect(spawnSync('git', ['init', '-q', checkout], { encoding: 'utf8' }).status).toBe(0);
+    const lockPath = join(checkout, 'Cargo.lock');
+    writeFileSync(lockPath, 'lock');
+    expect(
+      spawnSync('git', ['-C', checkout, 'add', 'Cargo.lock'], { encoding: 'utf8' }).status,
+    ).toBe(0);
+
+    // A separate empty index has no Cargo.lock entry; the probe must ignore it and still
+    // read the checkout's own index, where Cargo.lock is tracked.
+    const alternateIndex = join(root, 'alternate-index');
+    const alternateEnv = { ...process.env, GIT_INDEX_FILE: alternateIndex };
+    expect(
+      spawnSync('git', ['-C', checkout, 'read-tree', '--empty'], {
+        encoding: 'utf8',
+        env: alternateEnv,
+      }).status,
+    ).toBe(0);
+    expect(
+      spawnSync('git', ['-C', checkout, 'ls-files', '--error-unmatch', '--', 'Cargo.lock'], {
+        encoding: 'utf8',
+        env: alternateEnv,
+      }).status,
+    ).toBe(1);
+
+    expect(isConfirmedUntracked(lockPath, spawnSync, alternateEnv)).toBe(false);
+  });
+
+  it('isConfirmedUntracked strips inherited Git env overrides from the probe', () => {
+    const root = makeTempDir();
+    const checkout = join(root, '.rsstack/lrgp-rs');
+    mkdirSync(join(checkout, '.git'), { recursive: true });
+    const lockPath = join(checkout, 'Cargo.lock');
+    const calls = [];
+
+    const result = isConfirmedUntracked(
+      lockPath,
+      (cmd, args, opts) => {
+        calls.push({ cmd, args, opts });
+        return { status: 1 };
+      },
+      {
+        PATH: process.env.PATH,
+        GIT_INDEX_FILE: '/elsewhere/index',
+        GIT_DIR: '/elsewhere/git',
+        git_work_tree: '/elsewhere/worktree',
+      },
+    );
+
+    expect(result).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].cmd).toBe('git');
+    expect(calls[0].args.slice(0, 2)).toEqual(['-C', checkout]);
+    expect(calls[0].opts.env.GIT_INDEX_FILE).toBeUndefined();
+    expect(calls[0].opts.env.GIT_DIR).toBeUndefined();
+    expect(calls[0].opts.env.git_work_tree).toBeUndefined();
+    expect(calls[0].opts.env.PATH).toBe(process.env.PATH);
   });
 
   it('full clean preserves the .rsstack workspace while removing target dirs', async () => {

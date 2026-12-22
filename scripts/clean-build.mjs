@@ -130,14 +130,31 @@ export function pathExists(p) {
 }
 
 /**
+ * Strip inherited Git environment overrides (e.g. `GIT_INDEX_FILE`, `GIT_DIR`) so a probe
+ * always inspects the checkout discovered from `-C <checkoutDir>` and its own index.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Record<string, string>}
+ */
+function gitEnvWithoutOverrides(env = process.env) {
+  /** @type {Record<string, string>} */
+  const clean = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value === undefined || key.toUpperCase().startsWith('GIT_')) continue;
+    clean[key] = value;
+  }
+  return clean;
+}
+
+/**
  * True only when Git confirms `absPath` is untracked inside its own checkout. Preserves the
  * file when the checkout metadata is missing, Git is unavailable, the path is tracked, or the
  * tracking status cannot be established.
  * @param {string} absPath
  * @param {(cmd: string, args: string[], opts: object) => {status?: number|null; error?: Error}} [spawnFn]
+ * @param {NodeJS.ProcessEnv} [baseEnv]
  * @returns {boolean}
  */
-export function isConfirmedUntracked(absPath, spawnFn = spawnSync) {
+export function isConfirmedUntracked(absPath, spawnFn = spawnSync, baseEnv = process.env) {
   const checkoutDir = dirname(absPath);
   if (!pathExists(join(checkoutDir, '.git'))) return false;
   let res;
@@ -145,13 +162,26 @@ export function isConfirmedUntracked(absPath, spawnFn = spawnSync) {
     res = spawnFn(
       'git',
       ['-C', checkoutDir, 'ls-files', '--error-unmatch', '--', basename(absPath)],
-      { stdio: 'ignore' },
+      { stdio: 'ignore', env: gitEnvWithoutOverrides(baseEnv) },
     );
   } catch {
     // catch-no-log-ok git unavailable / probe failed means tracking status is unknown
     return false;
   }
   return !res.error && res.status === 1;
+}
+
+export class SymlinkAncestorError extends Error {
+  /**
+   * @param {string} currentPath
+   * @param {string} entryName
+   */
+  constructor(currentPath, entryName) {
+    super(
+      `clean-build: refusing to follow symlink ancestor '${currentPath}' (entry '${entryName}')`,
+    );
+    this.name = 'SymlinkAncestorError';
+  }
 }
 
 /** @param {string} p @returns {boolean} */
@@ -193,9 +223,7 @@ export function resolvePaths(rootDir, entries) {
     for (let i = 0; i < parts.length - 1; i++) {
       current = joinUnderRoot(current, parts[i]);
       if (lstatIsSymbolicLink(current)) {
-        throw new Error(
-          `clean-build: refusing to follow symlink ancestor '${current}' (entry '${entry.name}')`,
-        );
+        throw new SymlinkAncestorError(current, entry.name);
       }
     }
   }
@@ -294,7 +322,15 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
   const { stdin = process.stdin, stdout = process.stdout, run = runCmd } = io;
   const flags = parseFlags(argv);
 
-  const paths = resolvePaths(rootDir, ALL_PATHS);
+  const paths = [];
+  for (const entry of ALL_PATHS) {
+    try {
+      paths.push(...resolvePaths(rootDir, [entry]));
+    } catch (err) {
+      if (!(err instanceof SymlinkAncestorError)) throw err;
+      stdout.write(`skipping ${entry.name} (symlink ancestor)\n`);
+    }
+  }
   const candidates = filterPaths(flags.full, paths);
   const existing = existingPaths(paths);
   const reinstall = flags.noRestore
