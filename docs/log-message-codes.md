@@ -1647,3 +1647,5 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1657` | src/main/ipc/tak-handlers.ts:getSettings                                            |
 | `mcL1658` | src/renderer/components/rngit/RngitPanel.tsx:apiFailure                             |
 | `mcL1659` | src/renderer/components/ReticulumPeerDetailModal.tsx:toggleFavorite                 |
+| `mcL1660` | src/renderer/lib/meshcoreObserverEngine.ts:reconcileMeshcoreObserver                |
+| `mcL1661` | src/renderer/hooks/useMeshcoreObserver.ts:startWhenEnabled                          |

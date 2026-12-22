@@ -2117,6 +2117,21 @@
       "duplicateWarning": "Outra conexão ativada tem como destino o mesmo broker (servidor e porta), de modo que os pacotes seriam publicados duas vezes.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Observador",
+      "shares": "Compartilha os pacotes MeshCore que seu rádio ouve com os analisadores que você escolher, junto com nome, chave pública, modelo, firmware, configurações de rádio e bateria. Sua localização não é adicionada.",
+      "analyzers": "Analisadores",
+      "coloradoOnly": "somente Colorado",
+      "statusSetup": "Escolha uma área e pelo menos um analisador. Nada é compartilhado até lá.",
+      "statusRadio": "Conecte um rádio MeshCore e o compartilhamento começa sozinho.",
+      "statusKey": "Este rádio não forneceu ao aplicativo a chave privada, usada para entrar nos analisadores. Importe a configuração do MeshCore no painel Rádio. A chave permanece neste computador.",
+      "statusConnecting": "Nenhum analisador conectado ainda.",
+      "statusSharing": "Compartilhando o que este rádio ouve.",
+      "noPackets": "Nenhum pacote ouvido ainda.",
+      "packets": "Pacotes compartilhados: {{packets}}. Último: {{when}}.",
+      "limit": "Todos os slots de conexão estão em uso. Desconecte um feed e tente novamente.",
+      "help": "Escolha até {{max}}; eles usam os mesmos slots de conexão dos feeds. Funciona melhor com um rádio que fica em um só lugar."
+    },
     "iataPicklist": {
       "label": "Área IATA",
       "placeholder": "Selecione sua área",

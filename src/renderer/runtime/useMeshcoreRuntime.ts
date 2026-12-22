@@ -1743,6 +1743,7 @@ export function useMeshcoreRuntime() {
    * event arrives a tick before setup-generation bump is observed (Fuzzy OpenHop write storms).
    */
   const meshcoreTcpBridgeDeadRef = useRef(false);
+  const isRadioLinkClosed = useCallback(() => meshcoreTcpBridgeDeadRef.current, []);
   /**
    * TCP: set once getSelfInfo + getContacts have resolved (contact payload held). OpenHop/pyMC often
    * clean-FINs at that moment — after capture we complete configured from the burst and defer
@@ -3424,7 +3425,6 @@ export function useMeshcoreRuntime() {
       meshcoreSessionPathUpdatedNodeIdsRef,
       meshcoreWaitingMessagesPollRef,
       meshcoreConnectTypeRef,
-      mqttStatusRef,
       isMqttPublishEligible: isMeshcoreMqttPublishEligible,
       myNodeNumRef,
       nicknameMapRef,
@@ -3683,6 +3683,8 @@ export function useMeshcoreRuntime() {
         if (typeof r?.firmware_build_date === 'string' && r.firmware_build_date.trim()) {
           next.firmwareVersion = r.firmware_build_date.trim();
         }
+        const { firmwareVersion } = parsePathHashModeFromDeviceQuery(response);
+        if (firmwareVersion) next.firmwareVersion = firmwareVersion;
         const ver = meshcoreCompanionProtocolVersionFromDeviceQuery(response);
         if (ver !== null) next.companionProtocolVersion = ver;
         const mm = meshcoreManufacturerModelFromDeviceQuery(response);
@@ -6358,21 +6360,6 @@ export function useMeshcoreRuntime() {
         useRelayCoverageStore
           .getState()
           .renameMessage(heardIdentityId, provisionalHeardId, channelMsgId);
-      }
-      if (isMeshcoreMqttPublishEligible()) {
-        void window.electronAPI.mqtt
-          .publishMeshcorePacketLog({
-            origin: selfInfo?.name ?? 'mesh-client',
-            snr: 0,
-            rssi: 0,
-            direction: 'tx',
-          })
-          .catch((e: unknown) => {
-            console.warn(
-              'mcL1241 [useMeshcoreRuntime] publishMeshcorePacketLog (sent via RF) error ' +
-                errLikeToLogString(e),
-            );
-          });
       }
     },
     [addMessage, fetchAndUpdateLocalStats, runMeshcoreUserTxWithLiveTcp, selfInfo],
@@ -12302,6 +12289,9 @@ export function useMeshcoreRuntime() {
   const latest_resolvedNodesRef = useRef(resolvedNodes);
   latest_resolvedNodesRef.current = resolvedNodes;
 
+  const anyMqttStatus = useMeshcoreMqttFeedStatusStore((s) =>
+    aggregateMeshcoreMqttStatus(s.statuses),
+  );
   useEffect(() => {
     const identityId = getIdentityIdForProtocol('meshcore') ?? meshcoreIdentityId;
     if (!identityId) return;
@@ -12318,9 +12308,10 @@ export function useMeshcoreRuntime() {
       manufacturerModel: state.manufacturerModel,
       batteryPercent: state.batteryPercent,
       batteryCharging: state.batteryCharging,
-      mqttStatus,
+      // Chat and every analyzer, as onStatus mirrors it; `mqttStatus` here is chat alone.
+      mqttStatus: anyMqttStatus,
     });
-  }, [meshcoreIdentityId, state, mqttStatus]);
+  }, [meshcoreIdentityId, state, anyMqttStatus]);
 
   useEffect(() => {
     const active = ['connected', 'configured', 'stale', 'reconnecting'].includes(state.status);
@@ -12577,6 +12568,7 @@ export function useMeshcoreRuntime() {
       meshcoreLocalStats:
         getIdentityNode(meshcoreIdentityIdRef.current, myNodeNumRef.current)
           ?.meshcore_local_stats ?? null,
+      isRadioLinkClosed,
       connect,
       disconnect,
       onPowerSuspend,
@@ -12748,6 +12740,7 @@ export function useMeshcoreRuntime() {
       channelDumpSendReady,
       selfInfo,
       meshcoreIdentityId,
+      isRadioLinkClosed,
       connect,
       disconnect,
       onPowerSuspend,

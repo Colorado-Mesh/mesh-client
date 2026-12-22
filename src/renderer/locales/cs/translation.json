@@ -2145,6 +2145,21 @@
       "duplicateWarning": "Další povolené připojení směřuje na stejného brokera (server a port), takže by byly pakety publikovány dvakrát.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Pozorovatel",
+      "shares": "Sdílí pakety MeshCore, které vaše rádio zachytí, s analyzátory, které vyberete, spolu s jeho názvem, veřejným klíčem, modelem, firmwarem, nastavením rádia a stavem baterie. Vaše poloha se nepřidává.",
+      "analyzers": "Analyzátory",
+      "coloradoOnly": "pouze Colorado",
+      "statusSetup": "Vyberte oblast a alespoň jeden analyzátor. Do té doby se nic nesdílí.",
+      "statusRadio": "Připojte rádio MeshCore a sdílení se spustí samo.",
+      "statusKey": "Toto rádio nepředalo aplikaci svůj soukromý klíč, kterým se přihlašujete k analyzátorům. Importujte jeho konfiguraci MeshCore v panelu Rádio. Klíč zůstává v tomto počítači.",
+      "statusConnecting": "Zatím není připojen žádný analyzátor.",
+      "statusSharing": "Sdílí se to, co toto rádio zachytí.",
+      "noPackets": "Zatím nebyly zachyceny žádné pakety.",
+      "packets": "Sdílené pakety: {{packets}}. Poslední: {{when}}.",
+      "limit": "Všechna místa pro připojení jsou obsazená. Odpojte některý kanál a zkuste to znovu.",
+      "help": "Vyberte nejvýše {{max}}; používají stejná místa pro připojení jako kanály. Nejlépe funguje s rádiem, které zůstává na jednom místě."
+    },
     "iataPicklist": {
       "label": "Oblast IATA",
       "placeholder": "Vyberte svou oblast IATA…",

@@ -8,11 +8,16 @@ import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import {
+  loadMeshcoreObserverSettings,
+  saveMeshcoreObserverSettings,
+} from '@/renderer/lib/meshcoreObserverSettings';
 import { registerMeshtasticSerialDisconnectTarget } from '@/renderer/lib/serialDisconnectRouter';
 import { listAnyInAppSerialHolders } from '@/renderer/lib/serialPortClaim';
 import type { GattBleDevice, SerialPort } from '@/shared/electron-api.types';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '../../shared/meshcoreMqttConnections';
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { useTroubleshooterActionsStore } from '../lib/connectionTroubleshooterActions';
 import type { FirmwareCheckResult } from '../lib/firmwareCheck';
@@ -1497,6 +1502,9 @@ describe('ConnectionPanel MQTT cancel while connecting', () => {
   it('calls mqtt.disconnect with meshcore when Cancel is pressed', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.mqtt.disconnect).mockClear();
+    useMeshcoreMqttFeedStatusStore
+      .getState()
+      .setStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID, 'connecting');
     render(
       <ConnectionPanel
         state={disconnectedState}
@@ -1509,6 +1517,9 @@ describe('ConnectionPanel MQTT cancel while connecting', () => {
     );
     await user.click(screen.getByRole('button', { name: /^Cancel / }));
     expect(window.electronAPI.mqtt.disconnect).toHaveBeenCalledWith('meshcore', 'chat');
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().reset();
+    });
   });
 });
 
@@ -4191,6 +4202,100 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     renderPanel();
     expect(screen.getByText('Connected')).toBeInTheDocument();
   });
+
+  it('offers the observer, off, for MeshCore only', () => {
+    const { unmount } = renderPanel();
+    expect(screen.getByRole('switch', { name: 'Observer' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    unmount();
+    for (const protocol of ['meshtastic', 'meshcom'] as const) {
+      const other = render(
+        <ConnectionPanel
+          state={disconnectedState}
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+          mqttStatus="disconnected"
+          protocol={protocol}
+        />,
+      );
+      expect(screen.queryByRole('switch', { name: 'Observer' })).toBeNull();
+      other.unmount();
+    }
+  });
+
+  it('leaves observer errors to the observer section', () => {
+    let emit: Parameters<typeof window.electronAPI.mqtt.onError>[0] = () => {};
+    vi.mocked(window.electronAPI.mqtt.onError).mockImplementation((cb) => {
+      emit = cb;
+      return () => {};
+    });
+    renderPanel();
+    act(() => {
+      emit({
+        error: 'Connection refused: Not authorized',
+        protocol: 'meshcore',
+        connectionId: 'observer:waev',
+      });
+    });
+    expect(screen.queryByText(/Unnamed feed/)).toBeNull();
+    act(() => {
+      emit({
+        error: 'Connection refused: Not authorized',
+        protocol: 'meshcore',
+        connectionId: 'feed-9',
+      });
+    });
+    expect(screen.getByText(/Unnamed feed/)).toBeInTheDocument();
+  });
+
+  it('shows the chat broker as connected only when chat is, not for an analyzer', () => {
+    // `mqttStatus` covers every MeshCore broker, so an analyzer alone makes it connected.
+    const chatHost = 'mqtt-us-v1.letsmesh.net';
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().setStatus('observer:meshmapper', 'connected');
+    });
+    renderPanel('connected');
+    const tiles = screen.getByRole('group', { name: 'Link status' });
+    expect(screen.getByRole('button', { name: `Connect ${chatHost}` })).toBeInTheDocument();
+    expect(tiles).not.toHaveTextContent(chatHost);
+
+    act(() => {
+      useMeshcoreMqttFeedStatusStore
+        .getState()
+        .setStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID, 'connected');
+    });
+    expect(screen.getByRole('button', { name: `Disconnect ${chatHost}` })).toBeInTheDocument();
+    expect(tiles).toHaveTextContent(`${chatHost}:443`);
+  });
+
+  it('turns the observer off with Disconnect all, not with a single feed', async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: ['waev'],
+    });
+    act(() => {
+      useMeshcoreMqttFeedStatusStore.getState().setStatus('feed-0', 'connected');
+    });
+    const user = userEvent.setup();
+    renderPanel('connected');
+    await user.click(screen.getByRole('button', { name: 'Disconnect Feed 0' }));
+    expect(loadMeshcoreObserverSettings().enabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Disconnect all' }));
+    expect(loadMeshcoreObserverSettings()).toEqual({
+      enabled: false,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: ['waev'],
+    });
+    expect(screen.getByRole('switch', { name: 'Observer' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
 });
 
 describe('ConnectionPanel serial held-by-other banner', () => {
@@ -4477,11 +4582,16 @@ describe('ConnectionPanel MQTT layout order', () => {
     });
   });
 
-  it('orders MeshCore as brokers → summary → editor when idle', () => {
+  it('orders MeshCore as brokers → summary → editor → options → observer when idle', () => {
     renderMqttPanel('meshcore');
     const summary = screen.getByTestId('mqtt-broker-summary');
     expectBefore(mqttAnchor('connection.mqtt.meshcoreFeeds'), summary);
     expectBefore(summary, mqttAnchor('connection.mqtt.meshcoreFeedName'));
+    // Between the list and its editor, the chat broker's settings read as the observer's.
+    expectBefore(
+      mqttAnchor('connection.mqtt.maxRetries'),
+      mqttAnchor('connection.mqtt.meshcoreObserver'),
+    );
   });
 
   it('orders MeshCom as brokers → summary → fields when idle', () => {

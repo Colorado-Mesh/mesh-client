@@ -2117,6 +2117,21 @@
       "duplicateWarning": "다른 활성화된 연결이 동일한 브로커(서버 및 포트)를 대상으로 하므로 패킷이 두 번 게시됩니다.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "관찰자",
+      "shares": "무선기가 수신한 MeshCore 패킷을 선택한 분석기와 공유합니다. 무선기의 이름, 공개 키, 모델, 펌웨어, 무선 설정, 배터리도 함께 전송됩니다. 위치는 추가되지 않습니다.",
+      "analyzers": "분석기",
+      "coloradoOnly": "콜로라도 전용",
+      "statusSetup": "지역과 분석기를 하나 이상 선택하세요. 그전에는 아무것도 공유되지 않습니다.",
+      "statusRadio": "MeshCore 무선기를 연결하면 공유가 자동으로 시작됩니다.",
+      "statusKey": "이 무선기가 분석기 로그인에 쓰이는 개인 키를 앱에 제공하지 않았습니다. 라디오 패널에서 MeshCore 구성을 가져오세요. 키는 이 컴퓨터에만 남습니다.",
+      "statusConnecting": "아직 연결된 분석기가 없습니다.",
+      "statusSharing": "이 무선기가 수신한 내용을 공유하고 있습니다.",
+      "noPackets": "아직 수신한 패킷이 없습니다.",
+      "packets": "공유한 패킷: {{packets}}. 마지막: {{when}}.",
+      "limit": "모든 연결 슬롯이 사용 중입니다. 피드 하나의 연결을 끊은 후 다시 시도하세요.",
+      "help": "최대 {{max}}개까지 선택할 수 있으며 피드와 같은 연결 슬롯을 사용합니다. 한곳에 고정된 무선기에 가장 적합합니다."
+    },
     "iataPicklist": {
       "label": "지역 IATA",
       "placeholder": "해당 지역선택",

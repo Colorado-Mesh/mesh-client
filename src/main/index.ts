@@ -473,6 +473,7 @@ const mqttManager = new MQTTManager();
 const meshtasticFeedPool = new (loadMeshtasticFeedPoolClass())();
 /** Chat connection + publish-only analyzer feeds (N brokers). */
 const meshcoreMqttPool = new (loadMeshcoreMqttPoolClass())();
+meshcoreMqttPool.setClientVersion(`mesh-client/${app.getVersion()}`);
 /** MeshCom uses the same generic MQTT.js adapter; envelopes are MeshCore-specific and ignored. */
 const meshcomMqttAdapter = new (loadMeshcoreMqttAdapterClass())('meshcom');
 
@@ -769,6 +770,8 @@ async function shutdownAppResources(): Promise<void> {
       meshtasticFeedPool.disconnect();
       meshcoreMqttPool.disconnect();
       meshcomMqttAdapter.disconnect();
+      // A running observer's "offline" message leaves before the process does.
+      await meshcoreMqttPool.settleGracefulEnds();
     } catch (err) {
       console.debug(
         '[main] MQTT disconnect during shutdown (ignored):',
@@ -1515,18 +1518,21 @@ function validateMqttPublishMeshcorePacketLogArgs(args: unknown): void {
     throw new Error('mqtt:publishMeshcorePacketLog: origin must be a non-empty string');
   if (a.origin.length > MAX_MESHCORE_PACKET_LOG_ORIGIN)
     throw new Error('mqtt:publishMeshcorePacketLog: origin too long');
+  if (
+    a.publicKey !== undefined &&
+    (typeof a.publicKey !== 'string' || !/^[0-9a-fA-F]{64}$/.test(a.publicKey))
+  )
+    throw new Error('mqtt:publishMeshcorePacketLog: publicKey must be 64 hex digits');
   const snr = Number(a.snr);
   const rssi = Number(a.rssi);
   if (!Number.isFinite(snr)) throw new Error('mqtt:publishMeshcorePacketLog: snr must be finite');
   if (!Number.isFinite(rssi)) throw new Error('mqtt:publishMeshcorePacketLog: rssi must be finite');
-  if (a.rawHex != null) {
-    if (typeof a.rawHex !== 'string')
-      throw new Error('mqtt:publishMeshcorePacketLog: rawHex invalid');
-    if (a.rawHex.length > MAX_MESHCORE_PACKET_LOG_RAW_HEX)
-      throw new Error('mqtt:publishMeshcorePacketLog: rawHex too long');
-    if (!/^[0-9a-fA-F]*$/.test(a.rawHex))
-      throw new Error('mqtt:publishMeshcorePacketLog: rawHex must be hex');
-  }
+  if (typeof a.rawHex !== 'string')
+    throw new Error('mqtt:publishMeshcorePacketLog: rawHex invalid');
+  if (a.rawHex.length > MAX_MESHCORE_PACKET_LOG_RAW_HEX)
+    throw new Error('mqtt:publishMeshcorePacketLog: rawHex too long');
+  if (a.rawHex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(a.rawHex))
+    throw new Error('mqtt:publishMeshcorePacketLog: rawHex must be hex');
 }
 
 function validateOptionalPskBase64(value: unknown, channel: string): void {
@@ -2349,6 +2355,8 @@ function createWindow() {
   win.webContents.on('did-navigate', () => {
     resetLogLineInterest();
     resetMqttBrokerRawInterest();
+    // The page decides whether to observe; the next one asks again if it is still on.
+    meshcoreMqttPool.setObserver(null);
   });
   win.webContents.on('did-finish-load', () => {
     retryRendererSpellcheck(win.webContents.session);
@@ -2596,6 +2604,8 @@ function createWindow() {
     // Drop stale +1 from the dead renderer; survivors remount after reload.
     resetLogLineInterest();
     resetMqttBrokerRawInterest();
+    // The page decides whether to observe; the next one asks again if it is still on.
+    meshcoreMqttPool.setObserver(null);
     if (details.reason === 'clean-exit' || isQuitting) {
       return;
     }
@@ -4049,27 +4059,17 @@ ipcMain.handle('mqtt:publishMeshcorePacketLog', (event, args) => {
     validateMqttPublishMeshcorePacketLogArgs(args);
     const a = args as {
       origin: string;
+      publicKey?: string;
       snr: number;
       rssi: number;
-      rawHex?: string;
-      len?: number;
-      packetType?: number;
-      route?: string;
-      payloadLen?: number;
-      hash?: string;
-      direction?: 'rx' | 'tx';
+      rawHex: string;
     };
     meshcoreMqttPool.publishPacketLog({
       origin: a.origin,
+      publicKey: a.publicKey,
       snr: a.snr,
       rssi: a.rssi,
       rawHex: a.rawHex,
-      len: a.len,
-      packetType: a.packetType,
-      route: a.route,
-      payloadLen: a.payloadLen,
-      hash: a.hash,
-      direction: a.direction,
     });
   } catch (err) {
     console.error(
@@ -4078,6 +4078,18 @@ ipcMain.handle('mqtt:publishMeshcorePacketLog', (event, args) => {
     );
     throw err;
   }
+});
+
+/** MeshCore observer: start, update, renew, or stop with `null`. The pool validates the config. */
+ipcMain.handle('mqtt:setMeshcoreObserver', (event, config: unknown) => {
+  assertIpcSender(event, 'mqtt:setMeshcoreObserver');
+  // The page sees its connections close during shutdown and would ask for them again.
+  if (isQuitting) return;
+  meshcoreMqttPool.setObserver(config);
+});
+ipcMain.handle('mqtt:getMeshcoreObserverState', (event) => {
+  assertIpcSender(event, 'mqtt:getMeshcoreObserverState');
+  return meshcoreMqttPool.getObserverState();
 });
 
 ipcMain.handle('mqtt:getCachedNodes', (event) => {

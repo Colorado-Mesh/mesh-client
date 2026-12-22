@@ -2163,6 +2163,21 @@
       "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Obserwator",
+      "shares": "Udostępnia pakiety MeshCore słyszane przez Twoje radio wybranym analizatorom, razem z jego nazwą, kluczem publicznym, modelem, oprogramowaniem, ustawieniami radia i stanem baterii. Twoja lokalizacja nie jest dodawana.",
+      "analyzers": "Analizatory",
+      "coloradoOnly": "tylko Kolorado",
+      "statusSetup": "Wybierz obszar i co najmniej jeden analizator. Do tego czasu nic nie jest udostępniane.",
+      "statusRadio": "Podłącz radio MeshCore, a udostępnianie rozpocznie się samo.",
+      "statusKey": "To radio nie przekazało aplikacji swojego klucza prywatnego, który służy do logowania w analizatorach. Zaimportuj jego konfigurację MeshCore w panelu Radio. Klucz pozostaje na tym komputerze.",
+      "statusConnecting": "Żaden analizator nie jest jeszcze połączony.",
+      "statusSharing": "Udostępnianie tego, co słyszy to radio.",
+      "noPackets": "Nie usłyszano jeszcze żadnych pakietów.",
+      "packets": "Udostępnione pakiety: {{packets}}. Ostatni: {{when}}.",
+      "limit": "Wszystkie miejsca na połączenia są zajęte. Rozłącz jeden kanał i spróbuj ponownie.",
+      "help": "Wybierz maksymalnie {{max}}; korzystają z tych samych miejsc na połączenia co kanały. Najlepiej sprawdza się z radiem, które stoi w jednym miejscu."
+    },
     "iataPicklist": {
       "label": "Obszar IATA",
       "placeholder": "Wybierz swój obszar IATA…",

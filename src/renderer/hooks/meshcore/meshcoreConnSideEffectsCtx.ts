@@ -7,13 +7,7 @@ import type {
   RxPacketEntry,
 } from '../../lib/meshcore/meshcoreHookTypes';
 import type { CliHistoryEntry, RepeaterCommandService } from '../../lib/repeaterCommandService';
-import type {
-  ChatMessage,
-  DeviceState,
-  MeshNode,
-  MQTTStatus,
-  TelemetryPoint,
-} from '../../lib/types';
+import type { ChatMessage, DeviceState, MeshNode, TelemetryPoint } from '../../lib/types';
 import type { PendingDmAckEntry } from './meshcoreHookPreamble';
 
 export interface ProcessWaitingMessagesOptions {
@@ -51,7 +45,8 @@ export interface MeshcoreConnSideEffectsCtx {
   meshcoreSessionPathUpdatedNodeIdsRef: RefObject<Set<number>>;
   meshcoreWaitingMessagesPollRef: RefObject<ReturnType<typeof setInterval> | null>;
   meshcoreConnectTypeRef: RefObject<'ble' | 'serial' | 'tcp'>;
-  mqttStatusRef: RefObject<MQTTStatus>;
+  /** Whether chat or any analyzer connection can take a heard packet. */
+  isMqttPublishEligible: () => boolean;
   myNodeNumRef: RefObject<number>;
   nicknameMapRef: RefObject<Map<number, string>>;
   /** Identity-scoped `nodeStore` snapshot — the runtime no longer keeps a node mirror. */

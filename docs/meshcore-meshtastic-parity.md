@@ -173,7 +173,7 @@ Interim broker format until a binary/official MeshCore MQTT layout ships:
 }
 ```
 
-Subscribes under `{topicPrefix}/#`. Outbound optional publish uses `mqtt:publishMeshcore` → `{topicPrefix}/meshcore/chat` (JSON same shape). **LetsMesh public brokers** do not use that path for MQTT-only chat without a radio; optional **Packet logger** (`mqtt:publishMeshcorePacketLog`) publishes RX packet summaries to `{topicPrefix}/meshcore/packets` using meshcoretomqtt-shaped JSON; implemented in [`MeshcoreMqttAdapter.publishPacketLog`](../src/main/meshcore-mqtt-adapter.ts) (see [letsmesh-mqtt-auth.md](letsmesh-mqtt-auth.md) § Packet logger). Debug logging is sampled to suppress repeated decode failures and noise (traceroute, empty-type JSON).
+Subscribes under `{topicPrefix}/#`. Outbound optional publish uses `mqtt:publishMeshcore` → `{topicPrefix}/meshcore/chat` (JSON same shape). **LetsMesh public brokers** do not use that path for MQTT-only chat without a radio; the optional **Observer** and **Packet logger** (`mqtt:publishMeshcorePacketLog`) publish heard packets to `{topicPrefix}/{pubKey}/packets` in the meshcoretomqtt format; implemented in [`MeshcoreMqttPool.publishPacketLog`](../src/main/meshcore-mqtt-pool.ts) (see [letsmesh-mqtt-auth.md](letsmesh-mqtt-auth.md#packet-logger--analyzer)). Debug logging is sampled to suppress repeated decode failures and noise (traceroute, empty-type JSON).
 
 ## Meshtastic MQTT network presets
 
@@ -246,6 +246,6 @@ On upgrade, the legacy MeshMapper host `mqtt.meshmapper.cc` is rewritten to `mqt
 
 Import a MeshCore config JSON file (Radio tab) when you need credentials before connecting a radio, or to replace missing data; otherwise connecting the MeshCore radio first fills the same cache. The implementation is in [`letsMeshJwt.ts`](../src/renderer/lib/letsMeshJwt.ts).
 
-### Packet logger (optional)
+### Observer and packet logger (optional)
 
-The optional **Packet logger** publishes RX packet summaries to `meshcore/packets` under the topic prefix using meshcoretomqtt-shaped JSON. See [`letsmesh-mqtt-auth.md`](letsmesh-mqtt-auth.md) for details.
+MeshCore only; Meshtastic has no counterpart (`hasMqttObserver`). The **Observer** reports heard packets and the radio's status to the analyzers you pick. The **Packet logger** on a saved connection sends heard packets only. Both are off by default. See [Observer](letsmesh-mqtt-auth.md#observer) for what is shared and the message format.

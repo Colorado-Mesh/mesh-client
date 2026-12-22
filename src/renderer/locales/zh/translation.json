@@ -2116,6 +2116,21 @@
       "duplicateWarning": "另一个已启用的连接指向同一代理（服务器和端口），因此数据包将被发布两次。",
       "brokerError": "{{name}}：{{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "观察者",
+      "shares": "将您的电台收到的 MeshCore 数据包分享给您选择的分析平台，同时发送电台的名称、公钥、型号、固件、无线电设置和电量。不会添加您的位置。",
+      "analyzers": "分析平台",
+      "coloradoOnly": "仅限科罗拉多",
+      "statusSetup": "请选择一个区域和至少一个分析平台。在此之前不会分享任何内容。",
+      "statusRadio": "连接 MeshCore 电台后，分享会自动开始。",
+      "statusKey": "此电台尚未向应用提供私钥，登录分析平台需要用到它。请在无线电面板中导入其 MeshCore 配置。私钥只保留在这台电脑上。",
+      "statusConnecting": "尚未连接任何分析平台。",
+      "statusSharing": "正在分享此电台收到的内容。",
+      "noPackets": "尚未收到数据包。",
+      "packets": "已分享数据包：{{packets}}。最近一次：{{when}}。",
+      "limit": "所有连接槽位都在使用中。请断开一个源，然后重试。",
+      "help": "最多选择 {{max}} 个；它们与源共用连接槽位。最适合固定在一处的电台。"
+    },
     "iataPicklist": {
       "label": "IATA区域",
       "placeholder": "选择你的區域",

@@ -2117,6 +2117,21 @@
       "duplicateWarning": "Een andere ingeschakelde verbinding richt zich op dezelfde broker (server en poort), dus pakketten zouden twee keer worden gepubliceerd.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Waarnemer",
+      "shares": "Deelt de MeshCore-pakketten die uw radio hoort met de analysediensten die u kiest, samen met de naam, openbare sleutel, model, firmware, radio-instellingen en batterij van de radio. Uw locatie wordt niet toegevoegd.",
+      "analyzers": "Analysediensten",
+      "coloradoOnly": "alleen Colorado",
+      "statusSetup": "Kies een gebied en minstens één analysedienst. Tot dan wordt er niets gedeeld.",
+      "statusRadio": "Verbind een MeshCore-radio en het delen begint vanzelf.",
+      "statusKey": "Deze radio heeft de app zijn privésleutel niet gegeven, waarmee u bij de analysediensten wordt aangemeld. Importeer de MeshCore-configuratie in het Radio-paneel. De sleutel blijft op deze computer.",
+      "statusConnecting": "Er is nog geen analysedienst verbonden.",
+      "statusSharing": "Wat deze radio hoort wordt gedeeld.",
+      "noPackets": "Nog geen pakketten gehoord.",
+      "packets": "Gedeelde pakketten: {{packets}}. Laatste: {{when}}.",
+      "limit": "Alle verbindingsslots zijn in gebruik. Verbreek een feed en probeer het opnieuw.",
+      "help": "Kies er maximaal {{max}}; ze gebruiken dezelfde verbindingsslots als feeds. Werkt het best met een radio die op één plek blijft."
+    },
     "iataPicklist": {
       "label": "Regio IATA",
       "placeholder": "Selecteer je regio IATA…",

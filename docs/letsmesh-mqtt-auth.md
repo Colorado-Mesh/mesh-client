@@ -45,9 +45,32 @@ If you use MQTT **before** ever connecting a MeshCore radio, or stored identity 
 
 ## Packet logger / Analyzer
 
-Many MeshCore MQTT operators provide a **packet logger** or **Analyzer** service: clients contribute **observed** traffic (e.g. packet captures) for the map and web UI; similar to [meshcoretomqtt](https://github.com/Andrew-a-g/meshcoretomqtt) (topics such as `meshcore/packets` with JSON metadata).
+Many MeshCore MQTT operators run a **packet analyzer**: people contribute the packets their radio hears, and the analyzer builds a map and web UI from them. mesh-client can contribute in two ways, both off by default:
 
-In mesh-client, optional **Packet logger** (off by default) publishes RX summaries from the radio to `{topicPrefix}/meshcore/packets` using the JSON envelope shown above. Confirm broker ACLs and observer onboarding expectations with your operator docs.
+- **Observer** (Connection → MQTT): one switch that reports heard packets and the radio's status to the analyzers you pick. Use this one to act as an observer.
+- **Packet logger** on a saved MQTT connection (chat or feed): sends heard packets over that connection only, without a status message.
+
+Both send the [packet message](#packet-message) below.
+
+## Observer
+
+An observer uploads what one radio hears, plus that radio's own status, the way [meshcoretomqtt](https://github.com/Cisien/meshcoretomqtt) and the MeshCore observer firmware do.
+
+**Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to three analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected.
+
+**What is shared:** every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
+
+**What it needs:** the radio's private key, because analyzers check a login signed with it ([Manual token](#manual-token) explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.
+
+**Where to run it:** a radio that stays in one place gives analyzers the most useful data. MeshMapper asks for stationary observers.
+
+**Behavior:**
+
+- It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
+- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it. Otherwise it opens its own, which counts toward the three feed connections.
+- An analyzer that refuses the login or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
+- **Disconnect all** on the MQTT card also switches the observer off.
+- The setting belongs to the active mesh profile.
 
 ## Proactive JWT refresh
 
@@ -85,44 +108,57 @@ Published to `{topicPrefix}/{pubKey}/chat` (with origin_id) or `{topicPrefix}/me
 
 When publishing with a `v1_<pubKey>` username, mesh-client adds `origin_id` (uppercase hex) to the envelope.
 
-### Packet logger envelope
+### Packet message
 
-Published to `{topicPrefix}/{pubKey}/packets` or `{topicPrefix}/meshcore/packets`:
+Published by the observer and the packet logger to `{topicPrefix}/{pubKey}/packets` for a `v1_<pubKey>` login, or `{topicPrefix}/meshcore/packets` for other logins. Values are strings, as meshcoretomqtt sends them:
 
 ```json
 {
-  "origin_id": "AABBCCDDEEFF001122",
-  "origin": "!abcdef00",
-  "timestamp": "2024-11-14T10:30:00.000Z",
+  "origin": "Base station",
+  "origin_id": "AB…64 hex characters…CD",
+  "timestamp": "2026-12-21T10:30:00.000Z",
   "type": "PACKET",
   "direction": "rx",
   "time": "10:30:00",
-  "date": "14/11/2024",
-  "len": 24,
-  "packet_type": 0,
-  "route": "direct",
-  "payload_len": 12,
-  "raw": "3c010002...",
-  "SNR": 10.5,
-  "RSSI": -90,
-  "hash": "abc123"
+  "date": "21/12/2026",
+  "len": "24",
+  "packet_type": "5",
+  "route": "F",
+  "payload_len": "20",
+  "raw": "1502A1B2…",
+  "SNR": "10.5",
+  "RSSI": "-90",
+  "hash": "9F2C4E6A8B0D1F35"
 }
 ```
 
-**Fields:**
+- `origin`, `origin_id`: name and public key of the radio that heard the packet (`origin_id` only with a `v1_` login)
+- `timestamp`, `time`, `date`: when it was heard, in UTC (`date` is DD/MM/YYYY)
+- `len`, `payload_len`: bytes in the whole packet and in its payload
+- `packet_type`, `route`: MeshCore payload type number, and `F` (flood), `D` (direct) or `T` (direct with transport codes)
+- `path`: hop hashes of a direct packet, comma-separated; left out for floods
+- `raw`: the whole packet in hex
+- `SNR`, `RSSI`: signal at this radio, in dB and dBm
+- `hash`: MeshCore's own packet hash (first 8 bytes of a SHA-256), the same for every observer that heard the packet
 
-- `origin_id`: sender's public key (uppercase hex, included when publishing with v1 auth)
-- `origin`: sender node ID (Meshtastic-style `!<hex>` or decimal)
-- `timestamp`: ISO 8601 timestamp
-- `type`: always `"PACKET"`
-- `direction`: `"rx"` or `"tx"`
-- `time`: HH:MM:SS local time
-- `date`: DD/MM/YYYY
-- `len`: total packet length in bytes
-- `packet_type`: MeshCore packet type number
-- `route`: routing type: `"direct"`, `"mqtt"`, or hop count like `"1"`, `"2"`
-- `payload_len`: payload byte length
-- `raw`: raw packet hex (truncated to 2048 chars)
-- `SNR`: signal-to-noise ratio (dB)
-- `RSSI`: received signal strength (dBm)
-- `hash`: packet hash for deduplication
+Frames that cannot be read as a MeshCore packet are not sent.
+
+### Observer status message
+
+Published by the observer to `{topicPrefix}/{pubKey}/status` when it connects, when the radio's first counters arrive, when its details change, and every 5 minutes. `offline` is sent when it stops, and is also the last will of each connection to a chosen analyzer that opens while the observer runs. Messages are not retained.
+
+```json
+{
+  "status": "online",
+  "timestamp": "2026-12-21T10:30:00.000Z",
+  "origin": "Base station",
+  "origin_id": "AB…64 hex characters…CD",
+  "model": "Heltec V3",
+  "firmware_version": "v1.12.0",
+  "radio": "910.525,62.5,7,5",
+  "client_version": "mesh-client/x.y.z",
+  "stats": { "battery_mv": 4100, "uptime_secs": 86400, "noise_floor": -118 }
+}
+```
+
+`radio` is frequency (MHz), bandwidth (kHz), spreading factor and coding rate. `stats` holds the counters the radio reports, and is left out when it reports none.

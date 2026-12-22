@@ -6,6 +6,10 @@ import {
   MESHCORE_MQTT_SETTINGS_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import { MESHCORE_MQTT_PRESET_STORAGE_KEY } from '@/renderer/lib/meshcoreMqttPresets';
+import {
+  MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_STORAGE_KEY,
+} from '@/renderer/lib/meshcoreObserverFlags';
 import { loadMeshtasticMqttFeeds } from '@/renderer/lib/meshtasticMqttFeeds';
 import { MESHTASTIC_MQTT_FEEDS_STORAGE_KEY } from '@/renderer/lib/meshtasticMqttFeedStorageKey';
 import { MESHTASTIC_MQTT_SETTINGS_KEY } from '@/renderer/lib/meshtasticMqttSettingsStorage';
@@ -42,6 +46,7 @@ interface MqttLiveBundle {
   feedsKey?: string;
   feedsSecretKey?: string;
   presetKey?: string;
+  observerKey?: string;
 }
 
 const MQTT_LIVE_BUNDLES: readonly MqttLiveBundle[] = [
@@ -59,6 +64,7 @@ const MQTT_LIVE_BUNDLES: readonly MqttLiveBundle[] = [
     feedsKey: MESHCORE_MQTT_FEEDS_STORAGE_KEY,
     feedsSecretKey: MESHCORE_MQTT_FEEDS_SECRET_KEY,
     presetKey: MESHCORE_MQTT_PRESET_STORAGE_KEY,
+    observerKey: MESHCORE_OBSERVER_STORAGE_KEY,
   },
   {
     settingsKey: MESHCOM_MQTT_SETTINGS_KEY,
@@ -152,6 +158,7 @@ export async function stashMqttForProfile(profileId: MeshProfileId): Promise<voi
     if (bundle.feedsKey) copyLocalToProfileScope(bundle.feedsKey, profileId);
     if (bundle.feedsSecretKey) await copySecretToProfileScope(bundle.feedsSecretKey, profileId);
     if (bundle.presetKey) copyLocalToProfileScope(bundle.presetKey, profileId);
+    if (bundle.observerKey) copyLocalToProfileScope(bundle.observerKey, profileId);
   }
 }
 
@@ -172,6 +179,7 @@ export async function restoreMqttForProfile(profileId: MeshProfileId): Promise<v
     if (bundle.feedsSecretKey) {
       await restoreSecretFromProfileScope(bundle.feedsSecretKey, profileId);
     }
+    if (bundle.observerKey) restoreLocalFromProfileScope(bundle.observerKey, profileId);
     if (bundle.presetKey) {
       const scoped = meshProfileScopedLocalKey(bundle.presetKey, profileId);
       const raw = localStorage.getItem(scoped);
@@ -215,6 +223,7 @@ async function flushMeshProfileMqttUi(): Promise<void> {
 
 function notifyMeshProfileMqttRebound(): void {
   dispatchMqttUiEvent(MESH_PROFILE_MQTT_REBOUND_EVENT);
+  dispatchMqttUiEvent(MESHCORE_OBSERVER_CHANGED_EVENT);
 }
 
 /**

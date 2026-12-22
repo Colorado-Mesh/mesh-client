@@ -1657,6 +1657,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1657: 'src/main/ipc/tak-handlers.ts:getSettings',
   mcL1658: 'src/renderer/components/rngit/RngitPanel.tsx:apiFailure',
   mcL1659: 'src/renderer/components/ReticulumPeerDetailModal.tsx:toggleFavorite',
+  mcL1660: 'src/renderer/lib/meshcoreObserverEngine.ts:reconcileMeshcoreObserver',
+  mcL1661: 'src/renderer/hooks/useMeshcoreObserver.ts:startWhenEnabled',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

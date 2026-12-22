@@ -183,6 +183,8 @@ const RENDERER_LOGIC_EXCLUDE = [
   'src/renderer/lib/meshcoreLateRfHopEnrichment.test.ts',
   'src/renderer/lib/meshcoreMqttSettingsStorage.test.ts',
   'src/renderer/lib/meshcoreMqttFeeds.test.ts',
+  'src/renderer/lib/meshcoreObserverEngine.test.ts',
+  'src/renderer/lib/meshcoreObserverSettings.test.ts',
   'src/renderer/lib/meshtasticMqttFeeds.test.ts',
   'src/renderer/lib/mqttFeedStorage.test.ts',
   'src/renderer/lib/meshtasticMqttFeedConnect.test.ts',

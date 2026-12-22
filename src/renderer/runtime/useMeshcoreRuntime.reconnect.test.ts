@@ -881,6 +881,10 @@ describe('meshcoreConnSideEffects disconnected handler (regression)', () => {
     );
   });
 
+  it('uploads heard packets only: a channel send adds no empty analyzer record', () => {
+    expect(RUNTIME_SOURCE).not.toContain('publishMeshcorePacketLog');
+  });
+
   it('marks event 131 and treats silent syncNextMessage timeout as empty queue', () => {
     expect(CONN_EVENTS_SOURCE).toContain('markMeshcoreMsgWaitingEvent()');
     expect(CONN_EVENTS_SOURCE).toMatch(/isMeshcoreSyncNextMessageTimeoutError\(e\)[\s\S]*?break;/);

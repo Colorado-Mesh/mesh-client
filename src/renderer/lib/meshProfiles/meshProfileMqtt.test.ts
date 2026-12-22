@@ -6,6 +6,10 @@ import {
   MESHCORE_MQTT_SETTINGS_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import {
+  MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_STORAGE_KEY,
+} from '@/renderer/lib/meshcoreObserverFlags';
+import {
   MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
   MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
 } from '@/renderer/lib/meshtasticMqttFeeds';
@@ -123,6 +127,25 @@ describe('meshProfileMqtt', () => {
     await restoreMqttForProfile('travel-uuid-1');
     expect(localStorage.getItem(MESHTASTIC_MQTT_FEEDS_STORAGE_KEY)).toBeNull();
     expect(getCachedSecureSecret(MESHTASTIC_MQTT_FEEDS_SECRET_KEY)).toBeNull();
+  });
+
+  it('keeps the MeshCore observer per profile, off for a profile that never set it', async () => {
+    const on = JSON.stringify({
+      enabled: true,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: ['waev'],
+    });
+    localStorage.setItem(MESHCORE_OBSERVER_STORAGE_KEY, on);
+    const heard = vi.fn();
+    window.addEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
+
+    await prepareMqttForMeshProfileSwitch('home', 'travel-uuid-1');
+    expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
+
+    await prepareMqttForMeshProfileSwitch('travel-uuid-1', 'home');
+    expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBe(on);
+    window.removeEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
   });
 
   it('closes every Meshtastic uplink feed before a profile switch', async () => {

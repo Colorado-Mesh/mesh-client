@@ -2117,6 +2117,21 @@
       "duplicateWarning": "Eine weitere aktivierte Verbindung zielt auf denselben Broker (Server und Port) ab, sodass Pakete zweimal veröffentlicht werden.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Beobachter",
+      "shares": "Teilt die MeshCore-Pakete, die Ihr Funkgerät hört, mit den von Ihnen gewählten Analysediensten, zusammen mit dessen Namen, öffentlichem Schlüssel, Modell, Firmware, Funkeinstellungen und Akkustand. Ihr Standort wird nicht hinzugefügt.",
+      "analyzers": "Analysedienste",
+      "coloradoOnly": "nur Colorado",
+      "statusSetup": "Wählen Sie ein Gebiet und mindestens einen Analysedienst. Bis dahin wird nichts geteilt.",
+      "statusRadio": "Verbinden Sie ein MeshCore-Funkgerät, dann beginnt das Teilen von selbst.",
+      "statusKey": "Dieses Funkgerät hat der App seinen privaten Schlüssel nicht gegeben, mit dem Sie bei den Analysediensten angemeldet werden. Importieren Sie seine MeshCore-Konfiguration im Radio-Panel. Der Schlüssel bleibt auf diesem Computer.",
+      "statusConnecting": "Noch ist kein Analysedienst verbunden.",
+      "statusSharing": "Was dieses Funkgerät hört, wird geteilt.",
+      "noPackets": "Noch keine Pakete gehört.",
+      "packets": "Geteilte Pakete: {{packets}}. Letztes: {{when}}.",
+      "limit": "Alle Verbindungsplätze sind belegt. Trennen Sie einen Feed und versuchen Sie es erneut.",
+      "help": "Wählen Sie bis zu {{max}}; sie nutzen dieselben Verbindungsplätze wie Feeds. Am besten mit einem Funkgerät, das an einem Ort bleibt."
+    },
     "iataPicklist": {
       "label": "Gebiet IATA",
       "placeholder": "Wählen Sie den Ort",

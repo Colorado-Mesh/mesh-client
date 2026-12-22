@@ -109,7 +109,7 @@ function makeHarness(overrides?: {
     meshcoreSessionPathUpdatedNodeIdsRef: ref(new Set<number>()),
     meshcoreWaitingMessagesPollRef: ref<ReturnType<typeof setInterval> | null>(null),
     meshcoreConnectTypeRef: ref<'ble' | 'serial' | 'tcp'>('ble'),
-    mqttStatusRef: ref('disconnected' as const),
+    isMqttPublishEligible: () => false,
     myNodeNumRef: ref(1),
     nicknameMapRef: ref(new Map<number, string>()),
     readNodes: () => getIdentityNodeMap(ID),
@@ -432,16 +432,31 @@ describe('attachMeshcoreConnSideEffects', () => {
     expect(h.ingestResponse).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['any broker is connected, chat or not', true, 1],
+    ['no broker is connected', false, 0],
+  ])('decides packet uploads by whether %s', (_name, eligible, uploads) => {
+    const h = makeHarness();
+    h.ctx.isMqttPublishEligible = () => eligible;
+    vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog).mockClear();
+    detach = attachMeshcoreConnSideEffects(h.conn, h.ctx);
+    dispatch({
+      type: 'meshcore_rf_rx',
+      payload: { lastSnr: 1, lastRssi: -70, raw: Uint8Array.from([0x09, 0x00, 1, 0x33, 0x44]) },
+    });
+    expect(window.electronAPI.mqtt.publishMeshcorePacketLog).toHaveBeenCalledTimes(uploads);
+  });
+
   it('rate-limits MQTT packet-log publishes with a token bucket', () => {
     const h = makeHarness();
-    h.ctx.mqttStatusRef.current = 'connected';
+    h.ctx.isMqttPublishEligible = () => true;
     detach = attachMeshcoreConnSideEffects(h.conn, h.ctx);
     const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
 
     for (let i = 0; i < 20; i += 1) {
       dispatch({
         type: 'meshcore_rf_rx',
-        payload: { lastSnr: 1, lastRssi: -70, raw: Uint8Array.from([i, 0x22, 0x33, 0x44]) },
+        payload: { lastSnr: 1, lastRssi: -70, raw: Uint8Array.from([0x09, 0x00, i, 0x33, 0x44]) },
       });
     }
 

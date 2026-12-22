@@ -20,6 +20,7 @@ import { ICON_MD } from '@/renderer/lib/icons/iconClass';
 import { useParentIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
 import { SpinnerIcon, SpinnerIconLg } from '@/renderer/lib/icons/spinnerIcon';
 import { meshcoreTargetsSharedMeshtasticBlePeripheral } from '@/renderer/lib/meshcoreDualNobleBleInit';
+import { turnOffMeshcoreObserver } from '@/renderer/lib/meshcoreObserverSettings';
 import { markMqttUserDisconnect } from '@/renderer/lib/mqttDisconnectIntent';
 import { parseTcpAddress } from '@/renderer/lib/parseTcpAddress';
 import { cancelProtocolRfAutoConnect } from '@/renderer/lib/protocolRfAutoConnectGate';
@@ -47,6 +48,7 @@ import {
   MAX_MESHCORE_MQTT_PUBLISH_FEEDS,
   MESHCORE_MQTT_CHAT_CONNECTION_ID,
 } from '@/shared/meshcoreMqttConnections';
+import { isMeshcoreObserverConnectionId } from '@/shared/meshcoreObserver';
 import {
   clampMqttMaxRetries,
   MQTT_DEFAULT_RECONNECT_ATTEMPTS,
@@ -278,6 +280,7 @@ import FirmwareStatusIndicator from './FirmwareStatusIndicator';
 import { HelpTooltip } from './HelpTooltip';
 import { MeshComConnectionHints } from './MeshComConnectionHints';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
+import { MeshcoreObserverSection } from './MeshcoreObserverSection';
 import { MeshtasticMqttFeedsSection } from './MeshtasticMqttFeedsSection';
 import { MqttBrokerEditor } from './MqttBrokerEditor';
 import { MqttBrokerRow } from './MqttBrokerRow';
@@ -1078,6 +1081,8 @@ function LoraConnectionPanelImpl({
       if (mqttProtocol !== protocol) return;
       // Meshtastic publish-only feed errors are shown by MeshtasticMqttFeedsSection.
       if (protocol === 'meshtastic' && connectionId) return;
+      // Observer errors are shown beside each analyzer by MeshcoreObserverSection.
+      if (connectionId && isMeshcoreObserverConnectionId(connectionId)) return;
       if (connectionId) markMeshcoreDirty(connectionId);
       const meshcoreHint =
         protocol === 'meshcore'
@@ -3480,10 +3485,9 @@ function LoraConnectionPanelImpl({
   const meshcoreFeedLabel = (feed: MeshcoreMqttFeed): string =>
     feed.name.trim() || t('connectionPanel.meshcoreFeeds.unnamedFeed');
 
+  // `mqttStatus` covers chat and every analyzer, so each row reads its own connection.
   const meshcoreConnectionStatus = (connectionId: string): MQTTStatus =>
-    connectionId === MESHCORE_MQTT_CHAT_CONNECTION_ID
-      ? mqttStatus
-      : (meshcoreFeedStatuses[connectionId] ?? 'disconnected');
+    meshcoreFeedStatuses[connectionId] ?? 'disconnected';
 
   /** Any live MQTT session for this protocol (primary broker or publish-only feeds). */
   const mqttRateActive =
@@ -3792,7 +3796,7 @@ function LoraConnectionPanelImpl({
             id: MESHCORE_MQTT_CHAT_CONNECTION_ID,
             name: meshcoreChatLabel,
             isChat: true,
-            status: mqttStatus,
+            status: meshcoreConnectionStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID),
             settings: meshcoreMqttSettings,
           })}
           {meshcoreFeeds.map((feed) =>
@@ -4762,6 +4766,12 @@ function LoraConnectionPanelImpl({
       {mqttBrokerDetails}
       {mqttSharedOptions}
       {mqttConnectActions}
+      {capabilities.hasMqttObserver ? (
+        <MeshcoreObserverSection
+          active={!hidden}
+          chatTopicPrefix={meshcoreMqttSettings.topicPrefix}
+        />
+      ) : null}
     </div>
   );
 
@@ -4778,6 +4788,8 @@ function LoraConnectionPanelImpl({
             icon={<Unplug aria-hidden className={ICON_MD} size={16} />}
             onClick={() => {
               disconnectMqtt('panel');
+              // Left on, the observer would reconnect at once.
+              if (capabilities.hasMqttObserver) turnOffMeshcoreObserver();
             }}
           >
             {protocol === 'meshcore'
@@ -4935,6 +4947,11 @@ function LoraConnectionPanelImpl({
     : [reconnectTileDetail, meshcomNetworkTimeDetail]
         .filter((part): part is string => !!part)
         .join(' · ');
+  /** The broker whose address the MQTT tile shows; with only analyzers up there is none. */
+  const tileBrokerStatus =
+    protocol === 'meshcore'
+      ? meshcoreConnectionStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID)
+      : mqttStatus;
   const statusTiles = (
     <ConnectionStatusTiles
       link={{
@@ -4954,7 +4971,7 @@ function LoraConnectionPanelImpl({
               status: mqttStatus,
               connectionLoss: mqttConnectionLoss,
               server:
-                mqttStatus === 'connected' || mqttStatus === 'connecting'
+                tileBrokerStatus === 'connected' || tileBrokerStatus === 'connecting'
                   ? `${activeMqttSettings.server}:${activeMqttSettings.port}`
                   : undefined,
             }

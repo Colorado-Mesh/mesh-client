@@ -9,6 +9,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 
+import { bytesToHex } from '../../../shared/hexBytes';
 import {
   meshCorePathInvariantPayloadId,
   meshCorePathInvariantPayloadIdHex,
@@ -66,7 +67,7 @@ import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
 import { getStoredMeshProtocol } from '../storedMeshProtocol';
 import { meshNodeToNodeRecord } from '../storeRecordAdapters';
 import { MESHCORE_RAW_SELF_FLOOD_ADVERT_COALESCE_MS } from '../timeConstants';
-import type { MeshNode, MQTTStatus, TelemetryPoint } from '../types';
+import type { MeshNode, TelemetryPoint } from '../types';
 import {
   getMeshcoreChannelSecretsByIndex,
   hasOpenHeardRepeatWindow,
@@ -93,9 +94,8 @@ export interface MeshcoreRfRxDeps {
   nicknameMapRef: RefObject<Map<number, string>>;
   selfInfoRef: RefObject<MeshCoreSelfInfo | null>;
   rawPacketsRef: RefObject<RxPacketEntry[]>;
-  mqttStatusRef: RefObject<MQTTStatus>;
-  /** Chat OR any analyzer feed accepts packet logs. Falls back to the chat status ref. */
-  isMqttPublishEligible?: () => boolean;
+  /** Whether chat or any analyzer connection can take a heard packet. */
+  isMqttPublishEligible: () => boolean;
   lastPacketLogPublishFailureLogAtRef: RefObject<number>;
   /** Token bucket created once at attach time; shared across every RF RX in the session. */
   mqttPacketLogBucket: MeshcoreMqttPacketLogBucket;
@@ -126,15 +126,6 @@ export interface MeshcoreRfParseContext {
   advertLon: number | null;
   advertTimestampSec: number | null;
   parseOk: boolean;
-}
-
-interface MeshcoreRfMqttPacketLogFields {
-  rawHex: string;
-  len: number;
-  packetType?: number;
-  route?: string;
-  payloadLen: number;
-  hash?: string;
 }
 
 /**
@@ -616,20 +607,6 @@ function pushMeshcoreRfRawPacketLog(
   meshcoreRawPacketAppenderFor(deps).append(rxEntry);
 }
 
-function buildMeshcoreRfMqttPacketLogFields(
-  ctx: MeshcoreRfParseContext,
-  rawU8: Uint8Array,
-): MeshcoreRfMqttPacketLogFields {
-  return {
-    rawHex: Array.from(rawU8, (b) => b.toString(16).padStart(2, '0')).join(''),
-    len: rawU8.length,
-    payloadLen: rawU8.length,
-    packetType: ctx.parsed.ok ? ctx.parsed.payloadTypeNibble : undefined,
-    route: ctx.routeTypeString ?? undefined,
-    hash: ctx.messageFingerprintHex ?? undefined,
-  };
-}
-
 /**
  * Noisy payload types for MeshCore:
  * FLOOD (1001) discovery floods indicate routing loops or lost paths;
@@ -825,36 +802,30 @@ function recordMeshcoreForeignLoraFingerprint(
     );
 }
 
+/** `frame` is null for a packet that could not be decoded: nothing an analyzer can use. */
 function publishMeshcoreRfMqttPacketLog(
-  fields: MeshcoreRfMqttPacketLogFields | null,
+  frame: Uint8Array | null,
   snr: number,
   rssi: number,
   deps: Pick<
     MeshcoreRfRxDeps,
-    | 'mqttStatusRef'
     | 'isMqttPublishEligible'
     | 'lastPacketLogPublishFailureLogAtRef'
     | 'selfInfoRef'
     | 'mqttPacketLogBucket'
   >,
 ): void {
-  const eligible = deps.isMqttPublishEligible
-    ? deps.isMqttPublishEligible()
-    : deps.mqttStatusRef.current === 'connected';
-  if (!eligible) return;
+  if (!frame || !deps.isMqttPublishEligible()) return;
   const nowMs = Date.now();
   if (!tryTakeMeshcoreMqttPacketLogToken(deps.mqttPacketLogBucket, nowMs)) return;
+  const self = deps.selfInfoRef.current;
   void window.electronAPI.mqtt
     .publishMeshcorePacketLog({
-      origin: deps.selfInfoRef.current?.name ?? 'mesh-client',
+      origin: self?.name ?? 'mesh-client',
+      ...(self?.publicKey ? { publicKey: bytesToHex(self.publicKey) } : {}),
       snr,
       rssi,
-      rawHex: fields?.rawHex,
-      len: fields?.len,
-      packetType: fields?.packetType,
-      route: fields?.route,
-      payloadLen: fields?.payloadLen,
-      hash: fields?.hash,
+      rawHex: bytesToHex(frame),
     })
     .catch((e: unknown) => {
       const t = Date.now();
@@ -981,7 +952,7 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
   appendMeshcoreRfDeviceLog(deps, now, senderInfo, snr, rssi);
   appendMeshcoreRfSignalTelemetry(deps, now, snr, rssi);
 
-  let mqttFields: MeshcoreRfMqttPacketLogFields | null = null;
+  let decodedFrame: Uint8Array | null = null;
   let skipForeignLoraFingerprint = false;
 
   if (rawU8) {
@@ -1056,7 +1027,8 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
       });
     }
 
-    mqttFields = buildMeshcoreRfMqttPacketLogFields(ctx, rawU8);
+    // Bits 6-7 are the payload version. Firmware sends 0, and main uploads nothing else.
+    if (ctx.parseOk && rawU8[0] < 0x40) decodedFrame = rawU8;
     meshcoreRecordRfNoisePorts(ctx, effectiveFromNodeId, isDatagram, cachedDeps);
 
     const bridgeResult = bridgeMeshcoreRfToForeignLora(
@@ -1074,5 +1046,5 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
   if (!skipForeignLoraFingerprint) {
     recordMeshcoreForeignLoraFingerprint(rawU8, loraPacketClass, snr, rssi, cachedDeps);
   }
-  publishMeshcoreRfMqttPacketLog(mqttFields, snr, rssi, deps);
+  publishMeshcoreRfMqttPacketLog(decodedFrame, snr, rssi, deps);
 }

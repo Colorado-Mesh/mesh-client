@@ -41,6 +41,7 @@ Notes:
 - BLE needs MeshCore GATT services; wrong firmware fails with a clear missing-services message.
 - After sleep/wake, use **Disconnect → Connect** if auto-reconnect does not recover. Dual-radio BLE with Meshtastic uses a staggered wake settle.
 - LetsMesh MQTT auth (v1 username / token): [LetsMesh MQTT auth](letsmesh-mqtt-auth.md).
+- Share what your radio hears with LetsMesh, MeshMapper and other analyzers: [Observer](letsmesh-mqtt-auth.md#observer) (off by default).
 - General BLE / serial / TCP / MQTT failures: [Troubleshooting](troubleshooting.md) and [MeshCore troubleshooting](troubleshooting-meshcore.md).
 
 ---

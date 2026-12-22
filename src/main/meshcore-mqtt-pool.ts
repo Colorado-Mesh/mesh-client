@@ -8,6 +8,13 @@ import {
   type MeshcoreMqttConnectionRole,
 } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
+import {
+  isMeshcoreObserverConnectionId,
+  MESHCORE_OBSERVER_STALE_MS,
+  MESHCORE_OBSERVER_STATUS_INTERVAL_MS,
+  type MeshcoreObserverConfig,
+  type MeshcoreObserverState,
+} from '../shared/meshcoreObserver';
 import { aggregateMqttLinkStats, type MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import { mqttUsesTls } from '../shared/mqttTls';
 import { sanitizeLogMessage } from './log-service';
@@ -15,8 +22,14 @@ import {
   buildMeshcorePacketLogPayload,
   MeshcoreMqttAdapter as MeshcoreMqttAdapterClass,
   meshcoreMqttPubKey,
+  type MeshcoreMqttWill,
   type MeshcorePacketLogArgs,
+  meshcorePacketTopicTail,
 } from './meshcore-mqtt-adapter';
+import {
+  buildMeshcoreObserverStatus,
+  parseMeshcoreObserverConfig,
+} from './meshcore-observer-status';
 
 export type MeshcoreMqttRole = MeshcoreMqttConnectionRole;
 
@@ -77,14 +90,64 @@ function sameEndpoint(a: MQTTSettings | null, b: MQTTSettings): boolean {
 }
 
 /**
+ * True when a session can speak for the observed radio at one of the chosen analyzers. Whoever
+ * opened it does not matter: chat, a feed, or the observer itself.
+ */
+function servesObserver(entry: PoolEntry, config: MeshcoreObserverConfig): boolean {
+  const settings = entry.adapter.getSettings();
+  return (
+    settings !== null &&
+    meshcoreMqttPubKey(settings) === config.publicKey &&
+    config.servers.includes(settings.server.trim().toLowerCase())
+  );
+}
+
+/**
+ * Worth telling at once: new radio details, and the first counters, which arrive a moment after the
+ * radio connects. Later counters wait for the next heartbeat.
+ */
+function observerDetailsChanged(
+  a: MeshcoreObserverConfig | null,
+  b: MeshcoreObserverConfig,
+): boolean {
+  return (
+    a?.origin !== b.origin ||
+    a.topicPrefix !== b.topicPrefix ||
+    a.model !== b.model ||
+    a.firmwareVersion !== b.firmwareVersion ||
+    a.radio !== b.radio ||
+    (a.stats === undefined && b.stats !== undefined)
+  );
+}
+
+/** Best status first, for an analyzer more than one session could serve. */
+const STATUS_ORDER: MQTTStatus[] = ['connected', 'connecting', 'error', 'disconnected'];
+
+interface ObserverRun {
+  config: MeshcoreObserverConfig;
+  receivedAt: number;
+  packetsShared: number;
+  lastPacketAt: number | null;
+  lastStatusAt: number | null;
+}
+
+/**
  * Owns every MeshCore MQTT session: one bidirectional chat connection plus N publish-only
  * packet-analyzer feeds. Each adapter is single-session, so multi-broker support is a map of
  * independent adapters — chat routing and packet fan-out live here.
+ *
+ * Also runs the observer (off by default): it uploads heard packets and the radio's status to the
+ * analyzers in its config, through whichever session holds each broker.
  */
 export class MeshcoreMqttPool extends EventEmitter {
   private readonly entries = new Map<string, PoolEntry>();
   /** Called when two enabled feeds would publish identical data to the same broker/topic. */
   private onDuplicateFeedWarning?: (message: string) => void;
+  private observer: ObserverRun | null = null;
+  private observerTimer: ReturnType<typeof setInterval> | null = null;
+  private clientVersion = 'mesh-client';
+  /** Sessions still delivering a last message; quit waits for them. */
+  private readonly ending = new Set<Promise<void>>();
 
   setDuplicateFeedWarningHandler(handler: (message: string) => void): void {
     this.onDuplicateFeedWarning = handler;
@@ -122,6 +185,11 @@ export class MeshcoreMqttPool extends EventEmitter {
     settings: MQTTSettings,
     options: { role: MeshcoreMqttRole; publishOnly?: boolean },
   ): void {
+    if (isMeshcoreObserverConnectionId(connectionId)) {
+      if (!this.observerNeedsSession(connectionId, settings)) return;
+    } else {
+      this.yieldObserverSession(settings);
+    }
     const existing = this.entries.get(connectionId);
     // Replacing a live session or reconnecting a terminal-error entry both consume a slot.
     const addsActiveSession = !existing || existing.adapter.getStatus() === 'error';
@@ -144,6 +212,10 @@ export class MeshcoreMqttPool extends EventEmitter {
     }
     for (const [id, entry] of this.entries) {
       if (id === connectionId) continue;
+      // The observer only asks for a broker nobody live holds, and gives it up on request.
+      if (isMeshcoreObserverConnectionId(connectionId) || isMeshcoreObserverConnectionId(id)) {
+        continue;
+      }
       const other = entry.adapter.getSettings();
       if (sameBroker(other, settings)) {
         throw new Error(
@@ -174,7 +246,10 @@ export class MeshcoreMqttPool extends EventEmitter {
     }
     entry.role = options.role;
     entry.publishOnly = publishOnly;
-    entry.adapter.connect(settings, { publishOnly });
+    entry.adapter.connect(settings, {
+      publishOnly,
+      will: () => this.observerWill(connectionId),
+    });
   }
 
   private attachForwarders(
@@ -185,6 +260,7 @@ export class MeshcoreMqttPool extends EventEmitter {
     const base: MeshcoreMqttTextEvent = { connectionId, role };
     adapter.on('status', (status: MQTTStatus) => {
       this.emit('status', { ...base, status } satisfies MeshcoreMqttStatusEvent);
+      if (status === 'connected') this.announceObserver(connectionId);
     });
     adapter.on('error', (error: string) => {
       this.emit('error', { ...base, error } satisfies MeshcoreMqttErrorEvent);
@@ -217,17 +293,182 @@ export class MeshcoreMqttPool extends EventEmitter {
     if (connectionId) {
       const entry = this.entries.get(connectionId);
       if (!entry) return;
-      // Emit the terminal disconnected status through the pool before dropping the forwarder.
-      entry.adapter.disconnect();
-      entry.adapter.removeAllListeners();
-      this.entries.delete(connectionId);
+      this.closeEntry(connectionId, entry);
       return;
     }
-    for (const entry of this.entries.values()) {
+    for (const [id, entry] of [...this.entries]) this.closeEntry(id, entry);
+    this.stopObserver();
+  }
+
+  /** Close one session. One that spoke for the observer reports it offline first. */
+  private closeEntry(connectionId: string, entry: PoolEntry): void {
+    const config = this.observer?.config;
+    // Emit the terminal disconnected status through the pool before dropping the forwarder.
+    if (config && servesObserver(entry, config)) {
+      this.publishObserverStatus('offline', config, entry);
+      this.endGracefully(entry);
+    } else if (entry.adapter.hasWill()) {
+      this.endGracefully(entry);
+    } else {
       entry.adapter.disconnect();
-      entry.adapter.removeAllListeners();
     }
-    this.entries.clear();
+    entry.adapter.removeAllListeners();
+    this.entries.delete(connectionId);
+  }
+
+  private endGracefully(entry: PoolEntry): void {
+    const ended = entry.adapter.disconnectGracefully();
+    this.ending.add(ended);
+    void ended.finally(() => this.ending.delete(ended));
+  }
+
+  /** Resolves once every last message has left (at most a second). */
+  async settleGracefulEnds(): Promise<void> {
+    await Promise.all(this.ending);
+  }
+
+  /** App name and version the analyzers show for this observer. */
+  setClientVersion(clientVersion: string): void {
+    this.clientVersion = clientVersion;
+  }
+
+  /**
+   * Start, update, renew or (with `null`) stop the observer. Sessions that no longer speak for it
+   * report offline under the config they ran with; the ones it opened itself are closed.
+   */
+  setObserver(value: unknown): void {
+    const next = parseMeshcoreObserverConfig(value);
+    const previous = this.observer?.config ?? null;
+    // A session's last will names the area it was opened for, so a new area needs a new one.
+    const moved = previous !== null && previous.topicPrefix !== next?.topicPrefix;
+    for (const [id, entry] of [...this.entries]) {
+      if (next && !moved && servesObserver(entry, next)) continue;
+      if (previous && servesObserver(entry, previous)) {
+        this.publishObserverStatus('offline', previous, entry);
+      }
+      if (!isMeshcoreObserverConnectionId(id)) continue;
+      this.endGracefully(entry);
+      entry.adapter.removeAllListeners();
+      this.entries.delete(id);
+    }
+    if (!next) {
+      this.stopObserver();
+      return;
+    }
+    const sameRadio = previous?.publicKey === next.publicKey;
+    this.observer = {
+      packetsShared: 0,
+      lastPacketAt: null,
+      lastStatusAt: null,
+      ...(sameRadio ? this.observer : {}),
+      config: next,
+      receivedAt: Date.now(),
+    };
+    this.observerTimer ??= setInterval(() => {
+      this.beatObserver();
+    }, MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
+    for (const [id, entry] of this.entries) {
+      const alreadyKnown = previous !== null && servesObserver(entry, previous);
+      if (!alreadyKnown || observerDetailsChanged(previous, next)) this.announceObserver(id);
+    }
+  }
+
+  private stopObserver(): void {
+    this.observer = null;
+    if (this.observerTimer) clearInterval(this.observerTimer);
+    this.observerTimer = null;
+  }
+
+  private beatObserver(): void {
+    if (!this.observer) return;
+    if (Date.now() - this.observer.receivedAt > MESHCORE_OBSERVER_STALE_MS) {
+      console.debug('[MeshCore MQTT] observer config not renewed; reporting offline');
+      this.setObserver(null);
+      return;
+    }
+    for (const id of this.entries.keys()) this.announceObserver(id);
+  }
+
+  private announceObserver(connectionId: string): void {
+    const entry = this.entries.get(connectionId);
+    const observer = this.observer;
+    if (!entry || !observer || !servesObserver(entry, observer.config)) return;
+    if (this.publishObserverStatus('online', observer.config, entry)) {
+      observer.lastStatusAt = Date.now();
+    }
+  }
+
+  private publishObserverStatus(
+    status: 'online' | 'offline',
+    config: MeshcoreObserverConfig,
+    entry: PoolEntry,
+  ): boolean {
+    if (entry.adapter.getStatus() !== 'connected') return false;
+    entry.adapter.publishAnalyzer(
+      `${config.topicPrefix}/${config.publicKey}/status`,
+      buildMeshcoreObserverStatus(status, config, this.clientVersion),
+    );
+    return true;
+  }
+
+  private observerWill(connectionId: string): MeshcoreMqttWill | null {
+    const entry = this.entries.get(connectionId);
+    const config = this.observer?.config;
+    if (!entry || !config || !servesObserver(entry, config)) return null;
+    return {
+      topic: `${config.topicPrefix}/${config.publicKey}/status`,
+      payload: buildMeshcoreObserverStatus('offline', config, this.clientVersion),
+    };
+  }
+
+  /**
+   * False when the observer is off, the login was prepared for another radio or analyzer, or a
+   * session that is up or still retrying already serves this broker.
+   */
+  private observerNeedsSession(connectionId: string, settings: MQTTSettings): boolean {
+    const config = this.observer?.config;
+    const host = settings.server.trim().toLowerCase();
+    if (!config?.servers.includes(host) || meshcoreMqttPubKey(settings) !== config.publicKey) {
+      console.debug('[MeshCore MQTT] observer session no longer wanted; skipping connect');
+      return false;
+    }
+    for (const entry of this.entries.values()) {
+      if (entry.adapter.getStatus() === 'error' || !servesObserver(entry, config)) continue;
+      if (entry.adapter.getSettings()?.server.trim().toLowerCase() === host) return false;
+    }
+    return true;
+  }
+
+  /** Chat or a feed wants this broker: hand it over instead of holding two sessions. */
+  private yieldObserverSession(settings: MQTTSettings): void {
+    for (const [id, entry] of [...this.entries]) {
+      if (!isMeshcoreObserverConnectionId(id)) continue;
+      const own = entry.adapter.getSettings();
+      if (own?.server.trim().toLowerCase() !== settings.server.trim().toLowerCase()) continue;
+      if (own.username !== settings.username) continue;
+      this.endGracefully(entry);
+      entry.adapter.removeAllListeners();
+      this.entries.delete(id);
+    }
+  }
+
+  getObserverState(): MeshcoreObserverState {
+    const observer = this.observer;
+    const servers: Record<string, MQTTStatus> = {};
+    for (const host of observer?.config.servers ?? []) {
+      const serving = [...this.entries.values()]
+        .filter((entry) => observer && servesObserver(entry, observer.config))
+        .filter((entry) => entry.adapter.getSettings()?.server.trim().toLowerCase() === host)
+        .map((entry) => entry.adapter.getStatus());
+      servers[host] = STATUS_ORDER.find((status) => serving.includes(status)) ?? 'disconnected';
+    }
+    return {
+      active: observer !== null,
+      packetsShared: observer?.packetsShared ?? 0,
+      lastPacketAt: observer?.lastPacketAt ?? null,
+      lastStatusAt: observer?.lastStatusAt ?? null,
+      servers,
+    };
   }
 
   getStatus(connectionId: string): MQTTStatus {
@@ -300,24 +541,38 @@ export class MeshcoreMqttPool extends EventEmitter {
   }
 
   /**
-   * Fan a single packet-log payload out to every connected analyzer feed. Serialization is cached
-   * per v1_ pubkey because `origin_id` follows the connection's identity.
+   * Fan one heard packet out to every connected analyzer feed and to the observer's analyzers.
+   * Serialization is cached per v1_ pubkey because `origin_id` follows the connection's identity.
+   * A login signed with another radio's key is skipped: after a radio swap it still speaks for the
+   * old one until it signs in again.
    */
   publishPacketLog(args: MeshcorePacketLogArgs): void {
-    const payloads = new Map<string, string>();
+    const payloads = new Map<string, string | null>();
+    const observer = this.observer;
+    const heardBy = args.publicKey?.toUpperCase();
+    let observed = false;
     for (const entry of this.entries.values()) {
       if (entry.adapter.getStatus() !== 'connected') continue;
-      if (!entry.adapter.isPacketLoggerEnabled()) continue;
+      const forObserver = observer !== null && servesObserver(entry, observer.config);
+      if (!forObserver && !entry.adapter.isPacketLoggerEnabled()) continue;
       const settings = entry.adapter.getSettings();
       if (!settings) continue;
       const pubKey = meshcoreMqttPubKey(settings) ?? '';
+      if (pubKey && pubKey !== heardBy) continue;
       let payload = payloads.get(pubKey);
       if (payload === undefined) {
         payload = buildMeshcorePacketLogPayload(args, pubKey || undefined);
         payloads.set(pubKey, payload);
       }
+      if (payload === null) return;
       try {
-        entry.adapter.publishPacketPayload(payload);
+        entry.adapter.publishAnalyzer(
+          forObserver
+            ? `${observer.config.topicPrefix}/${pubKey}/packets`
+            : meshcorePacketTopicTail(settings),
+          payload,
+        );
+        observed ||= forObserver;
       } catch (e: unknown) {
         // One broken transport must not stop the remaining feeds from publishing.
         console.debug(
@@ -325,6 +580,10 @@ export class MeshcoreMqttPool extends EventEmitter {
           sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
         );
       }
+    }
+    if (observer && observed) {
+      observer.packetsShared += 1;
+      observer.lastPacketAt = Date.now();
     }
   }
 

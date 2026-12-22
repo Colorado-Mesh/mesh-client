@@ -11,6 +11,7 @@ const hasMqtt = (ctx: SettingsSearchContext) => ctx.capabilities.hasMqttConnecti
 const hasMeshtasticMqtt = (ctx: SettingsSearchContext) => ctx.capabilities.hasMqttHybrid;
 const hasMeshcoreMqtt = (ctx: SettingsSearchContext) =>
   ctx.capabilities.hasCompanionContactManagementConfig && ctx.capabilities.hasMqttConnectionPanel;
+const hasMqttObserver = (ctx: SettingsSearchContext) => ctx.capabilities.hasMqttObserver;
 const hasMeshcomMqtt = (ctx: SettingsSearchContext) =>
   ctx.capabilities.hasMeshcomDeviceCommands && ctx.capabilities.hasMqttConnectionPanel;
 // HTTP/TCP host fields: Meshtastic nodes on Wi-Fi vs MeshCore companion TCP.
@@ -253,6 +254,14 @@ const connectionEntries: readonly SettingSearchEntry[] = [
     visible: hasMeshcoreMqtt,
   },
   {
+    id: 'connection.mqtt.meshcoreObserver',
+    slot: 'Connection',
+    labelKey: 'connectionPanel.meshcoreObserver.title',
+    sectionKey: MQTT,
+    keywords: ['mqtt', 'observer', 'analyzer', 'letsmesh', 'meshmapper', 'corescope', 'share'],
+    visible: hasMqttObserver,
+  },
+  {
     id: 'connection.mqtt.meshtasticFeeds',
     slot: 'Connection',
     labelKey: 'connectionPanel.mqttFeeds.title',
@@ -347,6 +356,7 @@ export const connectionSurface: SettingsSearchSurface = {
   files: [
     { path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/WadameshDeviceCard.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshcoreObserverSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MqttProtocolRateSection.tsx', sweepAllKeys: true },
   ],
@@ -428,6 +438,8 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.meshcoreMqttIdentity.*': 'MQTT signing identity status and errors',
     'connectionPanel.meshcoreFeeds.*':
       'feed list status/action labels and accessible names of the indexed feed editor',
+    'connectionPanel.meshcoreObserver.*':
+      'choices, status and help text under the indexed observer switch',
     'connectionPanel.mqttFeeds.*':
       'publish-only feed list status/action labels and editor fields under the indexed feeds section',
     'connectionPanel.mqttBrokerSettings':

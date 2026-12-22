@@ -2118,6 +2118,21 @@
       "duplicateWarning": "Koneksi aktif lainnya menargetkan broker yang sama (server dan port), sehingga paket akan dipublikasikan dua kali.",
       "brokerError": "{{name}}: {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Pengamat",
+      "shares": "Membagikan paket MeshCore yang didengar radio Anda ke penganalisis pilihan Anda, beserta nama, kunci publik, model, firmware, pengaturan radio, dan baterainya. Lokasi Anda tidak ditambahkan.",
+      "analyzers": "Penganalisis",
+      "coloradoOnly": "khusus Colorado",
+      "statusSetup": "Pilih area dan setidaknya satu penganalisis. Tidak ada yang dibagikan sebelum itu.",
+      "statusRadio": "Hubungkan radio MeshCore dan berbagi akan dimulai sendiri.",
+      "statusKey": "Radio ini belum memberikan kunci pribadinya kepada aplikasi, yang dipakai untuk masuk ke penganalisis. Impor konfigurasi MeshCore-nya di panel Radio. Kunci tetap berada di komputer ini.",
+      "statusConnecting": "Belum ada penganalisis yang terhubung.",
+      "statusSharing": "Membagikan apa yang didengar radio ini.",
+      "noPackets": "Belum ada paket yang terdengar.",
+      "packets": "Paket dibagikan: {{packets}}. Terakhir: {{when}}.",
+      "limit": "Semua slot koneksi sedang dipakai. Putuskan satu feed, lalu coba lagi.",
+      "help": "Pilih hingga {{max}}; semuanya memakai slot koneksi yang sama dengan feed. Paling cocok untuk radio yang tetap di satu tempat."
+    },
     "iataPicklist": {
       "label": "Area IATA",
       "placeholder": "Pilih kode IATA area Anda…",

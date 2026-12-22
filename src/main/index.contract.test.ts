@@ -319,6 +319,49 @@ describe('MeshCore packet log IPC (source contract)', () => {
     expect(INDEX_SOURCE).toMatch(/validateMqttPublishMeshcorePacketLogArgs\(args\)/);
     expect(INDEX_SOURCE).toContain('mqtt:publishMeshcorePacketLog');
     expect(INDEX_SOURCE).toMatch(/rawHex must be hex/);
+    expect(INDEX_SOURCE).toMatch(/publishMeshcorePacketLog: publicKey must be 64 hex/);
+  });
+});
+
+describe('MeshCore observer IPC (source contract)', () => {
+  it('hands the config to the pool, which validates it', () => {
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:setMeshcoreObserver'");
+    expect(INDEX_SOURCE).toContain('meshcoreMqttPool.setObserver(config)');
+    expect(INDEX_SOURCE).toContain("ipcMain.handle('mqtt:getMeshcoreObserverState'");
+    expect(INDEX_SOURCE).toContain(
+      'meshcoreMqttPool.setClientVersion(`mesh-client/${app.getVersion()}`)',
+    );
+  });
+
+  it.each(["win.webContents.on('did-navigate'", "mainWindow.webContents.on('render-process-gone'"])(
+    'stops the observer when the page that asked for it goes away: %s',
+    (listener) => {
+      const start = INDEX_SOURCE.indexOf(listener);
+      expect(start).toBeGreaterThan(-1);
+      const body = INDEX_SOURCE.slice(
+        start,
+        INDEX_SOURCE.indexOf('resetMqttBrokerRawInterest();', start) + 180,
+      );
+      expect(body).toContain('meshcoreMqttPool.setObserver(null);');
+    },
+  );
+
+  it('ignores the page while the app quits, so nothing signs in again', () => {
+    const start = INDEX_SOURCE.indexOf("ipcMain.handle('mqtt:setMeshcoreObserver'");
+    const handler = INDEX_SOURCE.slice(start, INDEX_SOURCE.indexOf('ipcMain.handle(', start + 1));
+    const guardAt = handler.indexOf('if (isQuitting) return;');
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(handler.indexOf('meshcoreMqttPool.setObserver(config)')).toBeGreaterThan(guardAt);
+  });
+
+  it('lets the offline message leave before the app quits', () => {
+    const shutdownStart = INDEX_SOURCE.indexOf('async function shutdownAppResources()');
+    const shutdownEnd = INDEX_SOURCE.indexOf('let powerSaveBlockerId', shutdownStart);
+    const shutdown = INDEX_SOURCE.slice(shutdownStart, shutdownEnd);
+    const disconnectAt = shutdown.indexOf('meshcoreMqttPool.disconnect()');
+    const settleAt = shutdown.indexOf('await meshcoreMqttPool.settleGracefulEnds()');
+    expect(disconnectAt).toBeGreaterThan(-1);
+    expect(settleAt).toBeGreaterThan(disconnectAt);
   });
 });
 

@@ -2117,6 +2117,21 @@
       "duplicateWarning": "Une autre connexion activée cible le même broker (serveur et port), de sorte que les paquets seraient publiés deux fois.",
       "brokerError": "{{name}} : {{reason}}"
     },
+    "meshcoreObserver": {
+      "title": "Observateur",
+      "shares": "Partage les paquets MeshCore que votre radio entend avec les analyseurs de votre choix, ainsi que son nom, sa clé publique, son modèle, son firmware, ses réglages radio et sa batterie. Votre position n’est pas ajoutée.",
+      "analyzers": "Analyseurs",
+      "coloradoOnly": "Colorado uniquement",
+      "statusSetup": "Choisissez une zone et au moins un analyseur. Rien n’est partagé avant cela.",
+      "statusRadio": "Connectez une radio MeshCore et le partage démarre tout seul.",
+      "statusKey": "Cette radio n’a pas transmis à l’application sa clé privée, qui sert à vous connecter aux analyseurs. Importez sa configuration MeshCore dans le panneau Radio. La clé reste sur cet ordinateur.",
+      "statusConnecting": "Aucun analyseur n’est encore connecté.",
+      "statusSharing": "Partage de ce que cette radio entend.",
+      "noPackets": "Aucun paquet entendu pour l’instant.",
+      "packets": "Paquets partagés : {{packets}}. Dernier : {{when}}.",
+      "limit": "Tous les emplacements de connexion sont utilisés. Déconnectez un flux, puis réessayez.",
+      "help": "Choisissez-en jusqu’à {{max}} ; ils utilisent les mêmes emplacements de connexion que les flux. Idéal avec une radio qui reste au même endroit."
+    },
     "iataPicklist": {
       "label": "Zone IATA",
       "placeholder": "Choisissez votre région",

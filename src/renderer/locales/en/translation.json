@@ -2266,6 +2266,21 @@
       "done": "Done",
       "cancelAria": "Cancel {{name}}"
     },
+    "meshcoreObserver": {
+      "title": "Observer",
+      "shares": "Shares the MeshCore packets your radio hears with the analyzers you pick, along with its name, public key, model, firmware, radio settings and battery. Your location is not added.",
+      "analyzers": "Analyzers",
+      "coloradoOnly": "Colorado only",
+      "statusSetup": "Pick an area and at least one analyzer. Nothing is shared until then.",
+      "statusRadio": "Connect a MeshCore radio and sharing starts by itself.",
+      "statusKey": "This radio has not given the app its private key, which signs you in to the analyzers. Import its MeshCore config in the Radio panel. The key stays on this computer.",
+      "statusConnecting": "No analyzer is connected yet.",
+      "statusSharing": "Sharing what this radio hears.",
+      "noPackets": "No packets heard yet.",
+      "packets": "Packets shared: {{packets}}. Last one: {{when}}.",
+      "limit": "All connection slots are in use. Disconnect a feed, then try again.",
+      "help": "Pick up to {{max}}; they use the same connection slots as feeds. Works best with a radio that stays in one place."
+    },
     "hintMeshtasticBle1": "Ensure your Meshtastic device has Bluetooth enabled and is in range.",
     "hintMeshtasticBle2": "Click Connect to scan — a device picker will appear with discovered Meshtastic devices.",
     "hintMeshcoreBle1": "Ensure your MeshCore device has Bluetooth enabled and is in range.",
