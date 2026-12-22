@@ -248,9 +248,17 @@ const connectionEntries: readonly SettingSearchEntry[] = [
   {
     id: 'connection.mqtt.meshcoreFeeds',
     slot: 'Connection',
-    labelKey: 'connectionPanel.meshcoreFeeds.connectionsLabel',
+    labelKey: 'connectionPanel.meshcoreFeeds.advancedTitle',
     sectionKey: MQTT,
-    keywords: ['mqtt', 'feed', 'analyzer', 'packet', 'meshmapper', 'broker', 'multiple brokers'],
+    keywords: ['mqtt', 'feed', 'analyzer', 'packet', 'custom broker', 'broker', 'multiple brokers'],
+    visible: hasMeshcoreMqtt,
+  },
+  {
+    id: 'connection.mqtt.meshcoreChat',
+    slot: 'Connection',
+    labelKey: 'connectionPanel.meshcoreFeeds.chatOption',
+    sectionKey: MQTT,
+    keywords: ['mqtt', 'mqtt connection', 'broker', 'connect'],
     visible: hasMeshcoreMqtt,
   },
   {
@@ -357,6 +365,7 @@ export const connectionSurface: SettingsSearchSurface = {
     { path: 'src/renderer/components/ConnectionPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/WadameshDeviceCard.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreObserverSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshcorePacketLoggerField.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshtasticMqttFeedsSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MqttProtocolRateSection.tsx', sweepAllKeys: true },
   ],
@@ -438,6 +447,8 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.meshcoreMqttIdentity.*': 'MQTT signing identity status and errors',
     'connectionPanel.meshcoreFeeds.*':
       'feed list status/action labels and accessible names of the indexed feed editor',
+    'connectionPanel.meshcorePacketLogger.useObserver':
+      'shown in place of the indexed packet logger checkbox',
     'connectionPanel.meshcoreObserver.*':
       'choices, status and help text under the indexed observer switch',
     'connectionPanel.mqttFeeds.*':

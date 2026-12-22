@@ -1918,7 +1918,8 @@
       "copyClientKey": "Salin kunci klien"
     },
     "meshcorePacketLogger": {
-      "label": "Pencatat paket — saat terhubung ke radio dan MQTT Anda, teruskan ringkasan paket RX ke {{topic}} dalam bentuk JSON yang sama dengan meshcoretomqtt. Mati secara default; hanya aktifkan jika Anda ingin berbagi lalu lintas udara yang didengar dengan penganalisis paket."
+      "label": "Pencatat paket — saat terhubung ke radio dan MQTT Anda, teruskan ringkasan paket RX ke {{topic}} dalam bentuk JSON yang sama dengan meshcoretomqtt. Mati secara default; hanya aktifkan jika Anda ingin berbagi lalu lintas udara yang didengar dengan penganalisis paket.",
+      "useObserver": "Untuk membagikan paket yang didengar radio Anda ke penganalisis ini, aktifkan Pengamat di bawah."
     },
     "hintAdaDfuBle": "Di macOS, jika perangkat ditampilkan sebagai \"AdaDFU\", pasangkan terlebih dahulu di Pengaturan Sistem → Bluetooth untuk melihat nama Meshtastic-nya.",
     "authTokenFailed": "Pembuatan token autentikasi gagal: {{message}}",
@@ -2082,7 +2083,6 @@
     "netConsole": "Konsol NET",
     "meshcoreFeeds": {
       "chatOption": "Koneksi obrolan",
-      "listLabel": "MeshCore MQTT broker",
       "editAria": "Edit {{name}}",
       "enabledAria": "Hubungkan {{name}} saat peluncuran",
       "connectAria": "Hubungkan {{name}}",
@@ -2093,7 +2093,6 @@
       "nameLabel": "Nama",
       "savedLimit": "Anda dapat menyimpan hingga {{max}} feed paket.",
       "enabledLimit": "Nonaktifkan feed lain terlebih dahulu — paling banyak {{max}} feed yang terhubung sekaligus (broker obrolan menggunakan satu slot).",
-      "help": "Feed hanya memublikasikan ringkasan paket — obrolan tetap ada di koneksi obrolan. Hingga {{maxSaved}} disimpan, {{maxEnabled}} terhubung sekaligus ditambah broker obrolan.",
       "packetLoggerAlwaysOn": "Umpan paket selalu meneruskan ringkasan paket RX ke {{topic}}. Mereka tidak pernah berlangganan atau mengirim obrolan.",
       "statusConnected": "Tersambung",
       "statusConnecting": "Sambungkan",
@@ -2104,11 +2103,8 @@
       "unnamedFeed": "Feed tanpa nama",
       "editSettingsFor": "Edit pengaturan {{name}}",
       "saveFailed": "Tidak dapat menyimpan pengaturan broker. Periksa ruang penyimpanan dan coba lagi.",
-      "connectionsLabel": "MQTT koneksi",
-      "addConnection": "Tambah koneksi",
-      "addConnectionAria": "Tambahkan koneksi MQTT",
       "roleChat": "Chat",
-      "roleFeed": "Asupan",
+      "roleFeed": "Feed",
       "autoConnect": "Koneksi Otomatis",
       "edit": "Edit",
       "newBrokerName": "Broker baru",
@@ -2116,7 +2112,10 @@
       "done": "Selesai",
       "cancelAria": "Batalkan {{name}}",
       "duplicateWarning": "Koneksi aktif lainnya menargetkan broker yang sama (server dan port), sehingga paket akan dipublikasikan dua kali.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Lanjutan: feed manual",
+      "advancedHelp": "Untuk broker yang tidak dicakup Pengamat, misalnya server Anda sendiri. Feed mengirim paket yang didengar radio Anda, tanpa status radio. Simpan hingga {{maxSaved}}; paling banyak {{maxEnabled}} terhubung sekaligus, berbagi dengan Pengamat.",
+      "addFeed": "Tambah feed"
     },
     "meshcoreObserver": {
       "title": "Pengamat",

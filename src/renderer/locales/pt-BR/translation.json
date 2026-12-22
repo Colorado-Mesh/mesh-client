@@ -1917,7 +1917,8 @@
       "copyClientKey": "Copiar chave do cliente"
     },
     "meshcorePacketLogger": {
-      "label": "Registrador de pacotes - quando conectado ao seu rádio e MQTT, encaminhe resumos de pacotes RX para {{topic}} no mesmo formato JSON do meshcoretomqtt. Desativado por padrão; habilite apenas se você pretende compartilhar o tráfego aéreo ouvido com um analisador de pacotes."
+      "label": "Registrador de pacotes - quando conectado ao seu rádio e MQTT, encaminhe resumos de pacotes RX para {{topic}} no mesmo formato JSON do meshcoretomqtt. Desativado por padrão; habilite apenas se você pretende compartilhar o tráfego aéreo ouvido com um analisador de pacotes.",
+      "useObserver": "Para compartilhar com este analisador os pacotes que o seu rádio ouve, ative o Observador abaixo."
     },
     "hintAdaDfuBle": "No macOS, se um dispositivo for exibido como \"AdaDFU\", emparelhe-o primeiro em Configurações do sistema → Bluetooth para ver seu nome Meshtastic.",
     "authTokenFailed": "Falha na geração do token de autenticação: {{message}}",
@@ -2081,7 +2082,6 @@
     "netConsole": "Console NET",
     "meshcoreFeeds": {
       "chatOption": "Conexão do chat",
-      "listLabel": "MeshCore MQTT corretores",
       "editAria": "Editar {{name}}",
       "enabledAria": "Conectar {{name}} na inicialização",
       "connectAria": "Conectar {{name}}",
@@ -2092,7 +2092,6 @@
       "nameLabel": "Nome",
       "savedLimit": "Você pode salvar até {{max}} feeds de pacotes.",
       "enabledLimit": "Desative outro feed primeiro — no máximo {{max}} feeds se conectam ao mesmo tempo (o agente de chat usa um slot).",
-      "help": "Os feeds publicam apenas resumos de pacotes — o chat permanece na conexão de chat. Até {{maxSaved}} salvos, {{maxEnabled}} conectados ao mesmo tempo, além do agente de chat.",
       "packetLoggerAlwaysOn": "Os feeds de pacotes sempre encaminham resumos de pacotes RX para {{topic}}. Eles nunca se inscrevem ou enviam mensagens de chat.",
       "statusConnected": "Conectado",
       "statusConnecting": "Conectando",
@@ -2103,11 +2102,8 @@
       "unnamedFeed": "Feed sem nome",
       "editSettingsFor": "Editar as configurações de {{name}}",
       "saveFailed": "Não foi possível salvar as configurações do corretor. Verifique o espaço de armazenamento e tente novamente.",
-      "connectionsLabel": "MQTT conexões",
-      "addConnection": "Adicionar conexão",
-      "addConnectionAria": "Adicionar conexão MQTT",
       "roleChat": "Chat",
-      "roleFeed": "Alimentação",
+      "roleFeed": "Feed",
       "autoConnect": "Conexão automática",
       "edit": "Editar",
       "newBrokerName": "Novo corretor",
@@ -2115,7 +2111,10 @@
       "done": "Pronto",
       "cancelAria": "Cancelar {{name}}",
       "duplicateWarning": "Outra conexão ativada tem como destino o mesmo broker (servidor e porta), de modo que os pacotes seriam publicados duas vezes.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Avançado: feeds manuais",
+      "advancedHelp": "Para brokers que o Observador não cobre, como o seu próprio servidor. Um feed envia os pacotes que o seu rádio ouve, sem o status do rádio. Salve até {{maxSaved}}; no máximo {{maxEnabled}} se conectam ao mesmo tempo, compartilhados com o Observador.",
+      "addFeed": "Adicionar feed"
     },
     "meshcoreObserver": {
       "title": "Observador",

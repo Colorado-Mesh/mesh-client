@@ -1961,7 +1961,8 @@
       "copyClientKey": "Kopiuj klucz klienta"
     },
     "meshcorePacketLogger": {
-      "label": "Rejestrator pakietów — po podłączeniu do radia i MQTT przesyłaj podsumowania pakietów RX do {{topic}} w tym samym kształcie JSON co meshcoretomqtt. Domyślnie wyłączone; włącz tylko wtedy, gdy zamierzasz udostępniać odsłuchiwany ruch lotniczy analizatorowi pakietów."
+      "label": "Rejestrator pakietów — po podłączeniu do radia i MQTT przesyłaj podsumowania pakietów RX do {{topic}} w tym samym kształcie JSON co meshcoretomqtt. Domyślnie wyłączone; włącz tylko wtedy, gdy zamierzasz udostępniać odsłuchiwany ruch lotniczy analizatorowi pakietów.",
+      "useObserver": "Aby udostępniać temu analizatorowi pakiety odebrane przez radio, włącz poniżej Obserwatora."
     },
     "hintAdaDfuBle": "Jeśli w systemie macOS urządzenie wyświetla się jako „AdaDFU”, najpierw sparuj je w Ustawieniach systemowych → Bluetooth, aby zobaczyć jego nazwę Meshtastic.",
     "authTokenFailed": "Wygenerowanie tokena autoryzacji nie powiodło się: {{message}}",
@@ -2127,7 +2128,6 @@
     "netConsole": "Konsola NET",
     "meshcoreFeeds": {
       "chatOption": "Połączenie czatu",
-      "listLabel": "Brokerzy MeshCore MQTT",
       "editAria": "Edytuj {{name}}",
       "enabledAria": "Połącz {{name}} przy uruchomieniu",
       "connectAria": "Połącz {{name}}",
@@ -2138,7 +2138,6 @@
       "nameLabel": "Nazwisko",
       "savedLimit": "Możesz zapisać maksymalnie {{max}} kanałów pakietowych.",
       "enabledLimit": "Najpierw wyłącz inny kanał – jednocześnie można połączyć maksymalnie {{max}} kanałów (broker czatu zajmuje jedno miejsce).",
-      "help": "Kanały publikują tylko podsumowania pakietów – czat pozostaje w ramach połączenia czatu. Zapisano maksymalnie {{maxSaved}}, {{maxEnabled}} połączono jednocześnie plus broker czatu.",
       "packetLoggerAlwaysOn": "Kanały pakietów zawsze przekazują podsumowania pakietów RX do {{topic}}. Nigdy nie subskrybują ani nie wysyłają czatów.",
       "statusConnected": "Połączono",
       "statusConnecting": "Łączenie",
@@ -2149,11 +2148,8 @@
       "unnamedFeed": "Nienazwany kanał",
       "editSettingsFor": "Edytuj ustawienia {{name}}",
       "saveFailed": "Nie udało się zapisać ustawień brokera. Sprawdź ilość dostępnej pamięci i spróbuj ponownie.",
-      "connectionsLabel": "MQTT połączenia",
-      "addConnection": "Dodaj połączenie",
-      "addConnectionAria": "Dodaj połączenie MQTT",
       "roleChat": "Czat",
-      "roleFeed": "Nakarm",
+      "roleFeed": "Kanał",
       "autoConnect": "Połącz automatycznie",
       "edit": "Edytuj",
       "newBrokerName": "Nowy broker",
@@ -2161,7 +2157,10 @@
       "done": "Gotowe",
       "cancelAria": "Anuluj {{name}}",
       "duplicateWarning": "Inne włączone połączenie jest skierowane do tego samego brokera (serwer i port), więc pakiety byłyby publikowane dwukrotnie.",
-      "brokerError": "{{name}}: {{reason}}"
+      "brokerError": "{{name}}: {{reason}}",
+      "advancedTitle": "Zaawansowane: ręczne kanały",
+      "advancedHelp": "Dla brokerów, których Obserwator nie obsługuje, na przykład własnego serwera. Kanał wysyła pakiety odebrane przez radio, bez stanu radia. Można zapisać maksymalnie {{maxSaved}}; jednocześnie łączy się najwyżej {{maxEnabled}}, wspólnie z Obserwatorem.",
+      "addFeed": "Dodaj kanał"
     },
     "meshcoreObserver": {
       "title": "Obserwator",

@@ -2226,11 +2226,11 @@
       "copyClientKey": "Copy client key"
     },
     "meshcorePacketLogger": {
-      "label": "Packet logger — when connected to your radio and MQTT, forward RX packet summaries to {{topic}} in the same JSON shape as meshcoretomqtt. Off by default; only enable if you intend to share heard air traffic with a packet analyzer."
+      "label": "Packet logger — when connected to your radio and MQTT, forward RX packet summaries to {{topic}} in the same JSON shape as meshcoretomqtt. Off by default; only enable if you intend to share heard air traffic with a packet analyzer.",
+      "useObserver": "To share the packets your radio hears with this analyzer, turn on the Observer below."
     },
     "meshcoreFeeds": {
       "chatOption": "Chat connection",
-      "listLabel": "MeshCore MQTT brokers",
       "editAria": "Edit {{name}}",
       "enabledAria": "Connect {{name}} on launch",
       "connectAria": "Connect {{name}}",
@@ -2242,7 +2242,6 @@
       "savedLimit": "You can save up to {{max}} packet feeds.",
       "enabledLimit": "Disable another feed first — at most {{max}} feeds connect at once (the chat broker uses one slot).",
       "duplicateWarning": "Another enabled connection targets the same broker (server and port), so packets would be published twice.",
-      "help": "Feeds publish packet summaries only — chat stays on the chat connection. Up to {{maxSaved}} saved, {{maxEnabled}} connected at once plus the chat broker.",
       "packetLoggerAlwaysOn": "Packet feeds always forward RX packet summaries to {{topic}}. They never subscribe or send chat.",
       "statusConnected": "Connected",
       "statusConnecting": "Connecting",
@@ -2254,9 +2253,6 @@
       "brokerError": "{{name}}: {{reason}}",
       "editSettingsFor": "Edit {{name}} settings",
       "saveFailed": "Could not save broker settings. Check storage space and try again.",
-      "connectionsLabel": "MQTT connections",
-      "addConnection": "Add connection",
-      "addConnectionAria": "Add MQTT connection",
       "roleChat": "Chat",
       "roleFeed": "Feed",
       "autoConnect": "Auto-connect",
@@ -2264,7 +2260,10 @@
       "newBrokerName": "New broker",
       "disconnectAll": "Disconnect all",
       "done": "Done",
-      "cancelAria": "Cancel {{name}}"
+      "cancelAria": "Cancel {{name}}",
+      "advancedTitle": "Advanced: manual feeds",
+      "advancedHelp": "For brokers the Observer does not cover, such as your own server. A feed sends the packets your radio hears, without the radio's status. Save up to {{maxSaved}}; up to {{maxEnabled}} connect at once, shared with the Observer.",
+      "addFeed": "Add feed"
     },
     "meshcoreObserver": {
       "title": "Observer",

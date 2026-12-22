@@ -948,7 +948,7 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 ### Can't see RF packets on custom MQTT broker
 
-**Cause**: The packet logger publishes to `{prefix}/{pubKey}/packets`, but you're viewing the packets somewhere that doesn't receive published MQTT messages.
+**Cause**: Manual feeds and the packet logger publish to `{prefix}/{pubKey}/packets`, but you're viewing the packets somewhere that doesn't receive published MQTT messages.
 
 **Fix**:
 

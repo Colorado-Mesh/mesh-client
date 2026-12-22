@@ -45,10 +45,11 @@ If you use MQTT **before** ever connecting a MeshCore radio, or stored identity 
 
 ## Packet logger / Analyzer
 
-Many MeshCore MQTT operators run a **packet analyzer**: people contribute the packets their radio hears, and the analyzer builds a map and web UI from them. mesh-client can contribute in two ways, both off by default:
+Many MeshCore MQTT operators run a **packet analyzer**: people contribute the packets their radio hears, and the analyzer builds a map and web UI from them. mesh-client can contribute in these ways, all off by default:
 
-- **Observer** (Connection → MQTT): one switch that reports heard packets and the radio's status to the analyzers you pick. Use this one to act as an observer.
-- **Packet logger** on a saved MQTT connection (chat or feed): sends heard packets over that connection only, without a status message.
+- **Observer** (Connection → MQTT): one switch that reports heard packets and the radio's status to the analyzers you pick. Use this one unless your broker is not on its list.
+- **Manual feeds** (Connection → MQTT → **Advanced: manual feeds**): send heard packets, without a status message, to brokers the observer does not cover, such as your own server or Ripple Networks. Feeds saved in earlier versions are here and keep working. The section opens by itself when you have any.
+- **Packet logger** on the chat connection: sends heard packets over that connection, without a status message. It is offered for **Custom** and **Ripple Networks**, and stays available if it was already on.
 
 Both send the [packet message](#packet-message) below.
 
@@ -80,7 +81,7 @@ If the refresh fails, the client falls back to on-demand refresh (token is regen
 
 ## Packet format
 
-MeshCore MQTT uses JSON v1 envelopes for both chat messages and packet logger feeds.
+MeshCore MQTT uses JSON v1 envelopes for both chat messages and packet feeds.
 
 ### Chat envelope
 
@@ -110,7 +111,7 @@ When publishing with a `v1_<pubKey>` username, mesh-client adds `origin_id` (upp
 
 ### Packet message
 
-Published by the observer and the packet logger to `{topicPrefix}/{pubKey}/packets` for a `v1_<pubKey>` login, or `{topicPrefix}/meshcore/packets` for other logins. Values are strings, as meshcoretomqtt sends them:
+Published by the observer, manual feeds and the packet logger to `{topicPrefix}/{pubKey}/packets` for a `v1_<pubKey>` login, or `{topicPrefix}/meshcore/packets` for other logins. Values are strings, as meshcoretomqtt sends them:
 
 ```json
 {

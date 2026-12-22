@@ -59,6 +59,14 @@ describe('MqttBrokerRow', () => {
     expect(screen.getByRole('button', { name: 'Connect Liam' })).toBeInTheDocument();
   });
 
+  it('keeps room for the name, so the actions wrap below it on a phone', () => {
+    renderRow();
+    const row = screen.getByRole('listitem').firstElementChild;
+    expect(row).toHaveClass('flex-wrap');
+    expect(row?.firstElementChild).toHaveClass('min-w-[10rem]', 'flex-1');
+    expect(row?.firstElementChild).toContainElement(screen.getByText('Liam'));
+  });
+
   it('calls connect, edit, auto-connect, and delete handlers', async () => {
     const user = userEvent.setup();
     const handlers = renderRow();
