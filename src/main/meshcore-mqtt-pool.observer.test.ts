@@ -223,6 +223,30 @@ describe('MeshcoreMqttPool observer', () => {
     expect(chat.publish).toHaveBeenCalledTimes(3);
   });
 
+  it.each([
+    [
+      'another area',
+      'meshcore/SEA',
+      [`meshcore/DEN/${KEY}/packets`, `meshcore/SEA/${KEY}/packets`],
+    ],
+    ['the same area', 'meshcore/DEN', [`meshcore/DEN/${KEY}/packets`]],
+  ])('keeps a feed it shares supplied when the feed is set to %s', (_name, topicPrefix, topics) => {
+    pool.connect('feed-1', settings(LETSMESH, { topicPrefix, meshcorePacketLoggerEnabled: true }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    const feed = clients[0];
+    accept(feed);
+    pool.setObserver(CONFIG);
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+
+    expect(clients).toHaveLength(1);
+    expect(sent(feed).flatMap(([topic]) => (topic.endsWith('/packets') ? [topic] : []))).toEqual(
+      topics,
+    );
+    expect(pool.getObserverState().packetsShared).toBe(1);
+  });
+
   it('gives the broker up when chat wants it', () => {
     const own = startObserver();
     pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH), { role: 'chat' });

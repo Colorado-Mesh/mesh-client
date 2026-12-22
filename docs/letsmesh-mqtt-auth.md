@@ -68,7 +68,7 @@ An observer uploads what one radio hears, plus that radio's own status, the way 
 **Behavior:**
 
 - It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
-- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it. Otherwise it opens its own, which counts toward the three feed connections.
+- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the three feed connections.
 - An analyzer that refuses the login or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
 - **Disconnect all** on the MQTT card also switches the observer off.
 - The setting belongs to the active mesh profile.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
 import { encodeMeshcoreGroupData } from '@/shared/meshcoreGroupData';
 import { encodeMeshcoreGroupText } from '@/shared/meshcoreGroupText';
 
@@ -38,6 +39,10 @@ import {
 } from './meshcoreRfRxRuntime';
 
 const ID = 'meshcore-rf-rx-runtime-test';
+
+/** Two radios' keys. A key of one repeated byte would fold to node number 0. */
+const RADIO_KEY = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+const OTHER_RADIO_KEY = Uint8Array.from({ length: 32 }, (_, i) => i * 3 + 7);
 /** Flood text packet, no hops, eight payload bytes. */
 const MESHCORE_FRAME = Uint8Array.from([
   0x09, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01, 0x02,
@@ -233,7 +238,8 @@ describe('handleMeshcoreRfRx', () => {
   it('publishes an MQTT packet log when MQTT is connected and the throttle allows it', () => {
     const { deps } = makeDeps({
       isMqttPublishEligible: () => true,
-      selfInfoRef: ref({ name: 'Me', publicKey: new Uint8Array(32).fill(9) } as MeshCoreSelfInfo),
+      myNodeNumRef: ref(pubkeyToNodeId(RADIO_KEY)),
+      selfInfoRef: ref({ name: 'Me', publicKey: RADIO_KEY } as MeshCoreSelfInfo),
     });
     const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
     publish.mockClear();
@@ -243,7 +249,29 @@ describe('handleMeshcoreRfRx', () => {
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledWith({
       origin: 'Me',
-      publicKey: '09'.repeat(32),
+      publicKey: bytesToHex(RADIO_KEY),
+      snr: 3,
+      rssi: -70,
+      rawHex: '0900aabbccddeeff0102',
+    });
+  });
+
+  it.each([
+    ['is still connecting', 0],
+    ['has connected', pubkeyToNodeId(OTHER_RADIO_KEY)],
+  ])('does not sign a packet as the last radio when another one %s', (_name, myNodeNum) => {
+    const { deps } = makeDeps({
+      isMqttPublishEligible: () => true,
+      myNodeNumRef: ref(myNodeNum),
+      selfInfoRef: ref({ name: 'Last radio', publicKey: RADIO_KEY } as MeshCoreSelfInfo),
+    });
+    const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
+    publish.mockClear();
+
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith({
+      origin: 'mesh-client',
       snr: 3,
       rssi: -70,
       rawHex: '0900aabbccddeeff0102',

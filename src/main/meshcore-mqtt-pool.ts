@@ -565,13 +565,12 @@ export class MeshcoreMqttPool extends EventEmitter {
         payloads.set(pubKey, payload);
       }
       if (payload === null) return;
+      // A feed the observer shares can be set to another area, and then both get the packet.
+      const topics = new Set<string>();
+      if (forObserver) topics.add(`${observer.config.topicPrefix}/${pubKey}/packets`);
+      if (entry.adapter.isPacketLoggerEnabled()) topics.add(meshcorePacketTopicTail(settings));
       try {
-        entry.adapter.publishAnalyzer(
-          forObserver
-            ? `${observer.config.topicPrefix}/${pubKey}/packets`
-            : meshcorePacketTopicTail(settings),
-          payload,
-        );
+        for (const topic of topics) entry.adapter.publishAnalyzer(topic, payload);
         observed ||= forObserver;
       } catch (e: unknown) {
         // One broken transport must not stop the remaining feeds from publishing.

@@ -811,6 +811,7 @@ function publishMeshcoreRfMqttPacketLog(
     MeshcoreRfRxDeps,
     | 'isMqttPublishEligible'
     | 'lastPacketLogPublishFailureLogAtRef'
+    | 'myNodeNumRef'
     | 'selfInfoRef'
     | 'mqttPacketLogBucket'
   >,
@@ -818,7 +819,9 @@ function publishMeshcoreRfMqttPacketLog(
   if (!frame || !deps.isMqttPublishEligible()) return;
   const nowMs = Date.now();
   if (!tryTakeMeshcoreMqttPacketLogToken(deps.mqttPacketLogBucket, nowMs)) return;
-  const self = deps.selfInfoRef.current;
+  // Until a newly connected radio has introduced itself, this still describes the last one.
+  const info = deps.selfInfoRef.current;
+  const self = info && pubkeyToNodeId(info.publicKey) === deps.myNodeNumRef.current ? info : null;
   void window.electronAPI.mqtt
     .publishMeshcorePacketLog({
       origin: self?.name ?? 'mesh-client',
