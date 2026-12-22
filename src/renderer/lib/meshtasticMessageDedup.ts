@@ -48,6 +48,16 @@ export function meshtasticCrossTransportMatch(
   if (existing.sender_id !== incoming.sender_id) return false;
   if (existing.channel !== incoming.channel) return false;
   if (dmTarget(existing) !== dmTarget(incoming)) return false;
+  const existingBeacon = existing.meshBeacon;
+  const incomingBeacon = incoming.meshBeacon;
+  if ((existingBeacon != null) !== (incomingBeacon != null)) return false;
+  if (
+    existingBeacon != null &&
+    incomingBeacon != null &&
+    JSON.stringify(existingBeacon) !== JSON.stringify(incomingBeacon)
+  ) {
+    return false;
+  }
   const existingIsReaction = existing.emoji != null || existing.replyId != null;
   const incomingIsReaction = incoming.emoji != null || incoming.replyId != null;
   if (existingIsReaction || incomingIsReaction) {

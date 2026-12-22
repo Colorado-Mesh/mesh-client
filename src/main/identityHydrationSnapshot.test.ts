@@ -115,6 +115,19 @@ describe('identityHydrationSnapshot', () => {
     expect(snap.messages).toHaveLength(1);
   });
 
+  it('decodes Mesh Beacon metadata from the persisted column', () => {
+    const d = openDb();
+    d.prepareOnce(
+      `INSERT INTO messages (sender_id, sender_name, payload, channel, timestamp, mesh_beacon)
+       VALUES (9, 'Peer', '', 0, 100, ?)`,
+    ).run(JSON.stringify({ source: 'port37', offerChannelName: 'Ops', psk: 'strip' }));
+    const snap = readMeshtasticIdentityHydration(d, 'offline-meshtastic', 10);
+    expect((snap.messages as { meshBeacon?: unknown }[])[0]?.meshBeacon).toEqual({
+      source: 'port37',
+      offerChannelName: 'Ops',
+    });
+  });
+
   it('loads the most recently stored Meshtastic rows with their receipt, whatever their radio time', () => {
     const d = openDb();
     const insert = d.prepareOnce(

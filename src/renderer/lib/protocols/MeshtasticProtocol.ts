@@ -321,7 +321,20 @@ class MeshtasticProtocol implements Protocol {
           } else {
             const label = UNTYPED_MODULE_PORTS.get(portnum as number);
             if (label !== undefined) {
-              const p = packet as unknown as { from?: number; channel?: number };
+              const p = packet as unknown as {
+                from?: number;
+                channel?: number;
+                id?: number;
+                to?: number;
+                rxTime?: Date | number;
+                rxSnr?: number;
+                rxRssi?: number;
+                hopStart?: number;
+                hopLimit?: number;
+              };
+              const packetId = normalizedNodeNum(p.id);
+              const to = normalizedNodeNum(p.to);
+              const hopCount = meshtasticComputedRfHopsAway(p);
               emit({
                 type: 'meshtastic_module_port',
                 payload: {
@@ -330,7 +343,12 @@ class MeshtasticProtocol implements Protocol {
                   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- External SDK value is validated by surrounding boundary logic.
                   data: packet.payloadVariant.value.payload,
                   channel: isFiniteNumber(p.channel) ? Math.trunc(p.channel) : undefined,
-                  timestamp: Date.now(),
+                  timestamp: meshtasticPacketRxTimeMs(p.rxTime) || Date.now(),
+                  ...(packetId !== undefined ? { packetId } : {}),
+                  ...(to !== undefined ? { to } : {}),
+                  ...(isFiniteNumber(p.rxSnr) ? { rxSnr: p.rxSnr } : {}),
+                  ...(isFiniteNumber(p.rxRssi) ? { rxRssi: p.rxRssi } : {}),
+                  ...(hopCount != null ? { hopCount } : {}),
                 },
               });
             }

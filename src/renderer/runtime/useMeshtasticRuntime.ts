@@ -73,6 +73,7 @@ import {
   ownNodeNumsForPublicKey,
   resolveMeshtasticOutboundFromNodeId,
   resolveMqttOnlyFromNodeId,
+  shouldAdoptHydratedLastRfSelfNodeId,
 } from '@/renderer/lib/meshtasticMqttIdentity';
 import {
   buildMeshtasticMqttOnlyChannelState,
@@ -378,6 +379,7 @@ import {
   recordEnvironmentReading,
   subscribeEnvironmentHistoryCleared,
 } from '../stores/environmentTelemetryStore';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import {
   isMeshtasticMqttUplinkAvailable,
   useMeshtasticMqttFeedStatusStore,
@@ -1191,9 +1193,20 @@ export function useMeshtasticRuntime() {
   }, []);
 
   useEffect(() => {
+    const initial = lastRfSelfNodeIdRef.current;
     void hydrateLastRfSelfNodeIdFromAppSettings()
       .then((nodeNum) => {
-        if (nodeNum > 0) lastRfSelfNodeIdRef.current = nodeNum;
+        if (
+          shouldAdoptHydratedLastRfSelfNodeId({
+            hydrated: nodeNum,
+            initial,
+            current: lastRfSelfNodeIdRef.current,
+            liveNodeNum: myNodeNumRef.current,
+            hasDevice: !!deviceRef.current,
+          })
+        ) {
+          lastRfSelfNodeIdRef.current = nodeNum;
+        }
       })
       .catch((e: unknown) => {
         console.debug(
@@ -2120,7 +2133,7 @@ export function useMeshtasticRuntime() {
         meshtasticIngestSessionRef.current?.markPacketSeen(msg.sender_id, packetId);
         if (packetId !== 0 && storeId) {
           void window.electronAPI.db
-            .updateMessageReceivedVia(storeId, packetId)
+            .updateMessageReceivedVia(storeId, packetId, null, msg.sender_id)
             .catch((e: unknown) => {
               console.debug(
                 '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
@@ -2180,7 +2193,7 @@ export function useMeshtasticRuntime() {
           meshtasticIngestSessionRef.current?.markPacketSeen(mqttWithPreviews.sender_id, pid);
           if (storeId) {
             void window.electronAPI.db
-              .updateMessageReceivedVia(storeId, pid)
+              .updateMessageReceivedVia(storeId, pid, null, mqttWithPreviews.sender_id)
               .catch((e: unknown) => {
                 console.debug(
                   '[useMeshtasticRuntime] updateMessageReceivedVia failed ' + errLikeToLogString(e),
@@ -4032,6 +4045,7 @@ export function useMeshtasticRuntime() {
           receivedVia: deviceRef.current ? ('rf' as const) : ('mqtt' as const),
           status: deviceRef.current ? ('sending' as const) : undefined,
           mqttStatus: shouldUplink ? ('sending' as const) : undefined,
+          localOutbound: true,
           to: destination != null && destination >>> 0 !== BROADCAST_ADDR ? destination : undefined,
           replyId: wireReplyId,
         },
@@ -5411,6 +5425,7 @@ export function useMeshtasticRuntime() {
         timestamp: Date.now(),
         emoji: safeScalar,
         replyId: wireReplyId,
+        localOutbound: true,
       };
 
       if (identityId) {
@@ -5424,6 +5439,7 @@ export function useMeshtasticRuntime() {
           channelIndex: channel,
           timestamp: msg.timestamp,
           status: 'sending',
+          localOutbound: true,
           tapback: true,
           replyTo: String(wireReplyId),
         });
@@ -5756,6 +5772,16 @@ export function useMeshtasticRuntime() {
 
   const resolvedModuleConfigs = resolvedModuleConfigMaps.display;
   const resolvedLiveModuleConfigs = resolvedModuleConfigMaps.live;
+
+  // Remember our own MeshBeacon broadcast settings for own-node text beacon badges.
+  // Only explicit live module config (never disconnect/remote-target snapshots) updates it.
+  useEffect(() => {
+    if (configureTargetNodeNumRef.current != null) return;
+    if (!Object.hasOwn(resolvedLiveModuleConfigs, 'meshBeacon')) return;
+    const nodeNum = myNodeNumRef.current || state.myNodeNum || lastRfSelfNodeIdRef.current;
+    if (!Number.isFinite(nodeNum) || nodeNum <= 0) return;
+    useMeshBeaconStore.getState().syncOwnFingerprint(nodeNum, resolvedLiveModuleConfigs.meshBeacon);
+  }, [configureTargetNodeNum, resolvedLiveModuleConfigs, state.myNodeNum]);
 
   const resolvedMeshtasticConfigSlices = useMemo(() => {
     if (!meshtasticIdentityId) return {};

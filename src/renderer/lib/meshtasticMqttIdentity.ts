@@ -49,6 +49,22 @@ export function resolveMeshtasticOutboundFromNodeId(
   return 0;
 }
 
+/** Adopt a SQLite-hydrated last-RF id only if no live radio session established one first. */
+export function shouldAdoptHydratedLastRfSelfNodeId(params: {
+  hydrated: number;
+  initial: number;
+  current: number;
+  liveNodeNum: number;
+  hasDevice: boolean;
+}): boolean {
+  return (
+    params.hydrated > 0 &&
+    params.current === params.initial &&
+    params.liveNodeNum === 0 &&
+    !params.hasDevice
+  );
+}
+
 export function mqttOnlyIdentitySource(lastRfSelfNodeId: number): MqttOnlyIdentitySource {
   return lastRfSelfNodeId > 0 ? 'lastRf' : 'virtual';
 }

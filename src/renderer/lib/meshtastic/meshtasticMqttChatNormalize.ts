@@ -1,3 +1,4 @@
+import { normalizeMeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 import { meshtasticWireUint32NonZero, sanitizeUnicodeReactionScalar } from '@/shared/reactionEmoji';
 
@@ -64,7 +65,9 @@ export function normalizeMeshtasticMqttChatMessage(
     cleanedPayload = '';
   }
 
+  const meshBeacon = normalizeMeshBeaconMessageMeta(wire.meshBeacon);
   const baseMsg: MeshtasticMqttChatWire & { from_mqtt: true } = {
+    ...(meshBeacon ? { meshBeacon } : {}),
     sender_id: senderId,
     sender_name: typeof wire.sender_name === 'string' ? wire.sender_name : '',
     payload: cleanedPayload,

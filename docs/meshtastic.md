@@ -272,6 +272,10 @@ Heard beacons list under **Heard beacons** with the offered channel, region, pre
 - **Use radio settings** applies the offered region, modem preset, or slot after you confirm. The radio reboots and may lose contact with your current mesh, and a region mismatch is called out rather than changed silently.
 - Joining is only available for the connected radio, not for a remote **Configure node** target.
 
+**Beacons in channel chat**
+
+Port-37 beacons also appear in their channel (usually **Primary**) with a **Beacon** badge and any offered channel/region/preset/slot summary. A text-only beacon from your own node is badged **Your beacon** when it matches the connected radio's MeshBeacon broadcast message, target channel, and broadcast-enabled setting; that small matcher (never a channel key) is remembered across disconnects. Beacon rows count as unread like other channel messages. To stop beacons showing in one channel, right-click the channel chip and clear **Show mesh beacons**; stored beacon rows stay in the database and return when re-enabled, and **Heard beacons** keeps working for Join.
+
 ### Cayenne LPP charts
 
 **Device → Telemetry → Cayenne LPP sensors** charts Cayenne Low Power Payload packets (CAYENNE_APP) sent by sensor nodes. Environment-shaped fields (temperature, humidity, pressure, lux, …) are also saved to history and the Map Sensors layer; other kinds remain session-only in this section. This is **Meshtastic only**: it is gated by the Meshtastic-only `hasCayenneTelemetry` capability and does not apply to MeshCore or Reticulum. Environment charts from firmware `Telemetry` packets require a sensor node with the Telemetry Module (environment / air quality) enabled.

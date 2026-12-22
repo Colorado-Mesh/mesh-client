@@ -167,6 +167,13 @@ const radioEntries: readonly SettingSearchEntry[] = [
     keywords: ['flood', 'scope', 'region', 'hashtag'],
     visible: (ctx) => isCompanion(ctx) && ctx.capabilities.hasContactImportExport,
   },
+  {
+    id: 'radio.advertFloodScope.section',
+    slot: 'Radio',
+    labelKey: 'radioPanel.advertFloodScopeTitle',
+    keywords: ['flood', 'advert', 'scope', 'region', 'radio default'],
+    visible: (ctx) => isCompanion(ctx) && ctx.capabilities.hasContactImportExport,
+  },
 
   // LoRa (Meshtastic)
   {
@@ -1261,6 +1268,7 @@ export const radioSurface: SettingsSearchSurface = {
   files: [
     { path: 'src/renderer/components/RadioPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreFloodScopeSection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/MeshcoreAdvertFloodScopeSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreContactSettingsSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreTelemetryPrivacySection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreCompanionCliSection.tsx', sweepAllKeys: true },
@@ -1361,6 +1369,8 @@ export const radioSurface: SettingsSearchSurface = {
     'radioPanel.floodAdvertSent': 'success toast, not a control',
     'radioPanel.zeroHopAdvertSent': 'success toast, not a control',
     'radioPanel.floodScope*': 'options, fields, and status inside the indexed flood scope section',
+    'radioPanel.advertFloodScope*':
+      'options, fields, and status inside the indexed flood advert scope section',
     'radioPanel.floodScopeApplySuccess': 'success status, not a control',
     'radioPanel.contactManagementUpdated': 'success toast, not a control',
     'radioPanel.telemetryPrivacyUpdated': 'success toast, not a control',

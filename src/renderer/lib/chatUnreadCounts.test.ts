@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
 import { useReticulumIdentityActivityStore } from '@/renderer/stores/reticulumIdentityActivityStore';
 import { useWordFilterStore } from '@/renderer/stores/wordFilterStore';
 
@@ -54,6 +55,18 @@ describe('chatUnreadCounts', () => {
     );
     expect(counts.get(0)).toBe(1);
     expect(counts.get(1)).toBe(1);
+  });
+
+  it('counts visible beacons as unread but skips beacons hidden for the channel', () => {
+    const beacon = msg({
+      channel: 0,
+      timestamp: 2000,
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+    });
+    expect(computeChannelUnreadCounts([beacon], {}, ownNodes, 'meshtastic').get(0)).toBe(1);
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    expect(computeChannelUnreadCounts([beacon], {}, ownNodes, 'meshtastic').size).toBe(0);
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
   });
 
   it('skips history rehydration rows and own messages', () => {

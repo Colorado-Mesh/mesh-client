@@ -6,6 +6,7 @@ import {
   isChatReadOrderPoisoned,
 } from '@/renderer/lib/chatReceiveOrder';
 import { isMecpMessage, type Severity, tryParseMecp } from '@/renderer/lib/mecp/mecpMessages';
+import { isMeshBeaconHiddenInChannel } from '@/renderer/lib/meshtastic/meshBeaconChannelView';
 import {
   buildMeshtasticReplyParentIndex,
   findMeshtasticParentMessageForReply,
@@ -21,6 +22,7 @@ import {
 import { reticulumUnsetDmTo } from '@/renderer/lib/reticulum/reticulumChatDmFilter';
 import { reactionParentKeyFromChatMessage } from '@/renderer/lib/storeRecordAdapters';
 import type { ChatMessage, MeshProtocol } from '@/renderer/lib/types';
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
 import { isHiddenWeatherPost } from '@/renderer/stores/weatherFilterStore';
 import { isHiddenByWordFilter } from '@/renderer/stores/wordFilterStore';
 import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
@@ -252,6 +254,12 @@ function unreadChannelIndex(
   if (isChatReadOrderPoisoned(msg, nowMs)) return undefined;
   if (isHiddenWeatherPost(msg, protocol)) return undefined;
   if (isHiddenByWordFilter(msg, protocol)) return undefined;
+  if (
+    protocol === 'meshtastic' &&
+    isMeshBeaconHiddenInChannel(msg, useMeshBeaconStore.getState().hiddenChannels)
+  ) {
+    return undefined;
+  }
   const lastRead = clampChatReadMarkMs(persistedLastRead[`ch:${msg.channel}`] ?? 0, nowMs);
   return chatReadOrderMs(msg, nowMs) > lastRead ? msg.channel : undefined;
 }

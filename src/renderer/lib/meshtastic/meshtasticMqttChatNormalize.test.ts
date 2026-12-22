@@ -48,6 +48,39 @@ describe('normalizeMeshtasticMqttChatMessage', () => {
     expect(msg?.payload).toBe('0');
   });
 
+  it('preserves validated Mesh Beacon metadata without channel secrets', () => {
+    const msg = normalizeMeshtasticMqttChatMessage({
+      sender_id: 0x12345678,
+      sender_name: 'Alice',
+      payload: '',
+      channel: 1,
+      timestamp: 1_700_000_000_000,
+      meshBeacon: {
+        source: 'port37',
+        offerChannelName: 'Ops',
+        offerRegion: 1,
+        offerPreset: 3,
+        psk: 'strip-me',
+      },
+    });
+    expect(msg?.meshBeacon).toEqual({
+      source: 'port37',
+      offerChannelName: 'Ops',
+      offerRegion: 1,
+      offerPreset: 3,
+    });
+    expect(
+      normalizeMeshtasticMqttChatMessage({
+        sender_id: 0x12345678,
+        sender_name: 'Alice',
+        payload: 'hi',
+        channel: 0,
+        timestamp: 1,
+        meshBeacon: { source: 'invalid' },
+      })?.meshBeacon,
+    ).toBeUndefined();
+  });
+
   it('returns null and warns on invalid sender_id', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(normalizeMeshtasticMqttChatMessage({ sender_id: 0, payload: 'x', timestamp: 1 })).toBe(

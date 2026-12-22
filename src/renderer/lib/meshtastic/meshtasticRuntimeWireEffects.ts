@@ -44,6 +44,7 @@ import type {
   RemoteAdminStatus,
   TelemetryPoint,
 } from '../types';
+import { attachMeshtasticMeshBeaconChatIngest } from './meshBeaconChatIngest';
 import { recordMeshtasticClientNotification } from './meshtasticClientNotification';
 import {
   getMeshtasticConfigurePhase,
@@ -732,6 +733,9 @@ export function attachMeshtasticRuntimeWireEffects(
         setRawPackets,
         setSignalTelemetry,
         touchLastData,
+      }),
+      attachMeshtasticMeshBeaconChatIngest(identityId, {
+        getIsConfiguring: getMeshtasticConfigurePhase,
       }),
       attachMeshtasticModulePortSideEffects(identityId, {
         touchLastData,

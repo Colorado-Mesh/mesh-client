@@ -84,7 +84,7 @@ One-liners for each **App Settings** collapsible (and the MECP / Translation / A
 
 **MeshCore-oriented**
 
-- **Regional flood scope** — radio-wide default hashtag (Chat can override per view)
+- **Send flood scope (messages)** / **Flood advert scope (radio default)** — message send override; persisted radio scope for flood adverts (firmware v1.15+; plain region names accepted)
 - Contact management / offload when the radio contact table is full
 - Companion CLI settings (firmware that reports protocol version 14+) — see [MeshCore](meshcore.md)
 

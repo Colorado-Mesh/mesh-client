@@ -1,10 +1,11 @@
+import { errLikeToLogString } from './errLikeToLogString';
 import { shouldSwallowLateMeshtasticConfigureRetryableRejection } from './meshtastic/meshtasticLateConfigureRetryableSwallow';
 
 /** Log renderer-wide unhandled promise rejections without throwing a second error. */
 export function logRendererUnhandledRejection(reason: unknown): void {
   console.error(
     'mcL1014 [renderer] Unhandled rejection:',
-    reason instanceof Error ? (reason.stack ?? reason.message) : String(reason),
+    reason instanceof Error ? (reason.stack ?? reason.message) : errLikeToLogString(reason),
   );
 }
 
@@ -19,7 +20,7 @@ export function installRendererUnhandledRejectionLogger(target: Window = window)
     if (shouldSwallowLateMeshtasticConfigureRetryableRejection(event.reason)) {
       console.debug(
         '[renderer] Ignoring Meshtastic disconnect mid-send rejection:',
-        event.reason instanceof Error ? event.reason.message : String(event.reason),
+        event.reason instanceof Error ? event.reason.message : errLikeToLogString(event.reason),
       );
       event.preventDefault();
       return;
