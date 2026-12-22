@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import { isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 import type { ReticulumCachedAttachment } from '@/shared/reticulumCachedAttachment';
 import type { ReticulumDeliveryMethod } from '@/shared/reticulumDeliveryMethod';
@@ -125,6 +126,8 @@ export interface MessageRecord {
   meshcoreDedupeKey?: string;
   /** Exact MeshCore payload sent on air (reply prefix included); persisted for reaction hashes. */
   meshcoreWireText?: string;
+  /** Meshtastic Mesh Beacon annotation (port 37 or own-node configured text). */
+  meshBeacon?: MeshBeaconMessageMeta;
 }
 
 interface MessageStoreState {
@@ -215,6 +218,7 @@ const MESSAGE_RECORD_KEYS = [
   'radioNodeId',
   'meshcoreDedupeKey',
   'meshcoreWireText',
+  'meshBeacon',
 ] as const satisfies readonly (keyof MessageRecord)[];
 
 type AssertMissingMessageRecordKeysAreNever<T extends never> = T;
@@ -237,6 +241,12 @@ function messageRecordFieldsEqual(a: MessageRecord, b: MessageRecord): boolean {
     }
     if (key === 'rxPathCallsigns') {
       if (JSON.stringify(a.rxPathCallsigns ?? null) !== JSON.stringify(b.rxPathCallsigns ?? null)) {
+        return false;
+      }
+      continue;
+    }
+    if (key === 'meshBeacon') {
+      if (JSON.stringify(a.meshBeacon ?? null) !== JSON.stringify(b.meshBeacon ?? null)) {
         return false;
       }
       continue;

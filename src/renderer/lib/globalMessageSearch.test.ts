@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
+
 import {
   filterGlobalMessageSearchHits,
   findMessageIndexForFocus,
   type GlobalMessageSearchHit,
+  isHiddenMeshBeaconSearchHit,
   normalizeMeshcomSearchRow,
   normalizeMeshcoreSearchRow,
   normalizeMeshtasticSearchRow,
@@ -746,6 +749,24 @@ describe('findMessageIndexForFocus', () => {
       timestamp: 7001,
     });
     expect(meshtasticDmRow.channel).toBe(0);
+  });
+});
+
+describe('isHiddenMeshBeaconSearchHit', () => {
+  it('hides stored beacon hits only for channels with beacons hidden', () => {
+    const hit = normalizeMeshtasticSearchRow({
+      id: 1,
+      sender_id: 5,
+      payload: '',
+      channel: 0,
+      timestamp: 10,
+      mesh_beacon: JSON.stringify({ source: 'port37', offerChannelName: 'Ops' }),
+    });
+    useMeshBeaconStore.setState({ hiddenChannels: new Set(['meshtastic:ch:0']) });
+    expect(isHiddenMeshBeaconSearchHit(hit)).toBe(true);
+    useMeshBeaconStore.setState({ hiddenChannels: new Set(['meshtastic:ch:1']) });
+    expect(isHiddenMeshBeaconSearchHit(hit)).toBe(false);
+    useMeshBeaconStore.setState({ hiddenChannels: new Set() });
   });
 });
 

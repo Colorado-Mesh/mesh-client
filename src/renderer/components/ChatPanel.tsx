@@ -126,6 +126,14 @@ import {
   meshcoreIsChatStubNodeId,
 } from '@/renderer/lib/meshcoreUtils';
 import {
+  isMeshBeaconHiddenInChannel,
+  meshBeaconChannelPrefToken,
+} from '@/renderer/lib/meshtastic/meshBeaconChannelView';
+import {
+  meshtasticModemPresetLabel,
+  meshtasticRegionLabel,
+} from '@/renderer/lib/meshtastic/meshtasticEnumLabels';
+import {
   MeshtasticHybridPathIcons,
   MeshtasticMqttPathIcon,
   MeshtasticRfPathIcon,
@@ -176,9 +184,11 @@ import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
 import { useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
 import { useIdentityStore } from '@/renderer/stores/identityStore';
 import { getLiveChannelKey } from '@/renderer/stores/liveChannelKeyStore';
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
 import { CHAT_DOCS_URL } from '@/shared/docsSite';
 import type { ChatExportMessage } from '@/shared/electron-api.types';
 import { formatIsoDate, formatIsoDateTime } from '@/shared/formatIsoDate';
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import { contactTupleImportUri } from '@/shared/meshcoreContactTuple';
 import { formatMeshtasticNodeId, isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 import { CHAT_COMPACT_CONTINUATION_TIME_GAP_MS } from '@/shared/timeConstants';
@@ -758,6 +768,56 @@ function StoreForwardBadge() {
   );
 }
 
+function MeshBeaconBadge({ meta, isOwn }: { meta: MeshBeaconMessageMeta; isOwn: boolean }) {
+  const { t } = useTranslation();
+  const trigger = useIconTrigger();
+  const own = isOwn || meta.source === 'own-text';
+  const label = own ? t('chatPanel.meshBeaconOwnBadge') : t('chatPanel.meshBeaconBadge');
+  const title = own
+    ? meta.ownBroadcastIntervalSecs != null
+      ? t('chatPanel.meshBeaconOwnTooltipInterval', { seconds: meta.ownBroadcastIntervalSecs })
+      : t('chatPanel.meshBeaconOwnTooltip')
+    : t('chatPanel.meshBeaconTooltip');
+  return (
+    <span
+      role="img"
+      className="text-2xs inline-flex shrink-0 items-center gap-1 font-medium text-orange-300"
+      title={title}
+      aria-label={title}
+    >
+      <Radar aria-hidden className="h-3 w-3" trigger={trigger} size={12} />
+      <span aria-hidden="true">{label}</span>
+    </span>
+  );
+}
+
+function MeshBeaconDetails({ meta }: { meta: MeshBeaconMessageMeta }) {
+  const { t } = useTranslation();
+  const parts: string[] = [];
+  if (meta.offerChannelName) {
+    parts.push(t('chatPanel.meshBeaconOfferChannel', { name: meta.offerChannelName }));
+  }
+  if (meta.offerRegion != null) {
+    parts.push(
+      t('chatPanel.meshBeaconOfferRegion', {
+        region: meshtasticRegionLabel(meta.offerRegion, t),
+      }),
+    );
+  }
+  if (meta.offerPreset != null) {
+    parts.push(
+      t('chatPanel.meshBeaconOfferPreset', {
+        preset: meshtasticModemPresetLabel(meta.offerPreset, t),
+      }),
+    );
+  }
+  if (meta.offerFrequencySlot != null) {
+    parts.push(t('chatPanel.meshBeaconOfferSlot', { slot: meta.offerFrequencySlot }));
+  }
+  if (parts.length === 0) return null;
+  return <div className="text-muted text-2xs mt-1">{parts.join(' · ')}</div>;
+}
+
 /** Format a date for day separators */
 function formatDayLabel(ts: number, t: Translate): string {
   const date = new Date(ts);
@@ -1321,6 +1381,7 @@ function ChatPanel({
     [channelRestoreScopeKey],
   );
 
+  const meshBeaconHiddenChannels = useMeshBeaconStore((s) => s.hiddenChannels);
   // MeshCore channels can be removed from chat: right-click a channel chip (or the menu key or
   // Shift+F10 on it), or the x beside it in the + dialog. Public, in slot 0, is never offered.
   const channelMenuAnchorRef = useRef<HTMLElement | null>(null);
@@ -1328,6 +1389,7 @@ function ChatPanel({
     index: number;
     name: string;
     nodeNum: number;
+    meshBeaconToken: string;
   } | null>(null);
   // The confirm records which radio listed the channel (nodeNum), since the delete goes by slot.
   const [channelToRemove, setChannelToRemove] = useState<{
@@ -1344,7 +1406,7 @@ function ChatPanel({
     canRemoveMeshcoreChannel(index) || canRemoveMeshcomGrc(index);
   // Clearing messages works on every channel, Public included: the channel itself stays.
   const hasChannelMenu = (index: number) =>
-    canRemoveChannel(index) || onClearChannelMessages != null;
+    canRemoveChannel(index) || onClearChannelMessages != null || protocol === 'meshtastic';
   const [channelToClear, setChannelToClear] = useState<{
     index: number;
     name: string;
@@ -1398,7 +1460,15 @@ function ChatPanel({
     channelMenuAnchorRef.current = anchor;
     // Snapshot the radio with the menu. Clear uses this id, so a reconnect while the menu
     // stays open cannot pair the old channel with the new radio.
-    setChannelMenu({ index: target.index, name: target.name, nodeNum: myNodeNum });
+    const channelKey =
+      getLiveChannelKey('meshtastic', target.index) ??
+      messages.find((m) => m.channel === target.index && m.channelKey)?.channelKey;
+    setChannelMenu({
+      index: target.index,
+      name: target.name,
+      nodeNum: myNodeNum,
+      meshBeaconToken: meshBeaconChannelPrefToken(channelKey, target.index),
+    });
   };
   const askToRemoveChannel = (target: { index: number; name: string }) => {
     setChannelToRemove({ index: target.index, name: target.name, nodeNum: myNodeNum });
@@ -1939,13 +2009,14 @@ function ChatPanel({
     });
   }, [initialMessageFocus, keptFocusRow, messages]);
 
-  const displayMessages = useMemo(
-    () =>
+  const displayMessages = useMemo(() => {
+    const base =
       protocol === 'meshcore'
         ? meshcoreChatMessagesForDisplay(messagesWithFocus, { selfNodeId: myNodeNum })
-        : messagesWithFocus,
-    [messagesWithFocus, protocol, myNodeNum],
-  );
+        : messagesWithFocus;
+    if (protocol !== 'meshtastic' || meshBeaconHiddenChannels.size === 0) return base;
+    return base.filter((msg) => !isMeshBeaconHiddenInChannel(msg, meshBeaconHiddenChannels));
+  }, [messagesWithFocus, protocol, myNodeNum, meshBeaconHiddenChannels]);
 
   // Separate regular messages from reaction messages
   const { regularMessages, reactionsByParentKey } = useMemo(() => {
@@ -4729,6 +4800,24 @@ function ChatPanel({
                 aria-label={t('chatPanel.channelMenuAria', { name: channelMenu?.name ?? '' })}
                 align="start"
                 entries={[
+                  ...(protocol === 'meshtastic' && channelMenu
+                    ? [
+                        {
+                          id: 'toggle-mesh-beacons',
+                          label: t('chatPanel.showMeshBeacons'),
+                          description: t('chatPanel.showMeshBeaconsHint'),
+                          checked: !meshBeaconHiddenChannels.has(channelMenu.meshBeaconToken),
+                          onSelect: () => {
+                            useMeshBeaconStore
+                              .getState()
+                              .setChannelHidden(
+                                channelMenu.meshBeaconToken,
+                                !meshBeaconHiddenChannels.has(channelMenu.meshBeaconToken),
+                              );
+                          },
+                        },
+                      ]
+                    : []),
                   ...(onClearChannelMessages
                     ? [
                         {
@@ -5413,9 +5502,16 @@ function ChatPanel({
                 const prevMsg = i > 0 ? filteredMessages[i - 1] : null;
                 const nextMsg = i < filteredMessages.length - 1 ? filteredMessages[i + 1] : null;
                 const isContinuation =
-                  compactMode && daySeparator === null && prevMsg?.sender_id === msg.sender_id;
+                  compactMode &&
+                  daySeparator === null &&
+                  prevMsg?.sender_id === msg.sender_id &&
+                  !msg.meshBeacon &&
+                  !prevMsg?.meshBeacon;
                 const nextIsSameSender =
-                  nextMsg?.sender_id === msg.sender_id && !daySeparatorIndices.has(i + 1);
+                  nextMsg?.sender_id === msg.sender_id &&
+                  !daySeparatorIndices.has(i + 1) &&
+                  !msg.meshBeacon &&
+                  !nextMsg?.meshBeacon;
                 const isFollowedByContinuation = compactMode && nextIsSameSender;
                 // A pause in arrivals, a stamp that jumps (a clock that is off), or a stamp on
                 // another day than the arrival day under the day separator shows the time.
@@ -5680,6 +5776,9 @@ function ChatPanel({
                                       </span>
                                     )}
                                     {pathHashBadge}
+                                    {msg.meshBeacon && (
+                                      <MeshBeaconBadge meta={msg.meshBeacon} isOwn={isOwn} />
+                                    )}
                                     {incomingMeta && (
                                       <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                                         {incomingMeta}
@@ -5881,6 +5980,8 @@ function ChatPanel({
                                 }}
                               />
                             </div>
+
+                            {msg.meshBeacon && <MeshBeaconDetails meta={msg.meshBeacon} />}
 
                             <TranslatedMessageBlock
                               messageKey={`${protocol}:${identityId ?? myNodeNum}:${msg.id}`}

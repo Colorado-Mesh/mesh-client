@@ -72,6 +72,7 @@ export const LOCAL_API_COLUMNS = {
     'via_store_forward',
     'radio_node_id',
     'received_at',
+    'mesh_beacon',
   ],
   meshcore_contacts: [
     'identity_id',

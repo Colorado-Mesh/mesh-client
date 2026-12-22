@@ -21,6 +21,20 @@ import {
 import type { ChatMessage, MeshNode } from './types';
 
 describe('store record adapters (merge precedence)', () => {
+  it('round-trips Mesh Beacon display metadata', () => {
+    const msg: ChatMessage = {
+      sender_id: 5,
+      sender_name: 'Peer',
+      payload: 'beacon',
+      channel: 0,
+      timestamp: 1,
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops', offerPreset: 0 },
+    };
+    const record = chatMessageToMessageRecord(msg);
+    expect(record.meshBeacon).toEqual(msg.meshBeacon);
+    expect(messageRecordToChatMessage(record).meshBeacon).toEqual(msg.meshBeacon);
+  });
+
   it('messageRecordsToChatMessages preserves packet id keys', () => {
     const records: MessageRecord[] = [
       {

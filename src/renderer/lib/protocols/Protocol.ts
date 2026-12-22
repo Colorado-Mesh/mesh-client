@@ -420,6 +420,12 @@ export interface MeshtasticModulePortEvent {
   data: unknown;
   channel?: number;
   timestamp: number;
+  /** Wire packet id, when known (used to dedupe Mesh Beacon chat rows). */
+  packetId?: number;
+  to?: number;
+  rxSnr?: number;
+  rxRssi?: number;
+  hopCount?: number;
 }
 
 /** Store & Forward module packet (heartbeat / history / text replay). */

@@ -1,5 +1,8 @@
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
+import { parseMeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import { chatReceivedAtMs, compareChatReceiveOrder } from './chatReceiveOrder';
 import type { GlobalMessageSearchHit, PendingMessageFocus } from './globalMessageSearchTypes';
 import { registerMeshcomCallsign } from './meshcom/meshcomCallRegistry';
@@ -9,6 +12,11 @@ import {
   normalizeMeshcomCallsign,
 } from './meshcom/meshcomCallsign';
 import { isMeshcomGroupDest, resolveMeshcomDestination } from './meshcom/meshcomChannel';
+import { isMeshBeaconHiddenInChannel } from './meshtastic/meshBeaconChannelView';
+import {
+  getMeshBeaconOwnNodeFingerprint,
+  ownNodeMeshBeaconTextMeta,
+} from './meshtastic/meshBeaconOwnNode';
 
 export type { GlobalMessageSearchHit, PendingMessageFocus } from './globalMessageSearchTypes';
 
@@ -52,6 +60,11 @@ export interface MeshtasticSearchRow {
   to?: number | null;
   packetId?: number | null;
   packet_id?: number | null;
+  mesh_beacon?: unknown;
+  channel_key?: string | null;
+  status?: string | null;
+  mqtt_status?: string | null;
+  received_via?: string | null;
 }
 
 export interface MeshcoreSearchRow {
@@ -132,6 +145,7 @@ export function normalizeMeshtasticSearchRow(
   const senderId = asNumber(row.sender_id);
   const channel = asNumber(row.channel) ?? 0;
   const isDm = to != null && to !== 0xffffffff && to !== 0;
+  const meshBeacon = parseMeshBeaconMessageMeta(row.mesh_beacon);
   return {
     protocol: 'meshtastic',
     dbId: asNumber(row.id),
@@ -146,7 +160,42 @@ export function normalizeMeshtasticSearchRow(
     reticulumPeerHash: null,
     reticulumMessageHash: null,
     packetId: asNumber(row.packetId ?? row.packet_id),
+    ...(meshBeacon ? { meshBeacon } : {}),
+    ...(typeof row.channel_key === 'string' ? { channelKey: row.channel_key } : {}),
+    ...(typeof row.status === 'string' ? { status: row.status } : {}),
+    ...(typeof row.mqtt_status === 'string' ? { mqttStatus: row.mqtt_status } : {}),
+    ...(typeof row.received_via === 'string' ? { receivedVia: row.received_via } : {}),
   };
+}
+
+/** True when a Meshtastic search hit is a beacon from a channel with beacons hidden. */
+export function isHiddenMeshBeaconSearchHit(hit: GlobalMessageSearchHit): boolean {
+  if (hit.protocol !== 'meshtastic' || hit.channel == null) return false;
+  const hidden = useMeshBeaconStore.getState().hiddenChannels;
+  if (hidden.size === 0) return false;
+  const base = { channel: hit.channel, channelKey: hit.channelKey };
+  if (hit.meshBeacon)
+    return isMeshBeaconHiddenInChannel({ ...base, meshBeacon: hit.meshBeacon }, hidden);
+  if (hit.senderId == null) return false;
+  const fingerprint = getMeshBeaconOwnNodeFingerprint(
+    useMeshBeaconStore.getState().fingerprints,
+    hit.senderId,
+  );
+  if (!fingerprint) return false;
+  const meta: MeshBeaconMessageMeta | null = ownNodeMeshBeaconTextMeta(
+    {
+      sender_id: hit.senderId,
+      to: hit.toNode ?? undefined,
+      channel: hit.channel,
+      payload: hit.payload,
+      status: hit.status as never,
+      mqttStatus: hit.mqttStatus as never,
+      receivedVia: hit.receivedVia as never,
+      meshBeacon: undefined,
+    },
+    fingerprint,
+  );
+  return meta != null && isMeshBeaconHiddenInChannel({ ...base, meshBeacon: meta }, hidden);
 }
 
 export function normalizeMeshcoreSearchRow(
@@ -444,7 +493,9 @@ export async function runGlobalMessageSearch(opts: {
 
   const nested = await Promise.all(tasks);
   const merged = nested.flat();
-  const filtered = filterGlobalMessageSearchHits(merged, opts.filters);
+  const filtered = filterGlobalMessageSearchHits(merged, opts.filters).filter(
+    (hit) => !isHiddenMeshBeaconSearchHit(hit),
+  );
   filtered.sort((a, b) => compareChatReceiveOrder(b, a));
   return filtered.slice(0, limit * 4);
 }

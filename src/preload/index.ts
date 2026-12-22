@@ -85,6 +85,7 @@ import type {
   LiveMapWindowState,
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
+import type { MeshBeaconMessageMeta } from '../shared/meshBeaconMessage';
 import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
 import type {
@@ -467,6 +468,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       channel: number;
       timestamp: number;
       to?: number;
+      meshBeacon?: MeshBeaconMessageMeta;
     }) => ipcRenderer.invoke('db:saveMessage', message),
 
     getMessages: (identityId: string, channel?: number, limit?: number) =>

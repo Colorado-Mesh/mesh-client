@@ -172,6 +172,13 @@ export default defineConfig({
               priority: 24,
             },
             {
+              // Mesh Beacon codecs/detection are shared by App, the protocol runtimes, and chat
+              // UI; keep them together so they do not tip protocol-runtimes-config over budget.
+              name: 'mesh-beacon',
+              test: /[\\/](lib[\\/]meshtastic[\\/]meshBeacon\w*|stores[\\/]meshBeaconStore|shared[\\/]meshBeaconMessage)\.[tj]sx?$/,
+              priority: 24,
+            },
+            {
               // The MeshCore runtime shell alone is the largest single renderer module; keeping
               // it in its own chunk keeps every protocol chunk under the 1200 kB advisory limit.
               name: 'protocol-runtimes-config',

@@ -185,6 +185,7 @@ export function messageRecordToChatMessage(record: MessageRecord): ChatMessage {
     ...(record.roomServerId != null ? { roomServerId: record.roomServerId } : {}),
     ...(record.channelKey ? { channelKey: record.channelKey } : {}),
     ...(record.radioNodeId != null ? { radioNodeId: record.radioNodeId } : {}),
+    ...(record.meshBeacon ? { meshBeacon: { ...record.meshBeacon } } : {}),
     ...(record.meshcoreDedupeKey ? { meshcoreDedupeKey: record.meshcoreDedupeKey } : {}),
     ...(record.meshcoreWireText ? { meshcoreWireText: record.meshcoreWireText } : {}),
     ...(record.reticulumDeliveryMethod
@@ -662,6 +663,7 @@ export function chatMessageToMessageRecord(msg: ChatMessage): MessageRecord {
     ...(msg.roomServerId != null ? { roomServerId: msg.roomServerId } : {}),
     ...(msg.channelKey ? { channelKey: msg.channelKey } : {}),
     ...(msg.radioNodeId != null ? { radioNodeId: msg.radioNodeId } : {}),
+    ...(msg.meshBeacon ? { meshBeacon: { ...msg.meshBeacon } } : {}),
     ...(msg.meshcoreDedupeKey ? { meshcoreDedupeKey: msg.meshcoreDedupeKey } : {}),
     ...(msg.meshcoreWireText ? { meshcoreWireText: msg.meshcoreWireText } : {}),
     ...(msg.reticulumDeliveryMethod

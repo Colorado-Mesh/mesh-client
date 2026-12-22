@@ -55,6 +55,10 @@ import {
 } from '../shared/identityNodeHydrationLimits';
 import { NODES_LAST_HEARD_SEC_SQL, normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
 import { sanitizeMemoryGauges } from '../shared/memoryGauges';
+import {
+  normalizeMeshBeaconMessageMeta,
+  serializeMeshBeaconMessageMeta,
+} from '../shared/meshBeaconMessage';
 import { findLxmUrlInArgv, isForwardableMeshClientOpenUrl } from '../shared/meshClientDeepLink';
 import {
   sanitizeMeshcoreAdvLatLonForDb,
@@ -993,6 +997,7 @@ type SaveMessageInput = Record<string, unknown> & {
   to?: number;
   mqttStatus?: string;
   receivedVia?: string;
+  meshBeacon?: unknown;
 };
 
 type SaveMeshcoreMessageInput = Record<string, unknown> & {
@@ -1084,6 +1089,10 @@ function validateSaveMessage(message: unknown): asserts message is SaveMessageIn
     [
       m.channelKey == null || isChannelIdentityKey(m.channelKey),
       'db:saveMessage: channelKey must be a channel identity key',
+    ],
+    [
+      m.meshBeacon == null || normalizeMeshBeaconMessageMeta(m.meshBeacon) != null,
+      'db:saveMessage: invalid meshBeacon metadata',
     ],
   ]);
 }
@@ -1273,6 +1282,7 @@ function buildMeshtasticMessageMeta(
   | 'radio_node_id'
   | 'channel_key'
   | 'received_at'
+  | 'mesh_beacon'
 > {
   const radioNodeId = message.radioNodeId != null ? Number(message.radioNodeId) >>> 0 : 0;
   const validReceivedVia = ['rf', 'mqtt', 'both'];
@@ -1296,6 +1306,7 @@ function buildMeshtasticMessageMeta(
     radio_node_id: radioNodeId > 0 ? radioNodeId : null,
     channel_key: isChannelIdentityKey(message.channelKey) ? message.channelKey : null,
     received_at: chatReceivedAtForDb(message.receivedAt),
+    mesh_beacon: serializeMeshBeaconMessageMeta(message.meshBeacon),
   };
 }
 

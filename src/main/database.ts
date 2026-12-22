@@ -1285,10 +1285,10 @@ export function mergeDatabase(sourcePath: string) {
       const insertMessage = targetDb.prepare(`
         INSERT INTO messages (
           identity_id, sender_id, sender_name, payload, channel, timestamp,
-          packet_id, status, error, emoji, reply_id, to_node
+          packet_id, status, error, emoji, reply_id, to_node, mesh_beacon
         ) VALUES (
           @identity_id, @sender_id, @sender_name, @payload, @channel, @timestamp,
-          @packet_id, @status, @error, @emoji, @reply_id, @to_node
+          @packet_id, @status, @error, @emoji, @reply_id, @to_node, @mesh_beacon
         )
       `);
 
@@ -1368,7 +1368,7 @@ export function searchMessages(identityId: string, query: string, limit = 50): u
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
       .prepare(
-        `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at
+        `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at, m.mesh_beacon, m.channel_key, m.status, m.mqtt_status, m.received_via
          FROM messages m
          INNER JOIN messages_fts ON messages_fts.rowid = m.id
          WHERE ${identityMatch} AND messages_fts MATCH ?
@@ -1380,7 +1380,7 @@ export function searchMessages(identityId: string, query: string, limit = 50): u
   const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
     .prepare(
-      `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at
+      `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at, mesh_beacon, channel_key, status, mqtt_status, received_via
        FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
     )
     .all(...identityBind, like, limit);

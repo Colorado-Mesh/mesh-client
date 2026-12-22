@@ -10,6 +10,7 @@ import {
   IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
   IDENTITY_HYDRATION_NODE_LIMIT_MAX,
 } from '../shared/identityNodeHydrationLimits';
+import { parseMeshBeaconMessageMeta } from '../shared/meshBeaconMessage';
 import { effectiveMessageTimestampMs } from '../shared/messageTimestampSkew';
 import {
   OFFLINE_MESHCORE_IDENTITY_ID,
@@ -34,18 +35,27 @@ const MESHTASTIC_MESSAGE_COLUMNS = `id, sender_id, sender_name, payload, channel
          mqtt_status AS mqttStatus, received_via AS receivedVia,
          reply_preview_text AS replyPreviewText, reply_preview_sender AS replyPreviewSender,
          rx_hops AS rxHops, via_store_forward AS viaStoreForward,
-         radio_node_id AS radioNodeId, channel_key AS channelKey, received_at AS receivedAt`;
+         radio_node_id AS radioNodeId, channel_key AS channelKey, received_at AS receivedAt,
+         mesh_beacon AS meshBeacon`;
 
 function mapMeshtasticMessageRow(r: Record<string, unknown>): Record<string, unknown> {
-  const { to_node, emoji: emojiRaw, viaStoreForward: viaSfRaw, ...rest } = r;
+  const {
+    to_node,
+    emoji: emojiRaw,
+    viaStoreForward: viaSfRaw,
+    meshBeacon: meshBeaconRaw,
+    ...rest
+  } = r;
   const emoji =
     emojiRaw != null ? (sanitizeUnicodeReactionScalar(emojiRaw) ?? undefined) : undefined;
   const viaStoreForward = viaSfRaw === 1 || viaSfRaw === true;
+  const meshBeacon = parseMeshBeaconMessageMeta(meshBeaconRaw);
   return {
     ...rest,
     emoji,
     to: to_node ?? undefined,
     ...(viaStoreForward ? { viaStoreForward: true } : {}),
+    ...(meshBeacon ? { meshBeacon } : {}),
   };
 }
 

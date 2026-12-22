@@ -13,6 +13,7 @@ import {
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../lib/offlineProtocolIdentities';
 import { useBlockStore } from '../stores/blockStore';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import { addMessage, useMessageStore } from '../stores/messageStore';
 import { upsertNode, useNodeStore } from '../stores/nodeStore';
 import { useProtocolChatMessages } from './useProtocolChatMessages';
@@ -21,6 +22,57 @@ describe('useProtocolChatMessages', () => {
   beforeEach(() => {
     useMessageStore.setState({ messages: {} });
     useNodeStore.setState({ nodes: {} });
+  });
+
+  it('badges own-node Mesh Beacon text rows and hides beacons on hidden channels', () => {
+    const self = 0x12345678;
+    useMeshBeaconStore.setState({
+      fingerprints: {
+        [self]: {
+          nodeNum: self,
+          message: 'coloradomesh.org',
+          channelIndices: [0],
+          intervalSecs: 3600,
+          updatedAt: 1,
+        },
+      },
+      hiddenChannels: new Set<string>(),
+    });
+    addMessage(OFFLINE_MESHTASTIC_IDENTITY_ID, {
+      id: '11',
+      from: self,
+      senderName: 'ME',
+      to: 0xffffffff,
+      payload: 'coloradomesh.org',
+      channelIndex: 0,
+      timestamp: 100,
+      receivedVia: 'mqtt',
+    });
+    addMessage(OFFLINE_MESHTASTIC_IDENTITY_ID, {
+      id: '12',
+      from: 2,
+      senderName: 'A',
+      to: 0xffffffff,
+      payload: 'remote beacon',
+      channelIndex: 0,
+      timestamp: 200,
+      meshBeacon: { source: 'port37' },
+    });
+    const { result } = renderHook(() =>
+      useProtocolChatMessages('meshtastic', OFFLINE_MESHTASTIC_IDENTITY_ID),
+    );
+    expect(result.current.find((m) => m.packetId === 11)?.meshBeacon).toEqual({
+      source: 'own-text',
+      ownBroadcastIntervalSecs: 3600,
+    });
+    expect(result.current.find((m) => m.packetId === 12)?.meshBeacon?.source).toBe('port37');
+
+    act(() => {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    });
+    expect(result.current.find((m) => m.packetId === 12)).toBeUndefined();
+    expect(result.current.find((m) => m.packetId === 11)).toBeUndefined();
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set<string>() });
   });
 
   it('maps store records to ChatMessage for Meshtastic', () => {

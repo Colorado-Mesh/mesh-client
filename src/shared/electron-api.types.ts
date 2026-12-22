@@ -244,6 +244,8 @@ export interface ReticulumIdentityExportSaveResult {
 
 // ─── Database types ───────────────────────────────────────────────────────────
 
+import type { MeshBeaconMessageMeta } from './meshBeaconMessage';
+
 export interface DbPruneResult {
   changes: number;
 }
@@ -277,6 +279,8 @@ export interface SavedMessage {
   channelKey?: string | null;
   /** First local receipt in ms (`chatReceivedAt.ts`); null for rows saved before it was kept. */
   receivedAt?: number | null;
+  /** Meshtastic Mesh Beacon annotation; absent for ordinary rows. */
+  meshBeacon?: MeshBeaconMessageMeta | null;
 }
 
 export interface SavedNode {
@@ -564,6 +568,8 @@ export interface ElectronAPI {
       channelKey?: string;
       /** First local receipt in ms; stored on the first save only. */
       receivedAt?: number;
+      /** Meshtastic Mesh Beacon annotation (display-only, never channel PSKs). */
+      meshBeacon?: MeshBeaconMessageMeta;
     }) => Promise<void>;
 
     getMessages: (identityId: string, channel?: number, limit?: number) => Promise<SavedMessage[]>;

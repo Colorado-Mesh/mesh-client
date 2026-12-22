@@ -1,3 +1,4 @@
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import {
   isMeshProtocol,
   type MeshProtocol,
@@ -509,6 +510,8 @@ export interface ChatMessage {
   channelKey?: string;
   /** Radio (local node number) that recorded this message, when known. */
   radioNodeId?: number;
+  /** Meshtastic Mesh Beacon annotation (port 37 or own-node configured text). */
+  meshBeacon?: MeshBeaconMessageMeta;
 }
 
 export interface TelemetryPoint {

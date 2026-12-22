@@ -1,3 +1,4 @@
+import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import type { ChatMessage } from './types';
@@ -26,6 +27,14 @@ export interface GlobalMessageSearchHit {
   /** LXMF message hash for scroll targeting. */
   reticulumMessageHash: string | null;
   packetId: number | null;
+  /** Meshtastic Mesh Beacon metadata when the row was annotated. */
+  meshBeacon?: MeshBeaconMessageMeta;
+  /** Stable channel identity key when stored on the row. */
+  channelKey?: string;
+  /** Raw delivery fields for own-node beacon matching in search filters. */
+  status?: string | null;
+  mqttStatus?: string | null;
+  receivedVia?: string | null;
 }
 
 /** Pending ChatPanel focus after opening a search hit. */

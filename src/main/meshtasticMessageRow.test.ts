@@ -46,6 +46,7 @@ describe('persistMeshtasticMessage', () => {
     radio_node_id: null,
     channel_key: null,
     received_at: 1_700_000_120_000,
+    mesh_beacon: null,
   };
 
   it('stores the first receipt and keeps it when the same packet is saved again', () => {
@@ -54,6 +55,21 @@ describe('persistMeshtasticMessage', () => {
     expect(persistMeshtasticMessage(d, { ...row, received_at: 1_700_000_900_000 }).changes).toBe(0);
     expect(d.prepareOnce('SELECT payload, timestamp, received_at FROM messages').all()).toEqual([
       { payload: 'replayed', timestamp: 1_699_992_800_000, received_at: 1_700_000_120_000 },
+    ]);
+  });
+
+  it('stores Mesh Beacon metadata JSON on the row', () => {
+    const d = openDb();
+    const meshBeacon = JSON.stringify({
+      source: 'port37',
+      offerChannelName: 'Ops',
+      offerRegion: 1,
+      offerPreset: 3,
+      offerFrequencySlot: 2,
+    });
+    expect(persistMeshtasticMessage(d, { ...row, mesh_beacon: meshBeacon }).changes).toBe(1);
+    expect(d.prepareOnce('SELECT mesh_beacon FROM messages').all()).toEqual([
+      { mesh_beacon: meshBeacon },
     ]);
   });
 

@@ -378,6 +378,7 @@ import {
   recordEnvironmentReading,
   subscribeEnvironmentHistoryCleared,
 } from '../stores/environmentTelemetryStore';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import {
   isMeshtasticMqttUplinkAvailable,
   useMeshtasticMqttFeedStatusStore,
@@ -5756,6 +5757,16 @@ export function useMeshtasticRuntime() {
 
   const resolvedModuleConfigs = resolvedModuleConfigMaps.display;
   const resolvedLiveModuleConfigs = resolvedModuleConfigMaps.live;
+
+  // Remember our own MeshBeacon broadcast settings for own-node text beacon badges.
+  // Only explicit live module config (never disconnect/remote-target snapshots) updates it.
+  useEffect(() => {
+    if (configureTargetNodeNumRef.current != null) return;
+    if (!Object.hasOwn(resolvedLiveModuleConfigs, 'meshBeacon')) return;
+    const nodeNum = lastRfSelfNodeIdRef.current || state.myNodeNum;
+    if (!Number.isFinite(nodeNum) || nodeNum <= 0) return;
+    useMeshBeaconStore.getState().syncOwnFingerprint(nodeNum, resolvedLiveModuleConfigs.meshBeacon);
+  }, [configureTargetNodeNum, resolvedLiveModuleConfigs, state.myNodeNum]);
 
   const resolvedMeshtasticConfigSlices = useMemo(() => {
     if (!meshtasticIdentityId) return {};

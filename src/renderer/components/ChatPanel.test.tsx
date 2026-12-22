@@ -35,6 +35,7 @@ import {
   resetLiveChannelKeyStoreForTests,
   setLiveChannelKeys,
 } from '../stores/liveChannelKeyStore';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import type { MessageRecord } from '../stores/messageStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
@@ -4753,6 +4754,88 @@ function makeMsg(overrides: Partial<ChatMessage>): ChatMessage {
     ...overrides,
   };
 }
+
+describe('ChatPanel — Mesh Beacon badges and per-channel visibility', () => {
+  beforeEach(() => {
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set<string>() });
+  });
+
+  it('badges incoming and own-node beacon rows with offer details', async () => {
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          messages={[
+            makeMsg({
+              payload: 'incoming beacon',
+              meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+            }),
+            makeMsg({
+              sender_id: 1,
+              sender_name: 'Me',
+              payload: 'coloradomesh.org',
+              meshBeacon: { source: 'own-text', ownBroadcastIntervalSecs: 3600 },
+            }),
+          ]}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByLabelText('Mesh Beacon advertisement')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Mesh Beacon sent by your node (configured every 3600 s)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Offers channel Ops')).toBeInTheDocument();
+  });
+
+  it('has no axe violations with a beacon badge and offer summary', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          messages={[
+            makeMsg({
+              payload: 'beacon row',
+              meshBeacon: { source: 'port37', offerChannelName: 'Ops', offerRegion: 1 },
+            }),
+          ]}
+        />
+      </ToastProvider>,
+    );
+    await screen.findByText('beacon row');
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('toggles Show mesh beacons from the channel menu and hides only that channel’s beacons', async () => {
+    const user = userEvent.setup();
+    const messages = [
+      makeMsg({ payload: 'normal message' }),
+      makeMsg({ payload: 'beacon message', meshBeacon: { source: 'port37' } }),
+    ];
+    render(
+      <ToastProvider>
+        <ChatPanel {...baseProps} messages={messages} />
+      </ToastProvider>,
+    );
+    await screen.findByText('beacon message');
+    const chip = screen.getByRole('button', { name: /General/ });
+    fireEvent.contextMenu(chip);
+    const toggle = await screen.findByRole('menuitemradio', { name: 'Show mesh beacons' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(screen.queryByText('beacon message')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('normal message')).toBeInTheDocument();
+    expect(useMeshBeaconStore.getState().hiddenChannels.has('meshtastic:ch:0')).toBe(true);
+
+    fireEvent.contextMenu(chip);
+    const toggleAgain = await screen.findByRole('menuitemradio', { name: 'Show mesh beacons' });
+    expect(toggleAgain).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggleAgain);
+    expect(await screen.findByText('beacon message')).toBeInTheDocument();
+  });
+});
 
 describe('ChatPanel — copy button', () => {
   it('shows a Copy button on each message and writes payload to clipboard', async () => {
