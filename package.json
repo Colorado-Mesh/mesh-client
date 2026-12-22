@@ -104,7 +104,7 @@
     "check:translation-upstream": "node scripts/check-translation-upstream.mjs",
     "check:url-hostname-sanitization": "node scripts/check-url-hostname-sanitization.mjs",
     "check:xss-patterns": "node scripts/check-xss-patterns.mjs",
-    "clean": "rm -rf dist-electron dist node_modules .cache/translation-runtime .cache/translation-packs",
+    "clean": "node scripts/clean-build.mjs --full --yes --no-restore",
     "clean:build": "node scripts/clean-build.mjs",
     "clean:build:full": "node scripts/clean-build.mjs --full",
     "coverage:hotspots": "node scripts/coverage-hotspots.mjs",

@@ -33,16 +33,25 @@ afterAll(() => {
   fs.rmSync(profile, { recursive: true, force: true });
 });
 
-function writeSource(rows: { identity: string; payload: string }[]): string {
+function writeSource(
+  rows: {
+    identity: string;
+    payload: string;
+    meshBeacon?: string | null;
+    localOutbound?: number;
+  }[],
+): string {
   const sourcePath = path.join(sourceDir, 'source.db');
   const source = new NodeSqliteDB(sourcePath);
   try {
     runSchemaUpgrade(source);
     const insert = source.prepareOnce(
-      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp)
-       VALUES (?, 7, 'A', ?, 0, 1000)`,
+      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, mesh_beacon, local_outbound)
+       VALUES (?, 7, 'A', ?, 0, 1000, ?, ?)`,
     );
-    for (const row of rows) insert.run(row.identity, row.payload);
+    for (const row of rows) {
+      insert.run(row.identity, row.payload, row.meshBeacon ?? null, row.localOutbound ?? 0);
+    }
   } finally {
     source.close();
   }
@@ -66,6 +75,44 @@ describe('mergeDatabase mesh-profile identity', () => {
     expect(targetRows()).toEqual([
       { identity_id: OFFLINE_MESHTASTIC_IDENTITY_ID, payload: 'old line' },
       { identity_id: 'mp:travel:mt', payload: 'travel line' },
+    ]);
+  });
+
+  it('sanitizes merged mesh beacon metadata and preserves the local outbound flag', () => {
+    const sourcePath = writeSource([
+      {
+        identity: 'mp:travel:mt',
+        payload: 'beacon',
+        meshBeacon: JSON.stringify({
+          source: 'port37',
+          offerChannelName: 'Ops',
+          psk: 'secret',
+        }),
+        localOutbound: 1,
+      },
+      {
+        identity: 'mp:travel:mt',
+        payload: 'bad beacon',
+        meshBeacon: JSON.stringify({ source: 'evil', psk: 'secret' }),
+        localOutbound: 0,
+      },
+    ]);
+    expect(runtime.mergeDatabase(sourcePath).messagesAdded).toBe(2);
+    const rows = runtime
+      .getDatabase()
+      .prepareOnce('SELECT payload, mesh_beacon, local_outbound FROM messages ORDER BY payload')
+      .all() as { payload: string; mesh_beacon: string | null; local_outbound: number }[];
+    expect(rows).toEqual([
+      {
+        payload: 'bad beacon',
+        mesh_beacon: null,
+        local_outbound: 0,
+      },
+      {
+        payload: 'beacon',
+        mesh_beacon: JSON.stringify({ source: 'port37', offerChannelName: 'Ops' }),
+        local_outbound: 1,
+      },
     ]);
   });
 

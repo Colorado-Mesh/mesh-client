@@ -208,7 +208,7 @@ export function reconcileMeshcoreObserver(options?: { retryErrors?: boolean }): 
         await runPass(retryErrors);
       }
     } catch (e) {
-      console.warn('mcL1660 [meshcoreObserver] update failed ' + errLikeToLogString(e));
+      console.warn('mcL1664 [meshcoreObserver] update failed ' + errLikeToLogString(e));
     } finally {
       running = null;
     }

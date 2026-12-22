@@ -58,7 +58,10 @@ function shouldSuppressMeshtasticGhostNodeHear(
   return shouldSuppressMeshtasticNodeHear(nodeId, getConnectedMeshcoreBleMac());
 }
 
-function resolveMeshtasticSenderName(identityId: IdentityId, from: number): string | undefined {
+export function resolveMeshtasticSenderName(
+  identityId: IdentityId,
+  from: number,
+): string | undefined {
   if (from <= 0) return undefined;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Identity bucket may be absent at runtime.
   const node = useNodeStore.getState().nodes[identityId]?.[from];

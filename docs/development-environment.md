@@ -252,12 +252,11 @@ pnpm run docs:build
 pnpm run docs:serve
 ```
 
-Both `clean:build` and `clean:build:full` (cross-platform; see [`scripts/clean-build.mjs`](../scripts/clean-build.mjs)) print the full list of what will be removed and always confirm with a `Proceed? [y/N]` prompt before deleting anything (default **N**; pass `-y`/`--yes` to skip, in which case the plan is still printed). They never run when stdin is not a TTY and `-y` is absent, so they cannot hang in CI.
+`clean:build` and `clean:build:full` (cross-platform; see [`scripts/clean-build.mjs`](../scripts/clean-build.mjs)) print the full list of what will be removed and always confirm with a `Proceed? [y/N]` prompt before deleting anything (default **N**; pass `-y`/`--yes` to skip, in which case the plan is still printed). They never run when stdin is not a TTY and `-y` is absent, so they cannot hang in CI. `clean` runs the same full cleanup non-interactively because `pnpm run clean` supplies `--yes`: it prints the plan without prompting. The allowlist covers repo-generated artifacts that can be recreated locally or from the pinned stack; `.rsstack/` Git checkouts themselves are never removed (only their regenerable target dirs), and `.rsstack/lrgp-rs/Cargo.lock` is removed only when Git confirms it is untracked using the checkout's own index. If `.rsstack` is a symlink, its target dirs are skipped while unrelated removals still proceed. Local tool/user state (`.hermes/`, `.ori/`, `.rtk/`, `.cursor/`, `.claude/`), sidecar runtime config (`reticulum-sidecar/reticulum-config/`), and keys/certs/databases are never touched.
 
-- **`clean:build` (shallow)** — removes build dists, test output, and caches (`dist`, `dist-electron`, `release`, `coverage`, `.vitest-reports`, `test-results`, `playwright-report`, `.eslintcache`, `.cache/translation-runtime`). It **keeps `node_modules/` and the Reticulum sidecar**, so `pnpm run dev` / `pnpm start` and the sidecar keep working. Use it to force fresh rebuilds, clear stale or corrupt intermediate output, or free modest disk without re-installing.
-- **`clean:build:full`** — removes everything above **plus** `node_modules`, `reticulum-sidecar/target/`, and the bundled sidecar binary (`resources/reticulum-sidecar/`), and the downloaded translation packs (`.cache/translation-packs`, ~400 MB), then runs `pnpm install`, `pnpm run setup:translation-packs` (only if the packs existed; a failure there only warns), and `pnpm run reticulum:sidecar:build` so the environment is left in a working state. Use it to fix a corrupt/drifted `node_modules`, clear stale Rust incremental state after toolchain or overlay-patch changes, or reclaim up to ~20G+ of disk while restoring a known-good environment. The reinstall is skipped if nothing in tier 2 was actually present.
-
-`clean:build` and `clean:build:full` are the cross-platform equivalents of `make clean`/deep clean; the repo's older Unix-only `clean` (`clean` above) remains for its narrower, `rm -rf`-style behaviour.
+- **`clean:build` (shallow)** — removes build/package output (`dist`, `dist-electron`, `release`, `meta.json`, `READ-ME-FIRST-*.md`, `resources/SCHEMA-UPGRADE.txt`, `flatpak/` generated sources/lock/CI info), test output and caches (`coverage`, `coverage-json`, `.vitest`, `.vitest-reports`, `test-results`, `playwright-report`, `.eslintcache`, `.fallow`, `.cache/translation-runtime`, `.cache/flatpak-node-venv`, `.cache/tsconfig*.tsbuildinfo`), generated docs (`site`, `docs/{contributing,install,features}.md`, `__pycache__`), generated native AI helpers and SwiftPM/.NET build output (`resources/ai-helper/*` except the tracked README, `native/ai/**/bin|obj|.build`, `Package.resolved`, `.build`, `.swiftpm`), materialized Semgrep fixtures, local code-intel indexes (`.codegraph`, `graphify-out`), and Rust target dirs inside the Ratspeak checkouts (`.rsstack/*/target`, plus cargo's `.rsstack/lrgp-rs/Cargo.lock` only when Git confirms it is untracked). It **keeps `node_modules/`, the `.rsstack/` checkouts, the downloaded translation packs, and the Reticulum sidecar**, so `pnpm run dev` / `pnpm start` and the sidecar keep working. Use it to force fresh rebuilds, clear stale or corrupt intermediate output, or reclaim disk (including the large `.rsstack/*/target` caches) without re-installing.
+- **`clean:build:full`** — removes everything above **plus** `node_modules`, `reticulum-sidecar/target/`, the staged/bundled sidecar binaries (`resources/reticulum-sidecar/`), and the downloaded translation packs (`.cache/translation-packs`, ~400 MB), then runs `pnpm install`, `pnpm run setup:translation-packs` (only if the packs existed; a failure there only warns), and `pnpm run reticulum:sidecar:build` so the environment is left in a working state. Pass `--no-restore` to keep the tree clean without those restore steps. Use it to fix a corrupt/drifted `node_modules`, clear stale Rust incremental state after toolchain or overlay-patch changes, or reclaim tens of GB of disk while restoring a known-good environment. The reinstall is skipped if nothing in tier 2 was actually present.
+- **`clean`** — cross-platform alias for `clean:build --full --yes --no-restore` (removes all tier 1 + tier 2 artifacts above and leaves the tree clean without prompting).
 
 ### All Scripts Reference
 
@@ -526,9 +525,9 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 
 | Script                          | Description                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `clean`                         | Remove `dist-electron`, `dist`, and `node_modules`                                                                                |
-| `clean:build`                   | Remove build dists, test output, and caches (keeps `node_modules` + sidecar); prompts `[y/N]` (default N)                         |
-| `clean:build:full`              | Also remove `node_modules` + Reticulum sidecar build output, then reinstall deps + rebuild sidecar; prompts `[y/N]` (default N)   |
+| `clean`                         | Remove all regenerable build/test/generated artifacts (full, no restore; no prompt)                                               |
+| `clean:build`                   | Remove regenerable build dists, generated files, test output, and caches (keeps `node_modules` + `.rsstack` + sidecar)            |
+| `clean:build:full`              | Also remove `node_modules` + sidecar output, then reinstall deps + rebuild sidecar; prompts `[y/N]` (default N)                   |
 | `dedupe:dist`                   | Retrying dist dedupe (`scripts/dedupe-dist.mjs`; `@jsr/_tmp_*` races)                                                             |
 | `i18n:auto-translate`           | Machine-translate missing locale keys offline (Mozilla Bergamot; needs `setup:translation-packs`)                                 |
 | `i18n:prune-unused`             | Remove orphaned translation keys from locale files                                                                                |
@@ -797,6 +796,12 @@ HEAD, the merge-base, the tracked diff vs `HEAD` (staged + unstaged), and untrac
 exact same tree again (push retry, second remote, no-op amend/rebase) skips instantly. Set
 `PREPUSH_CHECK_NO_CACHE=1` or delete the cache file to force a rerun. The cache lives inside the git dir —
 never tracked, per worktree — and is only written after a passing run.
+
+**Git environment.** Git exports `GIT_DIR` to `pre-push` when the push comes from a linked worktree, and it
+overrides the working directory of every Git command below it. Every tool of this gate, and the pre-commit Vitest
+run, therefore starts without Git's repository variables (`scripts/lib/git-local-env.mjs`), so tests that create
+throwaway repositories cannot commit to, tag, or configure yours. Start any new tool in `prepush-check.mjs`
+through `spawnTool`.
 
 Emergency bypass (temporary only):
 

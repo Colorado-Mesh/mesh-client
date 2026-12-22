@@ -15,6 +15,7 @@ import {
   recordOwnMeshtasticNodeNum,
   resolveMeshtasticOutboundFromNodeId,
   resolveMqttOnlyFromNodeId,
+  shouldAdoptHydratedLastRfSelfNodeId,
   subscribeOwnNodeHistory,
 } from './meshtasticMqttIdentity';
 
@@ -28,6 +29,30 @@ describe('resolveMqttOnlyFromNodeId', () => {
 
   it('falls back to virtual id when no RF session', () => {
     expect(resolveMqttOnlyFromNodeId(0, 0x0b2f75f3)).toBe(0x0b2f75f3);
+  });
+});
+
+describe('shouldAdoptHydratedLastRfSelfNodeId', () => {
+  const base = { hydrated: REAL_ID, initial: 0, current: 0, liveNodeNum: 0, hasDevice: false };
+
+  it('adopts the hydrated id when no live radio identity has been established', () => {
+    expect(shouldAdoptHydratedLastRfSelfNodeId(base)).toBe(true);
+  });
+
+  it('rejects a late hydration that would overwrite a live radio identity', () => {
+    expect(
+      shouldAdoptHydratedLastRfSelfNodeId({ ...base, initial: VIRTUAL_ID, current: REAL_ID }),
+    ).toBe(false);
+    expect(
+      shouldAdoptHydratedLastRfSelfNodeId({
+        ...base,
+        initial: VIRTUAL_ID,
+        current: VIRTUAL_ID,
+        liveNodeNum: REAL_ID,
+      }),
+    ).toBe(false);
+    expect(shouldAdoptHydratedLastRfSelfNodeId({ ...base, hasDevice: true })).toBe(false);
+    expect(shouldAdoptHydratedLastRfSelfNodeId({ ...base, hydrated: 0 })).toBe(false);
   });
 });
 

@@ -628,6 +628,36 @@ describe('MeshtasticProtocol Date-shaped rxTime', () => {
     teardown();
   });
 
+  it('carries packet metadata with mesh beacon module-port events', () => {
+    const { device, emit } = mockMeshDevice();
+    const events: DomainEvent[] = [];
+    const teardown = meshtasticProtocol.subscribe(device, (e) => events.push(e));
+    emit('onMeshPacket', {
+      from: 7,
+      channel: 1,
+      id: 9001,
+      to: 0xffffffff,
+      rxTime: new Date(1_700_000_000_000),
+      rxSnr: 6.5,
+      rxRssi: -80,
+      hopStart: 3,
+      hopLimit: 1,
+      payloadVariant: { case: 'decoded', value: { portnum: 37, payload: new Uint8Array([1]) } },
+    });
+    const modulePort = events.find((e) => e.type === 'meshtastic_module_port');
+    expect(modulePort?.type === 'meshtastic_module_port' && modulePort.payload).toMatchObject({
+      portLabel: 'meshBeacon',
+      from: 7,
+      channel: 1,
+      packetId: 9001,
+      timestamp: 1_700_000_000_000,
+      rxSnr: 6.5,
+      rxRssi: -80,
+      hopCount: 2,
+    });
+    teardown();
+  });
+
   it.each([
     [36, 'nodeStatus'],
     [37, 'meshBeacon'],

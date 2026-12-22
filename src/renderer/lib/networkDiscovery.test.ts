@@ -119,6 +119,29 @@ describe('startNetworkDiscovery', () => {
     warnSpy.mockRestore();
   });
 
+  it('serializes a plain-object SDK rejection instead of logging [object Object]', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const stop = startNetworkDiscovery(
+      // SDK queue rejections are plain `{ id, error }` objects, not Error instances.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      () => Promise.reject({ id: 108571944, error: 0 }),
+      () => [2],
+      60_000,
+      0,
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      'mcL0984 [networkDiscovery] traceroute failed for node',
+      2,
+      '{"id":108571944,"error":0}',
+    );
+    warnSpy.mockRestore();
+  });
+
   it('staggers node trace starts by interNodeStaggerMs', async () => {
     const startTimes: Record<number, number> = {};
     const stop = startNetworkDiscovery(

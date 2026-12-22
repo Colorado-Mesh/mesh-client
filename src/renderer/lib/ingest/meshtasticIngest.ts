@@ -160,7 +160,7 @@ function handleTextMessage(
         }
       }
       void window.electronAPI.db
-        .updateMessageReceivedVia(identityId, packetId, incoming.rxHops)
+        .updateMessageReceivedVia(identityId, packetId, incoming.rxHops, incoming.sender_id)
         .catch((e: unknown) => {
           console.debug(
             '[meshtasticIngest] updateMessageReceivedVia failed ' + errLikeToLogString(e),
@@ -187,7 +187,12 @@ function handleTextMessage(
         if (packetIdForDb != null && packetIdForDb !== 0) {
           isPacketSeen(seenPacketIds, incoming.sender_id, packetIdForDb);
           void window.electronAPI.db
-            .updateMessageReceivedVia(identityId, packetIdForDb, incoming.rxHops)
+            .updateMessageReceivedVia(
+              identityId,
+              packetIdForDb,
+              incoming.rxHops,
+              incoming.sender_id,
+            )
             .catch((e: unknown) => {
               console.debug(
                 '[meshtasticIngest] cross-transport update failed ' + errLikeToLogString(e),

@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
+
 import {
   filterGlobalMessageSearchHits,
   findMessageIndexForFocus,
   type GlobalMessageSearchHit,
+  isHiddenMeshBeaconSearchHit,
   normalizeMeshcomSearchRow,
   normalizeMeshcoreSearchRow,
   normalizeMeshtasticSearchRow,
@@ -241,6 +244,28 @@ describe('search hit focus', () => {
     expect(withFocusRowLoaded([], focus)).toEqual([row]);
     expect(withFocusRowLoaded([row], focus)).toEqual([row]);
     expect(findMessageIndexForFocus(withFocusRowLoaded([], focus), focus)).toBe(0);
+  });
+
+  it('preserves Mesh Beacon metadata and channel identity on synthetic focus rows', () => {
+    const row = chatMessageFromSearchHit({
+      protocol: 'meshtastic',
+      dbId: 4,
+      timestamp: 9,
+      senderId: 5,
+      senderName: 'A',
+      payload: 'beacon',
+      channel: 0,
+      dmPeer: null,
+      reticulumPeerHash: null,
+      reticulumMessageHash: null,
+      packetId: 7,
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+      channelKey: 'abcdef0123456789',
+      localOutbound: true,
+    });
+    expect(row.meshBeacon).toEqual({ source: 'port37', offerChannelName: 'Ops' });
+    expect(row.channelKey).toBe('abcdef0123456789');
+    expect(row.localOutbound).toBe(true);
   });
 
   it('keeps the wire sender on an outbound Reticulum row and the recipient on an inbound DM', () => {
@@ -489,6 +514,44 @@ describe('runGlobalMessageSearch', () => {
       ['reticulum', 80, undefined],
       ['meshcore', 70, 70],
     ]);
+  });
+
+  it('keeps fetching past hidden beacon hits so visible rows still fill the limit', async () => {
+    const hidden = (id: number, timestamp: number) => ({
+      id,
+      sender_id: 5,
+      payload: `hidden-${id}`,
+      channel: 0,
+      timestamp,
+      mesh_beacon: JSON.stringify({ source: 'port37', offerChannelName: 'Ops' }),
+    });
+    const all = [
+      hidden(1, 30),
+      hidden(2, 29),
+      { id: 3, sender_id: 6, payload: 'visible old', channel: 0, timestamp: 1 },
+    ];
+    const api = {
+      searchMessages: vi.fn((_identity: string, _query: string, limit?: number) =>
+        Promise.resolve(all.slice(0, limit ?? all.length)),
+      ),
+      searchMeshcoreMessages: vi.fn().mockResolvedValue([]),
+      searchReticulumMessages: vi.fn().mockResolvedValue([]),
+    };
+    useMeshBeaconStore.setState({ hiddenChannels: new Set(['meshtastic:ch:0']) });
+    try {
+      const hits = await runGlobalMessageSearch({
+        query: 'x',
+        filters: { protocol: 'all' },
+        api,
+        meshtasticIdentityId: 'mt-id',
+        enabledProtocols: ['meshtastic'],
+        limitPerProtocol: 1,
+      });
+      expect(hits.map((h) => h.dbId)).toEqual([3]);
+      expect(api.searchMessages.mock.calls.map((c) => c[2])).toEqual([1, 2, 4]);
+    } finally {
+      useMeshBeaconStore.setState({ hiddenChannels: new Set() });
+    }
   });
 
   it('skips reticulum without identity', async () => {
@@ -746,6 +809,24 @@ describe('findMessageIndexForFocus', () => {
       timestamp: 7001,
     });
     expect(meshtasticDmRow.channel).toBe(0);
+  });
+});
+
+describe('isHiddenMeshBeaconSearchHit', () => {
+  it('hides stored beacon hits only for channels with beacons hidden', () => {
+    const hit = normalizeMeshtasticSearchRow({
+      id: 1,
+      sender_id: 5,
+      payload: '',
+      channel: 0,
+      timestamp: 10,
+      mesh_beacon: JSON.stringify({ source: 'port37', offerChannelName: 'Ops' }),
+    });
+    useMeshBeaconStore.setState({ hiddenChannels: new Set(['meshtastic:ch:0']) });
+    expect(isHiddenMeshBeaconSearchHit(hit)).toBe(true);
+    useMeshBeaconStore.setState({ hiddenChannels: new Set(['meshtastic:ch:1']) });
+    expect(isHiddenMeshBeaconSearchHit(hit)).toBe(false);
+    useMeshBeaconStore.setState({ hiddenChannels: new Set() });
   });
 });
 

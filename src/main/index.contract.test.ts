@@ -148,6 +148,17 @@ describe('live map pop-out page (source contract)', () => {
   });
 });
 
+describe('renderer chunk split contract (source contract)', () => {
+  it('keeps shared MeshCore advert-scope helpers in the advert-scope chunk', () => {
+    const viteConfig = readFileSync(join(__dirname, '../../vite.config.mts'), 'utf-8');
+    const start = viteConfig.indexOf("name: 'advert-scope'");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const rule = viteConfig.slice(start, start + 240);
+    expect(rule).toContain('meshcoreDefaultFloodScope');
+    expect(rule).toContain('priority: 24');
+  });
+});
+
 describe('panel satellite pop-out page (source contract)', () => {
   const csp = (file: string) =>
     /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(
@@ -447,6 +458,10 @@ describe('Meshtastic message DB IPC (source contract)', () => {
     expect(INDEX_SOURCE).toContain('updateMeshtasticMessageReceivedViaOn(');
     expect(MESHTASTIC_MESSAGE_ROW_SOURCE).toMatch(
       /rx_hops = COALESCE\(@rx_hops, rx_hops\) WHERE \$\{mtMcIdentityMatchSql\(\)\} AND packet_id = @packet_id/,
+    );
+    expect(MESHTASTIC_MESSAGE_ROW_SOURCE).toContain('sender_id = @sender_id');
+    expect(PRELOAD_SOURCE).toContain(
+      "ipcRenderer.invoke('db:updateMessageReceivedVia', identityId, packetId, rxHops, senderId)",
     );
   });
 });

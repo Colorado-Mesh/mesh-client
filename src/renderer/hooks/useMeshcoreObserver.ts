@@ -45,7 +45,7 @@ export function useMeshcoreObserver(runtime: MeshcoreObserverRuntime): void {
         })
         .catch((e: unknown) => {
           if (state === 'loading') state = 'idle';
-          console.warn('mcL1661 [useMeshcoreObserver] load failed ' + errLikeToLogString(e));
+          console.warn('mcL1665 [useMeshcoreObserver] load failed ' + errLikeToLogString(e));
         });
     };
     startWhenEnabled();

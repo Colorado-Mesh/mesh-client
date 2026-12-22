@@ -490,6 +490,10 @@ import { hydrateLoraBlocklists } from './lib/loraBlocklist';
 import { memoryRelief, resolveMemoryProfile } from './lib/memoryProfile';
 import { loadMeshcomCallsignWatchlist } from './lib/meshcom/meshcomCallsignWatchlist';
 import { meshcoreRoomServerIdsFromNodes } from './lib/meshcoreDbCacheHydration';
+import {
+  isMeshcoreDefaultFloodScopeSupported,
+  normalizeMeshcoreDefaultFloodScopeName,
+} from './lib/meshcoreDefaultFloodScope';
 import { initNobleBleDualRadioStartup } from './lib/meshcoreDualNobleBleInit';
 import {
   loadMeshcoreFloodScopePresets,
@@ -1520,6 +1524,11 @@ function AppContent() {
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
   const meshcoreRadioNodeId = meshcoreRuntime.state.myNodeNum;
+  const meshcoreDefaultFloodScopeSupported = isMeshcoreDefaultFloodScopeSupported(
+    meshcoreRuntime.state.companionProtocolVersion,
+  );
+  const meshcoreDefaultFloodScopeKnown =
+    meshcoreRuntime.state.meshcoreDefaultFloodScopeVerified === true;
   // Meshtastic `Primary` is a real programmed list once the radio is configured. MeshCore
   // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
   const meshtasticLiveChannelDumpReady =
@@ -1569,13 +1578,14 @@ function AppContent() {
     [meshcoreRuntime.channels],
   );
   const meshcoreChatChannelView = useMemo(() => {
+    const runtime = latest_meshcoreRuntimeRef.current;
     const restored =
       meshcoreRestoredLayout ??
-      (meshcoreRuntime.restoredChatChannels?.length
+      (runtime.restoredChatChannels?.length
         ? {
-            radioNodeId: meshcoreRuntime.channelListNodeId ?? 0,
-            channels: meshcoreRuntime.restoredChatChannels,
-            keyByIndex: meshcoreRuntime.restoredChannelKeyByIndex ?? {},
+            radioNodeId: runtime.channelListNodeId ?? 0,
+            channels: runtime.restoredChatChannels,
+            keyByIndex: runtime.restoredChannelKeyByIndex ?? {},
           }
         : null);
     if (meshcoreChannelDumpIncomplete) {
@@ -1597,6 +1607,7 @@ function AppContent() {
       liveRadioNodeId: meshcoreRadioNodeId,
       restored: meshcoreLiveChannelDumpReady ? null : restored,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     meshcoreChannelDumpIncomplete,
     meshcoreLiveChannelDumpReady,
@@ -1612,7 +1623,7 @@ function AppContent() {
     () =>
       chatChannelsFromHistory({
         protocol: 'meshtastic',
-        messages: meshtasticStoreMessages.map((record) => ({
+        messages: latest_meshtasticStoreMessagesRef.current.map((record) => ({
           channel: record.channelIndex,
           channelKey: record.channelKey,
           radioNodeId: record.radioNodeId,
@@ -1624,14 +1635,14 @@ function AppContent() {
         nameForIndex: (index) => t('charts.channelN', { n: index }),
       }),
     // Identity changes reload history chips for the active mesh profile.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- identity is the history partition key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; identity is the history partition key.
     [meshtasticIdentityId, meshtasticStoreMessages, t],
   );
   const meshcoreHistoryChatChannels = useMemo(
     () =>
       chatChannelsFromHistory({
         protocol: 'meshcore',
-        messages: meshcoreStoreMessages.map((record) => ({
+        messages: latest_meshcoreStoreMessagesRef.current.map((record) => ({
           channel: record.channelIndex,
           channelKey: record.channelKey,
           radioNodeId: record.radioNodeId,
@@ -1723,6 +1734,8 @@ function AppContent() {
     remap: meshcoreRemapCtx,
     meshcoreSelfNodeId: meshcoreRuntime.selfNodeId,
   });
+  const latest_meshcoreUiMessagesRawRef = useRef(meshcoreUiMessagesRaw);
+  latest_meshcoreUiMessagesRawRef.current = meshcoreUiMessagesRaw;
   const reticulumUiMessages = useProtocolChatMessages('reticulum', reticulumIdentityId);
   const latest_reticulumUiMessagesRef = useRef(reticulumUiMessages);
   latest_reticulumUiMessagesRef.current = reticulumUiMessages;
@@ -1745,7 +1758,12 @@ function AppContent() {
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
   // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
   const meshcoreUiMessages = useMemo(
-    () => filterMeshcoreLocalTerminalMessages(meshcoreUiMessagesRaw, meshcoreUiNodes),
+    () =>
+      filterMeshcoreLocalTerminalMessages(
+        latest_meshcoreUiMessagesRawRef.current,
+        latest_meshcoreUiNodesRef.current,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreUiMessagesRaw, meshcoreUiNodes],
   );
   const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
@@ -7250,6 +7268,17 @@ function AppContent() {
   const handleRememberMeshcoreFloodScopePreset = useCallback((hashtag: string) => {
     setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, hashtag));
   }, []);
+  const handleApplyMeshcoreDefaultFloodScope = useCallback(async (name: string) => {
+    const apply = latest_meshcorePanelActionsRef.current.applyMeshcoreDefaultFloodScope;
+    if (typeof apply !== 'function') {
+      throw new Error('Flood advert scope is unavailable');
+    }
+    await apply(name);
+    const normalized = normalizeMeshcoreDefaultFloodScopeName(name);
+    if (normalized) {
+      setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, normalized));
+    }
+  }, []);
   const handleFetchMeshtasticStoreForwardHistory = useCallback(
     () =>
       latest_meshtasticPanelActionsRef.current.requestStoreForwardHistory({
@@ -7942,6 +7971,16 @@ function AppContent() {
                       disabled={!isOperational}
                       onSend={meshcorePanelActions.sendAdvert}
                       onSendZeroHop={meshcorePanelActions.sendZeroHopAdvert}
+                      floodScopeSupported={meshcoreDefaultFloodScopeSupported}
+                      floodScopeName={meshcoreRuntime.state.meshcoreDefaultFloodScope?.name}
+                      floodScopeKnown={meshcoreDefaultFloodScopeKnown}
+                      floodScopePresets={meshcoreFloodScopePresets}
+                      onChangeFloodScope={
+                        meshcoreDefaultFloodScopeSupported &&
+                        typeof meshcorePanelActions.applyMeshcoreDefaultFloodScope === 'function'
+                          ? handleApplyMeshcoreDefaultFloodScope
+                          : undefined
+                      }
                     />
                   ) : null}
                   {capabilities.hasCompanionContactManagementConfig ? (
@@ -8233,6 +8272,11 @@ function AppContent() {
                                             : undefined
                                     }
                                     channels={chatChannelsForProtocol}
+                                    channelKeyByIndex={
+                                      chatProtocol === 'meshtastic'
+                                        ? meshtasticChannelKeyByIndex
+                                        : undefined
+                                    }
                                     channelSecurityByIndex={
                                       chatCapabilities.hasChannelConfig
                                         ? meshtasticChannelSecurityByIndex
@@ -9217,6 +9261,20 @@ function AppContent() {
                                       capabilities.hasContactImportExport
                                         ? meshcoreFloodScopeHashtag
                                         : ''
+                                    }
+                                    meshcoreDefaultFloodScope={
+                                      meshcoreRuntime.state.meshcoreDefaultFloodScope
+                                    }
+                                    meshcoreDefaultFloodScopeKnown={meshcoreDefaultFloodScopeKnown}
+                                    meshcoreDefaultFloodScopeSupported={
+                                      !isOperational || meshcoreDefaultFloodScopeSupported
+                                    }
+                                    onApplyMeshcoreDefaultFloodScope={
+                                      capabilities.hasContactImportExport &&
+                                      typeof meshcorePanelActions.applyMeshcoreDefaultFloodScope ===
+                                        'function'
+                                        ? handleApplyMeshcoreDefaultFloodScope
+                                        : undefined
                                     }
                                     onMeshcoreFloodScopeHashtagChange={setMeshcoreFloodScopeHashtag}
                                     meshcoreFloodScopePresets={

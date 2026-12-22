@@ -85,6 +85,7 @@ import type {
   LiveMapWindowState,
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
+import type { MeshBeaconMessageMeta } from '../shared/meshBeaconMessage';
 import type { MeshcoreObserverConfig, MeshcoreObserverState } from '../shared/meshcoreObserver';
 import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
@@ -468,6 +469,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       channel: number;
       timestamp: number;
       to?: number;
+      meshBeacon?: MeshBeaconMessageMeta;
+      localOutbound?: boolean;
     }) => ipcRenderer.invoke('db:saveMessage', message),
 
     getMessages: (identityId: string, channel?: number, limit?: number) =>
@@ -628,8 +631,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     prunePositionHistoryPerNode: (maxPerNode: number, exemptNodeIds?: string[]) =>
       ipcRenderer.invoke('db:prunePositionHistoryPerNode', maxPerNode, exemptNodeIds),
     clearNodePositions: () => ipcRenderer.invoke('db:clearNodePositions'),
-    updateMessageReceivedVia: (identityId: string, packetId: number, rxHops?: number | null) =>
-      ipcRenderer.invoke('db:updateMessageReceivedVia', identityId, packetId, rxHops),
+    updateMessageReceivedVia: (
+      identityId: string,
+      packetId: number,
+      rxHops?: number | null,
+      senderId?: number,
+    ) => ipcRenderer.invoke('db:updateMessageReceivedVia', identityId, packetId, rxHops, senderId),
 
     getMeshcoreMessages: (identityId: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcoreMessages', identityId, channelIdx, limit),

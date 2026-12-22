@@ -1,6 +1,7 @@
 import { fromBinary } from '@bufbuild/protobuf';
 import {
   Mesh,
+  MeshBeacon,
   Mqtt,
   Mqtt as MqttProto,
   PaxCount,
@@ -18,6 +19,10 @@ import {
   environmentReadingFromSnakeCase,
   sanitizeEnvironmentReading,
 } from '../shared/environmentTelemetry';
+import {
+  type MeshBeaconMessageMeta,
+  normalizeMeshBeaconMessageMeta,
+} from '../shared/meshBeaconMessage';
 import { splitChannelPskLine } from '../shared/meshtasticChannelPskLine';
 import {
   expandMeshtasticPskAlias,
@@ -73,6 +78,9 @@ const TelemetrySchema =
   (Telemetry as unknown as { TelemetrySchema?: unknown }).TelemetrySchema ?? null;
 const PaxcountSchema = (PaxCount as unknown as { PaxcountSchema?: unknown }).PaxcountSchema ?? null;
 const MapReportSchema = (Mqtt as unknown as { MapReportSchema?: unknown }).MapReportSchema ?? null;
+const MeshBeaconSchema =
+  (MeshBeacon as unknown as { MeshBeaconSchema?: Parameters<typeof fromBinary>[0] })
+    .MeshBeaconSchema ?? null;
 
 interface MqttDeviceMetrics {
   batteryLevel?: number;
@@ -91,6 +99,7 @@ const CANDIDATE_PORTNUM_SCHEMAS: Partial<Record<number, Parameters<typeof fromBi
   [PortNum.TRACEROUTE_APP]: RouteDiscoverySchema,
   [PortNum.MAP_REPORT_APP]: MapReportSchema as Parameters<typeof fromBinary>[0],
   [PortNum.ROUTING_APP]: RoutingSchema,
+  [PortNum.MESH_BEACON_APP]: MeshBeaconSchema!,
 };
 
 /** Portnums whose empty payload is still a valid (default) protobuf message. */
@@ -1830,6 +1839,14 @@ export class MQTTManager extends EventEmitter {
       this.handleJsonNodeInfo(json, topic);
       return;
     }
+    if (
+      typeLower === 'meshbeacon' ||
+      typeLower === 'mesh_beacon' ||
+      portnumRaw === PortNum.MESH_BEACON_APP
+    ) {
+      this.handleJsonMeshBeacon(json, topic);
+      return;
+    }
 
     const safePortnum = sanitizeLogMessage(String(portnumRaw));
     this.logSampledDebug(
@@ -2133,6 +2150,12 @@ export class MQTTManager extends EventEmitter {
           return;
         }
         break;
+      case PortNum.MESH_BEACON_APP:
+        if (payload) {
+          this.handleMqttMeshBeacon(nodeId, packetId, payload, hopsAway, rfChannel, topic, toNode);
+          return;
+        }
+        break;
       default:
         break;
     }
@@ -2298,6 +2321,144 @@ export class MQTTManager extends EventEmitter {
       );
       this.markMqttNodeSeen(nodeId, hopsAway, portnum);
     }
+  }
+
+  private buildMqttMeshBeaconMessage(
+    nodeId: number,
+    packetId: number,
+    payload: string,
+    meta: MeshBeaconMessageMeta,
+    channel: number,
+    toNode: number | undefined,
+    timestamp: number,
+  ): Omit<ChatMessage, 'id'> & { from_mqtt: boolean } {
+    return {
+      sender_id: nodeId,
+      sender_name: formatMeshtasticNodeId(nodeId),
+      payload,
+      channel,
+      timestamp,
+      packetId,
+      from_mqtt: true,
+      meshBeacon: meta,
+      ...(toNode !== undefined ? { to: toNode } : {}),
+    };
+  }
+
+  private handleMqttMeshBeacon(
+    nodeId: number,
+    packetId: number,
+    payload: Uint8Array,
+    hopsAway: number | undefined,
+    rfChannel: number,
+    topic: string | undefined,
+    toNode?: number,
+  ): void {
+    try {
+      const decoded = fromBinary(MeshBeaconSchema!, payload) as {
+        message?: string;
+        offerChannel?: { name?: string };
+        offerRegion?: number;
+        offerPreset?: number;
+        offerFrequencySlot?: number;
+      };
+      const message = typeof decoded.message === 'string' ? decoded.message : '';
+      const meta = normalizeMeshBeaconMessageMeta({
+        source: 'port37',
+        offerChannelName: decoded.offerChannel?.name,
+        offerRegion: decoded.offerRegion,
+        offerPreset: decoded.offerPreset,
+        offerFrequencySlot: decoded.offerFrequencySlot,
+      });
+      if (
+        !meta ||
+        (message === '' &&
+          !meta.offerChannelName &&
+          meta.offerRegion == null &&
+          meta.offerPreset == null &&
+          meta.offerFrequencySlot == null)
+      ) {
+        this.markMqttNodeSeen(nodeId, hopsAway, PortNum.MESH_BEACON_APP);
+        return;
+      }
+      const msg = this.buildMqttMeshBeaconMessage(
+        nodeId,
+        packetId,
+        message,
+        meta,
+        this.resolveMqttInboundTextChannelIndex(rfChannel, topic),
+        toNode,
+        Date.now(),
+      );
+      this.emit('message', msg);
+      this.markMqttNodeSeen(nodeId, hopsAway, PortNum.MESH_BEACON_APP);
+    } catch (e: unknown) {
+      console.debug(
+        '[main/mqtt-manager] catch:',
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      this.markMqttNodeSeen(nodeId, hopsAway, PortNum.MESH_BEACON_APP);
+    }
+  }
+
+  private handleJsonMeshBeacon(json: Record<string, unknown>, topic: string): void {
+    const nodeId = this.parseFromNodeId(json.from, `meshbeacon topic=${topic}`);
+    if (nodeId === null) return;
+    const packetId = typeof json.id === 'number' ? json.id >>> 0 : 0;
+    if (packetId !== 0 && this.isDuplicate(packetId)) return;
+    const rfChannel = this.clampMeshtasticRfChannel(
+      typeof json.channel === 'number' ? json.channel : 0,
+    );
+    const toNode = parseOptionalToNodeId(json.to);
+    const payloadRaw = json.payload;
+    if (typeof payloadRaw === 'string' && payloadRaw.trim() !== '') {
+      const bytes = Buffer.from(payloadRaw, 'base64');
+      if (bytes.length > 0) {
+        this.handleMqttMeshBeacon(
+          nodeId,
+          packetId,
+          new Uint8Array(bytes),
+          undefined,
+          rfChannel,
+          topic,
+          toNode,
+        );
+        return;
+      }
+    }
+    if (payloadRaw && typeof payloadRaw === 'object' && !Array.isArray(payloadRaw)) {
+      const p = payloadRaw as Record<string, unknown>;
+      const offer = (p.offer_channel ?? p.offerChannel) as Record<string, unknown> | undefined;
+      const offerName = offer && typeof offer.name === 'string' ? offer.name : undefined;
+      const meta = normalizeMeshBeaconMessageMeta({
+        source: 'port37',
+        offerChannelName: offerName,
+        offerRegion: p.offer_region ?? p.offerRegion,
+        offerPreset: p.offer_preset ?? p.offerPreset,
+        offerFrequencySlot: p.offer_frequency_slot ?? p.offerFrequencySlot,
+      });
+      const message = typeof p.message === 'string' ? p.message : '';
+      if (
+        meta &&
+        (message !== '' ||
+          meta.offerChannelName ||
+          meta.offerRegion != null ||
+          meta.offerPreset != null ||
+          meta.offerFrequencySlot != null)
+      ) {
+        const msg = this.buildMqttMeshBeaconMessage(
+          nodeId,
+          packetId,
+          message,
+          meta,
+          this.resolveMqttInboundTextChannelIndex(rfChannel, topic),
+          toNode,
+          Date.now(),
+        );
+        this.emit('message', msg);
+      }
+    }
+    this.markMqttNodeSeen(nodeId, undefined, PortNum.MESH_BEACON_APP);
   }
 
   private handleMqttTelemetry(nodeId: number, payload: Uint8Array): void {

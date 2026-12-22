@@ -25,12 +25,15 @@ describe('logRendererUnhandledRejection', () => {
     expect(spy).toHaveBeenCalledWith('mcL1014 [renderer] Unhandled rejection:', error.stack);
   });
 
-  it('logs a non-Error reason using String conversion', () => {
+  it('logs a non-Error object reason with its serialized fields', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    logRendererUnhandledRejection({ code: 42 });
+    logRendererUnhandledRejection({ id: 108571944, error: 0 });
 
-    expect(spy).toHaveBeenCalledWith('mcL1014 [renderer] Unhandled rejection:', '[object Object]');
+    expect(spy).toHaveBeenCalledWith(
+      'mcL1014 [renderer] Unhandled rejection:',
+      '{"id":108571944,"error":0}',
+    );
   });
 });
 

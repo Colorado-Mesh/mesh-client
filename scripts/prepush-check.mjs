@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ESLINT_SHARD_ARGS } from './ci-eslint-shard.mjs';
 import { resolveOriginMainMergeBase } from './check-pr.mjs';
+import { withoutLocalGitEnv } from './lib/git-local-env.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TS_RE = /\.(?:[cm]?[jt]sx?)$/i;
@@ -245,6 +246,23 @@ export function spawnExitCode(status, signal) {
 }
 
 /**
+ * Start one check. A push from a linked worktree hands this gate GIT_DIR, which would point
+ * every Git command of the check (Vitest's Git fixtures above all) at the pushing repository.
+ * This script's own read-only Git calls keep the hook's environment on purpose.
+ *
+ * @param {typeof spawnSync} spawnSyncFn
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ cwd: string, env?: NodeJS.ProcessEnv }} opts
+ * @returns {{ status: number | null, signal: NodeJS.Signals | null, error?: Error }}
+ */
+function spawnTool(spawnSyncFn, cmd, args, opts) {
+  const env = withoutLocalGitEnv('check:changed', { env: opts.env });
+  if (!env) return { status: 1, signal: null };
+  return spawnSyncFn(cmd, args, { cwd: opts.cwd, env, stdio: 'inherit', shell: false });
+}
+
+/**
  * @param {string[]} files repo-relative
  * @param {{ cwd?: string, spawnSyncFn?: typeof spawnSync, env?: NodeJS.ProcessEnv }} [opts]
  * @returns {number}
@@ -267,10 +285,11 @@ export function runEslintOnChangedFiles(files, opts = {}) {
 
   for (let offset = 0; offset < lintTargets.length; offset += ESLINT_BATCH) {
     const batch = lintTargets.slice(offset, offset + ESLINT_BATCH);
-    const result = spawnSyncFn(
+    const result = spawnTool(
+      spawnSyncFn,
       process.execPath,
       [eslintEntry, ...ESLINT_SHARD_ARGS, '--', ...batch],
-      { cwd, env, stdio: 'inherit', shell: false },
+      { cwd, env },
     );
     const code = spawnExitCode(result.status, result.signal);
     if (code !== 0) {
@@ -298,11 +317,12 @@ export function runOxlintOnChangedFiles(files, opts = {}) {
     return 0;
   }
 
-  const result = spawnSyncFn('pnpm', ['exec', 'oxlint', '--quiet', '--', ...lintTargets], {
-    cwd,
-    stdio: 'inherit',
-    shell: false,
-  });
+  const result = spawnTool(
+    spawnSyncFn,
+    'pnpm',
+    ['exec', 'oxlint', '--quiet', '--', ...lintTargets],
+    { cwd },
+  );
   return spawnExitCode(result.status, result.signal);
 }
 
@@ -321,11 +341,7 @@ export function runAstGrepOnChangedFiles(files, opts = {}) {
     return 0;
   }
 
-  const result = spawnSyncFn('pnpm', ['exec', 'ast-grep', 'scan', ...targets], {
-    cwd,
-    stdio: 'inherit',
-    shell: false,
-  });
+  const result = spawnTool(spawnSyncFn, 'pnpm', ['exec', 'ast-grep', 'scan', ...targets], { cwd });
   return spawnExitCode(result.status, result.signal);
 }
 
@@ -343,10 +359,11 @@ export function runPrettierCheckOnChangedFiles(files, opts = {}) {
     return 0;
   }
 
-  const result = spawnSyncFn(
+  const result = spawnTool(
+    spawnSyncFn,
     'pnpm',
     ['exec', 'prettier', '--check', '--ignore-unknown', ...prettyTargets],
-    { cwd, stdio: 'inherit', shell: false },
+    { cwd },
   );
   return spawnExitCode(result.status, result.signal);
 }
@@ -365,15 +382,18 @@ export function runVitestRelatedOnChangedFiles(files, opts = {}) {
     return 0;
   }
 
-  const result = spawnSyncFn('pnpm', ['exec', 'vitest', 'related', '--run', ...related], {
-    cwd,
-    env: {
-      ...process.env,
-      NODE_OPTIONS: process.env.NODE_OPTIONS ?? '--max-old-space-size=8192',
+  const result = spawnTool(
+    spawnSyncFn,
+    'pnpm',
+    ['exec', 'vitest', 'related', '--run', ...related],
+    {
+      cwd,
+      env: {
+        ...process.env,
+        NODE_OPTIONS: process.env.NODE_OPTIONS ?? '--max-old-space-size=8192',
+      },
     },
-    stdio: 'inherit',
-    shell: false,
-  });
+  );
   return spawnExitCode(result.status, result.signal);
 }
 
@@ -410,12 +430,7 @@ export function runCheckChanged(opts = {}) {
     ),
   );
   if (helpTopicTouched) {
-    const helpTopics = spawnSyncFn('pnpm', ['run', 'check:help-topics'], {
-      cwd,
-      env: process.env,
-      stdio: 'inherit',
-      shell: false,
-    });
+    const helpTopics = spawnTool(spawnSyncFn, 'pnpm', ['run', 'check:help-topics'], { cwd });
     code = spawnExitCode(helpTopics.status, helpTopics.signal);
     if (code !== 0) return code;
   } else {
@@ -424,14 +439,12 @@ export function runCheckChanged(opts = {}) {
     );
   }
 
-  const typecheck = spawnSyncFn('pnpm', ['run', 'typecheck'], {
+  const typecheck = spawnTool(spawnSyncFn, 'pnpm', ['run', 'typecheck'], {
     cwd,
     env: {
       ...process.env,
       NODE_OPTIONS: process.env.NODE_OPTIONS ?? '--max-old-space-size=8192',
     },
-    stdio: 'inherit',
-    shell: false,
   });
   code = spawnExitCode(typecheck.status, typecheck.signal);
   if (code !== 0) return code;
