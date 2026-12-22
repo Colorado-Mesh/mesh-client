@@ -286,6 +286,8 @@ const {
     rawPackets: [],
     clearRawPackets: vi.fn(),
     sendAdvert: vi.fn().mockResolvedValue(undefined),
+    sendZeroHopAdvert: vi.fn().mockResolvedValue(undefined),
+    applyMeshcoreDefaultFloodScope: vi.fn().mockResolvedValue(undefined),
     syncClock: vi.fn().mockResolvedValue(undefined),
     importContacts: vi.fn().mockResolvedValue(undefined),
     setOwner: vi.fn().mockResolvedValue(undefined),
@@ -1804,6 +1806,40 @@ describe('App accessibility', () => {
       expect(syncRadioChats).toHaveBeenCalledOnce();
     },
   );
+
+  it('wires the MeshCore flood advert scope menu to the runtime action', async () => {
+    getStoredMeshProtocolMock.mockReturnValue('meshcore');
+    const applyMeshcoreDefaultFloodScope = vi.fn().mockResolvedValue(undefined);
+    useMeshCoreMock.mockReturnValue({
+      ...createMeshCoreMock(),
+      applyMeshcoreDefaultFloodScope,
+      state: {
+        status: 'configured',
+        myNodeNum: 0x12345678,
+        connectionType: 'serial',
+        companionProtocolVersion: 11,
+        meshcoreDefaultFloodScope: { name: 'no-oslo', keyHex: '01'.repeat(16) },
+      },
+    });
+    setConnection(OFFLINE_MESHCORE_IDENTITY_ID, {
+      status: 'configured',
+      myNodeNum: 0x12345678,
+      connectionType: 'serial',
+      mqttStatus: 'disconnected',
+    });
+    renderApp();
+    const user = userEvent.setup();
+    const advert = await screen.findByRole('button', { name: 'Send flood advert' });
+    expect(advert).toHaveAttribute('title', 'Send flood advert (scope: no-oslo)');
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    expect(
+      screen.getByRole('menuitemradio', { name: 'no-oslo' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    await user.click(screen.getByRole('menuitemradio', { name: 'Unscoped (no region filter)' }));
+    await waitFor(() => {
+      expect(applyMeshcoreDefaultFloodScope).toHaveBeenCalledWith('');
+    });
+  });
 
   it('passes only configured MeshCore channels through to ChatPanel', async () => {
     getStoredMeshProtocolMock.mockReturnValue('meshcore');

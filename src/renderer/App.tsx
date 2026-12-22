@@ -489,6 +489,10 @@ import { hydrateLoraBlocklists } from './lib/loraBlocklist';
 import { memoryRelief, resolveMemoryProfile } from './lib/memoryProfile';
 import { loadMeshcomCallsignWatchlist } from './lib/meshcom/meshcomCallsignWatchlist';
 import { meshcoreRoomServerIdsFromNodes } from './lib/meshcoreDbCacheHydration';
+import {
+  isMeshcoreDefaultFloodScopeSupported,
+  normalizeMeshcoreDefaultFloodScopeName,
+} from './lib/meshcoreDefaultFloodScope';
 import { initNobleBleDualRadioStartup } from './lib/meshcoreDualNobleBleInit';
 import {
   loadMeshcoreFloodScopePresets,
@@ -1518,6 +1522,9 @@ function AppContent() {
   );
   const meshtasticRadioNodeId = meshtasticRuntime.state.myNodeNum;
   const meshcoreRadioNodeId = meshcoreRuntime.state.myNodeNum;
+  const meshcoreDefaultFloodScopeSupported = isMeshcoreDefaultFloodScopeSupported(
+    meshcoreRuntime.state.companionProtocolVersion,
+  );
   // Meshtastic `Primary` is a real programmed list once the radio is configured. MeshCore
   // promotes `configured` after contacts, before the channel dump, so dump-ready is raw slots.
   const meshtasticLiveChannelDumpReady =
@@ -7257,6 +7264,17 @@ function AppContent() {
   const handleRememberMeshcoreFloodScopePreset = useCallback((hashtag: string) => {
     setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, hashtag));
   }, []);
+  const handleApplyMeshcoreDefaultFloodScope = useCallback(async (name: string) => {
+    const apply = latest_meshcorePanelActionsRef.current.applyMeshcoreDefaultFloodScope;
+    if (typeof apply !== 'function') {
+      throw new Error('Flood advert scope is unavailable');
+    }
+    await apply(name);
+    const normalized = normalizeMeshcoreDefaultFloodScopeName(name);
+    if (normalized) {
+      setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, normalized));
+    }
+  }, []);
   const handleFetchMeshtasticStoreForwardHistory = useCallback(
     () =>
       latest_meshtasticPanelActionsRef.current.requestStoreForwardHistory({
@@ -7949,6 +7967,15 @@ function AppContent() {
                       disabled={!isOperational}
                       onSend={meshcorePanelActions.sendAdvert}
                       onSendZeroHop={meshcorePanelActions.sendZeroHopAdvert}
+                      floodScopeSupported={meshcoreDefaultFloodScopeSupported}
+                      floodScopeName={meshcoreRuntime.state.meshcoreDefaultFloodScope?.name ?? null}
+                      floodScopePresets={meshcoreFloodScopePresets}
+                      onChangeFloodScope={
+                        meshcoreDefaultFloodScopeSupported &&
+                        typeof meshcorePanelActions.applyMeshcoreDefaultFloodScope === 'function'
+                          ? handleApplyMeshcoreDefaultFloodScope
+                          : undefined
+                      }
                     />
                   ) : null}
                   {capabilities.hasCompanionContactManagementConfig ? (
@@ -9224,6 +9251,19 @@ function AppContent() {
                                       capabilities.hasContactImportExport
                                         ? meshcoreFloodScopeHashtag
                                         : ''
+                                    }
+                                    meshcoreDefaultFloodScope={
+                                      meshcoreRuntime.state.meshcoreDefaultFloodScope ?? null
+                                    }
+                                    meshcoreDefaultFloodScopeSupported={
+                                      !isOperational || meshcoreDefaultFloodScopeSupported
+                                    }
+                                    onApplyMeshcoreDefaultFloodScope={
+                                      capabilities.hasContactImportExport &&
+                                      typeof meshcorePanelActions.applyMeshcoreDefaultFloodScope ===
+                                        'function'
+                                        ? handleApplyMeshcoreDefaultFloodScope
+                                        : undefined
                                     }
                                     onMeshcoreFloodScopeHashtagChange={setMeshcoreFloodScopeHashtag}
                                     meshcoreFloodScopePresets={

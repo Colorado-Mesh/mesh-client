@@ -143,3 +143,114 @@ describe('MeshcoreFloodAdvertHeaderButton', () => {
     warn.mockRestore();
   });
 });
+
+describe('MeshcoreFloodAdvertHeaderButton flood advert scope', () => {
+  function renderScoped(
+    overrides: Partial<React.ComponentProps<typeof MeshcoreFloodAdvertHeaderButton>> = {},
+  ) {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const onSendZeroHop = vi.fn().mockResolvedValue(undefined);
+    const onChangeFloodScope = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ToastProvider>
+        <MeshcoreFloodAdvertHeaderButton
+          disabled={false}
+          onSend={onSend}
+          onSendZeroHop={onSendZeroHop}
+          floodScopeSupported
+          floodScopeName="no-oslo"
+          floodScopePresets={['#no-oslo', '#no-0301']}
+          onChangeFloodScope={onChangeFloodScope}
+          {...overrides}
+        />
+      </ToastProvider>,
+    );
+    return { onSend, onSendZeroHop, onChangeFloodScope };
+  }
+
+  it('shows the current scope in the flood button tooltip', () => {
+    renderScoped();
+    expect(screen.getByRole('button', { name: 'Send flood advert' })).toHaveAttribute(
+      'title',
+      'Send flood advert (scope: no-oslo)',
+    );
+  });
+
+  it('changes the radio advert scope from the chevron menu without sending an advert', async () => {
+    const user = userEvent.setup();
+    const { onSend, onChangeFloodScope } = renderScoped();
+
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    expect(
+      screen.getByRole('menuitemradio', { name: 'no-oslo' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+      screen.getByRole('menuitemradio', { name: 'no-0301' }).getAttribute('aria-checked'),
+    ).toBe('false');
+
+    await user.click(screen.getByRole('menuitemradio', { name: 'no-0301' }));
+    expect(onChangeFloodScope).toHaveBeenCalledWith('no-0301');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(await screen.findByText('Flood advert scope set to no-0301')).toBeInTheDocument();
+  });
+
+  it('clears the advert scope to unscoped', async () => {
+    const user = userEvent.setup();
+    const { onChangeFloodScope } = renderScoped();
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Unscoped (no region filter)' }));
+    expect(onChangeFloodScope).toHaveBeenCalledWith('');
+    expect(await screen.findByText('Flood advert scope cleared (unscoped)')).toBeInTheDocument();
+  });
+
+  it('supports adding a custom plain scope from the menu', async () => {
+    const user = userEvent.setup();
+    const { onChangeFloodScope } = renderScoped();
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Custom scope…' }));
+
+    const input = await screen.findByRole('textbox', { name: 'Region name' });
+    await user.clear(input);
+    await user.type(input, 'bad name');
+    await user.click(screen.getByRole('button', { name: 'Apply scope' }));
+    expect(
+      await screen.findByText(
+        'Enter a valid region name (for example no-oslo or us-co; max 30 bytes, no spaces).',
+      ),
+    ).toBeInTheDocument();
+    expect(onChangeFloodScope).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, '#no-1133');
+    await user.click(screen.getByRole('button', { name: 'Apply scope' }));
+    await waitFor(() => {
+      expect(onChangeFloodScope).toHaveBeenCalledWith('no-1133');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('reports a failed scope change and keeps the menu usable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = userEvent.setup();
+    const onChangeFloodScope = vi.fn().mockRejectedValue(new Error('radio rejected write'));
+    renderScoped({ onChangeFloodScope });
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'no-0301' }));
+    expect(
+      await screen.findByText('Could not change flood advert scope: radio rejected write'),
+    ).toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith(
+      'mcL1663 [MeshcoreFloodAdvertHeaderButton] change scope failed radio rejected write',
+    );
+    warn.mockRestore();
+  });
+
+  it('gates the scope menu until the radio reports firmware support', async () => {
+    const user = userEvent.setup();
+    renderScoped({ floodScopeSupported: false });
+    await user.click(screen.getByRole('button', { name: 'More advert options' }));
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+  });
+});

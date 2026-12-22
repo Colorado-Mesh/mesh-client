@@ -164,6 +164,14 @@ export default defineConfig({
               priority: 25,
             },
             {
+              // Shared advert-scope wire helpers are imported by the MeshCore runtime and the
+              // header/Radio UI; keeping them out of the runtime shell keeps the latter under
+              // the 1200 kB advisory limit.
+              name: 'advert-scope',
+              test: /[\\/]meshcoreDefaultFloodScope\.ts$/,
+              priority: 24,
+            },
+            {
               // The MeshCore runtime shell alone is the largest single renderer module; keeping
               // it in its own chunk keeps every protocol chunk under the 1200 kB advisory limit.
               name: 'protocol-runtimes-config',

@@ -31,6 +31,7 @@ export function useMeshcorePanelActions(runtime: MeshcoreRuntime) {
       sendAdvert: runtime.sendAdvert,
       sendZeroHopAdvert: runtime.sendZeroHopAdvert,
       applyMeshcoreFloodScopeHashtag: runtime.applyMeshcoreFloodScopeHashtag,
+      applyMeshcoreDefaultFloodScope: runtime.applyMeshcoreDefaultFloodScope,
       applyMeshcorePathHashMode: runtime.applyMeshcorePathHashMode,
       syncClock: runtime.syncClock,
       meshcoreSetChannel: runtime.setMeshcoreChannel,

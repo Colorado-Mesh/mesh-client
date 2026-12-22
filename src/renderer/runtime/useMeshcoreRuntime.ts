@@ -348,6 +348,11 @@ import {
   meshcoreRoomServerIdsFromNodes,
   repairMeshcoreHydratedMessages,
 } from '../lib/meshcoreDbCacheHydration';
+import {
+  isMeshcoreDefaultFloodScopeSupported,
+  readMeshcoreDefaultFloodScope,
+  setMeshcoreDefaultFloodScopeOnRadio,
+} from '../lib/meshcoreDefaultFloodScope';
 import { setMeshcoreDmAckPendingImpl } from '../lib/meshcoreDmAckDelivery';
 import {
   awaitDualNobleBleMeshtasticSettle,
@@ -4423,6 +4428,7 @@ export function useMeshcoreRuntime() {
         // After drain: kick telemetry without blocking post-init companion RPCs (autoadd/time sync).
         void runPostConnectSelfTelemetryIfReady();
 
+        let connectedCompanionProtocolVersion: number | null = null;
         const skipTcpSocketWork = isMeshcoreTcpBurstDeadBridge({
           transportType,
           burstCaptured: meshcoreTcpInitBurstCapturedRef.current,
@@ -4547,6 +4553,8 @@ export function useMeshcoreRuntime() {
               if (ver !== null) next.companionProtocolVersion = ver;
               return next;
             });
+            connectedCompanionProtocolVersion =
+              meshcoreCompanionProtocolVersionFromDeviceQuery(deviceInfo);
 
             // Companion is source of truth on connect — do not push App settings onto the radio.
             // Sync UI preference FROM the device so a stamped default (1-byte) cannot fight MeshCore app.
@@ -4571,6 +4579,31 @@ export function useMeshcoreRuntime() {
             rethrowMeshcoreSetupAbortFromTcpDead(e);
             // A previous radio's table size must not drive this radio's capacity checks.
             setMeshcoreRadioMaxContacts(null);
+          }
+
+          if (isMeshcoreDefaultFloodScopeSupported(connectedCompanionProtocolVersion)) {
+            try {
+              const defaultScope = await awaitUnlessMeshcoreSetupCancelled(
+                setupGen,
+                readMeshcoreDefaultFloodScope(conn),
+              );
+              if (meshcoreSetupGenerationRef.current === setupGen && connRef.current === conn) {
+                setState((prev) => ({ ...prev, meshcoreDefaultFloodScope: defaultScope }));
+              }
+            } catch (e) {
+              if (isMeshcoreSetupAbortError(e)) throw e;
+              rethrowMeshcoreSetupAbortFromTcpDead(e);
+              console.warn(
+                'mcL1661 [useMeshcoreRuntime] initConn read default flood scope failed ' +
+                  errLikeToLogString(e),
+              );
+            }
+          } else {
+            setState((prev) =>
+              prev.meshcoreDefaultFloodScope == null
+                ? prev
+                : { ...prev, meshcoreDefaultFloodScope: null },
+            );
           }
 
           // MQTT private key export runs after other init RPCs to avoid meshcore.js listener races
@@ -6707,6 +6740,20 @@ export function useMeshcoreRuntime() {
     // An explicit saved-scope apply supersedes any deferred restore of the old setting.
     clearPendingMeshcoreFloodScopeRestores();
   }, []);
+
+  const applyMeshcoreDefaultFloodScope = useCallback(
+    async (name: string): Promise<void> => {
+      const conn = connRef.current;
+      if (!conn) throw new Error('Not connected to radio');
+      if (!isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion)) {
+        throw new Error('Flood advert scope requires companion firmware v1.15.0 or newer');
+      }
+      const applied = await setMeshcoreDefaultFloodScopeOnRadio(conn, name.trim() ? name : null);
+      if (connRef.current !== conn) return;
+      setState((prev) => ({ ...prev, meshcoreDefaultFloodScope: applied }));
+    },
+    [state.companionProtocolVersion],
+  );
 
   const applyMeshcorePathHashMode = useCallback(
     async (mode: MeshcorePathHashMode) => {
@@ -12589,6 +12636,7 @@ export function useMeshcoreRuntime() {
       sendAdvert,
       sendZeroHopAdvert,
       applyMeshcoreFloodScopeHashtag,
+      applyMeshcoreDefaultFloodScope,
       applyMeshcorePathHashMode,
       syncClock,
       refreshContacts,
@@ -12765,6 +12813,7 @@ export function useMeshcoreRuntime() {
       sendAdvert,
       sendZeroHopAdvert,
       applyMeshcoreFloodScopeHashtag,
+      applyMeshcoreDefaultFloodScope,
       applyMeshcorePathHashMode,
       syncClock,
       refreshContacts,

@@ -162,6 +162,7 @@ import {
 } from '../lib/meshcom/meshcomCountryProfiles';
 import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
+import { type MeshcoreDefaultFloodScope } from '../lib/meshcoreDefaultFloodScope';
 import {
   isMeshcoreOffloadAbortError,
   meshcoreOffloadAbortRemovedCount,
@@ -191,6 +192,10 @@ import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
 import LockdownSection from './LockdownSection';
+import {
+  type MeshcoreAdvertFloodScopeHandle,
+  MeshcoreAdvertFloodScopeSection,
+} from './MeshcoreAdvertFloodScopeSection';
 import MeshcoreCompanionCliSection from './MeshcoreCompanionCliSection';
 import MeshcoreContactSettingsSection from './MeshcoreContactSettingsSection';
 import {
@@ -340,6 +345,10 @@ export interface Props {
   onSendZeroHopAdvert?: () => Promise<void>;
   onApplyMeshcoreFloodScopeHashtag?: (hashtag: string) => Promise<void>;
   meshcoreFloodScopeHashtag?: string;
+  /** MeshCore: persisted radio default flood scope used by flood adverts (firmware v1.15+). */
+  meshcoreDefaultFloodScope?: MeshcoreDefaultFloodScope | null;
+  meshcoreDefaultFloodScopeSupported?: boolean;
+  onApplyMeshcoreDefaultFloodScope?: (name: string) => Promise<void>;
   onMeshcoreFloodScopeHashtagChange?: (hashtag: string) => void;
   meshcoreFloodScopePresets?: string[];
   onMeshcoreFloodScopePresetsChange?: (presets: string[]) => void;
@@ -995,6 +1004,9 @@ export default function RadioPanel({
   onSendZeroHopAdvert,
   onApplyMeshcoreFloodScopeHashtag,
   meshcoreFloodScopeHashtag = '',
+  meshcoreDefaultFloodScope = null,
+  meshcoreDefaultFloodScopeSupported = false,
+  onApplyMeshcoreDefaultFloodScope,
   onMeshcoreFloodScopeHashtagChange,
   meshcoreFloodScopePresets = [],
   onMeshcoreFloodScopePresetsChange,
@@ -1089,6 +1101,7 @@ export default function RadioPanel({
   );
   const meshcoreTxPowerMax = meshcoreTxPowerLimit.max;
   const floodScopeRef = useRef<MeshcoreFloodScopeHandle>(null);
+  const advertFloodScopeRef = useRef<MeshcoreAdvertFloodScopeHandle>(null);
   const [rxBoostedGain, setRxBoostedGain] = useState(false);
   const [txEnabled, setTxEnabled] = useState(true);
   const [channelNum, setChannelNum] = useState(0);
@@ -2527,6 +2540,57 @@ export default function RadioPanel({
               </p>
             )}
           </ConfigSection>
+          {onApplyMeshcoreDefaultFloodScope && (
+            <ConfigSection
+              anchorId="radio.advertFloodScope.section"
+              title={t('radioPanel.advertFloodScopeTitle')}
+              onApply={async () => {
+                setApplyingSection('advertFloodScope');
+                showSectionStatus(
+                  'advertFloodScope',
+                  t('radioPanel.applyStatusApplying', {
+                    section: t('radioPanel.advertFloodScopeTitle'),
+                  }),
+                  'neutral',
+                );
+                try {
+                  await advertFloodScopeRef.current?.apply();
+                  showSectionStatus(
+                    'advertFloodScope',
+                    t('radioPanel.advertFloodScopeApplySuccess'),
+                    'success',
+                  );
+                } catch (err) {
+                  console.debug('[renderer/components/RadioPanel] catch:', err);
+
+                  showSectionStatus(
+                    'advertFloodScope',
+                    t('radioPanel.applyStatusFailed', {
+                      message: err instanceof Error ? err.message : t('common.unknown'),
+                    }),
+                    'error',
+                  );
+                } finally {
+                  setApplyingSection(null);
+                }
+              }}
+              applying={applyingSection === 'advertFloodScope'}
+              status={sectionStatus('advertFloodScope')}
+              disabled={loraDisabled || !meshcoreDefaultFloodScopeSupported}
+            >
+              <MeshcoreAdvertFloodScopeSection
+                key={identityId ?? 'meshcore-advert-flood-scope'}
+                ref={advertFloodScopeRef}
+                embedded
+                disabled={loraDisabled}
+                isConnected={isConnected}
+                supported={meshcoreDefaultFloodScopeSupported}
+                currentScopeName={meshcoreDefaultFloodScope?.name ?? null}
+                savedPresets={meshcoreFloodScopePresets}
+                onApplyFloodScope={onApplyMeshcoreDefaultFloodScope}
+              />
+            </ConfigSection>
+          )}
           {onApplyMeshcoreFloodScopeHashtag && (
             <ConfigSection
               anchorId="radio.floodScope.section"
