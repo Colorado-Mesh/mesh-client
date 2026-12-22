@@ -2301,6 +2301,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#observer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proactive-jwt-refresh" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2335,10 +2346,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#packet-logger-envelope" class="md-nav__link">
+  <a href="#packet-message" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Packet logger envelope
+        Packet message
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#observer-status-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observer status message
       
     </span>
   </a>
@@ -3648,6 +3670,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#observer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proactive-jwt-refresh" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3682,10 +3715,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#packet-logger-envelope" class="md-nav__link">
+  <a href="#packet-message" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Packet logger envelope
+        Packet message
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#observer-status-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observer status message
       
     </span>
   </a>
@@ -3753,13 +3797,32 @@
 <p><strong>Per-node archives</strong> (<code>mesh-client:meshcore-key-backup:&lt;nodeId&gt;</code>) store the full public + private pair for each MeshCore node you back up from <strong>Admin → Backup Keys</strong>. Archives are independent of the active cache; <strong>Admin → Restore</strong> or <strong>Restore from backup…</strong> writes the selected pair to the radio and refreshes the active cache for MQTT. See <a href="../key-backup-and-crypto/">Key backup and cryptography</a>.</p>
 <p>If you use MQTT <strong>before</strong> ever connecting a MeshCore radio, or stored identity is missing or corrupt, <strong>import</strong> identity under <strong>Radio</strong>, restore from <strong>Admin → Restore</strong>, or set <strong>Custom</strong> and paste username <code>v1_&lt;public key&gt;</code> and a token from tooling that matches your broker’s <code>AUTH_EXPECTED_AUDIENCE</code>.</p>
 <h2 id="packet-logger--analyzer">Packet logger / Analyzer<a class="headerlink" href="#packet-logger--analyzer" title="Permanent link">&para;</a></h2>
-<p>Many MeshCore MQTT operators provide a <strong>packet logger</strong> or <strong>Analyzer</strong> service: clients contribute <strong>observed</strong> traffic (e.g. packet captures) for the map and web UI; similar to <a href="https://github.com/Andrew-a-g/meshcoretomqtt">meshcoretomqtt</a> (topics such as <code>meshcore/packets</code> with JSON metadata).</p>
-<p>In mesh-client, optional <strong>Packet logger</strong> (off by default) publishes RX summaries from the radio to <code>{topicPrefix}/meshcore/packets</code> using the JSON envelope shown above. Confirm broker ACLs and observer onboarding expectations with your operator docs.</p>
+<p>Many MeshCore MQTT operators run a <strong>packet analyzer</strong>: people contribute the packets their radio hears, and the analyzer builds a map and web UI from them. mesh-client can contribute in these ways, all off by default:</p>
+<ul>
+<li><strong>Observer</strong> (Connection → MQTT): one switch that reports heard packets and the radio's status to the analyzers you pick. Use this one unless your broker is not on its list.</li>
+<li><strong>Manual feeds</strong> (Connection → MQTT → <strong>Advanced: manual feeds</strong>): send heard packets, without a status message, to brokers the observer does not cover, such as your own server or Ripple Networks. Feeds saved in earlier versions are here and keep working. The section opens by itself when you have any.</li>
+<li><strong>Packet logger</strong> on the chat connection: sends heard packets over that connection, without a status message. It is offered for <strong>Custom</strong> and <strong>Ripple Networks</strong>, and stays available if it was already on.</li>
+</ul>
+<p>Both send the <a href="#packet-message">packet message</a> below.</p>
+<h2 id="observer">Observer<a class="headerlink" href="#observer" title="Permanent link">&para;</a></h2>
+<p>An observer uploads what one radio hears, plus that radio's own status, the way <a href="https://github.com/Cisien/meshcoretomqtt">meshcoretomqtt</a> and the MeshCore observer firmware do.</p>
+<p><strong>Turn it on:</strong> Connection → MQTT → <strong>Observer</strong>. Pick an <strong>Area IATA</strong> and up to three analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected.</p>
+<p><strong>What is shared:</strong> every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.</p>
+<p><strong>What it needs:</strong> the radio's private key, because analyzers check a login signed with it (<a href="#manual-token">Manual token</a> explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.</p>
+<p><strong>Where to run it:</strong> a radio that stays in one place gives analyzers the most useful data. MeshMapper asks for stationary observers.</p>
+<p><strong>Behavior:</strong></p>
+<ul>
+<li>It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports <code>offline</code>.</li>
+<li>If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the three feed connections.</li>
+<li>An analyzer that refuses the login or stays unreachable is shown in the section with <strong>Retry</strong>, and is tried again every 30 minutes.</li>
+<li><strong>Disconnect all</strong> on the MQTT card also switches the observer off.</li>
+<li>The setting belongs to the active mesh profile.</li>
+</ul>
 <h2 id="proactive-jwt-refresh">Proactive JWT refresh<a class="headerlink" href="#proactive-jwt-refresh" title="Permanent link">&para;</a></h2>
 <p>mesh-client proactively refreshes the JWT token <strong>before</strong> it expires to avoid connection drops. The client schedules a refresh <strong>6 minutes before</strong> the token's <code>exp</code> claim when connected. The refresh runs regardless of whether the mesh radio is active; MQTT-only connections also benefit.</p>
 <p>If the refresh fails, the client falls back to on-demand refresh (token is regenerated on next connect attempt after expiry).</p>
 <h2 id="packet-format">Packet format<a class="headerlink" href="#packet-format" title="Permanent link">&para;</a></h2>
-<p>MeshCore MQTT uses JSON v1 envelopes for both chat messages and packet logger feeds.</p>
+<p>MeshCore MQTT uses JSON v1 envelopes for both chat messages and packet feeds.</p>
 <h3 id="chat-envelope">Chat envelope<a class="headerlink" href="#chat-envelope" title="Permanent link">&para;</a></h3>
 <p>Published to <code>{topicPrefix}/{pubKey}/chat</code> (with origin_id) or <code>{topicPrefix}/meshcore/chat</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
@@ -3781,44 +3844,52 @@
 <li><code>timestamp</code>: optional message timestamp (Unix ms)</li>
 </ul>
 <p>When publishing with a <code>v1_&lt;pubKey&gt;</code> username, mesh-client adds <code>origin_id</code> (uppercase hex) to the envelope.</p>
-<h3 id="packet-logger-envelope">Packet logger envelope<a class="headerlink" href="#packet-logger-envelope" title="Permanent link">&para;</a></h3>
-<p>Published to <code>{topicPrefix}/{pubKey}/packets</code> or <code>{topicPrefix}/meshcore/packets</code>:</p>
+<h3 id="packet-message">Packet message<a class="headerlink" href="#packet-message" title="Permanent link">&para;</a></h3>
+<p>Published by the observer, manual feeds and the packet logger to <code>{topicPrefix}/{pubKey}/packets</code> for a <code>v1_&lt;pubKey&gt;</code> login, or <code>{topicPrefix}/meshcore/packets</code> for other logins. Values are strings, as meshcoretomqtt sends them:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"origin_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"AABBCCDDEEFF001122"</span><span class="p">,</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"origin"</span><span class="p">:</span><span class="w"> </span><span class="s2">"!abcdef00"</span><span class="p">,</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-11-14T10:30:00.000Z"</span><span class="p">,</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"origin"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Base station"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"origin_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"AB…64 hex characters…CD"</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-21T10:30:00.000Z"</span><span class="p">,</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PACKET"</span><span class="p">,</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">"direction"</span><span class="p">:</span><span class="w"> </span><span class="s2">"rx"</span><span class="p">,</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">"time"</span><span class="p">:</span><span class="w"> </span><span class="s2">"10:30:00"</span><span class="p">,</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="nt">"date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"14/11/2024"</span><span class="p">,</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">"len"</span><span class="p">:</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="nt">"packet_type"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">"route"</span><span class="p">:</span><span class="w"> </span><span class="s2">"direct"</span><span class="p">,</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="nt">"payload_len"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">"raw"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3c010002..."</span><span class="p">,</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="nt">"SNR"</span><span class="p">:</span><span class="w"> </span><span class="mf">10.5</span><span class="p">,</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nt">"RSSI"</span><span class="p">:</span><span class="w"> </span><span class="mi">-90</span><span class="p">,</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">  </span><span class="nt">"hash"</span><span class="p">:</span><span class="w"> </span><span class="s2">"abc123"</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="nt">"date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"21/12/2026"</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">"len"</span><span class="p">:</span><span class="w"> </span><span class="s2">"24"</span><span class="p">,</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="nt">"packet_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5"</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">"route"</span><span class="p">:</span><span class="w"> </span><span class="s2">"F"</span><span class="p">,</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="nt">"payload_len"</span><span class="p">:</span><span class="w"> </span><span class="s2">"20"</span><span class="p">,</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">"raw"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1502A1B2…"</span><span class="p">,</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="nt">"SNR"</span><span class="p">:</span><span class="w"> </span><span class="s2">"10.5"</span><span class="p">,</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nt">"RSSI"</span><span class="p">:</span><span class="w"> </span><span class="s2">"-90"</span><span class="p">,</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">  </span><span class="nt">"hash"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9F2C4E6A8B0D1F35"</span>
 <a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="p">}</span>
 </code></pre></div>
-<p><strong>Fields:</strong></p>
 <ul>
-<li><code>origin_id</code>: sender's public key (uppercase hex, included when publishing with v1 auth)</li>
-<li><code>origin</code>: sender node ID (Meshtastic-style <code>!&lt;hex&gt;</code> or decimal)</li>
-<li><code>timestamp</code>: ISO 8601 timestamp</li>
-<li><code>type</code>: always <code>"PACKET"</code></li>
-<li><code>direction</code>: <code>"rx"</code> or <code>"tx"</code></li>
-<li><code>time</code>: HH:MM:SS local time</li>
-<li><code>date</code>: DD/MM/YYYY</li>
-<li><code>len</code>: total packet length in bytes</li>
-<li><code>packet_type</code>: MeshCore packet type number</li>
-<li><code>route</code>: routing type: <code>"direct"</code>, <code>"mqtt"</code>, or hop count like <code>"1"</code>, <code>"2"</code></li>
-<li><code>payload_len</code>: payload byte length</li>
-<li><code>raw</code>: raw packet hex (truncated to 2048 chars)</li>
-<li><code>SNR</code>: signal-to-noise ratio (dB)</li>
-<li><code>RSSI</code>: received signal strength (dBm)</li>
-<li><code>hash</code>: packet hash for deduplication</li>
+<li><code>origin</code>, <code>origin_id</code>: name and public key of the radio that heard the packet (<code>origin_id</code> only with a <code>v1_</code> login)</li>
+<li><code>timestamp</code>, <code>time</code>, <code>date</code>: when it was heard, in UTC (<code>date</code> is DD/MM/YYYY)</li>
+<li><code>len</code>, <code>payload_len</code>: bytes in the whole packet and in its payload</li>
+<li><code>packet_type</code>, <code>route</code>: MeshCore payload type number, and <code>F</code> (flood), <code>D</code> (direct) or <code>T</code> (direct with transport codes)</li>
+<li><code>path</code>: hop hashes of a direct packet, comma-separated; left out for floods</li>
+<li><code>raw</code>: the whole packet in hex</li>
+<li><code>SNR</code>, <code>RSSI</code>: signal at this radio, in dB and dBm</li>
+<li><code>hash</code>: MeshCore's own packet hash (first 8 bytes of a SHA-256), the same for every observer that heard the packet</li>
 </ul>
+<p>Frames that cannot be read as a MeshCore packet are not sent.</p>
+<h3 id="observer-status-message">Observer status message<a class="headerlink" href="#observer-status-message" title="Permanent link">&para;</a></h3>
+<p>Published by the observer to <code>{topicPrefix}/{pubKey}/status</code> when it connects, when the radio's first counters arrive, when its details change, and every 5 minutes. <code>offline</code> is sent when it stops, and is also the last will of each connection to a chosen analyzer that opens while the observer runs. Messages are not retained.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"online"</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-21T10:30:00.000Z"</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"origin"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Base station"</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"origin_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"AB…64 hex characters…CD"</span><span class="p">,</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">"model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Heltec V3"</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">"firmware_version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"v1.12.0"</span><span class="p">,</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">"radio"</span><span class="p">:</span><span class="w"> </span><span class="s2">"910.525,62.5,7,5"</span><span class="p">,</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">"client_version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mesh-client/x.y.z"</span><span class="p">,</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nt">"stats"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"battery_mv"</span><span class="p">:</span><span class="w"> </span><span class="mi">4100</span><span class="p">,</span><span class="w"> </span><span class="nt">"uptime_secs"</span><span class="p">:</span><span class="w"> </span><span class="mi">86400</span><span class="p">,</span><span class="w"> </span><span class="nt">"noise_floor"</span><span class="p">:</span><span class="w"> </span><span class="mi">-118</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>radio</code> is frequency (MHz), bandwidth (kHz), spreading factor and coding rate. <code>stats</code> holds the counters the radio reports, and is left out when it reports none.</p>
 
 
 
@@ -3839,7 +3910,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 04:58:44 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 23:14:08 UTC">December 22, 2026</span>
   </span>
 
     

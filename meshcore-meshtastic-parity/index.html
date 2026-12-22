@@ -2350,10 +2350,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#packet-logger-optional" class="md-nav__link">
+  <a href="#observer-manual-feeds-and-packet-logger-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Packet logger (optional)
+        Observer, manual feeds and packet logger (optional)
       
     </span>
   </a>
@@ -3992,10 +3992,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#packet-logger-optional" class="md-nav__link">
+  <a href="#observer-manual-feeds-and-packet-logger-optional" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Packet logger (optional)
+        Observer, manual feeds and packet logger (optional)
       
     </span>
   </a>
@@ -4348,7 +4348,7 @@
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="mi">1700000000000</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
 </code></pre></div>
-<p>Subscribes under <code>{topicPrefix}/#</code>. Outbound optional publish uses <code>mqtt:publishMeshcore</code> → <code>{topicPrefix}/meshcore/chat</code> (JSON same shape). <strong>LetsMesh public brokers</strong> do not use that path for MQTT-only chat without a radio; optional <strong>Packet logger</strong> (<code>mqtt:publishMeshcorePacketLog</code>) publishes RX packet summaries to <code>{topicPrefix}/meshcore/packets</code> using meshcoretomqtt-shaped JSON; implemented in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/meshcore-mqtt-adapter.ts"><code>MeshcoreMqttAdapter.publishPacketLog</code></a> (see <a href="../letsmesh-mqtt-auth/">letsmesh-mqtt-auth.md</a> § Packet logger). Debug logging is sampled to suppress repeated decode failures and noise (traceroute, empty-type JSON).</p>
+<p>Subscribes under <code>{topicPrefix}/#</code>. Outbound optional publish uses <code>mqtt:publishMeshcore</code> → <code>{topicPrefix}/meshcore/chat</code> (JSON same shape). <strong>LetsMesh public brokers</strong> do not use that path for MQTT-only chat without a radio; the optional <strong>Observer</strong>, manual feeds and <strong>Packet logger</strong> (<code>mqtt:publishMeshcorePacketLog</code>) publish heard packets to <code>{topicPrefix}/{pubKey}/packets</code> in the meshcoretomqtt format; implemented in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/meshcore-mqtt-pool.ts"><code>MeshcoreMqttPool.publishPacketLog</code></a> (see <a href="../letsmesh-mqtt-auth/#packet-logger--analyzer">letsmesh-mqtt-auth.md</a>). Debug logging is sampled to suppress repeated decode failures and noise (traceroute, empty-type JSON).</p>
 <h2 id="meshtastic-mqtt-network-presets">Meshtastic MQTT network presets<a class="headerlink" href="#meshtastic-mqtt-network-presets" title="Permanent link">&para;</a></h2>
 <p>In <strong>Meshtastic</strong> mode, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/ConnectionPanel.tsx"><code>ConnectionPanel.tsx</code></a> shows a <strong>Network Preset</strong> picker (shared <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/components/MqttNetworkPresetSelect.tsx"><code>MqttNetworkPresetSelect</code></a>) with <strong>Official</strong>, <strong>Liam's</strong>, and <strong>Custom</strong> options. They populate <code>MQTTSettings</code> used by <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/mqtt-manager.ts"><code>mqtt-manager.ts</code></a>.</p>
 <table>
@@ -4407,7 +4407,7 @@
 <td>LetsMesh</td>
 <td><code>mqtt-us-v1.letsmesh.net</code> or <code>mqtt-eu-v1.letsmesh.net</code></td>
 <td>443</td>
-<td><strong>Default for new users.</strong> <strong>WebSocket</strong> (<code>wss</code>, path <code>/ws</code>). User picks area IATA (no silent <code>meshcore/test</code> default). JWT auth; see <a href="#meshcore-mqtt-authentication">Authentication</a> below. Optional <strong>Packet logger</strong> publishes to <code>meshcore/packets</code>. See <a href="../letsmesh-mqtt-auth/"><code>letsmesh-mqtt-auth.md</code></a>.</td>
+<td><strong>Default for new users.</strong> <strong>WebSocket</strong> (<code>wss</code>, path <code>/ws</code>). User picks area IATA (no silent <code>meshcore/test</code> default). JWT auth; see <a href="#meshcore-mqtt-authentication">Authentication</a> below. Optional <strong>Observer</strong> shares heard packets. See <a href="../letsmesh-mqtt-auth/"><code>letsmesh-mqtt-auth.md</code></a>.</td>
 </tr>
 <tr>
 <td>MeshMapper</td>
@@ -4480,8 +4480,8 @@
 <p>On upgrade, the legacy MeshMapper host <code>mqtt.meshmapper.cc</code> is rewritten to <code>mqtt.meshmapper.net</code> (TLS on <code>.cc</code> fails with alert 80) by <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/connectionPanelStorageMigrations.ts"><code>connectionPanelStorageMigrations.ts</code></a>.</p>
 <h3 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h3>
 <p>Import a MeshCore config JSON file (Radio tab) when you need credentials before connecting a radio, or to replace missing data; otherwise connecting the MeshCore radio first fills the same cache. The implementation is in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/letsMeshJwt.ts"><code>letsMeshJwt.ts</code></a>.</p>
-<h3 id="packet-logger-optional">Packet logger (optional)<a class="headerlink" href="#packet-logger-optional" title="Permanent link">&para;</a></h3>
-<p>The optional <strong>Packet logger</strong> publishes RX packet summaries to <code>meshcore/packets</code> under the topic prefix using meshcoretomqtt-shaped JSON. See <a href="../letsmesh-mqtt-auth/"><code>letsmesh-mqtt-auth.md</code></a> for details.</p>
+<h3 id="observer-manual-feeds-and-packet-logger-optional">Observer, manual feeds and packet logger (optional)<a class="headerlink" href="#observer-manual-feeds-and-packet-logger-optional" title="Permanent link">&para;</a></h3>
+<p>MeshCore only; Meshtastic has no counterpart (<code>hasMqttObserver</code>). The <strong>Observer</strong> reports heard packets and the radio's status to the analyzers you pick. Manual feeds (under <strong>Advanced</strong>) and the <strong>Packet logger</strong> on the chat connection send heard packets only, for brokers the observer does not cover. All are off by default. See <a href="../letsmesh-mqtt-auth/#observer">Observer</a> for what is shared and the message format.</p>
 
 
 
@@ -4502,7 +4502,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:20:35 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 23:14:08 UTC">December 22, 2026</span>
   </span>
 
     
