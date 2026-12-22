@@ -7,6 +7,7 @@ import {
   deleteFailedMeshtasticOutboundOn,
   type MeshtasticMessageRowParams,
   persistMeshtasticMessage,
+  updateMeshtasticMessageReceivedViaOn,
   updateMeshtasticMessageStatusOn,
 } from './meshtasticMessageRow';
 
@@ -46,6 +47,8 @@ describe('persistMeshtasticMessage', () => {
     radio_node_id: null,
     channel_key: null,
     received_at: 1_700_000_120_000,
+    mesh_beacon: null,
+    local_outbound: 0,
   };
 
   it('stores the first receipt and keeps it when the same packet is saved again', () => {
@@ -54,6 +57,21 @@ describe('persistMeshtasticMessage', () => {
     expect(persistMeshtasticMessage(d, { ...row, received_at: 1_700_000_900_000 }).changes).toBe(0);
     expect(d.prepareOnce('SELECT payload, timestamp, received_at FROM messages').all()).toEqual([
       { payload: 'replayed', timestamp: 1_699_992_800_000, received_at: 1_700_000_120_000 },
+    ]);
+  });
+
+  it('stores Mesh Beacon metadata JSON on the row', () => {
+    const d = openDb();
+    const meshBeacon = JSON.stringify({
+      source: 'port37',
+      offerChannelName: 'Ops',
+      offerRegion: 1,
+      offerPreset: 3,
+      offerFrequencySlot: 2,
+    });
+    expect(persistMeshtasticMessage(d, { ...row, mesh_beacon: meshBeacon }).changes).toBe(1);
+    expect(d.prepareOnce('SELECT mesh_beacon FROM messages').all()).toEqual([
+      { mesh_beacon: meshBeacon },
     ]);
   });
 
@@ -77,6 +95,22 @@ describe('persistMeshtasticMessage', () => {
     expect(persistMeshtasticMessage(d, { ...row, received_at: 1_800_000_000_000 }).changes).toBe(0);
     expect(d.prepareOnce('SELECT received_at FROM messages').all()).toEqual([
       { received_at: row.received_at },
+    ]);
+  });
+
+  it('scopes received-via upgrades to the sender when one is provided', () => {
+    const d = openDb();
+    persistMeshtasticMessage(d, { ...row, sender_id: 0xaaaa, received_via: 'mqtt' });
+    persistMeshtasticMessage(d, { ...row, sender_id: 0xbbbb, received_via: 'mqtt' });
+    expect(
+      updateMeshtasticMessageReceivedViaOn(d, 'offline-meshtastic', 4242, 3, 0xaaaa).changes,
+    ).toBe(1);
+    const rows = d
+      .prepareOnce('SELECT sender_id, received_via, rx_hops FROM messages ORDER BY sender_id')
+      .all() as { sender_id: number; received_via: string; rx_hops: number | null }[];
+    expect(rows).toEqual([
+      { sender_id: 0xaaaa, received_via: 'both', rx_hops: 3 },
+      { sender_id: 0xbbbb, received_via: 'mqtt', rx_hops: null },
     ]);
   });
 

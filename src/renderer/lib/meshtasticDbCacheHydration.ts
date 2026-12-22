@@ -1,5 +1,6 @@
 import type { SavedMessage } from '@/shared/electron-api.types';
 import { IDENTITY_HYDRATION_INITIAL_NODE_LIMIT } from '@/shared/identityNodeHydrationLimits';
+import { parseMeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
 
 import { isChannelIdentityKey } from '../../shared/channelIdentityKey';
 import { MESHTASTIC_ORPHAN_SENDING_WINDOW_MS } from '../../shared/meshtasticOrphanSendingWindow';
@@ -220,6 +221,11 @@ export function savedMessageToChatMessage(m: SavedMessage): ChatMessage {
     ...(isChannelIdentityKey(m.channelKey) ? { channelKey: m.channelKey } : {}),
     ...(m.radioNodeId != null && m.radioNodeId > 0 ? { radioNodeId: m.radioNodeId } : {}),
     ...(m.receivedAt != null ? { receivedAt: m.receivedAt } : {}),
+    ...(m.localOutbound ? { localOutbound: true } : {}),
+    ...(() => {
+      const meshBeacon = parseMeshBeaconMessageMeta(m.meshBeacon);
+      return meshBeacon ? { meshBeacon } : {};
+    })(),
   };
 }
 

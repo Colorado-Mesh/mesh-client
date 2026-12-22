@@ -88,6 +88,7 @@ describe('vite build config', () => {
       'connection-runtime',
       'meshcom-runtime',
       'protocol-runtimes',
+      'advert-scope',
       'protocol-runtimes-config',
       'ai-summary',
       'chat-runtime',

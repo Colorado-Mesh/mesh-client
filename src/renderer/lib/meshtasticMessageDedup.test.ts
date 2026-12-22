@@ -72,6 +72,33 @@ describe('meshtasticCrossTransportMatch', () => {
     expect(meshtasticCrossTransportMatch(first, second)).toBe(false);
   });
 
+  it('does not merge a Mesh Beacon row with ordinary text or different beacon metadata', () => {
+    const mqttBeacon = baseMsg({
+      receivedVia: 'mqtt',
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+      timestamp: 1_000,
+    });
+    const rfBeacon = baseMsg({
+      receivedVia: 'rf',
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+      timestamp: 2_000,
+    });
+    expect(meshtasticCrossTransportMatch(mqttBeacon, rfBeacon)).toBe(true);
+    expect(
+      meshtasticCrossTransportMatch(mqttBeacon, baseMsg({ receivedVia: 'rf', timestamp: 2_000 })),
+    ).toBe(false);
+    expect(
+      meshtasticCrossTransportMatch(
+        mqttBeacon,
+        baseMsg({
+          receivedVia: 'rf',
+          meshBeacon: { source: 'port37', offerChannelName: 'Other' },
+          timestamp: 2_000,
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it('matches packetId 0 on both paths with 30s skew', () => {
     const mqtt = baseMsg({
       packetId: 0,

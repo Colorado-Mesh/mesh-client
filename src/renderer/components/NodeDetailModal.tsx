@@ -975,6 +975,9 @@ export default function NodeDetailModal({
     setActionStatus(t('nodeDetailModal.traceRouteRequested'));
     try {
       await onTraceRoute?.(node.node_id);
+    } catch (e) {
+      console.warn('mcL1660 [NodeDetailModal] trace route failed ' + errLikeToLogString(e));
+      setActionStatus(t('nodeDetailModal.traceRouteTimedOut'));
     } finally {
       setTraceRoutePending(false);
     }
