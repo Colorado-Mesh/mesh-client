@@ -4,10 +4,9 @@
  *
  * `pnpm run clean:build`      — shallow: remove build dists, test output, generated files,
  *                               and caches.
- * `pnpm run clean:build:full` — full: also remove node_modules, the Ratspeak `.rsstack/`
- *                               workspace, and Reticulum sidecar build output, then reinstall
- *                               dependencies, re-clone the stack, and rebuild the sidecar so the
- *                               developer environment is left in a working state.
+ * `pnpm run clean:build:full` — full: also remove node_modules and Reticulum sidecar build
+ *                               output, then reinstall dependencies and rebuild the sidecar so
+ *                               the developer environment is left in a working state.
  * `pnpm run clean`            — full removal without restore (`--full --yes --no-restore`).
  *
  * Both always prompt for confirmation (`[y/N]`, default No) before deleting anything.
@@ -16,14 +15,16 @@
  * If stdin is not a TTY (e.g. CI) and `-y` is not given, this aborts instead of hanging.
  *
  * Safety: only a fixed allowlist of paths is removed, always resolved under the repo root
- * and asserted to stay inside it. Symlinks are removed as links, never followed.
+ * and asserted to stay inside it. Symlinks are removed as links, never followed. The
+ * `.rsstack/` Git checkouts themselves are never removed (only their regenerable target
+ * dirs), and the upstream lrgp-rs lockfile is removed only when Git confirms it is untracked.
  * Local tooling state and user data (`.hermes/`, `.ori/`, `.rtk/`, `.cursor/`, `.claude/`,
  * `reticulum-sidecar/reticulum-config/`, keys/certs/databases) are intentionally never removed.
  */
 import { lstatSync, rmSync } from 'fs';
 import { createInterface } from 'readline';
 import { spawnSync } from 'child_process';
-import { dirname, relative, resolve, sep } from 'path';
+import { basename, dirname, join, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 import { joinUnderRoot } from './lib/path-under-root.mjs';
@@ -87,7 +88,7 @@ const TIER1_PATHS = [
   '.codegraph',
   'graphify-out',
   // Rust target dirs inside the Ratspeak workspace checkouts (rebuilt on demand by
-  // check:ratspeak-overlays / check:rsnomad) plus cargo's untracked lrgp-rs lockfile.
+  // check:ratspeak-overlays / check:rsnomad) plus cargo's lrgp-rs lockfile only when untracked.
   '.rsstack/rsReticulum/target',
   '.rsstack/rsLXMF/target',
   '.rsstack/rsNomad/target',
@@ -96,11 +97,9 @@ const TIER1_PATHS = [
   '.rsstack/lrgp-rs/Cargo.lock',
 ].map((name) => ({ name, tier: 1 }));
 
-/** Tier 2 — dependency install + Ratspeak workspace + sidecar build output (recreated by `--full`). */
+/** Tier 2 — dependency install + sidecar build output (recreated by `--full`). */
 const TIER2_PATHS = [
   'node_modules',
-  // Repo-local Ratspeak checkouts; `--full` re-clones through clone-ratspeak-stack.sh.
-  '.rsstack',
   'reticulum-sidecar/target',
   'resources/reticulum-sidecar/staged',
   'resources/reticulum-sidecar/mesh-client-reticulum',
@@ -110,6 +109,9 @@ const TIER2_PATHS = [
 ].map((name) => ({ name, tier: 2 }));
 
 const ALL_PATHS = [...TIER1_PATHS, ...TIER2_PATHS];
+
+/** Paths removed only when Git confirms they are untracked in their own checkout. */
+const UNTRACKED_ONLY_PATHS = new Set(['.rsstack/lrgp-rs/Cargo.lock']);
 
 /**
  * True when `p` exists as a real file/dir or symlink (including a dangling link); false only
@@ -125,6 +127,31 @@ export function pathExists(p) {
   } catch (err) {
     return !(err && err.code === 'ENOENT');
   }
+}
+
+/**
+ * True only when Git confirms `absPath` is untracked inside its own checkout. Preserves the
+ * file when the checkout metadata is missing, Git is unavailable, the path is tracked, or the
+ * tracking status cannot be established.
+ * @param {string} absPath
+ * @param {(cmd: string, args: string[], opts: object) => {status?: number|null; error?: Error}} [spawnFn]
+ * @returns {boolean}
+ */
+export function isConfirmedUntracked(absPath, spawnFn = spawnSync) {
+  const checkoutDir = dirname(absPath);
+  if (!pathExists(join(checkoutDir, '.git'))) return false;
+  let res;
+  try {
+    res = spawnFn(
+      'git',
+      ['-C', checkoutDir, 'ls-files', '--error-unmatch', '--', basename(absPath)],
+      { stdio: 'ignore' },
+    );
+  } catch {
+    // catch-no-log-ok git unavailable / probe failed means tracking status is unknown
+    return false;
+  }
+  return !res.error && res.status === 1;
 }
 
 /** @param {string} p @returns {boolean} */
@@ -206,7 +233,6 @@ export function printPlan(out, full, removals, reinstall) {
     out.write('After removal, a working environment will be restored:\n');
     if (reinstall.sidecar) out.write('  - pnpm install\n');
     if (reinstall.packs) out.write('  - pnpm run setup:translation-packs\n');
-    if (reinstall.sidecar) out.write('  - bash scripts/clone-ratspeak-stack.sh\n');
     if (reinstall.sidecar) out.write('  - pnpm run reticulum:sidecar:build\n');
   }
 }
@@ -285,6 +311,10 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
   const removed = [];
   for (const entry of candidates) {
     if (!pathExists(entry.abs)) continue;
+    if (UNTRACKED_ONLY_PATHS.has(entry.name) && !isConfirmedUntracked(entry.abs)) {
+      stdout.write(`skipped ${entry.name} (tracked or tracking status unknown)\n`);
+      continue;
+    }
     rmSync(entry.abs, { recursive: true, force: true });
     removed.push(entry.name);
     stdout.write(`removed ${entry.name}\n`);
@@ -311,13 +341,6 @@ export async function runClean(rootDir = repoRoot, argv = process.argv.slice(2),
     }
     let sidecarOk = true;
     if (reinstall.sidecar) {
-      const stackOk = run(['bash', 'scripts/clone-ratspeak-stack.sh'], rootDir) === 0;
-      if (!stackOk) {
-        throw restorationError(
-          'clean-build: Ratspeak stack clone failed — .rsstack was not restored.',
-          removed,
-        );
-      }
       sidecarOk = run(['pnpm', 'run', 'reticulum:sidecar:build'], rootDir) === 0;
       if (!sidecarOk) {
         throw restorationError(
