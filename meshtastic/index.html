@@ -4604,6 +4604,8 @@
 <li><strong>Use radio settings</strong> applies the offered region, modem preset, or slot after you confirm. The radio reboots and may lose contact with your current mesh, and a region mismatch is called out rather than changed silently.</li>
 <li>Joining is only available for the connected radio, not for a remote <strong>Configure node</strong> target.</li>
 </ul>
+<p><strong>Beacons in channel chat</strong></p>
+<p>Port-37 beacons also appear in their channel (usually <strong>Primary</strong>) with a <strong>Beacon</strong> badge and any offered channel/region/preset/slot summary. A text-only beacon from your own node is badged <strong>Your beacon</strong> when it matches the connected radio's MeshBeacon broadcast message, target channel, and broadcast-enabled setting; that small matcher (never a channel key) is remembered across disconnects. Beacon rows count as unread like other channel messages. To stop beacons showing in one channel, right-click the channel chip and clear <strong>Show mesh beacons</strong>; stored beacon rows stay in the database and return when re-enabled, and <strong>Heard beacons</strong> keeps working for Join.</p>
 <h3 id="cayenne-lpp-charts">Cayenne LPP charts<a class="headerlink" href="#cayenne-lpp-charts" title="Permanent link">&para;</a></h3>
 <p><strong>Device → Telemetry → Cayenne LPP sensors</strong> charts Cayenne Low Power Payload packets (CAYENNE_APP) sent by sensor nodes. Environment-shaped fields (temperature, humidity, pressure, lux, …) are also saved to history and the Map Sensors layer; other kinds remain session-only in this section. This is <strong>Meshtastic only</strong>: it is gated by the Meshtastic-only <code>hasCayenneTelemetry</code> capability and does not apply to MeshCore or Reticulum. Environment charts from firmware <code>Telemetry</code> packets require a sensor node with the Telemetry Module (environment / air quality) enabled.</p>
 <ul>
@@ -4710,7 +4712,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 17:45:10 UTC">December 5, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:20:35 UTC">December 22, 2026</span>
   </span>
 
     

@@ -4196,8 +4196,8 @@
 <tr>
 <td>Regional flood scope</td>
 <td>Meshtastic region via LoRa config</td>
-<td>Radio tab <strong>flood scope</strong> (<code>setFloodScope</code> / <code>clearFloodScope</code>); user-managed saved hashtags (<code>meshcoreFloodScopePresets</code>) + Chat split-Send override <strong>remembered per channel view</strong>; <code>app_settings</code> reapply on connect. Community region/scope guide: <a href="https://www.regionmesh.com/meshcore-region-configuration/">RegionMesh MeshCore region configuration</a></td>
-<td><strong>App</strong> (MeshCore v8+ transport keys)</td>
+<td>Radio tab <strong>send flood scope (messages)</strong> (<code>setFloodScope</code> / <code>clearFloodScope</code>) and <strong>flood advert scope (radio default)</strong> (<code>CMD_GET/SET_DEFAULT_FLOOD_SCOPE</code>, firmware v1.15+); user-managed saved regions (<code>meshcoreFloodScopePresets</code>) + Chat split-Send override <strong>remembered per channel view</strong>; <code>app_settings</code> reapply on connect. Community region/scope guide: <a href="https://www.regionmesh.com/meshcore-region-configuration/">RegionMesh MeshCore region configuration</a></td>
+<td><strong>App</strong> (MeshCore v8+ send scope; v1.15+ advert default)</td>
 </tr>
 <tr>
 <td>Meshtastic MQTT downlink</td>
@@ -4260,7 +4260,9 @@
 <p>MeshCore <strong>regions</strong> (on repeaters) and <strong>scopes</strong> (on outbound flood messages) limit how far flooded traffic is forwarded. Community naming, exact matching, hierarchy (<code>region put child parent</code>), and the wildcard <code>*</code> for unscoped traffic are documented by <a href="https://www.regionmesh.com/meshcore-region-configuration/">RegionMesh — MeshCore region configuration</a>.</p>
 <p><strong>In mesh-client:</strong></p>
 <ul>
-<li><strong>Radio → Regional flood scope</strong> sets the companion radio-wide default (<code>meshcoreFloodScopeHashtag</code> in <code>app_settings</code>; reapplied on connect).</li>
+<li><strong>Radio → Send flood scope (messages)</strong> sets the companion per-send override (<code>meshcoreFloodScopeHashtag</code> in <code>app_settings</code>; reapplied on connect with <code>CMD_SET_FLOOD_SCOPE</code>). It scopes messages, not flood adverts.</li>
+<li><strong>Radio → Flood advert scope (radio default)</strong> reads and writes the persisted default scope (<code>CMD_GET/SET_DEFAULT_FLOOD_SCOPE</code>, firmware v1.15+). Plain region names such as <code>no-oslo</code> or <code>us-co</code> are stored without a leading <code>#</code>; the key is derived as <code>SHA256("#" + name)</code> first 16 bytes, matching repeater region configuration. Clears to unscoped. The firmware uses this persisted scope for flood adverts.</li>
+<li><strong>Flood Advert button</strong> uses the radio default advert scope. Its chevron menu lists <strong>Unscoped</strong>, saved regions, and <strong>Custom scope…</strong>; choosing one updates the radio default scope without sending an advert. Scheduled flood adverts use the same default scope.</li>
 <li><strong>Chat</strong> split-Send override chooses Default (follow Radio), <strong>Unscoped</strong> (mesh-wide / clear scope for that channel’s sends), or a named hashtag (e.g. <code>#metro</code>, <code>#us-co</code>). Default and Unscoped stay distinct choices.</li>
 <li><strong>Radio → Channels</strong> offers the same Default, Unscoped, and named scope choices as Chat Send, and shows the effective send scope. These are app preferences; saving a channel does not change the radio-wide scope.</li>
 <li>Channel overrides in <code>mesh-client:floodScopeOverrides:meshcore</code> bind to the discovered radio public key, slot, and a fingerprint of the channel name and PSK. An unchanged radio/channel retains its choice across reconnects; another radio or changed slot contents starts at Default. Old <code>ch:N</code> preferences lack that identity and are ignored for channels; select the intended scope again. DM preferences retain their existing per-view storage.</li>
@@ -4500,7 +4502,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 18:12:30 UTC">December 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:20:35 UTC">December 22, 2026</span>
   </span>
 
     
