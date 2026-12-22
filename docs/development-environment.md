@@ -798,6 +798,12 @@ exact same tree again (push retry, second remote, no-op amend/rebase) skips inst
 `PREPUSH_CHECK_NO_CACHE=1` or delete the cache file to force a rerun. The cache lives inside the git dir —
 never tracked, per worktree — and is only written after a passing run.
 
+**Git environment.** Git exports `GIT_DIR` to `pre-push` when the push comes from a linked worktree, and it
+overrides the working directory of every Git command below it. Every tool of this gate, and the pre-commit Vitest
+run, therefore starts without Git's repository variables (`scripts/lib/git-local-env.mjs`), so tests that create
+throwaway repositories cannot commit to, tag, or configure yours. Start any new tool in `prepush-check.mjs`
+through `spawnTool`.
+
 Emergency bypass (temporary only):
 
 ```bash
