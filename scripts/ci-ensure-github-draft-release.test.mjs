@@ -6,6 +6,7 @@ import {
   createDraftRelease,
   deleteOrphanUntaggedRef,
   ensureGithubDraftRelease,
+  getRelease,
   isReleaseTagNameInUse,
   listReleasesForTag,
   normalizeDraftReleasesForTag,
@@ -222,6 +223,93 @@ describe('pickCanonicalRelease', () => {
       { id: 2, assets: [], body: 'much longer release notes body' },
     ]);
     expect(keeper.id).toBe(2);
+  });
+});
+
+describe('getRelease', () => {
+  it('retries a transient fetch failure and returns the release', async () => {
+    const networkError = new TypeError('fetch failed', {
+      cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+    });
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(networkError)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 7, draft: true, tag_name: TAG }), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const delays = [];
+
+    const release = await getRelease(7, 'token', {
+      attempts: 3,
+      delayMs: 100,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    expect(release).toMatchObject({ id: 7, draft: true, tag_name: TAG });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(delays).toEqual([100]);
+  });
+
+  it('retries a transient 5xx response and then succeeds', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('server error', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 8, draft: true, tag_name: TAG }), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const delays = [];
+
+    const release = await getRelease(8, 'token', {
+      attempts: 3,
+      delayMs: 50,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    expect(release.id).toBe(8);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(delays).toEqual([50]);
+  });
+
+  it('does not retry a non-transient 404', async () => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined);
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getRelease(9, 'token', { attempts: 4, delayMs: 0, sleep: async () => {} });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    exitSpy.mockRestore();
+  });
+
+  it('throws with the underlying network cause after exhausting retries', async () => {
+    const networkError = new TypeError('fetch failed', {
+      cause: Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    });
+    const fetchMock = vi.fn().mockRejectedValue(networkError);
+    vi.stubGlobal('fetch', fetchMock);
+    const delays = [];
+
+    await expect(
+      getRelease(10, 'token', {
+        attempts: 3,
+        delayMs: 25,
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+      }),
+    ).rejects.toThrow(/GET \/releases\/10 failed after 3 attempt\(s\): fetch failed.*ETIMEDOUT/);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(delays).toEqual([25, 50]);
   });
 });
 
