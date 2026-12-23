@@ -716,24 +716,55 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       expect(adapter.getStatus()).toBe('disconnected');
     });
 
-    it('clears lastConnected and rapid-drop streak on handlePowerResume', async () => {
+    it('clears lastConnected on handlePowerResume so a pre-CONNACK close does not count as a rapid drop', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0);
       const session = await connectJwt(12);
       session.connack();
       vi.advanceTimersByTime(200);
-      session.close();
 
+      // Power resume clears lastConnected; a pre-CONNACK close within 5s must not increment the streak.
+      adapter.handlePowerResume();
+      const mqttMod = await import('mqtt');
+      const wakeClient = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+        on: ReturnType<typeof vi.fn>;
+      };
+      const wakeClose = wakeClient.on.mock.calls.filter((c: unknown[]) => c[0] === 'close').at(-1);
+      (wakeClose?.[1] as (() => void) | undefined)?.();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      // Two subsequent genuine rapid drops still stay below the 3-drop threshold.
       vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
       session.connack();
       vi.advanceTimersByTime(200);
+      session.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+    });
+
+    it('clears rapidPostConnectDrops streak on handlePowerResume', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const session = await connectJwt(12);
+
+      // Accumulate two rapid post-CONNACK drops before power resume.
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      // Power resume resets the streak so a single post-wake rapid drop does not hit the 3-drop error.
       adapter.handlePowerResume();
-      // Wake reconnect uses fresh connect; a pre-CONNACK close within 5s must not inherit the prior timestamp.
-      const mqttMod = await import('mqtt');
-      const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
-        on: ReturnType<typeof vi.fn>;
-      };
-      const closeCall = client.on.mock.calls.filter((c: unknown[]) => c[0] === 'close').at(-1);
-      (closeCall?.[1] as (() => void) | undefined)?.();
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
       expect(adapter.getStatus()).toBe('disconnected');
     });
 

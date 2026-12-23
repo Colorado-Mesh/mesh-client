@@ -149,6 +149,29 @@ describe('useProtocolMqttSettings helpers', () => {
     await expect(flushPendingMqttSaveAsync(timerRef, key, cleared)).resolves.toBe(false);
     // Preferences remain intact when the secure credential write rejects.
     expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty('server', 'broker.example');
+
+    // A retry after a rejected secure write still calls setSecureSecret even if the value matches.
+    vi.mocked(window.electronAPI.secureSecrets.set).mockClear();
+    await expect(flushPendingMqttSaveAsync(timerRef, key, cleared)).resolves.toBe(true);
+    expect(window.electronAPI.secureSecrets.set).toHaveBeenCalledTimes(1);
+
+    // Synchronous localStorage errors on the fast path resolve false instead of throwing.
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new Error('quota exceeded');
+    });
+    await expect(flushPendingMqttSaveAsync(timerRef, key, cleared)).resolves.toBe(false);
+    setItemSpy.mockRestore();
+
+    // A superseded commit guard aborts without overwriting localStorage.
+    await expect(
+      flushPendingMqttSaveAsync(
+        timerRef,
+        key,
+        { ...cleared, server: 'stale.example' },
+        () => false,
+      ),
+    ).resolves.toBe(false);
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty('server', '');
     warn.mockRestore();
   });
 });

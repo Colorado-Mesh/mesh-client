@@ -11,6 +11,7 @@ import { hasEnabledMeshcoreMqttFeed } from './meshcoreMqttFeedFlags';
 import { readStoredMeshcoreMqttPreset, usesMeshcoreDeviceSigningMqtt } from './meshcoreMqttPresets';
 import {
   getMeshcoreChatRevision,
+  isMeshcoreChatClearInFlight,
   readMeshcoreMqttSettingsFromStorage,
 } from './meshcoreMqttSettingsStorage';
 import { hasEnabledMeshtasticMqttFeed } from './meshtasticMqttFeedFlags';
@@ -26,6 +27,7 @@ import type { MeshProtocol, MQTTSettings } from './types';
 export function shouldAutoLaunchMeshcoreMqttAtStartup(): boolean {
   // Enabled analyzer feeds are independent of the chat broker's auto-launch toggle.
   if (hasEnabledMeshcoreMqttFeed()) return true;
+  if (isMeshcoreChatClearInFlight()) return false;
   const settings = readMeshcoreMqttSettingsFromStorage();
   if (!settings.autoLaunch || !settings.server.trim()) return false;
   if (meshcoreMqttNeedsColoradoRegionAck()) return false;
@@ -118,7 +120,12 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   const chatStatus =
     useMeshcoreMqttFeedStatusStore.getState().statuses[MESHCORE_MQTT_CHAT_CONNECTION_ID];
   const chatAlreadyActive = chatStatus === 'connected' || chatStatus === 'connecting';
-  if (!settings.autoLaunch || !settings.server.trim() || chatAlreadyActive) {
+  if (
+    isMeshcoreChatClearInFlight() ||
+    !settings.autoLaunch ||
+    !settings.server.trim() ||
+    chatAlreadyActive
+  ) {
     await startFeeds();
     return;
   }
@@ -139,7 +146,7 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
     });
     if (!prepared.ok) {
       console.warn('mcL0978 [App] MQTT auto-launch skipped: ' + prepared.failure.message);
-    } else if (getMeshcoreChatRevision() !== chatRevision) {
+    } else if (isMeshcoreChatClearInFlight() || getMeshcoreChatRevision() !== chatRevision) {
       console.debug('[App] MQTT auto-launch skipped: chat broker was modified or removed');
     } else {
       await window.electronAPI.mqtt.connect(prepared.settings);

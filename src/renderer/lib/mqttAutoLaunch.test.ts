@@ -5,7 +5,11 @@ import { useMeshtasticMqttFeedStatusStore } from '../stores/meshtasticMqttFeedSt
 import { APP_SETTINGS_STORAGE_KEY } from './appSettingsStorage';
 import { COLORADO_MQTT_REGION_ACK_KEY } from './connectionPanelStorageMigrations';
 import { MESHCORE_IDENTITY_STORAGE_KEY, WAEV_HOST } from './letsMeshJwt';
-import { bumpMeshcoreChatRevision } from './meshcoreMqttSettingsStorage';
+import {
+  beginMeshcoreChatClear,
+  bumpMeshcoreChatRevision,
+  endMeshcoreChatClear,
+} from './meshcoreMqttSettingsStorage';
 import { MESHTASTIC_MQTT_SETTINGS_KEY } from './meshtasticMqttSettingsStorage';
 import { tryAutoLaunchMqtt } from './mqttAutoLaunch';
 import { MESHCORE_IDENTITY_SECRET_KEY, setSecureSecret } from './secureSecretStorage';
@@ -420,6 +424,32 @@ describe('tryAutoLaunchMqtt', () => {
     await tryAutoLaunchMqtt('meshcore');
 
     expect(prepareSpy).toHaveBeenCalledOnce();
+    expect(connect).toHaveBeenCalledOnce();
+    expect(connect.mock.calls[0][0]).toMatchObject({ connectionId: 'feed-1', role: 'feed' });
+  });
+
+  it('skips chat auto-launch while chat broker deletion is in flight', async () => {
+    seedCustomFeed();
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'custom');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'chat.local',
+        port: 1883,
+        topicPrefix: 'meshcore/DEN',
+        autoLaunch: true,
+      }),
+    );
+    const connect = vi.mocked(window.electronAPI.mqtt.connect);
+    connect.mockReset().mockResolvedValue(undefined);
+
+    beginMeshcoreChatClear();
+    try {
+      await tryAutoLaunchMqtt('meshcore');
+    } finally {
+      endMeshcoreChatClear();
+    }
+
     expect(connect).toHaveBeenCalledOnce();
     expect(connect.mock.calls[0][0]).toMatchObject({ connectionId: 'feed-1', role: 'feed' });
   });

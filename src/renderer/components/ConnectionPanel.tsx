@@ -182,8 +182,11 @@ import {
   usesMeshcoreDeviceSigningMqtt,
 } from '../lib/meshcoreMqttPresets';
 import {
+  beginMeshcoreChatClear,
   bumpMeshcoreChatRevision,
+  endMeshcoreChatClear,
   getMeshcoreChatRevision,
+  isMeshcoreChatClearInFlight,
 } from '../lib/meshcoreMqttSettingsStorage';
 import {
   isIataScopedMeshcoreMqtt,
@@ -1183,6 +1186,8 @@ function LoraConnectionPanelImpl({
   // Travel/mesh profile switch: flush debounced MQTT edits, then reload live MQTT UI from storage.
   useEffect(() => {
     const onFlush = () => {
+      // Switching mesh profiles supersedes any pending MeshCore chat clear before it can commit.
+      bumpMeshcoreChatRevision();
       flushPendingMqttSave(mqttSaveTimerRef, MESHTASTIC_MQTT_SETTINGS_KEY, mqttSettingsRef.current);
       flushPendingMqttSave(
         meshcoreMqttSaveTimerRef,
@@ -1196,6 +1201,7 @@ function LoraConnectionPanelImpl({
       );
     };
     const onRebound = () => {
+      bumpMeshcoreChatRevision();
       const nextMt = loadMqttSettings();
       const nextMc = loadMeshcoreMqttSettings();
       const nextCm = loadMeshcomMqttSettings();
@@ -1278,6 +1284,7 @@ function LoraConnectionPanelImpl({
   /** Edit the chat connection (`null`) or one feed, whichever the open editor is on. */
   const setMeshcoreConnectionSettings = useCallback(
     (feedId: string | null, value: React.SetStateAction<MQTTSettings>) => {
+      if (feedId === null && isMeshcoreChatClearInFlight()) return;
       markMeshcoreDirty(feedId ?? MESHCORE_MQTT_CHAT_CONNECTION_ID);
       if (feedId === null) {
         bumpMeshcoreChatRevision();
@@ -3556,6 +3563,7 @@ function LoraConnectionPanelImpl({
   };
 
   const connectMeshcoreChatNow = () => {
+    if (isMeshcoreChatClearInFlight()) return;
     setMqttError(null);
     void (async () => {
       // Always the chat entry, even when the editor is pointed at an analyzer feed.
@@ -3702,41 +3710,50 @@ function LoraConnectionPanelImpl({
 
   /** Remove the MeshCore chat broker after main disconnect and durable persistence succeed. */
   const clearMeshcoreChatNow = async () => {
-    const revision = bumpMeshcoreChatRevision();
-    const disconnected = await disconnectMqttAsync('clear-chat', MESHCORE_MQTT_CHAT_CONNECTION_ID);
-    if (getMeshcoreChatRevision() !== revision) return;
-    if (!disconnected.ok) {
-      setMqttError(disconnected.message);
-      return;
+    if (isMeshcoreChatClearInFlight()) return;
+    const revision = beginMeshcoreChatClear();
+    try {
+      const disconnected = await disconnectMqttAsync(
+        'clear-chat',
+        MESHCORE_MQTT_CHAT_CONNECTION_ID,
+      );
+      if (getMeshcoreChatRevision() !== revision) return;
+      if (!disconnected.ok) {
+        setMqttError(disconnected.message);
+        return;
+      }
+      const cleared: MQTTSettings = {
+        ...MESHCORE_MQTT_DEFAULTS,
+        server: '',
+        username: '',
+        password: '',
+        autoLaunch: false,
+        meshcorePacketLoggerEnabled: false,
+        tokenExpiresAt: undefined,
+      };
+      const persisted = await flushPendingMqttSaveAsync(
+        meshcoreMqttSaveTimerRef,
+        getMqttSettingsStorageKey('meshcore'),
+        cleared,
+        () => getMeshcoreChatRevision() === revision,
+      );
+      if (getMeshcoreChatRevision() !== revision) return;
+      if (!persisted) {
+        setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
+        return;
+      }
+      clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+      setMqttError(null);
+      setMqttWarning(null);
+      setMeshcoreChatName('');
+      setMeshcorePreset('custom');
+      meshcoreMqttSettingsRef.current = cleared;
+      setMeshcoreMqttSettings(cleared);
+      setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'custom');
+      if (meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID) setMeshcoreEditorTarget(null);
+    } finally {
+      endMeshcoreChatClear();
     }
-    const cleared: MQTTSettings = {
-      ...MESHCORE_MQTT_DEFAULTS,
-      server: '',
-      username: '',
-      password: '',
-      autoLaunch: false,
-      meshcorePacketLoggerEnabled: false,
-      tokenExpiresAt: undefined,
-    };
-    const persisted = await flushPendingMqttSaveAsync(
-      meshcoreMqttSaveTimerRef,
-      getMqttSettingsStorageKey('meshcore'),
-      cleared,
-    );
-    if (getMeshcoreChatRevision() !== revision) return;
-    if (!persisted) {
-      setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
-      return;
-    }
-    clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-    setMqttError(null);
-    setMqttWarning(null);
-    setMeshcoreChatName('');
-    setMeshcorePreset('custom');
-    meshcoreMqttSettingsRef.current = cleared;
-    setMeshcoreMqttSettings(cleared);
-    setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'custom');
-    if (meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID) setMeshcoreEditorTarget(null);
   };
 
   const connectMeshcoreBroker = (connectionId: string): void => {
