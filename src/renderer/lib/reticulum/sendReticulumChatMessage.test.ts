@@ -52,6 +52,18 @@ describe('sendReticulumChatMessage helpers', () => {
     expect(resolveReticulumChatDestHash(undefined)).toBeNull();
   });
 
+  it('validates an explicit destinationHash without mutating the numeric registry', () => {
+    const existing = 'ab'.repeat(16);
+    const explicit = 'cd'.repeat(16);
+    registerReticulumDestinationHash(DEST_NODE, existing);
+    const resolved = resolveReticulumChatDestHashDetailed(undefined, explicit);
+    expect(resolved).toEqual({ status: 'ok', hash: explicit });
+    expect(resolveReticulumChatDestHash(DEST_NODE)).toBe(existing);
+    expect(resolveReticulumChatDestHashDetailed(undefined, 'not-hex')).toEqual({
+      status: 'missing',
+    });
+  });
+
   it('resolveReticulumChatDestHash remaps telephony registry entries to lxmf.delivery', () => {
     const identity = '0f79468863d76b3ba574baa92606ffcb';
     const lxmf = 'e3359f1314aff4fb6261400a8202149b';

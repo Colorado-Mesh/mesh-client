@@ -29,12 +29,13 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
   useEffect(() => {
     const unsub = window.electronAPI.localApi.onSendRequest(({ id, body }) => {
       void (async () => {
-        if (!identityId) {
+        const targetIdentityId = body.identityId ?? identityId;
+        if (!targetIdentityId) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
           return;
         }
         const identity: IdentityRecord | undefined =
-          useIdentityStore.getState().identities[identityId];
+          useIdentityStore.getState().identities[targetIdentityId];
         if (!identity) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
           return;
@@ -45,7 +46,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         } else {
-          const conn = useConnectionStore.getState().connections[identityId];
+          const conn = useConnectionStore.getState().connections[targetIdentityId];
           const linkUp = conn != null && LINK_UP_STATUSES.has(conn.status);
           const mqttUp = conn?.mqttStatus === 'connected';
           if (!linkUp && !mqttUp) {
@@ -53,18 +54,33 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
-        const channelSend =
+        let destination: number | undefined = body.toNode ?? undefined;
+        let channelSend =
           body.toNode == null ||
           (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));
-        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
+        let destinationHash: string | undefined;
+        if (identity.protocol.type === 'reticulum') {
+          if (body.toDestination) {
+            destination = undefined;
+            destinationHash = body.toDestination;
+          } else if (body.toNode != null) {
+            destination = body.toNode;
+          } else {
+            window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+            return;
+          }
+          channelSend = false;
+        }
+        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(targetIdentityId)) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
           return;
         }
         try {
-          const messageId = sendChatOnIdentity(identityId, {
+          const messageId = sendChatOnIdentity(targetIdentityId, {
             text: body.text,
             channelIndex: body.channel ?? 0,
-            destination: channelSend ? undefined : (body.toNode ?? undefined),
+            destination: channelSend ? undefined : destination,
+            ...(destinationHash != null ? { destinationHash } : {}),
           });
           if (!messageId) {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });

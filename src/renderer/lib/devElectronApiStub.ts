@@ -1039,8 +1039,9 @@ export function createDevElectronApiStub(): ElectronAPI {
       onStatus: () => () => {},
       onSendRequest: () => () => {},
       respondSend: noop,
-      pushEvent: noop,
+      publishEvents: noop,
       reportFocus: noop,
+      reportIdentities: noop,
     },
     geo: {
       resolvePlace: async () => null,

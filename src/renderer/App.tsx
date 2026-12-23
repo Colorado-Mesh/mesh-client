@@ -264,6 +264,7 @@ import { useFirstRunWizardLauncher } from './hooks/useFirstRunWizardLauncher';
 import { useHasLocalSendingMessage, useHasSendingMessage } from './hooks/useHasSendingMessage';
 import { useLiveChannelKeysSync } from './hooks/useLiveChannelKeysSync';
 import { useLocalApiBridge } from './hooks/useLocalApiBridge';
+import { useLocalApiEvents } from './hooks/useLocalApiEvents';
 import { useLocalApiStatus } from './hooks/useLocalApiStatus';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { MeshClientDeepLinkHost } from './hooks/useMeshClientDeepLink';
@@ -1461,6 +1462,7 @@ function AppContent() {
     connection: activeConnection,
   } = activeFacade;
   useLocalApiBridge(focusedIdentityId);
+  useLocalApiEvents(focusedIdentityId);
   const meshtasticIdentityId = identityIdByProtocol.meshtastic;
   const meshcoreIdentityId = identityIdByProtocol.meshcore;
   const meshcomIdentityId = identityIdByProtocol.meshcom;

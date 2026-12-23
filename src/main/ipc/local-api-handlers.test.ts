@@ -138,6 +138,13 @@ describe('localApi IPC handlers', () => {
     return (await fn!({})) as LocalApiStatus;
   }
 
+  it('registers the identity directory and typed event bridges', () => {
+    const channels = harness.on.mock.calls.map((call) => call[0]);
+    expect(channels).toContain('localApi:bridgeIdentities');
+    expect(channels).toContain('localApi:bridgePublishEvents');
+    expect(channels).not.toContain('localApi:bridgePushEvent');
+  });
+
   it('defaults to disabled with auth off', async () => {
     const status = await callStatus();
     expect(status.enabled).toBe(false);

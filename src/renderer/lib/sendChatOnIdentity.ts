@@ -262,6 +262,8 @@ export interface ChatSendRequest {
   channelIndex: number;
   /** Node to send a direct message to; omit for a channel message. */
   destination?: number;
+  /** Reticulum LXMF destination hash; targets the full hash without mutating the shared registry. */
+  destinationHash?: string;
   /** Store id of the message being replied to. */
   replyTo?: string;
   /** Store id of the failed message this send retries (Reticulum re-keys it). */
@@ -285,7 +287,7 @@ export function sendChatOnIdentity(
   request: ChatSendRequest,
   notices: ChatSendNotices = {},
 ): string | null | undefined {
-  const { text, channelIndex, destination, replyTo, retryOfStoreId } = request;
+  const { text, channelIndex, destination, destinationHash, replyTo, retryOfStoreId } = request;
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
   if (!identity) {
@@ -305,10 +307,10 @@ export function sendChatOnIdentity(
     ) {
       return undefined;
     }
-    if (destination == null || destination === 0) {
+    if ((destination == null || destination === 0) && destinationHash == null) {
       return null;
     }
-    const destResolved = resolveReticulumChatDestHashDetailed(destination);
+    const destResolved = resolveReticulumChatDestHashDetailed(destination, destinationHash);
     if (destResolved.status === 'missing_lxmf') {
       notices.onMissingLxmfDelivery?.();
       return null;
@@ -329,6 +331,7 @@ export function sendChatOnIdentity(
       text,
       channelIndex,
       destination,
+      destinationHash,
       replyTo,
       retryOfStoreId,
       onNoPropagationNode: () => {

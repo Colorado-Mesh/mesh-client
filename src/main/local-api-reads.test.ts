@@ -1,10 +1,16 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OFFLINE_MESHCOM_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import { NodeSqliteDB } from './db-compat';
 import { runSchemaUpgrade } from './db-schema-sync';
-import { parseLocalApiFocus, readLocalApiMessages, readLocalApiNodes } from './local-api-reads';
+import {
+  parseLocalApiFocus,
+  parseLocalApiIdentities,
+  readLocalApiMessages,
+  readLocalApiMessagesPage,
+  readLocalApiNodes,
+} from './local-api-reads';
 
 describe('local-api-reads', () => {
   let db: NodeSqliteDB;
@@ -180,8 +186,225 @@ describe('local-api-reads', () => {
     },
   );
 
-  it('returns nothing without a focus', () => {
+  it('returns nothing without a focus, and rejects a cursor when focus is lost', () => {
     expect(readLocalApiNodes(db, null)).toEqual([]);
     expect(readLocalApiMessages(db, null, 10)).toEqual([]);
+    expect(readLocalApiMessagesPage(db, null, { limit: 10, cursor: 'any' })).toEqual({
+      ok: false,
+      error: 'invalid_cursor',
+    });
+  });
+});
+
+describe('local-api-reads pagination and identities', () => {
+  let db: NodeSqliteDB;
+  const run = (sql: string, ...params: unknown[]) => {
+    db.prepareOnce(sql).run(...(params as never[]));
+  };
+
+  beforeEach(() => {
+    db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it.each(['meshtastic', 'meshcore', 'meshcom', 'reticulum'] as const)(
+    'pages %s messages newest-first without duplicates',
+    (protocol) => {
+      const identityId = protocol === 'meshcom' ? OFFLINE_MESHCOM_IDENTITY_ID : `page-${protocol}`;
+      if (protocol === 'meshtastic') {
+        for (const [timestamp, payload] of [
+          [100, 'one'],
+          [200, 'two'],
+          [300, 'three'],
+        ] as const) {
+          run(
+            'INSERT INTO messages (identity_id, payload, timestamp) VALUES (?, ?, ?)',
+            identityId,
+            payload,
+            timestamp,
+          );
+        }
+      } else if (protocol === 'meshcore') {
+        for (const [timestamp, payload] of [
+          [100, 'one'],
+          [200, 'two'],
+          [300, 'three'],
+        ] as const) {
+          run(
+            'INSERT INTO meshcore_messages (identity_id, payload, timestamp) VALUES (?, ?, ?)',
+            identityId,
+            payload,
+            timestamp,
+          );
+        }
+      } else if (protocol === 'meshcom') {
+        for (const [timestamp, text] of [
+          [100, 'one'],
+          [200, 'two'],
+          [300, 'three'],
+        ] as const) {
+          run(
+            'INSERT INTO meshcom_messages (identity_id, text, timestamp) VALUES (?, ?, ?)',
+            identityId,
+            text,
+            timestamp,
+          );
+        }
+      } else {
+        for (const [timestamp, payload] of [
+          [100, 'one'],
+          [200, 'two'],
+          [300, 'three'],
+        ] as const) {
+          run(
+            'INSERT INTO reticulum_messages (identity_id, sender_id, payload, timestamp) VALUES (?, ?, ?, ?)',
+            identityId,
+            'peer',
+            payload,
+            timestamp,
+          );
+        }
+      }
+      const focus = { identityId, protocol };
+      const first = readLocalApiMessagesPage(db, focus, { limit: 2, cursor: null });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      const firstPayloads = first.page.messages.map(
+        (r) => (r as { payload?: string; text?: string }).payload ?? (r as { text?: string }).text,
+      );
+      expect(firstPayloads).toEqual(['three', 'two']);
+      expect(first.page.nextCursor).not.toBeNull();
+
+      const second = readLocalApiMessagesPage(db, focus, {
+        limit: 2,
+        cursor: first.page.nextCursor,
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      const secondPayloads = second.page.messages.map(
+        (r) => (r as { payload?: string; text?: string }).payload ?? (r as { text?: string }).text,
+      );
+      expect(secondPayloads).toEqual(['one']);
+      expect(second.page.nextCursor).toBeNull();
+    },
+  );
+
+  it('rejects malformed or wrong-protocol cursors', () => {
+    const meshtastic = { identityId: 'mt-a', protocol: 'meshtastic' as const };
+    run(
+      'INSERT INTO messages (identity_id, payload, timestamp) VALUES (?, ?, ?)',
+      'mt-a',
+      'one',
+      100,
+    );
+    run(
+      'INSERT INTO messages (identity_id, payload, timestamp) VALUES (?, ?, ?)',
+      'mt-a',
+      'two',
+      200,
+    );
+    const page = readLocalApiMessagesPage(db, meshtastic, { limit: 1, cursor: null });
+    expect(page.ok).toBe(true);
+    if (!page.ok) return;
+    expect(page.page.nextCursor).not.toBeNull();
+
+    expect(
+      readLocalApiMessagesPage(
+        db,
+        { identityId: 'mc-a', protocol: 'meshcore' },
+        {
+          limit: 1,
+          cursor: page.page.nextCursor,
+        },
+      ),
+    ).toEqual({ ok: false, error: 'invalid_cursor' });
+    expect(readLocalApiMessagesPage(db, meshtastic, { limit: 1, cursor: 'not-a-cursor' })).toEqual({
+      ok: false,
+      error: 'invalid_cursor',
+    });
+    expect(
+      readLocalApiMessagesPage(
+        db,
+        { identityId: 'mt-b', protocol: 'meshtastic' },
+        { limit: 1, cursor: page.page.nextCursor },
+      ),
+    ).toEqual({ ok: false, error: 'invalid_cursor' });
+  });
+
+  it('keeps the MeshCore receipt cutoff fixed across cursor pages', () => {
+    const day = 24 * 60 * 60 * 1000;
+    vi.useFakeTimers();
+    try {
+      const start = Date.UTC(2026, 0, 1);
+      vi.setSystemTime(start);
+      const identityId = 'mc-cutoff';
+      const focus = { identityId, protocol: 'meshcore' as const };
+      run(
+        'INSERT INTO meshcore_messages (identity_id, payload, timestamp, received_at) VALUES (?, ?, ?, ?)',
+        identityId,
+        'future-receipt',
+        start + 2 * day,
+        start + day + 1000,
+      );
+      run(
+        'INSERT INTO meshcore_messages (identity_id, payload, timestamp, received_at) VALUES (?, ?, ?, NULL)',
+        identityId,
+        'older',
+        start + day + day / 2,
+      );
+      const first = readLocalApiMessagesPage(db, focus, { limit: 1, cursor: null });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.page.messages.map((r) => (r as { payload: string }).payload)).toEqual([
+        'future-receipt',
+      ]);
+      expect(first.page.nextCursor).not.toBeNull();
+
+      // Once the future receipt passes the current cutoff it sorts older than the first cursor's
+      // timestamp; reusing the first page's cutoff must not surface the same row again.
+      vi.setSystemTime(start + day + 5000);
+      const second = readLocalApiMessagesPage(db, focus, {
+        limit: 1,
+        cursor: first.page.nextCursor,
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(second.page.messages.map((r) => (r as { payload: string }).payload)).toEqual([
+        'older',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops malformed identity directory entries and deduplicates ids', () => {
+    const parsed = parseLocalApiIdentities([
+      {
+        identityId: 'id-1',
+        protocol: 'meshtastic',
+        displayName: '  Home  ',
+        selfNodeNum: 42,
+        focused: true,
+        connection: { status: 'connected', mqttStatus: 'disconnected', connectionType: 'BLE' },
+      },
+      { identityId: 'id-1', protocol: 'meshcore', focused: false },
+      { identityId: 'bad', protocol: 'carrier-pigeon' },
+      { identityId: 'id-2', protocol: 'meshcore', focused: false, connection: {} },
+    ]);
+    expect(parsed).toEqual([
+      {
+        identityId: 'id-1',
+        protocol: 'meshtastic',
+        displayName: 'Home',
+        selfNodeNum: 42,
+        focused: true,
+        connection: { status: 'connected', mqttStatus: 'disconnected', connectionType: 'BLE' },
+      },
+    ]);
+    expect(parseLocalApiIdentities('not-an-array')).toBeNull();
   });
 });

@@ -152,7 +152,15 @@ export const useMessageStore = create<MessageStoreState>()(() => defaultState);
 /** Live record lifecycle events (not emitted for bulk DB hydration writers). */
 export type MessageStoreEvent =
   | { type: 'added'; identityId: IdentityId; record: MessageRecord }
-  | { type: 'renamed'; identityId: IdentityId; fromId: string; toId: string }
+  | { type: 'updated'; identityId: IdentityId; record: MessageRecord }
+  | {
+      type: 'renamed';
+      identityId: IdentityId;
+      fromId: string;
+      toId: string;
+      /** True when fromId was just discarded because toId was already acknowledged. */
+      droppedIntoAcked?: boolean;
+    }
   | { type: 'deleted'; identityId: IdentityId; messageId: string };
 
 export type MessageStoreEventListener = (event: MessageStoreEvent) => void;
@@ -230,7 +238,9 @@ const MESSAGE_RECORD_KEYS = [
 type AssertMissingMessageRecordKeysAreNever<T extends never> = T;
 type MissingMessageRecordKey = Exclude<keyof MessageRecord, (typeof MESSAGE_RECORD_KEYS)[number]>;
 // Compile-time guard: a new MessageRecord field fails here until it is listed above.
+// fallow-ignore-next-line unused-type -- compile-time field-list guard
 export type MessageRecordKeysExhaustive =
+  // fallow-ignore-next-line private-type-leak -- guard intentionally references helper aliases
   AssertMissingMessageRecordKeysAreNever<MissingMessageRecordKey>;
 
 function messageRecordFieldsEqual(a: MessageRecord, b: MessageRecord): boolean {
@@ -572,6 +582,7 @@ function cleanupEvictedLiveMessages(identityId: IdentityId, evictedIds: string[]
 /** Insert or replace the full record when fields differ (no merge). Use upsertMessage for partial updates. */
 export function addMessage(identityId: IdentityId, incoming: MessageRecord): void {
   let inserted = null as MessageRecord | null;
+  let updatedRecord = null as MessageRecord | null;
   let evictedIds: string[] = [];
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId] ?? {};
@@ -612,11 +623,14 @@ export function addMessage(identityId: IdentityId, incoming: MessageRecord): voi
       message,
       grown,
     );
+    updatedRecord = message;
     return mergeIdentityMessages(s, identityId, grown, nextOrdered);
   });
   cleanupEvictedLiveMessages(identityId, evictedIds);
   if (inserted && useMessageStore.getState().messages[identityId]?.[inserted.id]) {
     emitMessageStoreEvent({ type: 'added', identityId, record: inserted });
+  } else if (updatedRecord && useMessageStore.getState().messages[identityId]?.[updatedRecord.id]) {
+    emitMessageStoreEvent({ type: 'updated', identityId, record: updatedRecord });
   }
 }
 
@@ -634,6 +648,7 @@ export function upsertMessage(
   receiptOf?: Pick<MessageRecord, 'receivedAt'>,
 ): void {
   let inserted = null as MessageRecord | null;
+  let updatedRecord = null as MessageRecord | null;
   let evictedIds: string[] = [];
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId] ?? {};
@@ -669,12 +684,15 @@ export function upsertMessage(
       }
       return mergeIdentityMessages(s, identityId, trimmed.next, nextOrdered);
     }
+    updatedRecord = merged;
     const nextOrdered = orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, merged, grown);
     return mergeIdentityMessages(s, identityId, grown, nextOrdered);
   });
   cleanupEvictedLiveMessages(identityId, evictedIds);
   if (inserted && useMessageStore.getState().messages[identityId]?.[inserted.id]) {
     emitMessageStoreEvent({ type: 'added', identityId, record: inserted });
+  } else if (updatedRecord && useMessageStore.getState().messages[identityId]?.[updatedRecord.id]) {
+    emitMessageStoreEvent({ type: 'updated', identityId, record: updatedRecord });
   }
 }
 
@@ -920,7 +938,13 @@ export function renameMessageId(identityId: IdentityId, fromId: string, toId: st
   // When dropping onto an already-acked Completes target, discard `fromId` coverage only —
   // do not merge/rename onto the delivered bubble (hash-collision retries).
   if (fromId === toId || fromExisting == null) return;
-  emitMessageStoreEvent({ type: 'renamed', identityId, fromId, toId });
+  emitMessageStoreEvent({
+    type: 'renamed',
+    identityId,
+    fromId,
+    toId,
+    ...(dropOntoAckedCompletes ? { droppedIntoAcked: true } : {}),
+  });
   if (dropOntoAckedCompletes) {
     useRelayCoverageStore.getState().remove(identityId, fromId);
     useReachCheckStore.getState().remove(reachCheckKey(identityId, fromId));
@@ -971,6 +995,7 @@ export function updateMessageStatus(
   status: MessageStatus,
   error?: string,
 ): void {
+  let updatedRecord = null as MessageRecord | null;
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId];
     const existing = byIdentity?.[messageId];
@@ -984,6 +1009,7 @@ export function updateMessageStatus(
       updated.error = undefined;
     }
     if (messageRecordFieldsEqual(existing, updated)) return s;
+    updatedRecord = updated;
     const nextBucket = { ...byIdentity, [messageId]: updated };
     return mergeIdentityMessages(
       s,
@@ -992,6 +1018,7 @@ export function updateMessageStatus(
       orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
     );
   });
+  if (updatedRecord) emitMessageStoreEvent({ type: 'updated', identityId, record: updatedRecord });
   // A reach check of a failed send has nothing to wait for. Ending it here, rather than in the
   // chat row, stops its polling even when the row is not mounted.
   if (status === 'failed') {
@@ -1006,12 +1033,14 @@ export function updateMessageMqttStatus(
   messageId: string,
   mqttStatus: MessageStatus,
 ): void {
+  let updatedRecord = null as MessageRecord | null;
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId];
     const existing = byIdentity?.[messageId];
     if (!existing) return s;
     const updated = { ...existing, mqttStatus };
     if (messageRecordFieldsEqual(existing, updated)) return s;
+    updatedRecord = updated;
     const nextBucket = { ...byIdentity, [messageId]: updated };
     return mergeIdentityMessages(
       s,
@@ -1020,6 +1049,7 @@ export function updateMessageMqttStatus(
       orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
     );
   });
+  if (updatedRecord) emitMessageStoreEvent({ type: 'updated', identityId, record: updatedRecord });
 }
 
 export function updateMeshtasticDeliveryMeta(
@@ -1030,6 +1060,7 @@ export function updateMeshtasticDeliveryMeta(
     sfppPhase?: MeshtasticSfppPhase;
   },
 ): void {
+  let updatedRecord = null as MessageRecord | null;
   useMessageStore.setState((s) => {
     const byIdentity = s.messages[identityId];
     const existing = byIdentity?.[messageId];
@@ -1047,6 +1078,7 @@ export function updateMeshtasticDeliveryMeta(
     }
     if (patch.sfppPhase !== undefined) updated.sfppPhase = patch.sfppPhase;
     if (messageRecordFieldsEqual(existing, updated)) return s;
+    updatedRecord = updated;
     const nextBucket = { ...byIdentity, [messageId]: updated };
     return mergeIdentityMessages(
       s,
@@ -1055,6 +1087,7 @@ export function updateMeshtasticDeliveryMeta(
       orderedMessageIdsAfterInPlaceUpdate(s, identityId, existing, updated, nextBucket),
     );
   });
+  if (updatedRecord) emitMessageStoreEvent({ type: 'updated', identityId, record: updatedRecord });
 }
 
 export function deleteMessage(identityId: IdentityId, messageId: string): void {

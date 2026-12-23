@@ -6,12 +6,21 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import {
   LOCAL_API_AUTH_FAILURE_LIMIT_PER_MIN,
   LOCAL_API_BIND_HOST,
+  LOCAL_API_EVENT_MAX_BYTES,
   LOCAL_API_HTTP_RATE_LIMIT_PER_MIN,
   LOCAL_API_MAX_BODY_BYTES,
   LOCAL_API_MESSAGES_DEFAULT_LIMIT,
   LOCAL_API_MESSAGES_MAX_LIMIT,
   LOCAL_API_ROUTES,
+  LOCAL_API_SEND_RATE_LIMIT_PER_MIN,
+  LOCAL_API_VERSION,
+  LOCAL_API_WS_MAX_BUFFERED_BYTES,
+  type LocalApiEventEnvelope,
   type LocalApiFocus,
+  type LocalApiIdentityDescriptor,
+  type LocalApiMessagesPageResult,
+  type LocalApiMessagesQuery,
+  type LocalApiRendererEvent,
   type LocalApiSendBody,
   type LocalApiSendResult,
   type LocalApiStoredCredentials,
@@ -26,10 +35,15 @@ export interface LocalApiServerConfig {
   credentials: LocalApiStoredCredentials | null;
   appVersion: string;
   isRadioConnected: () => boolean;
-  /** Identity whose rows `getNodes` / `getMessages` return; echoed in their answers. */
+  /** Identity whose rows `getNodes` / `getMessages` return when no explicit target is sent. */
   getFocus: () => LocalApiFocus | null;
-  getNodes: () => unknown[];
-  getMessages: (limit: number) => unknown[];
+  /** Identities the app currently knows; explicit targets must appear in this list. */
+  getIdentities: () => LocalApiIdentityDescriptor[];
+  getNodes: (focus: LocalApiFocus | null) => unknown[];
+  getMessages: (
+    focus: LocalApiFocus | null,
+    query: LocalApiMessagesQuery,
+  ) => LocalApiMessagesPageResult;
   requestSend: (body: LocalApiSendBody) => Promise<LocalApiSendResult>;
   /** Cap concurrent WS event subscribers (defaults to {@link LOCAL_API_MAX_WS_CLIENTS}). */
   maxWsClients?: number;
@@ -40,8 +54,14 @@ export const LOCAL_API_MAX_WS_CLIENTS = 32;
 
 export interface LocalApiServerHandle {
   stop: () => Promise<void>;
-  broadcastEvent: (payload: unknown) => void;
+  /** Stamp the next sequence number and broadcast one validated renderer event. */
+  publishEvent: (event: LocalApiRendererEvent) => void;
+  /** Consume a sequence number for a rejected renderer event so subscribers see a gap. */
+  noteDroppedEvent: () => void;
 }
+
+const IDENTITY_ID_MAX = 128;
+const TO_DESTINATION_PATTERN = /^[0-9a-fA-F]{32}$/;
 
 /** Bytes of an oversized body read and thrown away so the 413 reaches the client. */
 const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
@@ -140,32 +160,82 @@ async function readBody(req: IncomingMessage, maxBytes: number): Promise<string>
   });
 }
 
-function parseSendBody(raw: string): LocalApiSendBody | null {
+type ParsedSendBody =
+  { ok: true; body: LocalApiSendBody } | { ok: false; error: 'invalid_body' | 'invalid_identity' };
+
+function parseOptionalIdentity(value: unknown): { ok: true; value: string | null } | { ok: false } {
+  if (value == null) return { ok: true, value: null };
+  if (typeof value !== 'string') return { ok: false };
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > IDENTITY_ID_MAX) return { ok: false };
+  return { ok: true, value: trimmed };
+}
+
+function parseSendBody(raw: string): ParsedSendBody {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw) as unknown;
   } catch {
     // catch-no-log-ok malformed send JSON body
-    return null;
+    return { ok: false, error: 'invalid_body' };
   }
-  if (!parsed || typeof parsed !== 'object') return null;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'invalid_body' };
+  }
   const o = parsed as Record<string, unknown>;
-  if (typeof o.text !== 'string' || o.text.length === 0 || o.text.length > 32_768) return null;
+  if (typeof o.text !== 'string' || o.text.length === 0 || o.text.length > 32_768) {
+    return { ok: false, error: 'invalid_body' };
+  }
   const channel =
     o.channel === undefined
       ? 0
       : typeof o.channel === 'number' && Number.isInteger(o.channel) && o.channel >= 0
         ? o.channel
         : null;
-  if (channel === null) return null;
+  if (channel === null) return { ok: false, error: 'invalid_body' };
   let toNode: number | null | undefined = undefined;
   if (o.toNode !== undefined && o.toNode !== null) {
-    if (typeof o.toNode !== 'number' || !Number.isInteger(o.toNode)) return null;
+    if (typeof o.toNode !== 'number' || !Number.isInteger(o.toNode) || o.toNode < 0) {
+      return { ok: false, error: 'invalid_body' };
+    }
     toNode = o.toNode;
   } else if (o.toNode === null) {
     toNode = null;
   }
-  return { text: o.text, channel, toNode };
+  let toDestination: string | undefined;
+  if (o.toDestination !== undefined && o.toDestination !== null) {
+    if (typeof o.toDestination !== 'string' || !TO_DESTINATION_PATTERN.test(o.toDestination)) {
+      return { ok: false, error: 'invalid_body' };
+    }
+    toDestination = o.toDestination.toLowerCase();
+  }
+  const identityId = parseOptionalIdentity(o.identityId);
+  if (!identityId.ok) return { ok: false, error: 'invalid_identity' };
+  return {
+    ok: true,
+    body: {
+      text: o.text,
+      channel,
+      toNode,
+      ...(identityId.value != null ? { identityId: identityId.value } : {}),
+      ...(toDestination !== undefined ? { toDestination } : {}),
+    },
+  };
+}
+
+function validateSendTarget(
+  target: LocalApiFocus | null,
+  body: LocalApiSendBody,
+): 'ok' | 'unsupported_target' {
+  if (!target) return 'ok';
+  if (target.protocol === 'reticulum') {
+    if (body.channel != null && body.channel !== 0) return 'unsupported_target';
+    if (body.toNode != null && body.toDestination != null) return 'unsupported_target';
+    if (body.toNode == null && body.toDestination == null) return 'unsupported_target';
+    return 'ok';
+  }
+  if (body.toDestination != null) return 'unsupported_target';
+  return 'ok';
 }
 
 export function createLocalApiServer(config: LocalApiServerConfig): {
@@ -176,6 +246,8 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   const wsClients = new Set<WebSocket>();
   let requestTimestamps: number[] = [];
   let authFailureTimestamps: number[] = [];
+  let sendTimestamps: number[] = [];
+  let eventSeq = 0;
 
   const pruneWindow = (timestamps: number[], now: number): number[] => {
     const windowStart = now - MS_PER_MINUTE;
@@ -201,6 +273,15 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
   const recordAuthFailure = (): void => {
     authFailureTimestamps = pruneWindow(authFailureTimestamps, Date.now());
     authFailureTimestamps.push(Date.now());
+  };
+
+  /** Valid chat sends accepted per rolling minute (separate from the overall request budget). */
+  const checkSendRateLimit = (): boolean => {
+    const now = Date.now();
+    sendTimestamps = pruneWindow(sendTimestamps, now);
+    if (sendTimestamps.length >= LOCAL_API_SEND_RATE_LIMIT_PER_MIN) return false;
+    sendTimestamps.push(now);
+    return true;
   };
 
   const authorize = (req: IncomingMessage, res: ServerResponse): boolean => {
@@ -250,9 +331,37 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
     return true;
   };
 
-  const focusFields = (): { identityId: string | null; protocol: string | null } => {
-    const focus = config.getFocus();
-    return { identityId: focus?.identityId ?? null, protocol: focus?.protocol ?? null };
+  const focusFields = (
+    target: LocalApiFocus | null,
+  ): { identityId: string | null; protocol: string | null } => ({
+    identityId: target?.identityId ?? null,
+    protocol: target?.protocol ?? null,
+  });
+
+  type ResolvedTarget =
+    | { ok: true; focus: LocalApiFocus | null }
+    | { ok: false; status: number; error: 'invalid_identity' | 'identity_not_found' };
+
+  /** Resolve an explicit identity id against the renderer directory, or fall back to focus. */
+  const resolveTarget = (raw: string | null): ResolvedTarget => {
+    if (raw == null) return { ok: true, focus: config.getFocus() };
+    const identityId = raw.trim();
+    if (!identityId || identityId.length > IDENTITY_ID_MAX) {
+      return { ok: false, status: 400, error: 'invalid_identity' };
+    }
+    const found = config.getIdentities().find((identity) => identity.identityId === identityId);
+    if (!found) return { ok: false, status: 404, error: 'identity_not_found' };
+    return { ok: true, focus: { identityId: found.identityId, protocol: found.protocol } };
+  };
+
+  const identityQueryParam = (
+    url: URL,
+  ): { ok: true; identityId: string | null } | { ok: false } => {
+    const raw = url.searchParams.get('identityId');
+    if (raw == null) return { ok: true, identityId: null };
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > IDENTITY_ID_MAX) return { ok: false };
+    return { ok: true, identityId: trimmed };
   };
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -278,6 +387,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       if (!authorize(req, res)) return;
       writeJson(res, 200, {
         ok: true,
+        apiVersion: LOCAL_API_VERSION,
         version: config.appVersion,
         connected: config.isRadioConnected(),
         authEnabled: config.authEnabled,
@@ -285,20 +395,62 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       return;
     }
 
+    if (path === LOCAL_API_ROUTES.identities && req.method === 'GET') {
+      if (!authorize(req, res)) return;
+      writeJson(res, 200, { ok: true, identities: config.getIdentities() });
+      return;
+    }
+
     if (path === LOCAL_API_ROUTES.nodes && req.method === 'GET') {
       if (!authorize(req, res)) return;
-      writeJson(res, 200, { ok: true, ...focusFields(), nodes: config.getNodes() });
+      const identityParam = identityQueryParam(url);
+      if (!identityParam.ok) {
+        writeJson(res, 400, { ok: false, error: 'invalid_identity' });
+        return;
+      }
+      const target = resolveTarget(identityParam.identityId);
+      if (!target.ok) {
+        writeJson(res, target.status, { ok: false, error: target.error });
+        return;
+      }
+      writeJson(res, 200, {
+        ok: true,
+        ...focusFields(target.focus),
+        nodes: config.getNodes(target.focus),
+      });
       return;
     }
 
     if (path === LOCAL_API_ROUTES.messages && req.method === 'GET') {
       if (!authorize(req, res)) return;
+      const identityParam = identityQueryParam(url);
+      if (!identityParam.ok) {
+        writeJson(res, 400, { ok: false, error: 'invalid_identity' });
+        return;
+      }
+      const target = resolveTarget(identityParam.identityId);
+      if (!target.ok) {
+        writeJson(res, target.status, { ok: false, error: target.error });
+        return;
+      }
       const limitRaw = url.searchParams.get('limit');
       const parsedLimit = limitRaw ? parseInt(limitRaw, 10) : LOCAL_API_MESSAGES_DEFAULT_LIMIT;
       const limit = Number.isInteger(parsedLimit)
         ? Math.min(Math.max(1, parsedLimit), LOCAL_API_MESSAGES_MAX_LIMIT)
         : LOCAL_API_MESSAGES_DEFAULT_LIMIT;
-      writeJson(res, 200, { ok: true, ...focusFields(), messages: config.getMessages(limit) });
+      const cursorRaw = url.searchParams.get('cursor');
+      const cursor = cursorRaw != null && cursorRaw.length > 0 ? cursorRaw : null;
+      const result = config.getMessages(target.focus, { limit, cursor });
+      if (!result.ok) {
+        writeJson(res, 400, { ok: false, error: result.error });
+        return;
+      }
+      writeJson(res, 200, {
+        ok: true,
+        ...focusFields(target.focus),
+        messages: result.page.messages,
+        nextCursor: result.page.nextCursor,
+      });
       return;
     }
 
@@ -314,7 +466,7 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         );
         return;
       }
-      // No radio-link gate here: the renderer bridge checks the focused identity's RF link,
+      // No radio-link gate here: the renderer bridge checks the target identity's RF link,
       // MQTT or sidecar and answers `disconnected` (503) itself.
       let raw: string;
       try {
@@ -329,9 +481,29 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         writeJson(res, 400, { ok: false, error: 'invalid_body' });
         return;
       }
-      const body = parseSendBody(raw);
-      if (!body) {
-        writeJson(res, 400, { ok: false, error: 'invalid_body' });
+      const parsedBody = parseSendBody(raw);
+      if (!parsedBody.ok) {
+        writeJson(res, 400, { ok: false, error: parsedBody.error });
+        return;
+      }
+      const target = resolveTarget(parsedBody.body.identityId ?? null);
+      if (!target.ok) {
+        writeJson(res, target.status, { ok: false, error: target.error });
+        return;
+      }
+      if (!target.focus) {
+        writeJson(res, 503, { ok: false, error: 'disconnected' });
+        return;
+      }
+      // Pin the identity main validated so a focus switch before the renderer handles the IPC
+      // cannot redirect the send to another protocol/identity.
+      const body = { ...parsedBody.body, identityId: target.focus.identityId };
+      if (validateSendTarget(target.focus, body) !== 'ok') {
+        writeJson(res, 400, { ok: false, error: 'unsupported_target' });
+        return;
+      }
+      if (!checkSendRateLimit()) {
+        writeJson(res, 429, { ok: false, error: 'send_rate_limited' });
         return;
       }
       const result = await config.requestSend(body);
@@ -340,7 +512,11 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         writeJson(res, status, result);
         return;
       }
-      writeJson(res, 200, result);
+      writeJson(res, 200, {
+        ...result,
+        identityId: target.focus.identityId,
+        protocol: target.focus.protocol,
+      });
       return;
     }
 
@@ -414,12 +590,15 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
           return;
         }
         wsClients.add(ws);
-        ws.send(JSON.stringify({ type: 'hello', ok: true }), (err) => {
-          if (err) {
-            logCaughtDebug('[local-api-server] ws hello send', err);
-            wsClients.delete(ws);
-          }
-        });
+        ws.send(
+          JSON.stringify({ type: 'hello', ok: true, apiVersion: LOCAL_API_VERSION, seq: eventSeq }),
+          (err) => {
+            if (err) {
+              logCaughtDebug('[local-api-server] ws hello send', err);
+              wsClients.delete(ws);
+            }
+          },
+        );
       });
     });
 
@@ -455,17 +634,40 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         });
         httpServer = null;
       },
-      broadcastEvent: (payload: unknown) => {
-        const text = JSON.stringify(payload);
-        for (const ws of wsClients) {
-          if (ws.readyState === ws.OPEN) {
-            ws.send(text, (err) => {
-              if (err) {
-                logCaughtDebug('[local-api-server] ws broadcast send', err);
-                wsClients.delete(ws);
-              }
-            });
+      noteDroppedEvent: () => {
+        eventSeq += 1;
+      },
+      publishEvent: (event: LocalApiRendererEvent) => {
+        eventSeq += 1;
+        const envelope: LocalApiEventEnvelope = {
+          type: 'event',
+          event: event.event,
+          seq: eventSeq,
+          at: Date.now(),
+          identityId: event.identityId,
+          protocol: event.protocol,
+          data: event.data,
+        };
+        const text = JSON.stringify(envelope);
+        if (Buffer.byteLength(text, 'utf8') > LOCAL_API_EVENT_MAX_BYTES) {
+          console.debug(
+            `[local-api-server] dropped oversized event ${sanitizeLogMessage(event.event)}`,
+          );
+          return;
+        }
+        for (const ws of [...wsClients]) {
+          if (ws.readyState !== ws.OPEN) continue;
+          if (ws.bufferedAmount > LOCAL_API_WS_MAX_BUFFERED_BYTES) {
+            wsClients.delete(ws);
+            ws.close(1013, 'Slow consumer');
+            continue;
           }
+          ws.send(text, (err) => {
+            if (err) {
+              logCaughtDebug('[local-api-server] ws broadcast send', err);
+              wsClients.delete(ws);
+            }
+          });
         }
       },
     };
