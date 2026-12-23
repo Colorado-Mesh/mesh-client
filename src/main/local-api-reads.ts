@@ -314,24 +314,37 @@ export function parseLocalApiIdentities(raw: unknown): LocalApiIdentityDescripto
 interface LocalApiMessageCursor {
   o: number;
   i: number;
+  /** MeshCore receipt cutoff captured on the first page; reused for continuations. */
+  maxReceipt?: number;
 }
 
-/** Encode an opaque cursor for `GET /messages` pagination. */
+/** Encode an opaque cursor for `GET /messages` pagination, bound to protocol + identity. */
 export function encodeLocalApiMessageCursor(
   protocol: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum',
+  identityId: string,
   order: number,
   id: number,
+  maxReceipt?: number,
 ): string {
-  return Buffer.from(JSON.stringify({ v: 1, p: protocol, o: order, i: id }), 'utf8').toString(
-    'base64url',
-  );
+  return Buffer.from(
+    JSON.stringify({
+      v: 1,
+      p: protocol,
+      n: identityId,
+      o: order,
+      i: id,
+      ...(maxReceipt !== undefined ? { m: maxReceipt } : {}),
+    }),
+    'utf8',
+  ).toString('base64url');
 }
 
 function decodeLocalApiMessageCursor(
   raw: string,
   protocol: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum',
+  identityId: string,
 ): LocalApiMessageCursor | null {
-  if (!raw || raw.length > 512) return null;
+  if (!raw || raw.length > 1024) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as unknown;
@@ -341,9 +354,13 @@ function decodeLocalApiMessageCursor(
   }
   if (!parsed || typeof parsed !== 'object') return null;
   const o = parsed as Record<string, unknown>;
-  if (o.v !== 1 || o.p !== protocol) return null;
+  if (o.v !== 1 || o.p !== protocol || o.n !== identityId) return null;
   if (typeof o.o !== 'number' || !Number.isFinite(o.o)) return null;
   if (typeof o.i !== 'number' || !Number.isInteger(o.i)) return null;
+  if (protocol === 'meshcore') {
+    if (typeof o.m !== 'number' || !Number.isFinite(o.m)) return null;
+    return { o: o.o, i: o.i, maxReceipt: o.m };
+  }
   return { o: o.o, i: o.i };
 }
 
@@ -379,6 +396,8 @@ function readMessagePage(
 ): { rows: MessageCursorRow[]; nextCursor: string | null } {
   const protocol: MessageProtocol = focus.protocol;
   const limit = query.limit;
+  const maxReceipt =
+    protocol === 'meshcore' ? (cursor?.maxReceipt ?? maxQueryableChatReceiptMs()) : undefined;
   const orderExpr = (() => {
     switch (protocol) {
       case 'meshtastic':
@@ -413,7 +432,13 @@ function readMessagePage(
         rows,
         nextCursor:
           rows.length === limit && last
-            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            ? encodeLocalApiMessageCursor(
+                protocol,
+                focus.identityId,
+                Number(last.__cursor_order),
+                Number(last.id),
+                maxReceipt,
+              )
             : null,
       };
     }
@@ -425,7 +450,7 @@ function readMessagePage(
         .all({
           identity_id: focus.identityId,
           offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
-          max_receipt: maxQueryableChatReceiptMs(),
+          max_receipt: maxReceipt,
           limit,
           ...(cursor ? { cursor_order: cursor.o, cursor_id: cursor.i } : {}),
         }) as MessageCursorRow[];
@@ -434,7 +459,13 @@ function readMessagePage(
         rows,
         nextCursor:
           rows.length === limit && last
-            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            ? encodeLocalApiMessageCursor(
+                protocol,
+                focus.identityId,
+                Number(last.__cursor_order),
+                Number(last.id),
+                maxReceipt,
+              )
             : null,
       };
     }
@@ -453,7 +484,13 @@ function readMessagePage(
         rows,
         nextCursor:
           rows.length === limit && last
-            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            ? encodeLocalApiMessageCursor(
+                protocol,
+                focus.identityId,
+                Number(last.__cursor_order),
+                Number(last.id),
+                maxReceipt,
+              )
             : null,
       };
     }
@@ -472,7 +509,13 @@ function readMessagePage(
         rows,
         nextCursor:
           rows.length === limit && last
-            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            ? encodeLocalApiMessageCursor(
+                protocol,
+                focus.identityId,
+                Number(last.__cursor_order),
+                Number(last.id),
+                maxReceipt,
+              )
             : null,
       };
     }
@@ -490,7 +533,7 @@ export function readLocalApiMessagesPage(
   }
   let cursor: LocalApiMessageCursor | null = null;
   if (query.cursor != null) {
-    cursor = decodeLocalApiMessageCursor(query.cursor, focus.protocol);
+    cursor = decodeLocalApiMessageCursor(query.cursor, focus.protocol, focus.identityId);
     if (!cursor) return { ok: false, error: 'invalid_cursor' };
   }
   const { rows, nextCursor } = readMessagePage(db, focus, query, cursor);

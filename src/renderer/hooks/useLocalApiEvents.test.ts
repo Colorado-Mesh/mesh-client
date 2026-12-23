@@ -3,13 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LocalApiStatus } from '@/shared/hobbyistGapsContracts';
 
+import { meshcomProtocol } from '../lib/protocols/MeshComProtocol';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
+import { reticulumProtocol } from '../lib/protocols/ReticulumProtocol';
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { addIdentity, useIdentityStore } from '../stores/identityStore';
 import {
   addMessage,
   deleteMessage,
+  renameMessageId,
   updateMessageStatus,
   useMessageStore,
 } from '../stores/messageStore';
@@ -59,6 +62,36 @@ function addTestIdentities(): void {
     connectionType: 'tcp',
     reconnectAttempt: 0,
   });
+  addIdentity({
+    id: 'id-cm',
+    protocol: meshcomProtocol,
+    signature: 'cm',
+    transports: [],
+    displayName: 'MeshCom',
+    createdAt: 3,
+    lastSeenAt: 3,
+  });
+  addIdentity({
+    id: 'id-rn',
+    protocol: reticulumProtocol,
+    signature: 'rn',
+    transports: [],
+    displayName: 'Reticulum',
+    createdAt: 4,
+    lastSeenAt: 4,
+  });
+  setConnection('id-cm', {
+    status: 'configured',
+    mqttStatus: 'connected',
+    connectionType: 'tcp',
+    reconnectAttempt: 0,
+  });
+  setConnection('id-rn', {
+    status: 'configured',
+    mqttStatus: 'disconnected',
+    connectionType: 'tcp',
+    reconnectAttempt: 0,
+  });
 }
 
 function flatEvents(): Record<string, unknown>[] {
@@ -96,6 +129,14 @@ describe('useLocalApiEvents', () => {
     const reported = vi.mocked(window.electronAPI.localApi.reportIdentities).mock.calls.at(-1)?.[0];
     expect(reported).toEqual([
       {
+        identityId: 'id-cm',
+        protocol: 'meshcom',
+        displayName: 'MeshCom',
+        selfNodeNum: null,
+        focused: false,
+        connection: { status: 'configured', mqttStatus: 'connected', connectionType: 'tcp' },
+      },
+      {
         identityId: 'id-mc',
         protocol: 'meshcore',
         displayName: 'MeshCore',
@@ -110,6 +151,14 @@ describe('useLocalApiEvents', () => {
         selfNodeNum: 11,
         focused: true,
         connection: { status: 'connected', mqttStatus: 'disconnected', connectionType: 'ble' },
+      },
+      {
+        identityId: 'id-rn',
+        protocol: 'reticulum',
+        displayName: 'Reticulum',
+        selfNodeNum: null,
+        focused: false,
+        connection: { status: 'configured', mqttStatus: 'disconnected', connectionType: 'tcp' },
       },
     ]);
     unmount();
@@ -222,6 +271,114 @@ describe('useLocalApiEvents', () => {
       identityId: 'id-mc',
       protocol: 'meshcore',
       data: { identityId: 'id-mc', protocol: 'meshcore' },
+    });
+  });
+
+  it('keeps queued message events and node diffs across a focus change', async () => {
+    const { rerender } = renderHook(
+      ({ id }) => {
+        useLocalApiEvents(id);
+      },
+      { initialProps: { id: 'id-mt' } },
+    );
+    await vi.waitFor(() => {
+      expect(window.electronAPI.localApi.reportIdentities).toHaveBeenCalled();
+    });
+    addMessage('id-mt', {
+      id: 'focus-race-message',
+      from: 1,
+      senderName: 'Peer',
+      to: 0xffffffff,
+      payload: 'queued',
+      channelIndex: 0,
+      timestamp: 1000,
+    });
+    upsertNodeRecordsForIdentity('id-mc', [
+      { nodeId: 77, longName: 'Before focus', lastHeardAt: 10 },
+    ]);
+    rerender({ id: 'id-mc' });
+    await vi.waitFor(
+      () => {
+        const events = flatEvents();
+        expect(events.some((e) => e.event === 'message.added')).toBe(true);
+        expect(
+          events.some(
+            (e) => e.event === 'node.updated' && (e.data as { nodeId?: number }).nodeId === 77,
+          ),
+        ).toBe(true);
+      },
+      { timeout: 1500 },
+    );
+  });
+
+  it.each([
+    ['id-mt', 'meshtastic'],
+    ['id-mc', 'meshcore'],
+    ['id-cm', 'meshcom'],
+    ['id-rn', 'reticulum'],
+  ] as const)('publishes message events for %s (%s)', async (identityId, protocol) => {
+    renderHook(() => {
+      useLocalApiEvents('id-mt');
+    });
+    await vi.waitFor(() => {
+      expect(window.electronAPI.localApi.reportIdentities).toHaveBeenCalled();
+    });
+    addMessage(identityId, {
+      id: `msg-${identityId}`,
+      from: 3,
+      senderName: 'Peer',
+      to: 0xffffffff,
+      payload: `hello ${protocol}`,
+      channelIndex: 0,
+      timestamp: 1000,
+    });
+    await vi.waitFor(() => {
+      expect(flatEvents().some((e) => e.event === 'message.added')).toBe(true);
+    });
+    const event = flatEvents().find((e) => e.event === 'message.added');
+    expect(event).toMatchObject({
+      event: 'message.added',
+      identityId,
+      protocol,
+      data: { messageId: `msg-${identityId}`, payload: `hello ${protocol}` },
+    });
+  });
+
+  it('links a renamed message id to its replacement event', async () => {
+    renderHook(() => {
+      useLocalApiEvents('id-mt');
+    });
+    await vi.waitFor(() => {
+      expect(window.electronAPI.localApi.reportIdentities).toHaveBeenCalled();
+    });
+    addMessage('id-mt', {
+      id: 'temp-id',
+      from: 1,
+      senderName: 'Peer',
+      to: 0xffffffff,
+      payload: 'rename me',
+      channelIndex: 0,
+      timestamp: 1000,
+    });
+    renameMessageId('id-mt', 'temp-id', 'wire-id');
+    await vi.waitFor(() => {
+      expect(flatEvents().length).toBeGreaterThanOrEqual(3);
+    });
+    const events = flatEvents();
+    expect(
+      events.some(
+        (e) =>
+          e.event === 'message.deleted' &&
+          (e.data as { messageId?: string }).messageId === 'temp-id',
+      ),
+    ).toBe(true);
+    const replacement = events.find(
+      (e) =>
+        e.event === 'message.added' && (e.data as { messageId?: string }).messageId === 'wire-id',
+    );
+    expect(replacement).toMatchObject({
+      event: 'message.added',
+      data: { messageId: 'wire-id', replacesMessageId: 'temp-id' },
     });
   });
 });

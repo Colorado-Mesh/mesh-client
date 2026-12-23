@@ -367,8 +367,18 @@ describe('local-api-server', () => {
         body: JSON.stringify({ text: 'hello', channel: 2, toNode: 7 }),
       });
       expect(res.status).toBe(200);
-      expect(JSON.parse(res.body)).toEqual({ ok: true, messageId: 'm1' });
-      expect(requestSend).toHaveBeenCalledWith({ text: 'hello', channel: 2, toNode: 7 });
+      expect(JSON.parse(res.body)).toEqual({
+        ok: true,
+        messageId: 'm1',
+        identityId: 'mt-1',
+        protocol: 'meshtastic',
+      });
+      expect(requestSend).toHaveBeenCalledWith({
+        text: 'hello',
+        channel: 2,
+        toNode: 7,
+        identityId: 'mt-1',
+      });
     });
 
     it('lets the bridge decide when main sees no radio link (MQTT-only)', async () => {
@@ -599,7 +609,12 @@ describe('local-api-server', () => {
       body: JSON.stringify({ text: 'hi', toNode: null }),
     });
     expect(res.status).toBe(200);
-    expect(requestSend).toHaveBeenCalledWith({ text: 'hi', channel: 0, toNode: null });
+    expect(requestSend).toHaveBeenCalledWith({
+      text: 'hi',
+      channel: 0,
+      toNode: null,
+      identityId: 'mt-1',
+    });
   });
 
   it('returns 500 internal_error when the bridge promise rejects', async () => {
@@ -991,6 +1006,39 @@ describe('local-api-server', () => {
       expect(limited.status).toBe(429);
       expect(JSON.parse(limited.body)).toEqual({ ok: false, error: 'send_rate_limited' });
       expect(requestSend).toHaveBeenCalledTimes(LOCAL_API_SEND_RATE_LIMIT_PER_MIN);
+    });
+
+    it('rejects a Reticulum destination when no focus identity is known', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({
+        getFocus: () => null,
+        getIdentities: () => identities,
+        requestSend,
+      });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'hi', toDestination: 'ab'.repeat(16) }),
+      });
+      expect(res.status).toBe(400);
+      expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'unsupported_target' });
+      expect(requestSend).not.toHaveBeenCalled();
+    });
+
+    it('pins the resolved implicit-focus identity into the body sent to the renderer', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ getIdentities: () => identities, requestSend });
+      const res = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'implicit', channel: 0 }),
+      });
+      expect(res.status).toBe(200);
+      expect(requestSend).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'implicit', identityId: 'mt-1' }),
+      );
     });
   });
 

@@ -50,13 +50,20 @@ function snapshotConnections(): Record<IdentityId, ConnectionRecord> {
   return useConnectionStore.getState().connections;
 }
 
+interface LocalApiEventsControls {
+  setFocus: (focusedIdentityId: IdentityId | null) => void;
+}
+
 /**
  * Publishes renderer-side live domain events to the Local API WebSocket stream and reports the
  * identity directory. Work is skipped while the listener is off; node updates are coalesced and
  * batches are bounded so a busy MQTT feed cannot block the UI or grow memory without limit.
+ * Focus changes only emit `focus.changed` and refresh the directory; subscriptions, pending
+ * events, and node-diff baselines stay alive across focus switches.
  */
 export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
-  const lastFocusRef = useRef<LocalApiFocus | null | undefined>(undefined);
+  const focusedIdRef = useRef<IdentityId | null>(focusedIdentityId);
+  const controlsRef = useRef<LocalApiEventsControls | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -69,14 +76,13 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
     let lastNodes: Record<IdentityId, Record<number, NodeRecord>> = snapshotNodes();
     let lastConnections: Record<IdentityId, ConnectionRecord> = snapshotConnections();
     const lastProtocols = new Map<IdentityId, MeshProtocol>();
-
-    const focus = currentFocus(focusedIdentityId);
-    const previousFocus = lastFocusRef.current;
-    lastFocusRef.current = focus;
-    let pendingFocusChange = previousFocus !== undefined && !sameFocus(previousFocus, focus);
+    let lastFocus = currentFocus(focusedIdRef.current);
 
     const flush = (): void => {
-      flushTimer = null;
+      if (flushTimer != null) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
       if (!listening || pending.length === 0) {
         pending = [];
         return;
@@ -93,8 +99,13 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
 
     const publish = (event: LocalApiRendererEvent): void => {
       if (!listening || disposed) return;
-      if (pending.length >= MAX_PENDING_EVENTS) pending.shift();
       pending.push(event);
+      if (pending.length >= MAX_PENDING_EVENTS) {
+        // Drain before more updates arrive; dropping here would make a connected subscriber's
+        // sequence numbers look continuous while it missed state.
+        flush();
+        return;
+      }
       flushTimer ??= setTimeout(flush, 0);
     };
 
@@ -111,7 +122,7 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
       const descriptors: LocalApiIdentityDescriptor[] = buildLocalApiIdentityDescriptors(
         useIdentityStore.getState().identities,
         useConnectionStore.getState().connections,
-        focusedIdentityId,
+        focusedIdRef.current,
       );
       const json = serializedLocalApiIdentities(descriptors);
       if (!force && json === lastIdentitiesJson) return;
@@ -127,6 +138,15 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
           data: { identities: descriptors },
         });
       }
+    };
+
+    const announceFocusIfChanged = (): boolean => {
+      const next = currentFocus(focusedIdRef.current);
+      if (sameFocus(lastFocus, next)) return false;
+      lastFocus = next;
+      syncIdentities(false);
+      if (listening) publishFocusChange(next);
+      return true;
     };
 
     const syncConnectionEvents = (): void => {
@@ -212,10 +232,6 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
         lastNodes = snapshotNodes();
         lastConnections = snapshotConnections();
         syncIdentities(true);
-        if (pendingFocusChange) {
-          pendingFocusChange = false;
-          publishFocusChange(focus);
-        }
       } else if (!listening && wasListening) {
         if (flushTimer != null) {
           clearTimeout(flushTimer);
@@ -229,6 +245,14 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
       }
     };
 
+    controlsRef.current = {
+      setFocus: (nextFocusedId) => {
+        if (disposed) return;
+        focusedIdRef.current = nextFocusedId;
+        announceFocusIfChanged();
+      },
+    };
+
     void window.electronAPI.localApi
       .getStatus()
       .then(applyStatus)
@@ -236,11 +260,6 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
         // catch-no-log-ok listener status unavailable; hook stays idle
       });
     const unsubStatus = window.electronAPI.localApi.onStatus(applyStatus);
-
-    if (listening && pendingFocusChange) {
-      pendingFocusChange = false;
-      publishFocusChange(focus);
-    }
 
     const unsubMessages = subscribeMessageStoreEvents((event) => {
       if (!listening || disposed) return;
@@ -284,7 +303,7 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
               event: 'message.added',
               identityId: event.identityId,
               protocol,
-              data: toLocalApiMessageEventData(record),
+              data: toLocalApiMessageEventData(record, event.fromId),
             });
           }
           break;
@@ -299,10 +318,12 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
     });
     const unsubIdentities = useIdentityStore.subscribe(() => {
       syncIdentities(false);
+      announceFocusIfChanged();
     });
 
     return () => {
       disposed = true;
+      controlsRef.current = null;
       if (flushTimer != null) clearTimeout(flushTimer);
       if (nodeTimer != null) clearTimeout(nodeTimer);
       unsubStatus();
@@ -311,5 +332,12 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
       unsubConnections();
       unsubIdentities();
     };
+  }, []);
+
+  // Focus changes only notify the long-lived publisher; they must not tear down its queue or
+  // node-diff baseline while a WebSocket client stays connected.
+  useEffect(() => {
+    focusedIdRef.current = focusedIdentityId;
+    controlsRef.current?.setFocus(focusedIdentityId);
   }, [focusedIdentityId]);
 }

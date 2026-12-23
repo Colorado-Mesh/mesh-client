@@ -59,7 +59,7 @@ export interface LocalApiServerHandle {
 }
 
 const IDENTITY_ID_MAX = 128;
-const TO_DESTINATION_PATTERN = /^[0-9a-fA-F]{16,128}$/;
+const TO_DESTINATION_PATTERN = /^[0-9a-fA-F]{32}$/;
 
 /** Bytes of an oversized body read and thrown away so the 413 reaches the client. */
 const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
@@ -484,10 +484,18 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         writeJson(res, 400, { ok: false, error: parsedBody.error });
         return;
       }
-      const body = parsedBody.body;
-      const target = resolveTarget(body.identityId ?? null);
+      const target = resolveTarget(parsedBody.body.identityId ?? null);
       if (!target.ok) {
         writeJson(res, target.status, { ok: false, error: target.error });
+        return;
+      }
+      // Pin the identity main validated so a focus switch before the renderer handles the IPC
+      // cannot redirect the send to another protocol/identity.
+      const body = target.focus
+        ? { ...parsedBody.body, identityId: target.focus.identityId }
+        : parsedBody.body;
+      if (!target.focus && body.toDestination != null) {
+        writeJson(res, 400, { ok: false, error: 'unsupported_target' });
         return;
       }
       if (validateSendTarget(target.focus, body) !== 'ok') {
@@ -504,7 +512,11 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         writeJson(res, status, result);
         return;
       }
-      writeJson(res, 200, result);
+      writeJson(res, 200, {
+        ...result,
+        identityId: target.focus?.identityId ?? null,
+        protocol: target.focus?.protocol ?? null,
+      });
       return;
     }
 

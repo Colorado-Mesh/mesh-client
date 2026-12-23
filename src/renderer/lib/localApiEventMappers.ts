@@ -14,9 +14,13 @@ import type { MessageRecord } from '../stores/messageStore';
 import type { NodeRecord } from '../stores/nodeStore';
 import type { IdentityId } from './types';
 
-export function toLocalApiMessageEventData(record: MessageRecord): LocalApiMessageEventData {
+export function toLocalApiMessageEventData(
+  record: MessageRecord,
+  replacesMessageId: string | null = null,
+): LocalApiMessageEventData {
   return {
     messageId: record.id,
+    replacesMessageId,
     senderId: record.from >>> 0,
     senderName: record.senderName ?? null,
     to: record.to >>> 0,

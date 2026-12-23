@@ -64,6 +64,7 @@ describe('Local API reference', () => {
       'protocol',
       'data',
       'messageId',
+      'replacesMessageId',
       'senderId',
       'senderName',
       'payload',

@@ -273,7 +273,7 @@ An unparseable `limit` falls back to the default. `LOCAL_API_MESSAGES_DEFAULT_LI
 | `messages`   | array of objects | Table rows for the target protocol; newest first.                         |
 | `nextCursor` | string \| null   | Cursor for the next older page, or `null` when this page is not full.     |
 
-`nextCursor` is returned when a page has exactly `limit` rows; fetching it may return an empty page with `nextCursor: null`. Cursor ordering matches the protocol's chat view, with a stable row-id tie-breaker, so pages never duplicate rows.
+`nextCursor` is returned when a page has exactly `limit` rows; fetching it may return an empty page with `nextCursor: null`. Cursor ordering matches the protocol's chat view, with a stable row-id tie-breaker, so pages never duplicate rows. A cursor is bound to its protocol and identity; reusing it with another identity or protocol returns `400 invalid_cursor`.
 
 | Focused protocol | `/messages` reads                                      |
 | ---------------- | ------------------------------------------------------ |
@@ -315,13 +315,13 @@ Sends a chat message on the focused identity or an explicit `identityId`. The re
 }
 ```
 
-| Field           | Type            | Default | Description                                                                                                                       |
-| --------------- | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `text`          | string          | —       | Message text. Required, non-empty, at most **32,768** characters.                                                                 |
-| `channel`       | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                                                                         |
-| `toNode`        | integer \| null | `null`  | Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send `null` to send on `channel`.           |
-| `identityId`    | string          | focus   | Target identity from `/identities`.                                                                                               |
-| `toDestination` | string          | —       | Reticulum only: 16–128 hex destination hash (for example from `/nodes`) for an LXMF direct message. Required for Reticulum sends. |
+| Field           | Type            | Default | Description                                                                                                                             |
+| --------------- | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`          | string          | —       | Message text. Required, non-empty, at most **32,768** characters.                                                                       |
+| `channel`       | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                                                                               |
+| `toNode`        | integer \| null | `null`  | Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send `null` to send on `channel`.                 |
+| `identityId`    | string          | focus   | Target identity from `/identities`.                                                                                                     |
+| `toDestination` | string          | —       | Reticulum only: 32 hex-character destination hash (for example from `/nodes`) for an LXMF direct message. Required for Reticulum sends. |
 
 Target rules:
 
@@ -332,15 +332,22 @@ Target rules:
 **Response `200`:**
 
 ```json
-{ "ok": true, "messageId": "message-id" }
+{
+  "ok": true,
+  "messageId": "message-id",
+  "identityId": "identity-123",
+  "protocol": "meshtastic"
+}
 ```
 
-| Field       | Type   | Description                                                               |
-| ----------- | ------ | ------------------------------------------------------------------------- |
-| `ok`        | true   | The renderer accepted the send.                                           |
-| `messageId` | string | ID assigned by the renderer. May be absent in a minimal success response. |
+| Field        | Type           | Description                                                                              |
+| ------------ | -------------- | ---------------------------------------------------------------------------------------- |
+| `ok`         | true           | The renderer accepted the send.                                                          |
+| `messageId`  | string         | ID assigned by the renderer. May be absent in a minimal success response.                |
+| `identityId` | string \| null | Identity the server bound to this send; compare it with the requested target.            |
+| `protocol`   | string \| null | Protocol used for validation; absent on an older listener that ignores targeting fields. |
 
-HTTP success means **accepted/queued**, not delivered. Delivery status changes arrive as `message.updated` events; clients can correlate using the returned `messageId` and the event `messageId`/`packetId`.
+HTTP success means **accepted/queued**, not delivered. Delivery status changes arrive as `message.updated` events; clients can correlate using the returned `messageId` and the event `messageId`/`packetId`. If the transport renames the store id, the replacement `message.added` event carries `replacesMessageId` linking it to the earlier id.
 
 **Errors:**
 
@@ -425,11 +432,11 @@ The WebSocket endpoint authenticates like the HTTP routes, then sends one greeti
 | `focus.changed`      | The focused tab identity changes                                                 | `{ identityId, protocol }`                     |
 | `identities.changed` | Identity list or directory summaries change                                      | `{ identities: LocalApiIdentityDescriptor[] }` |
 
-Message id renames publish `message.deleted` for the old id followed by `message.added` for the new record. Node records are diffed from the live store and coalesced; the diff does not distinguish bulk hydration from live updates.
+Message id renames publish `message.deleted` for the old id followed by `message.added` for the new record with `replacesMessageId` set to the old id. Node records are diffed from the live store and coalesced; the diff does not distinguish bulk hydration from live updates.
 
 **Delivery semantics and backpressure:**
 
-- Events are **live only**; there is no replay. Reconnecting clients should re-fetch `/identities`, `/nodes`, and `/messages`, then subscribe (or subscribe first and dedupe by message/revision id).
+- Events are **live only**; there is no replay. Subscribe first and buffer events, fetch `/identities`, `/nodes`, and `/messages` snapshots, then reconcile buffered events with those snapshots (dedupe by message/revision id). On reconnect, repeat subscribe-first + snapshot; `hello.seq` alone does not cover events between a snapshot and a later subscribe.
 - The renderer publishes only while the listener is active. The main process validates and normalizes every event before stamping `seq`/`at` and broadcasting.
 - Serialized frames over `LOCAL_API_EVENT_MAX_BYTES` (64 KiB) are dropped and consume a sequence number.
 - A subscriber whose outbound buffer exceeds `LOCAL_API_WS_MAX_BUFFERED_BYTES` (512 KiB) is closed with **1013** `Slow consumer` instead of accumulating unbounded memory.
@@ -644,31 +651,32 @@ Event payload fields are camelCase and bounded; they are distinct from the raw S
 
 ### `LocalApiMessageEventData`
 
-| Field                | Type            | Notes                                                    |
-| -------------------- | --------------- | -------------------------------------------------------- |
-| `messageId`          | string          | Store message id; matches send `messageId` when present. |
-| `senderId`           | integer         | Sender node number (uint32).                             |
-| `senderName`         | string \| null  |                                                          |
-| `to`                 | integer \| null | Recipient node number; broadcast is `4294967295`.        |
-| `payload`            | string          | Message text.                                            |
-| `channelIndex`       | integer         | Channel index; direct messages use `-1`.                 |
-| `timestamp`          | integer         | Sender timestamp in epoch milliseconds.                  |
-| `receivedAt`         | integer \| null | Local receipt time in epoch milliseconds.                |
-| `packetId`           | integer \| null | Wire packet id when known.                               |
-| `status`             | string \| null  | Delivery/queue status.                                   |
-| `mqttStatus`         | string \| null  | MQTT delivery status.                                    |
-| `receivedVia`        | string \| null  | Transport marker (`rf`, `mqtt`, `both`, …).              |
-| `rxHops`             | integer \| null | RF-derived hops.                                         |
-| `rxSnr`              | number \| null  |                                                          |
-| `rxRssi`             | number \| null  |                                                          |
-| `replyTo`            | string \| null  | Reply target id/hash.                                    |
-| `replyPreviewText`   | string \| null  |                                                          |
-| `replyPreviewSender` | string \| null  |                                                          |
-| `roomServerId`       | integer \| null | MeshCore room server node id.                            |
-| `localOutbound`      | boolean         | True when this app originated the message.               |
-| `viaStoreForward`    | boolean         | Replayed by a Store & Forward server.                    |
-| `error`              | string \| null  | Send/queue error text.                                   |
-| `meshBeacon`         | string \| null  | JSON Mesh Beacon display metadata (never a PSK).         |
+| Field                | Type            | Notes                                                                                                   |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
+| `messageId`          | string          | Store message id; matches send `messageId` when present.                                                |
+| `replacesMessageId`  | string \| null  | Previous store id when this entry follows a message-id rename; the earlier id was announced as deleted. |
+| `senderId`           | integer         | Sender node number (uint32).                                                                            |
+| `senderName`         | string \| null  |                                                                                                         |
+| `to`                 | integer \| null | Recipient node number; broadcast is `4294967295`.                                                       |
+| `payload`            | string          | Message text.                                                                                           |
+| `channelIndex`       | integer         | Channel index; direct messages use `-1`.                                                                |
+| `timestamp`          | integer         | Sender timestamp in epoch milliseconds.                                                                 |
+| `receivedAt`         | integer \| null | Local receipt time in epoch milliseconds.                                                               |
+| `packetId`           | integer \| null | Wire packet id when known.                                                                              |
+| `status`             | string \| null  | Delivery/queue status.                                                                                  |
+| `mqttStatus`         | string \| null  | MQTT delivery status.                                                                                   |
+| `receivedVia`        | string \| null  | Transport marker (`rf`, `mqtt`, `both`, …).                                                             |
+| `rxHops`             | integer \| null | RF-derived hops.                                                                                        |
+| `rxSnr`              | number \| null  |                                                                                                         |
+| `rxRssi`             | number \| null  |                                                                                                         |
+| `replyTo`            | string \| null  | Reply target id/hash.                                                                                   |
+| `replyPreviewText`   | string \| null  |                                                                                                         |
+| `replyPreviewSender` | string \| null  |                                                                                                         |
+| `roomServerId`       | integer \| null | MeshCore room server node id.                                                                           |
+| `localOutbound`      | boolean         | True when this app originated the message.                                                              |
+| `viaStoreForward`    | boolean         | Replayed by a Store & Forward server.                                                                   |
+| `error`              | string \| null  | Send/queue error text.                                                                                  |
+| `meshBeacon`         | string \| null  | JSON Mesh Beacon display metadata (never a PSK).                                                        |
 
 ### `LocalApiNodeEventData`
 
@@ -737,10 +745,11 @@ The exception is **401** authentication failure, which has an empty body and a `
 
 A typical companion tool:
 
-1. `GET /api/v1/identities` to discover identities and their connection state.
-2. `GET /api/v1/nodes?identityId=…` and `GET /api/v1/messages?identityId=…&limit=200` for a snapshot; follow `nextCursor` for older pages.
-3. Open `WS /api/v1/events` and consume events; use `seq` gaps to detect frames dropped while the client was slow.
-4. `POST /api/v1/messages/send` with `identityId` and either `channel`/`toNode` or Reticulum `toDestination`; correlate the returned `messageId` with `message.added`/`message.updated` delivery changes.
+1. Check that the listener supports this contract (`GET /api/v1/health` has `apiVersion >= 1`, and `GET /api/v1/identities` exists). An older listener ignores `identityId`/`toDestination` on send, so verify targeting support before relying on it; after a send, confirm the response `identityId`/`protocol` match the requested target (missing fields indicate an older listener).
+2. Open `WS /api/v1/events` and buffer incoming events.
+3. `GET /api/v1/identities` to discover identities and connection state; `GET /api/v1/nodes?identityId=…` and `GET /api/v1/messages?identityId=…&limit=200` for snapshots, following `nextCursor` for older pages (prefer explicit `identityId` for stable pagination).
+4. Reconcile buffered events with the snapshots, then process the live stream; use `seq` gaps to detect frames dropped while the client was slow.
+5. `POST /api/v1/messages/send` with `identityId` and either `channel`/`toNode` or Reticulum `toDestination`; correlate the returned `messageId` with `message.added`/`message.updated` delivery changes (follow `replacesMessageId` across renames).
 
 All calls use Basic auth when authentication is required. Do not send browser headers (`Origin`, `Sec-Fetch-Site`).
 

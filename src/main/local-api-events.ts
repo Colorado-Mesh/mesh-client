@@ -65,6 +65,8 @@ function isValidEventName(value: unknown): value is LocalApiEventType {
 function sanitizeMessageData(raw: unknown): LocalApiMessageEventData | null {
   if (!isObject(raw)) return null;
   const messageId = boundedString(raw.messageId, MAX_ID, true);
+  const replacesMessageId =
+    raw.replacesMessageId == null ? null : optionalString(raw.replacesMessageId, MAX_ID);
   const payload = boundedString(raw.payload, MAX_TEXT, true);
   const senderId = finiteNumber(raw.senderId);
   const to = finiteNumber(raw.to);
@@ -89,6 +91,7 @@ function sanitizeMessageData(raw: unknown): LocalApiMessageEventData | null {
   const viaStoreForward = booleanOr(raw.viaStoreForward, false);
   if (
     messageId == null ||
+    replacesMessageId === undefined ||
     payload == null ||
     senderId == null ||
     to === undefined ||
@@ -116,6 +119,7 @@ function sanitizeMessageData(raw: unknown): LocalApiMessageEventData | null {
   }
   return {
     messageId,
+    replacesMessageId,
     senderId: senderId >>> 0,
     senderName,
     to: to == null ? null : to >>> 0,

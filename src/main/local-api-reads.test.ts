@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OFFLINE_MESHCOM_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import { NodeSqliteDB } from './db-compat';
@@ -322,6 +322,59 @@ describe('local-api-reads pagination and identities', () => {
       ok: false,
       error: 'invalid_cursor',
     });
+    expect(
+      readLocalApiMessagesPage(
+        db,
+        { identityId: 'mt-b', protocol: 'meshtastic' },
+        { limit: 1, cursor: page.page.nextCursor },
+      ),
+    ).toEqual({ ok: false, error: 'invalid_cursor' });
+  });
+
+  it('keeps the MeshCore receipt cutoff fixed across cursor pages', () => {
+    const day = 24 * 60 * 60 * 1000;
+    vi.useFakeTimers();
+    try {
+      const start = Date.UTC(2026, 0, 1);
+      vi.setSystemTime(start);
+      const identityId = 'mc-cutoff';
+      const focus = { identityId, protocol: 'meshcore' as const };
+      run(
+        'INSERT INTO meshcore_messages (identity_id, payload, timestamp, received_at) VALUES (?, ?, ?, ?)',
+        identityId,
+        'future-receipt',
+        start + 2 * day,
+        start + day + 1000,
+      );
+      run(
+        'INSERT INTO meshcore_messages (identity_id, payload, timestamp, received_at) VALUES (?, ?, ?, NULL)',
+        identityId,
+        'older',
+        start + day + day / 2,
+      );
+      const first = readLocalApiMessagesPage(db, focus, { limit: 1, cursor: null });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.page.messages.map((r) => (r as { payload: string }).payload)).toEqual([
+        'future-receipt',
+      ]);
+      expect(first.page.nextCursor).not.toBeNull();
+
+      // Once the future receipt passes the current cutoff it sorts older than the first cursor's
+      // timestamp; reusing the first page's cutoff must not surface the same row again.
+      vi.setSystemTime(start + day + 5000);
+      const second = readLocalApiMessagesPage(db, focus, {
+        limit: 1,
+        cursor: first.page.nextCursor,
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(second.page.messages.map((r) => (r as { payload: string }).payload)).toEqual([
+        'older',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('drops malformed identity directory entries and deduplicates ids', () => {

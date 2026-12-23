@@ -162,6 +162,8 @@ export type LocalApiMessagesPageResult =
 
 export interface LocalApiMessageEventData {
   messageId: string;
+  /** Previous store id when this event follows a message-id rename, else null. */
+  replacesMessageId: string | null;
   senderId: number;
   senderName: string | null;
   to: number | null;

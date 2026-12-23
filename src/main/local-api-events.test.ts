@@ -9,6 +9,7 @@ const validMessage = {
   protocol: 'meshcore' as const,
   data: {
     messageId: 'm1',
+    replacesMessageId: null,
     senderId: 7,
     senderName: 'Peer',
     to: 0xffffffff,
