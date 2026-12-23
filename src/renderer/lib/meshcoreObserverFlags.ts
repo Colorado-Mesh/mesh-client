@@ -13,6 +13,28 @@ export const MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY = 'mesh-client:meshcoreObser
 /** Fired after the observer settings were saved or swapped with a mesh profile. */
 export const MESHCORE_OBSERVER_CHANGED_EVENT = 'mesh-client:meshcore-observer-changed';
 
+interface MeshcoreObserverChangedDetail {
+  /** Profile whose observer record was rebound before the active-profile store catches up. */
+  profileId?: string;
+}
+
+export function dispatchMeshcoreObserverChanged(profileId?: string): void {
+  window.dispatchEvent(
+    profileId
+      ? new CustomEvent<MeshcoreObserverChangedDetail>(MESHCORE_OBSERVER_CHANGED_EVENT, {
+          detail: { profileId },
+        })
+      : new Event(MESHCORE_OBSERVER_CHANGED_EVENT),
+  );
+}
+
+export function meshcoreObserverProfileIdFromEvent(event: Event): string | undefined {
+  const detail = (event as CustomEvent<unknown>).detail;
+  if (!detail || typeof detail !== 'object') return undefined;
+  const raw = (detail as Partial<MeshcoreObserverChangedDetail>).profileId;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
+}
+
 export function readStoredMeshcoreObserver(): Record<string, unknown> | null {
   const parsed = parseStoredJson<unknown>(
     localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY),
@@ -21,12 +43,12 @@ export function readStoredMeshcoreObserver(): Record<string, unknown> | null {
   return isRecord(parsed) ? parsed : null;
 }
 
-export function readStoredMeshcoreObserverOverflowAnalyzers(): unknown[] {
+export function readStoredMeshcoreObserverOverflowDocument(): Record<string, unknown> | null {
   const parsed = parseStoredJson<unknown>(
     localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY),
-    'readStoredMeshcoreObserverOverflowAnalyzers',
+    'readStoredMeshcoreObserverOverflowDocument',
   );
-  return Array.isArray(parsed) ? parsed : [];
+  return isRecord(parsed) ? parsed : null;
 }
 
 /** Startup probe that keeps the observer itself out of the App chunk. Off unless stored as on. */

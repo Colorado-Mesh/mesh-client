@@ -57,29 +57,27 @@ function logHealthTransition(
 }
 
 /** Emit debug-log lines when local interface health changes (deduped per interface id).
- * Returns display names that newly transitioned to online, for clearing sidecar issue latches.
+ * Returns every eligible online interface name on each observation, independently of the
+ * transition-log dedupe, so latched sidecar issues can be cleared with the observation cutoff.
  */
 export function logReticulumLocalInterfaceHealthChanges(
   interfaces: readonly ReticulumLocalInterfaceInput[],
   osSerialPorts: readonly string[],
 ): string[] {
-  const newlyOnlineNames: string[] = [];
+  const onlineNames = new Set<string>();
   const seenIds = new Set<string>();
   for (const iface of interfaces) {
     seenIds.add(iface.id);
     const health = classifyReticulumLocalInterface(iface, osSerialPorts);
+    if (health === 'online' && iface.name.trim()) {
+      onlineNames.add(iface.name.trim());
+    }
     const prev = healthSnapshot.get(iface.id);
     if (prev === health) {
       continue;
     }
     healthSnapshot.set(iface.id, health);
     logHealthTransition(iface, health, prev);
-    // Report an online observation even on the first poll (no prior health entry), so main can
-    // clear latches left from before this renderer attached. Repeated online polls are skipped
-    // by the `prev === health` guard above, keeping log suppression and cleanup independent.
-    if (health === 'online' && iface.name.trim()) {
-      newlyOnlineNames.push(iface.name.trim());
-    }
   }
   for (const id of healthSnapshot.keys()) {
     if (!seenIds.has(id)) {
@@ -91,19 +89,19 @@ export function logReticulumLocalInterfaceHealthChanges(
     if (!isReticulumRemoteInterfaceType(iface.type)) continue;
     seenRemoteIds.add(iface.id);
     const online = iface.enabled && isReticulumInterfaceOnlineStatus(iface.status);
+    if (online && iface.name.trim()) {
+      onlineNames.add(iface.name.trim());
+    }
     const prev = remoteOnlineSnapshot.get(iface.id);
     if (prev === online) continue;
     remoteOnlineSnapshot.set(iface.id, online);
-    if (online && iface.name.trim()) {
-      newlyOnlineNames.push(iface.name.trim());
-    }
   }
   for (const id of remoteOnlineSnapshot.keys()) {
     if (!seenRemoteIds.has(id)) {
       remoteOnlineSnapshot.delete(id);
     }
   }
-  return [...new Set(newlyOnlineNames)];
+  return [...onlineNames];
 }
 
 export function formatReticulumInterfaceStateEvent(payload: unknown): string {

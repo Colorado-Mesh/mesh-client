@@ -771,6 +771,8 @@ function LoraConnectionPanelImpl({
     (meshcorePreset === 'custom'
       ? meshcoreMqttSettings.server.trim() || t('connectionPanel.meshcoreFeeds.chatOption')
       : meshcorePresetLabel(t, meshcorePreset));
+  const [meshcoreChatResetting, setMeshcoreChatResetting] = useState(false);
+  const meshcoreChatResettingRef = useRef(false);
   const [meshcoreEditorTarget, setMeshcoreEditorTarget] = useState<string | null>(null);
   const [meshcoreFeedError, setMeshcoreFeedError] = useState<string | null>(null);
   const meshcoreFeedsSectionRef = useRef<HTMLDetailsElement>(null);
@@ -3537,6 +3539,7 @@ function LoraConnectionPanelImpl({
   };
 
   const connectMeshcoreChatNow = () => {
+    if (meshcoreChatResettingRef.current) return;
     setMqttError(null);
     void (async () => {
       // Always the chat entry, even when the editor is pointed at an analyzer feed.
@@ -3685,27 +3688,43 @@ function LoraConnectionPanelImpl({
   };
 
   const deleteMeshcoreChatNow = async () => {
+    if (meshcoreChatResettingRef.current) return;
+    meshcoreChatResettingRef.current = true;
+    setMeshcoreChatResetting(true);
+    // Drop any pending debounce for the old draft before queueing the reset write. Writes
+    // already queued in persistMqttSettingsIfChanged still settle first.
+    if (meshcoreMqttSaveTimerRef.current) {
+      clearTimeout(meshcoreMqttSaveTimerRef.current);
+      meshcoreMqttSaveTimerRef.current = null;
+    }
     // Invalidate any connect still preparing before telling main to drop the live session.
-    meshcoreChatRevisionRef.current += 1;
+    const resetRevision = ++meshcoreChatRevisionRef.current;
     disconnectMeshcoreFeed(MESHCORE_MQTT_CHAT_CONNECTION_ID);
     const fromIdentity = letsMeshMqttUsernameFromIdentity(readMeshcoreIdentity());
     const next = {
       ...applyMeshcoreMqttPreset('letsmesh', { ...MESHCORE_MQTT_DEFAULTS, topicPrefix: '' }),
       username: fromIdentity || '',
     };
-    const saved = await persistMqttSettingsIfChanged(getMqttSettingsStorageKey('meshcore'), next);
-    if (!saved) {
-      setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
-      return;
+    try {
+      const saved = await persistMqttSettingsIfChanged(getMqttSettingsStorageKey('meshcore'), next);
+      // A newer edit or chat action superseded this reset while persistence was pending.
+      if (meshcoreChatRevisionRef.current !== resetRevision) return;
+      if (!saved) {
+        setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
+        return;
+      }
+      setMeshcorePreset('letsmesh');
+      setMeshcoreMqttSettings(next);
+      setMeshcoreChatName('');
+      setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'letsmesh');
+      clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+      setMeshcoreEditorTarget(null);
+      setMeshcoreEditorNonce((n) => n + 1);
+      setMqttError(null);
+    } finally {
+      meshcoreChatResettingRef.current = false;
+      setMeshcoreChatResetting(false);
     }
-    setMeshcorePreset('letsmesh');
-    setMeshcoreMqttSettings(next);
-    setMeshcoreChatName('');
-    setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'letsmesh');
-    clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-    setMeshcoreEditorTarget(null);
-    setMeshcoreEditorNonce((n) => n + 1);
-    setMqttError(null);
   };
 
   const connectMeshcoreBroker = (connectionId: string): void => {
@@ -3748,6 +3767,7 @@ function LoraConnectionPanelImpl({
         endpoint={`${settings.server}:${settings.port}`}
         topic={topic}
         enabled={isChat ? meshcoreMqttSettings.autoLaunch : (feed?.enabled ?? false)}
+        disabled={isChat && meshcoreChatResetting}
         dirty={dirty}
         editExpanded={isChat ? undefined : editor != null}
         activity={
@@ -3793,6 +3813,7 @@ function LoraConnectionPanelImpl({
         }}
         onToggleEnabled={(next) => {
           if (isChat) {
+            meshcoreChatRevisionRef.current += 1;
             setMeshcoreMqttSettings((prev) => ({ ...prev, autoLaunch: next }));
           } else if (feed) {
             setMeshcoreFeedEnabled(feed, next);

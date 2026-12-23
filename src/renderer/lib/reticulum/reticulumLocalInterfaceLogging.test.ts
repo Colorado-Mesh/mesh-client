@@ -40,7 +40,9 @@ describe('reticulumLocalInterfaceLogging', () => {
     expect(warn.mock.calls[0]?.[0]).toContain('ble://aa:bb:cc:dd:ee:ff');
   });
 
-  it('returns every interface name that newly transitioned to online', () => {
+  it('returns every online interface name on each observation, independent of transition logs', () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const bleRnode = {
       ...heltec,
       id: 'rnode-ble',
@@ -52,9 +54,10 @@ describe('reticulumLocalInterfaceLogging', () => {
     expect(logReticulumLocalInterfaceHealthChanges([{ ...bleRnode, status: 'up' }], [])).toEqual([
       'RNode 41F4',
     ]);
-    expect(logReticulumLocalInterfaceHealthChanges([{ ...bleRnode, status: 'up' }], [])).toEqual(
-      [],
-    );
+    expect(logReticulumLocalInterfaceHealthChanges([{ ...bleRnode, status: 'up' }], [])).toEqual([
+      'RNode 41F4',
+    ]);
+    expect(debug).toHaveBeenCalledTimes(1);
     const tcpHub = {
       id: 'tcp-ratspeak',
       name: 'Ratspeak',
@@ -63,6 +66,9 @@ describe('reticulumLocalInterfaceLogging', () => {
       status: 'down',
     };
     expect(logReticulumLocalInterfaceHealthChanges([tcpHub], [])).toEqual([]);
+    expect(logReticulumLocalInterfaceHealthChanges([{ ...tcpHub, status: 'up' }], [])).toEqual([
+      'Ratspeak',
+    ]);
     expect(logReticulumLocalInterfaceHealthChanges([{ ...tcpHub, status: 'up' }], [])).toEqual([
       'Ratspeak',
     ]);
@@ -77,7 +83,7 @@ describe('reticulumLocalInterfaceLogging', () => {
       status: 'up',
     };
     expect(logReticulumLocalInterfaceHealthChanges([bleOnline], [])).toEqual(['RNode First']);
-    expect(logReticulumLocalInterfaceHealthChanges([bleOnline], [])).toEqual([]);
+    expect(logReticulumLocalInterfaceHealthChanges([bleOnline], [])).toEqual(['RNode First']);
     const tcpOnline = {
       id: 'tcp-first-online',
       name: 'Hub First',
@@ -86,7 +92,7 @@ describe('reticulumLocalInterfaceLogging', () => {
       status: 'up',
     };
     expect(logReticulumLocalInterfaceHealthChanges([tcpOnline], [])).toEqual(['Hub First']);
-    expect(logReticulumLocalInterfaceHealthChanges([tcpOnline], [])).toEqual([]);
+    expect(logReticulumLocalInterfaceHealthChanges([tcpOnline], [])).toEqual(['Hub First']);
   });
 
   it('logs recovery at debug and stale USB ports at warn', () => {

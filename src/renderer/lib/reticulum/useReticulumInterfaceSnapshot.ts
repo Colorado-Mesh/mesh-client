@@ -22,7 +22,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumProxyRateLimitBackoff';
 import { reticulumSidecarEventRefreshActions } from '@/renderer/lib/reticulum/reticulumSidecarPeerRefreshEvents';
 import {
-  fetchReticulumInterfaces,
+  fetchReticulumInterfacesWithObservation,
   fetchReticulumSerialPortOptions,
   getCachedReticulumEffectivePrimaryLocalSerialInterfaceId,
   invalidateReticulumInterfacesCache,
@@ -175,23 +175,26 @@ export function useReticulumInterfaceSnapshot({
       return { interfaces: [], paths: [], rateLimited: true as const };
     }
     try {
-      const [rows, ports] = await Promise.all([
-        fetchReticulumInterfaces({ propagateRateLimit: true }),
+      const [interfaceObservation, ports] = await Promise.all([
+        fetchReticulumInterfacesWithObservation({ propagateRateLimit: true }),
         fetchReticulumSerialPortOptions({ propagateRateLimit: true }),
       ]);
+      const rows = interfaceObservation.interfaces;
       // Do not clear shared backoff here — warm interface/serial caches can succeed
       // without a proxy round-trip and would incorrectly shorten peer-store backoff.
       const paths = ports.map((p) => p.path);
-      const observedAtMs = Date.now();
       setInterfaces(rows);
       setSerialPorts(ports);
       setInterfacesHydrated(true);
       setEffectivePrimaryLocalSerialInterfaceId(
         getCachedReticulumEffectivePrimaryLocalSerialInterfaceId(),
       );
-      const newlyOnline = logReticulumLocalInterfaceHealthChanges(rows, paths);
-      if (newlyOnline.length > 0) {
-        void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline, observedAtMs);
+      const onlineNames = logReticulumLocalInterfaceHealthChanges(rows, paths);
+      if (onlineNames.length > 0 && interfaceObservation.observedAtMs != null) {
+        void clearReticulumInterfaceIssuesForOnlineInterfaces(
+          onlineNames,
+          interfaceObservation.observedAtMs,
+        );
       }
       await syncReticulumBleRegistry(rows);
       return { interfaces: rows, paths };

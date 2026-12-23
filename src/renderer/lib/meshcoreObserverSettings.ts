@@ -1,6 +1,8 @@
 import { MAX_MESHCORE_OBSERVER_ANALYZERS } from '@/shared/meshcoreObserver';
+import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 import { MQTT_MAX_RECONNECT_ATTEMPTS } from '@/shared/meshtasticMqttReconnect';
 
+import { errLikeToLogString } from './errLikeToLogString';
 import {
   COLORADO_MESH_HOST,
   EASTMESH_HOST,
@@ -15,13 +17,14 @@ import { MESHCORE_MQTT_DEFAULTS } from './meshcoreMqttDefaults';
 import { applyMeshcoreMqttPreset, type MeshcoreMqttPreset } from './meshcoreMqttPresets';
 import { normalizeMeshcoreIataTopicPrefix } from './meshcoreMqttTopicPrefix';
 import {
-  MESHCORE_OBSERVER_CHANGED_EVENT,
+  dispatchMeshcoreObserverChanged,
   MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
   MESHCORE_OBSERVER_STORAGE_KEY,
   readStoredMeshcoreObserver,
-  readStoredMeshcoreObserverOverflowAnalyzers,
+  readStoredMeshcoreObserverOverflowDocument,
 } from './meshcoreObserverFlags';
-import { setRendererStorageItem } from './rendererStorage';
+import { getMeshProfileState } from './meshProfiles/meshProfileStore';
+import { removeRendererStorageItem, setRendererStorageItem } from './rendererStorage';
 import type { MQTTSettings } from './types';
 
 /** Analyzers that accept a login signed with the radio's own key, so none needs an account. */
@@ -52,6 +55,24 @@ function isMeshcoreObserverAnalyzerId(id: unknown): id is MeshcoreObserverAnalyz
 
 /** The last released build only reads the first three analyzers from the main record. */
 const ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT = 3;
+const OVERFLOW_DOCUMENT_VERSION = 1;
+
+interface StoredOverflowEntry {
+  baseAnalyzers: MeshcoreObserverAnalyzerId[];
+  analyzers: MeshcoreObserverAnalyzerId[];
+  saveToken: string | null;
+}
+
+type OverflowProfiles = Record<string, StoredOverflowEntry | undefined>;
+
+let observerSaveSequence = 0;
+
+function nextObserverSaveToken(): string {
+  observerSaveSequence += 1;
+  return `${Date.now().toString(36)}-${observerSaveSequence.toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+}
 
 function normalizeMeshcoreObserverAnalyzers(
   values: readonly unknown[],
@@ -61,40 +82,163 @@ function normalizeMeshcoreObserverAnalyzers(
     .slice(0, MAX_MESHCORE_OBSERVER_ANALYZERS);
 }
 
-export function loadMeshcoreObserverSettings(): MeshcoreObserverSettings {
+function sameAnalyzerSelection(
+  a: readonly MeshcoreObserverAnalyzerId[],
+  b: readonly MeshcoreObserverAnalyzerId[],
+): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((id) => set.has(id));
+}
+
+function readOverflowProfiles(): OverflowProfiles {
+  const doc = readStoredMeshcoreObserverOverflowDocument();
+  const profiles = doc?.profiles;
+  if (
+    doc?.version !== OVERFLOW_DOCUMENT_VERSION ||
+    !profiles ||
+    typeof profiles !== 'object' ||
+    Array.isArray(profiles)
+  ) {
+    return {};
+  }
+  const out: OverflowProfiles = {};
+  for (const [profileId, raw] of Object.entries(profiles as Record<string, unknown>)) {
+    if (!profileId || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    out[profileId] = {
+      baseAnalyzers: normalizeMeshcoreObserverAnalyzers(
+        Array.isArray(entry.baseAnalyzers) ? entry.baseAnalyzers : [],
+      ),
+      analyzers: normalizeMeshcoreObserverAnalyzers(
+        Array.isArray(entry.analyzers) ? entry.analyzers : [],
+      ),
+      saveToken:
+        typeof entry.saveToken === 'string' && entry.saveToken.trim()
+          ? entry.saveToken.trim()
+          : null,
+    };
+  }
+  return out;
+}
+
+function storedObserverProfileId(stored: Record<string, unknown> | null): string | null {
+  const raw = stored?.profileId;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+}
+
+function storedObserverSaveToken(stored: Record<string, unknown> | null): string | null {
+  const raw = stored?.saveToken;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+}
+
+function currentObserverProfileId(stored: Record<string, unknown> | null): string {
+  return (
+    getMeshProfileState().activeProfileId ??
+    storedObserverProfileId(stored) ??
+    MESH_PROFILE_DEFAULT_ID
+  );
+}
+
+function overflowForProfile(
+  stored: Record<string, unknown> | null,
+  baseAnalyzers: readonly MeshcoreObserverAnalyzerId[],
+  profileIdOverride?: string,
+): MeshcoreObserverAnalyzerId[] {
+  const storedOwner = storedObserverProfileId(stored);
+  const effectiveProfileId =
+    profileIdOverride ?? getMeshProfileState().activeProfileId ?? storedOwner;
+  if (!effectiveProfileId) return [];
+  // The recorded owner must still match the active profile; a stale record restored without
+  // ownership metadata never pulls another profile's overflow into the current radio.
+  if (storedOwner && storedOwner !== effectiveProfileId) return [];
+  const entry = readOverflowProfiles()[effectiveProfileId];
+  if (!entry) return [];
+  // A new-format main record carries the token of the save that paired with its overflow.
+  // If the process/disk kept an older overflow entry, do not merge brokers removed later.
+  const mainToken = storedObserverSaveToken(stored);
+  if (mainToken != null && entry.saveToken !== mainToken) return [];
+  // Legacy rewrites drop metadata. Only reattach retained overflow when the main record still
+  // selects the same base set; a changed selection is a conflicting rewrite (do not reactivate).
+  if (!sameAnalyzerSelection(entry.baseAnalyzers, baseAnalyzers)) return [];
+  return entry.analyzers;
+}
+
+export function loadMeshcoreObserverSettings(profileIdOverride?: string): MeshcoreObserverSettings {
   const stored = readStoredMeshcoreObserver();
   const base: unknown[] = Array.isArray(stored?.analyzers) ? stored.analyzers : [];
-  const overflow = readStoredMeshcoreObserverOverflowAnalyzers();
+  const baseAnalyzers = normalizeMeshcoreObserverAnalyzers(base);
+  const overflow = overflowForProfile(stored, baseAnalyzers, profileIdOverride);
   return {
     enabled: stored?.enabled === true,
     topicPrefix:
       typeof stored?.topicPrefix === 'string'
         ? (normalizeMeshcoreIataTopicPrefix(stored.topicPrefix) ?? '')
         : '',
-    analyzers: normalizeMeshcoreObserverAnalyzers([...base, ...overflow]),
+    analyzers: normalizeMeshcoreObserverAnalyzers([...baseAnalyzers, ...overflow]),
   };
 }
 
-export function saveMeshcoreObserverSettings(settings: MeshcoreObserverSettings): void {
+function restoreStoredObserverValue(key: string, previous: string | null): void {
+  try {
+    if (previous == null) removeRendererStorageItem(key);
+    else setRendererStorageItem(key, previous);
+  } catch (rollbackError: unknown) {
+    console.debug(
+      '[meshcoreObserverSettings] rollback failed ' + errLikeToLogString(rollbackError),
+    );
+  }
+}
+
+export function saveMeshcoreObserverSettings(settings: MeshcoreObserverSettings): boolean {
   const analyzers = normalizeMeshcoreObserverAnalyzers(settings.analyzers);
-  setRendererStorageItem(
-    MESHCORE_OBSERVER_STORAGE_KEY,
-    JSON.stringify({
-      ...settings,
-      analyzers: analyzers.slice(0, ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT),
-    }),
-  );
-  setRendererStorageItem(
-    MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
-    JSON.stringify(analyzers.slice(ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT)),
-  );
-  window.dispatchEvent(new Event(MESHCORE_OBSERVER_CHANGED_EVENT));
+  const baseAnalyzers = analyzers.slice(0, ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT);
+  const overflowAnalyzers = analyzers.slice(ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT);
+  const stored = readStoredMeshcoreObserver();
+  const profileId = currentObserverProfileId(stored);
+  const saveToken = nextObserverSaveToken();
+  const previousMain = localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY);
+  const previousOverflow = localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY);
+
+  const profiles = readOverflowProfiles();
+  if (overflowAnalyzers.length > 0) {
+    profiles[profileId] = { baseAnalyzers, analyzers: overflowAnalyzers, saveToken };
+  } else {
+    Reflect.deleteProperty(profiles, profileId);
+  }
+  const overflowDocument = JSON.stringify({
+    version: OVERFLOW_DOCUMENT_VERSION,
+    profiles,
+  });
+  const mainDocument = JSON.stringify({
+    ...settings,
+    analyzers: baseAnalyzers,
+    profileId,
+    saveToken,
+  });
+
+  try {
+    setRendererStorageItem(MESHCORE_OBSERVER_STORAGE_KEY, mainDocument);
+    setRendererStorageItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY, overflowDocument);
+  } catch (e: unknown) {
+    // Restore both keys so a failed second write cannot leave a partially committed selection.
+    restoreStoredObserverValue(MESHCORE_OBSERVER_STORAGE_KEY, previousMain);
+    restoreStoredObserverValue(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY, previousOverflow);
+    console.debug('[meshcoreObserverSettings] save failed ' + errLikeToLogString(e));
+    return false;
+  }
+  dispatchMeshcoreObserverChanged();
+  return true;
 }
 
 /** Switch the observer off and keep its other choices. */
 export function turnOffMeshcoreObserver(): void {
   const settings = loadMeshcoreObserverSettings();
-  if (settings.enabled) saveMeshcoreObserverSettings({ ...settings, enabled: false });
+  if (settings.enabled) {
+    if (!saveMeshcoreObserverSettings({ ...settings, enabled: false })) {
+      console.debug('[meshcoreObserverSettings] could not persist observer off');
+    }
+  }
 }
 
 /** Enough chosen to start: an area and at least one analyzer. */

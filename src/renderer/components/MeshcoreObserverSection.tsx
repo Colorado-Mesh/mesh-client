@@ -9,7 +9,10 @@ import type { MeshcoreMqttConnectFailure } from '@/renderer/lib/meshcoreMqttConn
 import { parseMeshcoreIataTopicPrefix } from '@/renderer/lib/meshcoreMqttTopicPrefix';
 import { meshcoreMqttUserFacingHint } from '@/renderer/lib/meshcoreMqttUserHint';
 import { reconcileMeshcoreObserver } from '@/renderer/lib/meshcoreObserverEngine';
-import { MESHCORE_OBSERVER_CHANGED_EVENT } from '@/renderer/lib/meshcoreObserverFlags';
+import {
+  MESHCORE_OBSERVER_CHANGED_EVENT,
+  meshcoreObserverProfileIdFromEvent,
+} from '@/renderer/lib/meshcoreObserverFlags';
 import {
   loadMeshcoreObserverSettings,
   MESHCORE_OBSERVER_ANALYZERS,
@@ -55,6 +58,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const { t, i18n } = useTranslation();
   const idBase = useId();
   const [settings, setSettings] = useState(loadMeshcoreObserverSettings);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [polled, setPolled] = useState<MeshcoreObserverState | null>(null);
   const phase = useMeshcoreObserverStore((s) => s.phase);
   const failures = useMeshcoreObserverStore((s) => s.failures);
@@ -67,8 +71,9 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
     !isColoradoMeshObserverAreaAllowed(settings.topicPrefix);
 
   useEffect(() => {
-    const reload = () => {
-      setSettings(loadMeshcoreObserverSettings());
+    const reload = (event: Event) => {
+      setSettings(loadMeshcoreObserverSettings(meshcoreObserverProfileIdFromEvent(event)));
+      setSaveFailed(false);
     };
     window.addEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, reload);
     return () => {
@@ -98,7 +103,8 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   }, [active, running, connectionStatuses]);
 
   const save = (patch: Partial<MeshcoreObserverSettings>) => {
-    saveMeshcoreObserverSettings({ ...settings, ...patch });
+    const ok = saveMeshcoreObserverSettings({ ...settings, ...patch });
+    setSaveFailed(!ok);
   };
 
   const analyzerName = ({ id }: MeshcoreObserverAnalyzer): string => {
@@ -221,6 +227,11 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
           });
         }}
       />
+      {saveFailed ? (
+        <p role="alert" className="text-xs text-orange-400">
+          {t('connectionPanel.meshcoreFeeds.saveFailed')}
+        </p>
+      ) : null}
       {settings.enabled ? (
         <>
           <div className="space-y-1">

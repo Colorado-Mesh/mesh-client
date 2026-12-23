@@ -4442,6 +4442,87 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     warn.mockRestore();
   });
 
+  it('disables chat row actions while the reset persistence is pending', async () => {
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'coloradomesh');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt.meshcore.coloradomesh.org',
+        port: 443,
+        username: `v1_${'AB'.repeat(32)}`,
+        topicPrefix: 'meshcore/DEN',
+        autoLaunch: true,
+        maxRetries: 3,
+        useWebSocket: true,
+        tlsEnabled: true,
+        wsPath: '/ws',
+      }),
+    );
+    let release!: () => void;
+    vi.mocked(window.electronAPI.secureSecrets.set).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            resolve({ available: true, persistent: true, verified: true });
+          };
+        }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Delete Colorado Mesh' })).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Connect Colorado Mesh' })).toBeDisabled();
+    expect(screen.getByLabelText('Connect Colorado Mesh on launch')).toBeDisabled();
+
+    release();
+    await waitFor(() => {
+      const chatList = screen.getByRole('list', { name: 'Chat connection' });
+      expect(within(chatList).getByText('LetsMesh')).toBeInTheDocument();
+    });
+  });
+
+  it('clears a pending chat draft save before resetting to the LetsMesh default', async () => {
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'coloradomesh');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt.meshcore.coloradomesh.org',
+        port: 443,
+        username: `v1_${'AB'.repeat(32)}`,
+        topicPrefix: 'meshcore/DEN',
+        autoLaunch: false,
+        maxRetries: 3,
+        useWebSocket: true,
+        tlsEnabled: true,
+        wsPath: '/ws',
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    const toggle = screen.getByLabelText<HTMLInputElement>('Connect Colorado Mesh on launch');
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+    await waitFor(() => {
+      const saved = JSON.parse(
+        localStorage.getItem('mesh-client:mqttSettings:meshcore') ?? '{}',
+      ) as Record<string, unknown>;
+      expect(saved.server).toBe('mqtt-us-v1.letsmesh.net');
+      expect(saved.autoLaunch).toBe(false);
+    });
+
+    // The pre-delete debounce must not fire later and overwrite the reset record.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const saved = JSON.parse(
+      localStorage.getItem('mesh-client:mqttSettings:meshcore') ?? '{}',
+    ) as Record<string, unknown>;
+    expect(saved.server).toBe('mqtt-us-v1.letsmesh.net');
+    expect(saved.autoLaunch).toBe(false);
+  });
+
   it('shows per-feed connection status from the status store', () => {
     localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
     act(() => {

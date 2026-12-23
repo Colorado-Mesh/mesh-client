@@ -43,6 +43,8 @@ export interface MqttBrokerRowProps {
   endpoint: string;
   topic: string;
   enabled: boolean;
+  /** Disable actions while this row is being reset/replaced. */
+  disabled?: boolean;
   /** Live session has unsaved setting edits, so offer Reconnect. */
   dirty?: boolean;
   /** Inline editor is open under this row (Meshtastic publish-only feeds). */
@@ -73,6 +75,7 @@ export function MqttBrokerRow({
   endpoint,
   topic,
   enabled,
+  disabled = false,
   dirty = false,
   editExpanded,
   activity,
@@ -117,7 +120,8 @@ export function MqttBrokerRow({
           {status === 'connecting' ? (
             <button
               type="button"
-              className="text-xs text-orange-400 hover:underline"
+              disabled={disabled}
+              className="text-xs text-orange-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               aria-label={labels.cancelAria}
               onClick={onCancel}
             >
@@ -128,7 +132,8 @@ export function MqttBrokerRow({
               {dirty ? (
                 <button
                   type="button"
-                  className="text-xs text-sky-400 hover:underline"
+                  disabled={disabled}
+                  className="text-xs text-sky-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label={labels.reconnectAria}
                   onClick={onReconnect}
                 >
@@ -137,7 +142,8 @@ export function MqttBrokerRow({
               ) : null}
               <button
                 type="button"
-                className="text-xs text-orange-400 hover:underline"
+                disabled={disabled}
+                className="text-xs text-orange-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={labels.disconnectAria}
                 onClick={onDisconnect}
               >
@@ -147,7 +153,8 @@ export function MqttBrokerRow({
           ) : (
             <button
               type="button"
-              className="text-xs text-green-400 hover:underline"
+              disabled={disabled}
+              className="text-xs text-green-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               aria-label={labels.connectAria}
               onClick={onConnect}
             >
@@ -156,16 +163,18 @@ export function MqttBrokerRow({
           )}
           <button
             type="button"
-            className="text-xs text-sky-400 hover:underline"
+            disabled={disabled}
+            className="text-xs text-sky-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={labels.editAria}
             aria-expanded={editExpanded}
             onClick={onEdit}
           >
             {labels.edit}
           </button>
-          <label className="text-ink-300 flex cursor-pointer items-center gap-1 text-xs">
+          <label className="text-ink-300 flex cursor-pointer items-center gap-1 text-xs has-disabled:cursor-not-allowed has-disabled:opacity-60">
             <input
               type="checkbox"
+              disabled={disabled}
               checked={enabled}
               aria-label={labels.enabledAria}
               onChange={(e) => {
@@ -178,7 +187,8 @@ export function MqttBrokerRow({
           {onDelete ? (
             <button
               type="button"
-              className="text-xs text-red-400 hover:underline"
+              disabled={disabled}
+              className="text-xs text-red-400 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               aria-label={labels.deleteAria}
               onClick={onDelete}
             >
