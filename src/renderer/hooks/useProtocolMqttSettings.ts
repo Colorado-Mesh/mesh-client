@@ -56,18 +56,6 @@ function persistMqttSettingsInternal(
   const secretKey = mqttSecretKeyForStorageKey(key);
   const { password, channelPsks, ...preferences } = settings;
   const serialized = JSON.stringify({ password, channelPsks });
-  const persistPreferences = (): boolean => {
-    if (shouldCommit && !shouldCommit()) return false;
-    try {
-      localStorage.setItem(key, JSON.stringify(preferences));
-      return true;
-    } catch (error: unknown) {
-      console.debug(
-        '[useProtocolMqttSettings] preference persist failed ' + errLikeToLogString(error),
-      );
-      return false;
-    }
-  };
   if (isProtectedSecureSecretUnavailable(secretKey)) {
     const loaded = loadProtocolMqttSettings(protocolForMqttSecretKey(secretKey));
     if (
@@ -76,32 +64,43 @@ function persistMqttSettingsInternal(
     ) {
       // Changing broker preferences must not replace an unreadable protected
       // credential with a default plaintext copy during a keyring outage.
-      return Promise.resolve(persistPreferences());
+      localStorage.setItem(key, JSON.stringify(preferences));
+      return Promise.resolve(true);
     }
   }
   // Broker preferences are intentionally durable without a keyring. Passwords and
   // channel keys use OS encryption when available and the documented local
   // compatibility copy during keyring outages.
+  const persistPreferences = () => {
+    localStorage.setItem(key, JSON.stringify(preferences));
+  };
   const previous = pendingMqttSecretWrites.get(secretKey);
   if (
     !previous &&
     !failedMqttSecretKeys.has(secretKey) &&
     getCachedSecureSecret(secretKey) === serialized
   ) {
-    return Promise.resolve(persistPreferences());
+    persistPreferences();
+    return Promise.resolve(true);
   }
   const writeSecret = async (): Promise<boolean> => {
     if (shouldCommit && !shouldCommit()) return false;
     if (failedMqttSecretKeys.has(secretKey) || getCachedSecureSecret(secretKey) !== serialized) {
-      await setSecureSecret(secretKey, serialized);
-      failedMqttSecretKeys.delete(secretKey);
+      try {
+        await setSecureSecret(secretKey, serialized);
+        failedMqttSecretKeys.delete(secretKey);
+      } catch (error: unknown) {
+        failedMqttSecretKeys.add(secretKey);
+        throw error;
+      }
     }
-    return persistPreferences();
+    if (shouldCommit && !shouldCommit()) return false;
+    persistPreferences();
+    return true;
   };
   const operation = previous ? previous.catch(() => undefined).then(writeSecret) : writeSecret();
   const tracked = operation
     .catch((error: unknown) => {
-      failedMqttSecretKeys.add(secretKey);
       console.warn(
         'mcL0761 [useProtocolMqttSettings] secure persist failed ' + errLikeToLogString(error),
       );
@@ -133,7 +132,7 @@ export function flushPendingMqttSave(
 }
 
 /** Flush any queued debounce save and resolve whether credential + preference persistence succeeded. */
-export function flushPendingMqttSaveAsync(
+export async function flushPendingMqttSaveAsync(
   timerRef: { current: ReturnType<typeof setTimeout> | null },
   key: string,
   settings: MQTTSettings,
@@ -143,7 +142,14 @@ export function flushPendingMqttSaveAsync(
     clearTimeout(timerRef.current);
     timerRef.current = null;
   }
-  return persistMqttSettingsInternal(key, settings, shouldCommit);
+  try {
+    return await persistMqttSettingsInternal(key, settings, shouldCommit);
+  } catch (error: unknown) {
+    console.debug(
+      '[useProtocolMqttSettings] preference persist failed ' + errLikeToLogString(error),
+    );
+    return false;
+  }
 }
 
 /** Shared MQTT settings load/persist for ConnectionPanel (Meshtastic + MeshCore + MeshCom). */
