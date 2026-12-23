@@ -750,6 +750,7 @@ export function createElectronAPIMock(): ElectronAPI {
     },
     chat: {
       export: vi.fn().mockResolvedValue({ success: false }),
+      exportHistory: vi.fn().mockResolvedValue({ success: false }),
       saveReticulumAttachment: vi.fn().mockResolvedValue({ success: false }),
       showItemInFolder: vi.fn().mockResolvedValue({ ok: true }),
       readReticulumAttachmentAsDataUrl: vi.fn().mockResolvedValue({ dataUrl: null }),

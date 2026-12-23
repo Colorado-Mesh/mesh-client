@@ -243,7 +243,7 @@ Hover or focus a message to reveal its action row (or turn on **Always show mess
 
 Other bubble features: hop badges, link previews (HTTPS only), inline images, structured cards for signal reports, and weather posts. A toolbar toggle shows only weather posts in the selected channel, and its inline settings can hide them from the normal channel view, add a pattern, or mark a sender as a weather sender. Hidden weather posts do not add unread badges or play sounds. DMs are never filtered, and Reticulum (DM-only) has no weather view.
 
-**Export chat** in the toolbar saves the current conversation as a `.txt` file through a Save dialog.
+**Export chat** in the toolbar reads the selected channel or DM directly from SQLite (not just the loaded window) through a Save dialog. Choose JSON Lines, CSV, or text by picking the file type/extension; rows include protocol, timestamps, sender, conversation target, payload, delivery status, transport, and delivery method.
 
 ---
 

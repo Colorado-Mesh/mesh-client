@@ -591,7 +591,8 @@
     "unitInches": "Zoll",
     "unitsResetToSystem": "Passe mein System zusammen",
     "unitsAutoHint": "Das Ändern einer beliebigen Einheit schaltet das System auf Custom.",
-    "gpsSourceAdvert": "Radio beworbene Position: {{coords}}"
+    "gpsSourceAdvert": "Radio beworbene Position: {{coords}}",
+    "chatKeywordAlertsHeading": "Keyword- und Regex-Nachrichtenalarme"
   },
   "aria": {
     "closeDialog": "Schließen Dialog",
@@ -11606,5 +11607,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Warnung, wenn der neue Nachrichtentext einem Schlüsselwort oder einem regulären Ausdruck entspricht (bis zu {{max}} Regeln). Warnungen umgehen das Gespräch stumm und ehren die globale Stummschaltung für den Klang. MECP-Notfälle behalten ihre eigene Alarmpolitik.",
+    "placeholder": "Keyword oder Regex",
+    "patternAria": "Stichwort oder reguläre Ausdrücke für Nachrichtenalarm",
+    "regex": "Regex",
+    "scope": "Protokoll-Bereich für die Alarmregel",
+    "scopeAll": "Alle Protokolle",
+    "add": "Regel hinzufügen",
+    "addAria": "Keyword-Alarmregel hinzufügen",
+    "listAria": "Keyword-Alarmregeln",
+    "removeAria": "Keyword-Alarm entfernen {{pattern}}",
+    "empty": "Keine Keyword-Alarmregeln.",
+    "invalidRegex": "Dieser reguläre Ausdruck ist nicht gültig.",
+    "saveFailed": "Die Keyword-Alarmregeln konnten nicht gespeichert worden.",
+    "alertTitle": "Stichwortalarm: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Eingetretener Wegpunkt-Geofenz: {{name}}",
+    "enterBody": "Ihre Desktop-Position wurde in das {{name}} Geofence eingegeben.",
+    "exitTitle": "Linker Wegpunkt Geofence: {{name}}",
+    "exitBody": "Ihre Desktop-Position verließ den {{name}}-Geofence."
   }
 }

@@ -608,7 +608,8 @@
     "unitMillimeters": "Milimetry",
     "unitInches": "Cale",
     "unitsResetToSystem": "Dopasuje mój system",
-    "unitsAutoHint": "Zmiana dowolnej jednostki przełącza system na Custom."
+    "unitsAutoHint": "Zmiana dowolnej jednostki przełącza system na Custom.",
+    "chatKeywordAlertsHeading": "Słowa kluczowe i powiadomienia regeks"
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -11790,5 +11791,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Alert, gdy nowy tekst wiadomości pasuje do słowa kluczowego lub wyrażenia regularnego (do reguł {{max}}). Alerty omijają niemowe rozmowy i honorują globalną niemę za dźwięk. Nagłe wypadki MECP utrzymują własną politykę alarmową.",
+    "placeholder": "Słowo kluczowe lub regeks",
+    "patternAria": "Słowo kluczowe lub wyrażenie regularne dla alertu wiadomości",
+    "regex": "Regex",
+    "scope": "Zakres protokołu dla reguły alertu",
+    "scopeAll": "Wszystkie protokoły",
+    "add": "Dodaj reguł",
+    "addAria": "Dodaj regułową alert słów kluczowych",
+    "listAria": "Zasady alertów słów kluczowych",
+    "removeAria": "Usuń alert słów kluczowych {{pattern}}",
+    "empty": "Brak reguł alertów słów kluczowych.",
+    "invalidRegex": "To wyrażenie regularne nie jest ważne.",
+    "saveFailed": "Nie można zapisać reguł alertu słów kluczowych.",
+    "alertTitle": "Ostrzeżenie o słowach kluczowych: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Wejszy punkt drogi geofence: {{name}}",
+    "enterBody": "Twoja pozycja pulpitu weszła w geofence {{name}}.",
+    "exitTitle": "Geofence w lewo: {{name}}",
+    "exitBody": "Twoja pozycja na pulpicie opuściła geofence {{name}}."
   }
 }

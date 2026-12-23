@@ -1663,6 +1663,8 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1663: 'src/renderer/components/MeshcoreFloodAdvertHeaderButton.tsx:changeScope',
   mcL1664: 'src/renderer/lib/meshcoreObserverEngine.ts:reconcileMeshcoreObserver',
   mcL1665: 'src/renderer/hooks/useMeshcoreObserver.ts:startWhenEnabled',
+  mcL1666: 'src/main/index.ts:chat:exportHistory',
+  mcL1667: 'src/renderer/App.tsx:loadChatKeywordAlertRules',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

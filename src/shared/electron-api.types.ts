@@ -405,6 +405,27 @@ export interface ChatExportMessage {
   to?: number;
 }
 
+export type ChatHistoryScope =
+  | { kind: 'all' }
+  | { kind: 'channel'; channel: number }
+  | { kind: 'dm'; peerNodeId?: number; peerHash?: string; peerCallsign?: string };
+
+export interface ChatHistoryExportRequest {
+  protocol: MeshProtocol;
+  identityId: string;
+  scope?: ChatHistoryScope;
+  format?: 'txt' | 'jsonl' | 'csv';
+  fromTs?: number;
+  toTs?: number;
+}
+
+export interface ChatHistoryExportResult {
+  success: boolean;
+  path?: string;
+  count?: number;
+  reason?: 'cancelled' | 'empty';
+}
+
 /** IPC request for `chat:readReticulumAttachmentAsDataUrl`. */
 export interface ReadReticulumAttachmentAsDataUrlOpts {
   filePath: string;
@@ -852,11 +873,17 @@ export interface ElectronAPI {
       limit?: number,
       identityId?: string,
     ) => Promise<DmPeerRow[]>;
-    searchMessages: (identityId: string, query: string, limit?: number) => Promise<SavedMessage[]>;
+    searchMessages: (
+      identityId: string,
+      query: string,
+      limit?: number,
+      offset?: number,
+    ) => Promise<SavedMessage[]>;
     searchMeshcoreMessages: (
       identityId: string,
       query: string,
       limit?: number,
+      offset?: number,
     ) => Promise<unknown[]>;
     getMeshcoreContacts: (identityId: string) => Promise<unknown[]>;
     getMeshcomMessages: (
@@ -868,6 +895,7 @@ export interface ElectronAPI {
       identityId: string,
       query: string,
       limit?: number,
+      offset?: number,
     ) => Promise<unknown[]>;
     /** Distinct saved MeshCom message channels for one identity (ALL / DM / GRC). */
     getMeshcomMessageChannels: (identityId: string) => Promise<{ channel: number }[]>;
@@ -936,6 +964,7 @@ export interface ElectronAPI {
       identityId: string,
       query: string,
       limit?: number,
+      offset?: number,
     ) => Promise<unknown[]>;
     deleteReticulumMessage: (
       identityId: string,
@@ -2098,6 +2127,7 @@ export interface ElectronAPI {
   // ─── Chat export ─────────────────────────────────────────────────────────────
   chat: {
     export: (messages: ChatExportMessage[]) => Promise<{ success: boolean; path?: string }>;
+    exportHistory: (request: ChatHistoryExportRequest) => Promise<ChatHistoryExportResult>;
     saveReticulumAttachment: (opts: {
       fileName: string;
       mimeType?: string;

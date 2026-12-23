@@ -591,7 +591,8 @@
     "unitInches": "pollici",
     "unitsResetToSystem": "Corrispondo al mio sistema",
     "unitsAutoHint": "La modifica di qualsiasi unità passa il sistema a Custom.",
-    "gpsSourceAdvert": "Posizione pubblicizzata radio: {{coords}}"
+    "gpsSourceAdvert": "Posizione pubblicizzata radio: {{coords}}",
+    "chatKeywordAlertsHeading": "Avvisi di messaggi chiave e regex"
   },
   "aria": {
     "closeDialog": "Chiudi finestra",
@@ -11614,5 +11615,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Avviso quando il nuovo testo del messaggio corrisponde a una parola chiave o a un'espressione regolare (fino alle regole {{max}}). Gli avvisi bypassano i muti della conversazione e onorano il muto globale per il suono. Le emergenze MECP mantengono la propria politica di allarme.",
+    "placeholder": "Parola chiave o regex",
+    "patternAria": "Parola chiave o espressione regolare per l'avviso del messaggio",
+    "regex": "Regex",
+    "scope": "Campo di applicazione del protocollo per la regola di segnalazione",
+    "scopeAll": "Tutti i protocolli",
+    "add": "Aggiungere regola",
+    "addAria": "Aggiungi regola di avviso di parole chiave",
+    "listAria": "Regole di avviso di parole chiave",
+    "removeAria": "Rimuovere l'allarme parole chiave {{pattern}}",
+    "empty": "Nessuna regola di avviso di parole chiave.",
+    "invalidRegex": "Quell’espressione regolare non è valida.",
+    "saveFailed": "Impossita salvare le regole di avviso delle parole chiave.",
+    "alertTitle": "Avviso di parole chiave: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Geofence di waypoint invio: {{name}}",
+    "enterBody": "La posizione del desktop ha inserito il geofene {{name}}.",
+    "exitTitle": "Geofence di sinistra: {{name}}",
+    "exitBody": "La tua posizione desktop ha lasciato la geofence {{name}}."
   }
 }

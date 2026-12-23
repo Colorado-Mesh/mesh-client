@@ -14,10 +14,15 @@ import {
   isChatPanelActiveForProtocol,
   resolveInactiveChatNotification,
 } from '../lib/chatInactiveNotifications';
+import {
+  CHAT_KEYWORD_ALERT_COOLDOWN_MS,
+  matchChatKeywordAlertRules,
+} from '../lib/chatKeywordAlerts';
 import { getChatNotificationMode, mentionsLocalChatIdentity } from '../lib/chatNotificationPolicy';
 import { playMessageNotification } from '../lib/chatNotifications';
 import { loadMutedViews } from '../lib/chatPanelProtocolStorage';
 import { chatViewKeyForMessage, resolveChatNotificationType } from '../lib/chatUnreadCounts';
+import { fireNotification } from '../lib/desktopNotification';
 import { isMecpMessage } from '../lib/mecp/mecpMessages';
 import { buildMeshtasticReplyParentIndex } from '../lib/replyPreview';
 import { useToast } from './Toast';
@@ -67,6 +72,7 @@ export function InactiveProtocolNotifier({
   const hadNonEmptyRef = useRef<Record<MeshProtocol, boolean> | null>(null);
   const mountedAtRef = useRef<number | null>(null);
   const prevActiveProtocolRef = useRef<MeshProtocol>(activeProtocol);
+  const keywordAlertAtRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (
@@ -121,6 +127,41 @@ export function InactiveProtocolNotifier({
       const own = ownNodeIdsByProtocol?.[protocol] ?? EMPTY_OWN_IDS;
       const mutedViews = loadMutedViews(protocol);
       const globallyMuted = localStorage.getItem(CHAT_NOTIF_MUTED_STORAGE_KEY) === '1';
+
+      // Keyword/regex watch rules are independent of conversation mutes (they are an explicit
+      // "tell me when this appears" rule). Emergency MECP messages keep their dedicated owners.
+      let keywordSoundPending = false;
+      const nowMs = Date.now();
+      for (const message of newMsgs) {
+        if (message.emoji || message.isHistory || message.viaStoreForward) continue;
+        if (message.status === 'sending' || message.status === 'failed') continue;
+        if (message.localOutbound === true) continue;
+        if (message.sender_id !== 0 && own.has(message.sender_id)) continue;
+        if (isMecpMessage(message.payload)) continue;
+        const matched = matchChatKeywordAlertRules(message.payload, protocol);
+        for (const rule of matched) {
+          const cooldownKey = `${protocol}:${rule.id}`;
+          if (
+            nowMs - (keywordAlertAtRef.current.get(cooldownKey) ?? 0) <
+            CHAT_KEYWORD_ALERT_COOLDOWN_MS
+          ) {
+            continue;
+          }
+          keywordAlertAtRef.current.set(cooldownKey, nowMs);
+          keywordSoundPending = keywordSoundPending || !globallyMuted;
+          const sender = message.sender_name || String(message.sender_id);
+          fireNotification(
+            t('chatKeywordAlerts.alertTitle', { pattern: rule.pattern }),
+            t('chatKeywordAlerts.alertBody', {
+              sender,
+              protocol: t(`connectionPanel.bleOwner.${protocol}`),
+              payload: message.payload,
+            }),
+            { silent: globallyMuted },
+          );
+        }
+      }
+      if (keywordSoundPending) playMessageNotification('dm');
 
       if (isInactiveProtocol && !activeChanged) {
         const meshtasticReplyIndex =

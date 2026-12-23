@@ -591,7 +591,8 @@
     "unitInches": "Polegadas",
     "unitsResetToSystem": "Combine o meu sistema",
     "unitsAutoHint": "A alteração de qualquer unidade muda o sistema para Personalizado.",
-    "gpsSourceAdvert": "Posição anunciada por rádio: {{coords}}"
+    "gpsSourceAdvert": "Posição anunciada por rádio: {{coords}}",
+    "chatKeywordAlertsHeading": "Alertas de palavras-chave e mensagens regex"
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -11597,5 +11598,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Alerta quando o texto da nova mensagem corresponde a uma palavra-chave ou expressão regular (até {{max}} regras). Alertas contornam a conversa silencia e honram o mudo global para o som. Emergências do MECP mantêm sua própria política de alerta.",
+    "placeholder": "Palavra-chave ou regex",
+    "patternAria": "Palavra-chave ou expressão regular para alerta de mensagem",
+    "regex": "Regex",
+    "scope": "Protocolo de âmbito para a regra de alerta",
+    "scopeAll": "Todos os protocolos",
+    "add": "Adicionar regra",
+    "addAria": "Adicionar regra de alerta de palavra-chave",
+    "listAria": "Regras de alerta de palavras-chave",
+    "removeAria": "Remover a palavra-chave alerta {{pattern}}",
+    "empty": "Sem regras de alerta de palavra-chave.",
+    "invalidRegex": "Essa expressão regular não é válida.",
+    "saveFailed": "Não é possível salvar as regras de alerta de palavra-chave.",
+    "alertTitle": "Alerta de palavras-chave: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Geofence de ponto de passagem inserido: {{name}}",
+    "enterBody": "Sua posição de desktop entrou na geofence {{name}}.",
+    "exitTitle": "Geofence do ponto de passagem esquerdo: {{name}}",
+    "exitBody": "Sua posição na área de trabalho deixou a {{name}} geofence."
   }
 }

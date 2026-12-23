@@ -504,6 +504,13 @@ const appEntries: readonly SettingSearchEntry[] = [
     keywords: ['meshcom', 'watchlist', 'callsign', 'alert', 'ssid'],
   },
   {
+    id: 'app.notifications.keywordAlerts',
+    slot: 'App',
+    labelKey: 'appPanel.chatKeywordAlertsHeading',
+    sectionKey: 'appPanel.chatKeywordAlertsHeading',
+    keywords: ['keyword', 'regex', 'watch', 'alert', 'notification'],
+  },
+  {
     id: 'app.notifications.nodeSilenceAlert',
     slot: 'App',
     labelKey: 'appPanel.nodeSilenceAlertMinutes',

@@ -591,7 +591,8 @@
     "unitInches": "Inches",
     "unitsResetToSystem": "Match mijn systeem",
     "unitsAutoHint": "Het wijzigen van elke eenheid schakelt het systeem over naar Custom.",
-    "gpsSourceAdvert": "Radio geadverteerde positie: {{coords}}"
+    "gpsSourceAdvert": "Radio geadverteerde positie: {{coords}}",
+    "chatKeywordAlertsHeading": "Waarschuwingen van trefwoorden en regexberichten"
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",
@@ -11580,5 +11581,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Waarschuwing wanneer nieuwe berichttekst overeenkomt met een trefwoord of reguliere expressie (tot {{max}} regels). Waarschuwingen omzeilen gespreksmuitjes en eren het wereldwijde dempen voor geluid. MECP-noodgevallen houden hun eigen waarschuwingsbeleid.",
+    "placeholder": "Trefwoord of regex",
+    "patternAria": "Trefwoord of reguliere expressie voor berichtwaarschuwing",
+    "regex": "Regex",
+    "scope": "Protocol strekking voor de waarschuwingsregel",
+    "scopeAll": "Alle protocollen",
+    "add": "Regel toevoegen",
+    "addAria": "Waarschuwing regel toevoegen",
+    "listAria": "Trefwoord alert regels",
+    "removeAria": "Verwijder zoekwoord alert {{pattern}}",
+    "empty": "Geen keyword alert regels.",
+    "invalidRegex": "Die reguliere expressie is niet geldig.",
+    "saveFailed": "Kon de keyword alert regels niet opslaan.",
+    "alertTitle": "Trefwoordwaarschuwing: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Ingevoerd waypoint geofence: {{name}}",
+    "enterBody": "Uw bureaubladpositie kwam in de {{name}} geofence.",
+    "exitTitle": "Linkerogpunt geofence: {{name}}",
+    "exitBody": "Uw bureaubladpositie heeft de {{name}} geofence verlaten."
   }
 }

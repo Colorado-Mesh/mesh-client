@@ -471,6 +471,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Database-backed chat history export — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/chat-history-export.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'chat-history-export.js'),
+    minify,
+    logLevel: 'info',
+  });
+
   // Scheduled-broadcasts interval CHECK strip — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

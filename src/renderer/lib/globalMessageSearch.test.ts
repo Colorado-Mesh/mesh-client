@@ -531,8 +531,8 @@ describe('runGlobalMessageSearch', () => {
       { id: 3, sender_id: 6, payload: 'visible old', channel: 0, timestamp: 1 },
     ];
     const api = {
-      searchMessages: vi.fn((_identity: string, _query: string, limit?: number) =>
-        Promise.resolve(all.slice(0, limit ?? all.length)),
+      searchMessages: vi.fn((_identity: string, _query: string, limit?: number, offset?: number) =>
+        Promise.resolve(all.slice(offset ?? 0, (offset ?? 0) + (limit ?? all.length))),
       ),
       searchMeshcoreMessages: vi.fn().mockResolvedValue([]),
       searchReticulumMessages: vi.fn().mockResolvedValue([]),
@@ -548,10 +548,52 @@ describe('runGlobalMessageSearch', () => {
         limitPerProtocol: 1,
       });
       expect(hits.map((h) => h.dbId)).toEqual([3]);
-      expect(api.searchMessages.mock.calls.map((c) => c[2])).toEqual([1, 2, 4]);
+      expect(api.searchMessages.mock.calls.map((c) => c[3])).toEqual([undefined, 1, 2]);
     } finally {
       useMeshBeaconStore.setState({ hiddenChannels: new Set() });
     }
+  });
+
+  it('pages past unfiltered hits so sender/direction filters do not hide older matches', async () => {
+    const rows = [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: i + 1,
+        sender_id: 9,
+        sender_name: 'Other',
+        payload: `ping inbound ${i}`,
+        channel: 0,
+        timestamp: 1000 - i,
+      })),
+      {
+        id: 99,
+        sender_id: 1,
+        sender_name: 'Me',
+        payload: 'ping outbound older',
+        channel: 0,
+        timestamp: 10,
+      },
+    ];
+    const api = {
+      searchMessages: vi.fn((_identity: string, _query: string, limit?: number, offset?: number) =>
+        Promise.resolve(rows.slice(offset ?? 0, (offset ?? 0) + (limit ?? rows.length))),
+      ),
+      searchMeshcoreMessages: vi.fn().mockResolvedValue([]),
+      searchReticulumMessages: vi.fn().mockResolvedValue([]),
+    };
+    const hits = await runGlobalMessageSearch({
+      query: 'ping',
+      filters: {
+        protocol: 'meshtastic',
+        direction: 'outbound',
+        ownNodeIdsByProtocol: { meshtastic: new Set([1]) },
+      },
+      api,
+      meshtasticIdentityId: 'mt-id',
+      enabledProtocols: ['meshtastic'],
+      limitPerProtocol: 1,
+    });
+    expect(hits.map((h) => h.dbId)).toEqual([99]);
+    expect(api.searchMessages.mock.calls.map((c) => c[3])).toEqual([undefined, 1, 2, 3, 4, 5]);
   });
 
   it('skips reticulum without identity', async () => {

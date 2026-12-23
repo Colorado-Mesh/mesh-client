@@ -305,6 +305,7 @@ import { useTakRemoteStatus } from './hooks/useTakRemoteRelay';
 import { useTakServer } from './hooks/useTakServer';
 import { useUnseenEmergencyAlerts } from './hooks/useUnseenEmergencyAlerts';
 import { useWardriveIngest } from './hooks/useWardriveIngest';
+import { useWaypointGeofenceWatcher } from './hooks/useWaypointGeofenceWatcher';
 import { useWeatherForecastIngest } from './hooks/useWeatherForecastIngest';
 import { ChatSurface, ConnectionPanel, LogPanel, NodeListPanel } from './lazyAppPanels';
 import { ContactGroupsModal, NodeDetailModal, ReticulumPeerDetailModal } from './lazyModals';
@@ -410,6 +411,7 @@ import {
   TOPOLOGY_PANEL_INDEX,
 } from './lib/appTabMappings';
 import { SHELL_COMPACT_QUERY } from './lib/bottomNav';
+import { loadChatKeywordAlertRules } from './lib/chatKeywordAlerts';
 import {
   meshcomChatMessageRoute,
   meshcoreChatMessageRoute,
@@ -907,6 +909,9 @@ function AppContent() {
     });
     void loadMeshcomCallsignWatchlist().catch((error: unknown) => {
       console.warn('mcL0331 [App] MeshCom watchlist hydrate failed ' + errLikeToLogString(error));
+    });
+    void loadChatKeywordAlertRules().catch((error: unknown) => {
+      console.warn('mcL1667 [App] chat keyword alerts hydrate failed ' + errLikeToLogString(error));
     });
   }, []);
 
@@ -2414,6 +2419,28 @@ function AppContent() {
     identityId: focusedIdentityId,
     protocol,
     ourPosition: activeOurPosition,
+  });
+  const meshtasticWaypoints = useNodeStore((s) =>
+    meshtasticIdentityId ? s.waypoints[meshtasticIdentityId] : undefined,
+  );
+  const meshtasticNodes = useNodeStore((s) =>
+    meshtasticIdentityId ? s.nodes[meshtasticIdentityId] : undefined,
+  );
+  const meshtasticFavoriteNodeIds = useMemo(
+    () =>
+      new Set(
+        Object.values(meshtasticNodes ?? {})
+          .filter((node) => node.favorited === true)
+          .map((node) => node.nodeId),
+      ),
+    [meshtasticNodes],
+  );
+  useWaypointGeofenceWatcher({
+    active: protocol === 'meshtastic',
+    identityId: meshtasticIdentityId,
+    waypoints: meshtasticWaypoints,
+    ourPosition: activeOurPosition,
+    favoriteNodeIds: meshtasticFavoriteNodeIds,
   });
   const activeTelemetry = asTelemetryPoints(activeRuntime.telemetry);
   const activeSignalTelemetry = asTelemetryPoints(activeRuntime.signalTelemetry);

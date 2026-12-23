@@ -589,7 +589,8 @@
     "unitMillimeters": "毫米",
     "unitInches": "英寸",
     "unitsResetToSystem": "匹配我的系统",
-    "unitsAutoHint": "将任何设备将系统切换到自定义。"
+    "unitsAutoHint": "将任何设备将系统切换到自定义。",
+    "chatKeywordAlertsHeading": "关键词和 regex 消息提醒"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -11614,5 +11615,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "当新消息文本与关键字或正则表达式(以 {{max}} 规则为规则)时,将发出提醒。警报绕过对话,向全球声音的沉默致敬。MECP紧急情况会自行制定警报政策。",
+    "placeholder": "关键词或 regex",
+    "patternAria": "消息提醒的关键词或正则表达式",
+    "regex": "雷格克斯",
+    "scope": "警报规则的协议范围",
+    "scopeAll": "所有协议",
+    "add": "添加规则",
+    "addAria": "添加关键词提醒规则",
+    "listAria": "关键词警报规则",
+    "removeAria": "删除关键字提醒 {{pattern}}",
+    "empty": "无关键词警报规则。",
+    "invalidRegex": "这种正则表达式无效。",
+    "saveFailed": "无法保存关键字提醒规则。",
+    "alertTitle": "关键词提醒:{{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "输入 haypoint 地理标志:{{name}}",
+    "enterBody": "您的桌面位置输入了 {{name}} 地理标志。",
+    "exitTitle": "左路点地理:{{name}}",
+    "exitBody": "桌面位置留下了 {{name}} 地理标志。"
   }
 }

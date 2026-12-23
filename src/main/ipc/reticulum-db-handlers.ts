@@ -423,12 +423,16 @@ export function registerReticulumDbIpcHandlers({
 
   ipcMain.handle(
     'db:searchReticulumMessages',
-    (event, identityId: string, query: string, limit = 200) => {
+    (event, identityId: string, query: string, limit = 200, offset = 0) => {
       try {
         assertIpcSender(event, 'db:searchReticulumMessages');
         if (typeof identityId !== 'string' || identityId.length > 128) return [];
         if (typeof query !== 'string' || query.length > 256) return [];
         const safeLimit = clampQueryLimit(limit, { default: 200, max: 5000 });
+        const safeOffset =
+          typeof offset === 'number' && Number.isFinite(offset)
+            ? Math.min(Math.max(0, Math.floor(offset)), 100_000)
+            : 0;
         const db = getDbForIpc('db:searchReticulumMessages');
         if (!db) return [];
         const ftsQuery = buildFtsMatchQuery(query);
@@ -438,18 +442,18 @@ export function registerReticulumDbIpcHandlers({
               `SELECT r.* FROM reticulum_messages r
              INNER JOIN reticulum_messages_fts ON reticulum_messages_fts.rowid = r.id
              WHERE r.identity_id = ? AND reticulum_messages_fts MATCH ?
-             ORDER BY COALESCE(r.received_at, r.timestamp) DESC LIMIT ?`,
+             ORDER BY COALESCE(r.received_at, r.timestamp) DESC LIMIT ? OFFSET ?`,
             )
-            .all<Record<string, unknown>>(identityId, ftsQuery, safeLimit);
+            .all<Record<string, unknown>>(identityId, ftsQuery, safeLimit, safeOffset);
         }
         const pattern = `%${query.replace(/[%_]/g, '')}%`;
         return db
           .prepareOnce(
             `SELECT * FROM reticulum_messages
            WHERE identity_id = ? AND payload LIKE ? COLLATE NOCASE
-           ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+           ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ? OFFSET ?`,
           )
-          .all<Record<string, unknown>>(identityId, pattern, safeLimit);
+          .all<Record<string, unknown>>(identityId, pattern, safeLimit, safeOffset);
       } catch (err) {
         finishDbIpcHandler('db:searchReticulumMessages', err);
       }

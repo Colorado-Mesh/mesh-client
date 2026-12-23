@@ -1374,56 +1374,68 @@ export function mergeDatabase(sourcePath: string) {
   }
 }
 
-export function searchMessages(identityId: string, query: string, limit = 50): unknown[] {
+export function searchMessages(
+  identityId: string,
+  query: string,
+  limit = 50,
+  offset = 0,
+): unknown[] {
   const db = getDatabase();
   const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
   const identityBind = [identityId, identityId, OFFLINE_MESHTASTIC_IDENTITY_ID] as const;
+  const safeOffset = Math.max(0, Math.floor(offset));
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
-      .prepare(
+      .prepareOnce(
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel, m.timestamp, m.to_node, m.received_at, m.mesh_beacon, m.channel_key, m.status, m.mqtt_status, m.received_via, m.local_outbound
          FROM messages m
          INNER JOIN messages_fts ON messages_fts.rowid = m.id
          WHERE ${identityMatch} AND messages_fts MATCH ?
-         ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
+         ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ? OFFSET ?`,
       )
-      .all(...identityBind, ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit, safeOffset);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
   const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
-    .prepare(
+    .prepareOnce(
       `SELECT id, sender_id, sender_name, payload, channel, timestamp, to_node, received_at, mesh_beacon, channel_key, status, mqtt_status, received_via, local_outbound
-       FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ? OFFSET ?`,
     )
-    .all(...identityBind, like, limit);
+    .all(...identityBind, like, limit, safeOffset);
 }
 
-export function searchMeshcoreMessages(identityId: string, query: string, limit = 50): unknown[] {
+export function searchMeshcoreMessages(
+  identityId: string,
+  query: string,
+  limit = 50,
+  offset = 0,
+): unknown[] {
   const db = getDatabase();
   const identityMatch = mtMcIdentityMatchSqlPositional('m.identity_id');
   const identityBind = [identityId, identityId, OFFLINE_MESHCORE_IDENTITY_ID] as const;
+  const safeOffset = Math.max(0, Math.floor(offset));
   const ftsQuery = buildFtsMatchQuery(query);
   if (ftsQuery && isMessageFtsReady(db)) {
     return db
-      .prepare(
+      .prepareOnce(
         `SELECT m.id, m.sender_id, m.sender_name, m.payload, m.channel_idx, m.timestamp, m.to_node, m.received_at
          FROM meshcore_messages m
          INNER JOIN meshcore_messages_fts ON meshcore_messages_fts.rowid = m.id
          WHERE ${identityMatch} AND meshcore_messages_fts MATCH ?
-         ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ?`,
+         ORDER BY COALESCE(m.received_at, m.timestamp) DESC LIMIT ? OFFSET ?`,
       )
-      .all(...identityBind, ftsQuery, limit);
+      .all(...identityBind, ftsQuery, limit, safeOffset);
   }
   const like = `%${escapeSqlLikePattern(query)}%`;
   const identityOnly = mtMcIdentityMatchSqlPositional();
   return db
-    .prepare(
+    .prepareOnce(
       `SELECT id, sender_id, sender_name, payload, channel_idx, timestamp, to_node, received_at
-       FROM meshcore_messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ?`,
+       FROM meshcore_messages WHERE ${identityOnly} AND payload LIKE ? ESCAPE '\\' ORDER BY COALESCE(received_at, timestamp) DESC LIMIT ? OFFSET ?`,
     )
-    .all(...identityBind, like, limit);
+    .all(...identityBind, like, limit, safeOffset);
 }
 
 export function deleteNodesBySource(source: string): number {

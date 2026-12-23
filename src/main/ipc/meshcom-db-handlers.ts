@@ -18,6 +18,7 @@ import {
   MESHCOM_MAX_TEXT_LEN,
 } from '../../shared/meshcomConstants';
 import type { NodeSqliteDB } from '../db-compat';
+import { buildFtsMatchQuery, isMessageFtsReady } from '../messageFts';
 import type { MeshcomDbDegradedPayload } from './meshcom-db-status';
 import { MESHCOM_DB_DEGRADED_CHANNEL } from './meshcom-db-status';
 
@@ -805,10 +806,14 @@ export function registerMeshcomDbIpcHandlers({
 
   ipcMain.handle(
     'db:searchMeshcomMessages',
-    (event, identityId?: unknown, query?: unknown, limit = 100) => {
+    (event, identityId?: unknown, query?: unknown, limit = 100, offset = 0) => {
       try {
         assertIpcSender(event, 'db:searchMeshcomMessages');
         const safeLimit = clampQueryLimit(limit, { default: 100, max: 500 });
+        const safeOffset =
+          typeof offset === 'number' && Number.isFinite(offset)
+            ? Math.min(Math.max(0, Math.floor(offset)), 100_000)
+            : 0;
         const db = getDbForIpc('db:searchMeshcomMessages');
         if (!db) return [];
         if (typeof identityId !== 'string' || !identityId.trim()) {
@@ -817,15 +822,39 @@ export function registerMeshcomDbIpcHandlers({
         if (typeof query !== 'string') return [];
         const q = query.trim().slice(0, MAX_SEARCH_QUERY_LEN);
         if (!q) return [];
+        const identity = identityId.trim().slice(0, MAX_IDENTITY_LEN);
+        const ftsQuery = buildFtsMatchQuery(q);
+        // FTS tokenization discards punctuation, so fall back to literal LIKE for tokens
+        // containing anything except letters/numbers (e.g. "100%", "alpine_rescue").
+        const ftsSafe = q
+          .split(/\s+/)
+          .filter(Boolean)
+          .every((token) => /^[\p{L}\p{N}]+$/u.test(token));
+        if (ftsQuery && ftsSafe && isMessageFtsReady(db)) {
+          return db
+            .prepareOnce(
+              `SELECT m.* FROM meshcom_messages m
+               INNER JOIN meshcom_messages_fts ON meshcom_messages_fts.rowid = m.id
+               WHERE m.identity_id = @identity AND meshcom_messages_fts MATCH @match
+               ORDER BY COALESCE(CASE WHEN m.received_at IS NOT NULL AND m.received_at <= @max_receipt THEN m.received_at END, m.timestamp) DESC, m.id DESC
+               LIMIT @limit OFFSET @offset`,
+            )
+            .all<Record<string, unknown>>({
+              identity,
+              match: ftsQuery,
+              max_receipt: maxQueryableChatReceiptMs(),
+              limit: safeLimit,
+              offset: safeOffset,
+            });
+        }
         const tokens = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TOKENS);
         if (tokens.length === 0) return [];
-
-        const identity = identityId.trim().slice(0, MAX_IDENTITY_LEN);
         const maxReceipt = maxQueryableChatReceiptMs();
         const params: Record<string, string | number> = {
           identity,
           max_receipt: maxReceipt,
           limit: safeLimit,
+          offset: safeOffset,
         };
         const tokenClauses: string[] = [];
         for (let i = 0; i < tokens.length; i++) {
@@ -840,7 +869,7 @@ export function registerMeshcomDbIpcHandlers({
           .prepareOnce(
             `SELECT * FROM meshcom_messages
              WHERE identity_id = @identity AND ${tokenClauses.join(' AND ')}
-             ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
+             ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit OFFSET @offset`,
           )
           .all<Record<string, unknown>>(params);
       } catch (err) {

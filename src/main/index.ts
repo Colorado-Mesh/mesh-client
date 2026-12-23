@@ -254,6 +254,11 @@ import { registerWeatherIpcHandlers } from './ipc/weather-handlers';
 import { createIpcRateLimiter } from './ipcRateLimit';
 import { listMeshcoreDmPeersFromDb, listMeshtasticDmPeersFromDb } from './listDmPeers';
 import { snapshotLiveSessionMeter } from './live-session-meter';
+import {
+  formatChatHistoryExport,
+  loadChatHistoryRows,
+  parseChatHistoryExportRequest,
+} from './loadChatHistoryExport';
 import { fetchLinkPreview } from './loadFetchLinkPreview';
 import { loadMeshcoreMqttAdapterClass, loadMeshcoreMqttPoolClass } from './loadMeshcoreMqttPool';
 import { loadMeshtasticFeedPoolClass } from './loadMeshtasticFeedPool';
@@ -4549,6 +4554,7 @@ const APP_SETTINGS_ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'meshtasticRemoteAdminKeyByNode',
   'scheduledBroadcastsEnabled',
   'meshcomCallsignWatchlist',
+  'chatKeywordAlerts',
   HOBBYIST_SETTING_KEYS.localApiEnabled,
   HOBBYIST_SETTING_KEYS.localApiAuthEnabled,
   HOBBYIST_SETTING_KEYS.localApiPort,
@@ -4558,6 +4564,8 @@ const APP_SETTINGS_ALLOWED_KEYS: ReadonlySet<string> = new Set([
 const APP_SETTINGS_MAX_VALUE_LENGTH = 256;
 /** JSON array of up to 50 base callsigns (see MESHCOM_CALLSIGN_WATCHLIST_MAX). */
 const MESHCOM_CALLSIGN_WATCHLIST_MAX_VALUE_LENGTH = 2048;
+/** JSON array of up to 50 keyword/regex rules (200-char patterns). */
+const CHAT_KEYWORD_ALERTS_MAX_VALUE_LENGTH = 32768;
 
 function isAppSettingsKeyAllowed(key: string): boolean {
   return (
@@ -4586,6 +4594,7 @@ function appSettingsMaxValueLengthForKey(key: string): number {
   if (key === 'notificationSounds') return 4096;
   if (key === 'meshtasticOwnNodeNumsByPublicKey') return 4096;
   if (key === 'meshcomCallsignWatchlist') return MESHCOM_CALLSIGN_WATCHLIST_MAX_VALUE_LENGTH;
+  if (key === 'chatKeywordAlerts') return CHAT_KEYWORD_ALERTS_MAX_VALUE_LENGTH;
   if (
     key.startsWith(MESHCORE_ROOM_CREDENTIAL_SETTING_PREFIX) ||
     key.startsWith(MESHCORE_REPEATER_CREDENTIAL_SETTING_PREFIX)
@@ -6016,6 +6025,42 @@ ipcMain.handle('chat:export', async (event, messages: unknown) => {
   }
 });
 
+ipcMain.handle('chat:exportHistory', async (event, rawRequest: unknown) => {
+  if (!validateIpcSender(event)) throw new Error('IPC sender validation failed');
+  exportIpcRateLimit.checkOrThrow();
+  const req = parseChatHistoryExportRequest(rawRequest);
+  const formatRaw = req.format ?? 'jsonl';
+  const db = getDbForIpc('chat:exportHistory');
+  if (!db) return { success: false, reason: 'empty' };
+  const rows = loadChatHistoryRows(db, req);
+  if (rows.length === 0) return { success: false, reason: 'empty' };
+  if (!mainWindow) return { success: false, reason: 'cancelled' };
+  try {
+    const ext = formatRaw === 'jsonl' ? 'jsonl' : formatRaw;
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export chat history',
+      defaultPath: `mesh-chat-history-${new Date().toISOString().slice(0, 10)}.${ext}`,
+      filters: [
+        { name: 'JSON Lines', extensions: ['jsonl'] },
+        { name: 'CSV', extensions: ['csv'] },
+        { name: 'Text', extensions: ['txt'] },
+      ],
+    });
+    if (result.canceled || !result.filePath) return { success: false, reason: 'cancelled' };
+    const chosenExt = path.extname(result.filePath).toLowerCase();
+    const chosenFormat = chosenExt === '.csv' ? 'csv' : chosenExt === '.txt' ? 'txt' : 'jsonl';
+    const body = formatChatHistoryExport(rows, chosenFormat);
+    await fs.promises.writeFile(result.filePath, body, 'utf8');
+    return { success: true, path: result.filePath, count: rows.length };
+  } catch (err) {
+    console.error(
+      'mcL1666 [IPC] chat:exportHistory failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+    throw err;
+  }
+});
+
 ipcMain.handle('mecp:appendReceived', async (event, entry: unknown) => {
   if (!validateIpcSender(event)) throw new Error('IPC sender validation failed');
   if (!isValidMecpAppendPayload(entry)) {
@@ -6676,27 +6721,34 @@ async function registerIdentityHydrationIpc(): Promise<void> {
   }
 }
 
-ipcMain.handle('db:searchMessages', (event, identityId: unknown, query: string, limit?: number) => {
-  try {
-    assertIpcSender(event, 'db:searchMessages');
-    if (!getDbForIpc('db:searchMessages')) return [];
-    if (typeof query !== 'string' || query.length > 500) return [];
-    const identity = resolvePersistedMtMcIdentityId(identityId, 'db:searchMessages');
-    return searchMessages(identity, query, Math.min(limit ?? 50, 200));
-  } catch (err) {
-    finishDbIpcHandler('db:searchMessages', err);
-  }
-});
+ipcMain.handle(
+  'db:searchMessages',
+  (event, identityId: unknown, query: string, limit?: number, offset?: number) => {
+    try {
+      assertIpcSender(event, 'db:searchMessages');
+      if (!getDbForIpc('db:searchMessages')) return [];
+      if (typeof query !== 'string' || query.length > 500) return [];
+      const identity = resolvePersistedMtMcIdentityId(identityId, 'db:searchMessages');
+      const safeLimit = Math.min(Math.max(1, Math.floor(limit ?? 50)), 200);
+      const safeOffset = Math.min(Math.max(0, Math.floor(offset ?? 0)), 100_000);
+      return searchMessages(identity, query, safeLimit, safeOffset);
+    } catch (err) {
+      finishDbIpcHandler('db:searchMessages', err);
+    }
+  },
+);
 
 ipcMain.handle(
   'db:searchMeshcoreMessages',
-  (event, identityId: unknown, query: string, limit?: number) => {
+  (event, identityId: unknown, query: string, limit?: number, offset?: number) => {
     try {
       assertIpcSender(event, 'db:searchMeshcoreMessages');
       if (!getDbForIpc('db:searchMeshcoreMessages')) return [];
       if (typeof query !== 'string' || query.length > 500) return [];
       const identity = resolvePersistedMtMcIdentityId(identityId, 'db:searchMeshcoreMessages');
-      return searchMeshcoreMessages(identity, query, Math.min(limit ?? 50, 200));
+      const safeLimit = Math.min(Math.max(1, Math.floor(limit ?? 50)), 200);
+      const safeOffset = Math.min(Math.max(0, Math.floor(offset ?? 0)), 100_000);
+      return searchMeshcoreMessages(identity, query, safeLimit, safeOffset);
     } catch (err) {
       finishDbIpcHandler('db:searchMeshcoreMessages', err);
     }

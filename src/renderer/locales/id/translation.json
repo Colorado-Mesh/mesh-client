@@ -591,7 +591,8 @@
     "unitInches": "Inik",
     "unitsResetToSystem": "Cocok sistem saya",
     "unitsAutoHint": "Mengubah unit apa pun mengubah sistem menjadi Custom.",
-    "gpsSourceAdvert": "Radio diiklankan posisi: {{coords}}"
+    "gpsSourceAdvert": "Radio diiklankan posisi: {{coords}}",
+    "chatKeywordAlertsHeading": "Peringatan pesan kata kunci dan regex"
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -11600,5 +11601,28 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Waspada ketika teks pesan baru cocok dengan kata kunci atau ekspresi reguler (hingga aturan {{max}}). Peringatan memotong bisu percakapan dan menghormati bisu global untuk suara. Keadaan darurat MECP mempertahankan kebijakan siaga mereka sendiri.",
+    "placeholder": "Kata kunci atau regex",
+    "patternAria": "Kata kunci atau ekspresi biasa untuk peringatan pesan",
+    "regex": "Regex",
+    "scope": "Ruang lingkup protokol untuk aturan siaga",
+    "scopeAll": "Semua protokol",
+    "add": "Menambahkan aturan",
+    "addAria": "Tambahkan aturan peringatan kata kunci",
+    "listAria": "Aturan peringatan kata kunci",
+    "removeAria": "Hapus kata kunci peringatan {{pattern}}",
+    "empty": "Tidak ada aturan peringatan kata kunci.",
+    "invalidRegex": "Ekspresi reguler itu tidak valid.",
+    "saveFailed": "Tidak bisa menyimpan aturan peringatan kata kunci.",
+    "alertTitle": "Peringatan kata kunci: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Masukkan cara titik geofence: {{name}}",
+    "enterBody": "Posisi desktop Anda memasuki geofence {{name}}.",
+    "exitTitle": "Geografi waypoint kiri: {{name}}",
+    "exitBody": "Posisi desktop Anda meninggalkan geofence {{name}}."
   }
 }
