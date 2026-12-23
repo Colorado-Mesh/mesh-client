@@ -2125,7 +2125,9 @@
       "brokerError": "{{name}}: {{reason}}",
       "advancedTitle": "詳細設定：手動フィード",
       "advancedHelp": "自分のサーバーなど、オブザーバーが対応していないブローカー用です。フィードは無線機が受信したパケットだけを送信し、無線機の状態は送信しません。最大 {{maxSaved}} 件まで保存でき、同時に接続できるのはオブザーバーと合わせて最大 {{maxEnabled}} 件です。",
-      "addFeed": "フィードを追加"
+      "addFeed": "フィードを追加",
+      "noChatBroker": "チャットブローカーの設定は不要。以下のオブザーバーを使用してパケットを共有したり、MQTTチャット用のブローカーを追加したりしてください。",
+      "addChatBroker": "チャットブローカーを追加"
     },
     "meshcoreObserver": {
       "title": "オブザーバー",
@@ -2137,10 +2139,12 @@
       "statusKey": "この無線機は、アナライザーへのサインインに使う秘密キーをアプリに渡していません。無線パネルで MeshCore 設定をインポートしてください。キーはこのコンピューターから出ません。",
       "statusConnecting": "まだ接続されているアナライザーはありません。",
       "statusSharing": "この無線機が受信した内容を共有しています。",
+      "statusSharingPartial": "{{total}} 個中 {{connected}} 個のアナライザーと共有しています。",
       "noPackets": "まだパケットを受信していません。",
       "packets": "共有したパケット: {{packets}}。最新: {{when}}。",
       "limit": "接続スロットがすべて使用中です。フィードを 1 つ切断してから、もう一度お試しください。",
-      "help": "最大 {{max}} 個まで選択できます。フィードと同じ接続スロットを使用します。1 か所に設置したままの無線機に最適です。"
+      "help": "最大 {{max}} 個まで選択できます。フィードと同じ接続スロットを使用します。1 か所に設置したままの無線機に最適です。",
+      "statusReconnecting": "再接続中"
     },
     "iataPicklist": {
       "label": "エリアIATA",
@@ -2238,7 +2242,9 @@
     "subnetMismatch": {
       "toast": "このコンピュータは{{local}}上におり、{{target}}と同じネットワークではありません。ラジオが使用しているネットワークに再参加します。",
       "localUnknown": "別のネットワーク"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh は、コロラド州のリージョンコード({{codes}})またはテストのみを受け付けています。{{iata}} はブローカーによって拒否されています。",
+    "coloradoUseSuggestedIata": "{{iata}} を使用してください"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
@@ -3455,7 +3461,8 @@
       "connackTimeout": "前に「クライアント エラー」行が表示されない場合は、TLS/WebSocket ハンドシェイクが停止している可能性があります (別のネットワークを試してください。アプリは WSS に IPv4 を優先します)。",
       "subscribeFailed": "ブローカーは、このトピックに対するワイルドカード サブスクライブを拒否する場合があります。ブローカーが許可している場合、メッセージは引き続き到着する可能性があります。",
       "keepalive": "サーバーが MQTT ping に応答しなくなりました (アイドル タイムアウト、ネットワーク ドロップ、またはブローカーがセッションを閉じた)。再接続するか、リンクを確認してください。",
-      "tlsHandshake": "TLSハンドシェイクに失敗しました（ブローカー証明書、SNI、またはホスト）。MeshMapperの場合は、mqtt.meshmapper.net （.ccではありません）を使用します。別のネットワークを試すか、MeshMapperプリセットをリセットしてください。"
+      "tlsHandshake": "TLSハンドシェイクに失敗しました（ブローカー証明書、SNI、またはホスト）。MeshMapperの場合は、mqtt.meshmapper.net （.ccではありません）を使用します。別のネットワークを試すか、MeshMapperプリセットをリセットしてください。",
+      "brokerClosedAfterConnect": "ブローカーは接続直後に接続を終了しました。エリアIATA、トピックプレフィックス、またはブローカーアクセスを確認し、再試してください。"
     }
   },
   "meshcoreContactSettings": {

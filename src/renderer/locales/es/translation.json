@@ -2126,7 +2126,9 @@
       "brokerError": "{{name}}: {{reason}}",
       "advancedTitle": "Avanzado: feeds manuales",
       "advancedHelp": "Para brokers que el Observador no cubre, como su propio servidor. Un feed envía los paquetes que escucha su radio, sin el estado de la radio. Puede guardar hasta {{maxSaved}}; se conectan hasta {{maxEnabled}} a la vez, compartidos con el Observador.",
-      "addFeed": "Añadir feed"
+      "addFeed": "Añadir feed",
+      "noChatBroker": "No hay broker de chat configurado. Utilice el observador a continuación para compartir paquetes, o añadir un broker para MQTT chat.",
+      "addChatBroker": "Añadir broker de chat"
     },
     "meshcoreObserver": {
       "title": "Observador",
@@ -2141,7 +2143,9 @@
       "noPackets": "Aún no se han escuchado paquetes.",
       "packets": "Paquetes compartidos: {{packets}}. Último: {{when}}.",
       "limit": "Todas las ranuras de conexión están en uso. Desconecte un feed e inténtelo de nuevo.",
-      "help": "Elija hasta {{max}}; usan las mismas ranuras de conexión que los feeds. Funciona mejor con una radio que permanece en un mismo lugar."
+      "help": "Elija hasta {{max}}; usan las mismas ranuras de conexión que los feeds. Funciona mejor con una radio que permanece en un mismo lugar.",
+      "statusReconnecting": "Reconectar",
+      "statusSharingPartial": "Compartir con {{connected}} de analizadores {{total}}."
     },
     "iataPicklist": {
       "label": "Zona IATA",
@@ -2239,7 +2243,9 @@
     "subnetMismatch": {
       "toast": "Este equipo está en {{local}}, que no es la misma red que {{target}}. Reincorde la red que está utilizando la radio.",
       "localUnknown": "Una red diferente"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh solo acepta códigos de la región de Colorado ({{codes}}) o prueba — {{iata}} es rechazada por el corredor.",
+    "coloradoUseSuggestedIata": "Uso {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",
@@ -3456,7 +3462,8 @@
       "connackTimeout": "Si no ve ninguna línea anterior de \"error del cliente\", es posible que el protocolo de enlace TLS/WebSocket se esté deteniendo (pruebe con otra red; la aplicación prefiere IPv4 para WSS).",
       "subscribeFailed": "El corredor puede denegar la suscripción comodín sobre este tema; Es posible que aún lleguen mensajes si el corredor lo permite.",
       "keepalive": "El servidor dejó de responder a los pings de MQTT (tiempo de espera de inactividad, caída de la red o el agente cerró la sesión). Vuelva a conectarse o verifique su enlace.",
-      "tlsHandshake": "Error en el apretón de manos TLS (certificado de bróker, SNI o host). Para MeshMapper use mqtt.meshmapper.net (no .cc). Pruebe con otra red o restablezca el ajuste preestablecido de MeshMapper."
+      "tlsHandshake": "Error en el apretón de manos TLS (certificado de bróker, SNI o host). Para MeshMapper use mqtt.meshmapper.net (no .cc). Pruebe con otra red o restablezca el ajuste preestablecido de MeshMapper.",
+      "brokerClosedAfterConnect": "El broker cerró la conexión justo después de conectarse. Revise su IATA de área, prefijo de tema o acceso de corredor, y luego vuelva a intentar."
     }
   },
   "meshcoreContactSettings": {

@@ -2154,7 +2154,9 @@
       "brokerError": "{{name}}: {{reason}}",
       "advancedTitle": "Pokročilé: ruční kanály",
       "advancedHelp": "Pro brokery, které Pozorovatel nepokrývá, například váš vlastní server. Kanál odesílá pakety, které vaše rádio zachytí, bez stavu rádia. Uložit lze až {{maxSaved}}; najednou se připojí nejvýše {{maxEnabled}}, společně s Pozorovatelem.",
-      "addFeed": "Přidat kanál"
+      "addFeed": "Přidat kanál",
+      "noChatBroker": "Žádný chat broker nakonfigurován. Pomocí níže uvedeného Observeru sdílení paketů nebo přidání makléře pro chat MQTT.",
+      "addChatBroker": "Přidat chat broker"
     },
     "meshcoreObserver": {
       "title": "Pozorovatel",
@@ -2169,7 +2171,9 @@
       "noPackets": "Zatím nebyly zachyceny žádné pakety.",
       "packets": "Sdílené pakety: {{packets}}. Poslední: {{when}}.",
       "limit": "Všechna místa pro připojení jsou obsazená. Odpojte některý kanál a zkuste to znovu.",
-      "help": "Vyberte nejvýše {{max}}; používají stejná místa pro připojení jako kanály. Nejlépe funguje s rádiem, které zůstává na jednom místě."
+      "help": "Vyberte nejvýše {{max}}; používají stejná místa pro připojení jako kanály. Nejlépe funguje s rádiem, které zůstává na jednom místě.",
+      "statusReconnecting": "Opětovné propojení",
+      "statusSharingPartial": "Sdílení s {{connected}} {{total}} analyzátorů."
     },
     "iataPicklist": {
       "label": "Oblast IATA",
@@ -2267,7 +2271,9 @@
     "subnetMismatch": {
       "toast": "Tento počítač je na {{local}}, což není stejná síť jako {{target}}. Znovu se připojte k síti, kterou rádio používá.",
       "localUnknown": "jinou síť"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh přijímá pouze kódy Colorado regionu ({{codes}}) nebo test - {{iata}} je odmítnut makléřem.",
+    "coloradoUseSuggestedIata": "Použití {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",
@@ -3490,7 +3496,8 @@
       "connackTimeout": "Pokud nevidíte žádný předchozí řádek „chyba klienta“, může se stát, že se navázání spojení TLS/WebSocket zasekává (zkuste jinou síť; aplikace preferuje IPv4 pro WSS).",
       "subscribeFailed": "Makléř může odmítnout odběr zástupných znaků na toto téma; zprávy mohou stále docházet, pokud to broker dovolí.",
       "keepalive": "Server přestal reagovat na pingy MQTT (časový limit nečinnosti, výpadek sítě nebo zprostředkovatel ukončil relaci). Znovu se připojte nebo zkontrolujte svůj odkaz.",
-      "tlsHandshake": "TLS handshake se nezdařil (certifikát makléře, sni nebo hostitele). Pro MeshMapper použijte mqtt.meshmapper.net (ne .cc). Zkuste jinou síť nebo resetujte předvolbu MeshMapper."
+      "tlsHandshake": "TLS handshake se nezdařil (certifikát makléře, sni nebo hostitele). Pro MeshMapper použijte mqtt.meshmapper.net (ne .cc). Zkuste jinou síť nebo resetujte předvolbu MeshMapper.",
+      "brokerClosedAfterConnect": "Makléř uzavřel připojení hned po připojení. Zkontrolujte svůj přístup k IATA oblasti, předponě tématu nebo přístup makléře a opakujte."
     }
   },
   "meshcoreContactSettings": {

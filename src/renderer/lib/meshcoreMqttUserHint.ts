@@ -4,6 +4,10 @@ import type { MeshcorePrefixedHint, MeshcoreUserMessage } from './meshcore/meshc
 export const MQTT_PACKET_TOO_LARGE_MESSAGE_RE =
   /^Broker sent an MQTT packet larger than the (\d+)-byte safety limit; automatic reconnect is disabled\.$/;
 
+/** English sentence emitted by `MeshcoreMqttAdapter` after repeated rapid post-CONNACK drops. */
+const MQTT_BROKER_CLOSED_AFTER_CONNECT_RE =
+  /^Broker closed the connection right after connecting\b/i;
+
 function mqttPrefixedHint(message: string, hintKey: string): MeshcorePrefixedHint {
   return { type: 'prefixed', message, hintKey };
 }
@@ -24,6 +28,9 @@ export function meshcoreMqttUserFacingHint(rawMessage: string): MeshcoreUserMess
     };
   }
 
+  if (MQTT_BROKER_CLOSED_AFTER_CONNECT_RE.test(m)) {
+    return { key: 'meshcore.mqttHints.brokerClosedAfterConnect' };
+  }
   if (/not authorized|connection refused:\s*not authorized/i.test(m)) {
     return mqttPrefixedHint(m, 'meshcore.mqttHints.notAuthorized');
   }

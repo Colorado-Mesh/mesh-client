@@ -367,6 +367,61 @@ describe('meshcoreObserverEngine', () => {
     );
   });
 
+  it('disconnects a backing-off analyzer without an error when Retry is clicked', async () => {
+    saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['letsmesh-us', 'meshmapper'] });
+    radio(RADIO);
+    mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
+    connect().mockClear();
+    const disconnect = vi.mocked(mqtt().disconnect);
+    disconnect.mockClear();
+
+    await reconcileMeshcoreObserver({ retryErrors: true });
+    expect(disconnect.mock.calls).toEqual([['meshcore', 'observer:letsmesh-us']]);
+    expect(connect()).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an analyzer failure when another analyzer box is toggled, and clears on area change', async () => {
+    saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['letsmesh-us', 'meshmapper'] });
+    radio(RADIO);
+    mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
+    stop = startMeshcoreObserver();
+    await reconcileMeshcoreObserver();
+    emitError({
+      error: 'Broker closed the connection right after connecting (repeatedly).',
+      protocol: 'meshcore',
+      connectionId: 'observer:letsmesh-us',
+    });
+    expect(failures()['letsmesh-us']).toBeDefined();
+
+    // Toggling another analyzer keeps letsmesh-us's failure visible.
+    saveMeshcoreObserverSettings({
+      ...CHOSEN,
+      analyzers: ['letsmesh-us', 'meshmapper', 'waev'],
+    });
+    await reconcileMeshcoreObserver();
+    expect(failures()['letsmesh-us']).toBeDefined();
+
+    // Unchecking letsmesh-us drops its failure.
+    saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['meshmapper', 'waev'] });
+    await reconcileMeshcoreObserver();
+    expect(failures()['letsmesh-us']).toBeUndefined();
+
+    // Changing area clears failures so every analyzer starts fresh.
+    emitError({
+      error: 'Broker closed the connection right after connecting (repeatedly).',
+      protocol: 'meshcore',
+      connectionId: 'observer:waev',
+    });
+    expect(failures().waev).toBeDefined();
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/SEA',
+      analyzers: ['meshmapper', 'waev'],
+    });
+    await reconcileMeshcoreObserver();
+    expect(failures()).toEqual({});
+  });
+
   it('explains a full connection list once, and tries again when a feed closes', async () => {
     saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['letsmesh-us'] });
     radio(RADIO);
