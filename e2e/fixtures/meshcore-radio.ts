@@ -159,6 +159,9 @@ export async function startMeshcoreRadio(selfId = 171) {
         case 59:
           send(Buffer.from([25, 0, 3]));
           break;
+        case 64:
+          send(Buffer.from([28]));
+          break;
         case 56:
           send(
             Buffer.concat([

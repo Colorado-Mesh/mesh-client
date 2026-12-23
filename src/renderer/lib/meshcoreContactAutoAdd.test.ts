@@ -22,12 +22,22 @@ import {
 } from './meshcoreContactAutoAdd';
 
 describe('meshcoreContactAutoAdd', () => {
-  it('meshcoreCoerceRadioRxFrame accepts Uint8Array and ArrayBufferView', () => {
+  it('meshcoreCoerceRadioRxFrame accepts Uint8Array, ArrayBufferView, and plain frame arrays', () => {
     const u = new Uint8Array([1, 2, 3]);
     expect(meshcoreCoerceRadioRxFrame(u)).toEqual(u);
     const buf = new ArrayBuffer(2);
     new Uint8Array(buf).set([9, 8]);
     expect(Array.from(meshcoreCoerceRadioRxFrame(new DataView(buf))!)).toEqual([9, 8]);
+    expect(meshcoreCoerceRadioRxFrame([25, 0, 3])).toEqual(new Uint8Array([25, 0, 3]));
+    expect(meshcoreCoerceRadioRxFrame([])).toBeNull();
+    expect(meshcoreCoerceRadioRxFrame([256])).toBeNull();
+    // eslint-disable-next-line no-sparse-arrays -- explicitly verify sparse RX arrays are rejected
+    expect(meshcoreCoerceRadioRxFrame([25, , 3])).toBeNull();
+    const inherited = new Array<number>(3);
+    inherited[0] = 25;
+    inherited[2] = 3;
+    Object.setPrototypeOf(inherited, { 1: 0 });
+    expect(meshcoreCoerceRadioRxFrame(inherited)).toBeNull();
     expect(meshcoreCoerceRadioRxFrame(null)).toBeNull();
   });
 
