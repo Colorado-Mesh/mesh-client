@@ -142,7 +142,7 @@ function createManagerStub() {
     stop: vi.fn().mockResolvedValue(undefined),
     getStatus: vi.fn().mockReturnValue({ running: true, port: 8080, pid: 123 }),
     syncInterfaceIssueScope: vi.fn().mockReturnValue({ running: true, port: 8080, pid: 123 }),
-    clearBleBondIssuesForOnlineInterfaces: vi
+    clearInterfaceIssuesForOnlineInterfaces: vi
       .fn()
       .mockReturnValue({ running: true, port: 8080, pid: 123 }),
     proxyGet: vi.fn().mockResolvedValue({ ok: true }),
@@ -195,7 +195,7 @@ describe('registerReticulumIpcHandlers', () => {
         'reticulum:stop',
         'reticulum:getStatus',
         'reticulum:syncInterfaceIssueScope',
-        'reticulum:clearBleBondIssuesForOnlineInterfaces',
+        'reticulum:clearInterfaceIssuesForOnlineInterfaces',
         'reticulum:proxyGet',
         'reticulum:proxyPost',
         'reticulum:voiceSendAudio',
@@ -392,19 +392,19 @@ describe('registerReticulumIpcHandlers', () => {
     });
   });
 
-  describe('reticulum:clearBleBondIssuesForOnlineInterfaces', () => {
-    it('parses names and delegates to manager.clearBleBondIssuesForOnlineInterfaces', () => {
-      const result = handlers.get('reticulum:clearBleBondIssuesForOnlineInterfaces')?.(event, [
+  describe('reticulum:clearInterfaceIssuesForOnlineInterfaces', () => {
+    it('parses names and delegates to manager.clearInterfaceIssuesForOnlineInterfaces', () => {
+      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(event, [
         'RNode 41F4',
         '  ',
       ]);
-      expect(manager.clearBleBondIssuesForOnlineInterfaces).toHaveBeenCalledWith(['RNode 41F4']);
+      expect(manager.clearInterfaceIssuesForOnlineInterfaces).toHaveBeenCalledWith(['RNode 41F4']);
       expect(result).toEqual({ running: true, port: 8080, pid: 123 });
     });
 
     it('returns idleStatus when there is no manager', () => {
       getManagerResult = null;
-      const result = handlers.get('reticulum:clearBleBondIssuesForOnlineInterfaces')?.(event, [
+      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(event, [
         'RNode',
       ]);
       expect(result).toBe(IDLE_STATUS);

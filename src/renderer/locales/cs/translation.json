@@ -2160,6 +2160,7 @@
       "title": "Pozorovatel",
       "shares": "Sdílí pakety MeshCore, které vaše rádio zachytí, s analyzátory, které vyberete, spolu s jeho názvem, veřejným klíčem, modelem, firmwarem, nastavením rádia a stavem baterie. Vaše poloha se nepřidává.",
       "analyzers": "Analyzátory",
+      "coloradoBlockedArea": "Colorado Mesh přijímá pouze tyto kódy Area IATA: {{allowed}} (nebo meshcore/test). Vyberte některý z nich, nebo Colorado Mesh vypněte.",
       "coloradoOnly": "pouze Colorado",
       "statusSetup": "Vyberte oblast a alespoň jeden analyzátor. Do té doby se nic nesdílí.",
       "statusRadio": "Připojte rádio MeshCore a sdílení se spustí samo.",

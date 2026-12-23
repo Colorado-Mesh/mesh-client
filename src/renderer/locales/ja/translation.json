@@ -2131,6 +2131,7 @@
       "title": "オブザーバー",
       "shares": "無線機が受信した MeshCore パケットを、選択したアナライザーと共有します。無線機の名前、公開キー、モデル、ファームウェア、無線設定、バッテリー残量も送信されます。位置情報は追加されません。",
       "analyzers": "アナライザー",
+      "coloradoBlockedArea": "Colorado Mesh が受け付ける Area IATA コードは次のとおりです: {{allowed}}（または meshcore/test）。いずれかを選ぶか、Colorado Mesh をオフにしてください。",
       "coloradoOnly": "コロラド専用",
       "statusSetup": "エリアと少なくとも 1 つのアナライザーを選択してください。それまでは何も共有されません。",
       "statusRadio": "MeshCore 無線機を接続すると、共有が自動的に始まります。",

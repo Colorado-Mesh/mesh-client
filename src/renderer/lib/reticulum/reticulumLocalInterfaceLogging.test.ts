@@ -40,7 +40,7 @@ describe('reticulumLocalInterfaceLogging', () => {
     expect(warn.mock.calls[0]?.[0]).toContain('ble://aa:bb:cc:dd:ee:ff');
   });
 
-  it('returns BLE RNode names that newly transitioned to online', () => {
+  it('returns every interface name that newly transitioned to online', () => {
     const bleRnode = {
       ...heltec,
       id: 'rnode-ble',
@@ -55,6 +55,17 @@ describe('reticulumLocalInterfaceLogging', () => {
     expect(logReticulumLocalInterfaceHealthChanges([{ ...bleRnode, status: 'up' }], [])).toEqual(
       [],
     );
+    const tcpHub = {
+      id: 'tcp-ratspeak',
+      name: 'Ratspeak',
+      type: 'tcpclient',
+      enabled: true,
+      status: 'down',
+    };
+    expect(logReticulumLocalInterfaceHealthChanges([tcpHub], [])).toEqual([]);
+    expect(logReticulumLocalInterfaceHealthChanges([{ ...tcpHub, status: 'up' }], [])).toEqual([
+      'Ratspeak',
+    ]);
   });
 
   it('logs recovery at debug and stale USB ports at warn', () => {

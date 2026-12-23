@@ -909,7 +909,7 @@ export function createElectronAPIMock(): ElectronAPI {
       stop: vi.fn().mockResolvedValue(undefined),
       getStatus: vi.fn().mockResolvedValue({ running: false, port: 0, pid: null }),
       syncInterfaceIssueScope: vi.fn().mockResolvedValue({ running: false, port: 0, pid: null }),
-      clearBleBondIssuesForOnlineInterfaces: vi
+      clearInterfaceIssuesForOnlineInterfaces: vi
         .fn()
         .mockResolvedValue({ running: false, port: 0, pid: null }),
       proxyGet: vi.fn().mockResolvedValue({ status: 'ok' }),

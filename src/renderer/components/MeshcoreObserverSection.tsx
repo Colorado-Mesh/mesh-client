@@ -22,6 +22,8 @@ import type { MQTTStatus } from '@/renderer/lib/types';
 import { useMeshcoreMqttFeedStatusStore } from '@/renderer/stores/meshcoreMqttFeedStatusStore';
 import { useMeshcoreObserverStore } from '@/renderer/stores/meshcoreObserverStore';
 import {
+  COLORADO_MESH_ALLOWED_IATA_CODES,
+  isColoradoMeshObserverAreaAllowed,
   MAX_MESHCORE_OBSERVER_ANALYZERS,
   type MeshcoreObserverState,
 } from '@/shared/meshcoreObserver';
@@ -59,6 +61,10 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const connectionStatuses = useMeshcoreMqttFeedStatusStore((s) => s.statuses);
   const running = settings.enabled && phase === 'running';
   const live = running ? polled : null;
+  const coloradoAreaBlocked =
+    settings.topicPrefix !== '' &&
+    settings.analyzers.includes('coloradomesh') &&
+    !isColoradoMeshObserverAreaAllowed(settings.topicPrefix);
 
   useEffect(() => {
     const reload = () => {
@@ -229,6 +235,13 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
                 save({ topicPrefix });
               }}
             />
+            {coloradoAreaBlocked ? (
+              <p role="alert" className="text-xs text-orange-400">
+                {t('connectionPanel.meshcoreObserver.coloradoBlockedArea', {
+                  allowed: COLORADO_MESH_ALLOWED_IATA_CODES.join(', '),
+                })}
+              </p>
+            ) : null}
           </div>
           <div
             role="group"

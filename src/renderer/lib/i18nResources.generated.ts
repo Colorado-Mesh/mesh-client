@@ -1789,6 +1789,7 @@ export type AppTranslationKey =
   | 'connectionPanel.meshcoreMqttIdentity.publicKeyMissing'
   | 'connectionPanel.meshcoreMqttIdentity.usernameBuildFailed'
   | 'connectionPanel.meshcoreObserver.analyzers'
+  | 'connectionPanel.meshcoreObserver.coloradoBlockedArea'
   | 'connectionPanel.meshcoreObserver.coloradoOnly'
   | 'connectionPanel.meshcoreObserver.help'
   | 'connectionPanel.meshcoreObserver.limit'

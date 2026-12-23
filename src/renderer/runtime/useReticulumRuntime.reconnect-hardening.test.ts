@@ -58,6 +58,13 @@ describe('useReticulumRuntime reconnect hardening (regression)', () => {
     expect(SOURCE).not.toMatch(/const wasActive = stateRef\.current\.status !== 'disconnected'/);
   });
 
+  it('starts the BLE connect grace window when the sidecar starts or restarts', () => {
+    const connectBody = extractUseCallbackBody(SOURCE, 'connect');
+    const restartBody = extractUseCallbackBody(SOURCE, 'restartStackOnce');
+    expect(connectBody).toContain('beginReticulumBleConnectGrace();');
+    expect(restartBody).toContain('beginReticulumBleConnectGrace();');
+  });
+
   it('is concurrent-safe: stack connecting does not disconnect LoRa GATT sessions', () => {
     // Reticulum stack start/connect must not tear down Meshtastic/MeshCore GATT.
     // releaseGattBleCentral is reserved for bleBondRemoved recovery (dual-central pause).

@@ -4282,7 +4282,7 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     expect(screen.queryByRole('button', { name: 'Disconnect Feed 1' })).not.toBeInTheDocument();
   });
 
-  it('blocks enabling a feed past the concurrent-connection cap', async () => {
+  it('allows enabling all saved feeds within the connection cap', async () => {
     localStorage.setItem(
       FEEDS_KEY,
       JSON.stringify({
@@ -4291,18 +4291,24 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
           seededFeed(0, true),
           seededFeed(1, true),
           seededFeed(2, true),
-          seededFeed(3, false),
+          seededFeed(3, true),
+          seededFeed(4, true),
+          seededFeed(5, true),
+          seededFeed(6, true),
+          seededFeed(7, false),
         ],
       }),
     );
     renderPanel();
 
-    const toggle = screen.getByLabelText<HTMLInputElement>('Connect Feed 3 on launch');
+    const toggle = screen.getByLabelText<HTMLInputElement>('Connect Feed 7 on launch');
     expect(toggle.checked).toBe(false);
     fireEvent.click(toggle);
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/at most 3 feeds connect at once/i);
-    expect(toggle.checked).toBe(false);
+    await waitFor(() => {
+      expect(toggle.checked).toBe(true);
+    });
+    expect(screen.queryByText(/at most 8 feeds connect at once/i)).toBeNull();
   });
 
   it('names the chat entry after its preset instead of a hardcoded label', () => {
@@ -4354,6 +4360,49 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'Delete Feed 0' }));
     expect(screen.queryByText('Feed 0')).not.toBeInTheDocument();
+  });
+
+  it('deletes the chat connection back to the LetsMesh default', async () => {
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'coloradomesh');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt.meshcore.coloradomesh.org',
+        port: 443,
+        username: `v1_${'AB'.repeat(32)}`,
+        topicPrefix: 'meshcore/DEN',
+        autoLaunch: true,
+        maxRetries: 3,
+        useWebSocket: true,
+        tlsEnabled: true,
+        wsPath: '/ws',
+      }),
+    );
+    localStorage.setItem(
+      FEEDS_KEY,
+      JSON.stringify({ version: 1, chatName: 'Colorado Mesh', feeds: [] }),
+    );
+    vi.mocked(window.electronAPI.mqtt.disconnect).mockClear();
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+
+    expect(window.electronAPI.mqtt.disconnect).toHaveBeenCalledWith(
+      'meshcore',
+      MESHCORE_MQTT_CHAT_CONNECTION_ID,
+    );
+    await waitFor(() => {
+      const saved = JSON.parse(
+        localStorage.getItem('mesh-client:mqttSettings:meshcore') ?? '{}',
+      ) as Record<string, unknown>;
+      expect(saved.server).toBe('mqtt-us-v1.letsmesh.net');
+      expect(saved.topicPrefix).toBe('');
+      expect(saved.autoLaunch).toBe(false);
+      expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe('letsmesh');
+    });
+    const chatList = screen.getByRole('list', { name: 'Chat connection' });
+    expect(within(chatList).getByText('LetsMesh')).toBeInTheDocument();
+    expect(within(chatList).queryByText('Colorado Mesh')).not.toBeInTheDocument();
   });
 
   it('shows per-feed connection status from the status store', () => {

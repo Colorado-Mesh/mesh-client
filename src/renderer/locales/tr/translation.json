@@ -2132,6 +2132,7 @@
       "title": "Gözlemci",
       "shares": "Telsizinizin duyduğu MeshCore paketlerini, telsizin adı, genel anahtarı, modeli, donanım yazılımı, radyo ayarları ve pil durumuyla birlikte seçtiğiniz analizcilerle paylaşır. Konumunuz eklenmez.",
       "analyzers": "Analizciler",
+      "coloradoBlockedArea": "Colorado Mesh yalnızca şu Area IATA kodlarını kabul eder: {{allowed}} (veya meshcore/test). Birini seçin veya Colorado Mesh'yi kapatın.",
       "coloradoOnly": "yalnızca Colorado",
       "statusSetup": "Bir bölge ve en az bir analizci seçin. O zamana kadar hiçbir şey paylaşılmaz.",
       "statusRadio": "Bir MeshCore telsizi bağlayın, paylaşım kendiliğinden başlar.",

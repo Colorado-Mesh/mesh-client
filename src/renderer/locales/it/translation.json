@@ -2133,6 +2133,7 @@
       "title": "Osservatore",
       "shares": "Condivide i pacchetti MeshCore che la tua radio riceve con gli analizzatori che scegli, insieme a nome, chiave pubblica, modello, firmware, impostazioni radio e batteria. La tua posizione non viene aggiunta.",
       "analyzers": "Analizzatori",
+      "coloradoBlockedArea": "Colorado Mesh accetta solo questi codici Area IATA: {{allowed}} (o meshcore/test). Scegline uno oppure disattiva Colorado Mesh.",
       "coloradoOnly": "solo Colorado",
       "statusSetup": "Scegli un'area e almeno un analizzatore. Fino ad allora non viene condiviso nulla.",
       "statusRadio": "Collega una radio MeshCore e la condivisione parte da sola.",

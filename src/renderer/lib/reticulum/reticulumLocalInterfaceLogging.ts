@@ -2,12 +2,15 @@ import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 
 import {
   classifyReticulumLocalInterface,
+  isReticulumInterfaceOnlineStatus,
+  isReticulumRemoteInterfaceType,
   type ReticulumLocalInterfaceHealth,
   type ReticulumLocalInterfaceInput,
   reticulumLocalOfflineDisplayKind,
 } from './reticulumLocalInterfaceHealth';
 
 const healthSnapshot = new Map<string, ReticulumLocalInterfaceHealth | null>();
+const remoteOnlineSnapshot = new Map<string, boolean>();
 
 function sanitizeField(value: string | null | undefined): string {
   return sanitizeLogMessage(value?.trim() || '—');
@@ -54,13 +57,13 @@ function logHealthTransition(
 }
 
 /** Emit debug-log lines when local interface health changes (deduped per interface id).
- * Returns BLE RNode display names that newly transitioned to online (for bond-alert clear).
+ * Returns display names that newly transitioned to online, for clearing sidecar issue latches.
  */
 export function logReticulumLocalInterfaceHealthChanges(
   interfaces: readonly ReticulumLocalInterfaceInput[],
   osSerialPorts: readonly string[],
 ): string[] {
-  const newlyOnlineBleNames: string[] = [];
+  const newlyOnlineNames: string[] = [];
   const seenIds = new Set<string>();
   for (const iface of interfaces) {
     seenIds.add(iface.id);
@@ -71,14 +74,8 @@ export function logReticulumLocalInterfaceHealthChanges(
     }
     healthSnapshot.set(iface.id, health);
     logHealthTransition(iface, health, prev);
-    if (
-      health === 'online' &&
-      prev != null &&
-      prev !== 'online' &&
-      reticulumLocalOfflineDisplayKind(iface) === 'ble' &&
-      iface.name.trim()
-    ) {
-      newlyOnlineBleNames.push(iface.name.trim());
+    if (health === 'online' && prev != null && prev !== 'online' && iface.name.trim()) {
+      newlyOnlineNames.push(iface.name.trim());
     }
   }
   for (const id of healthSnapshot.keys()) {
@@ -86,7 +83,23 @@ export function logReticulumLocalInterfaceHealthChanges(
       healthSnapshot.delete(id);
     }
   }
-  return newlyOnlineBleNames;
+  const seenRemoteIds = new Set<string>();
+  for (const iface of interfaces) {
+    if (!isReticulumRemoteInterfaceType(iface.type)) continue;
+    seenRemoteIds.add(iface.id);
+    const online = iface.enabled && isReticulumInterfaceOnlineStatus(iface.status);
+    const prev = remoteOnlineSnapshot.get(iface.id);
+    remoteOnlineSnapshot.set(iface.id, online);
+    if (online && prev === false && iface.name.trim()) {
+      newlyOnlineNames.push(iface.name.trim());
+    }
+  }
+  for (const id of remoteOnlineSnapshot.keys()) {
+    if (!seenRemoteIds.has(id)) {
+      remoteOnlineSnapshot.delete(id);
+    }
+  }
+  return [...new Set(newlyOnlineNames)];
 }
 
 export function formatReticulumInterfaceStateEvent(payload: unknown): string {
@@ -126,4 +139,5 @@ export function logReticulumInterfaceStateEvent(payload: unknown): void {
 /** Test-only reset of dedupe snapshot. */
 export function resetReticulumLocalInterfaceHealthSnapshotForTests(): void {
   healthSnapshot.clear();
+  remoteOnlineSnapshot.clear();
 }

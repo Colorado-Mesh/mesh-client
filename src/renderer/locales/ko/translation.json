@@ -2132,6 +2132,7 @@
       "title": "관찰자",
       "shares": "무선기가 수신한 MeshCore 패킷을 선택한 분석기와 공유합니다. 무선기의 이름, 공개 키, 모델, 펌웨어, 무선 설정, 배터리도 함께 전송됩니다. 위치는 추가되지 않습니다.",
       "analyzers": "분석기",
+      "coloradoBlockedArea": "Colorado Mesh는 다음 Area IATA 코드만 허용합니다: {{allowed}} (또는 meshcore/test). 그중 하나를 선택하거나 Colorado Mesh를 끄세요.",
       "coloradoOnly": "콜로라도 전용",
       "statusSetup": "지역과 분석기를 하나 이상 선택하세요. 그전에는 아무것도 공유되지 않습니다.",
       "statusRadio": "MeshCore 무선기를 연결하면 공유가 자동으로 시작됩니다.",

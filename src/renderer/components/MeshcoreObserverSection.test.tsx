@@ -7,6 +7,7 @@ import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import { MESHCORE_OBSERVER_STORAGE_KEY } from '@/renderer/lib/meshcoreObserverFlags';
 import {
   loadMeshcoreObserverSettings,
+  MESHCORE_OBSERVER_ANALYZERS,
   saveMeshcoreObserverSettings,
 } from '@/renderer/lib/meshcoreObserverSettings';
 import {
@@ -15,6 +16,7 @@ import {
   useMeshcoreObserverStore,
 } from '@/renderer/stores/meshcoreObserverStore';
 import type { MeshcoreObserverState } from '@/shared/meshcoreObserver';
+import { MAX_MESHCORE_OBSERVER_ANALYZERS } from '@/shared/meshcoreObserver';
 
 import { MeshcoreObserverSection } from './MeshcoreObserverSection';
 
@@ -104,19 +106,55 @@ describe('MeshcoreObserverSection', () => {
     expect(loadMeshcoreObserverSettings()).toEqual(ON);
   });
 
-  it('allows three analyzers and no more', async () => {
+  it('allows every built-in analyzer up to the observer limit', async () => {
     const user = userEvent.setup();
-    saveMeshcoreObserverSettings(ON);
+    const allIds = MESHCORE_OBSERVER_ANALYZERS.map(({ id }) => id);
+    expect(MAX_MESHCORE_OBSERVER_ANALYZERS).toBeGreaterThanOrEqual(allIds.length);
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/DEN',
+      analyzers: allIds.slice(0, allIds.length - 1),
+    });
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
-    await user.click(analyzer(/^Waev/));
-    expect(loadMeshcoreObserverSettings().analyzers).toEqual([...ON.analyzers, 'waev']);
-    expect(analyzer(/^EastMesh/)).toBeDisabled();
+    const firstUnchecked = screen
+      .getAllByRole('checkbox')
+      .find((box) => !(box as HTMLInputElement).checked);
+    expect(firstUnchecked).toBeDefined();
+    await user.click(firstUnchecked!);
+    expect(loadMeshcoreObserverSettings().analyzers).toEqual(allIds);
     expect(screen.getByRole('group', { name: 'Analyzers' })).toHaveAccessibleDescription(
-      /up to 3/i,
+      /up to 8/i,
     );
-    await user.click(analyzer(/^MeshMapper/));
-    expect(loadMeshcoreObserverSettings().analyzers).toEqual(['letsmesh-us', 'waev']);
-    expect(analyzer(/^EastMesh/)).toBeEnabled();
+  });
+
+  it('warns when Colorado Mesh is selected with an area its broker rejects', () => {
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/WBU',
+      analyzers: ['letsmesh-us', 'coloradomesh'],
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore/WBU" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Colorado Mesh only accepts these Area IATA codes:.*DEN.*or meshcore\/test/i,
+    );
+    act(() => {
+      saveMeshcoreObserverSettings({
+        enabled: true,
+        topicPrefix: 'meshcore/DEN',
+        analyzers: ['letsmesh-us', 'coloradomesh'],
+      });
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not warn about the Colorado area when Colorado Mesh is not chosen', () => {
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/WBU',
+      analyzers: ['letsmesh-us'],
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore/WBU" />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it.each<[MeshcoreObserverPhase, RegExp]>([

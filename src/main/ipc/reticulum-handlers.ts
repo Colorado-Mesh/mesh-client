@@ -264,13 +264,13 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
   });
 
   ipcMain.handle(
-    'reticulum:clearBleBondIssuesForOnlineInterfaces',
+    'reticulum:clearInterfaceIssuesForOnlineInterfaces',
     (event, onlineInterfaceNames: unknown) => {
-      assertIpcSender(event, 'reticulum:clearBleBondIssuesForOnlineInterfaces');
+      assertIpcSender(event, 'reticulum:clearInterfaceIssuesForOnlineInterfaces');
       const names = parseEnabledInterfaceNames(onlineInterfaceNames);
       const m = getManager();
       if (!m) return idleStatus;
-      return m.clearBleBondIssuesForOnlineInterfaces(names);
+      return m.clearInterfaceIssuesForOnlineInterfaces(names);
     },
   );
 

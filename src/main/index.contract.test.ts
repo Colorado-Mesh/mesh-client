@@ -1176,7 +1176,7 @@ describe('Reticulum sidecar IPC handlers (source contract)', () => {
     expect(RETICULUM_HANDLERS_SOURCE).toContain("ipcMain.handle('reticulum:getStatus'");
     expect(RETICULUM_HANDLERS_SOURCE).toContain("'reticulum:syncInterfaceIssueScope'");
     expect(RETICULUM_HANDLERS_SOURCE).toContain(
-      "'reticulum:clearBleBondIssuesForOnlineInterfaces'",
+      "'reticulum:clearInterfaceIssuesForOnlineInterfaces'",
     );
     expect(RETICULUM_HANDLERS_SOURCE).toContain("ipcMain.handle('reticulum:proxyGet'");
     expect(RETICULUM_HANDLERS_SOURCE).toContain('settleReticulumProxyFailure');

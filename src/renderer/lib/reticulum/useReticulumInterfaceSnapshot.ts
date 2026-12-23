@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { clearReticulumBleBondIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumBleBondIssuesForOnlineInterfaces';
+import { clearReticulumInterfaceIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumInterfaceIssuesForOnlineInterfaces';
 import { syncReticulumBleRegistry } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
 import {
   beginReticulumBleConnectGrace,
@@ -188,9 +188,9 @@ export function useReticulumInterfaceSnapshot({
       setEffectivePrimaryLocalSerialInterfaceId(
         getCachedReticulumEffectivePrimaryLocalSerialInterfaceId(),
       );
-      const newlyOnlineBle = logReticulumLocalInterfaceHealthChanges(rows, paths);
-      if (newlyOnlineBle.length > 0) {
-        void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
+      const newlyOnline = logReticulumLocalInterfaceHealthChanges(rows, paths);
+      if (newlyOnline.length > 0) {
+        void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline);
       }
       await syncReticulumBleRegistry(rows);
       return { interfaces: rows, paths };

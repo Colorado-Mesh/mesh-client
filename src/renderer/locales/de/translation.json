@@ -2132,6 +2132,7 @@
       "title": "Beobachter",
       "shares": "Teilt die MeshCore-Pakete, die Ihr Funkgerät hört, mit den von Ihnen gewählten Analysediensten, zusammen mit dessen Namen, öffentlichem Schlüssel, Modell, Firmware, Funkeinstellungen und Akkustand. Ihr Standort wird nicht hinzugefügt.",
       "analyzers": "Analysedienste",
+      "coloradoBlockedArea": "Colorado Mesh akzeptiert nur diese Area-IATA-Codes: {{allowed}} (oder meshcore/test). Wähle einen davon oder deaktiviere Colorado Mesh.",
       "coloradoOnly": "nur Colorado",
       "statusSetup": "Wählen Sie ein Gebiet und mindestens einen Analysedienst. Bis dahin wird nichts geteilt.",
       "statusRadio": "Verbinden Sie ein MeshCore-Funkgerät, dann beginnt das Teilen von selbst.",

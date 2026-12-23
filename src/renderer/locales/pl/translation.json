@@ -2178,6 +2178,7 @@
       "title": "Obserwator",
       "shares": "Udostępnia pakiety MeshCore słyszane przez Twoje radio wybranym analizatorom, razem z jego nazwą, kluczem publicznym, modelem, oprogramowaniem, ustawieniami radia i stanem baterii. Twoja lokalizacja nie jest dodawana.",
       "analyzers": "Analizatory",
+      "coloradoBlockedArea": "Colorado Mesh akceptuje tylko te kody Area IATA: {{allowed}} (lub meshcore/test). Wybierz jeden z nich lub wyłącz Colorado Mesh.",
       "coloradoOnly": "tylko Kolorado",
       "statusSetup": "Wybierz obszar i co najmniej jeden analizator. Do tego czasu nic nie jest udostępniane.",
       "statusRadio": "Podłącz radio MeshCore, a udostępnianie rozpocznie się samo.",

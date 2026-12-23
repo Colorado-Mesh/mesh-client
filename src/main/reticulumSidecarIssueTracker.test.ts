@@ -124,13 +124,13 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
   it('clears bleBondRemoved when the named interface comes online', () => {
     tracker.recordLine(BLE_BOND_REMOVED_STOP_LINE, 1_000);
     expect(tracker.getAlert(1_500)?.bleBondRemoved).toEqual(['RNode 41F4']);
-    tracker.clearBleBondIssuesForOnlineInterfaces(new Set(['RNode 41F4']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNode 41F4']));
     expect(tracker.getAlert(1_600)).toBeNull();
   });
 
-  it('clearBleBondIssuesForOnlineInterfaces leaves other names latched', () => {
+  it('clearInterfaceIssuesForOnlineInterfaces leaves other names latched', () => {
     tracker.recordLine(BLE_BOND_REMOVED_STOP_LINE, 1_000);
-    tracker.clearBleBondIssuesForOnlineInterfaces(new Set(['Other RNode']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Other RNode']));
     expect(tracker.getAlert(1_500)?.bleBondRemoved).toEqual(['RNode 41F4']);
   });
 
@@ -207,6 +207,44 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
     const alert = tracker.getAlert(1_500);
     expect(alert?.tcpResetByPeer).toEqual(['Ratspeak']);
     expect(alert?.tcpReadEof).toEqual(['RMAP World']);
+  });
+
+  it('latches a named TCP reset directly from a real read-error line', () => {
+    tracker.retainInterfaces(new Set(['Ratspeak']));
+    tracker.recordLine(
+      '2026-12-23T20:41:48.559498Z WARN rns_interface::tcp: TCP read error interface_id=3 error=Connection reset by peer (os error 54) name=Ratspeak',
+      1_000,
+    );
+    expect(tracker.getAlert(1_500)?.tcpResetByPeer).toEqual(['Ratspeak']);
+  });
+
+  it('associates a disconnect with the reconnect line logged after the 5 s wait', () => {
+    tracker.retainInterfaces(new Set(['Ratspeak']));
+    tracker.recordLine(TCP_RST_LINE, 1_000);
+    tracker.recordLine(TCP_RECONNECT_RATSPEAK, 6_000);
+    expect(tracker.getAlert(6_500)?.tcpResetByPeer).toEqual(['Ratspeak']);
+  });
+
+  it('clears TCP connect/RST/EOF latches when the named interface comes online', () => {
+    tracker.retainInterfaces(new Set(['Ratspeak', 'RMAP World', 'RNS HAM RADIO']));
+    tracker.recordLine(TCP_LINE, 1_000);
+    tracker.recordLine(
+      '2026-12-23T20:41:48.559498Z WARN rns_interface::tcp: TCP read error interface_id=3 error=Connection reset by peer (os error 54) name=Ratspeak',
+      1_000,
+    );
+    tracker.recordLine('TCP read: EOF interface_id = 7 name = RMAP World', 1_000);
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Ratspeak']));
+    const alert = tracker.getAlert(1_500);
+    expect(alert?.tcpConnectFailed).toEqual(['RNS HAM RADIO']);
+    expect(alert?.tcpResetByPeer).toEqual([]);
+    expect(alert?.tcpReadEof).toEqual(['RMAP World']);
+  });
+
+  it('clears tcpConnectFailed when the named interface comes online', () => {
+    tracker.retainInterfaces(new Set(['RNS HAM RADIO']));
+    tracker.recordLine(TCP_LINE, 1_000);
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNS HAM RADIO']));
+    expect(tracker.getAlert(1_500)).toBeNull();
   });
 
   it('exposes the latched name for a sidecar interface_id (real tracing format)', () => {

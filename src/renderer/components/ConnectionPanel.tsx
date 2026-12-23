@@ -158,6 +158,7 @@ import {
   MeshcoreMqttConnectError,
   prepareMeshcoreMqttConnect,
 } from '../lib/meshcoreMqttConnect';
+import { MESHCORE_MQTT_DEFAULTS } from '../lib/meshcoreMqttDefaults';
 import {
   canEnableMeshcoreMqttFeed,
   createMeshcoreMqttFeed,
@@ -3681,6 +3682,24 @@ function LoraConnectionPanelImpl({
     if (meshcoreEditorTarget === feed.id) setMeshcoreEditorTarget(null);
   };
 
+  const deleteMeshcoreChatNow = () => {
+    disconnectMeshcoreFeed(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+    const fromIdentity = letsMeshMqttUsernameFromIdentity(readMeshcoreIdentity());
+    const next = {
+      ...applyMeshcoreMqttPreset('letsmesh', { ...MESHCORE_MQTT_DEFAULTS, topicPrefix: '' }),
+      username: fromIdentity || '',
+    };
+    setMeshcorePreset('letsmesh');
+    setMeshcoreMqttSettings(next);
+    setMeshcoreChatName('');
+    setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'letsmesh');
+    persistMqttSettingsIfChanged(getMqttSettingsStorageKey('meshcore'), next);
+    clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+    setMeshcoreEditorTarget(null);
+    setMeshcoreEditorNonce((n) => n + 1);
+    setMqttError(null);
+  };
+
   const connectMeshcoreBroker = (connectionId: string): void => {
     closeMeshcoreBrokerEditor();
     if (connectionId === MESHCORE_MQTT_CHAT_CONNECTION_ID) {
@@ -3772,11 +3791,15 @@ function LoraConnectionPanelImpl({
           }
         }}
         onDelete={
-          !isChat && feed
+          isChat
             ? () => {
-                deleteMeshcoreFeedNow(feed);
+                deleteMeshcoreChatNow();
               }
-            : undefined
+            : feed
+              ? () => {
+                  deleteMeshcoreFeedNow(feed);
+                }
+              : undefined
         }
       >
         {editor}

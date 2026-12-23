@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import type { MeshcoreObserverConfig } from '../shared/meshcoreObserver';
+import {
+  MAX_MESHCORE_OBSERVER_ANALYZERS,
+  type MeshcoreObserverConfig,
+} from '../shared/meshcoreObserver';
 import {
   buildMeshcoreObserverStatus,
   parseMeshcoreObserverConfig,
@@ -117,7 +120,13 @@ describe('parseMeshcoreObserverConfig', () => {
     ['a wildcard topic', { ...CONFIG, topicPrefix: 'meshcore/#' }],
     ['a topic without an area', { ...CONFIG, topicPrefix: 'meshcore' }],
     ['no analyzers', { ...CONFIG, servers: [] }],
-    ['too many analyzers', { ...CONFIG, servers: ['a', 'b', 'c', 'd'] }],
+    [
+      'too many analyzers',
+      {
+        ...CONFIG,
+        servers: Array.from({ length: MAX_MESHCORE_OBSERVER_ANALYZERS + 1 }, (_, i) => `h${i}`),
+      },
+    ],
     ['a host that is not text', { ...CONFIG, servers: [7] }],
     ['an over-long model', { ...CONFIG, model: 'm'.repeat(201) }],
     ['a stat that is not a number', { ...CONFIG, stats: { uptimeSecs: 'long' } }],
