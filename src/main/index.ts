@@ -6050,8 +6050,27 @@ ipcMain.handle('chat:exportHistory', async (event, rawRequest: unknown) => {
     const chosenExt = path.extname(result.filePath).toLowerCase();
     const chosenFormat = chosenExt === '.csv' ? 'csv' : chosenExt === '.txt' ? 'txt' : 'jsonl';
     const body = formatChatHistoryExport(rows, chosenFormat);
-    await fs.promises.writeFile(result.filePath, body, 'utf8');
-    return { success: true, path: result.filePath, count: rows.length };
+    const targetPath = result.filePath;
+    const tempDir = await fs.promises.mkdtemp(path.join(path.dirname(targetPath), '.mesh-export-'));
+    try {
+      const tempPath = path.join(tempDir, path.basename(targetPath));
+      await fs.promises.writeFile(tempPath, body, 'utf8');
+      // Replace only after the complete write succeeds; a failed write leaves the prior
+      // destination file untouched.
+      await fs.promises.rename(tempPath, targetPath);
+    } finally {
+      await fs.promises
+        .rm(tempDir, { recursive: true, force: true })
+        .catch((cleanupErr: unknown) => {
+          console.debug(
+            '[IPC] chat:exportHistory temp cleanup failed:',
+            sanitizeLogMessage(
+              cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+            ),
+          );
+        });
+    }
+    return { success: true, path: targetPath, count: rows.length };
   } catch (err) {
     console.error(
       'mcL1666 [IPC] chat:exportHistory failed:',

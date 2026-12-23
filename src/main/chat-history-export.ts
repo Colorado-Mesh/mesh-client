@@ -9,6 +9,7 @@ import {
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
+import { mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 export function parseChatHistoryExportRequest(raw: unknown): ChatHistoryExportRequest {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -198,57 +199,137 @@ function normalizeRow(
   };
 }
 
+const CHAT_HISTORY_EXPORT_PAGE_SIZE = 200;
+
+interface ScopeQuery {
+  sql: string;
+  params: Record<string, string | number>;
+}
+
+function launchScopeQuery(req: ChatHistoryExportRequest): ScopeQuery | null {
+  const scope = req.scope ?? { kind: 'all' };
+  if (scope.kind === 'all') return { sql: '', params: {} };
+  if (scope.kind === 'channel') {
+    if (req.protocol === 'reticulum') return null;
+    if (req.protocol === 'meshtastic') {
+      return {
+        sql: 'channel = @channel AND (to_node IS NULL OR to_node = 4294967295)',
+        params: { channel: scope.channel },
+      };
+    }
+    if (req.protocol === 'meshcore') {
+      return {
+        sql: 'channel_idx = @channel AND room_server_id IS NULL',
+        params: { channel: scope.channel },
+      };
+    }
+    return { sql: 'channel_idx = @channel', params: { channel: scope.channel } };
+  }
+  if (req.protocol === 'meshtastic') {
+    if (scope.peerNodeId == null) return null;
+    return {
+      sql: '((sender_id = @peer AND to_node IS NOT NULL AND to_node != 4294967295) OR to_node = @peer)',
+      params: { peer: scope.peerNodeId },
+    };
+  }
+  if (req.protocol === 'meshcore') {
+    if (scope.peerNodeId == null) return null;
+    return {
+      sql: 'channel_idx = -1 AND (sender_id = @peer OR to_node = @peer)',
+      params: { peer: scope.peerNodeId },
+    };
+  }
+  if (req.protocol === 'reticulum') {
+    const hash = normalizeHash(scope.peerHash);
+    if (!hash) return null;
+    return {
+      sql: '(LOWER(sender_id) = @peer_hash OR LOWER(to_hash) = @peer_hash)',
+      params: { peer_hash: hash },
+    };
+  }
+  const callsign = asString(scope.peerCallsign).trim().toUpperCase();
+  if (!callsign) return null;
+  return {
+    sql: '(UPPER(from_call) = @peer_callsign OR UPPER(to_call_or_group) = @peer_callsign)',
+    params: { peer_callsign: callsign },
+  };
+}
+
 export function loadChatHistoryRows(
   db: NodeSqliteDB,
   req: ChatHistoryExportRequest,
 ): ChatHistoryExportRow[] {
   const protocol = req.protocol;
-  const limit = CHAT_HISTORY_EXPORT_MAX_ROWS + 1;
-  let rawRows: Record<string, unknown>[];
-  if (protocol === 'meshtastic') {
-    rawRows = db
-      .prepareOnce(
-        `SELECT * FROM messages
-         WHERE identity_id IN (?, ?)
-         ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT ?`,
-      )
-      .all<Record<string, unknown>>(req.identityId, OFFLINE_MESHTASTIC_IDENTITY_ID, limit);
-  } else if (protocol === 'meshcore') {
-    rawRows = db
-      .prepareOnce(
-        `SELECT * FROM meshcore_messages
-         WHERE identity_id IN (?, ?)
-         ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT ?`,
-      )
-      .all<Record<string, unknown>>(req.identityId, OFFLINE_MESHCORE_IDENTITY_ID, limit);
-  } else if (protocol === 'reticulum') {
-    rawRows = db
-      .prepareOnce(
-        `SELECT * FROM reticulum_messages
-         WHERE identity_id = ? ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT ?`,
-      )
-      .all<Record<string, unknown>>(req.identityId, limit);
+  const scopeQuery = launchScopeQuery(req);
+  if (!scopeQuery) return [];
+
+  const where: string[] = [];
+  const params: Record<string, string | number> = { ...scopeQuery.params };
+  if (protocol === 'meshtastic' || protocol === 'meshcore') {
+    where.push(mtMcIdentityMatchSql('identity_id'));
+    params.identity_id = req.identityId;
+    params.offline_identity_id =
+      protocol === 'meshtastic' ? OFFLINE_MESHTASTIC_IDENTITY_ID : OFFLINE_MESHCORE_IDENTITY_ID;
   } else {
-    rawRows = db
-      .prepareOnce(
-        `SELECT * FROM meshcom_messages
-         WHERE identity_id = ? ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT ?`,
-      )
-      .all<Record<string, unknown>>(req.identityId, limit);
+    where.push('identity_id = @identity_id');
+    params.identity_id = req.identityId;
   }
-  if (rawRows.length > CHAT_HISTORY_EXPORT_MAX_ROWS) {
-    throw new Error(
-      `chat:exportHistory: history exceeds max export rows (${CHAT_HISTORY_EXPORT_MAX_ROWS}); narrow the range`,
-    );
+  if (scopeQuery.sql) where.push(scopeQuery.sql);
+  if (req.fromTs != null) {
+    where.push('COALESCE(received_at, timestamp) >= @from_ts');
+    params.from_ts = req.fromTs;
   }
+  if (req.toTs != null) {
+    where.push('COALESCE(received_at, timestamp) <= @to_ts');
+    params.to_ts = req.toTs;
+  }
+  const table =
+    protocol === 'meshtastic'
+      ? 'messages'
+      : protocol === 'meshcore'
+        ? 'meshcore_messages'
+        : protocol === 'reticulum'
+          ? 'reticulum_messages'
+          : 'meshcom_messages';
+  const sql = `SELECT * FROM ${table}
+    WHERE ${where.join(' AND ')}
+    ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT @limit OFFSET @offset`;
+  const statement = db.prepareOnce(sql);
+
   const rows: ChatHistoryExportRow[] = [];
-  for (const raw of rawRows) {
-    const row = normalizeRow(protocol, raw);
-    const arrived = row.receivedAt ?? row.timestamp;
-    if (req.fromTs != null && arrived < req.fromTs) continue;
-    if (req.toTs != null && arrived > req.toTs) continue;
-    if (!rowMatchesScope(protocol, row, req.scope ?? { kind: 'all' }, raw)) continue;
-    rows.push(row);
+  let offset = 0;
+  let estimatedBytes = 0;
+  for (;;) {
+    const page = statement.all<Record<string, unknown>>({
+      ...params,
+      limit: CHAT_HISTORY_EXPORT_PAGE_SIZE,
+      offset,
+    });
+    if (page.length === 0) break;
+    for (const raw of page) {
+      if (rows.length >= CHAT_HISTORY_EXPORT_MAX_ROWS) {
+        throw new Error(
+          `chat:exportHistory: history exceeds max export rows (${CHAT_HISTORY_EXPORT_MAX_ROWS}); narrow the range`,
+        );
+      }
+      const row = normalizeRow(protocol, raw);
+      const arrived = row.receivedAt ?? row.timestamp;
+      if (req.fromTs != null && arrived < req.fromTs) continue;
+      if (req.toTs != null && arrived > req.toTs) continue;
+      if (!rowMatchesScope(protocol, row, req.scope ?? { kind: 'all' }, raw)) continue;
+      // Bound memory while pages load: JSONL is the most verbose output format, so this is
+      // a conservative estimate for CSV/text as well.
+      const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1;
+      if (estimatedBytes + rowBytes > CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES) {
+        throw new Error(
+          `chat:exportHistory: serialized output exceeds max size (${CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES} bytes)`,
+        );
+      }
+      estimatedBytes += rowBytes;
+      rows.push(row);
+    }
+    if (page.length < CHAT_HISTORY_EXPORT_PAGE_SIZE) break;
+    offset += page.length;
   }
   return rows;
 }
@@ -281,11 +362,23 @@ export function formatChatHistoryExport(
   rows: ChatHistoryExportRow[],
   format: 'txt' | 'jsonl' | 'csv',
 ): string {
-  let body: string;
+  const pieces: string[] = [];
+  let bytes = 0;
+  const pushLine = (line: string) => {
+    const lineBytes = Buffer.byteLength(line, 'utf8') + 1;
+    if (bytes + lineBytes > CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES) {
+      throw new Error(
+        `chat:exportHistory: serialized output exceeds max size (${CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES} bytes)`,
+      );
+    }
+    bytes += lineBytes;
+    pieces.push(line);
+  };
+
   if (format === 'txt') {
-    body = rows.map((r) => lineBody(r)).join('\n') + (rows.length ? '\n' : '');
+    for (const row of rows) pushLine(lineBody(row));
   } else if (format === 'jsonl') {
-    body = rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
+    for (const row of rows) pushLine(JSON.stringify(row));
   } else {
     const columns: (keyof ChatHistoryExportRow)[] = [
       'protocol',
@@ -302,14 +395,8 @@ export function formatChatHistoryExport(
       'transport',
       'deliveryMethod',
     ];
-    const lines = [columns.join(',')];
-    for (const row of rows) lines.push(columns.map((c) => csvCell(row[c])).join(','));
-    body = lines.join('\n') + '\n';
+    pushLine(columns.join(','));
+    for (const row of rows) pushLine(columns.map((c) => csvCell(row[c])).join(','));
   }
-  if (Buffer.byteLength(body, 'utf8') > CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES) {
-    throw new Error(
-      `chat:exportHistory: serialized output exceeds max size (${CHAT_HISTORY_EXPORT_MAX_TOTAL_BYTES} bytes)`,
-    );
-  }
-  return body;
+  return pieces.join('\n') + '\n';
 }
