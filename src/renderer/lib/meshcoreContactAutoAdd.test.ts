@@ -22,12 +22,15 @@ import {
 } from './meshcoreContactAutoAdd';
 
 describe('meshcoreContactAutoAdd', () => {
-  it('meshcoreCoerceRadioRxFrame accepts Uint8Array and ArrayBufferView', () => {
+  it('meshcoreCoerceRadioRxFrame accepts Uint8Array, ArrayBufferView, and plain frame arrays', () => {
     const u = new Uint8Array([1, 2, 3]);
     expect(meshcoreCoerceRadioRxFrame(u)).toEqual(u);
     const buf = new ArrayBuffer(2);
     new Uint8Array(buf).set([9, 8]);
     expect(Array.from(meshcoreCoerceRadioRxFrame(new DataView(buf))!)).toEqual([9, 8]);
+    expect(meshcoreCoerceRadioRxFrame([25, 0, 3])).toEqual(new Uint8Array([25, 0, 3]));
+    expect(meshcoreCoerceRadioRxFrame([])).toBeNull();
+    expect(meshcoreCoerceRadioRxFrame([256])).toBeNull();
     expect(meshcoreCoerceRadioRxFrame(null)).toBeNull();
   });
 
