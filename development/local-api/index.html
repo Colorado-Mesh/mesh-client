@@ -883,6 +883,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#get-apiv1identities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/identities
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#get-apiv1nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1037,10 +1048,71 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#event-data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event data model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Event data model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#localapimessageeventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiMessageEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#localapinodeeventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiNodeEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#localapiconnectioneventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiConnectionEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#error-response-shape" class="md-nav__link">
     <span class="md-ellipsis">
       
         Error response shape
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#client-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client workflow
       
     </span>
   </a>
@@ -3907,6 +3979,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#get-apiv1identities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/identities
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#get-apiv1nodes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4061,10 +4144,71 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#event-data-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event data model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Event data model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#localapimessageeventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiMessageEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#localapinodeeventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiNodeEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#localapiconnectioneventdata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LocalApiConnectionEventData
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#error-response-shape" class="md-nav__link">
     <span class="md-ellipsis">
       
         Error response shape
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#client-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client workflow
       
     </span>
   </a>
@@ -4137,9 +4281,11 @@
 <ul>
 <li><strong>Base URL:</strong> <code>http://127.0.0.1:&lt;port&gt;</code>. The default port is <strong>18765</strong>.</li>
 <li><strong>Bind address:</strong> loopback only (<code>127.0.0.1</code>); it is not configurable.</li>
-<li><strong>Scope:</strong> reads and sends use the identity the <strong>focused protocol tab</strong> shows. Switching protocol tabs or identities changes what the next request sees.</li>
-<li><strong>Transport:</strong> JSON over HTTP. <code>/api/v1/events</code> is a WebSocket that currently sends one greeting and no further events.</li>
-<li><strong>Versioning:</strong> routes are namespaced under <code>/api/v1</code>. Treat response objects as additive: a future release may add fields, but existing field names and meanings stay stable within <code>/api/v1</code>.</li>
+<li><strong>API version:</strong> <code>1</code> (<code>apiVersion</code> in <code>/health</code> and the WebSocket <code>hello</code> frame).</li>
+<li><strong>Default scope:</strong> reads and sends use the identity the <strong>focused protocol tab</strong> shows. Switching protocol tabs or identities changes the default target.</li>
+<li><strong>Explicit scope:</strong> pass <code>identityId</code> (query parameter on reads, body field on send) to target a known identity from <code>GET /api/v1/identities</code>, independent of the focused tab. An identity id is the opaque string the app reports there; unknown ids return <code>404 identity_not_found</code>.</li>
+<li><strong>Transport:</strong> JSON over HTTP. <code>GET /api/v1/events</code> upgrades to a WebSocket that sends live domain events with a monotonically increasing per-process <code>seq</code>.</li>
+<li><strong>Versioning:</strong> routes and events are namespaced under <code>/api/v1</code>. Treat response objects as additive: a future release may add fields or event types, but existing field names, meanings, and event names stay stable within <code>/api/v1</code>. Clients must tolerate unknown fields and unknown event names.</li>
 <li><strong>No CORS:</strong> the API is for scripts, not browser pages. Browser requests are refused (see <a href="#browsers-are-refused">Browsers are refused</a>).</li>
 </ul>
 <h3 id="enable-the-listener">Enable the listener<a class="headerlink" href="#enable-the-listener" title="Permanent link">&para;</a></h3>
@@ -4166,13 +4312,13 @@
 </tr>
 <tr>
 <td>Bind address</td>
-<td><strong>127.0.0.1</strong> only (not configurable)</td>
+<td><code>127.0.0.1</code> only (not configurable)</td>
 </tr>
 </tbody>
 </table>
-<p>Loopback TCP does not identify the desktop OS user. Authentication is <strong>optional</strong>: the operator can enable the listener with or without credentials.</p>
+<p>Loopback TCP does not identify the desktop OS user. Authentication is <strong>optional</strong>: the operator can enable the listener with or without credentials. When enabled, any admitted client can list all app identities and target any of them (reads, sends, and live events), not only the focused tab; enable Basic authentication if other local users or processes should not have that access.</p>
 <h3 id="http-basic-authentication">HTTP Basic authentication<a class="headerlink" href="#http-basic-authentication" title="Permanent link">&para;</a></h3>
-<p>When <strong>Authentication required</strong> is on, a <strong>User ID</strong> and <strong>Password</strong> must be saved before the listener starts. Every route, including health and WebSocket upgrades, requires:</p>
+<p>When <strong>Authentication required</strong> is on, a <strong>User ID</strong> and <strong>Password</strong> must be saved before the listener starts. Every route, including health, identities, and WebSocket upgrades, requires:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="err">Authorization: Basic base64(userid:password)</span>
 </code></pre></div>
 <p>Rules:</p>
@@ -4191,7 +4337,7 @@
 <li><code>Origin</code> — every cross-origin <code>POST</code> and every WebSocket handshake from a page, including <code>Origin: null</code>.</li>
 <li><code>Sec-Fetch-Site</code> — every request a browser makes to <code>127.0.0.1</code>, including no-cors <code>GET</code>s such as an image.</li>
 </ul>
-<p>The refusal happens before authentication and before either rate budget. A page therefore cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below.</p>
+<p>The refusal happens before authentication and before any rate budget. A page therefore cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below.</p>
 <p>Response:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"browser_request_refused"</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
@@ -4213,13 +4359,18 @@
 <td>Per server, rolling minute</td>
 </tr>
 <tr>
+<td>Accepted chat sends</td>
+<td><strong>30</strong></td>
+<td>Per server, rolling minute; only valid, authenticated sends</td>
+</tr>
+<tr>
 <td>Failed Basic-auth attempts (HTTP + WS)</td>
 <td><strong>30</strong></td>
 <td>Per server, rolling minute</td>
 </tr>
 </tbody>
 </table>
-<p>Exhausted budgets return <strong>429</strong> <code>{ "ok": false, "error": "rate_limited" }</code>.</p>
+<p>Exhausted overall/auth budgets return <strong>429</strong> <code>{ "ok": false, "error": "rate_limited" }</code>. Exhausted send budget returns <strong>429</strong> <code>{ "ok": false, "error": "send_rate_limited" }</code> after validation and before the renderer bridge. <code>LOCAL_API_SEND_RATE_LIMIT_PER_MIN</code> is <strong>30</strong>.</p>
 <p>The auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute locks out every client, the real one included, until the minute passes. A correct password during the lockout also gets <strong>429</strong>, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets <strong>429</strong>, wait a minute and look for another program on the machine probing the port.</p>
 <h3 id="request-handling-order">Request handling order<a class="headerlink" href="#request-handling-order" title="Permanent link">&para;</a></h3>
 <p>The server applies checks in this order:</p>
@@ -4228,7 +4379,8 @@
 <li>Overall request budget → <strong>429</strong>.</li>
 <li>Route and method match → <strong>404</strong> if no route matches.</li>
 <li>Authentication for the matched route → <strong>401</strong>, or <strong>429</strong> when the auth-failure budget is exhausted.</li>
-<li>For <code>POST /api/v1/messages/send</code>: content type → body read and validation → renderer bridge.</li>
+<li>Route parameters and target identity validation → <strong>400</strong> / <strong>404</strong>.</li>
+<li>For <code>POST /api/v1/messages/send</code>: content type → body read and validation → target/protocol validation → send budget → renderer bridge.</li>
 </ol>
 <p>An unknown path or method consumes the overall request budget but is answered without authentication.</p>
 <h2 id="endpoints">Endpoints<a class="headerlink" href="#endpoints" title="Permanent link">&para;</a></h2>
@@ -4244,40 +4396,46 @@
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/health</code></td>
-<td>App version and whether a radio link is up</td>
+<td>App version, API version, and whether a radio link is up</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/identities</code></td>
+<td>Identities the app knows, focus flag, connection summary</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/nodes</code></td>
-<td>Nodes or contacts of the focused tab's identity</td>
+<td>Nodes or contacts of the focused or explicit identity</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/messages</code></td>
-<td>Recent messages for the focused identity</td>
+<td>Recent messages for the focused or explicit identity</td>
 </tr>
 <tr>
 <td><code>POST</code></td>
 <td><code>/api/v1/messages/send</code></td>
-<td>Send JSON chat on the focused identity</td>
+<td>Send JSON chat on the focused or explicit identity</td>
 </tr>
 <tr>
 <td><code>WS</code></td>
 <td><code>/api/v1/events</code></td>
-<td>WebSocket greeting; no event stream yet</td>
+<td>WebSocket greeting and live events</td>
 </tr>
 </tbody>
 </table>
 <h3 id="get-apiv1health">GET /api/v1/health<a class="headerlink" href="#get-apiv1health" title="Permanent link">&para;</a></h3>
-<p>Returns the app version, whether a radio link is up, and whether authentication is enabled.</p>
+<p>Returns the app version, API version, whether a radio link is up, and whether authentication is enabled.</p>
 <p><strong>Parameters:</strong> none.</p>
 <p><strong>Response <code>200</code>:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.2.3"</span><span class="p">,</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"connected"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"authEnabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"apiVersion"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.2.3"</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"connected"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">"authEnabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4292,6 +4450,11 @@
 <td><code>ok</code></td>
 <td>boolean</td>
 <td>Always <code>true</code> on success.</td>
+</tr>
+<tr>
+<td><code>apiVersion</code></td>
+<td>integer</td>
+<td>Local API contract version (<code>1</code>).</td>
 </tr>
 <tr>
 <td><code>version</code></td>
@@ -4311,20 +4474,115 @@
 </tbody>
 </table>
 <p><code>connected</code> can read <code>false</code> while a send over MQTT succeeds.</p>
-<p><strong>Errors:</strong> <code>401</code> when authentication is required and missing or wrong; <code>401</code> when auth is required but no credentials are stored; <code>429</code> when a budget is exhausted.</p>
+<p><strong>Errors:</strong> <code>401</code> when authentication is required and missing or wrong, or credentials are missing; <code>429</code> when a budget is exhausted.</p>
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/health"</span>
 </code></pre></div>
-<h3 id="get-apiv1nodes">GET /api/v1/nodes<a class="headerlink" href="#get-apiv1nodes" title="Permanent link">&para;</a></h3>
-<p>Returns the nodes or contacts for the identity the focused protocol tab shows.</p>
+<h3 id="get-apiv1identities">GET /api/v1/identities<a class="headerlink" href="#get-apiv1identities" title="Permanent link">&para;</a></h3>
+<p>Returns the identity directory the renderer has reported. The list is refreshed as identities, focus, or connection summaries change.</p>
 <p><strong>Parameters:</strong> none.</p>
 <p><strong>Response <code>200</code>:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshtastic"</span><span class="p">,</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">"nodes"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">}</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"identities"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshtastic"</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">"displayName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Home"</span><span class="p">,</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">"selfNodeNum"</span><span class="p">:</span><span class="w"> </span><span class="mi">123456</span><span class="p">,</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">      </span><span class="nt">"focused"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">      </span><span class="nt">"connection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"connected"</span><span class="p">,</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="nt">"mqttStatus"</span><span class="p">:</span><span class="w"> </span><span class="s2">"disconnected"</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="nt">"connectionType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ble"</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>identityId</code></td>
+<td>string</td>
+<td>Opaque identity id accepted by <code>identityId</code> on other routes.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>string</td>
+<td><code>meshtastic</code>, <code>meshcore</code>, <code>meshcom</code>, or <code>reticulum</code>.</td>
+</tr>
+<tr>
+<td><code>displayName</code></td>
+<td>string | null</td>
+<td>Operator label when known.</td>
+</tr>
+<tr>
+<td><code>selfNodeNum</code></td>
+<td>integer | null</td>
+<td>Local node number when known.</td>
+</tr>
+<tr>
+<td><code>focused</code></td>
+<td>boolean</td>
+<td>True for the identity shown by the focused protocol tab.</td>
+</tr>
+<tr>
+<td><code>connection.status</code></td>
+<td>string</td>
+<td>Radio link status (for example <code>connected</code>, <code>configured</code>, <code>disconnected</code>).</td>
+</tr>
+<tr>
+<td><code>connection.mqttStatus</code></td>
+<td>string</td>
+<td>MQTT status (for example <code>connected</code>, <code>disconnected</code>).</td>
+</tr>
+<tr>
+<td><code>connection.connectionType</code></td>
+<td>string | null</td>
+<td>Active transport type (<code>ble</code>, <code>serial</code>, <code>http</code>, <code>tcp</code>, <code>udp</code>, <code>netconsole</code>) or null.</td>
+</tr>
+</tbody>
+</table>
+<p>Before the renderer reports identities, <code>identities</code> is empty. The list is capped at <code>LOCAL_API_MAX_IDENTITIES</code> (64), and malformed entries are dropped.</p>
+<p><strong>Errors:</strong> <code>401</code>, <code>429</code>.</p>
+<h3 id="get-apiv1nodes">GET /api/v1/nodes<a class="headerlink" href="#get-apiv1nodes" title="Permanent link">&para;</a></h3>
+<p>Returns the nodes or contacts for the focused identity, or an explicit <code>identityId</code>.</p>
+<p><strong>Parameters:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>In</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>identityId</code></td>
+<td>query</td>
+<td>string</td>
+<td>focus</td>
+<td>Target from <code>/identities</code>. Unknown → <code>404 identity_not_found</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Response <code>200</code>:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshtastic"</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">"nodes"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4343,7 +4601,7 @@
 <tr>
 <td><code>identityId</code></td>
 <td>string | null</td>
-<td>Focused identity ID, or <code>null</code> before the renderer has reported one.</td>
+<td>Target identity ID, or <code>null</code> before the renderer has reported a focus.</td>
 </tr>
 <tr>
 <td><code>protocol</code></td>
@@ -4353,11 +4611,11 @@
 <tr>
 <td><code>nodes</code></td>
 <td>array of objects</td>
-<td>Table rows for the focused protocol; newest first.</td>
+<td>Table rows for the target protocol; newest first.</td>
 </tr>
 </tbody>
 </table>
-<p>Before the renderer has reported a focused identity (briefly after launch), both <code>identityId</code> and <code>protocol</code> are <code>null</code> and <code>nodes</code> is empty.</p>
+<p>Before the renderer has reported a focused identity, both <code>identityId</code> and <code>protocol</code> are <code>null</code> and <code>nodes</code> is empty when no explicit target was supplied.</p>
 <p>Rows are table rows with a fixed column list (<code>LOCAL_API_COLUMNS</code> in <code>local-api-reads.ts</code>). A column added to a table later is not returned until it is added to that list.</p>
 <table>
 <thead>
@@ -4385,13 +4643,13 @@
 </tr>
 </tbody>
 </table>
-<p>Meshtastic and MeshCore also return rows saved before identities existed (an empty <code>identity_id</code>) for the offline identity, as their chat views do. Meshtastic <code>nodes</code> and Reticulum <code>reticulum_destinations</code> have no identity column, so those two routes return every identity's rows.</p>
-<p><strong>Errors:</strong> <code>401</code>, <code>429</code>.</p>
+<p>Meshtastic and MeshCore also return rows saved before identities existed (an empty <code>identity_id</code>) for the offline identity, as their chat views do. Meshtastic <code>nodes</code> and Reticulum <code>reticulum_destinations</code> have no identity column, so those two routes return every identity's rows even when an explicit <code>identityId</code> is supplied.</p>
+<p><strong>Errors:</strong> <code>400 invalid_identity</code>, <code>401</code>, <code>404 identity_not_found</code>, <code>429</code>.</p>
 <p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/nodes"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/nodes?identityId=identity-123"</span>
 </code></pre></div>
 <h3 id="get-apiv1messages">GET /api/v1/messages<a class="headerlink" href="#get-apiv1messages" title="Permanent link">&para;</a></h3>
-<p>Returns recent chat rows for the focused identity.</p>
+<p>Returns recent chat rows for the focused or explicit identity, newest first, with cursor pagination.</p>
 <p><strong>Parameters:</strong></p>
 <table>
 <thead>
@@ -4405,22 +4663,37 @@
 </thead>
 <tbody>
 <tr>
+<td><code>identityId</code></td>
+<td>query</td>
+<td>string</td>
+<td>focus</td>
+<td>Target from <code>/identities</code>. Unknown → <code>404 identity_not_found</code>.</td>
+</tr>
+<tr>
 <td><code>limit</code></td>
 <td>query</td>
 <td>integer</td>
 <td><code>200</code></td>
 <td>Maximum rows. Values below <code>1</code> clamp to <code>1</code>; above <code>2000</code> to <code>2000</code>.</td>
 </tr>
+<tr>
+<td><code>cursor</code></td>
+<td>query</td>
+<td>string</td>
+<td>—</td>
+<td>Opaque <code>nextCursor</code> from a previous page. Malformed → <code>400 invalid_cursor</code>.</td>
+</tr>
 </tbody>
 </table>
 <p>An unparseable <code>limit</code> falls back to the default. <code>LOCAL_API_MESSAGES_DEFAULT_LIMIT</code> is <strong>200</strong>; <code>LOCAL_API_MESSAGES_MAX_LIMIT</code> is <strong>2000</strong>.</p>
 <p><strong>Response <code>200</code>:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshcore"</span><span class="p">,</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"messages"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshcore"</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">"messages"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nt">"nextCursor"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4439,7 +4712,7 @@
 <tr>
 <td><code>identityId</code></td>
 <td>string | null</td>
-<td>Focused identity ID, or <code>null</code> before the renderer has reported one.</td>
+<td>Target identity ID, or <code>null</code> before the renderer has reported a focus.</td>
 </tr>
 <tr>
 <td><code>protocol</code></td>
@@ -4449,10 +4722,16 @@
 <tr>
 <td><code>messages</code></td>
 <td>array of objects</td>
-<td>Table rows for the focused protocol; newest first.</td>
+<td>Table rows for the target protocol; newest first.</td>
+</tr>
+<tr>
+<td><code>nextCursor</code></td>
+<td>string | null</td>
+<td>Cursor for the next older page, or <code>null</code> when this page is not full.</td>
 </tr>
 </tbody>
 </table>
+<p><code>nextCursor</code> is returned when a page has exactly <code>limit</code> rows; fetching it may return an empty page with <code>nextCursor: null</code>. Cursor ordering matches the protocol's chat view, with a stable row-id tie-breaker, so pages never duplicate rows. A cursor is bound to its protocol and identity; reusing it with another identity or protocol returns <code>400 invalid_cursor</code>.</p>
 <table>
 <thead>
 <tr>
@@ -4480,12 +4759,13 @@
 </tbody>
 </table>
 <p>MeshCore room posts are rows of <code>meshcore_messages</code> and are included. Other tables (RRC rooms, telemetry, position history) are not exposed.</p>
-<p><strong>Errors:</strong> <code>401</code>, <code>429</code>.</p>
-<p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages?limit=50"</span>
+<p><strong>Errors:</strong> <code>400 invalid_cursor</code>, <code>400 invalid_identity</code>, <code>401</code>, <code>404 identity_not_found</code>, <code>429</code>.</p>
+<p><strong>Examples:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages?limit=50"</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages?limit=50&amp;cursor=PASTED_NEXT_CURSOR"</span>
 </code></pre></div>
 <h3 id="post-apiv1messagessend">POST /api/v1/messages/send<a class="headerlink" href="#post-apiv1messagessend" title="Permanent link">&para;</a></h3>
-<p>Sends a chat message on the focused identity. The renderer decides whether that identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, or the running sidecar for Reticulum. An MQTT-only connection can send.</p>
+<p>Sends a chat message on the focused identity or an explicit <code>identityId</code>. The renderer decides whether that identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, or the running sidecar for Reticulum. An MQTT-only connection can send.</p>
 <p><strong>Headers:</strong></p>
 <table>
 <thead>
@@ -4509,11 +4789,12 @@
 </tbody>
 </table>
 <p><strong>Request body:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hello from curl"</span><span class="p">,</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">"channel"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">"toNode"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hello from curl"</span><span class="p">,</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="nt">"channel"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="nt">"toNode"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4541,12 +4822,35 @@
 <td><code>toNode</code></td>
 <td>integer | null</td>
 <td><code>null</code></td>
-<td>Node number for a direct message. Omit or send <code>null</code> to send on <code>channel</code>.</td>
+<td>Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send <code>null</code> to send on <code>channel</code>.</td>
+</tr>
+<tr>
+<td><code>identityId</code></td>
+<td>string</td>
+<td>focus</td>
+<td>Target identity from <code>/identities</code>.</td>
+</tr>
+<tr>
+<td><code>toDestination</code></td>
+<td>string</td>
+<td>—</td>
+<td>Reticulum only: 32 hex-character destination hash (for example from <code>/nodes</code>) for an LXMF direct message. Use either <code>toDestination</code> or a numeric <code>toNode</code>.</td>
 </tr>
 </tbody>
 </table>
+<p>Target rules:</p>
+<ul>
+<li><strong>Reticulum</strong> accepts either a valid 32-hex <code>toDestination</code> or a known numeric <code>toNode</code> (not both), and only accepts <code>channel</code> <code>0</code>. A <code>toDestination</code> send validates the hash directly without changing the shared numeric chat registry.</li>
+<li><strong>Meshtastic, MeshCore, MeshCom</strong> reject <code>toDestination</code>.</li>
+<li>Invalid field types or a malformed hash → <code>400 invalid_body</code>; an unknown identity → <code>404 identity_not_found</code>; a protocol-incompatible target → <code>400 unsupported_target</code>; no focused/explicit target → <code>503 disconnected</code>.</li>
+</ul>
 <p><strong>Response <code>200</code>:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"messageId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"message-id"</span><span class="w"> </span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p">{</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="nt">"messageId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"message-id"</span><span class="p">,</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshtastic"</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4567,8 +4871,19 @@
 <td>string</td>
 <td>ID assigned by the renderer. May be absent in a minimal success response.</td>
 </tr>
+<tr>
+<td><code>identityId</code></td>
+<td>string | null</td>
+<td>Identity the server bound to this send; compare it with the requested target.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>string | null</td>
+<td>Protocol used for validation; absent on an older listener that ignores targeting fields.</td>
+</tr>
 </tbody>
 </table>
+<p>HTTP success means <strong>accepted/queued</strong>, not delivered. Delivery status changes arrive as <code>message.updated</code> events; clients can correlate using the returned <code>messageId</code> and the event <code>messageId</code>/<code>packetId</code>. If the transport renames the store id, the replacement <code>message.added</code> event carries <code>replacesMessageId</code> linking it to the earlier id.</p>
 <p><strong>Errors:</strong></p>
 <table>
 <thead>
@@ -4582,7 +4897,17 @@
 <tr>
 <td><code>400</code></td>
 <td><code>invalid_body</code></td>
-<td>Malformed JSON, empty <code>text</code>, <code>text</code> over 32,768, negative/fractional <code>channel</code>, fractional <code>toNode</code>.</td>
+<td>Malformed JSON, invalid/empty/oversized <code>text</code>, negative/fractional <code>channel</code>, fractional/negative <code>toNode</code>, or malformed <code>toDestination</code>.</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>invalid_identity</code></td>
+<td><code>identityId</code> is empty, non-string, or too long.</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>unsupported_target</code></td>
+<td>Target fields do not match the identity's protocol (for example Reticulum without <code>toDestination</code>).</td>
 </tr>
 <tr>
 <td><code>401</code></td>
@@ -4595,6 +4920,11 @@
 <td>Browser <code>Origin</code> or <code>Sec-Fetch-Site</code> header.</td>
 </tr>
 <tr>
+<td><code>404</code></td>
+<td><code>identity_not_found</code></td>
+<td><code>identityId</code> is not in the current <code>/identities</code> directory.</td>
+</tr>
+<tr>
 <td><code>413</code></td>
 <td><code>body_too_large</code></td>
 <td>Body over <code>LOCAL_API_MAX_BODY_BYTES</code> (64 KiB).</td>
@@ -4603,6 +4933,11 @@
 <td><code>415</code></td>
 <td><code>unsupported_media_type</code></td>
 <td><code>Content-Type</code> is not JSON.</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td><code>send_rate_limited</code></td>
+<td>Accepted-send budget (<code>LOCAL_API_SEND_RATE_LIMIT_PER_MIN</code>, 30/min) is exhausted.</td>
 </tr>
 <tr>
 <td><code>429</code></td>
@@ -4622,7 +4957,7 @@
 <tr>
 <td><code>503</code></td>
 <td><code>disconnected</code></td>
-<td>The focused identity has no RF link, MQTT connection, or running sidecar.</td>
+<td>The target identity has no RF link, MQTT connection, or running sidecar.</td>
 </tr>
 <tr>
 <td><code>500</code></td>
@@ -4633,21 +4968,168 @@
 </table>
 <p>Bodies over 64 KiB get <strong>413</strong> once the client has finished sending; a body that keeps coming past a further 8 MiB is cut off.</p>
 <p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:18765/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
 </code></pre></div>
 <h3 id="ws-apiv1events">WS /api/v1/events<a class="headerlink" href="#ws-apiv1events" title="Permanent link">&para;</a></h3>
-<p>The WebSocket endpoint authenticates like the HTTP routes, then sends one greeting and stays open.</p>
+<p>The WebSocket endpoint authenticates like the HTTP routes, then sends one greeting and streams live events until the client closes or the listener stops.</p>
 <p><strong>Server greeting:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hello"</span><span class="p">,</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hello"</span><span class="p">,</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"apiVersion"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"seq"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
-<p>The main process can also broadcast JSON payloads to every open socket through the <code>localApi:bridgePushEvent</code> IPC bridge (<code>broadcastEvent</code> in <code>local-api-server.ts</code>). That path serializes the payload as-is: it does not validate the shape and does not require <code>ok</code>, <code>type</code>, or any other field. The current renderer does not emit events on this path, so in practice clients should expect only the greeting unless a future build starts broadcasting.</p>
-<p>Clients should tolerate arbitrary JSON and keep the socket open for compatibility with clients that already subscribe.</p>
-<p><strong>Upgrade errors:</strong> browser requests get <strong>403</strong>; missing/wrong credentials get <strong>401</strong>; exhausted budgets get <strong>429</strong>. An upgrade to any other path is closed.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td>string</td>
+<td>Always <code>"hello"</code>.</td>
+</tr>
+<tr>
+<td><code>ok</code></td>
+<td>boolean</td>
+<td>Always <code>true</code>.</td>
+</tr>
+<tr>
+<td><code>apiVersion</code></td>
+<td>integer</td>
+<td>Local API contract version (<code>1</code>).</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>integer</td>
+<td>Last event sequence assigned before this connection; resets each server start.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Event frame:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"event"</span><span class="p">,</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">  </span><span class="nt">"event"</span><span class="p">:</span><span class="w"> </span><span class="s2">"message.added"</span><span class="p">,</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span><span class="nt">"seq"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">  </span><span class="nt">"at"</span><span class="p">:</span><span class="w"> </span><span class="mi">1700000000000</span><span class="p">,</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">  </span><span class="nt">"identityId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity-123"</span><span class="p">,</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">  </span><span class="nt">"protocol"</span><span class="p">:</span><span class="w"> </span><span class="s2">"meshcore"</span><span class="p">,</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="w">  </span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"messageId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"m1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"payload"</span><span class="p">:</span><span class="w"> </span><span class="s2">"hi"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td>string</td>
+<td>Always <code>"event"</code>.</td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td>string</td>
+<td>One of the event names below.</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>integer</td>
+<td>Monotonically increasing per server process, including dropped oversized events. Use gaps to detect missed frames.</td>
+</tr>
+<tr>
+<td><code>at</code></td>
+<td>integer</td>
+<td>Server epoch milliseconds when the event was published.</td>
+</tr>
+<tr>
+<td><code>identityId</code></td>
+<td>string | null</td>
+<td>Event identity, or <code>null</code> for directory/focus events.</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td>string | null</td>
+<td>Event protocol, or <code>null</code> for directory/focus events.</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>object</td>
+<td>Event-specific payload (see <a href="#event-data-model">Event data model</a>).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Event catalog:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>When</th>
+<th><code>data</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>message.added</code></td>
+<td>A live chat row is added (not emitted for bulk DB hydration)</td>
+<td><code>LocalApiMessageEventData</code></td>
+</tr>
+<tr>
+<td><code>message.updated</code></td>
+<td>A live chat row changes status, transport, delivery metadata, or text</td>
+<td><code>LocalApiMessageEventData</code></td>
+</tr>
+<tr>
+<td><code>message.deleted</code></td>
+<td>A live chat row is removed or replaced by an id rename</td>
+<td><code>{ messageId }</code></td>
+</tr>
+<tr>
+<td><code>node.updated</code></td>
+<td>A node/contact record changes, coalesced to at most one per 200 ms</td>
+<td><code>LocalApiNodeEventData</code></td>
+</tr>
+<tr>
+<td><code>node.deleted</code></td>
+<td>A node/contact record is removed</td>
+<td><code>{ nodeId }</code></td>
+</tr>
+<tr>
+<td><code>connection.updated</code></td>
+<td>A connection status, MQTT status, transport, loss flag, or retry attempt changes</td>
+<td><code>LocalApiConnectionEventData</code></td>
+</tr>
+<tr>
+<td><code>focus.changed</code></td>
+<td>The focused tab identity changes</td>
+<td><code>{ identityId, protocol }</code></td>
+</tr>
+<tr>
+<td><code>identities.changed</code></td>
+<td>Identity list or directory summaries change</td>
+<td><code>{ identities: LocalApiIdentityDescriptor[] }</code></td>
+</tr>
+</tbody>
+</table>
+<p>Message id renames publish <code>message.deleted</code> for the old id followed by <code>message.added</code> for the new record with <code>replacesMessageId</code> set to the old id. Node records are diffed from the live store and coalesced; the diff does not distinguish bulk hydration from live updates.</p>
+<p><strong>Delivery semantics and backpressure:</strong></p>
+<ul>
+<li>Events are <strong>live only</strong>; there is no replay. Subscribe first and buffer events, fetch <code>/identities</code>, <code>/nodes</code>, and <code>/messages</code> snapshots, then reconcile buffered events with those snapshots (dedupe by message/revision id). On reconnect, repeat subscribe-first + snapshot; <code>hello.seq</code> alone does not cover events between a snapshot and a later subscribe.</li>
+<li>The renderer publishes only while the listener is active. The main process validates and normalizes every event before stamping <code>seq</code>/<code>at</code> and broadcasting.</li>
+<li>Serialized frames over <code>LOCAL_API_EVENT_MAX_BYTES</code> (64 KiB) and renderer events rejected by main validation are dropped and consume a sequence number, so clients see a <code>seq</code> gap.</li>
+<li>A subscriber whose outbound buffer exceeds <code>LOCAL_API_WS_MAX_BUFFERED_BYTES</code> (512 KiB) is closed with <strong>1013</strong> <code>Slow consumer</code> instead of accumulating unbounded memory.</li>
+<li><code>seq</code> resets to <code>0</code> each time the listener starts.</li>
+</ul>
+<p><strong>Upgrade errors:</strong> browser requests get <strong>403</strong>; missing/wrong credentials get <strong>401</strong>; exhausted budgets get <strong>429</strong>; more than <code>maxWsClients</code> (32) subscribers gets <strong>503</strong>. An upgrade to any other path is closed.</p>
 <p><strong>Example:</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># --basic-auth takes the raw user:password value; websocat base64-encodes it.</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>websocat<span class="w"> </span>--basic-auth<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"ws://127.0.0.1:18765/api/v1/events"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># --basic-auth takes the raw user:password value; websocat base64-encodes it.</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>websocat<span class="w"> </span>--basic-auth<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"ws://127.0.0.1:18765/api/v1/events"</span>
 </code></pre></div>
 <p>Omit <code>--basic-auth</code> when authentication is off.</p>
 <h2 id="response-data-model">Response data model<a class="headerlink" href="#response-data-model" title="Permanent link">&para;</a></h2>
@@ -5470,9 +5952,287 @@
 </tr>
 </tbody>
 </table>
+<h2 id="event-data-model">Event data model<a class="headerlink" href="#event-data-model" title="Permanent link">&para;</a></h2>
+<p>Event payload fields are camelCase and bounded; they are distinct from the raw SQLite row columns returned by the REST reads. <code>null</code> is used for absent optional values.</p>
+<h3 id="localapimessageeventdata"><code>LocalApiMessageEventData</code><a class="headerlink" href="#localapimessageeventdata" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>messageId</code></td>
+<td>string</td>
+<td>Store message id; matches send <code>messageId</code> when present.</td>
+</tr>
+<tr>
+<td><code>replacesMessageId</code></td>
+<td>string | null</td>
+<td>Previous store id when this entry follows a message-id rename; the earlier id was announced as deleted.</td>
+</tr>
+<tr>
+<td><code>senderId</code></td>
+<td>integer</td>
+<td>Sender node number (uint32).</td>
+</tr>
+<tr>
+<td><code>senderName</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>to</code></td>
+<td>integer | null</td>
+<td>Recipient node number; broadcast is <code>4294967295</code>.</td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>string</td>
+<td>Message text.</td>
+</tr>
+<tr>
+<td><code>channelIndex</code></td>
+<td>integer</td>
+<td>Channel index; direct messages use <code>-1</code>.</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>integer</td>
+<td>Sender timestamp in epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>receivedAt</code></td>
+<td>integer | null</td>
+<td>Local receipt time in epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>packetId</code></td>
+<td>integer | null</td>
+<td>Wire packet id when known.</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>string | null</td>
+<td>Delivery/queue status.</td>
+</tr>
+<tr>
+<td><code>mqttStatus</code></td>
+<td>string | null</td>
+<td>MQTT delivery status.</td>
+</tr>
+<tr>
+<td><code>receivedVia</code></td>
+<td>string | null</td>
+<td>Transport marker (<code>rf</code>, <code>mqtt</code>, <code>both</code>, …).</td>
+</tr>
+<tr>
+<td><code>rxHops</code></td>
+<td>integer | null</td>
+<td>RF-derived hops.</td>
+</tr>
+<tr>
+<td><code>rxSnr</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rxRssi</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>replyTo</code></td>
+<td>string | null</td>
+<td>Reply target id/hash.</td>
+</tr>
+<tr>
+<td><code>replyPreviewText</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>replyPreviewSender</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>roomServerId</code></td>
+<td>integer | null</td>
+<td>MeshCore room server node id.</td>
+</tr>
+<tr>
+<td><code>localOutbound</code></td>
+<td>boolean</td>
+<td>True when this app originated the message.</td>
+</tr>
+<tr>
+<td><code>viaStoreForward</code></td>
+<td>boolean</td>
+<td>Replayed by a Store &amp; Forward server.</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>string | null</td>
+<td>Send/queue error text.</td>
+</tr>
+<tr>
+<td><code>meshBeacon</code></td>
+<td>string | null</td>
+<td>JSON Mesh Beacon display metadata (never a PSK).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="localapinodeeventdata"><code>LocalApiNodeEventData</code><a class="headerlink" href="#localapinodeeventdata" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nodeId</code></td>
+<td>integer</td>
+<td>Node number (uint32).</td>
+</tr>
+<tr>
+<td><code>longName</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>shortName</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hwModel</code></td>
+<td>string | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td>integer | null</td>
+<td>Protocol numeric role.</td>
+</tr>
+<tr>
+<td><code>lastHeardAt</code></td>
+<td>integer | null</td>
+<td>Epoch milliseconds.</td>
+</tr>
+<tr>
+<td><code>latitude</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>longitude</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>altitude</code></td>
+<td>number | null</td>
+<td>Metres when reported.</td>
+</tr>
+<tr>
+<td><code>batteryLevel</code></td>
+<td>number | null</td>
+<td>Percent.</td>
+</tr>
+<tr>
+<td><code>voltage</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>snr</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>rssi</code></td>
+<td>number | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hopsAway</code></td>
+<td>integer | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>viaMqtt</code></td>
+<td>boolean | null</td>
+<td></td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>string | null</td>
+<td><code>rf</code>, <code>mqtt</code>, or null.</td>
+</tr>
+<tr>
+<td><code>favorited</code></td>
+<td>boolean</td>
+<td></td>
+</tr>
+<tr>
+<td><code>onRadio</code></td>
+<td>boolean | null</td>
+<td>Present in the radio contact list.</td>
+</tr>
+<tr>
+<td><code>reticulumDestinationHash</code></td>
+<td>string | null</td>
+<td>Reticulum destination hash when known.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="localapiconnectioneventdata"><code>LocalApiConnectionEventData</code><a class="headerlink" href="#localapiconnectioneventdata" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td>string</td>
+<td>Radio link status.</td>
+</tr>
+<tr>
+<td><code>mqttStatus</code></td>
+<td>string</td>
+<td>MQTT status.</td>
+</tr>
+<tr>
+<td><code>connectionType</code></td>
+<td>string | null</td>
+<td>Active transport or null.</td>
+</tr>
+<tr>
+<td><code>connectionLoss</code></td>
+<td>boolean</td>
+<td>Last drop was unexpected.</td>
+</tr>
+<tr>
+<td><code>reconnectAttempt</code></td>
+<td>integer</td>
+<td>Current reconnect attempt.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="error-response-shape">Error response shape<a class="headerlink" href="#error-response-shape" title="Permanent link">&para;</a></h2>
 <p>Most errors are JSON:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"invalid_body"</span><span class="w"> </span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"invalid_body"</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
 <p>The exception is <strong>401</strong> authentication failure, which has an empty body and a <code>WWW-Authenticate: Basic realm="Mesh Client Local API"</code> header. WebSocket upgrade failures return a raw HTTP status instead of a JSON body.</p>
 <table>
@@ -5490,6 +6250,21 @@
 <td>Malformed JSON or an invalid send field.</td>
 </tr>
 <tr>
+<td><code>400</code></td>
+<td><code>invalid_identity</code></td>
+<td>Identity id is empty, non-string, or too long.</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>invalid_cursor</code></td>
+<td>Message cursor is malformed or belongs to another protocol.</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td><code>unsupported_target</code></td>
+<td>Send fields do not match the target identity's protocol.</td>
+</tr>
+<tr>
 <td><code>401</code></td>
 <td>—</td>
 <td>Authentication required and missing or wrong, or no credentials stored.</td>
@@ -5505,6 +6280,11 @@
 <td>No route matches the path and method.</td>
 </tr>
 <tr>
+<td><code>404</code></td>
+<td><code>identity_not_found</code></td>
+<td>Explicit <code>identityId</code> is not in the current identity directory.</td>
+</tr>
+<tr>
 <td><code>413</code></td>
 <td><code>body_too_large</code></td>
 <td>Send body exceeded the 64 KiB limit.</td>
@@ -5518,6 +6298,11 @@
 <td><code>429</code></td>
 <td><code>rate_limited</code></td>
 <td>Overall or auth-failure budget exhausted.</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td><code>send_rate_limited</code></td>
+<td>Accepted-chat-send budget exhausted.</td>
 </tr>
 <tr>
 <td><code>500</code></td>
@@ -5537,18 +6322,32 @@
 <tr>
 <td><code>503</code></td>
 <td><code>disconnected</code></td>
-<td>Focused identity has no radio link, MQTT connection, or sidecar.</td>
+<td>Target identity has no radio link, MQTT connection, or sidecar.</td>
 </tr>
 </tbody>
 </table>
+<h2 id="client-workflow">Client workflow<a class="headerlink" href="#client-workflow" title="Permanent link">&para;</a></h2>
+<p>A typical companion tool:</p>
+<ol>
+<li>Check that the listener supports this contract (<code>GET /api/v1/health</code> has <code>apiVersion &gt;= 1</code>, and <code>GET /api/v1/identities</code> exists). An older listener ignores <code>identityId</code>/<code>toDestination</code> on send, so verify targeting support before relying on it; after a send, confirm the response <code>identityId</code>/<code>protocol</code> match the requested target (missing fields indicate an older listener).</li>
+<li>Open <code>WS /api/v1/events</code> and buffer incoming events.</li>
+<li><code>GET /api/v1/identities</code> to discover identities and connection state; <code>GET /api/v1/nodes?identityId=…</code> and <code>GET /api/v1/messages?identityId=…&amp;limit=200</code> for snapshots, following <code>nextCursor</code> for older pages (prefer explicit <code>identityId</code> for stable pagination).</li>
+<li>Reconcile buffered events with the snapshots, then process the live stream; use <code>seq</code> gaps to detect frames dropped while the client was slow.</li>
+<li><code>POST /api/v1/messages/send</code> with <code>identityId</code> and either <code>channel</code>/<code>toNode</code> or Reticulum <code>toDestination</code>; correlate the returned <code>messageId</code> with <code>message.added</code>/<code>message.updated</code> delivery changes (follow <code>replacesMessageId</code> across renames).</li>
+</ol>
+<p>All calls use Basic auth when authentication is required. Do not send browser headers (<code>Origin</code>, <code>Sec-Fetch-Site</code>).</p>
 <h2 id="curl-examples">curl examples<a class="headerlink" href="#curl-examples" title="Permanent link">&para;</a></h2>
 <p>Replace <code>PORT</code> with your <strong>App → Local API</strong> port (default <strong>18765</strong>). With authentication required (omit <code>-u</code> when authentication is off):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/health"</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/nodes"</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages?limit=50"</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/health"</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/identities"</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/nodes?identityId=identity-123"</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages?limit=50"</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Hello from curl","channel":0,"identityId":"identity-123"}'</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span><span class="s1">'myuser:mypass'</span><span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"http://127.0.0.1:PORT/api/v1/messages/send"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"text":"Reticulum DM","identityId":"rn-identity","toDestination":"0123456789abcdef0123456789abcdef"}'</span>
 </code></pre></div>
 <p>Wrong or missing credentials (when authentication is on) receive <strong>401</strong> with <code>WWW-Authenticate: Basic</code>.</p>
 <h2 id="implementation-map">Implementation map<a class="headerlink" href="#implementation-map" title="Permanent link">&para;</a></h2>
@@ -5569,19 +6368,31 @@
 <td><code>src/main/ipc/local-api-handlers.ts</code> (sibling <code>local-api-handlers.js</code> in production)</td>
 </tr>
 <tr>
+<td>Event validation</td>
+<td><code>src/main/local-api-events.ts</code></td>
+</tr>
+<tr>
 <td>Status bar hook</td>
 <td><code>src/renderer/hooks/useLocalApiStatus.ts</code> (<code>localApi:status</code> push)</td>
 </tr>
 <tr>
 <td>Renderer send bridge</td>
-<td><code>src/renderer/hooks/useLocalApiBridge.ts</code> (also reports the focused identity)</td>
+<td><code>src/renderer/hooks/useLocalApiBridge.ts</code> (reports focused identity, sends by target)</td>
 </tr>
 <tr>
-<td>Scoped reads</td>
+<td>Renderer events hook</td>
+<td><code>src/renderer/hooks/useLocalApiEvents.ts</code> (identity directory + live events)</td>
+</tr>
+<tr>
+<td>Event projections</td>
+<td><code>src/renderer/lib/localApiEventMappers.ts</code></td>
+</tr>
+<tr>
+<td>Scoped reads + cursors</td>
 <td><code>src/main/local-api-reads.ts</code></td>
 </tr>
 <tr>
-<td>Route/constants</td>
+<td>Route/constants/DTOs</td>
 <td><code>src/shared/hobbyistGapsContracts.ts</code></td>
 </tr>
 </tbody>
@@ -5612,7 +6423,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:20:35 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:04:02 UTC">December 23, 2026</span>
   </span>
 
     
