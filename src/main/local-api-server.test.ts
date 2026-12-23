@@ -11,6 +11,8 @@ import {
   LOCAL_API_HTTP_RATE_LIMIT_PER_MIN,
   LOCAL_API_MAX_BODY_BYTES,
   LOCAL_API_ROUTES,
+  LOCAL_API_SEND_RATE_LIMIT_PER_MIN,
+  type LocalApiIdentityDescriptor,
 } from '../shared/hobbyistGapsContracts';
 import { createLocalApiServer } from './local-api-server';
 
@@ -59,8 +61,12 @@ describe('local-api-server', () => {
       appVersion: 'test',
       isRadioConnected: () => true,
       getFocus: () => ({ identityId: 'mt-1', protocol: 'meshtastic' }),
+      getIdentities: () => [],
       getNodes: () => [{ node_id: 1 }],
-      getMessages: () => [{ id: 1, payload: 'hi' }],
+      getMessages: () => ({
+        ok: true,
+        page: { messages: [{ id: 1, payload: 'hi' }], nextCursor: null },
+      }),
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
       ...overrides,
     });
@@ -109,8 +115,9 @@ describe('local-api-server', () => {
       appVersion: 'test',
       isRadioConnected: () => true,
       getFocus: () => null,
+      getIdentities: () => [],
       getNodes: () => [],
-      getMessages: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
     });
     await expect(factory.start()).rejects.toThrow(/credentials required/);
@@ -125,8 +132,9 @@ describe('local-api-server', () => {
       appVersion: 'test',
       isRadioConnected: () => true,
       getFocus: () => null,
+      getIdentities: () => [],
       getNodes: () => [],
-      getMessages: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
     });
     const handle = await factory.start();
@@ -169,6 +177,7 @@ describe('local-api-server', () => {
     ) as Record<string, unknown>;
     expect(messages.identityId).toBe('mt-1');
     expect(messages.messages).toEqual([{ id: 1, payload: 'hi' }]);
+    expect(messages.nextCursor).toBeNull();
   });
 
   it('returns 401 when Authorization is missing', async () => {
@@ -452,8 +461,9 @@ describe('local-api-server', () => {
       appVersion: 'test',
       isRadioConnected: () => true,
       getFocus: () => null,
+      getIdentities: () => [],
       getNodes: () => [],
-      getMessages: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
       requestSend,
     }).start();
     const inFlight = httpRequest(port, {
@@ -493,6 +503,7 @@ describe('local-api-server', () => {
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body)).toEqual({
       ok: true,
+      apiVersion: 1,
       version: '9.9.9',
       connected: false,
       authEnabled: true,
@@ -502,8 +513,9 @@ describe('local-api-server', () => {
   it('names a null focus while the renderer has not reported an identity', async () => {
     const port = await startServer({
       getFocus: () => null,
+      getIdentities: () => [],
       getNodes: () => [],
-      getMessages: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
     });
     const nodes = JSON.parse(
       (await httpGet(port, LOCAL_API_ROUTES.nodes, GOOD_AUTH_HEADER)).body,
@@ -512,17 +524,26 @@ describe('local-api-server', () => {
     const messages = JSON.parse(
       (await httpGet(port, LOCAL_API_ROUTES.messages, GOOD_AUTH_HEADER)).body,
     ) as Record<string, unknown>;
-    expect(messages).toEqual({ ok: true, identityId: null, protocol: null, messages: [] });
+    expect(messages).toEqual({
+      ok: true,
+      identityId: null,
+      protocol: null,
+      messages: [],
+      nextCursor: null,
+    });
   });
 
   it('clamps and defaults the messages limit', async () => {
-    const getMessages = vi.fn().mockReturnValue([]);
+    const getMessages = vi.fn().mockReturnValue({
+      ok: true,
+      page: { messages: [], nextCursor: null },
+    });
     const port = await startServer({ getMessages });
     for (const query of ['', '?limit=0', '?limit=99999', '?limit=not-a-number', '?limit=2.9']) {
       const res = await httpGet(port, `${LOCAL_API_ROUTES.messages}${query}`, GOOD_AUTH_HEADER);
       expect(res.status).toBe(200);
     }
-    expect(getMessages.mock.calls).toEqual([[200], [1], [2000], [200], [2]]);
+    expect(getMessages.mock.calls.map((call) => call[1].limit)).toEqual([200, 1, 2000, 200, 2]);
   });
 
   it.each(['/api/v1/unknown', LOCAL_API_ROUTES.health])(
@@ -603,8 +624,9 @@ describe('local-api-server', () => {
       appVersion: 'test',
       isRadioConnected: () => true,
       getFocus: () => null,
+      getIdentities: () => [],
       getNodes: () => [],
-      getMessages: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
       requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
     }).start();
     stops.push(handle.stop);
@@ -619,17 +641,28 @@ describe('local-api-server', () => {
         });
         ws.once('error', reject);
       });
-      expect(first).toEqual({ type: 'hello', ok: true });
+      expect(first).toEqual({ type: 'hello', ok: true, apiVersion: 1, seq: 0 });
 
-      const broadcast = { type: 'test', value: 1 };
-      handle.broadcastEvent(broadcast);
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
       const pushed = await new Promise<unknown>((resolve, reject) => {
         ws.once('message', (data) => {
           resolve(JSON.parse(wsText(data)) as unknown);
         });
         ws.once('error', reject);
       });
-      expect(pushed).toEqual(broadcast);
+      expect(pushed).toMatchObject({
+        type: 'event',
+        event: 'focus.changed',
+        seq: 1,
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
     } finally {
       ws.close();
     }
@@ -774,4 +807,258 @@ describe('local-api-server', () => {
       ws2.close();
     }
   });
+
+  describe('identities and explicit targeting', () => {
+    const identities: LocalApiIdentityDescriptor[] = [
+      {
+        identityId: 'mt-1',
+        protocol: 'meshtastic',
+        displayName: 'Home',
+        selfNodeNum: 1,
+        focused: true,
+        connection: { status: 'connected', mqttStatus: 'disconnected', connectionType: 'ble' },
+      },
+      {
+        identityId: 'rc-1',
+        protocol: 'reticulum',
+        displayName: 'Reticulum',
+        selfNodeNum: 2,
+        focused: false,
+        connection: { status: 'connected', mqttStatus: 'disconnected', connectionType: 'tcp' },
+      },
+    ];
+
+    it('lists identities after authentication', async () => {
+      const port = await startServer({ getIdentities: () => identities });
+      const denied = await httpGet(port, LOCAL_API_ROUTES.identities);
+      expect(denied.status).toBe(401);
+      const res = await httpGet(port, LOCAL_API_ROUTES.identities, GOOD_AUTH_HEADER);
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ ok: true, identities });
+    });
+
+    it('reads nodes and messages for an explicit identity, not only the focused one', async () => {
+      const getNodes = vi.fn((focus: { identityId: string; protocol: string } | null) =>
+        focus ? [{ focus: focus.identityId }] : [],
+      );
+      const getMessages = vi.fn((focus: { identityId: string; protocol: string } | null) => ({
+        ok: true as const,
+        page: { messages: focus ? [{ focus: focus.identityId }] : [], nextCursor: null },
+      }));
+      const port = await startServer({ getIdentities: () => identities, getNodes, getMessages });
+      const nodes = await httpGet(
+        port,
+        `${LOCAL_API_ROUTES.nodes}?identityId=rc-1`,
+        GOOD_AUTH_HEADER,
+      );
+      expect(nodes.status).toBe(200);
+      expect(JSON.parse(nodes.body)).toEqual({
+        ok: true,
+        identityId: 'rc-1',
+        protocol: 'reticulum',
+        nodes: [{ focus: 'rc-1' }],
+      });
+      const messages = await httpGet(
+        port,
+        `${LOCAL_API_ROUTES.messages}?identityId=rc-1`,
+        GOOD_AUTH_HEADER,
+      );
+      expect(messages.status).toBe(200);
+      expect(JSON.parse(messages.body)).toEqual({
+        ok: true,
+        identityId: 'rc-1',
+        protocol: 'reticulum',
+        messages: [{ focus: 'rc-1' }],
+        nextCursor: null,
+      });
+      expect(getNodes).toHaveBeenLastCalledWith({ identityId: 'rc-1', protocol: 'reticulum' });
+      expect(getMessages).toHaveBeenLastCalledWith(
+        { identityId: 'rc-1', protocol: 'reticulum' },
+        { limit: 200, cursor: null },
+      );
+    });
+
+    it('rejects unknown and malformed identity parameters', async () => {
+      const port = await startServer({ getIdentities: () => identities });
+      const unknown = await httpGet(
+        port,
+        `${LOCAL_API_ROUTES.nodes}?identityId=missing`,
+        GOOD_AUTH_HEADER,
+      );
+      expect(unknown.status).toBe(404);
+      expect(JSON.parse(unknown.body)).toEqual({ ok: false, error: 'identity_not_found' });
+      const blank = await httpGet(
+        port,
+        `${LOCAL_API_ROUTES.messages}?identityId=%20`,
+        GOOD_AUTH_HEADER,
+      );
+      expect(blank.status).toBe(400);
+      expect(JSON.parse(blank.body)).toEqual({ ok: false, error: 'invalid_identity' });
+    });
+
+    it('returns invalid_cursor and nextCursor from the messages route', async () => {
+      const getMessages = vi.fn(() => ({ ok: false, error: 'invalid_cursor' }) as const);
+      const port = await startServer({ getMessages });
+      const bad = await httpGet(port, `${LOCAL_API_ROUTES.messages}?cursor=bad`, GOOD_AUTH_HEADER);
+      expect(bad.status).toBe(400);
+      expect(JSON.parse(bad.body)).toEqual({ ok: false, error: 'invalid_cursor' });
+      expect(getMessages).toHaveBeenLastCalledWith(
+        { identityId: 'mt-1', protocol: 'meshtastic' },
+        { limit: 200, cursor: 'bad' },
+      );
+
+      const paged = vi.fn(() => ({
+        ok: true as const,
+        page: { messages: [{ id: 1 }], nextCursor: 'cursor-2' },
+      }));
+      const port2 = await startServer({ getMessages: paged });
+      const res = await httpGet(port2, LOCAL_API_ROUTES.messages, GOOD_AUTH_HEADER);
+      expect(JSON.parse(res.body)).toMatchObject({ nextCursor: 'cursor-2' });
+    });
+
+    it('sends to an explicit identity and validates protocol-specific targets', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({ getIdentities: () => identities, requestSend });
+      const hash = 'ab'.repeat(16);
+      const ok = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'hi', identityId: 'rc-1', toDestination: hash.toUpperCase() }),
+      });
+      expect(ok.status).toBe(200);
+      expect(requestSend).toHaveBeenLastCalledWith({
+        text: 'hi',
+        channel: 0,
+        toNode: undefined,
+        identityId: 'rc-1',
+        toDestination: hash,
+      });
+
+      for (const body of [
+        { text: 'hi', identityId: 'rc-1', toNode: 5 },
+        { text: 'hi', identityId: 'rc-1' },
+        { text: 'hi', identityId: 'rc-1', channel: 1, toDestination: hash },
+        { text: 'hi', identityId: 'mt-1', toDestination: hash },
+      ]) {
+        const res = await httpRequest(port, {
+          method: 'POST',
+          path: LOCAL_API_ROUTES.send,
+          headers: JSON_HEADERS,
+          body: JSON.stringify(body),
+        });
+        expect(res.status).toBe(400);
+        expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'unsupported_target' });
+      }
+
+      for (const body of [
+        { text: 'hi', identityId: 'missing' },
+        { text: 'hi', identityId: '' },
+        { text: 'hi', toDestination: 'not-hex' },
+      ]) {
+        const res = await httpRequest(port, {
+          method: 'POST',
+          path: LOCAL_API_ROUTES.send,
+          headers: JSON_HEADERS,
+          body: JSON.stringify(body),
+        });
+        expect(res.status).toBe(body.identityId === 'missing' ? 404 : 400);
+      }
+    });
+
+    it('rate-limits accepted sends separately from the request budget', async () => {
+      const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+      const port = await startServer({
+        authEnabled: false,
+        credentials: null,
+        requestSend,
+      });
+      for (let i = 0; i < LOCAL_API_SEND_RATE_LIMIT_PER_MIN; i++) {
+        const res = await httpRequest(port, {
+          method: 'POST',
+          path: LOCAL_API_ROUTES.send,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: 'hi' }),
+        });
+        expect(res.status).toBe(200);
+      }
+      const limited = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'hi' }),
+      });
+      expect(limited.status).toBe(429);
+      expect(JSON.parse(limited.body)).toEqual({ ok: false, error: 'send_rate_limited' });
+      expect(requestSend).toHaveBeenCalledTimes(LOCAL_API_SEND_RATE_LIMIT_PER_MIN);
+    });
+  });
+
+  it('stamps sequential sequence numbers on published events and drops oversized payloads', async () => {
+    const port = await getFreePort();
+    const handle = await createLocalApiServer({
+      port,
+      authEnabled: false,
+      credentials: null,
+      appVersion: 'test',
+      isRadioConnected: () => false,
+      getFocus: () => null,
+      getIdentities: () => [],
+      getNodes: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
+      requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
+    }).start();
+    stops.push(handle.stop);
+    const ws = new WebSocket(`ws://${LOCAL_API_BIND_HOST}:${port}${LOCAL_API_ROUTES.events}`);
+    try {
+      const hello = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        ws.once('message', (data) => {
+          resolve(JSON.parse(wsText(data)) as Record<string, unknown>);
+        });
+        ws.once('error', reject);
+      });
+      expect(hello).toEqual({ type: 'hello', ok: true, apiVersion: 1, seq: 0 });
+
+      const messages: Record<string, unknown>[] = [];
+      ws.on('message', (data) => {
+        messages.push(JSON.parse(wsText(data)) as Record<string, unknown>);
+      });
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
+      await vi.waitFor(() => {
+        expect(messages).toHaveLength(2);
+      });
+      expect(messages.map((m) => m.seq)).toEqual([1, 2]);
+
+      // Oversized event is dropped but still consumes a sequence number; no frame is sent.
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: 'x'.repeat(70_000),
+        protocol: null,
+        data: { identityId: 'x'.repeat(70_000), protocol: null },
+      });
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
+      await vi.waitFor(() => {
+        expect(messages).toHaveLength(3);
+      });
+      expect(messages[2].seq).toBe(4);
+    } finally {
+      ws.close();
+    }
+  }, 10_000);
 });

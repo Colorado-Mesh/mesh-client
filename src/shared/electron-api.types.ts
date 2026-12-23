@@ -51,7 +51,10 @@ import type { HeapSnapshotResult } from './heapSnapshot';
 import type {
   LocalApiCredentialsInput,
   LocalApiFocus,
+  LocalApiIdentityDescriptor,
   LocalApiListenInfo,
+  LocalApiRendererEvent,
+  LocalApiSendBody,
   LocalApiStatus,
   MeshProfileId,
   MeshProfileRecord,
@@ -2458,18 +2461,18 @@ export interface ElectronAPI {
     /** Live status pushes when enable/auth/credentials/listen changes. */
     onStatus: (listener: (status: LocalApiStatus) => void) => () => void;
     onSendRequest: (
-      listener: (payload: {
-        id: string;
-        body: { text: string; channel?: number; toNode?: number | null };
-      }) => void,
+      listener: (payload: { id: string; body: LocalApiSendBody }) => void,
     ) => () => void;
     respondSend: (
       id: string,
       result: { ok: true; messageId?: string } | { ok: false; error: string },
     ) => void;
-    pushEvent: (payload: unknown) => void;
+    /** Publish validated live events to WebSocket subscribers. */
+    publishEvents: (events: LocalApiRendererEvent[]) => void;
     /** Tell main which identity the focused tab shows, so `/nodes` and `/messages` read its rows. */
     reportFocus: (focus: LocalApiFocus | null) => void;
+    /** Report the identity directory and connection summaries for `/identities`. */
+    reportIdentities: (identities: LocalApiIdentityDescriptor[]) => void;
   };
   wardrive: {
     start: (opts?: { label?: string; identityId?: string }) => Promise<WardriveSessionSummary>;

@@ -4,7 +4,14 @@
  * IPC reader, so the API returns what that tab shows. Rows are newest first.
  */
 import { maxQueryableChatReceiptMs, SQL_CHAT_RECEIPT_ORDER_MS } from '../shared/chatReceiptDbOrder';
-import type { LocalApiFocus } from '../shared/hobbyistGapsContracts';
+import {
+  LOCAL_API_MAX_IDENTITIES,
+  type LocalApiFocus,
+  type LocalApiIdentityDescriptor,
+  type LocalApiMessagesPage,
+  type LocalApiMessagesPageResult,
+  type LocalApiMessagesQuery,
+} from '../shared/hobbyistGapsContracts';
 import {
   parseMeshBeaconMessageMeta,
   serializeMeshBeaconMessageMeta,
@@ -245,48 +252,249 @@ export function readLocalApiMessages(
   focus: LocalApiFocus | null,
   limit: number,
 ): unknown[] {
-  if (!focus) return [];
+  const result = readLocalApiMessagesPage(db, focus, { limit, cursor: null });
+  return result.ok ? result.page.messages : [];
+}
+
+const IDENTITY_ID_MAX = 128;
+const IDENTITY_NAME_MAX = 256;
+const CONNECTION_FIELD_MAX = 64;
+
+/** Validate the renderer's identity-directory report; invalid entries are dropped. */
+export function parseLocalApiIdentities(raw: unknown): LocalApiIdentityDescriptor[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: LocalApiIdentityDescriptor[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (out.length >= LOCAL_API_MAX_IDENTITIES) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const o = entry as Record<string, unknown>;
+    if (typeof o.identityId !== 'string') continue;
+    const identityId = o.identityId.trim();
+    if (!identityId || identityId.length > IDENTITY_ID_MAX || seen.has(identityId)) continue;
+    if (typeof o.protocol !== 'string' || !isMeshProtocol(o.protocol)) continue;
+    const displayName =
+      typeof o.displayName === 'string' && o.displayName.trim()
+        ? o.displayName.trim().slice(0, IDENTITY_NAME_MAX)
+        : null;
+    const selfNodeNum =
+      typeof o.selfNodeNum === 'number' &&
+      Number.isInteger(o.selfNodeNum) &&
+      o.selfNodeNum >= 0 &&
+      o.selfNodeNum <= 0xffffffff
+        ? o.selfNodeNum
+        : null;
+    const conn =
+      o.connection && typeof o.connection === 'object'
+        ? (o.connection as Record<string, unknown>)
+        : null;
+    if (!conn) continue;
+    const status =
+      typeof conn.status === 'string' ? conn.status.slice(0, CONNECTION_FIELD_MAX) : '';
+    const mqttStatus =
+      typeof conn.mqttStatus === 'string' ? conn.mqttStatus.slice(0, CONNECTION_FIELD_MAX) : '';
+    if (!status || !mqttStatus) continue;
+    const connectionType =
+      typeof conn.connectionType === 'string' && conn.connectionType.trim()
+        ? conn.connectionType.trim().slice(0, CONNECTION_FIELD_MAX)
+        : null;
+    seen.add(identityId);
+    out.push({
+      identityId,
+      protocol: o.protocol,
+      displayName,
+      selfNodeNum,
+      focused: o.focused === true,
+      connection: { status, mqttStatus, connectionType },
+    });
+  }
+  return out;
+}
+
+interface LocalApiMessageCursor {
+  o: number;
+  i: number;
+}
+
+/** Encode an opaque cursor for `GET /messages` pagination. */
+export function encodeLocalApiMessageCursor(
+  protocol: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum',
+  order: number,
+  id: number,
+): string {
+  return Buffer.from(JSON.stringify({ v: 1, p: protocol, o: order, i: id }), 'utf8').toString(
+    'base64url',
+  );
+}
+
+function decodeLocalApiMessageCursor(
+  raw: string,
+  protocol: 'meshtastic' | 'meshcore' | 'meshcom' | 'reticulum',
+): LocalApiMessageCursor | null {
+  if (!raw || raw.length > 512) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as unknown;
+  } catch {
+    // catch-no-log-ok malformed cursor is a client error
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const o = parsed as Record<string, unknown>;
+  if (o.v !== 1 || o.p !== protocol) return null;
+  if (typeof o.o !== 'number' || !Number.isFinite(o.o)) return null;
+  if (typeof o.i !== 'number' || !Number.isInteger(o.i)) return null;
+  return { o: o.o, i: o.i };
+}
+
+type MessageCursorRow = Record<string, unknown> & { __cursor_order?: unknown };
+
+function stripCursorRow(row: MessageCursorRow): Record<string, unknown> {
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (key !== '__cursor_order') copy[key] = value;
+  }
+  return copy;
+}
+
+function mapMeshtasticMessageRows(rows: MessageCursorRow[]): unknown[] {
+  return rows.map((row) => {
+    const clean = stripCursorRow(row);
+    const raw = clean.mesh_beacon;
+    if (raw == null) return clean;
+    return {
+      ...clean,
+      mesh_beacon: serializeMeshBeaconMessageMeta(parseMeshBeaconMessageMeta(raw)),
+    };
+  });
+}
+
+type MessageProtocol = LocalApiFocus['protocol'];
+
+function readMessagePage(
+  db: NodeSqliteDB,
+  focus: LocalApiFocus,
+  query: LocalApiMessagesQuery,
+  cursor: LocalApiMessageCursor | null,
+): { rows: MessageCursorRow[]; nextCursor: string | null } {
+  const protocol: MessageProtocol = focus.protocol;
+  const limit = query.limit;
+  const orderExpr = (() => {
+    switch (protocol) {
+      case 'meshtastic':
+      case 'reticulum':
+        return 'COALESCE(received_at, timestamp)';
+      case 'meshcore':
+        return SQL_CHAT_RECEIPT_ORDER_MS;
+      case 'meshcom':
+        return 'timestamp';
+    }
+  })();
+  const hasCursor = cursor != null;
+  const cursorClause = hasCursor
+    ? ` AND ((${orderExpr} < @cursor_order) OR (${orderExpr} = @cursor_order AND id < @cursor_id))`
+    : '';
+  const limitClause = ' LIMIT @limit';
+
   switch (focus.protocol) {
-    case 'meshtastic':
-      return db
+    case 'meshtastic': {
+      const rows = db
         .prepareOnce(
-          `${selectFrom('messages')} WHERE ${mtMcIdentityMatchSql()} ORDER BY COALESCE(received_at, timestamp) DESC, id DESC LIMIT @limit`,
+          `SELECT ${LOCAL_API_COLUMNS.messages.join(', ')}, ${orderExpr} AS __cursor_order FROM messages WHERE ${mtMcIdentityMatchSql()}${cursorClause} ORDER BY ${orderExpr} DESC, id DESC${limitClause}`,
         )
         .all({
           identity_id: focus.identityId,
           offline_identity_id: OFFLINE_MESHTASTIC_IDENTITY_ID,
           limit,
-        })
-        .map((row) => {
-          const raw = (row as { mesh_beacon?: unknown }).mesh_beacon;
-          if (raw == null) return row;
-          return {
-            ...(row as object),
-            mesh_beacon: serializeMeshBeaconMessageMeta(parseMeshBeaconMessageMeta(raw)),
-          };
-        });
-    case 'meshcore':
-      return db
+          ...(cursor ? { cursor_order: cursor.o, cursor_id: cursor.i } : {}),
+        }) as MessageCursorRow[];
+      const last = rows[rows.length - 1];
+      return {
+        rows,
+        nextCursor:
+          rows.length === limit && last
+            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            : null,
+      };
+    }
+    case 'meshcore': {
+      const rows = db
         .prepareOnce(
-          `${selectFrom('meshcore_messages')} WHERE ${mtMcIdentityMatchSql()} ORDER BY ${SQL_CHAT_RECEIPT_ORDER_MS} DESC, id DESC LIMIT @limit`,
+          `SELECT ${LOCAL_API_COLUMNS.meshcore_messages.join(', ')}, ${orderExpr} AS __cursor_order FROM meshcore_messages WHERE ${mtMcIdentityMatchSql()}${cursorClause} ORDER BY ${orderExpr} DESC, id DESC${limitClause}`,
         )
         .all({
           identity_id: focus.identityId,
           offline_identity_id: OFFLINE_MESHCORE_IDENTITY_ID,
           max_receipt: maxQueryableChatReceiptMs(),
           limit,
-        });
-    case 'meshcom':
-      return db
+          ...(cursor ? { cursor_order: cursor.o, cursor_id: cursor.i } : {}),
+        }) as MessageCursorRow[];
+      const last = rows[rows.length - 1];
+      return {
+        rows,
+        nextCursor:
+          rows.length === limit && last
+            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            : null,
+      };
+    }
+    case 'meshcom': {
+      const rows = db
         .prepareOnce(
-          `${selectFrom('meshcom_messages')} WHERE identity_id = ? ORDER BY timestamp DESC, id DESC LIMIT ?`,
+          `SELECT ${LOCAL_API_COLUMNS.meshcom_messages.join(', ')}, timestamp AS __cursor_order FROM meshcom_messages WHERE identity_id = ?${hasCursor ? ' AND ((timestamp < ?) OR (timestamp = ? AND id < ?))' : ''} ORDER BY timestamp DESC, id DESC LIMIT ?`,
         )
-        .all(meshcomPersistIdentityId(), limit);
-    case 'reticulum':
-      return db
+        .all(
+          ...(hasCursor
+            ? [meshcomPersistIdentityId(), cursor.o, cursor.o, cursor.i, limit]
+            : [meshcomPersistIdentityId(), limit]),
+        ) as MessageCursorRow[];
+      const last = rows[rows.length - 1];
+      return {
+        rows,
+        nextCursor:
+          rows.length === limit && last
+            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            : null,
+      };
+    }
+    case 'reticulum': {
+      const rows = db
         .prepareOnce(
-          `${selectFrom('reticulum_messages')} WHERE identity_id = ? ORDER BY COALESCE(received_at, timestamp) DESC, id DESC LIMIT ?`,
+          `SELECT ${LOCAL_API_COLUMNS.reticulum_messages.join(', ')}, ${orderExpr} AS __cursor_order FROM reticulum_messages WHERE identity_id = ?${hasCursor ? ` AND ((${orderExpr} < ?) OR (${orderExpr} = ? AND id < ?))` : ''} ORDER BY ${orderExpr} DESC, id DESC LIMIT ?`,
         )
-        .all(focus.identityId, limit);
+        .all(
+          ...(hasCursor
+            ? [focus.identityId, cursor.o, cursor.o, cursor.i, limit]
+            : [focus.identityId, limit]),
+        ) as MessageCursorRow[];
+      const last = rows[rows.length - 1];
+      return {
+        rows,
+        nextCursor:
+          rows.length === limit && last
+            ? encodeLocalApiMessageCursor(protocol, Number(last.__cursor_order), Number(last.id))
+            : null,
+      };
+    }
   }
+}
+
+/** Chat rows for one identity page, newest first, with an opaque next-page cursor. */
+export function readLocalApiMessagesPage(
+  db: NodeSqliteDB,
+  focus: LocalApiFocus | null,
+  query: LocalApiMessagesQuery,
+): LocalApiMessagesPageResult {
+  if (!focus) {
+    return { ok: true, page: { messages: [], nextCursor: null } };
+  }
+  let cursor: LocalApiMessageCursor | null = null;
+  if (query.cursor != null) {
+    cursor = decodeLocalApiMessageCursor(query.cursor, focus.protocol);
+    if (!cursor) return { ok: false, error: 'invalid_cursor' };
+  }
+  const { rows, nextCursor } = readMessagePage(db, focus, query, cursor);
+  const messages =
+    focus.protocol === 'meshtastic' ? mapMeshtasticMessageRows(rows) : rows.map(stripCursorRow);
+  return { ok: true, page: { messages, nextCursor } satisfies LocalApiMessagesPage };
 }

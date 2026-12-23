@@ -10,9 +10,11 @@ This page is the reference for the HTTP surface. It describes every route, reque
 
 - **Base URL:** `http://127.0.0.1:<port>`. The default port is **18765**.
 - **Bind address:** loopback only (`127.0.0.1`); it is not configurable.
-- **Scope:** reads and sends use the identity the **focused protocol tab** shows. Switching protocol tabs or identities changes what the next request sees.
-- **Transport:** JSON over HTTP. `/api/v1/events` is a WebSocket that currently sends one greeting and no further events.
-- **Versioning:** routes are namespaced under `/api/v1`. Treat response objects as additive: a future release may add fields, but existing field names and meanings stay stable within `/api/v1`.
+- **API version:** `1` (`apiVersion` in `/health` and the WebSocket `hello` frame).
+- **Default scope:** reads and sends use the identity the **focused protocol tab** shows. Switching protocol tabs or identities changes the default target.
+- **Explicit scope:** pass `identityId` (query parameter on reads, body field on send) to target a known identity from `GET /api/v1/identities`, independent of the focused tab. An identity id is the opaque string the app reports there; unknown ids return `404 identity_not_found`.
+- **Transport:** JSON over HTTP. `GET /api/v1/events` upgrades to a WebSocket that sends live domain events with a monotonically increasing per-process `seq`.
+- **Versioning:** routes and events are namespaced under `/api/v1`. Treat response objects as additive: a future release may add fields or event types, but existing field names, meanings, and event names stay stable within `/api/v1`. Clients must tolerate unknown fields and unknown event names.
 - **No CORS:** the API is for scripts, not browser pages. Browser requests are refused (see [Browsers are refused](#browsers-are-refused)).
 
 ### Enable the listener
@@ -27,17 +29,17 @@ If the listener cannot start at launch, the saved flag stays on so the next laun
 
 ### Security defaults
 
-| Setting        | Default                               |
-| -------------- | ------------------------------------- |
-| Server enabled | **Off**                               |
-| Authentication | **Off** (operator can require Basic)  |
-| Bind address   | **127.0.0.1** only (not configurable) |
+| Setting        | Default                              |
+| -------------- | ------------------------------------ |
+| Server enabled | **Off**                              |
+| Authentication | **Off** (operator can require Basic) |
+| Bind address   | `127.0.0.1` only (not configurable)  |
 
 Loopback TCP does not identify the desktop OS user. Authentication is **optional**: the operator can enable the listener with or without credentials.
 
 ### HTTP Basic authentication
 
-When **Authentication required** is on, a **User ID** and **Password** must be saved before the listener starts. Every route, including health and WebSocket upgrades, requires:
+When **Authentication required** is on, a **User ID** and **Password** must be saved before the listener starts. Every route, including health, identities, and WebSocket upgrades, requires:
 
 ```http
 Authorization: Basic base64(userid:password)
@@ -61,7 +63,7 @@ The API is for scripts, not web pages. Any request that carries either header is
 - `Origin` — every cross-origin `POST` and every WebSocket handshake from a page, including `Origin: null`.
 - `Sec-Fetch-Site` — every request a browser makes to `127.0.0.1`, including no-cors `GET`s such as an image.
 
-The refusal happens before authentication and before either rate budget. A page therefore cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below.
+The refusal happens before authentication and before any rate budget. A page therefore cannot send as the user with Basic credentials the browser has cached, and cannot use up the budgets below.
 
 Response:
 
@@ -75,12 +77,13 @@ curl and Node `fetch` send neither header by default. If your client adds one, r
 
 ### Rate limits
 
-| Budget                                 | Default | Scope                      |
-| -------------------------------------- | ------- | -------------------------- |
-| Overall HTTP and WebSocket requests    | **240** | Per server, rolling minute |
-| Failed Basic-auth attempts (HTTP + WS) | **30**  | Per server, rolling minute |
+| Budget                                 | Default | Scope                                                       |
+| -------------------------------------- | ------- | ----------------------------------------------------------- |
+| Overall HTTP and WebSocket requests    | **240** | Per server, rolling minute                                  |
+| Accepted chat sends                    | **30**  | Per server, rolling minute; only valid, authenticated sends |
+| Failed Basic-auth attempts (HTTP + WS) | **30**  | Per server, rolling minute                                  |
 
-Exhausted budgets return **429** `{ "ok": false, "error": "rate_limited" }`.
+Exhausted overall/auth budgets return **429** `{ "ok": false, "error": "rate_limited" }`. Exhausted send budget returns **429** `{ "ok": false, "error": "send_rate_limited" }` after validation and before the renderer bridge. `LOCAL_API_SEND_RATE_LIMIT_PER_MIN` is **30**.
 
 The auth-failure budget is checked before the password. A local process that sends 30 wrong passwords in a minute locks out every client, the real one included, until the minute passes. A correct password during the lockout also gets **429**, so the lockout does not tell a guesser which attempt was right. Loopback gives no per-client identity to split the budgets by. If your script gets **429**, wait a minute and look for another program on the machine probing the port.
 
@@ -92,23 +95,25 @@ The server applies checks in this order:
 2. Overall request budget → **429**.
 3. Route and method match → **404** if no route matches.
 4. Authentication for the matched route → **401**, or **429** when the auth-failure budget is exhausted.
-5. For `POST /api/v1/messages/send`: content type → body read and validation → renderer bridge.
+5. Route parameters and target identity validation → **400** / **404**.
+6. For `POST /api/v1/messages/send`: content type → body read and validation → target/protocol validation → send budget → renderer bridge.
 
 An unknown path or method consumes the overall request budget but is answered without authentication.
 
 ## Endpoints
 
-| Method | Path                    | Purpose                                         |
-| ------ | ----------------------- | ----------------------------------------------- |
-| `GET`  | `/api/v1/health`        | App version and whether a radio link is up      |
-| `GET`  | `/api/v1/nodes`         | Nodes or contacts of the focused tab's identity |
-| `GET`  | `/api/v1/messages`      | Recent messages for the focused identity        |
-| `POST` | `/api/v1/messages/send` | Send JSON chat on the focused identity          |
-| `WS`   | `/api/v1/events`        | WebSocket greeting; no event stream yet         |
+| Method | Path                    | Purpose                                                  |
+| ------ | ----------------------- | -------------------------------------------------------- |
+| `GET`  | `/api/v1/health`        | App version, API version, and whether a radio link is up |
+| `GET`  | `/api/v1/identities`    | Identities the app knows, focus flag, connection summary |
+| `GET`  | `/api/v1/nodes`         | Nodes or contacts of the focused or explicit identity    |
+| `GET`  | `/api/v1/messages`      | Recent messages for the focused or explicit identity     |
+| `POST` | `/api/v1/messages/send` | Send JSON chat on the focused or explicit identity       |
+| `WS`   | `/api/v1/events`        | WebSocket greeting and live events                       |
 
 ### GET /api/v1/health
 
-Returns the app version, whether a radio link is up, and whether authentication is enabled.
+Returns the app version, API version, whether a radio link is up, and whether authentication is enabled.
 
 **Parameters:** none.
 
@@ -117,6 +122,7 @@ Returns the app version, whether a radio link is up, and whether authentication 
 ```json
 {
   "ok": true,
+  "apiVersion": 1,
   "version": "1.2.3",
   "connected": true,
   "authEnabled": false
@@ -126,13 +132,14 @@ Returns the app version, whether a radio link is up, and whether authentication 
 | Field         | Type    | Description                                                                                                 |
 | ------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
 | `ok`          | boolean | Always `true` on success.                                                                                   |
+| `apiVersion`  | integer | Local API contract version (`1`).                                                                           |
 | `version`     | string  | Running Mesh Client version.                                                                                |
 | `connected`   | boolean | True while a Meshtastic or MeshCore radio link is up or the Reticulum sidecar runs. It does not count MQTT. |
 | `authEnabled` | boolean | Whether HTTP Basic is required.                                                                             |
 
 `connected` can read `false` while a send over MQTT succeeds.
 
-**Errors:** `401` when authentication is required and missing or wrong; `401` when auth is required but no credentials are stored; `429` when a budget is exhausted.
+**Errors:** `401` when authentication is required and missing or wrong, or credentials are missing; `429` when a budget is exhausted.
 
 **Example:**
 
@@ -140,11 +147,58 @@ Returns the app version, whether a radio link is up, and whether authentication 
 curl -s -u 'myuser:mypass' "http://127.0.0.1:18765/api/v1/health"
 ```
 
-### GET /api/v1/nodes
+### GET /api/v1/identities
 
-Returns the nodes or contacts for the identity the focused protocol tab shows.
+Returns the identity directory the renderer has reported. The list is refreshed as identities, focus, or connection summaries change.
 
 **Parameters:** none.
+
+**Response `200`:**
+
+```json
+{
+  "ok": true,
+  "identities": [
+    {
+      "identityId": "identity-123",
+      "protocol": "meshtastic",
+      "displayName": "Home",
+      "selfNodeNum": 123456,
+      "focused": true,
+      "connection": {
+        "status": "connected",
+        "mqttStatus": "disconnected",
+        "connectionType": "ble"
+      }
+    }
+  ]
+}
+```
+
+| Field                       | Type            | Description                                                                          |
+| --------------------------- | --------------- | ------------------------------------------------------------------------------------ |
+| `identityId`                | string          | Opaque identity id accepted by `identityId` on other routes.                         |
+| `protocol`                  | string          | `meshtastic`, `meshcore`, `meshcom`, or `reticulum`.                                 |
+| `displayName`               | string \| null  | Operator label when known.                                                           |
+| `selfNodeNum`               | integer \| null | Local node number when known.                                                        |
+| `focused`                   | boolean         | True for the identity shown by the focused protocol tab.                             |
+| `connection.status`         | string          | Radio link status (for example `connected`, `configured`, `disconnected`).           |
+| `connection.mqttStatus`     | string          | MQTT status (for example `connected`, `disconnected`).                               |
+| `connection.connectionType` | string \| null  | Active transport type (`ble`, `serial`, `http`, `tcp`, `udp`, `netconsole`) or null. |
+
+Before the renderer reports identities, `identities` is empty. The list is capped at `LOCAL_API_MAX_IDENTITIES` (64), and malformed entries are dropped.
+
+**Errors:** `401`, `429`.
+
+### GET /api/v1/nodes
+
+Returns the nodes or contacts for the focused identity, or an explicit `identityId`.
+
+**Parameters:**
+
+| Name         | In    | Type   | Default | Description                                                    |
+| ------------ | ----- | ------ | ------- | -------------------------------------------------------------- |
+| `identityId` | query | string | focus   | Target from `/identities`. Unknown → `404 identity_not_found`. |
 
 **Response `200`:**
 
@@ -160,11 +214,11 @@ Returns the nodes or contacts for the identity the focused protocol tab shows.
 | Field        | Type             | Description                                                               |
 | ------------ | ---------------- | ------------------------------------------------------------------------- |
 | `ok`         | boolean          | Always `true` on success.                                                 |
-| `identityId` | string \| null   | Focused identity ID, or `null` before the renderer has reported one.      |
+| `identityId` | string \| null   | Target identity ID, or `null` before the renderer has reported a focus.   |
 | `protocol`   | string \| null   | `meshtastic`, `meshcore`, `meshcom`, or `reticulum`; `null` before focus. |
-| `nodes`      | array of objects | Table rows for the focused protocol; newest first.                        |
+| `nodes`      | array of objects | Table rows for the target protocol; newest first.                         |
 
-Before the renderer has reported a focused identity (briefly after launch), both `identityId` and `protocol` are `null` and `nodes` is empty.
+Before the renderer has reported a focused identity, both `identityId` and `protocol` are `null` and `nodes` is empty when no explicit target was supplied.
 
 Rows are table rows with a fixed column list (`LOCAL_API_COLUMNS` in `local-api-reads.ts`). A column added to a table later is not returned until it is added to that list.
 
@@ -175,25 +229,27 @@ Rows are table rows with a fixed column list (`LOCAL_API_COLUMNS` in `local-api-
 | MeshCom          | `meshcom_contacts` under the stable MeshCom slot                 |
 | Reticulum        | `reticulum_destinations`, every row (no identity column)         |
 
-Meshtastic and MeshCore also return rows saved before identities existed (an empty `identity_id`) for the offline identity, as their chat views do. Meshtastic `nodes` and Reticulum `reticulum_destinations` have no identity column, so those two routes return every identity's rows.
+Meshtastic and MeshCore also return rows saved before identities existed (an empty `identity_id`) for the offline identity, as their chat views do. Meshtastic `nodes` and Reticulum `reticulum_destinations` have no identity column, so those two routes return every identity's rows even when an explicit `identityId` is supplied.
 
-**Errors:** `401`, `429`.
+**Errors:** `400 invalid_identity`, `401`, `404 identity_not_found`, `429`.
 
 **Example:**
 
 ```bash
-curl -s -u 'myuser:mypass' "http://127.0.0.1:18765/api/v1/nodes"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:18765/api/v1/nodes?identityId=identity-123"
 ```
 
 ### GET /api/v1/messages
 
-Returns recent chat rows for the focused identity.
+Returns recent chat rows for the focused or explicit identity, newest first, with cursor pagination.
 
 **Parameters:**
 
-| Name    | In    | Type    | Default | Description                                                          |
-| ------- | ----- | ------- | ------- | -------------------------------------------------------------------- |
-| `limit` | query | integer | `200`   | Maximum rows. Values below `1` clamp to `1`; above `2000` to `2000`. |
+| Name         | In    | Type    | Default | Description                                                                 |
+| ------------ | ----- | ------- | ------- | --------------------------------------------------------------------------- |
+| `identityId` | query | string  | focus   | Target from `/identities`. Unknown → `404 identity_not_found`.              |
+| `limit`      | query | integer | `200`   | Maximum rows. Values below `1` clamp to `1`; above `2000` to `2000`.        |
+| `cursor`     | query | string  | —       | Opaque `nextCursor` from a previous page. Malformed → `400 invalid_cursor`. |
 
 An unparseable `limit` falls back to the default. `LOCAL_API_MESSAGES_DEFAULT_LIMIT` is **200**; `LOCAL_API_MESSAGES_MAX_LIMIT` is **2000**.
 
@@ -204,16 +260,20 @@ An unparseable `limit` falls back to the default. `LOCAL_API_MESSAGES_DEFAULT_LI
   "ok": true,
   "identityId": "identity-123",
   "protocol": "meshcore",
-  "messages": []
+  "messages": [],
+  "nextCursor": null
 }
 ```
 
 | Field        | Type             | Description                                                               |
 | ------------ | ---------------- | ------------------------------------------------------------------------- |
 | `ok`         | boolean          | Always `true` on success.                                                 |
-| `identityId` | string \| null   | Focused identity ID, or `null` before the renderer has reported one.      |
+| `identityId` | string \| null   | Target identity ID, or `null` before the renderer has reported a focus.   |
 | `protocol`   | string \| null   | `meshtastic`, `meshcore`, `meshcom`, or `reticulum`; `null` before focus. |
-| `messages`   | array of objects | Table rows for the focused protocol; newest first.                        |
+| `messages`   | array of objects | Table rows for the target protocol; newest first.                         |
+| `nextCursor` | string \| null   | Cursor for the next older page, or `null` when this page is not full.     |
+
+`nextCursor` is returned when a page has exactly `limit` rows; fetching it may return an empty page with `nextCursor: null`. Cursor ordering matches the protocol's chat view, with a stable row-id tie-breaker, so pages never duplicate rows.
 
 | Focused protocol | `/messages` reads                                      |
 | ---------------- | ------------------------------------------------------ |
@@ -224,17 +284,18 @@ An unparseable `limit` falls back to the default. `LOCAL_API_MESSAGES_DEFAULT_LI
 
 MeshCore room posts are rows of `meshcore_messages` and are included. Other tables (RRC rooms, telemetry, position history) are not exposed.
 
-**Errors:** `401`, `429`.
+**Errors:** `400 invalid_cursor`, `400 invalid_identity`, `401`, `404 identity_not_found`, `429`.
 
-**Example:**
+**Examples:**
 
 ```bash
 curl -s -u 'myuser:mypass' "http://127.0.0.1:18765/api/v1/messages?limit=50"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:18765/api/v1/messages?limit=50&cursor=PASTED_NEXT_CURSOR"
 ```
 
 ### POST /api/v1/messages/send
 
-Sends a chat message on the focused identity. The renderer decides whether that identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, or the running sidecar for Reticulum. An MQTT-only connection can send.
+Sends a chat message on the focused identity or an explicit `identityId`. The renderer decides whether that identity can send: an RF link or MQTT for Meshtastic, MeshCore and MeshCom, or the running sidecar for Reticulum. An MQTT-only connection can send.
 
 **Headers:**
 
@@ -249,15 +310,24 @@ Sends a chat message on the focused identity. The renderer decides whether that 
 {
   "text": "Hello from curl",
   "channel": 0,
-  "toNode": null
+  "toNode": null,
+  "identityId": "identity-123"
 }
 ```
 
-| Field     | Type            | Default | Description                                                                 |
-| --------- | --------------- | ------- | --------------------------------------------------------------------------- |
-| `text`    | string          | —       | Message text. Required, non-empty, at most **32,768** characters.           |
-| `channel` | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                   |
-| `toNode`  | integer \| null | `null`  | Node number for a direct message. Omit or send `null` to send on `channel`. |
+| Field           | Type            | Default | Description                                                                                                                       |
+| --------------- | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `text`          | string          | —       | Message text. Required, non-empty, at most **32,768** characters.                                                                 |
+| `channel`       | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                                                                         |
+| `toNode`        | integer \| null | `null`  | Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send `null` to send on `channel`.           |
+| `identityId`    | string          | focus   | Target identity from `/identities`.                                                                                               |
+| `toDestination` | string          | —       | Reticulum only: 16–128 hex destination hash (for example from `/nodes`) for an LXMF direct message. Required for Reticulum sends. |
+
+Target rules:
+
+- **Reticulum** requires `toDestination`, rejects a non-null `toNode`, and only accepts `channel` `0`. The renderer resolves the hash as the LXMF destination and registers it for the DM.
+- **Meshtastic, MeshCore, MeshCom** reject `toDestination`.
+- Invalid field types or a malformed hash → `400 invalid_body`; an unknown identity → `404 identity_not_found`; a protocol-incompatible target → `400 unsupported_target`.
 
 **Response `200`:**
 
@@ -270,20 +340,26 @@ Sends a chat message on the focused identity. The renderer decides whether that 
 | `ok`        | true   | The renderer accepted the send.                                           |
 | `messageId` | string | ID assigned by the renderer. May be absent in a minimal success response. |
 
+HTTP success means **accepted/queued**, not delivered. Delivery status changes arrive as `message.updated` events; clients can correlate using the returned `messageId` and the event `messageId`/`packetId`.
+
 **Errors:**
 
-| Status | Error                     | Cause                                                                                                 |
-| ------ | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `400`  | `invalid_body`            | Malformed JSON, empty `text`, `text` over 32,768, negative/fractional `channel`, fractional `toNode`. |
-| `401`  | —                         | Authentication required and missing or wrong. No JSON body; `WWW-Authenticate` is set.                |
-| `403`  | `browser_request_refused` | Browser `Origin` or `Sec-Fetch-Site` header.                                                          |
-| `413`  | `body_too_large`          | Body over `LOCAL_API_MAX_BODY_BYTES` (64 KiB).                                                        |
-| `415`  | `unsupported_media_type`  | `Content-Type` is not JSON.                                                                           |
-| `429`  | `rate_limited`            | Overall or auth-failure budget exhausted.                                                             |
-| `502`  | `send_failed`             | The send could not be queued, the renderer did not answer within 30 s, or it failed.                  |
-| `502`  | `no_renderer`             | The main window is closed.                                                                            |
-| `503`  | `disconnected`            | The focused identity has no RF link, MQTT connection, or running sidecar.                             |
-| `500`  | `internal_error`          | Unexpected server failure.                                                                            |
+| Status | Error                     | Cause                                                                                                                                      |
+| ------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | `invalid_body`            | Malformed JSON, invalid/empty/oversized `text`, negative/fractional `channel`, fractional/negative `toNode`, or malformed `toDestination`. |
+| `400`  | `invalid_identity`        | `identityId` is empty, non-string, or too long.                                                                                            |
+| `400`  | `unsupported_target`      | Target fields do not match the identity's protocol (for example Reticulum without `toDestination`).                                        |
+| `401`  | —                         | Authentication required and missing or wrong. No JSON body; `WWW-Authenticate` is set.                                                     |
+| `403`  | `browser_request_refused` | Browser `Origin` or `Sec-Fetch-Site` header.                                                                                               |
+| `404`  | `identity_not_found`      | `identityId` is not in the current `/identities` directory.                                                                                |
+| `413`  | `body_too_large`          | Body over `LOCAL_API_MAX_BODY_BYTES` (64 KiB).                                                                                             |
+| `415`  | `unsupported_media_type`  | `Content-Type` is not JSON.                                                                                                                |
+| `429`  | `send_rate_limited`       | Accepted-send budget (`LOCAL_API_SEND_RATE_LIMIT_PER_MIN`, 30/min) is exhausted.                                                           |
+| `429`  | `rate_limited`            | Overall or auth-failure budget exhausted.                                                                                                  |
+| `502`  | `send_failed`             | The send could not be queued, the renderer did not answer within 30 s, or it failed.                                                       |
+| `502`  | `no_renderer`             | The main window is closed.                                                                                                                 |
+| `503`  | `disconnected`            | The target identity has no RF link, MQTT connection, or running sidecar.                                                                   |
+| `500`  | `internal_error`          | Unexpected server failure.                                                                                                                 |
 
 Bodies over 64 KiB get **413** once the client has finished sending; a body that keeps coming past a further 8 MiB is cut off.
 
@@ -297,19 +373,69 @@ curl -s -u 'myuser:mypass' -X POST "http://127.0.0.1:18765/api/v1/messages/send"
 
 ### WS /api/v1/events
 
-The WebSocket endpoint authenticates like the HTTP routes, then sends one greeting and stays open.
+The WebSocket endpoint authenticates like the HTTP routes, then sends one greeting and streams live events until the client closes or the listener stops.
 
 **Server greeting:**
 
 ```json
-{ "type": "hello", "ok": true }
+{ "type": "hello", "ok": true, "apiVersion": 1, "seq": 0 }
 ```
 
-The main process can also broadcast JSON payloads to every open socket through the `localApi:bridgePushEvent` IPC bridge (`broadcastEvent` in `local-api-server.ts`). That path serializes the payload as-is: it does not validate the shape and does not require `ok`, `type`, or any other field. The current renderer does not emit events on this path, so in practice clients should expect only the greeting unless a future build starts broadcasting.
+| Field        | Type    | Description                                                                    |
+| ------------ | ------- | ------------------------------------------------------------------------------ |
+| `type`       | string  | Always `"hello"`.                                                              |
+| `ok`         | boolean | Always `true`.                                                                 |
+| `apiVersion` | integer | Local API contract version (`1`).                                              |
+| `seq`        | integer | Last event sequence assigned before this connection; resets each server start. |
 
-Clients should tolerate arbitrary JSON and keep the socket open for compatibility with clients that already subscribe.
+**Event frame:**
 
-**Upgrade errors:** browser requests get **403**; missing/wrong credentials get **401**; exhausted budgets get **429**. An upgrade to any other path is closed.
+```json
+{
+  "type": "event",
+  "event": "message.added",
+  "seq": 1,
+  "at": 1700000000000,
+  "identityId": "identity-123",
+  "protocol": "meshcore",
+  "data": { "messageId": "m1", "payload": "hi" }
+}
+```
+
+| Field        | Type           | Description                                                                                                        |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `type`       | string         | Always `"event"`.                                                                                                  |
+| `event`      | string         | One of the event names below.                                                                                      |
+| `seq`        | integer        | Monotonically increasing per server process, including dropped oversized events. Use gaps to detect missed frames. |
+| `at`         | integer        | Server epoch milliseconds when the event was published.                                                            |
+| `identityId` | string \| null | Event identity, or `null` for directory/focus events.                                                              |
+| `protocol`   | string \| null | Event protocol, or `null` for directory/focus events.                                                              |
+| `data`       | object         | Event-specific payload (see [Event data model](#event-data-model)).                                                |
+
+**Event catalog:**
+
+| Event                | When                                                                             | `data`                                         |
+| -------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `message.added`      | A live chat row is added (not emitted for bulk DB hydration)                     | `LocalApiMessageEventData`                     |
+| `message.updated`    | A live chat row changes status, transport, delivery metadata, or text            | `LocalApiMessageEventData`                     |
+| `message.deleted`    | A live chat row is removed or replaced by an id rename                           | `{ messageId }`                                |
+| `node.updated`       | A node/contact record changes, coalesced to at most one per 200 ms               | `LocalApiNodeEventData`                        |
+| `node.deleted`       | A node/contact record is removed                                                 | `{ nodeId }`                                   |
+| `connection.updated` | A connection status, MQTT status, transport, loss flag, or retry attempt changes | `LocalApiConnectionEventData`                  |
+| `focus.changed`      | The focused tab identity changes                                                 | `{ identityId, protocol }`                     |
+| `identities.changed` | Identity list or directory summaries change                                      | `{ identities: LocalApiIdentityDescriptor[] }` |
+
+Message id renames publish `message.deleted` for the old id followed by `message.added` for the new record. Node records are diffed from the live store and coalesced; the diff does not distinguish bulk hydration from live updates.
+
+**Delivery semantics and backpressure:**
+
+- Events are **live only**; there is no replay. Reconnecting clients should re-fetch `/identities`, `/nodes`, and `/messages`, then subscribe (or subscribe first and dedupe by message/revision id).
+- The renderer publishes only while the listener is active. The main process validates and normalizes every event before stamping `seq`/`at` and broadcasting.
+- Serialized frames over `LOCAL_API_EVENT_MAX_BYTES` (64 KiB) are dropped and consume a sequence number.
+- A subscriber whose outbound buffer exceeds `LOCAL_API_WS_MAX_BUFFERED_BYTES` (512 KiB) is closed with **1013** `Slow consumer` instead of accumulating unbounded memory.
+- `seq` resets to `0` each time the listener starts.
+
+**Upgrade errors:** browser requests get **403**; missing/wrong credentials get **401**; exhausted budgets get **429**; more than `maxWsClients` (32) subscribers gets **503**. An upgrade to any other path is closed.
 
 **Example:**
 
@@ -512,6 +638,72 @@ Reticulum message rows include `attachment_path` and `attachments_json`, which a
 | `audio_duration_sec`       | number \| null  |                                           |
 | `received_at`              | integer \| null | Local receipt time in epoch milliseconds. |
 
+## Event data model
+
+Event payload fields are camelCase and bounded; they are distinct from the raw SQLite row columns returned by the REST reads. `null` is used for absent optional values.
+
+### `LocalApiMessageEventData`
+
+| Field                | Type            | Notes                                                    |
+| -------------------- | --------------- | -------------------------------------------------------- |
+| `messageId`          | string          | Store message id; matches send `messageId` when present. |
+| `senderId`           | integer         | Sender node number (uint32).                             |
+| `senderName`         | string \| null  |                                                          |
+| `to`                 | integer \| null | Recipient node number; broadcast is `4294967295`.        |
+| `payload`            | string          | Message text.                                            |
+| `channelIndex`       | integer         | Channel index; direct messages use `-1`.                 |
+| `timestamp`          | integer         | Sender timestamp in epoch milliseconds.                  |
+| `receivedAt`         | integer \| null | Local receipt time in epoch milliseconds.                |
+| `packetId`           | integer \| null | Wire packet id when known.                               |
+| `status`             | string \| null  | Delivery/queue status.                                   |
+| `mqttStatus`         | string \| null  | MQTT delivery status.                                    |
+| `receivedVia`        | string \| null  | Transport marker (`rf`, `mqtt`, `both`, …).              |
+| `rxHops`             | integer \| null | RF-derived hops.                                         |
+| `rxSnr`              | number \| null  |                                                          |
+| `rxRssi`             | number \| null  |                                                          |
+| `replyTo`            | string \| null  | Reply target id/hash.                                    |
+| `replyPreviewText`   | string \| null  |                                                          |
+| `replyPreviewSender` | string \| null  |                                                          |
+| `roomServerId`       | integer \| null | MeshCore room server node id.                            |
+| `localOutbound`      | boolean         | True when this app originated the message.               |
+| `viaStoreForward`    | boolean         | Replayed by a Store & Forward server.                    |
+| `error`              | string \| null  | Send/queue error text.                                   |
+| `meshBeacon`         | string \| null  | JSON Mesh Beacon display metadata (never a PSK).         |
+
+### `LocalApiNodeEventData`
+
+| Field                      | Type            | Notes                                  |
+| -------------------------- | --------------- | -------------------------------------- |
+| `nodeId`                   | integer         | Node number (uint32).                  |
+| `longName`                 | string \| null  |                                        |
+| `shortName`                | string \| null  |                                        |
+| `hwModel`                  | string \| null  |                                        |
+| `role`                     | integer \| null | Protocol numeric role.                 |
+| `lastHeardAt`              | integer \| null | Epoch milliseconds.                    |
+| `latitude`                 | number \| null  |                                        |
+| `longitude`                | number \| null  |                                        |
+| `altitude`                 | number \| null  | Metres when reported.                  |
+| `batteryLevel`             | number \| null  | Percent.                               |
+| `voltage`                  | number \| null  |                                        |
+| `snr`                      | number \| null  |                                        |
+| `rssi`                     | number \| null  |                                        |
+| `hopsAway`                 | integer \| null |                                        |
+| `viaMqtt`                  | boolean \| null |                                        |
+| `source`                   | string \| null  | `rf`, `mqtt`, or null.                 |
+| `favorited`                | boolean         |                                        |
+| `onRadio`                  | boolean \| null | Present in the radio contact list.     |
+| `reticulumDestinationHash` | string \| null  | Reticulum destination hash when known. |
+
+### `LocalApiConnectionEventData`
+
+| Field              | Type           | Notes                      |
+| ------------------ | -------------- | -------------------------- |
+| `status`           | string         | Radio link status.         |
+| `mqttStatus`       | string         | MQTT status.               |
+| `connectionType`   | string \| null | Active transport or null.  |
+| `connectionLoss`   | boolean        | Last drop was unexpected.  |
+| `reconnectAttempt` | integer        | Current reconnect attempt. |
+
 ## Error response shape
 
 Most errors are JSON:
@@ -525,16 +717,32 @@ The exception is **401** authentication failure, which has an empty body and a `
 | Status | Error                     | Meaning                                                                 |
 | ------ | ------------------------- | ----------------------------------------------------------------------- |
 | `400`  | `invalid_body`            | Malformed JSON or an invalid send field.                                |
+| `400`  | `invalid_identity`        | Identity id is empty, non-string, or too long.                          |
+| `400`  | `invalid_cursor`          | Message cursor is malformed or belongs to another protocol.             |
+| `400`  | `unsupported_target`      | Send fields do not match the target identity's protocol.                |
 | `401`  | —                         | Authentication required and missing or wrong, or no credentials stored. |
 | `403`  | `browser_request_refused` | Request came from a browser page.                                       |
 | `404`  | `not_found`               | No route matches the path and method.                                   |
+| `404`  | `identity_not_found`      | Explicit `identityId` is not in the current identity directory.         |
 | `413`  | `body_too_large`          | Send body exceeded the 64 KiB limit.                                    |
 | `415`  | `unsupported_media_type`  | Send request is not `application/json`.                                 |
 | `429`  | `rate_limited`            | Overall or auth-failure budget exhausted.                               |
+| `429`  | `send_rate_limited`       | Accepted-chat-send budget exhausted.                                    |
 | `500`  | `internal_error`          | Unexpected server failure.                                              |
 | `502`  | `send_failed`             | The renderer could not queue the send or did not answer in 30 s.        |
 | `502`  | `no_renderer`             | The main window is closed.                                              |
-| `503`  | `disconnected`            | Focused identity has no radio link, MQTT connection, or sidecar.        |
+| `503`  | `disconnected`            | Target identity has no radio link, MQTT connection, or sidecar.         |
+
+## Client workflow
+
+A typical companion tool:
+
+1. `GET /api/v1/identities` to discover identities and their connection state.
+2. `GET /api/v1/nodes?identityId=…` and `GET /api/v1/messages?identityId=…&limit=200` for a snapshot; follow `nextCursor` for older pages.
+3. Open `WS /api/v1/events` and consume events; use `seq` gaps to detect frames dropped while the client was slow.
+4. `POST /api/v1/messages/send` with `identityId` and either `channel`/`toNode` or Reticulum `toDestination`; correlate the returned `messageId` with `message.added`/`message.updated` delivery changes.
+
+All calls use Basic auth when authentication is required. Do not send browser headers (`Origin`, `Sec-Fetch-Site`).
 
 ## curl examples
 
@@ -542,25 +750,32 @@ Replace `PORT` with your **App → Local API** port (default **18765**). With au
 
 ```bash
 curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/health"
-curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/nodes"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/identities"
+curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/nodes?identityId=identity-123"
 curl -s -u 'myuser:mypass' "http://127.0.0.1:PORT/api/v1/messages?limit=50"
 curl -s -u 'myuser:mypass' -X POST "http://127.0.0.1:PORT/api/v1/messages/send" \
   -H 'Content-Type: application/json' \
-  -d '{"text":"Hello from curl","channel":0}'
+  -d '{"text":"Hello from curl","channel":0,"identityId":"identity-123"}'
+curl -s -u 'myuser:mypass' -X POST "http://127.0.0.1:PORT/api/v1/messages/send" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Reticulum DM","identityId":"rn-identity","toDestination":"0123456789abcdef0123456789abcdef"}'
 ```
 
 Wrong or missing credentials (when authentication is on) receive **401** with `WWW-Authenticate: Basic`.
 
 ## Implementation map
 
-| Area                 | File                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| HTTP server          | `src/main/local-api-server.ts`                                                       |
-| IPC + lifecycle      | `src/main/ipc/local-api-handlers.ts` (sibling `local-api-handlers.js` in production) |
-| Status bar hook      | `src/renderer/hooks/useLocalApiStatus.ts` (`localApi:status` push)                   |
-| Renderer send bridge | `src/renderer/hooks/useLocalApiBridge.ts` (also reports the focused identity)        |
-| Scoped reads         | `src/main/local-api-reads.ts`                                                        |
-| Route/constants      | `src/shared/hobbyistGapsContracts.ts`                                                |
+| Area                   | File                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| HTTP server            | `src/main/local-api-server.ts`                                                        |
+| IPC + lifecycle        | `src/main/ipc/local-api-handlers.ts` (sibling `local-api-handlers.js` in production)  |
+| Event validation       | `src/main/local-api-events.ts`                                                        |
+| Status bar hook        | `src/renderer/hooks/useLocalApiStatus.ts` (`localApi:status` push)                    |
+| Renderer send bridge   | `src/renderer/hooks/useLocalApiBridge.ts` (reports focused identity, sends by target) |
+| Renderer events hook   | `src/renderer/hooks/useLocalApiEvents.ts` (identity directory + live events)          |
+| Event projections      | `src/renderer/lib/localApiEventMappers.ts`                                            |
+| Scoped reads + cursors | `src/main/local-api-reads.ts`                                                         |
+| Route/constants/DTOs   | `src/shared/hobbyistGapsContracts.ts`                                                 |
 
 ## See also
 

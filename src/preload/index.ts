@@ -75,7 +75,12 @@ import type {
   ImportBoundaryPackRequest,
 } from '../shared/geoPlace';
 import type { HeapSnapshotResult } from '../shared/heapSnapshot';
-import type { LocalApiStatus } from '../shared/hobbyistGapsContracts';
+import type {
+  LocalApiIdentityDescriptor,
+  LocalApiRendererEvent,
+  LocalApiSendBody,
+  LocalApiStatus,
+} from '../shared/hobbyistGapsContracts';
 import type { IncidentSnapshot } from '../shared/incidentTypes';
 import type {
   LiveMapNodeSelection,
@@ -2689,7 +2694,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       const channel = 'localApi:bridgeSendRequest';
       const handler = (
         _event: Electron.IpcRendererEvent,
-        payload: { id: string; body: { text: string; channel?: number; toNode?: number | null } },
+        payload: { id: string; body: LocalApiSendBody },
       ) => {
         listener(payload);
       };
@@ -2701,8 +2706,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     respondSend: (id, result) => {
       ipcRenderer.send('localApi:bridgeSendResponse', id, result);
     },
-    pushEvent: (payload) => {
-      ipcRenderer.send('localApi:bridgePushEvent', payload);
+    publishEvents: (events: LocalApiRendererEvent[]) => {
+      ipcRenderer.send('localApi:bridgePublishEvents', events);
+    },
+    reportIdentities: (identities: LocalApiIdentityDescriptor[]) => {
+      ipcRenderer.send('localApi:bridgeIdentities', identities);
     },
     reportFocus: (focus) => {
       ipcRenderer.send('localApi:bridgeFocus', focus);

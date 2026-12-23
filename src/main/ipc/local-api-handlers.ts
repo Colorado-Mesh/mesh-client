@@ -12,10 +12,12 @@ import {
   LOCAL_API_BRIDGE_CHANNELS,
   LOCAL_API_DEFAULT_PORT,
   LOCAL_API_IPC,
+  LOCAL_API_MAX_EVENTS_PER_BATCH,
   LOCAL_API_PASSWORD_MIN_LENGTH,
   LOCAL_API_SECRET_KEY,
   type LocalApiCredentialsInput,
   type LocalApiFocus,
+  type LocalApiIdentityDescriptor,
   type LocalApiListenInfo,
   type LocalApiSendBody,
   type LocalApiSendResult,
@@ -25,7 +27,13 @@ import {
 import { clampTcpPort } from '../../shared/tcpPort';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import type { NodeSqliteDB } from '../db-compat';
-import { parseLocalApiFocus, readLocalApiMessages, readLocalApiNodes } from '../local-api-reads';
+import { sanitizeLocalApiRendererEvents } from '../local-api-events';
+import {
+  parseLocalApiFocus,
+  parseLocalApiIdentities,
+  readLocalApiMessagesPage,
+  readLocalApiNodes,
+} from '../local-api-reads';
 import { createLocalApiServer, type LocalApiServerHandle } from '../local-api-server';
 import { sanitizeLogMessage } from '../sanitize-log-message';
 import type { SecureSecretStore } from '../secure-secret-store';
@@ -119,6 +127,8 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
   let credentialsConfigured = false;
   /** Focused tab identity reported by the renderer; reads return nothing until it arrives. */
   let focus: LocalApiFocus | null = null;
+  /** Identity directory reported by the renderer for `/identities` and explicit targeting. */
+  let identities: LocalApiIdentityDescriptor[] = [];
   /** Serialize enable/disable/restart so a disable always wins over an in-flight start. */
   let lifecycleChain: Promise<void> = Promise.resolve();
 
@@ -203,8 +213,9 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
       appVersion: deps.getAppVersion(),
       isRadioConnected: deps.isRadioConnected,
       getFocus: () => focus,
-      getNodes: () => readLocalApiNodes(deps.getDatabase(), focus),
-      getMessages: (limit) => readLocalApiMessages(deps.getDatabase(), focus, limit),
+      getIdentities: () => identities,
+      getNodes: (target) => readLocalApiNodes(deps.getDatabase(), target),
+      getMessages: (target, query) => readLocalApiMessagesPage(deps.getDatabase(), target, query),
       requestSend: async (body: LocalApiSendBody) => {
         const main = deps.getMainWindow();
         if (!main || main.isDestroyed() || main.webContents.isDestroyed()) {
@@ -303,9 +314,23 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
     focus = parseLocalApiFocus(payload);
   });
 
-  deps.ipcMain.on('localApi:bridgePushEvent', (event: IpcMainEvent, payload: unknown) => {
+  deps.ipcMain.on('localApi:bridgeIdentities', (event: IpcMainEvent, payload: unknown) => {
     if (!deps.validateIpcSender(event)) return;
-    serverHandle?.broadcastEvent(payload);
+    const parsed = parseLocalApiIdentities(payload);
+    identities = parsed ?? [];
+  });
+
+  deps.ipcMain.on('localApi:bridgePublishEvents', (event: IpcMainEvent, payload: unknown) => {
+    if (!deps.validateIpcSender(event)) return;
+    if (!serverHandle) return;
+    if (!Array.isArray(payload) || payload.length === 0) return;
+    const batch =
+      payload.length > LOCAL_API_MAX_EVENTS_PER_BATCH
+        ? payload.slice(0, LOCAL_API_MAX_EVENTS_PER_BATCH)
+        : payload;
+    for (const clean of sanitizeLocalApiRendererEvents(batch)) {
+      serverHandle?.publishEvent(clean);
+    }
   });
 
   deps.ipcMain.handle('localApi:getStatus', async (event) => {

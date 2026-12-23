@@ -1188,8 +1188,9 @@ export function createElectronAPIMock(): ElectronAPI {
       onStatus: vi.fn(() => () => {}),
       onSendRequest: vi.fn(() => () => {}),
       respondSend: vi.fn(),
-      pushEvent: vi.fn(),
+      publishEvents: vi.fn(),
       reportFocus: vi.fn(),
+      reportIdentities: vi.fn(),
     },
     wardrive: {
       start: vi.fn().mockResolvedValue({

@@ -489,7 +489,7 @@ describe('messageStore events', () => {
     useMessageStore.setState({ messages: {} });
   });
 
-  it('emits added only for new records and renamed only for real renames', () => {
+  it('emits added, updated for edits, and renamed only for real renames', () => {
     const events: MessageStoreEvent[] = [];
     const unsubscribe = subscribeMessageStoreEvents((e) => events.push(e));
     try {
@@ -504,10 +504,16 @@ describe('messageStore events', () => {
     }
     expect(events.map((e) => (e.type === 'added' ? `added:${e.record.id}` : e.type))).toEqual([
       'added:m1',
+      'updated',
       'added:m2',
       'renamed',
     ]);
-    expect(events[2]).toEqual({ type: 'renamed', identityId: ID_A, fromId: 'm1', toId: 'wire-1' });
+    expect(events[1]).toMatchObject({
+      type: 'updated',
+      identityId: ID_A,
+      record: { id: 'm1', payload: 'edited' },
+    });
+    expect(events[3]).toEqual({ type: 'renamed', identityId: ID_A, fromId: 'm1', toId: 'wire-1' });
   });
 
   it('stops emitting after unsubscribe and isolates throwing listeners', () => {

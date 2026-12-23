@@ -2,6 +2,10 @@ import { useEffect } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { isIdentityChannelSendBlockedUntilLiveDump } from '@/renderer/lib/liveChannelDumpGate';
+import {
+  registerReticulumDestinationHash,
+  reticulumHashToNodeId,
+} from '@/renderer/lib/reticulum/destHash';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import type { IdentityId } from '@/renderer/lib/types';
@@ -29,12 +33,13 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
   useEffect(() => {
     const unsub = window.electronAPI.localApi.onSendRequest(({ id, body }) => {
       void (async () => {
-        if (!identityId) {
+        const targetIdentityId = body.identityId ?? identityId;
+        if (!targetIdentityId) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
           return;
         }
         const identity: IdentityRecord | undefined =
-          useIdentityStore.getState().identities[identityId];
+          useIdentityStore.getState().identities[targetIdentityId];
         if (!identity) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'disconnected' });
           return;
@@ -45,7 +50,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         } else {
-          const conn = useConnectionStore.getState().connections[identityId];
+          const conn = useConnectionStore.getState().connections[targetIdentityId];
           const linkUp = conn != null && LINK_UP_STATUSES.has(conn.status);
           const mqttUp = conn?.mqttStatus === 'connected';
           if (!linkUp && !mqttUp) {
@@ -53,18 +58,29 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
-        const channelSend =
+        let destination: number | undefined = body.toNode ?? undefined;
+        let channelSend =
           body.toNode == null ||
           (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));
-        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(identityId)) {
+        if (identity.protocol.type === 'reticulum') {
+          if (!body.toDestination) {
+            window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
+            return;
+          }
+          const destNodeId = reticulumHashToNodeId(body.toDestination);
+          registerReticulumDestinationHash(destNodeId, body.toDestination);
+          destination = destNodeId;
+          channelSend = false;
+        }
+        if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(targetIdentityId)) {
           window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
           return;
         }
         try {
-          const messageId = sendChatOnIdentity(identityId, {
+          const messageId = sendChatOnIdentity(targetIdentityId, {
             text: body.text,
             channelIndex: body.channel ?? 0,
-            destination: channelSend ? undefined : (body.toNode ?? undefined),
+            destination: channelSend ? undefined : destination,
           });
           if (!messageId) {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
