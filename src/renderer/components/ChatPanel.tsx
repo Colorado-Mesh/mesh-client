@@ -4268,23 +4268,29 @@ function ChatPanel({
         icon: <Download aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
         onClick: () => {
           void (async () => {
+            const exportLoaded = async (): Promise<boolean> => {
+              if (filteredMessages.length === 0) return false;
+              const msgs: ChatExportMessage[] = filteredMessages.map((m) => ({
+                timestamp: m.timestamp,
+                sender_name: m.sender_name,
+                payload: m.payload,
+                channel: m.channel,
+                to: m.to,
+              }));
+              const result = await window.electronAPI.chat.export(msgs);
+              return result.success;
+            };
             try {
-              if (viewMode === 'starred') {
-                const msgs: ChatExportMessage[] = filteredMessages.map((m) => ({
-                  timestamp: m.timestamp,
-                  sender_name: m.sender_name,
-                  payload: m.payload,
-                  channel: m.channel,
-                  to: m.to,
-                }));
-                const result = await window.electronAPI.chat.export(msgs);
-                if (!result.success) {
+              if (viewMode === 'starred' || viewMode === 'weather') {
+                if (!(await exportLoaded())) {
                   setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
                 }
                 return;
               }
               if (!identityId) {
-                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                if (!(await exportLoaded())) {
+                  setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                }
                 return;
               }
               const scope =
@@ -4306,12 +4312,17 @@ function ChatPanel({
                 scope,
                 format: 'jsonl',
               });
-              if (!result.success && result.reason !== 'cancelled') {
+              if (result.success || result.reason === 'cancelled') return;
+              // If full-history export exceeds its row/byte budget, fall back to the loaded
+              // window instead of leaving the user with no recovery path.
+              if (!(await exportLoaded())) {
                 setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
               }
             } catch (e: unknown) {
               console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
-              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              if (!(await exportLoaded())) {
+                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              }
             }
           })();
         },

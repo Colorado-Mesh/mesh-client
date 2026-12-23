@@ -108,6 +108,7 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
       continue;
     }
     if (ch === ')') {
+      if (groups.length <= 1) return true;
       const group = groups.pop();
       if (!group) return true;
       if (groups.length > 0) {
@@ -322,6 +323,7 @@ const CHAT_KEYWORD_REGEX_TIMEOUT_MS = 100;
 interface PendingRegexRequest {
   resolve: (ids: string[]) => void;
   timer: ReturnType<typeof setTimeout>;
+  matched: Set<string>;
 }
 
 let regexWorker: Worker | null = null;
@@ -333,7 +335,7 @@ function resetRegexWorker(): void {
   regexWorker = null;
   for (const pending of pendingRegexRequests.values()) {
     clearTimeout(pending.timer);
-    pending.resolve([]);
+    pending.resolve([...pending.matched]);
   }
   pendingRegexRequests.clear();
 }
@@ -346,29 +348,32 @@ function ensureRegexWorker(): Worker | null {
   const source = `
     self.onmessage = (event) => {
       const { id, text, rules } = event.data;
-      const matched = [];
       for (const rule of rules) {
         const matcher = new RegExp(rule.pattern, rule.caseSensitive ? 'u' : 'iu');
         matcher.lastIndex = 0;
-        if (matcher.test(text)) matched.push(rule.id);
+        if (matcher.test(text)) self.postMessage({ id, matched: rule.id });
       }
-      self.postMessage({ id, matched });
+      self.postMessage({ id, done: true });
     };
   `;
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   try {
     const worker = new WorkerCtor(url);
-    worker.onmessage = (event: MessageEvent<{ id?: number; matched?: unknown }>) => {
+    worker.onmessage = (
+      event: MessageEvent<{ id?: number; matched?: unknown; done?: boolean }>,
+    ) => {
       const id = event.data.id;
       if (typeof id !== 'number') return;
       const pending = pendingRegexRequests.get(id);
       if (!pending) return;
+      if (typeof event.data.matched === 'string') {
+        pending.matched.add(event.data.matched);
+        return;
+      }
+      if (event.data.done !== true) return;
       clearTimeout(pending.timer);
       pendingRegexRequests.delete(id);
-      const matched = Array.isArray(event.data.matched)
-        ? event.data.matched.filter((value): value is string => typeof value === 'string')
-        : [];
-      pending.resolve(matched);
+      pending.resolve([...pending.matched]);
     };
     worker.onerror = () => {
       resetRegexWorker();
@@ -406,7 +411,7 @@ async function matchRegexRules(text: string, rules: ChatKeywordAlertRule[]): Pro
       // alerts are skipped (safe failure); the next message starts a fresh worker.
       resetRegexWorker();
     }, CHAT_KEYWORD_REGEX_TIMEOUT_MS);
-    pendingRegexRequests.set(id, { resolve, timer });
+    pendingRegexRequests.set(id, { resolve, timer, matched: new Set() });
     worker.postMessage({
       id,
       text,

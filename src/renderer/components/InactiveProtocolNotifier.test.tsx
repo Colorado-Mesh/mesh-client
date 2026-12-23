@@ -10,6 +10,7 @@ const isAppWindowInactive = vi.hoisted(() => vi.fn(() => false));
 const matchChatKeywordAlertRules = vi.hoisted(() =>
   vi.fn<(text: string, protocol: string) => unknown[]>(() => []),
 );
+const getChatKeywordAlertRules = vi.hoisted(() => vi.fn<() => unknown[]>(() => []));
 const fireNotification = vi.hoisted(() =>
   vi.fn<(title: string, body: string, opts?: { silent?: boolean }) => void>(),
 );
@@ -32,6 +33,7 @@ vi.mock('../lib/appWindowActivity', () => ({
 
 vi.mock('../lib/chatKeywordAlerts', () => ({
   CHAT_KEYWORD_ALERT_COOLDOWN_MS: 30_000,
+  getChatKeywordAlertRules: () => getChatKeywordAlertRules(),
   matchChatKeywordAlertRules: (text: string, protocol: string) =>
     matchChatKeywordAlertRules(text, protocol),
 }));
@@ -72,6 +74,8 @@ describe('InactiveProtocolNotifier', () => {
     isAppWindowInactive.mockReturnValue(false);
     matchChatKeywordAlertRules.mockReset();
     matchChatKeywordAlertRules.mockReturnValue([]);
+    getChatKeywordAlertRules.mockReset();
+    getChatKeywordAlertRules.mockReturnValue([]);
     fireNotification.mockReset();
     resetActiveChatPanelProtocolsForTests();
     localStorage.clear();
@@ -79,9 +83,15 @@ describe('InactiveProtocolNotifier', () => {
 
   it('fires keyword alerts independently of the conversation mute bell', async () => {
     localStorage.setItem('mesh-client:mutedViews:meshcore', '["ch:0"]');
-    matchChatKeywordAlertRules.mockReturnValue([
-      { id: 'rule-1', pattern: 'mayday', regex: false, caseSensitive: false, scope: 'all' },
-    ]);
+    const rule = {
+      id: 'rule-1',
+      pattern: 'mayday',
+      regex: false,
+      caseSensitive: false,
+      scope: 'all',
+    };
+    matchChatKeywordAlertRules.mockReturnValue([rule]);
+    getChatKeywordAlertRules.mockReturnValue([rule]);
     const { rerender } = render(
       <InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={byProtocol(1)} />,
     );

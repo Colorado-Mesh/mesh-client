@@ -154,6 +154,7 @@ function rowMatchesScope(
     return normalizeHash(raw.sender_id) === hash || normalizeHash(raw.to_hash) === hash;
   }
   if (protocol === 'meshcom') {
+    if (asFiniteNumber(raw.channel_idx) !== -1) return false;
     const callsign = asString(scope.peerCallsign).trim().toUpperCase();
     if (!callsign) return false;
     return (
@@ -250,7 +251,7 @@ function launchScopeQuery(req: ChatHistoryExportRequest): ScopeQuery | null {
   const callsign = asString(scope.peerCallsign).trim().toUpperCase();
   if (!callsign) return null;
   return {
-    sql: '(UPPER(from_call) = @peer_callsign OR UPPER(to_call_or_group) = @peer_callsign)',
+    sql: 'channel_idx = -1 AND (UPPER(from_call) = @peer_callsign OR UPPER(to_call_or_group) = @peer_callsign)',
     params: { peer_callsign: callsign },
   };
 }
@@ -291,20 +292,35 @@ export function loadChatHistoryRows(
         : protocol === 'reticulum'
           ? 'reticulum_messages'
           : 'meshcom_messages';
-  const sql = `SELECT * FROM ${table}
-    WHERE ${where.join(' AND ')}
-    ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT @limit OFFSET @offset`;
-  const statement = db.prepareOnce(sql);
+  const orderBy = 'ORDER BY COALESCE(received_at, timestamp) ASC, id ASC LIMIT @limit';
+  const firstPageStatement = db.prepareOnce(
+    `SELECT * FROM ${table} WHERE ${where.join(' AND ')} ${orderBy}`,
+  );
+  const cursorWhere = [
+    ...where,
+    '(COALESCE(received_at, timestamp) > @cursor_ts OR (COALESCE(received_at, timestamp) = @cursor_ts AND id > @cursor_id))',
+  ];
+  const cursorPageStatement = db.prepareOnce(
+    `SELECT * FROM ${table} WHERE ${cursorWhere.join(' AND ')} ${orderBy}`,
+  );
 
   const rows: ChatHistoryExportRow[] = [];
-  let offset = 0;
+  let cursorTs: number | null = null;
+  let cursorId = 0;
   let estimatedBytes = 0;
   for (;;) {
-    const page = statement.all<Record<string, unknown>>({
-      ...params,
-      limit: CHAT_HISTORY_EXPORT_PAGE_SIZE,
-      offset,
-    });
+    const page: Record<string, unknown>[] =
+      cursorTs == null
+        ? firstPageStatement.all<Record<string, unknown>>({
+            ...params,
+            limit: CHAT_HISTORY_EXPORT_PAGE_SIZE,
+          })
+        : cursorPageStatement.all<Record<string, unknown>>({
+            ...params,
+            cursor_ts: cursorTs,
+            cursor_id: cursorId,
+            limit: CHAT_HISTORY_EXPORT_PAGE_SIZE,
+          });
     if (page.length === 0) break;
     for (const raw of page) {
       if (rows.length >= CHAT_HISTORY_EXPORT_MAX_ROWS) {
@@ -328,8 +344,10 @@ export function loadChatHistoryRows(
       estimatedBytes += rowBytes;
       rows.push(row);
     }
+    const lastRaw = page[page.length - 1];
+    cursorTs = asFiniteNumber(lastRaw.received_at) ?? asFiniteNumber(lastRaw.timestamp) ?? 0;
+    cursorId = asFiniteNumber(lastRaw.id) ?? 0;
     if (page.length < CHAT_HISTORY_EXPORT_PAGE_SIZE) break;
-    offset += page.length;
   }
   return rows;
 }

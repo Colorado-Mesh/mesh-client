@@ -16,6 +16,7 @@ import {
 } from '../lib/chatInactiveNotifications';
 import {
   CHAT_KEYWORD_ALERT_COOLDOWN_MS,
+  getChatKeywordAlertRules,
   matchChatKeywordAlertRules,
 } from '../lib/chatKeywordAlerts';
 import { getChatNotificationMode, mentionsLocalChatIdentity } from '../lib/chatNotificationPolicy';
@@ -139,8 +140,24 @@ export function InactiveProtocolNotifier({
         void Promise.resolve(matchChatKeywordAlertRules(message.payload, protocol)).then(
           (matched) => {
             let keywordSoundPending = false;
+            let currentMuted = false;
+            try {
+              currentMuted = localStorage.getItem(CHAT_NOTIF_MUTED_STORAGE_KEY) === '1';
+            } catch (e: unknown) {
+              console.debug('[renderer/components/InactiveProtocolNotifier] catch:', e);
+            }
+            const currentRules = new Map(getChatKeywordAlertRules().map((rule) => [rule.id, rule]));
             const nowMs = Date.now();
             for (const rule of matched) {
+              const current = currentRules.get(rule.id);
+              if (
+                current?.pattern !== rule.pattern ||
+                current.regex !== rule.regex ||
+                current.caseSensitive !== rule.caseSensitive ||
+                current.scope !== rule.scope
+              ) {
+                continue;
+              }
               const cooldownKey = `${protocol}:${rule.id}`;
               if (
                 nowMs - (keywordAlertAtRef.current.get(cooldownKey) ?? 0) <
@@ -149,7 +166,7 @@ export function InactiveProtocolNotifier({
                 continue;
               }
               keywordAlertAtRef.current.set(cooldownKey, nowMs);
-              keywordSoundPending = keywordSoundPending || !globallyMuted;
+              keywordSoundPending = keywordSoundPending || !currentMuted;
               const sender = message.sender_name || String(message.sender_id);
               fireNotification(
                 t('chatKeywordAlerts.alertTitle', { pattern: rule.pattern }),
@@ -158,7 +175,7 @@ export function InactiveProtocolNotifier({
                   protocol: t(`connectionPanel.bleOwner.${protocol}`),
                   payload: message.payload,
                 }),
-                { silent: globallyMuted },
+                { silent: currentMuted },
               );
             }
             if (keywordSoundPending) playMessageNotification('dm');
