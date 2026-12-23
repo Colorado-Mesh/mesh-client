@@ -130,38 +130,41 @@ export function InactiveProtocolNotifier({
 
       // Keyword/regex watch rules are independent of conversation mutes (they are an explicit
       // "tell me when this appears" rule). Emergency MECP messages keep their dedicated owners.
-      let keywordSoundPending = false;
-      const nowMs = Date.now();
       for (const message of newMsgs) {
         if (message.emoji || message.isHistory || message.viaStoreForward) continue;
         if (message.status === 'sending' || message.status === 'failed') continue;
         if (message.localOutbound === true) continue;
         if (message.sender_id !== 0 && own.has(message.sender_id)) continue;
         if (isMecpMessage(message.payload)) continue;
-        const matched = matchChatKeywordAlertRules(message.payload, protocol);
-        for (const rule of matched) {
-          const cooldownKey = `${protocol}:${rule.id}`;
-          if (
-            nowMs - (keywordAlertAtRef.current.get(cooldownKey) ?? 0) <
-            CHAT_KEYWORD_ALERT_COOLDOWN_MS
-          ) {
-            continue;
-          }
-          keywordAlertAtRef.current.set(cooldownKey, nowMs);
-          keywordSoundPending = keywordSoundPending || !globallyMuted;
-          const sender = message.sender_name || String(message.sender_id);
-          fireNotification(
-            t('chatKeywordAlerts.alertTitle', { pattern: rule.pattern }),
-            t('chatKeywordAlerts.alertBody', {
-              sender,
-              protocol: t(`connectionPanel.bleOwner.${protocol}`),
-              payload: message.payload,
-            }),
-            { silent: globallyMuted },
-          );
-        }
+        void Promise.resolve(matchChatKeywordAlertRules(message.payload, protocol)).then(
+          (matched) => {
+            let keywordSoundPending = false;
+            const nowMs = Date.now();
+            for (const rule of matched) {
+              const cooldownKey = `${protocol}:${rule.id}`;
+              if (
+                nowMs - (keywordAlertAtRef.current.get(cooldownKey) ?? 0) <
+                CHAT_KEYWORD_ALERT_COOLDOWN_MS
+              ) {
+                continue;
+              }
+              keywordAlertAtRef.current.set(cooldownKey, nowMs);
+              keywordSoundPending = keywordSoundPending || !globallyMuted;
+              const sender = message.sender_name || String(message.sender_id);
+              fireNotification(
+                t('chatKeywordAlerts.alertTitle', { pattern: rule.pattern }),
+                t('chatKeywordAlerts.alertBody', {
+                  sender,
+                  protocol: t(`connectionPanel.bleOwner.${protocol}`),
+                  payload: message.payload,
+                }),
+                { silent: globallyMuted },
+              );
+            }
+            if (keywordSoundPending) playMessageNotification('dm');
+          },
+        );
       }
-      if (keywordSoundPending) playMessageNotification('dm');
 
       if (isInactiveProtocol && !activeChanged) {
         const meshtasticReplyIndex =

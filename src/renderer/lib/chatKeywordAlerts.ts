@@ -60,6 +60,7 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
   let closed: RegexGroupInfo | null = null;
   let inClass = false;
   let justOpenedGroup = false;
+  let unboundedQuantifiers = 0;
   let i = 0;
   while (i < pattern.length) {
     const ch = pattern[i];
@@ -123,6 +124,7 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
     }
     if (ch === '*' || ch === '+' || ch === '?' || ch === '{') {
       let length = 1;
+      let unbounded = ch === '*' || ch === '+';
       if (ch === '{') {
         let j = i + 1;
         while (j < pattern.length && pattern[j] >= '0' && pattern[j] <= '9') j += 1;
@@ -134,7 +136,9 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
         }
         if (pattern[j] === ',') {
           j += 1;
+          const maxStart = j;
           while (j < pattern.length && pattern[j] >= '0' && pattern[j] <= '9') j += 1;
+          unbounded = j === maxStart;
         }
         if (pattern[j] !== '}') {
           i += 1;
@@ -145,6 +149,10 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
         length = j - i + 1;
       }
       if (closed && (closed.quantified || closed.alternated)) return true;
+      if (unbounded) {
+        unboundedQuantifiers += 1;
+        if (unboundedQuantifiers > 1) return true;
+      }
       groups[groups.length - 1].quantified = true;
       i += length;
       closed = null;
@@ -158,13 +166,17 @@ export function isUnsafeChatKeywordRegex(pattern: string): boolean {
   return false;
 }
 
-export function compileChatKeywordAlertRule(pattern: string, regex: boolean): RegExp | null {
+export function compileChatKeywordAlertRule(
+  pattern: string,
+  regex: boolean,
+  caseSensitive = false,
+): RegExp | null {
   try {
     if (regex) {
       if (isUnsafeChatKeywordRegex(pattern)) return null;
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       // fallow-ignore-next-line added-suppression -- user-supplied regex validated and length-capped
-      return new RegExp(pattern, 'u'); // eslint-disable-line security/detect-non-literal-regexp -- user-supplied pattern, length-capped and explicitly regex mode
+      return new RegExp(pattern, caseSensitive ? 'u' : 'iu'); // eslint-disable-line security/detect-non-literal-regexp -- user-supplied pattern, length-capped and explicitly regex mode
     }
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     // fallow-ignore-next-line added-suppression -- escaped literal pattern
@@ -213,12 +225,13 @@ export function normalizeChatKeywordAlertRules(raw: unknown): ChatKeywordAlertRu
 function rebuildCompiled(rules: readonly ChatKeywordAlertRule[]): void {
   compiledRules = Object.freeze(
     rules.map((rule) => {
-      const source = rule.regex ? rule.pattern : escapeRegExp(rule.pattern);
+      if (rule.regex) return { ...rule, matcher: null };
+      const source = escapeRegExp(rule.pattern);
       let matcher: RegExp | null;
       try {
         // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
         // fallow-ignore-next-line added-suppression -- validated user rule, length-capped
-        matcher = new RegExp(source, rule.caseSensitive ? 'u' : 'iu'); // eslint-disable-line security/detect-non-literal-regexp -- validated user rule, length-capped
+        matcher = new RegExp(source, rule.caseSensitive ? 'u' : 'iu'); // eslint-disable-line security/detect-non-literal-regexp -- escaped literal pattern
       } catch {
         // catch-no-log-ok normalize() already rejected invalid regex rules
         matcher = null;
@@ -303,19 +316,133 @@ export async function loadChatKeywordAlertRules(): Promise<void> {
 }
 
 /** Matching rules for one incoming message body and protocol. */
-export function matchChatKeywordAlertRules(
+/** Max time a regex-alert worker may spend before it is terminated and the rules skipped. */
+const CHAT_KEYWORD_REGEX_TIMEOUT_MS = 100;
+
+interface PendingRegexRequest {
+  resolve: (ids: string[]) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+let regexWorker: Worker | null = null;
+let nextRegexRequestId = 1;
+const pendingRegexRequests = new Map<number, PendingRegexRequest>();
+
+function resetRegexWorker(): void {
+  regexWorker?.terminate();
+  regexWorker = null;
+  for (const pending of pendingRegexRequests.values()) {
+    clearTimeout(pending.timer);
+    pending.resolve([]);
+  }
+  pendingRegexRequests.clear();
+}
+
+function ensureRegexWorker(): Worker | null {
+  if (regexWorker) return regexWorker;
+  const WorkerCtor = (globalThis as { Worker?: typeof Worker }).Worker;
+  if (!WorkerCtor) return null;
+  if (typeof Blob === 'undefined' || typeof URL === 'undefined') return null;
+  const source = `
+    self.onmessage = (event) => {
+      const { id, text, rules } = event.data;
+      const matched = [];
+      for (const rule of rules) {
+        const matcher = new RegExp(rule.pattern, rule.caseSensitive ? 'u' : 'iu');
+        matcher.lastIndex = 0;
+        if (matcher.test(text)) matched.push(rule.id);
+      }
+      self.postMessage({ id, matched });
+    };
+  `;
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  try {
+    const worker = new WorkerCtor(url);
+    worker.onmessage = (event: MessageEvent<{ id?: number; matched?: unknown }>) => {
+      const id = event.data.id;
+      if (typeof id !== 'number') return;
+      const pending = pendingRegexRequests.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingRegexRequests.delete(id);
+      const matched = Array.isArray(event.data.matched)
+        ? event.data.matched.filter((value): value is string => typeof value === 'string')
+        : [];
+      pending.resolve(matched);
+    };
+    worker.onerror = () => {
+      resetRegexWorker();
+    };
+    regexWorker = worker;
+    return worker;
+  } catch (e: unknown) {
+    console.debug('[renderer/lib/chatKeywordAlerts] regex worker unavailable:', e);
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function matchRegexRules(text: string, rules: ChatKeywordAlertRule[]): Promise<string[]> {
+  if (rules.length === 0) return [];
+  const worker = ensureRegexWorker();
+  if (!worker) {
+    // No worker (unit-test/jsdom environments): only safe, already-screened patterns run.
+    if (import.meta.env.MODE === 'test') {
+      const matched = new Set<string>();
+      for (const rule of rules) {
+        const matcher = compileChatKeywordAlertRule(rule.pattern, true, rule.caseSensitive);
+        if (matcher?.test(text)) matched.add(rule.id);
+      }
+      return [...matched];
+    }
+    return [];
+  }
+
+  return new Promise<string[]>((resolve) => {
+    const id = nextRegexRequestId++;
+    const timer = setTimeout(() => {
+      // Terminate the stuck worker rather than leaving the renderer blocked. In-flight regex
+      // alerts are skipped (safe failure); the next message starts a fresh worker.
+      resetRegexWorker();
+    }, CHAT_KEYWORD_REGEX_TIMEOUT_MS);
+    pendingRegexRequests.set(id, { resolve, timer });
+    worker.postMessage({
+      id,
+      text,
+      rules: rules.map((rule) => ({
+        id: rule.id,
+        pattern: rule.pattern,
+        caseSensitive: rule.caseSensitive,
+      })),
+    });
+  });
+}
+
+/**
+ * Matching rules for one incoming message body and protocol. Keyword rules run inline;
+ * regex rules run in a disposable worker with a hard deadline so a backtracking pattern
+ * cannot freeze the renderer.
+ */
+export async function matchChatKeywordAlertRules(
   text: string,
   protocol: MeshProtocol,
-): ChatKeywordAlertRule[] {
+): Promise<ChatKeywordAlertRule[]> {
   if (!text) return [];
   const rules = getChatKeywordAlertRules();
   if (rules.length === 0) return [];
-  const matched: ChatKeywordAlertRule[] = [];
+  const keywordMatched = new Set<string>();
+  const regexRules: ChatKeywordAlertRule[] = [];
   for (const rule of compiledRules) {
     if (rule.scope !== 'all' && rule.scope !== protocol) continue;
+    if (rule.regex) {
+      regexRules.push(rule);
+      continue;
+    }
     if (!rule.matcher) continue;
     rule.matcher.lastIndex = 0;
-    if (rule.matcher.test(text)) matched.push(rule);
+    if (rule.matcher.test(text)) keywordMatched.add(rule.id);
   }
-  return matched;
+  const regexMatched = new Set(await matchRegexRules(text, regexRules));
+  return rules.filter((rule) => keywordMatched.has(rule.id) || regexMatched.has(rule.id));
 }

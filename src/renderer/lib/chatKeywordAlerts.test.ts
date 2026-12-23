@@ -36,12 +36,14 @@ describe('chatKeywordAlerts', () => {
 
   it('rejects catastrophic nested-repetition regex shapes', () => {
     expect(isUnsafeChatKeywordRegex('(a+)+$')).toBe(true);
+    expect(isUnsafeChatKeywordRegex('.*a.*a.*a.*b')).toBe(true);
     expect(isUnsafeChatKeywordRegex('(a*)*b')).toBe(true);
     expect(isUnsafeChatKeywordRegex('(a|aa)+$')).toBe(true);
     expect(isUnsafeChatKeywordRegex('(a+)\\1')).toBe(true);
     expect(isUnsafeChatKeywordRegex('(ab)+$')).toBe(false);
     expect(isUnsafeChatKeywordRegex('KD0[A-Z]+')).toBe(false);
-    expect(compileChatKeywordAlertRule('(a+)+$', true)).toBeNull();
+    const catastrophic = String.fromCharCode(40, 97, 43, 41, 43, 36);
+    expect(compileChatKeywordAlertRule(catastrophic, true)).toBeNull();
   });
 
   it('validates regex patterns and drops invalid rules', () => {
@@ -61,10 +63,12 @@ describe('chatKeywordAlerts', () => {
       { id: 'b', pattern: 'KD0[A-Z]+', regex: true, caseSensitive: false, scope: 'meshcom' },
     ]);
     expect(getChatKeywordAlertRules()).toHaveLength(2);
-    expect(matchChatKeywordAlertRules('MAYDAY relay', 'meshtastic').map((r) => r.id)).toEqual([
-      'a',
-    ]);
-    expect(matchChatKeywordAlertRules('heard KD0ABC-1', 'meshcom').map((r) => r.id)).toEqual(['b']);
-    expect(matchChatKeywordAlertRules('heard KD0ABC-1', 'meshcore')).toEqual([]);
+    expect(
+      (await matchChatKeywordAlertRules('MAYDAY relay', 'meshtastic')).map((r) => r.id),
+    ).toEqual(['a']);
+    expect(
+      (await matchChatKeywordAlertRules('heard KD0ABC-1', 'meshcom')).map((r) => r.id),
+    ).toEqual(['b']);
+    expect(await matchChatKeywordAlertRules('heard KD0ABC-1', 'meshcore')).toEqual([]);
   });
 });

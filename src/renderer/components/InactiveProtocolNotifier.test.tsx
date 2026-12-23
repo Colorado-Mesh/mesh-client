@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatMessage, MeshProtocol } from '@/renderer/lib/types';
@@ -77,7 +77,7 @@ describe('InactiveProtocolNotifier', () => {
     localStorage.clear();
   });
 
-  it('fires keyword alerts independently of the conversation mute bell', () => {
+  it('fires keyword alerts independently of the conversation mute bell', async () => {
     localStorage.setItem('mesh-client:mutedViews:meshcore', '["ch:0"]');
     matchChatKeywordAlertRules.mockReturnValue([
       { id: 'rule-1', pattern: 'mayday', regex: false, caseSensitive: false, scope: 'all' },
@@ -88,11 +88,13 @@ describe('InactiveProtocolNotifier', () => {
     const next = byProtocol(1);
     next.meshcore.push({ ...msg(2), payload: 'MAYDAY relay' });
     rerender(<InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={next} />);
-    expect(fireNotification).toHaveBeenCalledWith(
-      expect.stringContaining('mayday'),
-      expect.stringContaining('MAYDAY relay'),
-      { silent: false },
-    );
+    await waitFor(() => {
+      expect(fireNotification).toHaveBeenCalledWith(
+        expect.stringContaining('mayday'),
+        expect.stringContaining('MAYDAY relay'),
+        { silent: false },
+      );
+    });
     expect(playMessageNotification).toHaveBeenCalledWith('dm');
   });
 
