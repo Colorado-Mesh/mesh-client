@@ -654,7 +654,7 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       expect(attempts).toEqual(['1', '2', '1']);
     });
 
-    it('surfaces an error and stops retries after two rapid post-CONNACK closes', async () => {
+    it('surfaces an error and stops retries after three rapid post-CONNACK closes', async () => {
       vi.spyOn(Math, 'random').mockReturnValue(0);
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const errors: string[] = [];
@@ -663,15 +663,22 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       });
       const session = await connectJwt(12);
 
-      // First immediate drop after CONNACK schedules one backoff retry.
+      // First two immediate drops after CONNACK still schedule backoff retries.
       session.connack();
       vi.advanceTimersByTime(200);
       session.close();
       expect(adapter.getStatus()).toBe('disconnected');
       expect(errors).toEqual([]);
 
-      // Second consecutive immediate drop after CONNACK surfaces an error instead of hiding in backoff.
       vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+      expect(errors).toEqual([]);
+
+      // Third consecutive immediate drop after CONNACK surfaces an error instead of hiding in backoff.
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
       session.connack();
       vi.advanceTimersByTime(200);
       session.close();
@@ -680,6 +687,54 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
         expect.stringMatching(/^Broker closed the connection right after connecting/i),
       ]);
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('mcL1668'));
+    });
+
+    it('clears lastConnected on disconnect/replacement so pre-CONNACK closes are not counted as rapid drops', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const session = await connectJwt(12);
+      session.connack();
+      vi.advanceTimersByTime(200);
+
+      // Replace the connection via connect() (calls disconnect() -> detachClient()).
+      const replacement = await connectJwt(12);
+      // Close before CONNACK within 5s of the previous session's CONNACK.
+      vi.advanceTimersByTime(200);
+      replacement.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      // Two genuine rapid drops still stay below the 3-drop threshold because the pre-CONNACK close did not count.
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      replacement.connack();
+      vi.advanceTimersByTime(200);
+      replacement.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
+      replacement.connack();
+      vi.advanceTimersByTime(200);
+      replacement.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+    });
+
+    it('clears lastConnected and rapid-drop streak on handlePowerResume', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const session = await connectJwt(12);
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      vi.advanceTimersByTime(200);
+      adapter.handlePowerResume();
+      // Wake reconnect uses fresh connect; a pre-CONNACK close within 5s must not inherit the prior timestamp.
+      const mqttMod = await import('mqtt');
+      const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+        on: ReturnType<typeof vi.fn>;
+      };
+      const closeCall = client.on.mock.calls.filter((c: unknown[]) => c[0] === 'close').at(-1);
+      (closeCall?.[1] as (() => void) | undefined)?.();
+      expect(adapter.getStatus()).toBe('disconnected');
     });
 
     it('resets rapid post-CONNACK drop counter after a non-rapid session', async () => {
@@ -692,15 +747,21 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       session.close();
       expect(adapter.getStatus()).toBe('disconnected');
 
-      // Reconnected session stays open > 5s before closing, clearing the rapid-drop streak.
       vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      vi.advanceTimersByTime(200);
+      session.close();
+      expect(adapter.getStatus()).toBe('disconnected');
+
+      // Reconnected session stays open > 5s before closing, clearing the rapid-drop streak.
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
       session.connack();
       vi.advanceTimersByTime(10_000);
       session.close();
       expect(adapter.getStatus()).toBe('disconnected');
 
       // A later single rapid drop does not immediately error.
-      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(3));
       session.connack();
       vi.advanceTimersByTime(200);
       session.close();

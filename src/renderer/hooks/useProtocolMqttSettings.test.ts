@@ -7,6 +7,7 @@ import {
 } from '@/renderer/lib/secureSecretStorage';
 
 import {
+  flushPendingMqttSaveAsync,
   getMqttSettingsStorageKey,
   loadProtocolMqttSettings,
   persistMqttSettingsIfChanged,
@@ -130,6 +131,24 @@ describe('useProtocolMqttSettings helpers', () => {
       expect(window.electronAPI.secureSecrets.set).toHaveBeenCalledTimes(2);
     });
     expect(localStorage.getItem(key)).toBe('{"legacy":true}');
+    warn.mockRestore();
+  });
+
+  it('flushPendingMqttSaveAsync reports true on durable save and false on secure write failure', async () => {
+    const key = 'mesh-client:mqttSettings:meshcore';
+    const timerRef: { current: ReturnType<typeof setTimeout> | null } = { current: null };
+    const initial = { ...loadProtocolMqttSettings('meshcore'), server: 'broker.example' };
+    await expect(flushPendingMqttSaveAsync(timerRef, key, initial)).resolves.toBe(true);
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty('server', 'broker.example');
+
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(
+      new Error('keyring down'),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const cleared = { ...initial, server: '', password: 'changed' };
+    await expect(flushPendingMqttSaveAsync(timerRef, key, cleared)).resolves.toBe(false);
+    // Preferences remain intact when the secure credential write rejects.
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty('server', 'broker.example');
     warn.mockRestore();
   });
 });

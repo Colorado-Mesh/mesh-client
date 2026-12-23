@@ -183,6 +183,18 @@ describe('MeshcoreObserverSection', () => {
     expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true });
   });
 
+  it('does not offer Retry when the only reconnecting analyzer is owned by a shared chat or feed session', async () => {
+    saveMeshcoreObserverSettings(ON);
+    mainAnswers({
+      servers: { 'mqtt-us-v1.letsmesh.net': 'connected', 'mqtt.meshmapper.net': 'disconnected' },
+      sharedServers: ['mqtt.meshmapper.net'],
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    phase('running');
+    expect(await screen.findByText('Reconnecting')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('warns when Colorado Mesh is checked with an unsupported IATA and switches on click', async () => {
     const user = userEvent.setup();
     setMeshcoreIataAirportsForTests([

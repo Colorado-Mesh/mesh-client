@@ -143,11 +143,17 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const connectedCount = chosen.filter((analyzer) => serverStatus(analyzer) === 'connected').length;
   const anyConnected = connectedCount > 0;
   const allConnected = chosen.length > 0 && connectedCount === chosen.length;
+  const isSharedServer = (analyzer: MeshcoreObserverAnalyzer): boolean =>
+    live?.sharedServers?.includes(analyzer.server) === true;
   const canRetry =
     running &&
     chosen.some((analyzer) => {
       const status = serverStatus(analyzer);
-      return failures[analyzer.id] !== undefined || status === 'error' || status === 'disconnected';
+      return (
+        failures[analyzer.id] !== undefined ||
+        status === 'error' ||
+        (status === 'disconnected' && !isSharedServer(analyzer))
+      );
     });
 
   const phaseText = (): string | null => {

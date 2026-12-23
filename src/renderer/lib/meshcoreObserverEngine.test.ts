@@ -82,6 +82,7 @@ const RADIO: MeshcoreObserverRadioView = {
 
 /** What main answers; tests change it to stand in for sessions coming and going. */
 let mainServers: MeshcoreObserverState['servers'];
+let mainSharedServers: string[] = [];
 let emitError: (event: { error: string; protocol: 'meshcore'; connectionId?: string }) => void;
 
 const mqtt = () => window.electronAPI.mqtt;
@@ -108,6 +109,7 @@ describe('meshcoreObserverEngine', () => {
     resetMeshcoreObserverEngineForTests();
     useMeshcoreMqttFeedStatusStore.getState().reset();
     mainServers = {};
+    mainSharedServers = [];
     linkClosed = false;
     identity.read.mockReset().mockResolvedValue({
       public_key: Array.from(KEY_BYTES),
@@ -126,6 +128,7 @@ describe('meshcoreObserverEngine', () => {
           lastPacketAt: null,
           lastStatusAt: null,
           servers: mainServers,
+          sharedServers: mainSharedServers,
         }),
       );
     vi.mocked(mqtt().onError)
@@ -378,6 +381,20 @@ describe('meshcoreObserverEngine', () => {
     await reconcileMeshcoreObserver({ retryErrors: true });
     expect(disconnect.mock.calls).toEqual([['meshcore', 'observer:letsmesh-us']]);
     expect(connect()).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not tear down or duplicate a backing-off shared chat/feed session on Retry', async () => {
+    saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['letsmesh-us', 'meshmapper'] });
+    radio(RADIO);
+    mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
+    mainSharedServers = [LETSMESH];
+    connect().mockClear();
+    const disconnect = vi.mocked(mqtt().disconnect);
+    disconnect.mockClear();
+
+    await reconcileMeshcoreObserver({ retryErrors: true });
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connect()).not.toHaveBeenCalled();
   });
 
   it('keeps an analyzer failure when another analyzer box is toggled, and clears on area change', async () => {

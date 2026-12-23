@@ -470,4 +470,22 @@ describe('MeshcoreMqttPool observer', () => {
     vi.advanceTimersByTime(MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
     expect(statuses(client)).toEqual(['online', 'online']);
   });
+
+  it('reports non-observer serving hosts in sharedServers and omits observer-owned ones', () => {
+    pool.setObserver({ ...CONFIG, servers: [LETSMESH, MESHMAPPER] });
+    pool.connect('feed-1', settings(LETSMESH), { role: 'feed', publishOnly: true });
+    pool.connect(meshcoreObserverConnectionId('meshmapper'), settings(MESHMAPPER), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    expect(pool.getObserverState().sharedServers).toEqual([LETSMESH]);
+
+    // A non-observer session that drops into backoff still owns the host until it errors or disconnects.
+    accept(clients[0]);
+    clients[0].handlers.get('close')?.();
+    expect(pool.getObserverState()).toMatchObject({
+      servers: { [LETSMESH]: 'disconnected' },
+      sharedServers: [LETSMESH],
+    });
+  });
 });

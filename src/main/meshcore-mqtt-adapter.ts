@@ -125,7 +125,7 @@ const MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 30_000;
  */
 const MESHCORE_MQTT_RAPID_DROP_MS = 5_000;
 /** Surface an error after this many consecutive rapid post-CONNACK drops instead of hiding in backoff. */
-const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 2;
+const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 3;
 
 export class MeshcoreMqttAdapter extends EventEmitter {
   private readonly protocol: 'meshcore' | 'meshcom';
@@ -375,6 +375,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     this.retryCount = 0;
     this.rapidPostConnectDrops = 0;
+    this.lastConnected = null;
     this.publishOnly = false;
     this.resolveWill = null;
     const stale = this.client;
@@ -874,6 +875,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     console.debug(`${this.logTag} power resume — scheduling reconnect`);
     this.retryCount = 0;
     this.rapidPostConnectDrops = 0;
+    this.lastConnected = null;
     this.powerWakeReconnect = true;
     this.clearReconnectTimer();
     if (this.pendingReconnectTimer) {

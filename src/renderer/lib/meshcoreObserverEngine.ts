@@ -170,7 +170,7 @@ async function runPass(retryErrors: boolean): Promise<void> {
   });
   useMeshcoreObserverStore.setState({ phase: 'running' });
 
-  const { servers } = await window.electronAPI.mqtt.getMeshcoreObserverState();
+  const { servers, sharedServers } = await window.electronAPI.mqtt.getMeshcoreObserverState();
   for (const analyzer of analyzers) {
     const status = servers[analyzer.server];
     if (status === 'connected') setFailure(analyzer.id, undefined);
@@ -184,7 +184,8 @@ async function runPass(retryErrors: boolean): Promise<void> {
         meshcoreObserverConnectionId(analyzer.id),
       );
     } else if (retryErrors) {
-      // A dropped session waiting in reconnect backoff: tear it down so Retry reconnects now.
+      if (sharedServers?.includes(analyzer.server)) continue;
+      // A dropped observer-owned session waiting in reconnect backoff: tear it down so Retry reconnects now.
       await window.electronAPI.mqtt.disconnect(
         'meshcore',
         meshcoreObserverConnectionId(analyzer.id),

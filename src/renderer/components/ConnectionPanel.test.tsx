@@ -4544,12 +4544,12 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     expect(within(chatList).getByText('Colorado Mesh')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
 
+    expect(await screen.findByText(/No chat broker configured/i)).toBeInTheDocument();
     expect(window.electronAPI.mqtt.disconnect).toHaveBeenCalledWith(
       'meshcore',
       MESHCORE_MQTT_CHAT_CONNECTION_ID,
     );
     expect(screen.queryByRole('button', { name: 'Delete Colorado Mesh' })).toBeNull();
-    expect(screen.getByText(/No chat broker configured/i)).toBeInTheDocument();
     expect(screen.queryByTestId('mqtt-broker-summary')).toBeNull();
     expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe('custom');
     expect(
@@ -4566,6 +4566,41 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     // Clicking "Add chat broker" opens the editor so a broker can be configured again.
     await user.click(screen.getByRole('button', { name: 'Add chat broker' }));
     expect(screen.getByLabelText('Server')).toBeInTheDocument();
+  });
+
+  it('keeps the MeshCore chat broker visible and shows an error when disconnect or persistence fails during deletion', async () => {
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'coloradomesh');
+    localStorage.setItem('mesh-client:coloradoMqttRegionAck-v1', '1');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt.meshcore.coloradomesh.org',
+        port: 443,
+        topicPrefix: 'meshcore/DEN',
+        useWebSocket: true,
+        tlsEnabled: true,
+        wsPath: '/ws',
+        autoLaunch: true,
+      }),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderPanel();
+
+    vi.mocked(window.electronAPI.mqtt.disconnect).mockRejectedValueOnce(new Error('IPC busy'));
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+    expect(await screen.findByText(/IPC busy/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Colorado Mesh' })).toBeInTheDocument();
+    expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe('coloradomesh');
+
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(
+      new Error('keyring locked'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+    expect(await screen.findByText(/Could not save broker settings/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Colorado Mesh' })).toBeInTheDocument();
+    expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe('coloradomesh');
+    warn.mockRestore();
   });
 
   it('warns inside the Colorado Mesh chat editor when an unsupported Area IATA is selected', async () => {

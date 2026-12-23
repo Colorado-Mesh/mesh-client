@@ -71,6 +71,7 @@ import { useHostLinkMeter } from '../hooks/useHostLinkMeter';
 import { useNowMs } from '../hooks/useNowMs';
 import {
   flushPendingMqttSave,
+  flushPendingMqttSaveAsync,
   getMqttSettingsStorageKey,
   loadProtocolMqttSettings,
   persistMqttSettingsIfChanged,
@@ -180,6 +181,10 @@ import {
   readStoredMeshcoreMqttPreset,
   usesMeshcoreDeviceSigningMqtt,
 } from '../lib/meshcoreMqttPresets';
+import {
+  bumpMeshcoreChatRevision,
+  getMeshcoreChatRevision,
+} from '../lib/meshcoreMqttSettingsStorage';
 import {
   isIataScopedMeshcoreMqtt,
   parseMeshcoreIataTopicPrefix,
@@ -791,7 +796,6 @@ function LoraConnectionPanelImpl({
   const [meshcoreDirtyConnections, setMeshcoreDirtyConnections] = useState<Record<string, boolean>>(
     {},
   );
-  const meshcoreChatRevisionRef = useRef(0);
   const meshcoreFeedRevisionRef = useRef<Record<string, number>>({});
   const meshcoreFeedAttemptRef = useRef<Record<string, number>>({});
   const meshcoreAttemptSeqRef = useRef(0);
@@ -1276,7 +1280,7 @@ function LoraConnectionPanelImpl({
     (feedId: string | null, value: React.SetStateAction<MQTTSettings>) => {
       markMeshcoreDirty(feedId ?? MESHCORE_MQTT_CHAT_CONNECTION_ID);
       if (feedId === null) {
-        meshcoreChatRevisionRef.current += 1;
+        bumpMeshcoreChatRevision();
         setMeshcoreMqttSettings(value);
         return;
       }
@@ -3438,18 +3442,29 @@ function LoraConnectionPanelImpl({
   }
 
   // ─── Shared MQTT section ────────────────────────────────────────
-  const disconnectMqtt = (reason: string, connectionId?: string) => {
+  const disconnectMqttAsync = (
+    reason: string,
+    connectionId?: string,
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
     markMqttUserDisconnect();
     const mqttProtocol =
       protocol === 'meshcore' ? 'meshcore' : protocol === 'meshcom' ? 'meshcom' : 'meshtastic';
     const request = connectionId
       ? window.electronAPI.mqtt.disconnect(mqttProtocol, connectionId)
       : window.electronAPI.mqtt.disconnect(mqttProtocol);
-    request.catch((err: unknown) => {
-      console.warn(
-        `mcL0409 [ConnectionPanel] mqtt.disconnect (${reason}) failed: ` + errLikeToLogString(err),
-      );
-    });
+    return request
+      .then(() => ({ ok: true as const }))
+      .catch((err: unknown) => {
+        console.warn(
+          `mcL0409 [ConnectionPanel] mqtt.disconnect (${reason}) failed: ` +
+            errLikeToLogString(err),
+        );
+        return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
+      });
+  };
+
+  const disconnectMqtt = (reason: string, connectionId?: string) => {
+    void disconnectMqttAsync(reason, connectionId);
   };
 
   const mqttAuthDocsLink =
@@ -3545,7 +3560,7 @@ function LoraConnectionPanelImpl({
     void (async () => {
       // Always the chat entry, even when the editor is pointed at an analyzer feed.
       const chatSettings = meshcoreMqttSettings;
-      const revision = meshcoreChatRevisionRef.current;
+      const revision = bumpMeshcoreChatRevision();
       const prepared = await prepareMeshcoreMqttConnect({
         preset: meshcorePreset,
         settings: { ...chatSettings, mqttTransportProtocol: 'meshcore' },
@@ -3556,7 +3571,7 @@ function LoraConnectionPanelImpl({
           : undefined,
       });
       if (!prepared.ok) {
-        if (meshcoreChatRevisionRef.current !== revision) return;
+        if (getMeshcoreChatRevision() !== revision) return;
         const { failure } = prepared;
         setMqttError(
           failure.errorKey
@@ -3565,7 +3580,7 @@ function LoraConnectionPanelImpl({
         );
         return;
       }
-      if (meshcoreChatRevisionRef.current !== revision) return;
+      if (getMeshcoreChatRevision() !== revision) return;
       // Never overwrite a newer draft edited while preparation was awaiting.
       if (prepared.settings.topicPrefix !== chatSettings.topicPrefix) {
         setMeshcoreMqttSettings((prev) => ({
@@ -3575,7 +3590,7 @@ function LoraConnectionPanelImpl({
       }
       try {
         await window.electronAPI.mqtt.connect(prepared.settings);
-        if (meshcoreChatRevisionRef.current === revision) {
+        if (getMeshcoreChatRevision() === revision) {
           clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
         }
       } catch (err: unknown) {
@@ -3685,15 +3700,15 @@ function LoraConnectionPanelImpl({
     if (meshcoreEditorTarget === feed.id) setMeshcoreEditorTarget(null);
   };
 
-  /** Remove the MeshCore chat broker (disconnect, switch to empty Custom, keep Observer/feeds). */
-  const clearMeshcoreChatNow = () => {
-    meshcoreChatRevisionRef.current += 1;
-    disconnectMeshcoreFeed(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-    clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-    setMqttError(null);
-    setMqttWarning(null);
-    setMeshcoreChatName('');
-    setMeshcorePreset('custom');
+  /** Remove the MeshCore chat broker after main disconnect and durable persistence succeed. */
+  const clearMeshcoreChatNow = async () => {
+    const revision = bumpMeshcoreChatRevision();
+    const disconnected = await disconnectMqttAsync('clear-chat', MESHCORE_MQTT_CHAT_CONNECTION_ID);
+    if (getMeshcoreChatRevision() !== revision) return;
+    if (!disconnected.ok) {
+      setMqttError(disconnected.message);
+      return;
+    }
     const cleared: MQTTSettings = {
       ...MESHCORE_MQTT_DEFAULTS,
       server: '',
@@ -3703,10 +3718,24 @@ function LoraConnectionPanelImpl({
       meshcorePacketLoggerEnabled: false,
       tokenExpiresAt: undefined,
     };
+    const persisted = await flushPendingMqttSaveAsync(
+      meshcoreMqttSaveTimerRef,
+      getMqttSettingsStorageKey('meshcore'),
+      cleared,
+    );
+    if (getMeshcoreChatRevision() !== revision) return;
+    if (!persisted) {
+      setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
+      return;
+    }
+    clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+    setMqttError(null);
+    setMqttWarning(null);
+    setMeshcoreChatName('');
+    setMeshcorePreset('custom');
     meshcoreMqttSettingsRef.current = cleared;
     setMeshcoreMqttSettings(cleared);
     setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'custom');
-    flushPendingMqttSave(meshcoreMqttSaveTimerRef, getMqttSettingsStorageKey('meshcore'), cleared);
     if (meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID) setMeshcoreEditorTarget(null);
   };
 
@@ -3802,7 +3831,9 @@ function LoraConnectionPanelImpl({
         }}
         onDelete={
           isChat
-            ? clearMeshcoreChatNow
+            ? () => {
+                void clearMeshcoreChatNow();
+              }
             : feed
               ? () => {
                   deleteMeshcoreFeedNow(feed);
