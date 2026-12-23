@@ -35,7 +35,7 @@ If the listener cannot start at launch, the saved flag stays on so the next laun
 | Authentication | **Off** (operator can require Basic) |
 | Bind address   | `127.0.0.1` only (not configurable)  |
 
-Loopback TCP does not identify the desktop OS user. Authentication is **optional**: the operator can enable the listener with or without credentials.
+Loopback TCP does not identify the desktop OS user. Authentication is **optional**: the operator can enable the listener with or without credentials. When enabled, any admitted client can list all app identities and target any of them (reads, sends, and live events), not only the focused tab; enable Basic authentication if other local users or processes should not have that access.
 
 ### HTTP Basic authentication
 
@@ -315,19 +315,19 @@ Sends a chat message on the focused identity or an explicit `identityId`. The re
 }
 ```
 
-| Field           | Type            | Default | Description                                                                                                                             |
-| --------------- | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`          | string          | —       | Message text. Required, non-empty, at most **32,768** characters.                                                                       |
-| `channel`       | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                                                                               |
-| `toNode`        | integer \| null | `null`  | Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send `null` to send on `channel`.                 |
-| `identityId`    | string          | focus   | Target identity from `/identities`.                                                                                                     |
-| `toDestination` | string          | —       | Reticulum only: 32 hex-character destination hash (for example from `/nodes`) for an LXMF direct message. Required for Reticulum sends. |
+| Field           | Type            | Default | Description                                                                                                                                                 |
+| --------------- | --------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`          | string          | —       | Message text. Required, non-empty, at most **32,768** characters.                                                                                           |
+| `channel`       | integer         | `0`     | Channel index. Must be an integer `>= 0`.                                                                                                                   |
+| `toNode`        | integer \| null | `null`  | Numeric node number for a direct message on Meshtastic, MeshCore, or MeshCom. Omit or send `null` to send on `channel`.                                     |
+| `identityId`    | string          | focus   | Target identity from `/identities`.                                                                                                                         |
+| `toDestination` | string          | —       | Reticulum only: 32 hex-character destination hash (for example from `/nodes`) for an LXMF direct message. Use either `toDestination` or a numeric `toNode`. |
 
 Target rules:
 
-- **Reticulum** requires `toDestination`, rejects a non-null `toNode`, and only accepts `channel` `0`. The renderer resolves the hash as the LXMF destination and registers it for the DM.
+- **Reticulum** accepts either a valid 32-hex `toDestination` or a known numeric `toNode` (not both), and only accepts `channel` `0`. A `toDestination` send validates the hash directly without changing the shared numeric chat registry.
 - **Meshtastic, MeshCore, MeshCom** reject `toDestination`.
-- Invalid field types or a malformed hash → `400 invalid_body`; an unknown identity → `404 identity_not_found`; a protocol-incompatible target → `400 unsupported_target`.
+- Invalid field types or a malformed hash → `400 invalid_body`; an unknown identity → `404 identity_not_found`; a protocol-incompatible target → `400 unsupported_target`; no focused/explicit target → `503 disconnected`.
 
 **Response `200`:**
 
@@ -438,7 +438,7 @@ Message id renames publish `message.deleted` for the old id followed by `message
 
 - Events are **live only**; there is no replay. Subscribe first and buffer events, fetch `/identities`, `/nodes`, and `/messages` snapshots, then reconcile buffered events with those snapshots (dedupe by message/revision id). On reconnect, repeat subscribe-first + snapshot; `hello.seq` alone does not cover events between a snapshot and a later subscribe.
 - The renderer publishes only while the listener is active. The main process validates and normalizes every event before stamping `seq`/`at` and broadcasting.
-- Serialized frames over `LOCAL_API_EVENT_MAX_BYTES` (64 KiB) are dropped and consume a sequence number.
+- Serialized frames over `LOCAL_API_EVENT_MAX_BYTES` (64 KiB) and renderer events rejected by main validation are dropped and consume a sequence number, so clients see a `seq` gap.
 - A subscriber whose outbound buffer exceeds `LOCAL_API_WS_MAX_BUFFERED_BYTES` (512 KiB) is closed with **1013** `Slow consumer` instead of accumulating unbounded memory.
 - `seq` resets to `0` each time the listener starts.
 

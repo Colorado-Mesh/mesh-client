@@ -153,7 +153,14 @@ export const useMessageStore = create<MessageStoreState>()(() => defaultState);
 export type MessageStoreEvent =
   | { type: 'added'; identityId: IdentityId; record: MessageRecord }
   | { type: 'updated'; identityId: IdentityId; record: MessageRecord }
-  | { type: 'renamed'; identityId: IdentityId; fromId: string; toId: string }
+  | {
+      type: 'renamed';
+      identityId: IdentityId;
+      fromId: string;
+      toId: string;
+      /** True when fromId was just discarded because toId was already acknowledged. */
+      droppedIntoAcked?: boolean;
+    }
   | { type: 'deleted'; identityId: IdentityId; messageId: string };
 
 export type MessageStoreEventListener = (event: MessageStoreEvent) => void;
@@ -931,7 +938,13 @@ export function renameMessageId(identityId: IdentityId, fromId: string, toId: st
   // When dropping onto an already-acked Completes target, discard `fromId` coverage only —
   // do not merge/rename onto the delivered bubble (hash-collision retries).
   if (fromId === toId || fromExisting == null) return;
-  emitMessageStoreEvent({ type: 'renamed', identityId, fromId, toId });
+  emitMessageStoreEvent({
+    type: 'renamed',
+    identityId,
+    fromId,
+    toId,
+    ...(dropOntoAckedCompletes ? { droppedIntoAcked: true } : {}),
+  });
   if (dropOntoAckedCompletes) {
     useRelayCoverageStore.getState().remove(identityId, fromId);
     useReachCheckStore.getState().remove(reachCheckKey(identityId, fromId));

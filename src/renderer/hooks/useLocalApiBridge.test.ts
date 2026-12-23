@@ -8,7 +8,6 @@ import {
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
 import { reticulumProtocol } from '../lib/protocols/ReticulumProtocol';
-import { reticulumHashToNodeId } from '../lib/reticulum/destHash';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import { addIdentity, useIdentityStore } from '../stores/identityStore';
@@ -255,7 +254,52 @@ describe('useLocalApiBridge explicit targets', () => {
       expect(sendChatOnIdentity).toHaveBeenCalledWith('id-rn-target', {
         text: 'hello',
         channelIndex: 0,
-        destination: reticulumHashToNodeId(hash),
+        destination: undefined,
+        destinationHash: hash,
+      });
+    });
+  });
+});
+
+describe('useLocalApiBridge legacy Reticulum numeric targets', () => {
+  beforeEach(() => {
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
+    useConnectionStore.setState({ connections: {} });
+    vi.mocked(sendChatOnIdentity).mockClear();
+    vi.mocked(window.electronAPI.localApi.respondSend).mockClear();
+    addIdentity({
+      id: 'id-rn-legacy',
+      protocol: reticulumProtocol,
+      signature: 'rn-legacy',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+  });
+
+  it('keeps accepting numeric Reticulum direct targets', async () => {
+    let handler:
+      | ((req: {
+          id: string;
+          body: { text: string; channel?: number; toNode?: number | null; identityId?: string };
+        }) => void)
+      | undefined;
+    vi.mocked(window.electronAPI.localApi.onSendRequest).mockImplementation((cb) => {
+      handler = cb;
+      return () => {};
+    });
+    renderHook(() => {
+      useLocalApiBridge('id-rn-legacy');
+    });
+    handler?.({
+      id: 'legacy-rn',
+      body: { text: 'hello', identityId: 'id-rn-legacy', toNode: 42 },
+    });
+    await vi.waitFor(() => {
+      expect(sendChatOnIdentity).toHaveBeenCalledWith('id-rn-legacy', {
+        text: 'hello',
+        channelIndex: 0,
+        destination: 42,
       });
     });
   });

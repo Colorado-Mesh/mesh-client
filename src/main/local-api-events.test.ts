@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeLocalApiRendererEvent, sanitizeLocalApiRendererEvents } from './local-api-events';
+import {
+  sanitizeLocalApiRendererEvent,
+  sanitizeLocalApiRendererEventsBatch,
+} from './local-api-events';
 
 const validMessage = {
   event: 'message.added' as const,
@@ -132,10 +135,11 @@ describe('local-api-events sanitizer', () => {
     ).toBeNull();
   });
 
-  it('filters malformed entries out of a batch', () => {
-    expect(sanitizeLocalApiRendererEvents([validMessage, null, { event: 'nope' }])).toEqual([
-      validMessage,
-    ]);
-    expect(sanitizeLocalApiRendererEvents('nope')).toEqual([]);
+  it('filters malformed entries out of a batch and reports drops', () => {
+    expect(sanitizeLocalApiRendererEventsBatch([validMessage, null, { event: 'nope' }])).toEqual({
+      events: [validMessage],
+      dropped: 2,
+    });
+    expect(sanitizeLocalApiRendererEventsBatch('nope')).toEqual({ events: [], dropped: 0 });
   });
 });

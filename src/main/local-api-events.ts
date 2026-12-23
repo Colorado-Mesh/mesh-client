@@ -333,13 +333,18 @@ export function sanitizeLocalApiRendererEvent(raw: unknown): LocalApiRendererEve
   }
 }
 
-/** Validate a renderer batch (bounded count) and drop malformed entries. */
-export function sanitizeLocalApiRendererEvents(raw: unknown): LocalApiRendererEvent[] {
-  if (!Array.isArray(raw)) return [];
-  const out: LocalApiRendererEvent[] = [];
+/** Validate a renderer batch and report how many entries were rejected (for sequence gaps). */
+export function sanitizeLocalApiRendererEventsBatch(raw: unknown): {
+  events: LocalApiRendererEvent[];
+  dropped: number;
+} {
+  if (!Array.isArray(raw)) return { events: [], dropped: 0 };
+  const events: LocalApiRendererEvent[] = [];
+  let dropped = 0;
   for (const entry of raw) {
     const clean = sanitizeLocalApiRendererEvent(entry);
-    if (clean) out.push(clean);
+    if (clean) events.push(clean);
+    else dropped += 1;
   }
-  return out;
+  return { events, dropped };
 }

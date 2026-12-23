@@ -186,9 +186,13 @@ describe('local-api-reads', () => {
     },
   );
 
-  it('returns nothing without a focus', () => {
+  it('returns nothing without a focus, and rejects a cursor when focus is lost', () => {
     expect(readLocalApiNodes(db, null)).toEqual([]);
     expect(readLocalApiMessages(db, null, 10)).toEqual([]);
+    expect(readLocalApiMessagesPage(db, null, { limit: 10, cursor: 'any' })).toEqual({
+      ok: false,
+      error: 'invalid_cursor',
+    });
   });
 });
 

@@ -27,7 +27,7 @@ import {
 import { clampTcpPort } from '../../shared/tcpPort';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import type { NodeSqliteDB } from '../db-compat';
-import { sanitizeLocalApiRendererEvents } from '../local-api-events';
+import { sanitizeLocalApiRendererEventsBatch } from '../local-api-events';
 import {
   parseLocalApiFocus,
   parseLocalApiIdentities,
@@ -322,15 +322,17 @@ export function registerLocalApiIpcHandlers(deps: LocalApiIpcDeps): () => void {
 
   deps.ipcMain.on('localApi:bridgePublishEvents', (event: IpcMainEvent, payload: unknown) => {
     if (!deps.validateIpcSender(event)) return;
-    if (!serverHandle) return;
+    const handle = serverHandle;
+    if (!handle) return;
     if (!Array.isArray(payload) || payload.length === 0) return;
     const batch =
       payload.length > LOCAL_API_MAX_EVENTS_PER_BATCH
         ? payload.slice(0, LOCAL_API_MAX_EVENTS_PER_BATCH)
         : payload;
-    for (const clean of sanitizeLocalApiRendererEvents(batch)) {
-      serverHandle?.publishEvent(clean);
-    }
+    const extraDropped = payload.length - batch.length;
+    const { events, dropped } = sanitizeLocalApiRendererEventsBatch(batch);
+    for (let i = 0; i < dropped + extraDropped; i += 1) handle.noteDroppedEvent();
+    for (const clean of events) handle.publishEvent(clean);
   });
 
   deps.ipcMain.handle('localApi:getStatus', async (event) => {

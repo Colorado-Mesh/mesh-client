@@ -470,7 +470,7 @@ describe('local-api-server', () => {
       credentials: { userId: 'alice', password: TEST_PASSWORD },
       appVersion: 'test',
       isRadioConnected: () => true,
-      getFocus: () => null,
+      getFocus: () => ({ identityId: 'mt-1', protocol: 'meshtastic' }),
       getIdentities: () => [],
       getNodes: () => [],
       getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
@@ -950,9 +950,23 @@ describe('local-api-server', () => {
         toDestination: hash,
       });
 
+      const numericReticulum = await httpRequest(port, {
+        method: 'POST',
+        path: LOCAL_API_ROUTES.send,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: 'hi', identityId: 'rc-1', toNode: 5 }),
+      });
+      expect(numericReticulum.status).toBe(200);
+      expect(requestSend).toHaveBeenLastCalledWith({
+        text: 'hi',
+        channel: 0,
+        toNode: 5,
+        identityId: 'rc-1',
+      });
+
       for (const body of [
-        { text: 'hi', identityId: 'rc-1', toNode: 5 },
         { text: 'hi', identityId: 'rc-1' },
+        { text: 'hi', identityId: 'rc-1', toNode: 5, toDestination: hash },
         { text: 'hi', identityId: 'rc-1', channel: 1, toDestination: hash },
         { text: 'hi', identityId: 'mt-1', toDestination: hash },
       ]) {
@@ -1008,21 +1022,23 @@ describe('local-api-server', () => {
       expect(requestSend).toHaveBeenCalledTimes(LOCAL_API_SEND_RATE_LIMIT_PER_MIN);
     });
 
-    it('rejects a Reticulum destination when no focus identity is known', async () => {
+    it('rejects sends when no focus identity is known and no identityId was given', async () => {
       const requestSend = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
       const port = await startServer({
         getFocus: () => null,
         getIdentities: () => identities,
         requestSend,
       });
-      const res = await httpRequest(port, {
-        method: 'POST',
-        path: LOCAL_API_ROUTES.send,
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ text: 'hi', toDestination: 'ab'.repeat(16) }),
-      });
-      expect(res.status).toBe(400);
-      expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'unsupported_target' });
+      for (const body of [{ text: 'hi' }, { text: 'hi', toDestination: 'ab'.repeat(16) }]) {
+        const res = await httpRequest(port, {
+          method: 'POST',
+          path: LOCAL_API_ROUTES.send,
+          headers: JSON_HEADERS,
+          body: JSON.stringify(body),
+        });
+        expect(res.status).toBe(503);
+        expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'disconnected' });
+      }
       expect(requestSend).not.toHaveBeenCalled();
     });
 
@@ -1105,6 +1121,48 @@ describe('local-api-server', () => {
         expect(messages).toHaveLength(3);
       });
       expect(messages[2].seq).toBe(4);
+    } finally {
+      ws.close();
+    }
+  }, 10_000);
+
+  it('consumes a sequence number for dropped events', async () => {
+    const port = await getFreePort();
+    const handle = await createLocalApiServer({
+      port,
+      authEnabled: false,
+      credentials: null,
+      appVersion: 'test',
+      isRadioConnected: () => false,
+      getFocus: () => null,
+      getIdentities: () => [],
+      getNodes: () => [],
+      getMessages: () => ({ ok: true, page: { messages: [], nextCursor: null } }),
+      requestSend: vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' }),
+    }).start();
+    stops.push(handle.stop);
+    const ws = new WebSocket(`ws://${LOCAL_API_BIND_HOST}:${port}${LOCAL_API_ROUTES.events}`);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        ws.once('message', () => {
+          resolve();
+        });
+        ws.once('error', reject);
+      });
+      handle.noteDroppedEvent();
+      handle.publishEvent({
+        event: 'focus.changed',
+        identityId: null,
+        protocol: null,
+        data: { identityId: null, protocol: null },
+      });
+      const frame = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        ws.once('message', (data) => {
+          resolve(JSON.parse(wsText(data)) as Record<string, unknown>);
+        });
+        ws.once('error', reject);
+      });
+      expect(frame.seq).toBe(2);
     } finally {
       ws.close();
     }

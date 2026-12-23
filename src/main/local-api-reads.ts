@@ -529,6 +529,7 @@ export function readLocalApiMessagesPage(
   query: LocalApiMessagesQuery,
 ): LocalApiMessagesPageResult {
   if (!focus) {
+    if (query.cursor != null) return { ok: false, error: 'invalid_cursor' };
     return { ok: true, page: { messages: [], nextCursor: null } };
   }
   let cursor: LocalApiMessageCursor | null = null;

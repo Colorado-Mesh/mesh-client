@@ -298,7 +298,7 @@ export function useLocalApiEvents(focusedIdentityId: IdentityId | null): void {
             protocol,
             data: { messageId: event.fromId },
           });
-          if (record) {
+          if (record && !event.droppedIntoAcked) {
             publish({
               event: 'message.added',
               identityId: event.identityId,

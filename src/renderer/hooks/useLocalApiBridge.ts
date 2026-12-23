@@ -2,10 +2,6 @@ import { useEffect } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { isIdentityChannelSendBlockedUntilLiveDump } from '@/renderer/lib/liveChannelDumpGate';
-import {
-  registerReticulumDestinationHash,
-  reticulumHashToNodeId,
-} from '@/renderer/lib/reticulum/destHash';
 import { isReticulumSidecarRunning } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { sendChatOnIdentity } from '@/renderer/lib/sendChatOnIdentity';
 import type { IdentityId } from '@/renderer/lib/types';
@@ -62,14 +58,17 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
         let channelSend =
           body.toNode == null ||
           (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));
+        let destinationHash: string | undefined;
         if (identity.protocol.type === 'reticulum') {
-          if (!body.toDestination) {
+          if (body.toDestination) {
+            destination = undefined;
+            destinationHash = body.toDestination;
+          } else if (body.toNode != null) {
+            destination = body.toNode;
+          } else {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });
             return;
           }
-          const destNodeId = reticulumHashToNodeId(body.toDestination);
-          registerReticulumDestinationHash(destNodeId, body.toDestination);
-          destination = destNodeId;
           channelSend = false;
         }
         if (channelSend && isIdentityChannelSendBlockedUntilLiveDump(targetIdentityId)) {
@@ -81,6 +80,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             text: body.text,
             channelIndex: body.channel ?? 0,
             destination: channelSend ? undefined : destination,
+            ...(destinationHash != null ? { destinationHash } : {}),
           });
           if (!messageId) {
             window.electronAPI.localApi.respondSend(id, { ok: false, error: 'send_failed' });

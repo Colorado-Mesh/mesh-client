@@ -56,6 +56,8 @@ export interface LocalApiServerHandle {
   stop: () => Promise<void>;
   /** Stamp the next sequence number and broadcast one validated renderer event. */
   publishEvent: (event: LocalApiRendererEvent) => void;
+  /** Consume a sequence number for a rejected renderer event so subscribers see a gap. */
+  noteDroppedEvent: () => void;
 }
 
 const IDENTITY_ID_MAX = 128;
@@ -227,9 +229,9 @@ function validateSendTarget(
 ): 'ok' | 'unsupported_target' {
   if (!target) return 'ok';
   if (target.protocol === 'reticulum') {
-    if (body.toNode != null) return 'unsupported_target';
     if (body.channel != null && body.channel !== 0) return 'unsupported_target';
-    if (body.toDestination == null) return 'unsupported_target';
+    if (body.toNode != null && body.toDestination != null) return 'unsupported_target';
+    if (body.toNode == null && body.toDestination == null) return 'unsupported_target';
     return 'ok';
   }
   if (body.toDestination != null) return 'unsupported_target';
@@ -489,15 +491,13 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
         writeJson(res, target.status, { ok: false, error: target.error });
         return;
       }
-      // Pin the identity main validated so a focus switch before the renderer handles the IPC
-      // cannot redirect the send to another protocol/identity.
-      const body = target.focus
-        ? { ...parsedBody.body, identityId: target.focus.identityId }
-        : parsedBody.body;
-      if (!target.focus && body.toDestination != null) {
-        writeJson(res, 400, { ok: false, error: 'unsupported_target' });
+      if (!target.focus) {
+        writeJson(res, 503, { ok: false, error: 'disconnected' });
         return;
       }
+      // Pin the identity main validated so a focus switch before the renderer handles the IPC
+      // cannot redirect the send to another protocol/identity.
+      const body = { ...parsedBody.body, identityId: target.focus.identityId };
       if (validateSendTarget(target.focus, body) !== 'ok') {
         writeJson(res, 400, { ok: false, error: 'unsupported_target' });
         return;
@@ -514,8 +514,8 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
       }
       writeJson(res, 200, {
         ...result,
-        identityId: target.focus?.identityId ?? null,
-        protocol: target.focus?.protocol ?? null,
+        identityId: target.focus.identityId,
+        protocol: target.focus.protocol,
       });
       return;
     }
@@ -633,6 +633,9 @@ export function createLocalApiServer(config: LocalApiServerConfig): {
           httpServer.closeAllConnections();
         });
         httpServer = null;
+      },
+      noteDroppedEvent: () => {
+        eventSeq += 1;
       },
       publishEvent: (event: LocalApiRendererEvent) => {
         eventSeq += 1;

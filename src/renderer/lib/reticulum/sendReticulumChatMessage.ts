@@ -39,7 +39,16 @@ export type ResolveReticulumChatDestHashResult =
  */
 export function resolveReticulumChatDestHashDetailed(
   destination: number | undefined,
+  destinationHash?: string,
 ): ResolveReticulumChatDestHashResult {
+  if (destinationHash !== undefined) {
+    // Caller supplied the full destination (Local API): validate it without mutating the shared
+    // numeric-id -> hash registry, which independent Chat sends/retries also rely on.
+    const resolved = resolveReticulumChatLxmfDestination(destinationHash);
+    if (resolved.status === 'ok') return { status: 'ok', hash: resolved.hash };
+    if (resolved.status === 'missing_lxmf') return { status: 'missing_lxmf' };
+    return { status: 'missing' };
+  }
   const raw =
     reticulumHashForNodeId(destination ?? 0) ?? resolveReticulumDestinationHash(destination);
   if (!raw) return { status: 'missing' };
@@ -80,6 +89,8 @@ export interface SendReticulumChatMessageOpts {
   text: string;
   channelIndex: number;
   destination?: number;
+  /** Full 32-hex LXMF destination; used instead of the numeric registry without mutating it. */
+  destinationHash?: string;
   replyTo?: string;
   retryOfStoreId?: string;
   onNoPropagationNode: () => void;
@@ -97,6 +108,7 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
     text,
     channelIndex,
     destination,
+    destinationHash,
     replyTo,
     retryOfStoreId,
     onNoPropagationNode,
@@ -108,7 +120,7 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
     console.warn('mcL1067 [sendReticulumChatMessage] Reticulum runtime not mounted');
     return null;
   }
-  const destResolved = resolveReticulumChatDestHashDetailed(destination);
+  const destResolved = resolveReticulumChatDestHashDetailed(destination, destinationHash);
   if (destResolved.status === 'missing_lxmf') {
     console.warn(
       'mcL1068 [sendReticulumChatMessage] destination is not lxmf.delivery (e.g. lxst.telephony)',
@@ -125,10 +137,10 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
   }
   // Orphan / missing peer hash: keep a Blocked bubble so retries do not look like delivery ACK failure.
   // Return null so outbox skips assertReticulumSendAcked / auto-resend ACK waits.
-  if (!destHash && destination != null && destination !== 0) {
+  if (!destHash && ((destination != null && destination !== 0) || destinationHash != null)) {
     console.warn(
       'mcL1070 [sendReticulumChatMessage] no Reticulum destination hash for',
-      destination,
+      destination ?? destinationHash,
     );
     const senderName = session.getFullNodeLabel(selfNodeId);
     const senderHash = resolveReticulumOutboundSenderHash(selfNodeId);
@@ -138,6 +150,7 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
         ? // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Identity bucket may be absent at runtime.
           useMessageStore.getState().messages[identityId]?.[retryOfStoreId]
         : undefined;
+    const blockedTo = (destination ?? 0) >>> 0;
     let pendingId: string;
     let record: MessageRecord;
     if (existing) {
@@ -146,7 +159,7 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
         ...existing,
         from: selfNodeId >>> 0,
         senderName,
-        to: destination >>> 0,
+        to: blockedTo,
         payload: text,
         channelIndex,
         status: 'sending',
@@ -160,7 +173,7 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
         id: pendingId,
         from: selfNodeId >>> 0,
         senderName,
-        to: destination >>> 0,
+        to: blockedTo,
         payload: text,
         channelIndex,
         timestamp: Date.now(),
