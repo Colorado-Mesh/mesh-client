@@ -9,8 +9,8 @@ These requirements apply to all platforms.
 ### 1) Required software
 
 - Git
-- Node.js **22.19.0+** and pnpm **12+** (`package.json` `engines`; the repo pins **`packageManager`** to a specific pnpm release — use [Corepack](https://nodejs.org/api/corepack.html) when available, or `npm install -g corepack@latest` / `npm install -g pnpm@<pin>` on Node 25+ where Corepack is not bundled). `pnpm install` fails on engine mismatch. After pulling a pnpm major bump, `preinstall` and `pnpm run dev` print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.
-- [CI](https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml) uses Node 22
+- Node.js **24.15.0+** and pnpm **12+** (`package.json` `engines`; the repo pins **`packageManager`** to a specific pnpm release — use [Corepack](https://nodejs.org/api/corepack.html) when available, or `npm install -g corepack@latest` / `npm install -g pnpm@<pin>` on Node 25+ where Corepack is not bundled). `pnpm install` fails on engine mismatch. After pulling a pnpm major bump, `preinstall` and `pnpm run dev` print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.
+- [CI](https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml) uses Node 24
 - Python **3.x** + `pip` (needed for MkDocs documentation build and yamllint; docs/yamllint installs use `--only-binary` with hash-locked requirements)
 
 Verify:
@@ -320,7 +320,7 @@ sudo dnf install flatpak flatpak-builder elfutils
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user -y flathub org.freedesktop.Platform//26.08
 flatpak install --user -y flathub org.freedesktop.Sdk//26.08
-flatpak install --user -y flathub org.freedesktop.Sdk.Extension.node22//26.08
+flatpak install --user -y flathub org.freedesktop.Sdk.Extension.node24//26.08
 flatpak install --user -y flathub org.electronjs.Electron2.BaseApp//26.08
 ```
 
@@ -482,6 +482,7 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 | `check:log-panel-filter`              | Verify log panel filter wiring                                                                                                         |
 | `check:log-service-sinks`             | Verify log service sink configuration                                                                                                  |
 | `check:main-bundle`                   | Production main `index.js` size budget (same suite as `bundle-size.yaml`)                                                              |
+| `check:node-engine`                   | Keep `package.json` `engines.node` floor aligned with locked dependency Node ranges                                                    |
 | `check:oxlint`                        | Fast ESLint-compatible lint pass (`correctness` + `suspicious` + `perf` errors)                                                        |
 | `check:pinned-majors`                 | Warn when a pinned override is behind a newer npm major (needs network)                                                                |
 | `check:translation-upstream`          | Report pinned Bergamot models/engine behind Mozilla Remote Settings (read-only; `-- --emit-manifest` prints candidates; needs network) |
@@ -561,6 +562,8 @@ flatpak run --command=flatpak-builder-lint org.freedesktop.Sdk \
 `postinstall` runs `scripts/rebuild-native.mjs` for Electron native addons and applies `patchedDependencies` from `pnpm-workspace.yaml` (Meshtastic JSR transports, MeshCore, `readable-stream`, `usb`, etc.). When bumping patched packages, update hashes under `patches/` and keep `WATCH_ENTRIES` in `scripts/update.sh` in sync — see [Update upstream watches](#update-upstream-watches) and [AGENTS.md §6](../AGENTS.md#6-commands--ci-checks).
 
 `pnpm run update` also runs `check_pinned_majors` (`scripts/check-pinned-majors.mjs`), which enforces the dependency policy: **every package runs the latest published major, the latest minor inside it, and the latest patch inside that.** It fails (exit 10) when an un-scoped `overrides` entry in `pnpm-workspace.yaml` caps a package below its latest major, or when a direct dependency range in `package.json` excludes it. A stale `undici: ^7.29.0` floor once withheld an upstream main-process crash fix, which is why this is now a policy check instead of a warning.
+
+`pnpm run update` also runs `check_node_engine` (`scripts/check-node-engine.mjs`, also `pnpm run check:node-engine`), which compares the lowest Node version allowed by `package.json` → `engines.node` with every locked package's `engines.node` range in `pnpm-lock.yaml`. When a refreshed dependency rejects the current floor, bump `engines.node` and the matching check fallback, docs, CI/Flatpak/Nix pins, and contract tests in the same change.
 
 `pnpm run update` also runs `check_translation_upstream` (`scripts/check-translation-upstream.mjs --fail-on-drift`), which compares the pinned Bergamot engine and model packs in `src/main/translation/translationManifest.ts` with the newest **stable** record set in Mozilla Remote Settings (`translations-models-v2`, `translations-wasm-v2`; pre-release versions are ignored). Drift counts as an upstream watch warning: refresh the pins in the same change (`pnpm run check:translation-upstream -- --emit-manifest` prints candidate entries; it never edits files), then run `pnpm run setup:translation-packs` to download and sha256-verify them. It is network-dependent and never fails offline.
 
@@ -913,7 +916,7 @@ Electron **45** (this repo’s runtime) requires **macOS 13 Ventura** or later f
    ```bash
    xcode-select --install
    ```
-2. Install Node 22 (22.19.0+ required via nvm) and npm:
+2. Install Node 24 (24.15.0+ required via nvm) and npm:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh -o install_nvm.sh
@@ -923,8 +926,8 @@ Electron **45** (this repo’s runtime) requires **macOS 13 Ventura** or later f
    rm install_nvm.sh
    export NVM_DIR="$HOME/.nvm"
    [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-   nvm install 22
-   nvm use 22
+   nvm install 24
+   nvm use 24
    ```
 
 ### Build/run flow
@@ -1003,7 +1006,7 @@ See [Build troubleshooting](#windows-could-not-find-any-visual-studio-installati
 
 ### Install prerequisites
 
-Install Node 22 (22.19.0+ required), `make`, and C++ build tools (`g++`/`gcc-c++`) with native build dependencies.
+Install Node 24 (24.15.0+ required), `make`, and C++ build tools (`g++`/`gcc-c++`) with native build dependencies.
 
 NixOS: use `nix develop` instead of the package lists below; see [Nix (NixOS and macOS)](#nix-nixos-and-macos).
 
@@ -1013,8 +1016,8 @@ Debian/Ubuntu:
 curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh | bash
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-nvm install 22
-nvm use 22
+nvm install 24
+nvm use 24
 sudo apt install build-essential
 sudo apt install python3 libnspr4 libnss3
 ```
@@ -1025,8 +1028,8 @@ Fedora/RedHat:
 curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh | bash
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-nvm install 22
-nvm use 22
+nvm install 24
+nvm use 24
 sudo dnf install @development-tools
 sudo dnf install python3 nspr nss
 ```

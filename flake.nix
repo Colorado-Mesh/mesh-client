@@ -236,7 +236,7 @@
           pnpmLockYaml = ./pnpm-lock.yaml;
           pnpmWorkspaceYaml = ./pnpm-workspace.yaml;
 
-          nodejs = pkgs.nodejs_22;
+          nodejs = pkgs.nodejs_24;
           pnpm = pkgs.pnpm_12;
           script = "build";
 
@@ -361,7 +361,7 @@
           pkgs.mkShell {
             name = "mesh-client-dev-shell";
             packages = with pkgs; [
-              nodejs_22
+              nodejs_24
               pnpm_12
               git
               python3
@@ -378,7 +378,7 @@
             # binary (`pnpm install && pnpm dev`) inside the FHS chroot.
             targetPkgs = p:
               with p; [
-                nodejs_22
+                nodejs_24
                 pnpm_12
                 git
                 python3

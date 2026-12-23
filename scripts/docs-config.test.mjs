@@ -21,11 +21,11 @@ describe('package metadata and contributor docs', () => {
   });
 
   it('keeps the Node engine floor aligned with locked dependency requirements', () => {
-    expect(pkg.engines.node).toBe('>=22.19.0');
+    expect(pkg.engines.node).toBe('>=24.15.0');
     const devEnv = read('docs/development-environment.md');
-    expect(devEnv).toContain('Node.js **22.19.0+**');
-    expect(devEnv).not.toContain('22.15.0+');
-    expect(read('README.md')).toContain('Node.js 22.19.0+');
+    expect(devEnv).toContain('Node.js **24.15.0+**');
+    expect(devEnv).not.toContain('Node.js **22.19.0+**');
+    expect(read('README.md')).toContain('Node.js 24.15.0+');
   });
 
   it('does not run an unpinned pnpm dlx only-allow during preinstall', () => {

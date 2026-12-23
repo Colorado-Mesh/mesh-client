@@ -279,6 +279,36 @@ if [ "${UPDATE_SH_TEST_HOOK:-}" = 'pinned-majors-only' ]; then
   exit 0
 fi
 
+# Warn when package.json engines.node no longer satisfies every locked dependency's
+# Node engine range after a dependency bump. Offline: exit 10 means the Node floor is
+# too low. See scripts/check-node-engine.mjs.
+check_node_engine() {
+  if ! command -v node > /dev/null 2>&1; then
+    echo ''
+    echo 'Checking package.json engines.node against locked dependency requirements... node missing — skip.'
+    return 0
+  fi
+
+  echo ''
+  echo 'Checking package.json engines.node against locked dependency requirements...'
+  local status=0
+  node scripts/check-node-engine.mjs || status=$?
+  if [ "${status}" -eq 10 ]; then
+    HAS_WARNING=1
+  elif [ "${status}" -ne 0 ]; then
+    echo -e "  ${YELLOW}check-node-engine exited ${status} — treating as inconclusive.${NC}"
+  fi
+  return 0
+}
+
+# Test hook: exercise check_node_engine without running the rest of the update.
+if [ "${UPDATE_SH_TEST_HOOK:-}" = 'node-engine-only' ]; then
+  HAS_WARNING=0
+  check_node_engine
+  printf 'HAS_WARNING=%s\n' "${HAS_WARNING}"
+  exit 0
+fi
+
 # Warn when an advisory in pnpm-workspace.yaml audit.ignore has a patched
 # release (or was withdrawn) so the audit exception can be backed out. Warn-only:
 # exit 10 means removable, anything else (including offline) is treated as clean.
@@ -1497,6 +1527,7 @@ for i in "${!KEYS[@]}"; do
 done
 
 check_pinned_majors
+check_node_engine
 check_audit_ignores
 check_translation_upstream
 check_ratspeak_patches

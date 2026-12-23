@@ -38,7 +38,7 @@ Runs on every push, pull request, and merge-queue `merge_group` for `main` (and 
 - **Flatpak checks:** only when Flatpak inputs change; runs `check:flatpak`, `check:flatpak-offline-pnpm`, `desktop-file-validate`, and `appstreamcli validate`
 - **Policy scanners:** cheap always-on `check:*` set aligned with pre-commit/release (`check:electron-security`, log/XSS/console/IPC/protocol-string gates, and the matching cheap scanners) — **not** `check:semgrep` (Semgrep is local pre-commit only; see [development-environment.md](development-environment.md#8-helper-scripts-auto-install-where-possible))
 
-Each Node lane uses the same pinned Node 22/pnpm setup action and frozen install. Actionlint is downloaded from a fixed release URL and verified against a reviewed per-platform SHA-256 digest before extraction. Yamllint and its transitive dependencies install from exact wheel hashes in `scripts/requirements-yamllint.txt`. The final `Build & Test` job aggregates every lane so the existing required check name remains stable. Superseded runs for the same pull request or ref are cancelled.
+Each Node lane uses the same pinned Node 24/pnpm setup action and frozen install. Actionlint is downloaded from a fixed release URL and verified against a reviewed per-platform SHA-256 digest before extraction. Yamllint and its transitive dependencies install from exact wheel hashes in `scripts/requirements-yamllint.txt`. The final `Build & Test` job aggregates every lane so the existing required check name remains stable. Superseded runs for the same pull request or ref are cancelled.
 
 ---
 
@@ -115,7 +115,7 @@ The workflow does not change repository security settings. Existing global cover
 
 Not a PR gate. Runs on a **daily schedule** (default branch only) and on **manual** `workflow_dispatch`:
 
-1. Checkout (`persist-credentials: false`), setup pnpm + Node 22, install Rust (clippy) + yamllint, `node scripts/check-environment.mjs --skip-node-modules`, `pnpm install --frozen-lockfile`, then `pnpm run check:environment` (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`)
+1. Checkout (`persist-credentials: false`), setup pnpm + Node 24, install Rust (clippy) + yamllint, `node scripts/check-environment.mjs --skip-node-modules`, `pnpm install --frozen-lockfile`, then `pnpm run check:environment` (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`)
 2. Linux (`ubuntu-24.04`): install Electron runtime libraries (`libatk-bridge2.0-0t64`, `libgtk-3-0t64`, `libasound2t64`, …) + `xvfb`
 3. `pnpm run build` (unpackaged `dist-electron` + renderer)
 4. `pnpm run test:e2e` (Linux under `xvfb-run -a`; macOS/Windows plain) — Playwright launches the local Electron binary via `resolveLocalElectronBin()` with an isolated `--user-data-dir`
@@ -234,7 +234,7 @@ On **version tag pushes**, a bare `publish` job signs a custom Sigstore attestat
 After merges to `main` that change `package.json`, `pnpm-lock.yaml`, the generator script, or this workflow:
 
 1. Checkout with `persist-credentials: false` (avoids Duplicate Authorization with create-pull-request)
-2. Setup pnpm + Node 22
+2. Setup pnpm + Node 24
 3. Install dependencies (`pnpm install --frozen-lockfile`)
 4. Audit licenses (`pnpm run check:licenses`)
 5. Regenerate `docs/third-party-licenses.md` (`pnpm run docs:licenses`)
@@ -250,7 +250,7 @@ After merges to `main` that change `package.json`, `pnpm-lock.yaml`, the generat
 Builds the documentation site with `mkdocs build --strict` on pull requests that touch `docs/**`, `README.md`, `CONTRIBUTING.md`, `mkdocs.yml`, or the MkDocs scripts. On every push to `main` it builds the site the same way and deploys it to GitHub Pages:
 
 1. Check out the code with full history (`fetch-depth: 0`) so the git-revision-date plugin can show "last updated" dates
-2. Set up Node 22 and Python `3.x` (hash-locked `docs/requirements.txt` installs with `--only-binary`)
+2. Set up Node 24 and Python `3.x` (hash-locked `docs/requirements.txt` installs with `--only-binary`)
 3. Install MkDocs dependencies (`docs/requirements.txt`)
 4. Run `node scripts/prepare-mkdocs.mjs`, which generates `docs/contributing.md` from `CONTRIBUTING.md`, plus `docs/install.md` and `docs/features.md` from the `<!-- docs-site:… -->` markers in `README.md`. It also rewrites repository-relative links for the site. These generated pages are gitignored.
 5. Run `mkdocs build --strict`
@@ -532,7 +532,7 @@ CI focuses on lint, typecheck, build, cheap always-on policy scanners, Flatpak m
 
 ### CI fails but passes locally
 
-- Ensure you're using Node 22 (same as CI)
+- Ensure you're using Node 24 (same as CI)
 - Run `pnpm install --frozen-lockfile` to match CI's exact dependency versions
 - Check for platform-specific differences (paths, case sensitivity)
 

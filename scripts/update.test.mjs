@@ -480,6 +480,30 @@ exit 1
     expect(result.stdout).toContain('HAS_WARNING=0');
   });
 
+  it('wires check_node_engine after pinned majors and before audit-ignore checks', () => {
+    expect(updateScript).toContain('check_node_engine()');
+    expect(updateScript).toContain('node scripts/check-node-engine.mjs');
+    const pinnedCall = updateScript.lastIndexOf('\ncheck_pinned_majors\n');
+    const nodeEngineCall = updateScript.lastIndexOf('\ncheck_node_engine\n');
+    const auditCall = updateScript.lastIndexOf('\ncheck_audit_ignores\n');
+    expect(nodeEngineCall).toBeGreaterThan(pinnedCall);
+    expect(nodeEngineCall).toBeLessThan(auditCall);
+  });
+
+  it.each([
+    { exit: 10, expected: '1', label: 'drift' },
+    { exit: 0, expected: '0', label: 'clean' },
+    { exit: 1, expected: '0', label: 'inconclusive' },
+  ])('maps check-node-engine $label exit to HAS_WARNING=$expected', ({ exit, expected }) => {
+    const fixture = prepareStubNodeFixture(exit);
+    const result = runUpdate([], {
+      UPDATE_SH_TEST_HOOK: 'node-engine-only',
+      PATH: `${fixture.binDir}:${process.env.PATH ?? ''}`,
+    });
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain(`HAS_WARNING=${expected}`);
+  });
+
   it('wires check_audit_ignores after the pinned-majors check', () => {
     expect(updateScript).toContain('check_audit_ignores()');
     expect(updateScript).toContain('node scripts/check-audit-ignores.mjs');

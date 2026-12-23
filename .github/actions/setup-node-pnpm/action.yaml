@@ -5,7 +5,7 @@ inputs:
   node-version:
     description: Node.js version used by CI
     required: false
-    default: '22.23.2'
+    default: '24.15.0'
 
 runs:
   using: composite
