@@ -33,6 +33,11 @@ describe('meshcoreContactAutoAdd', () => {
     expect(meshcoreCoerceRadioRxFrame([256])).toBeNull();
     // eslint-disable-next-line no-sparse-arrays -- explicitly verify sparse RX arrays are rejected
     expect(meshcoreCoerceRadioRxFrame([25, , 3])).toBeNull();
+    const inherited = new Array<number>(3);
+    inherited[0] = 25;
+    inherited[2] = 3;
+    Object.setPrototypeOf(inherited, { 1: 0 });
+    expect(meshcoreCoerceRadioRxFrame(inherited)).toBeNull();
     expect(meshcoreCoerceRadioRxFrame(null)).toBeNull();
   });
 

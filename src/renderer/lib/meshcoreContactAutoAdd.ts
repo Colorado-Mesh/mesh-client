@@ -52,7 +52,7 @@ export function meshcoreCoerceRadioRxFrame(data: unknown): Uint8Array | null {
     // Indexed loop rejects sparse arrays: Array.prototype.every skips holes and would turn
     // them into zero bytes via Uint8Array.from.
     for (let i = 0; i < data.length; i++) {
-      if (!(i in data)) return null;
+      if (!Object.prototype.hasOwnProperty.call(data, i)) return null;
       const byte: unknown = data[i];
       if (typeof byte !== 'number' || !Number.isInteger(byte) || byte < 0 || byte > 255) {
         return null;
