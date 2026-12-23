@@ -11617,7 +11617,8 @@
     "invalidRegex": "Ekspresi reguler itu tidak valid.",
     "saveFailed": "Tidak bisa menyimpan aturan peringatan kata kunci.",
     "alertTitle": "Peringatan kata kunci: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Ekspresi biasa itu menggunakan pengulangan bersarang yang tidak aman atau referensi balik."
   },
   "waypointGeofence": {
     "enterTitle": "Masukkan cara titik geofence: {{name}}",

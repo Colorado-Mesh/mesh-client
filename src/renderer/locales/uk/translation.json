@@ -11811,7 +11811,8 @@
     "invalidRegex": "Цей регулярний вираз не є дійсним.",
     "saveFailed": "Не вдалося зберегти правила сповіщення про ключові слова.",
     "alertTitle": "Оповіщення про ключові слова: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Цей регуляторний вираз використовує небезпечне вкладеного повторення або зворотні посилання."
   },
   "waypointGeofence": {
     "enterTitle": "Вхідна геозона привіду: {{name}}",

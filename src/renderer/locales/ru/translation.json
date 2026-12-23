@@ -11790,7 +11790,8 @@
     "invalidRegex": "Это регулярное выражение не является действительным.",
     "saveFailed": "Не удалось сохранить правила осожданого слова.",
     "alertTitle": "Оповещение о ключевом слове: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Это регулярное выражение использует небезопасное вложенное повторение или подсобки."
   },
   "waypointGeofence": {
     "enterTitle": "Входная точка геозоны: {{name}}",

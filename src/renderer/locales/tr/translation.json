@@ -11644,7 +11644,8 @@
     "invalidRegex": "Bu düzenli ifade geçerli değildir.",
     "saveFailed": "Anahtar kelime uyarı kurallarını kaydedemez.",
     "alertTitle": "Anahtar kelime uyarısı: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Bu düzenli ifade güvenli olmayan yuvalı tekrarı veya arka referansları kullanır."
   },
   "waypointGeofence": {
     "enterTitle": "Girilen yol noktası jeofes: {{name}}",

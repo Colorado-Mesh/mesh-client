@@ -11623,7 +11623,8 @@
     "invalidRegex": "Dieser reguläre Ausdruck ist nicht gültig.",
     "saveFailed": "Die Keyword-Alarmregeln konnten nicht gespeichert worden.",
     "alertTitle": "Stichwortalarm: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Dieser reguläre Ausdruck verwendet unsichere verschachtelte Wiederholungen oder Rückreferenzen."
   },
   "waypointGeofence": {
     "enterTitle": "Eingetretener Wegpunkt-Geofenz: {{name}}",

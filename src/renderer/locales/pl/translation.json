@@ -11807,7 +11807,8 @@
     "invalidRegex": "To wyrażenie regularne nie jest ważne.",
     "saveFailed": "Nie można zapisać reguł alertu słów kluczowych.",
     "alertTitle": "Ostrzeżenie o słowach kluczowych: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "To wyrażenie regularne wykorzystuje niebezpieczne zagnieżdżone powtórzenia lub backreferences."
   },
   "waypointGeofence": {
     "enterTitle": "Wejszy punkt drogi geofence: {{name}}",

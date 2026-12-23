@@ -11616,7 +11616,8 @@
     "invalidRegex": "Cette expression régulière n’est pas valable.",
     "saveFailed": "Impossible de sauvegarder les règles d'alerte de mot clé.",
     "alertTitle": "Alerte mot clé: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Cette expression régulière utilise des répétitions inutiles ou des références de backreferences dangereuses."
   },
   "waypointGeofence": {
     "enterTitle": "Géofense de point de passage: {{name}}",

@@ -11597,7 +11597,8 @@
     "invalidRegex": "Die reguliere expressie is niet geldig.",
     "saveFailed": "Kon de keyword alert regels niet opslaan.",
     "alertTitle": "Trefwoordwaarschuwing: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Die reguliere expressie maakt gebruik van onveilige geneste herhaling of achterverwijzingen."
   },
   "waypointGeofence": {
     "enterTitle": "Ingevoerd waypoint geofence: {{name}}",

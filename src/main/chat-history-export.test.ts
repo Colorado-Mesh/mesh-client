@@ -96,4 +96,32 @@ describe('chat history export', () => {
     expect(csv).toContain('"line ""one"""');
     expect(formatChatHistoryExport(rows, 'txt')).toContain('Peer, "A" (ch1): line "one"');
   });
+
+  it('neutralizes spreadsheet formula prefixes in CSV string cells', () => {
+    const dangerous = ['=WEBSERVICE("https://evil")', '+1+1', '-2+3', '@SUM(A1)', '\t=1'];
+    for (const payload of dangerous) {
+      const row: ChatHistoryExportRow = {
+        protocol: 'meshtastic',
+        id: 1,
+        timestamp: 1000,
+        receivedAt: 1000,
+        senderId: '=1+1',
+        senderName: '=HYPERLINK("https://evil")',
+        channel: 0,
+        to: '=cmd',
+        peer: '+peer',
+        payload,
+        status: 'acked',
+        transport: 'rf',
+        deliveryMethod: null,
+      };
+      const csv = formatChatHistoryExport([row], 'csv');
+      const lines = csv.split('\n');
+      expect(lines[1]).toContain("'=1+1");
+      expect(lines[1]).toContain("'=HYPERLINK");
+      expect(lines[1]).toContain("'=cmd");
+      expect(lines[1]).toContain("'+peer");
+      expect(lines[1]).toContain(`'${payload.replaceAll('"', '""')}`);
+    }
+  });
 });

@@ -44,9 +44,124 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+interface RegexGroupInfo {
+  quantified: boolean;
+  alternated: boolean;
+}
+
+/**
+ * Conservative ReDoS screen: reject quantified groups that contain a quantifier or
+ * alternation, plus backreferences. These are the classic nested-repetition shapes that
+ * can block the renderer on a short non-matching payload. Legitimate rules remain
+ * expressible as flat tokens, character classes, or non-quantified groups.
+ */
+export function isUnsafeChatKeywordRegex(pattern: string): boolean {
+  const groups: RegexGroupInfo[] = [{ quantified: false, alternated: false }];
+  let closed: RegexGroupInfo | null = null;
+  let inClass = false;
+  let justOpenedGroup = false;
+  let i = 0;
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (inClass) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === ']') inClass = false;
+      i += 1;
+      continue;
+    }
+    if (ch === '\\') {
+      const next = pattern[i + 1] ?? '';
+      if (/[1-9]/.test(next) || next === 'k') return true;
+      i += 2;
+      closed = null;
+      justOpenedGroup = false;
+      continue;
+    }
+    if (ch === '[') {
+      inClass = true;
+      i += 1;
+      closed = null;
+      justOpenedGroup = false;
+      continue;
+    }
+    if (ch === '(') {
+      groups.push({ quantified: false, alternated: false });
+      i += 1;
+      closed = null;
+      justOpenedGroup = true;
+      continue;
+    }
+    if (ch === '?' && justOpenedGroup) {
+      i += 1;
+      justOpenedGroup = false;
+      continue;
+    }
+    if (ch === '|') {
+      groups[groups.length - 1].alternated = true;
+      i += 1;
+      closed = null;
+      justOpenedGroup = false;
+      continue;
+    }
+    if (ch === ')') {
+      const group = groups.pop();
+      if (!group) return true;
+      if (groups.length > 0) {
+        const parent = groups[groups.length - 1];
+        if (group.quantified || group.alternated) {
+          parent.quantified = parent.quantified || group.quantified;
+          parent.alternated = parent.alternated || group.alternated;
+        }
+      }
+      closed = group;
+      i += 1;
+      justOpenedGroup = false;
+      continue;
+    }
+    if (ch === '*' || ch === '+' || ch === '?' || ch === '{') {
+      let length = 1;
+      if (ch === '{') {
+        let j = i + 1;
+        while (j < pattern.length && pattern[j] >= '0' && pattern[j] <= '9') j += 1;
+        if (j === i + 1) {
+          i += 1;
+          closed = null;
+          justOpenedGroup = false;
+          continue;
+        }
+        if (pattern[j] === ',') {
+          j += 1;
+          while (j < pattern.length && pattern[j] >= '0' && pattern[j] <= '9') j += 1;
+        }
+        if (pattern[j] !== '}') {
+          i += 1;
+          closed = null;
+          justOpenedGroup = false;
+          continue;
+        }
+        length = j - i + 1;
+      }
+      if (closed && (closed.quantified || closed.alternated)) return true;
+      groups[groups.length - 1].quantified = true;
+      i += length;
+      closed = null;
+      justOpenedGroup = false;
+      continue;
+    }
+    i += 1;
+    closed = null;
+    justOpenedGroup = false;
+  }
+  return false;
+}
+
 export function compileChatKeywordAlertRule(pattern: string, regex: boolean): RegExp | null {
   try {
     if (regex) {
+      if (isUnsafeChatKeywordRegex(pattern)) return null;
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       // fallow-ignore-next-line added-suppression -- user-supplied regex validated and length-capped
       return new RegExp(pattern, 'u'); // eslint-disable-line security/detect-non-literal-regexp -- user-supplied pattern, length-capped and explicitly regex mode

@@ -7,6 +7,7 @@ import {
   type ChatKeywordAlertScope,
   compileChatKeywordAlertRule,
   getChatKeywordAlertRules,
+  isUnsafeChatKeywordRegex,
   saveChatKeywordAlertRules,
   subscribeChatKeywordAlertRules,
 } from '../lib/chatKeywordAlerts';
@@ -56,6 +57,10 @@ export function ChatKeywordAlertsSettings() {
   const addRule = () => {
     const pattern = draft.trim();
     if (!pattern) return;
+    if (regex && isUnsafeChatKeywordRegex(pattern)) {
+      setError(t('chatKeywordAlerts.unsafeRegex'));
+      return;
+    }
     if (!compileChatKeywordAlertRule(pattern, regex)) {
       setError(t('chatKeywordAlerts.invalidRegex'));
       return;

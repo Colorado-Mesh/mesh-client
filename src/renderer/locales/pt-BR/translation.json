@@ -11614,7 +11614,8 @@
     "invalidRegex": "Essa expressão regular não é válida.",
     "saveFailed": "Não é possível salvar as regras de alerta de palavra-chave.",
     "alertTitle": "Alerta de palavras-chave: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Essa expressão regular usa repetição aninhada insegura ou backreferences."
   },
   "waypointGeofence": {
     "enterTitle": "Geofence de ponto de passagem inserido: {{name}}",

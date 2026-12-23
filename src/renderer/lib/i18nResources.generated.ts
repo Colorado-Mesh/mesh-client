@@ -806,6 +806,7 @@ export type AppTranslationKey =
   | 'chatKeywordAlerts.saveFailed'
   | 'chatKeywordAlerts.scope'
   | 'chatKeywordAlerts.scopeAll'
+  | 'chatKeywordAlerts.unsafeRegex'
   | 'chatMacros.actionLabel'
   | 'chatMacros.actionRoom'
   | 'chatMacros.actionText'

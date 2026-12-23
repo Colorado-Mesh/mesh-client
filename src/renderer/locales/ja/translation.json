@@ -11605,7 +11605,8 @@
     "invalidRegex": "その正規表現は無効である。",
     "saveFailed": "キーワードアラートルールを保存できなかった。",
     "alertTitle": "キーワードアラート:{{pattern}}",
-    "alertBody": "{{sender}}({{protocol}}):{{payload}}"
+    "alertBody": "{{sender}}({{protocol}}):{{payload}}",
+    "unsafeRegex": "その正規表現は、安全でないネストされた反復またはバックリファレンスを使用している。"
   },
   "waypointGeofence": {
     "enterTitle": "道化学の段階への進出:{{name}}",

@@ -11635,7 +11635,8 @@
     "invalidRegex": "그 정규 표현식은 유효하지 않습니다.",
     "saveFailed": "키워드 경고 규칙을 저장할 수 없습니다.",
     "alertTitle": "키워드 경고: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "그 정규식은 안전하지 않은 중첩 반복 또는 백레퍼런스를 사용합니다."
   },
   "waypointGeofence": {
     "enterTitle": "진입된 방법점 지오펜스: {{name}}",

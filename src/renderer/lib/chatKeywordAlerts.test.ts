@@ -14,6 +14,7 @@ vi.mock('./appSettingsStorage', () => ({ getAppSettingsRaw, mergeAppSetting }));
 import {
   compileChatKeywordAlertRule,
   getChatKeywordAlertRules,
+  isUnsafeChatKeywordRegex,
   matchChatKeywordAlertRules,
   normalizeChatKeywordAlertRules,
   saveChatKeywordAlertRules,
@@ -31,6 +32,16 @@ describe('chatKeywordAlerts', () => {
         },
       },
     });
+  });
+
+  it('rejects catastrophic nested-repetition regex shapes', () => {
+    expect(isUnsafeChatKeywordRegex('(a+)+$')).toBe(true);
+    expect(isUnsafeChatKeywordRegex('(a*)*b')).toBe(true);
+    expect(isUnsafeChatKeywordRegex('(a|aa)+$')).toBe(true);
+    expect(isUnsafeChatKeywordRegex('(a+)\\1')).toBe(true);
+    expect(isUnsafeChatKeywordRegex('(ab)+$')).toBe(false);
+    expect(isUnsafeChatKeywordRegex('KD0[A-Z]+')).toBe(false);
+    expect(compileChatKeywordAlertRule('(a+)+$', true)).toBeNull();
   });
 
   it('validates regex patterns and drops invalid rules', () => {

@@ -11631,7 +11631,8 @@
     "invalidRegex": "Quell’espressione regolare non è valida.",
     "saveFailed": "Impossita salvare le regole di avviso delle parole chiave.",
     "alertTitle": "Avviso di parole chiave: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Quell'espressione regolare utilizza ripetizioni o backreference nidificati non sicuri."
   },
   "waypointGeofence": {
     "enterTitle": "Geofence di waypoint invio: {{name}}",

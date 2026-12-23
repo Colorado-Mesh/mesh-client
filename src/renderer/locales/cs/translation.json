@@ -11738,7 +11738,8 @@
     "invalidRegex": "Ten regulární výraz není platný.",
     "saveFailed": "Nelze uložit pravidla upozornění na klíčové slovo.",
     "alertTitle": "Upozornění na klíčové slovo: {{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Tento regulární výraz používá nebezpečné vnořené opakování nebo zpětné odkazy."
   },
   "waypointGeofence": {
     "enterTitle": "Zadání geofence waypoint: {{name}}",

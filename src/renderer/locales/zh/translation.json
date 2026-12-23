@@ -11631,7 +11631,8 @@
     "invalidRegex": "这种正则表达式无效。",
     "saveFailed": "无法保存关键字提醒规则。",
     "alertTitle": "关键词提醒:{{pattern}}",
-    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "该正则表达式使用不安全的嵌套重复或反引用。"
   },
   "waypointGeofence": {
     "enterTitle": "输入 haypoint 地理标志:{{name}}",

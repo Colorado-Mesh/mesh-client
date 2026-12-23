@@ -254,12 +254,15 @@ export function loadChatHistoryRows(
 }
 
 function csvCell(value: unknown): string {
-  const text =
+  let text =
     typeof value === 'string'
       ? value
       : typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean'
         ? String(value)
         : '';
+  // Spreadsheet formula-injection guard: string cells beginning with a formula trigger
+  // are prefixed with an apostrophe so Excel/LibreOffice treat them as literal text.
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
