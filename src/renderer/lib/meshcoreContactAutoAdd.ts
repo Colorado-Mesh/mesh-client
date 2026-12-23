@@ -47,14 +47,19 @@ export function meshcoreCoerceRadioRxFrame(data: unknown): Uint8Array | null {
   }
   // meshcore.js SerialConnection (used by TCP-over-IPC and serial) emits rx frames from a
   // plain-array read buffer, so raw frames arrive as number[] rather than a typed view.
-  if (
-    Array.isArray(data) &&
-    data.length > 0 &&
-    data.every(
-      (byte) => typeof byte === 'number' && Number.isInteger(byte) && byte >= 0 && byte <= 255,
-    )
-  ) {
-    return Uint8Array.from(data);
+  if (Array.isArray(data) && data.length > 0) {
+    const bytes = new Uint8Array(data.length);
+    // Indexed loop rejects sparse arrays: Array.prototype.every skips holes and would turn
+    // them into zero bytes via Uint8Array.from.
+    for (let i = 0; i < data.length; i++) {
+      if (!(i in data)) return null;
+      const byte: unknown = data[i];
+      if (typeof byte !== 'number' || !Number.isInteger(byte) || byte < 0 || byte > 255) {
+        return null;
+      }
+      bytes[i] = byte;
+    }
+    return bytes;
   }
   return null;
 }
