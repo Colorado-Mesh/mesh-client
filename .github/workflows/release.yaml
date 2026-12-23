@@ -212,7 +212,7 @@ jobs:
         # actions/setup-node v6.5.0
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'pnpm'
 
       - name: Verify pnpm
@@ -652,7 +652,7 @@ jobs:
         # actions/setup-node v6.5.0
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Download smoke-tested artifact digests
         # actions/download-artifact v8.0.2

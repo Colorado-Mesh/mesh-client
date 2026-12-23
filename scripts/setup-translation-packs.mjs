@@ -94,7 +94,7 @@ async function main() {
 
   if (!hasZstdSupport()) {
     console.error(
-      'translation packs need Node 22.15+ (zlib zstd support). Upgrade Node, then re-run.',
+      'translation packs need Node 24.15+ (zlib zstd support). Upgrade Node, then re-run.',
     );
     return 1;
   }

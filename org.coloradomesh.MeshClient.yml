@@ -9,10 +9,10 @@ command: mesh-client
 separate-locales: false
 
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.node22
+  - org.freedesktop.Sdk.Extension.node24
 
 build-options:
-  append-path: /usr/lib/sdk/node22/bin
+  append-path: /usr/lib/sdk/node24/bin
 
 finish-args:
   # --device=all is required for USB serial adapters and DFU/USB flashing (Flatpak has

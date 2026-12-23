@@ -46,7 +46,7 @@ export function parseVersion(output) {
 
 /**
  * @param {string} found
- * @param {string} requiredExpr e.g. ">=22.19.0"
+ * @param {string} requiredExpr e.g. ">=24.15.0"
  */
 export function versionGte(found, requiredExpr) {
   const min = parseVersion(requiredExpr.replace(/^>=\s*/, ''));
@@ -115,7 +115,7 @@ export function commandOnPath(binary, platform = process.platform) {
 function readEngines() {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   return {
-    node: pkg.engines?.node ?? '>=22.19.0',
+    node: pkg.engines?.node ?? '>=24.15.0',
     pnpm: pkg.engines?.pnpm ?? '>=12.0.0',
     packageManager: typeof pkg.packageManager === 'string' ? pkg.packageManager : undefined,
   };
@@ -148,7 +148,7 @@ function checkNode(nodeEngine) {
       severity: 'required',
       label: `Node.js ${nodeEngine.replace('>=', '')}+ required`,
       detail: `found ${version}`,
-      hint: 'Install via nvm: nvm install 22 — or winget install OpenJS.NodeJS on Windows',
+      hint: 'Install via nvm: nvm install 24 — or winget install OpenJS.NodeJS on Windows',
     };
   }
   return {

@@ -85,7 +85,7 @@ export function runtimeBundlePath(root = REPO_ROOT) {
   return path.join(root, '.cache', 'translation-runtime', 'lib.cjs');
 }
 
-/** The pack manager decodes `.zst` assets with zlib's zstd support (Node 22.15+). */
+/** The pack manager decodes `.zst` assets with zlib's zstd support (Node 24.15+). */
 export function hasZstdSupport() {
   return typeof zlib.zstdDecompress === 'function';
 }

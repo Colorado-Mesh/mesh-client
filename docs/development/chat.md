@@ -69,7 +69,7 @@ Cleartext HTTP is accepted only for canonical `localhost` and literal loopback a
 Run `node scripts/translation-smoke.mjs` manually for real French → English → German inference;
 `--extended` also checks Indonesian → English → Japanese with tiny/separate-vocabulary packs.
 It downloads verified packs into a unique temporary directory and removes them on exit.
-Use Node 22.15+ with zstd support, or Electron's Node runtime (`ELECTRON_RUN_AS_NODE=1`).
+Use Node 24.15+ with zstd support, or Electron's Node runtime (`ELECTRON_RUN_AS_NODE=1`).
 CI uses deterministic fake downloads/workers and verifies inert defaults, lifecycle races,
 packaging, panel actions, settings search and accessibility.
 

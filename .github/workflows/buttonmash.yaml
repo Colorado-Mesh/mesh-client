@@ -58,7 +58,7 @@ jobs:
           args: --config buttonmash.config.json
           browser: chromium
           fail-on: high
-          node-version: '22.23.2'
+          node-version: '24.15.0'
           version: '0.5.0'
 
       - name: Upload renderer log

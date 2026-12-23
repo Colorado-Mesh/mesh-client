@@ -452,7 +452,7 @@ describe('CI workflow contracts', () => {
     );
     expect(setupAction).toContain(`pnpm/action-setup@${PNPM_ACTION_SETUP_SHA}`);
     expect(setupAction).toContain(`actions/setup-node@${SETUP_NODE_SHA}`);
-    expect(setupAction).toContain("default: '22.23.2'");
+    expect(setupAction).toContain("default: '24.15.0'");
     expect(setupAction).toContain('pnpm install --frozen-lockfile');
     // pnpm 12 native bootstrap: Windows PowerShell hits silent .ps1 shims without this.
     const preferIdx = requireIndex(

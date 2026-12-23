@@ -276,7 +276,7 @@ async function main() {
   if (jobsNeedingEngine.length > 0) {
     if (!hasZstdSupport()) {
       throw new Error(
-        'Translation packs need Node 22.15+ (zstd). Upgrade Node, then run `pnpm run setup:translation-packs`.',
+        'Translation packs need Node 24.15+ (zstd). Upgrade Node, then run `pnpm run setup:translation-packs`.',
       );
     }
     packDir = resolvePackDir();
