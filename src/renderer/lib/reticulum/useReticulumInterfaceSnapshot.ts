@@ -182,6 +182,7 @@ export function useReticulumInterfaceSnapshot({
       // Do not clear shared backoff here — warm interface/serial caches can succeed
       // without a proxy round-trip and would incorrectly shorten peer-store backoff.
       const paths = ports.map((p) => p.path);
+      const observedAtMs = Date.now();
       setInterfaces(rows);
       setSerialPorts(ports);
       setInterfacesHydrated(true);
@@ -190,7 +191,7 @@ export function useReticulumInterfaceSnapshot({
       );
       const newlyOnline = logReticulumLocalInterfaceHealthChanges(rows, paths);
       if (newlyOnline.length > 0) {
-        void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline);
+        void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline, observedAtMs);
       }
       await syncReticulumBleRegistry(rows);
       return { interfaces: rows, paths };

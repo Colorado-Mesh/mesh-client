@@ -4,6 +4,7 @@ import {
   MAX_ENABLED_INTERFACE_NAMES,
   MAX_INTERFACE_NAME_LEN,
   parseEnabledInterfaceNames,
+  parseObservedAtMs,
 } from './reticulumInterfaceIssueScope';
 
 describe('parseEnabledInterfaceNames', () => {
@@ -39,4 +40,17 @@ describe('parseEnabledInterfaceNames', () => {
     const many = Array.from({ length: MAX_ENABLED_INTERFACE_NAMES + 10 }, (_, i) => `n${i}`);
     expect(parseEnabledInterfaceNames(many)).toHaveLength(MAX_ENABLED_INTERFACE_NAMES);
   });
+});
+
+describe('parseObservedAtMs', () => {
+  it('floors positive finite timestamps', () => {
+    expect(parseObservedAtMs(1_234.9)).toBe(1_234);
+  });
+
+  it.each([undefined, null, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, '1234'])(
+    'rejects %s',
+    (value) => {
+      expect(() => parseObservedAtMs(value)).toThrow('observedAtMs must be a positive number');
+    },
+  );
 });

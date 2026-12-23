@@ -7,6 +7,7 @@ import {
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import {
   MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
   MESHCORE_OBSERVER_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreObserverFlags';
 import {
@@ -135,16 +136,20 @@ describe('meshProfileMqtt', () => {
       topicPrefix: 'meshcore/DEN',
       analyzers: ['waev'],
     });
+    const overflow = JSON.stringify(['meshatse', 'meshmapper']);
     localStorage.setItem(MESHCORE_OBSERVER_STORAGE_KEY, on);
+    localStorage.setItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY, overflow);
     const heard = vi.fn();
     window.addEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
 
     await prepareMqttForMeshProfileSwitch('home', 'travel-uuid-1');
     expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY)).toBeNull();
     expect(heard).toHaveBeenCalledTimes(1);
 
     await prepareMqttForMeshProfileSwitch('travel-uuid-1', 'home');
     expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBe(on);
+    expect(localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY)).toBe(overflow);
     window.removeEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
   });
 

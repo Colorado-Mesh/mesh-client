@@ -4,6 +4,7 @@ import { DEVICE_SIGNING_MESHCORE_PRESETS } from './meshcoreMqttPresets';
 import {
   isMeshcoreObserverEnabled,
   MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
   MESHCORE_OBSERVER_STORAGE_KEY,
 } from './meshcoreObserverFlags';
 import {
@@ -19,6 +20,7 @@ const OFF = { enabled: false, topicPrefix: '', analyzers: [] };
 describe('meshcoreObserverSettings', () => {
   afterEach(() => {
     localStorage.removeItem(MESHCORE_OBSERVER_STORAGE_KEY);
+    localStorage.removeItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY);
     vi.restoreAllMocks();
   });
 
@@ -69,6 +71,31 @@ describe('meshcoreObserverSettings', () => {
       topicPrefix: '',
       analyzers: ['waev', 'eastmesh', 'meshatse', 'meshmapper'],
     });
+  });
+
+  it('keeps analyzers past the old 3-analyzer cap in a rollback-safe sidecar record', () => {
+    const analyzers = MESHCORE_OBSERVER_ANALYZERS.map(({ id }) => id);
+    const chosen = { enabled: true, topicPrefix: 'meshcore/DEN', analyzers };
+    saveMeshcoreObserverSettings(chosen);
+
+    const legacy = JSON.parse(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)!) as {
+      analyzers: string[];
+    };
+    expect(legacy.analyzers).toEqual(analyzers.slice(0, 3));
+    expect(JSON.parse(localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY)!)).toEqual(
+      analyzers.slice(3),
+    );
+    expect(loadMeshcoreObserverSettings()).toEqual(chosen);
+
+    // An older build rewrites the main record with only its first-three view; overflow survives.
+    localStorage.setItem(
+      MESHCORE_OBSERVER_STORAGE_KEY,
+      JSON.stringify({ ...chosen, analyzers: analyzers.slice(0, 3).reverse() }),
+    );
+    expect(loadMeshcoreObserverSettings().analyzers).toEqual([
+      ...analyzers.slice(0, 3).reverse(),
+      ...analyzers.slice(3),
+    ]);
   });
 
   it('is ready only with an area and at least one analyzer', () => {

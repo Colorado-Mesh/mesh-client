@@ -820,7 +820,11 @@ export function createDevElectronApiStub(): ElectronAPI {
       stop: noopAsync,
       getStatus: async () => ({ running: false, port: 0, pid: null }),
       syncInterfaceIssueScope: async () => ({ running: false, port: 0, pid: null }),
-      clearInterfaceIssuesForOnlineInterfaces: async () => ({ running: false, port: 0, pid: null }),
+      clearInterfaceIssuesForOnlineInterfaces: async () => ({
+        running: false,
+        port: 0,
+        pid: null,
+      }),
       proxyGet: async () => ({}),
       proxyPost: async () => ({ ok: true }),
       proxyPut: async () => ({ ok: true }),

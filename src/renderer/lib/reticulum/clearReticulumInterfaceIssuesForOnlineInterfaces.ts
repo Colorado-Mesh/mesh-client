@@ -7,11 +7,12 @@ import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
  */
 export async function clearReticulumInterfaceIssuesForOnlineInterfaces(
   onlineNames: readonly string[],
+  observedAtMs: number,
 ): Promise<void> {
   const names = [...new Set(onlineNames.map((n) => n.trim()).filter(Boolean))];
   if (names.length === 0) return;
   try {
-    await window.electronAPI.reticulum.clearInterfaceIssuesForOnlineInterfaces(names);
+    await window.electronAPI.reticulum.clearInterfaceIssuesForOnlineInterfaces(names, observedAtMs);
   } catch (e: unknown) {
     console.debug('[reticulum] clearInterfaceIssuesForOnlineInterfaces ' + errLikeToLogString(e));
   }

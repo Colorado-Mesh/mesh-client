@@ -51,10 +51,10 @@ const COLORADO_MESH_ALLOWED_IATA_SET = new Set<string>(COLORADO_MESH_ALLOWED_IAT
 
 /** True when a topic prefix (`meshcore/{IATA}` or `meshcore/test`) is accepted by Colorado Mesh. */
 export function isColoradoMeshObserverAreaAllowed(topicPrefix: string): boolean {
-  const match = /^meshcore\/([A-Za-z]{3})$/.exec(topicPrefix.trim());
-  const code = match?.[1]?.toUpperCase();
-  if (!code) return false;
-  return code === 'TEST' || COLORADO_MESH_ALLOWED_IATA_SET.has(code);
+  const normalized = topicPrefix.trim();
+  if (normalized.toLowerCase() === 'meshcore/test') return true;
+  const code = /^meshcore\/([A-Za-z]{3})$/.exec(normalized)?.[1]?.toUpperCase();
+  return code !== undefined && COLORADO_MESH_ALLOWED_IATA_SET.has(code);
 }
 
 /** Time between "online" messages; the interval the reference observers use. */

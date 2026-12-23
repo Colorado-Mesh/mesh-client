@@ -45,7 +45,10 @@ export function loadProtocolMqttSettings(protocol: MeshProtocol): MQTTSettings {
   return readMeshtasticMqttSettingsFromStorage();
 }
 
-export function persistMqttSettingsIfChanged(key: string, settings: MQTTSettings): void {
+export function persistMqttSettingsIfChanged(
+  key: string,
+  settings: MQTTSettings,
+): Promise<boolean> {
   const secretKey = mqttSecretKeyForStorageKey(key);
   const { password, channelPsks, ...preferences } = settings;
   const serialized = JSON.stringify({ password, channelPsks });
@@ -58,7 +61,7 @@ export function persistMqttSettingsIfChanged(key: string, settings: MQTTSettings
       // Changing broker preferences must not replace an unreadable protected
       // credential with a default plaintext copy during a keyring outage.
       localStorage.setItem(key, JSON.stringify(preferences));
-      return;
+      return Promise.resolve(true);
     }
   }
   // Broker preferences are intentionally durable without a keyring. Passwords and
@@ -70,8 +73,9 @@ export function persistMqttSettingsIfChanged(key: string, settings: MQTTSettings
   const previous = pendingMqttSecretWrites.get(secretKey);
   if (!previous && getCachedSecureSecret(secretKey) === serialized) {
     persistPreferences();
-    return;
+    return Promise.resolve(true);
   }
+  let succeeded = false;
   const operation = previous
     ? previous
         .catch(() => undefined)
@@ -85,17 +89,21 @@ export function persistMqttSettingsIfChanged(key: string, settings: MQTTSettings
         persistPreferences();
       });
   const tracked = operation
+    .then(() => {
+      succeeded = true;
+    })
     .catch((error: unknown) => {
       console.warn(
         'mcL0761 [useProtocolMqttSettings] secure persist failed ' + errLikeToLogString(error),
       );
-    })
-    .finally(() => {
-      if (pendingMqttSecretWrites.get(secretKey) === tracked) {
-        pendingMqttSecretWrites.delete(secretKey);
-      }
     });
-  pendingMqttSecretWrites.set(secretKey, tracked);
+  const done = tracked.finally(() => {
+    if (pendingMqttSecretWrites.get(secretKey) === done) {
+      pendingMqttSecretWrites.delete(secretKey);
+    }
+  });
+  pendingMqttSecretWrites.set(secretKey, done);
+  return done.then(() => succeeded);
 }
 
 export function flushPendingMqttSave(
@@ -107,7 +115,7 @@ export function flushPendingMqttSave(
     clearTimeout(timerRef.current);
     timerRef.current = null;
   }
-  persistMqttSettingsIfChanged(key, settings);
+  void persistMqttSettingsIfChanged(key, settings);
 }
 
 /** Shared MQTT settings load/persist for ConnectionPanel (Meshtastic + MeshCore + MeshCom). */

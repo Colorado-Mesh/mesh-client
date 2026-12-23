@@ -554,14 +554,17 @@ export class ReticulumSidecarManager extends EventEmitter {
 
   /**
    * Clear BLE bond/pairing and TCP connect/RST/EOF issue latches after a named interface
-   * reconnects successfully (renderer reports health online).
+   * reconnects successfully (renderer reports health online at `observedAtMs`). Only failures
+   * latched at or before that observation are cleared.
    */
   clearInterfaceIssuesForOnlineInterfaces(
     onlineInterfaceNames: readonly string[],
+    observedAtMs: number,
   ): ReticulumSidecarStatus {
     return this.mutateInterfaceIssues(() => {
       this.interfaceIssueTracker.clearInterfaceIssuesForOnlineInterfaces(
         new Set(onlineInterfaceNames),
+        observedAtMs,
       );
     });
   }

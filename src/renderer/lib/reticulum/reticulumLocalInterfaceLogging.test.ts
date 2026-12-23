@@ -68,6 +68,27 @@ describe('reticulumLocalInterfaceLogging', () => {
     ]);
   });
 
+  it('returns names first observed online without requiring an offline transition', () => {
+    const bleOnline = {
+      ...heltec,
+      id: 'rnode-first-online',
+      name: 'RNode First',
+      serial_port: 'ble://aa:bb:cc:dd:ee:ff',
+      status: 'up',
+    };
+    expect(logReticulumLocalInterfaceHealthChanges([bleOnline], [])).toEqual(['RNode First']);
+    expect(logReticulumLocalInterfaceHealthChanges([bleOnline], [])).toEqual([]);
+    const tcpOnline = {
+      id: 'tcp-first-online',
+      name: 'Hub First',
+      type: 'tcpclient',
+      enabled: true,
+      status: 'up',
+    };
+    expect(logReticulumLocalInterfaceHealthChanges([tcpOnline], [])).toEqual(['Hub First']);
+    expect(logReticulumLocalInterfaceHealthChanges([tcpOnline], [])).toEqual([]);
+  });
+
   it('logs recovery at debug and stale USB ports at warn', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});

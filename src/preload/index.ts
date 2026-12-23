@@ -2142,8 +2142,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('reticulum:syncInterfaceIssueScope', enabledInterfaceNames),
     clearInterfaceIssuesForOnlineInterfaces: (
       onlineInterfaceNames: string[],
+      observedAtMs: number,
     ): Promise<ReticulumSidecarStatus> =>
-      ipcRenderer.invoke('reticulum:clearInterfaceIssuesForOnlineInterfaces', onlineInterfaceNames),
+      ipcRenderer.invoke(
+        'reticulum:clearInterfaceIssuesForOnlineInterfaces',
+        onlineInterfaceNames,
+        observedAtMs,
+      ),
     proxyGet: (apiPath: string): Promise<unknown> =>
       unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', apiPath)),
     proxyPost: (apiPath: string, body: unknown): Promise<unknown> =>

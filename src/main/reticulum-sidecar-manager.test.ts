@@ -516,7 +516,7 @@ describe('ReticulumSidecarManager', () => {
     expect(manager.getStatus().interfaceIssueAlert?.bleBondRemoved).toEqual(['RNode 41F4']);
     const statuses: unknown[] = [];
     manager.on('status', (s) => statuses.push(s));
-    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['RNode 41F4']);
+    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['RNode 41F4'], Date.now() + 1);
     expect(status.interfaceIssueAlert?.bleBondRemoved ?? []).toEqual([]);
     expect(statuses.length).toBe(1);
   });
@@ -531,7 +531,7 @@ describe('ReticulumSidecarManager', () => {
     expect(manager.getStatus().interfaceIssueAlert?.tcpResetByPeer).toEqual(['Ratspeak']);
     const statuses: unknown[] = [];
     manager.on('status', (s) => statuses.push(s));
-    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['Ratspeak']);
+    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['Ratspeak'], Date.now() + 1);
     expect(status.interfaceIssueAlert?.tcpResetByPeer ?? []).toEqual([]);
     expect(statuses.length).toBe(1);
   });

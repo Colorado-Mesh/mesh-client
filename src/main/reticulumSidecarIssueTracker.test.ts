@@ -124,14 +124,26 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
   it('clears bleBondRemoved when the named interface comes online', () => {
     tracker.recordLine(BLE_BOND_REMOVED_STOP_LINE, 1_000);
     expect(tracker.getAlert(1_500)?.bleBondRemoved).toEqual(['RNode 41F4']);
-    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNode 41F4']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNode 41F4']), 1_500);
     expect(tracker.getAlert(1_600)).toBeNull();
   });
 
   it('clearInterfaceIssuesForOnlineInterfaces leaves other names latched', () => {
     tracker.recordLine(BLE_BOND_REMOVED_STOP_LINE, 1_000);
-    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Other RNode']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Other RNode']), 1_500);
     expect(tracker.getAlert(1_500)?.bleBondRemoved).toEqual(['RNode 41F4']);
+  });
+
+  it('keeps a failure latched after the renderer observation timestamp', () => {
+    tracker.retainInterfaces(new Set(['Ratspeak']));
+    tracker.recordLine(
+      'TCP read error interface_id=3 error=Connection reset by peer (os error 54) name=Ratspeak',
+      2_000,
+    );
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Ratspeak']), 1_500);
+    expect(tracker.getAlert(2_500)?.tcpResetByPeer).toEqual(['Ratspeak']);
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Ratspeak']), 2_000);
+    expect(tracker.getAlert(2_500)).toBeNull();
   });
 
   it('builds alert with BLE pairing-timed-out issues', () => {
@@ -233,7 +245,7 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
       1_000,
     );
     tracker.recordLine('TCP read: EOF interface_id = 7 name = RMAP World', 1_000);
-    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Ratspeak']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['Ratspeak']), 1_500);
     const alert = tracker.getAlert(1_500);
     expect(alert?.tcpConnectFailed).toEqual(['RNS HAM RADIO']);
     expect(alert?.tcpResetByPeer).toEqual([]);
@@ -243,7 +255,7 @@ describe('ReticulumSidecarInterfaceIssueTracker', () => {
   it('clears tcpConnectFailed when the named interface comes online', () => {
     tracker.retainInterfaces(new Set(['RNS HAM RADIO']));
     tracker.recordLine(TCP_LINE, 1_000);
-    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNS HAM RADIO']));
+    tracker.clearInterfaceIssuesForOnlineInterfaces(new Set(['RNS HAM RADIO']), 1_500);
     expect(tracker.getAlert(1_500)).toBeNull();
   });
 

@@ -43,7 +43,7 @@ describe('useProtocolMqttSettings helpers', () => {
     vi.mocked(window.electronAPI.secureSecrets.getAll).mockResolvedValueOnce({});
     await initializeSecureSecrets();
     const settings = { ...loadProtocolMqttSettings('meshcore'), server: 'new-broker.example' };
-    persistMqttSettingsIfChanged('mesh-client:mqttSettings:meshcore', settings);
+    void persistMqttSettingsIfChanged('mesh-client:mqttSettings:meshcore', settings);
     expect(window.electronAPI.secureSecrets.set).not.toHaveBeenCalled();
     expect(localStorage.getItem('mesh-client:credentialCompatibility:mqtt:meshcore')).toBeNull();
     expect(loadProtocolMqttSettings('meshcore').server).toBe('new-broker.example');
@@ -53,8 +53,8 @@ describe('useProtocolMqttSettings helpers', () => {
     const key = 'test-mqtt-persist';
     const settings = loadProtocolMqttSettings('meshcore');
     localStorage.setItem(key, '{"legacy":true}');
-    persistMqttSettingsIfChanged(key, settings);
-    persistMqttSettingsIfChanged(key, settings);
+    void persistMqttSettingsIfChanged(key, settings);
+    void persistMqttSettingsIfChanged(key, settings);
     await vi.waitFor(() => {
       expect(JSON.parse(localStorage.getItem(key)!)).toHaveProperty('server', settings.server);
     });
@@ -68,7 +68,7 @@ describe('useProtocolMqttSettings helpers', () => {
   it('persists an intentional empty password as a secure override', async () => {
     const settings = { ...loadProtocolMqttSettings('meshtastic'), password: '' };
 
-    persistMqttSettingsIfChanged('mesh-client:mqttSettings', settings);
+    void persistMqttSettingsIfChanged('mesh-client:mqttSettings', settings);
 
     await vi.waitFor(() => {
       expect(window.electronAPI.secureSecrets.set).toHaveBeenCalledWith(
@@ -97,7 +97,7 @@ describe('useProtocolMqttSettings helpers', () => {
         persistent: false,
         verified: true,
       });
-      persistMqttSettingsIfChanged(key, settings);
+      void persistMqttSettingsIfChanged(key, settings);
       await vi.waitFor(() => {
         expect(localStorage.getItem(key)).toContain('custom.example');
       });
@@ -123,13 +123,27 @@ describe('useProtocolMqttSettings helpers', () => {
       .mockRejectedValueOnce(new Error('retry failed'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    persistMqttSettingsIfChanged(key, settings);
-    persistMqttSettingsIfChanged(key, settings);
+    void persistMqttSettingsIfChanged(key, settings);
+    void persistMqttSettingsIfChanged(key, settings);
 
     await vi.waitFor(() => {
       expect(window.electronAPI.secureSecrets.set).toHaveBeenCalledTimes(2);
     });
     expect(localStorage.getItem(key)).toBe('{"legacy":true}');
+    warn.mockRestore();
+  });
+
+  it('resolves false when secure persistence fails so callers can report the unsaved reset', async () => {
+    const key = 'mesh-client:mqttSettings:meshcore';
+    const settings = { ...loadProtocolMqttSettings('meshcore'), server: 'new.example' };
+    localStorage.setItem(key, '{"legacy":true}');
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('disk full'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(persistMqttSettingsIfChanged(key, settings)).resolves.toBe(false);
+
+    expect(localStorage.getItem(key)).toBe('{"legacy":true}');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('secure persist failed'));
     warn.mockRestore();
   });
 });

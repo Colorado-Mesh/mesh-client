@@ -16,8 +16,10 @@ import { applyMeshcoreMqttPreset, type MeshcoreMqttPreset } from './meshcoreMqtt
 import { normalizeMeshcoreIataTopicPrefix } from './meshcoreMqttTopicPrefix';
 import {
   MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
   MESHCORE_OBSERVER_STORAGE_KEY,
   readStoredMeshcoreObserver,
+  readStoredMeshcoreObserverOverflowAnalyzers,
 } from './meshcoreObserverFlags';
 import { setRendererStorageItem } from './rendererStorage';
 import type { MQTTSettings } from './types';
@@ -48,23 +50,44 @@ function isMeshcoreObserverAnalyzerId(id: unknown): id is MeshcoreObserverAnalyz
   return MESHCORE_OBSERVER_ANALYZERS.some((analyzer) => analyzer.id === id);
 }
 
+/** The last released build only reads the first three analyzers from the main record. */
+const ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT = 3;
+
+function normalizeMeshcoreObserverAnalyzers(
+  values: readonly unknown[],
+): MeshcoreObserverAnalyzerId[] {
+  return [...new Set(values)]
+    .filter(isMeshcoreObserverAnalyzerId)
+    .slice(0, MAX_MESHCORE_OBSERVER_ANALYZERS);
+}
+
 export function loadMeshcoreObserverSettings(): MeshcoreObserverSettings {
   const stored = readStoredMeshcoreObserver();
-  const wanted: unknown[] = Array.isArray(stored?.analyzers) ? stored.analyzers : [];
+  const base: unknown[] = Array.isArray(stored?.analyzers) ? stored.analyzers : [];
+  const overflow = readStoredMeshcoreObserverOverflowAnalyzers();
   return {
     enabled: stored?.enabled === true,
     topicPrefix:
       typeof stored?.topicPrefix === 'string'
         ? (normalizeMeshcoreIataTopicPrefix(stored.topicPrefix) ?? '')
         : '',
-    analyzers: [...new Set(wanted)]
-      .filter(isMeshcoreObserverAnalyzerId)
-      .slice(0, MAX_MESHCORE_OBSERVER_ANALYZERS),
+    analyzers: normalizeMeshcoreObserverAnalyzers([...base, ...overflow]),
   };
 }
 
 export function saveMeshcoreObserverSettings(settings: MeshcoreObserverSettings): void {
-  setRendererStorageItem(MESHCORE_OBSERVER_STORAGE_KEY, JSON.stringify(settings));
+  const analyzers = normalizeMeshcoreObserverAnalyzers(settings.analyzers);
+  setRendererStorageItem(
+    MESHCORE_OBSERVER_STORAGE_KEY,
+    JSON.stringify({
+      ...settings,
+      analyzers: analyzers.slice(0, ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT),
+    }),
+  );
+  setRendererStorageItem(
+    MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
+    JSON.stringify(analyzers.slice(ROLLBACK_MESHCORE_OBSERVER_ANALYZER_LIMIT)),
+  );
   window.dispatchEvent(new Event(MESHCORE_OBSERVER_CHANGED_EVENT));
 }
 

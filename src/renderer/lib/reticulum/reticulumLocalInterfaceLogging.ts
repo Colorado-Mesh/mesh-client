@@ -74,7 +74,10 @@ export function logReticulumLocalInterfaceHealthChanges(
     }
     healthSnapshot.set(iface.id, health);
     logHealthTransition(iface, health, prev);
-    if (health === 'online' && prev != null && prev !== 'online' && iface.name.trim()) {
+    // Report an online observation even on the first poll (no prior health entry), so main can
+    // clear latches left from before this renderer attached. Repeated online polls are skipped
+    // by the `prev === health` guard above, keeping log suppression and cleanup independent.
+    if (health === 'online' && iface.name.trim()) {
       newlyOnlineNames.push(iface.name.trim());
     }
   }
@@ -89,8 +92,9 @@ export function logReticulumLocalInterfaceHealthChanges(
     seenRemoteIds.add(iface.id);
     const online = iface.enabled && isReticulumInterfaceOnlineStatus(iface.status);
     const prev = remoteOnlineSnapshot.get(iface.id);
+    if (prev === online) continue;
     remoteOnlineSnapshot.set(iface.id, online);
-    if (online && prev === false && iface.name.trim()) {
+    if (online && iface.name.trim()) {
       newlyOnlineNames.push(iface.name.trim());
     }
   }

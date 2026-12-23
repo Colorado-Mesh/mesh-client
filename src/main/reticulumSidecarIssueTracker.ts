@@ -373,28 +373,26 @@ export class ReticulumSidecarInterfaceIssueTracker {
 
   /**
    * Clear BLE bond-desync / pairing-timeout latches and TCP connect/RST/EOF latches after a
-   * successful reconnect (interface reported online). TX drop counts are historical and stay.
+   * successful reconnect (interface reported online). Only entries latched at or before the
+   * observation timestamp are cleared, so a fresh failure logged after the renderer poll is kept.
+   * TX drop counts are historical and stay.
    */
-  clearInterfaceIssuesForOnlineInterfaces(onlineNames: ReadonlySet<string>): void {
+  clearInterfaceIssuesForOnlineInterfaces(
+    onlineNames: ReadonlySet<string>,
+    observedAtMs: number,
+  ): void {
     if (onlineNames.size === 0) return;
-    for (const name of [...this.bleBondRemoved.keys()]) {
-      if (onlineNames.has(name)) this.bleBondRemoved.delete(name);
-    }
-    for (const name of [...this.blePairingTimedOut.keys()]) {
-      if (onlineNames.has(name)) this.blePairingTimedOut.delete(name);
-    }
-    for (const name of [...this.blePairingInterrupted.keys()]) {
-      if (onlineNames.has(name)) this.blePairingInterrupted.delete(name);
-    }
-    for (const name of [...this.tcpConnectFailed.keys()]) {
-      if (onlineNames.has(name)) this.tcpConnectFailed.delete(name);
-    }
-    for (const name of [...this.tcpResetByPeer.keys()]) {
-      if (onlineNames.has(name)) this.tcpResetByPeer.delete(name);
-    }
-    for (const name of [...this.tcpReadEof.keys()]) {
-      if (onlineNames.has(name)) this.tcpReadEof.delete(name);
-    }
+    const clearObserved = (map: Map<string, number>): void => {
+      for (const [name, atMs] of [...map]) {
+        if (onlineNames.has(name) && atMs <= observedAtMs) map.delete(name);
+      }
+    };
+    clearObserved(this.bleBondRemoved);
+    clearObserved(this.blePairingTimedOut);
+    clearObserved(this.blePairingInterrupted);
+    clearObserved(this.tcpConnectFailed);
+    clearObserved(this.tcpResetByPeer);
+    clearObserved(this.tcpReadEof);
   }
 
   clear(): void {

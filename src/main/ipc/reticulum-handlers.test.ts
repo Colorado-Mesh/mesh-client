@@ -394,19 +394,35 @@ describe('registerReticulumIpcHandlers', () => {
 
   describe('reticulum:clearInterfaceIssuesForOnlineInterfaces', () => {
     it('parses names and delegates to manager.clearInterfaceIssuesForOnlineInterfaces', () => {
-      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(event, [
-        'RNode 41F4',
-        '  ',
-      ]);
-      expect(manager.clearInterfaceIssuesForOnlineInterfaces).toHaveBeenCalledWith(['RNode 41F4']);
+      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(
+        event,
+        ['RNode 41F4', '  '],
+        1_234.9,
+      );
+      expect(manager.clearInterfaceIssuesForOnlineInterfaces).toHaveBeenCalledWith(
+        ['RNode 41F4'],
+        1_234,
+      );
       expect(result).toEqual({ running: true, port: 8080, pid: 123 });
+    });
+
+    it('rejects an invalid observation timestamp', () => {
+      expect(() =>
+        handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(
+          event,
+          ['RNode 41F4'],
+          'now',
+        ),
+      ).toThrow('observedAtMs must be a positive number');
     });
 
     it('returns idleStatus when there is no manager', () => {
       getManagerResult = null;
-      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(event, [
-        'RNode',
-      ]);
+      const result = handlers.get('reticulum:clearInterfaceIssuesForOnlineInterfaces')?.(
+        event,
+        ['RNode'],
+        1_234,
+      );
       expect(result).toBe(IDLE_STATUS);
     });
   });

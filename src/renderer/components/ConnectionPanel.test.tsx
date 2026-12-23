@@ -4405,6 +4405,43 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     expect(within(chatList).queryByText('Colorado Mesh')).not.toBeInTheDocument();
   });
 
+  it('reports chat deletion failure and keeps the saved broker when credentials cannot persist', async () => {
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'coloradomesh');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt.meshcore.coloradomesh.org',
+        port: 443,
+        username: `v1_${'AB'.repeat(32)}`,
+        topicPrefix: 'meshcore/DEN',
+        autoLaunch: true,
+        maxRetries: 3,
+        useWebSocket: true,
+        tlsEnabled: true,
+        wsPath: '/ws',
+      }),
+    );
+    localStorage.setItem(
+      FEEDS_KEY,
+      JSON.stringify({ version: 1, chatName: 'Colorado Mesh', feeds: [] }),
+    );
+    vi.mocked(window.electronAPI.secureSecrets.set).mockRejectedValueOnce(new Error('disk full'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Delete Colorado Mesh' }));
+
+    expect(await screen.findByText(/Could not save broker settings/i)).toBeInTheDocument();
+    const saved = JSON.parse(
+      localStorage.getItem('mesh-client:mqttSettings:meshcore') ?? '{}',
+    ) as Record<string, unknown>;
+    expect(saved.server).toBe('mqtt.meshcore.coloradomesh.org');
+    expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe('coloradomesh');
+    const chatList = screen.getByRole('list', { name: 'Chat connection' });
+    expect(within(chatList).getByText('Colorado Mesh')).toBeInTheDocument();
+    warn.mockRestore();
+  });
+
   it('shows per-feed connection status from the status store', () => {
     localStorage.setItem(FEEDS_KEY, JSON.stringify({ version: 1, feeds: [seededFeed(0, true)] }));
     act(() => {

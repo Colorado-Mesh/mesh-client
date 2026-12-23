@@ -854,9 +854,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
       return { interfaces, osSerialPorts };
     }
     localInterfacesRef.current = interfaces;
+    const observedAtMs = Date.now();
     const newlyOnline = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
     if (newlyOnline.length > 0) {
-      void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline);
+      void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline, observedAtMs);
     }
     setQueueStatus(aggregateReticulumLocalRfTxQueue(interfaces));
     const bleConnectGraceExpiresAt = getReticulumBleConnectGraceExpiresAt();
@@ -2956,9 +2957,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
             return;
           }
           localInterfacesRef.current = interfaces;
+          const observedAtMs = Date.now();
           const newlyOnline = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
           if (newlyOnline.length > 0) {
-            void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline);
+            void clearReticulumInterfaceIssuesForOnlineInterfaces(newlyOnline, observedAtMs);
           }
           const queueAgg = aggregateReticulumLocalRfTxQueue(interfaces);
           setQueueStatus(queueAgg);
