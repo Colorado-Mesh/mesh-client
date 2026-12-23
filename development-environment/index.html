@@ -5333,8 +5333,8 @@
 <h3 id="1-required-software">1) Required software<a class="headerlink" href="#1-required-software" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Git</li>
-<li>Node.js <strong>22.19.0+</strong> and pnpm <strong>12+</strong> (<code>package.json</code> <code>engines</code>; the repo pins <strong><code>packageManager</code></strong> to a specific pnpm release — use <a href="https://nodejs.org/api/corepack.html">Corepack</a> when available, or <code>npm install -g corepack@latest</code> / <code>npm install -g pnpm@&lt;pin&gt;</code> on Node 25+ where Corepack is not bundled). <code>pnpm install</code> fails on engine mismatch. After pulling a pnpm major bump, <code>preinstall</code> and <code>pnpm run dev</code> print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.</li>
-<li><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml">CI</a> uses Node 22</li>
+<li>Node.js <strong>24.15.0+</strong> and pnpm <strong>12+</strong> (<code>package.json</code> <code>engines</code>; the repo pins <strong><code>packageManager</code></strong> to a specific pnpm release — use <a href="https://nodejs.org/api/corepack.html">Corepack</a> when available, or <code>npm install -g corepack@latest</code> / <code>npm install -g pnpm@&lt;pin&gt;</code> on Node 25+ where Corepack is not bundled). <code>pnpm install</code> fails on engine mismatch. After pulling a pnpm major bump, <code>preinstall</code> and <code>pnpm run dev</code> print an upgrade banner with the exact install command if your local pnpm is too old or the wrong major.</li>
+<li><a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/workflows/ci.yaml">CI</a> uses Node 24</li>
 <li>Python <strong>3.x</strong> + <code>pip</code> (needed for MkDocs documentation build and yamllint; docs/yamllint installs use <code>--only-binary</code> with hash-locked requirements)</li>
 </ul>
 <p>Verify:</p>
@@ -5684,7 +5684,7 @@ to verify each mode.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>flatpak<span class="w"> </span>remote-add<span class="w"> </span>--user<span class="w"> </span>--if-not-exists<span class="w"> </span>flathub<span class="w"> </span>https://flathub.org/repo/flathub.flatpakrepo
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-y<span class="w"> </span>flathub<span class="w"> </span>org.freedesktop.Platform//26.08
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-y<span class="w"> </span>flathub<span class="w"> </span>org.freedesktop.Sdk//26.08
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-y<span class="w"> </span>flathub<span class="w"> </span>org.freedesktop.Sdk.Extension.node22//26.08
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-y<span class="w"> </span>flathub<span class="w"> </span>org.freedesktop.Sdk.Extension.node24//26.08
 <a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-y<span class="w"> </span>flathub<span class="w"> </span>org.electronjs.Electron2.BaseApp//26.08
 </code></pre></div>
 <p><strong>3. Generate offline pnpm sources</strong> (re-run whenever <code>pnpm-lock.yaml</code> changes)</p>
@@ -5936,6 +5936,10 @@ to verify each mode.</p>
 <tr>
 <td><code>check:main-bundle</code></td>
 <td>Production main <code>index.js</code> size budget (same suite as <code>bundle-size.yaml</code>)</td>
+</tr>
+<tr>
+<td><code>check:node-engine</code></td>
+<td>Keep <code>package.json</code> <code>engines.node</code> floor aligned with locked dependency Node ranges</td>
 </tr>
 <tr>
 <td><code>check:oxlint</code></td>
@@ -6205,6 +6209,7 @@ to verify each mode.</p>
 </table>
 <p><code>postinstall</code> runs <code>scripts/rebuild-native.mjs</code> for Electron native addons and applies <code>patchedDependencies</code> from <code>pnpm-workspace.yaml</code> (Meshtastic JSR transports, MeshCore, <code>readable-stream</code>, <code>usb</code>, etc.). When bumping patched packages, update hashes under <code>patches/</code> and keep <code>WATCH_ENTRIES</code> in <code>scripts/update.sh</code> in sync — see <a href="#update-upstream-watches">Update upstream watches</a> and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#6-commands--ci-checks">AGENTS.md §6</a>.</p>
 <p><code>pnpm run update</code> also runs <code>check_pinned_majors</code> (<code>scripts/check-pinned-majors.mjs</code>), which enforces the dependency policy: <strong>every package runs the latest published major, the latest minor inside it, and the latest patch inside that.</strong> It fails (exit 10) when an un-scoped <code>overrides</code> entry in <code>pnpm-workspace.yaml</code> caps a package below its latest major, or when a direct dependency range in <code>package.json</code> excludes it. A stale <code>undici: ^7.29.0</code> floor once withheld an upstream main-process crash fix, which is why this is now a policy check instead of a warning.</p>
+<p><code>pnpm run update</code> also runs <code>check_node_engine</code> (<code>scripts/check-node-engine.mjs</code>, also <code>pnpm run check:node-engine</code>), which compares the lowest Node version allowed by <code>package.json</code> → <code>engines.node</code> with every locked package's <code>engines.node</code> range in <code>pnpm-lock.yaml</code>. When a refreshed dependency rejects the current floor, bump <code>engines.node</code> and the matching check fallback, docs, CI/Flatpak/Nix pins, and contract tests in the same change.</p>
 <p><code>pnpm run update</code> also runs <code>check_translation_upstream</code> (<code>scripts/check-translation-upstream.mjs --fail-on-drift</code>), which compares the pinned Bergamot engine and model packs in <code>src/main/translation/translationManifest.ts</code> with the newest <strong>stable</strong> record set in Mozilla Remote Settings (<code>translations-models-v2</code>, <code>translations-wasm-v2</code>; pre-release versions are ignored). Drift counts as an upstream watch warning: refresh the pins in the same change (<code>pnpm run check:translation-upstream -- --emit-manifest</code> prints candidate entries; it never edits files), then run <code>pnpm run setup:translation-packs</code> to download and sha256-verify them. It is network-dependent and never fails offline.</p>
 <h4 id="update-upstream-watches">Update upstream watches<a class="headerlink" href="#update-upstream-watches" title="Permanent link">&para;</a></h4>
 <p>Hard rules for agents (process every warning in the same PR; prefer latest resolvable versions): <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#update-script-sync">AGENTS.md §6 — Update script sync</a>. Detail below.</p>
@@ -6547,7 +6552,7 @@ through <code>spawnTool</code>.</p>
 <li>Install Git (Xcode CLT includes it):
    <div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>xcode-select<span class="w"> </span>--install
 </code></pre></div></li>
-<li>Install Node 22 (22.19.0+ required via nvm) and npm:</li>
+<li>Install Node 24 (24.15.0+ required via nvm) and npm:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh<span class="w"> </span>-o<span class="w"> </span>install_nvm.sh
 <a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>
@@ -6556,8 +6561,8 @@ through <code>spawnTool</code>.</p>
 <a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>rm<span class="w"> </span>install_nvm.sh
 <a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="nb">export</span><span class="w"> </span><span class="nv">NVM_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.nvm"</span>
 <a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="o">[</span><span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span>
-<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">22</span>
-<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">22</span>
+<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">24</span>
+<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">24</span>
 </code></pre></div>
 <h3 id="buildrun-flow">Build/run flow<a class="headerlink" href="#buildrun-flow" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/Colorado-Mesh/mesh-client
@@ -6609,14 +6614,14 @@ through <code>spawnTool</code>.</p>
 <p>See <a href="#windows-could-not-find-any-visual-studio-installation-to-use">Build troubleshooting</a> (Visual Studio), <a href="#windows-could-not-find-any-python-installation-to-use-eg-when-building-serialportbindings-cpp">Python</a>, and <a href="#distwin-fails-with-space-in-the-path-or-eperm-on-native-modules"><code>dist:win</code> path / <code>EPERM</code></a>.</p>
 <h2 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h2>
 <h3 id="install-prerequisites_2">Install prerequisites<a class="headerlink" href="#install-prerequisites_2" title="Permanent link">&para;</a></h3>
-<p>Install Node 22 (22.19.0+ required), <code>make</code>, and C++ build tools (<code>g++</code>/<code>gcc-c++</code>) with native build dependencies.</p>
+<p>Install Node 24 (24.15.0+ required), <code>make</code>, and C++ build tools (<code>g++</code>/<code>gcc-c++</code>) with native build dependencies.</p>
 <p>NixOS: use <code>nix develop</code> instead of the package lists below; see <a href="#nix-nixos-and-macos">Nix (NixOS and macOS)</a>.</p>
 <p>Debian/Ubuntu:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 <a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">NVM_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.nvm"</span>
 <a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="o">[</span><span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span>
-<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">22</span>
-<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">22</span>
+<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">24</span>
+<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">24</span>
 <a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>build-essential
 <a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>python3<span class="w"> </span>libnspr4<span class="w"> </span>libnss3
 </code></pre></div>
@@ -6624,8 +6629,8 @@ through <code>spawnTool</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 <a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">NVM_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.nvm"</span>
 <a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="o">[</span><span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span><span class="s2">"</span><span class="nv">$NVM_DIR</span><span class="s2">/nvm.sh"</span>
-<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">22</span>
-<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">22</span>
+<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>nvm<span class="w"> </span>install<span class="w"> </span><span class="m">24</span>
+<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>nvm<span class="w"> </span>use<span class="w"> </span><span class="m">24</span>
 <a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>@development-tools
 <a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>python3<span class="w"> </span>nspr<span class="w"> </span>nss
 </code></pre></div>
@@ -6794,7 +6799,7 @@ through <code>spawnTool</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 20:00:54 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:53:14 UTC">December 23, 2026</span>
   </span>
 
     
