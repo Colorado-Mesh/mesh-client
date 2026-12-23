@@ -590,7 +590,8 @@
     "unitMillimeters": "Millimetreler",
     "unitInches": "inç",
     "unitsResetToSystem": "Sistemimle eşleşin",
-    "unitsAutoHint": "Herhangi bir birimi değiştirmek sistemi Custom'a değiştirir."
+    "unitsAutoHint": "Herhangi bir birimi değiştirmek sistemi Custom'a değiştirir.",
+    "chatKeywordAlertsHeading": "Anahtar kelime ve reksif mesaj uyarıları"
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -11627,5 +11628,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Yeni mesaj metni bir anahtar kelime veya düzenli ifade ile eşleştiğinde uyarın ({{max}} kurallarına kadar). Uyarılar, konuşmayı sessize alarak küresel sessize ve ses için küresel sessize almakla onurlandırın. MECP acil durumları kendi uyarı politikalarını koruyamalarını.",
+    "placeholder": "Anahtar kelime veya reke.",
+    "patternAria": "Mesaj uyarı için anahtar kelime veya düzenli ifade",
+    "regex": "Reex'ler",
+    "scope": "Uyarı kuralı için protokol kapsamı",
+    "scopeAll": "Tüm protokoller",
+    "add": "Kural ekleyin",
+    "addAria": "Anahtar kelime uyarı kuralı ekleyin",
+    "listAria": "Anahtar kelime uyarı kuralları",
+    "removeAria": "Anahtar kelime uyarısı {{pattern}}",
+    "empty": "Anahtar kelime uyarı kuralları yoktur.",
+    "invalidRegex": "Bu düzenli ifade geçerli değildir.",
+    "saveFailed": "Anahtar kelime uyarı kurallarını kaydedemez.",
+    "alertTitle": "Anahtar kelime uyarısı: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Bu düzenli ifade güvenli olmayan yuvalı tekrarı veya arka referansları kullanır."
+  },
+  "waypointGeofence": {
+    "enterTitle": "Girilen yol noktası jeofes: {{name}}",
+    "enterBody": "Masaüstü konumunun {{name}} geofence'a girdi.",
+    "exitTitle": "Sol yol noktası jeofes: {{name}}",
+    "exitBody": "Masaüstü pozisyonunuz {{name}} geofensi bıraktı."
   }
 }

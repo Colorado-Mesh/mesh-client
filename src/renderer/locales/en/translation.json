@@ -421,6 +421,7 @@
     "notificationsSection": "Notifications",
     "soundNotifications": "Sound notifications",
     "meshcomWatchlistHeading": "MeshCom callsign watchlist",
+    "chatKeywordAlertsHeading": "Keyword and regex message alerts",
     "opsAlertsHeading": "Operational alerts",
     "nodeSilenceAlertMinutes": "Watched-node silence alert (minutes)",
     "nodeSilenceAlertMinutesPlaceholder": "Protocol default",
@@ -11615,5 +11616,29 @@
     "previewHint": "This is the exact .allowed text that will be saved. Buttons above keep contradictory entries such as r:all with per-identity read rules out of the file.",
     "clearAll": "Clear all default rules",
     "groupPublicOverrideWarning": "The group currently allows anyone to read. Add an administrator (who gets read automatically) or a restricted reader, or choose Block read, to keep this repository private."
+  },
+  "chatKeywordAlerts": {
+    "help": "Alert when new message text matches a keyword or regular expression (up to {{max}} rules). Alerts bypass conversation mutes and honor the global mute for sound. MECP emergencies keep their own alert policy.",
+    "placeholder": "Keyword or regex",
+    "patternAria": "Keyword or regular expression for message alert",
+    "regex": "Regex",
+    "scope": "Protocol scope for the alert rule",
+    "scopeAll": "All protocols",
+    "add": "Add rule",
+    "addAria": "Add keyword alert rule",
+    "listAria": "Keyword alert rules",
+    "removeAria": "Remove keyword alert {{pattern}}",
+    "empty": "No keyword alert rules.",
+    "invalidRegex": "That regular expression is not valid.",
+    "unsafeRegex": "That regular expression uses unsafe nested repetition or backreferences.",
+    "saveFailed": "Could not save the keyword alert rules.",
+    "alertTitle": "Keyword alert: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}"
+  },
+  "waypointGeofence": {
+    "enterTitle": "Entered waypoint geofence: {{name}}",
+    "enterBody": "Your desktop position entered the {{name}} geofence.",
+    "exitTitle": "Left waypoint geofence: {{name}}",
+    "exitBody": "Your desktop position left the {{name}} geofence."
   }
 }

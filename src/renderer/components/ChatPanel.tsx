@@ -4268,7 +4268,8 @@ function ChatPanel({
         icon: <Download aria-hidden className="h-4 w-4" trigger={parentIconTrigger} size={16} />,
         onClick: () => {
           void (async () => {
-            try {
+            const exportLoaded = async (): Promise<boolean> => {
+              if (filteredMessages.length === 0) return false;
               const msgs: ChatExportMessage[] = filteredMessages.map((m) => ({
                 timestamp: m.timestamp,
                 sender_name: m.sender_name,
@@ -4277,12 +4278,51 @@ function ChatPanel({
                 to: m.to,
               }));
               const result = await window.electronAPI.chat.export(msgs);
-              if (!result.success) {
+              return result.success;
+            };
+            try {
+              if (viewMode === 'starred' || viewMode === 'weather') {
+                if (!(await exportLoaded())) {
+                  setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                }
+                return;
+              }
+              if (!identityId) {
+                if (!(await exportLoaded())) {
+                  setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                }
+                return;
+              }
+              const scope =
+                viewMode === 'dm' && activeDmNode != null
+                  ? {
+                      kind: 'dm' as const,
+                      peerNodeId: activeDmNode,
+                      peerHash:
+                        protocol === 'reticulum'
+                          ? nodes.get(activeDmNode)?.reticulum_destination_hash
+                          : undefined,
+                      peerCallsign:
+                        protocol === 'meshcom' ? meshcomCallForNodeId(activeDmNode) : undefined,
+                    }
+                  : { kind: 'channel' as const, channel };
+              const result = await window.electronAPI.chat.exportHistory({
+                protocol,
+                identityId,
+                scope,
+                format: 'jsonl',
+              });
+              if (result.success || result.reason === 'cancelled') return;
+              // If full-history export exceeds its row/byte budget, fall back to the loaded
+              // window instead of leaving the user with no recovery path.
+              if (!(await exportLoaded())) {
                 setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
               }
             } catch (e: unknown) {
               console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
-              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              if (!(await exportLoaded())) {
+                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              }
             }
           })();
         },
@@ -4431,6 +4471,7 @@ function ChatPanel({
     activeDmNode,
     addToast,
     archivedConversationKeys,
+    channel,
     chatArchivedConversationKeys,
     channelWeatherCount,
     clearingDm,
@@ -4441,6 +4482,7 @@ function ChatPanel({
     isConnected,
     isMqttOnly,
     isOwnNode,
+    nodes,
     onClearDmMessages,
     onFetchStoreForwardHistory,
     onOpenGlobalMessageSearch,

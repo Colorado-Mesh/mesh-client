@@ -600,7 +600,8 @@
     "unitInches": "Palce",
     "unitsResetToSystem": "Odpovídat mému systému",
     "unitsAutoHint": "Změna jednotky přepne systém na Custom.",
-    "gpsSourceAdvert": "Radio inzerovaná pozice: {{coords}}"
+    "gpsSourceAdvert": "Radio inzerovaná pozice: {{coords}}",
+    "chatKeywordAlertsHeading": "Upozornění na sdělení klíčových slov a regex"
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -11721,5 +11722,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Upozorněte, když se nový text zprávy shoduje s klíčovým slovem nebo regulárním výrazem (až do pravidel {{max}}). Upozornění obchází konverzaci němé a ctí globální němý pro zvuk. Nouze MECP zachovává vlastní politiku varování.",
+    "placeholder": "Klíčové slovo nebo regex",
+    "patternAria": "Klíčové slovo nebo regulární výraz pro upozornění na zprávy",
+    "regex": "Regex",
+    "scope": "Rozsah protokolu pro pravidlo varování",
+    "scopeAll": "Všechny protokoly",
+    "add": "Přidat pravidlo",
+    "addAria": "Přidat pravidlo upozornění na klíčové slovo",
+    "listAria": "Pravidla upozornění na klíčové slovo",
+    "removeAria": "Odstranit upozornění na klíčové slovo {{pattern}}",
+    "empty": "Žádná pravidla upozornění na klíčová slova.",
+    "invalidRegex": "Ten regulární výraz není platný.",
+    "saveFailed": "Nelze uložit pravidla upozornění na klíčové slovo.",
+    "alertTitle": "Upozornění na klíčové slovo: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Tento regulární výraz používá nebezpečné vnořené opakování nebo zpětné odkazy."
+  },
+  "waypointGeofence": {
+    "enterTitle": "Zadání geofence waypoint: {{name}}",
+    "enterBody": "Vaše pozice na ploše vstoupila do geofence {{name}}.",
+    "exitTitle": "Geofence levého bodu cesty: {{name}}",
+    "exitBody": "Vaše pozice na ploše opustila geofence {{name}}."
   }
 }

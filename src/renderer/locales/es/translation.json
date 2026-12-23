@@ -591,7 +591,8 @@
     "unitInches": "Pulgadas",
     "unitsResetToSystem": "Coincido mi sistema",
     "unitsAutoHint": "Cambiar cualquier unidad cambia el sistema a Custom.",
-    "gpsSourceAdvert": "Posición anunciada por radio: {{coords}}"
+    "gpsSourceAdvert": "Posición anunciada por radio: {{coords}}",
+    "chatKeywordAlertsHeading": "Alertas de mensajes de palabra clave y regex"
   },
   "aria": {
     "closeDialog": "Cerrar cuadro de diálogo",
@@ -11588,5 +11589,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Alerta cuando el texto del nuevo mensaje coincide con una palabra clave o expresión regular (hasta {{max}} reglas). Las alertas evitan los silencios de conversación y honran el silencio global por el sonido. Las emergencias MECP mantienen su propia política de alerta.",
+    "placeholder": "Palabra clave o regex",
+    "patternAria": "Palabra clave o expresión regular para alerta de mensaje",
+    "regex": "Regex",
+    "scope": "Alconto del protocolo para la regla de alerta",
+    "scopeAll": "Todos los protocolos",
+    "add": "Añadir regla",
+    "addAria": "Añadir regla de alerta de palabras clave",
+    "listAria": "Reglas de alerta de palabras clave",
+    "removeAria": "Eliminar la alerta de palabra clave {{pattern}}",
+    "empty": "No hay reglas de alerta de palabras clave.",
+    "invalidRegex": "Esa expresión regular no es válida.",
+    "saveFailed": "No se pudo guardar las reglas de alerta de palabras clave.",
+    "alertTitle": "AlertA de palabra clave: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Esa expresión regular utiliza repetición anidada insegura o referencias de respaldo."
+  },
+  "waypointGeofence": {
+    "enterTitle": "Geofence de waypoint ingresado: {{name}}",
+    "enterBody": "La posición de escritorio entró en la geofence {{name}}.",
+    "exitTitle": "Geocerca de punto de camino izquierdo: {{name}}",
+    "exitBody": "La posición del escritorio dejó la geocerca {{name}}."
   }
 }

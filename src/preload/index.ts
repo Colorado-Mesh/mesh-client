@@ -663,16 +663,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) => ipcRenderer.invoke('db:getMeshcoreIdentityHydration', identityId, limits),
     listMeshcoreDmPeers: (ownNodeId: number, limit?: number, identityId?: string) =>
       ipcRenderer.invoke('db:listMeshcoreDmPeers', ownNodeId, limit, identityId),
-    searchMessages: (identityId: string, query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchMessages', identityId, query, limit),
-    searchMeshcoreMessages: (identityId: string, query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchMeshcoreMessages', identityId, query, limit),
+    searchMessages: (identityId: string, query: string, limit?: number, offset?: number) =>
+      ipcRenderer.invoke('db:searchMessages', identityId, query, limit, offset),
+    searchMeshcoreMessages: (identityId: string, query: string, limit?: number, offset?: number) =>
+      ipcRenderer.invoke('db:searchMeshcoreMessages', identityId, query, limit, offset),
     getMeshcoreContacts: (identityId: string) =>
       ipcRenderer.invoke('db:getMeshcoreContacts', identityId),
     getMeshcomMessages: (identityId?: string, channelIdx?: number, limit?: number) =>
       ipcRenderer.invoke('db:getMeshcomMessages', identityId, channelIdx, limit),
-    searchMeshcomMessages: (identityId: string, query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchMeshcomMessages', identityId, query, limit),
+    searchMeshcomMessages: (identityId: string, query: string, limit?: number, offset?: number) =>
+      ipcRenderer.invoke('db:searchMeshcomMessages', identityId, query, limit, offset),
     getMeshcomMessageChannels: (identityId: string) =>
       ipcRenderer.invoke('db:getMeshcomMessageChannels', identityId),
     clearMeshcomMessages: (identityId: string) =>
@@ -755,8 +755,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ) => ipcRenderer.invoke('db:deleteUnresolvedMeshcoreRoomMessage', identityId, key),
     getReticulumMessages: (identityId: string, limit?: number) =>
       ipcRenderer.invoke('db:getReticulumMessages', identityId, limit),
-    searchReticulumMessages: (identityId: string, query: string, limit?: number) =>
-      ipcRenderer.invoke('db:searchReticulumMessages', identityId, query, limit),
+    searchReticulumMessages: (identityId: string, query: string, limit?: number, offset?: number) =>
+      ipcRenderer.invoke('db:searchReticulumMessages', identityId, query, limit, offset),
     deleteReticulumMessage: (identityId: string, messageHash: string) =>
       ipcRenderer.invoke('db:deleteReticulumMessage', identityId, messageHash),
     clearReticulumMessages: (identityId: string) =>
@@ -2527,6 +2527,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   chat: {
     export: (messages: unknown[]) =>
       ipcRenderer.invoke('chat:export', messages) as Promise<{ success: boolean; path?: string }>,
+    exportHistory: (request: unknown) =>
+      ipcRenderer.invoke('chat:exportHistory', request) as Promise<{
+        success: boolean;
+        path?: string;
+        count?: number;
+        reason?: 'cancelled' | 'empty';
+      }>,
     saveReticulumAttachment: (opts: {
       fileName: string;
       mimeType?: string;

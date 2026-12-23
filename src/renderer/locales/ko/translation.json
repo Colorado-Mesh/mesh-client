@@ -590,7 +590,8 @@
     "unitMillimeters": "밀리미터",
     "unitInches": "인치",
     "unitsResetToSystem": "내 시스템 일치",
-    "unitsAutoHint": "모든 단위를 변경하면 시스템을 사용자 지정으로 전환합니다."
+    "unitsAutoHint": "모든 단위를 변경하면 시스템을 사용자 지정으로 전환합니다.",
+    "chatKeywordAlertsHeading": "키워드 및 regex 메시지 알림"
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -11618,5 +11619,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "새 메시지 텍스트가 키워드 또는 정규 표현식과 일치할 때 경고(최대 {{max}} 규칙). 경고는 대화 음소거를 우회하고 사운드에 대해 전역 음소거를 존중합니다. MECP 비상 사태는 자체 경보 정책을 유지합니다.",
+    "placeholder": "키워드 또는 regex",
+    "patternAria": "메시지 경고에 대한 키워드 또는 정규식",
+    "regex": "Regex는",
+    "scope": "경고 규칙의 프로토콜 범위",
+    "scopeAll": "모든 프로토콜",
+    "add": "규칙 추가",
+    "addAria": "키워드 경고 규칙 추가",
+    "listAria": "키워드 경고 규칙",
+    "removeAria": "키워드 경고 제거 {{pattern}}",
+    "empty": "키워드 경고 규칙 없음.",
+    "invalidRegex": "그 정규 표현식은 유효하지 않습니다.",
+    "saveFailed": "키워드 경고 규칙을 저장할 수 없습니다.",
+    "alertTitle": "키워드 경고: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "그 정규식은 안전하지 않은 중첩 반복 또는 백레퍼런스를 사용합니다."
+  },
+  "waypointGeofence": {
+    "enterTitle": "진입된 방법점 지오펜스: {{name}}",
+    "enterBody": "바탕 화면 위치가 {{name}} geofence에 입력했습니다.",
+    "exitTitle": "왼쪽 방법 지점 지오 펜스: {{name}}",
+    "exitBody": "바탕 화면 위치가 {{name}} geofence를 남겼습니다."
   }
 }

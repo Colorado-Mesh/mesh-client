@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatMessage, MeshProtocol } from '@/renderer/lib/types';
@@ -7,6 +7,13 @@ const addToast = vi.hoisted(() => vi.fn());
 const playMessageNotification = vi.hoisted(() => vi.fn());
 const notifyInactiveChat = vi.hoisted(() => vi.fn());
 const isAppWindowInactive = vi.hoisted(() => vi.fn(() => false));
+const matchChatKeywordAlertRules = vi.hoisted(() =>
+  vi.fn<(text: string, protocol: string) => unknown[]>(() => []),
+);
+const getChatKeywordAlertRules = vi.hoisted(() => vi.fn<() => unknown[]>(() => []));
+const fireNotification = vi.hoisted(() =>
+  vi.fn<(title: string, body: string, opts?: { silent?: boolean }) => void>(),
+);
 
 vi.mock('./Toast', () => ({
   useToast: () => ({ addToast }),
@@ -22,6 +29,19 @@ vi.mock('../lib/chatDesktopNotifications', () => ({
 
 vi.mock('../lib/appWindowActivity', () => ({
   isAppWindowInactive: () => isAppWindowInactive(),
+}));
+
+vi.mock('../lib/chatKeywordAlerts', () => ({
+  CHAT_KEYWORD_ALERT_COOLDOWN_MS: 30_000,
+  getChatKeywordAlertRules: () => getChatKeywordAlertRules(),
+  matchChatKeywordAlertRules: (text: string, protocol: string) =>
+    matchChatKeywordAlertRules(text, protocol),
+}));
+
+vi.mock('../lib/desktopNotification', () => ({
+  fireNotification: (title: string, body: string, opts?: { silent?: boolean }) => {
+    fireNotification(title, body, opts);
+  },
 }));
 
 import { resetActiveChatPanelProtocolsForTests } from '../lib/chatInactiveNotifications';
@@ -52,8 +72,40 @@ describe('InactiveProtocolNotifier', () => {
     playMessageNotification.mockReset();
     notifyInactiveChat.mockReset();
     isAppWindowInactive.mockReturnValue(false);
+    matchChatKeywordAlertRules.mockReset();
+    matchChatKeywordAlertRules.mockReturnValue([]);
+    getChatKeywordAlertRules.mockReset();
+    getChatKeywordAlertRules.mockReturnValue([]);
+    fireNotification.mockReset();
     resetActiveChatPanelProtocolsForTests();
     localStorage.clear();
+  });
+
+  it('fires keyword alerts independently of the conversation mute bell', async () => {
+    localStorage.setItem('mesh-client:mutedViews:meshcore', '["ch:0"]');
+    const rule = {
+      id: 'rule-1',
+      pattern: 'mayday',
+      regex: false,
+      caseSensitive: false,
+      scope: 'all',
+    };
+    matchChatKeywordAlertRules.mockReturnValue([rule]);
+    getChatKeywordAlertRules.mockReturnValue([rule]);
+    const { rerender } = render(
+      <InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={byProtocol(1)} />,
+    );
+    const next = byProtocol(1);
+    next.meshcore.push({ ...msg(2), payload: 'MAYDAY relay' });
+    rerender(<InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={next} />);
+    await waitFor(() => {
+      expect(fireNotification).toHaveBeenCalledWith(
+        expect.stringContaining('mayday'),
+        expect.stringContaining('MAYDAY relay'),
+        { silent: false },
+      );
+    });
+    expect(playMessageNotification).toHaveBeenCalledWith('dm');
   });
 
   it('toasts new messages on an enabled inactive protocol', () => {

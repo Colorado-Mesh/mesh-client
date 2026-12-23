@@ -1023,6 +1023,11 @@ describe('MeshCom clear helpers', () => {
       }[];
       expect(unicodeHits.map((r) => r.msg_id)).toEqual(['unicode-hit']);
 
+      // Simple alphanumeric tokens use FTS5 and still honor identity and pagination.
+      const ftsHits = searchMsgs({}, 'mc-1', 'alpine', 50) as { msg_id: string }[];
+      expect(ftsHits.map((r) => r.msg_id)).toContain('old-hit');
+      expect(ftsHits.map((r) => r.msg_id)).not.toContain('other-id-hit');
+
       // Empty/whitespace query returns [] without scanning
       expect(searchMsgs({}, 'mc-1', '   ', 50)).toEqual([]);
     } finally {

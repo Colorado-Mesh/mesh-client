@@ -139,6 +139,7 @@ import { AppStorageCleanupSection } from './AppStorageCleanupSection';
 import { AppSupportSection } from './AppSupportSection';
 import { AppTranslationSection } from './AppTranslationSection';
 import { AppUnitsSection } from './AppUnitsSection';
+import { ChatKeywordAlertsSettings } from './ChatKeywordAlertsSettings';
 import { ChatNotificationPolicySettings } from './ChatNotificationPolicySettings';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
@@ -2173,6 +2174,15 @@ function AppPanel({
             {t('appPanel.meshcomWatchlistHeading')}
           </h4>
           <MeshComCallsignWatchlistSettings />
+        </div>
+        <div
+          className="border-ink-700/60 space-y-2 border-t pt-2"
+          data-setting-anchor="app.notifications.keywordAlerts"
+        >
+          <h4 className="text-muted text-xs font-medium">
+            {t('appPanel.chatKeywordAlertsHeading')}
+          </h4>
+          <ChatKeywordAlertsSettings />
         </div>
         <div className="border-ink-700/60 space-y-2 border-t pt-2">
           <h4 className="text-muted text-xs font-medium">{t('appPanel.opsAlertsHeading')}</h4>

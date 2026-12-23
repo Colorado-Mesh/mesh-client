@@ -591,7 +591,8 @@
     "unitInches": "Des pouces",
     "unitsResetToSystem": "Corresponder mon système",
     "unitsAutoHint": "La modification de n'importe quelle unité passe le système à Custom.",
-    "gpsSourceAdvert": "Position radio annoncée: {{coords}}"
+    "gpsSourceAdvert": "Position radio annoncée: {{coords}}",
+    "chatKeywordAlertsHeading": "Alertes de messages de mots-clés et de regex"
   },
   "aria": {
     "closeDialog": "Fermer la boîte de dialogue",
@@ -11599,5 +11600,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "Alerte lorsque le texte du nouveau message correspond à un mot clé ou à une expression régulière (jusqu'à {{max}} règles). Alertes contournez la conversation et honorez la muette mondiale pour le son. Les urgences du MECP maintiennent leur propre politique d'alerte.",
+    "placeholder": "Mot clé ou regex",
+    "patternAria": "Mot clé ou expression régulière pour l'alerte de message",
+    "regex": "Régex",
+    "scope": "Port d'application du protocole pour la règle d'alerte",
+    "scopeAll": "Tous les protocoles",
+    "add": "Ajouter la règle",
+    "addAria": "Ajouter la règle d'alerte de mot clé",
+    "listAria": "Règles d'alerte de mot clé",
+    "removeAria": "Supprimer l'alerte de mot clé {{pattern}}",
+    "empty": "Pas de règles d'alerte de mot clé.",
+    "invalidRegex": "Cette expression régulière n’est pas valable.",
+    "saveFailed": "Impossible de sauvegarder les règles d'alerte de mot clé.",
+    "alertTitle": "Alerte mot clé: {{pattern}}",
+    "alertBody": "{{sender}} ({{protocol}}): {{payload}}",
+    "unsafeRegex": "Cette expression régulière utilise des répétitions inutiles ou des références de backreferences dangereuses."
+  },
+  "waypointGeofence": {
+    "enterTitle": "Géofense de point de passage: {{name}}",
+    "enterBody": "Votre position de bureau a entré la géofense {{name}}.",
+    "exitTitle": "Géofense de point de passage gauche: {{name}}",
+    "exitBody": "Votre position de bureau a quitté la géofense {{name}}."
   }
 }

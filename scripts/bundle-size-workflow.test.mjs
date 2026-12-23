@@ -394,6 +394,15 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/chat-history-export.ts'),
+            [
+              'export function parseChatHistoryExportRequest() { return {}; }',
+              'export function loadChatHistoryRows() { return []; }',
+              'export function formatChatHistoryExport() { return ""; }',
+              '',
+            ].join('\n'),
+          );
           const mqttWaypointPad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/mqttPublishWaypointValidation.ts'),

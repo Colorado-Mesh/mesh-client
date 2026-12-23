@@ -590,7 +590,8 @@
     "unitMillimeters": "ミリーメーター",
     "unitInches": "インシェ",
     "unitsResetToSystem": "私のシステムにマッチして",
-    "unitsAutoHint": "任意のユニットを変更すると、システムがカスタムに切り替わる。"
+    "unitsAutoHint": "任意のユニットを変更すると、システムがカスタムに切り替わる。",
+    "chatKeywordAlertsHeading": "キーワードおよびレジェックス メッセージアラート"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -11588,5 +11589,29 @@
     "perm.issues": "Issues / comments",
     "perm.proposals": "Proposals",
     "perm.create": "Create repos"
+  },
+  "chatKeywordAlerts": {
+    "help": "新しいメッセージのテキストがキーワードや正規表現({{max}}ルールまで)に一致する場合、アラートを通知します。アラートは会話のミュートを回避し、音声に対してグローバルミュートを尊重します。MECPの緊急事態は、独自の警戒方針を維持している。",
+    "placeholder": "キーワードまたはレジェックス",
+    "patternAria": "メッセージアラートのキーワードまたは正規表現",
+    "regex": "リゲックス",
+    "scope": "アラートルールのプロトコル範囲",
+    "scopeAll": "すべてのプロトコル",
+    "add": "ルールを追加",
+    "addAria": "キーワードアラートルールを追加",
+    "listAria": "キーワードアラートルール",
+    "removeAria": "キーワードアラート{{pattern}}を削除",
+    "empty": "キーワードアラートルールはありません。",
+    "invalidRegex": "その正規表現は無効である。",
+    "saveFailed": "キーワードアラートルールを保存できなかった。",
+    "alertTitle": "キーワードアラート:{{pattern}}",
+    "alertBody": "{{sender}}({{protocol}}):{{payload}}",
+    "unsafeRegex": "その正規表現は、安全でないネストされた反復またはバックリファレンスを使用している。"
+  },
+  "waypointGeofence": {
+    "enterTitle": "道化学の段階への進出:{{name}}",
+    "enterBody": "デスクトップの位置が {{name}} ジオフェンスに入りました。",
+    "exitTitle": "左の道の道の道の地形:{{name}}",
+    "exitBody": "デスクトップの位置が{{name}}のジオフェンスから離脱した。"
   }
 }

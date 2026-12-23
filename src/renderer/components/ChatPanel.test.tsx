@@ -5423,11 +5423,13 @@ describe('ChatPanel — jump to date', () => {
 });
 
 describe('ChatPanel — export chat', () => {
-  it('calls window.electronAPI.chat.export with current messages', async () => {
+  it('calls window.electronAPI.chat.exportHistory for the selected channel', async () => {
     const user = userEvent.setup();
-    const exportFn = vi.fn().mockResolvedValue({ success: true, path: '/tmp/chat.txt' });
+    const exportHistoryFn = vi
+      .fn()
+      .mockResolvedValue({ success: true, path: '/tmp/chat.jsonl', count: 1 });
     (window.electronAPI as any).chat = {
-      export: exportFn,
+      exportHistory: exportHistoryFn,
       linkPreview: { fetch: vi.fn().mockResolvedValue(null) },
       outbox: {
         list: vi.fn().mockResolvedValue([]),
@@ -5439,13 +5441,22 @@ describe('ChatPanel — export chat', () => {
 
     render(
       <ToastProvider>
-        <ChatPanel {...baseProps} messages={[makeMsg({ payload: 'exported message' })]} />
+        <ChatPanel
+          {...baseProps}
+          identityId="mt-id"
+          protocol="meshtastic"
+          messages={[makeMsg({ payload: 'exported message' })]}
+        />
       </ToastProvider>,
     );
     const exportBtn = screen.getByRole('button', { name: 'Export chat' });
     await user.click(exportBtn);
-    expect(exportFn).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ payload: 'exported message' })]),
+    expect(exportHistoryFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        protocol: 'meshtastic',
+        identityId: 'mt-id',
+        scope: { kind: 'channel', channel: 0 },
+      }),
     );
   });
 });

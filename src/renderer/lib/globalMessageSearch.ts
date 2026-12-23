@@ -394,14 +394,30 @@ export function filterGlobalMessageSearchHits(
 }
 
 export interface GlobalMessageSearchApi {
-  searchMessages: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
-  searchMeshcoreMessages: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
+  searchMessages: (
+    identityId: string,
+    query: string,
+    limit?: number,
+    offset?: number,
+  ) => Promise<unknown[]>;
+  searchMeshcoreMessages: (
+    identityId: string,
+    query: string,
+    limit?: number,
+    offset?: number,
+  ) => Promise<unknown[]>;
   searchReticulumMessages: (
     identityId: string,
     query: string,
     limit?: number,
+    offset?: number,
   ) => Promise<unknown[]>;
-  searchMeshcomMessages?: (identityId: string, query: string, limit?: number) => Promise<unknown[]>;
+  searchMeshcomMessages?: (
+    identityId: string,
+    query: string,
+    limit?: number,
+    offset?: number,
+  ) => Promise<unknown[]>;
   getMeshcomMessages?: (
     identityId?: string,
     channelIdx?: number,
@@ -411,6 +427,38 @@ export interface GlobalMessageSearchApi {
 
 /** Max MeshCom SQLite rows scanned when falling back to `db:getMeshcomMessages`. */
 const MESHCOM_SEARCH_SCAN_LIMIT = 2000;
+
+/** Hard bound on rows scanned per protocol when narrowing a filtered search. */
+const MAX_FILTERED_SEARCH_SCAN = 2000;
+
+/**
+ * Page until enough filtered hits are found so sender/direction/date filters do not
+ * silently stop at the newest page of unfiltered matches.
+ */
+async function collectFilteredSearchHits(opts: {
+  limit: number;
+  filters: GlobalMessageSearchFilters;
+  fetchPage: (limit: number, offset: number) => Promise<unknown[]>;
+  mapRows: (rows: unknown[]) => GlobalMessageSearchHit[];
+}): Promise<GlobalMessageSearchHit[]> {
+  const hits: GlobalMessageSearchHit[] = [];
+  let offset = 0;
+  let scanned = 0;
+  while (hits.length < opts.limit && scanned < MAX_FILTERED_SEARCH_SCAN) {
+    const pageSize = Math.min(opts.limit, MAX_FILTERED_SEARCH_SCAN - scanned);
+    const raw =
+      offset === 0 ? await opts.fetchPage(pageSize, 0) : await opts.fetchPage(pageSize, offset);
+    if (raw.length === 0) break;
+    scanned += raw.length;
+    for (const hit of opts.mapRows(raw)) {
+      if (hits.length >= opts.limit) break;
+      if (filterGlobalMessageSearchHits([hit], opts.filters).length > 0) hits.push(hit);
+    }
+    if (raw.length < pageSize) break;
+    offset += raw.length;
+  }
+  return hits;
+}
 
 /**
  * Run FTS across enabled protocols and return filtered hits, newest arrival first.
@@ -438,55 +486,68 @@ export async function runGlobalMessageSearch(opts: {
     const own = opts.filters.ownNodeIdsByProtocol?.meshtastic;
     const identityId = opts.meshtasticIdentityId;
     tasks.push(
-      (async () => {
-        const maxFetch = 200;
-        let fetchLimit = Math.min(limit, maxFetch);
-        for (;;) {
-          const rows = (await opts.api.searchMessages(
-            identityId,
-            q,
-            fetchLimit,
-          )) as MeshtasticSearchRow[];
-          const visible = rows
+      collectFilteredSearchHits({
+        limit,
+        filters: opts.filters,
+        fetchPage: (pageSize, offset) =>
+          offset === 0
+            ? opts.api.searchMessages(identityId, q, pageSize)
+            : opts.api.searchMessages(identityId, q, pageSize, offset),
+        mapRows: (rows) =>
+          (rows as MeshtasticSearchRow[])
             .map((row) => normalizeMeshtasticSearchRow(row, own))
-            .filter((hit) => !isHiddenMeshBeaconSearchHit(hit));
-          if (visible.length >= limit || rows.length < fetchLimit || fetchLimit >= maxFetch) {
-            return visible.slice(0, limit);
-          }
-          fetchLimit = Math.min(maxFetch, fetchLimit * 2);
-        }
-      })(),
+            .filter((hit) => !isHiddenMeshBeaconSearchHit(hit)),
+      }),
     );
   }
   if (want('meshcore') && opts.meshcoreIdentityId) {
     const own = opts.filters.ownNodeIdsByProtocol?.meshcore;
+    const identityId = opts.meshcoreIdentityId;
     tasks.push(
-      opts.api
-        .searchMeshcoreMessages(opts.meshcoreIdentityId, q, limit)
-        .then((rows) =>
+      collectFilteredSearchHits({
+        limit,
+        filters: opts.filters,
+        fetchPage: (pageSize, offset) =>
+          offset === 0
+            ? opts.api.searchMeshcoreMessages(identityId, q, pageSize)
+            : opts.api.searchMeshcoreMessages(identityId, q, pageSize, offset),
+        mapRows: (rows) =>
           (rows as MeshcoreSearchRow[]).map((row) => normalizeMeshcoreSearchRow(row, own)),
-        ),
+      }),
     );
   }
   if (want('reticulum') && opts.reticulumIdentityId) {
     const ownHashes = opts.filters.ownReticulumHashes;
+    const identityId = opts.reticulumIdentityId;
     tasks.push(
-      opts.api
-        .searchReticulumMessages(opts.reticulumIdentityId, q, limit)
-        .then((rows) =>
+      collectFilteredSearchHits({
+        limit,
+        filters: opts.filters,
+        fetchPage: (pageSize, offset) =>
+          offset === 0
+            ? opts.api.searchReticulumMessages(identityId, q, pageSize)
+            : opts.api.searchReticulumMessages(identityId, q, pageSize, offset),
+        mapRows: (rows) =>
           (rows as ReticulumSearchRow[]).map((row) => normalizeReticulumSearchRow(row, ownHashes)),
-        ),
+      }),
     );
   }
   if (want('meshcom') && opts.meshcomIdentityId) {
     const own = opts.filters.ownNodeIdsByProtocol?.meshcom;
+    const identityId = opts.meshcomIdentityId;
     if (opts.api.searchMeshcomMessages) {
+      const searchMeshcom = opts.api.searchMeshcomMessages;
       tasks.push(
-        opts.api
-          .searchMeshcomMessages(opts.meshcomIdentityId, q, limit)
-          .then((rows) =>
+        collectFilteredSearchHits({
+          limit,
+          filters: opts.filters,
+          fetchPage: (pageSize, offset) =>
+            offset === 0
+              ? searchMeshcom(identityId, q, pageSize)
+              : searchMeshcom(identityId, q, pageSize, offset),
+          mapRows: (rows) =>
             (rows as MeshcomSearchRow[]).map((row) => normalizeMeshcomSearchRow(row, own)),
-          ),
+        }),
       );
     } else if (opts.api.getMeshcomMessages) {
       const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -500,7 +561,8 @@ export async function runGlobalMessageSearch(opts: {
                   `${asString(row.text ?? row.payload)} ${asString(row.from_call ?? row.sender_name)} ${asString(row.to_call_or_group)}`.toLowerCase();
                 return tokens.every((tok) => haystack.includes(tok));
               })
-              .map((row) => normalizeMeshcomSearchRow(row, own));
+              .map((row) => normalizeMeshcomSearchRow(row, own))
+              .filter((hit) => filterGlobalMessageSearchHits([hit], opts.filters).length > 0);
             matched.sort((a, b) => compareChatReceiveOrder(b, a));
             return matched.slice(0, limit);
           }),

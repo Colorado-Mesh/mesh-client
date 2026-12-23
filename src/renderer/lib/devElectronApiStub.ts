@@ -693,6 +693,7 @@ export function createDevElectronApiStub(): ElectronAPI {
     },
     chat: {
       export: async () => ({ success: false }),
+      exportHistory: async () => ({ success: false }),
       saveReticulumAttachment: async () => ({ success: false }),
       showItemInFolder: async () => ({ ok: true }),
       readReticulumAttachmentAsDataUrl: async () => ({ dataUrl: null }),
