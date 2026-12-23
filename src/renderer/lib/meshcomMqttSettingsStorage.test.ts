@@ -36,7 +36,7 @@ describe('meshcomMqttSettingsStorage', () => {
   });
 
   it('persists MeshCom settings without writing Meshtastic or MeshCore keys', async () => {
-    persistMqttSettingsIfChanged(MESHCOM_MQTT_SETTINGS_KEY, {
+    void persistMqttSettingsIfChanged(MESHCOM_MQTT_SETTINGS_KEY, {
       server: 'mqtt.example.ham',
       port: 8883,
       username: 'N0CALL',
