@@ -558,12 +558,12 @@ describe('meshcore_path_history bounded reads', () => {
       /export function readAllMeshcorePathHistory[\s\S]*?ORDER BY updated_at DESC, id DESC LIMIT \?/,
     );
     expect(DB_SOURCE).toMatch(
-      /export function getAllMeshcorePathHistory[\s\S]*?readAllMeshcorePathHistory\(getDatabase\(\)\)/,
+      /export function getAllMeshcorePathHistory[\s\S]*?readAllMeshcorePathHistory\(\s*getDatabase\(\),\s*MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT \+ 1/,
     );
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT');
   });
 
-  it('upsertMeshcorePathHistory prunes per-node eagerly and global lazily past a margin', () => {
+  it('upsertMeshcorePathHistory prunes per-node eagerly and global trim never sits above the read cap', () => {
     const upsert =
       /export function upsertMeshcorePathHistory[\s\S]*?(?=export function recordMeshcorePathOutcome)/.exec(
         DB_SOURCE,
@@ -575,10 +575,17 @@ describe('meshcore_path_history bounded reads', () => {
     );
     expect(body).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT');
     expect(body).toContain('SELECT COUNT(*) AS c FROM meshcore_path_history');
-    expect(body).toContain('MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN');
     expect(body).toMatch(
-      /DELETE FROM meshcore_path_history[\s\S]*?ORDER BY updated_at DESC, id DESC[\s\S]*?LIMIT \?[\s\S]*?MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT/,
+      /count <= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT\) return;[\s\S]*?pruneMeshcorePathHistoryGlobalOn\(d\)/,
     );
-    expect(DB_SOURCE).toContain('export const MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN');
+    expect(DB_SOURCE).toContain('export function pruneMeshcorePathHistoryGlobalOn');
+  });
+
+  it('reads probe one row past each limit so warnings only fire on real truncation', () => {
+    expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT + 1');
+    expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + 1');
+    expect(DB_SOURCE).toContain('if (rows.length > MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT)');
+    expect(DB_SOURCE).toContain('if (rows.length > MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT)');
+    expect(DB_SOURCE).toContain('pruneMeshcorePathHistoryGlobalOn(active)');
   });
 });

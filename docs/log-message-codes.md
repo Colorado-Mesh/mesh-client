@@ -1008,7 +1008,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1014` | src/renderer/lib/rendererUnhandledRejection.ts:5                                    |
 | `mcL1015` | src/renderer/lib/reticulum/applyReticulumOutboundDeliveryStatus.ts:346              |
 | `mcL1016` | src/renderer/lib/reticulum/catchUpRecentInboundLxmf.ts:126                          |
-| `mcL1017` | src/renderer/lib/reticulum/catchUpRecentInboundLxmf.ts:140                          |
 | `mcL1018` | src/renderer/lib/reticulum/createReticulumPaperMessage.ts:65                        |
 | `mcL1019` | src/renderer/lib/reticulum/fetchRecentInboundLxmf.ts:40                             |
 | `mcL1020` | src/renderer/lib/reticulum/fetchRecentInboundLxmf.ts:82                             |
@@ -1424,7 +1423,6 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1430` | src/renderer/stores/pathHistoryStore.ts:210                                         |
 | `mcL1431` | src/renderer/stores/pathHistoryStore.ts:257                                         |
 | `mcL1432` | src/renderer/stores/pathHistoryStore.ts:315                                         |
-| `mcL1433` | src/renderer/stores/pathHistoryStore.ts:327                                         |
 | `mcL1434` | src/renderer/stores/pathHistoryStore.ts:356                                         |
 | `mcL1435` | src/renderer/stores/pathHistoryStore.ts:368                                         |
 | `mcL1436` | src/renderer/stores/pathHistoryStore.ts:380                                         |

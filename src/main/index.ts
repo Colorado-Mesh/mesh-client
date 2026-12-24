@@ -8478,6 +8478,7 @@ async function registerHeapSnapshotIpc(): Promise<void> {
         getUserDataPath: () => string;
         getRendererMemoryBytes: (webContents: Electron.WebContents) => number | undefined;
         showItemInFolder: (fullPath: string) => void;
+        onCaptureComplete?: () => void;
       }) => void;
     };
     mod.registerHeapSnapshotIpcHandlers({
@@ -8488,6 +8489,9 @@ async function registerHeapSnapshotIpc(): Promise<void> {
         rendererProcessMemoryBytes(app.getAppMetrics(), webContents.getOSProcessId()),
       showItemInFolder: (fullPath) => {
         shell.showItemInFolder(fullPath);
+      },
+      onCaptureComplete: () => {
+        rendererMemoryAutoSampler?.noteHeapSnapshotCompleted();
       },
     });
   } catch (err: unknown) {

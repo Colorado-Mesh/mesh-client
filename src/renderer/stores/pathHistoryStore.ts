@@ -1,10 +1,7 @@
 import { create } from 'zustand';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import {
-  MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
-  MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT,
-} from '@/shared/meshcorePathHistoryLimits';
+import { MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT } from '@/shared/meshcorePathHistoryLimits';
 
 import type { PathRecord, PathScore, PathSelection } from '../lib/pathHistoryTypes';
 
@@ -342,12 +339,6 @@ export const usePathHistoryStore = create<PathHistoryState>((set, get) => ({
       const rawResult = await api();
       if (!Array.isArray(rawResult) || rawResult.length === 0) return;
       const rows = rawResult as MeshcorePathHistoryWireRow[];
-      if (rows.length >= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) {
-        console.warn(
-          'mcL1433 [pathHistory] loadAllFromDb: loaded row count hit global DB limit; some history may be missing',
-          MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
-        );
-      }
 
       const byNode = new Map<number, PathRecord[]>();
       const latestTs = new Map<number, number>();

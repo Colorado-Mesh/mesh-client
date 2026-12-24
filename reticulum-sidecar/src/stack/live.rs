@@ -705,7 +705,7 @@ impl LiveBridge {
                 );
             }
             // Rate-limited warn so developer bundles can prove sidecar receipt without spam.
-            rate_limited_inbound_lxmf_warn(&sender_hex, message_hash);
+            rate_limited_inbound_lxmf_debug(&sender_hex, message_hash);
             // Contacts are manual-only in mesh-client; do not upsert on inbound LXMF.
             emit_lxmf_event(&event_tx_cb, payload);
         });
@@ -7755,17 +7755,17 @@ fn spawn_games_lxmf_outbound_bridge(
     });
 }
 
-/// Min interval between inbound-LXMF receipt warns (developer-bundle visibility without spam).
-const INBOUND_LXMF_WARN_INTERVAL: Duration = Duration::from_secs(5);
-static LAST_INBOUND_LXMF_WARN_MS: AtomicU64 = AtomicU64::new(0);
+/// Min interval between inbound-LXMF receipt debug logs.
+const INBOUND_LXMF_DEBUG_INTERVAL: Duration = Duration::from_secs(5);
+static LAST_INBOUND_LXMF_DEBUG_MS: AtomicU64 = AtomicU64::new(0);
 
-fn rate_limited_inbound_lxmf_warn(from: &str, message_hash: &str) {
+fn rate_limited_inbound_lxmf_debug(from: &str, message_hash: &str) {
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let prev = LAST_INBOUND_LXMF_WARN_MS.load(Ordering::Relaxed);
-    if now_ms.saturating_sub(prev) < INBOUND_LXMF_WARN_INTERVAL.as_millis() as u64 {
+    let prev = LAST_INBOUND_LXMF_DEBUG_MS.load(Ordering::Relaxed);
+    if now_ms.saturating_sub(prev) < INBOUND_LXMF_DEBUG_INTERVAL.as_millis() as u64 {
         tracing::debug!(
             from = %from,
             message_hash = %message_hash,
@@ -7773,8 +7773,8 @@ fn rate_limited_inbound_lxmf_warn(from: &str, message_hash: &str) {
         );
         return;
     }
-    LAST_INBOUND_LXMF_WARN_MS.store(now_ms, Ordering::Relaxed);
-    tracing::warn!(
+    LAST_INBOUND_LXMF_DEBUG_MS.store(now_ms, Ordering::Relaxed);
+    tracing::debug!(
         from = %from,
         message_hash = %message_hash,
         "inbound LXMF queued for clients"

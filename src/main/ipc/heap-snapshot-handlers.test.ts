@@ -217,6 +217,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
       const handlers = new Map<string, (event: unknown) => unknown>();
       const assertIpcSender = vi.fn();
       const showItemInFolder = vi.fn();
+      const onCaptureComplete = vi.fn();
       registerHeapSnapshotIpcHandlers({
         ipcMain: {
           handle: (channel: string, fn: (event: never) => unknown) =>
@@ -226,6 +227,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
         getUserDataPath: () => userData,
         getRendererMemoryBytes: () => undefined,
         showItemInFolder,
+        onCaptureComplete,
       });
       const reveal = handlers.get('app:revealRendererHeapSnapshot');
       const capture = handlers.get('app:captureRendererHeapSnapshot');
@@ -238,6 +240,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
       const { target } = makeTarget();
       const result = (await capture?.({ sender: target })) as { ok: boolean; filePath?: string };
       expect(result.ok).toBe(true);
+      expect(onCaptureComplete).toHaveBeenCalledTimes(1);
       expect(assertIpcSender).toHaveBeenCalledWith(
         expect.anything(),
         'app:captureRendererHeapSnapshot',

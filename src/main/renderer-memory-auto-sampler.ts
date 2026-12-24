@@ -5,7 +5,7 @@ import {
   RENDERER_MEMORY_AUTO_SAMPLE_CHANNEL,
   type RendererMemoryAutoSamplePayload,
 } from '../shared/rendererMemoryAutoSample';
-import { RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS } from '../shared/timeConstants';
+import { MS_PER_MINUTE, RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS } from '../shared/timeConstants';
 import type { NodeSqliteDB } from './db-compat';
 import { insertRendererMemorySample } from './renderer-memory-samples';
 import { rendererProcessMemoryBytes } from './rendererProcessMemory';
@@ -27,6 +27,14 @@ export const RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES = [
   2 * 1024 * 1024 * 1024,
   3 * 1024 * 1024 * 1024,
 ] as const;
+
+/**
+ * V8 heap snapshots temporarily inflate renderer working-set memory (often several GB for a
+ * 100 MB heap), and macOS keeps reporting the elevated working set afterwards while the pages
+ * are reclaimable. Suppress threshold warnings briefly so a user-requested snapshot is not
+ * logged as a real memory ramp.
+ */
+export const RENDERER_MEMORY_HEAP_SNAPSHOT_SUPPRESS_MS = 30 * MS_PER_MINUTE;
 
 export interface RendererMemoryAutoSamplerDeps {
   getWindow: () => BrowserWindow | null;
@@ -59,8 +67,10 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
   let timer: unknown;
   let running = false;
   let warnedThreshold = -1;
+  let suppressHighMemoryWarningsUntil = 0;
 
   function warnOnHighRendererMemory(bytes: number, pid: number): void {
+    if (now() < suppressHighMemoryWarningsUntil) return;
     let highest = -1;
     for (let i = RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES.length - 1; i >= 0; i -= 1) {
       if (bytes >= RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES[i]) {
@@ -166,6 +176,9 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
     stop() {
       running = false;
       clearTimer();
+    },
+    noteHeapSnapshotCompleted() {
+      suppressHighMemoryWarningsUntil = now() + RENDERER_MEMORY_HEAP_SNAPSHOT_SUPPRESS_MS;
     },
   };
 }

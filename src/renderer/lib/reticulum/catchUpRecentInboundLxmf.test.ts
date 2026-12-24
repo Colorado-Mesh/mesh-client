@@ -91,8 +91,8 @@ describe('catchUpRecentInboundLxmf', () => {
     });
     expect(ingest).toHaveBeenCalledTimes(2);
     expect(outcome).toEqual({ count: 2, watermarkTs: 2_500, watermarkSeq: 2 });
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=periodic'));
-    expect(debugSpy).not.toHaveBeenCalled();
+    expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=periodic'));
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('returns null on a second pass when the watermark fetch is empty', async () => {
@@ -130,7 +130,7 @@ describe('catchUpRecentInboundLxmf', () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('warns on a mixed batch and ingests only the unknown row', async () => {
+  it('logs debug on a mixed batch and ingests only the unknown row', async () => {
     const known = 'aa'.repeat(32);
     const unknown = 'bb'.repeat(32);
     seedKnown('id-1', known);
@@ -148,8 +148,8 @@ describe('catchUpRecentInboundLxmf', () => {
 
     expect(ingest).toHaveBeenCalledTimes(1);
     expect(ingest).toHaveBeenCalledWith(expect.objectContaining({ message_hash: unknown }));
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=periodic'));
-    expect(debugSpy).not.toHaveBeenCalledWith(expect.stringContaining('catch-up count='));
+    expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=periodic'));
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('returns null and warns distinctly when rateLimited', async () => {
@@ -204,7 +204,7 @@ describe('catchUpRecentInboundLxmf', () => {
       sinceSeq: 3,
     });
     expect(ingestB).toHaveBeenCalled();
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('connect+ws_reconnect'));
+    expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('connect+ws_reconnect'));
   });
 
   it('keeps independent single-flight state across two identities', async () => {
