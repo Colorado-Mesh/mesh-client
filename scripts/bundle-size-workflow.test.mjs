@@ -321,6 +321,16 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/ipc/geo-handlers.ts'),
             ['export function registerGeoIpcHandlers() {}', ''].join('\n'),
           );
+          const gattPairingPad = 'x'.repeat(600);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/gatt-pairing-handlers.ts'),
+            [
+              'export function registerGattPairingIpcHandlers() {',
+              `  return 'gatt:pair bootstrap ${gattPairingPad}';`,
+              '}',
+              '',
+            ].join('\n'),
+          );
           const reachCheckPad = 'x'.repeat(600);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/reach-check-handlers.ts'),

@@ -142,6 +142,14 @@ pub async fn gatt_pair(
     }
 }
 
+/// Answer an interactive pairing (started with an empty PIN). An empty PIN cancels it.
+pub async fn gatt_pair_pin(Json(body): Json<PairBody>) -> Json<serde_json::Value> {
+    match crate::gatt::pairing::submit_pin(&body.address, &body.pin) {
+        Ok(()) => Json(serde_json::json!({ "ok": true })),
+        Err(e) => Json(e.to_json()),
+    }
+}
+
 pub async fn gatt_unpair(
     State(stack): State<Arc<StackHandle>>,
     Json(body): Json<UnpairBody>,

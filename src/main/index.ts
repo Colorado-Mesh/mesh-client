@@ -230,7 +230,7 @@ import type {
   EnvironmentTelemetryIpcHandles,
 } from './ipc/environment-telemetry-handlers';
 import { registerFlasherHandlers } from './ipc/flasher-handlers';
-import { registerGattPairingIpcHandlers } from './ipc/gatt-pairing-handlers';
+import type { GattPairingIpcDeps } from './ipc/gatt-pairing-handlers';
 import { registerGeoIpcHandlers } from './ipc/geo-ipc-loader';
 import { registerGpsIpcHandlers } from './ipc/gps-handlers';
 import { registerIncidentIpcHandlers } from './ipc/incident-handlers';
@@ -3393,11 +3393,29 @@ ipcMain.handle('gatt:to-radio', async (event, sessionId: unknown, bytes: unknown
   }
   await writeGattToRadio(gattSidecarProxy, sessionId, buf);
 });
-registerGattPairingIpcHandlers({
-  proxy: gattSidecarProxy,
-  withGattScan: (operation) => bleCoexistenceCoordinator.withScan('gatt', operation),
-  isQuitting: () => isQuitting,
-});
+async function registerGattPairingIpc(): Promise<void> {
+  // Production ships `gatt-pairing-handlers.js` beside index.js (out of measured budget). No fallback:
+  // if it fails to load, renderer invokes reject and in-app pairing is unavailable.
+  try {
+    const mod = (
+      process.env.VITEST
+        ? await import('./ipc/gatt-pairing-handlers')
+        : await import(pathToFileURL(path.join(__dirname, 'gatt-pairing-handlers.js')).href)
+    ) as { registerGattPairingIpcHandlers: (deps: GattPairingIpcDeps) => void };
+    mod.registerGattPairingIpcHandlers({
+      proxy: gattSidecarProxy,
+      withGattScan: (operation) => bleCoexistenceCoordinator.withScan('gatt', operation),
+      isQuitting: () => isQuitting,
+      assertIpcSender,
+    });
+  } catch (err: unknown) {
+    console.error(
+      'mcL1671 [main] GATT pairing IPC registration failed:',
+      sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+void registerGattPairingIpc();
 
 // ─── MQTT: Forward manager events to renderer ───────────────────────
 

@@ -633,6 +633,17 @@ export class GattSidecarProxy extends EventEmitter {
     }
   }
 
+  /** Linux: answer a pairing that is waiting for its PIN. An empty PIN cancels it. */
+  async submitPairPin(address: string, pin: string): Promise<GattPairResult> {
+    const { status, body } = await this.jsonFetch(
+      '/api/v1/gatt/pair/pin',
+      { method: 'POST', body: JSON.stringify({ address, pin }) },
+      { timeoutMs: GATT_HTTP_PAIR_STATE_TIMEOUT_MS },
+    );
+    if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
+    return this.pairFailure(body, 'PIN submit failed');
+  }
+
   async unpair(address: string): Promise<GattPairResult> {
     const { status, body } = await this.jsonFetch(
       '/api/v1/gatt/unpair',

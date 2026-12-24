@@ -1698,11 +1698,13 @@ export interface ElectronAPI {
   clearGattBondRecoveryExclusive: () => Promise<void>;
   isGattConnected: (sessionId: GattBleSessionId) => Promise<boolean>;
   gattToRadio: (sessionId: GattBleSessionId, bytes: Uint8Array) => Promise<void>;
-  /** Windows: whether the OS holds a pairing for this radio (WinRT, via sidecar). */
+  /** Windows/Linux: whether the OS holds a pairing for this radio (via sidecar). */
   gattPairState: (peripheralId: string) => Promise<GattBlePairStateResult>;
-  /** Windows: pair in-app with the PIN shown on the radio (like Chrome Web Bluetooth). */
+  /** Windows/Linux: pair in-app with the radio's PIN. On Linux an empty PIN starts an interactive pair. */
   gattPair: (peripheralId: string, pin: string) => Promise<GattBlePairResult>;
-  /** Windows: remove the OS pairing so it can be redone in-app. */
+  /** Linux: PIN for a `gattPair(id, '')` still in progress; an empty PIN cancels it. */
+  gattSubmitPairPin: (peripheralId: string, pin: string) => Promise<GattBlePairResult>;
+  /** Windows/Linux: remove the OS pairing so it can be redone in-app. */
   gattUnpair: (peripheralId: string) => Promise<GattBlePairResult>;
 
   // ─── Serial port selection ───────────────────────────────────────────────────

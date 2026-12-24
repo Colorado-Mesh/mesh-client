@@ -162,6 +162,11 @@ export async function pairWindowsBle(peripheralId: string, pin: string): Promise
   if (!result.ok) throw new WindowsBlePairingError(result.code, result.error);
 }
 
+export async function submitBlePairingPin(peripheralId: string, pin: string): Promise<void> {
+  const result = await window.electronAPI.gattSubmitPairPin(peripheralId, pin);
+  if (!result.ok) throw new WindowsBlePairingError(result.code, result.error);
+}
+
 /** Remove the OS bond so pairing can be redone in-app. Already-unpaired is fine. */
 export async function unpairWindowsBle(peripheralId: string): Promise<void> {
   const result = await window.electronAPI.gattUnpair(peripheralId);

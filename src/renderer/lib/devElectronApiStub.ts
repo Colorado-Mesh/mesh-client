@@ -496,6 +496,7 @@ export function createDevElectronApiStub(): ElectronAPI {
     gattToRadio: noopAsync,
     gattPairState: async () => ({ ok: false as const, code: 'unsupported', error: 'dev stub' }),
     gattPair: async () => ({ ok: false as const, code: 'unsupported', error: 'dev stub' }),
+    gattSubmitPairPin: async () => ({ ok: false as const, code: 'unsupported', error: 'dev stub' }),
     gattUnpair: async () => ({ ok: false as const, code: 'unsupported', error: 'dev stub' }),
     onSerialPortsDiscovered: noopUnsub,
     selectSerialPort: noop,

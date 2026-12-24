@@ -23,6 +23,7 @@ function setup(platform: NodeJS.Platform, overrides: Partial<GattPairingIpcDeps>
   const proxy = {
     pairState: vi.fn().mockResolvedValue({ ok: true, paired: true }),
     pair: vi.fn().mockResolvedValue({ ok: true }),
+    submitPairPin: vi.fn().mockResolvedValue({ ok: true }),
     unpair: vi.fn().mockResolvedValue({ ok: true }),
     isRnodeBondRecoveryExclusive: vi.fn().mockReturnValue(false),
   };
@@ -31,6 +32,7 @@ function setup(platform: NodeJS.Platform, overrides: Partial<GattPairingIpcDeps>
     proxy,
     withGattScan: withGattScan as GattPairingIpcDeps['withGattScan'],
     isQuitting: () => false,
+    assertIpcSender,
     platform: () => platform,
     ...overrides,
   });
@@ -151,5 +153,31 @@ describe('gatt-pairing-handlers', () => {
       recovering.get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', '123456'),
     ).resolves.toMatchObject({ ok: false, code: 'rnode_bond_recovery' });
     expect(recovering.proxy.pair).not.toHaveBeenCalled();
+  });
+});
+
+describe('gatt:pair-pin and interactive pairing', () => {
+  const MAC = 'aa:bb:cc:dd:ee:ff';
+
+  it('lets only Linux start a pairing without a PIN', async () => {
+    const linux = setup('linux');
+    await linux.get('gatt:pair')({}, MAC, '');
+    expect(linux.proxy.pair).toHaveBeenCalledWith(MAC, '');
+
+    const windows = setup('win32');
+    await expect(windows.get('gatt:pair')({}, MAC, '')).resolves.toMatchObject({
+      code: 'invalid_pin',
+    });
+    expect(windows.proxy.pair).not.toHaveBeenCalled();
+  });
+
+  it('delivers the PIN without waiting for the scan lease the pairing holds', async () => {
+    const { proxy, withGattScan, get } = setup('linux');
+    await get('gatt:pair-pin')({}, MAC, '042917');
+    expect(proxy.submitPairPin).toHaveBeenCalledWith(MAC, '042917');
+    expect(withGattScan).not.toHaveBeenCalled();
+    await expect(get('gatt:pair-pin')({}, MAC, '12ab')).resolves.toMatchObject({
+      code: 'invalid_pin',
+    });
   });
 });

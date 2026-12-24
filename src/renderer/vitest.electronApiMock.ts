@@ -530,6 +530,7 @@ export function createElectronAPIMock(): ElectronAPI {
     gattToRadio: vi.fn().mockResolvedValue(undefined),
     gattPairState: vi.fn().mockResolvedValue({ ok: false, code: 'unsupported', error: 'mock' }),
     gattPair: vi.fn().mockResolvedValue({ ok: false, code: 'unsupported', error: 'mock' }),
+    gattSubmitPairPin: vi.fn().mockResolvedValue({ ok: false, code: 'unsupported', error: 'mock' }),
     gattUnpair: vi.fn().mockResolvedValue({ ok: false, code: 'unsupported', error: 'mock' }),
     onSerialPortsDiscovered: vi.fn().mockReturnValue(() => {}),
     selectSerialPort: vi.fn(),

@@ -1,18 +1,22 @@
 import { ipcMain } from 'electron';
 
-import { BleScanBusyError } from '../ble-coexistence-coordinator';
 import type { GattPairResult, GattPairStateResult, GattSidecarProxy } from '../gatt-sidecar-proxy';
-import { sanitizeLogMessage } from '../log-service';
-import { assertIpcSender } from '../validate-ipc-sender';
+import { sanitizeLogMessage } from '../sanitize-log-message';
+import type { assertIpcSender as AssertIpcSender } from '../validate-ipc-sender';
 
 const PAIRING_PIN_RE = /^\d{4,6}$/;
 const MAX_PERIPHERAL_ID_LENGTH = 64;
 
 export interface GattPairingIpcDeps {
-  proxy: Pick<GattSidecarProxy, 'pairState' | 'pair' | 'unpair' | 'isRnodeBondRecoveryExclusive'>;
+  proxy: Pick<
+    GattSidecarProxy,
+    'pairState' | 'pair' | 'submitPairPin' | 'unpair' | 'isRnodeBondRecoveryExclusive'
+  >;
   /** Serialize with GATT scans/connects (`bleCoexistenceCoordinator.withScan('gatt', …)`). */
   withGattScan: <T>(operation: () => Promise<T>) => Promise<T>;
   isQuitting: () => boolean;
+  /** Injected: this module ships as a sibling bundle and must not carry its own copy. */
+  assertIpcSender: typeof AssertIpcSender;
   platform?: () => NodeJS.Platform;
 }
 
@@ -48,12 +52,13 @@ function validPeripheralId(value: unknown): value is string {
 }
 
 /**
- * Register in-app BLE pairing IPC (`gatt:pair-state`, `gatt:pair`, `gatt:unpair`) for Windows
- * (WinRT) and Linux (BlueZ via the sidecar). The PIN is validated here and forwarded to the
+ * Register in-app BLE pairing IPC (`gatt:pair-state`, `gatt:pair`, `gatt:pair-pin`,
+ * `gatt:unpair`) for Windows (WinRT) and Linux (BlueZ via the sidecar). The PIN is validated here and forwarded to the
  * sidecar; it is never logged.
  */
 export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
   const platform = deps.platform ?? (() => process.platform);
+  const assertIpcSender: typeof AssertIpcSender = deps.assertIpcSender;
 
   const precheck = (channel: string, peripheralId: unknown): Failure | null => {
     // OS-specific: macOS CoreBluetooth shows its own pairing dialog; Windows (WinRT) and Linux
@@ -84,7 +89,9 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
       console.warn(
         `mcL0156 [main] ${channel} failed: peripheral=${sanitizeLogMessage(peripheralId)} message=${message}`,
       );
-      return failure(err instanceof BleScanBusyError ? 'scan_busy' : 'internal', message);
+      // Matched by name: `instanceof` does not hold across separate bundles.
+      const busy = err instanceof Error && err.name === 'BleScanBusyError';
+      return failure(busy ? 'scan_busy' : 'internal', message);
     }
   };
 
@@ -100,12 +107,31 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
     assertIpcSender(event, 'gatt:pair');
     const blocked = precheck('gatt:pair', peripheralId);
     if (blocked) return blocked;
-    if (typeof pin !== 'string' || !PAIRING_PIN_RE.test(pin)) {
+    // OS-specific: on Linux an empty PIN starts pairing and `gatt:pair-pin` supplies it once the radio shows it.
+    const interactive = pin === '' && platform() === 'linux';
+    if (typeof pin !== 'string' || (!interactive && !PAIRING_PIN_RE.test(pin))) {
       return failure('invalid_pin', 'pairing PIN must be 4 to 6 digits');
     }
     const id = peripheralId as string;
     console.debug(`[main] gatt:pair: peripheral=${sanitizeLogMessage(id)}`);
     return run('gatt:pair', id, () => deps.proxy.pair(id, pin));
+  });
+
+  // Outside `run`: the pairing being answered already holds the scan lease.
+  ipcMain.handle('gatt:pair-pin', async (event, peripheralId: unknown, pin: unknown) => {
+    assertIpcSender(event, 'gatt:pair-pin');
+    const blocked = precheck('gatt:pair-pin', peripheralId);
+    if (blocked) return blocked;
+    if (typeof pin !== 'string' || (pin !== '' && !PAIRING_PIN_RE.test(pin))) {
+      return failure('invalid_pin', 'pairing PIN must be 4 to 6 digits');
+    }
+    try {
+      return await deps.proxy.submitPairPin(peripheralId as string, pin);
+    } catch (err) {
+      const message = sanitizeLogMessage(err instanceof Error ? err.message : String(err));
+      console.debug(`[main] gatt:pair-pin failed: ${message}`);
+      return failure('internal', message);
+    }
   });
 
   ipcMain.handle('gatt:unpair', async (event, peripheralId: unknown) => {
