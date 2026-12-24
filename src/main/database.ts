@@ -173,7 +173,7 @@ export function initDatabase(): void {
       pruneMeshcorePathHistoryGlobalOn(active);
     } catch (error) {
       console.warn(
-        'mcL1669 [db] path trim failed:',
+        'mcL1669 db path trim failed',
         sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
       );
     }

@@ -86,7 +86,7 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES[highest] / (1024 * 1024),
     );
     console.warn(
-      `mcL1639 [renderer-memory-auto-sampler] high renderer memory ${mib} MiB pid=${pid} threshold=${thresholdMib} MiB`,
+      `mcL1639 [mem-sampler] high renderer memory ${mib} MiB pid=${pid} threshold=${thresholdMib} MiB`,
     );
   }
 
@@ -109,14 +109,14 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       pid = win.webContents.getOSProcessId();
     } catch (error: unknown) {
       console.debug(
-        '[renderer-memory-auto-sampler] pid unavailable ' +
+        '[mem-sampler] no pid ' +
           sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
       );
       return;
     }
     const bytes = rendererProcessMemoryBytes(deps.getAppMetrics(), pid);
     if (bytes === undefined) {
-      console.debug('[renderer-memory-auto-sampler] working-set metric unavailable');
+      console.debug('[mem-sampler] no working-set metric');
       return;
     }
     warnOnHighRendererMemory(bytes, pid);
@@ -148,7 +148,7 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       win.webContents.send(RENDERER_MEMORY_AUTO_SAMPLE_CHANNEL, payload);
     } catch (error: unknown) {
       console.debug(
-        '[renderer-memory-auto-sampler] push failed ' +
+        '[mem-sampler] push failed ' +
           sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
       );
     }
@@ -179,6 +179,8 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       clearTimer();
     },
     noteSnapshot(rendererPid: number) {
+      const win = deps.getWindow();
+      if (!win || win.isDestroyed() || win.webContents.getOSProcessId() !== rendererPid) return;
       suppressedPid = rendererPid;
       suppressHighMemoryWarningsUntil = now() + RENDERER_MEMORY_HEAP_SNAPSHOT_SUPPRESS_MS;
     },
