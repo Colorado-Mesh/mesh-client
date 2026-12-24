@@ -190,13 +190,47 @@ describe('createRendererMemoryAutoSampler', () => {
     const highMemoryWarnings = () =>
       warn.mock.calls.filter((call) => String(call[0]).includes('mcL1639'));
     sampler.start();
-    sampler.noteHeapSnapshotCompleted();
+    sampler.noteSnapshot(42);
     vi.advanceTimersByTime(0);
     expect(highMemoryWarnings()).toHaveLength(0);
     expect(summarizeRendererMemorySamples(db).count).toBe(1);
     vi.advanceTimersByTime(10 * 60_000);
     expect(highMemoryWarnings()).toHaveLength(0);
     vi.advanceTimersByTime(20 * 60_000);
+    expect(highMemoryWarnings()).toHaveLength(1);
+    sampler.stop();
+    db.close();
+    warn.mockRestore();
+  });
+
+  it('only suppresses warnings for the captured renderer pid', () => {
+    const db = openMemoryDb();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let pid = 42;
+    const win = {
+      isDestroyed: () => false,
+      webContents: {
+        getOSProcessId: () => pid,
+        send: vi.fn(),
+      },
+    };
+    const sampler = createRendererMemoryAutoSampler({
+      getWindow: () => win as never,
+      getDb: () => db,
+      getAppMetrics: () => [{ pid, type: 'Tab', memory: { workingSetSize: 2 * 1024 * 1024 } }],
+      getAppVersion: () => '1.0.0',
+      random: () => 0.5,
+      intervalMs: 1_000,
+      initialDelayMs: 0,
+    });
+    const highMemoryWarnings = () =>
+      warn.mock.calls.filter((call) => String(call[0]).includes('mcL1639'));
+    sampler.start();
+    sampler.noteSnapshot(42);
+    vi.advanceTimersByTime(0);
+    expect(highMemoryWarnings()).toHaveLength(0);
+    pid = 99;
+    vi.advanceTimersByTime(1_000);
     expect(highMemoryWarnings()).toHaveLength(1);
     sampler.stop();
     db.close();

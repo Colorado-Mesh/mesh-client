@@ -68,7 +68,7 @@ export default function MeshComDeviceCommandsSection({
   disabled,
   onToast,
 }: MeshComDeviceCommandsSectionProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [autoSettime, setAutoSettime] = useState(readAutoSettime);
   const [filter, setFilter] = useState('');
   /** Local edits only; device snapshot fills gaps via {@link argValueOf}. */
@@ -309,8 +309,9 @@ export default function MeshComDeviceCommandsSection({
     }
   };
 
+  const collatorLocale = i18n.resolvedLanguage ?? i18n.language;
   const orderedGroups = [...MESHCOM_COMMAND_GROUPS].sort((a, b) =>
-    groupTitle(a).localeCompare(groupTitle(b), undefined, { sensitivity: 'base' }),
+    groupTitle(a).localeCompare(groupTitle(b), collatorLocale, { sensitivity: 'base' }),
   );
 
   const renderCommandRow = (cmd: MeshcomCommandDescriptor): ReactNode => {

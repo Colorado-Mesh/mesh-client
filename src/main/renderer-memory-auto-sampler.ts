@@ -67,10 +67,11 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
   let timer: unknown;
   let running = false;
   let warnedThreshold = -1;
+  let suppressedPid: number | null = null;
   let suppressHighMemoryWarningsUntil = 0;
 
   function warnOnHighRendererMemory(bytes: number, pid: number): void {
-    if (now() < suppressHighMemoryWarningsUntil) return;
+    if (pid === suppressedPid && now() < suppressHighMemoryWarningsUntil) return;
     let highest = -1;
     for (let i = RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES.length - 1; i >= 0; i -= 1) {
       if (bytes >= RENDERER_MEMORY_WARNING_THRESHOLDS_BYTES[i]) {
@@ -177,7 +178,8 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       running = false;
       clearTimer();
     },
-    noteHeapSnapshotCompleted() {
+    noteSnapshot(rendererPid: number) {
+      suppressedPid = rendererPid;
       suppressHighMemoryWarningsUntil = now() + RENDERER_MEMORY_HEAP_SNAPSHOT_SUPPRESS_MS;
     },
   };

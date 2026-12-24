@@ -13,6 +13,7 @@ vi.mock('../lib/appSettingsStorage', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { resolvedLanguage: 'en', language: 'en' },
     t: (key: string, opts?: Record<string, string>) => {
       if (key === 'meshcomDeviceCommands.rmFirmwareRequired') {
         return `${opts?.command}:rm-required:${opts?.version}`;

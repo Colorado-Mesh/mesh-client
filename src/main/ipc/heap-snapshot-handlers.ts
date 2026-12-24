@@ -202,7 +202,7 @@ export interface HeapSnapshotIpcDeps {
   getRendererMemoryBytes: (webContents: WebContents) => number | undefined;
   showItemInFolder: (fullPath: string) => void;
   /** Called after a successful snapshot so callers can ignore its transient working-set spike. */
-  onCaptureComplete?: () => void;
+  onCaptureComplete?: (rendererPid: number) => void;
 }
 
 export function registerHeapSnapshotIpcHandlers(deps: HeapSnapshotIpcDeps): void {
@@ -223,7 +223,7 @@ export function registerHeapSnapshotIpcHandlers(deps: HeapSnapshotIpcDeps): void
         );
       },
     });
-    if (result.ok) deps.onCaptureComplete?.();
+    if (result.ok) deps.onCaptureComplete?.(sender.getOSProcessId());
     return result;
   });
 

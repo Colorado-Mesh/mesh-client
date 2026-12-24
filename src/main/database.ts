@@ -168,7 +168,15 @@ export function initDatabase(): void {
     });
     setup();
     // Repair rows accumulated under older global-margin behavior before any hydrating read.
-    pruneMeshcorePathHistoryGlobalOn(active);
+    // A cleanup failure must not prevent the window from opening; retry on next launch/upsert.
+    try {
+      pruneMeshcorePathHistoryGlobalOn(active);
+    } catch (error) {
+      console.warn(
+        'mcL1669 [db] path trim failed:',
+        sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+      );
+    }
 
     db = candidate;
     databaseCreatedThisLaunch = createdThisLaunch;

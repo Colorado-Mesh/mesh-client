@@ -49,6 +49,7 @@ function makeTarget(opts?: {
     debugger: dbg,
     isDevToolsOpened: () => opts?.devToolsOpened ?? false,
     isDestroyed: () => opts?.destroyed ?? false,
+    getOSProcessId: () => 42,
   } as unknown as HeapSnapshotTarget;
   return { target, dbg, state, emitter };
 }
@@ -240,7 +241,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
       const { target } = makeTarget();
       const result = (await capture?.({ sender: target })) as { ok: boolean; filePath?: string };
       expect(result.ok).toBe(true);
-      expect(onCaptureComplete).toHaveBeenCalledTimes(1);
+      expect(onCaptureComplete).toHaveBeenCalledWith(42);
       expect(assertIpcSender).toHaveBeenCalledWith(
         expect.anything(),
         'app:captureRendererHeapSnapshot',

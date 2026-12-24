@@ -174,64 +174,6 @@ pub async fn list_peers(
     Json(serde_json::json!({ "peers": peers }))
 }
 
-#[cfg(test)]
-mod peers_query_tests {
-    use super::{map_paper_ingest_error, peers_query_forces_refresh};
-
-    #[test]
-    fn peers_query_forces_refresh_accepts_truthy_variants() {
-        assert!(peers_query_forces_refresh(Some("1")));
-        assert!(peers_query_forces_refresh(Some(" true ")));
-        assert!(peers_query_forces_refresh(Some("YES")));
-        assert!(!peers_query_forces_refresh(None));
-        assert!(!peers_query_forces_refresh(Some("0")));
-        assert!(!peers_query_forces_refresh(Some("no")));
-        assert!(!peers_query_forces_refresh(Some("maybe")));
-    }
-
-    #[test]
-    fn map_paper_ingest_error_preserves_and_normalizes_codes() {
-        assert_eq!(map_paper_ingest_error("invalid_uri".into()), "invalid_uri");
-        assert_eq!(
-            map_paper_ingest_error("decrypt_failed".into()),
-            "decrypt_failed"
-        );
-        assert_eq!(
-            map_paper_ingest_error("identity_unknown".into()),
-            "identity_unknown"
-        );
-        assert_eq!(
-            map_paper_ingest_error("paper create: invalid_uri detail".into()),
-            "invalid_uri"
-        );
-        assert_eq!(
-            map_paper_ingest_error("paper ingest: decrypt boom".into()),
-            "decrypt_failed"
-        );
-        assert_eq!(
-            map_paper_ingest_error("paper ingest: weird Debug".into()),
-            "internal_error"
-        );
-    }
-
-    #[test]
-    fn map_paper_create_error_normalizes_codes() {
-        use super::map_paper_create_error;
-        assert_eq!(
-            map_paper_create_error("hash must be exactly 32 hex characters".into()),
-            "invalid_hash"
-        );
-        assert_eq!(
-            map_paper_create_error("paper create: PackFailed".into()),
-            "internal_error"
-        );
-        assert_eq!(
-            map_paper_create_error("paper_too_large".into()),
-            "paper_too_large"
-        );
-    }
-}
-
 #[derive(Debug, serde::Deserialize)]
 pub struct PingBody {
     pub destination_hash: String,
@@ -323,4 +265,62 @@ pub async fn list_recent_lxmf(
     let messages = stack.list_recent_inbound_lxmf(q.since_ts, q.since_seq, limit);
     let ring_len = stack.inbound_lxmf_ring_len();
     Json(serde_json::json!({ "messages": messages, "ring_len": ring_len }))
+}
+
+#[cfg(test)]
+mod peers_query_tests {
+    use super::{map_paper_ingest_error, peers_query_forces_refresh};
+
+    #[test]
+    fn peers_query_forces_refresh_accepts_truthy_variants() {
+        assert!(peers_query_forces_refresh(Some("1")));
+        assert!(peers_query_forces_refresh(Some(" true ")));
+        assert!(peers_query_forces_refresh(Some("YES")));
+        assert!(!peers_query_forces_refresh(None));
+        assert!(!peers_query_forces_refresh(Some("0")));
+        assert!(!peers_query_forces_refresh(Some("no")));
+        assert!(!peers_query_forces_refresh(Some("maybe")));
+    }
+
+    #[test]
+    fn map_paper_ingest_error_preserves_and_normalizes_codes() {
+        assert_eq!(map_paper_ingest_error("invalid_uri".into()), "invalid_uri");
+        assert_eq!(
+            map_paper_ingest_error("decrypt_failed".into()),
+            "decrypt_failed"
+        );
+        assert_eq!(
+            map_paper_ingest_error("identity_unknown".into()),
+            "identity_unknown"
+        );
+        assert_eq!(
+            map_paper_ingest_error("paper create: invalid_uri detail".into()),
+            "invalid_uri"
+        );
+        assert_eq!(
+            map_paper_ingest_error("paper ingest: decrypt boom".into()),
+            "decrypt_failed"
+        );
+        assert_eq!(
+            map_paper_ingest_error("paper ingest: weird Debug".into()),
+            "internal_error"
+        );
+    }
+
+    #[test]
+    fn map_paper_create_error_normalizes_codes() {
+        use super::map_paper_create_error;
+        assert_eq!(
+            map_paper_create_error("hash must be exactly 32 hex characters".into()),
+            "invalid_hash"
+        );
+        assert_eq!(
+            map_paper_create_error("paper create: PackFailed".into()),
+            "internal_error"
+        );
+        assert_eq!(
+            map_paper_create_error("paper_too_large".into()),
+            "paper_too_large"
+        );
+    }
 }

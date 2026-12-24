@@ -581,6 +581,12 @@ describe('meshcore_path_history bounded reads', () => {
     expect(DB_SOURCE).toContain('export function pruneMeshcorePathHistoryGlobalOn');
   });
 
+  it('isolates a startup path-history trim failure from database initialization', () => {
+    expect(DB_SOURCE).toMatch(
+      /try \{\s*pruneMeshcorePathHistoryGlobalOn\(active\);\s*\} catch \(error\) \{[\s\S]*?mcL1669/,
+    );
+  });
+
   it('reads probe one row past each limit so warnings only fire on real truncation', () => {
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT + 1');
     expect(DB_SOURCE).toContain('MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + 1');
