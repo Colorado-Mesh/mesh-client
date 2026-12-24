@@ -590,7 +590,8 @@
     "unitInches": "英寸",
     "unitsResetToSystem": "匹配我的系统",
     "unitsAutoHint": "将任何设备将系统切换到自定义。",
-    "chatKeywordAlertsHeading": "关键词和 regex 消息提醒"
+    "chatKeywordAlertsHeading": "关键词和 regex 消息提醒",
+    "emergencySection": "应急与特别行政区"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -10765,6 +10766,9 @@
     "incidentAutoDecode": {
       "label": "事件命令:自动解码接收 SANEG",
       "hint": "将解码文本自动扩展,以获取标记和可能的SANEG消息,而不是等待点击。在事件指挥站非常有用;解码的姿势会一直保持可见,直到隐藏它们为止。"
+    },
+    "chat": {
+      "title": "聊天"
     }
   },
   "placeLine": {

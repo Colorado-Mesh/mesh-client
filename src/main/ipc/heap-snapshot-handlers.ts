@@ -201,6 +201,8 @@ export interface HeapSnapshotIpcDeps {
   /** Working set (bytes) of the requesting renderer, when known. */
   getRendererMemoryBytes: (webContents: WebContents) => number | undefined;
   showItemInFolder: (fullPath: string) => void;
+  /** Called after a successful snapshot so callers can ignore its transient working-set spike. */
+  onCaptureComplete?: (rendererPid: number) => void;
 }
 
 export function registerHeapSnapshotIpcHandlers(deps: HeapSnapshotIpcDeps): void {
@@ -208,7 +210,7 @@ export function registerHeapSnapshotIpcHandlers(deps: HeapSnapshotIpcDeps): void
   deps.ipcMain.handle('app:captureRendererHeapSnapshot', async (event) => {
     deps.assertIpcSender(event, HEAP_SNAPSHOT_CAPTURE_CHANNEL);
     const sender = event.sender;
-    return captureRendererHeapSnapshot({
+    const result = await captureRendererHeapSnapshot({
       target: sender,
       directory: path.join(deps.getUserDataPath(), HEAP_SNAPSHOT_DIR_NAME),
       estimatedBytes: deps.getRendererMemoryBytes(sender),
@@ -221,6 +223,8 @@ export function registerHeapSnapshotIpcHandlers(deps: HeapSnapshotIpcDeps): void
         );
       },
     });
+    if (result.ok) deps.onCaptureComplete?.(sender.getOSProcessId());
+    return result;
   });
 
   deps.ipcMain.handle('app:revealRendererHeapSnapshot', (event) => {

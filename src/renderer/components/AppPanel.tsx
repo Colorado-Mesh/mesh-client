@@ -1,4 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
+import { TriangleAlert } from 'lucide-react-motion';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -135,6 +136,7 @@ import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { useScheduledBroadcastsStore } from '../stores/scheduledBroadcastsStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { AppAiSection } from './AppAiSection';
+import { AppRendererMemorySection } from './AppRendererMemorySection';
 import { AppStorageCleanupSection } from './AppStorageCleanupSection';
 import { AppSupportSection } from './AppSupportSection';
 import { AppTranslationSection } from './AppTranslationSection';
@@ -1945,169 +1947,6 @@ function AppPanel({
           </div>
         </div>
       </SettingsCollapsible>
-      <details className="group rounded-lg border border-red-900/40 bg-red-950/10">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 hover:bg-red-950/30 [&::-webkit-details-marker]:hidden">
-          <h3 className="text-sm font-semibold text-red-200">{t('mecp.section.title')}</h3>
-          <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="space-y-3 border-t border-red-900/40 px-4 pt-3 pb-4">
-          <div className="space-y-1">
-            <p className="text-muted text-xs leading-relaxed">{t('mecp.section.hint')}</p>
-            <p className="text-muted text-xs">
-              {t('mecp.section.protocolVersion', { version: MECP_PROTOCOL_VERSION })}
-            </p>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <a
-                href="https://mecp.radio/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand-green text-xs underline-offset-2 hover:underline"
-                aria-label={t('mecp.section.learnMore')}
-              >
-                {t('mecp.section.learnMore')}
-              </a>
-              <a
-                href="https://github.com/mecp-org/MECP"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted text-xs underline-offset-2 hover:underline"
-                aria-label={t('mecp.section.protocolSource')}
-              >
-                {t('mecp.section.protocolSource')}
-              </a>
-            </div>
-          </div>
-          <div data-setting-anchor="app.mecp.showComposeButton" className="space-y-1">
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id="mecpComposeEnabled"
-                checked={settings.mecpComposeEnabled}
-                onChange={(e) => {
-                  updateSetting('mecpComposeEnabled', e.target.checked);
-                }}
-                aria-label={t('mecp.section.showComposeButtons')}
-                className="accent-brand-green h-4 w-4 rounded"
-              />
-              <label htmlFor="mecpComposeEnabled" className="text-ink-300 cursor-pointer text-sm">
-                {t('mecp.section.showComposeButtons')}
-              </label>
-            </div>
-            <p className="text-muted pl-7 text-xs leading-relaxed">
-              {t('mecp.section.showComposeButtonsHint')}
-            </p>
-          </div>
-          <div data-setting-anchor="app.mecp.standingAlert" className="space-y-1">
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id="mecpStandingAlertEnabled"
-                checked={settings.mecpStandingAlertEnabled}
-                onChange={(e) => {
-                  updateSetting('mecpStandingAlertEnabled', e.target.checked);
-                }}
-                aria-label={t('mecp.section.standingAlert')}
-                className="accent-brand-green h-4 w-4 rounded"
-              />
-              <label
-                htmlFor="mecpStandingAlertEnabled"
-                className="text-ink-300 cursor-pointer text-sm"
-              >
-                {t('mecp.section.standingAlert')}
-              </label>
-            </div>
-            <p className="text-muted pl-7 text-xs leading-relaxed">
-              {t('mecp.section.standingAlertHint')}
-            </p>
-          </div>
-          <div data-setting-anchor="app.mecp.repeatAlert" className="flex flex-col gap-1 pl-7">
-            <label htmlFor="mecpRepeatAlertMinutes" className="text-ink-300 text-sm">
-              {t('appPanel.mecpRepeatAlertMinutes')}
-            </label>
-            <input
-              id="mecpRepeatAlertMinutes"
-              type="number"
-              min={1}
-              max={MECP_REPEAT_ALERT_MAX_MINUTES}
-              disabled={!settings.mecpStandingAlertEnabled}
-              placeholder={t('appPanel.mecpRepeatAlertMinutesPlaceholder')}
-              aria-label={t('appPanel.mecpRepeatAlertMinutes')}
-              value={settings.mecpRepeatAlertMinutes ?? ''}
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                updateSetting(
-                  'mecpRepeatAlertMinutes',
-                  raw === ''
-                    ? null
-                    : Math.min(MECP_REPEAT_ALERT_MAX_MINUTES, Math.max(1, parseInt(raw, 10) || 1)),
-                );
-              }}
-              className={`${INPUT_BOX_CLASS} w-40 disabled:opacity-50`}
-            />
-            <p className="text-muted text-xs">{t('appPanel.mecpRepeatAlertMinutesHint')}</p>
-          </div>
-          <div data-setting-anchor="app.mecp.blockedSenders">
-            <MecpBlockedSendersSection />
-          </div>
-          <button
-            data-setting-anchor="app.mecp.exportLog"
-            type="button"
-            disabled={mecpExportBusy}
-            className="border-ink-600 bg-ink-900/60 text-ink-200 hover:bg-ink-800 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
-            aria-label={t('mecp.exportLog')}
-            onClick={() => {
-              if (mecpExportBusy) return;
-              setMecpExportBusy(true);
-              void window.electronAPI.mecp
-                .exportReceivedLog()
-                .then((res) => {
-                  if (res.success) {
-                    addToast(
-                      res.path
-                        ? t('mecp.exportLogSuccessPath', { path: res.path })
-                        : t('mecp.exportLogSuccess'),
-                      'success',
-                    );
-                    return;
-                  }
-                  if (res.reason === 'empty') {
-                    addToast(t('mecp.exportLogEmpty'), 'info');
-                    return;
-                  }
-                  if (res.reason === 'cancelled') return;
-                  addToast(t('mecp.exportLogFailed'), 'error');
-                })
-                .catch((err: unknown) => {
-                  console.warn(
-                    'mcL0375 [AppPanel] MECP export failed',
-                    err instanceof Error ? err.message : err,
-                  );
-                  addToast(t('mecp.exportLogFailed'), 'error');
-                })
-                .finally(() => {
-                  setMecpExportBusy(false);
-                });
-            }}
-          >
-            {t('mecp.exportLog')}
-          </button>
-          <div data-setting-anchor="app.mecp.rebroadcast">
-            <MecpRebroadcastSettings />
-          </div>
-        </div>
-      </details>
-      <SarnegSettingsSection
-        isLicensed={isLicensed}
-        resolveShareLocation={resolveShareLocation}
-        composeEnabled={settings.sarnegComposeEnabled}
-        onComposeEnabledChange={(enabled) => {
-          updateSetting('sarnegComposeEnabled', enabled);
-        }}
-        incidentAutoDecode={settings.sarnegIncidentAutoDecode}
-        onIncidentAutoDecodeChange={(enabled) => {
-          updateSetting('sarnegIncidentAutoDecode', enabled);
-        }}
-      />
       <SettingsCollapsible title={t('meshProfiles.sectionTitle')}>
         <MeshProfilesSection />
       </SettingsCollapsible>
@@ -2363,6 +2202,7 @@ function AppPanel({
           </div>
         </SettingsCollapsible>
       )}
+      <AppRendererMemorySection />
       <SettingsCollapsible
         title={t('appPanel.retentionLimitsHeading')}
         docsHref={SETTINGS_DATA_DOCS_URL}
@@ -3205,6 +3045,231 @@ function AppPanel({
           </select>
           <HelpTooltip text={t('appPanel.preventSleepHint')} />
         </div>
+      </SettingsCollapsible>
+      <SettingsCollapsible
+        variant="emergency"
+        title={
+          <span className="flex items-center gap-1.5">
+            <TriangleAlert aria-hidden className="h-4 w-4 shrink-0 text-red-300" />
+            {t('appPanel.emergencySection')}
+          </span>
+        }
+      >
+        <details className="group rounded-lg border border-red-900/40 bg-red-950/10">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 hover:bg-red-950/30 [&::-webkit-details-marker]:hidden">
+            <h3 className="text-sm font-semibold text-red-200">{t('mecp.section.title')}</h3>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-red-900/40 px-4 pt-3 pb-4">
+            <div className="space-y-1">
+              <p className="text-muted text-xs leading-relaxed">{t('mecp.section.hint')}</p>
+              <p className="text-muted text-xs">
+                {t('mecp.section.protocolVersion', { version: MECP_PROTOCOL_VERSION })}
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <a
+                  href="https://mecp.radio/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand-green text-xs underline-offset-2 hover:underline"
+                  aria-label={t('mecp.section.learnMore')}
+                >
+                  {t('mecp.section.learnMore')}
+                </a>
+                <a
+                  href="https://github.com/mecp-org/MECP"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted text-xs underline-offset-2 hover:underline"
+                  aria-label={t('mecp.section.protocolSource')}
+                >
+                  {t('mecp.section.protocolSource')}
+                </a>
+              </div>
+            </div>
+            <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+              <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span>{t('mecp.block.listTitle')}</span>
+                <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div
+                data-setting-anchor="app.mecp.blockedSenders"
+                className="border-ink-700/60 border-t px-3 py-2"
+              >
+                <MecpBlockedSendersSection hideTitle />
+              </div>
+            </details>
+            <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+              <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span>{t('mecp.exportLog')}</span>
+                <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-ink-700/60 border-t px-3 py-2">
+                <button
+                  data-setting-anchor="app.mecp.exportLog"
+                  type="button"
+                  disabled={mecpExportBusy}
+                  className="border-ink-600 bg-ink-900/60 text-ink-200 hover:bg-ink-800 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+                  aria-label={t('mecp.exportLog')}
+                  onClick={() => {
+                    if (mecpExportBusy) return;
+                    setMecpExportBusy(true);
+                    void window.electronAPI.mecp
+                      .exportReceivedLog()
+                      .then((res) => {
+                        if (res.success) {
+                          addToast(
+                            res.path
+                              ? t('mecp.exportLogSuccessPath', { path: res.path })
+                              : t('mecp.exportLogSuccess'),
+                            'success',
+                          );
+                          return;
+                        }
+                        if (res.reason === 'empty') {
+                          addToast(t('mecp.exportLogEmpty'), 'info');
+                          return;
+                        }
+                        if (res.reason === 'cancelled') return;
+                        addToast(t('mecp.exportLogFailed'), 'error');
+                      })
+                      .catch((err: unknown) => {
+                        console.warn(
+                          'mcL0375 [AppPanel] MECP export failed',
+                          err instanceof Error ? err.message : err,
+                        );
+                        addToast(t('mecp.exportLogFailed'), 'error');
+                      })
+                      .finally(() => {
+                        setMecpExportBusy(false);
+                      });
+                  }}
+                >
+                  {t('mecp.exportLog')}
+                </button>
+              </div>
+            </details>
+            <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+              <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span>{t('mecp.section.standingAlert')}</span>
+                <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-ink-700/60 space-y-3 border-t px-3 py-2">
+                <div data-setting-anchor="app.mecp.standingAlert" className="space-y-1">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      id="mecpStandingAlertEnabled"
+                      checked={settings.mecpStandingAlertEnabled}
+                      onChange={(e) => {
+                        updateSetting('mecpStandingAlertEnabled', e.target.checked);
+                      }}
+                      aria-label={t('mecp.section.standingAlert')}
+                      className="accent-brand-green h-4 w-4 rounded"
+                    />
+                    <label
+                      htmlFor="mecpStandingAlertEnabled"
+                      className="text-ink-300 cursor-pointer text-sm"
+                    >
+                      {t('mecp.section.standingAlert')}
+                    </label>
+                  </div>
+                  <p className="text-muted pl-7 text-xs leading-relaxed">
+                    {t('mecp.section.standingAlertHint')}
+                  </p>
+                </div>
+                <div
+                  data-setting-anchor="app.mecp.repeatAlert"
+                  className="flex flex-col gap-1 pl-7"
+                >
+                  <label htmlFor="mecpRepeatAlertMinutes" className="text-ink-300 text-sm">
+                    {t('appPanel.mecpRepeatAlertMinutes')}
+                  </label>
+                  <input
+                    id="mecpRepeatAlertMinutes"
+                    type="number"
+                    min={1}
+                    max={MECP_REPEAT_ALERT_MAX_MINUTES}
+                    disabled={!settings.mecpStandingAlertEnabled}
+                    placeholder={t('appPanel.mecpRepeatAlertMinutesPlaceholder')}
+                    aria-label={t('appPanel.mecpRepeatAlertMinutes')}
+                    value={settings.mecpRepeatAlertMinutes ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      updateSetting(
+                        'mecpRepeatAlertMinutes',
+                        raw === ''
+                          ? null
+                          : Math.min(
+                              MECP_REPEAT_ALERT_MAX_MINUTES,
+                              Math.max(1, parseInt(raw, 10) || 1),
+                            ),
+                      );
+                    }}
+                    className={`${INPUT_BOX_CLASS} w-40 disabled:opacity-50`}
+                  />
+                  <p className="text-muted text-xs">{t('appPanel.mecpRepeatAlertMinutesHint')}</p>
+                </div>
+              </div>
+            </details>
+            <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+              <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span>{t('mecp.rebroadcast.title')}</span>
+                <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div
+                data-setting-anchor="app.mecp.rebroadcast"
+                className="border-ink-700/60 border-t px-3 py-2"
+              >
+                <MecpRebroadcastSettings hideTitle />
+              </div>
+            </details>
+            <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+              <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <span>{t('mecp.section.showComposeButtons')}</span>
+                <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-ink-700/60 px-3 py-2">
+                <div data-setting-anchor="app.mecp.showComposeButton" className="space-y-1">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      id="mecpComposeEnabled"
+                      checked={settings.mecpComposeEnabled}
+                      onChange={(e) => {
+                        updateSetting('mecpComposeEnabled', e.target.checked);
+                      }}
+                      aria-label={t('mecp.section.showComposeButtons')}
+                      className="accent-brand-green h-4 w-4 rounded"
+                    />
+                    <label
+                      htmlFor="mecpComposeEnabled"
+                      className="text-ink-300 cursor-pointer text-sm"
+                    >
+                      {t('mecp.section.showComposeButtons')}
+                    </label>
+                  </div>
+                  <p className="text-muted pl-7 text-xs leading-relaxed">
+                    {t('mecp.section.showComposeButtonsHint')}
+                  </p>
+                </div>
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <SarnegSettingsSection
+          isLicensed={isLicensed}
+          resolveShareLocation={resolveShareLocation}
+          composeEnabled={settings.sarnegComposeEnabled}
+          onComposeEnabledChange={(enabled) => {
+            updateSetting('sarnegComposeEnabled', enabled);
+          }}
+          incidentAutoDecode={settings.sarnegIncidentAutoDecode}
+          onIncidentAutoDecodeChange={(enabled) => {
+            updateSetting('sarnegIncidentAutoDecode', enabled);
+          }}
+        />
       </SettingsCollapsible>
       <AppStorageCleanupSection />
       <SettingsCollapsible

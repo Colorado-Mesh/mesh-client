@@ -12,6 +12,7 @@ import {
 import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 import type { SupportBundleMode } from '@/shared/support-bundle.types';
 
+import { AppRendererMemorySection } from './AppRendererMemorySection';
 import { AppSupportSection } from './AppSupportSection';
 
 const memory = vi.hoisted(() => {
@@ -72,7 +73,12 @@ afterEach(() => {
 
 describe('App Support heap snapshot', () => {
   function renderOpen() {
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     return container;
   }
@@ -132,7 +138,12 @@ describe('App Support heap snapshot', () => {
 
 describe('App Support memory diagnostics', () => {
   it('shows an empty state, samples manually, and renders published results', () => {
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     expect(screen.getByText(/No samples yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sample now' }));
@@ -154,7 +165,12 @@ describe('App Support memory diagnostics', () => {
 
   it('explains recovery mode when not isolated', () => {
     memory.snapshot = { ...memory.snapshot, crossOriginIsolated: false, supported: true };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     expect(screen.getByText(/recovery mode/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sample now' })).toBeEnabled();
@@ -162,7 +178,12 @@ describe('App Support memory diagnostics', () => {
 
   it('disables sampling when no API is available', () => {
     memory.snapshot = { ...memory.snapshot, supported: false };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     expect(screen.getByText(/does not support memory sampling/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sample now' })).toBeDisabled();
@@ -174,7 +195,12 @@ describe('App Support memory diagnostics', () => {
       failed: true,
       samples: [{ at: 1_000, bytes: 10_000_000 }],
     };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     expect(screen.getByRole('status')).toHaveTextContent('Memory sampling failed');
     expect(screen.getByText('10 MB')).toBeInTheDocument();
@@ -189,7 +215,12 @@ describe('App Support memory diagnostics', () => {
         { at: 2000, bytes: 120_000_000, source: 'renderer-process' },
       ],
     };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     expect(screen.getByText(/Renderer process memory \(physical RAM/)).toBeInTheDocument();
     expect(screen.queryByText(/Browser estimates/)).not.toBeInTheDocument();
@@ -241,7 +272,12 @@ describe('App Support memory diagnostics', () => {
         },
       ],
     };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('Latest estimate: 180 MB');
@@ -257,7 +293,12 @@ describe('App Support memory diagnostics', () => {
       ...memory.snapshot,
       samples: [{ at: 1000, bytes: 120_000_000, source: 'renderer-process' }],
     };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     openMemoryDetails(container);
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
@@ -295,7 +336,12 @@ describe('App Support memory diagnostics', () => {
           ]
         : [],
     };
-    const { container } = render(<AppSupportSection exporting={null} onExport={vi.fn()} />);
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });

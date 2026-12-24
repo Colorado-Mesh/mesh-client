@@ -38,6 +38,23 @@ describe('RemoteSettingsSection inbound apply', () => {
     });
   });
 
+  it('orders its settings cards alphabetically', () => {
+    const { container } = render(
+      <RemoteSettingsSection
+        sidecarRunning
+        settings={DEFAULT_REMOTE_SETTINGS}
+        onSettingsChange={onSettingsChange}
+      />,
+    );
+    const titles = Array.from(container.querySelectorAll('section h3')).map((h) => h.textContent);
+    expect(titles).toEqual([
+      'Allow / block list',
+      'Inbound file transfers',
+      'My identity',
+      'Reliability',
+    ]);
+  });
+
   it('persists fetch and overwrite choices only after the native listener accepts them', async () => {
     const user = userEvent.setup();
     vi.mocked(window.electronAPI.reticulum.rncp.setListener).mockResolvedValue({ ok: true });

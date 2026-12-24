@@ -7766,11 +7766,6 @@ fn rate_limited_inbound_lxmf_warn(from: &str, message_hash: &str) {
         .unwrap_or(0);
     let prev = LAST_INBOUND_LXMF_WARN_MS.load(Ordering::Relaxed);
     if now_ms.saturating_sub(prev) < INBOUND_LXMF_WARN_INTERVAL.as_millis() as u64 {
-        tracing::debug!(
-            from = %from,
-            message_hash = %message_hash,
-            "inbound LXMF queued for clients"
-        );
         return;
     }
     LAST_INBOUND_LXMF_WARN_MS.store(now_ms, Ordering::Relaxed);

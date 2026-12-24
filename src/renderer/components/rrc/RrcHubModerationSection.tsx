@@ -201,6 +201,57 @@ export function RrcHubModerationSection({
 
   return (
     <div className="space-y-4">
+      <SettingsSection title={t('rrcHub.moderation.bansTitle')}>
+        {bansError ? (
+          <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(bansError))}</p>
+        ) : null}
+        {bans.length === 0 ? (
+          <p className="text-muted text-sm">{t('rrcHub.moderation.noBans')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {bans.map((ban) => (
+              <li
+                key={`${ban.room ?? 'hub'}:${ban.identity_hash}`}
+                className="bg-app-bg border-ink-800 flex flex-wrap items-center gap-2 rounded border px-3 py-2 text-xs"
+              >
+                <code className="text-ink-200">{ban.identity_hash.slice(0, 12)}</code>
+                <span className="text-muted">
+                  {ban.room
+                    ? t('rrcHub.moderation.scopeRoom', { room: ban.room })
+                    : t('rrcHub.moderation.scopeHub')}
+                </span>
+                <span className="text-muted">
+                  {formatRemaining(
+                    ban.expires_at_ms,
+                    now,
+                    t('rrcHub.moderation.durationPermanent'),
+                  )}
+                </span>
+                {ban.reason ? <span className="text-ink-300">{ban.reason}</span> : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="ms-auto"
+                  disabled={busy}
+                  aria-label={t('rrcHub.moderation.unbanAria', {
+                    hash: ban.identity_hash.slice(0, 12),
+                  })}
+                  onClick={() =>
+                    void moderate({
+                      action: ban.room ? 'room_ban_remove' : 'hub_ban_remove',
+                      identity_hash: ban.identity_hash,
+                      room: ban.room,
+                    })
+                  }
+                >
+                  {t('rrcHub.moderation.unban')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SettingsSection>
+
       <SettingsSection
         title={t('rrcHub.moderation.peopleTitle')}
         description={t('rrcHub.moderation.peopleDescription')}
@@ -442,57 +493,6 @@ export function RrcHubModerationSection({
             </div>
           ) : null}
         </div>
-      </SettingsSection>
-
-      <SettingsSection title={t('rrcHub.moderation.bansTitle')}>
-        {bansError ? (
-          <p className={NOTICE_CLASS.error}>{t(asAppTranslationKey(bansError))}</p>
-        ) : null}
-        {bans.length === 0 ? (
-          <p className="text-muted text-sm">{t('rrcHub.moderation.noBans')}</p>
-        ) : (
-          <ul className="space-y-2">
-            {bans.map((ban) => (
-              <li
-                key={`${ban.room ?? 'hub'}:${ban.identity_hash}`}
-                className="bg-app-bg border-ink-800 flex flex-wrap items-center gap-2 rounded border px-3 py-2 text-xs"
-              >
-                <code className="text-ink-200">{ban.identity_hash.slice(0, 12)}</code>
-                <span className="text-muted">
-                  {ban.room
-                    ? t('rrcHub.moderation.scopeRoom', { room: ban.room })
-                    : t('rrcHub.moderation.scopeHub')}
-                </span>
-                <span className="text-muted">
-                  {formatRemaining(
-                    ban.expires_at_ms,
-                    now,
-                    t('rrcHub.moderation.durationPermanent'),
-                  )}
-                </span>
-                {ban.reason ? <span className="text-ink-300">{ban.reason}</span> : null}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="ms-auto"
-                  disabled={busy}
-                  aria-label={t('rrcHub.moderation.unbanAria', {
-                    hash: ban.identity_hash.slice(0, 12),
-                  })}
-                  onClick={() =>
-                    void moderate({
-                      action: ban.room ? 'room_ban_remove' : 'hub_ban_remove',
-                      identity_hash: ban.identity_hash,
-                      room: ban.room,
-                    })
-                  }
-                >
-                  {t('rrcHub.moderation.unban')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
       </SettingsSection>
 
       <SettingsSection title={t('rrcHub.moderation.auditTitle')}>

@@ -49,6 +49,7 @@ function makeTarget(opts?: {
     debugger: dbg,
     isDevToolsOpened: () => opts?.devToolsOpened ?? false,
     isDestroyed: () => opts?.destroyed ?? false,
+    getOSProcessId: () => 42,
   } as unknown as HeapSnapshotTarget;
   return { target, dbg, state, emitter };
 }
@@ -217,6 +218,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
       const handlers = new Map<string, (event: unknown) => unknown>();
       const assertIpcSender = vi.fn();
       const showItemInFolder = vi.fn();
+      const onCaptureComplete = vi.fn();
       registerHeapSnapshotIpcHandlers({
         ipcMain: {
           handle: (channel: string, fn: (event: never) => unknown) =>
@@ -226,6 +228,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
         getUserDataPath: () => userData,
         getRendererMemoryBytes: () => undefined,
         showItemInFolder,
+        onCaptureComplete,
       });
       const reveal = handlers.get('app:revealRendererHeapSnapshot');
       const capture = handlers.get('app:captureRendererHeapSnapshot');
@@ -238,6 +241,7 @@ describe('registerHeapSnapshotIpcHandlers', () => {
       const { target } = makeTarget();
       const result = (await capture?.({ sender: target })) as { ok: boolean; filePath?: string };
       expect(result.ok).toBe(true);
+      expect(onCaptureComplete).toHaveBeenCalledWith(42);
       expect(assertIpcSender).toHaveBeenCalledWith(
         expect.anything(),
         'app:captureRendererHeapSnapshot',

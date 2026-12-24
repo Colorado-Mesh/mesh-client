@@ -10,6 +10,7 @@ const STATIC_CARD_CLASS = 'bg-deep-black border-ink-800 rounded-xl border p-4';
 const COLLAPSIBLE_DEFAULT_CLASS = 'group bg-deep-black border-secondary-dark rounded-lg border';
 const COLLAPSIBLE_DANGER_CLASS = 'group rounded-lg border border-red-900 bg-red-950/20';
 const COLLAPSIBLE_WARNING_CLASS = 'group rounded-lg border border-orange-900 bg-orange-950/20';
+const COLLAPSIBLE_EMERGENCY_CLASS = 'group rounded-lg border border-red-800/70 bg-red-950/25';
 
 const SUMMARY_DEFAULT_CLASS =
   'text-muted hover:bg-ink-800/40 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden';
@@ -17,10 +18,13 @@ const SUMMARY_DANGER_CLASS =
   'flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-red-300 hover:bg-red-950/40 [&::-webkit-details-marker]:hidden';
 const SUMMARY_WARNING_CLASS =
   'flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-orange-300 hover:bg-orange-950/40 [&::-webkit-details-marker]:hidden';
+const SUMMARY_EMERGENCY_CLASS =
+  'flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-red-100 hover:bg-red-950/40 [&::-webkit-details-marker]:hidden';
 
 const BODY_DEFAULT_CLASS = 'border-ink-700 space-y-3 border-t px-4 pt-3 pb-4';
 const BODY_DANGER_CLASS = 'space-y-4 border-t border-red-900/50 px-4 pt-3 pb-4';
 const BODY_WARNING_CLASS = 'space-y-4 border-t border-orange-900/50 px-4 pt-3 pb-4';
+const BODY_EMERGENCY_CLASS = 'space-y-4 border-t border-red-900/50 px-4 pt-3 pb-4';
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   if (typeof ref === 'function') {
@@ -80,7 +84,7 @@ export interface SettingsCollapsibleProps {
   children: ReactNode;
   /** Initial open state for the uncontrolled `<details>`; default collapsed. */
   defaultOpen?: boolean;
-  variant?: 'default' | 'danger' | 'warning';
+  variant?: 'default' | 'danger' | 'warning' | 'emergency';
   /** Settings-search anchor on the `<details>` element. */
   anchorId?: string;
   className?: string;
@@ -122,22 +126,35 @@ export const SettingsCollapsible = forwardRef<HTMLDetailsElement, SettingsCollap
     const TitleTag = titleAs;
     const isDanger = variant === 'danger';
     const isWarning = variant === 'warning';
+    const isEmergency = variant === 'emergency';
     const collapsibleClass = isDanger
       ? COLLAPSIBLE_DANGER_CLASS
       : isWarning
         ? COLLAPSIBLE_WARNING_CLASS
-        : COLLAPSIBLE_DEFAULT_CLASS;
+        : isEmergency
+          ? COLLAPSIBLE_EMERGENCY_CLASS
+          : COLLAPSIBLE_DEFAULT_CLASS;
     const summaryClass = isDanger
       ? SUMMARY_DANGER_CLASS
       : isWarning
         ? SUMMARY_WARNING_CLASS
-        : SUMMARY_DEFAULT_CLASS;
+        : isEmergency
+          ? SUMMARY_EMERGENCY_CLASS
+          : SUMMARY_DEFAULT_CLASS;
     const bodyClass = isDanger
       ? BODY_DANGER_CLASS
       : isWarning
         ? BODY_WARNING_CLASS
-        : BODY_DEFAULT_CLASS;
-    const chevronClass = isDanger ? 'text-red-400' : isWarning ? 'text-orange-400' : 'text-muted';
+        : isEmergency
+          ? BODY_EMERGENCY_CLASS
+          : BODY_DEFAULT_CLASS;
+    const chevronClass = isDanger
+      ? 'text-red-400'
+      : isWarning
+        ? 'text-orange-400'
+        : isEmergency
+          ? 'text-red-300'
+          : 'text-muted';
     const localRef = useRef<HTMLDetailsElement>(null);
 
     useLayoutEffect(() => {

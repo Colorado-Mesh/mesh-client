@@ -52,6 +52,7 @@ describe('useReticulumRuntime inbound LXMF catch-up', () => {
   const identityId = OFFLINE_RETICULUM_IDENTITY_ID;
   let eventHandler: ((evt: ReticulumSidecarEvent) => void) | null = null;
   const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
   beforeEach(() => {
     useMessageStore.setState({ messages: {} });
@@ -60,6 +61,7 @@ describe('useReticulumRuntime inbound LXMF catch-up', () => {
     resetCatchUpRecentInboundLxmfSingleFlightForTests();
     eventHandler = null;
     warnSpy.mockClear();
+    debugSpy.mockClear();
     vi.mocked(fetchRecentInboundLxmfDetailed).mockReset();
     vi.mocked(fetchRecentInboundLxmfDetailed).mockResolvedValue({ messages: [], ringLen: 0 });
     vi.mocked(window.electronAPI.reticulum.onEvent).mockImplementation((cb) => {
@@ -279,7 +281,7 @@ describe('useReticulumRuntime inbound LXMF catch-up', () => {
     });
     expect(getReticulumInboundLxmfDiagnostics().inboundCatchUpWatermarkTs).toBe(4_000);
     expect(getReticulumInboundLxmfDiagnostics().inboundCatchUpWatermarkSeq).toBe(2);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=connect'));
+    expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('count=2 reason=connect'));
     warnSpy.mockClear();
 
     // Complete (ts, seq) cursor → empty ring slice; both twins already ingested once.

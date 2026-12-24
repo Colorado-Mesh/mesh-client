@@ -609,7 +609,8 @@
     "unitInches": "Cale",
     "unitsResetToSystem": "Dopasuje mój system",
     "unitsAutoHint": "Zmiana dowolnej jednostki przełącza system na Custom.",
-    "chatKeywordAlertsHeading": "Słowa kluczowe i powiadomienia regeks"
+    "chatKeywordAlertsHeading": "Słowa kluczowe i powiadomienia regeks",
+    "emergencySection": "Sytuacja awaryjny i SAR"
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -10924,6 +10925,9 @@
     "incidentAutoDecode": {
       "label": "Polecenie incydentu: auto-dekodowane otrzymane SARNEG",
       "hint": "Rozszerza dekodowany tekst automatycznie dla oznaczonych i prawdopodobnie wiadomości SARNEG zamiast czekać na dotknięcie. Przydatne w poście polecenia incydentu; odkodowane pozycje pozostają widoczne, dopóki ich nie ukryjesz."
+    },
+    "chat": {
+      "title": "Czat"
     }
   },
   "placeLine": {

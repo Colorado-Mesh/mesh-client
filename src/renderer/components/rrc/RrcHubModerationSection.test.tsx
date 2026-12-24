@@ -77,6 +77,15 @@ describe('RrcHubModerationSection', () => {
     cleanup();
   });
 
+  it('orders its moderation cards alphabetically', async () => {
+    const { container } = render(<RrcHubModerationSection running rooms={[room]} />);
+    const titles = Array.from(container.querySelectorAll('section h3')).map((h) => h.textContent);
+    expect(titles).toEqual(['Active bans', 'Connected people', 'Moderation log']);
+    await waitFor(() => {
+      expect(rrcHubMock.listAudit).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('finds a person and applies a moderation action', async () => {
     render(<RrcHubModerationSection running rooms={[room]} />);
     expect(await screen.findByText('Alice')).toBeVisible();

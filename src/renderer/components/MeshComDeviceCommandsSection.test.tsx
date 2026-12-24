@@ -11,44 +11,65 @@ vi.mock('../lib/appSettingsStorage', () => ({
   mergeAppSetting: vi.fn(),
 }));
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: Record<string, string>) => {
-      if (key === 'meshcomDeviceCommands.rmFirmwareRequired') {
-        return `${opts?.command}:rm-required:${opts?.version}`;
-      }
-      if (key === 'meshcomDeviceCommands.rmFirmwareOnlyHint') {
-        return 'rm-only-hint';
-      }
-      if (key === 'meshcomDeviceCommands.rmFirmwareUnknownVersion') {
-        return 'stock-unknown';
-      }
-      if (key === 'meshcomDeviceCommands.consoleInput') {
-        return 'console-input';
-      }
-      if (key === 'meshcomDeviceCommands.consoleSend') {
-        return 'console-send';
-      }
-      if (key === 'meshcomDeviceCommands.runCommand') {
-        return `run-${opts?.command ?? ''}`;
-      }
-      if (key === 'meshcomDeviceCommands.confirmDanger.message') {
-        return `confirm:${opts?.command ?? ''}`;
-      }
-      if (key === 'meshcomDeviceCommands.sent') return 'sent';
-      if (key === 'meshcomDeviceCommands.serialHeldByOtherProtocol') {
-        return `held-by:${opts?.protocols ?? ''}`;
-      }
-      if (key === 'meshcomDeviceCommands.refreshSettings') {
-        return 'refresh-settings';
-      }
-      if (key === 'connectionPanel.bleOwner.meshcore') {
-        return 'MeshCore';
-      }
-      return key;
-    },
-  }),
-}));
+vi.mock('react-i18next', () => {
+  const groupTitles: Record<string, string> = {
+    'meshcomDeviceCommands.groups.clock': 'Clock',
+    'meshcomDeviceCommands.groups.display': 'Display',
+    'meshcomDeviceCommands.groups.position': 'Position & time',
+    'meshcomDeviceCommands.groups.sensors': 'Sensors',
+    'meshcomDeviceCommands.groups.identity': 'Identity & groups',
+    'meshcomDeviceCommands.groups.network': 'Network & Wi-Fi',
+    'meshcomDeviceCommands.groups.gateway': 'Gateway',
+    'meshcomDeviceCommands.groups.bluetooth': 'Bluetooth',
+    'meshcomDeviceCommands.groups.neighbors': 'Neighbors',
+    'meshcomDeviceCommands.groups.mailbox': 'Mailbox',
+    'meshcomDeviceCommands.groups.debug': 'Status & debug',
+    'meshcomDeviceCommands.groups.power': 'Power & OTA',
+    'meshcomDeviceCommands.groups.misc': 'KISS / misc',
+    'meshcomDeviceCommands.groups.console': 'Console',
+    'meshcomDeviceCommands.groups.advanced': 'Advanced console & filter',
+  };
+  return {
+    useTranslation: () => ({
+      i18n: { resolvedLanguage: 'en', language: 'en' },
+      t: (key: string, opts?: Record<string, string>) => {
+        if (key in groupTitles) return groupTitles[key];
+        if (key === 'meshcomDeviceCommands.rmFirmwareRequired') {
+          return `${opts?.command}:rm-required:${opts?.version}`;
+        }
+        if (key === 'meshcomDeviceCommands.rmFirmwareOnlyHint') {
+          return 'rm-only-hint';
+        }
+        if (key === 'meshcomDeviceCommands.rmFirmwareUnknownVersion') {
+          return 'stock-unknown';
+        }
+        if (key === 'meshcomDeviceCommands.consoleInput') {
+          return 'console-input';
+        }
+        if (key === 'meshcomDeviceCommands.consoleSend') {
+          return 'console-send';
+        }
+        if (key === 'meshcomDeviceCommands.runCommand') {
+          return `run-${opts?.command ?? ''}`;
+        }
+        if (key === 'meshcomDeviceCommands.confirmDanger.message') {
+          return `confirm:${opts?.command ?? ''}`;
+        }
+        if (key === 'meshcomDeviceCommands.sent') return 'sent';
+        if (key === 'meshcomDeviceCommands.serialHeldByOtherProtocol') {
+          return `held-by:${opts?.protocols ?? ''}`;
+        }
+        if (key === 'meshcomDeviceCommands.refreshSettings') {
+          return 'refresh-settings';
+        }
+        if (key === 'connectionPanel.bleOwner.meshcore') {
+          return 'MeshCore';
+        }
+        return key;
+      },
+    }),
+  };
+});
 
 vi.mock('../lib/serialPortClaim', () => ({
   listInAppSerialHolders: vi.fn(() => []),
@@ -84,7 +105,7 @@ function actions(
 }
 
 async function sendConsole(user: ReturnType<typeof userEvent.setup>, line: string): Promise<void> {
-  await user.click(screen.getByText('meshcomDeviceCommands.groups.advanced'));
+  await user.click(screen.getByText('Advanced console & filter'));
   const consoleInput = await screen.findByLabelText('console-input');
   await user.clear(consoleInput);
   await user.type(consoleInput, line);
@@ -152,7 +173,7 @@ describe('MeshComDeviceCommandsSection command gating and redaction', () => {
     const first = deferredRun();
     const run = vi.fn(() => first.promise);
     render(<MeshComDeviceCommandsSection commands={actions({ run })} disabled={false} />);
-    await user.click(screen.getByText('meshcomDeviceCommands.groups.advanced'));
+    await user.click(screen.getByText('Advanced console & filter'));
     const runOwnIp = screen.getByRole('button', { name: 'run---setownip' });
     const ownIp = runOwnIp.parentElement?.querySelector('input');
     expect(ownIp).not.toBeNull();
@@ -203,6 +224,31 @@ describe('MeshComDeviceCommandsSection command gating and redaction', () => {
     await waitFor(() => {
       expect(run).toHaveBeenCalledWith('--setpwd hunter2');
     });
+  });
+});
+
+describe('MeshComDeviceCommandsSection card order', () => {
+  it('sorts command group cards alphabetically by translated title', () => {
+    const { container } = render(
+      <MeshComDeviceCommandsSection commands={actions()} disabled={false} />,
+    );
+    const groupTitles = Array.from(container.querySelectorAll('details > summary'))
+      .map((s) => s.textContent?.trim() ?? '')
+      .filter((text) => text !== 'Clock' && text !== 'Advanced console & filter');
+    expect(groupTitles).toEqual([
+      'Bluetooth',
+      'Display',
+      'Gateway',
+      'Identity & groups',
+      'KISS / misc',
+      'Mailbox',
+      'Neighbors',
+      'Network & Wi-Fi',
+      'Position & time',
+      'Power & OTA',
+      'Sensors',
+      'Status & debug',
+    ]);
   });
 });
 

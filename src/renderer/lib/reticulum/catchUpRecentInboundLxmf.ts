@@ -120,12 +120,9 @@ async function catchUpRecentInboundLxmfOnce(
   const knownFlags = rows.map((p) => rowAlreadyInMessageStore(opts.identityId, p));
   const allKnown = knownFlags.every(Boolean);
   const reason = opts.reason ?? 'catch-up';
-  const logLine = `[catchUpRecentInboundLxmf] inbound LXMF catch-up count=${rows.length} reason=${reason}`;
-  if (allKnown) {
-    console.debug(logLine);
-  } else {
-    console.warn(`mcL1017 ${logLine}`);
-  }
+  console.debug(
+    `[catchUpRecentInboundLxmf] inbound LXMF catch-up count=${rows.length} reason=${reason} known=${allKnown}`,
+  );
 
   let maxTs = opts.sinceTs ?? 0;
   let maxSeq: number | null = opts.sinceSeq ?? null;

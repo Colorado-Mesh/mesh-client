@@ -68,7 +68,7 @@ export default function MeshComDeviceCommandsSection({
   disabled,
   onToast,
 }: MeshComDeviceCommandsSectionProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [autoSettime, setAutoSettime] = useState(readAutoSettime);
   const [filter, setFilter] = useState('');
   /** Local edits only; device snapshot fills gaps via {@link argValueOf}. */
@@ -309,6 +309,11 @@ export default function MeshComDeviceCommandsSection({
     }
   };
 
+  const collatorLocale = i18n.resolvedLanguage ?? i18n.language;
+  const orderedGroups = [...MESHCOM_COMMAND_GROUPS].sort((a, b) =>
+    groupTitle(a).localeCompare(groupTitle(b), collatorLocale, { sensitivity: 'base' }),
+  );
+
   const renderCommandRow = (cmd: MeshcomCommandDescriptor): ReactNode => {
     const needsArg = cmd.argKind !== 'none' && cmd.argKind !== 'settime';
     const argValue = argValueOf(cmd.id);
@@ -505,7 +510,7 @@ export default function MeshComDeviceCommandsSection({
         </button>
       </SettingsCollapsible>
 
-      {MESHCOM_COMMAND_GROUPS.map((group) => {
+      {orderedGroups.map((group) => {
         const rows = byGroup.get(group) ?? [];
         // Identity always shows the GRC editor even when --setgrc/--nomsgall are the only cmds.
         if (rows.length === 0 && group !== 'identity') return null;

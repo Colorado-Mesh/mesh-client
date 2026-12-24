@@ -393,6 +393,44 @@ export function RemoteSettingsSection({
 
   return (
     <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto p-3">
+      <SettingsSection
+        anchorId="remote.access.allowBlockList"
+        title={t('reticulumRemote.settings.allowBlockListTitle')}
+        bodyClassName="space-y-2"
+      >
+        {policyList.length === 0 ? (
+          <p className="text-muted text-xs">{t('reticulumRemote.settings.allowBlockListEmpty')}</p>
+        ) : (
+          policyList.map((p) => (
+            <div
+              key={p.identity_hash}
+              className="border-ink-700/60 bg-ink-800/30 text-ink-200 flex flex-wrap items-center gap-2 rounded border px-2 py-1.5 text-xs"
+            >
+              <span
+                className={`rounded px-1.5 py-0.5 ${
+                  p.decision === 'allow'
+                    ? 'bg-green-900/40 text-green-300'
+                    : 'bg-red-900/40 text-red-300'
+                }`}
+              >
+                {t(`reticulumRemote.settings.decision.${p.decision}`)}
+              </span>
+              <code className="min-w-0 flex-1 truncate">{p.label ?? p.identity_hash}</code>
+              <button
+                type="button"
+                aria-label={t('reticulumRemote.settings.removePolicyAria', {
+                  label: p.label ?? p.identity_hash,
+                })}
+                onClick={() => void handleRemovePolicy(p.identity_hash)}
+                className="bg-ink-700/60 text-ink-200 hover:bg-ink-600 rounded px-2 py-1"
+              >
+                {t('common.delete')}
+              </button>
+            </div>
+          ))
+        )}
+      </SettingsSection>
+
       <SettingsSection title={t('reticulumRemote.settings.inboundTitle')} bodyClassName="space-y-2">
         <div data-setting-anchor="remote.inbound.mode" className="flex gap-2">
           {(['off', 'ask'] as RncpInboundMode[]).map((mode) => (
@@ -483,80 +521,6 @@ export function RemoteSettingsSection({
       </SettingsSection>
 
       <SettingsSection
-        anchorId="remote.access.allowBlockList"
-        title={t('reticulumRemote.settings.allowBlockListTitle')}
-        bodyClassName="space-y-2"
-      >
-        {policyList.length === 0 ? (
-          <p className="text-muted text-xs">{t('reticulumRemote.settings.allowBlockListEmpty')}</p>
-        ) : (
-          policyList.map((p) => (
-            <div
-              key={p.identity_hash}
-              className="border-ink-700/60 bg-ink-800/30 text-ink-200 flex flex-wrap items-center gap-2 rounded border px-2 py-1.5 text-xs"
-            >
-              <span
-                className={`rounded px-1.5 py-0.5 ${
-                  p.decision === 'allow'
-                    ? 'bg-green-900/40 text-green-300'
-                    : 'bg-red-900/40 text-red-300'
-                }`}
-              >
-                {t(`reticulumRemote.settings.decision.${p.decision}`)}
-              </span>
-              <code className="min-w-0 flex-1 truncate">{p.label ?? p.identity_hash}</code>
-              <button
-                type="button"
-                aria-label={t('reticulumRemote.settings.removePolicyAria', {
-                  label: p.label ?? p.identity_hash,
-                })}
-                onClick={() => void handleRemovePolicy(p.identity_hash)}
-                className="bg-ink-700/60 text-ink-200 hover:bg-ink-600 rounded px-2 py-1"
-              >
-                {t('common.delete')}
-              </button>
-            </div>
-          ))
-        )}
-      </SettingsSection>
-
-      <SettingsSection
-        title={t('reticulumRemote.settings.reliabilityTitle')}
-        bodyClassName="space-y-2"
-      >
-        <label
-          data-setting-anchor="remote.reliability.autoReconnectShell"
-          className="text-ink-300 flex items-center gap-2 text-xs"
-        >
-          <input
-            type="checkbox"
-            checked={settings.autoReconnectShell}
-            onChange={(e) => {
-              onSettingsChange({ autoReconnectShell: e.target.checked });
-            }}
-            aria-label={t('reticulumRemote.settings.autoReconnectShell')}
-            className="accent-brand-green"
-          />
-          {t('reticulumRemote.settings.autoReconnectShell')}
-        </label>
-        <label
-          data-setting-anchor="remote.reliability.autoRetryTransfer"
-          className="text-ink-300 flex items-center gap-2 text-xs"
-        >
-          <input
-            type="checkbox"
-            checked={settings.autoRetryTransfer}
-            onChange={(e) => {
-              onSettingsChange({ autoRetryTransfer: e.target.checked });
-            }}
-            aria-label={t('reticulumRemote.settings.autoRetryTransfer')}
-            className="accent-brand-green"
-          />
-          {t('reticulumRemote.settings.autoRetryTransfer')}
-        </label>
-      </SettingsSection>
-
-      <SettingsSection
         title={t('reticulumRemote.settings.identityTitle')}
         bodyClassName="space-y-2"
       >
@@ -602,6 +566,42 @@ export function RemoteSettingsSection({
         >
           {t('reticulumRemote.settings.announceReceiveDest')}
         </button>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('reticulumRemote.settings.reliabilityTitle')}
+        bodyClassName="space-y-2"
+      >
+        <label
+          data-setting-anchor="remote.reliability.autoReconnectShell"
+          className="text-ink-300 flex items-center gap-2 text-xs"
+        >
+          <input
+            type="checkbox"
+            checked={settings.autoReconnectShell}
+            onChange={(e) => {
+              onSettingsChange({ autoReconnectShell: e.target.checked });
+            }}
+            aria-label={t('reticulumRemote.settings.autoReconnectShell')}
+            className="accent-brand-green"
+          />
+          {t('reticulumRemote.settings.autoReconnectShell')}
+        </label>
+        <label
+          data-setting-anchor="remote.reliability.autoRetryTransfer"
+          className="text-ink-300 flex items-center gap-2 text-xs"
+        >
+          <input
+            type="checkbox"
+            checked={settings.autoRetryTransfer}
+            onChange={(e) => {
+              onSettingsChange({ autoRetryTransfer: e.target.checked });
+            }}
+            aria-label={t('reticulumRemote.settings.autoRetryTransfer')}
+            className="accent-brand-green"
+          />
+          {t('reticulumRemote.settings.autoRetryTransfer')}
+        </label>
       </SettingsSection>
     </div>
   );

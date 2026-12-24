@@ -167,6 +167,16 @@ export function initDatabase(): void {
       runSchemaUpgrade(active);
     });
     setup();
+    // Repair rows accumulated under older global-margin behavior before any hydrating read.
+    // A cleanup failure must not prevent the window from opening; retry on next launch/upsert.
+    try {
+      pruneMeshcorePathHistoryGlobalOn(active);
+    } catch (error) {
+      console.warn(
+        'mcL1669 db path trim failed',
+        sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+      );
+    }
 
     db = candidate;
     databaseCreatedThisLaunch = createdThisLaunch;
@@ -1680,10 +1690,19 @@ export interface MeshcorePathHistoryRow {
   updated_at: number;
 }
 
-/** Extra rows allowed above the global limit before the expensive full-table trim runs. */
-export const MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN = 500;
-
 let pathHistoryUpsertsSinceGlobalCount = 0;
+
+/** Trim path history back to the global read limit (startup repair + amortized write prune). */
+export function pruneMeshcorePathHistoryGlobalOn(d: NodeSqliteDB): void {
+  d.prepareOnce(
+    `DELETE FROM meshcore_path_history
+     WHERE id NOT IN (
+       SELECT id FROM meshcore_path_history
+       ORDER BY updated_at DESC, id DESC
+       LIMIT ?
+     )`,
+  ).run(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
+}
 
 export function upsertMeshcorePathHistory(
   nodeId: number,
@@ -1725,7 +1744,7 @@ export function upsertMeshcorePathHistory(
          LIMIT ?
        )`,
   ).run(nodeId, nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
-  // Full-table global trim is lazy: only when COUNT exceeds the limit by a margin.
+  // Full-table global trim is lazy but never allowed to sit above the read cap.
   pathHistoryUpsertsSinceGlobalCount += 1;
   if (pathHistoryUpsertsSinceGlobalCount < 32) return;
   pathHistoryUpsertsSinceGlobalCount = 0;
@@ -1733,17 +1752,8 @@ export function upsertMeshcorePathHistory(
     .prepareOnce(`SELECT COUNT(*) AS c FROM meshcore_path_history`)
     .get<{ c: number }>();
   const count = countRow?.c ?? 0;
-  if (count <= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + MESHCORE_PATH_HISTORY_GLOBAL_PRUNE_MARGIN) {
-    return;
-  }
-  d.prepareOnce(
-    `DELETE FROM meshcore_path_history
-     WHERE id NOT IN (
-       SELECT id FROM meshcore_path_history
-       ORDER BY updated_at DESC, id DESC
-       LIMIT ?
-     )`,
-  ).run(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
+  if (count <= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) return;
+  pruneMeshcorePathHistoryGlobalOn(d);
 }
 
 export function recordMeshcorePathOutcome(
@@ -1778,30 +1788,38 @@ export function getMeshcorePathHistory(nodeId: number): MeshcorePathHistoryRow[]
     .prepare(
       `SELECT * FROM meshcore_path_history WHERE node_id = ? ORDER BY updated_at DESC LIMIT ?`,
     )
-    .all<MeshcorePathHistoryRow>(nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
-  if (rows.length >= MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT) {
+    .all<MeshcorePathHistoryRow>(nodeId, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT + 1);
+  if (rows.length > MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT) {
     console.warn(
       'mcL0021 [database] getMeshcorePathHistory: row limit reached (results may be truncated)',
       { nodeId, limit: MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT },
     );
+    return rows.slice(0, MESHCORE_PATH_HISTORY_PER_NODE_ROW_LIMIT);
   }
   return rows;
 }
 
 /** Newest path rows first — same order as global retention, so the read LIMIT cannot drop them. */
-export function readAllMeshcorePathHistory(d: NodeSqliteDB): MeshcorePathHistoryRow[] {
+export function readAllMeshcorePathHistory(
+  d: NodeSqliteDB,
+  limit: number = MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT,
+): MeshcorePathHistoryRow[] {
   return d
     .prepare(`SELECT * FROM meshcore_path_history ORDER BY updated_at DESC, id DESC LIMIT ?`)
-    .all<MeshcorePathHistoryRow>(MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
+    .all<MeshcorePathHistoryRow>(limit);
 }
 
 export function getAllMeshcorePathHistory(): MeshcorePathHistoryRow[] {
-  const rows = readAllMeshcorePathHistory(getDatabase());
-  if (rows.length >= MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) {
+  const rows = readAllMeshcorePathHistory(
+    getDatabase(),
+    MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT + 1,
+  );
+  if (rows.length > MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT) {
     console.warn(
       'mcL0022 [database] getAllMeshcorePathHistory: row limit reached; path history is truncated',
       { limit: MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT },
     );
+    return rows.slice(0, MESHCORE_PATH_HISTORY_GLOBAL_ROW_LIMIT);
   }
   return rows;
 }

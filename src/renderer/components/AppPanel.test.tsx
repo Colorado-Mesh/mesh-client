@@ -221,24 +221,124 @@ describe('AppPanel accessibility', () => {
     expect(results).toHaveNoViolations();
   });
 
-  it('places collapsed MECP above Translation in A→Z App section order', async () => {
+  it('groups collapsed MECP and SARNEG in Emergency & SAR above cautions and Danger Zone', async () => {
     const { container } = render(
       <ToastProvider>
         <AppPanel {...defaultProps} />
       </ToastProvider>,
     );
     await act(async () => {});
-    const translation = container.querySelector('details[data-setting-anchor="app.translation"]');
-    const mecp = container
-      .querySelector('[data-setting-anchor="app.mecp.showComposeButton"]')
-      ?.closest('details');
-    expect(translation).toBeInstanceOf(HTMLDetailsElement);
+    const mecp = screen
+      .getByRole('heading', { name: 'Mesh Emergency Communications Protocol (MECP)' })
+      .closest('details');
+    const sarneg = screen.getByRole('heading', { name: 'SARNEG / SARDOT' }).closest('details');
+    const emergency = screen.getByText('Emergency & SAR').closest('details');
+    const storage = container.querySelector(
+      'details[data-setting-anchor="app.storageCleanup.clean"]',
+    );
+    const danger = screen.getByText('Danger Zone').closest('details');
     expect(mecp).toBeInstanceOf(HTMLDetailsElement);
-    expect((translation as HTMLDetailsElement).open).toBe(false);
+    expect(sarneg).toBeInstanceOf(HTMLDetailsElement);
+    expect(emergency).toBeInstanceOf(HTMLDetailsElement);
+    expect(storage).toBeInstanceOf(HTMLDetailsElement);
+    expect(danger).toBeInstanceOf(HTMLDetailsElement);
     expect(mecp!.open).toBe(false);
-    // English titles: "MECP" before "Translation".
+    expect(sarneg!.open).toBe(false);
+    expect(emergency!.open).toBe(false);
+    expect((storage as HTMLDetailsElement).open).toBe(false);
+    expect(danger!.open).toBe(false);
+    expect(emergency?.textContent).toContain('Emergency & SAR');
+    expect(emergency?.textContent).toContain('Mesh Emergency Communications Protocol (MECP)');
+    expect(emergency?.textContent).toContain('SARNEG / SARDOT');
+    // Emergency group sits above the warning card, which sits above Danger Zone.
     expect(
-      (mecp as Node).compareDocumentPosition(translation as Node) &
+      (emergency as Node).compareDocumentPosition(storage as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      (storage as Node).compareDocumentPosition(danger as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('sorts inner MECP and SARNEG cards A→Z and keeps every nested card collapsed', async () => {
+    render(
+      <ToastProvider>
+        <AppPanel {...defaultProps} />
+      </ToastProvider>,
+    );
+    await act(async () => {});
+    const mecp = screen
+      .getByRole('heading', { name: 'Mesh Emergency Communications Protocol (MECP)' })
+      .closest('details') as HTMLElement;
+    const sarneg = screen
+      .getByRole('heading', { name: 'SARNEG / SARDOT' })
+      .closest('details') as HTMLElement;
+    const summaries = (root: HTMLElement) => {
+      const body = root.querySelector<HTMLElement>(':scope > div') ?? root;
+      return Array.from(body.querySelectorAll('details > summary')).map((s) =>
+        s.textContent?.trim(),
+      );
+    };
+    expect(summaries(mecp)).toEqual([
+      'Blocked emergency senders',
+      'Export MECP log',
+      'Incident Command station (standing alert)',
+      'RF rebroadcast bridge',
+      'Show MECP buttons in Chat',
+    ]);
+    expect(summaries(sarneg)).toEqual([
+      'SARNEG is not encryption',
+      'Chat',
+      'Code word',
+      'Dated words',
+      'Number and letter of the day',
+      'Options',
+      'SARDOT reference point',
+      'Share / import',
+    ]);
+    for (const details of [
+      ...mecp.querySelectorAll('details'),
+      ...sarneg.querySelectorAll('details'),
+    ]) {
+      expect(details.open).toBe(false);
+    }
+  });
+
+  it('sorts Renderer Performance and Support into normal A→Z App section order', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <AppPanel {...defaultProps} />
+      </ToastProvider>,
+    );
+    await act(async () => {});
+    const memory = container.querySelector(
+      'details[data-setting-anchor="app.support.rendererMemory"]',
+    );
+    const retention = container
+      .querySelector('[data-setting-anchor="app.retention.autoPruneNodes"]')
+      ?.closest('details');
+    const support = container
+      .querySelector('[data-setting-anchor="app.support.troubleshoot"]')
+      ?.closest('details');
+    const translation = container.querySelector('details[data-setting-anchor="app.translation"]');
+    expect(memory).toBeInstanceOf(HTMLDetailsElement);
+    expect(retention).toBeInstanceOf(HTMLDetailsElement);
+    expect(support).toBeInstanceOf(HTMLDetailsElement);
+    expect(translation).toBeInstanceOf(HTMLDetailsElement);
+    expect((memory as HTMLDetailsElement).open).toBe(false);
+    expect(retention!.open).toBe(false);
+    expect(support!.open).toBe(false);
+    // English titles: Reach check, Renderer Performance & Metrics, Retention & limits, Support, Translation.
+    expect(
+      (memory as Node).compareDocumentPosition(retention as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      (retention as Node).compareDocumentPosition(support as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      (support as Node).compareDocumentPosition(translation as Node) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

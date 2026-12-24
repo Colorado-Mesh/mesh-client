@@ -591,7 +591,8 @@
     "unitInches": "인치",
     "unitsResetToSystem": "내 시스템 일치",
     "unitsAutoHint": "모든 단위를 변경하면 시스템을 사용자 지정으로 전환합니다.",
-    "chatKeywordAlertsHeading": "키워드 및 regex 메시지 알림"
+    "chatKeywordAlertsHeading": "키워드 및 regex 메시지 알림",
+    "emergencySection": "긴급 & SAR"
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -10770,6 +10771,9 @@
     "incidentAutoDecode": {
       "label": "사건 명령: 자동 디코딩 수신 SARNEG",
       "hint": "탭을 기다리는 대신 태그가 지정되고 SARNEG 메시지에 대해 디코딩된 텍스트를 자동으로 확장합니다. 사고 명령 게시물에서 유용합니다. 디코딩된 위치는 숨길 때까지 계속 표시됩니다."
+    },
+    "chat": {
+      "title": "채팅"
     }
   },
   "placeLine": {

@@ -601,7 +601,8 @@
     "unitsResetToSystem": "Odpovídat mému systému",
     "unitsAutoHint": "Změna jednotky přepne systém na Custom.",
     "gpsSourceAdvert": "Radio inzerovaná pozice: {{coords}}",
-    "chatKeywordAlertsHeading": "Upozornění na sdělení klíčových slov a regex"
+    "chatKeywordAlertsHeading": "Upozornění na sdělení klíčových slov a regex",
+    "emergencySection": "Nouzové & SAR"
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -10860,6 +10861,9 @@
     "incidentAutoDecode": {
       "label": "Příkaz incidentu: auto-decode obdržel SARNEG",
       "hint": "Rozšiřuje dekódovaný text automaticky pro označené a pravděpodobné zprávy SARNEG namísto čekání na klepnutí. Užitečné na příkazovém stanovišti incidentu; dekódované pozice zůstávají viditelné, dokud je neskryjete."
+    },
+    "chat": {
+      "title": "Chat"
     }
   },
   "placeLine": {
