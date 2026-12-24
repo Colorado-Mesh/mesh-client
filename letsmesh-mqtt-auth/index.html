@@ -3806,15 +3806,16 @@
 <p>Both send the <a href="#packet-message">packet message</a> below.</p>
 <h2 id="observer">Observer<a class="headerlink" href="#observer" title="Permanent link">&para;</a></h2>
 <p>An observer uploads what one radio hears, plus that radio's own status, the way <a href="https://github.com/Cisien/meshcoretomqtt">meshcoretomqtt</a> and the MeshCore observer firmware do.</p>
-<p><strong>Turn it on:</strong> Connection → MQTT → <strong>Observer</strong>. Pick an <strong>Area IATA</strong> and up to three analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected.</p>
+<p><strong>Turn it on:</strong> Connection → MQTT → <strong>Observer</strong>. Pick an <strong>Area IATA</strong> and up to eight analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected. Colorado Mesh only accepts its 16 Colorado regional airport codes (<code>ALS</code>, <code>ASE</code>, <code>CEZ</code>, <code>COS</code>, <code>DEN</code>, <code>DRO</code>, <code>EGE</code>, <code>FNL</code>, <code>GJT</code>, <code>GUC</code>, <code>HDN</code>, <code>LAA</code>, <code>MTJ</code>, <code>PUB</code>, <code>STK</code>, <code>TEX</code>) or <code>test</code>; mesh-client warns if another code (such as <code>WBU</code>) is selected and offers the nearest Colorado region code.</p>
 <p><strong>What is shared:</strong> every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.</p>
 <p><strong>What it needs:</strong> the radio's private key, because analyzers check a login signed with it (<a href="#manual-token">Manual token</a> explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.</p>
 <p><strong>Where to run it:</strong> a radio that stays in one place gives analyzers the most useful data. MeshMapper asks for stationary observers.</p>
 <p><strong>Behavior:</strong></p>
 <ul>
 <li>It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports <code>offline</code>.</li>
-<li>If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the three feed connections.</li>
-<li>An analyzer that refuses the login or stays unreachable is shown in the section with <strong>Retry</strong>, and is tried again every 30 minutes.</li>
+<li>If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the eight feed connections.</li>
+<li>An analyzer that refuses the login, repeatedly closes right after connecting, or stays unreachable is shown in the section with <strong>Retry</strong>, and is tried again every 30 minutes.</li>
+<li>If you do not use MQTT chat, you can delete the broker under <strong>Chat connection</strong> and keep only the Observer (or manual feeds).</li>
 <li><strong>Disconnect all</strong> on the MQTT card also switches the observer off.</li>
 <li>The setting belongs to the active mesh profile.</li>
 </ul>
@@ -3910,7 +3911,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 23:14:08 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 00:04:58 UTC">December 24, 2026</span>
   </span>
 
     
