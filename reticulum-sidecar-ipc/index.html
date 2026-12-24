@@ -5294,8 +5294,8 @@ Renderer local paths (<code>clone</code> parent, artifact download dir, host con
 <td>Drop TCP/TX latch entries for disabled/removed interfaces; sticky enabled-name filter for later log lines</td>
 </tr>
 <tr>
-<td><code>reticulum:clearBleBondIssuesForOnlineInterfaces</code></td>
-<td>Clear <code>bleBondRemoved</code> / <code>blePairingTimedOut</code> latches after named interfaces report online</td>
+<td><code>reticulum:clearInterfaceIssuesForOnlineInterfaces</code></td>
+<td>Clear BLE bond/pairing and TCP connect/RST/EOF latches after named interfaces report online</td>
 </tr>
 <tr>
 <td><code>reticulum:proxyGet</code> / <code>proxyPost</code> / <code>proxyPut</code> / <code>proxyDelete</code></td>
@@ -5375,7 +5375,7 @@ Renderer local paths (<code>clone</code> parent, artifact download dir, host con
 </tr>
 </tbody>
 </table>
-<p><code>getStatus</code> / <code>onStatus</code> may include <code>interfaceIssueAlert</code> (TCP connect failures, TX queue drops — including BLE / bond-stale cause keys used by Diagnostics and Connection hints, link-delivery timeouts, transport saturation / slow queries, <strong><code>bleBondRemoved</code></strong> stale RNode bonds (cleared when that interface reports online again, on stack stop / interface remove, or after the 5‑minute stale window), <strong><code>blePairingTimedOut</code></strong> OS passkey / TX-read timeouts). Per-entry latch timestamps use a <strong>5-minute</strong> stale window (<code>RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS</code>) for most issues; Connection syncs <strong>enabled</strong> interface names via <code>syncInterfaceIssueScope</code> so disabling or removing an interface clears that name immediately and rejects re-latch from lagging log lines. After a BLE RNode recovers, <code>clearBleBondIssuesForOnlineInterfaces</code> clears bond/pairing latches immediately. Stopping the stack (or unexpected process exit) clears the tracker.</p>
+<p><code>getStatus</code> / <code>onStatus</code> may include <code>interfaceIssueAlert</code> (TCP connect failures, TX queue drops — including BLE / bond-stale cause keys used by Diagnostics and Connection hints, link-delivery timeouts, transport saturation / slow queries, <strong><code>bleBondRemoved</code></strong> stale RNode bonds (cleared when that interface reports online again, on stack stop / interface remove, or after the 5‑minute stale window), <strong><code>blePairingTimedOut</code></strong> OS passkey / TX-read timeouts). Per-entry latch timestamps use a <strong>5-minute</strong> stale window (<code>RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS</code>) for most issues; Connection syncs <strong>enabled</strong> interface names via <code>syncInterfaceIssueScope</code> so disabling or removing an interface clears that name immediately and rejects re-latch from lagging log lines. After an interface recovers, <code>clearInterfaceIssuesForOnlineInterfaces</code> clears bond/pairing and TCP connect/RST/EOF latches observed at or before the renderer's observation timestamp immediately, while keeping any newer failure logged after that observation. Stopping the stack (or unexpected process exit) clears the tracker.</p>
 <p><strong><code>propagation_sync</code> WebSocket payload:</strong> <code>{ active: boolean, progress: number, message: string | null }</code>. Progress uses 0–100 driven by the <strong>client <code>/get</code> download</strong> (Establishing ≈10 … Complete ≈100). Sticky success emits <code>active:false, progress:100</code>; cancel/stall/failure emit <code>active:false, progress:0</code> (and must not emit a trailing 100). Sync <code>POST /api/v1/propagation/sync</code> may return <code>PROPAGATION_PATH_UNKNOWN</code>, <code>PROPAGATION_RETRIEVE_BUSY</code>, <code>PROPAGATION_SYNC_OUTBOUND_BUSY</code>, <code>PROPAGATION_STACK_NOT_LIVE</code>, <code>PROPAGATION_IDENTITY_UNKNOWN</code>, <code>PROPAGATION_TARGET_NOT_PN</code>, <code>PROPAGATION_PEERING_STAMP_FAILED</code>, <code>PROPAGATION_PEER_COST_EXCEEDS_MAX</code>, or <code>LOCAL_PROPAGATION_SYNC_UNSUPPORTED</code>. Add may return <code>PROPAGATION_OFFER_UNSUPPORTED</code> / probe timeout failures.</p>
 <p>SQLite chat history uses separate <code>db:*</code> handlers (<code>getReticulumMessages</code>, <code>saveReticulumMessage</code>, <code>searchReticulumMessages</code>, <code>deleteReticulumMessage</code>, destination upserts), not sidecar HTTP. Remote saved addresses / inbound policy and RRC room history also use dedicated <code>db:*</code> handlers (not sidecar HTTP).</p>
 <table>
@@ -5441,7 +5441,7 @@ Renderer local paths (<code>clone</code> parent, artifact download dir, host con
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 20, 2026 03:30:17 UTC">December 20, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 01:18:55 UTC">December 24, 2026</span>
   </span>
 
     
