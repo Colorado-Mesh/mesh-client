@@ -71,6 +71,7 @@ import { useHostLinkMeter } from '../hooks/useHostLinkMeter';
 import { useNowMs } from '../hooks/useNowMs';
 import {
   flushPendingMqttSave,
+  flushPendingMqttSaveAsync,
   getMqttSettingsStorageKey,
   loadProtocolMqttSettings,
   persistMqttSettingsIfChanged,
@@ -131,6 +132,7 @@ import {
 } from '../lib/lastConnectionStorage';
 import { letsMeshPresetConfigurationDeviation } from '../lib/letsMeshConnectionGuards';
 import {
+  COLORADO_MESH_HOST,
   LETSMESH_HOST_EU,
   LETSMESH_HOST_US,
   letsMeshMqttUsernameFromIdentity,
@@ -158,6 +160,7 @@ import {
   MeshcoreMqttConnectError,
   prepareMeshcoreMqttConnect,
 } from '../lib/meshcoreMqttConnect';
+import { MESHCORE_MQTT_DEFAULTS } from '../lib/meshcoreMqttDefaults';
 import {
   canEnableMeshcoreMqttFeed,
   createMeshcoreMqttFeed,
@@ -178,6 +181,13 @@ import {
   readStoredMeshcoreMqttPreset,
   usesMeshcoreDeviceSigningMqtt,
 } from '../lib/meshcoreMqttPresets';
+import {
+  beginMeshcoreChatClear,
+  bumpMeshcoreChatRevision,
+  endMeshcoreChatClear,
+  getMeshcoreChatRevision,
+  isMeshcoreChatClearInFlight,
+} from '../lib/meshcoreMqttSettingsStorage';
 import {
   isIataScopedMeshcoreMqtt,
   parseMeshcoreIataTopicPrefix,
@@ -265,6 +275,7 @@ import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { useTroubleshootStore } from '../stores/troubleshootStore';
 import { BleWeakSignalBanner } from './BleWeakSignalBanner';
 import { HostLinkChart } from './charts/HostLinkChart';
+import { ColoradoMeshIataWarning } from './ColoradoMeshIataWarning';
 import { ConfirmModal } from './ConfirmModal';
 import { ConnectingStepper } from './ConnectingStepper';
 import {
@@ -765,6 +776,8 @@ function LoraConnectionPanelImpl({
   const [meshcoreChatName, setMeshcoreChatName] = useState(() => loadMeshcoreMqttChatName());
   const meshcoreFeedsRef = useRef(meshcoreFeeds);
   meshcoreFeedsRef.current = meshcoreFeeds;
+  const meshcoreChatConfigured =
+    Boolean(meshcoreMqttSettings.server.trim()) || meshcorePreset !== 'custom';
   const meshcoreChatLabel =
     meshcoreChatName.trim() ||
     (meshcorePreset === 'custom'
@@ -786,7 +799,6 @@ function LoraConnectionPanelImpl({
   const [meshcoreDirtyConnections, setMeshcoreDirtyConnections] = useState<Record<string, boolean>>(
     {},
   );
-  const meshcoreChatRevisionRef = useRef(0);
   const meshcoreFeedRevisionRef = useRef<Record<string, number>>({});
   const meshcoreFeedAttemptRef = useRef<Record<string, number>>({});
   const meshcoreAttemptSeqRef = useRef(0);
@@ -1174,6 +1186,8 @@ function LoraConnectionPanelImpl({
   // Travel/mesh profile switch: flush debounced MQTT edits, then reload live MQTT UI from storage.
   useEffect(() => {
     const onFlush = () => {
+      // Switching mesh profiles supersedes any pending MeshCore chat clear before it can commit.
+      bumpMeshcoreChatRevision();
       flushPendingMqttSave(mqttSaveTimerRef, MESHTASTIC_MQTT_SETTINGS_KEY, mqttSettingsRef.current);
       flushPendingMqttSave(
         meshcoreMqttSaveTimerRef,
@@ -1187,6 +1201,7 @@ function LoraConnectionPanelImpl({
       );
     };
     const onRebound = () => {
+      bumpMeshcoreChatRevision();
       const nextMt = loadMqttSettings();
       const nextMc = loadMeshcoreMqttSettings();
       const nextCm = loadMeshcomMqttSettings();
@@ -1269,9 +1284,10 @@ function LoraConnectionPanelImpl({
   /** Edit the chat connection (`null`) or one feed, whichever the open editor is on. */
   const setMeshcoreConnectionSettings = useCallback(
     (feedId: string | null, value: React.SetStateAction<MQTTSettings>) => {
+      if (feedId === null && isMeshcoreChatClearInFlight()) return;
       markMeshcoreDirty(feedId ?? MESHCORE_MQTT_CHAT_CONNECTION_ID);
       if (feedId === null) {
-        meshcoreChatRevisionRef.current += 1;
+        bumpMeshcoreChatRevision();
         setMeshcoreMqttSettings(value);
         return;
       }
@@ -3433,18 +3449,29 @@ function LoraConnectionPanelImpl({
   }
 
   // ─── Shared MQTT section ────────────────────────────────────────
-  const disconnectMqtt = (reason: string, connectionId?: string) => {
+  const disconnectMqttAsync = (
+    reason: string,
+    connectionId?: string,
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
     markMqttUserDisconnect();
     const mqttProtocol =
       protocol === 'meshcore' ? 'meshcore' : protocol === 'meshcom' ? 'meshcom' : 'meshtastic';
     const request = connectionId
       ? window.electronAPI.mqtt.disconnect(mqttProtocol, connectionId)
       : window.electronAPI.mqtt.disconnect(mqttProtocol);
-    request.catch((err: unknown) => {
-      console.warn(
-        `mcL0409 [ConnectionPanel] mqtt.disconnect (${reason}) failed: ` + errLikeToLogString(err),
-      );
-    });
+    return request
+      .then(() => ({ ok: true as const }))
+      .catch((err: unknown) => {
+        console.warn(
+          `mcL0409 [ConnectionPanel] mqtt.disconnect (${reason}) failed: ` +
+            errLikeToLogString(err),
+        );
+        return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
+      });
+  };
+
+  const disconnectMqtt = (reason: string, connectionId?: string) => {
+    void disconnectMqttAsync(reason, connectionId);
   };
 
   const mqttAuthDocsLink =
@@ -3536,11 +3563,12 @@ function LoraConnectionPanelImpl({
   };
 
   const connectMeshcoreChatNow = () => {
+    if (isMeshcoreChatClearInFlight()) return;
     setMqttError(null);
     void (async () => {
       // Always the chat entry, even when the editor is pointed at an analyzer feed.
       const chatSettings = meshcoreMqttSettings;
-      const revision = meshcoreChatRevisionRef.current;
+      const revision = bumpMeshcoreChatRevision();
       const prepared = await prepareMeshcoreMqttConnect({
         preset: meshcorePreset,
         settings: { ...chatSettings, mqttTransportProtocol: 'meshcore' },
@@ -3551,6 +3579,7 @@ function LoraConnectionPanelImpl({
           : undefined,
       });
       if (!prepared.ok) {
+        if (getMeshcoreChatRevision() !== revision) return;
         const { failure } = prepared;
         setMqttError(
           failure.errorKey
@@ -3559,11 +3588,9 @@ function LoraConnectionPanelImpl({
         );
         return;
       }
+      if (getMeshcoreChatRevision() !== revision) return;
       // Never overwrite a newer draft edited while preparation was awaiting.
-      if (
-        prepared.settings.topicPrefix !== chatSettings.topicPrefix &&
-        meshcoreChatRevisionRef.current === revision
-      ) {
+      if (prepared.settings.topicPrefix !== chatSettings.topicPrefix) {
         setMeshcoreMqttSettings((prev) => ({
           ...prev,
           topicPrefix: prepared.settings.topicPrefix,
@@ -3571,7 +3598,7 @@ function LoraConnectionPanelImpl({
       }
       try {
         await window.electronAPI.mqtt.connect(prepared.settings);
-        if (meshcoreChatRevisionRef.current === revision) {
+        if (getMeshcoreChatRevision() === revision) {
           clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
         }
       } catch (err: unknown) {
@@ -3681,6 +3708,54 @@ function LoraConnectionPanelImpl({
     if (meshcoreEditorTarget === feed.id) setMeshcoreEditorTarget(null);
   };
 
+  /** Remove the MeshCore chat broker after main disconnect and durable persistence succeed. */
+  const clearMeshcoreChatNow = async () => {
+    if (isMeshcoreChatClearInFlight()) return;
+    const revision = beginMeshcoreChatClear();
+    try {
+      const disconnected = await disconnectMqttAsync(
+        'clear-chat',
+        MESHCORE_MQTT_CHAT_CONNECTION_ID,
+      );
+      if (getMeshcoreChatRevision() !== revision) return;
+      if (!disconnected.ok) {
+        setMqttError(disconnected.message);
+        return;
+      }
+      const cleared: MQTTSettings = {
+        ...MESHCORE_MQTT_DEFAULTS,
+        server: '',
+        username: '',
+        password: '',
+        autoLaunch: false,
+        meshcorePacketLoggerEnabled: false,
+        tokenExpiresAt: undefined,
+      };
+      const persisted = await flushPendingMqttSaveAsync(
+        meshcoreMqttSaveTimerRef,
+        getMqttSettingsStorageKey('meshcore'),
+        cleared,
+        () => getMeshcoreChatRevision() === revision,
+      );
+      if (getMeshcoreChatRevision() !== revision) return;
+      if (!persisted) {
+        setMqttError(t('connectionPanel.meshcoreFeeds.saveFailed'));
+        return;
+      }
+      clearMeshcoreDirty(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+      setMqttError(null);
+      setMqttWarning(null);
+      setMeshcoreChatName('');
+      setMeshcorePreset('custom');
+      meshcoreMqttSettingsRef.current = cleared;
+      setMeshcoreMqttSettings(cleared);
+      setRendererStorageItem('mesh-client:mqttPreset:meshcore', 'custom');
+      if (meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID) setMeshcoreEditorTarget(null);
+    } finally {
+      endMeshcoreChatClear();
+    }
+  };
+
   const connectMeshcoreBroker = (connectionId: string): void => {
     closeMeshcoreBrokerEditor();
     if (connectionId === MESHCORE_MQTT_CHAT_CONNECTION_ID) {
@@ -3772,11 +3847,15 @@ function LoraConnectionPanelImpl({
           }
         }}
         onDelete={
-          !isChat && feed
+          isChat
             ? () => {
-                deleteMeshcoreFeedNow(feed);
+                void clearMeshcoreChatNow();
               }
-            : undefined
+            : feed
+              ? () => {
+                  deleteMeshcoreFeedNow(feed);
+                }
+              : undefined
         }
       >
         {editor}
@@ -3790,15 +3869,30 @@ function LoraConnectionPanelImpl({
         <p id="conn-meshcore-chat" className="text-muted text-xs">
           {t('connectionPanel.meshcoreFeeds.chatOption')}
         </p>
-        <ul className="space-y-1.5" aria-labelledby="conn-meshcore-chat">
-          {meshcoreBrokerRow({
-            id: MESHCORE_MQTT_CHAT_CONNECTION_ID,
-            name: meshcoreChatLabel,
-            isChat: true,
-            status: meshcoreConnectionStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID),
-            settings: meshcoreMqttSettings,
-          })}
-        </ul>
+        {meshcoreChatConfigured ? (
+          <ul className="space-y-1.5" aria-labelledby="conn-meshcore-chat">
+            {meshcoreBrokerRow({
+              id: MESHCORE_MQTT_CHAT_CONNECTION_ID,
+              name: meshcoreChatLabel,
+              isChat: true,
+              status: meshcoreConnectionStatus(MESHCORE_MQTT_CHAT_CONNECTION_ID),
+              settings: meshcoreMqttSettings,
+            })}
+          </ul>
+        ) : (
+          <div className="border-ink-700 bg-ink-950/40 flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1.5">
+            <p className="text-muted text-xs">{t('connectionPanel.meshcoreFeeds.noChatBroker')}</p>
+            <Button
+              size="sm"
+              onClick={() => {
+                setMeshcoreEditorTarget(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+                setMeshcoreEditorNonce((n) => n + 1);
+              }}
+            >
+              {t('connectionPanel.meshcoreFeeds.addChatBroker')}
+            </Button>
+          </div>
+        )}
       </div>
     ) : null;
 
@@ -4334,6 +4428,16 @@ function LoraConnectionPanelImpl({
             {t('connectionPanel.topicPrefixInvalidIata')}
           </p>
         ) : null}
+        {protocol === 'meshcore' &&
+        (activeMeshcorePreset === 'coloradomesh' ||
+          activeMqttSettings.server.trim().toLowerCase() === COLORADO_MESH_HOST) ? (
+          <ColoradoMeshIataWarning
+            topicPrefix={activeMqttSettings.topicPrefix}
+            onApplyTopicPrefix={(next) => {
+              updateMqtt('topicPrefix', next, false);
+            }}
+          />
+        ) : null}
         {radioMqttRootDiverges ? (
           <p className="text-xs text-orange-400" role="status">
             {t('connectionPanel.radioMqttRootDivergesWarning', {
@@ -4384,32 +4488,33 @@ function LoraConnectionPanelImpl({
     </>
   );
 
-  const mqttBrokerSummary = (
-    <div data-testid="mqtt-broker-summary" className="space-y-2">
-      <LabelValueGrid>
-        <LabelValue label={t('connectionPanel.server')} mono>
-          {mqttSummarySettings.server}:{mqttSummarySettings.port}
-        </LabelValue>
-        {protocol === 'meshcore' &&
-          /^v1_[0-9a-f]{64}$/i.test(mqttSummarySettings.username ?? '') && (
+  const mqttBrokerSummary =
+    protocol === 'meshcore' && !meshcoreChatConfigured ? null : (
+      <div data-testid="mqtt-broker-summary" className="space-y-2">
+        <LabelValueGrid>
+          <LabelValue label={t('connectionPanel.server')} mono>
+            {mqttSummarySettings.server}:{mqttSummarySettings.port}
+          </LabelValue>
+          {protocol === 'meshcore' &&
+            /^v1_[0-9a-f]{64}$/i.test(mqttSummarySettings.username ?? '') && (
+              <LabelValue label={t('connectionPanel.from')} mono>
+                {mqttSummarySettings.username?.slice(3)}
+              </LabelValue>
+            )}
+          {protocol === 'meshtastic' && state.myNodeNum > 0 && (
             <LabelValue label={t('connectionPanel.from')} mono>
-              {mqttSummarySettings.username?.slice(3)}
+              {formatMeshtasticNodeId(state.myNodeNum)}
             </LabelValue>
           )}
-        {protocol === 'meshtastic' && state.myNodeNum > 0 && (
-          <LabelValue label={t('connectionPanel.from')} mono>
-            {formatMeshtasticNodeId(state.myNodeNum)}
+          <LabelValue label={t('connectionPanel.topic')} mono>
+            {mqttSummaryTopic}
           </LabelValue>
-        )}
-        <LabelValue label={t('connectionPanel.topic')} mono>
-          {mqttSummaryTopic}
-        </LabelValue>
-      </LabelValueGrid>
-      {protocol !== 'meshcore' ? (
-        <MqttLinkActivity protocol={protocol} active={mqttLive} expectsInbound />
-      ) : null}
-    </div>
-  );
+        </LabelValueGrid>
+        {protocol !== 'meshcore' ? (
+          <MqttLinkActivity protocol={protocol} active={mqttLive} expectsInbound />
+        ) : null}
+      </div>
+    );
 
   const meshtasticPresetPicker = (
     <div data-setting-anchor="connection.mqtt.meshtasticPreset" className="space-y-1">
@@ -4593,18 +4698,27 @@ function LoraConnectionPanelImpl({
 
   const mqttBrokerDetails =
     protocol === 'meshcore' ? (
-      <MqttBrokerEditor
-        key={`meshcore-chat-editor-${meshcoreEditorNonce}`}
-        title={t('connectionPanel.meshcoreFeeds.editSettingsFor', { name: meshcoreChatLabel })}
-        defaultOpen={meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID}
-        onToggle={(open) => {
-          // Opened by its own bar while a feed is being edited: the fields move here.
-          if (open && editingMeshcoreFeed)
-            setMeshcoreEditorTarget(MESHCORE_MQTT_CHAT_CONNECTION_ID);
-        }}
-      >
-        {editingMeshcoreFeed ? null : meshcoreEditorBody(null)}
-      </MqttBrokerEditor>
+      meshcoreChatConfigured || meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID ? (
+        <MqttBrokerEditor
+          key={`meshcore-chat-editor-${meshcoreEditorNonce}`}
+          title={t('connectionPanel.meshcoreFeeds.editSettingsFor', { name: meshcoreChatLabel })}
+          defaultOpen={meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID}
+          onToggle={(open) => {
+            // Opened by its own bar while a feed is being edited: the fields move here.
+            if (open && editingMeshcoreFeed) {
+              setMeshcoreEditorTarget(MESHCORE_MQTT_CHAT_CONNECTION_ID);
+            } else if (
+              !open &&
+              !meshcoreChatConfigured &&
+              meshcoreEditorTarget === MESHCORE_MQTT_CHAT_CONNECTION_ID
+            ) {
+              setMeshcoreEditorTarget(null);
+            }
+          }}
+        >
+          {editingMeshcoreFeed ? null : meshcoreEditorBody(null)}
+        </MqttBrokerEditor>
+      ) : null
     ) : !mqttConnected ? (
       <MqttBrokerEditor title={t('connectionPanel.mqttBrokerSettings')}>
         {mqttConnectionFields}
@@ -4653,75 +4767,81 @@ function LoraConnectionPanelImpl({
     />
   );
 
-  const mqttSharedOptions = (
-    <>
-      <div data-setting-anchor="connection.mqtt.maxRetries">
-        {maxRetriesStepper(
-          mqttConnected ? 'mqtt-max-retries-when-connected' : 'mqtt-max-retries',
-          mqttSummarySettings,
-          (maxRetries) => {
-            if (editingMeshcoreFeed) {
-              setMeshcoreConnectionSettings(null, (prev) => ({ ...prev, maxRetries }));
-            } else {
-              updateMqtt('maxRetries', maxRetries, false);
-            }
-          },
-        )}
-      </div>
-      {!mqttConnected && protocol === 'meshtastic' && (
-        <div data-setting-anchor="connection.mqtt.channelPsks" className="space-y-1">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="mqtt-channel-psks" className="text-muted text-xs">
-              {t('connectionPanel.channelPsks')}
-            </label>
-            <HelpTooltip text={t('connectionPanel.channelPsksHelp')} />
+  const mqttSharedOptions =
+    protocol === 'meshcore' && !meshcoreChatConfigured ? null : (
+      <>
+        <div data-setting-anchor="connection.mqtt.maxRetries">
+          {maxRetriesStepper(
+            mqttConnected ? 'mqtt-max-retries-when-connected' : 'mqtt-max-retries',
+            mqttSummarySettings,
+            (maxRetries) => {
+              if (editingMeshcoreFeed) {
+                setMeshcoreConnectionSettings(null, (prev) => ({ ...prev, maxRetries }));
+              } else {
+                updateMqtt('maxRetries', maxRetries, false);
+              }
+            },
+          )}
+        </div>
+        {!mqttConnected && protocol === 'meshtastic' && (
+          <div data-setting-anchor="connection.mqtt.channelPsks" className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="mqtt-channel-psks" className="text-muted text-xs">
+                {t('connectionPanel.channelPsks')}
+              </label>
+              <HelpTooltip text={t('connectionPanel.channelPsksHelp')} />
+            </div>
+            <textarea
+              id="mqtt-channel-psks"
+              rows={5}
+              value={channelPskDraft}
+              onChange={(e) => {
+                setChannelPskDraft(e.target.value);
+                setChannelPskWarn(null);
+              }}
+              onBlur={() => {
+                commitChannelPskDraft();
+              }}
+              className={`${TEXTAREA_CLASS} resize-none font-mono`}
+              placeholder={t('connectionPanel.channelPsksPlaceholder')}
+              spellCheck={false}
+            />
+            {channelPskWarn && (
+              <p className="text-xs text-orange-300/90" role="status">
+                {channelPskWarn}
+              </p>
+            )}
+            {showMqttOnlyChannelPskIndexHint && (
+              <p className="text-xs text-orange-300/90" role="status">
+                {t('connectionPanel.channelPsksMqttOnlyIndexHint')}
+              </p>
+            )}
+            <p className="text-muted text-xs">
+              {t('connectionPanel.channelPsksPrivateUplinkNote')}
+            </p>
           </div>
-          <textarea
-            id="mqtt-channel-psks"
-            rows={5}
-            value={channelPskDraft}
-            onChange={(e) => {
-              setChannelPskDraft(e.target.value);
-              setChannelPskWarn(null);
-            }}
-            onBlur={() => {
-              commitChannelPskDraft();
-            }}
-            className={`${TEXTAREA_CLASS} resize-none font-mono`}
-            placeholder={t('connectionPanel.channelPsksPlaceholder')}
-            spellCheck={false}
-          />
-          {channelPskWarn && (
-            <p className="text-xs text-orange-300/90" role="status">
-              {channelPskWarn}
-            </p>
-          )}
-          {showMqttOnlyChannelPskIndexHint && (
-            <p className="text-xs text-orange-300/90" role="status">
-              {t('connectionPanel.channelPsksMqttOnlyIndexHint')}
-            </p>
-          )}
-          <p className="text-muted text-xs">{t('connectionPanel.channelPsksPrivateUplinkNote')}</p>
-        </div>
-      )}
-      {!mqttConnected && protocol !== 'meshcore' && (
-        <div data-setting-anchor="connection.mqtt.autoConnect" className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="mqttAutoLaunch"
-            checked={activeMqttSettings.autoLaunch}
-            onChange={(e) => {
-              updateMqtt('autoLaunch', e.target.checked, false);
-            }}
-            className={CHECKBOX_CLASS}
-          />
-          <label htmlFor="mqttAutoLaunch" className="text-body text-ink-200 cursor-pointer">
-            {t('connectionPanel.autoConnect')}
-          </label>
-        </div>
-      )}
-    </>
-  );
+        )}
+        {!mqttConnected && protocol !== 'meshcore' && (
+          <div
+            data-setting-anchor="connection.mqtt.autoConnect"
+            className="flex items-center gap-2"
+          >
+            <input
+              type="checkbox"
+              id="mqttAutoLaunch"
+              checked={activeMqttSettings.autoLaunch}
+              onChange={(e) => {
+                updateMqtt('autoLaunch', e.target.checked, false);
+              }}
+              className={CHECKBOX_CLASS}
+            />
+            <label htmlFor="mqttAutoLaunch" className="text-body text-ink-200 cursor-pointer">
+              {t('connectionPanel.autoConnect')}
+            </label>
+          </div>
+        )}
+      </>
+    );
 
   const mqttConnectActions =
     !mqttConnected && protocol !== 'meshcore' ? (

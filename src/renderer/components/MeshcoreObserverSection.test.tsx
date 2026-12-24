@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
+import { setMeshcoreIataAirportsForTests } from '@/renderer/lib/meshcoreMqttIataCatalog';
 import { MESHCORE_OBSERVER_STORAGE_KEY } from '@/renderer/lib/meshcoreObserverFlags';
 import {
   loadMeshcoreObserverSettings,
+  MESHCORE_OBSERVER_ANALYZERS,
   saveMeshcoreObserverSettings,
 } from '@/renderer/lib/meshcoreObserverSettings';
 import {
@@ -53,6 +55,7 @@ const analyzer = (name: string | RegExp) => screen.getByRole('checkbox', { name 
 describe('MeshcoreObserverSection', () => {
   beforeEach(() => {
     localStorage.removeItem(MESHCORE_OBSERVER_STORAGE_KEY);
+    setMeshcoreIataAirportsForTests(null);
     resetMeshcoreObserverStoreForTests();
     engine.reconcile.mockClear();
     mainAnswers({ active: false });
@@ -104,19 +107,21 @@ describe('MeshcoreObserverSection', () => {
     expect(loadMeshcoreObserverSettings()).toEqual(ON);
   });
 
-  it('allows three analyzers and no more', async () => {
+  it('allows selecting all eight built-in analyzers', async () => {
     const user = userEvent.setup();
     saveMeshcoreObserverSettings(ON);
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
     await user.click(analyzer(/^Waev/));
-    expect(loadMeshcoreObserverSettings().analyzers).toEqual([...ON.analyzers, 'waev']);
-    expect(analyzer(/^EastMesh/)).toBeDisabled();
-    expect(screen.getByRole('group', { name: 'Analyzers' })).toHaveAccessibleDescription(
-      /up to 3/i,
-    );
-    await user.click(analyzer(/^MeshMapper/));
-    expect(loadMeshcoreObserverSettings().analyzers).toEqual(['letsmesh-us', 'waev']);
+    await user.click(analyzer(/^Colorado Mesh/));
+    expect(loadMeshcoreObserverSettings().analyzers).toEqual([
+      ...ON.analyzers,
+      'waev',
+      'coloradomesh',
+    ]);
     expect(analyzer(/^EastMesh/)).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Analyzers' })).toHaveAccessibleDescription(
+      `Pick up to ${MESHCORE_OBSERVER_ANALYZERS.length}; they use the same connection slots as feeds. Works best with a radio that stays in one place.`,
+    );
   });
 
   it.each<[MeshcoreObserverPhase, RegExp]>([
@@ -129,7 +134,7 @@ describe('MeshcoreObserverSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(text);
   });
 
-  it('shows how much was shared, when, and each analyzer state', async () => {
+  it('shows partial sharing status when only some chosen analyzers are connected', async () => {
     saveMeshcoreObserverSettings(ON);
     mainAnswers({
       packetsShared: 1234,
@@ -139,7 +144,7 @@ describe('MeshcoreObserverSection', () => {
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
     phase('running');
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/sharing/i);
+      expect(screen.getByRole('status')).toHaveTextContent('Sharing with 1 of 2 analyzers.');
     });
     // Outside the live region, so a screen reader does not read every new count.
     expect(screen.getByText('Packets shared: 1,234. Last one: 2m ago.')).toBeInTheDocument();
@@ -149,17 +154,70 @@ describe('MeshcoreObserverSection', () => {
     expect(within(list).getByText('Connecting')).toBeInTheDocument();
   });
 
-  it.each(['connecting', 'disconnected'] as const)(
-    'reads as connecting, not as sharing or off, while the only analyzer is %s',
-    async (status) => {
-      saveMeshcoreObserverSettings({ ...ON, analyzers: ['letsmesh-us'] });
-      mainAnswers({ servers: { 'mqtt-us-v1.letsmesh.net': status } });
-      render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
-      phase('running');
-      expect(await screen.findByText('Connecting')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(/no analyzer is connected/i);
-    },
-  );
+  it('shows full sharing status once every chosen analyzer is connected', async () => {
+    saveMeshcoreObserverSettings(ON);
+    mainAnswers({
+      packetsShared: 12,
+      lastPacketAt: Date.now() - 5_000,
+      servers: { 'mqtt-us-v1.letsmesh.net': 'connected', 'mqtt.meshmapper.net': 'connected' },
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    phase('running');
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Sharing what this radio hears.');
+    });
+  });
+
+  it('distinguishes connecting from reconnecting and offers Retry on dropped analyzers', async () => {
+    const user = userEvent.setup();
+    saveMeshcoreObserverSettings(ON);
+    mainAnswers({
+      servers: { 'mqtt-us-v1.letsmesh.net': 'connecting', 'mqtt.meshmapper.net': 'disconnected' },
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    phase('running');
+    expect(await screen.findByText('Connecting')).toBeInTheDocument();
+    expect(screen.getByText('Reconnecting')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/no analyzer is connected/i);
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true });
+  });
+
+  it('does not offer Retry when the only reconnecting analyzer is owned by a shared chat or feed session', async () => {
+    saveMeshcoreObserverSettings(ON);
+    mainAnswers({
+      servers: { 'mqtt-us-v1.letsmesh.net': 'connected', 'mqtt.meshmapper.net': 'disconnected' },
+      sharedServers: ['mqtt.meshmapper.net'],
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    phase('running');
+    expect(await screen.findByText('Reconnecting')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('warns when Colorado Mesh is checked with an unsupported IATA and switches on click', async () => {
+    const user = userEvent.setup();
+    setMeshcoreIataAirportsForTests([
+      {
+        code: 'DEN',
+        name: 'Denver International Airport',
+        city: 'Denver',
+        lat: 39.8607,
+        lon: -104.6854,
+      },
+      { code: 'WBU', name: 'Boulder Municipal', city: 'Boulder', lat: 40.0374, lon: -105.2311 },
+    ]);
+    saveMeshcoreObserverSettings({
+      enabled: true,
+      topicPrefix: 'meshcore/WBU',
+      analyzers: ['letsmesh-us', 'coloradomesh'],
+    });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore/WBU" />);
+    expect(screen.getByText(/WBU is rejected by the broker/i)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Use DEN' }));
+    expect(loadMeshcoreObserverSettings().topicPrefix).toBe('meshcore/DEN');
+    expect(screen.queryByText(/WBU is rejected by the broker/i)).toBeNull();
+  });
 
   it('shows why an analyzer failed and tries again on request', async () => {
     const user = userEvent.setup();

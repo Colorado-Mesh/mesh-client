@@ -63,6 +63,16 @@ describe('meshcoreMqttUserFacingHint', () => {
     });
   });
 
+  it('maps repeated post-CONNACK broker closes to a localized hint key', () => {
+    expect(
+      meshcoreMqttUserFacingHint(
+        'Broker closed the connection right after connecting (repeatedly). Check Area IATA, topic prefix, or broker access.',
+      ),
+    ).toEqual({
+      key: 'meshcore.mqttHints.brokerClosedAfterConnect',
+    });
+  });
+
   it('passes through unrelated messages unchanged', () => {
     expect(meshcoreMqttUserFacingHint('Something else')).toBe('Something else');
   });

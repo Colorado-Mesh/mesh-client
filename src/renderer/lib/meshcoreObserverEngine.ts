@@ -170,7 +170,7 @@ async function runPass(retryErrors: boolean): Promise<void> {
   });
   useMeshcoreObserverStore.setState({ phase: 'running' });
 
-  const { servers } = await window.electronAPI.mqtt.getMeshcoreObserverState();
+  const { servers, sharedServers } = await window.electronAPI.mqtt.getMeshcoreObserverState();
   for (const analyzer of analyzers) {
     const status = servers[analyzer.server];
     if (status === 'connected') setFailure(analyzer.id, undefined);
@@ -179,6 +179,13 @@ async function runPass(retryErrors: boolean): Promise<void> {
     if (status === 'error' || failed) {
       if (!retryErrors) continue;
       // Main leaves a session alone while it waits to try again; a retry does not wait.
+      await window.electronAPI.mqtt.disconnect(
+        'meshcore',
+        meshcoreObserverConnectionId(analyzer.id),
+      );
+    } else if (retryErrors) {
+      if (sharedServers?.includes(analyzer.server)) continue;
+      // A dropped observer-owned session waiting in reconnect backoff: tear it down so Retry reconnects now.
       await window.electronAPI.mqtt.disconnect(
         'meshcore',
         meshcoreObserverConnectionId(analyzer.id),
@@ -225,8 +232,23 @@ function analyzerIdForConnection(connectionId?: string): MeshcoreObserverAnalyze
 /** Follow settings, radio, key and connection changes until the returned function is called. */
 export function startMeshcoreObserver(): () => void {
   const reconcile = () => void reconcileMeshcoreObserver();
+  let lastTopicPrefix = loadMeshcoreObserverSettings().topicPrefix;
   const onSettings = () => {
-    useMeshcoreObserverStore.setState({ failures: {} });
+    const next = loadMeshcoreObserverSettings();
+    const topicChanged = next.topicPrefix !== lastTopicPrefix;
+    lastTopicPrefix = next.topicPrefix;
+    if (!next.enabled || topicChanged) {
+      useMeshcoreObserverStore.setState({ failures: {} });
+    } else {
+      // Keep failures on still-checked analyzers so toggling another box does not hide them.
+      const prev = useMeshcoreObserverStore.getState().failures;
+      const kept = Object.fromEntries(
+        Object.entries(prev).filter(([id]) =>
+          next.analyzers.includes(id as MeshcoreObserverAnalyzerId),
+        ),
+      );
+      useMeshcoreObserverStore.setState({ failures: kept });
+    }
     reconcile();
   };
   window.addEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, onSettings);

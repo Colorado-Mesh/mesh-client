@@ -71,4 +71,6 @@ export interface MeshcoreObserverState {
   lastStatusAt: number | null;
   /** Status of the session that serves each analyzer host, whoever opened it. */
   servers: Record<string, MQTTStatus>;
+  /** Analyzer hosts currently served by a non-observer chat or manual-feed session (not in error). */
+  sharedServers?: string[];
 }

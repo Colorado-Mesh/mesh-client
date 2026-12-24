@@ -56,18 +56,19 @@ describe('meshcoreObserverSettings', () => {
   });
 
   it('drops unknown and repeated analyzers, a bad area, and anything past the limit', () => {
+    const allIds = MESHCORE_OBSERVER_ANALYZERS.map((a) => a.id);
     localStorage.setItem(
       MESHCORE_OBSERVER_STORAGE_KEY,
       JSON.stringify({
         enabled: true,
         topicPrefix: 'meshcore/#',
-        analyzers: ['waev', 'waev', 'gone', 'eastmesh', 'meshatse', 'meshmapper'],
+        analyzers: ['waev', 'waev', 'gone', ...allIds],
       }),
     );
     expect(loadMeshcoreObserverSettings()).toEqual({
       enabled: true,
       topicPrefix: '',
-      analyzers: ['waev', 'eastmesh', 'meshatse'],
+      analyzers: ['waev', ...allIds.filter((id) => id !== 'waev')],
     });
   });
 
