@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { unsupportedColoradoMeshIata } from '@/renderer/lib/coloradoMeshIata';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
@@ -25,13 +26,12 @@ import type { MQTTStatus } from '@/renderer/lib/types';
 import { useMeshcoreMqttFeedStatusStore } from '@/renderer/stores/meshcoreMqttFeedStatusStore';
 import { useMeshcoreObserverStore } from '@/renderer/stores/meshcoreObserverStore';
 import {
-  COLORADO_MESH_ALLOWED_IATA_CODES,
-  isColoradoMeshObserverAreaAllowed,
   MAX_MESHCORE_OBSERVER_ANALYZERS,
   type MeshcoreObserverState,
 } from '@/shared/meshcoreObserver';
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
+import { ColoradoMeshIataWarning } from './ColoradoMeshIataWarning';
 import { MeshcoreMqttIataSelect } from './MeshcoreMqttIataSelect';
 import { Button } from './ui/Button';
 import { CHECKBOX_CLASS } from './ui/formClasses';
@@ -65,10 +65,6 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const connectionStatuses = useMeshcoreMqttFeedStatusStore((s) => s.statuses);
   const running = settings.enabled && phase === 'running';
   const live = running ? polled : null;
-  const coloradoAreaBlocked =
-    settings.topicPrefix !== '' &&
-    settings.analyzers.includes('coloradomesh') &&
-    !isColoradoMeshObserverAreaAllowed(settings.topicPrefix);
 
   useEffect(() => {
     const reload = (event: Event) => {
@@ -132,11 +128,13 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
     switch (status) {
       case 'connected':
         return t('connectionPanel.meshcoreFeeds.statusConnected');
+      case 'connecting':
+        return t('connectionPanel.meshcoreFeeds.statusConnecting');
       case 'error':
         return t('connectionPanel.meshcoreFeeds.statusError');
-      // A dropped line waits to reconnect, so a ticked analyzer is never just "off".
+      // A dropped line waits in reconnect backoff; show it as Reconnecting instead of Off/Connecting.
       default:
-        return t('connectionPanel.meshcoreFeeds.statusConnecting');
+        return t('connectionPanel.meshcoreObserver.statusReconnecting');
     }
   };
 
@@ -148,12 +146,21 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const serverStatus = (analyzer: MeshcoreObserverAnalyzer): MQTTStatus | undefined =>
     live?.servers[analyzer.server];
   const chosen = MESHCORE_OBSERVER_ANALYZERS.filter(({ id }) => settings.analyzers.includes(id));
-  const anyConnected = chosen.some((analyzer) => serverStatus(analyzer) === 'connected');
+  const connectedCount = chosen.filter((analyzer) => serverStatus(analyzer) === 'connected').length;
+  const anyConnected = connectedCount > 0;
+  const allConnected = chosen.length > 0 && connectedCount === chosen.length;
+  const isSharedServer = (analyzer: MeshcoreObserverAnalyzer): boolean =>
+    live?.sharedServers?.includes(analyzer.server) === true;
   const canRetry =
     running &&
-    chosen.some(
-      (analyzer) => failures[analyzer.id] !== undefined || serverStatus(analyzer) === 'error',
-    );
+    chosen.some((analyzer) => {
+      const status = serverStatus(analyzer);
+      return (
+        failures[analyzer.id] !== undefined ||
+        status === 'error' ||
+        (status === 'disconnected' && !isSharedServer(analyzer))
+      );
+    });
 
   const phaseText = (): string | null => {
     if (!meshcoreObserverReady(settings)) {
@@ -165,9 +172,14 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
       case 'key':
         return t('connectionPanel.meshcoreObserver.statusKey');
       case 'running':
-        return anyConnected
-          ? t('connectionPanel.meshcoreObserver.statusSharing')
-          : t('connectionPanel.meshcoreObserver.statusConnecting');
+        if (allConnected) return t('connectionPanel.meshcoreObserver.statusSharing');
+        if (anyConnected) {
+          return t('connectionPanel.meshcoreObserver.statusSharingPartial', {
+            connected: connectedCount,
+            total: chosen.length,
+          });
+        }
+        return t('connectionPanel.meshcoreObserver.statusConnecting');
       default:
         return null;
     }
@@ -177,7 +189,16 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
     const checked = settings.analyzers.includes(analyzer.id);
     const failure = running && checked ? failures[analyzer.id] : undefined;
     const status = failure ? 'error' : checked ? serverStatus(analyzer) : undefined;
+    const showColoradoIataWarning =
+      analyzer.id === 'coloradomesh' &&
+      checked &&
+      unsupportedColoradoMeshIata(settings.topicPrefix) !== null;
     const failureId = `${idBase}-${analyzer.id}-failure`;
+    const coloradoWarningId = `${idBase}-${analyzer.id}-iata-warning`;
+    const describedBy =
+      [failure ? failureId : null, showColoradoIataWarning ? coloradoWarningId : null]
+        .filter((value): value is string => value !== null)
+        .join(' ') || undefined;
     return (
       <div key={analyzer.id} className="space-y-0.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -186,7 +207,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
               type="checkbox"
               checked={checked}
               disabled={!checked && settings.analyzers.length >= MAX_MESHCORE_OBSERVER_ANALYZERS}
-              aria-describedby={failure ? failureId : undefined}
+              aria-describedby={describedBy}
               onChange={() => {
                 save({
                   analyzers: checked
@@ -200,6 +221,16 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
           </label>
           {status ? <span className="text-muted text-xs">{statusText(status)}</span> : null}
         </div>
+        {showColoradoIataWarning ? (
+          <ColoradoMeshIataWarning
+            id={coloradoWarningId}
+            topicPrefix={settings.topicPrefix}
+            onApplyTopicPrefix={(topicPrefix) => {
+              save({ topicPrefix });
+            }}
+            className="pl-6"
+          />
+        ) : null}
         {failure ? (
           <p id={failureId} className="pl-6 text-xs text-orange-400">
             {failureText(failure)}
@@ -246,13 +277,6 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
                 save({ topicPrefix });
               }}
             />
-            {coloradoAreaBlocked ? (
-              <p role="alert" className="text-xs text-orange-400">
-                {t('connectionPanel.meshcoreObserver.coloradoBlockedArea', {
-                  allowed: COLORADO_MESH_ALLOWED_IATA_CODES.join(', '),
-                })}
-              </p>
-            ) : null}
           </div>
           <div
             role="group"

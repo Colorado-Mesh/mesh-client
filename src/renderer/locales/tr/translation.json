@@ -2126,23 +2126,26 @@
       "brokerError": "{{name}}: {{reason}}",
       "advancedTitle": "Gelişmiş: elle eklenen yayınlar",
       "advancedHelp": "Kendi sunucunuz gibi, Gözlemci’nin kapsamadığı aracılar içindir. Bir yayın, telsizinizin duyduğu paketleri telsizin durumu olmadan gönderir. En fazla {{maxSaved}} tane kaydedin; Gözlemci ile birlikte aynı anda en fazla {{maxEnabled}} tanesi bağlanır.",
-      "addFeed": "Yayın ekle"
+      "addFeed": "Yayın ekle",
+      "noChatBroker": "Sohbet komisyoncusunu yapılandırılmamış. Paketleri paylaşmak için aşağıdaki Gözlemci'yi kullanın veya MQTT sohbet için bir komisyoncu ekleyin.",
+      "addChatBroker": "Sohbet komisyoncus ekleyin"
     },
     "meshcoreObserver": {
       "title": "Gözlemci",
       "shares": "Telsizinizin duyduğu MeshCore paketlerini, telsizin adı, genel anahtarı, modeli, donanım yazılımı, radyo ayarları ve pil durumuyla birlikte seçtiğiniz analizcilerle paylaşır. Konumunuz eklenmez.",
       "analyzers": "Analizciler",
-      "coloradoBlockedArea": "Colorado Mesh yalnızca şu Area IATA kodlarını kabul eder: {{allowed}} (veya meshcore/test). Birini seçin veya Colorado Mesh'yi kapatın.",
       "coloradoOnly": "yalnızca Colorado",
       "statusSetup": "Bir bölge ve en az bir analizci seçin. O zamana kadar hiçbir şey paylaşılmaz.",
       "statusRadio": "Bir MeshCore telsizi bağlayın, paylaşım kendiliğinden başlar.",
       "statusKey": "Bu telsiz, analizcilerde oturum açmak için kullanılan özel anahtarını uygulamaya vermedi. MeshCore yapılandırmasını Radyo panelinde içe aktarın. Anahtar bu bilgisayarda kalır.",
       "statusConnecting": "Henüz bağlı bir analizci yok.",
       "statusSharing": "Bu telsizin duydukları paylaşılıyor.",
+      "statusSharingPartial": "{{total}} analizciden {{connected}} tanesiyle paylaşılıyor.",
       "noPackets": "Henüz paket duyulmadı.",
       "packets": "Paylaşılan paketler: {{packets}}. Sonuncusu: {{when}}.",
       "limit": "Tüm bağlantı yuvaları kullanımda. Bir yayının bağlantısını kesip tekrar deneyin.",
-      "help": "En fazla {{max}} tane seçin; yayınlarla aynı bağlantı yuvalarını kullanırlar. En iyi sonuç, tek bir yerde duran telsizle alınır."
+      "help": "En fazla {{max}} tane seçin; yayınlarla aynı bağlantı yuvalarını kullanırlar. En iyi sonuç, tek bir yerde duran telsizle alınır.",
+      "statusReconnecting": "Yeniden bağlanıyor"
     },
     "iataPicklist": {
       "label": "Bölge IATA kodu",
@@ -2240,7 +2243,9 @@
     "subnetMismatch": {
       "toast": "Bu bilgisayar {{local}} ağında; bu, {{target}} ile aynı ağ değil. Radyonun kullandığı ağa yeniden bağlanın.",
       "localUnknown": "Farklı bir ağ"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh sadece Colorado bölge kodlarını ({{codes}}) veya test kabul edin - {{iata}} broker tarafından reddedilin.",
+    "coloradoUseSuggestedIata": "Kullan {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
@@ -3458,7 +3463,8 @@
       "connackTimeout": "Önceden bir \"istemci hatası\" satırı görmüyorsanız TLS/WebSocket anlaşması duruyor olabilir (başka bir ağ deneyin; uygulama, WSS için IPv4'ü tercih ediyor).",
       "subscribeFailed": "Broker bu konuda joker karakter aboneliğini reddedebilir; aracı izin verirse mesajlar yine de gelebilir.",
       "keepalive": "Sunucu, MQTT ping'lerine yanıt vermeyi durdurdu (boşta kalma zaman aşımı, ağ kesintisi veya aracı oturumu kapattı). Bağlantınızı yeniden bağlayın veya kontrol edin.",
-      "tlsHandshake": "TLS el sıkışması başarısız oldu (aracı sertifikası, SNI veya ana bilgisayar). MeshMapper için mqtt.meshmapper.net (.cc değil) kullanın. Başka bir ağ deneyin veya MeshMapper ön ayarını sıfırlayın."
+      "tlsHandshake": "TLS el sıkışması başarısız oldu (aracı sertifikası, SNI veya ana bilgisayar). MeshMapper için mqtt.meshmapper.net (.cc değil) kullanın. Başka bir ağ deneyin veya MeshMapper ön ayarını sıfırlayın.",
+      "brokerClosedAfterConnect": "Broker bağlantıdan hemen sonra bağlantıyı kapattı. Alan IATA'nızı, konu ön sabitleninizi veya broker erişiminizi kontrol edin, sonra tekrar deneyin."
     }
   },
   "meshcoreContactSettings": {

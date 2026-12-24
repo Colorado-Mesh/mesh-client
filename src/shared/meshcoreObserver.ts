@@ -28,7 +28,7 @@ export const MAX_MESHCORE_OBSERVER_ANALYZERS = MAX_MESHCORE_MQTT_ENABLED_PUBLISH
  * Colorado-Mesh/meshcore-mqtt-broker). The broker closes the session on the first publish from
  * any other area; `meshcore/test` is also accepted.
  */
-export const COLORADO_MESH_ALLOWED_IATA_CODES = [
+const COLORADO_MESH_ALLOWED_IATA_CODES = [
   'ASE',
   'COS',
   'CEZ',
@@ -105,4 +105,6 @@ export interface MeshcoreObserverState {
   lastStatusAt: number | null;
   /** Status of the session that serves each analyzer host, whoever opened it. */
   servers: Record<string, MQTTStatus>;
+  /** Analyzer hosts currently served by a non-observer chat or manual-feed session (not in error). */
+  sharedServers?: string[];
 }

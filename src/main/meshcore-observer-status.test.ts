@@ -124,7 +124,10 @@ describe('parseMeshcoreObserverConfig', () => {
       'too many analyzers',
       {
         ...CONFIG,
-        servers: Array.from({ length: MAX_MESHCORE_OBSERVER_ANALYZERS + 1 }, (_, i) => `h${i}`),
+        servers: Array.from(
+          { length: MAX_MESHCORE_OBSERVER_ANALYZERS + 1 },
+          (_, i) => `h${i}.test`,
+        ),
       },
     ],
     ['a host that is not text', { ...CONFIG, servers: [7] }],

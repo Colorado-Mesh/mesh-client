@@ -2125,13 +2125,14 @@
       "brokerError": "{{name}}：{{reason}}",
       "advancedTitle": "高级：手动源",
       "advancedHelp": "用于观察者不支持的代理，例如您自己的服务器。源只发送电台收到的数据包，不包含电台状态。最多保存 {{maxSaved}} 个；与观察者合计最多同时连接 {{maxEnabled}} 个。",
-      "addFeed": "添加源"
+      "addFeed": "添加源",
+      "noChatBroker": "未配置聊天代理。使用下面的 Observer 来共享数据包,或为 MQTT 聊天添加一个代理。",
+      "addChatBroker": "添加聊天代理"
     },
     "meshcoreObserver": {
       "title": "观察者",
       "shares": "将您的电台收到的 MeshCore 数据包分享给您选择的分析平台，同时发送电台的名称、公钥、型号、固件、无线电设置和电量。不会添加您的位置。",
       "analyzers": "分析平台",
-      "coloradoBlockedArea": "Colorado Mesh 仅接受以下 Area IATA 代码：{{allowed}}（或 meshcore/test）。请选择其中之一，或关闭 Colorado Mesh.",
       "coloradoOnly": "仅限科罗拉多",
       "statusSetup": "请选择一个区域和至少一个分析平台。在此之前不会分享任何内容。",
       "statusRadio": "连接 MeshCore 电台后，分享会自动开始。",
@@ -2141,7 +2142,9 @@
       "noPackets": "尚未收到数据包。",
       "packets": "已分享数据包：{{packets}}。最近一次：{{when}}。",
       "limit": "所有连接槽位都在使用中。请断开一个源，然后重试。",
-      "help": "最多选择 {{max}} 个；它们与源共用连接槽位。最适合固定在一处的电台。"
+      "help": "最多选择 {{max}} 个；它们与源共用连接槽位。最适合固定在一处的电台。",
+      "statusReconnecting": "重新连接",
+      "statusSharingPartial": "与 {{total}} 的 {{connected}} 分析器共享。"
     },
     "iataPicklist": {
       "label": "IATA区域",
@@ -2239,7 +2242,9 @@
     "subnetMismatch": {
       "toast": "这台计算机处于 {{local}} 上,它与 {{target}} 的网络不同。重新加入无线电正在使用的网络。",
       "localUnknown": "不同的网络"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh 仅接受科罗拉多地区代码({{codes}})或测试——{{iata}} 被代理拒绝。",
+    "coloradoUseSuggestedIata": "使用 {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "无法加载会员： {{message}}",
@@ -3453,7 +3458,8 @@
       "connackTimeout": "如果您之前没有看到“客户端错误”行，则 TLS/WebSocket 握手可能会停止（尝试另一个网络；应用程序更喜欢使用 IPv4 作为 WSS）。",
       "subscribeFailed": "经纪商可能会拒绝通配符订阅该主题；如果代理允许，消息仍然可能到达。",
       "keepalive": "服务器停止响应 MQTT ping（空闲超时、网络中断或代理关闭会话）。重新连接或检查您的链接。",
-      "tlsHandshake": "TLS握手失败（ Broker证书、SNI或主机）。对于MeshMapper ，使用mqtt.meshmapper.net （而不是.cc ）。尝试其他网络或重置MeshMapper预设。"
+      "tlsHandshake": "TLS握手失败（ Broker证书、SNI或主机）。对于MeshMapper ，使用mqtt.meshmapper.net （而不是.cc ）。尝试其他网络或重置MeshMapper预设。",
+      "brokerClosedAfterConnect": "中介在连接后立即关闭了连接。检查您的区域IATA、主题前缀或代理访问权限,然后重试。"
     }
   },
   "meshcoreContactSettings": {

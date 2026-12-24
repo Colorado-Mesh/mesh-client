@@ -455,12 +455,24 @@ export class MeshcoreMqttPool extends EventEmitter {
   getObserverState(): MeshcoreObserverState {
     const observer = this.observer;
     const servers: Record<string, MQTTStatus> = {};
+    const sharedServers: string[] = [];
     for (const host of observer?.config.servers ?? []) {
-      const serving = [...this.entries.values()]
-        .filter((entry) => observer && servesObserver(entry, observer.config))
-        .filter((entry) => entry.adapter.getSettings()?.server.trim().toLowerCase() === host)
-        .map((entry) => entry.adapter.getStatus());
+      const servingEntries = [...this.entries.entries()].filter(
+        ([, entry]) =>
+          observer &&
+          servesObserver(entry, observer.config) &&
+          entry.adapter.getSettings()?.server.trim().toLowerCase() === host,
+      );
+      const serving = servingEntries.map(([, entry]) => entry.adapter.getStatus());
       servers[host] = STATUS_ORDER.find((status) => serving.includes(status)) ?? 'disconnected';
+      if (
+        servingEntries.some(
+          ([id, entry]) =>
+            !isMeshcoreObserverConnectionId(id) && entry.adapter.getStatus() !== 'error',
+        )
+      ) {
+        sharedServers.push(host);
+      }
     }
     return {
       active: observer !== null,
@@ -468,6 +480,7 @@ export class MeshcoreMqttPool extends EventEmitter {
       lastPacketAt: observer?.lastPacketAt ?? null,
       lastStatusAt: observer?.lastStatusAt ?? null,
       servers,
+      ...(sharedServers.length > 0 ? { sharedServers } : {}),
     };
   }
 

@@ -2126,13 +2126,14 @@
       "brokerError": "{{name}} : {{reason}}",
       "advancedTitle": "Avancé : flux manuels",
       "advancedHelp": "Pour les brokers que l’Observateur ne couvre pas, comme votre propre serveur. Un flux envoie les paquets que votre radio entend, sans l’état de la radio. Jusqu’à {{maxSaved}} enregistrés ; {{maxEnabled}} au maximum connectés à la fois, partagés avec l’Observateur.",
-      "addFeed": "Ajouter un flux"
+      "addFeed": "Ajouter un flux",
+      "noChatBroker": "Aucun courtier de chat configuré. Utilisez l'Observateur ci-dessous pour partager des paquets, ou ajoutez un courtier pour MQTT chat.",
+      "addChatBroker": "Ajouter chat broker"
     },
     "meshcoreObserver": {
       "title": "Observateur",
       "shares": "Partage les paquets MeshCore que votre radio entend avec les analyseurs de votre choix, ainsi que son nom, sa clé publique, son modèle, son firmware, ses réglages radio et sa batterie. Votre position n’est pas ajoutée.",
       "analyzers": "Analyseurs",
-      "coloradoBlockedArea": "Colorado Mesh n’accepte que ces codes Area IATA : {{allowed}} (ou meshcore/test). Choisissez-en un ou désactivez Colorado Mesh.",
       "coloradoOnly": "Colorado uniquement",
       "statusSetup": "Choisissez une zone et au moins un analyseur. Rien n’est partagé avant cela.",
       "statusRadio": "Connectez une radio MeshCore et le partage démarre tout seul.",
@@ -2142,7 +2143,9 @@
       "noPackets": "Aucun paquet entendu pour l’instant.",
       "packets": "Paquets partagés : {{packets}}. Dernier : {{when}}.",
       "limit": "Tous les emplacements de connexion sont utilisés. Déconnectez un flux, puis réessayez.",
-      "help": "Choisissez-en jusqu’à {{max}} ; ils utilisent les mêmes emplacements de connexion que les flux. Idéal avec une radio qui reste au même endroit."
+      "help": "Choisissez-en jusqu’à {{max}} ; ils utilisent les mêmes emplacements de connexion que les flux. Idéal avec une radio qui reste au même endroit.",
+      "statusReconnecting": "Reconnecter",
+      "statusSharingPartial": "Partager avec {{connected}} de {{total}} analyseurs."
     },
     "iataPicklist": {
       "label": "Zone IATA",
@@ -2240,7 +2243,9 @@
     "subnetMismatch": {
       "toast": "Cet ordinateur est sur {{local}}, qui n'est pas le même réseau que {{target}}. Rejoindre le réseau que la radio utilise.",
       "localUnknown": "Un réseau différent"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh n'accepte que les codes de la région du Colorado ({{codes}}) ou le test — {{iata}} est rejeté par le courtier.",
+    "coloradoUseSuggestedIata": "Utilisation {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",
@@ -3458,7 +3463,8 @@
       "connackTimeout": "Si vous ne voyez aucune ligne « erreur client » antérieure, la négociation TLS/WebSocket est peut-être en panne (essayez un autre réseau ; l'application préfère IPv4 pour WSS).",
       "subscribeFailed": "Le courtier peut refuser l'abonnement générique sur ce sujet ; les messages peuvent toujours arriver si le courtier le permet.",
       "keepalive": "Le serveur a cessé de répondre aux pings MQTT (délai d'inactivité, interruption du réseau ou courtier a fermé la session). Reconnectez-vous ou vérifiez votre lien.",
-      "tlsHandshake": "Échec de la poignée de main TLS (certificat de courtier, SNI ou hôte). Pour MeshMapper, utilisez mqtt.meshmapper.net (pas .cc). Essayez un autre réseau ou réinitialisez le préréglage MeshMapper."
+      "tlsHandshake": "Échec de la poignée de main TLS (certificat de courtier, SNI ou hôte). Pour MeshMapper, utilisez mqtt.meshmapper.net (pas .cc). Essayez un autre réseau ou réinitialisez le préréglage MeshMapper.",
+      "brokerClosedAfterConnect": "Le courtier a fermé la connexion juste après la connexion. Vérifiez votre zone IATA, préfixe de sujet ou accès de courtier, puis réessayez."
     }
   },
   "meshcoreContactSettings": {

@@ -57,19 +57,20 @@ Both send the [packet message](#packet-message) below.
 
 An observer uploads what one radio hears, plus that radio's own status, the way [meshcoretomqtt](https://github.com/Cisien/meshcoretomqtt) and the MeshCore observer firmware do.
 
-**Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to eight analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected.
+**Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to eight analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected. Colorado Mesh only accepts its 16 Colorado regional airport codes (`ALS`, `ASE`, `CEZ`, `COS`, `DEN`, `DRO`, `EGE`, `FNL`, `GJT`, `GUC`, `HDN`, `LAA`, `MTJ`, `PUB`, `STK`, `TEX`) or `test`; mesh-client warns if another code (such as `WBU`) is selected and offers the nearest Colorado region code.
 
 **What is shared:** every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
 
 **What it needs:** the radio's private key, because analyzers check a login signed with it ([Manual token](#manual-token) explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.
 
-**Where to run it:** a radio that stays in one place gives analyzers the most useful data. MeshMapper asks for stationary observers. **Colorado Mesh** only accepts its permitted Area IATA codes (ASE, COS, CEZ, DEN, DRO, EGE, GJT, GUC, MTJ, FNL, PUB, ALS, LAA, STK, TEX, HDN) or `meshcore/test`; any other area is closed by that broker on the first publish.
+**Where to run it:** a radio that stays in one place gives analyzers the most useful data. MeshMapper asks for stationary observers.
 
 **Behavior:**
 
 - It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
 - If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the eight feed connections.
-- An analyzer that refuses the login or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
+- An analyzer that refuses the login, repeatedly closes right after connecting, or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
+- If you do not use MQTT chat, you can delete the broker under **Chat connection** and keep only the Observer (or manual feeds).
 - **Disconnect all** on the MQTT card also switches the observer off.
 - The setting belongs to the active mesh profile.
 

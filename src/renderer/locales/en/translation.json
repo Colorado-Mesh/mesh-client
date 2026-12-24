@@ -2275,24 +2275,29 @@
       "cancelAria": "Cancel {{name}}",
       "advancedTitle": "Advanced: manual feeds",
       "advancedHelp": "For brokers the Observer does not cover, such as your own server. A feed sends the packets your radio hears, without the radio's status. Save up to {{maxSaved}}; up to {{maxEnabled}} connect at once, shared with the Observer.",
-      "addFeed": "Add feed"
+      "addFeed": "Add feed",
+      "noChatBroker": "No chat broker configured. Use the Observer below to share packets, or add a broker for MQTT chat.",
+      "addChatBroker": "Add chat broker"
     },
     "meshcoreObserver": {
       "title": "Observer",
       "shares": "Shares the MeshCore packets your radio hears with the analyzers you pick, along with its name, public key, model, firmware, radio settings and battery. Your location is not added.",
       "analyzers": "Analyzers",
-      "coloradoBlockedArea": "Colorado Mesh only accepts these Area IATA codes: {{allowed}} (or meshcore/test). Choose one of them or turn Colorado Mesh off.",
       "coloradoOnly": "Colorado only",
       "statusSetup": "Pick an area and at least one analyzer. Nothing is shared until then.",
       "statusRadio": "Connect a MeshCore radio and sharing starts by itself.",
       "statusKey": "This radio has not given the app its private key, which signs you in to the analyzers. Import its MeshCore config in the Radio panel. The key stays on this computer.",
       "statusConnecting": "No analyzer is connected yet.",
+      "statusReconnecting": "Reconnecting",
       "statusSharing": "Sharing what this radio hears.",
+      "statusSharingPartial": "Sharing with {{connected}} of {{total}} analyzers.",
       "noPackets": "No packets heard yet.",
       "packets": "Packets shared: {{packets}}. Last one: {{when}}.",
       "limit": "All connection slots are in use. Disconnect a feed, then try again.",
       "help": "Pick up to {{max}}; they use the same connection slots as feeds. Works best with a radio that stays in one place."
     },
+    "coloradoUnsupportedIata": "Colorado Mesh only accepts Colorado region codes ({{codes}}) or test — {{iata}} is rejected by the broker.",
+    "coloradoUseSuggestedIata": "Use {{iata}}",
     "hintMeshtasticBle1": "Ensure your Meshtastic device has Bluetooth enabled and is in range.",
     "hintMeshtasticBle2": "Click Connect to scan — a device picker will appear with discovered Meshtastic devices.",
     "hintMeshcoreBle1": "Ensure your MeshCore device has Bluetooth enabled and is in range.",
@@ -4287,7 +4292,8 @@
       "connackTimeout": "If you see no prior “client error” line, the TLS/WebSocket handshake may be stalling (try another network; the app prefers IPv4 for WSS).",
       "subscribeFailed": "The broker may deny wildcard subscribe on this topic; messages may still arrive if the broker allows it.",
       "keepalive": "The server stopped responding to MQTT pings (idle timeout, network drop, or broker closed the session). Reconnect or check your link.",
-      "tlsHandshake": "TLS handshake failed (broker certificate, SNI, or host). For MeshMapper use mqtt.meshmapper.net (not .cc). Try another network or reset the MeshMapper preset."
+      "tlsHandshake": "TLS handshake failed (broker certificate, SNI, or host). For MeshMapper use mqtt.meshmapper.net (not .cc). Try another network or reset the MeshMapper preset.",
+      "brokerClosedAfterConnect": "The broker closed the connection right after connecting. Check your Area IATA, topic prefix, or broker access, then retry."
     }
   },
   "meshcoreContactSettings": {

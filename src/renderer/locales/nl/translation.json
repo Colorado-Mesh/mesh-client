@@ -2126,13 +2126,14 @@
       "brokerError": "{{name}}: {{reason}}",
       "advancedTitle": "Geavanceerd: handmatige feeds",
       "advancedHelp": "Voor brokers die de Waarnemer niet dekt, zoals uw eigen server. Een feed verstuurt de pakketten die uw radio hoort, zonder de status van de radio. Bewaar er maximaal {{maxSaved}}; er zijn er maximaal {{maxEnabled}} tegelijk verbonden, gedeeld met de Waarnemer.",
-      "addFeed": "Feed toevoegen"
+      "addFeed": "Feed toevoegen",
+      "noChatBroker": "Geen chat broker geconfigureerd. Gebruik de Observer hieronder om pakketten te delen of een makelaar toe te voegen voor MQTT chat.",
+      "addChatBroker": "Chatmakelaar toevoegen"
     },
     "meshcoreObserver": {
       "title": "Waarnemer",
       "shares": "Deelt de MeshCore-pakketten die uw radio hoort met de analysediensten die u kiest, samen met de naam, openbare sleutel, model, firmware, radio-instellingen en batterij van de radio. Uw locatie wordt niet toegevoegd.",
       "analyzers": "Analysediensten",
-      "coloradoBlockedArea": "Colorado Mesh accepteert alleen deze Area IATA-codes: {{allowed}} (of meshcore/test). Kies er een of schakel Colorado Mesh uit.",
       "coloradoOnly": "alleen Colorado",
       "statusSetup": "Kies een gebied en minstens één analysedienst. Tot dan wordt er niets gedeeld.",
       "statusRadio": "Verbind een MeshCore-radio en het delen begint vanzelf.",
@@ -2142,7 +2143,9 @@
       "noPackets": "Nog geen pakketten gehoord.",
       "packets": "Gedeelde pakketten: {{packets}}. Laatste: {{when}}.",
       "limit": "Alle verbindingsslots zijn in gebruik. Verbreek een feed en probeer het opnieuw.",
-      "help": "Kies er maximaal {{max}}; ze gebruiken dezelfde verbindingsslots als feeds. Werkt het best met een radio die op één plek blijft."
+      "help": "Kies er maximaal {{max}}; ze gebruiken dezelfde verbindingsslots als feeds. Werkt het best met een radio die op één plek blijft.",
+      "statusReconnecting": "Opnieuw verbinden",
+      "statusSharingPartial": "Delen met {{connected}} van {{total}} analyzers."
     },
     "iataPicklist": {
       "label": "Regio IATA",
@@ -2240,7 +2243,9 @@
     "subnetMismatch": {
       "toast": "Deze computer staat op {{local}}, wat niet hetzelfde netwerk is als {{target}}. Weer lid worden van het netwerk dat de radio gebruikt.",
       "localUnknown": "een ander netwerk"
-    }
+    },
+    "coloradoUnsupportedIata": "Colorado Mesh accepteert alleen Colorado regio codes ({{codes}}) of test — {{iata}} wordt afgewezen door de makelaar.",
+    "coloradoUseSuggestedIata": "Gebruik {{iata}}"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",
@@ -3458,7 +3463,8 @@
       "connackTimeout": "Als u geen eerdere regel 'clientfout' ziet, loopt de TLS/WebSocket-handshake mogelijk vast (probeer een ander netwerk; de app geeft de voorkeur aan IPv4 voor WSS).",
       "subscribeFailed": "De makelaar kan een wildcard-abonnement op dit onderwerp weigeren; berichten kunnen nog steeds binnenkomen als de makelaar dit toestaat.",
       "keepalive": "De server reageert niet meer op MQTT-pings (time-out bij inactiviteit, netwerkuitval of makelaar heeft de sessie gesloten). Maak opnieuw verbinding of controleer uw link.",
-      "tlsHandshake": "TLS-handshake mislukt (makelaarscertificaat, SNI of host). Gebruik voor MeshMapper mqtt.meshmapper.net (niet .cc). Probeer een ander netwerk of reset de MeshMapper-voorinstelling."
+      "tlsHandshake": "TLS-handshake mislukt (makelaarscertificaat, SNI of host). Gebruik voor MeshMapper mqtt.meshmapper.net (niet .cc). Probeer een ander netwerk of reset de MeshMapper-voorinstelling.",
+      "brokerClosedAfterConnect": "De makelaar sloot de verbinding direct na het aansluiten. Controleer uw gebied IATA, onderwerp voorvoegsel, of makelaar toegang, dan opnieuw proberen."
     }
   },
   "meshcoreContactSettings": {

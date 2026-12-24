@@ -19,7 +19,9 @@ import {
 import type { MeshProtocol, MQTTSettings } from '@/renderer/lib/types';
 
 const MESHCORE_MQTT_SETTINGS_KEY = 'mesh-client:mqttSettings:meshcore';
-const pendingMqttSecretWrites = new Map<string, Promise<void>>();
+const pendingMqttSecretWrites = new Map<string, Promise<boolean>>();
+/** Secret keys whose most recent secure write rejected (must not trust optimistic cache on retry). */
+const failedMqttSecretKeys = new Set<string>();
 
 function mqttSecretKeyForStorageKey(key: string): string {
   if (key === MESHCORE_MQTT_SETTINGS_KEY) return MESHCORE_MQTT_SECRET_KEY;
@@ -45,10 +47,12 @@ export function loadProtocolMqttSettings(protocol: MeshProtocol): MQTTSettings {
   return readMeshtasticMqttSettingsFromStorage();
 }
 
-export function persistMqttSettingsIfChanged(
+function persistMqttSettingsInternal(
   key: string,
   settings: MQTTSettings,
+  shouldCommit?: () => boolean,
 ): Promise<boolean> {
+  if (shouldCommit && !shouldCommit()) return Promise.resolve(false);
   const secretKey = mqttSecretKeyForStorageKey(key);
   const { password, channelPsks, ...preferences } = settings;
   const serialized = JSON.stringify({ password, channelPsks });
@@ -71,39 +75,48 @@ export function persistMqttSettingsIfChanged(
     localStorage.setItem(key, JSON.stringify(preferences));
   };
   const previous = pendingMqttSecretWrites.get(secretKey);
-  if (!previous && getCachedSecureSecret(secretKey) === serialized) {
+  if (
+    !previous &&
+    !failedMqttSecretKeys.has(secretKey) &&
+    getCachedSecureSecret(secretKey) === serialized
+  ) {
     persistPreferences();
     return Promise.resolve(true);
   }
-  let succeeded = false;
-  const operation = previous
-    ? previous
-        .catch(() => undefined)
-        .then(async () => {
-          if (getCachedSecureSecret(secretKey) !== serialized) {
-            await setSecureSecret(secretKey, serialized);
-          }
-          persistPreferences();
-        })
-    : setSecureSecret(secretKey, serialized).then(() => {
-        persistPreferences();
-      });
+  const writeSecret = async (): Promise<boolean> => {
+    if (shouldCommit && !shouldCommit()) return false;
+    if (failedMqttSecretKeys.has(secretKey) || getCachedSecureSecret(secretKey) !== serialized) {
+      try {
+        await setSecureSecret(secretKey, serialized);
+        failedMqttSecretKeys.delete(secretKey);
+      } catch (error: unknown) {
+        failedMqttSecretKeys.add(secretKey);
+        throw error;
+      }
+    }
+    if (shouldCommit && !shouldCommit()) return false;
+    persistPreferences();
+    return true;
+  };
+  const operation = previous ? previous.catch(() => undefined).then(writeSecret) : writeSecret();
   const tracked = operation
-    .then(() => {
-      succeeded = true;
-    })
     .catch((error: unknown) => {
       console.warn(
         'mcL0761 [useProtocolMqttSettings] secure persist failed ' + errLikeToLogString(error),
       );
+      return false;
+    })
+    .finally(() => {
+      if (pendingMqttSecretWrites.get(secretKey) === tracked) {
+        pendingMqttSecretWrites.delete(secretKey);
+      }
     });
-  const done = tracked.finally(() => {
-    if (pendingMqttSecretWrites.get(secretKey) === done) {
-      pendingMqttSecretWrites.delete(secretKey);
-    }
-  });
-  pendingMqttSecretWrites.set(secretKey, done);
-  return done.then(() => succeeded);
+  pendingMqttSecretWrites.set(secretKey, tracked);
+  return tracked;
+}
+
+export function persistMqttSettingsIfChanged(key: string, settings: MQTTSettings): void {
+  void persistMqttSettingsInternal(key, settings);
 }
 
 export function flushPendingMqttSave(
@@ -115,7 +128,28 @@ export function flushPendingMqttSave(
     clearTimeout(timerRef.current);
     timerRef.current = null;
   }
-  void persistMqttSettingsIfChanged(key, settings);
+  persistMqttSettingsIfChanged(key, settings);
+}
+
+/** Flush any queued debounce save and resolve whether credential + preference persistence succeeded. */
+export async function flushPendingMqttSaveAsync(
+  timerRef: { current: ReturnType<typeof setTimeout> | null },
+  key: string,
+  settings: MQTTSettings,
+  shouldCommit?: () => boolean,
+): Promise<boolean> {
+  if (timerRef.current) {
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }
+  try {
+    return await persistMqttSettingsInternal(key, settings, shouldCommit);
+  } catch (error: unknown) {
+    console.debug(
+      '[useProtocolMqttSettings] preference persist failed ' + errLikeToLogString(error),
+    );
+    return false;
+  }
 }
 
 /** Shared MQTT settings load/persist for ConnectionPanel (Meshtastic + MeshCore + MeshCom). */

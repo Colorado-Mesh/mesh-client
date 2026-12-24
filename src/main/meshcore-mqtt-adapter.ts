@@ -119,6 +119,13 @@ const MESHCORE_MQTT_WSS_PING_MS = 10_000;
  * stable session, retryCount resets to 0 so the full retry budget is available again.
  */
 const MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 30_000;
+/**
+ * A broker that sends CONNACK(0) and immediately closes the socket (e.g. blocked Area IATA,
+ * publish ACL denial, or async JWT rejection) typically drops within a second or two.
+ */
+const MESHCORE_MQTT_RAPID_DROP_MS = 5_000;
+/** Surface an error after this many consecutive rapid post-CONNACK drops instead of hiding in backoff. */
+const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 3;
 
 export class MeshcoreMqttAdapter extends EventEmitter {
   private readonly protocol: 'meshcore' | 'meshcom';
@@ -144,6 +151,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   private pingReqLogged = false;
   private pingRespLogged = false;
   private retryCount = 0;
+  private rapidPostConnectDrops = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private lastConnected: number | null = null;
   private disconnectCount = 0;
@@ -366,6 +374,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       this.pendingReconnectTimer = null;
     }
     this.retryCount = 0;
+    this.rapidPostConnectDrops = 0;
+    this.lastConnected = null;
     this.publishOnly = false;
     this.resolveWill = null;
     const stale = this.client;
@@ -411,6 +421,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         const sessionDuration = Date.now() - this.lastConnected;
         if (sessionDuration >= MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS) {
           this.retryCount = 0;
+          this.rapidPostConnectDrops = 0;
         }
       }
       this.lastConnected = null;
@@ -707,6 +718,25 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         this.retryCount = 0;
       }
 
+      // Detect brokers that accept CONNACK(0) then immediately kick on first publish (e.g.
+      // unsupported Area IATA or ACL denial) instead of staying silently in hours-long backoff.
+      const isRapidPostConnectDrop =
+        connectedAt !== null && sessionDuration < MESHCORE_MQTT_RAPID_DROP_MS;
+      if (isRapidPostConnectDrop) {
+        this.rapidPostConnectDrops += 1;
+      } else {
+        this.rapidPostConnectDrops = 0;
+      }
+      if (this.rapidPostConnectDrops >= MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD) {
+        console.warn(
+          `mcL1668 ${this.logTag} Broker closed the connection right after connecting (${this.rapidPostConnectDrops}x) — stopping retries`,
+        );
+        this.setError(
+          'Broker closed the connection right after connecting (repeatedly). Check Area IATA, topic prefix, or broker access.',
+        );
+        return;
+      }
+
       const maxRetries = Math.max(
         1,
         Math.min(
@@ -844,6 +874,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     if (!this.lastSettings) return;
     console.debug(`${this.logTag} power resume — scheduling reconnect`);
     this.retryCount = 0;
+    this.rapidPostConnectDrops = 0;
+    this.lastConnected = null;
     this.powerWakeReconnect = true;
     this.clearReconnectTimer();
     if (this.pendingReconnectTimer) {

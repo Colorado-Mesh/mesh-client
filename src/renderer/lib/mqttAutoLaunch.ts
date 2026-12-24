@@ -9,7 +9,11 @@ import { meshcoreIdentityHasPrivateKey } from './letsMeshJwt';
 import { readMeshcomMqttSettingsFromStorage } from './meshcomMqttSettingsStorage';
 import { hasEnabledMeshcoreMqttFeed } from './meshcoreMqttFeedFlags';
 import { readStoredMeshcoreMqttPreset, usesMeshcoreDeviceSigningMqtt } from './meshcoreMqttPresets';
-import { readMeshcoreMqttSettingsFromStorage } from './meshcoreMqttSettingsStorage';
+import {
+  getMeshcoreChatRevision,
+  isMeshcoreChatClearInFlight,
+  readMeshcoreMqttSettingsFromStorage,
+} from './meshcoreMqttSettingsStorage';
 import { hasEnabledMeshtasticMqttFeed } from './meshtasticMqttFeedFlags';
 import { readMeshtasticMqttSettingsFromStorage } from './meshtasticMqttSettingsStorage';
 import { MESHTASTIC_OFFICIAL_PRESET_DEFAULTS } from './meshtasticMqttTlsMigration';
@@ -23,8 +27,9 @@ import type { MeshProtocol, MQTTSettings } from './types';
 export function shouldAutoLaunchMeshcoreMqttAtStartup(): boolean {
   // Enabled analyzer feeds are independent of the chat broker's auto-launch toggle.
   if (hasEnabledMeshcoreMqttFeed()) return true;
+  if (isMeshcoreChatClearInFlight()) return false;
   const settings = readMeshcoreMqttSettingsFromStorage();
-  if (!settings.autoLaunch) return false;
+  if (!settings.autoLaunch || !settings.server.trim()) return false;
   if (meshcoreMqttNeedsColoradoRegionAck()) return false;
   // Device-signing gate follows the shared predicate (named preset OR device-signing host), so a
   // Waev/EastMesh preset with a stale server still defers on the imported key rather than a password.
@@ -87,6 +92,7 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   // MeshCore: chat honors autoLaunch + its gates; enabled feeds start independently so a chat
   // prep/connect failure never blocks analyzer publishing. These modules stay out of the App
   // entry chunk (loaded only when MeshCore actually auto-launches).
+  const chatRevision = getMeshcoreChatRevision();
   const settings = readMeshcoreMqttSettingsFromStorage();
   const [
     { connectEnabledMeshcoreMqttFeeds, meshcoreMqttFeedHasStaleLogin, prepareMeshcoreMqttConnect },
@@ -114,7 +120,12 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
   const chatStatus =
     useMeshcoreMqttFeedStatusStore.getState().statuses[MESHCORE_MQTT_CHAT_CONNECTION_ID];
   const chatAlreadyActive = chatStatus === 'connected' || chatStatus === 'connecting';
-  if (!settings.autoLaunch || chatAlreadyActive) {
+  if (
+    isMeshcoreChatClearInFlight() ||
+    !settings.autoLaunch ||
+    !settings.server.trim() ||
+    chatAlreadyActive
+  ) {
     await startFeeds();
     return;
   }
@@ -135,6 +146,8 @@ export async function tryAutoLaunchMqtt(prot: MeshProtocol): Promise<void> {
     });
     if (!prepared.ok) {
       console.warn('mcL0978 [App] MQTT auto-launch skipped: ' + prepared.failure.message);
+    } else if (isMeshcoreChatClearInFlight() || getMeshcoreChatRevision() !== chatRevision) {
+      console.debug('[App] MQTT auto-launch skipped: chat broker was modified or removed');
     } else {
       await window.electronAPI.mqtt.connect(prepared.settings);
     }
