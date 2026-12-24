@@ -45,7 +45,7 @@ import {
   resolveReticulumOutboundViaFromPath,
   reticulumViaToMessageTransport,
 } from '@/renderer/lib/reticulum/classifyReticulumVia';
-import { clearReticulumBleBondIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumBleBondIssuesForOnlineInterfaces';
+import { clearReticulumInterfaceIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumInterfaceIssuesForOnlineInterfaces';
 import { clearReticulumSessionStores } from '@/renderer/lib/reticulum/clearReticulumSessionStores';
 import {
   resolveReticulumDestinationHash,
@@ -81,7 +81,10 @@ import {
   getReticulumBleBondDesyncActive,
   setReticulumBleBondDesyncActive,
 } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
-import { getReticulumBleConnectGraceExpiresAt } from '@/renderer/lib/reticulum/reticulumBleConnectGrace';
+import {
+  beginReticulumBleConnectGrace,
+  getReticulumBleConnectGraceExpiresAt,
+} from '@/renderer/lib/reticulum/reticulumBleConnectGrace';
 import { fetchReticulumConfigAudit } from '@/renderer/lib/reticulum/reticulumConfigAudit';
 import { RETICULUM_CONFIGURED_EVENT } from '@/renderer/lib/reticulum/reticulumConfiguredEvent';
 import {
@@ -148,7 +151,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumSidecarPeerRefreshEvents';
 import {
   fetchReticulumIdentityStatus,
-  fetchReticulumInterfaces,
+  fetchReticulumInterfacesWithObservation,
   fetchReticulumSerialPorts,
   getCachedReticulumEffectivePrimaryLocalSerialInterfaceId,
   invalidateReticulumInterfacesCache,
@@ -843,17 +846,21 @@ export function useReticulumRuntime(): ProtocolRuntime {
     // Monotonic request id: only the latest refresh may write attention / queue / ref.
     // On failure we do not write — existing attention is preserved.
     const generation = ++queueRefreshGenerationRef.current;
-    const [interfaces, osSerialPorts] = await Promise.all([
-      fetchReticulumInterfaces(),
+    const [interfaceObservation, osSerialPorts] = await Promise.all([
+      fetchReticulumInterfacesWithObservation(),
       fetchReticulumSerialPorts(),
     ]);
+    const interfaces = interfaceObservation.interfaces;
     if (generation !== queueRefreshGenerationRef.current) {
       return { interfaces, osSerialPorts };
     }
     localInterfacesRef.current = interfaces;
-    const newlyOnlineBle = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
-    if (newlyOnlineBle.length > 0) {
-      void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
+    const onlineNames = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
+    if (onlineNames.length > 0 && interfaceObservation.observedAtMs != null) {
+      void clearReticulumInterfaceIssuesForOnlineInterfaces(
+        onlineNames,
+        interfaceObservation.observedAtMs,
+      );
     }
     setQueueStatus(aggregateReticulumLocalRfTxQueue(interfaces));
     const bleConnectGraceExpiresAt = getReticulumBleConnectGraceExpiresAt();
@@ -2510,6 +2517,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
           kind: 'stage',
           stage: 'sidecar_started',
         });
+        // BLE RNodes bond/reconnect for up to a minute after the stack comes up. Start the
+        // shared grace clock here even when the Connection panel is not mounted, so the first
+        // interface poll does not flag the RNode as offline and flash the attention badge.
+        beginReticulumBleConnectGrace();
         subscribeSidecarEventBridges();
         const lxmfHash = await refreshIdentityFromSidecar();
         const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;
@@ -2702,6 +2713,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       if (soft?.ok === false) {
         throw new Error(typeof soft.error === 'string' ? soft.error : 'stack soft restart failed');
       }
+      beginReticulumBleConnectGrace();
       const lxmfHash = await refreshIdentityFromSidecar();
       if (resumeGenerationRef.current !== generation) return;
       const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;
@@ -2937,10 +2949,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
           // Propagate rate-limit so we can back off; other refreshLocalInterfaces
           // callers keep the cached-fallback default.
           const generation = ++queueRefreshGenerationRef.current;
-          const [interfaces, osSerialPorts] = await Promise.all([
-            fetchReticulumInterfaces({ propagateRateLimit: true }),
+          const [interfaceObservation, osSerialPorts] = await Promise.all([
+            fetchReticulumInterfacesWithObservation({ propagateRateLimit: true }),
             fetchReticulumSerialPorts({ propagateRateLimit: true }),
           ]);
+          const interfaces = interfaceObservation.interfaces;
           if (cancelled) return;
           // Superseded by a newer refresh: keep polling, but do not apply this response.
           if (generation !== queueRefreshGenerationRef.current) {
@@ -2948,9 +2961,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
             return;
           }
           localInterfacesRef.current = interfaces;
-          const newlyOnlineBle = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
-          if (newlyOnlineBle.length > 0) {
-            void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
+          const onlineNames = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
+          if (onlineNames.length > 0 && interfaceObservation.observedAtMs != null) {
+            void clearReticulumInterfaceIssuesForOnlineInterfaces(
+              onlineNames,
+              interfaceObservation.observedAtMs,
+            );
           }
           const queueAgg = aggregateReticulumLocalRfTxQueue(interfaces);
           setQueueStatus(queueAgg);

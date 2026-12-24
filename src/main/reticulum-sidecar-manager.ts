@@ -553,15 +553,18 @@ export class ReticulumSidecarManager extends EventEmitter {
   }
 
   /**
-   * Clear BLE bond-removed / pairing-timeout banners after a named interface
-   * reconnects successfully (renderer reports health online).
+   * Clear BLE bond/pairing and TCP connect/RST/EOF issue latches after a named interface
+   * reconnects successfully (renderer reports health online at `observedAtMs`). Only failures
+   * latched at or before that observation are cleared.
    */
-  clearBleBondIssuesForOnlineInterfaces(
+  clearInterfaceIssuesForOnlineInterfaces(
     onlineInterfaceNames: readonly string[],
+    observedAtMs: number,
   ): ReticulumSidecarStatus {
     return this.mutateInterfaceIssues(() => {
-      this.interfaceIssueTracker.clearBleBondIssuesForOnlineInterfaces(
+      this.interfaceIssueTracker.clearInterfaceIssuesForOnlineInterfaces(
         new Set(onlineInterfaceNames),
+        observedAtMs,
       );
     });
   }

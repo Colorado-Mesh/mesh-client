@@ -506,7 +506,7 @@ describe('ReticulumSidecarManager', () => {
     expect(statuses.length).toBe(1);
   });
 
-  it('clearBleBondIssuesForOnlineInterfaces clears bond latch and emits status', () => {
+  it('clearInterfaceIssuesForOnlineInterfaces clears bond latch and emits status', () => {
     const manager = new ReticulumSidecarManager();
     const tracker = getIssueTracker(manager);
     tracker.recordLine(
@@ -516,8 +516,23 @@ describe('ReticulumSidecarManager', () => {
     expect(manager.getStatus().interfaceIssueAlert?.bleBondRemoved).toEqual(['RNode 41F4']);
     const statuses: unknown[] = [];
     manager.on('status', (s) => statuses.push(s));
-    const status = manager.clearBleBondIssuesForOnlineInterfaces(['RNode 41F4']);
+    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['RNode 41F4'], Date.now() + 1);
     expect(status.interfaceIssueAlert?.bleBondRemoved ?? []).toEqual([]);
+    expect(statuses.length).toBe(1);
+  });
+
+  it('clears interface issue latches for online TCP names and emits status', () => {
+    const manager = new ReticulumSidecarManager();
+    const tracker = getIssueTracker(manager);
+    tracker.recordLine(
+      'TCP read error interface_id=3 error=Connection reset by peer (os error 54) name=Ratspeak',
+      Date.now(),
+    );
+    expect(manager.getStatus().interfaceIssueAlert?.tcpResetByPeer).toEqual(['Ratspeak']);
+    const statuses: unknown[] = [];
+    manager.on('status', (s) => statuses.push(s));
+    const status = manager.clearInterfaceIssuesForOnlineInterfaces(['Ratspeak'], Date.now() + 1);
+    expect(status.interfaceIssueAlert?.tcpResetByPeer ?? []).toEqual([]);
     expect(statuses.length).toBe(1);
   });
 

@@ -23,6 +23,40 @@ export function isMeshcoreObserverConnectionId(connectionId: string): boolean {
 /** Observer sessions share the analyzer-feed slots. */
 export const MAX_MESHCORE_OBSERVER_ANALYZERS = MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS;
 
+/**
+ * IATA codes accepted by Colorado Mesh's MQTT broker (`ABUSE_ALLOWED_IATA_CODES` in
+ * Colorado-Mesh/meshcore-mqtt-broker). The broker closes the session on the first publish from
+ * any other area; `meshcore/test` is also accepted.
+ */
+const COLORADO_MESH_ALLOWED_IATA_CODES = [
+  'ASE',
+  'COS',
+  'CEZ',
+  'DEN',
+  'DRO',
+  'EGE',
+  'GJT',
+  'GUC',
+  'MTJ',
+  'FNL',
+  'PUB',
+  'ALS',
+  'LAA',
+  'STK',
+  'TEX',
+  'HDN',
+] as const;
+
+const COLORADO_MESH_ALLOWED_IATA_SET = new Set<string>(COLORADO_MESH_ALLOWED_IATA_CODES);
+
+/** True when a topic prefix (`meshcore/{IATA}` or `meshcore/test`) is accepted by Colorado Mesh. */
+export function isColoradoMeshObserverAreaAllowed(topicPrefix: string): boolean {
+  const normalized = topicPrefix.trim();
+  if (normalized.toLowerCase() === 'meshcore/test') return true;
+  const code = /^meshcore\/([A-Za-z]{3})$/.exec(normalized)?.[1]?.toUpperCase();
+  return code !== undefined && COLORADO_MESH_ALLOWED_IATA_SET.has(code);
+}
+
 /** Time between "online" messages; the interval the reference observers use. */
 export const MESHCORE_OBSERVER_STATUS_INTERVAL_MS = 5 * MS_PER_MINUTE;
 

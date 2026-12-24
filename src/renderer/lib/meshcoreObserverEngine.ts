@@ -26,7 +26,10 @@ import {
   readMeshcoreIdentityAsync,
 } from './letsMeshJwt';
 import { type MeshcoreMqttConnectFailure, prepareMeshcoreMqttConnect } from './meshcoreMqttConnect';
-import { MESHCORE_OBSERVER_CHANGED_EVENT } from './meshcoreObserverFlags';
+import {
+  MESHCORE_OBSERVER_CHANGED_EVENT,
+  meshcoreObserverProfileIdFromEvent,
+} from './meshcoreObserverFlags';
 import {
   loadMeshcoreObserverSettings,
   MESHCORE_OBSERVER_ANALYZERS,
@@ -146,8 +149,8 @@ async function openSession(analyzer: MeshcoreObserverAnalyzer, topicPrefix: stri
   }
 }
 
-async function runPass(retryErrors: boolean): Promise<void> {
-  const settings = loadMeshcoreObserverSettings();
+async function runPass(retryErrors: boolean, profileIdOverride?: string): Promise<void> {
+  const settings = loadMeshcoreObserverSettings(profileIdOverride);
   if (!settings.enabled) return rest('off');
   if (!meshcoreObserverReady(settings)) return rest('setup');
   const radio = observedRadio(useMeshcoreObserverStore.getState().radio);
@@ -198,21 +201,27 @@ async function runPass(retryErrors: boolean): Promise<void> {
 let running: Promise<void> | null = null;
 let runAgain = false;
 let retryRequested = false;
+let profileOverride: string | undefined;
 
 /**
  * Bring main in line with the current settings and radio. Calls during a pass share one follow-up
  * pass, so the last change always wins. `retryErrors` also reopens analyzers that gave up.
  */
-export function reconcileMeshcoreObserver(options?: { retryErrors?: boolean }): Promise<void> {
+export function reconcileMeshcoreObserver(options?: {
+  retryErrors?: boolean;
+  profileId?: string;
+}): Promise<void> {
+  if (options?.profileId !== undefined) profileOverride = options.profileId;
   retryRequested ||= options?.retryErrors === true;
   runAgain = true;
   running ??= (async () => {
     try {
       while (runAgain) {
         const retryErrors = retryRequested;
+        const currentProfile = profileOverride;
         runAgain = false;
         retryRequested = false;
-        await runPass(retryErrors);
+        await runPass(retryErrors, currentProfile);
       }
     } catch (e) {
       console.warn('mcL1664 [meshcoreObserver] update failed ' + errLikeToLogString(e));
@@ -230,11 +239,14 @@ function analyzerIdForConnection(connectionId?: string): MeshcoreObserverAnalyze
 }
 
 /** Follow settings, radio, key and connection changes until the returned function is called. */
-export function startMeshcoreObserver(): () => void {
+export function startMeshcoreObserver(profileIdOverride?: string): () => void {
+  if (profileIdOverride) profileOverride = profileIdOverride;
   const reconcile = () => void reconcileMeshcoreObserver();
-  let lastTopicPrefix = loadMeshcoreObserverSettings().topicPrefix;
-  const onSettings = () => {
-    const next = loadMeshcoreObserverSettings();
+  let lastTopicPrefix = loadMeshcoreObserverSettings(profileOverride).topicPrefix;
+  const onSettings = (event: Event) => {
+    const nextProfileId = meshcoreObserverProfileIdFromEvent(event);
+    profileOverride = nextProfileId;
+    const next = loadMeshcoreObserverSettings(nextProfileId);
     const topicChanged = next.topicPrefix !== lastTopicPrefix;
     lastTopicPrefix = next.topicPrefix;
     if (!next.enabled || topicChanged) {
@@ -290,4 +302,5 @@ export function resetMeshcoreObserverEngineForTests(): void {
   running = null;
   runAgain = false;
   retryRequested = false;
+  profileOverride = undefined;
 }

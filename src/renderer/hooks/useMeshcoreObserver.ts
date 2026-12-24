@@ -4,6 +4,7 @@ import { errLikeToLogString } from '../lib/errLikeToLogString';
 import {
   isMeshcoreObserverEnabled,
   MESHCORE_OBSERVER_CHANGED_EVENT,
+  meshcoreObserverProfileIdFromEvent,
 } from '../lib/meshcoreObserverFlags';
 import {
   type MeshcoreObserverRadioView,
@@ -34,14 +35,15 @@ export function useMeshcoreObserver(runtime: MeshcoreObserverRuntime): void {
   useEffect(() => {
     let stop: (() => void) | null = null;
     let state: 'idle' | 'loading' | 'started' | 'unmounted' = 'idle';
-    const startWhenEnabled = () => {
+    const startWhenEnabled = (event?: Event) => {
       if (state !== 'idle' || !isMeshcoreObserverEnabled()) return;
+      const profileId = event ? meshcoreObserverProfileIdFromEvent(event) : undefined;
       state = 'loading';
       void import('../lib/meshcoreObserverEngine')
         .then(({ startMeshcoreObserver }) => {
           if (state === 'unmounted') return;
           state = 'started';
-          stop = startMeshcoreObserver();
+          stop = startMeshcoreObserver(profileId);
         })
         .catch((e: unknown) => {
           if (state === 'loading') state = 'idle';

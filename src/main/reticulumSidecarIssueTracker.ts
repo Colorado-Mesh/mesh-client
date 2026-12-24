@@ -27,8 +27,11 @@ const LINK_TIMEOUT_DEST_RE =
 const SLOW_TRANSPORT_QUERY_RE = /transport query slow or failed.*?query\s*=\s*(\S+)/;
 const BLE_RNODE_CONNECT_FAILED_PREFIX = 'BLE RNode connect failed';
 
-/** Max gap between EOF/RST and `reconnecting in` to latch the interface name. */
-const TCP_DISCONNECT_NAME_ASSOCIATE_MS = 2 * MS_PER_SECOND;
+/**
+ * Max gap between EOF/RST and `reconnecting in` to latch the interface name. The sidecar waits
+ * its fixed 5 s RECONNECT_WAIT before logging the reconnect line.
+ */
+const TCP_DISCONNECT_NAME_ASSOCIATE_MS = 6 * MS_PER_SECOND;
 
 interface PendingTcpDisconnect {
   kind: 'eof' | 'reset';
@@ -213,6 +216,18 @@ export class ReticulumSidecarInterfaceIssueTracker {
     }
   }
 
+  /** Latch a named disconnect, or keep it pending until the reconnect line names its interface. */
+  private latchTcpDisconnectLine(kind: 'eof' | 'reset', plain: string, nowMs: number): void {
+    const interfaceId = parseSidecarInterfaceId(plain);
+    const name = parseSidecarNameField(plain);
+    if (name) {
+      if (interfaceId != null) this.interfaceIdToName.set(interfaceId, name);
+      this.latchNamedTcpDisconnect(name, kind, nowMs);
+      return;
+    }
+    this.latchPendingDisconnect(kind, interfaceId, nowMs);
+  }
+
   private latchPendingDisconnect(
     kind: 'eof' | 'reset',
     interfaceId: number | null,
@@ -264,12 +279,12 @@ export class ReticulumSidecarInterfaceIssueTracker {
       return;
     }
     if (plain.includes(TCP_READ_EOF_MARKER)) {
-      this.latchPendingDisconnect('eof', parseSidecarInterfaceId(plain), nowMs);
+      this.latchTcpDisconnectLine('eof', plain, nowMs);
       return;
     }
     if (plain.includes(TCP_READ_ERROR_MARKER)) {
       if (plain.includes('Connection reset by peer')) {
-        this.latchPendingDisconnect('reset', parseSidecarInterfaceId(plain), nowMs);
+        this.latchTcpDisconnectLine('reset', plain, nowMs);
       }
       return;
     }
@@ -357,26 +372,27 @@ export class ReticulumSidecarInterfaceIssueTracker {
   }
 
   /**
-   * Clear BLE bond-desync / pairing-timeout latches after a successful reconnect
-   * (interface reported online). Does not affect TCP/TX maps.
+   * Clear BLE bond-desync / pairing-timeout latches and TCP connect/RST/EOF latches after a
+   * successful reconnect (interface reported online). Only entries latched at or before the
+   * observation timestamp are cleared, so a fresh failure logged after the renderer poll is kept.
+   * TX drop counts are historical and stay.
    */
-  clearBleBondIssuesForOnlineInterfaces(onlineNames: ReadonlySet<string>): void {
+  clearInterfaceIssuesForOnlineInterfaces(
+    onlineNames: ReadonlySet<string>,
+    observedAtMs: number,
+  ): void {
     if (onlineNames.size === 0) return;
-    for (const name of [...this.bleBondRemoved.keys()]) {
-      if (onlineNames.has(name)) {
-        this.bleBondRemoved.delete(name);
+    const clearObserved = (map: Map<string, number>): void => {
+      for (const [name, atMs] of [...map]) {
+        if (onlineNames.has(name) && atMs <= observedAtMs) map.delete(name);
       }
-    }
-    for (const name of [...this.blePairingTimedOut.keys()]) {
-      if (onlineNames.has(name)) {
-        this.blePairingTimedOut.delete(name);
-      }
-    }
-    for (const name of [...this.blePairingInterrupted.keys()]) {
-      if (onlineNames.has(name)) {
-        this.blePairingInterrupted.delete(name);
-      }
-    }
+    };
+    clearObserved(this.bleBondRemoved);
+    clearObserved(this.blePairingTimedOut);
+    clearObserved(this.blePairingInterrupted);
+    clearObserved(this.tcpConnectFailed);
+    clearObserved(this.tcpResetByPeer);
+    clearObserved(this.tcpReadEof);
   }
 
   clear(): void {

@@ -7,7 +7,7 @@ import {
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import { MESHCORE_MQTT_PRESET_STORAGE_KEY } from '@/renderer/lib/meshcoreMqttPresets';
 import {
-  MESHCORE_OBSERVER_CHANGED_EVENT,
+  dispatchMeshcoreObserverChanged,
   MESHCORE_OBSERVER_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreObserverFlags';
 import { loadMeshtasticMqttFeeds } from '@/renderer/lib/meshtasticMqttFeeds';
@@ -221,9 +221,9 @@ async function flushMeshProfileMqttUi(): Promise<void> {
   });
 }
 
-function notifyMeshProfileMqttRebound(): void {
+function notifyMeshProfileMqttRebound(profileId: MeshProfileId): void {
   dispatchMqttUiEvent(MESH_PROFILE_MQTT_REBOUND_EVENT);
-  dispatchMqttUiEvent(MESHCORE_OBSERVER_CHANGED_EVENT);
+  dispatchMeshcoreObserverChanged(profileId);
 }
 
 /**
@@ -257,7 +257,7 @@ export async function prepareMqttForMeshProfileSwitch(
     console.warn('mcL1544 [meshProfiles] MQTT restore failed ' + errLikeToLogString(err));
     throw err;
   }
-  notifyMeshProfileMqttRebound();
+  notifyMeshProfileMqttRebound(toProfileId);
 }
 
 /** Auto-launch MQTT for all protocols after identity rebind on profile switch. */

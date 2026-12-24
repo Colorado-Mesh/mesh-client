@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { clearReticulumBleBondIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumBleBondIssuesForOnlineInterfaces';
+import { clearReticulumInterfaceIssuesForOnlineInterfaces } from '@/renderer/lib/reticulum/clearReticulumInterfaceIssuesForOnlineInterfaces';
 import { syncReticulumBleRegistry } from '@/renderer/lib/reticulum/reticulumBleAdapterConflict';
 import {
   beginReticulumBleConnectGrace,
@@ -22,7 +22,7 @@ import {
 } from '@/renderer/lib/reticulum/reticulumProxyRateLimitBackoff';
 import { reticulumSidecarEventRefreshActions } from '@/renderer/lib/reticulum/reticulumSidecarPeerRefreshEvents';
 import {
-  fetchReticulumInterfaces,
+  fetchReticulumInterfacesWithObservation,
   fetchReticulumSerialPortOptions,
   getCachedReticulumEffectivePrimaryLocalSerialInterfaceId,
   invalidateReticulumInterfacesCache,
@@ -175,10 +175,11 @@ export function useReticulumInterfaceSnapshot({
       return { interfaces: [], paths: [], rateLimited: true as const };
     }
     try {
-      const [rows, ports] = await Promise.all([
-        fetchReticulumInterfaces({ propagateRateLimit: true }),
+      const [interfaceObservation, ports] = await Promise.all([
+        fetchReticulumInterfacesWithObservation({ propagateRateLimit: true }),
         fetchReticulumSerialPortOptions({ propagateRateLimit: true }),
       ]);
+      const rows = interfaceObservation.interfaces;
       // Do not clear shared backoff here — warm interface/serial caches can succeed
       // without a proxy round-trip and would incorrectly shorten peer-store backoff.
       const paths = ports.map((p) => p.path);
@@ -188,9 +189,12 @@ export function useReticulumInterfaceSnapshot({
       setEffectivePrimaryLocalSerialInterfaceId(
         getCachedReticulumEffectivePrimaryLocalSerialInterfaceId(),
       );
-      const newlyOnlineBle = logReticulumLocalInterfaceHealthChanges(rows, paths);
-      if (newlyOnlineBle.length > 0) {
-        void clearReticulumBleBondIssuesForOnlineInterfaces(newlyOnlineBle);
+      const onlineNames = logReticulumLocalInterfaceHealthChanges(rows, paths);
+      if (onlineNames.length > 0 && interfaceObservation.observedAtMs != null) {
+        void clearReticulumInterfaceIssuesForOnlineInterfaces(
+          onlineNames,
+          interfaceObservation.observedAtMs,
+        );
       }
       await syncReticulumBleRegistry(rows);
       return { interfaces: rows, paths };

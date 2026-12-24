@@ -2256,11 +2256,13 @@ export interface ElectronAPI {
     /** Drop latched TCP/TX issues for interfaces not in the enabled set; returns updated status. */
     syncInterfaceIssueScope: (enabledInterfaceNames: string[]) => Promise<ReticulumSidecarStatus>;
     /**
-     * Clear BLE bond-removed / pairing-timeout latches after named interfaces report online.
+     * Clear BLE bond/pairing and TCP connect/RST/EOF latches after named interfaces report online.
+     * Only failures latched at or before `observedAtMs` are cleared.
      * Returns updated sidecar status (emits onStatus when the alert changes).
      */
-    clearBleBondIssuesForOnlineInterfaces: (
+    clearInterfaceIssuesForOnlineInterfaces: (
       onlineInterfaceNames: string[],
+      observedAtMs: number,
     ) => Promise<ReticulumSidecarStatus>;
     proxyGet: (apiPath: string) => Promise<unknown>;
     proxyPost: (apiPath: string, body: unknown) => Promise<unknown>;

@@ -7,8 +7,15 @@ import {
 } from '@/renderer/lib/meshcoreMqttDefaults';
 import {
   MESHCORE_OBSERVER_CHANGED_EVENT,
+  MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY,
   MESHCORE_OBSERVER_STORAGE_KEY,
 } from '@/renderer/lib/meshcoreObserverFlags';
+import {
+  loadMeshcoreObserverSettings,
+  MESHCORE_OBSERVER_ANALYZERS,
+  saveMeshcoreObserverSettings,
+} from '@/renderer/lib/meshcoreObserverSettings';
+import { setMeshProfileState } from '@/renderer/lib/meshProfiles/meshProfileStore';
 import {
   MESHTASTIC_MQTT_FEEDS_SECRET_KEY,
   MESHTASTIC_MQTT_FEEDS_STORAGE_KEY,
@@ -130,22 +137,35 @@ describe('meshProfileMqtt', () => {
   });
 
   it('keeps the MeshCore observer per profile, off for a profile that never set it', async () => {
-    const on = JSON.stringify({
+    setMeshProfileState({ activeProfileId: 'home' });
+    const chosen = {
       enabled: true,
       topicPrefix: 'meshcore/DEN',
-      analyzers: ['waev'],
-    });
-    localStorage.setItem(MESHCORE_OBSERVER_STORAGE_KEY, on);
+      analyzers: MESHCORE_OBSERVER_ANALYZERS.slice(0, 5).map(({ id }) => id),
+    };
+    saveMeshcoreObserverSettings(chosen);
+    const on = localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY);
+    const overflow = localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY);
     const heard = vi.fn();
     window.addEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
 
     await prepareMqttForMeshProfileSwitch('home', 'travel-uuid-1');
     expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBeNull();
+    // Overflow is a profile-keyed map that stays put; switching does not copy it.
+    expect(localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY)).toBe(overflow);
+    expect(loadMeshcoreObserverSettings()).toEqual({
+      enabled: false,
+      topicPrefix: '',
+      analyzers: [],
+    });
     expect(heard).toHaveBeenCalledTimes(1);
 
     await prepareMqttForMeshProfileSwitch('travel-uuid-1', 'home');
     expect(localStorage.getItem(MESHCORE_OBSERVER_STORAGE_KEY)).toBe(on);
+    expect(localStorage.getItem(MESHCORE_OBSERVER_OVERFLOW_STORAGE_KEY)).toBe(overflow);
+    expect(loadMeshcoreObserverSettings()).toEqual(chosen);
     window.removeEventListener(MESHCORE_OBSERVER_CHANGED_EVENT, heard);
+    setMeshProfileState({ activeProfileId: null });
   });
 
   it('closes every Meshtastic uplink feed before a profile switch', async () => {

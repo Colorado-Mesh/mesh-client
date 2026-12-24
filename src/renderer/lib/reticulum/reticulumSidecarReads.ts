@@ -213,15 +213,27 @@ export async function fetchReticulumSerialPorts(
   return ports.map((p) => p.path);
 }
 
-/** Fetch configured sidecar interfaces (shared by runtime and Connection panel). */
-export async function fetchReticulumInterfaces(
+export interface ReticulumInterfacesObservation {
+  interfaces: ReticulumSidecarInterfaceRow[];
+  /**
+   * Epoch ms when a sidecar response supplied these rows (request start), or the retained
+   * timestamp for cached rows. `null` when no live observation backs the rows.
+   */
+  observedAtMs: number | null;
+}
+
+/**
+ * Fetch configured sidecar interfaces together with the observation timestamp used for
+ * issue-latch cleanup. Cached/fallback rows keep the timestamp of their original response.
+ */
+export async function fetchReticulumInterfacesWithObservation(
   opts?: FetchReticulumSidecarReadOpts,
-): Promise<ReticulumSidecarInterfaceRow[]> {
+): Promise<ReticulumInterfacesObservation> {
   if (!(await isReticulumSidecarRunning())) {
     cachedReticulumInterfaces = [];
     cachedEffectivePrimaryLocalSerialInterfaceId = null;
     cachedReticulumInterfacesAt = 0;
-    return [];
+    return { interfaces: [], observedAtMs: null };
   }
   const now = Date.now();
   if (
@@ -229,7 +241,10 @@ export async function fetchReticulumInterfaces(
     cachedReticulumInterfaces.length > 0 &&
     now - cachedReticulumInterfacesAt < RETICULUM_INTERFACES_CACHE_MS
   ) {
-    return cachedReticulumInterfaces;
+    return {
+      interfaces: cachedReticulumInterfaces,
+      observedAtMs: cachedReticulumInterfacesAt > 0 ? cachedReticulumInterfacesAt : null,
+    };
   }
   try {
     const body = (await window.electronAPI.reticulum.proxyGet('/api/v1/interfaces')) as {
@@ -241,7 +256,7 @@ export async function fetchReticulumInterfaces(
     cachedEffectivePrimaryLocalSerialInterfaceId =
       body.effective_primary_local_serial_interface_id ?? null;
     cachedReticulumInterfacesAt = now;
-    return interfaces;
+    return { interfaces, observedAtMs: now };
   } catch (e) {
     if (opts?.propagateRateLimit && isReticulumSidecarRateLimitError(e)) {
       throw e instanceof Error ? e : new Error(String(e));
@@ -253,10 +268,20 @@ export async function fetchReticulumInterfaces(
       throw e instanceof Error ? e : new Error(String(e));
     }
     if (cachedReticulumInterfaces.length > 0) {
-      return cachedReticulumInterfaces;
+      return {
+        interfaces: cachedReticulumInterfaces,
+        observedAtMs: cachedReticulumInterfacesAt > 0 ? cachedReticulumInterfacesAt : null,
+      };
     }
-    return [];
+    return { interfaces: [], observedAtMs: null };
   }
+}
+
+/** Fetch configured sidecar interfaces (shared by runtime and Connection panel). */
+export async function fetchReticulumInterfaces(
+  opts?: FetchReticulumSidecarReadOpts,
+): Promise<ReticulumSidecarInterfaceRow[]> {
+  return (await fetchReticulumInterfacesWithObservation(opts)).interfaces;
 }
 
 /** Fetch RMAP v4 discovered interfaces heard by the local stack. */

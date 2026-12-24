@@ -8,6 +8,13 @@ export const MAX_INTERFACE_NAME_LEN = 128;
  * Empty array (all interfaces disabled) is valid and clears TCP/TX latches.
  * A non-empty payload with only invalid entries throws instead of soft-clearing.
  */
+export function parseObservedAtMs(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error('observedAtMs must be a positive number');
+  }
+  return Math.floor(value);
+}
+
 export function parseEnabledInterfaceNames(enabledInterfaceNames: unknown): string[] {
   if (!Array.isArray(enabledInterfaceNames)) {
     throw new Error('enabledInterfaceNames must be an array of strings');

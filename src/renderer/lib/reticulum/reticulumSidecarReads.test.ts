@@ -19,6 +19,7 @@ vi.stubGlobal('window', {
 import {
   fetchReticulumIdentityStatus,
   fetchReticulumInterfaces,
+  fetchReticulumInterfacesWithObservation,
   fetchReticulumRmapDiscovered,
   fetchReticulumSerialPortOptions,
   fetchReticulumSerialPorts,
@@ -231,6 +232,41 @@ describe('reticulumSidecarReads', () => {
     await expect(fetchReticulumInterfaces()).resolves.toHaveLength(1);
     await expect(fetchReticulumInterfaces()).resolves.toHaveLength(1);
     expect(proxyGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries the live observation timestamp and never refreshes cached/fallback rows', async () => {
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(10_000);
+    getStatus.mockResolvedValue({ running: true, port: 1, pid: 1 });
+    let resolveProxy!: (value: unknown) => void;
+    proxyGet.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveProxy = resolve;
+        }),
+    );
+    const first = fetchReticulumInterfacesWithObservation();
+    await vi.waitFor(() => {
+      expect(resolveProxy).toBeTypeOf('function');
+    });
+    clock.mockReturnValue(10_500);
+    resolveProxy({
+      interfaces: [{ id: '1', name: 'tcp', type: 'tcp', enabled: true, status: 'up' }],
+    });
+    await expect(first).resolves.toMatchObject({ observedAtMs: 10_000 });
+
+    clock.mockReturnValue(12_000);
+    await expect(fetchReticulumInterfacesWithObservation()).resolves.toMatchObject({
+      observedAtMs: 10_000,
+    });
+    expect(proxyGet).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(20_000);
+    proxyGet.mockRejectedValueOnce(new Error('sidecar GET /api/v1/interfaces failed: 503'));
+    await expect(fetchReticulumInterfacesWithObservation()).resolves.toMatchObject({
+      observedAtMs: 10_000,
+    });
+    clock.mockRestore();
   });
 
   it('fetchReticulumRmapDiscovered returns empty when sidecar is down', async () => {

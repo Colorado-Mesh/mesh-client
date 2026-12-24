@@ -64,7 +64,7 @@ import {
 } from '../reticulum-rngit-paths';
 import type { ReticulumSidecarManager } from '../reticulum-sidecar-manager';
 import { detectSystemReticulum } from '../reticulum-system-instance';
-import { parseEnabledInterfaceNames } from '../reticulumInterfaceIssueScope';
+import { parseEnabledInterfaceNames, parseObservedAtMs } from '../reticulumInterfaceIssueScope';
 import { assertIpcSender } from '../validate-ipc-sender';
 import { isLxmfRecentApiPath } from './reticulumLxmfRecentPath';
 
@@ -264,13 +264,14 @@ export function registerReticulumIpcHandlers(deps: ReticulumIpcDeps): void {
   });
 
   ipcMain.handle(
-    'reticulum:clearBleBondIssuesForOnlineInterfaces',
-    (event, onlineInterfaceNames: unknown) => {
-      assertIpcSender(event, 'reticulum:clearBleBondIssuesForOnlineInterfaces');
+    'reticulum:clearInterfaceIssuesForOnlineInterfaces',
+    (event, onlineInterfaceNames: unknown, observedAtMs: unknown) => {
+      assertIpcSender(event, 'reticulum:clearInterfaceIssuesForOnlineInterfaces');
       const names = parseEnabledInterfaceNames(onlineInterfaceNames);
+      const observedAt = parseObservedAtMs(observedAtMs);
       const m = getManager();
       if (!m) return idleStatus;
-      return m.clearBleBondIssuesForOnlineInterfaces(names);
+      return m.clearInterfaceIssuesForOnlineInterfaces(names, observedAt);
     },
   );
 
