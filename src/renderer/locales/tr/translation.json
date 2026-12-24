@@ -591,7 +591,8 @@
     "unitInches": "inç",
     "unitsResetToSystem": "Sistemimle eşleşin",
     "unitsAutoHint": "Herhangi bir birimi değiştirmek sistemi Custom'a değiştirir.",
-    "chatKeywordAlertsHeading": "Anahtar kelime ve reksif mesaj uyarıları"
+    "chatKeywordAlertsHeading": "Anahtar kelime ve reksif mesaj uyarıları",
+    "emergencySection": "Acil Durum ve SAR"
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -10770,6 +10771,9 @@
     "incidentAutoDecode": {
       "label": "Olay Komutanlığı: otomatik kodlu SARNEG alındı",
       "hint": "Tagged ve muhtemelen bir musluk beklemek yerine etiketlenmiş sARNEG mesajları için kod kodlu metni otomatik olarak genişletin. Bir olay komuta yazıda yararlı; çözültilmiş pozisyonlar, onları gizleyene kadar görünür kalır."
+    },
+    "chat": {
+      "title": "Sohbet"
     }
   },
   "placeLine": {

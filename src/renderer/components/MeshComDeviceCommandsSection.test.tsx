@@ -206,6 +206,36 @@ describe('MeshComDeviceCommandsSection command gating and redaction', () => {
   });
 });
 
+describe('MeshComDeviceCommandsSection card order', () => {
+  it('sorts command group cards alphabetically by translated title', () => {
+    const { container } = render(
+      <MeshComDeviceCommandsSection commands={actions()} disabled={false} />,
+    );
+    const groupTitles = Array.from(container.querySelectorAll('details > summary'))
+      .map((s) => s.textContent?.trim() ?? '')
+      .filter((text) => text.startsWith('meshcomDeviceCommands.groups.'))
+      .filter(
+        (text) =>
+          text !== 'meshcomDeviceCommands.groups.clock' &&
+          text !== 'meshcomDeviceCommands.groups.advanced',
+      );
+    expect(groupTitles).toEqual([
+      'meshcomDeviceCommands.groups.bluetooth',
+      'meshcomDeviceCommands.groups.debug',
+      'meshcomDeviceCommands.groups.display',
+      'meshcomDeviceCommands.groups.gateway',
+      'meshcomDeviceCommands.groups.identity',
+      'meshcomDeviceCommands.groups.mailbox',
+      'meshcomDeviceCommands.groups.misc',
+      'meshcomDeviceCommands.groups.neighbors',
+      'meshcomDeviceCommands.groups.network',
+      'meshcomDeviceCommands.groups.position',
+      'meshcomDeviceCommands.groups.power',
+      'meshcomDeviceCommands.groups.sensors',
+    ]);
+  });
+});
+
 describe('MeshComDeviceCommandsSection settings / serial contention', () => {
   it('shows refresh when available but settings have not loaded', async () => {
     const user = userEvent.setup();

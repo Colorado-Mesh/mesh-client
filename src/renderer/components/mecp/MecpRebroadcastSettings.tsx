@@ -18,7 +18,7 @@ function newRuleId(): string {
   return `mecp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function MecpRebroadcastSettings() {
+export function MecpRebroadcastSettings({ hideTitle = false }: { hideTitle?: boolean } = {}) {
   const { t } = useTranslation();
   const [rules, setRules] = useState<MecpRebroadcastRule[]>(() => {
     try {
@@ -63,7 +63,9 @@ export function MecpRebroadcastSettings() {
 
   return (
     <div className="space-y-2" aria-label={t('mecp.rebroadcast.title')}>
-      <h4 className="text-ink-200 text-sm font-semibold">{t('mecp.rebroadcast.title')}</h4>
+      {!hideTitle ? (
+        <h4 className="text-ink-200 text-sm font-semibold">{t('mecp.rebroadcast.title')}</h4>
+      ) : null}
       <p className="text-ink-400 text-xs">{t('mecp.rebroadcast.hint')}</p>
       <p className="text-ink-400 text-xs">{t('mecp.rebroadcast.hintReticulum')}</p>
       <ul className="flex flex-col gap-3">

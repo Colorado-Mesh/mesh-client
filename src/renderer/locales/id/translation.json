@@ -592,7 +592,8 @@
     "unitsResetToSystem": "Cocok sistem saya",
     "unitsAutoHint": "Mengubah unit apa pun mengubah sistem menjadi Custom.",
     "gpsSourceAdvert": "Radio diiklankan posisi: {{coords}}",
-    "chatKeywordAlertsHeading": "Peringatan pesan kata kunci dan regex"
+    "chatKeywordAlertsHeading": "Peringatan pesan kata kunci dan regex",
+    "emergencySection": "Darurat & SAR"
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -10776,6 +10777,9 @@
     "incidentAutoDecode": {
       "label": "Perintah Insiden: auto-decode menerima SARNEG",
       "hint": "Memperluas teks yang diterjemahkan secara otomatis untuk pesan tagged dan kemungkinan SARNEG alih-alih menunggu keran. Berguna di pos komando insiden; posisi yang diterjemahkan tetap terlihat sampai Anda menyembunyikannya."
+    },
+    "chat": {
+      "title": "Obrolan"
     }
   },
   "placeLine": {

@@ -592,7 +592,8 @@
     "unitsResetToSystem": "Combine o meu sistema",
     "unitsAutoHint": "A alteração de qualquer unidade muda o sistema para Personalizado.",
     "gpsSourceAdvert": "Posição anunciada por rádio: {{coords}}",
-    "chatKeywordAlertsHeading": "Alertas de palavras-chave e mensagens regex"
+    "chatKeywordAlertsHeading": "Alertas de palavras-chave e mensagens regex",
+    "emergencySection": "Emergência & SAR"
   },
   "aria": {
     "closeDialog": "Fechar janela",
@@ -10770,6 +10771,9 @@
     "incidentAutoDecode": {
       "label": "Comando de Incidentes: auto-decode recebido SARNEG",
       "hint": "Expande o texto decodificado automaticamente para mensagens SARNEG marcadas e prováveis em vez de esperar por um toque. Útil em um posto de comando de incidente; posições decodificadas permanecem visíveis até que você as esconda."
+    },
+    "chat": {
+      "title": "Bate-papo"
     }
   },
   "placeLine": {

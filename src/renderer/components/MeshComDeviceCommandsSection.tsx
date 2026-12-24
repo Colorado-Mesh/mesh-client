@@ -309,6 +309,10 @@ export default function MeshComDeviceCommandsSection({
     }
   };
 
+  const orderedGroups = [...MESHCOM_COMMAND_GROUPS].sort((a, b) =>
+    groupTitle(a).localeCompare(groupTitle(b), undefined, { sensitivity: 'base' }),
+  );
+
   const renderCommandRow = (cmd: MeshcomCommandDescriptor): ReactNode => {
     const needsArg = cmd.argKind !== 'none' && cmd.argKind !== 'settime';
     const argValue = argValueOf(cmd.id);
@@ -505,7 +509,7 @@ export default function MeshComDeviceCommandsSection({
         </button>
       </SettingsCollapsible>
 
-      {MESHCOM_COMMAND_GROUPS.map((group) => {
+      {orderedGroups.map((group) => {
         const rows = byGroup.get(group) ?? [];
         // Identity always shows the GRC editor even when --setgrc/--nomsgall are the only cmds.
         if (rows.length === 0 && group !== 'identity') return null;

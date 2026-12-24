@@ -5,7 +5,7 @@ import { PROTOCOL_THEME } from '@/renderer/lib/protocolTheme';
 import { mecpBlockKey, useMecpBlockStore } from '@/renderer/stores/mecpBlockStore';
 
 /** App → MECP: senders whose MECP reports are audited only (no alert, incident, or rebroadcast). */
-export function MecpBlockedSendersSection() {
+export function MecpBlockedSendersSection({ hideTitle = false }: { hideTitle?: boolean } = {}) {
   const { t } = useTranslation();
   const blocked = useMecpBlockStore((s) => s.blocked);
   const unblock = useMecpBlockStore((s) => s.unblock);
@@ -16,7 +16,9 @@ export function MecpBlockedSendersSection() {
 
   return (
     <div className="space-y-2">
-      <h4 className="text-ink-300 text-sm font-medium">{t('mecp.block.listTitle')}</h4>
+      {!hideTitle ? (
+        <h4 className="text-ink-300 text-sm font-medium">{t('mecp.block.listTitle')}</h4>
+      ) : null}
       <p className="text-muted text-xs leading-relaxed">{t('mecp.block.listHint')}</p>
       {entries.length === 0 ? (
         <p className="text-muted text-xs italic">{t('mecp.block.listEmpty')}</p>

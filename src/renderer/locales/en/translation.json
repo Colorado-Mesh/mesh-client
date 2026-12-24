@@ -239,6 +239,7 @@
     "exportForDeveloperWarning": "Includes your full database and MECP emergency audit logs, which may contain saved passwords, message text, sender and channel identifiers, and location details. Share this bundle privately with maintainers only — never on public GitHub.",
     "exportSupportBundleFailed": "Could not export support bundle: {{message}}",
     "appearanceSection": "Appearance",
+    "emergencySection": "Emergency & SAR",
     "unitsSection": "Units",
     "unitsSystem": "Unit system",
     "unitsSystemAuto": "Auto (match my system)",
@@ -10083,6 +10084,9 @@
       "body": "SARNEG only swaps digits for letters of a shared word. Someone who guesses a time or grid zone can recover the word. Prefer a private channel with its own key for anything that matters, and change the word often. SARNEG still helps on shared channels, relays, logs, and screenshots."
     },
     "licensedDisabled": "SARNEG is disabled while this radio is in licensed amateur mode (FCC Part 97 / similar rules forbid coded messages that hide meaning).",
+    "chat": {
+      "title": "Chat"
+    },
     "composeEnabled": {
       "label": "Show SARNEG encode in chat",
       "hint": "Adds a # toggle to the chat composer. While it is on, digits are encoded with your code word as you send. Decoding incoming messages stays available even when this is off."

@@ -85,6 +85,20 @@ describe('SettingsCollapsible', () => {
     );
   });
 
+  it('uses red emergency chrome when variant is emergency', () => {
+    const { container } = render(
+      <SettingsCollapsible title="Emergency & SAR" variant="emergency">
+        <p>Emergency details</p>
+      </SettingsCollapsible>,
+    );
+    const details = container.querySelector('details');
+    expect(details?.className).toContain('border-red-800/70');
+    expect(details?.className).toContain('bg-red-950/25');
+    const summary = screen.getByText('Emergency & SAR').closest('summary');
+    expect(summary?.className).toContain('text-red-100');
+    expect(details!.open).toBe(false);
+  });
+
   it('notifies onToggle when opened', () => {
     const onToggle = vi.fn();
     const { container } = render(

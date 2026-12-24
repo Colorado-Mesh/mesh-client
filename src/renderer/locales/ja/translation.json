@@ -591,7 +591,8 @@
     "unitInches": "インシェ",
     "unitsResetToSystem": "私のシステムにマッチして",
     "unitsAutoHint": "任意のユニットを変更すると、システムがカスタムに切り替わる。",
-    "chatKeywordAlertsHeading": "キーワードおよびレジェックス メッセージアラート"
+    "chatKeywordAlertsHeading": "キーワードおよびレジェックス メッセージアラート",
+    "emergencySection": "緊急対応および特別対応"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -10767,6 +10768,9 @@
     "incidentAutoDecode": {
       "label": "インシデントコマンド:自動コードがSARNEGを受信",
       "hint": "タグ付きの、およびおそらくSARNEGのメッセージをタップするのを待つのではなく、自動的にデコードされたテキストを展開します。インシデントのコマンドポストで便利な。デコードされた位置は、非表示になるまでそのまま表示されます。"
+    },
+    "chat": {
+      "title": "チャット"
     }
   },
   "placeLine": {

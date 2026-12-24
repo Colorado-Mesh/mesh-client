@@ -201,649 +201,700 @@ export function SarnegSettingsSection({
           </p>
         ) : null}
 
-        <div data-setting-anchor="app.sarneg.compose" className="space-y-1">
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id={`${idBase}-composeEnabled`}
-              checked={composeEnabled}
-              aria-label={t('sarneg.composeEnabled.label')}
-              className="accent-brand-green h-4 w-4 rounded"
-              onChange={(e) => {
-                onComposeEnabledChange(e.target.checked);
-              }}
-            />
-            <label
-              htmlFor={`${idBase}-composeEnabled`}
-              className="text-ink-300 cursor-pointer text-sm"
-            >
-              {t('sarneg.composeEnabled.label')}
-            </label>
-          </div>
-          <p className="text-muted pl-7 text-xs">{t('sarneg.composeEnabled.hint')}</p>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.incidentAutoDecode" className="space-y-1">
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id={`${idBase}-incidentAutoDecode`}
-              checked={incidentAutoDecode}
-              aria-label={t('sarneg.incidentAutoDecode.label')}
-              className="accent-brand-green h-4 w-4 rounded"
-              onChange={(e) => {
-                onIncidentAutoDecodeChange(e.target.checked);
-              }}
-            />
-            <label
-              htmlFor={`${idBase}-incidentAutoDecode`}
-              className="text-ink-300 cursor-pointer text-sm"
-            >
-              {t('sarneg.incidentAutoDecode.label')}
-            </label>
-          </div>
-          <p className="text-muted pl-7 text-xs">{t('sarneg.incidentAutoDecode.hint')}</p>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.decodeUnmarked" className="space-y-1">
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              id={`${idBase}-decodeUnmarked`}
-              checked={decodeUnmarked}
-              aria-label={t('sarneg.options.decodeUnmarked')}
-              className="accent-brand-green h-4 w-4 rounded"
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                void setOptions({ decodeUnmarked: enabled })
-                  .then((saved) => {
-                    if (saved && !saved.persistent) {
-                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                    }
-                  })
-                  .catch((err: unknown) => {
-                    console.debug(
-                      '[SarnegSettingsSection] setOptions catch: ' + errLikeToLogString(err),
-                    );
-                    addToast(t('sarneg.storageFailed'), 'error');
-                  });
-              }}
-            />
-            <label
-              htmlFor={`${idBase}-decodeUnmarked`}
-              className="text-ink-300 cursor-pointer text-sm"
-            >
-              {t('sarneg.options.decodeUnmarked')}
-            </label>
-          </div>
-          <p className="text-muted pl-7 text-xs">{t('sarneg.options.decodeUnmarkedHint')}</p>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.word" className="space-y-2">
-          <label htmlFor={`${idBase}-word`} className="text-ink-300 text-sm">
-            {t('sarneg.word.label')}
-          </label>
-          <p className="text-muted font-mono text-sm">
-            {primaryWord == null ? t('sarneg.word.noneSet') : revealed ? primaryWord : '••••••••••'}
-          </p>
-          {primaryWord != null && isWeakSarnegWord(primaryWord) ? (
-            <p className="text-xs text-orange-300" role="status">
-              {t('sarneg.word.weakWarning')}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled || primaryWord == null}
-              aria-label={revealed ? t('sarneg.word.hide') : t('sarneg.word.show')}
-              onClick={() => {
-                if (revealed) useSarnegStore.setState({ wordRevealedUntilMs: null });
-                else revealWord();
-              }}
-            >
-              {revealed ? t('sarneg.word.hide') : t('sarneg.word.show')}
-            </button>
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.word.random')}
-              onClick={() => {
-                void saveWord(randomSarnegWord());
-              }}
-            >
-              {t('sarneg.word.random')}
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`${idBase}-word`}
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              disabled={disabled}
-              value={wordDraft}
-              placeholder={t('sarneg.word.placeholder')}
-              aria-label={t('sarneg.word.label')}
-              onChange={(e) => {
-                setWordDraft(e.target.value);
-              }}
-              className={`${INPUT_CLASS} max-w-xs`}
-            />
-            <button
-              type="button"
-              className={buttonClassName('primary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.word.set')}
-              onClick={() => {
-                void saveWord(wordDraft);
-              }}
-            >
-              {t('sarneg.word.set')}
-            </button>
-          </div>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.share" className="space-y-2">
-          <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.share.title')}</h4>
-          <p className="text-muted text-xs">{t('sarneg.share.hint')}</p>
-          {shareText && !isLicensed && revealed ? (
-            <div className="flex flex-wrap items-start gap-3">
-              <QrCodeImage value={shareText} size={140} ariaLabel={t('sarneg.share.qrAria')} />
-              <button
-                type="button"
-                className={buttonClassName('secondary', 'sm')}
-                aria-label={t('sarneg.share.copy')}
-                onClick={() => {
-                  const copied = shareText;
-                  void writeClipboardText(copied)
-                    .then(() => {
-                      cancelSarnegShareClipboardTimer();
-                      const epoch = ++sarnegShareClipboardEpoch;
-                      sarnegShareClipboardText = copied;
-                      addToast(t('sarneg.share.copied'), 'success');
-                      sarnegShareClipboardTimer = window.setTimeout(() => {
-                        if (epoch !== sarnegShareClipboardEpoch) return;
-                        void clearSarnegShareClipboardIfMatch();
-                      }, 60_000);
-                    })
-                    .catch((err: unknown) => {
-                      console.debug(
-                        '[SarnegSettingsSection] share copy catch: ' + errLikeToLogString(err),
-                      );
-                    });
-                }}
-              >
-                {t('sarneg.share.copy')}
-              </button>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.chat.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-3 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.compose" className="space-y-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id={`${idBase}-composeEnabled`}
+                  checked={composeEnabled}
+                  aria-label={t('sarneg.composeEnabled.label')}
+                  className="accent-brand-green h-4 w-4 rounded"
+                  onChange={(e) => {
+                    onComposeEnabledChange(e.target.checked);
+                  }}
+                />
+                <label
+                  htmlFor={`${idBase}-composeEnabled`}
+                  className="text-ink-300 cursor-pointer text-sm"
+                >
+                  {t('sarneg.composeEnabled.label')}
+                </label>
+              </div>
+              <p className="text-muted pl-7 text-xs">{t('sarneg.composeEnabled.hint')}</p>
             </div>
-          ) : null}
-          <label htmlFor={`${idBase}-share`} className="text-ink-300 text-sm">
-            {t('sarneg.share.paste')}
-          </label>
-          <textarea
-            id={`${idBase}-share`}
-            disabled={disabled}
-            value={sharePaste}
-            aria-label={t('sarneg.share.paste')}
-            onChange={(e) => {
-              setSharePaste(e.target.value);
-            }}
-            className={`${INPUT_CLASS} min-h-16 w-full`}
-          />
-          <button
-            type="button"
-            className={buttonClassName('secondary', 'sm')}
-            disabled={disabled || sharePaste.trim() === ''}
-            aria-label={t('sarneg.share.import')}
-            onClick={() => {
-              const run = (replaceConfirmed: boolean) =>
-                importShare(sharePaste, { replaceConfirmed })
-                  .then((res) => {
-                    if (!res.ok) {
-                      if (res.needsConfirm && !replaceConfirmed) {
-                        if (!window.confirm(t('sarneg.share.replaceConfirm'))) return;
-                        void run(true);
-                        return;
-                      }
-                      addToast(t('sarneg.share.importFailed'), 'error');
+
+            <div data-setting-anchor="app.sarneg.incidentAutoDecode" className="space-y-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id={`${idBase}-incidentAutoDecode`}
+                  checked={incidentAutoDecode}
+                  aria-label={t('sarneg.incidentAutoDecode.label')}
+                  className="accent-brand-green h-4 w-4 rounded"
+                  onChange={(e) => {
+                    onIncidentAutoDecodeChange(e.target.checked);
+                  }}
+                />
+                <label
+                  htmlFor={`${idBase}-incidentAutoDecode`}
+                  className="text-ink-300 cursor-pointer text-sm"
+                >
+                  {t('sarneg.incidentAutoDecode.label')}
+                </label>
+              </div>
+              <p className="text-muted pl-7 text-xs">{t('sarneg.incidentAutoDecode.hint')}</p>
+            </div>
+
+            <div data-setting-anchor="app.sarneg.decodeUnmarked" className="space-y-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id={`${idBase}-decodeUnmarked`}
+                  checked={decodeUnmarked}
+                  aria-label={t('sarneg.options.decodeUnmarked')}
+                  className="accent-brand-green h-4 w-4 rounded"
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    void setOptions({ decodeUnmarked: enabled })
+                      .then((saved) => {
+                        if (saved && !saved.persistent) {
+                          addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                        }
+                      })
+                      .catch((err: unknown) => {
+                        console.debug(
+                          '[SarnegSettingsSection] setOptions catch: ' + errLikeToLogString(err),
+                        );
+                        addToast(t('sarneg.storageFailed'), 'error');
+                      });
+                  }}
+                />
+                <label
+                  htmlFor={`${idBase}-decodeUnmarked`}
+                  className="text-ink-300 cursor-pointer text-sm"
+                >
+                  {t('sarneg.options.decodeUnmarked')}
+                </label>
+              </div>
+              <p className="text-muted pl-7 text-xs">{t('sarneg.options.decodeUnmarkedHint')}</p>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.word.label')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.word" className="space-y-2">
+              <label htmlFor={`${idBase}-word`} className="text-ink-300 text-sm">
+                {t('sarneg.word.label')}
+              </label>
+              <p className="text-muted font-mono text-sm">
+                {primaryWord == null
+                  ? t('sarneg.word.noneSet')
+                  : revealed
+                    ? primaryWord
+                    : '••••••••••'}
+              </p>
+              {primaryWord != null && isWeakSarnegWord(primaryWord) ? (
+                <p className="text-xs text-orange-300" role="status">
+                  {t('sarneg.word.weakWarning')}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled || primaryWord == null}
+                  aria-label={revealed ? t('sarneg.word.hide') : t('sarneg.word.show')}
+                  onClick={() => {
+                    if (revealed) useSarnegStore.setState({ wordRevealedUntilMs: null });
+                    else revealWord();
+                  }}
+                >
+                  {revealed ? t('sarneg.word.hide') : t('sarneg.word.show')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.word.random')}
+                  onClick={() => {
+                    void saveWord(randomSarnegWord());
+                  }}
+                >
+                  {t('sarneg.word.random')}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id={`${idBase}-word`}
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={disabled}
+                  value={wordDraft}
+                  placeholder={t('sarneg.word.placeholder')}
+                  aria-label={t('sarneg.word.label')}
+                  onChange={(e) => {
+                    setWordDraft(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} max-w-xs`}
+                />
+                <button
+                  type="button"
+                  className={buttonClassName('primary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.word.set')}
+                  onClick={() => {
+                    void saveWord(wordDraft);
+                  }}
+                >
+                  {t('sarneg.word.set')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.dated.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div className="space-y-2">
+              {datedWords.length === 0 ? (
+                <p className="text-muted text-xs">{t('sarneg.dated.empty')}</p>
+              ) : (
+                <ul className="space-y-1">
+                  {datedWords.map((d) => (
+                    <li key={d.date} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="text-ink-200 font-mono">
+                        {d.date} = {revealed ? d.word : '••••••••••'}
+                      </span>
+                      <button
+                        type="button"
+                        className={buttonClassName('secondary', 'sm')}
+                        disabled={disabled}
+                        aria-label={t('sarneg.dated.remove', { date: d.date })}
+                        onClick={() => {
+                          void removeDatedWord(d.date);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="date"
+                  disabled={disabled}
+                  value={datedDate}
+                  aria-label={t('sarneg.dated.date')}
+                  onChange={(e) => {
+                    setDatedDate(e.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+                <input
+                  type="text"
+                  disabled={disabled}
+                  value={datedWord}
+                  placeholder={t('sarneg.word.placeholder')}
+                  aria-label={t('sarneg.word.label')}
+                  onChange={(e) => {
+                    setDatedWord(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} max-w-xs`}
+                />
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.dated.add')}
+                  onClick={() => {
+                    if (!isValidUtcCalendarDate(datedDate)) {
+                      addToast(t('sarneg.dated.needDate'), 'error');
                       return;
                     }
-                    setSharePaste('');
-                    if (!res.persistent) {
-                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                    } else {
-                      addToast(t('sarneg.share.importOk'), 'success');
+                    const v = validateSarnegWord(datedWord);
+                    if (!v.ok) {
+                      addToast(t(wordErrorKey(v.reason)), 'error');
+                      return;
                     }
-                  })
-                  .catch((err: unknown) => {
-                    console.debug(
-                      '[SarnegSettingsSection] importShare catch: ' + errLikeToLogString(err),
-                    );
-                    addToast(t('sarneg.share.importFailed'), 'error');
-                  });
-              void run(false);
-            }}
-          >
-            {t('sarneg.share.import')}
-          </button>
-        </div>
-
-        <div className="space-y-2">
-          <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.dated.title')}</h4>
-          {datedWords.length === 0 ? (
-            <p className="text-muted text-xs">{t('sarneg.dated.empty')}</p>
-          ) : (
-            <ul className="space-y-1">
-              {datedWords.map((d) => (
-                <li key={d.date} className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-ink-200 font-mono">
-                    {d.date} = {revealed ? d.word : '••••••••••'}
-                  </span>
+                    if (datedDate < utcDateString(Date.now())) {
+                      addToast(t('sarneg.dated.pastDate'), 'error');
+                      return;
+                    }
+                    void addDatedWord(datedDate, v.word)
+                      .then((saved) => {
+                        if (!saved) return;
+                        setDatedWord('');
+                        setDatedDate('');
+                        if (!saved.persistent) {
+                          addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                        }
+                      })
+                      .catch((err: unknown) => {
+                        console.debug(
+                          '[SarnegSettingsSection] addDatedWord catch: ' + errLikeToLogString(err),
+                        );
+                        const message = err instanceof Error ? err.message : '';
+                        addToast(
+                          t(
+                            message.includes('before today')
+                              ? 'sarneg.dated.pastDate'
+                              : 'sarneg.storageFailed',
+                          ),
+                          'error',
+                        );
+                      });
+                  }}
+                >
+                  {t('sarneg.dated.add')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.dayChallenge.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.dayChallenge" className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="number"
+                  disabled={disabled}
+                  value={dayNumberDraft}
+                  aria-label={t('sarneg.dayChallenge.number')}
+                  placeholder={t('sarneg.dayChallenge.number')}
+                  onChange={(e) => {
+                    dayNumberTouchedRef.current = true;
+                    setDayNumberDraft(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} w-28`}
+                />
+                <input
+                  type="text"
+                  disabled={disabled}
+                  value={dayLetterDraft}
+                  maxLength={1}
+                  aria-label={t('sarneg.dayChallenge.letter')}
+                  placeholder={t('sarneg.dayChallenge.letter')}
+                  onChange={(e) => {
+                    dayLetterTouchedRef.current = true;
+                    setDayLetterDraft(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} w-16`}
+                />
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.dayChallenge.save')}
+                  onClick={() => {
+                    const letter = dayLetterDraft.trim();
+                    if (letter !== '' && !/^[A-Za-z]$/.test(letter)) {
+                      addToast(t('sarneg.dayChallenge.invalidLetter'), 'error');
+                      return;
+                    }
+                    const n = dayNumberDraft.trim() === '' ? null : Number(dayNumberDraft);
+                    void setDayChallenge(n, letter === '' ? null : letter).catch((err: unknown) => {
+                      console.debug(
+                        '[SarnegSettingsSection] setDayChallenge catch: ' + errLikeToLogString(err),
+                      );
+                      const message = err instanceof Error ? err.message : '';
+                      addToast(
+                        t(
+                          message.includes('bad letter')
+                            ? 'sarneg.dayChallenge.invalidLetter'
+                            : 'sarneg.storageFailed',
+                        ),
+                        'error',
+                      );
+                    });
+                  }}
+                >
+                  {t('sarneg.dayChallenge.save')}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <label htmlFor={`${idBase}-challenge`} className="text-ink-300 text-sm">
+                    {t('sarneg.dayChallenge.challenge')}
+                  </label>
+                  <input
+                    id={`${idBase}-challenge`}
+                    type="number"
+                    disabled={disabled || dayNumber == null}
+                    value={challengeDraft}
+                    aria-label={t('sarneg.dayChallenge.challenge')}
+                    onChange={(e) => {
+                      setChallengeDraft(e.target.value);
+                    }}
+                    className={`${INPUT_CLASS} w-28`}
+                  />
+                </div>
+                {dayNumber != null &&
+                challengeDraft.trim() !== '' &&
+                Number.isFinite(Number(challengeDraft)) ? (
+                  <p className="text-ink-200 text-sm">
+                    {t('sarneg.dayChallenge.reply')}:{' '}
+                    {replyForChallenge(dayNumber, Number(challengeDraft))}
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <input
+                  type="text"
+                  disabled={disabled || dayLetter == null}
+                  value={offeredLetter}
+                  maxLength={1}
+                  aria-label={t('sarneg.dayChallenge.letterCheck')}
+                  placeholder={t('sarneg.dayChallenge.letterCheck')}
+                  onChange={(e) => {
+                    setOfferedLetter(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} w-16`}
+                />
+                {dayLetter != null && offeredLetter.trim() !== '' ? (
+                  <p className="text-ink-200 text-sm">
+                    {letterChallengeOk(dayLetter, offeredLetter)
+                      ? t('sarneg.dayChallenge.letterOk')
+                      : t('sarneg.dayChallenge.letterBad')}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.options.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.options" className="space-y-2">
+              <div className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id={`${idBase}-keepGridZoneInClear`}
+                    checked={keepGridZoneInClear}
+                    disabled={disabled}
+                    aria-label={t('sarneg.options.keepGridZoneInClear')}
+                    className="accent-brand-green h-4 w-4 rounded"
+                    onChange={(e) => {
+                      void setOptions({ keepGridZoneInClear: e.target.checked });
+                    }}
+                  />
+                  <label
+                    htmlFor={`${idBase}-keepGridZoneInClear`}
+                    className="text-ink-300 cursor-pointer text-sm"
+                  >
+                    {t('sarneg.options.keepGridZoneInClear')}
+                  </label>
+                </div>
+                <p className="text-muted pl-7 text-xs">
+                  {t('sarneg.options.keepGridZoneInClearHint')}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id={`${idBase}-sendWithoutTag`}
+                    checked={sendWithoutTag}
+                    disabled={disabled}
+                    aria-label={t('sarneg.options.sendWithoutTag')}
+                    className="accent-brand-green h-4 w-4 rounded"
+                    onChange={(e) => {
+                      void setOptions({ sendWithoutTag: e.target.checked });
+                    }}
+                  />
+                  <label
+                    htmlFor={`${idBase}-sendWithoutTag`}
+                    className="text-ink-300 cursor-pointer text-sm"
+                  >
+                    {t('sarneg.options.sendWithoutTag')}
+                  </label>
+                </div>
+                <p className="text-muted pl-7 text-xs">{t('sarneg.options.sendWithoutTagHint')}</p>
+              </div>
+              <label htmlFor={`${idBase}-burn`} className="text-ink-300 text-sm">
+                {t('sarneg.options.burnDate')}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id={`${idBase}-burn`}
+                  type="date"
+                  disabled={disabled}
+                  value={burnDraft}
+                  aria-label={t('sarneg.options.burnDate')}
+                  onChange={(e) => {
+                    burnTouchedRef.current = true;
+                    setBurnDraft(e.target.value);
+                  }}
+                  className={INPUT_CLASS}
+                />
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.options.burnDateSave')}
+                  onClick={() => {
+                    const next = burnDraft.trim() === '' ? null : burnDraft;
+                    if (next != null && next < utcDateString(Date.now())) {
+                      addToast(t('sarneg.options.burnDatePast'), 'error');
+                      return;
+                    }
+                    void setOptions({ burnDate: next }).catch((err: unknown) => {
+                      console.debug(
+                        '[SarnegSettingsSection] setOptions burn catch: ' + errLikeToLogString(err),
+                      );
+                      const message = err instanceof Error ? err.message : '';
+                      addToast(
+                        t(
+                          message.includes('before today')
+                            ? 'sarneg.options.burnDatePast'
+                            : 'sarneg.storageFailed',
+                        ),
+                        'error',
+                      );
+                    });
+                  }}
+                >
+                  {t('sarneg.options.burnDateSave')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled || burnDate == null}
+                  aria-label={t('sarneg.options.burnDateClear')}
+                  onClick={() => {
+                    burnTouchedRef.current = true;
+                    setBurnDraft('');
+                    void setOptions({ burnDate: null });
+                  }}
+                >
+                  {t('sarneg.options.burnDateClear')}
+                </button>
+              </div>
+              <p className="text-muted text-xs">
+                {t('sarneg.options.utcToday', { date: utcDateString(nowMs) })}
+              </p>
+              <p className="text-muted text-xs">{t('sarneg.options.burnDateHint')}</p>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.sardot.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.sardot" className="space-y-2">
+              <p className="text-muted text-xs">{t('sarneg.sardot.hint')}</p>
+              <p className="text-ink-200 font-mono text-sm">
+                {sardotOrigin
+                  ? `${sardotOrigin.lat.toFixed(5)}, ${sardotOrigin.lon.toFixed(5)}`
+                  : t('sarneg.sardot.none')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled || !resolveShareLocation}
+                  aria-label={t('sarneg.sardot.setFromPosition')}
+                  onClick={() => {
+                    if (!resolveShareLocation) return;
+                    void resolveShareLocation().then((pos) => {
+                      if (!pos) {
+                        addToast(t('sarneg.sardot.needPosition'), 'warning');
+                        return;
+                      }
+                      void setSardotOrigin(pos).then((saved) => {
+                        if (saved && !saved.persistent) {
+                          addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                          return;
+                        }
+                        addToast(t('sarneg.sardot.setOk'), 'success');
+                      });
+                    });
+                  }}
+                >
+                  {t('sarneg.sardot.setFromPosition')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled || sardotOrigin == null}
+                  aria-label={t('sarneg.sardot.clear')}
+                  onClick={() => {
+                    void setSardotOrigin(null);
+                  }}
+                >
+                  {t('sarneg.sardot.clear')}
+                </button>
+              </div>
+              <label htmlFor={`${idBase}-coords`} className="text-ink-300 text-sm">
+                {t('sarneg.sardot.coords')}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id={`${idBase}-coords`}
+                  type="text"
+                  disabled={disabled}
+                  value={coordsDraft}
+                  placeholder="40.01, -105.27"
+                  aria-label={t('sarneg.sardot.coords')}
+                  onChange={(e) => {
+                    setCoordsDraft(e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} max-w-xs`}
+                />
+                <button
+                  type="button"
+                  className={buttonClassName('secondary', 'sm')}
+                  disabled={disabled}
+                  aria-label={t('sarneg.sardot.setTyped')}
+                  onClick={() => {
+                    const parts = coordsDraft
+                      .split(/[, ]+/)
+                      .map((p) => p.trim())
+                      .filter(Boolean);
+                    const lat = Number(parts[0]);
+                    const lon = Number(parts[1]);
+                    if (!isValidSarnegLatLon(lat, lon)) {
+                      addToast(t('sarneg.sardot.invalidCoords'), 'warning');
+                      return;
+                    }
+                    void setSardotOrigin({ lat, lon })
+                      .then((saved) => {
+                        if (saved && !saved.persistent) {
+                          addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                          return;
+                        }
+                        addToast(t('sarneg.sardot.setOk'), 'success');
+                      })
+                      .catch((err: unknown) => {
+                        console.debug(
+                          '[SarnegSettingsSection] setSardotOrigin catch: ' +
+                            errLikeToLogString(err),
+                        );
+                        addToast(t('sarneg.storageFailed'), 'error');
+                      });
+                  }}
+                >
+                  {t('sarneg.sardot.setTyped')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details className="group border-ink-700/60 bg-ink-950/40 rounded-lg border">
+          <summary className="text-ink-200 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <span>{t('sarneg.share.title')}</span>
+            <DetailsChevron className="text-muted h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-ink-700/60 space-y-2 border-t px-3 py-2">
+            <div data-setting-anchor="app.sarneg.share" className="space-y-2">
+              <p className="text-muted text-xs">{t('sarneg.share.hint')}</p>
+              {shareText && !isLicensed && revealed ? (
+                <div className="flex flex-wrap items-start gap-3">
+                  <QrCodeImage value={shareText} size={140} ariaLabel={t('sarneg.share.qrAria')} />
                   <button
                     type="button"
                     className={buttonClassName('secondary', 'sm')}
-                    disabled={disabled}
-                    aria-label={t('sarneg.dated.remove', { date: d.date })}
+                    aria-label={t('sarneg.share.copy')}
                     onClick={() => {
-                      void removeDatedWord(d.date);
+                      const copied = shareText;
+                      void writeClipboardText(copied)
+                        .then(() => {
+                          cancelSarnegShareClipboardTimer();
+                          const epoch = ++sarnegShareClipboardEpoch;
+                          sarnegShareClipboardText = copied;
+                          addToast(t('sarneg.share.copied'), 'success');
+                          sarnegShareClipboardTimer = window.setTimeout(() => {
+                            if (epoch !== sarnegShareClipboardEpoch) return;
+                            void clearSarnegShareClipboardIfMatch();
+                          }, 60_000);
+                        })
+                        .catch((err: unknown) => {
+                          console.debug(
+                            '[SarnegSettingsSection] share copy catch: ' + errLikeToLogString(err),
+                          );
+                        });
                     }}
                   >
-                    ×
+                    {t('sarneg.share.copy')}
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="date"
-              disabled={disabled}
-              value={datedDate}
-              aria-label={t('sarneg.dated.date')}
-              onChange={(e) => {
-                setDatedDate(e.target.value);
-              }}
-              className={INPUT_CLASS}
-            />
-            <input
-              type="text"
-              disabled={disabled}
-              value={datedWord}
-              placeholder={t('sarneg.word.placeholder')}
-              aria-label={t('sarneg.word.label')}
-              onChange={(e) => {
-                setDatedWord(e.target.value);
-              }}
-              className={`${INPUT_CLASS} max-w-xs`}
-            />
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.dated.add')}
-              onClick={() => {
-                if (!isValidUtcCalendarDate(datedDate)) {
-                  addToast(t('sarneg.dated.needDate'), 'error');
-                  return;
-                }
-                const v = validateSarnegWord(datedWord);
-                if (!v.ok) {
-                  addToast(t(wordErrorKey(v.reason)), 'error');
-                  return;
-                }
-                if (datedDate < utcDateString(Date.now())) {
-                  addToast(t('sarneg.dated.pastDate'), 'error');
-                  return;
-                }
-                void addDatedWord(datedDate, v.word)
-                  .then((saved) => {
-                    if (!saved) return;
-                    setDatedWord('');
-                    setDatedDate('');
-                    if (!saved.persistent) {
-                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                    }
-                  })
-                  .catch((err: unknown) => {
-                    console.debug(
-                      '[SarnegSettingsSection] addDatedWord catch: ' + errLikeToLogString(err),
-                    );
-                    const message = err instanceof Error ? err.message : '';
-                    addToast(
-                      t(
-                        message.includes('before today')
-                          ? 'sarneg.dated.pastDate'
-                          : 'sarneg.storageFailed',
-                      ),
-                      'error',
-                    );
-                  });
-              }}
-            >
-              {t('sarneg.dated.add')}
-            </button>
-          </div>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.options" className="space-y-2">
-          <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.options.title')}</h4>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id={`${idBase}-keepGridZoneInClear`}
-                checked={keepGridZoneInClear}
+                </div>
+              ) : null}
+              <label htmlFor={`${idBase}-share`} className="text-ink-300 text-sm">
+                {t('sarneg.share.paste')}
+              </label>
+              <textarea
+                id={`${idBase}-share`}
                 disabled={disabled}
-                aria-label={t('sarneg.options.keepGridZoneInClear')}
-                className="accent-brand-green h-4 w-4 rounded"
+                value={sharePaste}
+                aria-label={t('sarneg.share.paste')}
                 onChange={(e) => {
-                  void setOptions({ keepGridZoneInClear: e.target.checked });
+                  setSharePaste(e.target.value);
                 }}
+                className={`${INPUT_CLASS} min-h-16 w-full`}
               />
-              <label
-                htmlFor={`${idBase}-keepGridZoneInClear`}
-                className="text-ink-300 cursor-pointer text-sm"
+              <button
+                type="button"
+                className={buttonClassName('secondary', 'sm')}
+                disabled={disabled || sharePaste.trim() === ''}
+                aria-label={t('sarneg.share.import')}
+                onClick={() => {
+                  const run = (replaceConfirmed: boolean) =>
+                    importShare(sharePaste, { replaceConfirmed })
+                      .then((res) => {
+                        if (!res.ok) {
+                          if (res.needsConfirm && !replaceConfirmed) {
+                            if (!window.confirm(t('sarneg.share.replaceConfirm'))) return;
+                            void run(true);
+                            return;
+                          }
+                          addToast(t('sarneg.share.importFailed'), 'error');
+                          return;
+                        }
+                        setSharePaste('');
+                        if (!res.persistent) {
+                          addToast(t('sarneg.share.importSessionOnly'), 'warning');
+                        } else {
+                          addToast(t('sarneg.share.importOk'), 'success');
+                        }
+                      })
+                      .catch((err: unknown) => {
+                        console.debug(
+                          '[SarnegSettingsSection] importShare catch: ' + errLikeToLogString(err),
+                        );
+                        addToast(t('sarneg.share.importFailed'), 'error');
+                      });
+                  void run(false);
+                }}
               >
-                {t('sarneg.options.keepGridZoneInClear')}
-              </label>
+                {t('sarneg.share.import')}
+              </button>
             </div>
-            <p className="text-muted pl-7 text-xs">{t('sarneg.options.keepGridZoneInClearHint')}</p>
           </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id={`${idBase}-sendWithoutTag`}
-                checked={sendWithoutTag}
-                disabled={disabled}
-                aria-label={t('sarneg.options.sendWithoutTag')}
-                className="accent-brand-green h-4 w-4 rounded"
-                onChange={(e) => {
-                  void setOptions({ sendWithoutTag: e.target.checked });
-                }}
-              />
-              <label
-                htmlFor={`${idBase}-sendWithoutTag`}
-                className="text-ink-300 cursor-pointer text-sm"
-              >
-                {t('sarneg.options.sendWithoutTag')}
-              </label>
-            </div>
-            <p className="text-muted pl-7 text-xs">{t('sarneg.options.sendWithoutTagHint')}</p>
-          </div>
-          <label htmlFor={`${idBase}-burn`} className="text-ink-300 text-sm">
-            {t('sarneg.options.burnDate')}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`${idBase}-burn`}
-              type="date"
-              disabled={disabled}
-              value={burnDraft}
-              aria-label={t('sarneg.options.burnDate')}
-              onChange={(e) => {
-                burnTouchedRef.current = true;
-                setBurnDraft(e.target.value);
-              }}
-              className={INPUT_CLASS}
-            />
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.options.burnDateSave')}
-              onClick={() => {
-                const next = burnDraft.trim() === '' ? null : burnDraft;
-                if (next != null && next < utcDateString(Date.now())) {
-                  addToast(t('sarneg.options.burnDatePast'), 'error');
-                  return;
-                }
-                void setOptions({ burnDate: next }).catch((err: unknown) => {
-                  console.debug(
-                    '[SarnegSettingsSection] setOptions burn catch: ' + errLikeToLogString(err),
-                  );
-                  const message = err instanceof Error ? err.message : '';
-                  addToast(
-                    t(
-                      message.includes('before today')
-                        ? 'sarneg.options.burnDatePast'
-                        : 'sarneg.storageFailed',
-                    ),
-                    'error',
-                  );
-                });
-              }}
-            >
-              {t('sarneg.options.burnDateSave')}
-            </button>
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled || burnDate == null}
-              aria-label={t('sarneg.options.burnDateClear')}
-              onClick={() => {
-                burnTouchedRef.current = true;
-                setBurnDraft('');
-                void setOptions({ burnDate: null });
-              }}
-            >
-              {t('sarneg.options.burnDateClear')}
-            </button>
-          </div>
-          <p className="text-muted text-xs">
-            {t('sarneg.options.utcToday', { date: utcDateString(nowMs) })}
-          </p>
-          <p className="text-muted text-xs">{t('sarneg.options.burnDateHint')}</p>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.sardot" className="space-y-2">
-          <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.sardot.title')}</h4>
-          <p className="text-muted text-xs">{t('sarneg.sardot.hint')}</p>
-          <p className="text-ink-200 font-mono text-sm">
-            {sardotOrigin
-              ? `${sardotOrigin.lat.toFixed(5)}, ${sardotOrigin.lon.toFixed(5)}`
-              : t('sarneg.sardot.none')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled || !resolveShareLocation}
-              aria-label={t('sarneg.sardot.setFromPosition')}
-              onClick={() => {
-                if (!resolveShareLocation) return;
-                void resolveShareLocation().then((pos) => {
-                  if (!pos) {
-                    addToast(t('sarneg.sardot.needPosition'), 'warning');
-                    return;
-                  }
-                  void setSardotOrigin(pos).then((saved) => {
-                    if (saved && !saved.persistent) {
-                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                      return;
-                    }
-                    addToast(t('sarneg.sardot.setOk'), 'success');
-                  });
-                });
-              }}
-            >
-              {t('sarneg.sardot.setFromPosition')}
-            </button>
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled || sardotOrigin == null}
-              aria-label={t('sarneg.sardot.clear')}
-              onClick={() => {
-                void setSardotOrigin(null);
-              }}
-            >
-              {t('sarneg.sardot.clear')}
-            </button>
-          </div>
-          <label htmlFor={`${idBase}-coords`} className="text-ink-300 text-sm">
-            {t('sarneg.sardot.coords')}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`${idBase}-coords`}
-              type="text"
-              disabled={disabled}
-              value={coordsDraft}
-              placeholder="40.01, -105.27"
-              aria-label={t('sarneg.sardot.coords')}
-              onChange={(e) => {
-                setCoordsDraft(e.target.value);
-              }}
-              className={`${INPUT_CLASS} max-w-xs`}
-            />
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.sardot.setTyped')}
-              onClick={() => {
-                const parts = coordsDraft
-                  .split(/[, ]+/)
-                  .map((p) => p.trim())
-                  .filter(Boolean);
-                const lat = Number(parts[0]);
-                const lon = Number(parts[1]);
-                if (!isValidSarnegLatLon(lat, lon)) {
-                  addToast(t('sarneg.sardot.invalidCoords'), 'warning');
-                  return;
-                }
-                void setSardotOrigin({ lat, lon })
-                  .then((saved) => {
-                    if (saved && !saved.persistent) {
-                      addToast(t('sarneg.share.importSessionOnly'), 'warning');
-                      return;
-                    }
-                    addToast(t('sarneg.sardot.setOk'), 'success');
-                  })
-                  .catch((err: unknown) => {
-                    console.debug(
-                      '[SarnegSettingsSection] setSardotOrigin catch: ' + errLikeToLogString(err),
-                    );
-                    addToast(t('sarneg.storageFailed'), 'error');
-                  });
-              }}
-            >
-              {t('sarneg.sardot.setTyped')}
-            </button>
-          </div>
-        </div>
-
-        <div data-setting-anchor="app.sarneg.dayChallenge" className="space-y-2">
-          <h4 className="text-ink-300 text-sm font-medium">{t('sarneg.dayChallenge.title')}</h4>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="number"
-              disabled={disabled}
-              value={dayNumberDraft}
-              aria-label={t('sarneg.dayChallenge.number')}
-              placeholder={t('sarneg.dayChallenge.number')}
-              onChange={(e) => {
-                dayNumberTouchedRef.current = true;
-                setDayNumberDraft(e.target.value);
-              }}
-              className={`${INPUT_CLASS} w-28`}
-            />
-            <input
-              type="text"
-              disabled={disabled}
-              value={dayLetterDraft}
-              maxLength={1}
-              aria-label={t('sarneg.dayChallenge.letter')}
-              placeholder={t('sarneg.dayChallenge.letter')}
-              onChange={(e) => {
-                dayLetterTouchedRef.current = true;
-                setDayLetterDraft(e.target.value);
-              }}
-              className={`${INPUT_CLASS} w-16`}
-            />
-            <button
-              type="button"
-              className={buttonClassName('secondary', 'sm')}
-              disabled={disabled}
-              aria-label={t('sarneg.dayChallenge.save')}
-              onClick={() => {
-                const letter = dayLetterDraft.trim();
-                if (letter !== '' && !/^[A-Za-z]$/.test(letter)) {
-                  addToast(t('sarneg.dayChallenge.invalidLetter'), 'error');
-                  return;
-                }
-                const n = dayNumberDraft.trim() === '' ? null : Number(dayNumberDraft);
-                void setDayChallenge(n, letter === '' ? null : letter).catch((err: unknown) => {
-                  console.debug(
-                    '[SarnegSettingsSection] setDayChallenge catch: ' + errLikeToLogString(err),
-                  );
-                  const message = err instanceof Error ? err.message : '';
-                  addToast(
-                    t(
-                      message.includes('bad letter')
-                        ? 'sarneg.dayChallenge.invalidLetter'
-                        : 'sarneg.storageFailed',
-                    ),
-                    'error',
-                  );
-                });
-              }}
-            >
-              {t('sarneg.dayChallenge.save')}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <label htmlFor={`${idBase}-challenge`} className="text-ink-300 text-sm">
-                {t('sarneg.dayChallenge.challenge')}
-              </label>
-              <input
-                id={`${idBase}-challenge`}
-                type="number"
-                disabled={disabled || dayNumber == null}
-                value={challengeDraft}
-                aria-label={t('sarneg.dayChallenge.challenge')}
-                onChange={(e) => {
-                  setChallengeDraft(e.target.value);
-                }}
-                className={`${INPUT_CLASS} w-28`}
-              />
-            </div>
-            {dayNumber != null &&
-            challengeDraft.trim() !== '' &&
-            Number.isFinite(Number(challengeDraft)) ? (
-              <p className="text-ink-200 text-sm">
-                {t('sarneg.dayChallenge.reply')}:{' '}
-                {replyForChallenge(dayNumber, Number(challengeDraft))}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <input
-              type="text"
-              disabled={disabled || dayLetter == null}
-              value={offeredLetter}
-              maxLength={1}
-              aria-label={t('sarneg.dayChallenge.letterCheck')}
-              placeholder={t('sarneg.dayChallenge.letterCheck')}
-              onChange={(e) => {
-                setOfferedLetter(e.target.value);
-              }}
-              className={`${INPUT_CLASS} w-16`}
-            />
-            {dayLetter != null && offeredLetter.trim() !== '' ? (
-              <p className="text-ink-200 text-sm">
-                {letterChallengeOk(dayLetter, offeredLetter)
-                  ? t('sarneg.dayChallenge.letterOk')
-                  : t('sarneg.dayChallenge.letterBad')}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
+        </details>
         <div data-setting-anchor="app.sarneg.forget">
           <button
             type="button"
