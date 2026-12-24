@@ -30,6 +30,14 @@ const WRITE_BUDGET: Duration = Duration::from_secs(10);
 const DISCONNECT_BUDGET: Duration = Duration::from_secs(8);
 const RSSI_BUDGET: Duration = Duration::from_secs(5);
 
+/// BlueZ replaces the adapter object after a controller reset (e.g. hci0 -> hci1), which leaves the
+/// cached handle permanently failing with "... on interface \"...\" doesn't exist".
+fn is_stale_adapter_error(message: &str) -> bool {
+    message.contains("doesn't exist")
+        && (message.contains("org.bluez.Adapter1")
+            || message.contains("org.freedesktop.DBus.Properties"))
+}
+
 pub struct LazyBtleplugBackend {
     backend: Mutex<Option<Arc<BtleplugBackend>>>,
     /// Shared with the live btleplug backend so Cancel wakes an in-flight scan sleep.
@@ -85,6 +93,18 @@ impl LazyBtleplugBackend {
         let had = guard.take().is_some();
         if had {
             tracing::warn!("gatt: disposed btleplug central (RNode bond recovery)");
+        }
+    }
+
+    /// Forget `stale` so the next call enumerates adapters again.
+    async fn discard_stale_backend(&self, stale: &Arc<BtleplugBackend>) {
+        let mut guard = self.backend.lock().await;
+        if guard
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, stale))
+        {
+            *guard = None;
+            tracing::warn!("gatt: Bluetooth adapter handle is stale; rebuilding on next use");
         }
     }
 
@@ -169,7 +189,9 @@ impl BleBackend for LazyBtleplugBackend {
             return Ok(Vec::new());
         }
         let handle = ble_runtime_handle()?;
-        self.executor
+        let used = Arc::clone(&backend);
+        let result = self
+            .executor
             .run(
                 &handle,
                 "scan",
@@ -178,7 +200,14 @@ impl BleBackend for LazyBtleplugBackend {
                 async move { backend.scan(profile, timeout_secs).await },
                 |_| async {},
             )
-            .await
+            .await;
+        if let Err(e) = &result {
+            // `GattError`'s Display includes the underlying BlueZ message.
+            if is_stale_adapter_error(&e.to_string()) {
+                self.discard_stale_backend(&used).await;
+            }
+        }
+        result
     }
 
     async fn connect(
@@ -312,5 +341,24 @@ mod tests {
             CONNECT_BUDGET < Duration::from_secs(45),
             "proxy HTTP budget"
         );
+    }
+}
+
+#[cfg(test)]
+mod stale_adapter_tests {
+    use super::is_stale_adapter_error;
+
+    #[test]
+    fn matches_errors_from_a_replaced_bluez_adapter() {
+        assert!(is_stale_adapter_error(
+            "previous scan cleanup failed: Method \"StopDiscovery\" with signature \"\" on interface \"org.bluez.Adapter1\" doesn't exist"
+        ));
+        assert!(is_stale_adapter_error(
+            "start_scan: Method \"Set\" with signature \"ssv\" on interface \"org.freedesktop.DBus.Properties\" doesn't exist"
+        ));
+        assert!(!is_stale_adapter_error("previous scan cleanup timed out"));
+        assert!(!is_stale_adapter_error(
+            "peripheral aabbccddeeff not found — scan first"
+        ));
     }
 }

@@ -76,6 +76,31 @@ describe('BLE scan_busy retry wakes on adapter release', () => {
     expect(connectGatt).toHaveBeenCalledTimes(2);
   });
 
+  it('does not retry back to back when another loop releases the adapter at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const startGattScanning = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, code: 'scan_busy', owner: 'meshtastic' })
+        .mockResolvedValueOnce({ ok: true });
+      Object.assign(window.electronAPI, { startGattScanning });
+
+      const pending = startGattScanningWithRetry('meshtastic', {
+        retryIntervalMs: 5_000,
+        maxWaitMs: 60_000,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      releaseListener?.({ reason: 'scan' });
+      await vi.advanceTimersByTimeAsync(99);
+      expect(startGattScanning).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toBeUndefined();
+      expect(startGattScanning).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still retries on the interval when no release arrives', async () => {
     vi.useFakeTimers();
     try {
