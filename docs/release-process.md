@@ -301,7 +301,7 @@ Both tag-triggered workflows must complete before the release is fully populated
 | Windows x64   | `Mesh-client-Setup-{version}.exe`                                                                                                                |
 | Windows arm64 | `Mesh-client-Setup-{version}-arm64.exe` (Windows 11 on ARM — not the x64 installer)                                                              |
 
-1. Paste or edit release notes (use the block printed by `pnpm run release`, or GitHub’s generated notes)
+1. Paste or edit release notes (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
 2. Optionally smoke-test downloads on one platform per family
 
 Until you click **Publish release**, the tag exists but the release stays hidden from the public Releases page.

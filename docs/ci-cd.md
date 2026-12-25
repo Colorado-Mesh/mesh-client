@@ -24,6 +24,7 @@ Mesh-Client uses GitHub Actions for continuous integration and deployment.
 | `docs.yml`                    | Push to `main`                                                 | Deploy MkDocs to GitHub Pages                                                                  |
 | `third-party-licenses.yaml`   | Path-filtered push to `main`                                   | Regenerate licenses and open a documentation PR using license-only automation                  |
 | `dependency-submission.yaml`  | Push to `main`; manual dispatch only on `main`                 | Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate) |
+| `scorecard.yaml`              | Push to `main`; weekly; `branch_protection_rule`               | OSSF Scorecard supply-chain posture; publishes results and uploads SARIF to code scanning      |
 
 ---
 
@@ -39,6 +40,18 @@ Runs on every push, pull request, and merge-queue `merge_group` for `main` (and 
 - **Policy scanners:** cheap always-on `check:*` set aligned with pre-commit/release (`check:electron-security`, log/XSS/console/IPC/protocol-string gates, and the matching cheap scanners) — **not** `check:semgrep` (Semgrep is local pre-commit only; see [development-environment.md](development-environment.md#8-helper-scripts-auto-install-where-possible))
 
 Each Node lane uses the same pinned Node 24/pnpm setup action and frozen install. Actionlint is downloaded from a fixed release URL and verified against a reviewed per-platform SHA-256 digest before extraction. Yamllint and its transitive dependencies install from exact wheel hashes in `scripts/requirements-yamllint.txt`. The final `Build & Test` job aggregates every lane so the existing required check name remains stable. Superseded runs for the same pull request or ref are cancelled.
+
+### Workflow token permissions
+
+Every workflow declares top-level read-only or empty `permissions`; any write scope is granted only on the job that needs it. `scripts/workflow-permissions.test.mjs` enforces this policy across `.github/workflows/` and is selected by pre-commit whenever a workflow YAML changes. Scorecard's `Token-Permissions` check follows the same model.
+
+---
+
+## Scorecard supply-chain security (`scorecard.yaml`)
+
+Runs on pushes to `main`, weekly on a schedule, and when the default-branch protection rule changes. It uses the official `ossf/scorecard-action` v2.6.0 template with pinned actions, top-level `permissions: {}`, and job-scoped `security-events: write` plus `id-token: write`; no top-level env/defaults are set because the Scorecard publishing API enforces workflow restrictions. Results are published to `api.scorecard.dev` (`publish_results: true`); with `fail_on_publish_error: true`, non-retryable publishing API rejections fail the step, while retryable network/408/429/5xx failures only warn. Check the job summary for scan and publication status. Results are also uploaded as SARIF to GitHub code scanning, with the raw SARIF artifact retained for 5 days.
+
+`Code-Review`, `Branch-Protection`, and `Packaging` remain visible but are intentionally not remediation targets: review/branch policy is owned by the maintainers and repository rulesets, and an Electron desktop app distributed via GitHub Releases/Flatpak has no supported package-registry workflow for Scorecard's Packaging check. `Token-Permissions` is kept at 10 by the workflow permission policy above; `Fuzzing` is satisfied by the `fast-check` property tests below.
 
 ---
 
@@ -81,6 +94,8 @@ Runs on every push, pull request, and merge-queue `merge_group` for `main`:
 The three `Coverage (...)` job names and `Merge coverage` remain stable for the repository ruleset, including when a project or the whole test matrix has no relevant PR work. Superseded runs for the same pull request or ref are cancelled.
 
 Static analysis on PRs is **CodeQL** (security) plus ESLint, Clippy, and pre-commit `check:*` scanners. AI PR review is **CodeRabbit** (see [CodeRabbit](#coderabbit) below). SonarQube Cloud is not used.
+
+Dynamic analysis includes Electron E2E, Buttonmash browser chaos runs, sidecar Cargo tests, and `fast-check` property-based fuzzing for the MeshCore RF packet/path parsers (`src/shared/meshcoreRfPacketParse.fuzz.test.ts`). The fuzz tests live in the normal `main` Vitest project and run with `pnpm run test:run`/`test:coverage` and related PR selection; failures print the fast-check seed and counterexample so a deterministic regression test can be added.
 
 Test results are available as a downloadable artifact from the workflow run.
 

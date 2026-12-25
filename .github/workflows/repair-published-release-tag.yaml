@@ -26,13 +26,15 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   repair-on-publish:
     name: Auto-repair after publish
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         # actions/checkout v6.1.0
@@ -52,6 +54,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: release-repair
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         # actions/checkout v6.1.0

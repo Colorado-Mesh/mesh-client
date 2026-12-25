@@ -37,7 +37,7 @@ overrides:
   ws: ^8.21.0
 
 patchedDependencies:
-  '@jsr/meshtastic__core@2.6.6': f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4
+  '@jsr/meshtastic__core@2.6.6': 2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be
   '@jsr/meshtastic__transport-web-serial@0.2.5': 41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53
   '@liamcottle/meshcore.js@1.15.1': cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24
   debug@4.4.3: cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37
@@ -156,7 +156,7 @@ importers:
         version: 1.15.1(patch_hash=cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24)(supports-color@11.0.0)
       '@meshtastic/core':
         specifier: npm:@jsr/meshtastic__core@^2.6.6
-        version: '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)'
+        version: '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)'
       '@meshtastic/transport-http':
         specifier: npm:@jsr/meshtastic__transport-http@^0.2.1
         version: '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)'
@@ -274,6 +274,9 @@ importers:
       fallow-type-aware:
         specifier: ^3.59.1
         version: 3.59.1
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
       github-actionlint:
         specifier: ^1.7.12
         version: 1.7.12
@@ -2659,6 +2662,10 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
+
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
@@ -3927,6 +3934,9 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
 
   pvtsutils@1.3.6:
     resolution: {integrity: sha512-PLgQXQ6H2FWCaeRak8vvk1GW462lMxB5s3Jm673N82zI4vqtVUPuZdffdZbPDFRoU8kAhItWFtPCWiPpp4/EDg==}
@@ -5308,7 +5318,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)':
+  '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@jsr/meshtastic__protobufs': 2.8.3
@@ -5324,13 +5334,13 @@ snapshots:
 
   '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)':
     dependencies:
-      '@jsr/meshtastic__core': 2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)
+      '@jsr/meshtastic__core': 2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)
     transitivePeerDependencies:
       - buffer
 
   '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53)(buffer@6.0.3)':
     dependencies:
-      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)'
+      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)'
     transitivePeerDependencies:
       - buffer
 
@@ -7150,6 +7160,10 @@ snapshots:
       '@fallow-cli/win32-arm64-msvc': 3.59.1
       '@fallow-cli/win32-x64-msvc': 3.59.1
 
+  fast-check@5.0.1:
+    dependencies:
+      pure-rand: 8.4.2
+
   fast-deep-equal@3.1.3: {}
 
   fast-diff@1.3.0: {}
@@ -8488,6 +8502,8 @@ snapshots:
   punycode.js@2.3.1: {}
 
   punycode@2.3.1: {}
+
+  pure-rand@8.4.2: {}
 
   pvtsutils@1.3.6:
     dependencies:

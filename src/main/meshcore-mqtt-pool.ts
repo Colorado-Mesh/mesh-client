@@ -239,7 +239,10 @@ export class MeshcoreMqttPool extends EventEmitter {
 
     let entry = this.entries.get(connectionId);
     if (!entry) {
-      const adapter = new MeshcoreMqttAdapterClass();
+      const adapter = new MeshcoreMqttAdapterClass('meshcore', {
+        connectionId,
+        role: options.role,
+      });
       this.attachForwarders(connectionId, adapter, options.role);
       entry = { adapter, role: options.role, publishOnly };
       this.entries.set(connectionId, entry);

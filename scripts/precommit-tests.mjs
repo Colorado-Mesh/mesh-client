@@ -123,6 +123,15 @@ export const FLATPAK_WORKFLOW_TEST_PATHS = [
 ];
 const FLATPAK_WORKFLOW_INPUTS = new Set(['.github/workflows/flatpak.yaml']);
 
+/**
+ * Workflow YAML files are parsed directly by workflow policy tests, so `vitest related`
+ * cannot reach them from a YAML-only change.
+ */
+export const SCORECARD_WORKFLOW_TEST_PATH = 'scripts/scorecard-workflow.test.mjs';
+export const WORKFLOW_PERMISSIONS_TEST_PATH = 'scripts/workflow-permissions.test.mjs';
+const SCORECARD_WORKFLOW_INPUTS = new Set(['.github/workflows/scorecard.yaml']);
+const WORKFLOW_YAML_RE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+
 const FORCE_FULL_PATTERNS = [
   /^vitest\.config\./,
   /^vitest\.harness(\.|$)/,
@@ -412,6 +421,24 @@ export function appendFlatpakWorkflowTestsIfNeeded(stagedPaths, relatedPaths) {
 }
 
 /**
+ * Append workflow permissions/Scorecard contract tests when workflow YAML changes.
+ * @param {string[]} stagedPaths
+ * @param {string[]} relatedPaths
+ * @returns {string[]}
+ */
+export function appendWorkflowPolicyTestsIfNeeded(stagedPaths, relatedPaths) {
+  const normalized = stagedPaths.map((p) => p.replace(/\\/g, '/'));
+  const out = new Set(relatedPaths.map((p) => p.replace(/\\/g, '/')));
+  if (normalized.some((p) => WORKFLOW_YAML_RE.test(p))) {
+    out.add(WORKFLOW_PERMISSIONS_TEST_PATH);
+  }
+  if (normalized.some((p) => SCORECARD_WORKFLOW_INPUTS.has(p))) {
+    out.add(SCORECARD_WORKFLOW_TEST_PATH);
+  }
+  return [...out].sort();
+}
+
+/**
  * @param {string} filePath
  * @returns {boolean}
  */
@@ -516,10 +543,13 @@ export function planPrecommitTests(stagedPaths, { allowManifestOnlySkip = true }
                 stagedPaths,
                 appendCodeqlWorkflowTestIfNeeded(
                   stagedPaths,
-                  appendSourcePolicyTestIfNeeded(
-                    appendSourceReaderContractTestsIfNeeded(
-                      stagedPaths,
-                      expandWithSiblingTests(stagedPaths),
+                  appendWorkflowPolicyTestsIfNeeded(
+                    stagedPaths,
+                    appendSourcePolicyTestIfNeeded(
+                      appendSourceReaderContractTestsIfNeeded(
+                        stagedPaths,
+                        expandWithSiblingTests(stagedPaths),
+                      ),
                     ),
                   ),
                 ),

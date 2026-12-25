@@ -1436,7 +1436,7 @@ fi
 # --- Packages to watch ---
 # Format: "lockfile-key|display-name|review-url|tracking-reason"
 WATCH_ENTRIES=(
-  '@jsr/meshtastic__core|@meshtastic/core|https://www.npmjs.com/package/@meshtastic/core|Custom patch (clean BLE disconnect) + upstream may introduce breaking changes'
+  '@jsr/meshtastic__core|@meshtastic/core|https://www.npmjs.com/package/@meshtastic/core|Custom patch (clean BLE disconnect + Queue unhandled-rejection guard) + upstream may introduce breaking changes'
   '@jsr/meshtastic__transport-web-serial|@jsr/meshtastic__transport-web-serial|https://www.npmjs.com/package/@jsr/meshtastic__transport-web-serial|Custom patch (USB serial clean disconnect)'
   '@jsr/meshtastic__protobufs|@meshtastic/protobufs|https://github.com/meshtastic/protobufs/tags|Schema drift: new enum values (regions, presets, hardware models) and messages need UI + decode review'
   '@jsr/meshtastic__transport-http|@meshtastic/transport-http|https://www.npmjs.com/package/@jsr/meshtastic__transport-http|HTTP transport for Meshtastic; upstream may introduce breaking changes'

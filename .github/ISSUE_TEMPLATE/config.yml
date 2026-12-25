@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Discord community (primary help & chat)
+    url: https://discord.com/invite/McChKR5NpS
+    about: Ask questions, get help, and chat with the community in real time.
+  - name: GitHub Discussions (searchable Q&A)
+    url: https://github.com/Colorado-Mesh/mesh-client/discussions
+    about: Longer-form, asynchronous questions and proposals with a searchable archive.
   - name: Vote on Backlog Ideas
     url: https://github.com/Colorado-Mesh/mesh-client/issues?q=is%3Aclosed+label%3A%22needs+interest%22
     about: Browse parked feature ideas and cast your vote with a thumbs-up reaction.

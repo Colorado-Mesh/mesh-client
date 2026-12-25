@@ -4,6 +4,9 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
+permissions:
+  contents: read
+
 # Schedules only run on the default branch (main). workflow_dispatch can run from any branch.
 on:
   schedule:
