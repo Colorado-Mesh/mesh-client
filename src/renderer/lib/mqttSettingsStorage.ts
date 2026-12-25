@@ -2,15 +2,14 @@ import {
   clampMqttMaxRetries,
   MQTT_DEFAULT_RECONNECT_ATTEMPTS,
 } from '@/shared/meshtasticMqttReconnect';
-import { withoutRendererPreferenceSecrets } from '@/shared/rendererPreferences';
 
 import { getCachedSecureSecret } from './secureSecretStorage';
 import type { MQTTSettings } from './types';
 
-export type MqttPreferences = Omit<MQTTSettings, 'password' | 'channelPsks'>;
+type MqttPreferences = Omit<MQTTSettings, 'password' | 'channelPsks'>;
 
 /** Public broker preferences safe to keep in localStorage; credentials are stored separately. */
-export const MQTT_PREFERENCE_FIELDS = [
+const MQTT_PREFERENCE_FIELDS = [
   'server',
   'port',
   'username',
@@ -28,15 +27,10 @@ export const MQTT_PREFERENCE_FIELDS = [
   'clientId',
 ] as const satisfies readonly (keyof MQTTSettings)[];
 
-function pickMqttPreferences(source: Partial<MQTTSettings>): Partial<MqttPreferences> {
-  const preferences: Partial<MqttPreferences> = {};
-  for (const field of MQTT_PREFERENCE_FIELDS) {
-    const value = source[field];
-    if (value !== undefined) {
-      (preferences as Record<string, unknown>)[field] = value;
-    }
-  }
-  return preferences;
+function pickMqttPreferences(source: unknown): Partial<MqttPreferences> {
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) return {};
+  const allowed: readonly string[] = MQTT_PREFERENCE_FIELDS;
+  return Object.fromEntries(Object.entries(source).filter(([field]) => allowed.includes(field)));
 }
 
 /** Merge persisted MQTT JSON with defaults and clamp maxRetries. */
@@ -63,10 +57,8 @@ export function readMqttSettingsFromStorage(
     // only public broker preferences from them; credentials stay field-separated.
     const preferences: Partial<MqttPreferences> = {
       ...pickMqttPreferences(defaults),
-      ...pickMqttPreferences(
-        withoutRendererPreferenceSecrets(secureSettings) as Partial<MQTTSettings>,
-      ),
-      ...pickMqttPreferences(withoutRendererPreferenceSecrets(parsed) as Partial<MQTTSettings>),
+      ...pickMqttPreferences(secureSettings),
+      ...pickMqttPreferences(parsed),
     };
     return {
       ...(preferences as MqttPreferences),

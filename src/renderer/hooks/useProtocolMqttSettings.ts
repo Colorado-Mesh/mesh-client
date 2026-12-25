@@ -8,7 +8,6 @@ import {
   MESHTASTIC_MQTT_SETTINGS_KEY,
   readMeshtasticMqttSettingsFromStorage,
 } from '@/renderer/lib/meshtasticMqttSettingsStorage';
-import { MQTT_PREFERENCE_FIELDS, type MqttPreferences } from '@/renderer/lib/mqttSettingsStorage';
 import {
   getCachedSecureSecret,
   isProtectedSecureSecretUnavailable,
@@ -18,7 +17,6 @@ import {
   setSecureSecret,
 } from '@/renderer/lib/secureSecretStorage';
 import type { MeshProtocol, MQTTSettings } from '@/renderer/lib/types';
-import { withoutRendererPreferenceSecrets } from '@/shared/rendererPreferences';
 
 const MESHCORE_MQTT_SETTINGS_KEY = 'mesh-client:mqttSettings:meshcore';
 const pendingMqttSecretWrites = new Map<string, Promise<boolean>>();
@@ -50,15 +48,31 @@ export function loadProtocolMqttSettings(protocol: MeshProtocol): MQTTSettings {
 }
 
 /** Broker preferences only; credentials are persisted separately in secure storage. */
-function mqttPreferencesForStorage(settings: MQTTSettings): MqttPreferences {
-  const preferences: Partial<MqttPreferences> = {};
-  for (const field of MQTT_PREFERENCE_FIELDS) {
-    const value = settings[field];
-    if (value !== undefined) {
-      (preferences as Record<string, unknown>)[field] = value;
-    }
+function mqttPreferencesForStorage(
+  settings: MQTTSettings,
+): Omit<MQTTSettings, 'password' | 'channelPsks'> {
+  const preferences: Omit<MQTTSettings, 'password' | 'channelPsks'> = {
+    server: settings.server,
+    port: settings.port,
+    username: settings.username,
+    topicPrefix: settings.topicPrefix,
+    autoLaunch: settings.autoLaunch,
+  };
+  if (settings.maxRetries !== undefined) preferences.maxRetries = settings.maxRetries;
+  if (settings.tlsInsecure !== undefined) preferences.tlsInsecure = settings.tlsInsecure;
+  if (settings.tlsEnabled !== undefined) preferences.tlsEnabled = settings.tlsEnabled;
+  if (settings.mqttTransportProtocol !== undefined) {
+    preferences.mqttTransportProtocol = settings.mqttTransportProtocol;
   }
-  return preferences as MqttPreferences;
+  if (settings.useWebSocket !== undefined) preferences.useWebSocket = settings.useWebSocket;
+  if (settings.keepalive !== undefined) preferences.keepalive = settings.keepalive;
+  if (settings.meshcorePacketLoggerEnabled !== undefined) {
+    preferences.meshcorePacketLoggerEnabled = settings.meshcorePacketLoggerEnabled;
+  }
+  if (settings.tokenExpiresAt !== undefined) preferences.tokenExpiresAt = settings.tokenExpiresAt;
+  if (settings.wsPath !== undefined) preferences.wsPath = settings.wsPath;
+  if (settings.clientId !== undefined) preferences.clientId = settings.clientId;
+  return preferences;
 }
 
 function persistMqttSettingsInternal(
@@ -70,7 +84,6 @@ function persistMqttSettingsInternal(
   const secretKey = mqttSecretKeyForStorageKey(key);
   const { password, channelPsks } = settings;
   const preferences = mqttPreferencesForStorage(settings);
-  const serializedPreferences = JSON.stringify(withoutRendererPreferenceSecrets(preferences));
   const serialized = JSON.stringify({ password, channelPsks });
   if (isProtectedSecureSecretUnavailable(secretKey)) {
     const loaded = loadProtocolMqttSettings(protocolForMqttSecretKey(secretKey));
@@ -80,7 +93,7 @@ function persistMqttSettingsInternal(
     ) {
       // Changing broker preferences must not replace an unreadable protected
       // credential with a default plaintext copy during a keyring outage.
-      localStorage.setItem(key, serializedPreferences);
+      localStorage.setItem(key, JSON.stringify(preferences));
       return Promise.resolve(true);
     }
   }
@@ -88,7 +101,7 @@ function persistMqttSettingsInternal(
   // channel keys use OS encryption when available and the documented local
   // compatibility copy during keyring outages.
   const persistPreferences = () => {
-    localStorage.setItem(key, serializedPreferences);
+    localStorage.setItem(key, JSON.stringify(preferences));
   };
   const previous = pendingMqttSecretWrites.get(secretKey);
   if (
