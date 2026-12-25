@@ -21,3 +21,4 @@ languageGlobs:
 ignores:
   - '.rsstack/**'
   - 'reticulum-sidecar/target/**'
+  - 'reticulum-sidecar/vendor/**'
