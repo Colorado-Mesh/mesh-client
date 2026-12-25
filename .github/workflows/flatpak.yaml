@@ -2,6 +2,9 @@ name: Build Flatpak
 # Dual-purpose: manual dispatch = test (no release); tag push = publish to GitHub Release.
 run-name: ${{ github.event_name == 'workflow_dispatch' && 'Build Flatpak (no release)' || 'Build Flatpak' }}
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   push:

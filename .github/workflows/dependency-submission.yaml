@@ -3,11 +3,11 @@ name: Dependency submission
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-# Upload the resolved pnpm graph for this commit. The Submission API accepts the
-# job GITHUB_TOKEN when contents is write; it does not use an OIDC identity token.
+# Upload the resolved pnpm graph for this commit. The Submission API needs the
+# job GITHUB_TOKEN to have contents: write; it does not use an OIDC identity token.
 # The snapshot body is built in-repo from pnpm-lock.yaml (scripts/submit-pnpm-dependency-snapshot.mjs).
 permissions:
-  contents: write
+  contents: read
 
 # GitHub's native pnpm parser stalled in late November (its dependency-graph SBOM
 # kept serving pre-Nov-25 versions while `main` moved on), so Dependabot matched
@@ -28,6 +28,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       # actions/checkout v6.1.0
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803

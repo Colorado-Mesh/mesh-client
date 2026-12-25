@@ -741,16 +741,18 @@ For full local setup (shared requirements, npm/tooling install, test harness, an
 
 Documentation uses MkDocs; if you are updating docs, install the MkDocs Python dependency (`pnpm run docs:install`) and run `pnpm run docs:build`.
 
-For coding conventions and PR workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For coding conventions and PR workflow, see [CONTRIBUTING.md](CONTRIBUTING.md). Project roles and decision-making are documented in [GOVERNANCE.md](GOVERNANCE.md); near-term direction is in [ROADMAP.md](ROADMAP.md); security reporting and expectations are in [SECURITY.md](SECURITY.md).
 
 ---
 
 ## Community
 
-Join us on Discord: https://discord.com/invite/McChKR5NpS
+Join us on Discord (primary community chat): https://discord.com/invite/McChKR5NpS
 
 - `#mesh-client-help` — help using the client, questions, and feedback
 - `#mesh-client-dev` — development discussion
+
+For searchable, asynchronous questions and proposals, use [GitHub Discussions](https://github.com/Colorado-Mesh/mesh-client/discussions). Actionable bugs and feature requests belong in [GitHub Issues](https://github.com/Colorado-Mesh/mesh-client/issues).
 
 ---
 

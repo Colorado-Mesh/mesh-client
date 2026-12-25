@@ -13,6 +13,7 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
   it('derives attention from the sidecar alert, enabled interfaces and the instance conflict', () => {
     expect(body).toMatch(/reticulumSidecarProblemNeedsAttention\(\{/);
     expect(body).toMatch(/alert:\s*sidecarStatus\.interfaceIssueAlert/);
+    expect(body).toMatch(/observedAtMs,/);
     expect(body).toMatch(/sharedInstanceConflict:\s*instanceStatus\.sharedInstanceConflict/);
   });
 
@@ -67,5 +68,58 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
     expect(SOURCE).toMatch(
       /localInterfaceNeedsAttention,\s*sidecarIssueNeedsAttention,\s*messages/,
     );
+  });
+
+  it('re-syncs attention when a pushed alert clears (not only while an alert is active)', () => {
+    const statusEffect = SOURCE.slice(
+      SOURCE.indexOf('window.electronAPI.reticulum.onStatus('),
+      SOURCE.indexOf('window.electronAPI.reticulum.onStatus(') + 9000,
+    );
+    expect(statusEffect).toMatch(
+      /const alertChanged = alertSig !== lastSidecarIssueAlertSigRef\.current/,
+    );
+    expect(statusEffect).toMatch(/status\.healthy === false \|\|\s*alertChanged/);
+  });
+
+  it('reconciles at the stale-window boundary and on off-protocol window wake', () => {
+    expect(SOURCE).toMatch(
+      /alertLastAtMs \+ RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS \+ 1 - Date\.now\(\)/,
+    );
+    expect(SOURCE).toMatch(
+      /if \(\s*!localInterfaceNeedsAttentionRef\.current &&\s*!sidecarIssueNeedsAttentionRef\.current\s*\) \{\s*return;\s*\}/,
+    );
+  });
+
+  it('does not hand superseded wake-refresh rows to diagnostics sync', () => {
+    expect(SOURCE).toMatch(
+      /const health = \{\s*interfaces,\s*osSerialPorts,\s*observedAtMs: interfaceObservation\.observedAtMs,\s*refreshGeneration: generation,\s*\};/,
+    );
+    expect(
+      SOURCE.match(
+        /if \(health\.refreshGeneration !== queueRefreshGenerationRef\.current\) return;/g,
+      ),
+    ).toHaveLength(2);
+    expect(SOURCE).toMatch(
+      /const lifecycleGeneration = sidecarLifecycleGenerationRef\.current;\s*const health = await refreshLocalInterfacesFromSidecar\(\);\s*if \(\s*health\.refreshGeneration !== queueRefreshGenerationRef\.current \|\|\s*lifecycleGeneration !== sidecarLifecycleGenerationRef\.current\s*\) \{\s*return;\s*\}\s*await syncDiagnosticsFromSidecar\(health\);/,
+    );
+  });
+
+  it('keeps a pending background-resume timer when attention changes before it fires', () => {
+    expect(SOURCE).toMatch(
+      /localInterfaceNeedsAttentionRef\.current = localInterfaceNeedsAttention;[\s\S]{0,160}sidecarIssueNeedsAttentionRef\.current = sidecarIssueNeedsAttention;/,
+    );
+    const resumeStart = SOURCE.indexOf(
+      'One coalesced full refresh when the window becomes visible',
+    );
+    expect(resumeStart).toBeGreaterThan(-1);
+    const resumeEnd = SOURCE.indexOf('const connectAutomatic = useCallback(', resumeStart);
+    expect(resumeEnd).toBeGreaterThan(resumeStart);
+    const resumeEffect = SOURCE.slice(resumeStart, resumeEnd);
+    const depsStart = resumeEffect.lastIndexOf('}, [');
+    expect(depsStart).toBeGreaterThan(-1);
+    const deps = resumeEffect.slice(depsStart);
+    expect(deps).toContain('refreshLocalInterfacesFromSidecar');
+    expect(deps).not.toContain('localInterfaceNeedsAttention');
+    expect(deps).not.toContain('sidecarIssueNeedsAttention');
   });
 });

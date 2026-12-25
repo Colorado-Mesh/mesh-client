@@ -14,6 +14,7 @@ import {
   appendSettingsSearchGuardTestsIfNeeded,
   appendSidecarRouteDocsTestIfNeeded,
   appendSourceReaderContractTestsIfNeeded,
+  appendWorkflowPolicyTestsIfNeeded,
   CODEQL_WORKFLOW_TEST_PATH,
   expandWithSiblingTests,
   FLAKE_STACK_PINS_TEST_PATH,
@@ -25,11 +26,13 @@ import {
   resolveNodeOnlyMaxWorkers,
   runPrecommitTests,
   runVitestArgv,
+  SCORECARD_WORKFLOW_TEST_PATH,
   SERVICE_ANNOUNCEMENT_FEED_TEST_PATH,
   SETTINGS_SEARCH_ENTRIES_LOADER_TEST_PATH,
   SETTINGS_SEARCH_GUARD_TEST_PATHS,
   shouldForceFullSuite,
   SIDECAR_ROUTE_DOCS_TEST_PATH,
+  WORKFLOW_PERMISSIONS_TEST_PATH,
 } from './precommit-tests.mjs';
 
 describe('precommit-tests force-full', () => {
@@ -344,6 +347,35 @@ describe('precommit-tests Flatpak workflow contracts', () => {
         ['scripts/a.test.mjs', FLATPAK_WORKFLOW_TEST_PATHS[0]],
       ),
     ).toEqual(['scripts/a.test.mjs', ...FLATPAK_WORKFLOW_TEST_PATHS].sort());
+  });
+});
+
+describe('precommit-tests workflow policy contracts', () => {
+  it('runs the permissions contract for any workflow YAML', () => {
+    expect(appendWorkflowPolicyTestsIfNeeded(['.github/workflows/ci.yaml'], [])).toEqual([
+      WORKFLOW_PERMISSIONS_TEST_PATH,
+    ]);
+    expect(appendWorkflowPolicyTestsIfNeeded(['.github\\workflows\\scorecard.yaml'], [])).toEqual(
+      [WORKFLOW_PERMISSIONS_TEST_PATH, SCORECARD_WORKFLOW_TEST_PATH].sort(),
+    );
+  });
+
+  it('plans workflow policy tests for a workflow-only commit', () => {
+    const plan = planPrecommitTests(['.github/workflows/scorecard.yaml']);
+    expect(plan.mode).toBe('related');
+    expect(plan.relatedPaths).toContain(WORKFLOW_PERMISSIONS_TEST_PATH);
+    expect(plan.relatedPaths).toContain(SCORECARD_WORKFLOW_TEST_PATH);
+    expect(plan.projects).toEqual(['main']);
+  });
+
+  it('leaves unrelated paths and existing related tests alone', () => {
+    expect(appendWorkflowPolicyTestsIfNeeded(['README.md'], [])).toEqual([]);
+    expect(
+      appendWorkflowPolicyTestsIfNeeded(
+        ['.github/workflows/ci.yaml'],
+        ['scripts/a.test.mjs', WORKFLOW_PERMISSIONS_TEST_PATH],
+      ),
+    ).toEqual(['scripts/a.test.mjs', WORKFLOW_PERMISSIONS_TEST_PATH]);
   });
 });
 

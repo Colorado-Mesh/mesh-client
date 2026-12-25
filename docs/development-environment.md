@@ -644,6 +644,8 @@ By default all three Vitest projects run in **parallel** (`groupOrder: 0`), whic
 
 Pull-request CI selects merge-base-related tests across these project jobs. Merge-queue, `main`, manual, and unsafe-to-scope changes run all three with coverage and merge blob reports via `pnpm run test:coverage:merge` (see [`.github/workflows/tests.yaml`](../.github/workflows/tests.yaml)).
 
+Property-based parser fuzz tests (`src/shared/*.fuzz.test.ts`) use `fast-check` inside the normal `main` project and run with `pnpm run test:run` / `pnpm run test:coverage`. Keep default run counts bounded for PR speed; when a failure reports a seed/counterexample, add that input as a deterministic regression case.
+
 #### Playwright Electron E2E
 
 Standalone suite under [`e2e/`](../e2e/) launches the **unpackaged** production build with Playwright’s Electron API (`playwright._electron.launch`), using [`resolveLocalElectronBin()`](../scripts/start-electron.mjs) and an isolated `--user-data-dir` (`mesh-e2e-*` under the OS temp dir). Specs cover startup, preload IPC, tabs, the per-protocol panel matrix (every rail section and sub-tab for Meshtastic, MeshCore and Reticulum), window lifecycle, protocol switch, settings relaunch, empty states, reload, locale, diagnostics shell, and save-dialog cancel — not BLE/serial/MQTT/hardware or Reticulum sidecar flows.
