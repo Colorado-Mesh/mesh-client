@@ -83,6 +83,7 @@ const RADIO: MeshcoreObserverRadioView = {
 /** What main answers; tests change it to stand in for sessions coming and going. */
 let mainServers: MeshcoreObserverState['servers'];
 let mainSharedServers: string[] = [];
+let mainRetryingServers: string[] = [];
 let emitError: (event: { error: string; protocol: 'meshcore'; connectionId?: string }) => void;
 
 const mqtt = () => window.electronAPI.mqtt;
@@ -110,6 +111,7 @@ describe('meshcoreObserverEngine', () => {
     useMeshcoreMqttFeedStatusStore.getState().reset();
     mainServers = {};
     mainSharedServers = [];
+    mainRetryingServers = [];
     linkClosed = false;
     identity.read.mockReset().mockResolvedValue({
       public_key: Array.from(KEY_BYTES),
@@ -129,6 +131,7 @@ describe('meshcoreObserverEngine', () => {
           lastStatusAt: null,
           servers: mainServers,
           sharedServers: mainSharedServers,
+          ...(mainRetryingServers.length > 0 ? { retryingServers: mainRetryingServers } : {}),
         }),
       );
     vi.mocked(mqtt().onError)
@@ -356,13 +359,20 @@ describe('meshcoreObserverEngine', () => {
       connectionId: 'observer:letsmesh-us',
     });
     mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
+    mainRetryingServers = [LETSMESH];
     connect().mockClear();
     const disconnect = vi.mocked(mqtt().disconnect);
     disconnect.mockClear();
     await reconcileMeshcoreObserver();
     expect(disconnect).not.toHaveBeenCalled();
 
+    // Background retryErrors does not interrupt an active backoff timer.
     await reconcileMeshcoreObserver({ retryErrors: true });
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connect()).not.toHaveBeenCalled();
+
+    // Explicit manual Retry interrupts backoff immediately.
+    await reconcileMeshcoreObserver({ retryErrors: true, retryBackoff: true });
     expect(disconnect.mock.calls).toEqual([['meshcore', 'observer:letsmesh-us']]);
     expect(connect()).toHaveBeenCalledTimes(1);
     expect(disconnect.mock.invocationCallOrder[0]).toBeLessThan(
@@ -370,15 +380,28 @@ describe('meshcoreObserverEngine', () => {
     );
   });
 
-  it('disconnects a backing-off analyzer without an error when Retry is clicked', async () => {
+  it('preserves exponential backoff across 1m renew and 30m background retry timers, while manual Retry interrupts it', async () => {
+    vi.useFakeTimers();
     saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['letsmesh-us', 'meshmapper'] });
     radio(RADIO);
     mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
-    connect().mockClear();
+    mainRetryingServers = [LETSMESH];
+    stop = startMeshcoreObserver();
+    await vi.advanceTimersByTimeAsync(0);
     const disconnect = vi.mocked(mqtt().disconnect);
     disconnect.mockClear();
+    connect().mockClear();
+    identity.token.mockClear();
 
-    await reconcileMeshcoreObserver({ retryErrors: true });
+    // Across multiple 1m renew passes and the 30m background retry timer, a backing-off session
+    // must not be torn down (which would reset retryCount to 1) or mint throwaway JWTs.
+    await vi.advanceTimersByTimeAsync(MESHCORE_OBSERVER_RETRY_MS + 5 * 60_000);
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(connect()).not.toHaveBeenCalled();
+    expect(identity.token).not.toHaveBeenCalled();
+
+    // Clicking Retry manually tears down the observer-owned session and reconnects immediately.
+    await reconcileMeshcoreObserver({ retryErrors: true, retryBackoff: true });
     expect(disconnect.mock.calls).toEqual([['meshcore', 'observer:letsmesh-us']]);
     expect(connect()).toHaveBeenCalledTimes(1);
   });
@@ -388,11 +411,12 @@ describe('meshcoreObserverEngine', () => {
     radio(RADIO);
     mainServers = { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'connected' };
     mainSharedServers = [LETSMESH];
+    mainRetryingServers = [LETSMESH];
     connect().mockClear();
     const disconnect = vi.mocked(mqtt().disconnect);
     disconnect.mockClear();
 
-    await reconcileMeshcoreObserver({ retryErrors: true });
+    await reconcileMeshcoreObserver({ retryErrors: true, retryBackoff: true });
     expect(disconnect).not.toHaveBeenCalled();
     expect(connect()).not.toHaveBeenCalled();
   });
