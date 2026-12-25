@@ -262,6 +262,7 @@ import { useProtocolDbRefresh } from './hooks/useDbRefresh';
 import { useDiagnosticSeverityAlerts } from './hooks/useDiagnosticSeverityAlerts';
 import { useFirstRunWizardLauncher } from './hooks/useFirstRunWizardLauncher';
 import { useHasLocalSendingMessage, useHasSendingMessage } from './hooks/useHasSendingMessage';
+import { useFavoriteNodeIds, useIdentityNodeViews } from './hooks/useIdentityNodeViews';
 import { useLiveChannelKeysSync } from './hooks/useLiveChannelKeysSync';
 import { useLocalApiBridge } from './hooks/useLocalApiBridge';
 import { useLocalApiEvents } from './hooks/useLocalApiEvents';
@@ -599,7 +600,6 @@ import {
   scheduleReticulumVacuumIfNeeded,
 } from './lib/startupDbPrune';
 import { MESH_PROTOCOL_STORAGE_KEY } from './lib/storedMeshProtocol';
-import { nodeRecordBucketToMeshNodeMap } from './lib/storeRecordAdapters';
 import { TAB_SLOT_IDS, type TabSlotId } from './lib/tabSlotIds';
 import { applyThemeColors, consumeThemeColorResetNotice, loadThemeColors } from './lib/themeColors';
 import { applyThemeSurface, loadThemeSurfaceId } from './lib/themePresets';
@@ -1471,21 +1471,12 @@ function AppContent() {
   const meshtasticIdentityId = identityIdByProtocol.meshtastic;
   const meshcoreIdentityId = identityIdByProtocol.meshcore;
   const meshcomIdentityId = identityIdByProtocol.meshcom;
-  const meshtasticNodesById = useNodeStore((s) =>
-    meshtasticIdentityId ? s.nodes[meshtasticIdentityId] : undefined,
-  );
-  const latest_meshtasticNodesByIdRef = useRef(meshtasticNodesById);
-  latest_meshtasticNodesByIdRef.current = meshtasticNodesById;
-  const meshcoreNodesById = useNodeStore((s) =>
-    meshcoreIdentityId ? s.nodes[meshcoreIdentityId] : undefined,
-  );
-  const latest_meshcoreNodesByIdRef = useRef(meshcoreNodesById);
-  latest_meshcoreNodesByIdRef.current = meshcoreNodesById;
-  const meshcomNodesById = useNodeStore((s) =>
-    meshcomIdentityId ? s.nodes[meshcomIdentityId] : undefined,
-  );
-  const latest_meshcomNodesByIdRef = useRef(meshcomNodesById);
-  latest_meshcomNodesByIdRef.current = meshcomNodesById;
+  const { latestBucketRef: latest_meshtasticNodesByIdRef, uiNodes: meshtasticUiNodes } =
+    useIdentityNodeViews(meshtasticIdentityId);
+  const { latestBucketRef: latest_meshcoreNodesByIdRef, uiNodes: meshcoreUiNodes } =
+    useIdentityNodeViews(meshcoreIdentityId);
+  const { latestBucketRef: latest_meshcomNodesByIdRef, uiNodes: meshcomUiNodes } =
+    useIdentityNodeViews(meshcomIdentityId);
   /** Raw store rows for MECP watchers (not the Chat UI pipeline). */
   const meshtasticStoreMessages = useMessages(meshtasticIdentityId);
   const latest_meshtasticStoreMessagesRef = useRef(meshtasticStoreMessages);
@@ -1749,18 +1740,8 @@ function AppContent() {
   const meshcomUiMessages = useProtocolChatMessages('meshcom', meshcomIdentityId);
   const latest_meshcomUiMessagesRef = useRef(meshcomUiMessages);
   latest_meshcomUiMessagesRef.current = meshcomUiMessages;
-  const meshtasticUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(latest_meshtasticNodesByIdRef.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [meshtasticNodesById],
-  );
   const latest_meshtasticUiNodesRef = useRef(meshtasticUiNodes);
   latest_meshtasticUiNodesRef.current = meshtasticUiNodes;
-  const meshcoreUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(latest_meshcoreNodesByIdRef.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [meshcoreNodesById],
-  );
   const latest_meshcoreUiNodesRef = useRef(meshcoreUiNodes);
   latest_meshcoreUiNodesRef.current = meshcoreUiNodes;
   // Device-local "Meshcomod" replies belong in the dedicated Terminal tab, never in Chat DMs.
@@ -1775,11 +1756,6 @@ function AppContent() {
   );
   const latest_meshcoreUiMessagesRef = useRef(meshcoreUiMessages);
   latest_meshcoreUiMessagesRef.current = meshcoreUiMessages;
-  const meshcomUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(latest_meshcomNodesByIdRef.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [meshcomNodesById],
-  );
   const latest_meshcomUiNodesRef = useRef(meshcomUiNodes);
   latest_meshcomUiNodesRef.current = meshcomUiNodes;
   const meshcoreRadioSignature = useIdentityStore((s) =>
@@ -1902,16 +1878,7 @@ function AppContent() {
       meshcoreUiNodes,
     ],
   );
-  const reticulumNodesById = useNodeStore((s) =>
-    reticulumIdentityId ? s.nodes[reticulumIdentityId] : undefined,
-  );
-  const latest_reticulumNodesByIdRef = useRef(reticulumNodesById);
-  latest_reticulumNodesByIdRef.current = reticulumNodesById;
-  const reticulumUiNodes = useMemo(
-    () => nodeRecordBucketToMeshNodeMap(latest_reticulumNodesByIdRef.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [reticulumNodesById],
-  );
+  const { uiNodes: reticulumUiNodes } = useIdentityNodeViews(reticulumIdentityId);
   const latest_reticulumUiNodesRef = useRef(reticulumUiNodes);
   latest_reticulumUiNodesRef.current = reticulumUiNodes;
   const reticulumPathPeerCount = useReticulumPeerStore((s) =>
@@ -2423,18 +2390,7 @@ function AppContent() {
   const meshtasticWaypoints = useNodeStore((s) =>
     meshtasticIdentityId ? s.waypoints[meshtasticIdentityId] : undefined,
   );
-  const meshtasticNodes = useNodeStore((s) =>
-    meshtasticIdentityId ? s.nodes[meshtasticIdentityId] : undefined,
-  );
-  const meshtasticFavoriteNodeIds = useMemo(
-    () =>
-      new Set(
-        Object.values(meshtasticNodes ?? {})
-          .filter((node) => node.favorited === true)
-          .map((node) => node.nodeId),
-      ),
-    [meshtasticNodes],
-  );
+  const meshtasticFavoriteNodeIds = useFavoriteNodeIds(meshtasticIdentityId);
   useWaypointGeofenceWatcher({
     active: protocol === 'meshtastic',
     identityId: meshtasticIdentityId,
@@ -2519,7 +2475,7 @@ function AppContent() {
   const reticulumLastReadSanitizedRef = useRef(false);
 
   const meshtasticSelfPublicKeyHex =
-    meshtasticNodesById?.[
+    latest_meshtasticNodesByIdRef.current?.[
       asNumericNodeId(meshtasticRuntime.selfNodeId) || meshtasticRuntime.lastRfSelfNodeId
     ]?.publicKeyHex;
   const meshtasticOwnNodeHistory = useSyncExternalStore(
