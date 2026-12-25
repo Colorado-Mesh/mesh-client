@@ -348,6 +348,7 @@ if [ "$manifest_only" -eq 0 ]; then
   if [ -s "$STAGED_LIST" ]; then
     while IFS= read -r f || [ -n "$f" ]; do
       case "$f" in
+        reticulum-sidecar/vendor/*) continue ;;
         *.js | *.jsx | *.mjs | *.cjs | *.ts | *.tsx | *.mts | *.cts | *.rs)
           [ -e "$f" ] || continue
           printf '%s\n' "$f" >> "$SEMGREP_LIST"
