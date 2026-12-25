@@ -3415,7 +3415,7 @@ async function registerGattPairingIpc(): Promise<void> {
     );
   }
 }
-void registerGattPairingIpc();
+const gattPairingIpcReady = registerGattPairingIpc();
 
 // ─── MQTT: Forward manager events to renderer ───────────────────────
 
@@ -8710,6 +8710,7 @@ void app
       initDatabase();
       loadVerboseLoggingSetting();
       await Promise.all([
+        gattPairingIpcReady,
         registerIdentityHydrationIpc(),
         registerLocalApiIpcWithFallback(),
         registerMeshProfileIpcWithFallback(),

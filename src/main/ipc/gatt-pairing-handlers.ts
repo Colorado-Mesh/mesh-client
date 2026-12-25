@@ -6,6 +6,9 @@ import type { assertIpcSender as AssertIpcSender } from '../validate-ipc-sender'
 
 const PAIRING_PIN_RE = /^\d{4,6}$/;
 const MAX_PERIPHERAL_ID_LENGTH = 64;
+const PAIRING_ATTEMPT_RE = /^[A-Za-z0-9-]{1,64}$/;
+/** Cancels remembered for pairs still waiting on the scan lease. */
+const MAX_CANCELLED_ATTEMPTS = 32;
 
 export interface GattPairingIpcDeps {
   proxy: Pick<
@@ -77,6 +80,11 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
     return null;
   };
 
+  const cancelledAttempts = new Set<string>();
+
+  const validAttempt = (value: unknown): value is string =>
+    typeof value === 'string' && PAIRING_ATTEMPT_RE.test(value);
+
   const run = async <T extends GattPairResult | GattPairStateResult>(
     channel: string,
     peripheralId: string,
@@ -103,30 +111,52 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
     return run('gatt:pair-state', id, () => deps.proxy.pairState(id));
   });
 
-  ipcMain.handle('gatt:pair', async (event, peripheralId: unknown, pin: unknown) => {
+  ipcMain.handle('gatt:pair', async (event, peripheralId: unknown, ...args: unknown[]) => {
     assertIpcSender(event, 'gatt:pair');
     const blocked = precheck('gatt:pair', peripheralId);
     if (blocked) return blocked;
+    const [pin, attempt] = args;
     // OS-specific: on Linux an empty PIN starts pairing and `gatt:pair-pin` supplies it once the radio shows it.
     const interactive = pin === '' && platform() === 'linux';
     if (typeof pin !== 'string' || (!interactive && !PAIRING_PIN_RE.test(pin))) {
       return failure('invalid_pin', 'pairing PIN must be 4 to 6 digits');
     }
+    if (interactive && !validAttempt(attempt)) {
+      return failure('invalid_attempt', 'interactive pairing needs an attempt id');
+    }
     const id = peripheralId as string;
     console.debug(`[main] gatt:pair: peripheral=${sanitizeLogMessage(id)}`);
-    return run('gatt:pair', id, () => deps.proxy.pair(id, pin));
+    const attemptId = interactive ? (attempt as string) : undefined;
+    return run('gatt:pair', id, async () => {
+      // A cancel can arrive while this pair is still queued, before the sidecar knows about it.
+      if (attemptId && cancelledAttempts.delete(attemptId)) {
+        return failure('connect_timeout', 'pairing was cancelled');
+      }
+      return deps.proxy.pair(id, pin, attemptId);
+    });
   });
 
   // Outside `run`: the pairing being answered already holds the scan lease.
-  ipcMain.handle('gatt:pair-pin', async (event, peripheralId: unknown, pin: unknown) => {
+  ipcMain.handle('gatt:pair-pin', async (event, peripheralId: unknown, ...args: unknown[]) => {
     assertIpcSender(event, 'gatt:pair-pin');
     const blocked = precheck('gatt:pair-pin', peripheralId);
     if (blocked) return blocked;
+    const [pin, attempt] = args;
     if (typeof pin !== 'string' || (pin !== '' && !PAIRING_PIN_RE.test(pin))) {
       return failure('invalid_pin', 'pairing PIN must be 4 to 6 digits');
     }
+    if (!validAttempt(attempt)) {
+      return failure('invalid_attempt', 'PIN submission needs an attempt id');
+    }
+    if (pin === '') {
+      cancelledAttempts.add(attempt);
+      const oldest = cancelledAttempts.values().next().value;
+      if (cancelledAttempts.size > MAX_CANCELLED_ATTEMPTS && oldest !== undefined) {
+        cancelledAttempts.delete(oldest);
+      }
+    }
     try {
-      return await deps.proxy.submitPairPin(peripheralId as string, pin);
+      return await deps.proxy.submitPairPin(peripheralId as string, pin, attempt);
     } catch (err) {
       const message = sanitizeLogMessage(err instanceof Error ? err.message : String(err));
       console.debug(`[main] gatt:pair-pin failed: ${message}`);

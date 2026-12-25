@@ -11,11 +11,26 @@ pub use super::windows_pairing::PairState;
 pub use super::linux_pairing::{pair_state, pair_with_pin, submit_pin, unpair};
 
 #[cfg(not(target_os = "linux"))]
-pub use super::windows_pairing::{pair_state, pair_with_pin, unpair};
+pub use super::windows_pairing::{pair_state, unpair};
+
+/// `attempt` only matters to the Linux agent; WinRT takes the PIN with the request.
+#[cfg(not(target_os = "linux"))]
+pub async fn pair_with_pin<H: Send + 'static>(
+    address: &str,
+    pin: &str,
+    _attempt: &str,
+    hold: H,
+) -> Result<(), super::error::GattError> {
+    super::windows_pairing::pair_with_pin(address, pin, hold).await
+}
 
 /// Only the Linux agent can wait for a PIN; elsewhere it is sent with the pair request.
 #[cfg(not(target_os = "linux"))]
-pub fn submit_pin(_address: &str, _pin: &str) -> Result<(), super::error::GattError> {
+pub fn submit_pin(
+    _address: &str,
+    _pin: &str,
+    _attempt: &str,
+) -> Result<(), super::error::GattError> {
     Err(super::error::GattError::new(
         super::error::GattErrorCode::Unsupported,
         "interactive PIN entry is only used on Linux",
@@ -43,12 +58,13 @@ mod disabled {
     pub async fn pair_with_pin<H: Send + 'static>(
         _address: &str,
         _pin: &str,
+        _attempt: &str,
         _hold: H,
     ) -> Result<(), GattError> {
         Err(feature_disabled())
     }
 
-    pub fn submit_pin(_address: &str, _pin: &str) -> Result<(), GattError> {
+    pub fn submit_pin(_address: &str, _pin: &str, _attempt: &str) -> Result<(), GattError> {
         Err(feature_disabled())
     }
 
@@ -74,7 +90,7 @@ mod tests {
             GattErrorCode::FeatureDisabled
         );
         assert_eq!(
-            pair_with_pin(addr, "123456", ())
+            pair_with_pin(addr, "123456", "", ())
                 .await
                 .expect_err("disabled")
                 .code,

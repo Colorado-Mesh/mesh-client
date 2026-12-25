@@ -1472,7 +1472,8 @@
       "windowsPairStateBlocked": "Impossible de vérifier si cette radio est jumelée. La connexion a été arrêtée afin que Windows Bluetooth ne se bloque pas. Utilisez Supprimer et réassocier l'appareil.",
       "windowsPairingUnsupported": "Le jumelage Bluetooth intégré à l'application n'est pas disponible sur cet ordinateur.",
       "windowsPairingInvalidProfile": "Ce profil Bluetooth ne peut pas être jumelé dans l'application.",
-      "windowsPairingInvalidAddress": "L'adresse Bluetooth ou le CODE PIN de jumelage n'est pas valide."
+      "windowsPairingInvalidAddress": "L'adresse Bluetooth ou le CODE PIN de jumelage n'est pas valide.",
+      "pinNotDelivered": "Le code PIN n'a pas encore pu être envoyé. Soumettez-le à nouveau."
     },
     "cancelMqttConnect": "Annuler",
     "ripplePresetConfirm": "Le préréglage Ripple utilise les informations d'identification de la communauté partagée et désactive la vérification du certificat TLS. Utilisez-le uniquement sur un réseau de confiance. Continuer ?",
@@ -2246,7 +2247,8 @@
       "localUnknown": "Un réseau différent"
     },
     "coloradoUnsupportedIata": "Colorado Mesh n'accepte que les codes de la région du Colorado ({{codes}}) ou le test — {{iata}} est rejeté par le courtier.",
-    "coloradoUseSuggestedIata": "Utilisation {{iata}}"
+    "coloradoUseSuggestedIata": "Utilisation {{iata}}",
+    "rePairConfirmMessage": "Cela supprime l'appariement actuel avant que la radio ne montre un nouveau code PIN. Si vous annulez ou si l'appariement échoue, vous devrez à nouveau associer la radio."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Échec du chargement des membres : {{message}}",

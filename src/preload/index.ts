@@ -1531,10 +1531,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('gatt:to-radio', sessionId, bytes),
   gattPairState: (peripheralId: string): Promise<GattBlePairStateResult> =>
     ipcRenderer.invoke('gatt:pair-state', peripheralId),
-  gattPair: (peripheralId: string, pin: string): Promise<GattBlePairResult> =>
-    ipcRenderer.invoke('gatt:pair', peripheralId, pin),
-  gattSubmitPairPin: (peripheralId: string, pin: string): Promise<GattBlePairResult> =>
-    ipcRenderer.invoke('gatt:pair-pin', peripheralId, pin),
+  gattPair: (peripheralId: string, pin: string, attempt?: string): Promise<GattBlePairResult> =>
+    ipcRenderer.invoke('gatt:pair', peripheralId, pin, attempt),
+  gattSubmitPairPin: (
+    peripheralId: string,
+    pin: string,
+    attempt: string,
+  ): Promise<GattBlePairResult> => ipcRenderer.invoke('gatt:pair-pin', peripheralId, pin, attempt),
   gattUnpair: (peripheralId: string): Promise<GattBlePairResult> =>
     ipcRenderer.invoke('gatt:unpair', peripheralId),
 

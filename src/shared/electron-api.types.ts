@@ -1701,9 +1701,13 @@ export interface ElectronAPI {
   /** Windows/Linux: whether the OS holds a pairing for this radio (via sidecar). */
   gattPairState: (peripheralId: string) => Promise<GattBlePairStateResult>;
   /** Windows/Linux: pair in-app with the radio's PIN. On Linux an empty PIN starts an interactive pair. */
-  gattPair: (peripheralId: string, pin: string) => Promise<GattBlePairResult>;
-  /** Linux: PIN for a `gattPair(id, '')` still in progress; an empty PIN cancels it. */
-  gattSubmitPairPin: (peripheralId: string, pin: string) => Promise<GattBlePairResult>;
+  gattPair: (peripheralId: string, pin: string, attempt?: string) => Promise<GattBlePairResult>;
+  /** Linux: PIN for the `gattPair(id, '', attempt)` still in progress; an empty PIN cancels it. */
+  gattSubmitPairPin: (
+    peripheralId: string,
+    pin: string,
+    attempt: string,
+  ) => Promise<GattBlePairResult>;
   /** Windows/Linux: remove the OS pairing so it can be redone in-app. */
   gattUnpair: (peripheralId: string) => Promise<GattBlePairResult>;
 

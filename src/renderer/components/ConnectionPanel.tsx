@@ -1743,6 +1743,28 @@ function LoraConnectionPanelImpl({
     };
   }, [protocol, setLastConnection, setConnectionHistory]);
 
+  /** Linux: radio whose Remove & Re-pair is waiting for confirmation. */
+  const [rePairConfirmMac, setRePairConfirmMac] = useState<string | null>(null);
+  /** Linux: the pairing that is running and can take a PIN. */
+  const linuxPairingRef = useRef<{ deviceId: string; attempt: string } | null>(null);
+  const startLinuxPairingRef = useRef<(deviceId: string, unpairFirst: boolean) => void>(() => {});
+  /** Resolves once the sidecar has answered, so a replacement pairing can start after it. */
+  const cancelLinuxPairing = useCallback(async () => {
+    const pairing = linuxPairingRef.current;
+    if (!pairing) return;
+    linuxPairingRef.current = null;
+    await submitBlePairingPin(pairing.deviceId, '', pairing.attempt).catch((e: unknown) => {
+      console.debug('[ConnectionPanel] pairing cancel ' + errLikeToLogString(e));
+    });
+  }, []);
+  /** Cancel a running Linux pairing together with its PIN prompt. */
+  const abandonLinuxPairing = useCallback(() => {
+    if (!linuxPairingRef.current) return;
+    setShowPinPrompt(false);
+    setPinInputValue('');
+    void cancelLinuxPairing();
+  }, [cancelLinuxPairing]);
+
   useEffect(() => {
     // ConnectionPanel is one instance for every LoRa protocol and stays mounted (hidden) while
     // viewing Reticulum. A Windows Reconnect still awaiting pair-state must be invalidated on
@@ -1752,6 +1774,8 @@ function LoraConnectionPanelImpl({
       windowsReconnectAttemptRef.current = null;
     }
     pendingPairBleDeviceRef.current = null;
+    abandonLinuxPairing();
+    setRePairConfirmMac(null);
     manualBleScanAttemptRef.current = 0;
     isAutoConnectingRef.current = false;
     setIsAutoConnecting(false);
@@ -1766,7 +1790,15 @@ function LoraConnectionPanelImpl({
       windowsReconnectAttemptRef.current = null;
       isAutoConnectingRef.current = false;
     };
-  }, [protocol, hidden]);
+  }, [protocol, hidden, abandonLinuxPairing]);
+
+  // Unmount only: as part of the reset cleanup above it would run before the prompt is cleared.
+  useEffect(
+    () => () => {
+      void cancelLinuxPairing();
+    },
+    [cancelLinuxPairing],
+  );
 
   // Update connection stage based on state transitions, and save last connection on success
   const prevProtocolForSaveRef = useRef(protocol);
@@ -2110,18 +2142,6 @@ function LoraConnectionPanelImpl({
     });
   }, [lastConnection, onConnect, protocol, t]); // isAutoConnecting intentionally omitted — ref handles it
 
-  /** Linux: the radio whose pairing is running and waiting for a PIN. */
-  const linuxPairingRef = useRef<string | null>(null);
-  const startLinuxPairingRef = useRef<(deviceId: string, unpairFirst: boolean) => void>(() => {});
-  const cancelLinuxPairing = useCallback(() => {
-    const deviceId = linuxPairingRef.current;
-    if (!deviceId) return;
-    linuxPairingRef.current = null;
-    void submitBlePairingPin(deviceId, '').catch((e: unknown) => {
-      console.debug('[ConnectionPanel] pairing cancel ' + errLikeToLogString(e));
-    });
-  }, []);
-
   // Handle re-pair button click. Windows captures the PIN first; Linux starts pairing first.
   const handleRePair = useCallback(() => {
     console.debug('[ConnectionPanel] handleRePair START');
@@ -2134,11 +2154,12 @@ function LoraConnectionPanelImpl({
 
     console.debug('[ConnectionPanel] handleRePair: MAC=', mac);
     setError(null);
-    setShowRePairButton(false);
     if (isLinux) {
-      startLinuxPairingRef.current(mac, true);
+      // The bond is removed before the new PIN can appear, so ask first.
+      setRePairConfirmMac(mac);
       return;
     }
+    setShowRePairButton(false);
     setManualPairingFallback(true);
     setPinInputValue(protocol === 'meshtastic' ? '123456' : '');
     setShowPinPrompt(true);
@@ -2258,7 +2279,7 @@ function LoraConnectionPanelImpl({
    */
   const startLinuxPairing = useCallback(
     async (deviceId: string, unpairFirst: boolean) => {
-      cancelLinuxPairing();
+      const previousCancelled = cancelLinuxPairing();
       const pendingDevice = { deviceId };
       pendingPairBleDeviceRef.current = pendingDevice;
       lastSelectedBleMacRef.current = deviceId;
@@ -2266,14 +2287,17 @@ function LoraConnectionPanelImpl({
       setPinInputValue('');
       setError(null);
       try {
+        await previousCancelled;
+        if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         if (unpairFirst) {
           setConnecting(true);
           setConnectionStage('connectionPanel.stageRemoving');
           await unpairWindowsBle(deviceId);
           if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         }
-        linuxPairingRef.current = deviceId;
-        const pairing = pairWindowsBle(deviceId, '');
+        const attempt = crypto.randomUUID();
+        linuxPairingRef.current = { deviceId, attempt };
+        const pairing = pairWindowsBle(deviceId, '', attempt);
         setShowPinPrompt(true);
         setConnecting(false);
         setConnectionStage('connectionPanel.stageEnterPinLinux');
@@ -2416,21 +2440,29 @@ function LoraConnectionPanelImpl({
       return;
     }
     const pendingDevice = pendingPairBleDeviceRef.current;
-    const linuxDeviceId = linuxPairingRef.current;
-    if (linuxDeviceId) {
+    const linuxPairing = linuxPairingRef.current;
+    if (linuxPairing) {
       if (!/^\d{4,6}$/.test(normalizedPin)) {
         setError(t('connectionPanel.error.pinFormat'));
         return;
       }
       setError(null);
       setShowPinPrompt(false);
-      setPinInputValue('');
       setConnecting(true);
       setConnectionStage('connectionPanel.stagePairingPin');
-      // The pending `gattPair` call reports the outcome; a late submit has nothing to deliver to.
-      await submitBlePairingPin(linuxDeviceId, normalizedPin).catch((e: unknown) => {
+      // The pending `gattPair` call reports the outcome of a delivered PIN.
+      try {
+        await submitBlePairingPin(linuxPairing.deviceId, normalizedPin, linuxPairing.attempt);
+        setPinInputValue('');
+      } catch (e: unknown) {
         console.debug('[ConnectionPanel] PIN submit ' + errLikeToLogString(e));
-      });
+        if (linuxPairingRef.current !== linuxPairing) return;
+        // Typically the pair is still queued behind a scan: keep the PIN and let them resend.
+        setError(t('connectionPanel.error.pinNotDelivered'));
+        setShowPinPrompt(true);
+        setConnecting(false);
+        setConnectionStage('connectionPanel.stageEnterPinLinux');
+      }
       return;
     }
     if (usesInAppBlePairing) {
@@ -2453,7 +2485,7 @@ function LoraConnectionPanelImpl({
 
   // Cancel also invalidates an in-flight OS pairing result.
   const handlePinCancel = useCallback(() => {
-    cancelLinuxPairing();
+    void cancelLinuxPairing();
     pendingPairBleDeviceRef.current = null;
     setShowPinPrompt(false);
     setManualPairingFallback(false);
@@ -2524,6 +2556,7 @@ function LoraConnectionPanelImpl({
       setShowSerialPicker(false);
       setShowPinPrompt(false);
       pendingPairBleDeviceRef.current = null;
+      void cancelLinuxPairing();
       manualBleScanAttemptRef.current = 0;
       setConnectionStage('connectionPanel.stagePleaseWait');
 
@@ -2618,6 +2651,7 @@ function LoraConnectionPanelImpl({
       }
     },
     [
+      cancelLinuxPairing,
       clearPendingHistoryReplace,
       connectionType,
       activeHostAddress,
@@ -2663,7 +2697,7 @@ function LoraConnectionPanelImpl({
   );
 
   const handleCancelConnection = useCallback(() => {
-    cancelLinuxPairing();
+    void cancelLinuxPairing();
     connectOwnershipRef.current = ++connectOwnershipSeqRef.current;
     cancelProtocolRfAutoConnect(protocol);
     isAutoConnectingRef.current = false;
@@ -5090,6 +5124,27 @@ function LoraConnectionPanelImpl({
 
   // Portal to body: MeshCore ConnectionPanel stays mounted under a `hidden` ancestor when
   // another protocol tab is active — without a portal the gate would never paint.
+  const rePairConfirmModal =
+    rePairConfirmMac && !hidden
+      ? createPortal(
+          <ConfirmModal
+            title={t('connectionPanel.rePairDevice')}
+            message={t('connectionPanel.rePairConfirmMessage')}
+            confirmLabel={t('connectionPanel.rePairDevice')}
+            danger
+            onConfirm={() => {
+              setRePairConfirmMac(null);
+              setShowRePairButton(false);
+              startLinuxPairingRef.current(rePairConfirmMac, true);
+            }}
+            onCancel={() => {
+              setRePairConfirmMac(null);
+            }}
+          />,
+          document.body,
+        )
+      : null;
+
   const coloradoRegionGateModal =
     coloradoRegionGateOpen && protocol === 'meshcore'
       ? createPortal(
@@ -5266,6 +5321,7 @@ function LoraConnectionPanelImpl({
         {connectingProgressView}
         {mqttSectionWrapped}
         {coloradoRegionGateModal}
+        {rePairConfirmModal}
       </div>
     );
   }
@@ -5559,6 +5615,7 @@ function LoraConnectionPanelImpl({
           {mqttSectionWrapped}
         </div>
         {coloradoRegionGateModal}
+        {rePairConfirmModal}
       </div>
     );
   }
@@ -5915,6 +5972,7 @@ function LoraConnectionPanelImpl({
         {mqttSectionWrapped}
       </div>
       {coloradoRegionGateModal}
+      {rePairConfirmModal}
     </div>
   );
 }

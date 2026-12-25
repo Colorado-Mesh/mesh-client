@@ -274,13 +274,21 @@ describe('ConnectionPanel manual GATT selection', () => {
       await user.click(await screen.findByRole('button', { name: /Test Radio aa:bb:cc:dd:ee:ff/ }));
       const pin = await screen.findByPlaceholderText('PIN');
       // Pairing is already running, so a random-PIN radio is now showing its PIN.
-      expect(window.electronAPI.gattPair).toHaveBeenCalledWith(device.deviceId, '');
+      expect(window.electronAPI.gattPair).toHaveBeenCalledWith(
+        device.deviceId,
+        '',
+        expect.any(String),
+      );
       expect(pin).toHaveValue('');
       await user.type(pin, '3456');
       expect(onConnect).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Submit' }));
       await waitFor(() => {
-        expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(device.deviceId, '3456');
+        expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
+          device.deviceId,
+          '3456',
+          expect.any(String),
+        );
         expect(onConnect).toHaveBeenCalledExactlyOnceWith('ble', undefined, device.deviceId);
       });
     },
@@ -773,6 +781,44 @@ describe('ConnectionPanel manual GATT selection', () => {
         vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
       });
 
+      const rePair = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        const dialog = await screen.findByRole('alertdialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Remove & Re-pair Device' }));
+      };
+
+      it('keeps the old bond when Remove & Re-pair is not confirmed', async () => {
+        const user = userEvent.setup();
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: true });
+        renderPanel(
+          'meshcore',
+          vi.fn().mockRejectedValue(new Error('pairing_required: subscribe: access denied')),
+        );
+        await selectRadio(user);
+        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        const dialog = await screen.findByRole('alertdialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        expect(window.electronAPI.gattUnpair).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Remove & Re-pair Device' })).toBeInTheDocument();
+      });
+
+      it('restores the PIN prompt when the PIN cannot be delivered', async () => {
+        const user = userEvent.setup();
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
+        vi.mocked(window.electronAPI.gattPair).mockReturnValue(new Promise(() => {}));
+        vi.mocked(window.electronAPI.gattSubmitPairPin).mockResolvedValue({
+          ok: false,
+          code: 'session_not_found',
+          error: 'no pairing is waiting for a PIN',
+        });
+        renderPanel('meshcore', vi.fn().mockResolvedValue(undefined));
+        await selectRadio(user);
+        await user.type(await screen.findByPlaceholderText('PIN'), '112233');
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        expect(await screen.findByText(/could not be sent yet/)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('PIN')).toHaveValue('112233');
+      });
+
       it('shows Linux-neutral copy when BlueZ rejects the PIN', async () => {
         const user = userEvent.setup();
         vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
@@ -809,11 +855,11 @@ describe('ConnectionPanel manual GATT selection', () => {
             .mockResolvedValue(undefined),
         );
         await selectRadio(user);
-        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
-        const retry = await screen.findByRole('button', { name: 'Remove & Re-pair Device' });
+        await rePair(user);
+        await screen.findByRole('button', { name: 'Remove & Re-pair Device' });
         expect(window.electronAPI.gattUnpair).toHaveBeenCalledTimes(1);
         expect(window.electronAPI.gattPair).not.toHaveBeenCalled();
-        await user.click(retry);
+        await rePair(user);
         await user.type(await screen.findByPlaceholderText('PIN'), '112233');
         await user.click(screen.getByRole('button', { name: 'Submit' }));
         await waitFor(() => {
@@ -821,6 +867,7 @@ describe('ConnectionPanel manual GATT selection', () => {
           expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
             device.deviceId,
             '112233',
+            expect.any(String),
           );
           expect(onConnect).toHaveBeenCalledTimes(2);
         });
@@ -838,7 +885,7 @@ describe('ConnectionPanel manual GATT selection', () => {
             .mockResolvedValue(undefined),
         );
         await selectRadio(user);
-        await user.click(await screen.findByRole('button', { name: 'Remove & Re-pair Device' }));
+        await rePair(user);
         await user.type(await screen.findByPlaceholderText('PIN'), '112233');
         await user.click(screen.getByRole('button', { name: 'Submit' }));
         await waitFor(() => {
@@ -846,6 +893,7 @@ describe('ConnectionPanel manual GATT selection', () => {
           expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
             device.deviceId,
             '112233',
+            expect.any(String),
           );
           expect(onConnect).toHaveBeenCalledTimes(2);
         });
@@ -889,7 +937,11 @@ describe('ConnectionPanel manual GATT selection', () => {
     await user.type(await screen.findByPlaceholderText('PIN'), '3456');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
-    expect(window.electronAPI.gattSubmitPairPin).toHaveBeenLastCalledWith(device.deviceId, '');
+    expect(window.electronAPI.gattSubmitPairPin).toHaveBeenLastCalledWith(
+      device.deviceId,
+      '',
+      expect.any(String),
+    );
     const reopenedRadio = screen
       .getByText('Radio Connection')
       .closest<HTMLElement>('.bg-deep-black')!;
@@ -902,5 +954,35 @@ describe('ConnectionPanel manual GATT selection', () => {
       await Promise.resolve();
     });
     expect(onConnect).not.toHaveBeenCalled();
+  });
+
+  it('cancels a running Linux pairing when the protocol changes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
+    vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
+    vi.mocked(window.electronAPI.gattPair).mockReturnValue(new Promise(() => {}));
+    const panel = (protocol: 'meshcore' | 'meshtastic') => (
+      <ConnectionPanel
+        state={disconnectedState}
+        protocol={protocol}
+        mqttStatus="disconnected"
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    const view = render(panel('meshcore'));
+    const radio = screen.getByText('Radio Connection').closest<HTMLElement>('.bg-deep-black')!;
+    await user.click(within(radio).getByRole('button', { name: 'Connect' }));
+    act(() => discovered?.(device));
+    await user.click(await screen.findByRole('button', { name: /Test Radio aa:bb:cc:dd:ee:ff/ }));
+    await screen.findByPlaceholderText('PIN');
+    view.rerender(panel('meshtastic'));
+    expect(screen.queryByPlaceholderText('PIN')).not.toBeInTheDocument();
+    expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
+      device.deviceId,
+      '',
+      expect.any(String),
+    );
   });
 });

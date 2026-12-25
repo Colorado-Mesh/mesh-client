@@ -1520,7 +1520,8 @@
       "windowsPairStateBlocked": "Не удалось проверить, сопряжено ли это радио. Соединение было остановлено, поэтому Windows Bluetooth не зависает. Использовать удаление и повторное сопряжение устройства.",
       "windowsPairingUnsupported": "Сопряжение Bluetooth в приложении недоступно на этом компьютере.",
       "windowsPairingInvalidProfile": "Этот профиль Bluetooth нельзя сопрячь в приложении.",
-      "windowsPairingInvalidAddress": "Недопустимый адрес Bluetooth или PIN-КОД сопряжения."
+      "windowsPairingInvalidAddress": "Недопустимый адрес Bluetooth или PIN-КОД сопряжения.",
+      "pinNotDelivered": "PIN-комп. Пока не удалось отправить. Подави это еще раз."
     },
     "cancelMqttConnect": "Отмена",
     "ripplePresetConfirm": "Предустановка Ripple использует учетные данные общего сообщества и отключает проверку сертификата TLS. Используйте только в доверенной сети. Продолжить?",
@@ -2293,7 +2294,8 @@
       "localUnknown": "- другая сеть"
     },
     "coloradoUnsupportedIata": "Colorado Mesh принимает только коды региона Колорадо ({{codes}}) или тест — {{iata}} отвергается брокером.",
-    "coloradoUseSuggestedIata": "Использовать {{iata}}"
+    "coloradoUseSuggestedIata": "Использовать {{iata}}",
+    "rePairConfirmMessage": "Это удаляет текущее сопряжение до того, как радио покажет новый PIN-коду. Если вы отмените или спаритесь, вам нужно будет снова объединить радио."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не удалось загрузить участников: {{message}}.",

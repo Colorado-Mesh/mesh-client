@@ -1520,7 +1520,8 @@
       "windowsPairStateBlocked": "Не вдалося перевірити, чи з'єднано це радіо. Підключення було зупинено, тому Windows Bluetooth не зависає. Використовуйте «Видалити та повторно підключити пристрій».",
       "windowsPairingUnsupported": "Вбудоване з'єднання Bluetooth недоступне на цьому комп'ютері.",
       "windowsPairingInvalidProfile": "Цей профіль Bluetooth не можна об'єднати в пару в додатку.",
-      "windowsPairingInvalidAddress": "Недійсна адреса Bluetooth або PIN-КОД з'єднання."
+      "windowsPairingInvalidAddress": "Недійсна адреса Bluetooth або PIN-КОД з'єднання.",
+      "pinNotDelivered": "PIN-коді ще не вдалося надіслати. Поділити його знову."
     },
     "cancelMqttConnect": "Скасувати",
     "ripplePresetConfirm": "Попереднє налаштування Ripple використовує облікові дані спільноти та вимикає перевірку сертифіката TLS. Використовуйте цю функцію лише в надійній мережі. Продовжити?",
@@ -2293,7 +2294,8 @@
       "localUnknown": "інша мережа"
     },
     "coloradoUnsupportedIata": "Colorado Mesh приймає лише коди регіону Колорадо ({{codes}}) або тест — {{iata}} відхилив брокер.",
-    "coloradoUseSuggestedIata": "Використовуйте {{iata}}"
+    "coloradoUseSuggestedIata": "Використовуйте {{iata}}",
+    "rePairConfirmMessage": "Це видаляє поточне сполучення до того, як радіо покаже новий PIN-кодовий ключ. Якщо ви скасуєте або з'єднаєте невдачу, вам знову потрібно буде з'єднати радіо."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Не вдалося завантажити учасників: {{message}}",

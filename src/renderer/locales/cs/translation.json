@@ -1500,7 +1500,8 @@
       "windowsPairStateBlocked": "Nelze zkontrolovat, zda je toto rádio spárováno. Připojování bylo zastaveno, takže Bluetooth systému Windows nezmrzne. Použijte Odebrat a znovu spárovat zařízení.",
       "windowsPairingUnsupported": "Párování Bluetooth v aplikaci není v tomto počítači k dispozici.",
       "windowsPairingInvalidProfile": "Tento profil Bluetooth nelze spárovat v aplikaci.",
-      "windowsPairingInvalidAddress": "Adresa Bluetooth nebo KÓD PIN pro párování není platný."
+      "windowsPairingInvalidAddress": "Adresa Bluetooth nebo KÓD PIN pro párování není platný.",
+      "pinNotDelivered": "PIN ještě nebylo možné odeslat. Předložte to znovu."
     },
     "cancelMqttConnect": "Zrušit",
     "ripplePresetConfirm": "Přednastavení Ripple používá sdílené přihlašovací údaje komunity a zakazuje ověření certifikátu TLS. Použít pouze v důvěryhodné síti. Pokračovat?",
@@ -2274,7 +2275,8 @@
       "localUnknown": "jinou síť"
     },
     "coloradoUnsupportedIata": "Colorado Mesh přijímá pouze kódy Colorado regionu ({{codes}}) nebo test - {{iata}} je odmítnut makléřem.",
-    "coloradoUseSuggestedIata": "Použití {{iata}}"
+    "coloradoUseSuggestedIata": "Použití {{iata}}",
+    "rePairConfirmMessage": "Tím se odstraní aktuální párování před tím, než rádio zobrazí nový PIN. Pokud zrušíte nebo spárujete selhání, budete muset rádio znovu spárovat."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nepodařilo se načíst členy: {{message}}",

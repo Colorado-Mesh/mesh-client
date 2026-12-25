@@ -157,13 +157,24 @@ export function windowsPairingFailureMessage(
   return t('connectionPanel.stagePairingFailed');
 }
 
-export async function pairWindowsBle(peripheralId: string, pin: string): Promise<void> {
-  const result = await window.electronAPI.gattPair(peripheralId, pin);
+/** `attempt` identifies an interactive Linux pair (empty `pin`) for later PIN or cancel calls. */
+export async function pairWindowsBle(
+  peripheralId: string,
+  pin: string,
+  attempt?: string,
+): Promise<void> {
+  const result = attempt
+    ? await window.electronAPI.gattPair(peripheralId, pin, attempt)
+    : await window.electronAPI.gattPair(peripheralId, pin);
   if (!result.ok) throw new WindowsBlePairingError(result.code, result.error);
 }
 
-export async function submitBlePairingPin(peripheralId: string, pin: string): Promise<void> {
-  const result = await window.electronAPI.gattSubmitPairPin(peripheralId, pin);
+export async function submitBlePairingPin(
+  peripheralId: string,
+  pin: string,
+  attempt: string,
+): Promise<void> {
+  const result = await window.electronAPI.gattSubmitPairPin(peripheralId, pin, attempt);
   if (!result.ok) throw new WindowsBlePairingError(result.code, result.error);
 }
 

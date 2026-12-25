@@ -1473,7 +1473,8 @@
       "windowsPairStateBlocked": "Bu radyonun eşleştirilip eşleştirilmediği kontrol edilemedi. Windows Bluetooth'un donmaması için bağlantı durduruldu. Cihazı Kaldır ve Yeniden Eşleştir'i kullanın.",
       "windowsPairingUnsupported": "Uygulama içi Bluetooth eşleştirmesi bu bilgisayarda mevcut değildir.",
       "windowsPairingInvalidProfile": "Bu Bluetooth profili uygulamada eşleştirilemez.",
-      "windowsPairingInvalidAddress": "Bluetooth adresi veya eşleştirme PIN'İ geçerli değil."
+      "windowsPairingInvalidAddress": "Bluetooth adresi veya eşleştirme PIN'İ geçerli değil.",
+      "pinNotDelivered": "PIN henüz gönderilmedi. Tekrar gönder."
     },
     "cancelMqttConnect": "İptal etmek",
     "ripplePresetConfirm": "Ripple ön ayarı, paylaşılan topluluk kimlik bilgilerini kullanır ve TLS sertifika doğrulamasını devre dışı bırakır. Bunu yalnızca güvenilir bir ağda kullanın. Devam edilsin mi?",
@@ -2246,7 +2247,8 @@
       "localUnknown": "Farklı bir ağ"
     },
     "coloradoUnsupportedIata": "Colorado Mesh sadece Colorado bölge kodlarını ({{codes}}) veya test kabul edin - {{iata}} broker tarafından reddedilin.",
-    "coloradoUseSuggestedIata": "Kullan {{iata}}"
+    "coloradoUseSuggestedIata": "Kullan {{iata}}",
+    "rePairConfirmMessage": "Bu, radyo yeni bir PIN göstermeden önce mevcut eşleştirmeyi ortadan kaldırır. İptal ederseniz veya eşleştirme başarısız olursa, radyo tekrar eşleştirmeniz gerekir."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Üyeler yüklenemedi: {{message}}",
