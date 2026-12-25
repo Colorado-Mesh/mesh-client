@@ -38,4 +38,11 @@ describe('App memory profile shell wiring (source contract)', () => {
     expect(SOURCE).toContain('openSatelliteSlots.has(`mapOverview:${mapProtocol}`)');
     expect(SOURCE).toContain('openSatelliteSlots.has(`mapRadar:${mapProtocol}`)');
   });
+
+  it('keeps raw nodeStore buckets out of App closure-captured values', () => {
+    expect(SOURCE).not.toContain('s.nodes[');
+    expect(SOURCE).not.toContain('const meshtasticNodes = useNodeStore');
+    expect(SOURCE).toContain('useIdentityNodeViews(meshtasticIdentityId)');
+    expect(SOURCE).toContain('useFavoriteNodeIds(meshtasticIdentityId)');
+  });
 });
