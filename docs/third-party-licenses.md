@@ -92,6 +92,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                         |
 | fallow                                | MIT             | ^3.59.1         | 3.59.1            | git+https://github.com/fallow-rs/fallow.git                                           |
 | fallow-type-aware                     | MIT             | ^3.59.1         | 3.59.1            | git+https://github.com/fallow-rs/fallow.git                                           |
+| fast-check                            | MIT             | ^5.0.1          | 5.0.1             | git+https://github.com/dubzzz/fast-check.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                               |
 | js-yaml                               | MIT             | ^5.6.1          | 5.6.1             | git+https://github.com/nodeca/js-yaml.git                                             |
 | jsdom                                 | MIT             | ^31.3.0         | 31.3.0            | git+https://github.com/jsdom/jsdom.git                                                |

@@ -28,6 +28,12 @@ See [Test harness setup and local quality checks](docs/development-environment.m
 - Update `src/main/index.contract.test.ts` when CSP, build config, IPC limits, or log filters change.
 - Accessibility: vitest-axe in component tests; see **Accessibility / axe** in [AGENTS.md](AGENTS.md#5-testing).
 
+## Testing expectations
+
+Behavioral changes must ship with tests, and bug fixes should include a regression test that fails before the fix. Add tests to the matching Vitest project (or sidecar Cargo tests for Rust) and document new user-visible behavior as described in the PR process below. Run the relevant commands from [Test harness setup and local quality checks](docs/development-environment.md#4-test-harness-setup-and-local-quality-checks) before requesting review; CI runs the merge-base-related tests and the full coverage suite on protected branches.
+
+Our automated checks include ESLint (zero warnings), strict TypeScript, Prettier, CodeQL security-extended, Semgrep (local pre-commit), ast-grep rules, Clippy, actionlint, yamllint, Vitest with coverage thresholds, and property-based parser fuzz tests using `fast-check` (`*.fuzz.test.ts`).
+
 ## Protocol scope
 
 Mesh-Client focuses on **RF mesh** networking (LoRa and related radio meshes). Additional protocols are in scope when they support that kind of RF mesh path. Internet-only messaging is out of scope. Ham protocols are welcome under the same RF-mesh criteria; Mesh-Client is for everyone, everywhere, and is not gated or targeted specifically at people with a ham radio license. Protocols that already ship may still use internet transports _alongside_ RF. Product framing: [README — Why](README.md#why).
@@ -39,7 +45,11 @@ Mesh-Client focuses on **RF mesh** networking (LoRa and related radio meshes). A
 3. Run the checks you need before review — at minimum the [local quality checks](docs/development-environment.md#4-test-harness-setup-and-local-quality-checks) and what the [pre-commit hook](docs/development-environment.md#6-git-hooks-and-pre-commit-behavior) runs
 4. Keep PR scope tight
 5. Open the PR as a **draft** while you are still working, and mark it **Ready for review** when it is done. [`.github/CODEOWNERS`](.github/CODEOWNERS) then requests a review from the maintainers team, so marking it ready is the signal that it needs a look. A PR opened as ready requests them straight away.
-6. A maintainer will review
+6. A maintainer will review scope, correctness, tests, documentation, security impact, and repository conventions. Address feedback and keep required checks green before merge; maintainers merge changes through the protected `main` ruleset. See [GOVERNANCE.md](GOVERNANCE.md) for roles and decision-making, and [ROADMAP.md](ROADMAP.md) for project direction.
+
+## Community & support
+
+Discord is the primary community channel for help and development chat: https://discord.com/invite/McChKR5NpS. Use [GitHub Issues](https://github.com/Colorado-Mesh/mesh-client/issues) for actionable bug reports and feature requests (templates are provided), and [GitHub Discussions](https://github.com/Colorado-Mesh/mesh-client/discussions) for searchable, longer-form questions and proposals. Security reports must use the private channels in [SECURITY.md](SECURITY.md), never a public issue.
 
 ## AI-assisted contributions
 
@@ -49,4 +59,6 @@ Do **not** duplicate AGENTS.md in always-on IDE rule files (`.cursor/rules`, Cla
 
 ---
 
-By contributing, you agree to license under the [GPL-3.0-or-later License](LICENSE).
+By contributing, you agree to license your contributions under the [GPL-3.0-or-later License](LICENSE). Please sign off commits (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
+
+Thank you for helping improve Mesh-Client!
