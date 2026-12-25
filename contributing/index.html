@@ -1921,6 +1921,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#testing-expectations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing expectations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#protocol-scope" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1936,6 +1947,17 @@
     <span class="md-ellipsis">
       
         PR process
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#community--support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Community &amp; support
       
     </span>
   </a>
@@ -3543,6 +3565,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#testing-expectations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing expectations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#protocol-scope" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3558,6 +3591,17 @@
     <span class="md-ellipsis">
       
         PR process
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#community--support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Community &amp; support
       
     </span>
   </a>
@@ -3648,6 +3692,9 @@
 <li>Update <code>src/main/index.contract.test.ts</code> when CSP, build config, IPC limits, or log filters change.</li>
 <li>Accessibility: vitest-axe in component tests; see <strong>Accessibility / axe</strong> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md#5-testing">AGENTS.md</a>.</li>
 </ul>
+<h2 id="testing-expectations">Testing expectations<a class="headerlink" href="#testing-expectations" title="Permanent link">&para;</a></h2>
+<p>Behavioral changes must ship with tests, and bug fixes should include a regression test that fails before the fix. Add tests to the matching Vitest project (or sidecar Cargo tests for Rust) and document new user-visible behavior as described in the PR process below. Run the relevant commands from <a href="../development-environment/#4-test-harness-setup-and-local-quality-checks">Test harness setup and local quality checks</a> before requesting review; CI runs the merge-base-related tests and the full coverage suite on protected branches.</p>
+<p>Our automated checks include ESLint (zero warnings), strict TypeScript, Prettier, CodeQL security-extended, Semgrep (local pre-commit), ast-grep rules, Clippy, actionlint, yamllint, Vitest with coverage thresholds, and property-based parser fuzz tests using <code>fast-check</code> (<code>*.fuzz.test.ts</code>).</p>
 <h2 id="protocol-scope">Protocol scope<a class="headerlink" href="#protocol-scope" title="Permanent link">&para;</a></h2>
 <p>Mesh-Client focuses on <strong>RF mesh</strong> networking (LoRa and related radio meshes). Additional protocols are in scope when they support that kind of RF mesh path. Internet-only messaging is out of scope. Ham protocols are welcome under the same RF-mesh criteria; Mesh-Client is for everyone, everywhere, and is not gated or targeted specifically at people with a ham radio license. Protocols that already ship may still use internet transports <em>alongside</em> RF. Product framing: <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/README.md#why">README — Why</a>.</p>
 <h2 id="pr-process">PR process<a class="headerlink" href="#pr-process" title="Permanent link">&para;</a></h2>
@@ -3657,13 +3704,16 @@
 <li>Run the checks you need before review — at minimum the <a href="../development-environment/#4-test-harness-setup-and-local-quality-checks">local quality checks</a> and what the <a href="../development-environment/#6-git-hooks-and-pre-commit-behavior">pre-commit hook</a> runs</li>
 <li>Keep PR scope tight</li>
 <li>Open the PR as a <strong>draft</strong> while you are still working, and mark it <strong>Ready for review</strong> when it is done. <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/.github/CODEOWNERS"><code>.github/CODEOWNERS</code></a> then requests a review from the maintainers team, so marking it ready is the signal that it needs a look. A PR opened as ready requests them straight away.</li>
-<li>A maintainer will review</li>
+<li>A maintainer will review scope, correctness, tests, documentation, security impact, and repository conventions. Address feedback and keep required checks green before merge; maintainers merge changes through the protected <code>main</code> ruleset. See <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/GOVERNANCE.md">GOVERNANCE.md</a> for roles and decision-making, and <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/ROADMAP.md">ROADMAP.md</a> for project direction.</li>
 </ol>
+<h2 id="community--support">Community &amp; support<a class="headerlink" href="#community--support" title="Permanent link">&para;</a></h2>
+<p>Discord is the primary community channel for help and development chat: https://discord.com/invite/McChKR5NpS. Use <a href="https://github.com/Colorado-Mesh/mesh-client/issues">GitHub Issues</a> for actionable bug reports and feature requests (templates are provided), and <a href="https://github.com/Colorado-Mesh/mesh-client/discussions">GitHub Discussions</a> for searchable, longer-form questions and proposals. Security reports must use the private channels in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/SECURITY.md">SECURITY.md</a>, never a public issue.</p>
 <h2 id="ai-assisted-contributions">AI-assisted contributions<a class="headerlink" href="#ai-assisted-contributions" title="Permanent link">&para;</a></h2>
 <p>Follow <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/AGENTS.md">AGENTS.md</a> for mesh-specific and security expectations, and this file for code style and testing conventions. Review every line of AI-generated code before merging. Do not accept AI-generated IPC or preload changes without understanding them (Electron IPC is a common weak spot). You may note briefly in the PR if you used an AI tool.</p>
 <p>Do <strong>not</strong> duplicate AGENTS.md in always-on IDE rule files (<code>.cursor/rules</code>, Claude/Gemini project rules, User Rules). AGENTS.md is the single portable contract; IDE ignore files (<code>.cursorignore</code> / <code>.claudeignore</code> / <code>.geminiignore</code>) only wrap the globs in AGENTS §9.</p>
 <hr />
-<p>By contributing, you agree to license under the <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/LICENSE">GPL-3.0-or-later License</a>.</p>
+<p>By contributing, you agree to license your contributions under the <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/LICENSE">GPL-3.0-or-later License</a>. Please sign off commits (<code>git commit -s</code>) to certify the <a href="https://developercertificate.org/">Developer Certificate of Origin</a>.</p>
+<p>Thank you for helping improve Mesh-Client!</p>
 
 
 

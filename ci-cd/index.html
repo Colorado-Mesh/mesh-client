@@ -2002,6 +2002,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CI Build (ci.yaml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#workflow-token-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflow token permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scorecard-supply-chain-security-scorecardyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scorecard supply-chain security (scorecard.yaml)
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3945,6 +3973,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CI Build (ci.yaml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#workflow-token-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflow token permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scorecard-supply-chain-security-scorecardyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scorecard supply-chain security (scorecard.yaml)
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4503,6 +4559,11 @@
 <td>Push to <code>main</code>; manual dispatch only on <code>main</code></td>
 <td>Submit the resolved pnpm graph to GitHub's dependency graph (keeps Dependabot alerts accurate)</td>
 </tr>
+<tr>
+<td><code>scorecard.yaml</code></td>
+<td>Push to <code>main</code>; weekly; <code>branch_protection_rule</code></td>
+<td>OSSF Scorecard supply-chain posture; publishes results and uploads SARIF to code scanning</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -4517,6 +4578,12 @@
 <li><strong>Policy scanners:</strong> cheap always-on <code>check:*</code> set aligned with pre-commit/release (<code>check:electron-security</code>, log/XSS/console/IPC/protocol-string gates, and the matching cheap scanners) — <strong>not</strong> <code>check:semgrep</code> (Semgrep is local pre-commit only; see <a href="../development-environment/#8-helper-scripts-auto-install-where-possible">development-environment.md</a>)</li>
 </ul>
 <p>Each Node lane uses the same pinned Node 24/pnpm setup action and frozen install. Actionlint is downloaded from a fixed release URL and verified against a reviewed per-platform SHA-256 digest before extraction. Yamllint and its transitive dependencies install from exact wheel hashes in <code>scripts/requirements-yamllint.txt</code>. The final <code>Build &amp; Test</code> job aggregates every lane so the existing required check name remains stable. Superseded runs for the same pull request or ref are cancelled.</p>
+<h3 id="workflow-token-permissions">Workflow token permissions<a class="headerlink" href="#workflow-token-permissions" title="Permanent link">&para;</a></h3>
+<p>Every workflow declares top-level read-only or empty <code>permissions</code>; any write scope is granted only on the job that needs it. <code>scripts/workflow-permissions.test.mjs</code> enforces this policy across <code>.github/workflows/</code> and is selected by pre-commit whenever a workflow YAML changes. Scorecard's <code>Token-Permissions</code> check follows the same model.</p>
+<hr />
+<h2 id="scorecard-supply-chain-security-scorecardyaml">Scorecard supply-chain security (<code>scorecard.yaml</code>)<a class="headerlink" href="#scorecard-supply-chain-security-scorecardyaml" title="Permanent link">&para;</a></h2>
+<p>Runs on pushes to <code>main</code>, weekly on a schedule, and when the default-branch protection rule changes. It uses the official <code>ossf/scorecard-action</code> v2.6.0 template with pinned actions, top-level <code>permissions: {}</code>, and job-scoped <code>security-events: write</code> plus <code>id-token: write</code>; no top-level env/defaults are set because the Scorecard publishing API enforces workflow restrictions. Results are published to <code>api.scorecard.dev</code> (<code>publish_results: true</code>); with <code>fail_on_publish_error: true</code>, non-retryable publishing API rejections fail the step, while retryable network/408/429/5xx failures only warn. Check the job summary for scan and publication status. Results are also uploaded as SARIF to GitHub code scanning, with the raw SARIF artifact retained for 5 days.</p>
+<p><code>Code-Review</code>, <code>Branch-Protection</code>, and <code>Packaging</code> remain visible but are intentionally not remediation targets: review/branch policy is owned by the maintainers and repository rulesets, and an Electron desktop app distributed via GitHub Releases/Flatpak has no supported package-registry workflow for Scorecard's Packaging check. <code>Token-Permissions</code> is kept at 10 by the workflow permission policy above; <code>Fuzzing</code> is satisfied by the <code>fast-check</code> property tests below.</p>
 <hr />
 <h2 id="buttonmash-buttonmashyaml">Buttonmash (<code>buttonmash.yaml</code>)<a class="headerlink" href="#buttonmash-buttonmashyaml" title="Permanent link">&para;</a></h2>
 <p>Runs a bounded, deterministic Buttonmash crawl on pull requests, merge-queue refs, and manual
@@ -4551,6 +4618,7 @@ budgets live in
 </ol>
 <p>The three <code>Coverage (...)</code> job names and <code>Merge coverage</code> remain stable for the repository ruleset, including when a project or the whole test matrix has no relevant PR work. Superseded runs for the same pull request or ref are cancelled.</p>
 <p>Static analysis on PRs is <strong>CodeQL</strong> (security) plus ESLint, Clippy, and pre-commit <code>check:*</code> scanners. AI PR review is <strong>CodeRabbit</strong> (see <a href="#coderabbit">CodeRabbit</a> below). SonarQube Cloud is not used.</p>
+<p>Dynamic analysis includes Electron E2E, Buttonmash browser chaos runs, sidecar Cargo tests, and <code>fast-check</code> property-based fuzzing for the MeshCore RF packet/path parsers (<code>src/shared/meshcoreRfPacketParse.fuzz.test.ts</code>). The fuzz tests live in the normal <code>main</code> Vitest project and run with <code>pnpm run test:run</code>/<code>test:coverage</code> and related PR selection; failures print the fast-check seed and counterexample so a deterministic regression test can be added.</p>
 <p>Test results are available as a downloadable artifact from the workflow run.</p>
 <h3 id="bundle-size-bundle-sizeyaml">Bundle size (<code>bundle-size.yaml</code>)<a class="headerlink" href="#bundle-size-bundle-sizeyaml" title="Permanent link">&para;</a></h3>
 <p>The independent <strong>Main bundle size</strong> check runs on every pull request, including docs-only,
@@ -5286,7 +5354,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:53:14 UTC">December 23, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 15:24:21 UTC">December 25, 2026</span>
   </span>
 
     
