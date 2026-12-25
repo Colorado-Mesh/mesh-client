@@ -36,15 +36,26 @@ export function countSidecarInterfaceIssues(
 }
 
 /**
- * Drop TCP connect/reset/EOF latches for interfaces already observed online. A sleep/wake
- * reconnect can latch an EOF/RST for up to the stale window; while the interface reports
- * online again the stack is healthy and the rail attention badge should clear.
+ * Drop TCP connect/reset/EOF latches for interfaces already observed online only when the
+ * interface observation covers the alert's latest latch. Main clears latches with the same
+ * `atMs <= observedAtMs` ordering; if freshness is unavailable or older than the alert,
+ * retain every TCP fault so a newer failure cannot be hidden behind a cached online row.
  */
 function withoutOnlineTcpLatches(
   alert: ReticulumInterfaceIssueAlert,
   interfaces: readonly ReticulumIssueScopeInterface[],
+  observedAtMs: number | null | undefined,
 ): ReticulumInterfaceIssueAlert {
   if (interfaces.length === 0) return alert;
+  if (
+    typeof observedAtMs !== 'number' ||
+    !Number.isFinite(observedAtMs) ||
+    observedAtMs <= 0 ||
+    !Number.isFinite(alert.lastAtMs) ||
+    observedAtMs < alert.lastAtMs
+  ) {
+    return alert;
+  }
   const online = new Set(
     interfaces
       .filter((row) => row.enabled && isReticulumInterfaceOnlineStatus(row.status ?? ''))
@@ -72,6 +83,7 @@ function withoutOnlineTcpLatches(
 export function reticulumSidecarProblemNeedsAttention(opts: {
   alert: ReticulumInterfaceIssueAlert | null | undefined;
   interfaces: readonly ReticulumIssueScopeInterface[];
+  observedAtMs?: number | null;
   sharedInstanceConflict: string | null | undefined;
 }): boolean {
   if (opts.sharedInstanceConflict != null && opts.sharedInstanceConflict !== '') return true;
@@ -82,7 +94,7 @@ export function reticulumSidecarProblemNeedsAttention(opts: {
       : undefined;
   return (
     countSidecarInterfaceIssues(
-      withoutOnlineTcpLatches(opts.alert, opts.interfaces),
+      withoutOnlineTcpLatches(opts.alert, opts.interfaces, opts.observedAtMs),
       enabledNames,
     ) > 0
   );

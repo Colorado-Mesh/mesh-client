@@ -13,6 +13,7 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
   it('derives attention from the sidecar alert, enabled interfaces and the instance conflict', () => {
     expect(body).toMatch(/reticulumSidecarProblemNeedsAttention\(\{/);
     expect(body).toMatch(/alert:\s*sidecarStatus\.interfaceIssueAlert/);
+    expect(body).toMatch(/observedAtMs,/);
     expect(body).toMatch(/sharedInstanceConflict:\s*instanceStatus\.sharedInstanceConflict/);
   });
 
@@ -85,7 +86,26 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
       /alertLastAtMs \+ RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS \+ 1 - Date\.now\(\)/,
     );
     expect(SOURCE).toMatch(
-      /if \(!localInterfaceNeedsAttention && !sidecarIssueNeedsAttention\) return;/,
+      /if \(\s*!localInterfaceNeedsAttentionRef\.current &&\s*!sidecarIssueNeedsAttentionRef\.current\s*\) \{\s*return;\s*\}/,
     );
+  });
+
+  it('keeps a pending background-resume timer when attention changes before it fires', () => {
+    expect(SOURCE).toMatch(
+      /localInterfaceNeedsAttentionRef\.current = localInterfaceNeedsAttention;[\s\S]{0,160}sidecarIssueNeedsAttentionRef\.current = sidecarIssueNeedsAttention;/,
+    );
+    const resumeStart = SOURCE.indexOf(
+      'One coalesced full refresh when the window becomes visible',
+    );
+    expect(resumeStart).toBeGreaterThan(-1);
+    const resumeEnd = SOURCE.indexOf('const connectAutomatic = useCallback(', resumeStart);
+    expect(resumeEnd).toBeGreaterThan(resumeStart);
+    const resumeEffect = SOURCE.slice(resumeStart, resumeEnd);
+    const depsStart = resumeEffect.lastIndexOf('}, [');
+    expect(depsStart).toBeGreaterThan(-1);
+    const deps = resumeEffect.slice(depsStart);
+    expect(deps).toContain('refreshLocalInterfacesFromSidecar');
+    expect(deps).not.toContain('localInterfaceNeedsAttention');
+    expect(deps).not.toContain('sidecarIssueNeedsAttention');
   });
 });

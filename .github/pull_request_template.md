@@ -11,7 +11,7 @@
 <!-- Describe the tests/checks you ran and why they are sufficient. -->
 
 - [ ] Added or updated tests for behavioral changes (or explained why none apply)
-- [ ] Ran the relevant local checks from [development-environment.md](docs/development-environment.md#4-test-harness-setup-and-local-quality-checks)
+- [ ] Ran the relevant local checks from [development-environment.md](https://github.com/Colorado-Mesh/mesh-client/blob/main/docs/development-environment.md#4-test-harness-setup-and-local-quality-checks)
 
 ## Documentation
 

@@ -616,6 +616,9 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const [localInterfaceNeedsAttention, setLocalInterfaceNeedsAttention] = useState(false);
   /** Sidecar issue or shared-instance conflict banner is showing on Connection (Device ZapOff). */
   const [sidecarIssueNeedsAttention, setSidecarIssueNeedsAttention] = useState(false);
+  /** Latest attention flags for the visibility listener without restarting its resume timer. */
+  const localInterfaceNeedsAttentionRef = useRef(localInterfaceNeedsAttention);
+  const sidecarIssueNeedsAttentionRef = useRef(sidecarIssueNeedsAttention);
   const lastQueueStatusRef = useRef<ProtocolRuntime['queueStatus']>(null);
   const setQueueStatus = useCallback((next: ProtocolRuntime['queueStatus']) => {
     if (queueStatusEqual(lastQueueStatusRef.current, next)) return;
@@ -699,6 +702,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    localInterfaceNeedsAttentionRef.current = localInterfaceNeedsAttention;
+    sidecarIssueNeedsAttentionRef.current = sidecarIssueNeedsAttention;
+  }, [localInterfaceNeedsAttention, sidecarIssueNeedsAttention]);
 
   useLayoutEffect(() => {
     identityIdRef.current = identityId;
@@ -856,8 +864,13 @@ export function useReticulumRuntime(): ProtocolRuntime {
       fetchReticulumSerialPorts(),
     ]);
     const interfaces = interfaceObservation.interfaces;
+    const health = {
+      interfaces,
+      osSerialPorts,
+      observedAtMs: interfaceObservation.observedAtMs,
+    };
     if (generation !== queueRefreshGenerationRef.current) {
-      return { interfaces, osSerialPorts };
+      return health;
     }
     localInterfacesRef.current = interfaces;
     const onlineNames = logReticulumLocalInterfaceHealthChanges(interfaces, osSerialPorts);
@@ -875,7 +888,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
         now: Date.now(),
       }).length > 0,
     );
-    return { interfaces, osSerialPorts };
+    return health;
   }, [setQueueStatus]);
 
   const syncDiagnosticsFromSidecar = useCallback(
@@ -913,7 +926,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
               return null;
             }),
           ]);
-          const { interfaces, osSerialPorts } = health;
+          const { interfaces, osSerialPorts, observedAtMs } = health;
           if (!sidecarStatus.running) {
             if (isCurrentAttentionSync()) setSidecarIssueNeedsAttention(false);
           } else {
@@ -928,6 +941,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
                 reticulumSidecarProblemNeedsAttention({
                   alert: sidecarStatus.interfaceIssueAlert,
                   interfaces,
+                  observedAtMs,
                   sharedInstanceConflict: instanceStatus.sharedInstanceConflict,
                 }),
               );
@@ -3022,7 +3036,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
               now: Date.now(),
             }).length > 0,
           );
-          const health = { interfaces, osSerialPorts };
+          const health = {
+            interfaces,
+            osSerialPorts,
+            observedAtMs: interfaceObservation.observedAtMs,
+          };
           const peerCount = useReticulumPeerStore.getState().peers.size;
           // Large meshes: rely on WS-debounced diagnostics; avoid pairing a heavy
           // diagnostics bundle with every interface health tick.
@@ -3106,9 +3124,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
         return;
       }
       // Off-protocol wake: reconcile only when a Reticulum attention badge is showing, so
-      // sleep/wake interface latches do not leave a stale ZapOff on the rail.
+      // sleep/wake interface latches do not leave a stale ZapOff on the rail. Read the refs
+      // so an attention update does not re-run this effect and cancel a pending resume timer.
       if (!shouldRunReticulumExpensiveBackgroundWork()) return;
-      if (!localInterfaceNeedsAttention && !sidecarIssueNeedsAttention) return;
+      if (!localInterfaceNeedsAttentionRef.current && !sidecarIssueNeedsAttentionRef.current) {
+        return;
+      }
       void (async () => {
         try {
           const health = await refreshLocalInterfacesFromSidecar();
@@ -3142,8 +3163,6 @@ export function useReticulumRuntime(): ProtocolRuntime {
     refreshContactsFromSidecar,
     syncDiagnosticsFromSidecar,
     refreshLocalInterfacesFromSidecar,
-    localInterfaceNeedsAttention,
-    sidecarIssueNeedsAttention,
   ]);
 
   const connectAutomatic = useCallback(async () => {
