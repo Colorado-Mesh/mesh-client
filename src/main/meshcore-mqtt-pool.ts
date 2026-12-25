@@ -120,8 +120,12 @@ function observerDetailsChanged(
   );
 }
 
-/** Best status first, for an analyzer more than one session could serve. */
-const STATUS_ORDER: MQTTStatus[] = ['connected', 'connecting', 'error', 'disconnected'];
+/**
+ * Best status first, for an analyzer more than one session could serve. A live session waiting in
+ * reconnect backoff (`disconnected`) beats a terminal `error` peer so the peer cannot mask an
+ * observer-owned retry timer as an error and trigger a 30-minute reset.
+ */
+const STATUS_ORDER: MQTTStatus[] = ['connected', 'connecting', 'disconnected', 'error'];
 
 interface ObserverRun {
   config: MeshcoreObserverConfig;
@@ -459,6 +463,7 @@ export class MeshcoreMqttPool extends EventEmitter {
     const observer = this.observer;
     const servers: Record<string, MQTTStatus> = {};
     const sharedServers: string[] = [];
+    const retryingServers: string[] = [];
     for (const host of observer?.config.servers ?? []) {
       const servingEntries = [...this.entries.entries()].filter(
         ([, entry]) =>
@@ -476,6 +481,12 @@ export class MeshcoreMqttPool extends EventEmitter {
       ) {
         sharedServers.push(host);
       }
+      if (
+        servers[host] === 'disconnected' &&
+        servingEntries.some(([, entry]) => entry.adapter.getStatus() === 'disconnected')
+      ) {
+        retryingServers.push(host);
+      }
     }
     return {
       active: observer !== null,
@@ -484,6 +495,7 @@ export class MeshcoreMqttPool extends EventEmitter {
       lastStatusAt: observer?.lastStatusAt ?? null,
       servers,
       ...(sharedServers.length > 0 ? { sharedServers } : {}),
+      ...(retryingServers.length > 0 ? { retryingServers } : {}),
     };
   }
 

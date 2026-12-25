@@ -149,7 +149,11 @@ async function openSession(analyzer: MeshcoreObserverAnalyzer, topicPrefix: stri
   }
 }
 
-async function runPass(retryErrors: boolean, profileIdOverride?: string): Promise<void> {
+async function runPass(
+  retryErrors: boolean,
+  retryBackoff: boolean,
+  profileIdOverride?: string,
+): Promise<void> {
   const settings = loadMeshcoreObserverSettings(profileIdOverride);
   if (!settings.enabled) return rest('off');
   if (!meshcoreObserverReady(settings)) return rest('setup');
@@ -173,22 +177,33 @@ async function runPass(retryErrors: boolean, profileIdOverride?: string): Promis
   });
   useMeshcoreObserverStore.setState({ phase: 'running' });
 
-  const { servers, sharedServers } = await window.electronAPI.mqtt.getMeshcoreObserverState();
+  const { servers, sharedServers, retryingServers } =
+    await window.electronAPI.mqtt.getMeshcoreObserverState();
   for (const analyzer of analyzers) {
     const status = servers[analyzer.server];
     if (status === 'connected') setFailure(analyzer.id, undefined);
     if (status === 'connected' || status === 'connecting') continue;
     const failed = useMeshcoreObserverStore.getState().failures[analyzer.id] !== undefined;
-    if (status === 'error' || failed) {
-      if (!retryErrors) continue;
-      // Main leaves a session alone while it waits to try again; a retry does not wait.
+    const shared = sharedServers?.includes(analyzer.server) === true;
+    const retrying = retryingServers?.includes(analyzer.server) === true;
+    if (status === 'error') {
+      if (!retryErrors || shared) continue;
+      // Main leaves a terminal-error session in place until retried.
       await window.electronAPI.mqtt.disconnect(
         'meshcore',
         meshcoreObserverConnectionId(analyzer.id),
       );
-    } else if (retryErrors) {
-      if (sharedServers?.includes(analyzer.server)) continue;
-      // A dropped observer-owned session waiting in reconnect backoff: tear it down so Retry reconnects now.
+    } else if (retrying || shared) {
+      // Main already holds a session waiting in exponential reconnect backoff; only a manual
+      // Retry interrupts an observer-owned session, and shared chat/feed sessions stay untouched.
+      if (!retryBackoff || shared) continue;
+      await window.electronAPI.mqtt.disconnect(
+        'meshcore',
+        meshcoreObserverConnectionId(analyzer.id),
+      );
+    } else if (failed) {
+      if (!retryErrors) continue;
+      // Main leaves a failed session alone while it waits to try again; a retry does not wait.
       await window.electronAPI.mqtt.disconnect(
         'meshcore',
         meshcoreObserverConnectionId(analyzer.id),
@@ -201,27 +216,34 @@ async function runPass(retryErrors: boolean, profileIdOverride?: string): Promis
 let running: Promise<void> | null = null;
 let runAgain = false;
 let retryRequested = false;
+let retryBackoffRequested = false;
 let profileOverride: string | undefined;
 
 /**
  * Bring main in line with the current settings and radio. Calls during a pass share one follow-up
- * pass, so the last change always wins. `retryErrors` also reopens analyzers that gave up.
+ * pass, so the last change always wins. `retryErrors` reopens analyzers that gave up or failed;
+ * `retryBackoff` also interrupts observer-owned sessions currently waiting in reconnect backoff
+ * (used only by an explicit user Retry click, never by the periodic background timer).
  */
 export function reconcileMeshcoreObserver(options?: {
   retryErrors?: boolean;
+  retryBackoff?: boolean;
   profileId?: string;
 }): Promise<void> {
   if (options?.profileId !== undefined) profileOverride = options.profileId;
   retryRequested ||= options?.retryErrors === true;
+  retryBackoffRequested ||= options?.retryBackoff === true;
   runAgain = true;
   running ??= (async () => {
     try {
       while (runAgain) {
         const retryErrors = retryRequested;
+        const retryBackoff = retryBackoffRequested;
         const currentProfile = profileOverride;
         runAgain = false;
         retryRequested = false;
-        await runPass(retryErrors, currentProfile);
+        retryBackoffRequested = false;
+        await runPass(retryErrors, retryBackoff, currentProfile);
       }
     } catch (e) {
       console.warn('mcL1664 [meshcoreObserver] update failed ' + errLikeToLogString(e));
@@ -302,5 +324,6 @@ export function resetMeshcoreObserverEngineForTests(): void {
   running = null;
   runAgain = false;
   retryRequested = false;
+  retryBackoffRequested = false;
   profileOverride = undefined;
 }
