@@ -116,9 +116,10 @@ const MESHCORE_MQTT_CONNECT_ACK_MS = 30_000;
 const MESHCORE_MQTT_WSS_PING_MS = 10_000;
 /**
  * A session that lasted this long is considered stable. When the next disconnect occurs after a
- * stable session, retryCount resets to 0 so the full retry budget is available again.
+ * stable session, retryCount resets to 0 so the full retry budget is available again. Ten
+ * minutes avoids a flapping broker resetting the budget on every few-minute reconnect.
  */
-const MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 30_000;
+export const MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 10 * 60_000;
 /**
  * A broker that sends CONNACK(0) and immediately closes the socket (e.g. blocked Area IATA,
  * publish ACL denial, or async JWT rejection) typically drops within a second or two.
@@ -129,6 +130,8 @@ const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 3;
 
 export class MeshcoreMqttAdapter extends EventEmitter {
   private readonly protocol: 'meshcore' | 'meshcom';
+  /** `role:connectionId` label so multi-broker pool retry churn is attributable in logs. */
+  private readonly connectionLabel: string | null;
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
   private clientIdStr = '';
@@ -176,13 +179,24 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   /** Event emitted when proactive token refresh should occur. */
   static readonly EVENT_PROACTIVE_TOKEN_REFRESH = 'proactiveTokenRefresh';
 
-  constructor(protocol: 'meshcore' | 'meshcom' = 'meshcore') {
+  constructor(
+    protocol: 'meshcore' | 'meshcom' = 'meshcore',
+    options?: { connectionId?: string; role?: string },
+  ) {
     super();
     this.protocol = protocol;
+    const connectionId = options?.connectionId?.trim();
+    const role = options?.role?.trim();
+    this.connectionLabel = connectionId ? (role ? `${role}:${connectionId}` : connectionId) : null;
   }
 
   private get logTag(): string {
     return this.protocol === 'meshcom' ? '[MeshCom MQTT]' : '[MeshCore MQTT]';
+  }
+
+  /** Log prefix keeps the exact `[MeshCore MQTT]` tag first, then optional pool context. */
+  private get logPrefix(): string {
+    return this.connectionLabel ? `${this.logTag} [${this.connectionLabel}]` : this.logTag;
   }
 
   getStatus(): MQTTStatus {
@@ -220,7 +234,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     if (expectedServer !== undefined && this.lastSettings.server !== expectedServer) {
       console.debug(
-        `${this.logTag} ignoring token for a different broker`,
+        `${this.logPrefix} ignoring token for a different broker`,
         sanitizeLogMessage(expectedServer),
       );
       return;
@@ -234,12 +248,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         clearTimeout(this.pendingReconnectTimer);
         this.pendingReconnectTimer = null;
       }
-      console.debug(`${this.logTag} Token updated, triggering pending reconnect`);
+      console.debug(`${this.logPrefix} Token updated, triggering pending reconnect`);
       this._doConnect(this.lastSettings);
       return;
     }
     if (this.status === 'connected' || this.status === 'connecting') {
-      console.debug(`${this.logTag} Token updated, reconnecting to apply JWT`);
+      console.debug(`${this.logPrefix} Token updated, reconnecting to apply JWT`);
       this._doConnect(this.lastSettings);
     }
   }
@@ -262,17 +276,17 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     const scheduleMs = Math.min(refreshAt, MeshcoreMqttAdapter.PROACTIVE_REFRESH_MS);
     if (scheduleMs <= 0) {
       console.debug(
-        `${this.logTag} token already within grace period, skipping proactive refresh schedule`,
+        `${this.logPrefix} token already within grace period, skipping proactive refresh schedule`,
       );
       return;
     }
     console.debug(
-      `${this.logTag} scheduling proactive token refresh`,
+      `${this.logPrefix} scheduling proactive token refresh`,
       `in ${Math.round(scheduleMs / 1000 / 60)}min (expires in ${Math.round(timeUntilExpiry / 1000 / 60)}min)`,
     );
     this.tokenRefreshTimer = setTimeout(() => {
       if (this.status !== 'connected' || !this.lastSettings) return;
-      console.debug(`${this.logTag} proactive token refresh fired`);
+      console.debug(`${this.logPrefix} proactive token refresh fired`);
       this.emit(MeshcoreMqttAdapter.EVENT_PROACTIVE_TOKEN_REFRESH, this.lastSettings.server);
     }, scheduleMs);
   }
@@ -310,7 +324,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       if (this.status !== 'connected' || !this.client || this.lastPacketReceivedAt === 0) return;
       if (Date.now() - this.lastPacketReceivedAt > timeoutMs) {
         console.warn(
-          `mcL0232 ${this.logTag} connection watchdog: no packets received, forcing reconnect`,
+          `mcL0232 ${this.logPrefix} connection watchdog: no packets received, forcing reconnect`,
         );
         this.client.end(true);
       }
@@ -333,7 +347,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
   private rejectOversizedMqttPacket(): void {
     const message = mqttPacketTooLargeMessage();
-    console.error(`mcL0233 ${this.logTag}`, message);
+    console.error(`mcL0233 ${this.logPrefix}`, message);
     // Clear settings before ending the transport so neither close nor power-resume paths
     // reconnect automatically to a broker that violated the packet limit.
     this.disconnect();
@@ -483,7 +497,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
 
     console.debug(
-      `${this.logTag} connect start`,
+      `${this.logPrefix} connect start`,
       sanitizeLogMessage(logUrl),
       'ws:',
       settings.useWebSocket,
@@ -523,9 +537,9 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         const isMsgTransient =
           err.message === 'Keepalive timeout' || err.message === 'connack timeout';
         if (isMsgTransient) {
-          console.warn(`mcL1518 ${this.logTag} Connection timeout (will reconnect):`, sanitized);
+          console.warn(`mcL1518 ${this.logPrefix} Connection timeout (will reconnect):`, sanitized);
         } else {
-          console.warn(`mcL1519 ${this.logTag} Network error (will reconnect):`, sanitized);
+          console.warn(`mcL1519 ${this.logPrefix} Network error (will reconnect):`, sanitized);
         }
         // Match Meshtastic mqtt-manager: transient blips reconnect via 'close' — do not
         // forward to the renderer (sticky ConnectionPanel mqttError banner).
@@ -534,7 +548,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         }
         return;
       }
-      console.error(`mcL0234 ${this.logTag} client error`, sanitized);
+      console.error(`mcL0234 ${this.logPrefix} client error`, sanitized);
       this.emit('error', message);
       // Unblock the UI immediately — 'close' may arrive many seconds later.
       if (this.status === 'connecting') {
@@ -547,7 +561,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       if (this.status !== 'connecting' || !this.client) return;
       this.connectAbortByWatchdog = true;
       const msg = `MeshCore MQTT: timed out before MQTT session (no CONNACK within ${MESHCORE_MQTT_CONNECT_ACK_MS / 1000}s). Check host, port, WebSocket path /mqtt, TLS, and network (firewall, VPN, DNS).`;
-      console.error(`mcL0235 ${this.logTag}`, sanitizeLogMessage(msg));
+      console.error(`mcL0235 ${this.logPrefix}`, sanitizeLogMessage(msg));
       this.emit('error', msg);
       // Leave this.client set so the session close handler still matches and
       // schedules its bounded retry. Nulling first makes close return early,
@@ -566,7 +580,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // some brokers (LetsMesh) send CONNACK(0) then validate JWT asynchronously and close
       // immediately, causing retryCount to reset on every cycle.
       console.debug(
-        `${this.logTag} CONNACK received`,
+        `${this.logPrefix} CONNACK received`,
         new Date().toISOString(),
         `retryCount=${this.retryCount}`,
       );
@@ -595,17 +609,20 @@ export class MeshcoreMqttAdapter extends EventEmitter {
               // Cascade after transport teardown (e.g. keepalive) — user already got `error`.
               if (/^connection closed$/i.test(err.message.trim())) {
                 console.debug(
-                  `${this.logTag} subscribe skipped (connection closed)`,
+                  `${this.logPrefix} subscribe skipped (connection closed)`,
                   sanitizeLogMessage(subTopic),
                 );
                 return;
               }
               const detail = `Subscribe to ${subTopic} failed: ${err.message}`;
-              console.warn(`mcL0236 ${this.logTag} subscribe warning`, sanitizeLogMessage(detail));
+              console.warn(
+                `mcL0236 ${this.logPrefix} subscribe warning`,
+                sanitizeLogMessage(detail),
+              );
               this.emit('subscribeWarning', detail);
               return;
             }
-            console.debug(`${this.logTag} subscribe callback OK`, sanitizeLogMessage(subTopic));
+            console.debug(`${this.logPrefix} subscribe callback OK`, sanitizeLogMessage(subTopic));
           });
         }, 500);
       }
@@ -632,7 +649,10 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       if (this.client !== sessionClient) return;
       if (packet.cmd === 'pingreq' && !this.pingReqLogged) {
         this.pingReqLogged = true;
-        console.debug(`${this.logTag} PINGREQ sent (first this session)`, new Date().toISOString());
+        console.debug(
+          `${this.logPrefix} PINGREQ sent (first this session)`,
+          new Date().toISOString(),
+        );
       }
     });
     sessionClient.on('packetreceive', (packet) => {
@@ -641,7 +661,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       if (packet.cmd === 'pingresp' && !this.pingRespLogged) {
         this.pingRespLogged = true;
         console.debug(
-          `${this.logTag} PINGRESP received (first this session)`,
+          `${this.logPrefix} PINGRESP received (first this session)`,
           new Date().toISOString(),
         );
       }
@@ -656,7 +676,10 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       }
       if (!this.firstMessageLogged) {
         this.firstMessageLogged = true;
-        console.debug(`${this.logTag} first message received on topic`, sanitizeLogMessage(topic));
+        console.debug(
+          `${this.logPrefix} first message received on topic`,
+          sanitizeLogMessage(topic),
+        );
       }
       const buf = payload instanceof Buffer ? payload : Buffer.from(payload);
       let text: string;
@@ -672,7 +695,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       }
       const env = tryParseMeshcoreMqttChatEnvelope(text.trim());
       if (!env) {
-        console.debug(`${this.logTag} MQTT message not a chat envelope, skipping`);
+        console.debug(`${this.logPrefix} MQTT message not a chat envelope, skipping`);
         return;
       }
       this.emit('chatMessage', { topic, ...env });
@@ -695,7 +718,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       const sessionDuration = connectedAt ? now - connectedAt : 0;
       const connAckNote = connectedAt ? '' : ', no CONNACK';
       console.debug(
-        `${this.logTag} connection closed after`,
+        `${this.logPrefix} connection closed after`,
         Math.round(sessionDuration / 1000),
         's (disconnect #',
         this.disconnectCount,
@@ -729,7 +752,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       }
       if (this.rapidPostConnectDrops >= MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD) {
         console.warn(
-          `mcL1668 ${this.logTag} Broker closed the connection right after connecting (${this.rapidPostConnectDrops}x) — stopping retries`,
+          `mcL1668 ${this.logPrefix} Broker closed the connection right after connecting (${this.rapidPostConnectDrops}x) — stopping retries`,
         );
         this.setError(
           'Broker closed the connection right after connecting (repeatedly). Check Area IATA, topic prefix, or broker access.',
@@ -756,7 +779,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
       const isJwtBroker = !!this.lastSettings?.tokenExpiresAt;
       console.debug(
-        `${this.logTag} close: session=${Math.round(sessionDuration / 1000)}s stable=${isStableSession} attempt=${this.retryCount}/${maxRetries} jwtBroker=${isJwtBroker}`,
+        `${this.logPrefix} close: session=${Math.round(sessionDuration / 1000)}s stable=${isStableSession} attempt=${this.retryCount}/${maxRetries} jwtBroker=${isJwtBroker}`,
       );
 
       if (isJwtBroker) {
@@ -767,19 +790,25 @@ export class MeshcoreMqttAdapter extends EventEmitter {
               attempt: this.retryCount,
             });
         this.powerWakeReconnect = false;
-        console.warn(
-          `mcL0237 ${this.logTag} JWT broker: waiting ${delay}ms before token refresh (attempt ${this.retryCount}/${maxRetries})`,
-        );
+        if (this.retryCount === 1) {
+          console.warn(
+            `mcL0237 ${this.logPrefix} JWT broker: waiting ${delay}ms before token refresh (attempt ${this.retryCount}/${maxRetries})`,
+          );
+        } else {
+          console.debug(
+            `${this.logPrefix} JWT broker: waiting ${delay}ms before token refresh (attempt ${this.retryCount}/${maxRetries})`,
+          );
+        }
         this.reconnectTimer = setTimeout(() => {
           this.reconnectTimer = null;
           if (!this.lastSettings) return;
-          console.debug(`${this.logTag} JWT broker: requesting fresh token before reconnect`);
+          console.debug(`${this.logPrefix} JWT broker: requesting fresh token before reconnect`);
           this.pendingReconnect = true;
           this.emit(MeshcoreMqttAdapter.EVENT_TOKEN_REFRESH_NEEDED, this.lastSettings.server ?? '');
           this.pendingReconnectTimer = setTimeout(() => {
             if (this.pendingReconnect && this.lastSettings) {
               console.warn(
-                `mcL0238 ${this.logTag} Token refresh timed out, reconnecting with existing token`,
+                `mcL0238 ${this.logPrefix} Token refresh timed out, reconnecting with existing token`,
               );
               this.pendingReconnect = false;
               this.pendingReconnectTimer = null;
@@ -796,7 +825,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         meshcoreNonJwtFirstReconnectImmediate: this.retryCount === 1,
       });
       console.warn(
-        `mcL0239 ${this.logTag} Reconnecting in ${delay}ms (attempt ${this.retryCount}/${maxRetries})`,
+        `mcL0239 ${this.logPrefix} Reconnecting in ${delay}ms (attempt ${this.retryCount}/${maxRetries})`,
       );
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
@@ -807,7 +836,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     });
     sessionClient.on('offline', () => {
       if (this.client !== sessionClient) return;
-      console.warn(`mcL0240 ${this.logTag} client offline`);
+      console.warn(`mcL0240 ${this.logPrefix} client offline`);
       if (this.status === 'connected' || this.status === 'connecting') {
         this.setStatus('disconnected');
       }
@@ -872,7 +901,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.lastPacketReceivedAt = Date.now();
     this.clearConnectionWatchdog();
     if (!this.lastSettings) return;
-    console.debug(`${this.logTag} power resume — scheduling reconnect`);
+    console.debug(`${this.logPrefix} power resume — scheduling reconnect`);
     this.retryCount = 0;
     this.rapidPostConnectDrops = 0;
     this.lastConnected = null;
@@ -900,7 +929,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       this.pendingReconnectTimer = setTimeout(() => {
         if (this.pendingReconnect && this.lastSettings) {
           console.warn(
-            `mcL0241 ${this.logTag} power resume token refresh timed out — reconnecting`,
+            `mcL0241 ${this.logPrefix} power resume token refresh timed out — reconnecting`,
           );
           this.pendingReconnect = false;
           this.pendingReconnectTimer = null;

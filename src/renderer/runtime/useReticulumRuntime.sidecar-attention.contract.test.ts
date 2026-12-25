@@ -68,4 +68,24 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
       /localInterfaceNeedsAttention,\s*sidecarIssueNeedsAttention,\s*messages/,
     );
   });
+
+  it('re-syncs attention when a pushed alert clears (not only while an alert is active)', () => {
+    const statusEffect = SOURCE.slice(
+      SOURCE.indexOf('window.electronAPI.reticulum.onStatus('),
+      SOURCE.indexOf('window.electronAPI.reticulum.onStatus(') + 9000,
+    );
+    expect(statusEffect).toMatch(
+      /const alertChanged = alertSig !== lastSidecarIssueAlertSigRef\.current/,
+    );
+    expect(statusEffect).toMatch(/status\.healthy === false \|\|\s*alertChanged/);
+  });
+
+  it('reconciles at the stale-window boundary and on off-protocol window wake', () => {
+    expect(SOURCE).toMatch(
+      /alertLastAtMs \+ RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS \+ 1 - Date\.now\(\)/,
+    );
+    expect(SOURCE).toMatch(
+      /if \(!localInterfaceNeedsAttention && !sidecarIssueNeedsAttention\) return;/,
+    );
+  });
 });

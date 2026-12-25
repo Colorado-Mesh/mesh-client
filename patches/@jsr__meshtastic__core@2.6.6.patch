@@ -1,5 +1,5 @@
 diff --git a/src/meshDevice.js b/src/meshDevice.js
-index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e05df58603 100755
+index 8c58dc7..53e24f5 100755
 --- a/src/meshDevice.js
 +++ b/src/meshDevice.js
 @@ -20,6 +20,8 @@ export class MeshDevice {
@@ -39,7 +39,22 @@ index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e0
    }
    /** Abstract method that connects to the radio */ // protected abstract connect(
    //   parameters: Types.ConnectionParameters,
-@@ -447,7 +468,23 @@ export class MeshDevice {
+@@ -115,8 +136,13 @@ export class MeshDevice {
+       id,
+       data: toRadio
+     });
++    // mesh-client: capture wait() before awaiting the queue. If the 60s timeout or a
++    // write-error rejection settles while processQueue() is still pending, the caller
++    // still gets the real error instead of "Packet does not exist" or an unhandled
++    // rejection from the orphaned queue promise.
++    const pending = this.queue.wait(id);
+     await this.queue.processQueue(this.transport.toDevice);
+-    return this.queue.wait(id);
++    return pending;
+   }
+   /**
+    * Writes config to device
+@@ -447,7 +473,23 @@ export class MeshDevice {
        clearInterval(this._heartbeatIntervalId);
      }
      this.complete();
@@ -64,7 +79,7 @@ index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e0
      await this.transport.disconnect();
    }
    /**
-@@ -472,9 +509,17 @@ export class MeshDevice {
+@@ -472,9 +514,17 @@ export class MeshDevice {
            break;
          }
        default:
@@ -83,7 +98,7 @@ index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e0
    handleDecodedPacket(dataPacket, meshPacket) {
      let adminMessage;
      let routingPacket;
-@@ -550,7 +595,9 @@ export class MeshDevice {
+@@ -550,7 +600,9 @@ export class MeshDevice {
                }
              default:
                {
@@ -94,7 +109,7 @@ index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e0
                }
            }
            break;
-@@ -751,8 +798,22 @@ export class MeshDevice {
+@@ -751,8 +803,22 @@ export class MeshDevice {
            });
            break;
          }
@@ -119,7 +134,7 @@ index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..5e7232784cd634d46057cb40748577e0
    }
  }
 diff --git a/src/meshDevice.ts b/src/meshDevice.ts
-index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf6bed4602 100755
+index ddca80f..02b133e 100755
 --- a/src/meshDevice.ts
 +++ b/src/meshDevice.ts
 @@ -41,6 +41,10 @@ export class MeshDevice {
@@ -168,7 +183,23 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
    }
  
    /** Abstract method that connects to the radio */
-@@ -817,7 +847,32 @@ export class MeshDevice {
+@@ -226,9 +256,14 @@ export class MeshDevice {
+       data: toRadio,
+     });
+ 
++    // mesh-client: capture wait() before awaiting the queue. If the 60s timeout or a
++    // write-error rejection settles while processQueue() is still pending, the caller
++    // still gets the real error instead of "Packet does not exist" or an unhandled
++    // rejection from the orphaned queue promise.
++    const pending = this.queue.wait(id);
+     await this.queue.processQueue(this.transport.toDevice);
+ 
+-    return this.queue.wait(id);
++    return pending;
+   }
+ 
+   /**
+@@ -817,7 +852,32 @@ export class MeshDevice {
      }
  
      this.complete();
@@ -202,7 +233,7 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
      await this.transport.disconnect();
    }
  
-@@ -849,10 +904,25 @@ export class MeshDevice {
+@@ -849,10 +909,25 @@ export class MeshDevice {
        }
  
        default:
@@ -229,7 +260,7 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
    private handleDecodedPacket(
      dataPacket: Protobuf.Mesh.Data,
      meshPacket: Protobuf.Mesh.MeshPacket,
-@@ -943,7 +1013,12 @@ export class MeshDevice {
+@@ -943,7 +1018,12 @@ export class MeshDevice {
            }
  
            default: {
@@ -243,7 +274,7 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
            }
          }
          break;
-@@ -1173,8 +1248,28 @@ export class MeshDevice {
+@@ -1173,8 +1253,28 @@ export class MeshDevice {
          break;
        }
  
@@ -274,10 +305,18 @@ index ddca80fc9134fa56ac273b17387e62af087c95c6..10c542e4422063e9740e2f8294ad46bf
    }
  }
 diff --git a/src/utils/queue.js b/src/utils/queue.js
-index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b5fcedfd5 100755
+index d6082a6..fd23a60 100755
 --- a/src/utils/queue.js
 +++ b/src/utils/queue.js
-@@ -55,10 +55,8 @@ export class Queue {
+@@ -52,13 +52,16 @@ export class Queue {
+         }, this.timeout);
+       })
+     };
++    // mesh-client: callers only receive this promise from wait() after processQueue()
++    // settles, so a timeout/transport-loss rejection during a stalled write used to
++    // surface as an unhandled rejection. Mark it observed at creation; wait() still
++    // returns the original rejecting promise to the caller.
++    queueItem.promise.catch(() => {});
      this.queue.push(queueItem);
    }
    remove(id) {
@@ -290,7 +329,7 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b
      this.queue = this.queue.filter((item)=>item.id !== id);
    }
    processAck(id) {
-@@ -88,10 +86,25 @@ export class Queue {
+@@ -88,10 +91,25 @@ export class Queue {
            await new Promise((resolve)=>setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
@@ -318,10 +357,19 @@ index d6082a6401e15eeb3e8873820b64341c961ac35f..fd7dab275df294e39717d6a8bf1e120b
        }
      } finally{
 diff --git a/src/utils/queue.ts b/src/utils/queue.ts
-index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058c9eceef1 100755
+index 9c0d192..8ec5653 100755
 --- a/src/utils/queue.ts
 +++ b/src/utils/queue.ts
-@@ -70,10 +70,11 @@ export class Queue {
+@@ -66,14 +66,20 @@ export class Queue {
+         }, this.timeout);
+       }),
+     };
++    // mesh-client: callers only receive this promise from wait() after processQueue()
++    // settles, so a timeout/transport-loss rejection during a stalled write used to
++    // surface as an unhandled rejection. Mark it observed at creation; wait() still
++    // returns the original rejecting promise to the caller.
++    queueItem.promise.catch(() => {});
+     this.queue.push(queueItem);
    }
  
    public remove(id: number): void {
@@ -337,7 +385,7 @@ index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058
      this.queue = this.queue.filter((item) => item.id !== id);
    }
  
-@@ -115,10 +116,34 @@ export class Queue {
+@@ -115,10 +121,34 @@ export class Queue {
            await new Promise((resolve) => setTimeout(resolve, 200));
            try {
              await writer.write(item.data);
@@ -374,7 +422,7 @@ index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..2413f8441c111f1aefb01062cb185058
        }
      } finally {
 diff --git a/src/utils/transform/decodePacket.js b/src/utils/transform/decodePacket.js
-index b1cb39a13ac3f7fb5a368b04755d73a5c2f32743..81203345927ce5b70a495516ac15c7250085eb14 100755
+index b1cb39a..8120334 100755
 --- a/src/utils/transform/decodePacket.js
 +++ b/src/utils/transform/decodePacket.js
 @@ -1,7 +1,17 @@
@@ -434,7 +482,7 @@ index b1cb39a13ac3f7fb5a368b04755d73a5c2f32743..81203345927ce5b70a495516ac15c725
  //# sourceMappingURL=decodePacket.js.map
 \ No newline at end of file
 diff --git a/src/utils/transform/decodePacket.ts b/src/utils/transform/decodePacket.ts
-index ff5ccb00f5b9b1f80f0126a0fb6e757fd19ddc6b..463cd35b1948754390cceb6176d1dd118693dc7c 100755
+index ff5ccb0..463cd35 100755
 --- a/src/utils/transform/decodePacket.ts
 +++ b/src/utils/transform/decodePacket.ts
 @@ -3,9 +3,23 @@ import type { MeshDevice } from "../../../mod.js";
@@ -501,7 +549,7 @@ index ff5ccb00f5b9b1f80f0126a0fb6e757fd19ddc6b..463cd35b1948754390cceb6176d1dd11
 -  });
 +}
 diff --git a/src/utils/transform/fromDevice.js b/src/utils/transform/fromDevice.js
-index e451fa6db2a2c16ffb5a2f6b49e4c6f4245e89ae..b344a7e2478929f0b451521bf73448b49772fb40 100755
+index e451fa6..b344a7e 100755
 --- a/src/utils/transform/fromDevice.js
 +++ b/src/utils/transform/fromDevice.js
 @@ -1,48 +1,69 @@
@@ -615,7 +663,7 @@ index e451fa6db2a2c16ffb5a2f6b49e4c6f4245e89ae..b344a7e2478929f0b451521bf73448b4
      }
    });
 diff --git a/src/utils/transform/fromDevice.ts b/src/utils/transform/fromDevice.ts
-index 832d73565bf3010478d7e84a237cb239e61e2d3a..735721df7b3bf688de41279406730c60ee81db80 100755
+index 832d735..735721d 100755
 --- a/src/utils/transform/fromDevice.ts
 +++ b/src/utils/transform/fromDevice.ts
 @@ -1,70 +1,88 @@

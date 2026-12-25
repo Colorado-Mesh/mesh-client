@@ -37,7 +37,7 @@ overrides:
   ws: ^8.21.0
 
 patchedDependencies:
-  '@jsr/meshtastic__core@2.6.6': f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4
+  '@jsr/meshtastic__core@2.6.6': 2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be
   '@jsr/meshtastic__transport-web-serial@0.2.5': 41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53
   '@liamcottle/meshcore.js@1.15.1': cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24
   debug@4.4.3: cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37
@@ -156,7 +156,7 @@ importers:
         version: 1.15.1(patch_hash=cb372e69c15d6fa1bb767277b5ad355e574226a28bd79636d59dd38c19808c24)(supports-color@11.0.0)
       '@meshtastic/core':
         specifier: npm:@jsr/meshtastic__core@^2.6.6
-        version: '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)'
+        version: '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)'
       '@meshtastic/transport-http':
         specifier: npm:@jsr/meshtastic__transport-http@^0.2.1
         version: '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)'
@@ -5308,7 +5308,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)':
+  '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@jsr/meshtastic__protobufs': 2.8.3
@@ -5324,13 +5324,13 @@ snapshots:
 
   '@jsr/meshtastic__transport-http@0.2.1(buffer@6.0.3)':
     dependencies:
-      '@jsr/meshtastic__core': 2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)
+      '@jsr/meshtastic__core': 2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)
     transitivePeerDependencies:
       - buffer
 
   '@jsr/meshtastic__transport-web-serial@0.2.5(patch_hash=41f1b8bf933fcce9733567c1b48238b3776cb693a06e84fb64c80b6032c79b53)(buffer@6.0.3)':
     dependencies:
-      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=f87e52f215c5b2efac9dcbc1b936978e21b8f02733acd5f63e403c4a3efd7ea4)(buffer@6.0.3)'
+      '@meshtastic/core': '@jsr/meshtastic__core@2.6.6(patch_hash=2e161da52f2bdd8ab5ff44fd020002377421d8a1107d53b3703cc0c762ab16be)(buffer@6.0.3)'
     transitivePeerDependencies:
       - buffer
 

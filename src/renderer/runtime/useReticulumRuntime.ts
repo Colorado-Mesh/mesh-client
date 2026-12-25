@@ -212,6 +212,7 @@ import {
 import { useReticulumPropagationStore } from '@/renderer/stores/reticulumPropagationStore';
 import { useReticulumStampActivityStore } from '@/renderer/stores/reticulumStampActivityStore';
 import type { ReticulumSidecarEvent, ReticulumWirePacketRow } from '@/shared/reticulum-types';
+import { RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS } from '@/shared/reticulum-types';
 import {
   lxmfBodyContainsRncpRequestEnable,
   parseRncpReceiveDestShare,
@@ -668,6 +669,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
   /** Bumped on sidecar stop and disconnect so an in-flight instance-status read cannot re-arm attention. */
   const sidecarLifecycleGenerationRef = useRef(0);
   const sidecarDiagnosticsSyncSeqRef = useRef(0);
+  /** Reconcile attention when the sidecar alert's 5-minute stale window expires. */
+  const sidecarAlertExpiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Last pushed interfaceIssueAlert signature (detects clears, not only new alerts). */
+  const lastSidecarIssueAlertSigRef = useRef<string>('null');
   const peerRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backgroundResumeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const diagnosticsRefreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2203,6 +2208,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    if (sidecarAlertExpiryTimerRef.current) {
+      clearTimeout(sidecarAlertExpiryTimerRef.current);
+      sidecarAlertExpiryTimerRef.current = null;
+    }
+    lastSidecarIssueAlertSigRef.current = 'null';
     sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
     selfLxmfHashRef.current = null;
@@ -2230,6 +2240,27 @@ export function useReticulumRuntime(): ProtocolRuntime {
   useEffect(() => {
     const unsubStatus = window.electronAPI.reticulum.onStatus((status) => {
       reticulumSidecarDiagnosticsFeed.observe(status);
+      const alertSig = JSON.stringify(status.interfaceIssueAlert ?? null);
+      const alertChanged = alertSig !== lastSidecarIssueAlertSigRef.current;
+      lastSidecarIssueAlertSigRef.current = alertSig;
+      if (sidecarAlertExpiryTimerRef.current) {
+        clearTimeout(sidecarAlertExpiryTimerRef.current);
+        sidecarAlertExpiryTimerRef.current = null;
+      }
+      const alertLastAtMs = status.running ? status.interfaceIssueAlert?.lastAtMs : null;
+      if (alertLastAtMs != null && Number.isFinite(alertLastAtMs)) {
+        // Main prunes stale tracker latches lazily; reconcile at the boundary so an old
+        // transient alert cannot keep the rail ZapOff lit after the 5-minute window.
+        const remainingMs =
+          alertLastAtMs + RETICULUM_INTERFACE_ISSUE_ALERT_STALE_MS + 1 - Date.now();
+        sidecarAlertExpiryTimerRef.current = setTimeout(
+          () => {
+            sidecarAlertExpiryTimerRef.current = null;
+            void syncDiagnosticsFromSidecar();
+          },
+          Math.max(0, remainingMs),
+        );
+      }
       const bondRemoved = status.interfaceIssueAlert?.bleBondRemoved ?? [];
       // Peer-removed recovery needs exclusive adapter time on macOS. Dual LoRa GATT
       // centrals in the same sidecar precipitate repeated CBError 14 — pause LoRa BLE
@@ -2298,7 +2329,12 @@ export function useReticulumRuntime(): ProtocolRuntime {
           );
         });
       }
-      if (status.interfaceIssueAlert || status.autoBeaconAlert || status.healthy === false) {
+      if (
+        status.interfaceIssueAlert ||
+        status.autoBeaconAlert ||
+        status.healthy === false ||
+        alertChanged
+      ) {
         void syncDiagnosticsFromSidecar();
         const timeouts = status.interfaceIssueAlert?.linkDeliveryTimeouts;
         if (identityId && timeouts?.length) {
@@ -2422,6 +2458,10 @@ export function useReticulumRuntime(): ProtocolRuntime {
     });
     return () => {
       unsubStatus();
+      if (sidecarAlertExpiryTimerRef.current) {
+        clearTimeout(sidecarAlertExpiryTimerRef.current);
+        sidecarAlertExpiryTimerRef.current = null;
+      }
     };
   }, [tearDownFromSidecarStop, syncDiagnosticsFromSidecar, identityId]);
 
@@ -2647,6 +2687,11 @@ export function useReticulumRuntime(): ProtocolRuntime {
     queueRefreshGenerationRef.current += 1;
     setQueueStatus(null);
     setLocalInterfaceNeedsAttention(false);
+    if (sidecarAlertExpiryTimerRef.current) {
+      clearTimeout(sidecarAlertExpiryTimerRef.current);
+      sidecarAlertExpiryTimerRef.current = null;
+    }
+    lastSidecarIssueAlertSigRef.current = 'null';
     sidecarLifecycleGenerationRef.current += 1;
     setSidecarIssueNeedsAttention(false);
     selfLxmfHashRef.current = null;
@@ -3056,7 +3101,24 @@ export function useReticulumRuntime(): ProtocolRuntime {
     const onVisibility = () => {
       // Only fire the full Reticulum resume burst when Reticulum is actually visible;
       // unminimizing on MT/MC/CM must not start a Reticulum refresh storm right before a switch.
-      if (shouldRunReticulumForegroundResumeRefresh()) onResumeBackground();
+      if (shouldRunReticulumForegroundResumeRefresh()) {
+        onResumeBackground();
+        return;
+      }
+      // Off-protocol wake: reconcile only when a Reticulum attention badge is showing, so
+      // sleep/wake interface latches do not leave a stale ZapOff on the rail.
+      if (!shouldRunReticulumExpensiveBackgroundWork()) return;
+      if (!localInterfaceNeedsAttention && !sidecarIssueNeedsAttention) return;
+      void (async () => {
+        try {
+          const health = await refreshLocalInterfacesFromSidecar();
+          await syncDiagnosticsFromSidecar(health);
+        } catch (e: unknown) {
+          console.debug(
+            '[useReticulumRuntime] visibility attention reconcile failed ' + errLikeToLogString(e),
+          );
+        }
+      })();
     };
     document.addEventListener('visibilitychange', onVisibility);
     let previousVisible = getVisibleMeshProtocol();
@@ -3075,7 +3137,14 @@ export function useReticulumRuntime(): ProtocolRuntime {
         backgroundResumeDebounceRef.current = null;
       }
     };
-  }, [state.status, refreshContactsFromSidecar, syncDiagnosticsFromSidecar]);
+  }, [
+    state.status,
+    refreshContactsFromSidecar,
+    syncDiagnosticsFromSidecar,
+    refreshLocalInterfacesFromSidecar,
+    localInterfaceNeedsAttention,
+    sidecarIssueNeedsAttention,
+  ]);
 
   const connectAutomatic = useCallback(async () => {
     await connect();

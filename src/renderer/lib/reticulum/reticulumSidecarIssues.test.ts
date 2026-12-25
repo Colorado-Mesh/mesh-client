@@ -111,6 +111,43 @@ describe('reticulumSidecarProblemNeedsAttention', () => {
     ).toBe(false);
   });
 
+  it('ignores transient TCP latches for an interface reported online again', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpConnectFailed: ['hub-a'],
+          tcpResetByPeer: ['hub-a'],
+          tcpReadEof: ['hub-a'],
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'up' }],
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps TCP latches for an enabled interface that is still down', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({ tcpReadEof: ['hub-a'] }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'down' }],
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('still counts non-TCP issues while a hub is online', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpReadEof: ['hub-a'],
+          txQueueDrops: [{ name: 'hub-a', dropCount: 2 }],
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'connected' }],
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
   it('applies no scoping before interface config has hydrated', () => {
     expect(
       reticulumSidecarProblemNeedsAttention({

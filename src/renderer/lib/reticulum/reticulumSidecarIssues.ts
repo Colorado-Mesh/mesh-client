@@ -1,9 +1,15 @@
 import type { ReticulumInterfaceIssueAlert } from '@/shared/reticulum-types';
 
-/** Interface rows only need a name and an enabled flag to scope sidecar issues. */
+import { isReticulumInterfaceOnlineStatus } from './reticulumLocalInterfaceHealth';
+
+/**
+ * Interface rows scope sidecar issues. `status` lets attention ignore transient TCP
+ * latches for an interface that is already reported online again.
+ */
 export interface ReticulumIssueScopeInterface {
   name: string;
   enabled: boolean;
+  status?: string | null;
 }
 
 /**
@@ -30,6 +36,35 @@ export function countSidecarInterfaceIssues(
 }
 
 /**
+ * Drop TCP connect/reset/EOF latches for interfaces already observed online. A sleep/wake
+ * reconnect can latch an EOF/RST for up to the stale window; while the interface reports
+ * online again the stack is healthy and the rail attention badge should clear.
+ */
+function withoutOnlineTcpLatches(
+  alert: ReticulumInterfaceIssueAlert,
+  interfaces: readonly ReticulumIssueScopeInterface[],
+): ReticulumInterfaceIssueAlert {
+  if (interfaces.length === 0) return alert;
+  const online = new Set(
+    interfaces
+      .filter((row) => row.enabled && isReticulumInterfaceOnlineStatus(row.status ?? ''))
+      .map((row) => row.name),
+  );
+  if (online.size === 0) return alert;
+  const dropOnline = (names: readonly string[] | undefined): string[] | undefined =>
+    names?.filter((name) => !online.has(name));
+  const tcpConnectFailed = dropOnline(alert.tcpConnectFailed) ?? [];
+  const tcpResetByPeer = dropOnline(alert.tcpResetByPeer);
+  const tcpReadEof = dropOnline(alert.tcpReadEof);
+  return {
+    ...alert,
+    tcpConnectFailed,
+    ...(tcpResetByPeer !== undefined ? { tcpResetByPeer } : {}),
+    ...(tcpReadEof !== undefined ? { tcpReadEof } : {}),
+  };
+}
+
+/**
  * True when the Reticulum Connection panel would show a sidecar issue or a shared-instance
  * conflict banner. Feeds Device attention (ZapOff) so the problem is visible from other panels
  * and protocols. An empty interface list means config has not hydrated, so no scoping is applied.
@@ -45,5 +80,10 @@ export function reticulumSidecarProblemNeedsAttention(opts: {
     opts.interfaces.length > 0
       ? new Set(opts.interfaces.filter((row) => row.enabled).map((row) => row.name))
       : undefined;
-  return countSidecarInterfaceIssues(opts.alert, enabledNames) > 0;
+  return (
+    countSidecarInterfaceIssues(
+      withoutOnlineTcpLatches(opts.alert, opts.interfaces),
+      enabledNames,
+    ) > 0
+  );
 }
