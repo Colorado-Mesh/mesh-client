@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MQTTSettings } from '../renderer/lib/types';
 import { computeMqttExponentialReconnectDelayMs } from '../shared/mqttReconnectSchedule';
-import { MeshcoreMqttAdapter } from './meshcore-mqtt-adapter';
+import {
+  MESHCOM_MQTT_CONNECTION_STABLE_THRESHOLD_MS,
+  MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS,
+  MeshcoreMqttAdapter,
+} from './meshcore-mqtt-adapter';
 import {
   MQTT_MAX_PACKET_BYTES,
   MQTT_PACKET_TOO_LARGE_ERROR_CODE,
@@ -644,7 +648,7 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       session.close();
       vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(2));
       session.connack();
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS);
       session.close();
 
       const attempts = debugSpy.mock.calls
@@ -652,6 +656,74 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
         .filter((line) => line.startsWith('[MeshCore MQTT] close:'))
         .map((line) => /attempt=(\d+)\//.exec(line)?.[1]);
       expect(attempts).toEqual(['1', '2', '1']);
+    });
+
+    it('keeps escalating after a short 5-minute session instead of resetting the budget', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const session = await connectJwt(12);
+
+      session.connack();
+      vi.advanceTimersByTime(60_000);
+      session.close();
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      vi.advanceTimersByTime(5 * 60_000);
+      session.close();
+
+      const attempts = debugSpy.mock.calls
+        .map((c) => String(c[0]))
+        .filter((line) => line.startsWith('[MeshCore MQTT] close:'))
+        .map((line) => /attempt=(\d+)\//.exec(line)?.[1]);
+      expect(attempts).toEqual(['1', '2']);
+    });
+
+    it('resets the MeshCom retry budget after the 30-second stable-session threshold', async () => {
+      adapter.disconnect();
+      adapter = new MeshcoreMqttAdapter('meshcom');
+      adapter.on('error', () => {});
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const session = await connectJwt(3);
+
+      session.connack();
+      vi.advanceTimersByTime(60_000);
+      session.close();
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.connack();
+      expect(MESHCOM_MQTT_CONNECTION_STABLE_THRESHOLD_MS).toBe(30_000);
+      vi.advanceTimersByTime(60_000);
+      session.close();
+
+      const attempts = debugSpy.mock.calls
+        .map((c) => String(c[0]))
+        .filter((line) => line.startsWith('[MeshCom MQTT] close:'))
+        .map((line) => /attempt=(\d+)\//.exec(line)?.[1]);
+      expect(attempts).toEqual(['1', '1']);
+    });
+
+    it('warns only on the first JWT reconnect attempt and debugs later attempts', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const session = await connectJwt(5);
+
+      session.connack();
+      session.close();
+      vi.advanceTimersByTime(computeMqttExponentialReconnectDelayMs(1));
+      session.close();
+
+      expect(
+        warnSpy.mock.calls.filter((c) => String(c[0]).includes('mcL0237 [MeshCore MQTT]')),
+      ).toHaveLength(1);
+      expect(
+        debugSpy.mock.calls.filter(
+          (c) =>
+            String(c[0]).includes('JWT broker: waiting') && String(c[0]).includes('attempt 2/5'),
+        ),
+      ).toHaveLength(1);
     });
 
     it('surfaces an error and stops retries after three rapid post-CONNACK closes', async () => {
@@ -991,7 +1063,7 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       priv.retryCount = 2;
       expect(priv.lastConnected).not.toBeNull();
 
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS);
       vi.mocked(mqttMod.connect).mockClear();
       adapter.updateToken('fresh-jwt', expiresAt + 60_000);
 
@@ -1007,7 +1079,7 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       const priv = adapter as unknown as AdapterPrivate;
       priv.retryCount = 2;
 
-      vi.advanceTimersByTime(29_000);
+      vi.advanceTimersByTime(MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS - 1_000);
       vi.mocked(mqttMod.connect).mockClear();
       adapter.updateToken('fresh-jwt', expiresAt + 60_000);
 
@@ -1179,5 +1251,31 @@ describe('MeshcoreMqttAdapter link stats (Connection panel counters)', () => {
     adapter.connect({ ...BASE_SETTINGS });
     emitAll(stale, 'packetreceive', { cmd: 'publish' });
     expect(adapter.getLinkStats().rxPublishes).toBe(0);
+  });
+});
+
+describe('MeshcoreMqttAdapter log context', () => {
+  let adapter: MeshcoreMqttAdapter;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    adapter.disconnect();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('keeps the [MeshCore MQTT] tag and appends pool role:connectionId context', () => {
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    adapter = new MeshcoreMqttAdapter('meshcore', { connectionId: 'feed-1', role: 'feed' });
+    adapter.connect({ ...BASE_SETTINGS });
+    expect(
+      debugSpy.mock.calls.some((c) =>
+        String(c[0]).startsWith('[MeshCore MQTT] [feed:feed-1] connect start'),
+      ),
+    ).toBe(true);
   });
 });

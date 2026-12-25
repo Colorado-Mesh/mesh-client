@@ -32,15 +32,16 @@ When [#30](https://github.com/meshcore-dev/meshcore.js/pull/30), [#31](https://g
 
 ## @jsr/meshtastic__core@2.6.6
 
-Abort `fromDevice.pipeTo(decodePacket)` on disconnect so serial/BLE ports are not left locked (“port is already open” on reconnect).
+Abort `fromDevice.pipeTo(decodePacket)` on disconnect so serial/BLE ports are not left locked (“port is already open” on reconnect). Also marks `Queue.push()` promises observed at creation and captures `queue.wait(id)` before awaiting `processQueue()` in `MeshDevice.sendRaw()`, so a 60 s ACK timeout / write-error rejection while a write is stalled cannot surface as an unhandled rejection (or degrade to “Packet does not exist”).
 
 | Field | Value |
 | ----- | ----- |
 | **Upstream PR** | https://github.com/meshtastic/web/pull/1312 (ported to `MeshClient` in the monorepo; JSR `@meshtastic/core` 2.6.6 still ships legacy `MeshDevice`) |
+| **Queue guard** | Local-only — not upstreamed (JSR `2.6.6` is latest; revisit when a release carries both fixes) |
 
 ### Sunset
 
-When a published `@meshtastic/core` / `@jsr/meshtastic__core` release includes equivalent inbound-pipe abort on disconnect, remove the patch and bump the dependency.
+When a published `@meshtastic/core` / `@jsr/meshtastic__core` release includes equivalent inbound-pipe abort on disconnect and the queue rejection guard, remove the patch and bump the dependency.
 
 ## @jsr/meshtastic__transport-web-serial@0.2.5
 

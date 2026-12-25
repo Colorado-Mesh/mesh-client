@@ -123,8 +123,10 @@ describe('CI workflow contracts', () => {
     expect(workflow.on).not.toHaveProperty('pull_request');
     expect(workflow.on.push.branches).toEqual(['main']);
     expect(workflow.jobs.submit.if).toBe("github.ref == 'refs/heads/main'");
-    expect(workflow.permissions).toEqual({ contents: 'write' });
+    expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.permissions).not.toHaveProperty('id-token');
+    expect(workflow.jobs.submit.permissions).toEqual({ contents: 'write' });
+    expect(workflow.jobs.submit.permissions).not.toHaveProperty('id-token');
     expect(workflow.env.FORCE_JAVASCRIPT_ACTIONS_TO_NODE24).toBe(true);
 
     const steps = workflow.jobs.submit.steps;

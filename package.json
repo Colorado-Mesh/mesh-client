@@ -259,6 +259,7 @@
     "fake-indexeddb": "^6.2.9",
     "fallow": "^3.59.1",
     "fallow-type-aware": "^3.59.1",
+    "fast-check": "^5.0.1",
     "github-actionlint": "^1.7.12",
     "js-yaml": "^5.6.1",
     "jsdom": "^31.3.0",

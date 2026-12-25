@@ -111,6 +111,75 @@ describe('reticulumSidecarProblemNeedsAttention', () => {
     ).toBe(false);
   });
 
+  it('ignores transient TCP latches when the online observation is at least as recent as the fault', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpConnectFailed: ['hub-a'],
+          tcpResetByPeer: ['hub-a'],
+          tcpReadEof: ['hub-a'],
+          lastAtMs: 1_000,
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'up' }],
+        observedAtMs: 1_000,
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps TCP latches when the online observation is older than the fault', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpConnectFailed: ['hub-a'],
+          tcpResetByPeer: ['hub-a'],
+          tcpReadEof: ['hub-a'],
+          lastAtMs: 2_000,
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'up' }],
+        observedAtMs: 1_500,
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('keeps TCP latches when observation freshness is unavailable', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpConnectFailed: ['hub-a'],
+          lastAtMs: 1_000,
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'up' }],
+        observedAtMs: null,
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('keeps TCP latches for an enabled interface that is still down', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({ tcpReadEof: ['hub-a'] }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'down' }],
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('still counts non-TCP issues while a hub is online', () => {
+    expect(
+      reticulumSidecarProblemNeedsAttention({
+        alert: alert({
+          tcpReadEof: ['hub-a'],
+          txQueueDrops: [{ name: 'hub-a', dropCount: 2 }],
+        }),
+        interfaces: [{ name: 'hub-a', enabled: true, status: 'connected' }],
+        sharedInstanceConflict: null,
+      }),
+    ).toBe(true);
+  });
+
   it('applies no scoping before interface config has hydrated', () => {
     expect(
       reticulumSidecarProblemNeedsAttention({

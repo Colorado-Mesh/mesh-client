@@ -19,11 +19,23 @@ To help us investigate and triage the issue as quickly as possible, please inclu
 
 ## Response Timeline
 
-We strive to respond to all reports within **48 hours**. Once we confirm a vulnerability, we will work to address it and keep you updated on the expected timeline for a patch.
+We strive to respond to all reports within **48 hours**. Once we confirm a vulnerability, we will work to address it and keep you updated on the expected timeline for a patch. We aim to fix publicly known vulnerabilities within **60 days** of public disclosure, and faster for critical issues that affect users actively.
+
+We will credit reporters in release notes or acknowledgements unless you ask us not to.
+
+## Security Model and Expectations
+
+Mesh-Client is a local desktop application with no hosted account service. Its security expectations follow from where data and credentials live:
+
+- **Local data:** history and settings are stored locally in SQLite; the database is intentionally not encrypted at rest in order to support diagnostics and recovery. See [Database encryption decision](docs/database-encryption-decision.md).
+- **Credentials and keys:** many credentials are stored through OS-provided secret storage where supported, and key-backup flows are documented in [Key backup and crypto](docs/key-backup-and-crypto.md). However, Meshtastic remote-admin keys are stored directly in SQLite (`meshtasticRemoteAdminKey:<nodeNum>` app settings) even when OS secret storage is available, and when confidential storage is unavailable some other credentials may retain plaintext compatibility copies in browser storage until secure storage succeeds. See [Database encryption decision](docs/database-encryption-decision.md).
+- **Network communication:** the app connects only to endpoints and transports the user configures or enables (serial/BLE radios, TCP/HTTP/MQTT servers, and Reticulum interfaces) plus GitHub for update checks. The updater automatically contacts GitHub every four hours while online to check for updates, even when automatic downloads are disabled. HTTPS/MQTT TLS connections rely on the operating system trust store by default, with these exceptions: TAK HTTPS enrollment may trust an imported CA certificate; TAK remote connections may trust an imported CA and can disable server certificate verification through the verify-server setting passed to `rejectUnauthorized`; and MQTT users can disable certificate verification via the `tlsInsecure` setting. The local sidecar boundary is documented in [Reticulum sidecar IPC](docs/reticulum-sidecar-ipc.md).
+- **Updates and releases:** in-app updates trust the signed update manifest rather than unsigned release metadata. See [Signed update manifests](docs/release-process.md#signed-update-manifests).
+- **What we cannot guarantee:** Mesh-Client is volunteer-maintained software with no warranty; users are responsible for securing their devices, OS accounts, local backups, and any third-party MQTT/radio services they configure.
 
 ## Supported Versions
 
-We currently provide security updates only for the code in `main` and the latest release.
+We currently provide security updates only for the code in `main` and the latest release. See the [release process](docs/release-process.md) for update and release details.
 
 ## Disclosure Policy
 

@@ -198,7 +198,9 @@ describe('privileged workflow boundaries', () => {
     expect(source).toContain('--from-event');
     expect(source).not.toContain('RELEASE_PUSH_TOKEN');
     expect(source).not.toContain('RELEASE_CUT_TOKEN');
-    expect(workflow.permissions).toEqual({ contents: 'write' });
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(workflow.jobs['repair-on-publish'].permissions).toEqual({ contents: 'write' });
+    expect(workflow.jobs.repair.permissions).toEqual({ contents: 'write' });
   });
 
   it('protects only the privileged Flatpak publish phase', () => {
@@ -226,6 +228,9 @@ describe('privileged workflow boundaries', () => {
       'ready_for_review',
     ]);
     expect(workflow.permissions).toEqual({
+      contents: 'read',
+    });
+    expect(workflow.jobs.label.permissions).toEqual({
       contents: 'read',
       'pull-requests': 'write',
     });
