@@ -94,6 +94,14 @@ optional = true
 rns-runtime = { path = "../.rsstack/rsReticulum/crates/rns-runtime" }
 rns-identity = { path = "../.rsstack/rsReticulum/crates/rns-identity" }
 
+# faster-hex 0.10.1 (via rngit -> gix) declares an optional no_std heapless
+# dependency at ^0.8, which Cargo resolves into Cargo.lock even though gix
+# enables `alloc` and never compiles it. The local vendor copy changes only that
+# dependency bound to heapless 0.9.4 (advisory-free; compiles under no-default-
+# features too) until a faster-hex/gix release updates it upstream.
+[patch.crates-io]
+faster-hex = { path = "vendor/faster-hex" }
+
 [dependencies.rns-runtime]
 package = "rns-runtime"
 path = "../.rsstack/rsReticulum/crates/rns-runtime"

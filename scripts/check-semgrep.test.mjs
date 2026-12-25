@@ -108,6 +108,7 @@ describe('check:semgrep gate', () => {
     expect(EXCLUDED_COMMUNITY_RULES).toContain('javascript.koa.net.got-url-koa.got-url-koa');
     expect(communityArgs).toContain('--exclude-rule');
     expect(communityArgs).toContain('reticulum-sidecar/target');
+    expect(communityArgs).toContain('reticulum-sidecar/vendor');
     expect(communityArgs).toContain('.rsstack');
   });
 });

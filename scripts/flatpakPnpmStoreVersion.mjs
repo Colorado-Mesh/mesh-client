@@ -634,11 +634,15 @@ export function listWorkflowNonCommentShellCommands(workflowYaml) {
  * @returns {boolean}
  */
 export function isFlatpakNodeGeneratorPipInstallCommand(command) {
-  if (!/\bpip3?\s+install\b/.test(command)) return false;
+  if (!/\bpip3?\s+install\b/.test(command) && !/\bpython3?\s+-m\s+pip\s+install\b/.test(command)) {
+    return false;
+  }
   return (
-    /flatpak-builder-tools/.test(command) ||
-    /\$\{?FBTOOLS\}?/.test(command) ||
-    /FLATPAK_NODE_GENERATOR_GIT/.test(command)
+    command.includes('flatpak-builder-tools') ||
+    command.includes('FBTOOLS') ||
+    command.includes('FLATPAK_NODE_GENERATOR_GIT') ||
+    (command.includes('flatpak_node_generator-') && command.includes('.whl')) ||
+    command.includes('flatpak-node-generator-requirements.txt')
   );
 }
 

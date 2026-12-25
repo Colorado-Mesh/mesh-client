@@ -142,6 +142,8 @@ jobs:
             threat-models: [remote]
             paths-ignore:
               - .rsstack
+              # Vendored third-party crate patched only for dependency scanning; not project source.
+              - reticulum-sidecar/vendor
               # Intentionally vulnerable fixtures for the local Semgrep rules;
               # asserted by scripts/check-codeql-extensions.mjs.
               - scripts/semgrep-tests/**

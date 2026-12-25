@@ -19,6 +19,7 @@ import { withoutLocalGitEnv } from './lib/git-local-env.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TS_RE = /\.(?:[cm]?[jt]sx?)$/i;
 const AST_GREP_RE = /\.(?:[cm]?[jt]sx?|rs)$/i;
+const AST_GREP_VENDOR_RE = /^(?:\.rsstack|reticulum-sidecar\/(?:vendor|target))\//;
 const PRETTIER_RE = /\.(?:[cm]?[jt]sx?|json|css|md|sh)$/i;
 const VITEST_INPUT_RE = /\.(?:[cm]?[jt]sx?|mjs)$/i;
 
@@ -335,9 +336,9 @@ export function runOxlintOnChangedFiles(files, opts = {}) {
 export function runAstGrepOnChangedFiles(files, opts = {}) {
   const cwd = opts.cwd ?? ROOT;
   const spawnSyncFn = opts.spawnSyncFn ?? spawnSync;
-  const targets = files.filter((file) => AST_GREP_RE.test(file));
+  const targets = files.filter((file) => AST_GREP_RE.test(file) && !AST_GREP_VENDOR_RE.test(file));
   if (targets.length === 0) {
-    console.error('check:changed: skip ast-grep (no changed JS/TS files)');
+    console.error('check:changed: skip ast-grep (no changed JS/TS/RS files)');
     return 0;
   }
 
