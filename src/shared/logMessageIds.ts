@@ -1665,8 +1665,9 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1667: 'src/renderer/App.tsx:loadChatKeywordAlertRules',
   mcL1668: 'src/main/meshcore-mqtt-adapter.ts:rapidPostConnectDisconnect',
   mcL1669: 'src/main/database.ts:initDatabasePathHistoryTrim',
-  mcL1670: 'src/renderer/components/ConnectionPanel.tsx:startLinuxPairing',
-  mcL1671: 'src/main/index.ts:registerGattPairingIpc',
+  mcL1670: 'src/main/meshcore-mqtt-adapter.ts:reconnectRetriesExhausted',
+  mcL1671: 'src/renderer/components/ConnectionPanel.tsx:startLinuxPairing',
+  mcL1672: 'src/main/index.ts:registerGattPairingIpc',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

@@ -3410,7 +3410,7 @@ async function registerGattPairingIpc(): Promise<void> {
     });
   } catch (err: unknown) {
     console.error(
-      'mcL1671 [main] GATT pairing IPC registration failed:',
+      'mcL1672 [main] GATT pairing IPC registration failed:',
       sanitizeLogMessage(err instanceof Error ? err.message : String(err)),
     );
   }

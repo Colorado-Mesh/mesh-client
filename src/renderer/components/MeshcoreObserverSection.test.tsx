@@ -180,7 +180,7 @@ describe('MeshcoreObserverSection', () => {
     expect(screen.getByText('Reconnecting')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/no analyzer is connected/i);
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true });
+    expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true, retryBackoff: true });
   });
 
   it('does not offer Retry when the only reconnecting analyzer is owned by a shared chat or feed session', async () => {
@@ -237,7 +237,7 @@ describe('MeshcoreObserverSection', () => {
     expect(screen.getByText(/disconnect a feed/i)).toBeInTheDocument();
     expect(screen.getAllByText('Error')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true });
+    expect(engine.reconcile).toHaveBeenCalledWith({ retryErrors: true, retryBackoff: true });
   });
 
   it('follows a change made elsewhere, such as a profile switch', () => {

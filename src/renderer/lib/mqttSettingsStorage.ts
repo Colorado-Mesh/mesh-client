@@ -6,6 +6,33 @@ import {
 import { getCachedSecureSecret } from './secureSecretStorage';
 import type { MQTTSettings } from './types';
 
+type MqttPreferences = Omit<MQTTSettings, 'password' | 'channelPsks'>;
+
+/** Public broker preferences safe to keep in localStorage; credentials are stored separately. */
+const MQTT_PREFERENCE_FIELDS = [
+  'server',
+  'port',
+  'username',
+  'topicPrefix',
+  'autoLaunch',
+  'maxRetries',
+  'tlsInsecure',
+  'tlsEnabled',
+  'mqttTransportProtocol',
+  'useWebSocket',
+  'keepalive',
+  'meshcorePacketLoggerEnabled',
+  'tokenExpiresAt',
+  'wsPath',
+  'clientId',
+] as const satisfies readonly (keyof MQTTSettings)[];
+
+function pickMqttPreferences(source: unknown): Partial<MqttPreferences> {
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) return {};
+  const allowed: readonly string[] = MQTT_PREFERENCE_FIELDS;
+  return Object.fromEntries(Object.entries(source).filter(([field]) => allowed.includes(field)));
+}
+
 /** Merge persisted MQTT JSON with defaults and clamp maxRetries. */
 export function readMqttSettingsFromStorage(
   storageKey: string,
@@ -26,18 +53,18 @@ export function readMqttSettingsFromStorage(
         }
       }
     }
-    // Older secure rows contain the entire settings object. Local preferences
-    // take precedence over that snapshot; only credentials come from the service.
-    const merged = {
-      ...defaults,
-      ...secureSettings,
-      ...parsed,
-      password: secureSettings.password ?? defaults.password,
-      channelPsks: secureSettings.channelPsks ?? defaults.channelPsks,
+    // Older secure rows contain the entire settings object. Sanitize and project
+    // only public broker preferences from them; credentials stay field-separated.
+    const preferences: Partial<MqttPreferences> = {
+      ...pickMqttPreferences(defaults),
+      ...pickMqttPreferences(secureSettings),
+      ...pickMqttPreferences(parsed),
     };
     return {
-      ...merged,
-      maxRetries: clampMqttMaxRetries(merged.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS),
+      ...(preferences as MqttPreferences),
+      password: secureSettings.password ?? defaults.password,
+      channelPsks: secureSettings.channelPsks ?? defaults.channelPsks,
+      maxRetries: clampMqttMaxRetries(preferences.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS),
     };
   } catch (e: unknown) {
     console.debug('[renderer/lib/mqttSettingsStorage] catch:', e);

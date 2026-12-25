@@ -61,7 +61,7 @@ describe('Scorecard workflow', () => {
       'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
     );
     expect(stepUsing('github/codeql-action/upload-sarif@').uses).toBe(
-      'github/codeql-action/upload-sarif@8498dc4c2b27cdd99baf0f87955b29ebbf30c78d',
+      'github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066',
     );
   });
 

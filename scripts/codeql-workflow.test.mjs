@@ -96,7 +96,7 @@ describe('CodeQL advanced workflow', () => {
     expect(load(init.with.config)).toEqual({
       'threat-models': ['remote'],
       // Intentionally vulnerable Semgrep fixtures must not be analyzed.
-      'paths-ignore': ['.rsstack', 'scripts/semgrep-tests/**'],
+      'paths-ignore': ['.rsstack', 'reticulum-sidecar/vendor', 'scripts/semgrep-tests/**'],
     });
     const clone = job.steps.find((step) => step.name === 'Clone Ratspeak stack');
     expect(clone.if).toBe("matrix.language == 'rust'");

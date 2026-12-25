@@ -2290,7 +2290,7 @@ function LoraConnectionPanelImpl({
       } catch (err) {
         if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         linuxPairingRef.current = null;
-        console.warn('mcL1670 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
+        console.warn('mcL1671 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
         setError(windowsPairingFailureMessage(err, t, 'linux'));
         setShowPinPrompt(false);
         setShowRePairButton(true);
