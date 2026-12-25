@@ -5635,6 +5635,48 @@ function checkAuditLocaleFixes(ctx) {
   return issues;
 }
 
+/** MeshCore flood-advert scope keys that must preserve literal region examples. */
+const FLOOD_ADVERT_SCOPE_KEY_RE = /^(?:nodeListPanel|radioPanel)\.advertFloodScope/;
+const FLOOD_ADVERT_SCOPE_EXAMPLE_TOKENS = ['no-oslo', 'us-co'];
+const FLOOD_ADVERT_SCOPE_OPTICAL_FALSE_FRIENDS = {
+  cs: /dalekohled/i,
+  de: /Zielfernrohr|Fernrohr/i,
+  it: /cannocchi/i,
+  pl: /lunet/i,
+  ru: /прицел/i,
+  uk: /приціл/i,
+};
+const FLOOD_ADVERT_SCOPE_ENGLISH_RESIDUE_RE = /Apply a custom region name to add one/i;
+
+/**
+ * MeshCore flood-advert scope copy: region-name examples are protocol literals and
+ * "scope" means routing coverage, not an optical/rifle scope.
+ * @param {LocaleQualityCtx} ctx
+ * @returns {string[]}
+ */
+function checkFloodAdvertScopeLocaleIssues(ctx) {
+  const { locale, flatKey, val, enVal } = ctx;
+  if (locale === 'en' || !FLOOD_ADVERT_SCOPE_KEY_RE.test(flatKey)) return [];
+  const issues = [];
+  if (flatKey.endsWith('.advertFloodScopeCustomPlaceholder') && val !== enVal) {
+    issues.push(`flood-advert scope placeholder must stay literal ${JSON.stringify(enVal)}`);
+  }
+  for (const token of FLOOD_ADVERT_SCOPE_EXAMPLE_TOKENS) {
+    if (enVal.includes(token) && !val.includes(token)) {
+      issues.push(`flood-advert scope copy must preserve literal region example "${token}"`);
+    }
+  }
+  if (FLOOD_ADVERT_SCOPE_OPTICAL_FALSE_FRIENDS[locale]?.test(val)) {
+    issues.push(
+      'flood-advert scope false friend: use routing/coverage wording, not an optical instrument',
+    );
+  }
+  if (FLOOD_ADVERT_SCOPE_ENGLISH_RESIDUE_RE.test(val)) {
+    issues.push('flood-advert scope copy has untranslated English residue');
+  }
+  return issues;
+}
+
 /**
  * skipped (not sent) and missed (time passed) must stay distinct when English is.
  * @param {Record<string, string>} localeFlat
@@ -5699,6 +5741,7 @@ const LOCALE_STRING_QUALITY_CHECKS = [
   checkGamesPanelQualityIssues,
   checkBareDashPlaceholderIssues,
   checkAuditLocaleFixes,
+  checkFloodAdvertScopeLocaleIssues,
 ];
 
 /**

@@ -294,4 +294,37 @@ describe('useMeshcoreRuntime default flood scope', () => {
     });
     unmount();
   });
+
+  it('still sends the flood advert when the scope read fails during send', async () => {
+    failScopeRead = true;
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    let connectPromise: Promise<void> | undefined;
+    await act(async () => {
+      connectPromise = result.current.connect('serial');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await connectPromise;
+    });
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    await act(async () => {
+      await result.current.sendAdvert();
+    });
+    expect(floodAdvertSends).toBe(1);
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    unmount();
+  });
 });

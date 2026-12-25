@@ -6692,13 +6692,22 @@ export function useMeshcoreRuntime() {
     if (!conn) {
       throw new Error('Not connected to radio');
     }
-    await ensureMeshcoreDefaultFloodScopeForConnection(
-      conn,
-      isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
-      meshcoreDefaultFloodScopeVerificationRef.current,
-      () => connRef.current === conn,
-      setState,
-    );
+    try {
+      await ensureMeshcoreDefaultFloodScopeForConnection(
+        conn,
+        isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
+        meshcoreDefaultFloodScopeVerificationRef.current,
+        () => connRef.current === conn,
+        setState,
+      );
+    } catch (e: unknown) {
+      // Refreshing the displayed scope is best-effort; the radio keeps sending adverts with
+      // its persisted default scope even when the read query fails or times out.
+      console.debug(
+        '[renderer/runtime/useMeshcoreRuntime] sendAdvert: default flood scope refresh failed',
+        e,
+      );
+    }
     try {
       await withTimeout(
         conn.sendFloodAdvert(),
@@ -9317,10 +9326,6 @@ export function useMeshcoreRuntime() {
               return next;
             });
             try {
-              const conn = resolveMeshcoreConn();
-              if (!conn) {
-                throw new Error(MESHCORE_ERR_NOT_CONNECTED);
-              }
               const settle = await awaitMeshcoreRepeaterPingSettleForNode(
                 nodeId,
                 MESHCORE_REPEATER_PING_SETTLE_SOFT_MS,
@@ -9330,6 +9335,11 @@ export function useMeshcoreRuntime() {
                 console.warn(
                   `mcL1283 [useMeshcoreRuntime] neighbors proceeding while ping busy node=${nodeId} waitedMs=${settle.waitedMs}`,
                 );
+              }
+              // Capture after settle: configure can rewrite connRef while we waited.
+              const conn = resolveMeshcoreConn();
+              if (!conn) {
+                throw new Error(MESHCORE_ERR_NOT_CONNECTED);
               }
               const neighbourPrefixLen = 6;
               const reqBytes = buildMeshcoreGetNeighboursRequest({
@@ -9342,6 +9352,7 @@ export function useMeshcoreRuntime() {
                 meshcoreIdentityIdRef.current,
                 nodeId,
               )?.hw_model;
+              let loginConn: MeshCoreConnection | null = null;
               const responseData = await withMeshcoreRepeaterLoginFallback(
                 nodeId,
                 {
@@ -9349,21 +9360,32 @@ export function useMeshcoreRuntime() {
                   // Rooms keep their own BBS session; only repeater passwords are used here.
                   canLogin: (id) =>
                     neighborsHwModel !== 'Room' && meshcoreRepeaterHasResolvablePassword(id),
-                  login: () =>
-                    meshcoreTryRemoteServerLogin(
-                      conn,
+                  login: () => {
+                    const loginHandle = resolveMeshcoreConn() ?? conn;
+                    loginConn = loginHandle;
+                    return meshcoreTryRemoteServerLogin(
+                      loginHandle,
                       nodeId,
                       pubKey,
                       neighborsHwModel,
                       repeaterRemoteRpcRef.current,
-                      makeRepeaterLoginOpts(conn, nodeId, pubKey),
-                    ),
+                      makeRepeaterLoginOpts(loginHandle, nodeId, pubKey),
+                    );
+                  },
                 },
-                async ({ escalated }) => {
+                async ({ escalated, loggedIn }) => {
                   if (escalated) markMeshcoreRepeaterTimingPhase(timing, 'escalated');
+                  // Prefer the live handle after resetPath: configure can rewrite connRef while
+                  // CMD_RESET_PATH is in flight; the closed-over conn may no longer write frames.
+                  const sendConn = resolveMeshcoreConn() ?? conn;
+                  // Login must authorize the same session that sends. Stop rather than send from
+                  // an unauthenticated replacement session.
+                  if (loggedIn && loginConn != null && sendConn !== loginConn) {
+                    throw new MeshcoreRepeaterEscalationStaleError();
+                  }
                   // Bounded idle returns promptly when no TraceData is in flight.
                   return runMeshcoreRepeaterBinaryRequest(
-                    conn,
+                    sendConn,
                     pubKey,
                     reqBytes,
                     { hopsAway },

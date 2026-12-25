@@ -1656,3 +1656,4 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1668` | src/main/meshcore-mqtt-adapter.ts:rapidPostConnectDisconnect                        |
 | `mcL1669` | src/main/database.ts:initDatabasePathHistoryTrim                                    |
 | `mcL1670` | src/main/meshcore-mqtt-adapter.ts:reconnectRetriesExhausted                         |
+| `mcL1671` | src/renderer/components/ChatKeywordAlertsSettings.tsx:persist                       |
