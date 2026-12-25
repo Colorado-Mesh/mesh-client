@@ -868,6 +868,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
       interfaces,
       osSerialPorts,
       observedAtMs: interfaceObservation.observedAtMs,
+      refreshGeneration: generation,
     };
     if (generation !== queueRefreshGenerationRef.current) {
       return health;
@@ -926,6 +927,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
               return null;
             }),
           ]);
+          // Superseded interface rows must not write attention or replace diagnostics.
+          if (health.refreshGeneration !== queueRefreshGenerationRef.current) return;
           const { interfaces, osSerialPorts, observedAtMs } = health;
           if (!sidecarStatus.running) {
             if (isCurrentAttentionSync()) setSidecarIssueNeedsAttention(false);
@@ -935,6 +938,8 @@ export function useReticulumRuntime(): ProtocolRuntime {
               console.debug('[useReticulumRuntime] instance status ' + errLikeToLogString(e));
               return null;
             });
+            // Another refresh may have started while instance status was loading.
+            if (health.refreshGeneration !== queueRefreshGenerationRef.current) return;
             // Stop/disconnect already cleared attention and a newer sync owns the result; drop stale replies.
             if (instanceStatus != null && isCurrentAttentionSync()) {
               setSidecarIssueNeedsAttention(
@@ -3040,6 +3045,7 @@ export function useReticulumRuntime(): ProtocolRuntime {
             interfaces,
             osSerialPorts,
             observedAtMs: interfaceObservation.observedAtMs,
+            refreshGeneration: generation,
           };
           const peerCount = useReticulumPeerStore.getState().peers.size;
           // Large meshes: rely on WS-debounced diagnostics; avoid pairing a heavy
@@ -3132,7 +3138,14 @@ export function useReticulumRuntime(): ProtocolRuntime {
       }
       void (async () => {
         try {
+          const lifecycleGeneration = sidecarLifecycleGenerationRef.current;
           const health = await refreshLocalInterfacesFromSidecar();
+          if (
+            health.refreshGeneration !== queueRefreshGenerationRef.current ||
+            lifecycleGeneration !== sidecarLifecycleGenerationRef.current
+          ) {
+            return;
+          }
           await syncDiagnosticsFromSidecar(health);
         } catch (e: unknown) {
           console.debug(

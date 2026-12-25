@@ -90,6 +90,20 @@ describe('useReticulumRuntime sidecar issue attention (Device ZapOff)', () => {
     );
   });
 
+  it('does not hand superseded wake-refresh rows to diagnostics sync', () => {
+    expect(SOURCE).toMatch(
+      /const health = \{\s*interfaces,\s*osSerialPorts,\s*observedAtMs: interfaceObservation\.observedAtMs,\s*refreshGeneration: generation,\s*\};/,
+    );
+    expect(
+      SOURCE.match(
+        /if \(health\.refreshGeneration !== queueRefreshGenerationRef\.current\) return;/g,
+      ),
+    ).toHaveLength(2);
+    expect(SOURCE).toMatch(
+      /const lifecycleGeneration = sidecarLifecycleGenerationRef\.current;\s*const health = await refreshLocalInterfacesFromSidecar\(\);\s*if \(\s*health\.refreshGeneration !== queueRefreshGenerationRef\.current \|\|\s*lifecycleGeneration !== sidecarLifecycleGenerationRef\.current\s*\) \{\s*return;\s*\}\s*await syncDiagnosticsFromSidecar\(health\);/,
+    );
+  });
+
   it('keeps a pending background-resume timer when attention changes before it fires', () => {
     expect(SOURCE).toMatch(
       /localInterfaceNeedsAttentionRef\.current = localInterfaceNeedsAttention;[\s\S]{0,160}sidecarIssueNeedsAttentionRef\.current = sidecarIssueNeedsAttention;/,

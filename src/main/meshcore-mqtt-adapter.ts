@@ -119,7 +119,13 @@ const MESHCORE_MQTT_WSS_PING_MS = 10_000;
  * stable session, retryCount resets to 0 so the full retry budget is available again. Ten
  * minutes avoids a flapping broker resetting the budget on every few-minute reconnect.
  */
+/**
+ * MeshCore dampens flapping brokers by requiring a 10-minute session before replenishing the
+ * retry budget. MeshCom keeps the original 30-second threshold so routine short sessions do not
+ * exhaust automatic reconnects after a broker recovers.
+ */
 export const MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 10 * 60_000;
+export const MESHCOM_MQTT_CONNECTION_STABLE_THRESHOLD_MS = 30_000;
 /**
  * A broker that sends CONNACK(0) and immediately closes the socket (e.g. blocked Area IATA,
  * publish ACL denial, or async JWT rejection) typically drops within a second or two.
@@ -197,6 +203,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   /** Log prefix keeps the exact `[MeshCore MQTT]` tag first, then optional pool context. */
   private get logPrefix(): string {
     return this.connectionLabel ? `${this.logTag} [${this.connectionLabel}]` : this.logTag;
+  }
+
+  private get stableSessionThresholdMs(): number {
+    return this.protocol === 'meshcom'
+      ? MESHCOM_MQTT_CONNECTION_STABLE_THRESHOLD_MS
+      : MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS;
   }
 
   getStatus(): MQTTStatus {
@@ -433,7 +445,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // prior CONNACK timestamp so the successor cannot inherit it.
       if (this.lastConnected != null) {
         const sessionDuration = Date.now() - this.lastConnected;
-        if (sessionDuration >= MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS) {
+        if (sessionDuration >= this.stableSessionThresholdMs) {
           this.retryCount = 0;
           this.rapidPostConnectDrops = 0;
         }
@@ -736,7 +748,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // Bug 1b fix: reset retry budget only when the session was genuinely stable (>= 30s).
       // Resetting on CONNACK alone allowed brokers that send CONNACK then immediately drop
       // (e.g. async JWT validation) to trap the adapter in a perpetual "attempt 1/N" loop.
-      const isStableSession = sessionDuration >= MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS;
+      const isStableSession = sessionDuration >= this.stableSessionThresholdMs;
       if (isStableSession) {
         this.retryCount = 0;
       }
