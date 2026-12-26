@@ -111,18 +111,18 @@ describe('MeshcoreObserverSection', () => {
     const user = userEvent.setup();
     saveMeshcoreObserverSettings(ON);
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
-    await user.click(analyzer(/^Waev/));
-    await user.click(analyzer(/^Colorado Mesh/));
-    await user.click(analyzer(/^RF Lab$/));
-    await user.click(analyzer(/^Chicagoland Mesh$/));
-    expect(loadMeshcoreObserverSettings().analyzers).toEqual([
-      ...ON.analyzers,
-      'waev',
-      'coloradomesh',
-      'rflab',
-      'chimesh',
-    ]);
-    expect(analyzer(/^EastMesh/)).toBeEnabled();
+    for (const box of screen.getAllByRole('checkbox')) {
+      if (!(box as HTMLInputElement).checked) await user.click(box);
+    }
+    expect(loadMeshcoreObserverSettings().analyzers).toHaveLength(
+      MESHCORE_OBSERVER_ANALYZERS.length,
+    );
+    expect(loadMeshcoreObserverSettings().analyzers).toEqual(
+      expect.arrayContaining(MESHCORE_OBSERVER_ANALYZERS.map((a) => a.id)),
+    );
+    expect(screen.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked)).toBe(
+      true,
+    );
     expect(screen.getByRole('group', { name: 'Analyzers' })).toHaveAccessibleDescription(
       `Pick up to ${MESHCORE_OBSERVER_ANALYZERS.length}; they use the same connection slots as feeds. Works best with a radio that stays in one place.`,
     );

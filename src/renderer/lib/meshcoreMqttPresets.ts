@@ -29,7 +29,7 @@ export type MeshcoreMqttPreset =
 
 export const MESHCORE_MQTT_PRESET_STORAGE_KEY = 'mesh-client:mqttPreset:meshcore';
 
-const KNOWN_MESHCORE_MQTT_PRESETS = new Set<MeshcoreMqttPreset>([
+export const KNOWN_MESHCORE_MQTT_PRESETS: ReadonlySet<MeshcoreMqttPreset> = new Set([
   'letsmesh',
   'coloradomesh',
   'meshmapper',

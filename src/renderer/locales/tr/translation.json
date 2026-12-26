@@ -1921,8 +1921,8 @@
       "meshatse": "Meshat.se, TLS etkinleştirilmiş, sunucu meshcore-mqtt.meshat.se ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
       "meshcoreca": "MeshCore.CA, TLS etkinleştirilmiş 443 numaralı bağlantı noktasında WebSocket'e, mqtt1.meshcore.ca veya mqtt2.meshcore.ca sunucusuna ihtiyaç duyar. Broker (Birincil/Yedekleme) kullanın veya diğer brokerler için Özel'e geçin.",
       "eastmesh": "EastMesh, TLS etkinleştirilmiş, mqtt2.eastmesh.au sunucusuyla 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
-      "rflab": "RF Lab, TLS özellikli, sunucu mqtt.rflab.io, yol / mqtt. Önsereyi sıfırla veya diğer brokerler için Özele geçin.",
-      "chimesh": "Chicagoland Mesh, TLS özellikli, sunucu mqtt.chimesh.org, yol /mqtt ile 443 portda WebSockt'a ihtiyaç duyar. Önsereyi sıfırla veya diğer brokerler için Özele geçin."
+      "rflab": "RF Lab, TLS etkinleştirilmiş, mqtt.rflab.io sunucusu ve /mqtt yolu ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
+      "chimesh": "Chicagoland Mesh, TLS etkinleştirilmiş, mqtt.chimesh.org sunucusu ve /mqtt yolu ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Bağlandığınızda kimlik doğrulama jetonu (meshcore-kod çözücü formatı) oluşturulacaktır. Kullanıcı adı v1_ artı 64 karakterlik genel anahtarınızdan (onaltılık) oluşur. JWT izleyicisi Sunucu ana bilgisayar adıyla eşleşir.",
