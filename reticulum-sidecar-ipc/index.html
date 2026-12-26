@@ -4178,19 +4178,25 @@ therefore do not require one.</p>
 <tr>
 <td>GET</td>
 <td><code>/api/v1/gatt/pair-state</code></td>
-<td><code>address</code>. Windows only (WinRT); elsewhere <code>unsupported</code></td>
+<td><code>address</code>. Windows (WinRT) and Linux (BlueZ); elsewhere <code>unsupported</code></td>
 <td><code>{ ok, paired }</code> or <code>{ ok: false, code, error }</code></td>
 </tr>
 <tr>
 <td>POST</td>
 <td><code>/api/v1/gatt/pair</code></td>
-<td><code>{ address, pin }</code> (PIN 4–6 digits, never logged). Windows only; <code>mac_conflict</code> while a session holds the address</td>
+<td><code>{ address, pin, attempt? }</code> (PIN 4–6 digits, never logged; empty on Linux requires a non-empty unique <code>attempt</code>, see <code>pair/pin</code>). Windows and Linux; <code>mac_conflict</code> while a session holds the address</td>
 <td><code>{ ok }</code> or <code>authentication_failed</code> / <code>pairing_required</code> / …</td>
 </tr>
 <tr>
 <td>POST</td>
+<td><code>/api/v1/gatt/pair/pin</code></td>
+<td><code>{ address, pin, attempt }</code>. Linux only: answers the pair started with an empty <code>pin</code> and the same <code>attempt</code>; empty <code>pin</code> cancels</td>
+<td><code>{ ok }</code> or <code>session_not_found</code></td>
+</tr>
+<tr>
+<td>POST</td>
 <td><code>/api/v1/gatt/unpair</code></td>
-<td><code>{ address }</code>. Windows only; <code>mac_conflict</code> while a session holds the address</td>
+<td><code>{ address }</code>. Windows and Linux; <code>mac_conflict</code> while a session holds the address</td>
 <td><code>{ ok }</code> or error</td>
 </tr>
 <tr>
@@ -4243,6 +4249,8 @@ therefore do not require one.</p>
 </tr>
 </tbody>
 </table>
+<p>An interactive pair (empty <code>pin</code>) stays pending until pairing finishes. Give each one a new, unique non-empty <code>attempt</code>; a reused or empty attempt is rejected, and the id is reused only for that pair's <code>pair/pin</code> requests. A radio that is already bonded, or that asks for no PIN, completes without one. If a PIN is needed, send it in a separate request while the pair is pending, then await the pair result; a caller that waits for that result before sending the PIN times out.</p>
+<p>A pending pair does not mean it can take a PIN yet: <code>pair/pin</code> returns <code>session_not_found</code> until the slot is open, so resend the PIN, and do not read that error as proof of a bond. A cancel is final for its attempt, including one that arrives before the slot opens (that request also returns <code>session_not_found</code>). When it cancels an open slot, the response waits, for up to 5 seconds, until the radio is released. It also returns <code>session_not_found</code> once the radio is already bonded.</p>
 <p><strong><code>PUT /api/v1/interfaces/{id}</code> patch fields</strong> (all optional): <code>name</code>, <code>type</code>, <code>enabled</code>, <code>host</code>, <code>port</code>, <code>preset</code>, <code>serial_port</code>, <code>frequency</code>, <code>bandwidth</code>, <code>txpower</code>, <code>spreading_factor</code>, <code>coding_rate</code>, <code>callsign</code>, <code>id_interval</code>, <code>mode</code> (<code>full</code> | <code>point_to_point</code> | <code>access_point</code> | <code>roaming</code> | <code>boundary</code> | <code>gateway</code>; aliases <code>ap</code>/<code>gw</code>; empty clears; invalid non-empty → API error <code>invalid interface mode: …</code>; omitted on PUT preserves existing), <code>discoverable</code>, <code>latitude</code>, <code>longitude</code>, <code>height</code>, <code>discovery_name</code>, <code>announce_interval_min</code>, <code>connectable</code>, <code>reachable_on</code>, <code>discovery_lxmf_address</code>, <code>discovery_stamp_value</code>, <code>discovery_encrypt</code>, <code>publish_ifac</code>, <code>discovery_frequency</code>, <code>discovery_bandwidth</code>, <code>discovery_spreading_factor</code>, <code>discovery_coding_rate</code>, <code>network_name</code>, <code>passphrase</code>, <code>flow_control</code>, <code>bootstrap_only</code>. On <strong>POST</strong> add, omitted <code>mode</code> defaults to <code>boundary</code> (tcp/udp/i2p), <code>gateway</code> (backbone), or <code>access_point</code> (rnode/rnode_multi); Auto/BLE Peer/KISS/Pipe leave mode unset. Backbone uses catalog fields <code>listen_on</code> (extra_config) + <code>port</code>.</p>
 <p>The Connection tab UI edits a subset: <strong>name</strong> and <strong>mode</strong> for all types; <strong>host</strong> / <strong>port</strong> for TCP/UDP; <strong>serial_port</strong>, <strong>preset</strong>, <strong>callsign</strong> for RNode; catalog-driven fields for Backbone / serial / AX.25 / Local; <strong>bootstrap_only</strong> for temporary bridge interfaces. Enable/disable uses the dedicated POST routes.</p>
 <h3 id="config-and-stack-settings">Config and stack settings<a class="headerlink" href="#config-and-stack-settings" title="Permanent link">&para;</a></h3>
@@ -5441,7 +5449,7 @@ Renderer local paths (<code>clone</code> parent, artifact download dir, host con
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 01:18:55 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 15:50:52 UTC">December 26, 2026</span>
   </span>
 
     
