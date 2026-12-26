@@ -200,8 +200,17 @@ describe(`meshcore 0-hop repeater working state (${AI_GUARD})`, () => {
     }
   });
 
-  it('neighbors resolves live login/send handles during escalation', () => {
+  it('neighbors keeps the original session while resolving live login/send handles', () => {
     const neighborsBody = extractUseCallbackBody(RUNTIME_SOURCE, 'requestNeighbors');
+    expect(neighborsBody).toContain('const requestSetupGen = meshcoreSetupGenerationRef.current;');
+    expect(neighborsBody).toContain('const requestIdentityId =');
+    expect(neighborsBody).toContain(
+      "const requestProfileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');",
+    );
+    expect(neighborsBody).toContain('const isRequestSessionCurrent = (): boolean =>');
+    expect(neighborsBody).toMatch(
+      /if \(!isRequestSessionCurrent\(\)\) throw new MeshcoreRepeaterEscalationStaleError\(\);/,
+    );
     expect(neighborsBody).toContain('let loginConn: MeshCoreConnection | null = null;');
     expect(neighborsBody).toContain('const loginHandle = resolveMeshcoreConn() ?? conn;');
     expect(neighborsBody).toContain('const sendConn = resolveMeshcoreConn() ?? conn;');

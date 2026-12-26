@@ -1163,6 +1163,58 @@ describe('App shell layout', () => {
     }
   });
 
+  it('notifies a visible message even when a hidden beacon is the last row in a net-growing batch', async () => {
+    getStoredMeshProtocolMock.mockReturnValue('meshcore');
+    useMeshBeaconStore.setState({
+      fingerprints: {},
+      hiddenChannels: new Set(['meshtastic:ch:0']),
+    });
+    try {
+      const ts = Date.now();
+      const old = (n: number): ChatMessage => ({
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: `old ${n}`,
+        channel: 0,
+        timestamp: ts - 10_000 + n,
+        status: 'acked',
+      });
+      const base = [old(1), old(2)];
+      syncMeshtasticMessagesToStore(base);
+      renderApp();
+      playMessageNotificationMock.mockClear();
+
+      act(() => {
+        syncMeshtasticMessagesToStore([
+          base[1],
+          {
+            sender_id: 2,
+            sender_name: 'Alice',
+            payload: 'visible arrival',
+            channel: 0,
+            timestamp: ts,
+            status: 'acked',
+          },
+          {
+            sender_id: 3,
+            sender_name: 'Beacon',
+            payload: 'hidden beacon',
+            channel: 0,
+            timestamp: ts + 1,
+            status: 'acked',
+            meshBeacon: { source: 'port37' },
+          },
+        ]);
+      });
+
+      await waitFor(() => {
+        expect(playMessageNotificationMock).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    }
+  });
+
   it('disconnects Meshtastic MQTT when Meshtastic is disabled (#1124)', async () => {
     getStoredMeshProtocolMock.mockReturnValue('meshcore');
     localStorage.setItem('mesh-client:mqttSettings', JSON.stringify({ autoLaunch: true }));
