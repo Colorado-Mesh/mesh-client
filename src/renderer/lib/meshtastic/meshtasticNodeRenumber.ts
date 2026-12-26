@@ -126,7 +126,9 @@ export async function migrateRenumberedMeshtasticNode(
     if (old?.favorited) patchNodeFavorited(identityId, newNodeNum, true);
     removeNode(identityId, oldNodeNum);
     remapMessageNodeId(identityId, oldNodeNum, newNodeNum);
-    await moveMeshtasticRemoteAdminKeyToNode(oldNodeNum, newNodeNum);
+    if (result.retiredSharedNode) {
+      await moveMeshtasticRemoteAdminKeyToNode(oldNodeNum, newNodeNum);
+    }
     console.info(
       `[meshtasticNodeRenumber] node !${oldNodeNum.toString(16)} is now !${newNodeNum.toString(16)}; moved ${result.messagesUpdated} messages`,
     );

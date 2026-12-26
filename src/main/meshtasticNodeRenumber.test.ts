@@ -106,7 +106,7 @@ describe('migrateMeshtasticNodeNumInDb', () => {
 
     const result = migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, IDENTITY);
 
-    expect(result).toEqual({ migrated: true, messagesUpdated: 2 });
+    expect(result).toEqual({ migrated: true, messagesUpdated: 2, retiredSharedNode: true });
     expect(db!.prepare('SELECT node_id, favorited FROM nodes').all()).toEqual([
       { node_id: NEW, favorited: 1 },
     ]);
@@ -260,9 +260,17 @@ describe('migrateMeshtasticNodeNumInDb', () => {
       )
       .run(OLD, PEER, OLD);
 
-    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, IDENTITY).migrated).toBe(true);
+    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, IDENTITY)).toEqual({
+      migrated: true,
+      messagesUpdated: 1,
+      retiredSharedNode: true,
+    });
     expect(db!.prepare('SELECT node_id FROM nodes').all()).toEqual([{ node_id: NEW }]);
-    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, 'travel').migrated).toBe(true);
+    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, 'travel')).toEqual({
+      migrated: true,
+      messagesUpdated: 1,
+      retiredSharedNode: false,
+    });
     expect(
       db!
         .prepare(

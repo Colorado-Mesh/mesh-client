@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { loadRuntimeSource } from './lib/sourceContractTestHelpers';
+
 const TEST_DIR = import.meta.dirname ?? __dirname;
 const SOURCE = readFileSync(join(TEST_DIR, 'App.tsx'), 'utf-8');
 const COMMIT = readFileSync(join(TEST_DIR, 'lib/protocolSwitchCommit.ts'), 'utf-8');
@@ -54,7 +56,7 @@ describe('App Chat keep-alive (regression)', () => {
     expect(SOURCE).not.toMatch(
       /useWaypointGeofenceWatcher\(\{\s*active: protocol === 'meshtastic'/,
     );
-    const runtime = readFileSync(join(TEST_DIR, 'runtime/useMeshtasticRuntime.ts'), 'utf-8');
+    const runtime = loadRuntimeSource('useMeshtasticRuntime.ts');
     expect(runtime).toContain("if (getStoredMeshProtocol() !== 'meshtastic')");
     expect(runtime).toMatch(
       /if \(getStoredMeshProtocol\(\) !== 'meshtastic'\) \{[\s\S]*setOurPosition\(pos\)/,

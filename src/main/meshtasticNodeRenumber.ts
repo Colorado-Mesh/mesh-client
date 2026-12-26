@@ -23,7 +23,11 @@ function validNodeNum(raw: unknown): number | null {
   return n;
 }
 
-const NOT_MIGRATED: MigrateMeshtasticNodeNumResult = { migrated: false, messagesUpdated: 0 };
+const NOT_MIGRATED: MigrateMeshtasticNodeNumResult = {
+  migrated: false,
+  messagesUpdated: 0,
+  retiredSharedNode: false,
+};
 
 /**
  * Firmware 2.8 derives the node number from the public key, so a firmware upgrade (or
@@ -127,7 +131,11 @@ export function migrateMeshtasticNodeNumInDb(
         ).run(newNum, oldNum);
       }
 
-      return { migrated: true, messagesUpdated: Number(moved) + Number(toMoved) };
+      return {
+        migrated: true,
+        messagesUpdated: Number(moved) + Number(toMoved),
+        retiredSharedNode: Boolean(oldRow),
+      };
     })();
   } catch (err) {
     console.warn(

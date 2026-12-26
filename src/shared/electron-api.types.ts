@@ -323,6 +323,8 @@ export interface SavedNode {
 export interface MigrateMeshtasticNodeNumResult {
   migrated: boolean;
   messagesUpdated: number;
+  /** True only when this call retired the shared old node row. */
+  retiredSharedNode?: boolean;
 }
 
 // ─── Shared sub-types ─────────────────────────────────────────────────────────

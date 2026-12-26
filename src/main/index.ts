@@ -4931,7 +4931,7 @@ ipcMain.handle('db:migrateMeshtasticNodeNum', (event, oldNum, newNum, key, ident
   }
   try {
     const db = getDbForIpc('db:migrateMeshtasticNodeNum');
-    if (!db) return { migrated: false, messagesUpdated: 0 };
+    if (!db) return { migrated: false, messagesUpdated: 0, retiredSharedNode: false };
     return migrateMeshtasticNodeNumInDb(
       db,
       oldNum,

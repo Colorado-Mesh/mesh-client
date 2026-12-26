@@ -113,6 +113,7 @@ describe('migrateRenumberedMeshtasticNode', () => {
     vi.mocked(window.electronAPI.db.migrateMeshtasticNodeNum).mockResolvedValue({
       migrated: true,
       messagesUpdated: 1,
+      retiredSharedNode: true,
     });
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     upsertNodeRecord(ID, { nodeId: OLD, publicKeyHex: KEY, favorited: true });
@@ -129,6 +130,23 @@ describe('migrateRenumberedMeshtasticNode', () => {
     expect(useMessageStore.getState().messages[ID].m1.from).toBe(NEW);
     expect(getMeshtasticRemoteAdminKeyForNode(NEW)).toBe(ADMIN_KEY);
     expect(getMeshtasticRemoteAdminKeyForNode(OLD)).toBeUndefined();
+    info.mockRestore();
+  });
+
+  it('does not move the shared admin key when a later profile only finishes history', async () => {
+    vi.mocked(window.electronAPI.db.migrateMeshtasticNodeNum).mockResolvedValue({
+      migrated: true,
+      messagesUpdated: 1,
+      retiredSharedNode: false,
+    });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    upsertNodeRecord(ID, { nodeId: OLD, publicKeyHex: KEY });
+    await setMeshtasticRemoteAdminKeyForNode(OLD, ADMIN_KEY);
+
+    await expect(migrateRenumberedMeshtasticNode(ID, OLD, NEW, KEY)).resolves.toBe(true);
+
+    expect(getMeshtasticRemoteAdminKeyForNode(OLD)).toBe(ADMIN_KEY);
+    expect(getMeshtasticRemoteAdminKeyForNode(NEW)).toBeUndefined();
     info.mockRestore();
   });
 
