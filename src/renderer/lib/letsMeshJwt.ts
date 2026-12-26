@@ -42,6 +42,10 @@ export const MESHCORE_CA_HOST_PRIMARY = 'mqtt1.meshcore.ca';
 export const MESHCORE_CA_HOST_BACKUP = 'mqtt2.meshcore.ca';
 /** EastMesh AU broker (WebSocket TLS on 443, JWT auth; `/mqtt` websocket path). */
 export const EASTMESH_HOST = 'mqtt2.eastmesh.au';
+/** RF Lab broker (WebSocket TLS on 443, JWT auth; `/mqtt` websocket path). */
+export const RFLAB_HOST = 'mqtt.rflab.io';
+/** Chicagoland Mesh broker (WebSocket TLS on 443, JWT auth; `/mqtt` websocket path). */
+export const CHIMESH_HOST = 'mqtt.chimesh.org';
 
 /**
  * All device-signing MQTT brokers (WebSocket TLS on 443, JWT auth) mapped to their required
@@ -59,6 +63,8 @@ const DEVICE_SIGNING_HOST_WS_PATHS: Record<string, '/ws' | '/mqtt'> = {
   [MESHCORE_CA_HOST_PRIMARY]: '/mqtt',
   [MESHCORE_CA_HOST_BACKUP]: '/mqtt',
   [EASTMESH_HOST]: '/mqtt',
+  [RFLAB_HOST]: '/mqtt',
+  [CHIMESH_HOST]: '/mqtt',
 };
 
 const DEVICE_SIGNING_HOSTS = new Set(Object.keys(DEVICE_SIGNING_HOST_WS_PATHS));

@@ -29,12 +29,14 @@ import {
   validateLetsMeshPresetConnect,
 } from './letsMeshConnectionGuards';
 import {
+  CHIMESH_HOST,
   EASTMESH_HOST,
   LETSMESH_HOST_US,
   MESHATSE_HOST,
   MESHCORE_CA_HOST_BACKUP,
   MESHCORE_CA_HOST_PRIMARY,
   MESHMAPPER_HOST,
+  RFLAB_HOST,
   WAEV_HOST,
 } from './letsMeshJwt';
 import type { MQTTSettings } from './types';
@@ -98,6 +100,8 @@ describe('validateLetsMeshPresetConnect', () => {
     [MESHCORE_CA_HOST_PRIMARY],
     [MESHCORE_CA_HOST_BACKUP],
     [EASTMESH_HOST],
+    [RFLAB_HOST],
+    [CHIMESH_HOST],
   ])('accepts device-signing host %s with its /mqtt path', (server) => {
     expect(validateLetsMeshPresetConnect({ ...base, server, wsPath: '/mqtt' })).toBeNull();
   });
@@ -181,17 +185,21 @@ describe('letsMeshPresetConfigurationDeviation', () => {
     expect(letsMeshPresetConfigurationDeviation({ ...base, tlsEnabled: false })).toBe(true);
   });
 
-  it('is true when wsPath does not match the broker', () => {
-    expect(
-      letsMeshPresetConfigurationDeviation({ ...base, server: WAEV_HOST, wsPath: '/ws' }),
-    ).toBe(true);
-  });
+  it.each([[WAEV_HOST], [RFLAB_HOST], [CHIMESH_HOST]])(
+    'is true when wsPath does not match /mqtt broker %s',
+    (server) => {
+      expect(letsMeshPresetConfigurationDeviation({ ...base, server, wsPath: '/ws' })).toBe(true);
+    },
+  );
 
-  it('is false for a /mqtt broker with its matching path', () => {
-    expect(
-      letsMeshPresetConfigurationDeviation({ ...base, server: WAEV_HOST, wsPath: '/mqtt' }),
-    ).toBe(false);
-  });
+  it.each([[WAEV_HOST], [RFLAB_HOST], [CHIMESH_HOST]])(
+    'is false for /mqtt broker %s with its matching path',
+    (server) => {
+      expect(letsMeshPresetConfigurationDeviation({ ...base, server, wsPath: '/mqtt' })).toBe(
+        false,
+      );
+    },
+  );
 
   it('accepts LetsMesh region keepalive of 60', () => {
     expect(letsMeshPresetConfigurationDeviation({ ...base, keepalive: 60 })).toBe(false);

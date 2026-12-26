@@ -894,14 +894,14 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 **Codes:** `mqtt_broker_error`; Analyze `log:mqtt`, `log:mqtt-retries-exhausted`, `log:mqtt-packet-limit`.
 
-**Cause**: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh), or normal reconnect backoff after a failed attempt.
+**Cause**: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh), or normal reconnect backoff after a failed attempt.
 
 **Fix**:
 
 - Check your WiFi/signal strength
 - Verify the broker is online
 - Expect **exponential reconnect backoff** (60s base, capped at 45 minutes per `src/shared/mqttReconnectSchedule.ts`); connack timeouts retry faster (~250ms)
-- For device-signing brokers (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh): mesh-client refreshes the JWT automatically when MeshCore identity is already cached (including after a successful MeshCore radio session). If you never imported identity and have not connected a MeshCore radio yet, import under **Radio** or use **Custom** credentials; if refresh still fails, try re-importing MeshCore config JSON to replace a corrupt cache
+- For device-signing brokers (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh): mesh-client refreshes the JWT automatically when MeshCore identity is already cached (including after a successful MeshCore radio session). If you never imported identity and have not connected a MeshCore radio yet, import under **Radio** or use **Custom** credentials; if refresh still fails, try re-importing MeshCore config JSON to replace a corrupt cache
 - Enable debug logs to see the disconnect reason
 
 ### MQTT connected but no messages from other nodes
@@ -918,7 +918,7 @@ After **24 hours** of uptime, the main process logs periodic **long-session heal
 
 <!-- help-topics: mqtt_auth_failed -->
 
-**Cause**: Broker rejected the login. On a **Custom** broker this is usually a wrong username or password (including `Bad username or password` from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT `aud` must match the broker hostname you connect to.
+**Cause**: Broker rejected the login. On a **Custom** broker this is usually a wrong username or password (including `Bad username or password` from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh) the signed JWT may be missing, invalid, or expired — the JWT `aud` must match the broker hostname you connect to.
 
 **Fix**:
 

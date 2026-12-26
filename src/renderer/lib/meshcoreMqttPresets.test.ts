@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CHIMESH_HOST,
   COLORADO_MESH_HOST,
   EASTMESH_HOST,
   LETSMESH_HOST_EU,
@@ -10,6 +11,7 @@ import {
   MESHCORE_CA_HOST_BACKUP,
   MESHCORE_CA_HOST_PRIMARY,
   MESHMAPPER_HOST,
+  RFLAB_HOST,
   WAEV_HOST,
 } from './letsMeshJwt';
 import {
@@ -127,6 +129,34 @@ describe('applyMeshcoreMqttPreset', () => {
     expect(next.password).toBe('');
   });
 
+  it('applies RF Lab broker with WSS + /mqtt path on 443 and verified TLS', () => {
+    const next = applyMeshcoreMqttPreset('rflab', { ...base, tlsInsecure: true });
+    expect(next.server).toBe(RFLAB_HOST);
+    expect(RFLAB_HOST).toBe('mqtt.rflab.io');
+    expect(next.port).toBe(443);
+    expect(next.useWebSocket).toBe(true);
+    expect(next.wsPath).toBe('/mqtt');
+    expect(next.tlsEnabled).toBe(true);
+    expect(next.tlsInsecure).toBe(false);
+    expect(next.topicPrefix).toBe(base.topicPrefix);
+    expect(next.username).toBe(base.username);
+    expect(next.password).toBe('');
+  });
+
+  it('applies Chicagoland Mesh broker with WSS + /mqtt path on 443 and verified TLS', () => {
+    const next = applyMeshcoreMqttPreset('chimesh', { ...base, tlsInsecure: true });
+    expect(next.server).toBe(CHIMESH_HOST);
+    expect(CHIMESH_HOST).toBe('mqtt.chimesh.org');
+    expect(next.port).toBe(443);
+    expect(next.useWebSocket).toBe(true);
+    expect(next.wsPath).toBe('/mqtt');
+    expect(next.tlsEnabled).toBe(true);
+    expect(next.tlsInsecure).toBe(false);
+    expect(next.topicPrefix).toBe(base.topicPrefix);
+    expect(next.username).toBe(base.username);
+    expect(next.password).toBe('');
+  });
+
   it('defaults MeshCore.CA to the primary broker host', () => {
     const next = applyMeshcoreMqttPreset('meshcoreca', base);
     expect(next.server).toBe(MESHCORE_CA_HOST_PRIMARY);
@@ -161,12 +191,16 @@ describe('applyMeshcoreMqttPreset', () => {
 });
 
 describe('usesMeshcoreDeviceSigningMqtt', () => {
-  it('is true for a named device-signing preset (Waev)', () => {
+  it('is true for a named device-signing preset (Waev, RF Lab, Chicagoland Mesh)', () => {
     expect(usesMeshcoreDeviceSigningMqtt('waev', { server: WAEV_HOST })).toBe(true);
+    expect(usesMeshcoreDeviceSigningMqtt('rflab', { server: RFLAB_HOST })).toBe(true);
+    expect(usesMeshcoreDeviceSigningMqtt('chimesh', { server: CHIMESH_HOST })).toBe(true);
   });
 
-  it('is true for Custom settings pointed at a device-signing host (mqtt.waev.app)', () => {
+  it('is true for Custom settings pointed at a device-signing host', () => {
     expect(usesMeshcoreDeviceSigningMqtt('custom', { server: WAEV_HOST })).toBe(true);
+    expect(usesMeshcoreDeviceSigningMqtt('custom', { server: RFLAB_HOST })).toBe(true);
+    expect(usesMeshcoreDeviceSigningMqtt('custom', { server: CHIMESH_HOST })).toBe(true);
   });
 
   it('is false for Custom settings pointed at an unmatched host', () => {
@@ -184,6 +218,8 @@ describe('isDeviceSigningMeshcorePreset', () => {
       'meshatse',
       'meshcoreca',
       'eastmesh',
+      'rflab',
+      'chimesh',
     ] as const) {
       expect(isDeviceSigningMeshcorePreset(preset)).toBe(true);
     }
@@ -213,7 +249,7 @@ describe('readStoredMeshcoreMqttPreset', () => {
   });
 
   it('recognizes the newly added device-signing preset ids', () => {
-    for (const preset of ['waev', 'meshatse', 'meshcoreca', 'eastmesh']) {
+    for (const preset of ['waev', 'meshatse', 'meshcoreca', 'eastmesh', 'rflab', 'chimesh']) {
       localStorage.setItem('mesh-client:mqttPreset:meshcore', preset);
       expect(readStoredMeshcoreMqttPreset()).toBe(preset);
     }

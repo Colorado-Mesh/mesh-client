@@ -516,9 +516,52 @@ describe('ConnectionPanel MeshCore MQTT presets', () => {
       'Meshat.se',
       'MeshCore.CA',
       'EastMesh',
+      'RF Lab',
+      'Chicagoland Mesh',
       'Ripple Networks',
       'Custom',
     ]);
+  });
+
+  it.each([
+    ['RF Lab', 'rflab', 'mqtt.rflab.io'],
+    ['Chicagoland Mesh', 'chimesh', 'mqtt.chimesh.org'],
+  ])('applies %s broker fields when selected from the picker', async (label, presetId, host) => {
+    const user = userEvent.setup();
+    localStorage.setItem('mesh-client:coloradoMqttRegionAck-v1', '1');
+    localStorage.setItem('mesh-client:mqttPreset:meshcore', 'letsmesh');
+    localStorage.setItem(
+      'mesh-client:mqttSettings:meshcore',
+      JSON.stringify({
+        server: 'mqtt-us-v1.letsmesh.net',
+        topicPrefix: 'meshcore/test',
+        port: 443,
+        useWebSocket: true,
+        tlsEnabled: true,
+      }),
+    );
+    localStorage.setItem('mesh-client:migrated:meshcore-letsmesh-default-v1', '1');
+    localStorage.setItem('mesh-client:migrated:meshcore-topic-iata-v1', '1');
+    localStorage.setItem('mesh-client:migrated:colorado-mesh-port-443-v1', '1');
+    localStorage.setItem('mesh-client:migrated:meshcore-topic-iata-shape-v1', '1');
+
+    render(
+      <ConnectionPanel
+        state={disconnectedState}
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+        mqttStatus="disconnected"
+        protocol="meshcore"
+      />,
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Network Preset' });
+    await user.selectOptions(select, within(select).getByRole('option', { name: label }));
+
+    expect(localStorage.getItem('mesh-client:mqttPreset:meshcore')).toBe(presetId);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Server$/i).value).toBe(host);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Port$/i).value).toBe('443');
   });
 
   it('applies Waev broker fields when selected from the picker', async () => {
@@ -4203,7 +4246,7 @@ describe('ConnectionPanel MeshCore MQTT feeds', () => {
     expect(editorOf('New broker')?.open).toBe(true);
     expect(screen.getByLabelText('Name')).toHaveValue('New broker');
     const preset = screen.getByRole('combobox', { name: 'Network Preset' });
-    expect(within(preset).getAllByRole('option')).toHaveLength(9);
+    expect(within(preset).getAllByRole('option')).toHaveLength(11);
 
     const name = screen.getByLabelText('Name');
     await user.clear(name);

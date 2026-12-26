@@ -1908,7 +1908,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "イーストメッシュ"
+      "eastmesh": "イーストメッシュ",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh には、ポート 443 とサーバー mqtt-us-v1.letsmesh.net または mqtt-eu-v1.letsmesh.net 上の WebSocket が必要です。地域 (US/EU) を使用するか、他のブローカーの場合はカスタムに切り替えてください。",
@@ -1917,7 +1919,9 @@
       "waev": "Waevは、TLSが有効なポート443、サーバーmqtt.waev.appにWebSocketを必要とします。プリセットをリセットするか、他のブローカーの場合はカスタムに切り替えます。",
       "meshatse": "Meshat.seは、TLSが有効なポート443、サーバーmeshcore-mqtt.meshat.seにWebSocketを必要とします。プリセットをリセットするか、他のブローカーの場合はカスタムに切り替えます。",
       "meshcoreca": "MeshCore.CAは、TLSが有効なポート443、サーバーmqtt1.meshcore.caまたはmqtt2.meshcore.caにWebSocketを必要とします。ブローカー（プライマリ/バックアップ）を使用するか、他のブローカーの場合はカスタムに切り替えます。",
-      "eastmesh": "EastMeshは、TLSが有効なポート443、サーバーmqtt2.eastmesh.auにWebSocketを必要とします。プリセットをリセットするか、他のブローカーの場合はカスタムに切り替えます。"
+      "eastmesh": "EastMeshは、TLSが有効なポート443、サーバーmqtt2.eastmesh.auにWebSocketを必要とします。プリセットをリセットするか、他のブローカーの場合はカスタムに切り替えます。",
+      "rflab": "RF Lab は、TLS を有効にしたポート 443 の WebSocket（サーバー mqtt.rflab.io、パス /mqtt）が必要です。プリセットをリセットするか、他のブローカー向けにカスタムに切り替えます。",
+      "chimesh": "Chicagoland Mesh は、TLS を有効にしたポート 443 の WebSocket（サーバー mqtt.chimesh.org、パス /mqtt）が必要です。プリセットをリセットするか、他のブローカー向けにカスタムに切り替えます。"
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "接続時に認証トークン(meshcore-decoder形式)が生成されます。ユーザー名は v1_ に 64 文字の公開キー (16 進数) を加えたものです。 JWT オーディエンスはサーバーのホスト名と一致します。",

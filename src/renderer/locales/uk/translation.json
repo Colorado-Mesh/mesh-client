@@ -1956,7 +1956,9 @@
       "waev": "Ваєв",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh потребує WebSocket на порту 443 і сервері mqtt-us-v1.letsmesh.net або mqtt-eu-v1.letsmesh.net. Використовуйте регіон (США/ЄС) або перейдіть на спеціальний для інших брокерів.",
@@ -1965,7 +1967,9 @@
       "waev": "Waev потрібен WebSocket на порту 443 з увімкненим TLS, сервер mqtt.waev.app. Скиньте попереднє налаштування або перейдіть на Custom (Користувацький) для інших брокерів.",
       "meshatse": "Meshat.se потрібен WebSocket на порту 443 з увімкненим TLS, сервер meshcore-mqtt.meshat.se. Скиньте попереднє налаштування або перейдіть на Custom (Користувацький) для інших брокерів.",
       "meshcoreca": "MeshCore.CA потрібен WebSocket на порту 443 з увімкненим TLS, сервер mqtt1.meshcore.ca або mqtt2.meshcore.ca. Використовуйте Broker (Primary/Backup) або перейдіть на Custom для інших брокерів.",
-      "eastmesh": "EastMesh потрібен WebSocket на порту 443 з увімкненим TLS, сервер mqtt2.eastmesh.au. Скиньте попереднє налаштування або перейдіть на Custom (Користувацький) для інших брокерів."
+      "eastmesh": "EastMesh потрібен WebSocket на порту 443 з увімкненим TLS, сервер mqtt2.eastmesh.au. Скиньте попереднє налаштування або перейдіть на Custom (Користувацький) для інших брокерів.",
+      "rflab": "RF Lab потребує WebSocket на порту 443 з увімкненим TLS, сервер mqtt.rflab.io, шлях /mqtt. Скинути пресет або перейти на Custom для інших брокерів.",
+      "chimesh": "Chicagoland Mesh потрібен WebSocket на порту 443 з увімкненим TLS, сервер mqtt.chimesh.org, шлях /mqtt. Скинути пресет або перейти на Custom для інших брокерів."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Маркер автентифікації (формат meshcore-decoder) буде згенеровано під час підключення. Ім’я користувача v1_ плюс ваш відкритий ключ із 64 символів (шістнадцятковий). Аудиторія JWT відповідає імені хоста сервера.",

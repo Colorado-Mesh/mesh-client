@@ -1,6 +1,6 @@
 # MeshCore MQTT authentication
 
-This document describes the **device-signing** authentication contract shared by the public MeshCore MQTT presets: **LetsMesh** (US/EU), **MeshMapper**, **Colorado Mesh**, **Waev**, **Meshat.se**, **MeshCore.CA** (Primary/Backup), and **EastMesh**. mesh-client uses the same contract as [meshcore-mqtt-broker](https://github.com/michaelhart/meshcore-mqtt-broker): MQTT username `v1_<64-hex public key>` (uppercase) and a password produced by `@michaelhart/meshcore-decoder` `createAuthToken`. The broker allowlist and each broker's WebSocket path live in [`letsMeshJwt.ts`](../src/renderer/lib/letsMeshJwt.ts) (`DEVICE_SIGNING_HOST_WS_PATHS`).
+This document describes the **device-signing** authentication contract shared by the public MeshCore MQTT presets: **LetsMesh** (US/EU), **MeshMapper**, **Colorado Mesh**, **Waev**, **Meshat.se**, **MeshCore.CA** (Primary/Backup), **EastMesh**, **RF Lab**, and **Chicagoland Mesh**. mesh-client uses the same contract as [meshcore-mqtt-broker](https://github.com/michaelhart/meshcore-mqtt-broker): MQTT username `v1_<64-hex public key>` (uppercase) and a password produced by `@michaelhart/meshcore-decoder` `createAuthToken`. The broker allowlist and each broker's WebSocket path live in [`letsMeshJwt.ts`](../src/renderer/lib/letsMeshJwt.ts) (`DEVICE_SIGNING_HOST_WS_PATHS`).
 
 ## JWT audience (`aud`)
 
@@ -18,7 +18,7 @@ That aligns with common tooling such as [meshcoretomqtt](https://github.com/Cisi
 Device-signing brokers use one of two WebSocket paths, enforced on connect ([`letsMeshConnectionGuards.ts`](../src/renderer/lib/letsMeshConnectionGuards.ts)):
 
 - **`/ws`** — LetsMesh (US/EU), MeshMapper, Colorado Mesh.
-- **`/mqtt`** — Waev, Meshat.se, MeshCore.CA, EastMesh.
+- **`/mqtt`** — Waev, Meshat.se, MeshCore.CA, EastMesh, RF Lab, Chicagoland Mesh.
 
 Selecting a preset (or a broker toggle) sets the correct path; a mismatched `wsPath` blocks Connect with a clear error and raises the amber deviation banner.
 
@@ -57,7 +57,7 @@ Both send the [packet message](#packet-message) below.
 
 An observer uploads what one radio hears, plus that radio's own status, the way [meshcoretomqtt](https://github.com/Cisien/meshcoretomqtt) and the MeshCore observer firmware do.
 
-**Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to eight analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, or EastMesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected. Colorado Mesh only accepts its 16 Colorado regional airport codes (`ALS`, `ASE`, `CEZ`, `COS`, `DEN`, `DRO`, `EGE`, `FNL`, `GJT`, `GUC`, `HDN`, `LAA`, `MTJ`, `PUB`, `STK`, `TEX`) or `test`; mesh-client warns if another code (such as `WBU`) is selected and offers the nearest Colorado region code.
+**Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to ten analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, EastMesh, RF Lab, or Chicagoland Mesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected. Colorado Mesh only accepts its 16 Colorado regional airport codes (`ALS`, `ASE`, `CEZ`, `COS`, `DEN`, `DRO`, `EGE`, `FNL`, `GJT`, `GUC`, `HDN`, `LAA`, `MTJ`, `PUB`, `STK`, `TEX`) or `test`; mesh-client warns if another code (such as `WBU`) is selected and offers the nearest Colorado region code.
 
 **What is shared:** every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
 
@@ -68,7 +68,7 @@ An observer uploads what one radio hears, plus that radio's own status, the way 
 **Behavior:**
 
 - It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
-- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the eight feed connections.
+- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the ten feed connections.
 - An analyzer that refuses the login, repeatedly closes right after connecting, or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
 - If you do not use MQTT chat, you can delete the broker under **Chat connection** and keep only the Observer (or manual feeds).
 - **Disconnect all** on the MQTT card also switches the observer off.
