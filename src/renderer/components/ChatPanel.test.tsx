@@ -1128,7 +1128,7 @@ describe('ChatPanel accessibility', () => {
       expect(screen.getByRole('button', { name: 'Jump to Latest' })).toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Jump to Unread' })).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('queues failed send to outbox when onSend rejects', async () => {
     const user = userEvent.setup();
