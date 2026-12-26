@@ -124,7 +124,8 @@ export function findFileSystemReadRaces(filePath, source) {
   return violations;
 }
 
-const BACKSLASH_DOLLAR_SOURCE_RE = /(?:\\\$|\\x(?:5c|24)|\\u00(?:5c|24)|\\u\{0*(?:5c|24)\})/i;
+const BACKSLASH_DOLLAR_SOURCE_RE =
+  /(?:\\\\|\\(?:x5c|u005c|u\{0*5c\}|134))(?:\\(?:\r\n|[\r\n\u2028\u2029]))*(?:\\?\$|\\(?:x24|u0024|u\{0*24\}|0?44))/i;
 
 /**
  * Detect `.replace(regex, '\\$1')` style escaping that does not escape input backslashes first
@@ -136,7 +137,11 @@ const BACKSLASH_DOLLAR_SOURCE_RE = /(?:\\\$|\\x(?:5c|24)|\\u00(?:5c|24)|\\u\{0*(
  * @returns {Array<{ line: number }>}
  */
 export function findIncompleteStringEscapes(filePath, source) {
-  if (!source.includes('.replace(') || !BACKSLASH_DOLLAR_SOURCE_RE.test(source)) {
+  if (
+    !source.includes('replace') ||
+    !source.includes('\\') ||
+    !BACKSLASH_DOLLAR_SOURCE_RE.test(source)
+  ) {
     return [];
   }
   const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);

@@ -3,7 +3,7 @@
  * Shared by check-i18n.mjs (--audit-unused) and one-off audits.
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -146,14 +146,34 @@ export function flatten(obj, prefix = '') {
   return out;
 }
 
-function collectSourceFiles(dir) {
+function collectSourceFiles(dir, visitedDirs = new Set()) {
+  let realDir;
+  try {
+    realDir = realpathSync(dir);
+  } catch {
+    return [];
+  }
+  if (visitedDirs.has(realDir)) return [];
+  visitedDirs.add(realDir);
+
   const results = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
+    let isDirectory = entry.isDirectory();
+    let isFile = entry.isFile();
+    if (entry.isSymbolicLink()) {
+      try {
+        const target = statSync(full);
+        isDirectory = target.isDirectory();
+        isFile = target.isFile();
+      } catch {
+        continue;
+      }
+    }
+    if (isDirectory) {
       if (entry.name === 'locales' || entry.name === 'node_modules') continue;
-      results.push(...collectSourceFiles(full));
-    } else if (entry.isFile() && /\.(ts|tsx|mjs|js)$/.test(entry.name)) {
+      results.push(...collectSourceFiles(full, visitedDirs));
+    } else if (isFile && /\.(ts|tsx|mjs|js)$/.test(entry.name)) {
       results.push(full);
     }
   }

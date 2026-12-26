@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -74,5 +76,44 @@ describe('i18n-unused-keys', () => {
     };
     pruneNestedLocale(tree, new Set(['chatPanel.stale']));
     expect(tree).toEqual({ chatPanel: { used: 'ok' }, tabs: { chat: 'Chat' } });
+  });
+
+  it('follows symlinked source files and directories without looping on cycles', () => {
+    const root = mkdtempSync(join(tmpdir(), 'i18n-unused-symlink-'));
+    try {
+      const srcDir = join(root, 'src');
+      const externalDir = join(root, 'external');
+      const linkedSubdirTarget = join(root, 'linked-dir');
+      mkdirSync(srcDir, { recursive: true });
+      mkdirSync(externalDir, { recursive: true });
+      mkdirSync(linkedSubdirTarget, { recursive: true });
+
+      const enFile = join(root, 'en.json');
+      writeFileSync(
+        enFile,
+        JSON.stringify({
+          demo: {
+            fromLinkedFile: 'Linked file',
+            fromLinkedDir: 'Linked dir',
+            actuallyUnused: 'Unused',
+          },
+        }),
+      );
+      const externalFile = join(externalDir, 'linked.ts');
+      writeFileSync(externalFile, "export const a = t('demo.fromLinkedFile');\n");
+      writeFileSync(
+        join(linkedSubdirTarget, 'nested.ts'),
+        "export const b = t('demo.fromLinkedDir');\n",
+      );
+
+      symlinkSync(externalFile, join(srcDir, 'linked.ts'));
+      symlinkSync(linkedSubdirTarget, join(srcDir, 'subdir'), 'dir');
+      symlinkSync(srcDir, join(linkedSubdirTarget, 'cycle'), 'dir');
+
+      const { unused } = collectUsedI18nKeys(srcDir, enFile);
+      expect(unused).toEqual(['demo.actuallyUnused']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
