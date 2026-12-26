@@ -525,8 +525,15 @@ export function resolveChatNotificationType(
   if (isMecpMessage(msg.payload)) return null;
 
   const peer = resolveChatDmPeer(msg, ownNodeIds, protocol, dmOptions);
-  // Hidden weather posts never reach a visible channel view, so they must not beep either.
+  // Hidden weather posts and hidden-channel Mesh Beacons never reach a visible chat view,
+  // so they must not beep or raise ordinary notification previews.
   if (peer == null && isHiddenWeatherPost(msg, protocol)) return null;
+  if (
+    protocol === 'meshtastic' &&
+    isMeshBeaconHiddenInChannel(msg, useMeshBeaconStore.getState().hiddenChannels)
+  ) {
+    return null;
+  }
   if (isHiddenByWordFilter(msg, protocol, peer != null ? `${protocol}:dm:${peer}` : undefined)) {
     return null;
   }

@@ -200,6 +200,25 @@ describe(`meshcore 0-hop repeater working state (${AI_GUARD})`, () => {
     }
   });
 
+  it('neighbors keeps the original session while resolving live login/send handles', () => {
+    const neighborsBody = extractUseCallbackBody(RUNTIME_SOURCE, 'requestNeighbors');
+    expect(neighborsBody).toContain('const requestSetupGen = meshcoreSetupGenerationRef.current;');
+    expect(neighborsBody).toContain('const requestIdentityId =');
+    expect(neighborsBody).toContain(
+      "const requestProfileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');",
+    );
+    expect(neighborsBody).toContain('const isRequestSessionCurrent = (): boolean =>');
+    expect(neighborsBody).toMatch(
+      /if \(!isRequestSessionCurrent\(\)\) throw new MeshcoreRepeaterEscalationStaleError\(\);/,
+    );
+    expect(neighborsBody).toContain('let loginConn: MeshCoreConnection | null = null;');
+    expect(neighborsBody).toContain('const loginHandle = resolveMeshcoreConn() ?? conn;');
+    expect(neighborsBody).toContain('const sendConn = resolveMeshcoreConn() ?? conn;');
+    expect(neighborsBody).toContain('if (loggedIn && loginConn != null && sendConn !== loginConn)');
+    expect(neighborsBody).toContain('throw new MeshcoreRepeaterEscalationStaleError();');
+    expect(neighborsBody).toMatch(/runMeshcoreRepeaterBinaryRequest\(\s*sendConn,/);
+  });
+
   it('neighbors fetch uses paged GetNeighbours count and optional offset', () => {
     const neighborsBody = extractUseCallbackBody(RUNTIME_SOURCE, 'requestNeighbors');
     expect(neighborsBody).toContain('MESHCORE_NEIGHBORS_PAGE_SIZE');

@@ -330,6 +330,28 @@ packages:
       flatpak-node-generator pnpm pnpm-lock.yaml --pnpm-store-version v11 -o out.json
     `;
     expect(flatpakWorkflowGeneratorInstallViolations(good)).toEqual([]);
+
+    const wheelInstall = `
+      FBTOOLS=git+https://github.com/flatpak/flatpak-builder-tools
+      python3 -m pip wheel --no-deps --no-build-isolation \\
+        --wheel-dir /tmp/wheels "\${FBTOOLS}@${pin}#subdirectory=node"
+      WHEEL=$(ls /tmp/wheels/flatpak_node_generator-*.whl)
+      HASH=$(sha256sum "$WHEEL" | cut -d' ' -f1)
+      printf '%s --hash=sha256:%s\\n' "$WHEEL" "$HASH" > /tmp/flatpak-node-generator-requirements.txt
+      python3 -m pip install --require-hashes --only-binary=:all: --force-reinstall \\
+        --no-cache-dir --no-deps --no-build-isolation \\
+        -r /tmp/flatpak-node-generator-requirements.txt
+    `;
+    expect(flatpakWorkflowGeneratorInstallViolations(wheelInstall)).toEqual([]);
+
+    const wheelInstallMissingFlags = `
+      FBTOOLS=git+https://github.com/flatpak/flatpak-builder-tools
+      python3 -m pip install --require-hashes --no-deps \\
+        -r /tmp/flatpak-node-generator-requirements.txt
+    `;
+    expect(flatpakWorkflowGeneratorInstallViolations(wheelInstallMissingFlags)[0].message).toMatch(
+      /force-reinstall/,
+    );
   });
 
   it('rejects flags present only in comments or on an unrelated pip install', () => {

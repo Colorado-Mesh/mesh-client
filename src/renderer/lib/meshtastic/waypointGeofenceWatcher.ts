@@ -134,7 +134,13 @@ export function evaluateWaypointGeofences(opts: {
     isLowAccuracyPosition(position.source) ||
     !isFinitePosition(position)
   ) {
-    return { alerts, state };
+    if (!waypoints.length) return { alerts, state: new Map(opts.previous ?? []) };
+    const kept = new Map<number, WaypointGeofenceState>();
+    for (const wp of waypoints) {
+      const prior = opts.previous?.get(wp.id);
+      if (prior) kept.set(wp.id, prior);
+    }
+    return { alerts, state: kept };
   }
 
   const nowMs = opts.nowMs ?? Date.now();

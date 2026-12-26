@@ -662,6 +662,7 @@ function RoomsPanel({
             surface: 'room',
             roomServerId: selectedRoomId,
             radioNodeId: myNodeNum > 0 ? myNodeNum : undefined,
+            identityId: identityId ?? undefined,
           },
     includeHistoryMessage: (message) => {
       if (revealWordFiltered) return true;

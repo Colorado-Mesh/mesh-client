@@ -1,9 +1,11 @@
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { roomPostRowKey } from './chatScrollUtils';
 import { errLikeToLogString } from './errLikeToLogString';
 import type { GlobalMessageSearchHit } from './globalMessageSearch';
+import { isMeshBeaconHiddenInChannel } from './meshtastic/meshBeaconChannelView';
 import type { ChatMessage } from './types';
 
 /** Newest-first cap so a very long history never renders thousands of rows. */
@@ -58,6 +60,8 @@ export interface BuildUnifiedInboxOptions {
   /** Case-insensitive match on payload or sender name. */
   textQuery?: string;
   limit?: number;
+  /** Per-channel hidden Mesh Beacon preference; defaults to the live store value. */
+  hiddenMeshBeaconChannels?: ReadonlySet<string>;
 }
 
 /**
@@ -68,6 +72,8 @@ export function buildUnifiedInboxItems(opts: BuildUnifiedInboxOptions): UnifiedI
   const limit = opts.limit ?? UNIFIED_INBOX_LIMIT;
   const q = opts.textQuery?.trim().toLowerCase() ?? '';
   const filter = opts.protocolFilter ?? 'all';
+  const hiddenMeshBeaconChannels =
+    opts.hiddenMeshBeaconChannels ?? useMeshBeaconStore.getState().hiddenChannels;
   const items: UnifiedInboxItem[] = [];
 
   for (const protocol of opts.enabledProtocols) {
@@ -77,6 +83,9 @@ export function buildUnifiedInboxItems(opts: BuildUnifiedInboxOptions): UnifiedI
       if (own?.has(msg.sender_id >>> 0)) continue;
       if (msg.emoji && (msg.replyId != null || msg.reticulum_reply_to_hash)) continue;
       if (!msg.payload) continue;
+      if (protocol === 'meshtastic' && isMeshBeaconHiddenInChannel(msg, hiddenMeshBeaconChannels)) {
+        continue;
+      }
       const key = inboxItemKey(protocol, msg);
       if (opts.dismissed?.has(key)) continue;
       if (q && !msg.payload.toLowerCase().includes(q) && !msg.sender_name.toLowerCase().includes(q))

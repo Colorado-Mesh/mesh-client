@@ -107,4 +107,10 @@ export interface MeshcoreObserverState {
   servers: Record<string, MQTTStatus>;
   /** Analyzer hosts currently served by a non-observer chat or manual-feed session (not in error). */
   sharedServers?: string[];
+  /**
+   * Analyzer hosts whose serving session is already alive in main and waiting in reconnect backoff
+   * (`disconnected` status, not terminal `error`). Background reconcile/retry passes leave these
+   * alone so exponential backoff is not reset.
+   */
+  retryingServers?: string[];
 }

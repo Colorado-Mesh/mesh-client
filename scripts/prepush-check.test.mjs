@@ -246,26 +246,42 @@ describe('prepush-check', () => {
     expect(spawnSyncFn).toHaveBeenCalled();
   });
 
-  it('runAstGrepOnChangedFiles scans only JS/TS and propagates failure', () => {
+  it('runAstGrepOnChangedFiles scans only non-vendored JS/TS/Rust and propagates failure', () => {
     const spawnSyncFn = vi.fn(() => ({ status: 1, stdout: '', stderr: '', signal: null }));
-    const code = runAstGrepOnChangedFiles(['AGENTS.md', 'src/a.ts'], {
-      cwd: process.cwd(),
-      spawnSyncFn,
-    });
+    const code = runAstGrepOnChangedFiles(
+      [
+        'AGENTS.md',
+        'src/a.ts',
+        'reticulum-sidecar/src/main.rs',
+        'reticulum-sidecar/vendor/faster-hex/src/encode.rs',
+      ],
+      {
+        cwd: process.cwd(),
+        spawnSyncFn,
+      },
+    );
     expect(code).toBe(1);
     expect(spawnSyncFn).toHaveBeenCalledWith(
       'pnpm',
-      ['exec', 'ast-grep', 'scan', 'src/a.ts'],
+      ['exec', 'ast-grep', 'scan', 'src/a.ts', 'reticulum-sidecar/src/main.rs'],
       expect.anything(),
     );
   });
 
-  it('runAstGrepOnChangedFiles skips when no JS/TS changed', () => {
+  it('runAstGrepOnChangedFiles skips when no non-vendored JS/TS/Rust changed', () => {
     const spawnSyncFn = vi.fn();
-    const code = runAstGrepOnChangedFiles(['AGENTS.md', 'docs/x.md'], {
-      cwd: process.cwd(),
-      spawnSyncFn,
-    });
+    const code = runAstGrepOnChangedFiles(
+      [
+        'AGENTS.md',
+        'docs/x.md',
+        'reticulum-sidecar/vendor/faster-hex/src/encode.rs',
+        '.rsstack/rsReticulum/src/lib.rs',
+      ],
+      {
+        cwd: process.cwd(),
+        spawnSyncFn,
+      },
+    );
     expect(code).toBe(0);
     expect(spawnSyncFn).not.toHaveBeenCalled();
   });

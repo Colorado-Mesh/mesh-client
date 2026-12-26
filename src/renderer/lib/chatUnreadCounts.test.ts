@@ -785,6 +785,27 @@ describe('resolveChatNotificationType', () => {
     );
   });
 
+  it('does not notify for Mesh Beacon rows hidden in their channel', () => {
+    const beacon = msg({
+      channel: 0,
+      timestamp: 2000,
+      meshBeacon: { source: 'port37', offerChannelName: 'Ops' },
+    });
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    try {
+      expect(resolveChatNotificationType(beacon, [beacon], ownNodes, 'meshtastic')).toBeNull();
+      expect(pickAudibleNotificationType([beacon], 'meshtastic', new Set(), ownNodes)).toBeNull();
+      // Ordinary channel traffic in the same hidden channel still notifies.
+      const ordinary = msg({ channel: 0, timestamp: 2000 });
+      expect(resolveChatNotificationType(ordinary, [ordinary], ownNodes, 'meshtastic')).toBe(
+        'channel',
+      );
+    } finally {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    }
+    expect(resolveChatNotificationType(beacon, [beacon], ownNodes, 'meshtastic')).toBe('channel');
+  });
+
   it('classifies DMs', () => {
     const messages = [msg({ channel: 0, to: 1, sender_id: 2 })];
     expect(resolveChatNotificationType(messages[0], messages, ownNodes, 'meshtastic')).toBe('dm');

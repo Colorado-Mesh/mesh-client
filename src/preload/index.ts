@@ -507,8 +507,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
     clearMessages: (identityId: string) => ipcRenderer.invoke('db:clearMessages', identityId),
     clearNodes: () => ipcRenderer.invoke('db:clearNodes'),
     deleteNode: (nodeId: number) => ipcRenderer.invoke('db:deleteNode', nodeId),
-    migrateMeshtasticNodeNum: (oldNodeId: number, newNodeId: number, publicKeyHex: string) =>
-      ipcRenderer.invoke('db:migrateMeshtasticNodeNum', oldNodeId, newNodeId, publicKeyHex),
+    migrateMeshtasticNodeNum: (
+      oldNodeId: number,
+      newNodeId: number,
+      publicKeyHex: string,
+      identityId: string,
+    ) =>
+      ipcRenderer.invoke(
+        'db:migrateMeshtasticNodeNum',
+        oldNodeId,
+        newNodeId,
+        publicKeyHex,
+        identityId,
+      ),
     updateMessageStatus: (
       identityId: string,
       packetId: number,

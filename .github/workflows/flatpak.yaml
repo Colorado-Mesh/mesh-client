@@ -197,8 +197,17 @@ jobs:
           # version makes plain pip install a no-op (leaves storeDir= generator).
           # --no-deps: runtime deps come only from the hash-locked requirements file.
           # --no-build-isolation: poetry-core is that hash-locked build backend.
-          pip3 install --force-reinstall --no-cache-dir --no-deps --no-build-isolation \
+          mkdir -p "$RUNNER_TEMP/flatpak-node-generator-wheel"
+          python3 -m pip wheel --no-deps --no-build-isolation \
+            --wheel-dir "$RUNNER_TEMP/flatpak-node-generator-wheel" \
             "${FBTOOLS}@ac5a296ac6111aa2319daf532f609a067b88d8a9#subdirectory=node"
+          WHEEL=$(ls "$RUNNER_TEMP/flatpak-node-generator-wheel"/flatpak_node_generator-*.whl)
+          HASH=$(sha256sum "$WHEEL" | cut -d' ' -f1)
+          printf '%s --hash=sha256:%s\n' "$WHEEL" "$HASH" \
+            > "$RUNNER_TEMP/flatpak-node-generator-requirements.txt"
+          python3 -m pip install --require-hashes --only-binary=:all: --force-reinstall \
+            --no-cache-dir --no-deps --no-build-isolation \
+            -r "$RUNNER_TEMP/flatpak-node-generator-requirements.txt"
           # GitHub github.com/.../raw/... 404s; skip Playwright browser zips (Electron E2E).
           node scripts/patch-flatpak-node-generator-playwright.mjs
           # pnpm 11/12 use store v11 with lockfile 9; generator defaults to v10 and

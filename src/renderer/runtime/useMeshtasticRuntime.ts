@@ -162,6 +162,7 @@ import {
   readGpsRefreshIntervalSecs,
   readStoredStaticGps,
   resolveOurPosition,
+  subscribeStaticGpsChanged,
 } from '../lib/gpsSource';
 import {
   hydrateMeshtasticMessagesFromDb,
@@ -5182,12 +5183,43 @@ export function useMeshtasticRuntime() {
 
   const refreshOurPosition = useCallback(
     async (opts?: { allowTransmit?: boolean }): Promise<OurPosition | null> => {
-      // Dual-protocol: Meshtastic hook stays mounted when user switches to MeshCore; skip GPS work
-      // so we do not overwrite Meshtastic state or call getGpsFix / IP while MeshCore is active.
-      if (getStoredMeshProtocol() !== 'meshtastic') {
-        return null;
-      }
       const generation = ++refreshOurPositionGenerationRef.current;
+      // Dual-protocol: Meshtastic hook stays mounted when user switches to MeshCore; skip host
+      // GPS/IP and radio TX, but still apply a precise radio/static fix for geofences.
+      if (getStoredMeshProtocol() !== 'meshtastic') {
+        try {
+          const storedStatic = readStoredStaticGps();
+          const radioSelf = shouldPreferStaticOverDeviceGps()
+            ? null
+            : readRadioSelfPosition('meshtastic');
+          const hasRadio =
+            radioSelf?.lat != null &&
+            radioSelf?.lon != null &&
+            (Math.abs(radioSelf.lat) > 0.0001 || Math.abs(radioSelf.lon) > 0.0001);
+          if (!hasRadio && storedStatic == null) {
+            if (generation === refreshOurPositionGenerationRef.current) setOurPosition(null);
+            return null;
+          }
+          const pos = await resolveOurPosition(
+            radioSelf?.lat,
+            radioSelf?.lon,
+            storedStatic?.lat,
+            storedStatic?.lon,
+            radioSelf?.altitudeMeters,
+          );
+          if (generation !== refreshOurPositionGenerationRef.current) return null;
+          if (pos && (pos.source === 'device' || pos.source === 'static')) {
+            setOurPosition(pos);
+            return pos;
+          }
+          setOurPosition(null);
+          return null;
+        } finally {
+          if (generation === refreshOurPositionGenerationRef.current) {
+            setGpsLoading(false);
+          }
+        }
+      }
       setGpsLoading(true);
       const applyResolvedPositionToSelfNode = (
         pos: OurPosition,
@@ -5305,6 +5337,19 @@ export function useMeshtasticRuntime() {
       );
     });
   }, []);
+
+  useEffect(
+    () =>
+      subscribeStaticGpsChanged(() => {
+        void refreshOurPositionRef.current().catch((e: unknown) => {
+          console.debug(
+            '[useMeshtasticRuntime] refreshOurPosition after static GPS change ' +
+              errLikeToLogString(e),
+          );
+        });
+      }),
+    [],
+  );
 
   const sendPositionToDevice = useCallback(async (lat: number, lon: number, alt?: number) => {
     if (!deviceRef.current) return;

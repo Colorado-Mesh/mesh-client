@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   type ChatHistoryExportRow,
   formatChatHistoryExport,
   loadChatHistoryRows,
 } from './chat-history-export';
-import type { NodeSqliteDB } from './db-compat';
+import { NodeSqliteDB } from './db-compat';
+import { runSchemaUpgrade } from './db-schema-sync';
 
 function fakeDb(rows: Record<string, unknown>[]): NodeSqliteDB {
   return {
@@ -123,5 +124,77 @@ describe('chat history export', () => {
       expect(lines[1]).toContain("'+peer");
       expect(lines[1]).toContain(`'${payload.replaceAll('"', '""')}`);
     }
+  });
+});
+
+describe('chat history export sqlite scopes', () => {
+  let db: NodeSqliteDB;
+  beforeEach(() => {
+    db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  it('reads MeshCom rows from the offline persist slot', () => {
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('offline-meshcom', 'N0PEER', '*', 'persisted', 0, 100)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcom_messages (identity_id, from_call, to_call_or_group, text, channel_idx, timestamp)
+       VALUES ('id-live-session', 'N0PEER', '*', 'live', 0, 110)`,
+    ).run();
+    expect(
+      loadChatHistoryRows(db, {
+        protocol: 'meshcom',
+        identityId: 'id-live-session',
+        scope: { kind: 'all' },
+      }).map((r) => r.payload),
+    ).toEqual(['persisted']);
+  });
+
+  it('includes Meshtastic channel rows with to_node = 0', () => {
+    db.prepareOnce(
+      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, to_node)
+       VALUES ('offline-meshtastic', 5, 'Peer', 'zero dest', 1, 1000, 0)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, to_node)
+       VALUES ('offline-meshtastic', 5, 'Peer', 'dm', 1, 1001, 9)`,
+    ).run();
+    expect(
+      loadChatHistoryRows(db, {
+        protocol: 'meshtastic',
+        identityId: 'offline-meshtastic',
+        scope: { kind: 'channel', channel: 1 },
+      }).map((r) => r.payload),
+    ).toEqual(['zero dest']);
+  });
+
+  it('scopes MeshCore channel and DM export with the logical channel classifier', () => {
+    db.prepareOnce(
+      `INSERT INTO meshcore_messages (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, to_node)
+       VALUES ('offline-meshcore', 5, 'Peer', 'legacy dm', 2, 1000, 9)`,
+    ).run();
+    db.prepareOnce(
+      `INSERT INTO meshcore_messages (identity_id, sender_id, sender_name, payload, channel_idx, timestamp, to_node)
+       VALUES ('offline-meshcore', 5, 'Peer', 'group', 2, 1001, 4294967295)`,
+    ).run();
+    expect(
+      loadChatHistoryRows(db, {
+        protocol: 'meshcore',
+        identityId: 'offline-meshcore',
+        scope: { kind: 'channel', channel: 2 },
+      }).map((r) => r.payload),
+    ).toEqual(['group']);
+    expect(
+      loadChatHistoryRows(db, {
+        protocol: 'meshcore',
+        identityId: 'offline-meshcore',
+        scope: { kind: 'dm', peerNodeId: 9 },
+      }).map((r) => r.payload),
+    ).toEqual(['legacy dm']);
   });
 });

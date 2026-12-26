@@ -486,6 +486,61 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState()).toMatchObject({
       servers: { [LETSMESH]: 'disconnected' },
       sharedServers: [LETSMESH],
+      retryingServers: [LETSMESH],
     });
+  });
+
+  it('tracks backing-off observer sessions in retryingServers until they reconnect or error', () => {
+    pool.setObserver({ ...CONFIG, servers: [LETSMESH, MESHMAPPER] });
+    // Before any session exists, neither host is retrying.
+    expect(pool.getObserverState().retryingServers).toBeUndefined();
+
+    pool.connect(LETSMESH_ID, settings(LETSMESH, { maxRetries: 1 }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    expect(pool.getObserverState().retryingServers).toBeUndefined();
+
+    // Dropping into backoff reports the host in retryingServers.
+    accept(clients[0]);
+    clients[0].handlers.get('close')?.();
+    expect(pool.getObserverState()).toMatchObject({
+      servers: { [LETSMESH]: 'disconnected', [MESHMAPPER]: 'disconnected' },
+      retryingServers: [LETSMESH],
+    });
+
+    // Exhausting retries transitions the session to terminal error and removes it from retryingServers.
+    vi.advanceTimersByTime(65_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getObserverState().servers[LETSMESH]).toBe('error');
+    expect(pool.getObserverState().retryingServers).toBeUndefined();
+  });
+
+  it('keeps an observer-owned session in retryingServers even when a peer feed is in terminal error', () => {
+    pool.setObserver({ ...CONFIG, servers: [LETSMESH] });
+    pool.connect('feed-1', settings(LETSMESH, { maxRetries: 1 }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    // Exhaust the manual feed so it stays in the pool with status === 'error'.
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getObserverState().servers[LETSMESH]).toBe('error');
+
+    // Open an observer-owned session alongside the terminal peer, then drop it into backoff.
+    pool.connect(LETSMESH_ID, settings(LETSMESH, { maxRetries: 5 }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    const observerClient = clients.at(-1)!;
+    accept(observerClient);
+    observerClient.handlers.get('close')?.();
+
+    expect(pool.getObserverState()).toMatchObject({
+      servers: { [LETSMESH]: 'disconnected' },
+      retryingServers: [LETSMESH],
+    });
+    expect(pool.getObserverState().sharedServers).toBeUndefined();
   });
 });

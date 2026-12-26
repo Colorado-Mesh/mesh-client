@@ -937,6 +937,174 @@ describe('MeshcoreMqttAdapter — token refresh', () => {
       );
       expect(warnSpy.mock.calls.some((c) => /mcL151[89]/.test(String(c[0])))).toBe(false);
     });
+
+    it('warns with pool context on initial drop and demotes repeated backoff timeouts to debug', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const mqttMod = await import('mqtt');
+      adapter.disconnect();
+      adapter = new MeshcoreMqttAdapter('meshcore', {
+        connectionId: 'observer:coloradomesh',
+        role: 'feed',
+      });
+      const expiresAt = Date.now() + 60 * 60 * 1000;
+      adapter.on(MeshcoreMqttAdapter.EVENT_TOKEN_REFRESH_NEEDED, () => {
+        adapter.updateToken('fresh-token', expiresAt + 60_000, BASE_SETTINGS.server);
+      });
+      adapter.connect({ ...BASE_SETTINGS, tokenExpiresAt: expiresAt });
+
+      const lastHandlers = () => {
+        const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+          on: ReturnType<typeof vi.fn>;
+        };
+        const get = (name: string) =>
+          client.on.mock.calls.filter((c: unknown[]) => c[0] === name).at(-1)?.[1] as (
+            ...args: unknown[]
+          ) => void;
+        return {
+          connect: get('connect'),
+          error: get('error'),
+          close: get('close'),
+        };
+      };
+
+      // Initial failure warns once for timeout (mcL1518) and once for backoff attempt 1 (mcL0237).
+      let h = lastHandlers();
+      h.error(new Error('connack timeout'));
+      h.close();
+      expect(warnSpy).toHaveBeenCalledWith(
+        'mcL1518 [MeshCore MQTT] [feed:observer:coloradomesh] Connection timeout (will reconnect):',
+        'connack timeout',
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0237 [MeshCore MQTT] [feed:observer:coloradomesh] JWT broker: waiting 60000ms before token refresh (attempt 1/',
+        ),
+      );
+
+      // Subsequent backoff attempt stays at debug instead of flooding default logs.
+      warnSpy.mockClear();
+      debugSpy.mockClear();
+      vi.advanceTimersByTime(60_000);
+      h = lastHandlers();
+      h.error(new Error('connack timeout'));
+      h.close();
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(debugSpy).toHaveBeenCalledWith(
+        '[MeshCore MQTT] [feed:observer:coloradomesh] Connection timeout (will reconnect, retry 1):',
+        'connack timeout',
+      );
+      expect(debugSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '[MeshCore MQTT] [feed:observer:coloradomesh] JWT broker: waiting 120000ms before token refresh (attempt 2/',
+        ),
+      );
+
+      // After a stable session (>= 10 min for MeshCore), a new timeout warns again even though retryCount was > 0.
+      warnSpy.mockClear();
+      vi.advanceTimersByTime(120_000);
+      h = lastHandlers();
+      h.connect();
+      vi.advanceTimersByTime(MESHCORE_MQTT_CONNECTION_STABLE_THRESHOLD_MS + 1_000);
+      h.error(new Error('Keepalive timeout'));
+      h.close();
+      expect(warnSpy).toHaveBeenCalledWith(
+        'mcL1518 [MeshCore MQTT] [feed:observer:coloradomesh] Connection timeout (will reconnect):',
+        'Keepalive timeout',
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'mcL0237 [MeshCore MQTT] [feed:observer:coloradomesh] JWT broker: waiting 60000ms before token refresh (attempt 1/',
+        ),
+      );
+    });
+
+    it('warns on initial non-JWT drop (mcL1519/mcL0239) and demotes retries to debug', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const mqttMod = await import('mqtt');
+      adapter.connect({ ...BASE_SETTINGS });
+
+      const lastHandlers = () => {
+        const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+          on: ReturnType<typeof vi.fn>;
+        };
+        const get = (name: string) =>
+          client.on.mock.calls.filter((c: unknown[]) => c[0] === name).at(-1)?.[1] as (
+            ...args: unknown[]
+          ) => void;
+        return { error: get('error'), close: get('close') };
+      };
+
+      const err = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+      let h = lastHandlers();
+      h.error(err);
+      h.close();
+      expect(warnSpy).toHaveBeenCalledWith(
+        'mcL1519 [MeshCore MQTT] Network error (will reconnect):',
+        'read ECONNRESET',
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('mcL0239 [MeshCore MQTT] Reconnecting in 500ms (attempt 1/'),
+      );
+
+      warnSpy.mockClear();
+      debugSpy.mockClear();
+      vi.advanceTimersByTime(500);
+      h = lastHandlers();
+      h.error(err);
+      h.close();
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(debugSpy).toHaveBeenCalledWith(
+        '[MeshCore MQTT] Network error (will reconnect, retry 1):',
+        'read ECONNRESET',
+      );
+      expect(debugSpy).toHaveBeenCalledWith(
+        expect.stringContaining('[MeshCore MQTT] Reconnecting in 120000ms (attempt 2/'),
+      );
+    });
+
+    it('logs the final transient error at warn (mcL1670) when retries are exhausted', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const onError = vi.fn();
+      adapter.on('error', onError);
+      const mqttMod = await import('mqtt');
+      adapter.connect({ ...BASE_SETTINGS, maxRetries: 2 });
+
+      const lastHandlers = () => {
+        const client = vi.mocked(mqttMod.connect).mock.results.at(-1)!.value as {
+          on: ReturnType<typeof vi.fn>;
+        };
+        const get = (name: string) =>
+          client.on.mock.calls.filter((c: unknown[]) => c[0] === name).at(-1)?.[1] as (
+            ...args: unknown[]
+          ) => void;
+        return { error: get('error'), close: get('close') };
+      };
+
+      // Attempt 1 fails with connack timeout; attempt 2 fails with ETIMEDOUT; retry 3 exhausts maxRetries.
+      let h = lastHandlers();
+      h.error(new Error('connack timeout'));
+      h.close();
+      vi.advanceTimersByTime(500);
+      h = lastHandlers();
+      h.error(Object.assign(new Error('read ETIMEDOUT'), { code: 'ETIMEDOUT' }));
+      h.close();
+      warnSpy.mockClear();
+      vi.advanceTimersByTime(120_000);
+      h = lastHandlers();
+      h.error(new Error('Keepalive timeout'));
+      h.close();
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        'mcL1670 [MeshCore MQTT] Connection lost after 2 reconnect attempts (last error: Keepalive timeout)',
+      );
+      expect(onError).toHaveBeenCalledWith('Connection lost after 2 reconnect attempts');
+    });
   });
 
   describe('connack timeout during connect', () => {

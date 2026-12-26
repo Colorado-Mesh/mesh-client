@@ -798,6 +798,9 @@ describe('MeshCom clear helpers', () => {
     const clearDm = handlers.get('db:clearMeshcomDmMessages');
     expect(clearDm).toBeTypeOf('function');
     expect(() => clearDm?.({})).toThrow('MeshCom database unavailable');
+    const deleteContact = handlers.get('db:deleteMeshcomContact');
+    expect(deleteContact).toBeTypeOf('function');
+    expect(() => deleteContact?.({})).toThrow('MeshCom database unavailable');
   });
 
   it('ignores far-future received_at beyond maxQueryableChatReceiptMs in both db:getMeshcomMessages and pruneMeshcomMessagesByCountOn', () => {

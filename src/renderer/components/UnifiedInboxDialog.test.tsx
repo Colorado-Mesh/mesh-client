@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -7,6 +7,7 @@ import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 import { loadStarred } from '@/renderer/lib/chatPanelProtocolStorage';
 import type { ChatMessage } from '@/renderer/lib/types';
 import { buildUnifiedInboxItems, loadDismissedInboxKeys } from '@/renderer/lib/unifiedInbox';
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
 import { UnifiedInboxDialog, type UnifiedInboxDialogProps } from './UnifiedInboxDialog';
@@ -99,6 +100,30 @@ describe('UnifiedInboxDialog', () => {
       limit: 1,
     });
     expect(items.map((item) => item.message.payload)).toEqual(['payload 3']);
+  });
+
+  it('hides Mesh Beacon rows when their channel hides beacons and reveals them on unhide', async () => {
+    useMeshBeaconStore.setState({
+      fingerprints: {},
+      hiddenChannels: new Set(['meshtastic:ch:0']),
+    });
+    try {
+      renderInbox({
+        messagesByProtocol: {
+          meshtastic: [msg(1, { meshBeacon: { source: 'port37' } })],
+          meshcore: [],
+          reticulum: [],
+          meshcom: [],
+        },
+      });
+      expect(screen.queryByText('payload 1')).not.toBeInTheDocument();
+      act(() => {
+        useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+      });
+      expect(await screen.findByText('payload 1')).toBeInTheDocument();
+    } finally {
+      useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    }
   });
 
   it('jumps to the source conversation and closes when a row is clicked', async () => {

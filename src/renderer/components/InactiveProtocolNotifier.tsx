@@ -68,6 +68,10 @@ export function InactiveProtocolNotifier({
   const { t } = useTranslation();
   const { addToast } = useToast();
   const resolvedMessages = messagesByProtocol;
+  const enabledProtocolsRef = useRef(enabledProtocols);
+  useEffect(() => {
+    enabledProtocolsRef.current = enabledProtocols;
+  }, [enabledProtocols]);
   const seenKeysRef = useRef<Record<MeshProtocol, Map<string, number>> | null>(null);
   const prevLenRef = useRef<Record<MeshProtocol, number> | null>(null);
   const hadNonEmptyRef = useRef<Record<MeshProtocol, boolean> | null>(null);
@@ -146,6 +150,7 @@ export function InactiveProtocolNotifier({
             } catch (e: unknown) {
               console.debug('[renderer/components/InactiveProtocolNotifier] catch:', e);
             }
+            if (!enabledProtocolsRef.current.includes(protocol)) return;
             const currentRules = new Map(getChatKeywordAlertRules().map((rule) => [rule.id, rule]));
             const nowMs = Date.now();
             for (const rule of matched) {

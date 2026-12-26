@@ -45,7 +45,7 @@ export function ChatKeywordAlertsSettings() {
       try {
         await saveChatKeywordAlertRules(next);
       } catch (e) {
-        console.warn('mcL0441 [ChatKeywordAlerts] save failed ' + errLikeToLogString(e));
+        console.warn('mcL1671 [ChatKeywordAlerts] save failed ' + errLikeToLogString(e));
         setError(t('chatKeywordAlerts.saveFailed'));
       } finally {
         setBusy(false);

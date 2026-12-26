@@ -24,7 +24,7 @@ describe('useProtocolChatMessages', () => {
     useNodeStore.setState({ nodes: {} });
   });
 
-  it('badges own-node Mesh Beacon text rows and hides beacons on hidden channels', () => {
+  it('badges own-node Mesh Beacon text rows and keeps hidden-channel beacons in the shared stream', () => {
     const self = 0x12345678;
     useMeshBeaconStore.setState({
       fingerprints: {
@@ -67,11 +67,22 @@ describe('useProtocolChatMessages', () => {
     });
     expect(result.current.find((m) => m.packetId === 12)?.meshBeacon?.source).toBe('port37');
 
+    // Visibility is a display preference: hiding/unhiding beacons must not change the
+    // shared stream that notification and screen-reader diffs consume.
+    const streamBeforeToggle = result.current;
     act(() => {
       useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
     });
-    expect(result.current.find((m) => m.packetId === 12)).toBeUndefined();
-    expect(result.current.find((m) => m.packetId === 11)).toBeUndefined();
+    expect(result.current).toBe(streamBeforeToggle);
+    expect(result.current.find((m) => m.packetId === 11)?.meshBeacon).toEqual({
+      source: 'own-text',
+      ownBroadcastIntervalSecs: 3600,
+    });
+    expect(result.current.find((m) => m.packetId === 12)?.meshBeacon?.source).toBe('port37');
+    act(() => {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    });
+    expect(result.current).toBe(streamBeforeToggle);
     useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set<string>() });
   });
 

@@ -45,6 +45,7 @@ vi.mock('../lib/desktopNotification', () => ({
 }));
 
 import { resetActiveChatPanelProtocolsForTests } from '../lib/chatInactiveNotifications';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import { InactiveProtocolNotifier } from './InactiveProtocolNotifier';
 
 function msg(id: number): ChatMessage {
@@ -106,6 +107,51 @@ describe('InactiveProtocolNotifier', () => {
       );
     });
     expect(playMessageNotification).toHaveBeenCalledWith('dm');
+  });
+
+  it('does not deliver a queued keyword alert after the protocol is disabled', async () => {
+    const rule = {
+      id: 'rule-1',
+      pattern: 'mayday',
+      regex: true,
+      caseSensitive: false,
+      scope: 'all',
+    };
+    let resolveMatch: ((value: unknown[]) => void) | undefined;
+    matchChatKeywordAlertRules.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMatch = resolve;
+        }) as unknown as unknown[],
+    );
+    getChatKeywordAlertRules.mockReturnValue([rule]);
+    const enabled: MeshProtocol[] = ['meshtastic', 'meshcore'];
+    const { rerender } = render(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={byProtocol(1)}
+        enabledProtocols={enabled}
+      />,
+    );
+    const next = byProtocol(1);
+    next.meshcore.push({ ...msg(2), payload: 'MAYDAY relay' });
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={next}
+        enabledProtocols={enabled}
+      />,
+    );
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={next}
+        enabledProtocols={['meshtastic']}
+      />,
+    );
+    resolveMatch?.([rule]);
+    await Promise.resolve();
+    expect(fireNotification).not.toHaveBeenCalled();
   });
 
   it('toasts new messages on an enabled inactive protocol', () => {
@@ -179,6 +225,40 @@ describe('InactiveProtocolNotifier', () => {
       />,
     );
     expect(addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not play ordinary sound or OS notifications for hidden-channel Mesh Beacons', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    try {
+      const { rerender } = render(
+        <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+      );
+      rerender(
+        <InactiveProtocolNotifier
+          activeProtocol="meshcore"
+          messagesByProtocol={{
+            ...byProtocol(0),
+            meshtastic: [
+              {
+                storeId: 'beacon-1',
+                sender_id: 42,
+                sender_name: 'BEACON',
+                payload: 'beacon text',
+                channel: 0,
+                timestamp: 1000,
+                meshBeacon: { source: 'port37' },
+              },
+            ],
+          }}
+        />,
+      );
+      expect(playMessageNotification).not.toHaveBeenCalled();
+      expect(notifyInactiveChat).not.toHaveBeenCalled();
+      expect(addToast).not.toHaveBeenCalled();
+    } finally {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    }
   });
 
   it('plays sound and raises OS desktop notifications for MeshCom while inactive or backgrounded', () => {

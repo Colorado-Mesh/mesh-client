@@ -310,7 +310,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
               <Button
                 size="sm"
                 onClick={() => {
-                  void reconcileMeshcoreObserver({ retryErrors: true });
+                  void reconcileMeshcoreObserver({ retryErrors: true, retryBackoff: true });
                 }}
               >
                 {t('common.retry')}

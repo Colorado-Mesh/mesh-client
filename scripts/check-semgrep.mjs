@@ -101,6 +101,7 @@ export const FULL_SCAN_EXCLUDES = [
   'release',
   'coverage',
   'reticulum-sidecar/target',
+  'reticulum-sidecar/vendor',
   '.rsstack',
   'test-results',
   'docs',

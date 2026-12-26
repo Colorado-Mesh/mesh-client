@@ -5,11 +5,7 @@ import {
   setLiveChannelKeys,
 } from '../../stores/liveChannelKeyStore';
 import type { ChatMessage } from '../types';
-import {
-  filterHiddenMeshBeaconMessages,
-  isMeshBeaconHiddenInChannel,
-  meshBeaconChannelPrefToken,
-} from './meshBeaconChannelView';
+import { isMeshBeaconHiddenInChannel, meshBeaconChannelPrefToken } from './meshBeaconChannelView';
 
 function beaconMsg(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -57,16 +53,5 @@ describe('meshBeaconChannelView', () => {
         hidden,
       ),
     ).toBe(false);
-  });
-
-  it('filters hidden beacon rows from the chat list', () => {
-    const rows = [
-      beaconMsg({ id: 1, channel: 0 }),
-      beaconMsg({ id: 2, channel: 1 }),
-      { ...beaconMsg({ id: 3, channel: 1 }), meshBeacon: undefined },
-    ];
-    const filtered = filterHiddenMeshBeaconMessages(rows, new Set(['meshtastic:ch:1']));
-    expect(filtered.map((m) => m.id)).toEqual([1, 3]);
-    expect(filterHiddenMeshBeaconMessages(rows, new Set())).toBe(rows);
   });
 });

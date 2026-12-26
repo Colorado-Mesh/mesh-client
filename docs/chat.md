@@ -1,6 +1,6 @@
 # Chat
 
-The **Chat** tab is where you read and send messages on Meshtastic, MeshCore, and Reticulum. This guide covers what Chat is on each protocol, how conversations are organized, the composer, searching and the unified inbox, scheduled send, and how to read delivery status honestly. For developer internals (storage, ingest, dedup), see [Chat panel (developer reference)](development/chat.md). For stuck or missing messages, see [Troubleshooting — Chat, nodes, and notifications](troubleshooting.md#chat-nodes-and-notifications).
+The **Chat** tab is where you read and send messages on Meshtastic, MeshCore, Reticulum, and MeshCom. This guide covers what Chat is on each protocol, how conversations are organized, the composer, searching and the unified inbox, scheduled send, and how to read delivery status honestly. For developer internals (storage, ingest, dedup), see [Chat panel (developer reference)](development/chat.md). For stuck or missing messages, see [Troubleshooting — Chat, nodes, and notifications](troubleshooting.md#chat-nodes-and-notifications).
 
 ---
 
@@ -13,6 +13,7 @@ Chat is one shared layout with protocol-specific plumbing underneath. Protocol a
 | Meshtastic | Channels and direct messages (DMs)                                     | Long text is split into numbered parts automatically                          |
 | MeshCore   | Channels and direct messages. Rooms (BBS) have their own **Rooms** tab | One radio packet per message; text that does not fit is blocked, never split  |
 | Reticulum  | LXMF direct messages only. Hub rooms live on the separate **RRC** tab  | Large text limit; no packet-style splitting (attachments and voice memos too) |
+| MeshCom    | GRC channels and text-only direct messages                             | Text only; attachments, voice, and GIFs are not available                     |
 
 On Reticulum, Chat has no channel chips. Pick a contact, paste a 32-character destination hash or an `lxmf://` address, or open a peer from the Nodes tab. See [Reticulum — Chat (LXMF)](reticulum.md#chat-lxmf) and [Reticulum — RRC](reticulum.md#rrc-reticulum-relay-chat).
 

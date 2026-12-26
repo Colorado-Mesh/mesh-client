@@ -47,6 +47,34 @@ export function loadProtocolMqttSettings(protocol: MeshProtocol): MQTTSettings {
   return readMeshtasticMqttSettingsFromStorage();
 }
 
+/** Broker preferences only; credentials are persisted separately in secure storage. */
+function mqttPreferencesForStorage(
+  settings: MQTTSettings,
+): Omit<MQTTSettings, 'password' | 'channelPsks'> {
+  const preferences: Omit<MQTTSettings, 'password' | 'channelPsks'> = {
+    server: settings.server,
+    port: settings.port,
+    username: settings.username,
+    topicPrefix: settings.topicPrefix,
+    autoLaunch: settings.autoLaunch,
+  };
+  if (settings.maxRetries !== undefined) preferences.maxRetries = settings.maxRetries;
+  if (settings.tlsInsecure !== undefined) preferences.tlsInsecure = settings.tlsInsecure;
+  if (settings.tlsEnabled !== undefined) preferences.tlsEnabled = settings.tlsEnabled;
+  if (settings.mqttTransportProtocol !== undefined) {
+    preferences.mqttTransportProtocol = settings.mqttTransportProtocol;
+  }
+  if (settings.useWebSocket !== undefined) preferences.useWebSocket = settings.useWebSocket;
+  if (settings.keepalive !== undefined) preferences.keepalive = settings.keepalive;
+  if (settings.meshcorePacketLoggerEnabled !== undefined) {
+    preferences.meshcorePacketLoggerEnabled = settings.meshcorePacketLoggerEnabled;
+  }
+  if (settings.tokenExpiresAt !== undefined) preferences.tokenExpiresAt = settings.tokenExpiresAt;
+  if (settings.wsPath !== undefined) preferences.wsPath = settings.wsPath;
+  if (settings.clientId !== undefined) preferences.clientId = settings.clientId;
+  return preferences;
+}
+
 function persistMqttSettingsInternal(
   key: string,
   settings: MQTTSettings,
@@ -54,7 +82,8 @@ function persistMqttSettingsInternal(
 ): Promise<boolean> {
   if (shouldCommit && !shouldCommit()) return Promise.resolve(false);
   const secretKey = mqttSecretKeyForStorageKey(key);
-  const { password, channelPsks, ...preferences } = settings;
+  const { password, channelPsks } = settings;
+  const preferences = mqttPreferencesForStorage(settings);
   const serialized = JSON.stringify({ password, channelPsks });
   if (isProtectedSecureSecretUnavailable(secretKey)) {
     const loaded = loadProtocolMqttSettings(protocolForMqttSecretKey(secretKey));

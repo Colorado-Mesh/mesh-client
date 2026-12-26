@@ -17,6 +17,7 @@ import {
   isUnsafeChatKeywordRegex,
   matchChatKeywordAlertRules,
   normalizeChatKeywordAlertRules,
+  resetChatKeywordAlertRegexWorkerForTests,
   saveChatKeywordAlertRules,
 } from './chatKeywordAlerts';
 
@@ -71,4 +72,50 @@ describe('chatKeywordAlerts', () => {
     ).toEqual(['b']);
     expect(await matchChatKeywordAlertRules('heard KD0ABC-1', 'meshcore')).toEqual([]);
   });
+
+  it('does not let one regex timeout cancel a sibling in-flight match', async () => {
+    resetChatKeywordAlertRegexWorkerForTests();
+    await saveChatKeywordAlertRules([
+      { id: 'slow', pattern: 'alpha', regex: true, caseSensitive: false, scope: 'all' },
+      { id: 'fast', pattern: 'bravo', regex: true, caseSensitive: false, scope: 'all' },
+    ]);
+
+    class FakeWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      private blocked = false;
+      postMessage(data: { id: number; text: string }) {
+        if (this.blocked || data.text.includes('hang')) {
+          this.blocked = true;
+          return;
+        }
+        queueMicrotask(() => {
+          this.onmessage?.({ data: { id: data.id, matched: 'fast' } } as MessageEvent);
+          this.onmessage?.({ data: { id: data.id, done: true } } as MessageEvent);
+        });
+      }
+      terminate() {
+        this.onmessage = null;
+      }
+    }
+
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubGlobal(
+      'Blob',
+      class {
+        constructor(public parts: unknown[]) {}
+      },
+    );
+    vi.stubGlobal('URL', {
+      createObjectURL: () => 'blob:regex',
+      revokeObjectURL: () => {},
+    });
+
+    const hanging = matchChatKeywordAlertRules('hang alpha', 'meshtastic');
+    const sibling = matchChatKeywordAlertRules('bravo', 'meshtastic');
+    await expect(hanging).resolves.toEqual([]);
+    await expect(sibling).resolves.toEqual([expect.objectContaining({ id: 'fast' })]);
+    resetChatKeywordAlertRegexWorkerForTests();
+    vi.unstubAllGlobals();
+  }, 5_000);
 });

@@ -6,3 +6,5 @@ message: >-
   audited dependency instead of adding an unsafe block or function.
 rule:
   pattern: unsafe { $$$BODY }
+ignores:
+  - 'reticulum-sidecar/vendor/**'

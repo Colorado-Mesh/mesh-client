@@ -482,6 +482,19 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Meshtastic node-renumber SQL — keep out of measured main `index.js`.
+  // Externalize electron: log-service imports `app`; bundling the npm launcher breaks packaged main.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/meshtasticNodeRenumber.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'meshtastic-node-renumber.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
 
   // Scheduled-broadcasts interval CHECK strip — keep out of measured main `index.js`.
   await esbuild.build({

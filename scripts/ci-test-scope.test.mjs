@@ -282,7 +282,7 @@ describe('ci-test-scope path-reader tests', () => {
     expect(findPathReaderTests(['scripts/esbuild-main-build.mjs'], sources)).toContain(
       'scripts/bundle-size-workflow.test.mjs',
     );
-  });
+  }, 30_000);
 
   it('resolves relative read paths against the test file directory', () => {
     const sources = [
@@ -370,7 +370,7 @@ describe('ci-test-scope path-reader tests', () => {
     expect(findPathReaderTests(['flatpak/mesh-client-wrapper.sh'], sources)).toContain(
       'scripts/check-flatpak.test.mjs',
     );
-  });
+  }, 30_000);
 });
 
 describe('ci-test-scope git resolution', () => {

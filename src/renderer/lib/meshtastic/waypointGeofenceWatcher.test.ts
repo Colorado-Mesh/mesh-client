@@ -103,5 +103,47 @@ describe('waypoint geofence watcher', () => {
       favoriteNodeIds: new Set([999]),
     });
     expect(notFavorite.alerts).toEqual([]);
+    expect(lowAccuracy.state.get(7)?.inside).toBe(false);
+  });
+
+  it('keeps previous inside/outside state when the current fix cannot be evaluated', () => {
+    const wp = baseWaypoint();
+    const previous = evaluateWaypointGeofences({
+      waypoints: { [wp.id]: wp },
+      position: pos(40.1, -104.9903),
+      nowMs: 1_000,
+    }).state;
+    const dropped = evaluateWaypointGeofences({
+      waypoints: { [wp.id]: wp },
+      position: pos(39.7392, -104.9903, 'ip'),
+      previous,
+      nowMs: 2_000,
+    });
+    expect(dropped.alerts).toEqual([]);
+    expect(dropped.state.get(7)?.inside).toBe(false);
+    const entered = evaluateWaypointGeofences({
+      waypoints: { [wp.id]: wp },
+      position: pos(39.7392, -104.9903),
+      previous: dropped.state,
+      nowMs: 10_000,
+    });
+    expect(entered.alerts.map((a) => a.kind)).toEqual(['enter']);
+  });
+
+  it('drops preserved state for a waypoint that is no longer present', () => {
+    const wp = baseWaypoint();
+    const previous = evaluateWaypointGeofences({
+      waypoints: { [wp.id]: wp },
+      position: pos(40.1, -104.9903),
+      nowMs: 1_000,
+    }).state;
+    const dropped = evaluateWaypointGeofences({
+      waypoints: { 8: baseWaypoint({ id: 8, name: 'Replacement' }) },
+      position: pos(39.7392, -104.9903, 'ip'),
+      previous,
+      nowMs: 2_000,
+    });
+    expect(dropped.state.has(7)).toBe(false);
+    expect(dropped.state.has(8)).toBe(false);
   });
 });

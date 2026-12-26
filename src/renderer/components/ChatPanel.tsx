@@ -2168,6 +2168,7 @@ function ChatPanel({
   }, [channels, meshcoreChannelSources, protocol]);
 
   const unreadCounts = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(weatherHideInChannels);
     touch(weatherConfig);
     touch(wordFilterEnabled);
@@ -2183,6 +2184,7 @@ function ChatPanel({
     );
   }, [
     configuredChannelIndices,
+    meshBeaconHiddenChannels,
     ownNodeIdSet,
     persistedLastRead,
     protocol,
@@ -2195,6 +2197,7 @@ function ChatPanel({
   ]);
 
   const unreadMecpSeverity = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(weatherHideInChannels);
     touch(weatherConfig);
     return computeUnreadMecpSeverityByView(
@@ -2208,6 +2211,7 @@ function ChatPanel({
   }, [
     chatUnreadDmOptions,
     configuredChannelIndices,
+    meshBeaconHiddenChannels,
     ownNodeIdSet,
     persistedLastRead,
     protocol,
@@ -3003,6 +3007,9 @@ function ChatPanel({
       if (msg.isHistory) return false;
       if (msg.emoji && (msg.replyId != null || msg.reticulum_reply_to_hash)) return false;
       if (protocol === 'meshcore' && isMeshcoreRoomChatMessage(msg)) return false;
+      if (protocol === 'meshtastic' && isMeshBeaconHiddenInChannel(msg, meshBeaconHiddenChannels)) {
+        return false;
+      }
       const peer = resolveDmPeer(msg);
       const msgViewKey = peer != null ? `dm:${peer}` : `ch:${msg.channel}`;
       if (msgViewKey !== viewKey) return false;
@@ -3060,6 +3067,7 @@ function ChatPanel({
     wordFilterWords,
     wordFilterDisabledConversations,
     applyNearBottomReadState,
+    meshBeaconHiddenChannels,
     outerScrollMetricsRootRef,
     viewMode,
     weatherConfig,
@@ -4308,21 +4316,23 @@ function ChatPanel({
                   : { kind: 'channel' as const, channel };
               const result = await window.electronAPI.chat.exportHistory({
                 protocol,
-                identityId,
+                identityId: protocol === 'meshcom' ? meshcomPersistIdentityId() : identityId,
                 scope,
                 format: 'jsonl',
               });
               if (result.success || result.reason === 'cancelled') return;
-              // If full-history export exceeds its row/byte budget, fall back to the loaded
-              // window instead of leaving the user with no recovery path.
-              if (!(await exportLoaded())) {
-                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              // Fall back to the loaded window only when full-history export exceeds its
+              // row/byte budget. Empty history and write failures stay errors.
+              if (result.reason === 'limit') {
+                if (!(await exportLoaded())) {
+                  setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                }
+                return;
               }
+              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
             } catch (e: unknown) {
               console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
-              if (!(await exportLoaded())) {
-                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
-              }
+              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
             }
           })();
         },

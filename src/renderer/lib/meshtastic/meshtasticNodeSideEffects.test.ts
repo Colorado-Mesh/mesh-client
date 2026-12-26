@@ -463,7 +463,7 @@ describe('attachMeshtasticNodeSideEffects', () => {
       },
       IDENTITY,
     );
-    expect(migrate).toHaveBeenCalledWith(PEER, renumbered, 'ab'.repeat(32));
+    expect(migrate).toHaveBeenCalledWith(PEER, renumbered, 'ab'.repeat(32), IDENTITY);
     detach();
   });
 

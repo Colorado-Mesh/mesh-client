@@ -54,6 +54,7 @@ import { resetVisibleMeshProtocolForTests } from './lib/visibleMeshProtocolStore
 import { mockConsoleWarn } from './lib/vitestConsoleMock';
 import { setConnection, useConnectionStore } from './stores/connectionStore';
 import { useIdentityStore } from './stores/identityStore';
+import { useMeshBeaconStore } from './stores/meshBeaconStore';
 import { useMessageStore } from './stores/messageStore';
 import { upsertNode, useNodeStore } from './stores/nodeStore';
 
@@ -1159,6 +1160,58 @@ describe('App shell layout', () => {
     } else {
       await act(async () => {});
       expect(playMessageNotificationMock).not.toHaveBeenCalled();
+    }
+  });
+
+  it('notifies a visible message even when a hidden beacon is the last row in a net-growing batch', async () => {
+    getStoredMeshProtocolMock.mockReturnValue('meshcore');
+    useMeshBeaconStore.setState({
+      fingerprints: {},
+      hiddenChannels: new Set(['meshtastic:ch:0']),
+    });
+    try {
+      const ts = Date.now();
+      const old = (n: number): ChatMessage => ({
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: `old ${n}`,
+        channel: 0,
+        timestamp: ts - 10_000 + n,
+        status: 'acked',
+      });
+      const base = [old(1), old(2)];
+      syncMeshtasticMessagesToStore(base);
+      renderApp();
+      playMessageNotificationMock.mockClear();
+
+      act(() => {
+        syncMeshtasticMessagesToStore([
+          base[1],
+          {
+            sender_id: 2,
+            sender_name: 'Alice',
+            payload: 'visible arrival',
+            channel: 0,
+            timestamp: ts,
+            status: 'acked',
+          },
+          {
+            sender_id: 3,
+            sender_name: 'Beacon',
+            payload: 'hidden beacon',
+            channel: 0,
+            timestamp: ts + 1,
+            status: 'acked',
+            meshBeacon: { source: 'port37' },
+          },
+        ]);
+      });
+
+      await waitFor(() => {
+        expect(playMessageNotificationMock).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
     }
   });
 
@@ -2543,6 +2596,50 @@ describe('App accessibility', () => {
         expect.objectContaining({ unread: 3 }),
       );
     });
+  });
+
+  it('recalculates rail Chat unread when Mesh Beacon visibility toggles', async () => {
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    try {
+      const beacon = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: 'beacon text',
+        channel: 0,
+        timestamp: Date.now(),
+        status: 'acked' as const,
+        meshBeacon: { source: 'port37' as const },
+      };
+      const initialDevice = {
+        ...createDeviceMock(),
+        state: { status: 'configured', myNodeNum: 1, connectionType: null },
+        selfNodeId: 1,
+        messages: [beacon],
+      };
+      useDeviceMock.mockReturnValue(initialDevice);
+      syncMeshtasticMessagesToStore([beacon]);
+      renderApp();
+
+      await waitFor(() => {
+        expect(railButton('Chat, 1 unread')).toBeInTheDocument();
+      });
+
+      act(() => {
+        useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+      });
+      await waitFor(() => {
+        expect(queryRailButton(/Chat.*unread/i)).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+      });
+      await waitFor(() => {
+        expect(railButton('Chat, 1 unread')).toBeInTheDocument();
+      });
+    } finally {
+      useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    }
   });
 
   it('does not count Meshtastic unread on channels not programmed on the connected radio', async () => {

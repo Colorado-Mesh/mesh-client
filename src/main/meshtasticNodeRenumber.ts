@@ -1,6 +1,7 @@
 import type { MigrateMeshtasticNodeNumResult } from '../shared/electron-api.types';
 import { meshtasticNodeNumFromPublicKeyHex } from '../shared/meshtasticNodeNumFromPublicKey';
 import { MESHTASTIC_BROADCAST_NODE_NUM } from '../shared/nodeNameUtils';
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
 import { sanitizeLogMessage } from './log-service';
 
@@ -22,7 +23,11 @@ function validNodeNum(raw: unknown): number | null {
   return n;
 }
 
-const NOT_MIGRATED: MigrateMeshtasticNodeNumResult = { migrated: false, messagesUpdated: 0 };
+const NOT_MIGRATED: MigrateMeshtasticNodeNumResult = {
+  migrated: false,
+  messagesUpdated: 0,
+  retiredSharedNode: false,
+};
 
 /**
  * Firmware 2.8 derives the node number from the public key, so a firmware upgrade (or
@@ -39,11 +44,19 @@ export function migrateMeshtasticNodeNumInDb(
   oldNumRaw: unknown,
   newNumRaw: unknown,
   publicKeyHexRaw: unknown,
+  identityIdRaw: unknown,
 ): MigrateMeshtasticNodeNumResult {
   const oldNum = validNodeNum(oldNumRaw);
   const newNum = validNodeNum(newNumRaw);
   const publicKeyHex = meshtasticNodePublicKeyHexOrNull(publicKeyHexRaw);
-  if (oldNum === null || newNum === null || publicKeyHex === null || oldNum === newNum) {
+  const identityId = typeof identityIdRaw === 'string' ? identityIdRaw.trim() : '';
+  if (
+    oldNum === null ||
+    newNum === null ||
+    publicKeyHex === null ||
+    oldNum === newNum ||
+    !identityId
+  ) {
     return NOT_MIGRATED;
   }
   if (meshtasticNodeNumFromPublicKeyHex(publicKeyHex) !== newNum) return NOT_MIGRATED;
@@ -51,57 +64,78 @@ export function migrateMeshtasticNodeNumInDb(
   const oldRow = db
     .prepare('SELECT public_key, favorited FROM nodes WHERE node_id = ?')
     .get<{ public_key: string | null; favorited: number | null }>(oldNum);
-  if (oldRow?.public_key?.toLowerCase() !== publicKeyHex) return NOT_MIGRATED;
   const newRow = db
     .prepare('SELECT public_key FROM nodes WHERE node_id = ?')
     .get<{ public_key: string | null }>(newNum);
   const newRowKey = meshtasticNodePublicKeyHexOrNull(newRow?.public_key);
   if (newRowKey !== null && newRowKey !== publicKeyHex) return NOT_MIGRATED;
+  // A prior identity may already have retired the shared old node row. The new-number
+  // key is then the remaining evidence that this identity can finish its own rewrite.
+  if (oldRow) {
+    if (oldRow.public_key?.toLowerCase() !== publicKeyHex) return NOT_MIGRATED;
+  } else if (newRowKey !== publicKeyHex) {
+    return NOT_MIGRATED;
+  }
 
   try {
     return db.transaction(() => {
+      const identitySql = "(identity_id=? OR(identity_id='' AND ?=?))";
+      const identityBinds = [identityId, identityId, OFFLINE_MESHTASTIC_IDENTITY_ID] as const;
       const moved = db
-        .prepare('UPDATE OR IGNORE messages SET sender_id = ? WHERE sender_id = ?')
-        .run(newNum, oldNum).changes;
-      db.prepare('DELETE FROM messages WHERE sender_id = ?').run(oldNum);
-      const toMoved = db
-        .prepare('UPDATE messages SET to_node = ? WHERE to_node = ?')
-        .run(newNum, oldNum).changes;
-      db.prepare('UPDATE messages SET radio_node_id = ? WHERE radio_node_id = ?').run(
-        newNum,
+        .prepare(
+          `UPDATE OR IGNORE messages SET sender_id = ? WHERE sender_id = ? AND ${identitySql}`,
+        )
+        .run(newNum, oldNum, ...identityBinds).changes;
+      db.prepare(`DELETE FROM messages WHERE sender_id = ? AND ${identitySql}`).run(
         oldNum,
+        ...identityBinds,
       );
-
-      if (newRow) {
-        db.prepare(
-          `UPDATE nodes SET
-             favorited = MAX(COALESCE(favorited, 0), ?),
-             public_key = COALESCE(public_key, ?)
-           WHERE node_id = ?`,
-        ).run(oldRow.favorited ?? 0, publicKeyHex, newNum);
-        db.prepare('DELETE FROM nodes WHERE node_id = ?').run(oldNum);
-      } else {
-        db.prepare('UPDATE nodes SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
-      }
-
-      // position_history and node_notes have no protocol column and are also written
-      // for MeshCore. contact_groups / contact_group_members are MeshCore-only.
-      const meshcoreOwnsId = db
-        .prepare('SELECT 1 FROM meshcore_contacts WHERE node_id = ? OR node_id = ?')
-        .get(oldNum, newNum);
-      if (meshcoreOwnsId == null) {
-        db.prepare('UPDATE OR IGNORE node_notes SET node_id = ? WHERE node_id = ?').run(
-          newNum,
-          oldNum,
-        );
-        db.prepare('DELETE FROM node_notes WHERE node_id = ?').run(oldNum);
-        db.prepare('UPDATE position_history SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
-      }
+      const toMoved = db
+        .prepare(`UPDATE messages SET to_node = ? WHERE to_node = ? AND ${identitySql}`)
+        .run(newNum, oldNum, ...identityBinds).changes;
       db.prepare(
-        "UPDATE node_environment_telemetry SET node_id = ? WHERE node_id = ? AND protocol = 'meshtastic'",
-      ).run(newNum, oldNum);
+        `UPDATE messages SET radio_node_id = ? WHERE radio_node_id = ? AND ${identitySql}`,
+      ).run(newNum, oldNum, ...identityBinds);
 
-      return { migrated: true, messagesUpdated: Number(moved) + Number(toMoved) };
+      if (oldRow) {
+        if (newRow) {
+          db.prepare(
+            `UPDATE nodes SET
+               favorited = MAX(COALESCE(favorited, 0), ?),
+               public_key = COALESCE(public_key, ?)
+             WHERE node_id = ?`,
+          ).run(oldRow.favorited ?? 0, publicKeyHex, newNum);
+          db.prepare('DELETE FROM nodes WHERE node_id = ?').run(oldNum);
+        } else {
+          db.prepare('UPDATE nodes SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
+        }
+
+        // position_history and node_notes have no protocol column and are also written
+        // for MeshCore. contact_groups / contact_group_members are MeshCore-only.
+        const meshcoreOwnsId = db
+          .prepare('SELECT 1 FROM meshcore_contacts WHERE node_id = ? OR node_id = ?')
+          .get(oldNum, newNum);
+        if (meshcoreOwnsId == null) {
+          db.prepare('UPDATE OR IGNORE node_notes SET node_id = ? WHERE node_id = ?').run(
+            newNum,
+            oldNum,
+          );
+          db.prepare('DELETE FROM node_notes WHERE node_id = ?').run(oldNum);
+          db.prepare('UPDATE position_history SET node_id = ? WHERE node_id = ?').run(
+            newNum,
+            oldNum,
+          );
+        }
+        db.prepare(
+          "UPDATE node_environment_telemetry SET node_id = ? WHERE node_id = ? AND protocol = 'meshtastic'",
+        ).run(newNum, oldNum);
+      }
+
+      return {
+        migrated: true,
+        messagesUpdated: Number(moved) + Number(toMoved),
+        retiredSharedNode: Boolean(oldRow),
+      };
     })();
   } catch (err) {
     console.warn(

@@ -166,8 +166,17 @@ jobs:
           # preinstalled images and leaves the storeDir= generator.
           # --no-deps: runtime deps come only from the hash-locked requirements file.
           # --no-build-isolation: poetry-core is that hash-locked build backend.
-          pip3 install --force-reinstall --no-cache-dir --no-deps --no-build-isolation \
+          mkdir -p "$RUNNER_TEMP/flatpak-node-generator-wheel"
+          python3 -m pip wheel --no-deps --no-build-isolation \
+            --wheel-dir "$RUNNER_TEMP/flatpak-node-generator-wheel" \
             "${FBTOOLS}@ac5a296ac6111aa2319daf532f609a067b88d8a9#subdirectory=node"
+          WHEEL=$(ls "$RUNNER_TEMP/flatpak-node-generator-wheel"/flatpak_node_generator-*.whl)
+          HASH=$(sha256sum "$WHEEL" | cut -d' ' -f1)
+          printf '%s --hash=sha256:%s\n' "$WHEEL" "$HASH" \
+            > "$RUNNER_TEMP/flatpak-node-generator-requirements.txt"
+          python3 -m pip install --require-hashes --only-binary=:all: --force-reinstall \
+            --no-cache-dir --no-deps --no-build-isolation \
+            -r "$RUNNER_TEMP/flatpak-node-generator-requirements.txt"
 
       - name: Check Flatpak offline pnpm sources
         run: pnpm run check:flatpak-offline-pnpm

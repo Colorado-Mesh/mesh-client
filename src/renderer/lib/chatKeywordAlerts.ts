@@ -329,6 +329,7 @@ interface PendingRegexRequest {
 let regexWorker: Worker | null = null;
 let nextRegexRequestId = 1;
 const pendingRegexRequests = new Map<number, PendingRegexRequest>();
+let regexWorkerChain: Promise<void> = Promise.resolve();
 
 function resetRegexWorker(): void {
   regexWorker?.terminate();
@@ -404,24 +405,42 @@ async function matchRegexRules(text: string, rules: ChatKeywordAlertRule[]): Pro
     return [];
   }
 
-  return new Promise<string[]>((resolve) => {
-    const id = nextRegexRequestId++;
-    const timer = setTimeout(() => {
-      // Terminate the stuck worker rather than leaving the renderer blocked. In-flight regex
-      // alerts are skipped (safe failure); the next message starts a fresh worker.
-      resetRegexWorker();
-    }, CHAT_KEYWORD_REGEX_TIMEOUT_MS);
-    pendingRegexRequests.set(id, { resolve, timer, matched: new Set() });
-    worker.postMessage({
-      id,
-      text,
-      rules: rules.map((rule) => ({
-        id: rule.id,
-        pattern: rule.pattern,
-        caseSensitive: rule.caseSensitive,
-      })),
+  const run = (): Promise<string[]> =>
+    new Promise<string[]>((resolve) => {
+      const active = ensureRegexWorker();
+      if (!active) {
+        resolve([]);
+        return;
+      }
+      const id = nextRegexRequestId++;
+      const timer = setTimeout(() => {
+        const pending = pendingRegexRequests.get(id);
+        if (!pending) return;
+        pendingRegexRequests.delete(id);
+        clearTimeout(pending.timer);
+        // Drop only this stuck request. Sibling matches wait on the queue and get a fresh worker.
+        active.terminate();
+        if (regexWorker === active) regexWorker = null;
+        pending.resolve([...pending.matched]);
+      }, CHAT_KEYWORD_REGEX_TIMEOUT_MS);
+      pendingRegexRequests.set(id, { resolve, timer, matched: new Set() });
+      active.postMessage({
+        id,
+        text,
+        rules: rules.map((rule) => ({
+          id: rule.id,
+          pattern: rule.pattern,
+          caseSensitive: rule.caseSensitive,
+        })),
+      });
     });
-  });
+
+  const result = regexWorkerChain.then(run, run);
+  regexWorkerChain = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }
 
 /**
@@ -450,4 +469,10 @@ export async function matchChatKeywordAlertRules(
   }
   const regexMatched = new Set(await matchRegexRules(text, regexRules));
   return rules.filter((rule) => keywordMatched.has(rule.id) || regexMatched.has(rule.id));
+}
+
+/** @internal Test helper. */
+export function resetChatKeywordAlertRegexWorkerForTests(): void {
+  resetRegexWorker();
+  regexWorkerChain = Promise.resolve();
 }

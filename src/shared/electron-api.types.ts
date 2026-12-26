@@ -323,6 +323,8 @@ export interface SavedNode {
 export interface MigrateMeshtasticNodeNumResult {
   migrated: boolean;
   messagesUpdated: number;
+  /** True only when this call retired the shared old node row. */
+  retiredSharedNode?: boolean;
 }
 
 // ─── Shared sub-types ─────────────────────────────────────────────────────────
@@ -423,7 +425,7 @@ export interface ChatHistoryExportResult {
   success: boolean;
   path?: string;
   count?: number;
-  reason?: 'cancelled' | 'empty';
+  reason?: 'cancelled' | 'empty' | 'limit';
 }
 
 /** IPC request for `chat:readReticulumAttachmentAsDataUrl`. */
@@ -653,6 +655,7 @@ export interface ElectronAPI {
       oldNodeId: number,
       newNodeId: number,
       publicKeyHex: string,
+      identityId: string,
     ) => Promise<MigrateMeshtasticNodeNumResult | undefined>;
     updateMessageStatus: (
       identityId: string,

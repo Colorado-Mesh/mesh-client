@@ -6,7 +6,6 @@ import { isChatMessageSenderBlocked } from '../lib/loraBlocklist';
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
 import { repairMeshcoreHydratedMessages } from '../lib/meshcoreDbCacheHydration';
 import { syncMeshcoreDisplayReplyRepairs } from '../lib/meshcoreStoreDedup';
-import { filterHiddenMeshBeaconMessages } from '../lib/meshtastic/meshBeaconChannelView';
 import { annotateOwnMeshBeaconTextMessages } from '../lib/meshtastic/meshBeaconOwnNode';
 import { perfSpanSync } from '../lib/perfTrace';
 import {
@@ -42,8 +41,7 @@ export function useProtocolChatMessages(
 ): ChatMessage[] {
   const storeMessages = useMessages(identityId);
   const meshBeaconFingerprints = useMeshBeaconStore((s) => s.fingerprints);
-  const hiddenMeshBeaconChannels = useMeshBeaconStore((s) => s.hiddenChannels);
-  // Subscribed for re-render; the filter below reads the store. A block/unblock swaps the Set.
+  // Subscribed for re-render; the block filter below reads the store. A block/unblock swaps the Set.
   const blockedHashes = useBlockStore((s) => s.byProtocol[protocol]?.hashes);
   // Re-filter when a correlation map arrives after the first render, and only while
   // the Reticulum blocklist is nonempty (an empty list does not scan those maps).
@@ -135,22 +133,14 @@ export function useProtocolChatMessages(
           repairMeshtasticReplyPreviews(messageRecordsToChatMessages(storeMessages)),
           meshBeaconFingerprints,
         );
-        const remapped = remapChannelMessagesToLiveSlots(annotated, remap);
-        return filterHiddenMeshBeaconMessages(remapped, hiddenMeshBeaconChannels);
+        return remapChannelMessagesToLiveSlots(annotated, remap);
       });
     }
     if (protocol === 'meshcore') {
       return remapChannelMessagesToLiveSlots(meshcoreRepaired ?? [], remap);
     }
     return perfSpanSync('store->chat:reticulum', () => messageRecordsToChatMessages(storeMessages));
-  }, [
-    protocol,
-    storeMessages,
-    remap,
-    meshcoreRepaired,
-    meshBeaconFingerprints,
-    hiddenMeshBeaconChannels,
-  ]);
+  }, [protocol, storeMessages, remap, meshcoreRepaired, meshBeaconFingerprints]);
 
   // Rows from blocked senders are hidden, not deleted, so unblocking brings them back. Own rows
   // are never hidden, and nothing is filtered while the blocklist is empty or not yet loaded.

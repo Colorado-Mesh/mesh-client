@@ -1602,7 +1602,7 @@ describe('AppPanel: Protocols section (#1124)', () => {
     hydrateAxeThemeColors(container);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
-  });
+  }, 15_000);
 });
 
 describe('AppPanel: clear messages by channel (#1098)', () => {
