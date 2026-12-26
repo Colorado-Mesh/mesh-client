@@ -350,8 +350,10 @@ import {
 } from '../lib/meshcoreDbCacheHydration';
 import {
   ensureMeshcoreDefaultFloodScopeForConnection,
+  isMeshcoreDefaultFloodScopeSupersededError,
   isMeshcoreDefaultFloodScopeSupported,
   loadMeshcoreDefaultFloodScopeForConnection,
+  meshcoreDefaultFloodScopeSupersededError,
   type MeshcoreDefaultFloodScopeVerification,
   readMeshcoreDefaultFloodScope,
   setMeshcoreDefaultFloodScopeForConnection,
@@ -6692,15 +6694,28 @@ export function useMeshcoreRuntime() {
     if (!conn) {
       throw new Error('Not connected to radio');
     }
+    // Bind this async attempt to the identity, profile, and radio that owned the connection
+    // when it started; a superseded attempt must not transmit on the retired handle.
+    const setupGen = meshcoreSetupGenerationRef.current;
+    const identityId = meshcoreIdentityIdRef.current;
+    const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
+    const isCurrent = (): boolean =>
+      connRef.current === conn &&
+      meshcoreSetupGenerationRef.current === setupGen &&
+      meshcoreIdentityIdRef.current === identityId &&
+      getActiveMeshProfileHistoryIdentityId('meshcore') === profileIdentityId;
     try {
       await ensureMeshcoreDefaultFloodScopeForConnection(
         conn,
         isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
         meshcoreDefaultFloodScopeVerificationRef.current,
-        () => connRef.current === conn,
+        isCurrent,
         setState,
       );
     } catch (e: unknown) {
+      // A superseded connection is a real loss of ownership, not an unreadable scope: propagate
+      // it so callers do not report a flood advert sent on a retired handle.
+      if (isMeshcoreDefaultFloodScopeSupersededError(e)) throw e;
       // Refreshing the displayed scope is best-effort; the radio keeps sending adverts with
       // its persisted default scope even when the read query fails or times out.
       console.debug(
@@ -6708,6 +6723,7 @@ export function useMeshcoreRuntime() {
         e,
       );
     }
+    if (!isCurrent()) throw meshcoreDefaultFloodScopeSupersededError();
     try {
       await withTimeout(
         conn.sendFloodAdvert(),

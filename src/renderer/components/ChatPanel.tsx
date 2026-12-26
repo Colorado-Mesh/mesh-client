@@ -2168,6 +2168,7 @@ function ChatPanel({
   }, [channels, meshcoreChannelSources, protocol]);
 
   const unreadCounts = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(weatherHideInChannels);
     touch(weatherConfig);
     touch(wordFilterEnabled);
@@ -2183,6 +2184,7 @@ function ChatPanel({
     );
   }, [
     configuredChannelIndices,
+    meshBeaconHiddenChannels,
     ownNodeIdSet,
     persistedLastRead,
     protocol,
@@ -2195,6 +2197,7 @@ function ChatPanel({
   ]);
 
   const unreadMecpSeverity = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(weatherHideInChannels);
     touch(weatherConfig);
     return computeUnreadMecpSeverityByView(
@@ -2208,6 +2211,7 @@ function ChatPanel({
   }, [
     chatUnreadDmOptions,
     configuredChannelIndices,
+    meshBeaconHiddenChannels,
     ownNodeIdSet,
     persistedLastRead,
     protocol,
@@ -3003,6 +3007,9 @@ function ChatPanel({
       if (msg.isHistory) return false;
       if (msg.emoji && (msg.replyId != null || msg.reticulum_reply_to_hash)) return false;
       if (protocol === 'meshcore' && isMeshcoreRoomChatMessage(msg)) return false;
+      if (protocol === 'meshtastic' && isMeshBeaconHiddenInChannel(msg, meshBeaconHiddenChannels)) {
+        return false;
+      }
       const peer = resolveDmPeer(msg);
       const msgViewKey = peer != null ? `dm:${peer}` : `ch:${msg.channel}`;
       if (msgViewKey !== viewKey) return false;
@@ -3060,6 +3067,7 @@ function ChatPanel({
     wordFilterWords,
     wordFilterDisabledConversations,
     applyNearBottomReadState,
+    meshBeaconHiddenChannels,
     outerScrollMetricsRootRef,
     viewMode,
     weatherConfig,

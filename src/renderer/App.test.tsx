@@ -54,6 +54,7 @@ import { resetVisibleMeshProtocolForTests } from './lib/visibleMeshProtocolStore
 import { mockConsoleWarn } from './lib/vitestConsoleMock';
 import { setConnection, useConnectionStore } from './stores/connectionStore';
 import { useIdentityStore } from './stores/identityStore';
+import { useMeshBeaconStore } from './stores/meshBeaconStore';
 import { useMessageStore } from './stores/messageStore';
 import { upsertNode, useNodeStore } from './stores/nodeStore';
 
@@ -2543,6 +2544,50 @@ describe('App accessibility', () => {
         expect.objectContaining({ unread: 3 }),
       );
     });
+  });
+
+  it('recalculates rail Chat unread when Mesh Beacon visibility toggles', async () => {
+    useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    try {
+      const beacon = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: 'beacon text',
+        channel: 0,
+        timestamp: Date.now(),
+        status: 'acked' as const,
+        meshBeacon: { source: 'port37' as const },
+      };
+      const initialDevice = {
+        ...createDeviceMock(),
+        state: { status: 'configured', myNodeNum: 1, connectionType: null },
+        selfNodeId: 1,
+        messages: [beacon],
+      };
+      useDeviceMock.mockReturnValue(initialDevice);
+      syncMeshtasticMessagesToStore([beacon]);
+      renderApp();
+
+      await waitFor(() => {
+        expect(railButton('Chat, 1 unread')).toBeInTheDocument();
+      });
+
+      act(() => {
+        useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+      });
+      await waitFor(() => {
+        expect(queryRailButton(/Chat.*unread/i)).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+      });
+      await waitFor(() => {
+        expect(railButton('Chat, 1 unread')).toBeInTheDocument();
+      });
+    } finally {
+      useMeshBeaconStore.setState({ fingerprints: {}, hiddenChannels: new Set() });
+    }
   });
 
   it('does not count Meshtastic unread on channels not programmed on the connected radio', async () => {

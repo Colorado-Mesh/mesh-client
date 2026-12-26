@@ -244,6 +244,18 @@ function setOnce(
   });
 }
 
+/** Error used when the active radio connection was superseded during scope verification. */
+export function meshcoreDefaultFloodScopeSupersededError(): Error {
+  return new Error(MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE);
+}
+
+/** True when a scope operation was rejected because its radio connection was superseded. */
+export function isMeshcoreDefaultFloodScopeSupersededError(error: unknown): boolean {
+  return (
+    error instanceof Error && error.message === MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE
+  );
+}
+
 async function requireCurrentConnection<T>(
   run: () => Promise<T>,
   isCurrent: () => boolean,
@@ -251,12 +263,12 @@ async function requireCurrentConnection<T>(
   try {
     const result = await run();
     if (!isCurrent()) {
-      throw new Error(MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE);
+      throw meshcoreDefaultFloodScopeSupersededError();
     }
     return result;
   } catch (e) {
     if (!isCurrent()) {
-      if (e instanceof Error && e.message === MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE) {
+      if (isMeshcoreDefaultFloodScopeSupersededError(e)) {
         throw e;
       }
       throw new Error(MESHCORE_DEFAULT_FLOOD_SCOPE_SUPERSEDED_MESSAGE, { cause: e });

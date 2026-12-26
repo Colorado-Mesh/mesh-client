@@ -630,6 +630,7 @@ import { useMapLayerStore } from './stores/mapLayerStore';
 import { useMapMessageRouteStore } from './stores/mapMessageRouteStore';
 import { useMapTraceRouteStore } from './stores/mapTraceRouteStore';
 import { useMapViewportStore } from './stores/mapViewportStore';
+import { useMeshBeaconStore } from './stores/meshBeaconStore';
 import { useNodeStore } from './stores/nodeStore';
 import { useNomadPageViewerStore } from './stores/nomadPageViewerStore';
 import { usePathHistoryStore } from './stores/pathHistoryStore';
@@ -2668,6 +2669,7 @@ function AppContent() {
     [meshtasticDisconnectedChatChannels.channels],
   );
 
+  const meshBeaconHiddenChannels = useMeshBeaconStore((s) => s.hiddenChannels);
   const weatherHideInChannels = useWeatherFilterStore((s) => s.hideInChannels);
   const weatherFilterConfigs = useWeatherFilterStore((s) => s.configs);
   const wordFilterEnabled = useWordFilterStore((s) => s.enabled);
@@ -2675,6 +2677,7 @@ function AppContent() {
   const wordFilterDisabledConversations = useWordFilterStore((s) => s.disabledConversations);
 
   const meshtasticChatUnread = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(lastReadRevision.meshtastic);
     touch(weatherHideInChannels);
     touch(weatherFilterConfigs);
@@ -2696,6 +2699,7 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     lastReadRevision.meshtastic,
+    meshBeaconHiddenChannels,
     meshtasticConfiguredChannelIndices,
     meshtasticOwnNodeIdSet,
     meshtasticUiMessages,
