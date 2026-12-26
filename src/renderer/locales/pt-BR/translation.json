@@ -1909,7 +1909,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh precisa de WebSocket na porta 443 e servidor mqtt-us-v1.letsmesh.net ou mqtt-eu-v1.letsmesh.net. Use Região (EUA/UE) ou mude para Personalizado para outros corretores.",
@@ -1918,7 +1920,9 @@
       "waev": "Waev precisa de WebSocket na porta 443 com TLS ativado, servidor mqtt.waev.app. Redefina a predefinição ou mude para Personalizado para outras corretoras.",
       "meshatse": "Meshat.se precisa de WebSocket na porta 443 com TLS ativado, servidor meshcore-mqtt.meshat.se. Redefina a predefinição ou mude para Personalizado para outras corretoras.",
       "meshcoreca": "MeshCore.CA precisa de WebSocket na porta 443 com TLS ativado, servidor mqtt1.meshcore.ca ou mqtt2.meshcore.ca. Use o Corretor (Principal/Backup) ou mude para Personalizado para outros corretores.",
-      "eastmesh": "O EastMesh precisa de WebSocket na porta 443 com TLS ativado, servidor mqtt2.eastmesh.au. Redefina a predefinição ou mude para Personalizado para outras corretoras."
+      "eastmesh": "O EastMesh precisa de WebSocket na porta 443 com TLS ativado, servidor mqtt2.eastmesh.au. Redefina a predefinição ou mude para Personalizado para outras corretoras.",
+      "rflab": "O RF Lab precisa do WebSocket na porta 443 com o TLS habilitado, servidor mqtt.rflab.io, caminho /mqtt. Redefina a predefinição ou mude para o Custom para outros corretores.",
+      "chimesh": "Chicagoland Mesh precisa do WebSocket na porta 443 com TLS habilitado, servidor mqtt.chimesh.org, caminho /mqtt. Redefina a predefinição ou mude para o Custom para outros corretores."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "O token de autenticação (formato de decodificador meshcore) será gerado quando você se conectar. O nome de usuário é v1_ mais sua chave pública de 64 caracteres (hex). O público JWT corresponde ao nome do host do servidor.",

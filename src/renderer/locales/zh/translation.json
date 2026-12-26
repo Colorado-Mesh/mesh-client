@@ -1908,7 +1908,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh 需要端口 443 上的 WebSocket 和服务器 mqtt-us-v1.letsmesh.net 或 mqtt-eu-v1.letsmesh.net。使用区域（美国/欧盟），或切换到其他经纪商的自定义。",
@@ -1917,7 +1919,9 @@
       "waev": "Waev需要在端口443上启用TLS的WebSocket ，服务器mqtt.waev.app。对于其他经纪商，请重置预设或切换到自定义。",
       "meshatse": "Meshat.se需要在端口443上启用TLS的WebSocket ，服务器meshcore-mqtt.meshat.se。对于其他经纪商，请重置预设或切换到自定义。",
       "meshcoreca": "MeshCore.CA需要启用TLS的端口443上的WebSocket ，服务器mqtt1.meshcore.ca或mqtt2.meshcore.ca。使用经纪人（主要/备份） ，或切换到其他经纪人的自定义。",
-      "eastmesh": "EastMesh需要在端口443上启用TLS的WebSocket ，服务器mqtt2.eastmesh.au。对于其他经纪商，请重置预设或切换到自定义。"
+      "eastmesh": "EastMesh需要在端口443上启用TLS的WebSocket ，服务器mqtt2.eastmesh.au。对于其他经纪商，请重置预设或切换到自定义。",
+      "rflab": "RF Lab 需要在启用 TLS 的 443 端口、服务器 mqtt.rflab.io、路径 /mqtt 上使用 WebSocket。重置预设或切换到其他经纪商的自定义设置。",
+      "chimesh": "Chicagoland Mesh 需要在启用 TLS 的 443 端口上使用 WebSocket,请使用 server mqtt.chimesh.org,路径 /mqtt。重置预设或切换到其他经纪商的自定义设置。"
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "连接时将生成身份验证令牌（meshcore-decoder 格式）。用户名是 v1_ 加上您的 64 字符公钥（十六进制）。 JWT 受众与服务器主机名匹配。",

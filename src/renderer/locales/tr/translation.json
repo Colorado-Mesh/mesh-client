@@ -1909,7 +1909,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh'in 443 numaralı bağlantı noktasında WebSocket'e ve mqtt-us-v1.letsmesh.net veya mqtt-eu-v1.letsmesh.net sunucusuna ihtiyacı vardır. Bölge'yi (ABD/AB) kullanın veya diğer aracılar için Özel'e geçin.",
@@ -1918,7 +1920,9 @@
       "waev": "Waev, TLS etkin, sunucu mqtt.waev.app ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
       "meshatse": "Meshat.se, TLS etkinleştirilmiş, sunucu meshcore-mqtt.meshat.se ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
       "meshcoreca": "MeshCore.CA, TLS etkinleştirilmiş 443 numaralı bağlantı noktasında WebSocket'e, mqtt1.meshcore.ca veya mqtt2.meshcore.ca sunucusuna ihtiyaç duyar. Broker (Birincil/Yedekleme) kullanın veya diğer brokerler için Özel'e geçin.",
-      "eastmesh": "EastMesh, TLS etkinleştirilmiş, mqtt2.eastmesh.au sunucusuyla 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin."
+      "eastmesh": "EastMesh, TLS etkinleştirilmiş, mqtt2.eastmesh.au sunucusuyla 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
+      "rflab": "RF Lab, TLS etkinleştirilmiş, mqtt.rflab.io sunucusu ve /mqtt yolu ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin.",
+      "chimesh": "Chicagoland Mesh, TLS etkinleştirilmiş, mqtt.chimesh.org sunucusu ve /mqtt yolu ile 443 numaralı bağlantı noktasında WebSocket'e ihtiyaç duyar. Ön ayarı sıfırlayın veya diğer aracılar için Özel'e geçin."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Bağlandığınızda kimlik doğrulama jetonu (meshcore-kod çözücü formatı) oluşturulacaktır. Kullanıcı adı v1_ artı 64 karakterlik genel anahtarınızdan (onaltılık) oluşur. JWT izleyicisi Sunucu ana bilgisayar adıyla eşleşir.",

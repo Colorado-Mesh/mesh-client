@@ -5,7 +5,7 @@ import {
 
 import { errLikeToLogString } from './errLikeToLogString';
 import { MESHCORE_MQTT_DEFAULTS, MESHCORE_MQTT_FEEDS_STORAGE_KEY } from './meshcoreMqttDefaults';
-import type { MeshcoreMqttPreset } from './meshcoreMqttPresets';
+import { KNOWN_MESHCORE_MQTT_PRESETS, type MeshcoreMqttPreset } from './meshcoreMqttPresets';
 import {
   canEnableMqttFeed,
   createMqttFeedSaveQueue,
@@ -55,17 +55,7 @@ interface MeshcoreMqttFeedsDocument {
 }
 
 const FEEDS_DOCUMENT_VERSION = 1;
-const KNOWN_PRESETS = new Set<string>([
-  'letsmesh',
-  'coloradomesh',
-  'meshmapper',
-  'waev',
-  'meshatse',
-  'meshcoreca',
-  'eastmesh',
-  'ripple',
-  'custom',
-]);
+const KNOWN_PRESETS = new Set<string>([...KNOWN_MESHCORE_MQTT_PRESETS, 'custom']);
 
 const saveQueue = createMqttFeedSaveQueue();
 

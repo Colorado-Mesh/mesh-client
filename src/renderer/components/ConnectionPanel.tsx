@@ -399,6 +399,10 @@ function meshcorePresetDeviationText(t: Translate, preset: MeshcoreMqttPreset): 
       return t('connectionPanel.meshcorePresetDeviation.meshcoreca');
     case 'eastmesh':
       return t('connectionPanel.meshcorePresetDeviation.eastmesh');
+    case 'rflab':
+      return t('connectionPanel.meshcorePresetDeviation.rflab');
+    case 'chimesh':
+      return t('connectionPanel.meshcorePresetDeviation.chimesh');
     default:
       return t('connectionPanel.meshcorePresetDeviation.letsmesh');
   }
@@ -421,6 +425,10 @@ function meshcorePresetLabel(t: Translate, preset: MeshcoreMqttPreset): string {
       return t('connectionPanel.meshcorePreset.meshcoreca');
     case 'eastmesh':
       return t('connectionPanel.meshcorePreset.eastmesh');
+    case 'rflab':
+      return t('connectionPanel.meshcorePreset.rflab');
+    case 'chimesh':
+      return t('connectionPanel.meshcorePreset.chimesh');
     case 'ripple':
       return t('connectionPanel.meshcorePreset.ripple');
     default:
@@ -4038,6 +4046,8 @@ function LoraConnectionPanelImpl({
                 { value: 'meshatse', label: t('connectionPanel.meshcorePreset.meshatse') },
                 { value: 'meshcoreca', label: t('connectionPanel.meshcorePreset.meshcoreca') },
                 { value: 'eastmesh', label: t('connectionPanel.meshcorePreset.eastmesh') },
+                { value: 'rflab', label: t('connectionPanel.meshcorePreset.rflab') },
+                { value: 'chimesh', label: t('connectionPanel.meshcorePreset.chimesh') },
                 { value: 'ripple', label: t('connectionPanel.meshcorePreset.ripple') },
                 { value: 'custom', label: t('connectionPanel.meshcorePreset.custom') },
               ]}

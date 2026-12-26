@@ -20,6 +20,7 @@ import {
   persistMeshcoreMqttFeeds,
   updateMeshcoreMqttFeed,
 } from './meshcoreMqttFeeds';
+import { KNOWN_MESHCORE_MQTT_PRESETS, type MeshcoreMqttPreset } from './meshcoreMqttPresets';
 import { getCachedSecureSecret, resetSecureSecretCacheForTests } from './secureSecretStorage';
 import type { MQTTSettings } from './types';
 
@@ -78,6 +79,19 @@ describe('meshcoreMqttFeeds', () => {
     expect(loaded[0].settings.password).toBe('secret-token');
     expect(loaded[0].settings.meshcorePacketLoggerEnabled).toBe(true);
     expect(loaded[0].enabled).toBe(false);
+  });
+
+  it('round-trips every known MeshCore MQTT preset including RF Lab and Chicagoland Mesh', async () => {
+    const presets: MeshcoreMqttPreset[] = [...KNOWN_MESHCORE_MQTT_PRESETS, 'custom'];
+    const feeds = presets.map((preset, i) =>
+      makeFeed(`Preset ${preset}`, { preset }, `feed-preset-${i}`),
+    );
+    await persistMeshcoreMqttFeeds(feeds);
+
+    const loaded = loadMeshcoreMqttFeeds();
+    expect(loaded.map((f) => f.preset)).toEqual(presets);
+    expect(loaded.map((f) => f.preset)).toContain('rflab');
+    expect(loaded.map((f) => f.preset)).toContain('chimesh');
   });
 
   it('strips legacy channel PSKs from persisted feed metadata', async () => {

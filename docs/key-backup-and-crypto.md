@@ -77,7 +77,7 @@ Implementation: [`meshtasticDmKeyBackupStorage.ts`](../src/renderer/lib/meshtast
 
 **Index privacy:** Same as Meshtastic — the index is a secure secret and stores `nodeLabel`, `backedUpAt`, and `publicKeyB64` (UI shows an 8-character hex prefix only).
 
-The **active MQTT cache** is separate from per-node archives: device-signing MeshCore MQTT (JWT) signing — LetsMesh, MeshMapper, Colorado Mesh, Waev, Meshat.se, MeshCore.CA, EastMesh — uses whichever identity was last connected or restored. Per-node archives retain full pairs without overwriting each other.
+The **active MQTT cache** is separate from per-node archives: device-signing MeshCore MQTT (JWT) signing — LetsMesh, MeshMapper, Colorado Mesh, Waev, Meshat.se, MeshCore.CA, EastMesh, RF Lab, Chicagoland Mesh — uses whichever identity was last connected or restored. Per-node archives retain full pairs without overwriting each other.
 
 **How keys get into the active cache (not a per-node backup)**
 

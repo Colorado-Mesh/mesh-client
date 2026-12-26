@@ -2213,6 +2213,8 @@
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
       "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh",
       "ripple": "Ripple Networks",
       "custom": "Custom"
     },
@@ -2227,7 +2229,9 @@
       "waev": "Waev needs WebSocket on port 443 with TLS enabled, server mqtt.waev.app, path /mqtt. Reset the preset or switch to Custom for other brokers.",
       "meshatse": "Meshat.se needs WebSocket on port 443 with TLS enabled, server meshcore-mqtt.meshat.se, path /mqtt. Reset the preset or switch to Custom for other brokers.",
       "meshcoreca": "MeshCore.CA needs WebSocket on port 443 with TLS enabled, server mqtt1.meshcore.ca or mqtt2.meshcore.ca, path /mqtt. Use Broker (Primary/Backup), or switch to Custom for other brokers.",
-      "eastmesh": "EastMesh needs WebSocket on port 443 with TLS enabled, server mqtt2.eastmesh.au, path /mqtt. Reset the preset or switch to Custom for other brokers."
+      "eastmesh": "EastMesh needs WebSocket on port 443 with TLS enabled, server mqtt2.eastmesh.au, path /mqtt. Reset the preset or switch to Custom for other brokers.",
+      "rflab": "RF Lab needs WebSocket on port 443 with TLS enabled, server mqtt.rflab.io, path /mqtt. Reset the preset or switch to Custom for other brokers.",
+      "chimesh": "Chicagoland Mesh needs WebSocket on port 443 with TLS enabled, server mqtt.chimesh.org, path /mqtt. Reset the preset or switch to Custom for other brokers."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Auth token (meshcore-decoder format) will be generated when you connect. Username is v1_ plus your 64-character public key (hex). JWT audience matches the Server hostname.",

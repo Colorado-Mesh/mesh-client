@@ -1,4 +1,5 @@
 import {
+  CHIMESH_HOST,
   COLORADO_MESH_HOST,
   EASTMESH_HOST,
   isLetsMeshSettings,
@@ -8,6 +9,7 @@ import {
   MESHCORE_CA_HOST_BACKUP,
   MESHCORE_CA_HOST_PRIMARY,
   MESHMAPPER_HOST,
+  RFLAB_HOST,
   WAEV_HOST,
 } from './letsMeshJwt';
 import type { MQTTSettings } from './types';
@@ -20,12 +22,14 @@ export type MeshcoreMqttPreset =
   | 'meshatse'
   | 'meshcoreca'
   | 'eastmesh'
+  | 'rflab'
+  | 'chimesh'
   | 'ripple'
   | 'custom';
 
 export const MESHCORE_MQTT_PRESET_STORAGE_KEY = 'mesh-client:mqttPreset:meshcore';
 
-const KNOWN_MESHCORE_MQTT_PRESETS = new Set<MeshcoreMqttPreset>([
+export const KNOWN_MESHCORE_MQTT_PRESETS: ReadonlySet<MeshcoreMqttPreset> = new Set([
   'letsmesh',
   'coloradomesh',
   'meshmapper',
@@ -33,6 +37,8 @@ const KNOWN_MESHCORE_MQTT_PRESETS = new Set<MeshcoreMqttPreset>([
   'meshatse',
   'meshcoreca',
   'eastmesh',
+  'rflab',
+  'chimesh',
   'ripple',
 ]);
 
@@ -51,6 +57,8 @@ export const DEVICE_SIGNING_MESHCORE_PRESETS: ReadonlySet<MeshcoreMqttPreset> = 
   'meshatse',
   'meshcoreca',
   'eastmesh',
+  'rflab',
+  'chimesh',
 ]);
 
 /** True when the preset uses MeshCore device-signed JWT auth (WSS/TLS/443). */
@@ -139,6 +147,10 @@ export function meshcoreMqttPresetFields(
     }
     case 'eastmesh':
       return deviceSigningWssFields(EASTMESH_HOST, '/mqtt');
+    case 'rflab':
+      return deviceSigningWssFields(RFLAB_HOST, '/mqtt');
+    case 'chimesh':
+      return deviceSigningWssFields(CHIMESH_HOST, '/mqtt');
     case 'ripple':
       return {
         server: 'mqtt.ripplenetworks.com.au',
