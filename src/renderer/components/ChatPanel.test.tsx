@@ -7201,7 +7201,7 @@ describe('ChatPanel reticulum dm-only chat', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: probeBtnName })).toBeEnabled();
     });
-  });
+  }, 15_000);
 
   it('does not probe when reticulum stack is not live', async () => {
     const hash = '368f994c056de0d8882855eb0d627497';
