@@ -2409,11 +2409,16 @@ function AppContent() {
     meshtasticIdentityId ? s.waypoints[meshtasticIdentityId] : undefined,
   );
   const meshtasticFavoriteNodeIds = useFavoriteNodeIds(meshtasticIdentityId);
+  const meshtasticOurPosition = useMemo(
+    () => asOurPosition(latest_meshtasticRuntimeRef.current.ourPosition),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
+    [meshtasticRuntime.ourPosition],
+  );
   useWaypointGeofenceWatcher({
-    active: protocol === 'meshtastic',
+    active: Boolean(meshtasticIdentityId),
     identityId: meshtasticIdentityId,
     waypoints: meshtasticWaypoints,
-    ourPosition: activeOurPosition,
+    ourPosition: meshtasticOurPosition,
     favoriteNodeIds: meshtasticFavoriteNodeIds,
   });
   const activeTelemetry = asTelemetryPoints(activeRuntime.telemetry);

@@ -68,6 +68,23 @@ describe('localeStringQualityIssues', () => {
     expectIssue(issues, 'CAT/XLIFF __ PH __ placeholder residue is not allowed');
   });
 
+  it('flags compacted CAT _PHP / __PHP / __PH residue', () => {
+    for (const val of [
+      '_PHP0__ leftover',
+      '__PHP__ leftover',
+      '__PH__ leftover',
+      '__PHP leftover',
+    ]) {
+      const issues = localeStringQualityIssues({
+        locale: 'ja',
+        flatKey: 'radioPanel.advertFloodScopeCleared',
+        val,
+        enVal: 'Flood advert scope cleared (unscoped)',
+      });
+      expectIssue(issues, 'CAT/XLIFF __ PH __ placeholder residue is not allowed');
+    }
+  });
+
   it('flags Cyrillic Meshtastic transliteration without brand token', () => {
     const issues = localeStringQualityIssues({
       locale: 'ru',

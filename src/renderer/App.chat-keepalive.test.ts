@@ -47,4 +47,12 @@ describe('App Chat keep-alive (regression)', () => {
     expect(depsBlock).toContain('startupPruneDone');
     expect(depsBlock).not.toMatch(/\bprotocol\b/);
   });
+
+  it('keeps Meshtastic waypoint geofences active from Meshtastic identity and position', () => {
+    expect(SOURCE).toContain('active: Boolean(meshtasticIdentityId)');
+    expect(SOURCE).toContain('ourPosition: meshtasticOurPosition');
+    expect(SOURCE).not.toMatch(
+      /useWaypointGeofenceWatcher\(\{\s*active: protocol === 'meshtastic'/,
+    );
+  });
 });

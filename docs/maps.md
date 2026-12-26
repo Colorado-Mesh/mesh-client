@@ -202,7 +202,7 @@ Developer reference: [Internet weather](development/internet-weather.md).
 
 ## Waypoints and traceroute overlay
 
-- **Waypoints (Meshtastic):** Map → Create waypoint opens an editor (name ≤ 29, description, icon, lock, expiry). Edit unlocked owned pins; delete-for-everyone still uses `expire: 1` via `onDeleteWaypoint` / `deleteWaypoint`.
+- **Waypoints (Meshtastic):** Map → Create waypoint opens an editor (name ≤ 29, description, icon, lock, expiry, geofence radius, bounding box, and enter/exit desktop notifications). Edit unlocked owned pins; delete-for-everyone still uses `expire: 1` via `onDeleteWaypoint` / `deleteWaypoint`.
 - **Traceroute on map:** Node Detail → Show traceroute on map stores hop ids in `mapTraceRouteStore` and switches to Map. `MapPanel` draws hop markers + polyline via `buildTraceRouteOverlay`; empty state when hop positions are missing.
 - **Message route on map:** Chat → a received RF message's **Show route on map** action stores the ordered sender/relay/self steps in `mapMessageRouteStore` and switches to the Map. The route drawer steps through each stop (Previous / Next, optional Play when reduced motion is off). A missing relay position splits the line; multiple contacts matching one path hash render as dashed “possible” branches and are listed together, never as one guessed relay. The route is session-only and clears on Close/Escape, protocol or identity change, and restart. MeshCore channel flood paths, MeshCom digipeater paths, and Meshtastic's last relay are supported; Reticulum has no route detail.
 

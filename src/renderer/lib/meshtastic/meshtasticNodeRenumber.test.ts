@@ -122,7 +122,7 @@ describe('migrateRenumberedMeshtasticNode', () => {
 
     await expect(migrateRenumberedMeshtasticNode(ID, OLD, NEW, KEY)).resolves.toBe(true);
 
-    expect(window.electronAPI.db.migrateMeshtasticNodeNum).toHaveBeenCalledWith(OLD, NEW, KEY);
+    expect(window.electronAPI.db.migrateMeshtasticNodeNum).toHaveBeenCalledWith(OLD, NEW, KEY, ID);
     const nodes = useNodeStore.getState().nodes[ID];
     expect(OLD in nodes).toBe(false);
     expect(nodes[NEW].favorited).toBe(true);

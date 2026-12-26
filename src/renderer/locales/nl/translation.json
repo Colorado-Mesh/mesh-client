@@ -3465,7 +3465,7 @@
       "subscribeFailed": "De makelaar kan een wildcard-abonnement op dit onderwerp weigeren; berichten kunnen nog steeds binnenkomen als de makelaar dit toestaat.",
       "keepalive": "De server reageert niet meer op MQTT-pings (time-out bij inactiviteit, netwerkuitval of makelaar heeft de sessie gesloten). Maak opnieuw verbinding of controleer uw link.",
       "tlsHandshake": "TLS-handshake mislukt (makelaarscertificaat, SNI of host). Gebruik voor MeshMapper mqtt.meshmapper.net (niet .cc). Probeer een ander netwerk of reset de MeshMapper-voorinstelling.",
-      "brokerClosedAfterConnect": "De makelaar sloot de verbinding direct na het aansluiten. Controleer uw gebied IATA, onderwerp voorvoegsel, of makelaar toegang, dan opnieuw proberen."
+      "brokerClosedAfterConnect": "De MQTT-broker sloot de verbinding direct na het verbinden. Controleer uw Area IATA, topic-prefix of brokertoegang en probeer het opnieuw."
     }
   },
   "meshcoreContactSettings": {

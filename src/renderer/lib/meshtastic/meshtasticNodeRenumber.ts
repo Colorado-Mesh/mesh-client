@@ -119,6 +119,7 @@ export async function migrateRenumberedMeshtasticNode(
       oldNodeNum,
       newNodeNum,
       publicKeyHex.toLowerCase(),
+      identityId,
     );
     if (!result?.migrated) return false;
     const old = storedNode(identityId, oldNodeNum);

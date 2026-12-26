@@ -998,4 +998,12 @@ describe('useMeshcoreRuntime prepareRfConnect driver teardown (regression)', () 
     expect(removalBody).toContain('meshcoreCancelRoomLogin(id)');
     expect(removalBody).toContain('meshcoreClearRoomSession(id)');
   });
+
+  it('latches MeshCore self-info and node number before React flushes packet-log identity', () => {
+    expect(RUNTIME_SOURCE).toContain('selfInfoRef.current = info');
+    expect(RUNTIME_SOURCE).toContain('myNodeNumRef.current = myNodeId');
+    expect(RF_RX_RUNTIME_SOURCE).toContain(
+      'pubkeyToNodeId(info.publicKey) === deps.myNodeNumRef.current',
+    );
+  });
 });

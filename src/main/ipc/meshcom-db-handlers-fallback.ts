@@ -43,7 +43,7 @@ export function registerMeshcomDbIpcFallbackHandlers(deps: MeshcomDbIpcFallbackD
   for (const channel of MESHCOM_DB_IPC_CHANNELS) {
     ipcMain.handle(channel, (event) => {
       assertIpcSender(event, channel);
-      if (channel === 'db:clearMeshcomDmMessages') {
+      if (channel === 'db:clearMeshcomDmMessages' || channel === 'db:deleteMeshcomContact') {
         throw new Error(MESHCOM_DB_UNAVAILABLE_MESSAGE);
       }
       if (

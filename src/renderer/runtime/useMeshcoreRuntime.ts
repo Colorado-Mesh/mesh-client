@@ -3969,10 +3969,12 @@ export function useMeshcoreRuntime() {
             : `[useMeshcoreRuntime] initConn getSelfInfo ${getSelfInfoMs}ms`,
         );
         const info = enrichMeshCoreSelfInfo(rawInfo);
+        const myNodeId = pubkeyToNodeId(info.publicKey);
+        // Packet-log signing reads these refs; latch them before React flushes state.
+        selfInfoRef.current = info;
+        myNodeNumRef.current = myNodeId;
         setSelfInfo(info);
         setState((prev) => ({ ...prev, status: 'connected' }));
-
-        const myNodeId = pubkeyToNodeId(info.publicKey);
         // Different radio: drop retained chips before identity rebind so
         // reconcileRadioChatChannels cannot merge the previous radio's slots.
         if (shouldReplaceRetainedChannelList(channelListNodeIdRef.current, myNodeId)) {
@@ -5148,6 +5150,8 @@ export function useMeshcoreRuntime() {
       setChannelDumpReady(false);
       setChannelDumpComplete(false);
       setChannelDumpSendReady(false);
+      selfInfoRef.current = null;
+      myNodeNumRef.current = 0;
       setSelfInfo(null);
       clearRadioSelfPosition('meshcore');
       setMeshcoreContactsForTelemetry([]);

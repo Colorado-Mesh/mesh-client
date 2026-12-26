@@ -2145,7 +2145,7 @@
       "limit": "所有连接槽位都在使用中。请断开一个源，然后重试。",
       "help": "最多选择 {{max}} 个；它们与源共用连接槽位。最适合固定在一处的电台。",
       "statusReconnecting": "重新连接",
-      "statusSharingPartial": "与 {{total}} 的 {{connected}} 分析器共享。"
+      "statusSharingPartial": "正在与 {{total}} 个分析器中的 {{connected}} 个共享。"
     },
     "iataPicklist": {
       "label": "IATA区域",
@@ -3460,7 +3460,7 @@
       "subscribeFailed": "经纪商可能会拒绝通配符订阅该主题；如果代理允许，消息仍然可能到达。",
       "keepalive": "服务器停止响应 MQTT ping（空闲超时、网络中断或代理关闭会话）。重新连接或检查您的链接。",
       "tlsHandshake": "TLS握手失败（ Broker证书、SNI或主机）。对于MeshMapper ，使用mqtt.meshmapper.net （而不是.cc ）。尝试其他网络或重置MeshMapper预设。",
-      "brokerClosedAfterConnect": "中介在连接后立即关闭了连接。检查您的区域IATA、主题前缀或代理访问权限,然后重试。"
+      "brokerClosedAfterConnect": "MQTT broker 在连接后立即关闭了连接。请检查您的区域 IATA、主题前缀或 broker 访问权限，然后重试。"
     }
   },
   "meshcoreContactSettings": {
@@ -5840,10 +5840,10 @@
     "configCompanionListsApplyFailedNoIdentity": "频道和联系人列表需要联网的无线电:{{message}}",
     "advertFloodScopeTitle": "Flood advert 范围(无线电默认值)",
     "advertFloodScopeHelp": "依靠收音机(固件 v1.15+)。Flood 使用此作用域;消息使用上方的发送范围。输入一个普通区域名称,例如 no-oslo 或 us-co——该键通过与中继器区域匹配的领先 # 来导出。",
-    "advertFloodScopeUnsupported": "_PHP0__ 作用域需要 MeshCore 固件 v1.15.0 或更高版本。",
+    "advertFloodScopeUnsupported": "Flood advert 作用域需要 MeshCore 固件 v1.15.0 或更高版本。",
     "advertFloodScopeSelectMode": "请先选择 advert 作用域选项。",
     "advertFloodScopeUnknown": "未知（未验证）",
-    "advertFloodScopeCurrent": "无线电_PHP1__范围:{{scope}}",
+    "advertFloodScopeCurrent": "无线电 advert 范围：{{scope}}",
     "advertFloodScopeNone": "无(无范围)",
     "advertFloodScopeSaved": "保存范围",
     "advertFloodScopeSavedSelect": "保存的advert范围",

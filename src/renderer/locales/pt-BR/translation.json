@@ -3466,7 +3466,7 @@
       "subscribeFailed": "O corretor pode negar assinatura curinga neste tópico; as mensagens ainda podem chegar se o corretor permitir.",
       "keepalive": "O servidor parou de responder aos pings MQTT (tempo limite de inatividade, queda de rede ou corretor fechou a sessão). Reconecte ou verifique seu link.",
       "tlsHandshake": "O handshake TLS falhou (certificado de corretor, SNI ou host). Para MeshMapper use mqtt.meshmapper.net (não .cc). Tente outra rede ou redefina a predefinição do MeshMapper.",
-      "brokerClosedAfterConnect": "O corretor fechou a conexão logo após a conexão. Verifique o seu Area IATA, prefixo de tópico ou acesso de corretor, em seguida, tente novamente."
+      "brokerClosedAfterConnect": "O broker MQTT fechou a conexão logo após conectar. Verifique sua Area IATA, o prefixo do tópico ou o acesso ao broker e tente novamente."
     }
   },
   "meshcoreContactSettings": {

@@ -1,6 +1,7 @@
 import type { MigrateMeshtasticNodeNumResult } from '../shared/electron-api.types';
 import { meshtasticNodeNumFromPublicKeyHex } from '../shared/meshtasticNodeNumFromPublicKey';
 import { MESHTASTIC_BROADCAST_NODE_NUM } from '../shared/nodeNameUtils';
+import { OFFLINE_MESHTASTIC_IDENTITY_ID } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
 import { sanitizeLogMessage } from './log-service';
 
@@ -39,11 +40,19 @@ export function migrateMeshtasticNodeNumInDb(
   oldNumRaw: unknown,
   newNumRaw: unknown,
   publicKeyHexRaw: unknown,
+  identityIdRaw: unknown,
 ): MigrateMeshtasticNodeNumResult {
   const oldNum = validNodeNum(oldNumRaw);
   const newNum = validNodeNum(newNumRaw);
   const publicKeyHex = meshtasticNodePublicKeyHexOrNull(publicKeyHexRaw);
-  if (oldNum === null || newNum === null || publicKeyHex === null || oldNum === newNum) {
+  const identityId = typeof identityIdRaw === 'string' ? identityIdRaw.trim() : '';
+  if (
+    oldNum === null ||
+    newNum === null ||
+    publicKeyHex === null ||
+    oldNum === newNum ||
+    !identityId
+  ) {
     return NOT_MIGRATED;
   }
   if (meshtasticNodeNumFromPublicKeyHex(publicKeyHex) !== newNum) return NOT_MIGRATED;
@@ -60,17 +69,23 @@ export function migrateMeshtasticNodeNumInDb(
 
   try {
     return db.transaction(() => {
+      const identitySql = "(identity_id=? OR(identity_id='' AND ?=?))";
+      const identityBinds = [identityId, identityId, OFFLINE_MESHTASTIC_IDENTITY_ID] as const;
       const moved = db
-        .prepare('UPDATE OR IGNORE messages SET sender_id = ? WHERE sender_id = ?')
-        .run(newNum, oldNum).changes;
-      db.prepare('DELETE FROM messages WHERE sender_id = ?').run(oldNum);
-      const toMoved = db
-        .prepare('UPDATE messages SET to_node = ? WHERE to_node = ?')
-        .run(newNum, oldNum).changes;
-      db.prepare('UPDATE messages SET radio_node_id = ? WHERE radio_node_id = ?').run(
-        newNum,
+        .prepare(
+          `UPDATE OR IGNORE messages SET sender_id = ? WHERE sender_id = ? AND ${identitySql}`,
+        )
+        .run(newNum, oldNum, ...identityBinds).changes;
+      db.prepare(`DELETE FROM messages WHERE sender_id = ? AND ${identitySql}`).run(
         oldNum,
+        ...identityBinds,
       );
+      const toMoved = db
+        .prepare(`UPDATE messages SET to_node = ? WHERE to_node = ? AND ${identitySql}`)
+        .run(newNum, oldNum, ...identityBinds).changes;
+      db.prepare(
+        `UPDATE messages SET radio_node_id = ? WHERE radio_node_id = ? AND ${identitySql}`,
+      ).run(newNum, oldNum, ...identityBinds);
 
       if (newRow) {
         db.prepare(

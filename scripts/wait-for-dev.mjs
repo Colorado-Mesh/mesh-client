@@ -52,6 +52,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     'dist-electron/main/scheduled-broadcasts-interval-rebuild.js',
   ),
   chatHistoryExport: path.join(projectRoot, 'dist-electron/main/chat-history-export.js'),
+  meshtasticNodeRenumber: path.join(projectRoot, 'dist-electron/main/meshtastic-node-renumber.js'),
   mqttPublishWaypointValidation: path.join(
     projectRoot,
     'dist-electron/main/mqtt-publish-waypoint-validation.js',

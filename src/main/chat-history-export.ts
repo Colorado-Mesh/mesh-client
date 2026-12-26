@@ -3,12 +3,15 @@
  * exports are not limited to the renderer's in-memory chat window.
  */
 import type { ChatHistoryExportRequest, ChatHistoryScope } from '../shared/electron-api.types';
+import { meshcoreMessageChannelIndex } from '../shared/meshcoreMessageChannel';
 import { isMeshtasticBroadcastNodeNum } from '../shared/nodeNameUtils';
 import {
+  OFFLINE_MESHCOM_IDENTITY_ID,
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../shared/offlineProtocolIdentityIds';
 import type { NodeSqliteDB } from './db-compat';
+import { MESHCORE_MESSAGE_CHANNEL_SQL } from './meshcoreMessageChannel';
 import { mtMcIdentityMatchSql } from './mtMcIdentityDb';
 
 export function parseChatHistoryExportRequest(raw: unknown): ChatHistoryExportRequest {
@@ -107,7 +110,15 @@ function asFiniteNumber(value: unknown): number | null {
 }
 
 function isBroadcast(value: unknown): boolean {
-  return value == null || isMeshtasticBroadcastNodeNum(Number(value));
+  return value == null || Number(value) === 0 || isMeshtasticBroadcastNodeNum(Number(value));
+}
+
+function meshcoreLogicalChannel(raw: Record<string, unknown>): number {
+  return meshcoreMessageChannelIndex(
+    asFiniteNumber(raw.channel_idx) ?? 0,
+    asFiniteNumber(raw.to_node),
+    asFiniteNumber(raw.room_server_id),
+  );
 }
 
 function normalizeHash(value: unknown): string {
@@ -126,7 +137,12 @@ function rowMatchesScope(
   if (scope.kind === 'all') return true;
   if (scope.kind === 'channel') {
     if (protocol === 'reticulum') return false;
-    const channel = protocol === 'meshtastic' ? row.channel : asFiniteNumber(raw.channel_idx);
+    const channel =
+      protocol === 'meshtastic'
+        ? row.channel
+        : protocol === 'meshcore'
+          ? meshcoreLogicalChannel(raw)
+          : asFiniteNumber(raw.channel_idx);
     if (channel !== scope.channel) return false;
     if (protocol === 'meshtastic' && row.to != null && !isBroadcast(row.to)) return false;
     if (protocol === 'meshcore' && asFiniteNumber(raw.room_server_id) != null) return false;
@@ -143,7 +159,7 @@ function rowMatchesScope(
     );
   }
   if (protocol === 'meshcore') {
-    if (asFiniteNumber(raw.channel_idx) !== -1) return false;
+    if (meshcoreLogicalChannel(raw) !== -1) return false;
     const peer = scope.peerNodeId;
     if (peer == null) return false;
     return asFiniteNumber(raw.sender_id) === peer || asFiniteNumber(raw.to_node) === peer;
@@ -214,13 +230,13 @@ function launchScopeQuery(req: ChatHistoryExportRequest): ScopeQuery | null {
     if (req.protocol === 'reticulum') return null;
     if (req.protocol === 'meshtastic') {
       return {
-        sql: 'channel = @channel AND (to_node IS NULL OR to_node = 4294967295)',
+        sql: 'channel = @channel AND (to_node IS NULL OR to_node = 0 OR to_node = 4294967295)',
         params: { channel: scope.channel },
       };
     }
     if (req.protocol === 'meshcore') {
       return {
-        sql: 'channel_idx = @channel AND room_server_id IS NULL',
+        sql: `${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel AND room_server_id IS NULL`,
         params: { channel: scope.channel },
       };
     }
@@ -236,7 +252,7 @@ function launchScopeQuery(req: ChatHistoryExportRequest): ScopeQuery | null {
   if (req.protocol === 'meshcore') {
     if (scope.peerNodeId == null) return null;
     return {
-      sql: 'channel_idx = -1 AND (sender_id = @peer OR to_node = @peer)',
+      sql: `${MESHCORE_MESSAGE_CHANNEL_SQL} = -1 AND (sender_id = @peer OR to_node = @peer)`,
       params: { peer: scope.peerNodeId },
     };
   }
@@ -271,6 +287,9 @@ export function loadChatHistoryRows(
     params.identity_id = req.identityId;
     params.offline_identity_id =
       protocol === 'meshtastic' ? OFFLINE_MESHTASTIC_IDENTITY_ID : OFFLINE_MESHCORE_IDENTITY_ID;
+  } else if (protocol === 'meshcom') {
+    where.push("(identity_id = @identity_id OR identity_id = '*')");
+    params.identity_id = OFFLINE_MESHCOM_IDENTITY_ID;
   } else {
     where.push('identity_id = @identity_id');
     params.identity_id = req.identityId;

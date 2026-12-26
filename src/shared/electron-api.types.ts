@@ -423,7 +423,7 @@ export interface ChatHistoryExportResult {
   success: boolean;
   path?: string;
   count?: number;
-  reason?: 'cancelled' | 'empty';
+  reason?: 'cancelled' | 'empty' | 'limit';
 }
 
 /** IPC request for `chat:readReticulumAttachmentAsDataUrl`. */
@@ -653,6 +653,7 @@ export interface ElectronAPI {
       oldNodeId: number,
       newNodeId: number,
       publicKeyHex: string,
+      identityId: string,
     ) => Promise<MigrateMeshtasticNodeNumResult | undefined>;
     updateMessageStatus: (
       identityId: string,

@@ -3465,7 +3465,7 @@
       "subscribeFailed": "Le courtier peut refuser l'abonnement générique sur ce sujet ; les messages peuvent toujours arriver si le courtier le permet.",
       "keepalive": "Le serveur a cessé de répondre aux pings MQTT (délai d'inactivité, interruption du réseau ou courtier a fermé la session). Reconnectez-vous ou vérifiez votre lien.",
       "tlsHandshake": "Échec de la poignée de main TLS (certificat de courtier, SNI ou hôte). Pour MeshMapper, utilisez mqtt.meshmapper.net (pas .cc). Essayez un autre réseau ou réinitialisez le préréglage MeshMapper.",
-      "brokerClosedAfterConnect": "Le courtier a fermé la connexion juste après la connexion. Vérifiez votre zone IATA, préfixe de sujet ou accès de courtier, puis réessayez."
+      "brokerClosedAfterConnect": "Le broker MQTT a fermé la connexion juste après la connexion. Vérifiez votre zone IATA, le préfixe de topic ou l'accès au broker, puis réessayez."
     }
   },
   "meshcoreContactSettings": {

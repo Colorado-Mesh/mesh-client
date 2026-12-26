@@ -134,7 +134,7 @@ export function evaluateWaypointGeofences(opts: {
     isLowAccuracyPosition(position.source) ||
     !isFinitePosition(position)
   ) {
-    return { alerts, state };
+    return { alerts, state: new Map(opts.previous ?? []) };
   }
 
   const nowMs = opts.nowMs ?? Date.now();

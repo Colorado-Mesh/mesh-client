@@ -24,6 +24,7 @@ describe('AI history conversation boundaries', () => {
         protocol: 'meshcore',
         surface: 'channel',
         channel: 0,
+        identityId: 'offline-meshcore',
         sinceMs: 0,
         untilMs: 200,
       }),
@@ -139,9 +140,11 @@ describe('AI history conversation boundaries', () => {
         db.prepareOnce(
           `INSERT INTO ${table} (sender_id,sender_name,payload,${channel},timestamp,to_node) VALUES (?, 'peer', ?, 0, ?, ?)`,
         ).run(sender, text, at, to);
+      const identityId = protocol === 'meshtastic' ? 'offline-meshtastic' : 'offline-meshcore';
       const rows = querySummaryHistory(db, {
         protocol,
         surface: 'dm',
+        identityId,
         sinceMs: 100,
         untilMs: 200,
         peerId: 2,
@@ -154,6 +157,7 @@ describe('AI history conversation boundaries', () => {
           protocol,
           surface: 'channel',
           channel: 0,
+          identityId,
           sinceMs: 0,
           untilMs: 400,
         }),
@@ -185,6 +189,7 @@ describe('AI history conversation boundaries', () => {
           channel: 0,
           channelKey: 'same',
           radioNodeId: 1,
+          identityId: protocol === 'meshtastic' ? 'offline-meshtastic' : 'offline-meshcore',
           sinceMs: 0,
           untilMs: 200,
         }).map((m) => m.body),
@@ -201,7 +206,14 @@ describe('AI history conversation boundaries', () => {
     expect(
       querySummaryHistory(
         db,
-        { protocol: 'meshcore', surface: 'room', roomServerId: 5, sinceMs: 100, untilMs: 200 },
+        {
+          protocol: 'meshcore',
+          surface: 'room',
+          roomServerId: 5,
+          identityId: 'offline-meshcore',
+          sinceMs: 100,
+          untilMs: 200,
+        },
         150,
       ),
     ).toMatchObject([{ body: 'room', at: 150 }]);
@@ -222,6 +234,7 @@ describe('AI history conversation boundaries', () => {
         surface: 'dm',
         peerId: 2,
         ownNodeIds: [1],
+        identityId: 'offline-meshcore',
         sinceMs: 0,
         untilMs: 200,
       }),
@@ -231,11 +244,46 @@ describe('AI history conversation boundaries', () => {
         protocol: 'meshcore',
         surface: 'room',
         roomServerId: 5,
+        identityId: 'offline-meshcore',
         sinceMs: 0,
         untilMs: 200,
       }),
     ).toMatchObject([{ body: 'legacy room' }]);
   });
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'does not leak %s Catch up history across mesh profiles',
+    (protocol) => {
+      const table = protocol === 'meshtastic' ? 'messages' : 'meshcore_messages';
+      const channel = protocol === 'meshtastic' ? 'channel' : 'channel_idx';
+      const home = protocol === 'meshtastic' ? 'offline-meshtastic' : 'offline-meshcore';
+      db.prepareOnce(
+        `INSERT INTO ${table} (identity_id,sender_id,sender_name,payload,${channel},timestamp,to_node) VALUES (?,2,'peer','home',0,100,4294967295)`,
+      ).run(home);
+      db.prepareOnce(
+        `INSERT INTO ${table} (identity_id,sender_id,sender_name,payload,${channel},timestamp,to_node) VALUES ('travel',2,'peer','travel',0,110,4294967295)`,
+      ).run();
+      expect(
+        querySummaryHistory(db, {
+          protocol,
+          surface: 'channel',
+          channel: 0,
+          identityId: home,
+          sinceMs: 0,
+          untilMs: 200,
+        }).map((m) => m.body),
+      ).toEqual(['home']);
+      expect(
+        querySummaryHistory(db, {
+          protocol,
+          surface: 'channel',
+          channel: 0,
+          identityId: 'travel',
+          sinceMs: 0,
+          untilMs: 200,
+        }).map((m) => m.body),
+      ).toEqual(['travel']);
+    },
+  );
   it('scopes Reticulum identity and peer before limit', () => {
     const peer = 'aa'.repeat(16);
     for (const [identity, sender, to, body] of [
@@ -319,7 +367,12 @@ describe('AI history by arrival', () => {
             "INSERT INTO messages (sender_id,sender_name,payload,channel,timestamp,to_node,received_at) VALUES (2,'peer',?,0,?,4294967295,?)",
           )
           .run(body, timestamp, receivedAt),
-      query: { protocol: 'meshtastic', surface: 'channel', channel: 0 },
+      query: {
+        protocol: 'meshtastic',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshtastic',
+      },
     },
     {
       name: 'MeshCore channel',
@@ -329,7 +382,12 @@ describe('AI history by arrival', () => {
             "INSERT INTO meshcore_messages (sender_id,sender_name,payload,channel_idx,timestamp,to_node,received_at) VALUES (2,'peer',?,0,?,4294967295,?)",
           )
           .run(body, timestamp, receivedAt),
-      query: { protocol: 'meshcore', surface: 'channel', channel: 0 },
+      query: {
+        protocol: 'meshcore',
+        surface: 'channel',
+        channel: 0,
+        identityId: 'offline-meshcore',
+      },
     },
     {
       name: 'Reticulum DM',

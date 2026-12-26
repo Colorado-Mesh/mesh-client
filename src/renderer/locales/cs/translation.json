@@ -2174,7 +2174,7 @@
       "limit": "Všechna místa pro připojení jsou obsazená. Odpojte některý kanál a zkuste to znovu.",
       "help": "Vyberte nejvýše {{max}}; používají stejná místa pro připojení jako kanály. Nejlépe funguje s rádiem, které zůstává na jednom místě.",
       "statusReconnecting": "Opětovné propojení",
-      "statusSharingPartial": "Sdílení s {{connected}} {{total}} analyzátorů."
+      "statusSharingPartial": "Sdílení s {{connected}} z {{total}} analyzátorů."
     },
     "iataPicklist": {
       "label": "Oblast IATA",
@@ -3498,7 +3498,7 @@
       "subscribeFailed": "Makléř může odmítnout odběr zástupných znaků na toto téma; zprávy mohou stále docházet, pokud to broker dovolí.",
       "keepalive": "Server přestal reagovat na pingy MQTT (časový limit nečinnosti, výpadek sítě nebo zprostředkovatel ukončil relaci). Znovu se připojte nebo zkontrolujte svůj odkaz.",
       "tlsHandshake": "TLS handshake se nezdařil (certifikát makléře, sni nebo hostitele). Pro MeshMapper použijte mqtt.meshmapper.net (ne .cc). Zkuste jinou síť nebo resetujte předvolbu MeshMapper.",
-      "brokerClosedAfterConnect": "Makléř uzavřel připojení hned po připojení. Zkontrolujte svůj přístup k IATA oblasti, předponě tématu nebo přístup makléře a opakujte."
+      "brokerClosedAfterConnect": "MQTT broker uzavřel připojení hned po připojení. Zkontrolujte svůj přístup k IATA oblasti, předponě tématu nebo přístup k brokeru a opakujte."
     }
   },
   "meshcoreContactSettings": {

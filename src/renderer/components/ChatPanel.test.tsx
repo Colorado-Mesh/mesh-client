@@ -5491,6 +5491,78 @@ describe('ChatPanel — export chat', () => {
       }),
     );
   });
+
+  it('falls back to the loaded window only when full-history export hits its budget', async () => {
+    const user = userEvent.setup();
+    const exportHistoryFn = vi.fn().mockResolvedValue({ success: false, reason: 'limit' });
+    const exportFn = vi.fn().mockResolvedValue({ success: true, path: '/tmp/chat.txt' });
+    (window.electronAPI as any).chat = {
+      exportHistory: exportHistoryFn,
+      export: exportFn,
+      linkPreview: { fetch: vi.fn().mockResolvedValue(null) },
+      outbox: {
+        list: vi.fn().mockResolvedValue([]),
+        add: vi.fn().mockResolvedValue(null),
+        updateStatus: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          identityId="mt-id"
+          protocol="meshtastic"
+          messages={[makeMsg({ payload: 'exported message' })]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(exportFn).toHaveBeenCalled();
+    });
+  });
+
+  it('surfaces empty-history and write failures without opening a second save dialog', async () => {
+    const user = userEvent.setup();
+    const exportHistoryFn = vi.fn().mockResolvedValue({ success: false, reason: 'empty' });
+    const exportFn = vi.fn().mockResolvedValue({ success: true, path: '/tmp/chat.txt' });
+    (window.electronAPI as any).chat = {
+      exportHistory: exportHistoryFn,
+      export: exportFn,
+      linkPreview: { fetch: vi.fn().mockResolvedValue(null) },
+      outbox: {
+        list: vi.fn().mockResolvedValue([]),
+        add: vi.fn().mockResolvedValue(null),
+        updateStatus: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          identityId="mt-id"
+          protocol="meshtastic"
+          messages={[makeMsg({ payload: 'exported message' })]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(screen.getByText('Export failed')).toBeInTheDocument();
+    });
+    expect(exportFn).not.toHaveBeenCalled();
+
+    exportHistoryFn.mockRejectedValueOnce(new Error('disk full'));
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(exportHistoryFn).toHaveBeenCalledTimes(2);
+    });
+    expect(exportFn).not.toHaveBeenCalled();
+  });
 });
 
 describe('ChatPanel — draft restored on initial mount', () => {
