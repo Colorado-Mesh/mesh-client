@@ -34,6 +34,13 @@ const PRECOMMIT_MIN_VITEST_WORKERS = 2;
 const PRECOMMIT_MAX_VITEST_CPU_COUNT = 32;
 
 /**
+ * Per-test timeout for multi-worker hook runs (matches CI in vitest.config.mts).
+ * Pre-commit and pre-push fan out across many parallel workers where disk/CPU
+ * contention can push otherwise-healthy tests past Vitest's 5s interactive default.
+ */
+export const HOOK_VITEST_TEST_TIMEOUT_MS = 20_000;
+
+/**
  * @param {number} [cpuCount]
  * @returns {number}
  */
@@ -631,7 +638,10 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
 
   if (plan.mode === 'full') {
     log('precommit-tests: full suite (vitest infra or dependency manifests staged)');
-    return runVitestArgv(['run', '--bail', '1'], opts);
+    return runVitestArgv(
+      ['run', '--bail', '1', '--testTimeout', String(HOOK_VITEST_TEST_TIMEOUT_MS)],
+      opts,
+    );
   }
 
   // Source-reading contract tests import neither their target nor a sibling test,
@@ -645,7 +655,10 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
   if (relatedPaths === null) {
     // Fail closed: a partial test listing could silently omit reader tests.
     log('precommit-tests: full suite (test source listing failed for path-reader discovery)');
-    return runVitestArgv(['run', '--bail', '1'], opts);
+    return runVitestArgv(
+      ['run', '--bail', '1', '--testTimeout', String(HOOK_VITEST_TEST_TIMEOUT_MS)],
+      opts,
+    );
   }
   if (relatedPaths.length === 0) {
     log(
@@ -676,6 +689,8 @@ export function runPrecommitTests(stagedPaths, opts = {}) {
       '--run',
       '--bail',
       '1',
+      '--testTimeout',
+      String(HOOK_VITEST_TEST_TIMEOUT_MS),
       '--passWithNoTests',
       ...workerArgs,
       ...projectArgs,

@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { HOOK_VITEST_TEST_TIMEOUT_MS } from './precommit-tests.mjs';
 import {
   collectChangedPathNames,
   collectChangedPathsForCheck,
@@ -17,6 +18,7 @@ import {
   runCheckChanged,
   runEslintOnChangedFiles,
   runPrettierCheckOnChangedFiles,
+  runVitestRelatedOnChangedFiles,
   spawnExitCode,
   writePrepushCache,
 } from './prepush-check.mjs';
@@ -372,5 +374,23 @@ describe('prepush-check', () => {
     );
     expect(isPrepushCacheValid(null, 'k1')).toBe(false);
     expect(isPrepushCacheValid({}, 'k1')).toBe(false);
+  });
+
+  it('runVitestRelatedOnChangedFiles passes hook testTimeout to tolerate parallel load', () => {
+    const spawnSyncFn = vi.fn(() => ({ status: 0, signal: null }));
+    expect(runVitestRelatedOnChangedFiles(['src/shared/tcpPort.ts'], { spawnSyncFn })).toBe(0);
+    const vitestCall = spawnSyncFn.mock.calls.find(
+      ([cmd, args]) => cmd === 'pnpm' && Array.isArray(args) && args.includes('vitest'),
+    );
+    expect(vitestCall).toBeDefined();
+    expect(vitestCall[1]).toEqual([
+      'exec',
+      'vitest',
+      'related',
+      '--run',
+      '--testTimeout',
+      String(HOOK_VITEST_TEST_TIMEOUT_MS),
+      'src/shared/tcpPort.ts',
+    ]);
   });
 });

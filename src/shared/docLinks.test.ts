@@ -110,10 +110,14 @@ describe('findBrokenDocLinks', () => {
     }
   });
 
-  it('all mesh-client documentation links resolve to existing repo files', () => {
-    const broken = findBrokenDocLinks(repoRoot);
-    expect(broken).toEqual([]);
-  });
+  it(
+    'all mesh-client documentation links resolve to existing repo files',
+    { timeout: 15_000 },
+    () => {
+      const broken = findBrokenDocLinks(repoRoot);
+      expect(broken).toEqual([]);
+    },
+  );
 });
 
 describe('mkdocs nav completeness', () => {
