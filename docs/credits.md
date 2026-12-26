@@ -18,6 +18,7 @@
 - [ashortgrayble](https://github.com/ashortgrayble) - Colorado Mesh style guide (color scales, type, radius and elevation)
 - [W0RMT](https://github.com/RobertMTalbot)
 - [cappuccinocosmico](https://github.com/cappuccinocosmico/) - NixOS and Nix Flake Packaging
+- [Kimball Hutchins](https://github.com/klhutchins1)
 
 ## Boundary pack data
 
