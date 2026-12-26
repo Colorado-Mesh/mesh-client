@@ -7,7 +7,7 @@ export function md5Bytes(data: number[] | Uint8Array): number[] {
   return Array.from(md5(data instanceof Uint8Array ? data : Uint8Array.from(data)));
 }
 
-/** MD5 hex digest of raw bytes (for esptool-js writeFlash calculateMD5Hash). */
+/** MD5 hex digest of raw bytes (readFlash digest check; esptool-js writeFlash uses its own MD5). */
 export function md5HexBytes(data: Uint8Array): string {
   return bytesToHex(md5(data));
 }

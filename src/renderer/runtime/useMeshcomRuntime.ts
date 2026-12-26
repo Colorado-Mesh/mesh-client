@@ -357,7 +357,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           payload.relativeHumidity != null ||
           payload.barometricPressure != null ||
           payload.gasResistance != null ||
-          payload.co2 != null
+          payload.co2 != null ||
+          payload.uvIndex != null ||
+          payload.windSpeed != null ||
+          payload.windGust != null
         ) {
           pushEnvTelemetry({
             timestamp: payload.timestamp || Date.now(),
@@ -367,6 +370,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             barometricPressure: payload.barometricPressure,
             gasResistance: payload.gasResistance,
             co2: payload.co2,
+            uvIndex: payload.uvIndex,
+            windSpeed: payload.windSpeed,
+            windGust: payload.windGust,
           });
         }
       });
@@ -625,7 +631,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         snap.humidityPct != null ||
         snap.pressureHpa != null ||
         snap.gasResistance != null ||
-        snap.co2Ppm != null
+        snap.co2Ppm != null ||
+        snap.uvIndex != null ||
+        snap.windSpeedMs != null ||
+        snap.windGustMs != null
       ) {
         const reading = {
           temperature: snap.temperatureC,
@@ -633,6 +642,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           barometricPressure: snap.pressureHpa,
           gasResistance: snap.gasResistance,
           co2: snap.co2Ppm,
+          uvIndex: snap.uvIndex,
+          windSpeed: snap.windSpeedMs,
+          windGust: snap.windGustMs,
         };
         pushEnvTelemetry({
           timestamp: snap.updatedAt,

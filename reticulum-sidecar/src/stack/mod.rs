@@ -37,19 +37,6 @@ mod pn_hosting_policy;
 #[cfg(feature = "rns-stack")]
 mod pn_inbound;
 mod propagation_mode;
-#[cfg(feature = "rns-stack")]
-// Vendored Ratspeak vault — keep upstream shape; do not "fix" clippy locally.
-#[allow(
-    dead_code, // .rsi uses encrypt/decrypt helpers from the vendored surface.
-    clippy::struct_field_names, // VaultParams keeps m_cost/t_cost/p_cost names.
-    clippy::unnecessary_wraps,
-    clippy::unused_self,
-    clippy::needless_pass_by_value,
-    clippy::items_after_statements,
-    clippy::redundant_closure_for_method_calls
-)]
-#[path = "../../vendor/ratspeak_vault.rs"]
-mod ratspeak_vault;
 pub mod rf_profiles;
 mod rmap_discovery;
 mod rrc_codec;

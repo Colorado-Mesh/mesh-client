@@ -10,6 +10,7 @@ import { normalizeMeshcomCallsign } from './meshcomCallsign';
 import { parseMeshcomGrcListenList } from './meshcomGrcGroups';
 import { formatMeshcomInstalledFirmware } from './meshcomHwIds';
 import type { MeshcomMheardStation } from './meshcomMheard';
+import { meshcomWindKmhToMs } from './meshcomWeatherWire';
 
 /** Mutable accumulator while BLE config packets (or serial --info lines) arrive. */
 export interface MeshcomDeviceSettingsAccum {
@@ -69,6 +70,12 @@ export interface MeshcomDeviceSettingsAccum {
   temperatureOutC?: number;
   gasResistance?: number;
   co2Ppm?: number;
+  /** UV index from BLE TYP W `UVI` (absent when the sensor is off or has no sample). */
+  uvIndex?: number;
+  /** Wind speed m/s, converted from BLE TYP W `WSPD` km/h. */
+  windSpeedMs?: number;
+  /** Wind gust m/s, converted from BLE TYP W `WGST` km/h. */
+  windGustMs?: number;
   /** True after BLE `CONFFIN` or a finished serial `--info` collect window. */
   complete: boolean;
 }
@@ -92,6 +99,9 @@ export interface MeshcomDeviceSettingsSnapshot {
   temperatureOutC?: number;
   gasResistance?: number;
   co2Ppm?: number;
+  uvIndex?: number;
+  windSpeedMs?: number;
+  windGustMs?: number;
   /** Stations from `--mheard` when collected during refresh (serial rows or BLE MH JSON). */
   mheard?: readonly MeshcomMheardStation[];
   complete: boolean;
@@ -158,7 +168,10 @@ type MeshcomNumberAccumKey =
   | 'humidityPct'
   | 'pressureHpa'
   | 'gasResistance'
-  | 'co2Ppm';
+  | 'co2Ppm'
+  | 'uvIndex'
+  | 'windSpeedMs'
+  | 'windGustMs';
 
 function setStringField(
   accum: MeshcomDeviceSettingsAccum,
@@ -219,6 +232,36 @@ const BLE_WEATHER_NUMBER_FIELDS: readonly (readonly [MeshcomNumberAccumKey, stri
   ['co2Ppm', 'CO2'],
 ];
 
+function setNonNegativeNumberField(
+  accum: MeshcomDeviceSettingsAccum,
+  key: MeshcomNumberAccumKey,
+  raw: unknown,
+): number | undefined {
+  const value = asFiniteNumber(raw);
+  if (value == null || value < 0) return undefined;
+  accum[key] = value;
+  return value;
+}
+
+/** BLE 12.24 optional keys are absent (never 0) when the sensor is off or has no sample. */
+function mergeBleOptionalWeather(
+  accum: MeshcomDeviceSettingsAccum,
+  doc: Record<string, unknown>,
+  field: 'uvIndex' | 'windSpeedMs' | 'windGustMs',
+  key: 'UVI' | 'WSPD' | 'WGST',
+): void {
+  if (!(key in doc)) {
+    accum[field] = undefined;
+    return;
+  }
+  const value = setNonNegativeNumberField(accum, field, doc[key]);
+  if (value == null) {
+    accum[field] = undefined;
+    return;
+  }
+  if (field !== 'uvIndex') accum[field] = meshcomWindKmhToMs(value);
+}
+
 function mergeMeshcomBleWeather(
   accum: MeshcomDeviceSettingsAccum,
   doc: Record<string, unknown>,
@@ -228,6 +271,9 @@ function mergeMeshcomBleWeather(
   }
   const press = asFiniteNumber(doc.PRES) ?? asFiniteNumber(doc.QNH);
   if (press != null) accum.pressureHpa = press;
+  mergeBleOptionalWeather(accum, doc, 'uvIndex', 'UVI');
+  mergeBleOptionalWeather(accum, doc, 'windSpeedMs', 'WSPD');
+  mergeBleOptionalWeather(accum, doc, 'windGustMs', 'WGST');
 }
 
 const BLE_NODE_ON_OFF_FIELDS: readonly (readonly [MeshcomOnOffField, string])[] = [
@@ -475,6 +521,7 @@ export function mergeMeshcomSerialInfoText(accum: MeshcomDeviceSettingsAccum, te
 /**
  * Parse Serial `--wx` console weather dump into the accumulator.
  * Format (ICSSW firmware): `TEMP: … °C`, `HUM: … %rH`, `QFE`/`QNH`, `GAS`, `eCO2`, `TOUT`.
+ * Firmware 12.24 `--wx` does not print numeric UV or wind; those arrive on BLE TYP `W`.
  */
 type MeshcomWxNumberField =
   'temperatureC' | 'temperatureOutC' | 'humidityPct' | 'pressureHpa' | 'gasResistance' | 'co2Ppm';
@@ -582,6 +629,9 @@ export function snapshotMeshcomDeviceSettings(
     temperatureOutC: accum.temperatureOutC,
     gasResistance: accum.gasResistance,
     co2Ppm: accum.co2Ppm,
+    uvIndex: accum.uvIndex,
+    windSpeedMs: accum.windSpeedMs,
+    windGustMs: accum.windGustMs,
     mheard: extras?.mheard,
     complete: accum.complete,
     updatedAt,

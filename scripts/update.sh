@@ -388,7 +388,7 @@ check_ratspeak_patches() {
     'rsReticulum-slow-rf-announce-filter.patch|ratspeak/rsReticulum||rsReticulum slow-RF announce filter (local + RF-learned + on-demand only)|'
     'rsReticulum-ble-rnode-flow-control-ready-timeout.patch|ratspeak/rsReticulum||rsReticulum BLE RNode flow-control READY timeout|'
     'rsReticulum-ble-rnode-host-rssi-cache.patch|ratspeak/rsReticulum||rsReticulum BLE RNode host-RSSI cache for Interface Signal meters|'
-    'rsReticulum-btleplug-0.13.6.patch|ratspeak/rsReticulum||rsReticulum btleplug exact pin 0.13.4→0.13.6 (shared with mesh-client btleplug_win)|'
+    'rsReticulum-btleplug-0.13.7.patch|ratspeak/rsReticulum||rsReticulum btleplug exact pin 0.13.4→0.13.7 (shared with mesh-client btleplug_win)|'
     'rsReticulum-response-resource-window-fast.patch|ratspeak/rsReticulum||rsReticulum response Resource WINDOW_MAX_FAST on sub-second RTT|'
     'rsReticulum-rncp-picker-pinned-jail.patch|ratspeak/rsReticulum||rsReticulum RNCP native-picker pinned fetch jail|'
     'rsReticulum-rncp-inbound-admission.patch|ratspeak/rsReticulum||rsReticulum RNCP pre-advertisement inbound admission|'
@@ -766,7 +766,7 @@ process.exit(a === b || a.startsWith(b) || b.startsWith(a) ? 0 : 1);
 RATSPEAK_RELEASE_WATCH_ENTRIES=(
   'ratspeak/rsLXST||rsLXST voice (lxst-telephony)|v0.6.0'
   'ratspeak/lrgp-rs||lrgp-rs games (LRGP)|v0.4.3'
-  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.2'
+  'ratspeak/Ratspeak|games-parity|Ratspeak client (review Games tab parity)|v2.0.3'
   'ratspeak/LXMFace||LXMFace identicons (vendored in renderer)|file:js/lxmface.js@d1af21c4f4d1c2250991b7fe02a23898fe054851'
   # Identity vault is refreshed from the latest ratspeak/ratspeak-core release by
   # scripts/sync-ratspeak-releases.mjs during `pnpm run update` — no file: watch.
@@ -779,15 +779,15 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 # MECP 1.4.1 §6.1 patterns (R03 decimal-fraction rejection + envelope); bump the engine pin when re-syncing from mecp-app.
 MECP_UPSTREAM_WATCH_ENTRIES=(
   'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
-  'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@c69da17cc8c9dd6bd70f5abefd690cf3682cf2a9'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@75a8e3d81f09bdb816309244f60cc98e16d6da8b'
+  'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@07b6b54e8c79c9f5adff8483c4b16bd85392199a'
+  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@63e6b727374dd149203320c42ab0561a8962e329'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.
 # On newer tag: review extudp_functions.cpp, phone_commands.cpp, ble_phone_frame.h, country
 # profiles, EXTUDP JSON; update golden fixtures / meshcomCountryProfiles.ts; bump reviewed-ref.
 MESHCOM_UPSTREAM_WATCH_ENTRIES=(
-  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.20.P'
+  'icssw-org/MeshCom-Firmware||MeshCom firmware (EXTUDP/BLE/serial wire)|v4.41a.12.24'
 )
 
 # MeshCore companion firmware published releases (the repo marks companion-vX.Y.Z as Latest;

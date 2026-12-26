@@ -209,4 +209,31 @@ describe('meshcomDeviceSettings', () => {
     expect(accum.gasResistance).toBe(45_000);
     expect(accum.co2Ppm).toBe(420);
   });
+
+  it('stores BLE UVI and converts WSPD/WGST from km/h to m/s', () => {
+    const accum = emptyMeshcomDeviceSettingsAccum();
+    mergeMeshcomBleSettingsJson(accum, {
+      TYP: 'W',
+      TEMP: 21.5,
+      UVI: 0,
+      WSPD: 36,
+      WGST: 54,
+    });
+    expect(accum.uvIndex).toBe(0);
+    expect(accum.windSpeedMs).toBe(10);
+    expect(accum.windGustMs).toBe(15);
+    const snap = snapshotMeshcomDeviceSettings(accum, 1);
+    expect(snap.uvIndex).toBe(0);
+    expect(snap.windSpeedMs).toBe(10);
+    expect(snap.windGustMs).toBe(15);
+  });
+
+  it('does not treat a missing BLE UVI/WSPD/WGST key as zero', () => {
+    const accum = emptyMeshcomDeviceSettingsAccum();
+    mergeMeshcomBleSettingsJson(accum, { TYP: 'W', UVI: 4.2, WSPD: 18, WGST: 27 });
+    mergeMeshcomBleSettingsJson(accum, { TYP: 'W', TEMP: 20 });
+    expect(accum.uvIndex).toBeUndefined();
+    expect(accum.windSpeedMs).toBeUndefined();
+    expect(accum.windGustMs).toBeUndefined();
+  });
 });

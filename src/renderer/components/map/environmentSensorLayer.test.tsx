@@ -116,6 +116,16 @@ describe('sensorMarkersFor', () => {
     expect(out.map((m) => m.nodeId)).toEqual([1]);
     expect(out[0].value).toBe(21.5);
   });
+
+  it('places MeshCom markers from UV index and wind speed readings', () => {
+    const now = 1_000_000_000;
+    const series = new Map<number, EnvironmentHistoryPoint[]>([
+      [1, [{ t: now - 1000, reading: { uvIndex: 3.2, windSpeed: 4 }, source: 'rf' }]],
+    ]);
+    const nodes = [node(1, 48.2, 16.3)];
+    expect(sensorMarkersFor(nodes, series, 'uvIndex', 'meshcom', now)[0]?.value).toBe(3.2);
+    expect(sensorMarkersFor(nodes, series, 'windSpeed', 'meshcom', now)[0]?.value).toBe(4);
+  });
 });
 
 describe('sensorColorForValue', () => {

@@ -4556,7 +4556,8 @@
     "callsign": "Çağrı kodu",
     "firmware": "Yazılım",
     "rssi": "RSSI",
-    "altitude": "Yükseklik"
+    "altitude": "Yükseklik",
+    "uv": "UV indeksi"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Kişiler yenilendi.",
@@ -7124,7 +7125,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "UV indeksi",
+    "seriesUv": "UV indeksi"
   },
   "toasts": {
     "firmwareAvailable": "Ürün yazılımı güncellemesi mevcut: v{{version}}",
@@ -8290,7 +8293,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Çevre sensör okumalarını, onları bildirgenin düğümlerine harita rozetleri olarak gösterin",
-    "metricSelectHint": "Sensör rozetleri üzerinde hangi ortam okunacak"
+    "metricSelectHint": "Sensör rozetleri üzerinde hangi ortam okunacak",
+    "sparklineUv24h": "UV indeksi (24h)",
+    "metricUv": "UV indeksi",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Arkadaş canlısı",

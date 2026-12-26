@@ -10,6 +10,7 @@ export const ENVIRONMENT_READING_FIELDS = [
   'iaq',
   'gasResistance',
   'lux',
+  'uvIndex',
   'windSpeed',
   'windDirection',
   'windGust',
@@ -37,7 +38,7 @@ export const ENVIRONMENT_READING_ARRAY_FIELDS = ['adcVoltages', 'oneWireTemperat
 
 export type EnvironmentReadingArrayField = (typeof ENVIRONMENT_READING_ARRAY_FIELDS)[number];
 
-/** Units: temperature °C, relativeHumidity %, barometricPressure hPa, windSpeed m/s. */
+/** Units: temperature °C, relativeHumidity %, barometricPressure hPa, windSpeed m/s, uvIndex UV index. */
 export type EnvironmentReading = Partial<Record<EnvironmentReadingField, number>> & {
   adcVoltages?: (number | undefined)[];
   oneWireTemperatures?: (number | undefined)[];
@@ -52,6 +53,7 @@ export const ENVIRONMENT_READING_DB_COLUMNS: Readonly<Record<EnvironmentReadingF
   iaq: 'iaq',
   gasResistance: 'gas_resistance',
   lux: 'lux',
+  uvIndex: 'uv_index',
   windSpeed: 'wind_speed',
   windDirection: 'wind_direction',
   windGust: 'wind_gust',
@@ -134,6 +136,7 @@ export interface EnvironmentTelemetryRow {
   iaq: number | null;
   gas_resistance: number | null;
   lux: number | null;
+  uv_index: number | null;
   wind_speed: number | null;
   wind_direction: number | null;
   wind_gust: number | null;
@@ -257,6 +260,7 @@ const ENVIRONMENT_READING_NODE_FIELDS: Readonly<Record<EnvironmentReadingField, 
   iaq: 'env_iaq',
   gasResistance: 'env_gas_resistance',
   lux: 'env_lux',
+  uvIndex: 'env_uv_index',
   windSpeed: 'env_wind_speed',
   windDirection: 'env_wind_direction',
   windGust: 'env_wind_gust',

@@ -53,6 +53,7 @@ import {
   meshcomSerialSendText,
 } from '../meshcom/meshcomSerial';
 import { clampMeshcomSnifferRaw, meshcomKissFrameRawSnippet } from '../meshcom/meshcomSnifferRaw';
+import { meshcomUvIndexFromAprsComment } from '../meshcom/meshcomWeatherWire';
 import { meshcomBodyBudgetBytes, truncateToWireBytes } from '../meshcom/meshcomWireLimits';
 import { sanitizeMeshcomWireLine } from '../meshcom/meshcomWireSanitize';
 import { MESHCOM_CAPABILITIES } from '../radio/BaseRadioProvider';
@@ -326,6 +327,9 @@ function emitDeviceTelemetry(
     barometricPressure?: number;
     gasResistance?: number;
     co2?: number;
+    uvIndex?: number;
+    windSpeed?: number;
+    windGust?: number;
   },
 ): void {
   const hasDevice =
@@ -335,7 +339,10 @@ function emitDeviceTelemetry(
     opts.relativeHumidity != null ||
     opts.barometricPressure != null ||
     opts.gasResistance != null ||
-    opts.co2 != null;
+    opts.co2 != null ||
+    opts.uvIndex != null ||
+    opts.windSpeed != null ||
+    opts.windGust != null;
   if (!hasDevice) return;
   emit({
     type: 'telemetry',
@@ -349,6 +356,9 @@ function emitDeviceTelemetry(
       barometricPressure: opts.barometricPressure,
       gasResistance: opts.gasResistance,
       co2: opts.co2,
+      uvIndex: opts.uvIndex,
+      windSpeed: opts.windSpeed,
+      windGust: opts.windGust,
     },
   });
 }
@@ -404,6 +414,9 @@ function emitSelfFromSettings(
     barometricPressure: handle.deviceSettings.pressureHpa,
     gasResistance: handle.deviceSettings.gasResistance,
     co2: handle.deviceSettings.co2Ppm,
+    uvIndex: handle.deviceSettings.uvIndex,
+    windSpeed: handle.deviceSettings.windSpeedMs,
+    windGust: handle.deviceSettings.windGustMs,
   });
   if (selfFw) {
     emit({
@@ -775,8 +788,13 @@ function emitPhoneAprsEvents(
         timestamp: now,
       },
     });
-    if (parsed.batteryPercent != null) {
-      emitDeviceTelemetry(emit, { nodeId: from, batteryLevel: parsed.batteryPercent });
+    const uvIndex = meshcomUvIndexFromAprsComment(parsed.comment);
+    if (parsed.batteryPercent != null || uvIndex != null) {
+      emitDeviceTelemetry(emit, {
+        nodeId: from,
+        batteryLevel: parsed.batteryPercent,
+        uvIndex,
+      });
     }
   }
 }
@@ -914,10 +932,12 @@ function emitExtUdpEvents(
         firmwareVersion: meshcomFirmwareDisplay(parsed.firmware, parsed.fw_sub) ?? undefined,
       },
     });
-    if (parsed.batt != null) {
+    const uvIndex = meshcomUvIndexFromAprsComment(parsed.msg);
+    if (parsed.batt != null || uvIndex != null) {
       emitDeviceTelemetry(emit, {
         nodeId,
         batteryLevel: parsed.batt,
+        uvIndex,
       });
     }
     if (
@@ -974,6 +994,7 @@ function emitExtUdpEvents(
     barometricPressure: parsed.press ?? parsed.qnh,
     gasResistance: parsed.gasres,
     co2: parsed.co2,
+    uvIndex: parsed.uv != null && parsed.uv >= 0 ? parsed.uv : undefined,
   });
 }
 
@@ -1265,6 +1286,14 @@ function emitKissEvents(
           timestamp: now,
         },
       });
+      const uvIndex = meshcomUvIndexFromAprsComment(info.comment);
+      if (uvIndex != null) {
+        emitDeviceTelemetry(emit, {
+          nodeId: from,
+          batteryLevel: info.batteryPercent,
+          uvIndex,
+        });
+      }
     }
   }
 }

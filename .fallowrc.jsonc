@@ -124,15 +124,24 @@
     // (dead code, cycles, type leaks, duplicates) still gate both `fallow audit` and CI.
     // Review complexity locally with:
     //   pnpm exec fallow health --max-cyclomatic 20 --max-cognitive 15
-    "complexity-cognitive": "off",
-    "complexity-cyclomatic": "off",
-    "private-type-leaks": "error",
+    "high-cognitive-complexity": "off",
+    "high-cyclomatic-complexity": "off",
+    "private-type-leak": "error",
     // Renderer libraries are bundled by Vite from devDependencies; no production install is needed.
-    "dev-dependencies-in-production": "off",
+    "dev-dependency-in-production": "off",
     // Multiple modules legitimately expose the same short constant/type name; renaming would
     // churn public APIs without a correctness benefit.
-    "duplicate-exports": "off",
-    "duplicate-export-aliases": "off",
+    "duplicate-export": "off",
+    "duplicate-export-alias": "off",
+    // Keep the Fallow 3 error gates that v4 lowered to warn by default.
+    "dynamic-segment-name-conflict": "error",
+    "high-crap-score": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error",
   },
   "circularDependencies": {
     // perfTrace lazy-loads the lag probe; the dynamic edge is intentional and not a runtime cycle.

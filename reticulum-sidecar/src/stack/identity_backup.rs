@@ -8,7 +8,6 @@ use zeroize::Zeroizing;
 use super::identity_apply;
 use super::identity_import::{self, RNS_PRIVATE_KEY_LEN};
 use super::persistence::PersistedState;
-use super::ratspeak_vault;
 use super::types::StackIdentity;
 
 pub const RATSPEAK_IDENTITY_V2: &str = "ratspeak.identity.v2";

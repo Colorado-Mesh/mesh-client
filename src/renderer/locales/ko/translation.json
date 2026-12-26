@@ -4556,7 +4556,8 @@
     "callsign": "콜사인",
     "firmware": "펌웨어",
     "rssi": "RSSI",
-    "altitude": "고도"
+    "altitude": "고도",
+    "uv": "UV 인덱스"
   },
   "nodeListPanel": {
     "contactsRefreshed": "연락처가 새로 고쳐졌습니다.",
@@ -7124,7 +7125,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "UV 인덱스",
+    "seriesUv": "UV 인덱스"
   },
   "toasts": {
     "firmwareAvailable": "사용 가능한 펌웨어 업데이트: v{{version}}",
@@ -8290,7 +8293,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "환경 센서 판독값을 보고하는 노드의 맵 배지로 표시",
-    "metricSelectHint": "센서 배지에 표시 할 환경 읽기"
+    "metricSelectHint": "센서 배지에 표시 할 환경 읽기",
+    "sparklineUv24h": "UV 지수 (24h)",
+    "metricUv": "UV 인덱스",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "친근한",

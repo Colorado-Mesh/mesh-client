@@ -1,5 +1,5 @@
 /**
- * MECP 1.5.0 §6.1 freetext convention extraction.
+ * MECP 1.6.0 §6.1 freetext convention extraction.
  * Patterns and semantics from https://github.com/mecp-org/MECP (freetext/patterns.json,
  * scripts/check-freetext.mjs). Additional Validation failures are ignored; freetext is preserved.
  * Decode order and token claiming follow §6.1 rule 5 (claimed ranges; later overlaps fail).
@@ -470,14 +470,23 @@ function stripTrailingLineEnding(input: string): string {
   return input;
 }
 
-/** Envelope pattern from patterns.json `message.decode` (trailing space → invalid). */
+/** §6.6 whitespace runs accepted as one code separator on decode. */
+const CODE_SEPARATOR_RE = /[\t \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]+/;
+/** §6.1 decoder preprocessing: trim trailing §6.6 whitespace after the line-ending strip. */
+const TRAILING_DECODE_SPACE_RE = /[\t \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]+$/;
+
+function trimTrailingDecodeSpace(input: string): string {
+  return input.replace(TRAILING_DECODE_SPACE_RE, '');
+}
+
+/** Envelope pattern from patterns.json `message.decode`. */
 // eslint-disable-next-line security/detect-non-literal-regexp -- pattern from vendored MECP patterns.json
 export const MESSAGE_ENVELOPE_RE = new RegExp(PATTERNS.message.decode);
 
 export function matchMessageEnvelope(
   input: string,
 ): { severity: string; codes: string[]; freetext: string } | null {
-  const m = MESSAGE_ENVELOPE_RE.exec(stripTrailingLineEnding(input));
+  const m = MESSAGE_ENVELOPE_RE.exec(trimTrailingDecodeSpace(stripTrailingLineEnding(input)));
   if (!m) return null;
-  return { severity: m[1], codes: m[2].split(' '), freetext: m[3] || '' };
+  return { severity: m[1], codes: m[2].split(CODE_SEPARATOR_RE), freetext: m[3] || '' };
 }

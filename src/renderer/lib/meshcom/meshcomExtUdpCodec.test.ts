@@ -117,7 +117,7 @@ describe('meshcomExtUdpCodec', () => {
     });
   });
 
-  it('keeps known tele fields when firmware adds uv and pressure_alt', () => {
+  it('reads tele uv and ignores pressure_alt', () => {
     const tele = parseMeshcomExtUdp(
       JSON.stringify({
         type: 'tele',
@@ -130,7 +130,8 @@ describe('meshcomExtUdpCodec', () => {
         pressure_alt: 412,
       }),
     );
-    expect(tele).toMatchObject({ type: 'tele', temp: 18.0, hum: 40, press: 990.0 });
+    expect(tele).toMatchObject({ type: 'tele', temp: 18.0, hum: 40, press: 990.0, uv: 3.2 });
+    expect(tele).not.toHaveProperty('pressure_alt');
   });
 
   // A node with `--via on` sends a routed destination (`VIA,...,<dest>`), and the firmware puts

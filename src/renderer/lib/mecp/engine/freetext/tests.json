@@ -609,6 +609,41 @@
     "canonical": "MECP/3/L04 @zh-cn"
   },
   {
+    "title": "Language: a hyphenated region tag is normalised to lowercase",
+    "input": "MECP/3/L04 @zh-TW",
+    "expect": { "language": "zh-tw" },
+    "message": { "severity": 3, "codes": ["L04"], "freetext": "" },
+    "canonical": "MECP/3/L04 @zh-tw"
+  },
+  {
+    "title": "Language: a script and region tag with mixed separators is normalised to lowercase with hyphens",
+    "input": "MECP/3/L04 @zh_Hant-TW",
+    "expect": { "language": "zh-hant-tw" },
+    "message": { "severity": 3, "codes": ["L04"], "freetext": "" },
+    "canonical": "MECP/3/L04 @zh-hant-tw"
+  },
+  {
+    "title": "Language: a tag with several subtags is normalised to lowercase",
+    "input": "MECP/3/L04 @sr-Latn-RS",
+    "expect": { "language": "sr-latn-rs" },
+    "message": { "severity": 3, "codes": ["L04"], "freetext": "" },
+    "canonical": "MECP/3/L04 @sr-latn-rs"
+  },
+  {
+    "title": "Language: a numeric region subtag (es-419, Latin American Spanish) is kept",
+    "input": "MECP/3/L04 @es-419",
+    "expect": { "language": "es-419" },
+    "message": { "severity": 3, "codes": ["L04"], "freetext": "" },
+    "canonical": "MECP/3/L04 @es-419"
+  },
+  {
+    "title": "Language: a three-letter primary subtag (yue, Cantonese) is decoded",
+    "input": "MECP/3/L04 @yue",
+    "expect": { "language": "yue" },
+    "message": { "severity": 3, "codes": ["L04"], "freetext": "" },
+    "canonical": "MECP/3/L04 @yue"
+  },
+  {
     "title": "Language: an uppercase tag is normalised to lowercase",
     "input": "MECP/3/L04 @DE",
     "expect": { "language": "de" },
@@ -833,11 +868,11 @@
     "canonical": "MECP/2/R03 2h hut."
   },
   {
-    "title": "Message: a trailing space is invalid",
+    "title": "Message: a trailing space is trimmed on decode",
     "input": "MECP/1/T05 ",
-    "expect": null,
-    "message": null,
-    "canonical": null
+    "expect": {},
+    "message": { "severity": 1, "codes": ["T05"], "freetext": "" },
+    "canonical": "MECP/1/T05"
   },
   {
     "title": "Message: a lowercase first code is not a code, so the message has no codes and is invalid",
@@ -1003,5 +1038,103 @@
     "expect": { "appDesignator": null, "duration": 4 },
     "message": { "severity": 0, "codes": ["R03", "U02"], "freetext": "" },
     "canonical": "MECP/0/R03 U02 4min"
+  },
+  {
+    "title": "Message: two spaces after a code still take the next code",
+    "input": "MECP/1/M01 T05  x",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["M01", "T05"], "freetext": "x" },
+    "canonical": "MECP/1/M01 T05 x"
+  },
+  {
+    "title": "Message: a tab after a code is a separator",
+    "input": "MECP/1/M01 T05\tx",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["M01", "T05"], "freetext": "x" },
+    "canonical": "MECP/1/M01 T05 x"
+  },
+  {
+    "title": "Message: a no-break space after a code is a separator",
+    "input": "MECP/1/M01 T05\u00A0x",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["M01", "T05"], "freetext": "x" },
+    "canonical": "MECP/1/M01 T05 x"
+  },
+  {
+    "title": "Message: a space and a no-break space before a code-shaped token still take that code",
+    "input": "MECP/1/M01 \u00A0T05 x",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["M01", "T05"], "freetext": "x" },
+    "canonical": "MECP/1/M01 T05 x"
+  },
+  {
+    "title": "Message: two spaces after B01 still decode a MAYDAY",
+    "input": "MECP/0/B01  help",
+    "expect": {},
+    "message": { "severity": 0, "codes": ["B01"], "freetext": "help" },
+    "canonical": "MECP/0/B01 help"
+  },
+  {
+    "title": "Message: a trailing space after a MAYDAY freetext is trimmed on decode",
+    "input": "MECP/0/B01 help ",
+    "expect": {},
+    "message": { "severity": 0, "codes": ["B01"], "freetext": "help" },
+    "canonical": "MECP/0/B01 help"
+  },
+  {
+    "title": "Message: a no-break space after B01 still decodes a MAYDAY",
+    "input": "MECP/0/B01\u00A0help",
+    "expect": {},
+    "message": { "severity": 0, "codes": ["B01"], "freetext": "help" },
+    "canonical": "MECP/0/B01 help"
+  },
+  {
+    "title": "Message: two spaces before a later code still take that code",
+    "input": "MECP/0/M01 B01  need help",
+    "expect": {},
+    "message": { "severity": 0, "codes": ["M01", "B01"], "freetext": "need help" },
+    "canonical": "MECP/0/B01 M01 need help"
+  },
+  {
+    "title": "Message: a tab after B01 still decodes a MAYDAY",
+    "input": "MECP/0/B01\thelp",
+    "expect": {},
+    "message": { "severity": 0, "codes": ["B01"], "freetext": "help" },
+    "canonical": "MECP/0/B01 help"
+  },
+  {
+    "title": "Message: a trailing tab after freetext is trimmed on decode",
+    "input": "MECP/1/T05 damaged\t",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["T05"], "freetext": "damaged" },
+    "canonical": "MECP/1/T05 damaged"
+  },
+  {
+    "title": "Message: a trailing space after freetext is trimmed on decode",
+    "input": "MECP/1/T05 damaged ",
+    "expect": {},
+    "message": { "severity": 1, "codes": ["T05"], "freetext": "damaged" },
+    "canonical": "MECP/1/T05 damaged"
+  },
+  {
+    "title": "Duration: two spaces after R03 still decode a bare number",
+    "input": "MECP/2/R03  45",
+    "expect": { "duration": 45 },
+    "message": { "severity": 2, "codes": ["R03"], "freetext": "" },
+    "canonical": "MECP/2/R03 45min"
+  },
+  {
+    "title": "Duration: two spaces before R03 still enable the duration",
+    "input": "MECP/2/L01 R03  45",
+    "expect": { "duration": 45 },
+    "message": { "severity": 2, "codes": ["L01", "R03"], "freetext": "" },
+    "canonical": "MECP/2/L01 R03 45min"
+  },
+  {
+    "title": "Message: U+FEFF is not a code separator",
+    "input": "MECP/0/B01\uFEFFhelp",
+    "expect": null,
+    "message": null,
+    "canonical": null
   }
 ]

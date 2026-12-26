@@ -153,6 +153,7 @@ const ENV_OPTIONAL_NUMBERS = [
   'gasResistance',
   'iaq',
   'lux',
+  'uvIndex',
   'windSpeed',
   'windDirection',
   'windGust',

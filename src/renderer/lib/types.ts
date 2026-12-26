@@ -235,6 +235,7 @@ export interface MeshNode {
   env_iaq?: number;
   env_gas_resistance?: number;
   env_lux?: number;
+  env_uv_index?: number;
   env_wind_speed?: number;
   env_wind_direction?: number;
   env_wind_gust?: number;
@@ -535,6 +536,7 @@ export interface EnvironmentTelemetryPoint {
   gasResistance?: number; // MOhm
   iaq?: number; // 0–500 (BME680)
   lux?: number;
+  uvIndex?: number;
   windSpeed?: number; // m/s
   windDirection?: number; // degrees 0–360
   windGust?: number;

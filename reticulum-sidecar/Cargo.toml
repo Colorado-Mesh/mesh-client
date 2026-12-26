@@ -30,6 +30,7 @@ rns-stack = [
     "dep:rns-transport",
     "dep:rns-link",
     "dep:rns-crypto",
+    "dep:ratspeak-vault",
     "dep:argon2",
     "dep:zeroize",
     "dep:notify",
@@ -72,9 +73,14 @@ ogg = "0.9"
 rand = "0.8"
 thiserror = "2"
 notify = { version = "6.1", optional = true, default-features = true }
-# Ratspeak identity vault (vendor/ratspeak_vault.rs) — Argon2id + zeroize.
+# Ratspeak identity vault (vendor/ratspeak-vault) — Argon2id + zeroize.
 argon2 = { version = "0.5", optional = true }
 zeroize = { version = "1", optional = true }
+
+[dependencies.ratspeak-vault]
+package = "ratspeak-vault"
+path = "vendor/ratspeak-vault"
+optional = true
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
@@ -88,7 +94,7 @@ features = ["reticulum"]
 optional = true
 
 # rngit v0.5.0 pins official ratspeak/rsReticulum; map its git source onto our
-# overlay workspace (RS_RETICULUM_PIN v1.6.1) so one rns-runtime/rns-identity
+# overlay workspace (RS_RETICULUM_PIN v1.6.2) so one rns-runtime/rns-identity
 # instance serves both client and host.
 [patch."https://github.com/ratspeak/rsReticulum"]
 rns-runtime = { path = "../.rsstack/rsReticulum/crates/rns-runtime" }
@@ -216,7 +222,7 @@ libc = "0.2"
 bluer = { version = "0.17", features = ["bluetoothd"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-btleplug_win = { package = "btleplug", version = "0.13.6", optional = true }
+btleplug_win = { package = "btleplug", version = "0.13.7", optional = true }
 windows = { version = "0.58", features = ["Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Foundation", "Foundation_Collections"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 # COM port enumeration for the Pick device dialog. `serialport` is already in the

@@ -220,6 +220,7 @@ function hasEnvironmentFields(node: MeshNode): boolean {
     node.env_iaq !== undefined ||
     node.env_gas_resistance !== undefined ||
     node.env_lux !== undefined ||
+    node.env_uv_index !== undefined ||
     node.env_wind_speed !== undefined ||
     node.env_pm10 !== undefined ||
     node.env_pm25 !== undefined ||
@@ -284,6 +285,9 @@ function NodeEnvironmentAirSection({ node }: { node: MeshNode }) {
       )}
       {node.env_lux !== undefined && (
         <InfoRow label={t('nodeInfoBody.light')} value={`${node.env_lux.toFixed(0)} lux`} />
+      )}
+      {node.env_uv_index !== undefined && (
+        <InfoRow label={t('nodeInfoBody.uv')} value={node.env_uv_index.toFixed(1)} />
       )}
       {node.env_wind_speed !== undefined && (
         <InfoRow

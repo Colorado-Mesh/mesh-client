@@ -4551,7 +4551,8 @@
     "callsign": "呼号",
     "firmware": "固닒",
     "rssi": "RSSI",
-    "altitude": "海拔高度"
+    "altitude": "海拔高度",
+    "uv": "紫外线指数"
   },
   "nodeListPanel": {
     "contactsRefreshed": "联系人已刷新。",
@@ -7119,7 +7120,9 @@
     "seriesLightningDistance": "闪电距离（公里）",
     "seriesAdcChannel": "ADC 通道{{channel}}",
     "seriesOneWireChannel": "1线ch{{channel}}",
-    "chartAriaLux": "光照图表：最新 {{lux}} lx，{{count}} 个点"
+    "chartAriaLux": "光照图表：最新 {{lux}} lx，{{count}} 个点",
+    "sectionUv": "紫外线指数",
+    "seriesUv": "紫外线指数"
   },
   "toasts": {
     "firmwareAvailable": "固件更新可用： v {{version}}",
@@ -8285,7 +8288,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} 米/秒",
     "layerHint": "在报告这些节点的节点上显示环境传感器读数作为标记",
-    "metricSelectHint": "传感器徽章上要显示的环境读数"
+    "metricSelectHint": "传感器徽章上要显示的环境读数",
+    "sparklineUv24h": "紫外线指数(24小时)",
+    "metricUv": "紫外线指数",
+    "valueUv": "紫外线 {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "友好",

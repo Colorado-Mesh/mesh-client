@@ -4630,7 +4630,8 @@
     "callsign": "{}ПОЗИВНИЙ{}",
     "firmware": "Програмне забезпечення",
     "rssi": "RSSI (індикатор потужності прийнятого сигналу)",
-    "altitude": "Висота"
+    "altitude": "Висота",
+    "uv": "УФ-показо"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Контакти оновлено.",
@@ -7220,7 +7221,9 @@
     "seriesLightningDistance": "Відстань до блискавки (км)",
     "seriesAdcChannel": "ADC, канал{{channel}}",
     "seriesOneWireChannel": "1-дротовий канал{{channel}}",
-    "chartAriaLux": "Діаграма освітленості: останні {{lux}} лк, {{count}} точок"
+    "chartAriaLux": "Діаграма освітленості: останні {{lux}} лк, {{count}} точок",
+    "sectionUv": "УФ-показо",
+    "seriesUv": "УФ-показо"
   },
   "toasts": {
     "firmwareAvailable": "Доступне оновлення прошивки: v{{version}}",
@@ -8418,7 +8421,10 @@
     "valueLux": "{{value}} лк",
     "valueWind": "{{value}} м/с",
     "layerHint": "Показувати показання датчика середовища як значки карт на вузлах, які повідомляють про них",
-    "metricSelectHint": "Яке читання середовища, щоб показати на сенсорних значках"
+    "metricSelectHint": "Яке читання середовища, щоб показати на сенсорних значках",
+    "sparklineUv24h": "УФ-індекс (24год)",
+    "metricUv": "УФ-показо",
+    "valueUv": "УФ {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Дружній",

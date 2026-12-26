@@ -4557,7 +4557,8 @@
     "callsign": "Nome in codice",
     "firmware": "Firmware",
     "rssi": "RSSI",
-    "altitude": "Altitudine"
+    "altitude": "Altitudine",
+    "uv": "indice UV"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Contatti aggiornati.",
@@ -7125,7 +7126,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "indice UV",
+    "seriesUv": "indice UV"
   },
   "toasts": {
     "firmwareAvailable": "Aggiornamento firmware disponibile: v{{version}}",
@@ -8291,7 +8294,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Mostra le letture dell'ambiente-sensore come badge di mappa sui nodi che li segnalano",
-    "metricSelectHint": "Quale lettura dell'ambiente mostrare sui badge dei sensori"
+    "metricSelectHint": "Quale lettura dell'ambiente mostrare sui badge dei sensori",
+    "sparklineUv24h": "Indice UV (24h)",
+    "metricUv": "indice UV",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Simpatico",

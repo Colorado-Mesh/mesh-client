@@ -1,19 +1,36 @@
-// Vendored from ratspeak/ratspeak-core crates/ratspeak-runtime/src/vault.rs
-// Upstream commit: e84362a9fc3705a86c8e3902df5006d34d796c9d
-// Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.
-// Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.
 //! Bounded passcode encryption and recoverable identity-file transitions.
 //!
 //! Version-one Argon2id + HKDF + token bytes remain unchanged. Every derivation
 //! holds one process-wide job permit, including work detached by async cancellation.
 
-use argon2::{Algorithm, Argon2, Params, Version};
+pub mod assist;
+pub mod backup;
+pub mod boot;
+pub mod identity_text;
+mod misses;
+#[cfg(feature = "keystore")]
+pub mod native;
+#[cfg(feature = "keystore")]
+pub mod opened;
+pub mod profile_key;
+#[cfg(feature = "keystore")]
+pub mod recovery;
+pub mod seal;
+pub mod stored;
+mod stretch;
+
+use argon2::Params;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use zeroize::Zeroizing;
 
-use rns_crypto::{hkdf, random, token};
+use misses::Misses;
+use stretch::Stretch;
+pub use stretch::on_low_memory;
+
+use rns_crypto::{hkdf, token};
 use rns_identity::identity::Identity;
 use rns_identity::persistence::{
     DurableFileReceipt, durable_remove, durable_write, read_file_bounded,
@@ -29,9 +46,10 @@ pub const MAX_HEX_IMPORT_BYTES: usize = 2 * MAX_IDENTITY_IMPORT_BYTES;
 pub const MAX_OUTER_WHITESPACE_BYTES: usize = 4096;
 pub const MAX_PASSCODE_BYTES: usize = 1024;
 pub const MAX_SEED_BYTES: usize = 4096;
-pub(crate) const SEED_FILE: &str = "identity.seed";
-/// Wrong PINs, counted across restarts, before the identity is erased.
-pub const MAX_PIN_ATTEMPTS: u8 = 10;
+const PRIVATE_KEY_BYTES: usize = 64;
+pub const SEED_FILE: &str = "identity.seed";
+/// Wrong PINs for an identity of its own, before 2.1 folded those into the
+/// app's one passcode.
 const PIN_ATTEMPTS_FILE: &str = "pin-attempts";
 static JOB_ACTIVE: AtomicBool = AtomicBool::new(false);
 #[cfg(test)]
@@ -106,22 +124,36 @@ pub struct EncryptedVault {
     pub mnemonic_token: Option<String>,
 }
 
+impl EncryptedVault {
+    /// Asks its app for `passcode` stretched for this vault, unless it has.
+    #[cfg(feature = "keystore")]
+    fn stretched(&self, passcode: &str) -> Result<(), VaultError> {
+        let Ok(vault) = ValidatedVault::new(self) else {
+            return Ok(());
+        };
+        assist::stretched(passcode, &vault.salt, vault.params).map(drop)
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
     #[error("invalid vault: {0}")]
     InvalidFormat(String),
     #[error("vault derivation cost is unsupported")]
     UnsupportedCost,
+    /// This process has not the memory to check a passcode now; no try counted.
+    #[error("there is not enough free memory to check the PIN; try again in a moment")]
+    NoRoom,
     #[error("another identity encryption operation is in progress; retry shortly")]
     Busy,
     #[error("incorrect passcode or corrupt vault")]
     Auth,
     /// A counted wrong PIN for an identity's own vault.
-    #[error("incorrect PIN; {tries_left} before the identity is erased")]
-    WrongPin { tries_left: u8 },
-    /// The last counted try failed, now or before a restart: erase the identity.
+    #[error("incorrect PIN")]
+    WrongPin { misses: u32, wait: Duration },
+    /// Not looked at: this much longer first.
     #[error("too many wrong PINs")]
-    PinAttemptsExhausted,
+    Wait { misses: u32, wait: Duration },
     #[error("vault io: {0}")]
     Io(String),
     #[error("vault publication may have committed; recovery copies were retained: {0}")]
@@ -188,6 +220,12 @@ pub struct PreparedUnprotection {
     id_dir: PathBuf,
     previous: Vec<u8>,
     unlocked: UnlockedVault,
+}
+impl PreparedUnprotection {
+    /// The private key its PIN opened.
+    pub fn key(&self) -> &[u8; 64] {
+        self.unlocked.key()
+    }
 }
 
 struct ValidatedVault {
@@ -344,20 +382,20 @@ fn canonical_info(p: VaultParams, salt: &[u8]) -> Vec<u8> {
     v.extend_from_slice(salt);
     v
 }
+/// The memory for one derivation under `p`, held before anything is counted.
+fn reserve(passcode: &str, salt: &[u8], p: VaultParams) -> Result<Stretch, VaultError> {
+    Stretch::reserve(passcode, salt, p)
+}
 fn derive_kek(
     passcode: &str,
     salt: &[u8],
     p: VaultParams,
+    memory: Stretch,
 ) -> Result<Zeroizing<[u8; KEK_LEN]>, VaultError> {
     validate_passcode(passcode)?;
-    let params = p.checked()?;
-    let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
-    let mut prk = Zeroizing::new([0u8; PRK_LEN]);
     #[cfg(test)]
     KDF_CALLS.with(|count| count.set(count.get() + 1));
-    argon
-        .hash_password_into(passcode.as_bytes(), salt, prk.as_mut())
-        .map_err(|e| VaultError::Kdf(e.to_string()))?;
+    let prk = memory.run(passcode, salt)?;
     let okm = Zeroizing::new(
         hkdf::hkdf_sha256(KEK_LEN, prk.as_ref(), None, Some(&canonical_info(p, salt)))
             .map_err(|_| VaultError::Hkdf)?,
@@ -375,7 +413,16 @@ impl VaultJob {
     ) -> Result<UnlockedVault, VaultError> {
         validate_passcode(passcode)?;
         let validated = ValidatedVault::new(v)?;
-        let kek = derive_kek(passcode, &validated.salt, validated.params)?;
+        let memory = reserve(passcode, &validated.salt, validated.params)?;
+        self.open(passcode, validated, memory)
+    }
+    fn open(
+        &self,
+        passcode: &str,
+        validated: ValidatedVault,
+        memory: Stretch,
+    ) -> Result<UnlockedVault, VaultError> {
+        let kek = derive_kek(passcode, &validated.salt, validated.params, memory)?;
         let pt = Zeroizing::new(
             token::decrypt(&validated.token, kek.as_ref()).map_err(|_| VaultError::Auth)?,
         );
@@ -405,25 +452,35 @@ impl VaultJob {
         passcode: &str,
     ) -> Result<UnlockedVault, VaultError> {
         let counter = id_dir.join(PIN_ATTEMPTS_FILE);
-        let used = read_pin_attempts(&counter)?;
-        if used >= MAX_PIN_ATTEMPTS {
-            return Err(VaultError::PinAttemptsExhausted);
+        let up = boot::uptime();
+        let before = read_misses(&counter)?.at(up);
+        if !before.left().is_zero() {
+            write_misses(&counter, before)?;
+            return Err(VaultError::Wait {
+                misses: before.count,
+                wait: before.left(),
+            });
         }
-        let vault = read_vault(&id_dir.join("identity.enc"))?;
-        write_pin_attempts(&counter, used + 1)?;
-        match self.decrypt_identity(passcode, &vault) {
+        let vault = ValidatedVault::new(&read_vault(&id_dir.join("identity.enc"))?)?;
+        let memory = reserve(passcode, &vault.salt, vault.params)?;
+        let missed = before.missed(up);
+        write_misses(&counter, missed)?;
+        match self.open(passcode, vault, memory) {
             Ok(unlocked) => {
-                write_pin_attempts(&counter, 0)?;
+                if write_misses(&counter, Misses::default()).is_err() {
+                    tracing::warn!(
+                        reason = "pin_count_not_cleared",
+                        "could not clear the wrong-PIN count"
+                    );
+                }
                 Ok(unlocked)
             }
-            Err(VaultError::Auth) if used + 1 >= MAX_PIN_ATTEMPTS => {
-                Err(VaultError::PinAttemptsExhausted)
-            }
             Err(VaultError::Auth) => Err(VaultError::WrongPin {
-                tries_left: MAX_PIN_ATTEMPTS - used - 1,
+                misses: missed.count,
+                wait: missed.left(),
             }),
             Err(other) => {
-                write_pin_attempts(&counter, used)?;
+                write_misses(&counter, before)?;
                 Err(other)
             }
         }
@@ -434,15 +491,23 @@ impl VaultJob {
         key: &[u8; 64],
         mnemonic: Option<&str>,
     ) -> Result<EncryptedVault, VaultError> {
+        self.seal(passcode, key, mnemonic, VaultParams::recommended())
+    }
+    pub(crate) fn seal(
+        &self,
+        passcode: &str,
+        key: &[u8; 64],
+        mnemonic: Option<&str>,
+        p: VaultParams,
+    ) -> Result<EncryptedVault, VaultError> {
         validate_passcode(passcode)?;
         if mnemonic.is_some_and(|m| m.len() > 4031) {
             return Err(VaultError::InvalidFormat(
                 "mnemonic exceeds vault token limit".into(),
             ));
         }
-        let p = VaultParams::recommended();
-        let salt = random::random_16();
-        let kek = derive_kek(passcode, &salt, p)?;
+        let salt = assist::salt(passcode, p);
+        let kek = derive_kek(passcode, &salt, p, reserve(passcode, &salt, p)?)?;
         let blob = token::encrypt(key, kek.as_ref())
             .map_err(|_| VaultError::InvalidFormat("identity encryption".into()))?;
         let mnemonic_token = mnemonic
@@ -652,7 +717,7 @@ impl VaultJob {
             ));
         }
         transition_checkpoint("before_unprotect_key", false)?;
-        let witness = strict_write(&id, unlocked.key())?;
+        let witness = write_secret(&id, unlocked.key())?;
         transition_checkpoint("after_unprotect_key", false)?;
         if read_plain_identity_key(&id)?[..] != unlocked.key()[..] {
             return Err(VaultError::RecoveryRequired(
@@ -728,6 +793,35 @@ fn strict_write(path: &Path, bytes: &[u8]) -> Result<DurableFileReceipt, VaultEr
         }
     })
 }
+/// [`strict_write`], sealed where the profile has a key.
+fn write_secret(path: &Path, bytes: &[u8]) -> Result<DurableFileReceipt, VaultError> {
+    strict_write(path, &stored::sealed_for(path, bytes).map_err(io_error)?)
+}
+/// Keep `identity`'s private key at `path`.
+pub fn write_identity_key(path: &Path, identity: &Identity) -> Result<(), VaultError> {
+    let key = identity
+        .get_private_key()
+        .ok_or_else(|| VaultError::InvalidFormat("identity has no private key".into()))?;
+    write_secret(path, &key[..]).map(drop)
+}
+/// The identity whose private key is kept at `path`.
+pub fn read_identity(path: &Path) -> Result<Identity, VaultError> {
+    Identity::from_private_key(&read_plain_identity_key(path)?[..])
+        .map_err(|_| VaultError::InvalidFormat("private identity".into()))
+}
+/// Seal the key and phrase in `id_dir` that are still plain.
+pub fn seal_identity(id_dir: &Path) -> Result<(), VaultError> {
+    for (file, max) in [("identity", PRIVATE_KEY_BYTES), (SEED_FILE, MAX_SEED_BYTES)] {
+        stored::seal_small(&id_dir.join(file), max).map_err(io_error)?;
+    }
+    Ok(())
+}
+/// Seal the private key at `path`, if it is there and plain.
+pub fn seal_identity_key(path: &Path) -> Result<(), VaultError> {
+    stored::seal_small(path, PRIVATE_KEY_BYTES)
+        .map(drop)
+        .map_err(io_error)
+}
 fn cleanup(path: &Path, witness: &DurableFileReceipt) -> Result<(), VaultError> {
     durable_remove(path, witness)
         .map(|_| ())
@@ -756,12 +850,10 @@ pub fn read_vault(path: &Path) -> Result<EncryptedVault, VaultError> {
     Ok(v)
 }
 pub fn read_plain_identity_key(path: &Path) -> Result<KeyBox, VaultError> {
-    let bytes = Zeroizing::new(
-        read_file_bounded(path, 64)
-            .map_err(io_error)?
-            .ok_or_else(|| VaultError::Io("identity not found".into()))?,
-    );
-    if bytes.len() != 64 {
+    let bytes = stored::read_small(path, PRIVATE_KEY_BYTES)
+        .map_err(io_error)?
+        .ok_or_else(|| VaultError::Io("identity not found".into()))?;
+    if bytes.len() != PRIVATE_KEY_BYTES {
         return Err(VaultError::InvalidFormat(
             "private identity must be exactly 64 bytes".into(),
         ));
@@ -773,14 +865,12 @@ pub fn read_plain_identity_key(path: &Path) -> Result<KeyBox, VaultError> {
     Ok(key)
 }
 fn read_seed(path: &Path) -> Result<Option<Zeroizing<String>>, VaultError> {
-    read_file_bounded(path, MAX_SEED_BYTES)
+    stored::read_small(path, MAX_SEED_BYTES)
         .map_err(io_error)?
         .map(|bytes| {
-            let value = Zeroizing::new(
-                String::from_utf8(bytes)
-                    .map_err(|_| VaultError::InvalidFormat("seed utf8".into()))?,
-            );
-            Ok(Zeroizing::new(value.trim().to_string()))
+            let phrase = std::str::from_utf8(&bytes)
+                .map_err(|_| VaultError::InvalidFormat("seed utf8".into()))?;
+            Ok(Zeroizing::new(phrase.trim().to_string()))
         })
         .transpose()
 }
@@ -788,7 +878,7 @@ fn write_seed_file(path: &Path, phrase: &str) -> Result<(), VaultError> {
     if phrase.len() > MAX_SEED_BYTES {
         return Err(VaultError::InvalidFormat("seed exceeds size limit".into()));
     }
-    strict_write(path, phrase.as_bytes())?;
+    write_secret(path, phrase.as_bytes())?;
     if read_seed(path)?.as_deref().map(String::as_str) != Some(phrase.trim()) {
         return Err(VaultError::RecoveryRequired(
             "seed verification failed".into(),
@@ -796,19 +886,21 @@ fn write_seed_file(path: &Path, phrase: &str) -> Result<(), VaultError> {
     }
     Ok(())
 }
-/// Wrong PINs counted so far. A record that does not read as a count leaves
-/// one try, never a fresh ten.
-fn read_pin_attempts(path: &Path) -> Result<u8, VaultError> {
-    let Some(bytes) = read_file_bounded(path, 16).map_err(io_error)? else {
-        return Ok(0);
+/// Wrong PINs counted so far. A bare number is an earlier release's, which
+/// erased after ten: nobody updates into a wait, and nobody starts over.
+fn read_misses(path: &Path) -> Result<Misses, VaultError> {
+    let Some(bytes) = read_file_bounded(path, 1024).map_err(io_error)? else {
+        return Ok(Misses::default());
     };
-    Ok(std::str::from_utf8(&bytes)
-        .ok()
-        .and_then(|text| text.trim().parse::<u8>().ok())
-        .map_or(MAX_PIN_ATTEMPTS - 1, |used| used.min(MAX_PIN_ATTEMPTS)))
+    Ok(Misses::from_bytes(&bytes).unwrap_or_else(|| {
+        let earlier = std::str::from_utf8(&bytes)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok());
+        Misses::of(earlier.unwrap_or(2).min(2))
+    }))
 }
-fn write_pin_attempts(path: &Path, used: u8) -> Result<(), VaultError> {
-    strict_write(path, used.to_string().as_bytes()).map(drop)
+fn write_misses(path: &Path, misses: Misses) -> Result<(), VaultError> {
+    strict_write(path, &misses.to_bytes()).map(drop)
 }
 pub fn store_plaintext_seed(id_dir: &Path, mnemonic: &str) -> Result<(), VaultError> {
     try_acquire_job()?.store_plaintext_seed(id_dir, mnemonic)
@@ -824,9 +916,9 @@ pub fn has_stored_mnemonic(id_dir: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    pub(crate) static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     // Cheap params so tests run fast (real defaults are memory-hard).
     fn fast() -> VaultParams {
@@ -841,14 +933,14 @@ mod tests {
         encrypt_with_mnemonic(passcode, key, None, p)
     }
 
-    fn encrypt_with_mnemonic(
+    pub(crate) fn encrypt_with_mnemonic(
         passcode: &str,
         key: &[u8; 64],
         mnemonic: Option<&str>,
         p: VaultParams,
     ) -> EncryptedVault {
-        let salt = random::random_16();
-        let kek = derive_kek(passcode, &salt, p).unwrap();
+        let salt = rns_crypto::random::random_16();
+        let kek = derive_kek(passcode, &salt, p, reserve(passcode, &salt, p).unwrap()).unwrap();
         let blob = token::encrypt(key, kek.as_ref()).unwrap();
         let mnemonic_token =
             mnemonic.map(|m| hex::encode(token::encrypt(m.as_bytes(), kek.as_ref()).unwrap()));
@@ -891,49 +983,49 @@ mod tests {
     }
 
     #[test]
-    fn wrong_pins_count_on_disk_and_the_tenth_exhausts_them() {
+    fn wrong_pins_count_on_disk_and_the_third_waits() {
         let _serial = TEST_LOCK.blocking_lock();
         let dir = sealed_identity("right-pin");
-        for tries_left in (1..MAX_PIN_ATTEMPTS).rev() {
+        for (misses, wait) in [(1, 0), (2, 0), (3, 600)] {
             // A fresh job each time, as after a restart: only the file counts.
             let result = try_acquire_job()
                 .unwrap()
                 .unlock_counted(dir.path(), "wrong-pin");
             assert!(
-                matches!(result, Err(VaultError::WrongPin { tries_left: t }) if t == tries_left),
-                "{tries_left}"
+                matches!(result, Err(VaultError::WrongPin { misses: m, wait: w })
+                    if m == misses && w.as_secs() == wait),
+                "{misses}"
             );
         }
         let job = try_acquire_job().unwrap();
-        assert!(matches!(
-            job.unlock_counted(dir.path(), "wrong-pin"),
-            Err(VaultError::PinAttemptsExhausted)
-        ));
         let before = KDF_CALLS.with(|calls| calls.get());
         assert!(matches!(
             job.unlock_counted(dir.path(), "right-pin"),
-            Err(VaultError::PinAttemptsExhausted)
+            Err(VaultError::Wait { misses: 3, .. })
         ));
-        assert_eq!(
-            KDF_CALLS.with(|calls| calls.get()),
-            before,
-            "no try is left"
-        );
+        assert_eq!(KDF_CALLS.with(|calls| calls.get()), before);
     }
 
     #[test]
-    fn a_right_pin_starts_the_count_over() {
+    fn an_earlier_releases_count_carries_over_as_two_at_most() {
         let _serial = TEST_LOCK.blocking_lock();
-        let dir = sealed_identity("right-pin");
-        let job = try_acquire_job().unwrap();
-        for _ in 0..MAX_PIN_ATTEMPTS - 1 {
-            assert!(job.unlock_counted(dir.path(), "wrong-pin").is_err());
+        for (earlier, first) in [("1", 2), ("9", 3), ("not a count", 3)] {
+            let dir = sealed_identity("right-pin");
+            std::fs::write(dir.path().join(PIN_ATTEMPTS_FILE), earlier).unwrap();
+            let job = try_acquire_job().unwrap();
+            assert!(matches!(
+                job.unlock_counted(dir.path(), "wrong-pin"),
+                Err(VaultError::WrongPin { misses, .. }) if misses == first
+            ));
         }
+        let dir = sealed_identity("right-pin");
+        std::fs::write(dir.path().join(PIN_ATTEMPTS_FILE), "9").unwrap();
+        let job = try_acquire_job().unwrap();
         let unlocked = job.unlock_counted(dir.path(), "right-pin").unwrap();
         assert_eq!(unlocked.mnemonic(), Some("phrase"));
         assert!(matches!(
             job.unlock_counted(dir.path(), "wrong-pin"),
-            Err(VaultError::WrongPin { tries_left: 9 })
+            Err(VaultError::WrongPin { misses: 1, .. })
         ));
     }
 
@@ -944,15 +1036,15 @@ mod tests {
         let job = try_acquire_job().unwrap();
         assert!(matches!(
             job.reveal_mnemonic(dir.path(), Some("wrong-pin")),
-            Err(VaultError::WrongPin { tries_left: 9 })
+            Err(VaultError::WrongPin { misses: 1, .. })
         ));
         assert!(matches!(
             job.prepare_protection(dir.path(), "new-pin-1", Some("wrong-pin")),
-            Err(VaultError::WrongPin { tries_left: 8 })
+            Err(VaultError::WrongPin { misses: 2, .. })
         ));
         assert!(matches!(
             job.prepare_unprotection(dir.path(), "wrong-pin"),
-            Err(VaultError::WrongPin { tries_left: 7 })
+            Err(VaultError::WrongPin { misses: 3, .. })
         ));
     }
 
@@ -967,19 +1059,7 @@ mod tests {
         ));
         assert!(matches!(
             job.unlock_counted(dir.path(), "wrong-pin"),
-            Err(VaultError::WrongPin { tries_left: 9 })
-        ));
-    }
-
-    #[test]
-    fn an_unreadable_count_leaves_one_try() {
-        let _serial = TEST_LOCK.blocking_lock();
-        let dir = sealed_identity("right-pin");
-        std::fs::write(dir.path().join(PIN_ATTEMPTS_FILE), b"garbled").unwrap();
-        let job = try_acquire_job().unwrap();
-        assert!(matches!(
-            job.unlock_counted(dir.path(), "wrong-pin"),
-            Err(VaultError::PinAttemptsExhausted)
+            Err(VaultError::WrongPin { misses: 1, .. })
         ));
     }
 

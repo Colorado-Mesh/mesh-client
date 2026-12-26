@@ -20,23 +20,23 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @xterm/addon-fit           | MIT                           | ^0.11.0         | 0.11.0            | git+https://github.com/xtermjs/xterm.js.git#master            |
 | @xterm/xterm               | MIT                           | ^6.0.0          | 6.0.0             | git+https://github.com/xtermjs/xterm.js.git                   |
 | builder-util-runtime       | MIT                           | ^9.7.0          | 9.7.0             | git+https://github.com/electron-userland/electron-builder.git |
-| dompurify                  | (MPL-2.0 OR Apache-2.0)       | ^3.5.1          | 3.5.1             | git://github.com/cure53/DOMPurify.git                         |
+| dompurify                  | (MPL-2.0 OR Apache-2.0)       | ^3.5.2          | 3.5.2             | git://github.com/cure53/DOMPurify.git                         |
 | electron-updater           | MIT                           | ^6.8.11         | 6.8.11            | git+https://github.com/electron-userland/electron-builder.git |
 | emoji-picker-element       | Apache-2.0                    | ^1.30.2         | 1.30.2            | git+https://github.com/nolanlawson/emoji-picker-element.git   |
-| esptool-js                 | Apache-2.0                    | ^0.7.1          | 0.7.1             | git+https://github.com/espressif/esptool-js.git               |
+| esptool-js                 | Apache-2.0                    | ^0.8.0          | 0.8.0             | git+https://github.com/espressif/esptool-js.git               |
 | fflate                     | MIT                           | ^0.8.4          | 0.8.4             | git+https://github.com/101arrowz/fflate.git                   |
 | highlight.js               | BSD-3-Clause                  | ^11.13.0        | 11.13.0           | git://github.com/highlightjs/highlight.js.git                 |
-| i18next                    | MIT                           | ^27.2.15        | 27.2.15           | git+https://github.com/i18next/i18next.git                    |
+| i18next                    | MIT                           | ^27.2.17        | 27.2.17           | git+https://github.com/i18next/i18next.git                    |
 | leaflet.markercluster      | MIT                           | ^1.5.3          | 1.5.3             | git+https://github.com/Leaflet/Leaflet.markercluster.git      |
 | lowlight                   | MIT                           | ^3.3.0          | 3.3.0             | git+https://github.com/wooorm/lowlight.git                    |
 | lucide-react-motion        | MIT                           | ^0.5.1          | 0.5.1             | git+https://github.com/Aadil1505/Lucide-React-Motion.git      |
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
 | motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
-| mqtt                       | MIT                           | ^5.18.0         | 5.18.0            | git://github.com/mqttjs/MQTT.js.git                           |
+| mqtt                       | MIT                           | ^5.18.1         | 5.18.1            | git://github.com/mqttjs/MQTT.js.git                           |
 | node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.5             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
-| react-i18next              | MIT                           | ^18.0.4         | 18.0.4            | git+https://github.com/i18next/react-i18next.git              |
+| react-i18next              | MIT                           | ^18.0.5         | 18.0.5            | git+https://github.com/i18next/react-i18next.git              |
 | react-leaflet-cluster      | SEE LICENSE IN LICENSE        | ^4.1.3          | 4.1.3             | git+https://github.com/akursat/react-leaflet-cluster.git      |
 | readable-stream            | MIT                           | ^4.8.0          | 4.8.0             | git+https://github.com/nodejs/readable-stream.git             |
 | semver                     | ISC                           | ^7.8.6          | 7.8.6             | git+https://github.com/npm/node-semver.git                    |
@@ -67,9 +67,9 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @types/node-forge                     | MIT             | ^1.3.14         | 1.3.14            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react                          | MIT             | ^19.3.4         | 19.3.4            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react-dom                      | MIT             | ^19.3.0         | 19.3.0            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
-| @typescript-eslint/eslint-plugin      | MIT             | ^8.76.0         | 8.76.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
-| @typescript-eslint/parser             | MIT             | ^8.76.0         | 8.76.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
-| @vitejs/plugin-react                  | MIT             | ^6.3.1          | 6.3.1             | git+https://github.com/vitejs/vite-plugin-react.git                                   |
+| @typescript-eslint/eslint-plugin      | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @typescript-eslint/parser             | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @vitejs/plugin-react                  | MIT             | ^6.4.0          | 6.4.0             | git+https://github.com/vitejs/vite-plugin-react.git                                   |
 | @vitest/coverage-v8                   | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | @wllama/wllama                        | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/ngxson/wllama.git                                              |
 | app-builder-lib                       | MIT             | ^26.18.0        | 26.18.0           | git+https://github.com/electron-userland/electron-builder.git                         |
@@ -90,16 +90,16 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                    |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                    |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                         |
-| fallow                                | MIT             | ^3.59.1         | 3.59.1            | git+https://github.com/fallow-rs/fallow.git                                           |
-| fallow-type-aware                     | MIT             | ^3.59.1         | 3.59.1            | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow                                | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow-type-aware                     | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
 | fast-check                            | MIT             | ^5.0.1          | 5.0.1             | git+https://github.com/dubzzz/fast-check.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                               |
 | js-yaml                               | MIT             | ^5.6.1          | 5.6.1             | git+https://github.com/nodeca/js-yaml.git                                             |
 | jsdom                                 | MIT             | ^31.3.0         | 31.3.0            | git+https://github.com/jsdom/jsdom.git                                                |
 | leaflet                               | BSD-2-Clause    | ^1.9.4          | 1.9.4             | git://github.com/Leaflet/Leaflet.git                                                  |
-| markdownlint-cli2                     | MIT             | ^0.24.2         | 0.24.2            | git+https://github.com/DavidAnson/markdownlint-cli2.git                               |
+| markdownlint-cli2                     | MIT             | ^0.25.0         | 0.25.0            | git+https://github.com/DavidAnson/markdownlint-cli2.git                               |
 | mqtt-packet                           | MIT             | ^10.0.0         | 10.0.0            | git+https://github.com/mqttjs/mqtt-packet.git                                         |
-| oxlint                                | MIT             | ^1.98.0         | 1.98.0            | git+https://github.com/oxc-project/oxc                                                |
+| oxlint                                | MIT             | ^1.99.0         | 1.99.0            | git+https://github.com/oxc-project/oxc                                                |
 | prettier                              | MIT             | ^3.10.3         | 3.10.3            | git+https://github.com/prettier/prettier.git                                          |
 | prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://registry.npmjs.org/prettier-plugin-sh/-/prettier-plugin-sh-0.20.2.tgz         |
 | prettier-plugin-tailwindcss           | MIT             | ^0.8.1          | 0.8.1             | git+https://github.com/tailwindlabs/prettier-plugin-tailwindcss.git                   |
@@ -107,24 +107,24 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | react-dom                             | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
 | react-leaflet                         | Hippocratic-2.1 | ^5.0.0          | 5.0.0             | git+https://github.com/PaulLeCam/react-leaflet.git                                    |
 | recharts                              | MIT             | ^3.11.3         | 3.11.3            | git+https://github.com/recharts/recharts.git                                          |
-| sort-package-json                     | MIT             | ^4.2.0          | 4.2.0             | git+ssh://git@github.com/keithamus/sort-package-json.git                              |
+| sort-package-json                     | MIT             | ^4.2.1          | 4.2.1             | git+ssh://git@github.com/keithamus/sort-package-json.git                              |
 | tailwindcss                           | MIT             | ^4.3.5          | 4.3.5             | https://github.com/tailwindlabs/tailwindcss.git                                       |
 | typescript                            | Apache-2.0      | ^6.0.3          | 6.0.3             | git+https://github.com/microsoft/TypeScript.git                                       |
-| typescript-eslint                     | MIT             | ^8.76.0         | 8.76.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
-| vite                                  | MIT             | ^8.4.4          | 8.4.4             | git+https://github.com/vitejs/vite.git                                                |
+| typescript-eslint                     | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| vite                                  | MIT             | ^8.4.6          | 8.4.6             | git+https://github.com/vitejs/vite.git                                                |
 | vitest                                | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | vitest-axe                            | MIT             | ^1.0.0-pre.5    | 1.0.0-pre.5       | git+https://github.com/chaance/vitest-axe.git                                         |
-| zustand                               | MIT             | ^5.1.0          | 5.1.0             | git+https://github.com/pmndrs/zustand.git                                             |
+| zustand                               | MIT             | ^5.1.1          | 5.1.1             | git+https://github.com/pmndrs/zustand.git                                             |
 
 ## Rust sidecar dependencies
 
-Licenses for all 487 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
+Licenses for all 496 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo metadata --locked --all-features`), gated by `pnpm run check:rust-licenses`.
 
 | License                                             | Crates |
 | --------------------------------------------------- | ------ |
-| MIT OR Apache-2.0                                   | 261    |
+| MIT OR Apache-2.0                                   | 265    |
 | MIT                                                 | 81     |
-| Apache-2.0 OR MIT                                   | 38     |
+| Apache-2.0 OR MIT                                   | 41     |
 | MIT/Apache-2.0                                      | 12     |
 | LicenseRef-Reticulum                                | 11     |
 | Unlicense OR MIT                                    | 10     |
@@ -133,10 +133,10 @@ Licenses for all 487 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo m
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5      |
 | Apache-2.0/MIT                                      | 5      |
 | MIT OR Apache-2.0 OR Zlib                           | 5      |
+| AGPL-3.0-or-later                                   | 4      |
 | CC0-1.0                                             | 4      |
 | Zlib OR Apache-2.0 OR MIT                           | 4      |
 | LicenseRef-LXST-Ratspeak                            | 3      |
-| AGPL-3.0-or-later                                   | 2      |
 | BSD-2-Clause OR Apache-2.0 OR MIT                   | 2      |
 | BSD-3-Clause OR Apache-2.0                          | 2      |
 | ISC                                                 | 2      |
@@ -167,18 +167,18 @@ Licenses for all 487 crates resolved by `reticulum-sidecar/Cargo.lock` (`cargo m
 | Crate          | Version | License                                | Source                                                 |
 | -------------- | ------- | -------------------------------------- | ------------------------------------------------------ |
 | lrgp           | 0.4.3   | MIT                                    | [lrgp-rs](https://github.com/ratspeak/lrgp-rs)         |
-| lxmf-core      | 1.6.1   | LicenseRef-Reticulum                   | [rsLXMF](https://github.com/ratspeak/rsLXMF)           |
+| lxmf-core      | 1.6.2   | LicenseRef-Reticulum                   | [rsLXMF](https://github.com/ratspeak/rsLXMF)           |
 | lxst-codec2    | 0.6.0   | LGPL-2.1-only AND MIT AND BSD-3-Clause | [rsLXST](https://github.com/ratspeak/rsLXST)           |
 | lxst-core      | 0.6.0   | LicenseRef-LXST-Ratspeak               | [rsLXST](https://github.com/ratspeak/rsLXST)           |
 | lxst-rns       | 0.6.0   | LicenseRef-LXST-Ratspeak               | [rsLXST](https://github.com/ratspeak/rsLXST)           |
 | lxst-telephony | 0.6.0   | LicenseRef-LXST-Ratspeak               | [rsLXST](https://github.com/ratspeak/rsLXST)           |
 | nomad-core     | 0.1.0   | AGPL-3.0-or-later                      | [rsNomad](https://github.com/ratspeak/rsNomad)         |
-| rns-crypto     | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-identity   | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-interface  | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-link       | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-protocol   | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-ratkey     | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-runtime    | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-transport  | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
-| rns-wire       | 1.6.1   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-crypto     | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-identity   | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-interface  | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-link       | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-protocol   | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-ratkey     | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-runtime    | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-transport  | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |
+| rns-wire       | 1.6.2   | LicenseRef-Reticulum                   | [rsReticulum](https://github.com/ratspeak/rsReticulum) |

@@ -104,13 +104,15 @@ The MeshCom **Map** panel links to MeshMap and offers **Send POS** (push known c
 
 `MESHCOM_CAPABILITIES.hasBatteryTelemetry` / `hasEnvironmentTelemetry` are on. Sources:
 
-| Source                                                   | Battery | Environment    |
-| -------------------------------------------------------- | ------- | -------------- |
-| BLE `TYP` I (`BATP`/`BATV`) + `TYP` W                    | yes     | yes            |
-| Serial `--info` (`BATT`) + `--wx` (`TEMP`/`HUM`/`QFE`/…) | yes     | yes            |
-| EXTUDP `tele` / `pos` (`batt`)                           | yes     | `tele` sensors |
+| Source                                                   | Battery | Environment                       |
+| -------------------------------------------------------- | ------- | --------------------------------- |
+| BLE `TYP` I (`BATP`/`BATV`) + `TYP` W                    | yes     | yes                               |
+| Serial `--info` (`BATT`) + `--wx` (`TEMP`/`HUM`/`QFE`/…) | yes     | yes                               |
+| EXTUDP `tele` / `pos` (`batt`)                           | yes     | `tele` sensors; `/S=` UV on `pos` |
 
-Outbound firmware `tele` JSON (`extern_tele_json.h` TLM-04) uses `temp1` / `qfe` / `gas`; client→node injection still uses `temp` / `press` / `gasres`. [`meshcomExtUdpCodec`](../../src/renderer/lib/meshcom/meshcomExtUdpCodec.ts) accepts both shapes (`temp1`→`temp`, `qfe`→`press`, `gas`→`gasres`).
+BLE `TYP` `W` optional keys `UVI`, `WSPD`, and `WGST` (firmware 12.24) are absent when the sensor is off or has no sample. `UVI` is stored as UV index. `WSPD` / `WGST` are km/h on the wire and stored as m/s (`windSpeed` / `windGust`). Serial `--wx` in 12.24 prints sensor on/off lines but no numeric UV or wind values, so a serial-only refresh does not fill those fields. EXTUDP `tele` `uv` and the position-comment tag `/S=` feed the same UV field. The map sensor layer can show UV index and wind speed from those readings.
+
+Outbound firmware `tele` JSON (`extern_tele_json.h` TLM-04) uses `temp1` / `qfe` / `gas`; client→node injection still uses `temp` / `press` / `gasres`. [`meshcomExtUdpCodec`](../../src/renderer/lib/meshcom/meshcomExtUdpCodec.ts) accepts both shapes (`temp1`→`temp`, `qfe`→`press`, `gas`→`gasres`) and keeps `uv` when present.
 
 `MeshComProtocol` emits `telemetry` DomainEvents; `meshcomIngest` patches the node row and `recordEnvironmentReading('meshcom', …)`. The runtime also listens for chart points and seeds from the settings snapshot after connect / Telemetry refresh (HELLO can race ahead of ingest attach).
 
@@ -152,15 +154,16 @@ BLE HELLO `TYP` **MH** JSON and serial `--mheard` rows parse into `node_info` / 
 
 `pnpm run update` runs `check_meshcom_upstream` against [icssw-org/MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) published releases (`MESHCOM_UPSTREAM_WATCH_ENTRIES` in `scripts/update.sh`). On a newer tag, review EXTUDP/BLE/serial wire sources and country profiles, then bump `reviewed-ref`. That pin is for maintainers only — it does not drive the in-app “latest” fetch.
 
-**Reviewed at `v4.41a.12.20.P`** (wire-compatible; no client changes required). Prior review `v4.41a.12.19.PA`:
+**Reviewed at `v4.41a.12.24`** (wire-compatible; no client changes required). Prior review `v4.41a.12.20.P`:
 
 - **Serial:** the console ignores UART input while the node transmits on LoRa and discards what arrived at TX end; lines with control bytes or invalid UTF-8 are dropped whole (`SER-JUNK-01`, `serial_line_guard.h`). Client lines (printable/UTF-8 + CRLF) pass, but a command sent during a beacon/relay TX can be lost — refresh paths (`--info` / `--wx`) already tolerate a missing reply.
 - **Phone session:** one phone session at a time across BLE and the new LAN **AppLink** WebSocket; the newest authenticated session wins and the other transport is closed (`phone_link.h`). A MeshCom phone app on AppLink can bump a mesh-client BLE session and vice versa.
 - **BLE phone frames:** layout unchanged (`phone_frame.h`); malformed or truncated frames are now dropped instead of over-read.
 - **Country:** `EU` (0) is retired and runs as `EU8` (same freq/SF/BW). UK/UK8 nRF52 CR and the EA preamble changed — neither is modeled in `meshcomCountryProfiles.ts`.
 - **EXTUDP:** `msg` cap still 150 bytes; new `ack` / `msgid` / `reg` datagrams (see DM delivery).
-- **`v4.41a.12.19.PA`:** BLE `TYP` `W` keys are unchanged and now always finite (`0` = no reading). EXTUDP `tele` may add `uv` and `pressure_alt`; `parseMeshcomExtUdp` ignores unknown keys. `--nopmother` also drops foreign DMs on KISS when the operator enables it (default off). Country RF profiles are unchanged; the 869.525 MHz band check is a firmware rounding fix.
+- **`v4.41a.12.19.PA`:** BLE `TYP` `W` keys are unchanged and now always finite (`0` = no reading). EXTUDP `tele` may add `uv` and `pressure_alt`; the client stores `uv` and still ignores `pressure_alt`. `--nopmother` also drops foreign DMs on KISS when the operator enables it (default off). Country RF profiles are unchanged; the 869.525 MHz band check is a firmware rounding fix.
 - **`v4.41a.12.20` / `v4.41a.12.20.P`:** `phone_commands.cpp` and `ble_phone_frame.h` are unchanged. Country RF profiles are unchanged. BLE `TYP` `W` adds integer `VOK` / `VBAD` sensor-validity masks; `mergeMeshcomBleWeather` reads only the existing TEMP/TOUT/HUM/GAS/CO2/PRES/QNH keys. EXTUDP JSON keys are unchanged; overflowed documents are dropped instead of truncated (`parseMeshcomExtUdp` already rejects invalid JSON). Serial `--info` may add `Low power:` lines; the regex parser ignores them. `--wx` refreshes sensors before the dump. `v4.41a.12.20.P` vs `v4.41a.12.20` is CI, the download helper, and two variant version strings only.
+- **`v4.41a.12.24`:** `extudp_functions.cpp`, `phone_commands.cpp`, `kiss_functions.cpp`, and `phone_frame.h` are unchanged. Country RF profiles (`freq` / SF / BW) are unchanged; `TRACK_FREQ_NONE_SENTINEL` moved to the header. BLE `TYP` `W` may add optional `UVI` / `WSPD` / `WGST` after the fixed keys; `mergeMeshcomBleWeather` stores them (wind converted from km/h to m/s) and clears a field when a later `W` packet omits that key. SE/S1 sensor-register builders were extracted to `ble_sens_json.h` with the same keys. Phone-gateway `0x47` frames use a dedicated BLE drain slot; mesh-client parses unknown length-prefixed types as `binary` and does not consume them. JSON overflow logs changed from `[JSON];overflow;` to `sys.fail what=json`; overflowed documents are still dropped.
 
 **Connection firmware line:** BLE companion JSON reports spaced `FWVER` (`4.40 a`) plus TYP `IS1` `BDATE` (`YYYYMMDD-HHMMSS`); serial `--info` prints `--MeshCom 4.40a (build: …)`. [`formatMeshcomInstalledFirmware`](../../src/renderer/lib/meshcom/meshcomHwIds.ts) maps those into the same shape as [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware/releases) tags (`4.40a.11.22`), not the raw BDATE stamp.
 

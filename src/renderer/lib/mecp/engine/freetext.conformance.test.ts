@@ -1,10 +1,12 @@
 /**
- * MECP 1.5.0 freetext conformance — mirrors mecp-org/MECP scripts/check-freetext.mjs
+ * MECP 1.6.0 freetext conformance — mirrors mecp-org/MECP scripts/check-freetext.mjs
  * against vendored freetext/tests.json and patterns.json.
  *
- * Upstream cases use `{ title, input, expect }` (manifest schemaVersion 2):
- * `expect` is the full decoded convention map (null values = not decoded), or
- * `null` when the message is invalid.
+ * Upstream cases use `{ title, input, expect, message, canonical }` (manifest
+ * schemaVersion 3): `expect` is the full decoded convention map (null values =
+ * not decoded), or `null` when the message is invalid. `message` holds severity,
+ * codes, and remaining freetext after convention claims. `canonical` is the
+ * §6.6 re-encode; mesh-client does not emit canonical strings.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,10 +26,18 @@ import {
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
+interface FreetextTestMessage {
+  severity: number;
+  codes: string[];
+  freetext: string;
+}
+
 interface FreetextTestCase {
   title: string;
   input: string;
   expect: Record<string, unknown> | null;
+  message: FreetextTestMessage | null;
+  canonical: string | null;
 }
 
 const CASES = tests satisfies FreetextTestCase[];
@@ -54,11 +64,15 @@ function decodeMessageConventions(input: string): Record<string, unknown> | null
   return got;
 }
 
-describe('MECP 1.5.0 freetext patterns fixture', () => {
+describe('MECP 1.6.0 freetext patterns fixture', () => {
   it('keeps every pattern string loadable from patterns.json', () => {
     expect(typeof patterns.message.decode).toBe('string');
     expect(MESSAGE_ENVELOPE_RE.test('MECP/1/T05')).toBe(true);
-    expect(MESSAGE_ENVELOPE_RE.test('MECP/1/T05 ')).toBe(false);
+    expect(matchMessageEnvelope('MECP/1/T05 ')).toEqual({
+      severity: '1',
+      codes: ['T05'],
+      freetext: '',
+    });
     expect(patterns.duration.scope).toBe('R03');
     expect(Array.isArray(patterns.duration.decode)).toBe(true);
   });
@@ -73,8 +87,8 @@ describe('MECP 1.5.0 freetext patterns fixture', () => {
       patterns: string;
       schema?: string;
     };
-    expect(manifest.protocolVersion).toBe('1.5.0');
-    expect(manifest.schemaVersion).toBe(2);
+    expect(manifest.protocolVersion).toBe('1.6.0');
+    expect(manifest.schemaVersion).toBe(3);
     expect(manifest.tests).toBe('tests.json');
     expect(manifest.patterns).toBe('patterns.json');
     expect(manifest.schema).toBe('schema.json');
@@ -91,11 +105,13 @@ describe('MECP 1.5.0 freetext patterns fixture', () => {
   });
 });
 
-describe('MECP 1.5.0 freetext conformance (upstream tests.json)', () => {
+describe('MECP 1.6.0 freetext conformance (upstream tests.json)', () => {
   it.each(CASES)('$title', (t) => {
     const got = decodeMessageConventions(t.input);
     if (t.expect === null) {
       expect(got).toBeNull();
+      expect(t.message).toBeNull();
+      expect(t.canonical).toBeNull();
       return;
     }
     expect(got).toEqual(stripNullExpect(t.expect));
@@ -141,11 +157,13 @@ describe('MECP 1.5.0 freetext conformance (upstream tests.json)', () => {
     expect(ts.extracted.timestamp).toBe('14:00');
   });
 
-  it('decode() strips one trailing CR/LF and rejects interior breaks', () => {
+  it('decode() strips one trailing CR/LF and accepts trailing §6.6 whitespace', () => {
     expect(decode('MECP/1/T05 T05 damaged\n').valid).toBe(true);
     expect(decode('MECP/1/T05 T05 damaged\r\n').valid).toBe(true);
     expect(decode('MECP/1/T05 foo\nbar').valid).toBe(false);
-    expect(decode('MECP/1/T05 ').valid).toBe(false);
+    expect(decode('MECP/1/T05 ').valid).toBe(true);
+    expect(decode('MECP/1/M01  T05  x').codes).toEqual(['M01', 'T05']);
+    expect(decode('MECP/0/B01\uFEFFhelp').valid).toBe(false);
   });
 
   it('skips convention extraction for oversized freetext (inbound DoS bound)', () => {
