@@ -4630,7 +4630,8 @@
     "callsign": "Znak wywoławczy",
     "firmware": "Oprogramowanie sprzętowe",
     "rssi": "RSSI",
-    "altitude": "Wysokość (npm)"
+    "altitude": "Wysokość (npm)",
+    "uv": "Indeks UV"
   },
   "nodeListPanel": {
     "refreshFailed": "Odświeżanie nie powiodło się: {{message}}",
@@ -7220,7 +7221,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "Indeks UV",
+    "seriesUv": "Indeks UV"
   },
   "toasts": {
     "firmwareAvailable": "Dostępna aktualizacja oprogramowania sprzętowego: v{{version}}",
@@ -8418,7 +8421,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Pokaż odczyty czujników środowiska jako odznaki mapy na węzłach, które je zgłaszają",
-    "metricSelectHint": "Jakie czytanie środowiska pokazać na odznakach czujników"
+    "metricSelectHint": "Jakie czytanie środowiska pokazać na odznakach czujników",
+    "sparklineUv24h": "Indeks UV (24h)",
+    "metricUv": "Indeks UV",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Przyjazny",

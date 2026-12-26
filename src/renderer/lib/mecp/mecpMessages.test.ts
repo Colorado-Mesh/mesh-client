@@ -15,8 +15,8 @@ import {
 } from './mecpMessages';
 
 describe('MECP_PROTOCOL_VERSION', () => {
-  it('claims MECP 1.5.0 adherence', () => {
-    expect(MECP_PROTOCOL_VERSION).toBe('1.5.0');
+  it('claims MECP 1.6.0 adherence', () => {
+    expect(MECP_PROTOCOL_VERSION).toBe('1.6.0');
   });
 });
 

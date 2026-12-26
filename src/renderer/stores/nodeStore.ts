@@ -72,6 +72,7 @@ export interface NodeRecord {
   iaq?: number;
   gasResistance?: number;
   lux?: number;
+  uvIndex?: number;
   windSpeed?: number;
   windDirection?: number;
   windGust?: number;

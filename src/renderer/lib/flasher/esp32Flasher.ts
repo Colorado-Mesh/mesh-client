@@ -250,7 +250,6 @@ export async function flashEsp32Images(
         flashFreq,
         eraseAll: false,
         compress: true,
-        calculateMD5Hash: (image: Uint8Array) => md5HexBytes(image),
         reportProgress: (_fileIndex: number, written: number, total: number) => {
           hasSeenProgress = true;
           lastProgressAt = Date.now();

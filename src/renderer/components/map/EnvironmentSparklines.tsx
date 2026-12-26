@@ -19,6 +19,7 @@ const SPARKLINE_METRICS = [
   { metric: 'pm25Standard', labelKey: 'sensorLayer.sparklinePm2524h' },
   { metric: 'co2', labelKey: 'sensorLayer.sparklineCo224h' },
   { metric: 'lux', labelKey: 'sensorLayer.sparklineLux24h' },
+  { metric: 'uvIndex', labelKey: 'sensorLayer.sparklineUv24h' },
   { metric: 'windSpeed', labelKey: 'sensorLayer.sparklineWind24h' },
 ] as const satisfies readonly { metric: EnvironmentReadingField; labelKey: string }[];
 

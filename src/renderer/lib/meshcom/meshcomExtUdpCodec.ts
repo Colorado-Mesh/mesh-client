@@ -27,6 +27,7 @@ export type MeshcomExtUdpOutbound =
       qnh?: number;
       gasres?: number;
       co2?: number;
+      uv?: number;
     };
 
 export interface MeshcomExtUdpMsgInbound {
@@ -78,6 +79,8 @@ export interface MeshcomExtUdpTeleInbound {
   qnh?: number;
   gasres?: number;
   co2?: number;
+  /** UV index from relayed `/S=` (`extern_tele_json.h`); omitted when the frame had none. */
+  uv?: number;
   batt?: number;
   [key: string]: unknown;
 }
@@ -248,6 +251,7 @@ export function parseMeshcomExtUdp(raw: string | Uint8Array): MeshcomExtUdpInbou
       qnh: asOptionalNumber(parsed.qnh),
       gasres: asOptionalNumber(parsed.gasres) ?? asOptionalNumber(parsed.gas),
       co2: asOptionalNumber(parsed.co2),
+      uv: asOptionalNumber(parsed.uv),
       batt: asOptionalNumber(parsed.batt),
     };
   }

@@ -633,6 +633,9 @@ describe('meshcomIngest', () => {
           relativeHumidity: 44,
           barometricPressure: 1002,
           co2: 480,
+          uvIndex: 3.2,
+          windSpeed: 4,
+          windGust: 6.5,
         },
       },
       ID,
@@ -640,6 +643,9 @@ describe('meshcomIngest', () => {
     expect(useNodeStore.getState().nodes[ID][nodeId]).toMatchObject({
       batteryLevel: 66,
       voltage: 3.9,
+      uvIndex: 3.2,
+      windSpeed: 4,
+      windGust: 6.5,
     });
     const series = selectEnvironmentSeries(
       useEnvironmentTelemetryStore.getState(),
@@ -652,6 +658,9 @@ describe('meshcomIngest', () => {
       relativeHumidity: 44,
       barometricPressure: 1002,
       co2: 480,
+      uvIndex: 3.2,
+      windSpeed: 4,
+      windGust: 6.5,
     });
     expect(window.electronAPI.db.saveMeshcomContact).toHaveBeenCalledWith(
       expect.objectContaining({ callsign: call, batt: 66 }),

@@ -88,6 +88,7 @@ describe('runSchemaUpgrade', { timeout: 30_000 }, () => {
           'temperature',
           'relative_humidity',
           'barometric_pressure',
+          'uv_index',
           'source',
         ]),
       );

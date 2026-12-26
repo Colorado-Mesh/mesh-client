@@ -47,7 +47,7 @@ function loaderKeysFromSource(src: string): string[] {
   return keys;
 }
 
-/** MECP 1.5.0 pack metadata keys (beyond categories/codes) from mecp-org/MECP. */
+/** MECP 1.6.0 pack metadata keys (beyond categories/codes) from mecp-org/MECP. */
 const PACK_META_KEYS = [
   'deprecations',
   'flag_emoji',
@@ -116,7 +116,7 @@ describe('MECP language pack contract', () => {
     expect(loaderKeys).not.toContain('en');
   });
 
-  it('ships codes, categories, and MECP 1.5.0 pack metadata', async () => {
+  it('ships codes, categories, and MECP 1.6.0 pack metadata', async () => {
     const files = readdirSync(LANG_DIR)
       .filter((name) => name.endsWith('.json'))
       .sort();
@@ -134,13 +134,21 @@ describe('MECP language pack contract', () => {
     expect(english.codes.W07).toBe('Tornado');
     expect(english.codes.D05).toBe('End of test');
     expect(english.codes.R03).toBe('ETA [time]');
-    expect(Object.keys(english.codes).length).toBe(120);
+    expect(english.codes.C09).toBe('Send police');
+    expect(english.codes.C10).toBe('Send firefighters');
+    expect(english.codes.C11).toBe('Send ambulance');
+    expect(english.codes.R08).toBe('Police coming');
+    expect(english.codes.R09).toBe('Firefighters coming');
+    expect(english.codes.R10).toBe('Ambulance coming');
+    expect(Object.keys(english.codes).length).toBe(126);
 
     for (const key of loaderKeys) {
       const loaded = await loadMecpLanguage(key);
       expect(loaded).not.toBe(english);
       expect(Object.keys(loaded.categories).length).toBeGreaterThan(0);
-      expect(Object.keys(loaded.codes).length).toBe(120);
+      expect(Object.keys(loaded.codes).length).toBe(126);
+      expect(loaded.codes.C09.length).toBeGreaterThan(0);
+      expect(loaded.codes.R10.length).toBeGreaterThan(0);
       expect(loaded.codes.M01.length).toBeGreaterThan(0);
       expect(loaded.codes.M16.length).toBeGreaterThan(0);
       expect(loaded.codes.M18.length).toBeGreaterThan(0);

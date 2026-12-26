@@ -1,8 +1,8 @@
 diff --git a/crates/rns-ratkey/Cargo.toml b/crates/rns-ratkey/Cargo.toml
-index 778b358..cc864a0 100644
+index 867562d..bb2f432 100644
 --- a/crates/rns-ratkey/Cargo.toml
 +++ b/crates/rns-ratkey/Cargo.toml
-@@ -20,12 +20,14 @@ des = { workspace = true }
+@@ -20,13 +20,15 @@ des = { workspace = true }
  toml = "0.8"
  
  # X.509 attestation-chain verification (always compiled, not behind `hardware`).
@@ -11,18 +11,19 @@ index 778b358..cc864a0 100644
 +x509-cert = { version = "0.3", features = ["pem"] }
 +rsa = { version = "0.10", features = ["pkcs1v15"] }
  # `oid` feature: lets RSA PKCS#1 v1.5 VerifyingKey<Sha256/Sha512> build the DigestInfo prefix.
--sha2 = { workspace = true, features = ["oid"] }
+-# On 0.10, with hkdf 0.12, while rsa is.
++# Keep sha2 0.10 here: this crate still uses hkdf 0.12, while the workspace sha2 is 0.11.
+ sha2 = { version = "0.10", features = ["oid"] }
 -der = "0.7"
 -const-oid = "0.9"
-+sha2 = { workspace = true }
-+# rsa 0.10 builds on digest 0.11, so RSA verification needs sha2 0.11 (workspace sha2 stays 0.10 for hkdf 0.12).
++# rsa 0.10 builds on digest 0.11, so RSA verification needs sha2 0.11.
 +sha2_rsa = { package = "sha2", version = "0.11", features = ["oid"] }
 +der = "0.8"
 +const-oid = "0.10"
  
  # BIP-39 recoverable backup: 12-word mnemonic -> deterministic Reticulum identity.
  bip39 = "2"
-@@ -36,10 +38,10 @@ rns-crypto = { workspace = true, features = ["std"] }
+@@ -37,10 +39,10 @@ rns-crypto = { workspace = true, features = ["std"] }
  rns-identity = { workspace = true }
  rns-link = { workspace = true }
  # Synthetic-chain test fixtures.

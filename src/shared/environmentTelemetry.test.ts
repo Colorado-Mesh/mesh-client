@@ -30,6 +30,7 @@ describe('environmentTelemetry helpers', () => {
         pmVocIdx: 4,
         pmNoxIdx: 5,
         windGust: 6,
+        uvIndex: 3.2,
         mcuTemperature: 35,
         rainfall1h: 0.2,
       }),
@@ -40,6 +41,7 @@ describe('environmentTelemetry helpers', () => {
       pmVocIdx: 4,
       pmNoxIdx: 5,
       windGust: 6,
+      uvIndex: 3.2,
       mcuTemperature: 35,
       rainfall1h: 0.2,
     });

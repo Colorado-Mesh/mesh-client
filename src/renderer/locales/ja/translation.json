@@ -4558,7 +4558,8 @@
     "callsign": "識別信号",
     "firmware": "ファームウェア",
     "rssi": "RSSI",
-    "altitude": "高度"
+    "altitude": "高度",
+    "uv": "UBインデックス"
   },
   "nodeListPanel": {
     "contactsRefreshed": "連絡先が更新されました。",
@@ -7125,7 +7126,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "UBインデックス",
+    "seriesUv": "UBインデックス"
   },
   "toasts": {
     "firmwareAvailable": "利用可能なファームウェアアップデート: v{{version}}",
@@ -8291,7 +8294,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "それらを報告するノードに、環境センサーの読み取り値をマップバッジとして表示してください",
-    "metricSelectHint": "どの環境の読み取りをセンサーバッジに示すのに"
+    "metricSelectHint": "どの環境の読み取りをセンサーバッジに示すのに",
+    "sparklineUv24h": "UB指数(24時間)",
+    "metricUv": "UBインデックス",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "友好",

@@ -16,9 +16,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PINS_FILE = path.join(ROOT, 'reticulum-sidecar', 'ratspeak-stack-pins.env');
-const VAULT_VENDOR = path.join(ROOT, 'reticulum-sidecar', 'vendor', 'ratspeak_vault.rs');
 const VAULT_REPO = 'ratspeak/ratspeak-core';
-const VAULT_PATH = 'crates/ratspeak-runtime/src/vault.rs';
+const VAULT_CRATE_PREFIX = 'crates/ratspeak-vault/';
+const API_CRATE_PREFIX = 'crates/ratspeak-api/';
+const VAULT_LIB_PATH = 'crates/ratspeak-vault/src/lib.rs';
+const VAULT_VENDOR_DIR = path.join(ROOT, 'reticulum-sidecar', 'vendor', 'ratspeak-vault');
+const API_VENDOR_DIR = path.join(ROOT, 'reticulum-sidecar', 'vendor', 'ratspeak-api');
+/** Keystore modules stay upstream-only; mesh-client vendors the passcode seal surface. */
+const VAULT_SKIP_SUFFIXES = ['/src/native.rs', '/src/opened.rs', '/src/recovery.rs'];
 /** @typedef {{ envKey: string, owner: string, repo: string }} StackRepo */
 
 /** @type {StackRepo[]} */
@@ -179,6 +184,36 @@ export function sanitizeVendoredVault(vaultBody) {
 }
 
 /**
+ * @param {string} repoPath
+ * @param {string} tag
+ * @returns {string}
+ */
+function fetchRepoFile(repoPath, tag) {
+  const encoded = gh([
+    'api',
+    `repos/${VAULT_REPO}/contents/${repoPath}?ref=${encodeURIComponent(tag)}`,
+    '--jq',
+    '.content',
+  ]);
+  return Buffer.from(encoded.replace(/\n/g, ''), 'base64').toString('utf8');
+}
+
+/**
+ * @param {string} tag
+ * @param {string} prefix
+ * @returns {string[]}
+ */
+function listReleaseBlobs(tag, prefix) {
+  const tree = JSON.parse(
+    gh(['api', `repos/${VAULT_REPO}/git/trees/${encodeURIComponent(tag)}?recursive=1`]),
+  );
+  const entries = Array.isArray(tree.tree) ? tree.tree : [];
+  return entries
+    .filter((entry) => entry?.type === 'blob' && String(entry.path ?? '').startsWith(prefix))
+    .map((entry) => String(entry.path));
+}
+
+/**
  * @param {string} tag
  * @returns {{ sha: string, body: string }}
  */
@@ -186,24 +221,93 @@ function fetchVaultFromRatspeakRelease(tag) {
   const commits = JSON.parse(
     gh([
       'api',
-      `repos/${VAULT_REPO}/commits?path=${VAULT_PATH}&sha=${encodeURIComponent(tag)}&per_page=1`,
+      `repos/${VAULT_REPO}/commits?path=${VAULT_LIB_PATH}&sha=${encodeURIComponent(tag)}&per_page=1`,
     ]),
   );
   const sha = String(commits[0]?.sha ?? '');
   if (!/^[0-9a-f]{40}$/.test(sha)) {
-    throw new Error(`Ratspeak Core@${tag}: could not resolve vault.rs commit`);
+    throw new Error(`Ratspeak Core@${tag}: could not resolve ratspeak-vault commit`);
   }
-  const encoded = gh([
-    'api',
-    `repos/${VAULT_REPO}/contents/${VAULT_PATH}?ref=${encodeURIComponent(tag)}`,
-    '--jq',
-    '.content',
-  ]);
-  const body = Buffer.from(encoded.replace(/\n/g, ''), 'base64').toString('utf8');
+  const body = fetchRepoFile(VAULT_LIB_PATH, tag);
   if (!body.includes('encrypt_identity')) {
-    throw new Error(`Ratspeak Core@${tag}: vault.rs content looks wrong`);
+    throw new Error(`Ratspeak Core@${tag}: ratspeak-vault lib.rs content looks wrong`);
   }
   return { sha, body };
+}
+
+/**
+ * @param {string} dir
+ */
+function resetVendorDir(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+/**
+ * @param {string} version
+ * @returns {string}
+ */
+function vaultCargoToml(version) {
+  return `# Vendored from ratspeak/ratspeak-core crates/ratspeak-vault (${version}).
+# Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.
+# Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.
+# keystore feature stays off: mesh-client only needs passcode seal/unseal.
+[package]
+name = "ratspeak-vault"
+version = "${version}"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+rust-version = "1.90"
+publish = false
+
+[features]
+keystore = []
+
+[dependencies]
+argon2 = "0.5"
+base64 = "0.22"
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+hex = "0.4"
+ratspeak-api = { path = "../ratspeak-api" }
+rns-crypto = { path = "../../../.rsstack/rsReticulum/crates/rns-crypto" }
+rns-identity = { path = "../../../.rsstack/rsReticulum/crates/rns-identity" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+`;
+}
+
+/**
+ * @param {string} version
+ * @returns {string}
+ */
+function apiCargoToml(version) {
+  return `# Vendored from ratspeak/ratspeak-core crates/ratspeak-api (${version}).
+# Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.
+[package]
+name = "ratspeak-api"
+version = "${version}"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = "1"
+`;
 }
 
 /**
@@ -247,18 +351,55 @@ function writePinsEnv(resolved) {
 }
 
 /**
+ * @param {string} tag
  * @param {string} sha
- * @param {string} body
  */
-function writeVaultVendor(sha, body) {
-  const header = [
-    `// Vendored from ${VAULT_REPO} ${VAULT_PATH}`,
-    `// Upstream commit: ${sha}`,
-    '// Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.',
-    '// Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.',
-    '',
-  ].join('\n');
-  fs.writeFileSync(VAULT_VENDOR, header + sanitizeVendoredVault(body));
+function writeVaultVendor(tag, sha) {
+  const version = tag.replace(/^v/i, '');
+  resetVendorDir(VAULT_VENDOR_DIR);
+  resetVendorDir(API_VENDOR_DIR);
+
+  for (const repoPath of listReleaseBlobs(tag, VAULT_CRATE_PREFIX)) {
+    if (repoPath.endsWith('/Cargo.toml')) continue;
+    if (VAULT_SKIP_SUFFIXES.some((suffix) => repoPath.endsWith(suffix))) continue;
+    if (!repoPath.includes('/src/')) continue;
+    const rel = repoPath.slice(VAULT_CRATE_PREFIX.length);
+    const dest = path.join(VAULT_VENDOR_DIR, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    let body = fetchRepoFile(repoPath, tag);
+    if (repoPath === VAULT_LIB_PATH) body = sanitizeVendoredVault(body);
+    fs.writeFileSync(dest, body);
+  }
+
+  for (const repoPath of listReleaseBlobs(tag, API_CRATE_PREFIX)) {
+    if (!repoPath.includes('/src/')) continue;
+    const rel = repoPath.slice(API_CRATE_PREFIX.length);
+    const dest = path.join(API_VENDOR_DIR, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, fetchRepoFile(repoPath, tag));
+  }
+
+  fs.writeFileSync(path.join(VAULT_VENDOR_DIR, 'Cargo.toml'), vaultCargoToml(version));
+  fs.writeFileSync(path.join(API_VENDOR_DIR, 'Cargo.toml'), apiCargoToml(version));
+  fs.writeFileSync(
+    path.join(VAULT_VENDOR_DIR, 'VENDOR.txt'),
+    [
+      'Vendored from ratspeak/ratspeak-core crates/ratspeak-vault',
+      `Upstream commit: ${sha}`,
+      `Release: ${tag}`,
+      'Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.',
+      '',
+    ].join('\n'),
+  );
+  fs.writeFileSync(
+    path.join(API_VENDOR_DIR, 'VENDOR.txt'),
+    [
+      'Vendored from ratspeak/ratspeak-core crates/ratspeak-api',
+      `Release: ${tag}`,
+      'Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.',
+      '',
+    ].join('\n'),
+  );
 }
 
 function main() {
@@ -295,8 +436,8 @@ function main() {
       `  Skipping vault refresh from ${ratspeakCoreTag}: needs DurableFileReceipt APIs not in rsReticulum @ ${reticulum.sha.slice(0, 12)} (hold until a release includes them).`,
     );
   } else {
-    writeVaultVendor(vault.sha, vault.body);
-    console.log(`  vault.rs @ ${vault.sha.slice(0, 12)} (from ${ratspeakCoreTag})`);
+    writeVaultVendor(ratspeakCoreTag, vault.sha);
+    console.log(`  ratspeak-vault @ ${vault.sha.slice(0, 12)} (from ${ratspeakCoreTag})`);
   }
   console.log(`Wrote ${path.relative(ROOT, PINS_FILE)}`);
 }

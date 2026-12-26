@@ -4634,7 +4634,8 @@
     "callsign": "Позывной",
     "firmware": "Прошивка",
     "rssi": "RSSI",
-    "altitude": "Высота над уровнем моря"
+    "altitude": "Высота над уровнем моря",
+    "uv": "УФ индекс"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Контакты обновлены.",
@@ -7224,7 +7225,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "УФ индекс",
+    "seriesUv": "УФ индекс"
   },
   "toasts": {
     "firmwareAvailable": "Доступно обновление прошивки: v{{version}}",
@@ -8422,7 +8425,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Показать показания датчиков окружающей среды как картографии значков на узлы, которые сообщают о них",
-    "metricSelectHint": "Какая среда читает, чтобы показать на сенсорных значки"
+    "metricSelectHint": "Какая среда читает, чтобы показать на сенсорных значки",
+    "sparklineUv24h": "УФ-индекс (24h)",
+    "metricUv": "УФ индекс",
+    "valueUv": "УФ {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Дружелюбие",

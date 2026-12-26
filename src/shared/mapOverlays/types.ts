@@ -7,12 +7,12 @@
 export type MapOverlayPosition = [number, number] | [number, number, number];
 
 export type MapOverlayGeometry =
-  | { type: 'Point'; coordinates: MapOverlayPosition | number[] }
-  | { type: 'MultiPoint'; coordinates: (MapOverlayPosition | number[])[] }
-  | { type: 'LineString'; coordinates: (MapOverlayPosition | number[])[] }
-  | { type: 'MultiLineString'; coordinates: (MapOverlayPosition | number[])[][] }
-  | { type: 'Polygon'; coordinates: (MapOverlayPosition | number[])[][] }
-  | { type: 'MultiPolygon'; coordinates: (MapOverlayPosition | number[])[][][] }
+  | { type: 'Point'; coordinates: MapOverlayPosition }
+  | { type: 'MultiPoint'; coordinates: MapOverlayPosition[] }
+  | { type: 'LineString'; coordinates: MapOverlayPosition[] }
+  | { type: 'MultiLineString'; coordinates: MapOverlayPosition[][] }
+  | { type: 'Polygon'; coordinates: MapOverlayPosition[][] }
+  | { type: 'MultiPolygon'; coordinates: MapOverlayPosition[][][] }
   | { type: 'GeometryCollection'; geometries: MapOverlayGeometry[] };
 
 export interface MapOverlayFeature {

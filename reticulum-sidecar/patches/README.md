@@ -419,7 +419,7 @@ Ranked multi-path slots (up to 3 per destination) plus global / per-peer RF-vs-n
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `96bd7b27d713` (`ratspeak/rsReticulum` v1.5.2) + prior mesh-client overlays through discovery-announce-egress |
+| **Base commit** | `e300fa4c30549a38aafe457211571750c1515b5e` (`ratspeak/rsReticulum` v1.6.2) + prior mesh-client overlays through discovery-announce-egress |
 | **Upstream PR** | none yet (mesh-client-local) |
 
 **Touches:** `constants.rs`, `path_table.rs`, `messages.rs`, `actor/{inbound,mod,rpc,outbound,persistence}.rs`
@@ -571,9 +571,9 @@ Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRI
 
 After upstream rsReticulum exposes equivalent host-RSSI caching for connected BLE RNodes, advance `RS_RETICULUM_PIN` through review to a full SHA containing it and pass the full-feature checks before removing this patch or its apply step.
 
-## rsReticulum-btleplug-0.13.6.patch
+## rsReticulum-btleplug-0.13.7.patch
 
-Bump `rns-interface`'s exact crates.io pin `btleplug = "=0.13.4"` → `"=0.13.6"`. mesh-client Windows LoRa GATT (`btleplug_win`) and rsReticulum BLE share the same crates.io package name, so the exact pin blocked `cargo update` from taking the latest 0.13.x.
+Bump `rns-interface`'s exact crates.io pin `btleplug = "=0.13.4"` → `"=0.13.7"`. mesh-client Windows LoRa GATT (`btleplug_win`) and rsReticulum BLE share the same crates.io package name, so the exact pin blocked `cargo update` from taking the latest 0.13.x.
 
 | Field | Value |
 | ----- | ----- |
@@ -581,14 +581,14 @@ Bump `rns-interface`'s exact crates.io pin `btleplug = "=0.13.4"` → `"=0.13.6"
 | **Upstream PR** | none yet (ask ratspeak/rsReticulum to float or bump the exact pin) |
 
 ```bash
-./scripts/apply-rsReticulum-btleplug-0.13.6.sh
+./scripts/apply-rsReticulum-btleplug-0.13.7.sh
 ```
 
-Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRIES` in `scripts/update.sh`. Keep mesh-client `reticulum-sidecar/Cargo.toml` `btleplug_win` on the same 0.13.6.
+Listed in `scripts/lib/ratspeak-overlay-apply-list.sh` and `RATSPEAK_PATCH_ENTRIES` in `scripts/update.sh`. Keep mesh-client `reticulum-sidecar/Cargo.toml` `btleplug_win` on the same 0.13.7.
 
 ### Sunset
 
-After upstream rsReticulum pins `btleplug` to `=0.13.6` (or a caret that allows latest 0.13.x) on the reviewed `RS_RETICULUM_PIN`, remove this overlay and its apply step in the same change.
+After upstream rsReticulum pins `btleplug` to `=0.13.7` (or a caret that allows latest 0.13.x) on the reviewed `RS_RETICULUM_PIN`, remove this overlay and its apply step in the same change.
 
 ## rsReticulum-response-resource-window-fast.patch
 
@@ -648,7 +648,7 @@ Moves RNCP receive policy ahead of Resource acceptance. The listener requires an
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `bff4d6384df2842bc0fd08d6048be19c8b6fc4c4` (`ratspeak/rsReticulum` v1.6.1) after the other rsReticulum overlays |
+| **Base commit** | `e300fa4c30549a38aafe457211571750c1515b5e` (`ratspeak/rsReticulum` v1.6.2) after the other rsReticulum overlays |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 
 **Touches:** `crates/rns-runtime/src/rncp.rs`, `crates/rns-runtime/src/link_manager.rs`, `crates/rns-tools/src/commands/rncp.rs`, `api/snapshots/rns-runtime.txt`, and `api/stability.json`
@@ -693,7 +693,7 @@ Moves `rns-ratkey` (YubiKey/Nitrokey attestation-chain verification) from `rsa` 
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `5e35c9f9d9f40d44846aaa5e11009e03490511d3` (`ratspeak/rsReticulum` v1.5.1) |
+| **Base commit** | `e300fa4c30549a38aafe457211571750c1515b5e` (`ratspeak/rsReticulum` v1.6.2) |
 | **Upstream PR** | none yet (mesh-client-local; watch ratspeak/rsReticulum) |
 | **Touches** | `crates/rns-ratkey/Cargo.toml`, `crates/rns-ratkey/src/attestation.rs` |
 

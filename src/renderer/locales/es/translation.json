@@ -4559,7 +4559,8 @@
     "callsign": "Señal de llamada",
     "firmware": "Firmware",
     "rssi": "RSSI",
-    "altitude": "Altitude"
+    "altitude": "Altitude",
+    "uv": "Índice UV"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Contactos actualizados.",
@@ -7126,7 +7127,9 @@
     "seriesLightningDistance": "Distancia del rayo (km)",
     "seriesAdcChannel": "Canal ADC{{channel}}",
     "seriesOneWireChannel": "Cable de 1 hilo ch{{channel}}",
-    "chartAriaLux": "Gráfico de luz: últimos {{lux}} lx, {{count}} puntos"
+    "chartAriaLux": "Gráfico de luz: últimos {{lux}} lx, {{count}} puntos",
+    "sectionUv": "Índice UV",
+    "seriesUv": "Índice UV"
   },
   "toasts": {
     "firmwareAvailable": "Actualización de firmware disponible: v{{version}}",
@@ -8292,7 +8295,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Mostrar las lecturas de los sensores de entorno como insignias de mapa en los nodos que las reportan",
-    "metricSelectHint": "¿Qué ambiente de lectura mostrar en las insignias de los sensores"
+    "metricSelectHint": "¿Qué ambiente de lectura mostrar en las insignias de los sensores",
+    "sparklineUv24h": "Índice UV (24h)",
+    "metricUv": "Índice UV",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Amistoso",

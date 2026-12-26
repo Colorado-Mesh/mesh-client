@@ -10,6 +10,7 @@ export const MAP_SENSOR_METRICS = [
   'pm25Standard',
   'co2',
   'lux',
+  'uvIndex',
   'windSpeed',
 ] as const;
 export type MapSensorMetric = (typeof MAP_SENSOR_METRICS)[number];
@@ -79,6 +80,11 @@ const BANDS: Readonly<Record<MapSensorMetric, readonly ColorBand[]>> = {
     { below: 8, color: SENSOR_COLOR_WARM },
     { below: Number.POSITIVE_INFINITY, color: SENSOR_COLOR_HOT },
   ],
+  uvIndex: [
+    { below: 3, color: SENSOR_COLOR_MILD },
+    { below: 6, color: SENSOR_COLOR_WARM },
+    { below: Number.POSITIVE_INFINITY, color: SENSOR_COLOR_HOT },
+  ],
 };
 
 /** Band color for a value in the metric's base unit; neutral when missing or not finite. */
@@ -125,6 +131,9 @@ export function formatSensorMetric(
   }
   if (metric === 'lux') {
     return t('sensorLayer.valueLux', { value: value.toFixed(0) });
+  }
+  if (metric === 'uvIndex') {
+    return t('sensorLayer.valueUv', { value: value.toFixed(1) });
   }
   return t('sensorLayer.valueWind', { value: value.toFixed(1) });
 }

@@ -296,6 +296,14 @@ function handleTelemetry(
           : callsign,
     batteryLevel: t.batteryLevel ?? existing?.batteryLevel,
     voltage: t.voltage ?? existing?.voltage,
+    temperature: t.temperature ?? existing?.temperature,
+    relativeHumidity: t.relativeHumidity ?? existing?.relativeHumidity,
+    barometricPressure: t.barometricPressure ?? existing?.barometricPressure,
+    gasResistance: t.gasResistance ?? existing?.gasResistance,
+    co2: t.co2 ?? existing?.co2,
+    uvIndex: t.uvIndex ?? existing?.uvIndex,
+    windSpeed: t.windSpeed ?? existing?.windSpeed,
+    windGust: t.windGust ?? existing?.windGust,
     lastHeardAt: Math.floor(t.timestamp / 1000),
     source: 'rf',
   });
@@ -305,7 +313,10 @@ function handleTelemetry(
     t.relativeHumidity != null ||
     t.barometricPressure != null ||
     t.gasResistance != null ||
-    t.co2 != null;
+    t.co2 != null ||
+    t.uvIndex != null ||
+    t.windSpeed != null ||
+    t.windGust != null;
   if (hasEnv) {
     recordEnvironmentReading(
       'meshcom',
@@ -317,6 +328,9 @@ function handleTelemetry(
         barometricPressure: t.barometricPressure,
         gasResistance: t.gasResistance,
         co2: t.co2,
+        uvIndex: t.uvIndex,
+        windSpeed: t.windSpeed,
+        windGust: t.windGust,
       },
       'rf',
       t.timestamp,

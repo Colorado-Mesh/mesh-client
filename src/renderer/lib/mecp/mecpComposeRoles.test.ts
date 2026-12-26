@@ -11,9 +11,12 @@ describe('mecpCodeInComposeMode', () => {
 
   it('returns true for response mode when code starts with response categories', () => {
     expect(mecpCodeInComposeMode('R14', 'response')).toBe(true);
+    expect(mecpCodeInComposeMode('R08', 'response')).toBe(true);
+    expect(mecpCodeInComposeMode('R10', 'response')).toBe(true);
     expect(mecpCodeInComposeMode('H05', 'response')).toBe(true);
     expect(mecpCodeInComposeMode('P10', 'response')).toBe(true);
     expect(mecpCodeInComposeMode('C01', 'response')).toBe(true);
+    expect(mecpCodeInComposeMode('C09', 'response')).toBe(true);
     expect(mecpCodeInComposeMode('D12', 'response')).toBe(true);
   });
 
@@ -32,6 +35,9 @@ describe('mecpCodeInComposeMode', () => {
   it('returns false for request mode when code starts with R or H or is B02', () => {
     expect(mecpCodeInComposeMode('A01', 'request')).toBe(true);
     expect(mecpCodeInComposeMode('T10', 'request')).toBe(true);
+    expect(mecpCodeInComposeMode('C09', 'request')).toBe(true);
+    expect(mecpCodeInComposeMode('C11', 'request')).toBe(true);
+    expect(mecpCodeInComposeMode('R08', 'request')).toBe(false);
     expect(mecpCodeInComposeMode('B02', 'request')).toBe(false);
     expect(mecpCodeInComposeMode('R14', 'request')).toBe(false);
     expect(mecpCodeInComposeMode('H05', 'request')).toBe(false);

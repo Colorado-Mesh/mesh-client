@@ -1,0 +1,37 @@
+# Vendored from ratspeak/ratspeak-core crates/ratspeak-vault (1.0.3).
+# Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.
+# Local rewrite: test temp dirs use tempfile so unique paths stay off std::env::temp_dir.
+# keystore feature stays off: mesh-client only needs passcode seal/unseal.
+[package]
+name = "ratspeak-vault"
+version = "1.0.3"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+rust-version = "1.90"
+publish = false
+
+[features]
+keystore = []
+
+[dependencies]
+argon2 = "0.5"
+base64 = "0.22"
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+hex = "0.4"
+ratspeak-api = { path = "../ratspeak-api" }
+rns-crypto = { path = "../../../.rsstack/rsReticulum/crates/rns-crypto" }
+rns-identity = { path = "../../../.rsstack/rsReticulum/crates/rns-identity" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }

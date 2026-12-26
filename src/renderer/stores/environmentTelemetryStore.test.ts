@@ -36,6 +36,7 @@ function row(partial: Partial<EnvironmentTelemetryRow>): EnvironmentTelemetryRow
     iaq: null,
     gas_resistance: null,
     lux: null,
+    uv_index: null,
     wind_speed: null,
     wind_direction: null,
     wind_gust: null,

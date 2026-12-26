@@ -1,0 +1,4 @@
+Vendored from ratspeak/ratspeak-core crates/ratspeak-vault
+Upstream commit: f744e448c5c131363f018c4572259c42022d1a96
+Release: v1.0.3
+Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.

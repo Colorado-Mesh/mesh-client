@@ -282,10 +282,21 @@ describe('MeshComProtocol serial/BLE', () => {
     expect(battTelemetry.some((e) => e.payload.batteryLevel === 81)).toBe(true);
 
     conn.onData?.(
-      new TextEncoder().encode('D{"TYP":"W","TEMP":20.1,"HUM":40,"PRES":1010,"CO2":400}'),
+      new TextEncoder().encode(
+        'D{"TYP":"W","TEMP":20.1,"HUM":40,"PRES":1010,"CO2":400,"UVI":2.5,"WSPD":36,"WGST":54}',
+      ),
     );
     expect(handle.deviceSettings.temperatureC).toBe(20.1);
     expect(events.some((e) => e.type === 'telemetry' && e.payload.temperature === 20.1)).toBe(true);
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'telemetry' &&
+          e.payload.uvIndex === 2.5 &&
+          e.payload.windSpeed === 10 &&
+          e.payload.windGust === 15,
+      ),
+    ).toBe(true);
 
     conn.onData?.(new TextEncoder().encode('D{"TYP":"CONFFIN"}'));
     expect(handle.deviceSettings.complete).toBe(true);
@@ -308,6 +319,7 @@ describe('MeshComProtocol serial/BLE', () => {
       batt: 55,
       gasres: 90000,
       co2: 450,
+      uv: 4.1,
     })}\r\n`;
     conn.onData?.(new TextEncoder().encode(tele));
 
@@ -320,6 +332,7 @@ describe('MeshComProtocol serial/BLE', () => {
       barometricPressure: 1005,
       gasResistance: 90000,
       co2: 450,
+      uvIndex: 4.1,
     });
     unsub();
   });
@@ -739,6 +752,40 @@ describe('MeshComProtocol serial/BLE', () => {
     const texts = events.filter((e) => e.type === 'text_message');
     expect(texts).toHaveLength(1);
     expect(texts[0]?.payload.receivedVia).toBe('network');
+    unsub();
+  });
+
+  it('BLE position comment /S= emits a UV telemetry reading', () => {
+    const { conn } = mockConnection('ble');
+    const handle = makeHandle('ble', conn);
+    const events: DomainEvent[] = [];
+    const unsub = meshcomProtocol.subscribe(handle, (e) => events.push(e));
+
+    const payload = '4812.00N/01618.00E#/S=3.2';
+    const body = new Uint8Array([
+      0x21,
+      0x11,
+      0x22,
+      0x33,
+      0x44,
+      0x01,
+      ...'OE1WX-1'.split('').map((c) => c.charCodeAt(0)),
+      0x3e,
+      0x2a,
+      0x21,
+      ...payload.split('').map((c) => c.charCodeAt(0)),
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
+    ]);
+    const framed = new Uint8Array(1 + body.length);
+    framed[0] = 0x40;
+    framed.set(body, 1);
+    conn.onData?.(framed);
+
+    expect(events.some((e) => e.type === 'telemetry' && e.payload.uvIndex === 3.2)).toBe(true);
     unsub();
   });
 

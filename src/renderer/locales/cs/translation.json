@@ -4599,7 +4599,8 @@
     "callsign": "Volací značka",
     "firmware": "Firmware",
     "rssi": "\"RSSI\"",
-    "altitude": "Nadmořská výška"
+    "altitude": "Nadmořská výška",
+    "uv": "UV index"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Kontakty byly obnoveny.",
@@ -7178,7 +7179,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "UV index",
+    "seriesUv": "UV index"
   },
   "toasts": {
     "firmwareAvailable": "Dostupná aktualizace firmwaru: v{{version}}",
@@ -8365,7 +8368,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Zobrazte údaje o senzorech prostředí jako mapové odznaky na uzlech, které je hlásí",
-    "metricSelectHint": "Které čtení prostředí ukázat na senzorových odznakech"
+    "metricSelectHint": "Které čtení prostředí ukázat na senzorových odznakech",
+    "sparklineUv24h": "UV index (24h)",
+    "metricUv": "UV index",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Přátelský",

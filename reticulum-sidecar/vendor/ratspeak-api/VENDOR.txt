@@ -1,0 +1,3 @@
+Vendored from ratspeak/ratspeak-core crates/ratspeak-api
+Release: v1.0.3
+Do not edit by hand — refresh via scripts/sync-ratspeak-releases.mjs.

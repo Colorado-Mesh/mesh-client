@@ -12,7 +12,6 @@ const { writeFlashMock } = vi.hoisted(() => ({
   writeFlashMock: vi.fn(
     (opts: {
       fileArray: { address: number; data: Uint8Array }[];
-      calculateMD5Hash?: (image: Uint8Array) => string;
       reportProgress?: (fileIndex: number, written: number, total: number) => void;
     }) => {
       capturedWriteFlashOpts = opts;
@@ -24,7 +23,6 @@ const { writeFlashMock } = vi.hoisted(() => ({
 
 let capturedWriteFlashOpts: {
   fileArray: { address: number; data: Uint8Array }[];
-  calculateMD5Hash?: (image: Uint8Array) => string;
   reportProgress?: (fileIndex: number, written: number, total: number) => void;
 } | null = null;
 
@@ -109,7 +107,7 @@ describe('flashEsp32Firmware Uint8Array flash path', () => {
     capturedWriteFlashOpts = null;
   });
 
-  it('passes Uint8Array file data to writeFlash and MD5 callback', async () => {
+  it('passes Uint8Array file data to writeFlash', async () => {
     const serialPort = {} as SerialPort;
     await flashEsp32Firmware(serialPort, new Blob(['zip']), {
       flash_size: '4MB',
@@ -123,11 +121,7 @@ describe('flashEsp32Firmware Uint8Array flash path', () => {
     expect(fileArray[0]?.address).toBe(0x10000);
     expect(fileArray[0]?.data).toBeInstanceOf(Uint8Array);
     expect(Array.from(fileArray[0]?.data ?? [])).toEqual([0x00, 0x80, 0xff, 0x01]);
-
-    const md5Input = new Uint8Array([0xde, 0xad, 0xbe, 0xef]);
-    const md5 = capturedWriteFlashOpts?.calculateMD5Hash?.(md5Input);
-    expect(typeof md5).toBe('string');
-    expect(md5).toHaveLength(32);
+    expect(capturedWriteFlashOpts).not.toHaveProperty('calculateMD5Hash');
   });
 
   it('accounts total firmware size with byteLength', async () => {

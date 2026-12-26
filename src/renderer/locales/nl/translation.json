@@ -4560,7 +4560,8 @@
     "callsign": "Roepletters",
     "firmware": "Firmware",
     "rssi": "RSSI",
-    "altitude": "Hoogte"
+    "altitude": "Hoogte",
+    "uv": "UV-index"
   },
   "nodeListPanel": {
     "contactsRefreshed": "Contacten vernieuwd.",
@@ -7127,7 +7128,9 @@
     "seriesLightningDistance": "Lightning distance (km)",
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
-    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points"
+    "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
+    "sectionUv": "UV-index",
+    "seriesUv": "UV-index"
   },
   "toasts": {
     "firmwareAvailable": "Firmware-update beschikbaar: v{{version}}",
@@ -8293,7 +8296,10 @@
     "valueLux": "{{value}} lx",
     "valueWind": "{{value}} m/s",
     "layerHint": "Toon omgeving-sensor metingen als kaart badges op knooppunten die ze melden",
-    "metricSelectHint": "Welke omgevingsaflezing te tonen op sensorbadges"
+    "metricSelectHint": "Welke omgevingsaflezing te tonen op sensorbadges",
+    "sparklineUv24h": "UV-index (24u)",
+    "metricUv": "UV-index",
+    "valueUv": "UV {{value}}"
   },
   "takContacts": {
     "affiliationFriend": "Vriendelijk",

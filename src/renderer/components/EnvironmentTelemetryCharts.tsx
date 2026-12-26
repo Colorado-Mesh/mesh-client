@@ -319,6 +319,7 @@ export default function EnvironmentTelemetryCharts({
   const hasVoc =
     chartRowsHaveField(envChartData, 'pmVocIdx') || chartRowsHaveField(envChartData, 'pmNoxIdx');
   const hasLux = chartRowsHaveField(envChartData, 'lux');
+  const hasUv = chartRowsHaveField(envChartData, 'uvIndex');
   const hasWind =
     chartRowsHaveField(envChartData, 'windSpeed') ||
     chartRowsHaveField(envChartData, 'windGust') ||
@@ -723,6 +724,17 @@ export default function EnvironmentTelemetryCharts({
             lux: formatChartValue(latestDefinedNumber(envChartData, 'lux'), chartValueUnavailable),
             count: envChartData.length,
           })}
+        />
+      ) : null}
+
+      {hasUv ? (
+        <MultiKeyCard
+          sectionId="env.uv"
+          title={t('telemetryPanel.sectionUv')}
+          data={envChartData}
+          series={metric('uvIndex', t('telemetryPanel.seriesUv'), '#c084fc')}
+          use24HourTime={use24HourTime}
+          multiDayWindow={multiDayWindow}
         />
       ) : null}
 

@@ -258,6 +258,8 @@ export interface TelemetryEvent {
   iaq?: number;
   gasResistance?: number;
   lux?: number;
+  /** UV index (MeshCom LTR390 / APRS `/S=`). */
+  uvIndex?: number;
   windSpeed?: number;
   windDirection?: number;
   windGust?: number;

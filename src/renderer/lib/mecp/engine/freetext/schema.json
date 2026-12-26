@@ -3,6 +3,10 @@
   "title": "MECP freetext conformance suite (schemaVersion 3)",
   "description": "Root schema validates tests.json. An absent expect key or a null value means that convention did not decode — compare every convention, not only the keys listed. expect: null means input is not an MECP message. expect, message, and canonical are null together, or all present and non-null.",
   "$defs": {
+    "schemaVersion": {
+      "description": "The case shape this schema validates. manifest.json schemaVersion equals it.",
+      "const": 3
+    },
     "gps": {
       "type": "object",
       "properties": {
