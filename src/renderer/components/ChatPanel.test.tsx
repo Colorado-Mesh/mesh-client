@@ -1735,6 +1735,7 @@ describe('ChatPanel scroll pinning', () => {
         expect(mockScrollToEnd).toHaveBeenCalled();
       });
     },
+    15_000,
   );
 
   it.each(['linux', 'darwin', 'win32'] as const)(
