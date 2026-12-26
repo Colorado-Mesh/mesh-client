@@ -1748,14 +1748,18 @@ function LoraConnectionPanelImpl({
   /** Linux: the pairing that is running and can take a PIN. */
   const linuxPairingRef = useRef<{ deviceId: string; attempt: string } | null>(null);
   const startLinuxPairingRef = useRef<(deviceId: string, unpairFirst: boolean) => void>(() => {});
-  /** Resolves once the sidecar has answered, so a replacement pairing can start after it. */
-  const cancelLinuxPairing = useCallback(async () => {
+  const linuxCancelRef = useRef<Promise<unknown>>(Promise.resolve());
+  /** Resolves once the sidecar has released the pairing, including a cancel already in flight. */
+  const cancelLinuxPairing = useCallback(() => {
     const pairing = linuxPairingRef.current;
-    if (!pairing) return;
+    if (!pairing) return linuxCancelRef.current;
     linuxPairingRef.current = null;
-    await submitBlePairingPin(pairing.deviceId, '', pairing.attempt).catch((e: unknown) => {
-      console.debug('[ConnectionPanel] pairing cancel ' + errLikeToLogString(e));
-    });
+    linuxCancelRef.current = submitBlePairingPin(pairing.deviceId, '', pairing.attempt).catch(
+      (e: unknown) => {
+        console.debug('[ConnectionPanel] pairing cancel ' + errLikeToLogString(e));
+      },
+    );
+    return linuxCancelRef.current;
   }, []);
   /** Cancel a running Linux pairing together with its PIN prompt. */
   const abandonLinuxPairing = useCallback(() => {
@@ -2314,7 +2318,7 @@ function LoraConnectionPanelImpl({
       } catch (err) {
         if (pendingPairBleDeviceRef.current !== pendingDevice) return;
         linuxPairingRef.current = null;
-        console.warn('mcL1671 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
+        console.warn('mcL1672 [ConnectionPanel] in-app pairing failed: ' + errLikeToLogString(err));
         setError(windowsPairingFailureMessage(err, t, 'linux'));
         setShowPinPrompt(false);
         setShowRePairButton(true);
@@ -2453,7 +2457,8 @@ function LoraConnectionPanelImpl({
       // The pending `gattPair` call reports the outcome of a delivered PIN.
       try {
         await submitBlePairingPin(linuxPairing.deviceId, normalizedPin, linuxPairing.attempt);
-        setPinInputValue('');
+        // A newer attempt may already hold its own PIN draft.
+        if (linuxPairingRef.current === linuxPairing) setPinInputValue('');
       } catch (e: unknown) {
         console.debug('[ConnectionPanel] PIN submit ' + errLikeToLogString(e));
         if (linuxPairingRef.current !== linuxPairing) return;
@@ -2874,6 +2879,7 @@ function LoraConnectionPanelImpl({
       }
       setError(null);
       // Discard stale pairing UI for any transport before branching — a new BLE attempt may set its own.
+      const previousPairingCancelled = cancelLinuxPairing();
       pendingPairBleDeviceRef.current = null;
       setShowPinPrompt(false);
       setPinInputValue('');
@@ -2924,6 +2930,8 @@ function LoraConnectionPanelImpl({
           if (usesInAppBlePairing) {
             // OS-specific: skip a doomed WinRT connect (wedges for ~41s) when the bond is gone.
             setConnectionStage('connectionPanel.stageCheckingPairing');
+            // A cancelled Linux pairing holds the radio until the sidecar has released it.
+            await previousPairingCancelled;
             const pairState = await getWindowsBlePairState(bleConnectId);
             // Cancel, manual connect, protocol change, or a newer Reconnect superseded this attempt.
             if (
@@ -3147,6 +3155,7 @@ function LoraConnectionPanelImpl({
       }
     },
     [
+      cancelLinuxPairing,
       clearPendingHistoryReplace,
       setLastConnection,
       onConnect,

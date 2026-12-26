@@ -56,11 +56,23 @@ describe('ConnectionPanel manual GATT selection', () => {
           };
         }),
     );
-    vi.mocked(window.electronAPI.gattSubmitPairPin).mockImplementation(() => {
+    // Like the sidecar, only the attempt that started the pairing can answer it.
+    vi.mocked(window.electronAPI.gattSubmitPairPin).mockImplementation((_id, _pin, attempt) => {
+      if (attempt !== pairAttempt()) {
+        return Promise.resolve({
+          ok: false,
+          code: 'session_not_found',
+          error: 'no pairing is waiting for a PIN',
+        });
+      }
       finish();
       return Promise.resolve({ ok: true });
     });
   };
+
+  /** Attempt id the panel gave a `gattPair` call (the latest one by default). */
+  const pairAttempt = (call = -1) =>
+    vi.mocked(window.electronAPI.gattPair).mock.calls.at(call)?.[2];
 
   afterEach(() => {
     localStorage.clear();
@@ -287,7 +299,7 @@ describe('ConnectionPanel manual GATT selection', () => {
         expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
           device.deviceId,
           '3456',
-          expect.any(String),
+          pairAttempt(),
         );
         expect(onConnect).toHaveBeenCalledExactlyOnceWith('ble', undefined, device.deviceId);
       });
@@ -867,7 +879,7 @@ describe('ConnectionPanel manual GATT selection', () => {
           expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
             device.deviceId,
             '112233',
-            expect.any(String),
+            pairAttempt(),
           );
           expect(onConnect).toHaveBeenCalledTimes(2);
         });
@@ -893,7 +905,7 @@ describe('ConnectionPanel manual GATT selection', () => {
           expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
             device.deviceId,
             '112233',
-            expect.any(String),
+            pairAttempt(),
           );
           expect(onConnect).toHaveBeenCalledTimes(2);
         });
@@ -940,7 +952,7 @@ describe('ConnectionPanel manual GATT selection', () => {
     expect(window.electronAPI.gattSubmitPairPin).toHaveBeenLastCalledWith(
       device.deviceId,
       '',
-      expect.any(String),
+      pairAttempt(0),
     );
     const reopenedRadio = screen
       .getByText('Radio Connection')
@@ -982,7 +994,55 @@ describe('ConnectionPanel manual GATT selection', () => {
     expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
       device.deviceId,
       '',
-      expect.any(String),
+      pairAttempt(),
     );
+  });
+
+  it('cancels a running Linux pairing when a saved device is reconnected', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.electronAPI.getPlatform).mockReturnValue('linux');
+    localStorage.setItem(
+      'mesh-client:lastConnection:meshcore',
+      JSON.stringify({ type: 'ble', bleDeviceId: device.deviceId }),
+    );
+    vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({ ok: true, paired: false });
+    vi.mocked(window.electronAPI.gattPair).mockReturnValue(new Promise(() => {}));
+    let released!: () => void;
+    vi.mocked(window.electronAPI.gattSubmitPairPin).mockReturnValue(
+      new Promise((resolve) => {
+        released = () => {
+          resolve({ ok: true });
+        };
+      }),
+    );
+    render(
+      <ConnectionPanel
+        state={disconnectedState}
+        protocol="meshcore"
+        mqttStatus="disconnected"
+        onConnect={vi.fn().mockResolvedValue(undefined)}
+        onAutoConnect={vi.fn().mockResolvedValue(undefined)}
+        onDisconnect={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: /Reconnect/i }));
+    await screen.findByPlaceholderText('PIN');
+    const probes = vi.mocked(window.electronAPI.gattPairState).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: /Reconnect/i }));
+    expect(window.electronAPI.gattSubmitPairPin).toHaveBeenCalledWith(
+      device.deviceId,
+      '',
+      pairAttempt(0),
+    );
+    // The new probe waits until the cancelled pairing has let go of the radio.
+    expect(window.electronAPI.gattPairState).toHaveBeenCalledTimes(probes);
+    await act(async () => {
+      released();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(window.electronAPI.gattPair).toHaveBeenCalledTimes(2);
+    });
+    expect(pairAttempt(1)).not.toBe(pairAttempt(0));
   });
 });

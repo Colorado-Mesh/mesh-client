@@ -4859,6 +4859,38 @@ describe('ChatPanel — Mesh Beacon badges and per-channel visibility', () => {
     await user.click(toggleAgain);
     expect(await screen.findByText('beacon message')).toBeInTheDocument();
   });
+
+  it('recalculates the channel unread badge immediately when beacon visibility toggles', async () => {
+    const messages = [
+      makeMsg({
+        payload: 'unread beacon',
+        timestamp: Date.now(),
+        meshBeacon: { source: 'port37' },
+      }),
+    ];
+    render(
+      <ToastProvider>
+        <ChatPanel {...baseProps} isActive={false} messages={messages} />
+      </ToastProvider>,
+    );
+    await screen.findByText('unread beacon');
+    const chip = screen.getByRole('button', { name: /General/ });
+    expect(chip).toHaveAttribute('data-channel-unread', '1');
+
+    act(() => {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    });
+    await waitFor(() => {
+      expect(chip).toHaveAttribute('data-channel-unread', '0');
+    });
+
+    act(() => {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    });
+    await waitFor(() => {
+      expect(chip).toHaveAttribute('data-channel-unread', '1');
+    });
+  });
 });
 
 describe('ChatPanel — copy button', () => {
@@ -7746,6 +7778,28 @@ describe('ChatPanel — screen reader announcements', () => {
     );
     await new Promise((r) => setTimeout(r, 100));
     expect(region.textContent).toBe('');
+  });
+
+  it('does not read hidden Mesh Beacon rows aloud', async () => {
+    const initial = [makeMsg({ payload: 'old', timestamp: Date.now() - 5000 })];
+    const { rerender } = render(renderWith(initial));
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    try {
+      rerender(
+        renderWith([
+          ...initial,
+          makeMsg({
+            payload: 'hidden beacon',
+            timestamp: Date.now(),
+            meshBeacon: { source: 'port37' },
+          }),
+        ]),
+      );
+      await new Promise((r) => setTimeout(r, 100));
+      expect(region.textContent).toBe('');
+    } finally {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    }
   });
 
   it('does not read MECP wire codes aloud', async () => {

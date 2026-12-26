@@ -200,4 +200,21 @@ describe('gatt:pair-pin and interactive pairing', () => {
     await expect(pairing).resolves.toMatchObject({ ok: false, code: 'connect_timeout' });
     expect(proxy.pair).not.toHaveBeenCalled();
   });
+
+  it('keeps a queued pair when another radio is cancelled with the same attempt id', async () => {
+    let release = () => {};
+    const queued = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const withGattScan = (async (op: () => Promise<unknown>) => {
+      await queued;
+      return op();
+    }) as GattPairingIpcDeps['withGattScan'];
+    const { proxy, get } = setup('linux', { withGattScan });
+    const pairing = get('gatt:pair')({}, MAC, '', 'attempt-1');
+    await get('gatt:pair-pin')({}, '11:22:33:44:55:66', '', 'attempt-1');
+    release();
+    await pairing;
+    expect(proxy.pair).toHaveBeenCalledWith(MAC, '', 'attempt-1');
+  });
 });

@@ -81,6 +81,8 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
   };
 
   const cancelledAttempts = new Set<string>();
+  // Scoped to the radio, so a cancel cannot stop another radio's queued pair.
+  const cancelKey = (peripheralId: string, attempt: string) => `${peripheralId}\n${attempt}`;
 
   const validAttempt = (value: unknown): value is string =>
     typeof value === 'string' && PAIRING_ATTEMPT_RE.test(value);
@@ -129,7 +131,7 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
     const attemptId = interactive ? (attempt as string) : undefined;
     return run('gatt:pair', id, async () => {
       // A cancel can arrive while this pair is still queued, before the sidecar knows about it.
-      if (attemptId && cancelledAttempts.delete(attemptId)) {
+      if (attemptId && cancelledAttempts.delete(cancelKey(id, attemptId))) {
         return failure('connect_timeout', 'pairing was cancelled');
       }
       return deps.proxy.pair(id, pin, attemptId);
@@ -149,7 +151,7 @@ export function registerGattPairingIpcHandlers(deps: GattPairingIpcDeps): void {
       return failure('invalid_attempt', 'PIN submission needs an attempt id');
     }
     if (pin === '') {
-      cancelledAttempts.add(attempt);
+      cancelledAttempts.add(cancelKey(peripheralId as string, attempt));
       const oldest = cancelledAttempts.values().next().value;
       if (cancelledAttempts.size > MAX_CANCELLED_ATTEMPTS && oldest !== undefined) {
         cancelledAttempts.delete(oldest);

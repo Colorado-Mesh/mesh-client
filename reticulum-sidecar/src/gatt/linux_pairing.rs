@@ -15,7 +15,7 @@
 //!
 //! Only compiled with `gatt-ble` on Linux: the stub sidecar build has no `libdbus-1-dev`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
@@ -289,15 +289,28 @@ enum PinReply {
     Cancelled,
 }
 
-/// The caller's attempt id and reply channel for one interactive pairing.
-type PinSender = (String, watch::Sender<PinReply>);
+/// One interactive pairing that can still take a PIN.
+struct PinEntry {
+    attempt: String,
+    reply: watch::Sender<PinReply>,
+    /// Closes once the pairing has released everything it held.
+    done: watch::Receiver<()>,
+}
 
-/// Interactive pairings that can still take a PIN, keyed by address.
-static PIN_SLOTS: LazyLock<std::sync::Mutex<HashMap<u64, PinSender>>> =
-    LazyLock::new(Default::default);
+/// Cancels that arrived before their pairing opened a slot.
+const MAX_EARLY_CANCELS: usize = 32;
 
-fn pin_slots() -> std::sync::MutexGuard<'static, HashMap<u64, PinSender>> {
-    PIN_SLOTS
+#[derive(Default)]
+struct PinRegistry {
+    /// Keyed by address.
+    slots: HashMap<u64, PinEntry>,
+    early_cancels: VecDeque<(u64, String)>,
+}
+
+static PIN_REGISTRY: LazyLock<std::sync::Mutex<PinRegistry>> = LazyLock::new(Default::default);
+
+fn pin_registry() -> std::sync::MutexGuard<'static, PinRegistry> {
+    PIN_REGISTRY
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -306,17 +319,20 @@ fn pin_slots() -> std::sync::MutexGuard<'static, HashMap<u64, PinSender>> {
 struct PinSlot {
     addr: u64,
     rx: watch::Receiver<PinReply>,
+    /// Dropped after `drop` has run, which wakes [`cancel_finished`].
+    _done: watch::Sender<()>,
 }
 
 impl PinSlot {
     /// Stop accepting a PIN or cancel: the outcome of this attempt is settled.
     fn close(&self) {
-        let mut slots = pin_slots();
-        if slots
+        let mut registry = pin_registry();
+        if registry
+            .slots
             .get(&self.addr)
-            .is_some_and(|(_, tx)| tx.subscribe().same_channel(&self.rx))
+            .is_some_and(|entry| entry.reply.subscribe().same_channel(&self.rx))
         {
-            slots.remove(&self.addr);
+            registry.slots.remove(&self.addr);
         }
     }
 }
@@ -328,12 +344,37 @@ impl Drop for PinSlot {
 }
 
 fn open_pin_slot(addr: u64, attempt: &str) -> PinSlot {
-    let (tx, rx) = watch::channel(PinReply::Waiting);
-    pin_slots().insert(addr, (attempt.to_string(), tx));
-    PinSlot { addr, rx }
+    let mut registry = pin_registry();
+    let early = registry
+        .early_cancels
+        .iter()
+        .position(|(a, owner)| *a == addr && owner == attempt);
+    let initial = match early {
+        Some(index) => {
+            registry.early_cancels.remove(index);
+            PinReply::Cancelled
+        }
+        None => PinReply::Waiting,
+    };
+    let (reply, rx) = watch::channel(initial);
+    let (done_tx, done) = watch::channel(());
+    registry.slots.insert(
+        addr,
+        PinEntry {
+            attempt: attempt.to_string(),
+            reply,
+            done,
+        },
+    );
+    PinSlot {
+        addr,
+        rx,
+        _done: done_tx,
+    }
 }
 
 /// Hand a PIN to the interactive pairing `attempt` for `address`; an empty PIN cancels it.
+/// Cancel is final. One that arrives before the pairing has a slot still applies to it.
 pub fn submit_pin(address: &str, pin: &str, attempt: &str) -> Result<(), GattError> {
     let addr = require_address(address)?;
     let reply = if pin.trim().is_empty() {
@@ -341,16 +382,56 @@ pub fn submit_pin(address: &str, pin: &str, attempt: &str) -> Result<(), GattErr
     } else {
         PinReply::Pin(validate_pin(pin)?)
     };
-    pin_slots()
+    let mut registry = pin_registry();
+    let delivered = registry
+        .slots
         .get(&addr)
-        .filter(|(owner, _)| owner == attempt)
-        .and_then(|(_, tx)| tx.send(reply).ok())
-        .ok_or_else(|| {
-            GattError::new(
-                GattErrorCode::SessionNotFound,
-                "no pairing is waiting for a PIN",
-            )
-        })
+        .filter(|entry| entry.attempt == attempt)
+        .is_some_and(|entry| {
+            entry.reply.send_if_modified(|current| {
+                if *current == PinReply::Cancelled && reply != PinReply::Cancelled {
+                    return false;
+                }
+                current.clone_from(&reply);
+                true
+            })
+        });
+    if delivered {
+        return Ok(());
+    }
+    if reply == PinReply::Cancelled && !attempt.is_empty() {
+        registry
+            .early_cancels
+            .push_back((addr, attempt.to_string()));
+        if registry.early_cancels.len() > MAX_EARLY_CANCELS {
+            registry.early_cancels.pop_front();
+        }
+    }
+    Err(GattError::new(
+        GattErrorCode::SessionNotFound,
+        "no pairing is waiting for a PIN",
+    ))
+}
+
+/// After a cancel, wait until that pairing has released the radio so a replacement can start.
+pub async fn cancel_finished(address: &str, attempt: &str) {
+    let Ok(addr) = require_address(address) else {
+        return;
+    };
+    let done = pin_registry()
+        .slots
+        .get(&addr)
+        .filter(|entry| entry.attempt == attempt)
+        .map(|entry| entry.done.clone());
+    if let Some(mut done) = done {
+        // Nothing is ever sent: this returns when the slot is dropped.
+        if tokio::time::timeout(CANCEL_CLEANUP_TIMEOUT, done.changed())
+            .await
+            .is_err()
+        {
+            tracing::warn!(target: "gatt", "gatt: linux pairing cancel still cleaning up");
+        }
+    }
 }
 
 /// Resolves when the pairing is cancelled, at whatever stage it has reached. Otherwise pends.
@@ -586,6 +667,9 @@ async fn trust_best_effort(device: &Device, deadline: tokio::time::Instant) {
     let _ = tokio::time::timeout(budget, device.set_trusted(true)).await;
 }
 
+/// Below the proxy's budget for the cancel request.
+const CANCEL_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Prefix of the cancel/timeout mapping. Not a rejected PIN, and not a Page Timeout retry.
 const CANCELLED_AUTH_MESSAGE: &str = "BlueZ pairing was cancelled or timed out";
 
@@ -613,17 +697,19 @@ pub async fn pair_with_pin<H: Send + 'static>(
     } else {
         (None, watch::channel(PinReply::Pin(validate_pin(pin)?)).1)
     };
+    // Declared after `slot`, so it is released first.
     let _hold = hold;
     // Dropping the flow releases the permit and agent, and makes `bluer` send `CancelPairing`
     // for a `Pair` in progress.
-    tokio::select! {
+    let outcome = tokio::select! {
         biased;
         () = cancelled(pin_rx.clone()) => {
             tracing::info!(target: "gatt", "gatt: linux pairing cancelled");
             Err(GattError::new(GattErrorCode::ConnectTimeout, CANCELLED_AUTH_MESSAGE))
         }
         result = run_pair(addr, pin_rx, slot.as_ref()) => result,
-    }
+    };
+    outcome
 }
 
 async fn run_pair(
@@ -829,6 +915,37 @@ mod tests {
         slot.close();
         let err = submit_pin("aa:bb:cc:dd:ee:05", "", "a").expect_err("closed");
         assert_eq!(err.code, GattErrorCode::SessionNotFound);
+    }
+
+    #[tokio::test]
+    async fn a_pin_after_cancel_is_refused() {
+        let slot = open_pin_slot(0xaabb_ccdd_ee06, "a");
+        submit_pin("aa:bb:cc:dd:ee:06", "", "a").expect("accepted");
+        let err = submit_pin("aa:bb:cc:dd:ee:06", "123456", "a").expect_err("cancelled");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+        assert_eq!(*slot.rx.borrow(), PinReply::Cancelled);
+    }
+
+    #[test]
+    fn a_cancel_that_beats_the_slot_still_applies() {
+        let err = submit_pin("aa:bb:cc:dd:ee:07", "", "early").expect_err("no slot yet");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+        let other = open_pin_slot(0xaabb_ccdd_ee07, "later");
+        assert_eq!(*other.rx.borrow(), PinReply::Waiting);
+        drop(other);
+        let slot = open_pin_slot(0xaabb_ccdd_ee07, "early");
+        assert_eq!(*slot.rx.borrow(), PinReply::Cancelled);
+    }
+
+    #[tokio::test]
+    async fn cancel_finishes_only_after_the_pairing_lets_go() {
+        let slot = open_pin_slot(0xaabb_ccdd_ee08, "a");
+        submit_pin("aa:bb:cc:dd:ee:08", "", "a").expect("accepted");
+        let waiter = tokio::spawn(cancel_finished("aa:bb:cc:dd:ee:08", "a"));
+        tokio::task::yield_now().await;
+        assert!(!waiter.is_finished());
+        drop(slot);
+        waiter.await.expect("join");
     }
 
     #[test]
