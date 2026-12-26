@@ -6743,13 +6743,13 @@ allocations as <code>mainLiveness</code>.</p>
 <!-- help-topics: mqtt_broker_error, log:mqtt, log:mqtt-retries-exhausted, log:mqtt-packet-limit -->
 
 <p><strong>Codes:</strong> <code>mqtt_broker_error</code>; Analyze <code>log:mqtt</code>, <code>log:mqtt-retries-exhausted</code>, <code>log:mqtt-packet-limit</code>.</p>
-<p><strong>Cause</strong>: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh), or normal reconnect backoff after a failed attempt.</p>
+<p><strong>Cause</strong>: Wireless interference, broker downtime, token issues (device-signing brokers: LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh), or normal reconnect backoff after a failed attempt.</p>
 <p><strong>Fix</strong>:</p>
 <ul>
 <li>Check your WiFi/signal strength</li>
 <li>Verify the broker is online</li>
 <li>Expect <strong>exponential reconnect backoff</strong> (60s base, capped at 45 minutes per <code>src/shared/mqttReconnectSchedule.ts</code>); connack timeouts retry faster (~250ms)</li>
-<li>For device-signing brokers (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh): mesh-client refreshes the JWT automatically when MeshCore identity is already cached (including after a successful MeshCore radio session). If you never imported identity and have not connected a MeshCore radio yet, import under <strong>Radio</strong> or use <strong>Custom</strong> credentials; if refresh still fails, try re-importing MeshCore config JSON to replace a corrupt cache</li>
+<li>For device-signing brokers (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh): mesh-client refreshes the JWT automatically when MeshCore identity is already cached (including after a successful MeshCore radio session). If you never imported identity and have not connected a MeshCore radio yet, import under <strong>Radio</strong> or use <strong>Custom</strong> credentials; if refresh still fails, try re-importing MeshCore config JSON to replace a corrupt cache</li>
 <li>Enable debug logs to see the disconnect reason</li>
 </ul>
 <h3 id="mqtt-connected-but-no-messages-from-other-nodes">MQTT connected but no messages from other nodes<a class="headerlink" href="#mqtt-connected-but-no-messages-from-other-nodes" title="Permanent link">&para;</a></h3>
@@ -6761,7 +6761,7 @@ allocations as <code>mainLiveness</code>.</p>
 <h3 id="mqtt-authentication-failed-credentials-or-device-signing-token">MQTT authentication failed (credentials or device-signing token)<a class="headerlink" href="#mqtt-authentication-failed-credentials-or-device-signing-token" title="Permanent link">&para;</a></h3>
 <!-- help-topics: mqtt_auth_failed -->
 
-<p><strong>Cause</strong>: Broker rejected the login. On a <strong>Custom</strong> broker this is usually a wrong username or password (including <code>Bad username or password</code> from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh) the signed JWT may be missing, invalid, or expired — the JWT <code>aud</code> must match the broker hostname you connect to.</p>
+<p><strong>Cause</strong>: Broker rejected the login. On a <strong>Custom</strong> broker this is usually a wrong username or password (including <code>Bad username or password</code> from the broker). On device-signing presets (LetsMesh / MeshMapper / Colorado Mesh / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh) the signed JWT may be missing, invalid, or expired — the JWT <code>aud</code> must match the broker hostname you connect to.</p>
 <p><strong>Fix</strong>:</p>
 <ul>
 <li><strong>Custom broker</strong>: In Connection → MQTT, re-enter username and password. Confirm TLS/WebSocket settings match what the broker expects.</li>
@@ -7275,7 +7275,7 @@ allocations as <code>mainLiveness</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 23:14:08 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 18:35:47 UTC">December 26, 2026</span>
   </span>
 
     
