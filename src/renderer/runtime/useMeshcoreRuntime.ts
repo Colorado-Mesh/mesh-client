@@ -350,8 +350,10 @@ import {
 } from '../lib/meshcoreDbCacheHydration';
 import {
   ensureMeshcoreDefaultFloodScopeForConnection,
+  isMeshcoreDefaultFloodScopeSupersededError,
   isMeshcoreDefaultFloodScopeSupported,
   loadMeshcoreDefaultFloodScopeForConnection,
+  meshcoreDefaultFloodScopeSupersededError,
   type MeshcoreDefaultFloodScopeVerification,
   readMeshcoreDefaultFloodScope,
   setMeshcoreDefaultFloodScopeForConnection,
@@ -6692,13 +6694,36 @@ export function useMeshcoreRuntime() {
     if (!conn) {
       throw new Error('Not connected to radio');
     }
-    await ensureMeshcoreDefaultFloodScopeForConnection(
-      conn,
-      isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
-      meshcoreDefaultFloodScopeVerificationRef.current,
-      () => connRef.current === conn,
-      setState,
-    );
+    // Bind this async attempt to the identity, profile, and radio that owned the connection
+    // when it started; a superseded attempt must not transmit on the retired handle.
+    const setupGen = meshcoreSetupGenerationRef.current;
+    const identityId = meshcoreIdentityIdRef.current;
+    const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
+    const isCurrent = (): boolean =>
+      connRef.current === conn &&
+      meshcoreSetupGenerationRef.current === setupGen &&
+      meshcoreIdentityIdRef.current === identityId &&
+      getActiveMeshProfileHistoryIdentityId('meshcore') === profileIdentityId;
+    try {
+      await ensureMeshcoreDefaultFloodScopeForConnection(
+        conn,
+        isMeshcoreDefaultFloodScopeSupported(state.companionProtocolVersion),
+        meshcoreDefaultFloodScopeVerificationRef.current,
+        isCurrent,
+        setState,
+      );
+    } catch (e: unknown) {
+      // A superseded connection is a real loss of ownership, not an unreadable scope: propagate
+      // it so callers do not report a flood advert sent on a retired handle.
+      if (isMeshcoreDefaultFloodScopeSupersededError(e)) throw e;
+      // Refreshing the displayed scope is best-effort; the radio keeps sending adverts with
+      // its persisted default scope even when the read query fails or times out.
+      console.debug(
+        '[renderer/runtime/useMeshcoreRuntime] sendAdvert: default flood scope refresh failed',
+        e,
+      );
+    }
+    if (!isCurrent()) throw meshcoreDefaultFloodScopeSupersededError();
     try {
       await withTimeout(
         conn.sendFloodAdvert(),
@@ -9270,6 +9295,17 @@ export function useMeshcoreRuntime() {
   const requestNeighbors = useCallback(
     async (nodeId: number, opts?: MeshcoreRequestNeighborsOpts) => {
       const offset = Math.max(0, Math.min(0xffff, Math.floor(opts?.offset ?? 0)));
+      // Keep this request bound to the identity/profile/session that owned it when it began.
+      // The live connection handle may still change for configure during the same session.
+      const requestSetupGen = meshcoreSetupGenerationRef.current;
+      const requestIdentityId =
+        meshcoreIdentityIdRef.current ?? meshcorePendingDriverIdentityRef.current;
+      const requestProfileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
+      const isRequestSessionCurrent = (): boolean =>
+        meshcoreSetupGenerationRef.current === requestSetupGen &&
+        (meshcoreIdentityIdRef.current ?? meshcorePendingDriverIdentityRef.current) ===
+          requestIdentityId &&
+        getActiveMeshProfileHistoryIdentityId('meshcore') === requestProfileIdentityId;
       setMeshcoreRepeaterRpcPending((prev) =>
         setRepeaterAdminRpcPending(prev, nodeId, 'neighbors', true),
       );
@@ -9284,6 +9320,7 @@ export function useMeshcoreRuntime() {
                 if (!resolveMeshcoreConn()) throw new Error(MESHCORE_ERR_NOT_CONNECTED);
               },
             );
+            if (!isRequestSessionCurrent()) throw new MeshcoreRepeaterEscalationStaleError();
             const pubKey = await ensureNodePubKey(nodeId);
             if (!pubKey) {
               const msg = meshcoreStoredUserMessage(MESHCORE_ERR_NODE_NOT_FOUND);
@@ -9294,6 +9331,7 @@ export function useMeshcoreRuntime() {
               });
               throw new Error(MESHCORE_ERR_NODE_NOT_FOUND);
             }
+            if (!isRequestSessionCurrent()) throw new MeshcoreRepeaterEscalationStaleError();
             if (!resolveMeshcoreConn()) {
               const msg = meshcoreStoredUserMessage(MESHCORE_ERR_NOT_CONNECTED);
               setMeshcoreNeighborErrors((prev) => {
@@ -9317,10 +9355,6 @@ export function useMeshcoreRuntime() {
               return next;
             });
             try {
-              const conn = resolveMeshcoreConn();
-              if (!conn) {
-                throw new Error(MESHCORE_ERR_NOT_CONNECTED);
-              }
               const settle = await awaitMeshcoreRepeaterPingSettleForNode(
                 nodeId,
                 MESHCORE_REPEATER_PING_SETTLE_SOFT_MS,
@@ -9330,6 +9364,11 @@ export function useMeshcoreRuntime() {
                 console.warn(
                   `mcL1283 [useMeshcoreRuntime] neighbors proceeding while ping busy node=${nodeId} waitedMs=${settle.waitedMs}`,
                 );
+              }
+              if (!isRequestSessionCurrent()) throw new MeshcoreRepeaterEscalationStaleError();
+              const conn = resolveMeshcoreConn();
+              if (!conn) {
+                throw new Error(MESHCORE_ERR_NOT_CONNECTED);
               }
               const neighbourPrefixLen = 6;
               const reqBytes = buildMeshcoreGetNeighboursRequest({
@@ -9342,6 +9381,7 @@ export function useMeshcoreRuntime() {
                 meshcoreIdentityIdRef.current,
                 nodeId,
               )?.hw_model;
+              let loginConn: MeshCoreConnection | null = null;
               const responseData = await withMeshcoreRepeaterLoginFallback(
                 nodeId,
                 {
@@ -9349,21 +9389,36 @@ export function useMeshcoreRuntime() {
                   // Rooms keep their own BBS session; only repeater passwords are used here.
                   canLogin: (id) =>
                     neighborsHwModel !== 'Room' && meshcoreRepeaterHasResolvablePassword(id),
-                  login: () =>
-                    meshcoreTryRemoteServerLogin(
-                      conn,
+                  login: () => {
+                    if (!isRequestSessionCurrent()) {
+                      throw new MeshcoreRepeaterEscalationStaleError();
+                    }
+                    const loginHandle = resolveMeshcoreConn() ?? conn;
+                    loginConn = loginHandle;
+                    return meshcoreTryRemoteServerLogin(
+                      loginHandle,
                       nodeId,
                       pubKey,
                       neighborsHwModel,
                       repeaterRemoteRpcRef.current,
-                      makeRepeaterLoginOpts(conn, nodeId, pubKey),
-                    ),
+                      makeRepeaterLoginOpts(loginHandle, nodeId, pubKey),
+                    );
+                  },
                 },
-                async ({ escalated }) => {
+                async ({ escalated, loggedIn }) => {
                   if (escalated) markMeshcoreRepeaterTimingPhase(timing, 'escalated');
+                  if (!isRequestSessionCurrent()) throw new MeshcoreRepeaterEscalationStaleError();
+                  // Prefer the live handle after resetPath: configure can rewrite connRef while
+                  // CMD_RESET_PATH is in flight; the closed-over conn may no longer write frames.
+                  const sendConn = resolveMeshcoreConn() ?? conn;
+                  // Login must authorize the same session that sends. Stop rather than send from
+                  // an unauthenticated replacement session.
+                  if (loggedIn && loginConn != null && sendConn !== loginConn) {
+                    throw new MeshcoreRepeaterEscalationStaleError();
+                  }
                   // Bounded idle returns promptly when no TraceData is in flight.
                   return runMeshcoreRepeaterBinaryRequest(
-                    conn,
+                    sendConn,
                     pubKey,
                     reqBytes,
                     { hopsAway },
@@ -9372,6 +9427,7 @@ export function useMeshcoreRuntime() {
                   );
                 },
               );
+              if (!isRequestSessionCurrent()) throw new MeshcoreRepeaterEscalationStaleError();
               logMeshcoreRepeaterTimingSuccess(timing);
               const raw = parseMeshcoreGetNeighboursResponse(responseData, neighbourPrefixLen);
               const neighbours: MeshCoreNeighborEntry[] = raw.neighbours.map((nb) => {

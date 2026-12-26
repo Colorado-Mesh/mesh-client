@@ -23,11 +23,3 @@ export function isMeshBeaconHiddenInChannel(
   if (liveKey) return hiddenChannels.has(liveKey);
   return hiddenChannels.has(`${MESHTASTIC_CHANNEL_TOKEN_PREFIX}${msg.channel}`);
 }
-
-export function filterHiddenMeshBeaconMessages(
-  messages: ChatMessage[],
-  hiddenChannels: ReadonlySet<string>,
-): ChatMessage[] {
-  if (hiddenChannels.size === 0 || !messages.some((m) => m.meshBeacon)) return messages;
-  return messages.filter((m) => !isMeshBeaconHiddenInChannel(m, hiddenChannels));
-}

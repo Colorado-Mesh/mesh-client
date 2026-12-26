@@ -42,7 +42,11 @@ import {
   notifyInactiveChat,
   notifyInactiveRrc,
 } from '@/renderer/lib/chatDesktopNotifications';
-import { resolveInactiveChatNotification } from '@/renderer/lib/chatInactiveNotifications';
+import {
+  buildChatMessageKeyCounts,
+  diffNewChatMessages,
+  resolveInactiveChatNotification,
+} from '@/renderer/lib/chatInactiveNotifications';
 import { requestChatOutboxDrain } from '@/renderer/lib/chatOutboxDrain';
 import {
   clearPersistedLastReadForProtocol,
@@ -630,6 +634,7 @@ import { useMapLayerStore } from './stores/mapLayerStore';
 import { useMapMessageRouteStore } from './stores/mapMessageRouteStore';
 import { useMapTraceRouteStore } from './stores/mapTraceRouteStore';
 import { useMapViewportStore } from './stores/mapViewportStore';
+import { useMeshBeaconStore } from './stores/meshBeaconStore';
 import { useNodeStore } from './stores/nodeStore';
 import { useNomadPageViewerStore } from './stores/nomadPageViewerStore';
 import { usePathHistoryStore } from './stores/pathHistoryStore';
@@ -714,6 +719,16 @@ function readLogPanelVisible(): boolean {
     console.debug('[App] readLogPanelVisible ' + errLikeToLogString(e));
     return false;
   }
+}
+
+function diffInactiveProtocolMessages(
+  currentMessages: readonly ChatMessage[],
+  prevKeysRef: { current: Map<string, number> | null },
+): ChatMessage[] {
+  const prevKeys = prevKeysRef.current ?? buildChatMessageKeyCounts(currentMessages);
+  const { newMessages, nextCounts } = diffNewChatMessages(currentMessages, prevKeys);
+  prevKeysRef.current = nextCounts;
+  return newMessages;
 }
 
 function PanelSkeleton() {
@@ -1057,6 +1072,9 @@ function AppContent() {
   const prevMeshcoreMsgCountRef = useRef(0);
   const prevReticulumMsgCountRef = useRef(0);
   const prevRrcMsgCountRef = useRef(0);
+  const prevMeshtasticMsgKeysRef = useRef<Map<string, number> | null>(null);
+  const prevMeshcoreMsgKeysRef = useRef<Map<string, number> | null>(null);
+  const prevReticulumMsgKeysRef = useRef<Map<string, number> | null>(null);
   const isMeshtasticInitialRef = useRef(true);
   const isMeshcoreInitialRef = useRef(true);
   const isReticulumInitialRef = useRef(true);
@@ -2428,9 +2446,6 @@ function AppContent() {
   const protocolRef = useRef(protocol);
   const lastTabByProtocol = useRef(new Map<MeshProtocol, number>());
   const lastPanelByProtocol = useRef(new Map<MeshProtocol, number | null>());
-  const meshtasticMsgsRef = useRef(meshtasticUiMessages);
-  const meshcoreMsgsRef = useRef(meshcoreUiMessages);
-  const reticulumMsgsRef = useRef(reticulumUiMessages);
   const rrcMsgsRef = useRef<RrcChatMessage[]>([]);
   const meshtasticMyNodeNumRef = useRef(meshtasticRuntime.state.myNodeNum);
   const meshcoreSelfIdRef = useRef(meshcoreRuntime.selfNodeId);
@@ -2668,6 +2683,7 @@ function AppContent() {
     [meshtasticDisconnectedChatChannels.channels],
   );
 
+  const meshBeaconHiddenChannels = useMeshBeaconStore((s) => s.hiddenChannels);
   const weatherHideInChannels = useWeatherFilterStore((s) => s.hideInChannels);
   const weatherFilterConfigs = useWeatherFilterStore((s) => s.configs);
   const wordFilterEnabled = useWordFilterStore((s) => s.enabled);
@@ -2675,6 +2691,7 @@ function AppContent() {
   const wordFilterDisabledConversations = useWordFilterStore((s) => s.disabledConversations);
 
   const meshtasticChatUnread = useMemo(() => {
+    touch(meshBeaconHiddenChannels);
     touch(lastReadRevision.meshtastic);
     touch(weatherHideInChannels);
     touch(weatherFilterConfigs);
@@ -2696,6 +2713,7 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [
     lastReadRevision.meshtastic,
+    meshBeaconHiddenChannels,
     meshtasticConfiguredChannelIndices,
     meshtasticOwnNodeIdSet,
     meshtasticUiMessages,
@@ -3978,9 +3996,6 @@ function AppContent() {
   useEffect(() => {
     activeTabRef.current = activeTab;
     protocolRef.current = protocol;
-    meshtasticMsgsRef.current = latest_meshtasticUiMessagesRef.current;
-    meshcoreMsgsRef.current = latest_meshcoreUiMessagesRef.current;
-    reticulumMsgsRef.current = latest_reticulumUiMessagesRef.current;
     rrcMsgsRef.current = latest_rrcMessageFlatRef.current;
     meshtasticMyNodeNumRef.current = latest_meshtasticRuntimeRef.current.state.myNodeNum;
     meshtasticOwnNodeIdSetRef.current = meshtasticOwnNodeIdSet;
@@ -5948,9 +5963,11 @@ function AppContent() {
 
   // ─── Track Meshtastic messages arriving while inactive ──────────
   useEffect(() => {
-    const count = latest_meshtasticUiMessagesRef.current.length;
+    const currentMessages = meshtasticUiMessages;
+    const count = currentMessages.length;
     if (isMeshtasticInitialRef.current) {
       prevMeshtasticMsgCountRef.current = count;
+      prevMeshtasticMsgKeysRef.current = buildChatMessageKeyCounts(currentMessages);
       if (count > 0) isMeshtasticInitialRef.current = false;
       return;
     }
@@ -5958,12 +5975,12 @@ function AppContent() {
       protocolRef.current === 'meshtastic' &&
       activePanelIndexRef.current === 1 &&
       !isAppWindowInactive();
+    const newMsgs = diffInactiveProtocolMessages(currentMessages, prevMeshtasticMsgKeysRef);
     if (count > prevMeshtasticMsgCountRef.current && !isActiveAndChatOpen) {
-      const newMsgs = meshtasticMsgsRef.current.slice(prevMeshtasticMsgCountRef.current);
       const mutedViews = loadMutedViews('meshtastic');
       const notification = resolveInactiveChatNotification({
         newMessages: newMsgs,
-        allMessages: meshtasticMsgsRef.current,
+        allMessages: currentMessages,
         protocol: 'meshtastic',
         ownNodeIds: meshtasticOwnNodeIdSetRef.current,
         ownSenderId: meshtasticMyNodeNumRef.current,
@@ -5982,13 +5999,15 @@ function AppContent() {
       }
     }
     prevMeshtasticMsgCountRef.current = count;
-  }, [meshtasticUiMessages.length, onChatNotificationClick]);
+  }, [meshtasticUiMessages, onChatNotificationClick]);
 
   // ─── Track MeshCore messages arriving while inactive ─────────────
   useEffect(() => {
-    const count = latest_meshcoreUiMessagesRef.current.length;
+    const currentMessages = meshcoreUiMessages;
+    const count = currentMessages.length;
     if (isMeshcoreInitialRef.current) {
       prevMeshcoreMsgCountRef.current = count;
+      prevMeshcoreMsgKeysRef.current = buildChatMessageKeyCounts(currentMessages);
       if (count > 0) isMeshcoreInitialRef.current = false;
       return;
     }
@@ -5997,11 +6016,11 @@ function AppContent() {
         .prefersDeviceOwnerLongNameInHeader &&
       activePanelIndexRef.current === 1 &&
       !isAppWindowInactive();
+    const newMsgs = diffInactiveProtocolMessages(currentMessages, prevMeshcoreMsgKeysRef);
     if (count > prevMeshcoreMsgCountRef.current && !isActiveAndChatOpen) {
-      const newMsgs = meshcoreMsgsRef.current.slice(prevMeshcoreMsgCountRef.current);
       const notification = resolveInactiveChatNotification({
         newMessages: newMsgs,
-        allMessages: meshcoreMsgsRef.current,
+        allMessages: currentMessages,
         protocol: 'meshcore',
         ownNodeIds: meshcoreOwnNodeIdSetRef.current,
         ownSenderId: meshcoreSelfIdRef.current,
@@ -6021,13 +6040,15 @@ function AppContent() {
       }
     }
     prevMeshcoreMsgCountRef.current = count;
-  }, [meshcoreUiMessages.length, capabilitiesByProtocol, onChatNotificationClick]);
+  }, [meshcoreUiMessages, capabilitiesByProtocol, onChatNotificationClick]);
 
   // ─── Track Reticulum LXMF Chat messages arriving while inactive ──
   useEffect(() => {
-    const count = latest_reticulumUiMessagesRef.current.length;
+    const currentMessages = reticulumUiMessages;
+    const count = currentMessages.length;
     if (isReticulumInitialRef.current) {
       prevReticulumMsgCountRef.current = count;
+      prevReticulumMsgKeysRef.current = buildChatMessageKeyCounts(currentMessages);
       if (count > 0) isReticulumInitialRef.current = false;
       return;
     }
@@ -6035,13 +6056,13 @@ function AppContent() {
       protocolRef.current === 'reticulum' &&
       activePanelIndexRef.current === 1 &&
       !isAppWindowInactive();
+    const newMsgs = diffInactiveProtocolMessages(currentMessages, prevReticulumMsgKeysRef);
     if (count > prevReticulumMsgCountRef.current && !isActiveAndChatOpen) {
-      const newMsgs = reticulumMsgsRef.current.slice(prevReticulumMsgCountRef.current);
       const ownNodes = reticulumOwnNodeIdSetRef.current;
       const ownSenderId = [...ownNodes][0] ?? 0;
       const notification = resolveInactiveChatNotification({
         newMessages: newMsgs,
-        allMessages: reticulumMsgsRef.current,
+        allMessages: currentMessages,
         protocol: 'reticulum',
         ownNodeIds: ownNodes,
         ownSenderId,
@@ -6060,7 +6081,7 @@ function AppContent() {
       }
     }
     prevReticulumMsgCountRef.current = count;
-  }, [reticulumUiMessages.length, onChatNotificationClick]);
+  }, [reticulumUiMessages, onChatNotificationClick]);
 
   // ─── Track RRC messages arriving while inactive ──────────────────
   useEffect(() => {

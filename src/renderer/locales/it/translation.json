@@ -5853,7 +5853,7 @@
     "advertFloodScopeNone": "Nessuno (non discoperato)",
     "advertFloodScopeSaved": "Campo di applicazione salvato",
     "advertFloodScopeSavedSelect": "Salvato advert ambito",
-    "advertFloodScopeSavedEmpty": "Non hanno ancora salvato i cannocchiali. Applicare un nome di regione personalizzato per aggiungerne uno.",
+    "advertFloodScopeSavedEmpty": "Non ci sono ancora ambiti salvati. Applica un nome di regione personalizzato per aggiungerne uno.",
     "advertFloodScopeCustom": "Nome di regione personalizzato",
     "advertFloodScopeCustomPlaceholder": "no-oslo",
     "advertFloodScopeInvalidName": "Inserisci un nome di regione valido (ad esempio no-oslo o us-co; max 30 byte, senza spazi).",

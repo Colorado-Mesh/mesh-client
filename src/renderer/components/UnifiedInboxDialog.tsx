@@ -19,6 +19,7 @@ import {
 } from '@/renderer/lib/unifiedInbox';
 import { starInboxItems } from '@/renderer/lib/unifiedInboxActions';
 import { writeClipboardText } from '@/renderer/lib/writeClipboardText';
+import { useMeshBeaconStore } from '@/renderer/stores/meshBeaconStore';
 import { deleteMessage } from '@/renderer/stores/messageStore';
 import type { MeshProtocol } from '@/shared/meshProtocol';
 
@@ -83,6 +84,7 @@ function UnifiedInboxDialogBody({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => loadDismissedInboxKeys());
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const hiddenMeshBeaconChannels = useMeshBeaconStore((s) => s.hiddenChannels);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -114,8 +116,10 @@ function UnifiedInboxDialogBody({
         dismissed,
         protocolFilter,
         textQuery,
+        hiddenMeshBeaconChannels,
       }),
     [
+      hiddenMeshBeaconChannels,
       messagesByProtocol,
       enabledProtocols,
       ownNodeIdsByProtocol,

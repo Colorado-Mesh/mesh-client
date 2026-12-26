@@ -45,6 +45,7 @@ vi.mock('../lib/desktopNotification', () => ({
 }));
 
 import { resetActiveChatPanelProtocolsForTests } from '../lib/chatInactiveNotifications';
+import { useMeshBeaconStore } from '../stores/meshBeaconStore';
 import { InactiveProtocolNotifier } from './InactiveProtocolNotifier';
 
 function msg(id: number): ChatMessage {
@@ -179,6 +180,40 @@ describe('InactiveProtocolNotifier', () => {
       />,
     );
     expect(addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not play ordinary sound or OS notifications for hidden-channel Mesh Beacons', () => {
+    isAppWindowInactive.mockReturnValue(true);
+    useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', true);
+    try {
+      const { rerender } = render(
+        <InactiveProtocolNotifier activeProtocol="meshcore" messagesByProtocol={byProtocol(0)} />,
+      );
+      rerender(
+        <InactiveProtocolNotifier
+          activeProtocol="meshcore"
+          messagesByProtocol={{
+            ...byProtocol(0),
+            meshtastic: [
+              {
+                storeId: 'beacon-1',
+                sender_id: 42,
+                sender_name: 'BEACON',
+                payload: 'beacon text',
+                channel: 0,
+                timestamp: 1000,
+                meshBeacon: { source: 'port37' },
+              },
+            ],
+          }}
+        />,
+      );
+      expect(playMessageNotification).not.toHaveBeenCalled();
+      expect(notifyInactiveChat).not.toHaveBeenCalled();
+      expect(addToast).not.toHaveBeenCalled();
+    } finally {
+      useMeshBeaconStore.getState().setChannelHidden('meshtastic:ch:0', false);
+    }
   });
 
   it('plays sound and raises OS desktop notifications for MeshCom while inactive or backgrounded', () => {

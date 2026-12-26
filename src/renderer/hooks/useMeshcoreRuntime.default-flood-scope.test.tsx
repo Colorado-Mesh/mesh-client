@@ -19,6 +19,14 @@ let radioScope: { name: string; keyHex: string } | null = {
 };
 let failScopeRead = false;
 let floodAdvertSends = 0;
+let holdScopeRead = false;
+let releaseHeldScopeRead: (() => void) | null = null;
+
+function releaseScopeRead(): void {
+  const release = releaseHeldScopeRead;
+  releaseHeldScopeRead = null;
+  release?.();
+}
 
 function makeScopeReply(scope: { name: string; keyHex: string } | null): Uint8Array {
   if (!scope) return new Uint8Array([28]);
@@ -114,6 +122,12 @@ vi.mock('@liamcottle/meshcore.js', () => {
       touch(data);
       if (data[0] === 64) {
         const reply = failScopeRead ? new Uint8Array([1, 6]) : makeScopeReply(radioScope);
+        if (holdScopeRead) {
+          releaseHeldScopeRead = () => {
+            this.emit('rx', reply);
+          };
+          return;
+        }
         queueMicrotask(() => {
           this.emit('rx', reply);
         });
@@ -190,6 +204,8 @@ describe('useMeshcoreRuntime default flood scope', () => {
     radioScope = { name: 'no-oslo', keyHex: initialKeyHex };
     failScopeRead = false;
     floodAdvertSends = 0;
+    holdScopeRead = false;
+    releaseHeldScopeRead = null;
     vi.mocked(window.electronAPI.db.getNodes).mockResolvedValue([]);
     subscribeSpy = vi.spyOn(meshcoreProtocol, 'subscribe').mockReturnValue(() => {});
     destroySpy = vi.spyOn(meshcoreProtocol, 'destroyDevice').mockResolvedValue(undefined);
@@ -292,6 +308,84 @@ describe('useMeshcoreRuntime default flood scope', () => {
     await act(async () => {
       await result.current.disconnect();
     });
+    unmount();
+  });
+
+  it('still sends the flood advert when the scope read fails during send', async () => {
+    failScopeRead = true;
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    let connectPromise: Promise<void> | undefined;
+    await act(async () => {
+      connectPromise = result.current.connect('serial');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await connectPromise;
+    });
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    await act(async () => {
+      await result.current.sendAdvert();
+    });
+    expect(floodAdvertSends).toBe(1);
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    unmount();
+  });
+
+  it('propagates a superseded scope read and does not send on the retired connection', async () => {
+    failScopeRead = true;
+    const port = makeMockSerialPort();
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(port) },
+    });
+
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    let connectPromise: Promise<void> | undefined;
+    await act(async () => {
+      connectPromise = result.current.connect('serial');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await connectPromise;
+    });
+    expect(result.current.state.meshcoreDefaultFloodScope).toBeUndefined();
+    expect(result.current.state.meshcoreDefaultFloodScopeVerified).toBe(false);
+
+    failScopeRead = false;
+    holdScopeRead = true;
+    let sendError: unknown;
+    const sendPromise = result.current.sendAdvert().catch((e: unknown) => {
+      sendError = e;
+    });
+    await waitFor(() => {
+      expect(releaseHeldScopeRead).not.toBeNull();
+    });
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    await act(async () => {
+      releaseScopeRead();
+      await sendPromise;
+    });
+    expect(sendError).toBeInstanceOf(Error);
+    expect((sendError as Error).message).toContain(
+      'Connection changed before flood advert scope verification completed',
+    );
+    expect(floodAdvertSends).toBe(0);
+    holdScopeRead = false;
     unmount();
   });
 });

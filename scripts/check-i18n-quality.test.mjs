@@ -2758,6 +2758,53 @@ describe('audit locale guards', () => {
       ).join('\n'),
     ).toContain('status.missed');
   });
+
+  it('flags corrupted flood-advert scope examples, placeholders, and optical false friends', () => {
+    expectIssue(
+      localeStringQualityIssues({
+        locale: 'ru',
+        flatKey: 'nodeListPanel.advertFloodScopeCustomPlaceholder',
+        enVal: 'no-oslo',
+        val: 'без осло',
+      }),
+      'placeholder must stay literal',
+    );
+    expectIssue(
+      localeStringQualityIssues({
+        locale: 'ja',
+        flatKey: 'radioPanel.advertFloodScopeInvalidName',
+        enVal: 'Enter a valid region name (for example no-oslo or us-co; max 30 bytes, no spaces).',
+        val: '有効なリージョン名を入力してください(例: ノー オズロ または s-co。最大 30 バイト、スペースなし)。',
+      }),
+      'literal region example "no-oslo"',
+    );
+    expectIssue(
+      localeStringQualityIssues({
+        locale: 'de',
+        flatKey: 'radioPanel.advertFloodScopeSavedEmpty',
+        enVal: 'No saved scopes yet. Apply a custom region name to add one.',
+        val: 'Noch keine gespeicherten Zielfernrohre. Wenden Sie einen benutzerdefinierten Regionsnamen an, um einen hinzuzufügen.',
+      }),
+      'optical instrument',
+    );
+    expectIssue(
+      localeStringQualityIssues({
+        locale: 'ko',
+        flatKey: 'radioPanel.advertFloodScopeSavedEmpty',
+        enVal: 'No saved scopes yet. Apply a custom region name to add one.',
+        val: '아직 저장된 범위는 없습니다.Apply a custom region name to add one.',
+      }),
+      'untranslated English residue',
+    );
+    expect(
+      localeStringQualityIssues({
+        locale: 'de',
+        flatKey: 'radioPanel.advertFloodScopeSavedEmpty',
+        enVal: 'No saved scopes yet. Apply a custom region name to add one.',
+        val: 'Noch keine gespeicherten Geltungsbereiche. Wenden Sie einen benutzerdefinierten Regionsnamen an, um einen hinzuzufügen.',
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe('localeValueParityIssues (auto-translate gate parity with check:i18n)', () => {

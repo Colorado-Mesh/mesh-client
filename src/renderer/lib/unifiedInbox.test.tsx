@@ -52,6 +52,32 @@ describe('buildUnifiedInboxItems', () => {
     expect(items.map((i) => i.key)).toEqual(['reticulum:500-x', 'meshcore:5', 'meshtastic:1']);
   });
 
+  it('excludes Mesh Beacon rows hidden for their channel', () => {
+    const beacon = msg({
+      id: 1,
+      timestamp: 2,
+      channel: 0,
+      meshBeacon: { source: 'port37' },
+    });
+    const visible = msg({ id: 2, timestamp: 1, channel: 0 });
+    const base = {
+      enabledProtocols: ['meshtastic'] as const,
+      messagesByProtocol: { ...EMPTY, meshtastic: [beacon, visible] },
+    };
+    expect(
+      buildUnifiedInboxItems({
+        ...base,
+        hiddenMeshBeaconChannels: new Set(['meshtastic:ch:0']),
+      }).map((item) => item.key),
+    ).toEqual(['meshtastic:2']);
+    expect(
+      buildUnifiedInboxItems({
+        ...base,
+        hiddenMeshBeaconChannels: new Set<string>(),
+      }).map((item) => item.key),
+    ).toEqual(['meshtastic:1', 'meshtastic:2']);
+  });
+
   it('classifies DM vs channel and builds view keys', () => {
     const [bcast, dm, ret] = buildUnifiedInboxItems({
       enabledProtocols: ['meshtastic', 'reticulum'],
