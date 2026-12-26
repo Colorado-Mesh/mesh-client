@@ -34,6 +34,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
     projectRoot,
     'dist-electron/main/environment-telemetry-handlers-fallback.js',
   ),
+  gattPairing: path.join(projectRoot, 'dist-electron/main/gatt-pairing-handlers.js'),
   reachCheck: path.join(projectRoot, 'dist-electron/main/reach-check-handlers.js'),
   connectionPreflight: path.join(
     projectRoot,

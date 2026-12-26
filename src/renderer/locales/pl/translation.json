@@ -1517,7 +1517,8 @@
       "windowsPairStateBlocked": "Nie można sprawdzić, czy to radio jest sparowane. Połączenie zostało zatrzymane, aby Bluetooth w systemie Windows nie zawieszał się. Użyj funkcji Usuń i ponownie sparuj urządzenie.",
       "windowsPairingUnsupported": "Parowanie Bluetooth w aplikacji nie jest dostępne na tym komputerze.",
       "windowsPairingInvalidProfile": "Tego profilu Bluetooth nie można sparować w aplikacji.",
-      "windowsPairingInvalidAddress": "Adres Bluetooth lub PIN parowania są nieprawidłowe."
+      "windowsPairingInvalidAddress": "Adres Bluetooth lub PIN parowania są nieprawidłowe.",
+      "pinNotDelivered": "PIN nie mógł być jeszcze wysłany. Prześlij to jeszcze raz."
     },
     "cancelMqttConnect": "Anulować",
     "ripplePresetConfirm": "Ustawienie wstępne Ripple wykorzystuje udostępnione poświadczenia społeczności i wyłącza weryfikację certyfikatu TLS. Używaj tego tylko w zaufanej sieci. Kontynuować?",
@@ -2292,7 +2293,8 @@
       "localUnknown": "inny sieć"
     },
     "coloradoUnsupportedIata": "Colorado Mesh akceptuje tylko kody regionu Kolorado ({{codes}}) lub test - {{iata}} jest odrzucana przez brokera.",
-    "coloradoUseSuggestedIata": "Używanie {{iata}}"
+    "coloradoUseSuggestedIata": "Używanie {{iata}}",
+    "rePairConfirmMessage": "To usuwa bieżące parowanie, zanim radio zapotrze nowego PIN. Jeśli anulujesz lub sparowanie nie powiedzie się, będziesz musiał ponownie sparować radio."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Nie udało się załadować członków: {{message}}",

@@ -220,7 +220,7 @@ describe('secure-secret IPC contract (source contract)', () => {
 // ─── gatt:pair / gatt:unpair / gatt:pair-state (Windows WinRT + Linux BlueZ) ───
 
 describe('GATT pairing IPC (source contract)', () => {
-  const pairingChannels = ['gatt:pair-state', 'gatt:pair', 'gatt:unpair'] as const;
+  const pairingChannels = ['gatt:pair-state', 'gatt:pair', 'gatt:pair-pin', 'gatt:unpair'] as const;
 
   it('registers GATT pairing handlers from index', () => {
     expect(INDEX_SOURCE).toContain('registerGattPairingIpcHandlers({');

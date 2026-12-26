@@ -613,11 +613,11 @@ export class GattSidecarProxy extends EventEmitter {
   }
 
   /** Windows in-app pairing with a user-entered PIN. The PIN is never logged. */
-  async pair(address: string, pin: string): Promise<GattPairResult> {
+  async pair(address: string, pin: string, attempt?: string): Promise<GattPairResult> {
     try {
       const { status, body } = await this.jsonFetch(
         '/api/v1/gatt/pair',
-        { method: 'POST', body: JSON.stringify({ address, pin }) },
+        { method: 'POST', body: JSON.stringify({ address, pin, attempt }) },
         { timeoutMs: GATT_HTTP_PAIR_TIMEOUT_MS },
       );
       if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
@@ -631,6 +631,17 @@ export class GattSidecarProxy extends EventEmitter {
       }
       throw err;
     }
+  }
+
+  /** Linux: answer a pairing that is waiting for its PIN. An empty PIN cancels it. */
+  async submitPairPin(address: string, pin: string, attempt: string): Promise<GattPairResult> {
+    const { status, body } = await this.jsonFetch(
+      '/api/v1/gatt/pair/pin',
+      { method: 'POST', body: JSON.stringify({ address, pin, attempt }) },
+      { timeoutMs: GATT_HTTP_PAIR_STATE_TIMEOUT_MS },
+    );
+    if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
+    return this.pairFailure(body, 'PIN submit failed');
   }
 
   async unpair(address: string): Promise<GattPairResult> {

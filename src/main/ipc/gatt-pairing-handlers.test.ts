@@ -23,6 +23,7 @@ function setup(platform: NodeJS.Platform, overrides: Partial<GattPairingIpcDeps>
   const proxy = {
     pairState: vi.fn().mockResolvedValue({ ok: true, paired: true }),
     pair: vi.fn().mockResolvedValue({ ok: true }),
+    submitPairPin: vi.fn().mockResolvedValue({ ok: true }),
     unpair: vi.fn().mockResolvedValue({ ok: true }),
     isRnodeBondRecoveryExclusive: vi.fn().mockReturnValue(false),
   };
@@ -31,6 +32,7 @@ function setup(platform: NodeJS.Platform, overrides: Partial<GattPairingIpcDeps>
     proxy,
     withGattScan: withGattScan as GattPairingIpcDeps['withGattScan'],
     isQuitting: () => false,
+    assertIpcSender,
     platform: () => platform,
     ...overrides,
   });
@@ -88,7 +90,7 @@ describe('gatt-pairing-handlers', () => {
       });
       await expect(get('gatt:unpair')({}, 'ef:4f:4f:1c:23:73')).resolves.toEqual({ ok: true });
       expect(proxy.pairState).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
-      expect(proxy.pair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73', '123456');
+      expect(proxy.pair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73', '123456', undefined);
       expect(proxy.unpair).toHaveBeenCalledWith('ef:4f:4f:1c:23:73');
       expect(withGattScan).toHaveBeenCalledTimes(3);
     },
@@ -151,5 +153,68 @@ describe('gatt-pairing-handlers', () => {
       recovering.get('gatt:pair')({}, 'ef:4f:4f:1c:23:73', '123456'),
     ).resolves.toMatchObject({ ok: false, code: 'rnode_bond_recovery' });
     expect(recovering.proxy.pair).not.toHaveBeenCalled();
+  });
+});
+
+describe('gatt:pair-pin and interactive pairing', () => {
+  const MAC = 'aa:bb:cc:dd:ee:ff';
+
+  it('lets only Linux start a pairing without a PIN', async () => {
+    const linux = setup('linux');
+    await linux.get('gatt:pair')({}, MAC, '', 'attempt-1');
+    expect(linux.proxy.pair).toHaveBeenCalledWith(MAC, '', 'attempt-1');
+    await expect(linux.get('gatt:pair')({}, MAC, '')).resolves.toMatchObject({
+      code: 'invalid_attempt',
+    });
+
+    const windows = setup('win32');
+    await expect(windows.get('gatt:pair')({}, MAC, '')).resolves.toMatchObject({
+      code: 'invalid_pin',
+    });
+    expect(windows.proxy.pair).not.toHaveBeenCalled();
+  });
+
+  it('delivers the PIN without waiting for the scan lease the pairing holds', async () => {
+    const { proxy, withGattScan, get } = setup('linux');
+    await get('gatt:pair-pin')({}, MAC, '042917', 'attempt-1');
+    expect(proxy.submitPairPin).toHaveBeenCalledWith(MAC, '042917', 'attempt-1');
+    expect(withGattScan).not.toHaveBeenCalled();
+    await expect(get('gatt:pair-pin')({}, MAC, '12ab', 'attempt-1')).resolves.toMatchObject({
+      code: 'invalid_pin',
+    });
+  });
+
+  it('does not start a pair that was cancelled while queued for the scan lease', async () => {
+    let release = () => {};
+    const queued = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const withGattScan = (async (op: () => Promise<unknown>) => {
+      await queued;
+      return op();
+    }) as GattPairingIpcDeps['withGattScan'];
+    const { proxy, get } = setup('linux', { withGattScan });
+    const pairing = get('gatt:pair')({}, MAC, '', 'attempt-1');
+    await get('gatt:pair-pin')({}, MAC, '', 'attempt-1');
+    release();
+    await expect(pairing).resolves.toMatchObject({ ok: false, code: 'connect_timeout' });
+    expect(proxy.pair).not.toHaveBeenCalled();
+  });
+
+  it('keeps a queued pair when another radio is cancelled with the same attempt id', async () => {
+    let release = () => {};
+    const queued = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const withGattScan = (async (op: () => Promise<unknown>) => {
+      await queued;
+      return op();
+    }) as GattPairingIpcDeps['withGattScan'];
+    const { proxy, get } = setup('linux', { withGattScan });
+    const pairing = get('gatt:pair')({}, MAC, '', 'attempt-1');
+    await get('gatt:pair-pin')({}, '11:22:33:44:55:66', '', 'attempt-1');
+    release();
+    await pairing;
+    expect(proxy.pair).toHaveBeenCalledWith(MAC, '', 'attempt-1');
   });
 });

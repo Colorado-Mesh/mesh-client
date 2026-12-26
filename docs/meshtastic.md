@@ -36,7 +36,7 @@ The **Connection Type** selector on **Device → Connection** chooses how mesh-c
 
 - Bluetooth uses the sidecar GATT stack on all platforms. Startup auto-reconnect can run without a user gesture.
 - On macOS, a radio that shows as "AdaDFU" should be paired first in System Settings → Bluetooth to reveal its Meshtastic name.
-- On Windows the app checks pairing and pairs the radio itself when needed, prefilling the Meshtastic PIN (`123456`). On Linux an unpaired radio asks for a PIN; use `123456` for Meshtastic. If pairing is stuck, use **Remove & Re-pair Device**.
+- On Windows the app checks pairing and pairs the radio itself when needed, prefilling the Meshtastic PIN (`123456`). On Linux pairing starts as soon as you select an unpaired radio, then the app asks for the PIN: enter the one on the radio's screen, or `123456` if the radio uses the Meshtastic fixed PIN. If pairing is stuck, use **Remove & Re-pair Device**.
 - A radio can be owned by only one protocol at a time. If it is already connected to MeshCore or Reticulum, disconnect it there first.
 
 ### USB serial

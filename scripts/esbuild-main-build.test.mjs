@@ -29,6 +29,7 @@ import { buildMainProcess, parseEsbuildMainBuildArgs } from './esbuild-main-buil
  * `scheduled-broadcasts-interval-rebuild.js` (not in index.js).
  * Environment telemetry IPC/SQL ships as sibling `environment-telemetry-handlers.js`
  * (not in index.js).
+ * In-app BLE pairing IPC ships as sibling `gatt-pairing-handlers.js` (not in index.js).
  * MeshCore reach check IPC and its HTTPS client ship as sibling `reach-check-handlers.js`
  * (not in index.js).
  * Regional map (Beacon/CoreScope) client and its IPC ship as sibling `beacon-handlers.js`
@@ -250,6 +251,9 @@ describe('esbuild-main-build', () => {
       expect(environmentTelemetryFallbackBytes.toString('utf8')).toContain(
         'registerEnvironmentTelemetryIpcFallbackHandlers',
       );
+      const gattPairingBytes = fs.readFileSync(path.join(tempDir, 'gatt-pairing-handlers.js'));
+      expect(gattPairingBytes.length).toBeGreaterThan(500);
+      expect(gattPairingBytes.toString('utf8')).toContain('registerGattPairingIpcHandlers');
       const reachCheckBytes = fs.readFileSync(path.join(tempDir, 'reach-check-handlers.js'));
       expect(reachCheckBytes.length).toBeGreaterThan(500);
       expect(reachCheckBytes.toString('utf8')).toContain('registerReachCheckIpcHandlers');

@@ -408,6 +408,7 @@ export const connectionSurface: SettingsSearchSurface = {
     'connectionPanel.pairWithDevice': 'BLE pairing PIN prompt heading',
     'connectionPanel.submit': 'BLE pairing PIN submit button',
     'connectionPanel.rePairDevice': 'pairing recovery button shown only after a BLE error',
+    'connectionPanel.rePairConfirmMessage': 'confirmation dialog text for Remove & Re-pair',
     'connectionPanel.bluetoothDevice': 'device name fallback in the indexed saved-devices list',
     'connectionPanel.serialDevice': 'device name fallback in the indexed saved-devices list',
     'connectionPanel.wifiDevice': 'device name fallback in the indexed saved-devices list',

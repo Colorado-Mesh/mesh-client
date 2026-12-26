@@ -1473,7 +1473,8 @@
       "windowsPairStateBlocked": "No se ha podido comprobar si esta radio está emparejada. La conexión se detuvo para que el Bluetooth de Windows no se congele. Utilice Quitar y reparar el dispositivo.",
       "windowsPairingUnsupported": "El emparejamiento Bluetooth en la aplicación no está disponible en este ordenador.",
       "windowsPairingInvalidProfile": "Este perfil de Bluetooth no se puede emparejar en la aplicación.",
-      "windowsPairingInvalidAddress": "La dirección Bluetooth o el PIN de emparejamiento no son válidos."
+      "windowsPairingInvalidAddress": "La dirección Bluetooth o el PIN de emparejamiento no son válidos.",
+      "pinNotDelivered": "El PIN no se pudo enviar todavía. Envíalo de nuevo."
     },
     "cancelMqttConnect": "Cancelar",
     "ripplePresetConfirm": "El ajuste preestablecido de Ripple utiliza credenciales comunitarias compartidas y desactiva la verificación del certificado TLS. Utilice esto solo en una red de confianza. ¿Continuar?",
@@ -2246,7 +2247,8 @@
       "localUnknown": "Una red diferente"
     },
     "coloradoUnsupportedIata": "Colorado Mesh solo acepta códigos de la región de Colorado ({{codes}}) o prueba — {{iata}} es rechazada por el corredor.",
-    "coloradoUseSuggestedIata": "Uso {{iata}}"
+    "coloradoUseSuggestedIata": "Uso {{iata}}",
+    "rePairConfirmMessage": "Esto elimina el emparejamiento actual antes de que la radio muestre un nuevo PIN. Si cancela o falla el emparejamiento, tendrá que emparejar la radio de nuevo."
   },
   "contactGroupsModal": {
     "failedLoadMembers": "No se han podido cargar los miembros: {{message}}",

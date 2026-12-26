@@ -48,6 +48,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ipc/environment-telemetry-handlers.ts --bundle --platform=node --outfile=dist-electron/main/environment-telemetry-handlers.js --external:electron --format=cjs --watch';
   const environmentTelemetryFallbackBuild =
     'esbuild src/main/ipc/environment-telemetry-handlers-fallback.ts --bundle --platform=node --outfile=dist-electron/main/environment-telemetry-handlers-fallback.js --external:electron --format=cjs --watch';
+  const gattPairingBuild =
+    'esbuild src/main/ipc/gatt-pairing-handlers.ts --bundle --platform=node --outfile=dist-electron/main/gatt-pairing-handlers.js --external:electron --format=cjs --watch';
   const reachCheckBuild =
     'esbuild src/main/ipc/reach-check-handlers.ts --bundle --platform=node --outfile=dist-electron/main/reach-check-handlers.js --external:electron --format=cjs --watch';
   const connectionPreflightBuild =
@@ -129,7 +131,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,gattpair,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -143,6 +145,7 @@ export function buildDevConcurrentlyArgs() {
     teamRosterFallbackBuild,
     environmentTelemetryBuild,
     environmentTelemetryFallbackBuild,
+    gattPairingBuild,
     reachCheckBuild,
     connectionPreflightBuild,
     tcpBridgeBuild,

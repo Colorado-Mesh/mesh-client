@@ -1472,7 +1472,8 @@
       "windowsPairStateBlocked": "このラジオがペアリングされているかどうかを確認できませんでした。Windows Bluetoothがフリーズしないように、接続が停止しました。[デバイスの削除と再ペアリング]を使用します。",
       "windowsPairingUnsupported": "アプリ内Bluetoothペアリングはこのコンピューターでは利用できません。",
       "windowsPairingInvalidProfile": "このBluetoothプロファイルをアプリでペアリングすることはできません。",
-      "windowsPairingInvalidAddress": "BluetoothアドレスまたはペアリングPINが無効です。"
+      "windowsPairingInvalidAddress": "BluetoothアドレスまたはペアリングPINが無効です。",
+      "pinNotDelivered": "PINはまだ送信できなかった。もう一度提出してください。"
     },
     "cancelMqttConnect": "キャンセル",
     "ripplePresetConfirm": "Rippleプリセットは、共有コミュニティ資格情報を使用し、TLS証明書の検証を無効にします。これは信頼できるネットワークでのみ使用します。続行しますか？",
@@ -2245,7 +2246,8 @@
       "localUnknown": "別のネットワーク"
     },
     "coloradoUnsupportedIata": "Colorado Mesh は、コロラド州のリージョンコード({{codes}})またはテストのみを受け付けています。{{iata}} はブローカーによって拒否されています。",
-    "coloradoUseSuggestedIata": "{{iata}} を使用してください"
+    "coloradoUseSuggestedIata": "{{iata}} を使用してください",
+    "rePairConfirmMessage": "これにより、ラジオが新しいPINを示す前に、現在のペアリングが削除されます。キャンセルまたはペアリングが失敗した場合は、ラジオを再度ペアリングする必要があります。"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "メンバーのロードに失敗しました: {{message}}",
