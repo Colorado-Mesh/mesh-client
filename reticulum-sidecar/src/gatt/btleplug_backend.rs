@@ -664,6 +664,15 @@ fn scan_wait_reads_peripherals(wait: Option<ScanWait>) -> bool {
 }
 
 impl BtleplugBackend {
+    /// Whether this instance opened `conn` and still tracks it.
+    pub async fn owns(&self, conn: &BackendConnId) -> bool {
+        self.open.lock().await.contains_key(&conn.0)
+    }
+
+    pub async fn has_connections(&self) -> bool {
+        !self.open.lock().await.is_empty()
+    }
+
     /// Construct with shared abort handles so [`LazyBtleplugBackend`] can cancel scans.
     pub async fn try_new_with_abort(
         scan_abort: Arc<Notify>,

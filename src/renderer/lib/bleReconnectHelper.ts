@@ -16,6 +16,12 @@ const BLE_RECONNECT_SCAN_TIMEOUT_MS = 60_000;
 export const BLE_SCAN_BUSY_RETRY_INTERVAL_MS = 250;
 
 /**
+ * Floor for a release-driven early wake. Concurrent retry loops release the scan lease on every
+ * failed attempt, so without a floor they wake each other back to back.
+ */
+const BLE_SCAN_BUSY_MIN_WAKE_MS = 100;
+
+/**
  * Max wait for scan mutex before failing GATT reconnect / connect retry.
  * Keep >= Reticulum BLE RNode connect grace (30s in reticulumLocalInterfaceRefresh)
  * so Meshtastic primary auto-connect can wait out a start yield.
@@ -42,8 +48,11 @@ function gattStartScanBusyMessage(owner: string): string {
 function waitForBleAdapterRetry(ms: number): Promise<void> {
   return new Promise((resolve) => {
     let unsubscribe: (() => void) | undefined;
+    let early: ReturnType<typeof setTimeout> | undefined;
+    const startedAt = Date.now();
     const finish = (): void => {
       clearTimeout(timer);
+      clearTimeout(early);
       unsubscribe?.();
       resolve();
     };
@@ -52,7 +61,8 @@ function waitForBleAdapterRetry(ms: number): Promise<void> {
     const subscribe = (window as Partial<Window>).electronAPI?.onBleCoexistenceReleased;
     if (typeof subscribe === 'function') {
       unsubscribe = subscribe(() => {
-        finish();
+        const floor = Math.min(ms, BLE_SCAN_BUSY_MIN_WAKE_MS);
+        early ??= setTimeout(finish, Math.max(0, floor - (Date.now() - startedAt)));
       });
     }
   });
@@ -327,7 +337,10 @@ export async function reconnectBleWithScan(
       });
     }, remainingDiscoveryMs);
 
-    void startGattScanningWithRetry(sessionId, { maxWaitMs: scanBusyMaxWaitMs })
+    void startGattScanningWithRetry(sessionId, {
+      maxWaitMs: scanBusyMaxWaitMs,
+      shouldAbort: () => signal.aborted,
+    })
       .then(() => {
         // The fallback scan finished. Yield once so discovery IPC already in flight can match;
         // then fail promptly instead of waiting out the 60s budget for a scan that ended.

@@ -96,6 +96,14 @@ impl std::fmt::Display for GattError {
 
 impl std::error::Error for GattError {}
 
+/// BlueZ replaces the adapter object after a controller reset (e.g. hci0 -> hci1). The cached
+/// handle then fails with `... on interface "..." doesn't exist`.
+pub(crate) fn is_stale_adapter_error(message: &str) -> bool {
+    message.contains("doesn't exist")
+        && (message.contains("org.bluez.Adapter1")
+            || message.contains("org.freedesktop.DBus.Properties"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

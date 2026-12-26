@@ -17,6 +17,7 @@ struct FakeState {
     open: HashMap<String, mpsc::UnboundedSender<BackendEvent>>,
     /// Force next connect/scan to fail with this code.
     fail_code: Option<GattErrorCode>,
+    fail_message: Option<String>,
     adapter_ok: bool,
     /// Captured writes per address.
     writes: HashMap<String, Vec<Vec<u8>>>,
@@ -118,6 +119,13 @@ impl FakeBleBackend {
     pub async fn set_disconnect_failure(&self, fail: bool) {
         self.inner.lock().await.disconnect_fails = fail;
     }
+
+    #[cfg(test)]
+    pub async fn fail_with(&self, code: GattErrorCode, message: &str) {
+        let mut guard = self.inner.lock().await;
+        guard.fail_code = Some(code);
+        guard.fail_message = Some(message.to_string());
+    }
 }
 
 impl Default for FakeBleBackend {
@@ -130,7 +138,13 @@ impl BleBackend for FakeBleBackend {
     async fn adapter_available(&self) -> Result<(), GattError> {
         let guard = self.inner.lock().await;
         if let Some(code) = guard.fail_code {
-            return Err(GattError::new(code, "forced failure"));
+            return Err(GattError::new(
+                code,
+                guard
+                    .fail_message
+                    .clone()
+                    .unwrap_or_else(|| "forced failure".to_string()),
+            ));
         }
         if guard.adapter_ok {
             Ok(())
@@ -150,7 +164,13 @@ impl BleBackend for FakeBleBackend {
         {
             let guard = self.inner.lock().await;
             if let Some(code) = guard.fail_code {
-                return Err(GattError::new(code, "forced scan failure"));
+                return Err(GattError::new(
+                    code,
+                    guard
+                        .fail_message
+                        .clone()
+                        .unwrap_or_else(|| "forced scan failure".to_string()),
+                ));
             }
         }
         if self.scan_abort_pending.load(Ordering::SeqCst) {
@@ -208,7 +228,13 @@ impl BleBackend for FakeBleBackend {
         let key = normalize_address(address)?;
         let mut guard = self.inner.lock().await;
         if let Some(code) = guard.fail_code {
-            return Err(GattError::new(code, "forced connect failure"));
+            return Err(GattError::new(
+                code,
+                guard
+                    .fail_message
+                    .clone()
+                    .unwrap_or_else(|| "forced connect failure".to_string()),
+            ));
         }
         if !guard.adapter_ok {
             return Err(GattError::new(
@@ -226,7 +252,13 @@ impl BleBackend for FakeBleBackend {
     async fn write(&self, conn: &BackendConnId, payload: &[u8]) -> Result<(), GattError> {
         let mut guard = self.inner.lock().await;
         if let Some(code) = guard.fail_code {
-            return Err(GattError::new(code, "forced write failure"));
+            return Err(GattError::new(
+                code,
+                guard
+                    .fail_message
+                    .clone()
+                    .unwrap_or_else(|| "forced write failure".to_string()),
+            ));
         }
         if !guard.open.contains_key(&conn.0) {
             return Err(GattError::new(
