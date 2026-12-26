@@ -32,7 +32,8 @@
     "M0Rf30 https://github.com/M0Rf30",
     "ashortgrayble https://github.com/ashortgrayble",
     "W0RMT https://github.com/RobertMTalbot",
-    "cappuccinocosmico https://github.com/cappuccinocosmico"
+    "cappuccinocosmico https://github.com/cappuccinocosmico",
+    "Kimball Hutchins https://github.com/klhutchins1"
   ],
   "main": "dist-electron/main/index.js",
   "scripts": {

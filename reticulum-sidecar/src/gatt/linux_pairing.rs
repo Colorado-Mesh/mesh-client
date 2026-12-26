@@ -15,7 +15,7 @@
 //!
 //! Only compiled with `gatt-ble` on Linux: the stub sidecar build has no `libdbus-1-dev`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
@@ -29,13 +29,15 @@ use bluer::{
     InternalErrorKind, Session,
 };
 use futures_util::StreamExt;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 use super::error::{GattError, GattErrorCode};
 use super::windows_pairing::{PairState, ble_address_u64, require_address, validate_pin};
 
 /// Budget for `Device1.Pair` once the radio is known to BlueZ.
 const PAIR_TIMEOUT: Duration = Duration::from_secs(45);
+/// Interactive pairing waits for the user to type the PIN the radio is showing.
+const INTERACTIVE_PAIR_TIMEOUT: Duration = Duration::from_secs(90);
 /// How long one cold-pair discovery attempt waits for the radio to show up.
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 /// A radio can resume advertising slowly after a disconnect; give it a second discovery window.
@@ -50,6 +52,9 @@ const PAIR_RETRY_MIN_BUDGET: Duration = Duration::from_secs(5);
 /// Electron proxy's pair HTTP budget (`GATT_HTTP_PAIR_TIMEOUT_MS` in `gatt-sidecar-proxy.ts`) so
 /// the sidecar always answers before the proxy gives up.
 const PAIR_FLOW_TIMEOUT: Duration = Duration::from_secs(60);
+/// Interactive pairing includes PIN typing after discovery. Stays under
+/// `GATT_HTTP_INTERACTIVE_PAIR_TIMEOUT_MS`.
+const INTERACTIVE_PAIR_FLOW_TIMEOUT: Duration = Duration::from_secs(120);
 /// Budget for quick calls (pair-state, unpair).
 const STATE_TIMEOUT: Duration = Duration::from_secs(10);
 const DISCOVERY_POLL: Duration = Duration::from_millis(250);
@@ -280,20 +285,244 @@ fn passkey_from_pin(pin: &str) -> ReqResult<u32> {
         .ok_or(ReqError::Rejected)
 }
 
-fn pin_code_handler(target: Address, pin: String) -> RequestPinCodeFn {
-    Box::new(move |req: RequestPinCode| {
-        let pin = pin.clone();
-        Box::pin(async move { agent_target(req.device, target).map(|()| pin) })
-            as Pin<Box<dyn Future<Output = ReqResult<String>> + Send>>
+/// What the agent answers with. A radio using a random PIN only displays it once pairing has
+/// started, so an interactive pair begins as `Waiting` and is filled in by [`submit_pin`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PinReply {
+    Waiting,
+    Pin(String),
+    Cancelled,
+}
+
+/// One interactive pairing that can still take a PIN.
+struct PinEntry {
+    attempt: String,
+    reply: watch::Sender<PinReply>,
+    /// Closes once the pairing has released everything it held.
+    done: watch::Receiver<()>,
+}
+
+/// Cancels that arrived before their pairing opened a slot.
+const MAX_EARLY_CANCELS: usize = 32;
+/// Recently finished interactive attempts. A delayed PIN must not answer a later pairing
+/// that reused the same id.
+const MAX_USED_ATTEMPTS: usize = 64;
+
+#[derive(Default)]
+struct PinRegistry {
+    /// Keyed by address.
+    slots: HashMap<u64, PinEntry>,
+    early_cancels: VecDeque<(u64, String)>,
+    used_attempts: VecDeque<(u64, String)>,
+}
+
+fn require_interactive_attempt(attempt: &str) -> Result<(), GattError> {
+    if attempt.is_empty() {
+        return Err(GattError::new(
+            GattErrorCode::InvalidAddress,
+            "interactive pairing needs an attempt id",
+        ));
+    }
+    Ok(())
+}
+
+fn attempt_was_used(registry: &PinRegistry, addr: u64, attempt: &str) -> bool {
+    registry
+        .used_attempts
+        .iter()
+        .any(|(used_addr, used)| *used_addr == addr && used == attempt)
+}
+
+fn remember_used_attempt(registry: &mut PinRegistry, addr: u64, attempt: &str) {
+    if attempt.is_empty() || attempt_was_used(registry, addr, attempt) {
+        return;
+    }
+    registry
+        .used_attempts
+        .push_back((addr, attempt.to_string()));
+    if registry.used_attempts.len() > MAX_USED_ATTEMPTS {
+        registry.used_attempts.pop_front();
+    }
+}
+
+static PIN_REGISTRY: LazyLock<std::sync::Mutex<PinRegistry>> = LazyLock::new(Default::default);
+
+fn pin_registry() -> std::sync::MutexGuard<'static, PinRegistry> {
+    PIN_REGISTRY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Removes its own slot on drop, leaving a newer pairing's slot alone.
+struct PinSlot {
+    addr: u64,
+    attempt: String,
+    rx: watch::Receiver<PinReply>,
+    /// Dropped after `drop` has run, which wakes [`cancel_finished`].
+    _done: watch::Sender<()>,
+}
+
+impl PinSlot {
+    /// Stop accepting a PIN or cancel: the outcome of this attempt is settled.
+    fn close(&self) {
+        let mut registry = pin_registry();
+        if registry
+            .slots
+            .get(&self.addr)
+            .is_some_and(|entry| entry.reply.subscribe().same_channel(&self.rx))
+        {
+            registry.slots.remove(&self.addr);
+        }
+    }
+}
+
+impl Drop for PinSlot {
+    fn drop(&mut self) {
+        self.close();
+        remember_used_attempt(&mut pin_registry(), self.addr, &self.attempt);
+    }
+}
+
+fn open_pin_slot(addr: u64, attempt: &str) -> Result<PinSlot, GattError> {
+    require_interactive_attempt(attempt)?;
+    let mut registry = pin_registry();
+    if registry.slots.contains_key(&addr) || attempt_was_used(&registry, addr, attempt) {
+        return Err(GattError::new(
+            GattErrorCode::InvalidAddress,
+            "interactive pairing attempt id was already used",
+        ));
+    }
+    let early = registry
+        .early_cancels
+        .iter()
+        .position(|(a, owner)| *a == addr && owner == attempt);
+    let initial = match early {
+        Some(index) => {
+            registry.early_cancels.remove(index);
+            PinReply::Cancelled
+        }
+        None => PinReply::Waiting,
+    };
+    let (reply, rx) = watch::channel(initial);
+    let (done_tx, done) = watch::channel(());
+    registry.slots.insert(
+        addr,
+        PinEntry {
+            attempt: attempt.to_string(),
+            reply,
+            done,
+        },
+    );
+    Ok(PinSlot {
+        addr,
+        attempt: attempt.to_string(),
+        rx,
+        _done: done_tx,
     })
 }
 
-fn passkey_handler(target: Address, pin: String) -> RequestPasskeyFn {
+/// Hand a PIN to the interactive pairing `attempt` for `address`; an empty PIN cancels it.
+/// Cancel is final. One that arrives before the pairing has a slot still applies to it.
+pub fn submit_pin(address: &str, pin: &str, attempt: &str) -> Result<(), GattError> {
+    let addr = require_address(address)?;
+    require_interactive_attempt(attempt)?;
+    let reply = if pin.trim().is_empty() {
+        PinReply::Cancelled
+    } else {
+        PinReply::Pin(validate_pin(pin)?)
+    };
+    let mut registry = pin_registry();
+    let delivered = registry
+        .slots
+        .get(&addr)
+        .filter(|entry| entry.attempt == attempt)
+        .is_some_and(|entry| {
+            entry.reply.send_if_modified(|current| {
+                if *current == PinReply::Cancelled && reply != PinReply::Cancelled {
+                    return false;
+                }
+                current.clone_from(&reply);
+                true
+            })
+        });
+    if delivered {
+        return Ok(());
+    }
+    if reply == PinReply::Cancelled && !attempt.is_empty() {
+        registry
+            .early_cancels
+            .push_back((addr, attempt.to_string()));
+        if registry.early_cancels.len() > MAX_EARLY_CANCELS {
+            registry.early_cancels.pop_front();
+        }
+    }
+    Err(GattError::new(
+        GattErrorCode::SessionNotFound,
+        "no pairing is waiting for a PIN",
+    ))
+}
+
+/// After a cancel, wait until that pairing has released the radio so a replacement can start.
+pub async fn cancel_finished(address: &str, attempt: &str) {
+    let Ok(addr) = require_address(address) else {
+        return;
+    };
+    let done = pin_registry()
+        .slots
+        .get(&addr)
+        .filter(|entry| entry.attempt == attempt)
+        .map(|entry| entry.done.clone());
+    if let Some(mut done) = done {
+        // Nothing is ever sent: this returns when the slot is dropped.
+        if tokio::time::timeout(CANCEL_CLEANUP_TIMEOUT, done.changed())
+            .await
+            .is_err()
+        {
+            tracing::warn!(target: "gatt", "gatt: linux pairing cancel still cleaning up");
+        }
+    }
+}
+
+/// Resolves when the pairing is cancelled, at whatever stage it has reached. Otherwise pends.
+async fn cancelled(mut rx: watch::Receiver<PinReply>) {
+    if rx
+        .wait_for(|reply| *reply == PinReply::Cancelled)
+        .await
+        .is_err()
+    {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Resolves once a PIN is available. A cancelled or replaced pairing is rejected.
+async fn wait_for_pin(mut rx: watch::Receiver<PinReply>) -> ReqResult<String> {
+    let reply = rx
+        .wait_for(|reply| *reply != PinReply::Waiting)
+        .await
+        .map_err(|_| ReqError::Canceled)?
+        .clone();
+    match reply {
+        PinReply::Pin(pin) => Ok(pin),
+        PinReply::Waiting | PinReply::Cancelled => Err(ReqError::Rejected),
+    }
+}
+
+fn pin_code_handler(target: Address, pin: watch::Receiver<PinReply>) -> RequestPinCodeFn {
+    Box::new(move |req: RequestPinCode| {
+        let pin = pin.clone();
+        Box::pin(async move {
+            agent_target(req.device, target)?;
+            wait_for_pin(pin).await
+        }) as Pin<Box<dyn Future<Output = ReqResult<String>> + Send>>
+    })
+}
+
+fn passkey_handler(target: Address, pin: watch::Receiver<PinReply>) -> RequestPasskeyFn {
     Box::new(move |req: RequestPasskey| {
         let pin = pin.clone();
         Box::pin(async move {
             agent_target(req.device, target)?;
-            passkey_from_pin(&pin)
+            passkey_from_pin(&wait_for_pin(pin).await?)
         }) as Pin<Box<dyn Future<Output = ReqResult<u32>> + Send>>
     })
 }
@@ -487,6 +716,9 @@ async fn trust_best_effort(device: &Device, deadline: tokio::time::Instant) {
     let _ = tokio::time::timeout(budget, device.set_trusted(true)).await;
 }
 
+/// Below the proxy's budget for the cancel request.
+const CANCEL_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Prefix of the cancel/timeout mapping. Not a rejected PIN, and not a Page Timeout retry.
 const CANCELLED_AUTH_MESSAGE: &str = "BlueZ pairing was cancelled or timed out";
 
@@ -501,14 +733,53 @@ fn is_retryable_pair_error(e: &GattError) -> bool {
 pub async fn pair_with_pin<H: Send + 'static>(
     address: &str,
     pin: &str,
+    attempt: &str,
     hold: H,
 ) -> Result<(), GattError> {
     let addr = require_address(address)?;
-    let pin = validate_pin(pin)?;
+    // An empty PIN starts an interactive pairing. The slot opens before any await so a PIN
+    // submitted during discovery is not lost.
+    let (slot, pin_rx) = if pin.is_empty() {
+        let slot = open_pin_slot(addr, attempt)?;
+        let rx = slot.rx.clone();
+        (Some(slot), rx)
+    } else {
+        (None, watch::channel(PinReply::Pin(validate_pin(pin)?)).1)
+    };
+    // Declared after `slot`, so it is released first.
     let _hold = hold;
+    // Dropping the flow releases the permit and agent, and makes `bluer` send `CancelPairing`
+    // for a `Pair` in progress.
+    let outcome = tokio::select! {
+        biased;
+        () = cancelled(pin_rx.clone()) => {
+            tracing::info!(target: "gatt", "gatt: linux pairing cancelled");
+            Err(GattError::new(GattErrorCode::ConnectTimeout, CANCELLED_AUTH_MESSAGE))
+        }
+        result = run_pair(addr, pin_rx, slot.as_ref()) => result,
+    };
+    outcome
+}
+
+async fn run_pair(
+    addr: u64,
+    pin_rx: watch::Receiver<PinReply>,
+    slot: Option<&PinSlot>,
+) -> Result<(), GattError> {
     // Includes waiting for an earlier pairing call, so the proxy's HTTP budget always outlives us.
-    let deadline = tokio::time::Instant::now() + PAIR_FLOW_TIMEOUT;
-    let _permit = acquire(addr, "pair", PAIR_FLOW_TIMEOUT).await?;
+    let interactive = slot.is_some();
+    let flow_timeout = if interactive {
+        INTERACTIVE_PAIR_FLOW_TIMEOUT
+    } else {
+        PAIR_FLOW_TIMEOUT
+    };
+    let pair_timeout = if interactive {
+        INTERACTIVE_PAIR_TIMEOUT
+    } else {
+        PAIR_TIMEOUT
+    };
+    let deadline = tokio::time::Instant::now() + flow_timeout;
+    let _permit = acquire(addr, "pair", flow_timeout).await?;
     let target = bluer_address(addr);
 
     let (session, adapter) = within(
@@ -532,6 +803,9 @@ pub async fn pair_with_pin<H: Send + 'static>(
     .unwrap_or(false);
     if already_paired {
         tracing::info!(target: "gatt", "gatt: linux pair skipped (already paired)");
+        if let Some(slot) = slot {
+            slot.close();
+        }
         trust_best_effort(&device, deadline).await;
         return Ok(());
     }
@@ -542,8 +816,8 @@ pub async fn pair_with_pin<H: Send + 'static>(
     // IO capability) for the duration of the pairing.
     let agent = Agent {
         request_default: false,
-        request_pin_code: Some(pin_code_handler(target, pin.clone())),
-        request_passkey: Some(passkey_handler(target, pin)),
+        request_pin_code: Some(pin_code_handler(target, pin_rx.clone())),
+        request_passkey: Some(passkey_handler(target, pin_rx)),
         ..Default::default()
     };
     let agent_handle = within(
@@ -558,12 +832,12 @@ pub async fn pair_with_pin<H: Send + 'static>(
     )
     .await?;
 
-    let result = match pair_once(&device, remaining(deadline, PAIR_TIMEOUT)).await {
+    let result = match pair_once(&device, remaining(deadline, pair_timeout)).await {
         // A radio that just disconnected can miss the first page (BlueZ reports "Page Timeout").
         // One quiet retry usually succeeds once it resumes advertising.
         Err(e) if is_retryable_pair_error(&e) => {
             let delay = remaining(deadline, PAIR_RETRY_DELAY);
-            let retry_budget = remaining(deadline, PAIR_TIMEOUT);
+            let retry_budget = remaining(deadline, pair_timeout);
             if delay.is_zero() || retry_budget <= delay + PAIR_RETRY_MIN_BUDGET {
                 Err(e)
             } else {
@@ -573,7 +847,7 @@ pub async fn pair_with_pin<H: Send + 'static>(
                     "gatt: linux pair unreachable; retrying once"
                 );
                 tokio::time::sleep(delay).await;
-                pair_once(&device, remaining(deadline, PAIR_TIMEOUT)).await
+                pair_once(&device, remaining(deadline, pair_timeout)).await
             }
         }
         other => other,
@@ -583,6 +857,10 @@ pub async fn pair_with_pin<H: Send + 'static>(
     match &result {
         Ok(()) => {
             tracing::info!(target: "gatt", "gatt: linux pairing ok");
+            // Bonded: a later cancel must not be acknowledged.
+            if let Some(slot) = slot {
+                slot.close();
+            }
             trust_best_effort(&device, deadline).await;
         }
         Err(e) => {
@@ -651,6 +929,123 @@ mod tests {
     fn converts_u64_mac_to_bluer_address() {
         let addr = bluer_address(0xef4f_4f1c_2373);
         assert_eq!(addr, Address::new([0xef, 0x4f, 0x4f, 0x1c, 0x23, 0x73]));
+    }
+
+    fn open_test_slot(addr: u64, attempt: &str) -> PinSlot {
+        open_pin_slot(addr, attempt).expect("slot")
+    }
+
+    #[test]
+    fn interactive_flow_fits_inside_the_proxy_budget() {
+        assert!(INTERACTIVE_PAIR_TIMEOUT <= INTERACTIVE_PAIR_FLOW_TIMEOUT);
+        assert!(
+            INTERACTIVE_PAIR_FLOW_TIMEOUT < Duration::from_secs(130),
+            "interactive sidecar budget must stay under the Electron proxy"
+        );
+        assert!(PAIR_FLOW_TIMEOUT < Duration::from_secs(70));
+    }
+
+    #[tokio::test]
+    async fn interactive_pairing_waits_for_the_submitted_pin() {
+        let slot = open_test_slot(0xaabb_ccdd_ee01, "a");
+        let waiter = tokio::spawn(wait_for_pin(slot.rx.clone()));
+        tokio::task::yield_now().await;
+        assert!(!waiter.is_finished());
+        submit_pin("aa:bb:cc:dd:ee:01", "042917", "a").expect("accepted");
+        assert_eq!(waiter.await.expect("join"), Ok("042917".to_string()));
+    }
+
+    #[tokio::test]
+    async fn empty_pin_cancels_and_a_closed_slot_takes_nothing() {
+        let slot = open_test_slot(0xaabb_ccdd_ee02, "a");
+        submit_pin("aa:bb:cc:dd:ee:02", "", "a").expect("accepted");
+        assert_eq!(wait_for_pin(slot.rx.clone()).await, Err(ReqError::Rejected));
+        drop(slot);
+        let err = submit_pin("aa:bb:cc:dd:ee:02", "123456", "a").expect_err("closed");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+    }
+
+    #[test]
+    fn a_stale_attempt_cannot_answer_its_replacement() {
+        let slot = open_test_slot(0xaabb_ccdd_ee03, "new");
+        let err = submit_pin("aa:bb:cc:dd:ee:03", "", "old").expect_err("stale");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+        assert_eq!(*slot.rx.borrow(), PinReply::Waiting);
+    }
+
+    #[tokio::test]
+    async fn cancel_is_observed_before_any_pin_request() {
+        let slot = open_test_slot(0xaabb_ccdd_ee04, "a");
+        let waiter = tokio::spawn(cancelled(slot.rx.clone()));
+        tokio::task::yield_now().await;
+        assert!(!waiter.is_finished());
+        submit_pin("aa:bb:cc:dd:ee:04", "", "a").expect("accepted");
+        waiter.await.expect("join");
+    }
+
+    #[test]
+    fn a_closed_slot_takes_no_cancel() {
+        let slot = open_test_slot(0xaabb_ccdd_ee05, "a");
+        slot.close();
+        let err = submit_pin("aa:bb:cc:dd:ee:05", "", "a").expect_err("closed");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+    }
+
+    #[tokio::test]
+    async fn a_pin_after_cancel_is_refused() {
+        let slot = open_test_slot(0xaabb_ccdd_ee06, "a");
+        submit_pin("aa:bb:cc:dd:ee:06", "", "a").expect("accepted");
+        let err = submit_pin("aa:bb:cc:dd:ee:06", "123456", "a").expect_err("cancelled");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+        assert_eq!(*slot.rx.borrow(), PinReply::Cancelled);
+    }
+
+    #[test]
+    fn a_cancel_that_beats_the_slot_still_applies() {
+        let err = submit_pin("aa:bb:cc:dd:ee:07", "", "early").expect_err("no slot yet");
+        assert_eq!(err.code, GattErrorCode::SessionNotFound);
+        let other = open_test_slot(0xaabb_ccdd_ee07, "later");
+        assert_eq!(*other.rx.borrow(), PinReply::Waiting);
+        drop(other);
+        let slot = open_test_slot(0xaabb_ccdd_ee07, "early");
+        assert_eq!(*slot.rx.borrow(), PinReply::Cancelled);
+    }
+
+    #[test]
+    fn interactive_pairing_rejects_empty_and_reused_attempts() {
+        let err = open_pin_slot(0xaabb_ccdd_ee09, "").err().expect("empty");
+        assert_eq!(err.code, GattErrorCode::InvalidAddress);
+        let slot = open_test_slot(0xaabb_ccdd_ee09, "once");
+        drop(slot);
+        let reused = open_pin_slot(0xaabb_ccdd_ee09, "once")
+            .err()
+            .expect("reused");
+        assert_eq!(reused.code, GattErrorCode::InvalidAddress);
+        let empty_submit = submit_pin("aa:bb:cc:dd:ee:09", "123456", "").expect_err("empty submit");
+        assert_eq!(empty_submit.code, GattErrorCode::InvalidAddress);
+        let _fresh = open_test_slot(0xaabb_ccdd_ee09, "twice");
+    }
+
+    #[tokio::test]
+    async fn empty_interactive_attempt_is_rejected_before_dbus() {
+        assert_eq!(
+            pair_with_pin("ef:4f:4f:1c:23:73", "", "", ())
+                .await
+                .expect_err("empty attempt")
+                .code,
+            GattErrorCode::InvalidAddress
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_finishes_only_after_the_pairing_lets_go() {
+        let slot = open_test_slot(0xaabb_ccdd_ee08, "a");
+        submit_pin("aa:bb:cc:dd:ee:08", "", "a").expect("accepted");
+        let waiter = tokio::spawn(cancel_finished("aa:bb:cc:dd:ee:08", "a"));
+        tokio::task::yield_now().await;
+        assert!(!waiter.is_finished());
+        drop(slot);
+        waiter.await.expect("join");
     }
 
     #[test]
@@ -806,7 +1201,7 @@ mod tests {
             GattErrorCode::InvalidAddress
         );
         assert_eq!(
-            pair_with_pin("ef:4f:4f:1c:23:73", "12", ())
+            pair_with_pin("ef:4f:4f:1c:23:73", "12", "", ())
                 .await
                 .expect_err("bad pin")
                 .code,

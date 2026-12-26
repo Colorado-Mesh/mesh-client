@@ -79,6 +79,8 @@ const GATT_HTTP_LONG_TIMEOUT_MS = 45_000;
 /** Sidecar bounds the whole pair flow at 60s (Windows WinRT and Linux BlueZ). Keep headroom
  *  above that so the sidecar answers (e.g. `connect_timeout`) before the proxy aborts. */
 const GATT_HTTP_PAIR_TIMEOUT_MS = 70_000;
+/** Linux interactive pairing includes PIN typing; sidecar bounds that flow at 120s. */
+const GATT_HTTP_INTERACTIVE_PAIR_TIMEOUT_MS = 130_000;
 /** Sidecar bounds WinRT pair-state / unpair at 10s. */
 const GATT_HTTP_PAIR_STATE_TIMEOUT_MS = 12_000;
 /** Hard ceiling for quit-time disconnectAll. */
@@ -613,12 +615,17 @@ export class GattSidecarProxy extends EventEmitter {
   }
 
   /** Windows in-app pairing with a user-entered PIN. The PIN is never logged. */
-  async pair(address: string, pin: string): Promise<GattPairResult> {
+  async pair(address: string, pin: string, attempt?: string): Promise<GattPairResult> {
     try {
+      const interactive = pin === '' && typeof attempt === 'string' && attempt.length > 0;
       const { status, body } = await this.jsonFetch(
         '/api/v1/gatt/pair',
-        { method: 'POST', body: JSON.stringify({ address, pin }) },
-        { timeoutMs: GATT_HTTP_PAIR_TIMEOUT_MS },
+        { method: 'POST', body: JSON.stringify({ address, pin, attempt }) },
+        {
+          timeoutMs: interactive
+            ? GATT_HTTP_INTERACTIVE_PAIR_TIMEOUT_MS
+            : GATT_HTTP_PAIR_TIMEOUT_MS,
+        },
       );
       if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
       return this.pairFailure(body, 'pairing failed');
@@ -631,6 +638,17 @@ export class GattSidecarProxy extends EventEmitter {
       }
       throw err;
     }
+  }
+
+  /** Linux: answer a pairing that is waiting for its PIN. An empty PIN cancels it. */
+  async submitPairPin(address: string, pin: string, attempt: string): Promise<GattPairResult> {
+    const { status, body } = await this.jsonFetch(
+      '/api/v1/gatt/pair/pin',
+      { method: 'POST', body: JSON.stringify({ address, pin, attempt }) },
+      { timeoutMs: GATT_HTTP_PAIR_STATE_TIMEOUT_MS },
+    );
+    if (status >= 200 && status < 300 && body.ok === true) return { ok: true };
+    return this.pairFailure(body, 'PIN submit failed');
   }
 
   async unpair(address: string): Promise<GattPairResult> {

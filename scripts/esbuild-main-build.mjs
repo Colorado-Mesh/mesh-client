@@ -402,6 +402,19 @@ export async function buildMainProcess(opts = {}) {
     logLevel: 'info',
   });
 
+  // In-app BLE pairing IPC (Windows / Linux) — keep out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/gatt-pairing-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'gatt-pairing-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
+
   // MeshCore reach check IPC + HTTPS client — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

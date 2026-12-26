@@ -179,6 +179,12 @@ describe('GattSidecarProxy', () => {
       expect(timeoutSpy).toHaveBeenCalledWith(70_000);
     });
 
+    it('interactive Linux pair uses the longer PIN-entry timeout', async () => {
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+      await expect(proxy.pair('ef:4f:4f:1c:23:73', '', 'attempt-1')).resolves.toEqual({ ok: true });
+      expect(timeoutSpy).toHaveBeenCalledWith(130_000);
+    });
+
     it('pair maps the HTTP timeout to connect_timeout', async () => {
       fetchMock.mockRejectedValue(
         new DOMException('The operation was aborted due to timeout', 'TimeoutError'),

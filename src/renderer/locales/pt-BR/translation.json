@@ -1411,7 +1411,6 @@
     "stagePairingPin": "Emparelhando com PIN…",
     "stagePairingFailed": "O emparelhamento falhou. Por favor, emparelhe novamente o seu dispositivo.",
     "stageCheckingPairing": "Verificando o emparelhamento Bluetooth…",
-    "stageEnterPinLinux": "Digite o PIN mostrado no seu dispositivo (emparelhe primeiro com o Linux)",
     "pinPlaceholder": "PIN",
     "humanize": {
       "prefixedHint": "{{message}} — {{hint}}",
@@ -1473,7 +1472,8 @@
       "windowsPairStateBlocked": "Não foi possível verificar se este rádio está emparelhado. A conexão foi interrompida para que o Bluetooth do Windows não congele. Use Remover e emparelhar novamente o dispositivo.",
       "windowsPairingUnsupported": "O emparelhamento Bluetooth na aplicação não está disponível neste computador.",
       "windowsPairingInvalidProfile": "Este perfil Bluetooth não pode ser emparelhado na aplicação.",
-      "windowsPairingInvalidAddress": "O endereço Bluetooth ou o PIN DE emparelhamento não é válido."
+      "windowsPairingInvalidAddress": "O endereço Bluetooth ou o PIN DE emparelhamento não é válido.",
+      "pinNotDelivered": "O PIN ainda não pôde ser enviado. Submeta-o novamente."
     },
     "cancelMqttConnect": "Cancelar",
     "ripplePresetConfirm": "A predefinição do Ripple usa credenciais compartilhadas da comunidade e desabilita a verificação do certificado TLS. Use isso apenas em uma rede confiável. Continuar?",
@@ -2246,7 +2246,9 @@
       "localUnknown": "uma rede diferente"
     },
     "coloradoUnsupportedIata": "Colorado Mesh só aceita códigos de região do Colorado ({{codes}}) ou teste — {{iata}} é rejeitado pelo corretor.",
-    "coloradoUseSuggestedIata": "Utilização {{iata}}"
+    "coloradoUseSuggestedIata": "Utilização {{iata}}",
+    "rePairConfirmMessage": "Isso remove o emparelhamento atual antes que o rádio mostre um novo PIN. Se você cancelar ou emparelhar falhar, você precisará emparelhar o rádio novamente.",
+    "stageEnterPinLinux": "Digite o PIN mostrado agora no seu rádio"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Falha ao carregar membros: {{message}}",
