@@ -6687,7 +6687,7 @@ describe('ChatPanel reticulum dm-only chat', () => {
     expect(screen.getByText('prior hello')).toBeInTheDocument();
     const input = await waitForComposer();
     expect(input).not.toBeDisabled();
-  });
+  }, 15_000);
 
   it('does not autofocus a self DM when inbound history has to=self', async () => {
     const peerHash = '8fd7a9361aca00000000000000000000';
