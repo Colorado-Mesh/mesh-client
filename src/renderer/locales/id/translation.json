@@ -1412,7 +1412,6 @@
     "stagePairingPin": "Memasangkan dengan PIN…",
     "stagePairingFailed": "Penyandingan gagal. Harap pasangkan kembali perangkat Anda.",
     "stageCheckingPairing": "Memeriksa penyandingan Bluetooth…",
-    "stageEnterPinLinux": "Masukkan PIN yang ditampilkan pada perangkat Anda (pasangkan dengan Linux terlebih dahulu)",
     "pinPlaceholder": "PIN",
     "humanize": {
       "prefixedHint": "{{message}} — {{hint}}",
@@ -1474,7 +1473,8 @@
       "windowsPairStateBlocked": "Tidak dapat memeriksa apakah radio ini dipasangkan. Koneksi dihentikan sehingga Bluetooth Windows tidak membeku. Gunakan Hapus & Pasangkan Ulang Perangkat.",
       "windowsPairingUnsupported": "Pemasangan Bluetooth dalam aplikasi tidak tersedia di komputer ini.",
       "windowsPairingInvalidProfile": "Profil Bluetooth ini tidak dapat dipasangkan di aplikasi.",
-      "windowsPairingInvalidAddress": "Alamat Bluetooth atau PIN pasangan tidak valid."
+      "windowsPairingInvalidAddress": "Alamat Bluetooth atau PIN pasangan tidak valid.",
+      "pinNotDelivered": "PIN belum bisa dikirim. Kirimkan lagi."
     },
     "cancelMqttConnect": "Membatalkan",
     "ripplePresetConfirm": "Preset Ripple menggunakan kredensial komunitas bersama dan menonaktifkan verifikasi sertifikat TLS. Hanya gunakan ini di jaringan tepercaya. Lanjutkan?",
@@ -2247,7 +2247,9 @@
       "localUnknown": "Jaringan yang berbeda"
     },
     "coloradoUnsupportedIata": "Colorado Mesh hanya menerima kode wilayah Colorado ({{codes}}) atau tes - {{iata}} ditolak oleh broker.",
-    "coloradoUseSuggestedIata": "Gunakan {{iata}}"
+    "coloradoUseSuggestedIata": "Gunakan {{iata}}",
+    "rePairConfirmMessage": "Ini menghilangkan pasangan saat ini sebelum radio menunjukkan PIN baru. Jika Anda membatalkan atau memasangkan gagal, Anda harus memasangkan radio lagi.",
+    "stageEnterPinLinux": "Masukkan PIN yang sekarang ditampilkan di radio Anda"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Gagal memuat anggota: {{message}}",

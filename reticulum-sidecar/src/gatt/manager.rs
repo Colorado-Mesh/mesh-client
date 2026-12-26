@@ -710,9 +710,14 @@ impl GattManager {
         pairing::pair_state(address).await
     }
 
-    pub async fn pair_with_pin(&self, address: &str, pin: &str) -> Result<(), GattError> {
+    pub async fn pair_with_pin(
+        &self,
+        address: &str,
+        pin: &str,
+        attempt: &str,
+    ) -> Result<(), GattError> {
         let hold = self.reserve_idle_address(address).await?;
-        pairing::pair_with_pin(address, pin, hold).await
+        pairing::pair_with_pin(address, pin, attempt, hold).await
     }
 
     pub async fn unpair(&self, address: &str) -> Result<(), GattError> {
@@ -1077,7 +1082,7 @@ mod tests {
             .await
             .unwrap();
         let err = mgr
-            .pair_with_pin("ef-4f-4f-1c-23-73", "123456")
+            .pair_with_pin("ef-4f-4f-1c-23-73", "123456", "")
             .await
             .unwrap_err();
         assert_eq!(err.code, GattErrorCode::MacConflict);
@@ -1091,7 +1096,7 @@ mod tests {
         // (BlueZ D-Bus) would touch real hardware, so they are not exercised here.
         #[cfg(target_os = "macos")]
         assert_eq!(
-            mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456")
+            mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456", "")
                 .await
                 .unwrap_err()
                 .code,
@@ -1099,7 +1104,7 @@ mod tests {
         );
         #[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
         assert_eq!(
-            mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456")
+            mgr.pair_with_pin("ef:4f:4f:1c:23:73", "123456", "")
                 .await
                 .unwrap_err()
                 .code,

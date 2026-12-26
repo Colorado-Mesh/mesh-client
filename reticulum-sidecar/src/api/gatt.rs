@@ -52,6 +52,9 @@ pub struct PairAddressQuery {
 pub struct PairBody {
     pub address: String,
     pub pin: String,
+    /// Ties `pair/pin` to the interactive `pair` it answers.
+    #[serde(default)]
+    pub attempt: String,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -136,8 +139,25 @@ pub async fn gatt_pair(
     State(stack): State<Arc<StackHandle>>,
     Json(body): Json<PairBody>,
 ) -> Json<serde_json::Value> {
-    match stack.gatt().pair_with_pin(&body.address, &body.pin).await {
+    match stack
+        .gatt()
+        .pair_with_pin(&body.address, &body.pin, &body.attempt)
+        .await
+    {
         Ok(()) => Json(serde_json::json!({ "ok": true })),
+        Err(e) => Json(e.to_json()),
+    }
+}
+
+/// Answer an interactive pairing (started with an empty PIN). An empty PIN cancels it.
+pub async fn gatt_pair_pin(Json(body): Json<PairBody>) -> Json<serde_json::Value> {
+    match crate::gatt::pairing::submit_pin(&body.address, &body.pin, &body.attempt) {
+        Ok(()) => {
+            if body.pin.trim().is_empty() {
+                crate::gatt::pairing::cancel_finished(&body.address, &body.attempt).await;
+            }
+            Json(serde_json::json!({ "ok": true }))
+        }
         Err(e) => Json(e.to_json()),
     }
 }

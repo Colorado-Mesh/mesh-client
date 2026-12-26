@@ -137,6 +137,7 @@ pub fn router(
         )
         .route("/api/v1/gatt/pair-state", get(gatt::gatt_pair_state))
         .route("/api/v1/gatt/pair", post(gatt::gatt_pair))
+        .route("/api/v1/gatt/pair/pin", post(gatt::gatt_pair_pin))
         .route("/api/v1/gatt/unpair", post(gatt::gatt_unpair))
         .route("/api/v1/gatt/sessions", post(gatt::gatt_create_session))
         .route(

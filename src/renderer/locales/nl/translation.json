@@ -1410,7 +1410,6 @@
     "stagePairingPin": "Koppelen met pincode…",
     "stagePairingFailed": "Koppelen is mislukt. Koppel uw apparaat opnieuw.",
     "stageCheckingPairing": "Bluetooth-koppeling controleren…",
-    "stageEnterPinLinux": "Voer de pincode in die op uw apparaat wordt weergegeven (eerst koppelen met Linux)",
     "pinPlaceholder": "PIN",
     "humanize": {
       "prefixedHint": "{{message}} — {{hint}}",
@@ -1472,7 +1471,8 @@
       "windowsPairStateBlocked": "Kan niet controleren of deze radio is gekoppeld. De verbinding is gestopt, zodat Windows Bluetooth niet bevriest. Gebruik Apparaat verwijderen en opnieuw koppelen.",
       "windowsPairingUnsupported": "In-app Bluetooth-koppeling is niet beschikbaar op deze computer.",
       "windowsPairingInvalidProfile": "Dit Bluetooth-profiel kan niet worden gekoppeld in de app.",
-      "windowsPairingInvalidAddress": "Het Bluetooth-adres of de KOPPELINGSPINCODE is niet geldig."
+      "windowsPairingInvalidAddress": "Het Bluetooth-adres of de KOPPELINGSPINCODE is niet geldig.",
+      "pinNotDelivered": "De pincode kon nog niet verzonden worden. Dien het opnieuw in."
     },
     "cancelMqttConnect": "Annuleren",
     "ripplePresetConfirm": "De Ripple-voorinstelling gebruikt gedeelde gemeenschapsreferenties en schakelt TLS-certificaatverificatie uit. Gebruik dit alleen op een vertrouwd netwerk. Doorgaan?",
@@ -2246,7 +2246,9 @@
       "localUnknown": "een ander netwerk"
     },
     "coloradoUnsupportedIata": "Colorado Mesh accepteert alleen Colorado regio codes ({{codes}}) of test — {{iata}} wordt afgewezen door de makelaar.",
-    "coloradoUseSuggestedIata": "Gebruik {{iata}}"
+    "coloradoUseSuggestedIata": "Gebruik {{iata}}",
+    "rePairConfirmMessage": "Dit verwijdert de huidige koppeling voordat de radio een nieuwe pincode toont. Als u annuleert of het koppelen mislukt, moet u de radio opnieuw koppelen.",
+    "stageEnterPinLinux": "Voer de PIN in die nu op uw radio wordt weergegeven"
   },
   "contactGroupsModal": {
     "failedLoadMembers": "Kan leden niet laden: {{message}}",

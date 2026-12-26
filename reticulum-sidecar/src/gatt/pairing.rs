@@ -8,10 +8,38 @@
 pub use super::windows_pairing::PairState;
 
 #[cfg(all(target_os = "linux", feature = "gatt-ble"))]
-pub use super::linux_pairing::{pair_state, pair_with_pin, unpair};
+pub use super::linux_pairing::{cancel_finished, pair_state, pair_with_pin, submit_pin, unpair};
 
 #[cfg(not(target_os = "linux"))]
-pub use super::windows_pairing::{pair_state, pair_with_pin, unpair};
+pub use super::windows_pairing::{pair_state, unpair};
+
+/// `attempt` only matters to the Linux agent; WinRT takes the PIN with the request.
+#[cfg(not(target_os = "linux"))]
+pub async fn pair_with_pin<H: Send + 'static>(
+    address: &str,
+    pin: &str,
+    _attempt: &str,
+    hold: H,
+) -> Result<(), super::error::GattError> {
+    super::windows_pairing::pair_with_pin(address, pin, hold).await
+}
+
+#[cfg(not(target_os = "linux"))]
+#[allow(clippy::unused_async)]
+pub async fn cancel_finished(_address: &str, _attempt: &str) {}
+
+/// Only the Linux agent can wait for a PIN; elsewhere it is sent with the pair request.
+#[cfg(not(target_os = "linux"))]
+pub fn submit_pin(
+    _address: &str,
+    _pin: &str,
+    _attempt: &str,
+) -> Result<(), super::error::GattError> {
+    Err(super::error::GattError::new(
+        super::error::GattErrorCode::Unsupported,
+        "interactive PIN entry is only used on Linux",
+    ))
+}
 
 #[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
 mod disabled {
@@ -34,10 +62,18 @@ mod disabled {
     pub async fn pair_with_pin<H: Send + 'static>(
         _address: &str,
         _pin: &str,
+        _attempt: &str,
         _hold: H,
     ) -> Result<(), GattError> {
         Err(feature_disabled())
     }
+
+    pub fn submit_pin(_address: &str, _pin: &str, _attempt: &str) -> Result<(), GattError> {
+        Err(feature_disabled())
+    }
+
+    #[allow(clippy::unused_async)]
+    pub async fn cancel_finished(_address: &str, _attempt: &str) {}
 
     #[allow(clippy::unused_async)]
     pub async fn unpair<H: Send + 'static>(_address: &str, _hold: H) -> Result<(), GattError> {
@@ -46,7 +82,7 @@ mod disabled {
 }
 
 #[cfg(all(target_os = "linux", not(feature = "gatt-ble")))]
-pub use disabled::{pair_state, pair_with_pin, unpair};
+pub use disabled::{cancel_finished, pair_state, pair_with_pin, submit_pin, unpair};
 
 #[cfg(all(test, target_os = "linux", not(feature = "gatt-ble")))]
 mod tests {
@@ -61,7 +97,7 @@ mod tests {
             GattErrorCode::FeatureDisabled
         );
         assert_eq!(
-            pair_with_pin(addr, "123456", ())
+            pair_with_pin(addr, "123456", "", ())
                 .await
                 .expect_err("disabled")
                 .code,

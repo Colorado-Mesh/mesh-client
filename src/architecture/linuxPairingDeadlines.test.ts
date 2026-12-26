@@ -29,8 +29,14 @@ function pairFlow(): string {
 describe('Linux pairing flow deadlines', () => {
   it('starts the flow deadline before the permit and passes it to each step', () => {
     const flow = pairFlow();
-    expect(flow).toMatch(/let deadline = tokio::time::Instant::now\(\) \+ PAIR_FLOW_TIMEOUT;/);
-    expect(flow).toMatch(/acquire\(addr, "pair", PAIR_FLOW_TIMEOUT\)/);
+    expect(flow).toMatch(/INTERACTIVE_PAIR_FLOW_TIMEOUT/);
+    expect(flow).toMatch(/PAIR_FLOW_TIMEOUT/);
+    expect(flow).toMatch(/let deadline = tokio::time::Instant::now\(\) \+ flow_timeout;/);
+    expect(flow).toMatch(/acquire\(addr, "pair", flow_timeout\)/);
+    expect(SOURCE).toMatch(
+      /const INTERACTIVE_PAIR_FLOW_TIMEOUT: Duration = Duration::from_secs\(120\);/,
+    );
+    expect(SOURCE).toMatch(/const PAIR_FLOW_TIMEOUT: Duration = Duration::from_secs\(60\);/);
     expect(flow).toMatch(
       /within\(\s*"pair",\s*remaining\(deadline, STATE_TIMEOUT\),\s*open_adapter_for\(target\),?\s*\)/,
     );

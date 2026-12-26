@@ -1657,3 +1657,5 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1669` | src/main/database.ts:initDatabasePathHistoryTrim                                    |
 | `mcL1670` | src/main/meshcore-mqtt-adapter.ts:reconnectRetriesExhausted                         |
 | `mcL1671` | src/renderer/components/ChatKeywordAlertsSettings.tsx:persist                       |
+| `mcL1672` | src/renderer/components/ConnectionPanel.tsx:startLinuxPairing                       |
+| `mcL1673` | src/main/index.ts:registerGattPairingIpc                                            |
