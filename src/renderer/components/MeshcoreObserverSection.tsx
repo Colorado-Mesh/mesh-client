@@ -121,6 +121,10 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
         return t('connectionPanel.meshcorePreset.meshcoreca');
       case 'eastmesh':
         return t('connectionPanel.meshcorePreset.eastmesh');
+      case 'rflab':
+        return t('connectionPanel.meshcorePreset.rflab');
+      case 'chimesh':
+        return t('connectionPanel.meshcorePreset.chimesh');
     }
   };
 

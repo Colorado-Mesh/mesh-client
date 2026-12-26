@@ -1910,7 +1910,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh memerlukan WebSocket pada port 443 dan server mqtt-us-v1.letsmesh.net atau mqtt-eu-v1.letsmesh.net. Gunakan Wilayah (AS/UE), atau beralih ke Kustom untuk broker lain.",
@@ -1919,7 +1921,9 @@
       "waev": "Waev membutuhkan WebSocket di port 443 dengan TLS diaktifkan, server mqtt.waev.app. Atur ulang preset atau beralih ke Custom untuk broker lain.",
       "meshatse": "Meshat.se membutuhkan WebSocket pada port 443 dengan TLS diaktifkan, server meshcore-mqtt.meshat.se. Atur ulang preset atau beralih ke Custom untuk broker lain.",
       "meshcoreca": "MeshCore.CA membutuhkan WebSocket pada port 443 dengan TLS diaktifkan, server mqtt1.meshcore.ca atau mqtt2.meshcore.ca. Gunakan Broker (Primer/Cadangan), atau beralih ke Custom untuk broker lain.",
-      "eastmesh": "EastMesh membutuhkan WebSocket pada port 443 dengan TLS diaktifkan, server mqtt2.eastmesh.au. Atur ulang preset atau beralih ke Custom untuk broker lain."
+      "eastmesh": "EastMesh membutuhkan WebSocket pada port 443 dengan TLS diaktifkan, server mqtt2.eastmesh.au. Atur ulang preset atau beralih ke Custom untuk broker lain.",
+      "rflab": "RF Lab membutuhkan WebSocket di port 443 dengan TLS diaktifkan, server mqtt.rflab.io, path /mqtt. Aset preset atau beralih ke Custom untuk broker lain.",
+      "chimesh": "Chicagoland Mesh membutuhkan WebSocket di port 443 dengan TLS diaktifkan, server mqtt.chimesh.org, path /mqtt. Ajarkan kembali preset atau beralih ke Custom untuk broker lain."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Token autentikasi (format meshcore-decoder) akan dibuat saat Anda terhubung. Nama pengguna adalah v1_ ditambah kunci publik 64 karakter Anda (hex). Audiens JWT cocok dengan nama host Server.",

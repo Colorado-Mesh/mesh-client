@@ -2,6 +2,7 @@ import { Utils, verifyAuthToken } from '@michaelhart/meshcore-decoder';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CHIMESH_HOST,
   deviceSigningWsPathForHost,
   EASTMESH_HOST,
   generateLetsMeshAuthToken,
@@ -24,6 +25,7 @@ import {
   migrateMeshmapperServerHost,
   readMeshcoreIdentity,
   readMeshcoreIdentityAsync,
+  RFLAB_HOST,
   tryPersistMeshcoreIdentityFromRadioExport,
   tryPersistMeshcorePublicKeyFromRadio,
   WAEV_HOST,
@@ -96,11 +98,15 @@ describe('letsMeshJwt', () => {
     expect(isLetsMeshSettings(MESHCORE_CA_HOST_PRIMARY)).toBe(true);
     expect(isLetsMeshSettings(MESHCORE_CA_HOST_BACKUP)).toBe(true);
     expect(isLetsMeshSettings(EASTMESH_HOST)).toBe(true);
+    expect(isLetsMeshSettings(RFLAB_HOST)).toBe(true);
+    expect(isLetsMeshSettings(CHIMESH_HOST)).toBe(true);
     expect(WAEV_HOST).toBe('mqtt.waev.app');
     expect(MESHATSE_HOST).toBe('meshcore-mqtt.meshat.se');
     expect(MESHCORE_CA_HOST_PRIMARY).toBe('mqtt1.meshcore.ca');
     expect(MESHCORE_CA_HOST_BACKUP).toBe('mqtt2.meshcore.ca');
     expect(EASTMESH_HOST).toBe('mqtt2.eastmesh.au');
+    expect(RFLAB_HOST).toBe('mqtt.rflab.io');
+    expect(CHIMESH_HOST).toBe('mqtt.chimesh.org');
   });
 
   it('migrateMeshmapperServerHost rewrites .cc to .net', () => {
@@ -122,6 +128,8 @@ describe('letsMeshJwt', () => {
     [MESHCORE_CA_HOST_PRIMARY],
     [MESHCORE_CA_HOST_BACKUP],
     [EASTMESH_HOST],
+    [RFLAB_HOST],
+    [CHIMESH_HOST],
   ])('letsMeshJwtAudience returns the broker host itself for %s', (host) => {
     expect(letsMeshJwtAudience(host)).toBe(host);
   });
@@ -136,6 +144,8 @@ describe('letsMeshJwt', () => {
     [MESHCORE_CA_HOST_PRIMARY, '/mqtt'],
     [MESHCORE_CA_HOST_BACKUP, '/mqtt'],
     [EASTMESH_HOST, '/mqtt'],
+    [RFLAB_HOST, '/mqtt'],
+    [CHIMESH_HOST, '/mqtt'],
   ])('deviceSigningWsPathForHost maps %s to %s', (host, wsPath) => {
     expect(deviceSigningWsPathForHost(host)).toBe(wsPath);
   });
@@ -144,15 +154,18 @@ describe('letsMeshJwt', () => {
     expect(deviceSigningWsPathForHost('mqtt.example.com')).toBeNull();
   });
 
-  it('generateLetsMeshAuthToken stamps aud to the connect host for a new /mqtt broker', async () => {
-    const identity = {
-      public_key: sampleKeyPair.publicKey,
-      private_key: sampleKeyPair.privateKey,
-    };
-    const { token } = await generateLetsMeshAuthToken(identity, WAEV_HOST);
-    const verified = await verifyAuthToken(token, sampleKeyPair.publicKey);
-    expect(verified?.aud).toBe(WAEV_HOST);
-  });
+  it.each([[WAEV_HOST], [RFLAB_HOST], [CHIMESH_HOST]])(
+    'generateLetsMeshAuthToken stamps aud to the connect host for %s',
+    async (host) => {
+      const identity = {
+        public_key: sampleKeyPair.publicKey,
+        private_key: sampleKeyPair.privateKey,
+      };
+      const { token } = await generateLetsMeshAuthToken(identity, host);
+      const verified = await verifyAuthToken(token, sampleKeyPair.publicKey);
+      expect(verified?.aud).toBe(host);
+    },
+  );
 
   it('generateLetsMeshAuthToken produces verifyAuthToken-valid tokens (full private key)', async () => {
     const identity = {

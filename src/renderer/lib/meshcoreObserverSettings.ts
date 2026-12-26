@@ -4,6 +4,7 @@ import { MQTT_MAX_RECONNECT_ATTEMPTS } from '@/shared/meshtasticMqttReconnect';
 
 import { errLikeToLogString } from './errLikeToLogString';
 import {
+  CHIMESH_HOST,
   COLORADO_MESH_HOST,
   EASTMESH_HOST,
   LETSMESH_HOST_EU,
@@ -11,6 +12,7 @@ import {
   MESHATSE_HOST,
   MESHCORE_CA_HOST_PRIMARY,
   MESHMAPPER_HOST,
+  RFLAB_HOST,
   WAEV_HOST,
 } from './letsMeshJwt';
 import { MESHCORE_MQTT_DEFAULTS } from './meshcoreMqttDefaults';
@@ -37,6 +39,8 @@ export const MESHCORE_OBSERVER_ANALYZERS = [
   { id: 'meshatse', preset: 'meshatse', server: MESHATSE_HOST },
   { id: 'meshcoreca', preset: 'meshcoreca', server: MESHCORE_CA_HOST_PRIMARY },
   { id: 'eastmesh', preset: 'eastmesh', server: EASTMESH_HOST },
+  { id: 'rflab', preset: 'rflab', server: RFLAB_HOST },
+  { id: 'chimesh', preset: 'chimesh', server: CHIMESH_HOST },
 ] as const satisfies readonly { id: string; preset: MeshcoreMqttPreset; server: string }[];
 
 export type MeshcoreObserverAnalyzer = (typeof MESHCORE_OBSERVER_ANALYZERS)[number];

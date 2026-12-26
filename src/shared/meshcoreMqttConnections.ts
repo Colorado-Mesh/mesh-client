@@ -13,15 +13,15 @@ export const MESHCORE_MQTT_CHAT_CONNECTION_ID = 'chat';
 
 /**
  * Hard cap on simultaneous MeshCore MQTT sockets. The chat broker occupies one slot, so a user can
- * run up to eight analyzer feeds / observer sessions at once (matching the built-in analyzer list).
+ * run up to ten analyzer feeds / observer sessions at once (matching the built-in analyzer list).
  */
-export const MAX_MESHCORE_MQTT_CONNECTIONS = 9;
+export const MAX_MESHCORE_MQTT_CONNECTIONS = 11;
 
 /** Bounds the renderer-supplied connection id (and the per-feed clientId setting key). */
 export const MESHCORE_MQTT_CONNECTION_ID_MAX_LENGTH = 64;
 
-/** Saved publish-feed limit (allows keeping extra custom/backup brokers alongside the 8 active slots). */
-export const MAX_MESHCORE_MQTT_PUBLISH_FEEDS = 12;
+/** Saved publish-feed limit (allows keeping extra custom/backup brokers alongside the 10 active slots). */
+export const MAX_MESHCORE_MQTT_PUBLISH_FEEDS = 14;
 
-/** Enabled publish feeds / observer sessions allowed while the chat broker holds the ninth slot. */
+/** Enabled publish feeds / observer sessions allowed while the chat broker holds the eleventh slot. */
 export const MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS = MAX_MESHCORE_MQTT_CONNECTIONS - 1;

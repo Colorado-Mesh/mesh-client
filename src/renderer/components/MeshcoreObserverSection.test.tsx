@@ -107,16 +107,20 @@ describe('MeshcoreObserverSection', () => {
     expect(loadMeshcoreObserverSettings()).toEqual(ON);
   });
 
-  it('allows selecting all eight built-in analyzers', async () => {
+  it('allows selecting all ten built-in analyzers', async () => {
     const user = userEvent.setup();
     saveMeshcoreObserverSettings(ON);
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
     await user.click(analyzer(/^Waev/));
     await user.click(analyzer(/^Colorado Mesh/));
+    await user.click(analyzer(/^RF Lab$/));
+    await user.click(analyzer(/^Chicagoland Mesh$/));
     expect(loadMeshcoreObserverSettings().analyzers).toEqual([
       ...ON.analyzers,
       'waev',
       'coloradomesh',
+      'rflab',
+      'chimesh',
     ]);
     expect(analyzer(/^EastMesh/)).toBeEnabled();
     expect(screen.getByRole('group', { name: 'Analyzers' })).toHaveAccessibleDescription(

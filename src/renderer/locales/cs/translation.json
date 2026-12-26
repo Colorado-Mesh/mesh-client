@@ -1936,7 +1936,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh potřebuje WebSocket na portu 443 a server mqtt-us-v1.letsmesh.net nebo mqtt-eu-v1.letsmesh.net. Použijte Region (US/EU), nebo přepněte na Custom pro ostatní brokery.",
@@ -1945,7 +1947,9 @@
       "waev": "Waev potřebuje WebSocket na portu 443 s povoleným TLS, server mqtt.waev.app. Resetujte předvolbu nebo přepněte na možnost Vlastní pro ostatní makléře.",
       "meshatse": "Meshat.se potřebuje WebSocket na portu 443 s povoleným TLS, server meshcore-mqtt.meshat.se. Resetujte předvolbu nebo přepněte na možnost Vlastní pro ostatní makléře.",
       "meshcoreca": "MeshCore.CA potřebuje WebSocket na portu 443 s povoleným TLS, serverem mqtt1.meshcore.ca nebo mqtt2.meshcore.ca. Použijte Broker (Primární/Zálohování) nebo přepněte na Vlastní pro ostatní makléře.",
-      "eastmesh": "EastMesh potřebuje WebSocket na portu 443 s povoleným TLS, server mqtt2.eastmesh.au. Resetujte předvolbu nebo přepněte na možnost Vlastní pro ostatní makléře."
+      "eastmesh": "EastMesh potřebuje WebSocket na portu 443 s povoleným TLS, server mqtt2.eastmesh.au. Resetujte předvolbu nebo přepněte na možnost Vlastní pro ostatní makléře.",
+      "rflab": "RF Lab potřebuje WebSocket na portu 443 s povoleným TLS, server mqtt.rflab.io, cesta /mqtt. Obnovit přednastavení nebo přepnout na Vlastní pro ostatní makléře.",
+      "chimesh": "Chicagoland Mesh potřebuje WebSocket na portu 443 s povoleným TLS, server mqtt.chimesh.org, cesta /mqtt. Obnovit přednastavení nebo přepnout na Vlastní pro ostatní makléře."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Auth token (formát meshcore-decoder) bude vygenerován, když se připojíte. Uživatelské jméno je v1_ plus váš 64místný veřejný klíč (hex). Publikum JWT odpovídá názvu hostitele serveru.",

@@ -1953,7 +1953,9 @@
       "waev": "Waev",
       "meshatse": "Meshat.se",
       "meshcoreca": "MeshCore.CA",
-      "eastmesh": "EastMesh"
+      "eastmesh": "EastMesh",
+      "rflab": "RF Lab",
+      "chimesh": "Chicagoland Mesh"
     },
     "meshcorePresetDeviation": {
       "letsmesh": "LetsMesh potrzebuje WebSocket na porcie 443 i serwerze mqtt-us-v1.letsmesh.net lub mqtt-eu-v1.letsmesh.net. Użyj regionu (USA/UE) lub przejdź na opcję Niestandardowy dla innych brokerów.",
@@ -1962,7 +1964,9 @@
       "waev": "Waev potrzebuje WebSocket na porcie 443 z włączonym TLS, serwer mqtt.waev.app. Zresetuj ustawienie wstępne lub przełącz na niestandardowe dla innych brokerów.",
       "meshatse": "Meshat.se potrzebuje WebSocket na porcie 443 z włączonym TLS, server meshcore-mqtt.meshat.se. Zresetuj ustawienie wstępne lub przełącz na niestandardowe dla innych brokerów.",
       "meshcoreca": "MeshCore.CA potrzebuje WebSocket na porcie 443 z włączonym TLS, serwerem mqtt1.meshcore.ca lub mqtt2.meshcore.ca. Użyj brokera (głównego/zapasowego) lub przełącz się na niestandardowy dla innych brokerów.",
-      "eastmesh": "EastMesh potrzebuje WebSocket na porcie 443 z włączonym TLS, serwer mqtt2.eastmesh.au. Zresetuj ustawienie wstępne lub przełącz na niestandardowe dla innych brokerów."
+      "eastmesh": "EastMesh potrzebuje WebSocket na porcie 443 z włączonym TLS, serwer mqtt2.eastmesh.au. Zresetuj ustawienie wstępne lub przełącz na niestandardowe dla innych brokerów.",
+      "rflab": "RF Lab potrzebuje WebSocket na porcie 443 z włączonym TLS, serwer matt.rflab.io, ścieżka /mqtt. Zresetuj ustawienia wstępne lub przełącz się na Custom dla innych brokerów.",
+      "chimesh": "Chicagoland Mesh potrzebuje WebSocket na porcie 443 z włączoną obsługą TLS, serwer matt.chimesh.org, ścieżka /mqtt. Zresetuj ustawienia wstępne lub przełącz się na Custom dla innych brokerów."
     },
     "meshcoreMqttIdentity": {
       "hasPrivateKey": "Token autoryzacji (format dekodera meshcore) zostanie wygenerowany po połączeniu. Nazwa użytkownika to v1_ plus Twój 64-znakowy klucz publiczny (szesnastkowo). Lista odbiorców JWT odpowiada nazwie hosta serwera.",

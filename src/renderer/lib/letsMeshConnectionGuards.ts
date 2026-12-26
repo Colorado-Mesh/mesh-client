@@ -6,7 +6,7 @@ const DEVICE_SIGNING_BROKER_PORT = 443;
 
 /**
  * Hard validation before connecting with a device-signing MeshCore MQTT preset
- * (LetsMesh / MeshMapper / Colorado / Waev / Meshat.se / MeshCore.CA / EastMesh).
+ * (LetsMesh / MeshMapper / Colorado / Waev / Meshat.se / MeshCore.CA / EastMesh / RF Lab / Chicagoland Mesh).
  * Requires WebSocket + TLS on 443 and the broker's expected `wsPath` (`/ws` vs `/mqtt`).
  */
 export function validateLetsMeshPresetConnect(settings: MQTTSettings): string | null {
