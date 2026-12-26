@@ -371,6 +371,16 @@ describe('ci-test-scope path-reader tests', () => {
       'scripts/check-flatpak.test.mjs',
     );
   });
+
+  it('preserves ancestor-directory relative matches under the candidate prefilter', () => {
+    const sources = [
+      ['src/main/fixtures/nested.test.ts', "const dir = path.join(__dirname, '..');"],
+      ['src/main/unrelated.test.ts', "const x = 'no match here';"],
+    ];
+    expect(findPathReaderTests(['src/main'], sources)).toEqual([
+      'src/main/fixtures/nested.test.ts',
+    ]);
+  });
 });
 
 describe('ci-test-scope git resolution', () => {

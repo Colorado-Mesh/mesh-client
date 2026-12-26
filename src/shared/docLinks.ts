@@ -124,31 +124,38 @@ function findDocLinkMatches(content: string): DocLinkMatch[] {
   const matches: DocLinkMatch[] = [];
   let match: RegExpExecArray | null;
 
-  MESH_CLIENT_BLOB_RE.lastIndex = 0;
-  while ((match = MESH_CLIENT_BLOB_RE.exec(content)) !== null) {
-    const target = match.at(1);
-    if (target !== undefined) matches.push({ index: match.index, raw: match[0], target });
-  }
-
-  RELATIVE_DOC_LINK_RE.lastIndex = 0;
-  while ((match = RELATIVE_DOC_LINK_RE.exec(content)) !== null) {
-    const target = match.at(1);
-    if (target !== undefined) {
-      matches.push({ index: match.index, raw: `](${target})`, target });
+  if (content.includes('Colorado-Mesh/mesh-client/blob/main/')) {
+    MESH_CLIENT_BLOB_RE.lastIndex = 0;
+    while ((match = MESH_CLIENT_BLOB_RE.exec(content)) !== null) {
+      const target = match.at(1);
+      if (target !== undefined) matches.push({ index: match.index, raw: match[0], target });
     }
   }
 
-  DOCS_SITE_LINK_RE.lastIndex = 0;
-  while ((match = DOCS_SITE_LINK_RE.exec(content)) !== null) {
-    const page = match.at(1) ?? '';
-    const fragment = match.at(2) ?? '';
-    const anchor = fragment.startsWith('#') && fragment.length > 1 ? fragment.slice(1) : undefined;
-    matches.push({
-      index: match.index,
-      raw: match[0],
-      target: docsSitePageToRepoPath(page),
-      ...(anchor !== undefined ? { anchor } : {}),
-    });
+  if (content.includes('](docs/')) {
+    RELATIVE_DOC_LINK_RE.lastIndex = 0;
+    while ((match = RELATIVE_DOC_LINK_RE.exec(content)) !== null) {
+      const target = match.at(1);
+      if (target !== undefined) {
+        matches.push({ index: match.index, raw: `](${target})`, target });
+      }
+    }
+  }
+
+  if (content.includes('colorado-mesh.github.io/mesh-client/')) {
+    DOCS_SITE_LINK_RE.lastIndex = 0;
+    while ((match = DOCS_SITE_LINK_RE.exec(content)) !== null) {
+      const page = match.at(1) ?? '';
+      const fragment = match.at(2) ?? '';
+      const anchor =
+        fragment.startsWith('#') && fragment.length > 1 ? fragment.slice(1) : undefined;
+      matches.push({
+        index: match.index,
+        raw: match[0],
+        target: docsSitePageToRepoPath(page),
+        ...(anchor !== undefined ? { anchor } : {}),
+      });
+    }
   }
 
   return matches;
@@ -172,7 +179,17 @@ function isGeneratedSitePage(target: string): boolean {
  */
 export function findBrokenDocLinks(repoRoot: string): BrokenDocLink[] {
   const broken: BrokenDocLink[] = [];
+  const existsCache = new Map<string, boolean>();
   const anchorCache = new Map<string, Set<string>>();
+
+  const targetExists = (target: string): boolean => {
+    let exists = existsCache.get(target);
+    if (exists === undefined) {
+      exists = existsSync(resolveUnderRoot(repoRoot, target));
+      existsCache.set(target, exists);
+    }
+    return exists;
+  };
 
   const anchorsFor = (target: string): Set<string> => {
     let anchors = anchorCache.get(target);
@@ -189,7 +206,7 @@ export function findBrokenDocLinks(repoRoot: string): BrokenDocLink[] {
 
     for (const link of findDocLinkMatches(content)) {
       if (isGeneratedSitePage(link.target)) continue;
-      const exists = existsSync(resolveUnderRoot(repoRoot, link.target));
+      const exists = targetExists(link.target);
       const anchorMissing =
         exists && link.anchor !== undefined && !anchorsFor(link.target).has(link.anchor);
       if (!exists || anchorMissing) {

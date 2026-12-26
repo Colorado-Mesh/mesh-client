@@ -193,6 +193,55 @@ export function resolveRelativeToken(testPath, token) {
 }
 
 /**
+ * Build a zero-false-negative prefilter for {@link findPathReaderTests}.
+ *
+ * Every path matched by token normalization, relative resolution, or `path.join` /
+ * `joinUnderRoot` carries its final segment verbatim in either the test source text
+ * (literal token or string argument — `path.posix.join` never concatenates across
+ * segments) or the test's own path (when `'.'` / `'..'` resolves to an ancestor
+ * directory of `testPath`). Files that match neither can be skipped before splitting
+ * tokens or scanning `join(...)` calls, avoiding millions of allocations per call.
+ *
+ * @param {Set<string>} searched
+ * @returns {{ basenames: string[], ancestorPrefixes: string[] } | null}
+ */
+function buildCandidatePrefilter(searched) {
+  /** @type {string[]} */
+  const basenames = [];
+  const seenBasenames = new Set();
+  /** @type {string[]} */
+  const ancestorPrefixes = [];
+  for (const target of searched) {
+    const trimmed = target.replace(/\/+$/, '');
+    const base = path.posix.basename(trimmed);
+    if (!base || base === '.' || base === '..') return null;
+    if (!seenBasenames.has(base)) {
+      seenBasenames.add(base);
+      basenames.push(base);
+    }
+    ancestorPrefixes.push(`${trimmed}/`);
+  }
+  return { basenames, ancestorPrefixes };
+}
+
+/**
+ * @param {string} testPath
+ * @param {string} text
+ * @param {{ basenames: string[], ancestorPrefixes: string[] }} prefilter
+ * @returns {boolean}
+ */
+function mightReferenceTarget(testPath, text, prefilter) {
+  const { basenames, ancestorPrefixes } = prefilter;
+  for (const base of basenames) {
+    if (text.includes(base)) return true;
+  }
+  for (const prefix of ancestorPrefixes) {
+    if (testPath.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
+/**
  * @param {string[]} changedPaths repo-relative, forward slashes
  * @param {Iterable<[string, string]>} testSources [test path, source text]
  * @returns {string[]} sorted test paths
@@ -202,10 +251,12 @@ export function findPathReaderTests(changedPaths, testSources) {
   const searched = new Set([...changed].filter((file) => /[./]/.test(file)));
   if (searched.size === 0) return [];
 
+  const prefilter = buildCandidatePrefilter(searched);
   const readers = new Set();
   for (const [testPath, text] of testSources) {
     // A changed test is already selected; it is not a reader of itself.
     if (changed.has(testPath)) continue;
+    if (prefilter && !mightReferenceTarget(testPath, text, prefilter)) continue;
     let matched = false;
     for (const token of text.split(PATH_TOKEN_SPLIT_RE)) {
       if (

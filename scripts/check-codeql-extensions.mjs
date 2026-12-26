@@ -124,6 +124,8 @@ export function findFileSystemReadRaces(filePath, source) {
   return violations;
 }
 
+const BACKSLASH_DOLLAR_SOURCE_RE = /(?:\\\$|\\x(?:5c|24)|\\u00(?:5c|24)|\\u\{0*(?:5c|24)\})/i;
+
 /**
  * Detect `.replace(regex, '\\$1')` style escaping that does not escape input backslashes first
  * (CodeQL js/incomplete-sanitization). A regex that itself matches backslashes, or a preceding
@@ -134,7 +136,9 @@ export function findFileSystemReadRaces(filePath, source) {
  * @returns {Array<{ line: number }>}
  */
 export function findIncompleteStringEscapes(filePath, source) {
-  if (!source.includes('.replace(')) return [];
+  if (!source.includes('.replace(') || !BACKSLASH_DOLLAR_SOURCE_RE.test(source)) {
+    return [];
+  }
   const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
   /** @type {Array<{ line: number }>} */
   const violations = [];
@@ -201,10 +205,17 @@ export function findIncompleteStringEscapes(filePath, source) {
 }
 
 /**
- * @returns {Array<{ file: string, line: number }>}
+ * Single pass over policy source files for both CodeQL AST checks (avoids walking and reading
+ * every file in the repository twice).
+ *
+ * @returns {{
+ *   escapeViolations: Array<{ file: string, line: number }>,
+ *   raceViolations: Array<{ file: string, line: number, checkName: string, checkLine: number, useName: string, path: string }>,
+ * }}
  */
-function collectIncompleteStringEscapeViolations() {
-  const violations = [];
+function collectAstCodeqlViolations() {
+  const escapeViolations = [];
+  const raceViolations = [];
   const files = collectPolicyFiles(ROOT, {
     extensions: SOURCE_EXTENSIONS,
     includeRootConfigs: true,
@@ -212,30 +223,15 @@ function collectIncompleteStringEscapeViolations() {
   for (const filePath of files) {
     const relative = path.relative(ROOT, filePath).replace(/\\/g, '/');
     if (relative.startsWith('scripts/semgrep-tests-run/')) continue;
-    for (const violation of findIncompleteStringEscapes(relative, readText(filePath))) {
-      violations.push({ file: relative, ...violation });
+    const source = readText(filePath);
+    for (const violation of findIncompleteStringEscapes(relative, source)) {
+      escapeViolations.push({ file: relative, ...violation });
+    }
+    for (const violation of findFileSystemReadRaces(relative, source)) {
+      raceViolations.push({ file: relative, ...violation });
     }
   }
-  return violations;
-}
-
-/**
- * @returns {Array<{ file: string, line: number, checkName: string, checkLine: number, useName: string, path: string }>}
- */
-function collectFileSystemReadRaceViolations() {
-  const violations = [];
-  const files = collectPolicyFiles(ROOT, {
-    extensions: SOURCE_EXTENSIONS,
-    includeRootConfigs: true,
-  });
-  for (const filePath of files) {
-    const relative = path.relative(ROOT, filePath).replace(/\\/g, '/');
-    if (relative.startsWith('scripts/semgrep-tests-run/')) continue;
-    for (const violation of findFileSystemReadRaces(relative, readText(filePath))) {
-      violations.push({ file: relative, ...violation });
-    }
-  }
-  return violations;
+  return { escapeViolations, raceViolations };
 }
 
 function main() {
@@ -360,7 +356,7 @@ function main() {
     }
   }
 
-  const escapeViolations = collectIncompleteStringEscapeViolations();
+  const { escapeViolations, raceViolations } = collectAstCodeqlViolations();
   if (escapeViolations.length > 0) {
     console.error(
       'check-codeql-extensions: incomplete backslash escaping in .replace() (CodeQL js/incomplete-sanitization):\n',
@@ -374,7 +370,6 @@ function main() {
     process.exit(1);
   }
 
-  const raceViolations = collectFileSystemReadRaceViolations();
   if (raceViolations.length > 0) {
     console.error(
       'check-codeql-extensions: statSync/lstatSync/accessSync then path-based read/open in the same scope (CodeQL js/file-system-race):\n',

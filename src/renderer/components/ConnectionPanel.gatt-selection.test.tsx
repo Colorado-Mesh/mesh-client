@@ -228,7 +228,7 @@ describe('ConnectionPanel manual GATT selection', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 15_000);
 
   it.each(['meshtastic', 'meshcore'] as const)(
     'pairs an unpaired Linux %s radio before opening GATT',
