@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { ESLINT_SHARD_ARGS } from './ci-eslint-shard.mjs';
 import { resolveOriginMainMergeBase } from './check-pr.mjs';
 import { withoutLocalGitEnv } from './lib/git-local-env.mjs';
+import { HOOK_VITEST_TEST_TIMEOUT_MS } from './precommit-tests.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TS_RE = /\.(?:[cm]?[jt]sx?)$/i;
@@ -386,7 +387,15 @@ export function runVitestRelatedOnChangedFiles(files, opts = {}) {
   const result = spawnTool(
     spawnSyncFn,
     'pnpm',
-    ['exec', 'vitest', 'related', '--run', ...related],
+    [
+      'exec',
+      'vitest',
+      'related',
+      '--run',
+      '--testTimeout',
+      String(HOOK_VITEST_TEST_TIMEOUT_MS),
+      ...related,
+    ],
     {
       cwd,
       env: {

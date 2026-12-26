@@ -110,6 +110,16 @@ describe('check-codeql-extensions incomplete string escape guard', () => {
     expect(findIncompleteStringEscapes('fixture.ts', source)).toEqual([{ line: 1 }]);
   });
 
+  it('flags backslash-dollar replacements split across JS string line continuations', () => {
+    const source = [
+      "const a = rawPath.replace(/([;])/g, '\\\\\\",
+      "$1');",
+      "const b = rawPath.replace(/([;])/g, '\\x5c\\",
+      "\\u00241');",
+    ].join('\n');
+    expect(findIncompleteStringEscapes('fixture.ts', source)).toEqual([{ line: 1 }, { line: 3 }]);
+  });
+
   it('allows escaping backslashes first or matching backslashes in the regex', () => {
     const source = `
 const first = rawPath
