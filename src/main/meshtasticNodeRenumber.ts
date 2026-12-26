@@ -60,12 +60,18 @@ export function migrateMeshtasticNodeNumInDb(
   const oldRow = db
     .prepare('SELECT public_key, favorited FROM nodes WHERE node_id = ?')
     .get<{ public_key: string | null; favorited: number | null }>(oldNum);
-  if (oldRow?.public_key?.toLowerCase() !== publicKeyHex) return NOT_MIGRATED;
   const newRow = db
     .prepare('SELECT public_key FROM nodes WHERE node_id = ?')
     .get<{ public_key: string | null }>(newNum);
   const newRowKey = meshtasticNodePublicKeyHexOrNull(newRow?.public_key);
   if (newRowKey !== null && newRowKey !== publicKeyHex) return NOT_MIGRATED;
+  // A prior identity may already have retired the shared old node row. The new-number
+  // key is then the remaining evidence that this identity can finish its own rewrite.
+  if (oldRow) {
+    if (oldRow.public_key?.toLowerCase() !== publicKeyHex) return NOT_MIGRATED;
+  } else if (newRowKey !== publicKeyHex) {
+    return NOT_MIGRATED;
+  }
 
   try {
     return db.transaction(() => {
@@ -87,34 +93,39 @@ export function migrateMeshtasticNodeNumInDb(
         `UPDATE messages SET radio_node_id = ? WHERE radio_node_id = ? AND ${identitySql}`,
       ).run(newNum, oldNum, ...identityBinds);
 
-      if (newRow) {
-        db.prepare(
-          `UPDATE nodes SET
-             favorited = MAX(COALESCE(favorited, 0), ?),
-             public_key = COALESCE(public_key, ?)
-           WHERE node_id = ?`,
-        ).run(oldRow.favorited ?? 0, publicKeyHex, newNum);
-        db.prepare('DELETE FROM nodes WHERE node_id = ?').run(oldNum);
-      } else {
-        db.prepare('UPDATE nodes SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
-      }
+      if (oldRow) {
+        if (newRow) {
+          db.prepare(
+            `UPDATE nodes SET
+               favorited = MAX(COALESCE(favorited, 0), ?),
+               public_key = COALESCE(public_key, ?)
+             WHERE node_id = ?`,
+          ).run(oldRow.favorited ?? 0, publicKeyHex, newNum);
+          db.prepare('DELETE FROM nodes WHERE node_id = ?').run(oldNum);
+        } else {
+          db.prepare('UPDATE nodes SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
+        }
 
-      // position_history and node_notes have no protocol column and are also written
-      // for MeshCore. contact_groups / contact_group_members are MeshCore-only.
-      const meshcoreOwnsId = db
-        .prepare('SELECT 1 FROM meshcore_contacts WHERE node_id = ? OR node_id = ?')
-        .get(oldNum, newNum);
-      if (meshcoreOwnsId == null) {
-        db.prepare('UPDATE OR IGNORE node_notes SET node_id = ? WHERE node_id = ?').run(
-          newNum,
-          oldNum,
-        );
-        db.prepare('DELETE FROM node_notes WHERE node_id = ?').run(oldNum);
-        db.prepare('UPDATE position_history SET node_id = ? WHERE node_id = ?').run(newNum, oldNum);
+        // position_history and node_notes have no protocol column and are also written
+        // for MeshCore. contact_groups / contact_group_members are MeshCore-only.
+        const meshcoreOwnsId = db
+          .prepare('SELECT 1 FROM meshcore_contacts WHERE node_id = ? OR node_id = ?')
+          .get(oldNum, newNum);
+        if (meshcoreOwnsId == null) {
+          db.prepare('UPDATE OR IGNORE node_notes SET node_id = ? WHERE node_id = ?').run(
+            newNum,
+            oldNum,
+          );
+          db.prepare('DELETE FROM node_notes WHERE node_id = ?').run(oldNum);
+          db.prepare('UPDATE position_history SET node_id = ? WHERE node_id = ?').run(
+            newNum,
+            oldNum,
+          );
+        }
+        db.prepare(
+          "UPDATE node_environment_telemetry SET node_id = ? WHERE node_id = ? AND protocol = 'meshtastic'",
+        ).run(newNum, oldNum);
       }
-      db.prepare(
-        "UPDATE node_environment_telemetry SET node_id = ? WHERE node_id = ? AND protocol = 'meshtastic'",
-      ).run(newNum, oldNum);
 
       return { migrated: true, messagesUpdated: Number(moved) + Number(toMoved) };
     })();

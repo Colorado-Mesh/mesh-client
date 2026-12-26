@@ -5050,6 +5050,9 @@ export function useMeshcoreRuntime() {
         stopMeshcoreSerialWatchdog();
       }
       setState({ status: 'disconnected', myNodeNum: 0, connectionType: null });
+      selfInfoRef.current = null;
+      myNodeNumRef.current = 0;
+      setSelfInfo(null);
       meshcoreDeviceConfiguredRef.current = false;
       // Keep sticky suppress across failed BLE open so NodeDB cannot revive Blue.
       preserveOrClearMeshcoreBleSuppression(

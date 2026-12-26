@@ -83,8 +83,12 @@ describe('chatKeywordAlerts', () => {
     class FakeWorker {
       onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: (() => void) | null = null;
+      private blocked = false;
       postMessage(data: { id: number; text: string }) {
-        if (data.text.includes('hang')) return;
+        if (this.blocked || data.text.includes('hang')) {
+          this.blocked = true;
+          return;
+        }
         queueMicrotask(() => {
           this.onmessage?.({ data: { id: data.id, matched: 'fast' } } as MessageEvent);
           this.onmessage?.({ data: { id: data.id, done: true } } as MessageEvent);

@@ -244,4 +244,34 @@ describe('migrateMeshtasticNodeNumInDb', () => {
       { identity_id: 'travel', sender_id: OLD, payload: 'travel' },
     ]);
   });
+
+  it('lets a second identity finish after the shared old node row is retired', () => {
+    insertNode(OLD, { publicKey: KEY });
+    db!
+      .prepare(
+        `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, to_node, radio_node_id)
+         VALUES (?, ?, 'x', 'home', 0, 1, 1, ?, ?)`,
+      )
+      .run(IDENTITY, OLD, PEER, OLD);
+    db!
+      .prepare(
+        `INSERT INTO messages (identity_id, sender_id, sender_name, payload, channel, timestamp, packet_id, to_node, radio_node_id)
+         VALUES ('travel', ?, 'x', 'travel', 0, 2, 2, ?, ?)`,
+      )
+      .run(OLD, PEER, OLD);
+
+    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, IDENTITY).migrated).toBe(true);
+    expect(db!.prepare('SELECT node_id FROM nodes').all()).toEqual([{ node_id: NEW }]);
+    expect(migrateMeshtasticNodeNumInDb(db!, OLD, NEW, KEY, 'travel').migrated).toBe(true);
+    expect(
+      db!
+        .prepare(
+          'SELECT identity_id, sender_id, to_node, radio_node_id FROM messages ORDER BY packet_id',
+        )
+        .all(),
+    ).toEqual([
+      { identity_id: IDENTITY, sender_id: NEW, to_node: PEER, radio_node_id: NEW },
+      { identity_id: 'travel', sender_id: NEW, to_node: PEER, radio_node_id: NEW },
+    ]);
+  });
 });

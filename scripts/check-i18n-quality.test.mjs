@@ -85,6 +85,18 @@ describe('localeStringQualityIssues', () => {
     }
   });
 
+  it('does not treat {{sensor_ph}} interpolation names as CAT residue', () => {
+    const issues = localeStringQualityIssues({
+      locale: 'ja',
+      flatKey: 'radioPanel.advertFloodScopeCleared',
+      val: 'Flood advert {{sensor_ph}} スコープをクリアしました（未スコープ）',
+      enVal: 'Flood advert {{sensor_ph}} scope cleared (unscoped)',
+    });
+    expect(issues.some((msg) => msg.includes('CAT/XLIFF __ PH __ placeholder residue'))).toBe(
+      false,
+    );
+  });
+
   it('flags Cyrillic Meshtastic transliteration without brand token', () => {
     const issues = localeStringQualityIssues({
       locale: 'ru',

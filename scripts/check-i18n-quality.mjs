@@ -2720,7 +2720,7 @@ function checkReticulumRuntimeAndRoutingPortIssues(ctx) {
 function checkCatEncodingAndMeshtasticIssues(ctx) {
   const { locale, flatKey, val, enVal, leafKey } = ctx;
   const issues = [];
-  if (CAT_PH_PLACEHOLDER_RE.test(val)) {
+  if (CAT_PH_PLACEHOLDER_RE.test(val.replace(/\{\{[^}]+\}\}/g, ''))) {
     issues.push('CAT/XLIFF __ PH __ placeholder residue is not allowed');
   }
 

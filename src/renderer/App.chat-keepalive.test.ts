@@ -54,5 +54,10 @@ describe('App Chat keep-alive (regression)', () => {
     expect(SOURCE).not.toMatch(
       /useWaypointGeofenceWatcher\(\{\s*active: protocol === 'meshtastic'/,
     );
+    const runtime = readFileSync(join(TEST_DIR, 'runtime/useMeshtasticRuntime.ts'), 'utf-8');
+    expect(runtime).toContain("if (getStoredMeshProtocol() !== 'meshtastic')");
+    expect(runtime).toMatch(
+      /if \(getStoredMeshProtocol\(\) !== 'meshtastic'\) \{[\s\S]*setOurPosition\(pos\)/,
+    );
   });
 });

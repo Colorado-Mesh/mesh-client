@@ -5182,10 +5182,29 @@ export function useMeshtasticRuntime() {
 
   const refreshOurPosition = useCallback(
     async (opts?: { allowTransmit?: boolean }): Promise<OurPosition | null> => {
-      // Dual-protocol: Meshtastic hook stays mounted when user switches to MeshCore; skip GPS work
-      // so we do not overwrite Meshtastic state or call getGpsFix / IP while MeshCore is active.
+      // Dual-protocol: Meshtastic hook stays mounted when user switches to MeshCore; skip host
+      // GPS/IP and radio TX, but still apply a precise radio/static fix for geofences.
       if (getStoredMeshProtocol() !== 'meshtastic') {
-        return null;
+        const storedStatic = readStoredStaticGps();
+        const radioSelf = shouldPreferStaticOverDeviceGps()
+          ? null
+          : readRadioSelfPosition('meshtastic');
+        const hasRadio =
+          radioSelf?.lat != null &&
+          radioSelf?.lon != null &&
+          (Math.abs(radioSelf.lat) > 0.0001 || Math.abs(radioSelf.lon) > 0.0001);
+        if (!hasRadio && storedStatic == null) return null;
+        const pos = await resolveOurPosition(
+          radioSelf?.lat,
+          radioSelf?.lon,
+          storedStatic?.lat,
+          storedStatic?.lon,
+          radioSelf?.altitudeMeters,
+        );
+        if (pos && (pos.source === 'device' || pos.source === 'static')) {
+          setOurPosition(pos);
+        }
+        return pos;
       }
       const generation = ++refreshOurPositionGenerationRef.current;
       setGpsLoading(true);
