@@ -16,7 +16,7 @@ use tokio::sync::{Mutex, Notify, mpsc};
 
 use super::backend::{BackendConnId, BackendEvent, BleBackend, ScannedDevice};
 use super::btleplug_backend::BtleplugBackend;
-use super::error::{GattError, GattErrorCode};
+use super::error::{GattError, GattErrorCode, is_stale_adapter_error};
 use super::isolated::{IsolatedExecutor, ble_runtime_handle};
 use super::profile::GattProfile;
 
@@ -30,14 +30,6 @@ const WRITE_BUDGET: Duration = Duration::from_secs(10);
 /// Backend disconnect is bounded at 5s internally.
 const DISCONNECT_BUDGET: Duration = Duration::from_secs(8);
 const RSSI_BUDGET: Duration = Duration::from_secs(5);
-
-/// BlueZ replaces the adapter object after a controller reset (e.g. hci0 -> hci1), which leaves the
-/// cached handle permanently failing with "... on interface \"...\" doesn't exist".
-fn is_stale_adapter_error(message: &str) -> bool {
-    message.contains("doesn't exist")
-        && (message.contains("org.bluez.Adapter1")
-            || message.contains("org.freedesktop.DBus.Properties"))
-}
 
 /// A backend that can say which connections it opened.
 trait ConnectionOwner {
@@ -244,13 +236,25 @@ impl LazyBtleplugBackend {
         *guard = Some(created.clone());
         Ok(created)
     }
+
+    /// Keep the original error. The next call rebuilds the adapter.
+    async fn discard_if_stale<T>(&self, used: Arc<BtleplugBackend>, result: &Result<T, GattError>) {
+        if let Err(error) = result
+            && (is_stale_adapter_error(&error.message)
+                || is_stale_adapter_error(&error.to_string()))
+        {
+            self.discard_stale_backend(used).await;
+        }
+    }
 }
 
 impl BleBackend for LazyBtleplugBackend {
     async fn adapter_available(&self) -> Result<(), GattError> {
         let backend = self.backend().await?;
+        let used = Arc::clone(&backend);
         let handle = ble_runtime_handle()?;
-        self.executor
+        let result = self
+            .executor
             .run(
                 &handle,
                 "adapter_state",
@@ -259,7 +263,9 @@ impl BleBackend for LazyBtleplugBackend {
                 async move { backend.adapter_available().await },
                 |()| async {},
             )
-            .await
+            .await;
+        self.discard_if_stale(used, &result).await;
+        result
     }
 
     async fn scan(
@@ -290,12 +296,7 @@ impl BleBackend for LazyBtleplugBackend {
                 |_| async {},
             )
             .await;
-        if let Err(e) = &result {
-            // `GattError`'s Display includes the underlying BlueZ message.
-            if is_stale_adapter_error(&e.to_string()) {
-                self.discard_stale_backend(used).await;
-            }
-        }
+        self.discard_if_stale(used, &result).await;
         result
     }
 
@@ -317,8 +318,10 @@ impl BleBackend for LazyBtleplugBackend {
         let handle = ble_runtime_handle()?;
         let address = address.to_string();
         let connect_backend = Arc::clone(&backend);
+        let used = Arc::clone(&backend);
         let late_handle = handle.clone();
-        self.executor
+        let result = self
+            .executor
             .run(
                 &handle,
                 "connect",
@@ -339,15 +342,19 @@ impl BleBackend for LazyBtleplugBackend {
                     }
                 },
             )
-            .await
+            .await;
+        self.discard_if_stale(used, &result).await;
+        result
     }
 
     async fn write(&self, conn: &BackendConnId, payload: &[u8]) -> Result<(), GattError> {
         let backend = self.backend_for(conn).await?;
+        let used = Arc::clone(&backend);
         let handle = ble_runtime_handle()?;
         let conn = conn.clone();
         let payload = payload.to_vec();
-        self.executor
+        let result = self
+            .executor
             .run(
                 &handle,
                 "write",
@@ -356,13 +363,16 @@ impl BleBackend for LazyBtleplugBackend {
                 async move { backend.write(&conn, &payload).await },
                 |()| async {},
             )
-            .await
+            .await;
+        self.discard_if_stale(used, &result).await;
+        result
     }
 
     async fn disconnect(&self, conn: &BackendConnId) -> Result<(), GattError> {
         let backend = self.backend_for(conn).await?;
         let handle = ble_runtime_handle()?;
         let conn = conn.clone();
+        let used = Arc::clone(&backend);
         let result = self
             .executor
             .run(
@@ -374,15 +384,18 @@ impl BleBackend for LazyBtleplugBackend {
                 |()| async {},
             )
             .await;
+        self.discard_if_stale(used, &result).await;
         self.retired.prune().await;
         result
     }
 
     async fn rssi(&self, conn: &BackendConnId) -> Result<i16, GattError> {
         let backend = self.backend_for(conn).await?;
+        let used = Arc::clone(&backend);
         let handle = ble_runtime_handle()?;
         let conn = conn.clone();
-        self.executor
+        let result = self
+            .executor
             .run(
                 &handle,
                 "rssi",
@@ -391,7 +404,9 @@ impl BleBackend for LazyBtleplugBackend {
                 async move { backend.rssi(&conn).await },
                 |_| async {},
             )
-            .await
+            .await;
+        self.discard_if_stale(used, &result).await;
+        result
     }
 }
 
@@ -438,7 +453,7 @@ mod tests {
 
 #[cfg(test)]
 mod stale_adapter_tests {
-    use super::is_stale_adapter_error;
+    use super::super::error::is_stale_adapter_error;
 
     #[test]
     fn matches_errors_from_a_replaced_bluez_adapter() {

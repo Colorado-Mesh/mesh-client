@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::att::validate_write_payload;
 use super::backend::{BackendConnId, BackendEvent, BleBackend, ScannedDevice};
-use super::error::{GattError, GattErrorCode};
+use super::error::{GattError, GattErrorCode, is_stale_adapter_error};
 use super::events::GattSessionEvent;
 use super::fake::FakeBleBackend;
 use super::pairing::{self, PairState};
@@ -154,6 +154,8 @@ pub struct GattManager {
     pending_events: std::sync::Mutex<HashMap<String, PendingEvents>>,
     /// Set by [`Self::cancel_scan`]; cleared at the start of each `scan` so idle cancels are no-ops.
     scan_cancel: AtomicBool,
+    /// Prevents a stale-adapter teardown from re-entering itself through disconnect.
+    retiring_stale_adapter: AtomicBool,
 }
 
 impl GattManager {
@@ -167,6 +169,7 @@ impl GattManager {
             event_tx,
             pending_events: std::sync::Mutex::new(HashMap::new()),
             scan_cancel: AtomicBool::new(false),
+            retiring_stale_adapter: AtomicBool::new(false),
         })
     }
 
@@ -296,6 +299,40 @@ impl GattManager {
         }
     }
 
+    /// A replaced BlueZ adapter kills every open LoRa link. Drop those sessions and tell the
+    /// renderer, without taking the RNode bond-recovery hold used by [`Self::release_ble_central`].
+    async fn retire_sessions_after_stale_adapter(&self, error: &GattError) {
+        if self.retiring_stale_adapter.load(Ordering::SeqCst) {
+            return;
+        }
+        if !is_stale_adapter_error(&error.message) && !is_stale_adapter_error(&error.to_string()) {
+            return;
+        }
+        if self
+            .retiring_stale_adapter
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        let live: Vec<(String, GattProfile)> = self
+            .sessions
+            .read()
+            .await
+            .iter()
+            .map(|(id, session)| (id.clone(), session.profile))
+            .collect();
+        for (session_id, profile) in live {
+            self.emit(GattSessionEvent::Disconnected {
+                session_id: session_id.clone(),
+                profile,
+                reason: "Bluetooth adapter was replaced".to_string(),
+            });
+            let _ = self.drop_session_internal(&session_id, true).await;
+        }
+        self.retiring_stale_adapter.store(false, Ordering::SeqCst);
+    }
+
     async fn be_rssi(&self, conn: &BackendConnId) -> Result<i16, GattError> {
         match &self.backend {
             GattBackend::Fake(b) => b.rssi(conn).await,
@@ -311,19 +348,22 @@ impl GattManager {
 
     pub async fn availability(&self) -> serde_json::Value {
         match self.be_adapter_available().await {
+            Err(e) => {
+                self.retire_sessions_after_stale_adapter(&e).await;
+                serde_json::json!({
+                    "available": false,
+                    "missing": [e.message],
+                    "permissions_granted": e.code != GattErrorCode::AdapterMissing
+                        && e.code != GattErrorCode::FeatureDisabled,
+                    "probe_failed": e.code != GattErrorCode::FeatureDisabled,
+                    "code": e.code.as_str(),
+                })
+            }
             Ok(()) => serde_json::json!({
                 "available": true,
                 "missing": [],
                 "permissions_granted": true,
                 "probe_failed": false,
-            }),
-            Err(e) => serde_json::json!({
-                "available": false,
-                "missing": [e.message],
-                "permissions_granted": e.code != GattErrorCode::AdapterMissing
-                    && e.code != GattErrorCode::FeatureDisabled,
-                "probe_failed": e.code != GattErrorCode::FeatureDisabled,
-                "code": e.code.as_str(),
             }),
         }
     }
@@ -371,7 +411,13 @@ impl GattManager {
                 if self.scan_cancel.load(Ordering::SeqCst) {
                     break;
                 }
-                let found = self.be_scan(profile, timeout_secs).await?;
+                let found = match self.be_scan(profile, timeout_secs).await {
+                    Ok(found) => found,
+                    Err(e) => {
+                        self.retire_sessions_after_stale_adapter(&e).await;
+                        return Err(e);
+                    }
+                };
                 out.extend(found);
                 // Abort woke this profile — do not start the next one in an "all" scan.
                 if self.scan_cancel.load(Ordering::SeqCst) {
@@ -454,6 +500,8 @@ impl GattManager {
                 let mut reg = self.registry.lock().await;
                 let _ = reg.unregister(&key, profile);
                 self.by_address.lock().await.remove(&key);
+                drop(reg);
+                self.retire_sessions_after_stale_adapter(&e).await;
                 self.emit(GattSessionEvent::from_error(None, &e));
                 return Err(e);
             }
@@ -662,7 +710,11 @@ impl GattManager {
                 format!("session {session_id} not found"),
             ));
         }
-        self.drop_session_internal(session_id, false).await
+        let result = self.drop_session_internal(session_id, false).await;
+        if let Err(ref e) = result {
+            self.retire_sessions_after_stale_adapter(e).await;
+        }
+        result
     }
 
     /// Disconnect every LoRa GATT session and drop the btleplug CBCentralManager
@@ -737,12 +789,15 @@ impl GattManager {
         }
         // Both firmware APIs decode one whole command per GATT write. ATT long writes
         // belong to the OS; splitting here sends independent, truncated commands.
-        self.be_write(&conn, payload).await.inspect_err(|e| {
+        let written = self.be_write(&conn, payload).await;
+        if let Err(ref e) = written {
+            self.retire_sessions_after_stale_adapter(e).await;
             self.emit(GattSessionEvent::from_error(
                 Some(session_id.to_string()),
                 e,
             ));
-        })?;
+        }
+        written?;
         Ok(())
     }
 
@@ -760,7 +815,11 @@ impl GattManager {
                 .conn
                 .clone()
         };
-        self.be_rssi(&conn).await
+        let result = self.be_rssi(&conn).await;
+        if let Err(ref e) = result {
+            self.retire_sessions_after_stale_adapter(e).await;
+        }
+        result
     }
 
     pub async fn is_connected(&self, session_id: &str) -> bool {
@@ -1410,5 +1469,30 @@ mod tests {
         .await
         .unwrap()
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn stale_adapter_error_drops_sessions_and_keeps_the_original_error() {
+        let mgr = GattManager::new(GattBackend::fake());
+        let (sid, _) = mgr
+            .connect(GattProfile::Meshcore, "AA:BB:CC:DD:EE:FF")
+            .await
+            .unwrap();
+        let (mut receiver, _) = mgr.subscribe_session(&sid).await.unwrap();
+        let stale = "Method \"WriteValue\" with signature \"aya{sv}\" on interface \"org.bluez.Adapter1\" doesn't exist";
+        mgr.fake_backend()
+            .unwrap()
+            .fail_with(GattErrorCode::WriteFailed, stale)
+            .await;
+
+        let err = mgr.write(&sid, &[1, 2, 3]).await.unwrap_err();
+        assert_eq!(err.code, GattErrorCode::WriteFailed);
+        assert_eq!(err.message, stale);
+        assert_eq!(mgr.session_count().await, 0);
+        assert!(matches!(
+            receiver.recv().await.unwrap(),
+            GattSessionEvent::Disconnected { reason, .. }
+                if reason == "Bluetooth adapter was replaced"
+        ));
     }
 }

@@ -122,6 +122,36 @@ describe('startGattScanningWithRetry', () => {
     ).rejects.toBeInstanceOf(GattScanCancelledError);
     expect(window.electronAPI.startGattScanning).not.toHaveBeenCalled();
   });
+
+  it('waits at least 100 ms after a scan-lease release before retrying scan_busy', async () => {
+    vi.useFakeTimers();
+    let notifyReleased: (() => void) | undefined;
+    window.electronAPI = {
+      ...window.electronAPI,
+      onBleCoexistenceReleased: vi.fn((cb) => {
+        notifyReleased = () => {
+          cb({ reason: 'scan' });
+        };
+        return () => {
+          notifyReleased = undefined;
+        };
+      }),
+    };
+    vi.mocked(window.electronAPI.startGattScanning)
+      .mockResolvedValueOnce({ ok: false, code: 'scan_busy', owner: 'reticulum' })
+      .mockResolvedValueOnce({ ok: true });
+
+    const pending = startGattScanningWithRetry('meshcore');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(window.electronAPI.startGattScanning).toHaveBeenCalledTimes(1);
+    notifyReleased?.();
+    await vi.advanceTimersByTimeAsync(99);
+    expect(window.electronAPI.startGattScanning).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toBeUndefined();
+    expect(window.electronAPI.startGattScanning).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });
 
 describe('connectGattWithScanBusyRetry', () => {
@@ -277,6 +307,25 @@ describe('reconnectBleWithScan', () => {
     expect(connect).toHaveBeenCalledTimes(1);
     expect(connect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
     expect(window.electronAPI.startGattScanning).toHaveBeenCalled();
+  });
+
+  it('stops the fallback scan when the reconnect is aborted', async () => {
+    vi.useFakeTimers();
+    try {
+      const connect = vi.fn().mockRejectedValueOnce(new Error('not found — scan first'));
+      vi.mocked(window.electronAPI.startGattScanning)
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValue({ ok: false, code: 'scan_busy', owner: 'gatt' });
+      const pending = reconnectBleWithScan('meshcore', 'abc', connect, { scanTimeoutMs: 5_000 });
+      const rejection = expect(pending).rejects.toThrow(/BLE auto-reconnect timed out/);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await rejection;
+      const callsAfterAbort = vi.mocked(window.electronAPI.startGattScanning).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(BLE_SCAN_BUSY_RETRY_INTERVAL_MS * 4);
+      expect(window.electronAPI.startGattScanning).toHaveBeenCalledTimes(callsAfterAbort);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects promptly when the fallback scan completes without a matching device', async () => {
