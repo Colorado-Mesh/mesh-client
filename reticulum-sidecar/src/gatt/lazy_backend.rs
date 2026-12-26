@@ -55,8 +55,9 @@ impl ConnectionOwner for BtleplugBackend {
     }
 }
 
-/// Replaced backends that still track connections. Their sessions are torn down through the
-/// instance that opened them; a new one would report success without closing anything.
+/// Replaced backends that still track connections, or may yet open one. Their sessions are torn
+/// down through the instance that opened them; a new one would report success without closing
+/// anything.
 struct Retired<T>(Mutex<Vec<Arc<T>>>);
 
 impl<T: ConnectionOwner> Retired<T> {
@@ -64,10 +65,14 @@ impl<T: ConnectionOwner> Retired<T> {
         Self(Mutex::new(Vec::new()))
     }
 
-    async fn keep(&self, backend: Arc<T>) {
-        if backend.has_connections().await {
-            self.0.lock().await.push(backend);
+    /// Move `stale` out of the locked `current` slot, unless it was already replaced.
+    async fn retire(&self, current: &mut Option<Arc<T>>, stale: &Arc<T>) -> bool {
+        if !current.as_ref().is_some_and(|c| Arc::ptr_eq(c, stale)) {
+            return false;
         }
+        let mut retired = self.0.lock().await;
+        retired.extend(current.take());
+        true
     }
 
     async fn owner(&self, conn: &BackendConnId) -> Option<Arc<T>> {
@@ -79,12 +84,28 @@ impl<T: ConnectionOwner> Retired<T> {
         None
     }
 
-    /// Release the instances whose last connection is gone.
+    /// The retired instance that opened `conn`, else the current one. Holding `current` for both
+    /// lookups stops [`Self::retire`] from moving the owner between them.
+    async fn select(
+        &self,
+        current: &Mutex<Option<Arc<T>>>,
+        conn: &BackendConnId,
+    ) -> Option<Arc<T>> {
+        let current = current.lock().await;
+        match self.owner(conn).await {
+            Some(owner) => Some(owner),
+            None => current.clone(),
+        }
+    }
+
+    /// Release the instances that nothing else holds and that have no connection left.
     async fn prune(&self) {
         let mut retired = self.0.lock().await;
         let mut live = Vec::with_capacity(retired.len());
         for backend in retired.drain(..) {
-            if backend.has_connections().await {
+            // A pending connect holds a clone and has not recorded its connection yet. Check for
+            // holders first: once there are none, the connection map can no longer grow.
+            if Arc::strong_count(&backend) > 1 || backend.has_connections().await {
                 live.push(backend);
             }
         }
@@ -158,23 +179,20 @@ impl LazyBtleplugBackend {
     }
 
     /// Forget `stale` so the next call enumerates adapters again.
-    async fn discard_stale_backend(&self, stale: &Arc<BtleplugBackend>) {
+    async fn discard_stale_backend(&self, stale: Arc<BtleplugBackend>) {
         let mut guard = self.backend.lock().await;
-        if guard
-            .as_ref()
-            .is_some_and(|current| Arc::ptr_eq(current, stale))
-        {
-            if let Some(old) = guard.take() {
-                self.retired.keep(old).await;
-            }
+        if self.retired.retire(&mut guard, &stale).await {
             tracing::warn!("gatt: Bluetooth adapter handle is stale; rebuilding on next use");
         }
+        drop(guard);
+        drop(stale);
+        self.retired.prune().await;
     }
 
     /// The instance that opened `conn`, else the current one.
     async fn backend_for(&self, conn: &BackendConnId) -> Result<Arc<BtleplugBackend>, GattError> {
-        match self.retired.owner(conn).await {
-            Some(owner) => Ok(owner),
+        match self.retired.select(&self.backend, conn).await {
+            Some(backend) => Ok(backend),
             None => self.backend().await,
         }
     }
@@ -275,7 +293,7 @@ impl BleBackend for LazyBtleplugBackend {
         if let Err(e) = &result {
             // `GattError`'s Display includes the underlying BlueZ message.
             if is_stale_adapter_error(&e.to_string()) {
-                self.discard_stale_backend(&used).await;
+                self.discard_stale_backend(used).await;
             }
         }
         result
@@ -453,30 +471,77 @@ mod retired_backend_tests {
         }
     }
 
-    #[tokio::test]
-    async fn keeps_a_replaced_backend_until_its_connections_close() {
-        let retired = Retired::new();
-        let old = Arc::new(Fake(Mutex::new(vec!["a".to_string()])));
-        retired.keep(Arc::clone(&old)).await;
-        let conn = BackendConnId("a".to_string());
-        assert!(retired.owner(&conn).await.is_some());
-        assert!(
-            retired
-                .owner(&BackendConnId("b".to_string()))
-                .await
-                .is_none()
-        );
+    fn fake(conns: &[&str]) -> Arc<Fake> {
+        Arc::new(Fake(Mutex::new(
+            conns.iter().map(|c| (*c).to_string()).collect(),
+        )))
+    }
 
-        old.0.lock().await.clear();
-        retired.prune().await;
-        assert_eq!(Arc::strong_count(&old), 1);
+    fn conn(id: &str) -> BackendConnId {
+        BackendConnId(id.to_string())
+    }
+
+    async fn retire(retired: &Retired<Fake>, backend: &Arc<Fake>) {
+        let mut current = Some(Arc::clone(backend));
+        assert!(retired.retire(&mut current, backend).await);
+        assert!(current.is_none());
     }
 
     #[tokio::test]
-    async fn drops_a_replaced_backend_with_no_connections() {
+    async fn keeps_a_replaced_backend_until_its_connections_close() {
         let retired = Retired::new();
-        let idle = Arc::new(Fake(Mutex::new(Vec::new())));
-        retired.keep(Arc::clone(&idle)).await;
-        assert_eq!(Arc::strong_count(&idle), 1);
+        let old = fake(&["a"]);
+        retire(&retired, &old).await;
+        retired.prune().await;
+        assert!(retired.owner(&conn("a")).await.is_some());
+        assert!(retired.owner(&conn("b")).await.is_none());
+
+        old.0.lock().await.clear();
+        let tracked = Arc::downgrade(&old);
+        drop(old);
+        retired.prune().await;
+        assert!(tracked.upgrade().is_none());
+    }
+
+    #[tokio::test]
+    async fn keeps_a_replaced_backend_while_a_connect_is_pending() {
+        let retired = Retired::new();
+        let old = fake(&[]);
+        // The pending connect's clone; its connection is not recorded yet.
+        let pending = Arc::clone(&old);
+        retire(&retired, &old).await;
+        let tracked = Arc::downgrade(&old);
+        drop(old);
+        retired.prune().await;
+
+        pending.0.lock().await.push("late".to_string());
+        drop(pending);
+        retired.prune().await;
+        assert!(retired.owner(&conn("late")).await.is_some());
+
+        let backend = tracked.upgrade().expect("still tracked");
+        backend.0.lock().await.clear();
+        drop(backend);
+        retired.prune().await;
+        assert!(tracked.upgrade().is_none());
+    }
+
+    #[tokio::test]
+    async fn selection_waits_for_a_retirement_in_progress() {
+        let retired = Arc::new(Retired::new());
+        let old = fake(&["a"]);
+        let current = Arc::new(Mutex::new(Some(Arc::clone(&old))));
+        let mut guard = current.lock().await;
+        let selecting = tokio::spawn({
+            let (retired, current) = (Arc::clone(&retired), Arc::clone(&current));
+            async move { retired.select(&current, &conn("a")).await }
+        });
+        tokio::task::yield_now().await;
+        assert!(!selecting.is_finished());
+        assert!(retired.retire(&mut guard, &old).await);
+        *guard = Some(fake(&[]));
+        drop(guard);
+        let selected = selecting.await.expect("join").expect("owner");
+        assert!(Arc::ptr_eq(&selected, &old));
     }
 }
