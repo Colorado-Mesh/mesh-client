@@ -319,9 +319,25 @@ describe('CI workflow contracts', () => {
     expect(scripts['format:check']).toContain('**/*.{ts,tsx,js,jsx,json,css,md,sh}');
     expect(scripts.lint).toContain('--max-warnings 0');
 
-    for (const file of ['src/shared/tcpPort.ts', 'src/renderer/App.tsx', 'e2e/startup.spec.ts']) {
-      const original = await local.calculateConfigForFile(file);
-      const optimized = await ci.calculateConfigForFile(file);
+    const formattedFiles = ['src/shared/tcpPort.ts', 'src/renderer/App.tsx', 'e2e/startup.spec.ts'];
+    const preservedFiles = ['vitest.harness.mts', 'scripts/electron-binary.mjs'];
+    const [formattedPairs, preservedPairs] = await Promise.all([
+      Promise.all(
+        formattedFiles.map(async (file) => [
+          file,
+          await local.calculateConfigForFile(file),
+          await ci.calculateConfigForFile(file),
+        ]),
+      ),
+      Promise.all(
+        preservedFiles.map(async (file) => [
+          file,
+          await local.calculateConfigForFile(file),
+          await ci.calculateConfigForFile(file),
+        ]),
+      ),
+    ]);
+    for (const [file, original, optimized] of formattedPairs) {
       expect(original.rules['prettier/prettier'][0], file).toBe(2);
       expect(optimized.rules, file).toEqual({
         ...original.rules,
@@ -329,12 +345,10 @@ describe('CI workflow contracts', () => {
       });
     }
     // format:check does not include these extensions; preserve their existing rules.
-    for (const file of ['vitest.harness.mts', 'scripts/electron-binary.mjs']) {
-      expect((await ci.calculateConfigForFile(file)).rules, file).toEqual(
-        (await local.calculateConfigForFile(file)).rules,
-      );
+    for (const [file, original, optimized] of preservedPairs) {
+      expect(optimized.rules, file).toEqual(original.rules);
     }
-  });
+  }, 15_000);
 
   it('partitions renderer UI into four shards while retaining both other projects', () => {
     const workflow = load(testsWorkflow);

@@ -3,7 +3,7 @@
  * Shared by check-i18n.mjs (--audit-unused) and one-off audits.
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -148,13 +148,12 @@ export function flatten(obj, prefix = '') {
 
 function collectSourceFiles(dir) {
   const results = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      if (entry === 'locales' || entry === 'node_modules') continue;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'locales' || entry.name === 'node_modules') continue;
       results.push(...collectSourceFiles(full));
-    } else if (/\.(ts|tsx|mjs|js)$/.test(entry)) {
+    } else if (entry.isFile() && /\.(ts|tsx|mjs|js)$/.test(entry.name)) {
       results.push(full);
     }
   }
@@ -209,31 +208,61 @@ export function collectUsedI18nKeys(
   const activeDynamicPrefixes = new Set();
   const unregisteredDynamicSites = [];
 
+  const everyKeyHasDot = [...enKeys].every((k) => k.includes('.'));
+
   for (const file of collectSourceFiles(srcRoot)) {
     const src = readFileSync(file, 'utf8');
     const lines = src.split('\n');
-    lines.forEach((line, idx) => {
-      if (I18N_OK_RE.test(line)) return;
-      for (const m of [...line.matchAll(T_STATIC_RE), ...line.matchAll(T_STATIC_WRAPPED_RE)]) {
-        usedStatic.add(m[1]);
-      }
-      for (const m of [...line.matchAll(T_TEMPLATE_RE), ...line.matchAll(T_TEMPLATE_WRAPPED_RE)]) {
-        const combined = `${m[1]}${m[2]}`;
-        let matched = false;
-        for (const prefix of registeredPrefixes) {
-          if (combined.startsWith(prefix)) {
-            activeDynamicPrefixes.add(prefix);
-            matched = true;
+    for (let idx = 0; idx < lines.length; idx += 1) {
+      const line = lines[idx];
+      const hasQuote = line.includes("'") || line.includes('"');
+      const hasTick = line.includes('`');
+      if (!hasQuote && !hasTick) continue;
+      if (line.includes('i18n-ok') && I18N_OK_RE.test(line)) continue;
+      if (line.includes('t(')) {
+        if (hasQuote) {
+          for (const m of line.matchAll(T_STATIC_RE)) usedStatic.add(m[1]);
+          if (line.includes('asAppTranslationKey')) {
+            for (const m of line.matchAll(T_STATIC_WRAPPED_RE)) usedStatic.add(m[1]);
           }
         }
-        if (!matched) {
-          unregisteredDynamicSites.push({ file, line: idx + 1, combined });
+        if (hasTick && line.includes('${')) {
+          for (const m of line.matchAll(T_TEMPLATE_RE)) {
+            const combined = `${m[1]}${m[2]}`;
+            let matched = false;
+            for (const prefix of registeredPrefixes) {
+              if (combined.startsWith(prefix)) {
+                activeDynamicPrefixes.add(prefix);
+                matched = true;
+              }
+            }
+            if (!matched) {
+              unregisteredDynamicSites.push({ file, line: idx + 1, combined });
+            }
+          }
+          if (line.includes('asAppTranslationKey')) {
+            for (const m of line.matchAll(T_TEMPLATE_WRAPPED_RE)) {
+              const combined = `${m[1]}${m[2]}`;
+              let matched = false;
+              for (const prefix of registeredPrefixes) {
+                if (combined.startsWith(prefix)) {
+                  activeDynamicPrefixes.add(prefix);
+                  matched = true;
+                }
+              }
+              if (!matched) {
+                unregisteredDynamicSites.push({ file, line: idx + 1, combined });
+              }
+            }
+          }
         }
       }
-      for (const m of line.matchAll(QUOTED_LITERAL_RE)) {
-        if (enKeys.has(m[1])) usedLiteralRef.add(m[1]);
+      if (hasQuote && (!everyKeyHasDot || line.includes('.'))) {
+        for (const m of line.matchAll(QUOTED_LITERAL_RE)) {
+          if (enKeys.has(m[1])) usedLiteralRef.add(m[1]);
+        }
       }
-    });
+    }
   }
 
   for (const key of collectDynamicTabKeys(enKeys)) {

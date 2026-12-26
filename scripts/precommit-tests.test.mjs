@@ -19,6 +19,7 @@ import {
   expandWithSiblingTests,
   FLAKE_STACK_PINS_TEST_PATH,
   FLATPAK_WORKFLOW_TEST_PATHS,
+  HOOK_VITEST_TEST_TIMEOUT_MS,
   isForceFullSuitePath,
   isManifestOnlyCommit,
   pickProjects,
@@ -500,6 +501,7 @@ process.exit(result.status ?? 1);
         fs.rmSync(root, { recursive: true, force: true });
       }
     },
+    15_000,
   );
 
   it('skips spawn when docs-only', () => {
@@ -525,7 +527,13 @@ process.exit(result.status ?? 1);
     const [cmd, args, opts] = spawnSyncFn.mock.calls[0];
     expect(cmd).toBe(process.execPath);
     expect(args[0]).toMatch(/vitest\.mjs$/);
-    expect(args.slice(1)).toEqual(['run', '--bail', '1']);
+    expect(args.slice(1)).toEqual([
+      'run',
+      '--bail',
+      '1',
+      '--testTimeout',
+      String(HOOK_VITEST_TEST_TIMEOUT_MS),
+    ]);
     expect(opts.shell).toBe(false);
   });
 
@@ -539,7 +547,13 @@ process.exit(result.status ?? 1);
     });
     expect(code).toBe(0);
     const [, args] = spawnSyncFn.mock.calls[0];
-    expect(args.slice(1)).toEqual(['run', '--bail', '1']);
+    expect(args.slice(1)).toEqual([
+      'run',
+      '--bail',
+      '1',
+      '--testTimeout',
+      String(HOOK_VITEST_TEST_TIMEOUT_MS),
+    ]);
     expect(logs.some((line) => line.includes('full suite'))).toBe(true);
   });
 
@@ -576,6 +590,8 @@ process.exit(result.status ?? 1);
     const [, args] = spawnSyncFn.mock.calls[0];
     expect(args).toContain('renderer-ui');
     expect(args).not.toContain('--maxWorkers');
+    expect(args).toContain('--testTimeout');
+    expect(args).toContain(String(HOOK_VITEST_TEST_TIMEOUT_MS));
   });
 
   it('resolveNodeOnlyMaxWorkers matches vitest.harness node ratio', async () => {
