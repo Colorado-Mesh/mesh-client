@@ -403,6 +403,14 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/meshtasticNodeRenumber.ts'),
+            [
+              'export function meshtasticNodePublicKeyHexOrNull() { return null; }',
+              'export function migrateMeshtasticNodeNumInDb() { return { migrated: false, messagesUpdated: 0 }; }',
+              '',
+            ].join('\n'),
+          );
           const mqttWaypointPad = 'x'.repeat(200);
           fs.writeFileSync(
             path.join(fixture, 'src/main/mqttPublishWaypointValidation.ts'),

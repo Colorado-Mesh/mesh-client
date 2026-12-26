@@ -4316,21 +4316,23 @@ function ChatPanel({
                   : { kind: 'channel' as const, channel };
               const result = await window.electronAPI.chat.exportHistory({
                 protocol,
-                identityId,
+                identityId: protocol === 'meshcom' ? meshcomPersistIdentityId() : identityId,
                 scope,
                 format: 'jsonl',
               });
               if (result.success || result.reason === 'cancelled') return;
-              // If full-history export exceeds its row/byte budget, fall back to the loaded
-              // window instead of leaving the user with no recovery path.
-              if (!(await exportLoaded())) {
-                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+              // Fall back to the loaded window only when full-history export exceeds its
+              // row/byte budget. Empty history and write failures stay errors.
+              if (result.reason === 'limit') {
+                if (!(await exportLoaded())) {
+                  setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
+                }
+                return;
               }
+              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
             } catch (e: unknown) {
               console.warn('mcL0395 [ChatPanel] export failed ' + errLikeToLogString(e));
-              if (!(await exportLoaded())) {
-                setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
-              }
+              setChatActionError({ message: t('chatPanel.exportChatFailed'), viewKey });
             }
           })();
         },

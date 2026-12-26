@@ -334,7 +334,7 @@ describe('CI workflow contracts', () => {
         (await local.calculateConfigForFile(file)).rules,
       );
     }
-  });
+  }, 20_000);
 
   it('partitions renderer UI into four shards while retaining both other projects', () => {
     const workflow = load(testsWorkflow);

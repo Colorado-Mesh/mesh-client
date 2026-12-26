@@ -2279,8 +2279,8 @@ const AUTO_RECONNECT_IN_PROGRESS_FALSE_FRIENDS = {
   ],
 };
 
-/** CAT / Memsource placeholder tokens (e.g. __ PH0 __) that must be {{name}} instead. */
-const CAT_PH_PLACEHOLDER_RE = /__\s*PH\s*\d/i;
+/** CAT / Memsource placeholder tokens (e.g. __ PH0 __, _PHP0__, __PHP__, __PH__) that must be {{name}} instead. */
+const CAT_PH_PLACEHOLDER_RE = /__\s*PH\s*\d|_{1,2}PHP(?:_{1,2}|\d|\b)|_{1,2}PH(?:_{1,2}|\d|\b)/i;
 
 /** Bare CAT placeholder residue (e.g. "PH 0") without __ wrappers. */
 const CAT_BARE_PH_PLACEHOLDER_RE = /\bPH\s*\d+\b/;
@@ -2720,7 +2720,7 @@ function checkReticulumRuntimeAndRoutingPortIssues(ctx) {
 function checkCatEncodingAndMeshtasticIssues(ctx) {
   const { locale, flatKey, val, enVal, leafKey } = ctx;
   const issues = [];
-  if (CAT_PH_PLACEHOLDER_RE.test(val)) {
+  if (CAT_PH_PLACEHOLDER_RE.test(val.replace(/\{\{[^}]+\}\}/g, ' '))) {
     issues.push('CAT/XLIFF __ PH __ placeholder residue is not allowed');
   }
 

@@ -49,6 +49,26 @@ describe('useMeshtasticRuntime radio self position', () => {
     expect(body).toContain("readRadioSelfPosition('meshtastic')");
   });
 
+  it('applies a radio or static fix without host lookup while another protocol is selected', () => {
+    const body = refreshBody(
+      loadRuntimeSource('useMeshtasticRuntime.ts'),
+      'const refreshOurPosition = useCallback',
+    );
+    const background = body.slice(
+      body.indexOf("if (getStoredMeshProtocol() !== 'meshtastic')"),
+      body.indexOf('setGpsLoading(true)'),
+    );
+    expect(
+      body.indexOf('const generation = ++refreshOurPositionGenerationRef.current'),
+    ).toBeLessThan(body.indexOf("if (getStoredMeshProtocol() !== 'meshtastic')"));
+    expect(background).toContain("readRadioSelfPosition('meshtastic')");
+    expect(background).toContain('setOurPosition(pos)');
+    expect(background).toContain('setOurPosition(null)');
+    expect(background).toContain('generation !== refreshOurPositionGenerationRef.current');
+    expect(background).not.toContain('getGpsFix');
+    expect(background).not.toContain('setPosition');
+  });
+
   it('drops superseded refresh commits after await', () => {
     const body = refreshBody(
       loadRuntimeSource('useMeshtasticRuntime.ts'),

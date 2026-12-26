@@ -2147,7 +2147,7 @@
       "limit": "Semua slot koneksi sedang dipakai. Putuskan satu feed, lalu coba lagi.",
       "help": "Pilih hingga {{max}}; semuanya memakai slot koneksi yang sama dengan feed. Paling cocok untuk radio yang tetap di satu tempat.",
       "statusReconnecting": "Menghubung kembali",
-      "statusSharingPartial": "Berbagi dengan {{connected}} dari penganalisis {{total}}."
+      "statusSharingPartial": "Berbagi dengan {{connected}} dari {{total}} penganalisis."
     },
     "iataPicklist": {
       "label": "Area IATA",
@@ -3465,7 +3465,7 @@
       "subscribeFailed": "Broker mungkin menolak berlangganan wildcard pada topik ini; pesan mungkin masih sampai jika broker mengizinkannya.",
       "keepalive": "Server berhenti merespons ping MQTT (waktu tunggu habis, jaringan terputus, atau broker menutup sesi). Hubungkan kembali atau periksa tautan Anda.",
       "tlsHandshake": "Jabat tangan TLS gagal (sertifikat broker, SNI, atau host). Untuk MeshMapper gunakan mqtt.meshmapper.net (bukan .cc). Coba jaringan lain atau atur ulang preset MeshMapper.",
-      "brokerClosedAfterConnect": "Broker menutup koneksi tepat setelah terhubung. Periksa Area IATA, awalan topik, atau akses broker Anda, lalu masuk kembali."
+      "brokerClosedAfterConnect": "Broker menutup koneksi tepat setelah terhubung. Periksa Area IATA, awalan topik, atau akses broker Anda, lalu coba lagi."
     }
   },
   "meshcoreContactSettings": {

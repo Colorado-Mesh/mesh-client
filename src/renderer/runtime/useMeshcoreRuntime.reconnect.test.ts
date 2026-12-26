@@ -998,4 +998,30 @@ describe('useMeshcoreRuntime prepareRfConnect driver teardown (regression)', () 
     expect(removalBody).toContain('meshcoreCancelRoomLogin(id)');
     expect(removalBody).toContain('meshcoreClearRoomSession(id)');
   });
+
+  it('latches MeshCore self-info and node number before React flushes packet-log identity', () => {
+    const initConnStart = RUNTIME_SOURCE.indexOf('const info = enrichMeshCoreSelfInfo(rawInfo);');
+    const contactsAwait = RUNTIME_SOURCE.indexOf(
+      'await awaitUnlessMeshcoreSetupCancelled(\n                setupGen,\n                fetchMeshcoreContactsForInit(conn, initContactsOpts),',
+    );
+    expect(initConnStart).toBeGreaterThan(-1);
+    expect(contactsAwait).toBeGreaterThan(initConnStart);
+    const setupWindow = RUNTIME_SOURCE.slice(initConnStart, contactsAwait);
+    expect(setupWindow).toContain('selfInfoRef.current = info');
+    expect(setupWindow).toContain('myNodeNumRef.current = myNodeId');
+    expect(RF_RX_RUNTIME_SOURCE).toContain(
+      'pubkeyToNodeId(info.publicKey) === deps.myNodeNumRef.current',
+    );
+  });
+
+  it('clears latched MeshCore identity refs when RF setup fails', () => {
+    const failureBody = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
+    const openHopReturn = failureBody.indexOf('meshcoreOpenHopUserTxReopenInFlightRef.current');
+    const clearSelf = failureBody.indexOf('selfInfoRef.current = null');
+    const clearNode = failureBody.indexOf('myNodeNumRef.current = 0');
+    expect(openHopReturn).toBeGreaterThan(-1);
+    expect(clearSelf).toBeGreaterThan(openHopReturn);
+    expect(clearNode).toBeGreaterThan(openHopReturn);
+    expect(failureBody).toContain('setSelfInfo(null)');
+  });
 });

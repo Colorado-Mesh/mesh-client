@@ -2189,10 +2189,10 @@
       "statusSharing": "Udostępnianie tego, co słyszy to radio.",
       "noPackets": "Nie usłyszano jeszcze żadnych pakietów.",
       "packets": "Udostępnione pakiety: {{packets}}. Ostatni: {{when}}.",
-      "limit": "Wszystkie miejsca na połączenia są zajęte. Rozłącz jeden kanał i spróbuj ponownie.",
-      "help": "Wybierz maksymalnie {{max}}; korzystają z tych samych miejsc na połączenia co kanały. Najlepiej sprawdza się z radiem, które stoi w jednym miejscu.",
-      "statusReconnecting": "Ponownie Łąc",
-      "statusSharingPartial": "Udostępnianie z {{connected}} analizatorów {{total}}."
+      "limit": "Wszystkie miejsca na połączenia są zajęte. Rozłącz jeden feed i spróbuj ponownie.",
+      "help": "Wybierz maksymalnie {{max}}; korzystają z tych samych miejsc na połączenia co feedy. Najlepiej sprawdza się z radiem, które stoi w jednym miejscu.",
+      "statusReconnecting": "Ponowne łączenie",
+      "statusSharingPartial": "Udostępnianie {{connected}} z {{total}} analizatorów."
     },
     "iataPicklist": {
       "label": "Obszar IATA",

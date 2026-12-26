@@ -68,6 +68,45 @@ describe('localeStringQualityIssues', () => {
     expectIssue(issues, 'CAT/XLIFF __ PH __ placeholder residue is not allowed');
   });
 
+  it('flags compacted CAT _PHP / __PHP / __PH residue', () => {
+    for (const val of [
+      '_PHP0__ leftover',
+      '__PHP__ leftover',
+      '__PH__ leftover',
+      '__PHP leftover',
+    ]) {
+      const issues = localeStringQualityIssues({
+        locale: 'ja',
+        flatKey: 'radioPanel.advertFloodScopeCleared',
+        val,
+        enVal: 'Flood advert scope cleared (unscoped)',
+      });
+      expectIssue(issues, 'CAT/XLIFF __ PH __ placeholder residue is not allowed');
+    }
+  });
+
+  it('does not treat {{sensor_ph}} interpolation names as CAT residue', () => {
+    const issues = localeStringQualityIssues({
+      locale: 'ja',
+      flatKey: 'radioPanel.advertFloodScopeCleared',
+      val: 'Flood advert {{sensor_ph}} スコープをクリアしました（未スコープ）',
+      enVal: 'Flood advert {{sensor_ph}} scope cleared (unscoped)',
+    });
+    expect(issues.some((msg) => msg.includes('CAT/XLIFF __ PH __ placeholder residue'))).toBe(
+      false,
+    );
+  });
+
+  it('keeps CAT residue visible when an interpolation sits next to it', () => {
+    const issues = localeStringQualityIssues({
+      locale: 'ja',
+      flatKey: 'radioPanel.advertFloodScopeCleared',
+      val: '__PHP{{name}}suffix',
+      enVal: 'Flood advert {{name}} scope cleared (unscoped)',
+    });
+    expectIssue(issues, 'CAT/XLIFF __ PH __ placeholder residue is not allowed');
+  });
+
   it('flags Cyrillic Meshtastic transliteration without brand token', () => {
     const issues = localeStringQualityIssues({
       locale: 'ru',

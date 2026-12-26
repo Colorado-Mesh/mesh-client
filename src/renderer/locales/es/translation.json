@@ -2146,7 +2146,7 @@
       "limit": "Todas las ranuras de conexión están en uso. Desconecte un feed e inténtelo de nuevo.",
       "help": "Elija hasta {{max}}; usan las mismas ranuras de conexión que los feeds. Funciona mejor con una radio que permanece en un mismo lugar.",
       "statusReconnecting": "Reconectar",
-      "statusSharingPartial": "Compartir con {{connected}} de analizadores {{total}}."
+      "statusSharingPartial": "Compartiendo con {{connected}} de {{total}} analizadores."
     },
     "iataPicklist": {
       "label": "Zona IATA",
@@ -3464,7 +3464,7 @@
       "subscribeFailed": "El corredor puede denegar la suscripción comodín sobre este tema; Es posible que aún lleguen mensajes si el corredor lo permite.",
       "keepalive": "El servidor dejó de responder a los pings de MQTT (tiempo de espera de inactividad, caída de la red o el agente cerró la sesión). Vuelva a conectarse o verifique su enlace.",
       "tlsHandshake": "Error en el apretón de manos TLS (certificado de bróker, SNI o host). Para MeshMapper use mqtt.meshmapper.net (no .cc). Pruebe con otra red o restablezca el ajuste preestablecido de MeshMapper.",
-      "brokerClosedAfterConnect": "El broker cerró la conexión justo después de conectarse. Revise su IATA de área, prefijo de tema o acceso de corredor, y luego vuelva a intentar."
+      "brokerClosedAfterConnect": "El broker MQTT cerró la conexión justo después de conectarse. Revise su IATA de área, el prefijo de tema o el acceso al broker, y luego vuelva a intentarlo."
     }
   },
   "meshcoreContactSettings": {
@@ -4666,7 +4666,7 @@
     "advertFloodScopeCustomApply": "Aplicar alcance",
     "advertFloodScopeInvalid": "Introduzca un nombre de región válido (por ejemplo, no-oslo o us-co; max 30 bytes, no hay espacios).",
     "advertFloodScopeChanged": "Flood advert alcance establecido en {{scope}}",
-    "advertFloodScopeCleared": "Flood advertalcance descartado (no ascopio)",
+    "advertFloodScopeCleared": "Alcance de Flood advert borrado (sin alcance)",
     "advertFloodScopeChangeFailed": "No se pudo cambiar flood advert alcance: {{message}}",
     "sendFloodAdvertWithScope": "Enviar flood advert (alcance: {{scope}})",
     "sendFloodAdvertUnscoped": "Enviar flood advert (no ascopio)",
@@ -5849,8 +5849,8 @@
     "advertFloodScopeUnknown": "Desconocido (no verificado)",
     "advertFloodScopeCurrent": "Radio advert alcance: {{scope}}",
     "advertFloodScopeNone": "Ninguno (no es desconscretado)",
-    "advertFloodScopeSaved": "Savend scope",
-    "advertFloodScopeSavedSelect": "advertAscopio guardado",
+    "advertFloodScopeSaved": "Alcance guardado",
+    "advertFloodScopeSavedSelect": "Alcance de advert guardado",
     "advertFloodScopeSavedEmpty": "No hay alcances guardados todavía. Aplique un nombre de región personalizado para agregar uno.",
     "advertFloodScopeCustom": "Nombre de región personalizado",
     "advertFloodScopeCustomPlaceholder": "no-oslo",

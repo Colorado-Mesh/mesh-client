@@ -3,7 +3,11 @@ import { AI_MAX_MESSAGES } from '../../shared/ai-types';
 import { isMeshcomAckChatPayload } from '../../shared/meshcomAckPayload';
 import { meshcomCallsignToNodeId } from '../../shared/meshcomCallsignNodeId';
 import { MESSAGE_TIMESTAMP_MAX_FUTURE_SKEW_SEC } from '../../shared/messageTimestampSkew';
-import { OFFLINE_MESHCOM_IDENTITY_ID } from '../../shared/offlineProtocolIdentityIds';
+import {
+  OFFLINE_MESHCOM_IDENTITY_ID,
+  OFFLINE_MESHCORE_IDENTITY_ID,
+  OFFLINE_MESHTASTIC_IDENTITY_ID,
+} from '../../shared/offlineProtocolIdentityIds';
 import { MS_PER_SECOND } from '../../shared/timeConstants';
 import type { NodeSqliteDB } from '../db-compat';
 import { MESHCORE_MESSAGE_CHANNEL_SQL } from '../meshcoreMessageChannel';
@@ -176,6 +180,7 @@ function applyAiHistoryChannelQuery(
 
 function applyAiHistoryLoraQuery(q: AiHistoryQuery, parts: AiHistoryQueryParts, now: number): void {
   const meshcore = q.protocol === 'meshcore';
+  if (!q.identityId) throw new Error('Invalid AI conversation');
   parts.table = meshcore ? 'meshcore_messages' : 'messages';
   if (meshcore) {
     parts.sender = "COALESCE(sender_name, 'Unknown')";
@@ -192,6 +197,12 @@ function applyAiHistoryLoraQuery(q: AiHistoryQuery, parts: AiHistoryQueryParts, 
     throw new Error('Invalid AI conversation');
   }
   parts.where.push('(emoji IS NULL OR emoji = 0)');
+  parts.where.push("(identity_id=? OR(identity_id='' AND ?=?))");
+  parts.args.push(
+    q.identityId,
+    q.identityId,
+    meshcore ? OFFLINE_MESHCORE_IDENTITY_ID : OFFLINE_MESHTASTIC_IDENTITY_ID,
+  );
   if (q.surface !== 'channel' && q.radioNodeId !== undefined) {
     parts.where.push('(radio_node_id IS NULL OR radio_node_id = ?)');
     parts.args.push(q.radioNodeId);

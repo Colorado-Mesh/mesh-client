@@ -262,6 +262,7 @@ import {
 import { fetchLinkPreview } from './loadFetchLinkPreview';
 import { loadMeshcoreMqttAdapterClass, loadMeshcoreMqttPoolClass } from './loadMeshcoreMqttPool';
 import { loadMeshtasticFeedPoolClass } from './loadMeshtasticFeedPool';
+import { migrateMeshtasticNodeNumInDb } from './loadMeshtasticNodeRenumber';
 import {
   flushMqttNodeUpdateCoalesceViaSibling,
   forwardMqttNodeUpdateCoalescedViaSibling,
@@ -333,7 +334,6 @@ import {
   updateMeshtasticMessageReceivedViaOn,
   updateMeshtasticMessageStatusOn,
 } from './meshtasticMessageRow';
-import { migrateMeshtasticNodeNumInDb } from './meshtasticNodeRenumber';
 import { ensureMicrophoneAccess, isAllowedMicrophonePrivacySettingsUrl } from './microphoneAccess';
 import { resolveMqttBrokerClientId } from './mqtt-broker-client-id';
 import { type CachedNode, MQTTManager, parsePsk } from './mqtt-manager';
@@ -4925,14 +4925,20 @@ ipcMain.handle('db:saveNodes', (event, nodes) => {
   }
 });
 
-ipcMain.handle('db:migrateMeshtasticNodeNum', (event, oldNum, newNum, key) => {
+ipcMain.handle('db:migrateMeshtasticNodeNum', (event, oldNum, newNum, key, identityId) => {
   if (!validateIpcSender(event)) {
     throw new Error('db:migrateMeshtasticNodeNum: unauthorized sender');
   }
   try {
     const db = getDbForIpc('db:migrateMeshtasticNodeNum');
-    if (!db) return { migrated: false, messagesUpdated: 0 };
-    return migrateMeshtasticNodeNumInDb(db, oldNum, newNum, key);
+    if (!db) return { migrated: false, messagesUpdated: 0, retiredSharedNode: false };
+    return migrateMeshtasticNodeNumInDb(
+      db,
+      oldNum,
+      newNum,
+      key,
+      resolvePersistedMtMcIdentityId(identityId, 'db:migrateMeshtasticNodeNum'),
+    );
   } catch (err) {
     finishDbIpcHandler('db:migrateMeshtasticNodeNum', err);
   }
@@ -6032,7 +6038,13 @@ ipcMain.handle('chat:exportHistory', async (event, rawRequest: unknown) => {
   const formatRaw = req.format ?? 'jsonl';
   const db = getDbForIpc('chat:exportHistory');
   if (!db) return { success: false, reason: 'empty' };
-  const rows = loadChatHistoryRows(db, req);
+  let rows;
+  try {
+    rows = loadChatHistoryRows(db, req);
+  } catch (err) {
+    if (String(err).includes('exceeds max')) return { success: false, reason: 'limit' };
+    throw err;
+  }
   if (rows.length === 0) return { success: false, reason: 'empty' };
   if (!mainWindow) return { success: false, reason: 'cancelled' };
   try {

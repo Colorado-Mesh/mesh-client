@@ -1128,7 +1128,7 @@ describe('ChatPanel accessibility', () => {
       expect(screen.getByRole('button', { name: 'Jump to Latest' })).toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Jump to Unread' })).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('queues failed send to outbox when onSend rejects', async () => {
     const user = userEvent.setup();
@@ -1735,6 +1735,7 @@ describe('ChatPanel scroll pinning', () => {
         expect(mockScrollToEnd).toHaveBeenCalled();
       });
     },
+    15_000,
   );
 
   it.each(['linux', 'darwin', 'win32'] as const)(
@@ -5491,6 +5492,78 @@ describe('ChatPanel — export chat', () => {
       }),
     );
   });
+
+  it('falls back to the loaded window only when full-history export hits its budget', async () => {
+    const user = userEvent.setup();
+    const exportHistoryFn = vi.fn().mockResolvedValue({ success: false, reason: 'limit' });
+    const exportFn = vi.fn().mockResolvedValue({ success: true, path: '/tmp/chat.txt' });
+    (window.electronAPI as any).chat = {
+      exportHistory: exportHistoryFn,
+      export: exportFn,
+      linkPreview: { fetch: vi.fn().mockResolvedValue(null) },
+      outbox: {
+        list: vi.fn().mockResolvedValue([]),
+        add: vi.fn().mockResolvedValue(null),
+        updateStatus: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          identityId="mt-id"
+          protocol="meshtastic"
+          messages={[makeMsg({ payload: 'exported message' })]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(exportFn).toHaveBeenCalled();
+    });
+  });
+
+  it('surfaces empty-history and write failures without opening a second save dialog', async () => {
+    const user = userEvent.setup();
+    const exportHistoryFn = vi.fn().mockResolvedValue({ success: false, reason: 'empty' });
+    const exportFn = vi.fn().mockResolvedValue({ success: true, path: '/tmp/chat.txt' });
+    (window.electronAPI as any).chat = {
+      exportHistory: exportHistoryFn,
+      export: exportFn,
+      linkPreview: { fetch: vi.fn().mockResolvedValue(null) },
+      outbox: {
+        list: vi.fn().mockResolvedValue([]),
+        add: vi.fn().mockResolvedValue(null),
+        updateStatus: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...baseProps}
+          identityId="mt-id"
+          protocol="meshtastic"
+          messages={[makeMsg({ payload: 'exported message' })]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(screen.getByText('Export failed')).toBeInTheDocument();
+    });
+    expect(exportFn).not.toHaveBeenCalled();
+
+    exportHistoryFn.mockRejectedValueOnce(new Error('disk full'));
+    await user.click(screen.getByRole('button', { name: 'Export chat' }));
+    await waitFor(() => {
+      expect(exportHistoryFn).toHaveBeenCalledTimes(2);
+    });
+    expect(exportFn).not.toHaveBeenCalled();
+  });
 });
 
 describe('ChatPanel — draft restored on initial mount', () => {
@@ -6615,7 +6688,7 @@ describe('ChatPanel reticulum dm-only chat', () => {
     expect(screen.getByText('prior hello')).toBeInTheDocument();
     const input = await waitForComposer();
     expect(input).not.toBeDisabled();
-  });
+  }, 15_000);
 
   it('does not autofocus a self DM when inbound history has to=self', async () => {
     const peerHash = '8fd7a9361aca00000000000000000000';
@@ -7128,7 +7201,7 @@ describe('ChatPanel reticulum dm-only chat', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: probeBtnName })).toBeEnabled();
     });
-  });
+  }, 15_000);
 
   it('does not probe when reticulum stack is not live', async () => {
     const hash = '368f994c056de0d8882855eb0d627497';

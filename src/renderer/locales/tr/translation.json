@@ -5844,7 +5844,7 @@
     "configCompanionListsApplyFailed": "Kimlik kurtarılı. Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}",
     "configCompanionListsApplyFailedNoIdentity": "Kanal ve iletişim listeleri bağlantılı bir radyo gerekir: {{message}}",
     "advertFloodScopeTitle": "Flood advert kapsam (radyo varsayılan)",
-    "advertFloodScopeHelp": "Radyoda ısrarlı (sağda yazılım v115+). Flood bu kapsamı kullanın; iletiler yukarıdaki gönderi kapsamı kullanır. no-oslo veya us-co gibi düz bir bölge adını girin - anahtar, tekrarlayan bölgelerle eşleşen lider bir # ile türetilmiştir.",
+    "advertFloodScopeHelp": "Radyoda kalıcıdır (yazılım v1.15+). Flood advert bu kapsamı kullanır; iletiler yukarıdaki gönderim kapsamını kullanır. no-oslo veya us-co gibi düz bir bölge adı girin — anahtar, tekrarlayıcı bölgeleriyle eşleşmesi için baştaki # ile türetilir.",
     "advertFloodScopeUnsupported": "Flood advert kapsamı MeshCore firmware v1.15.0 veya daha yeni.",
     "advertFloodScopeSelectMode": "Önce bir advert kapsam seçeneği seçin.",
     "advertFloodScopeUnknown": "Bilinmiyor (doğrulanmadı)",

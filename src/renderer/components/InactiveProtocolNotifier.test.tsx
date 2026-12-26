@@ -109,6 +109,51 @@ describe('InactiveProtocolNotifier', () => {
     expect(playMessageNotification).toHaveBeenCalledWith('dm');
   });
 
+  it('does not deliver a queued keyword alert after the protocol is disabled', async () => {
+    const rule = {
+      id: 'rule-1',
+      pattern: 'mayday',
+      regex: true,
+      caseSensitive: false,
+      scope: 'all',
+    };
+    let resolveMatch: ((value: unknown[]) => void) | undefined;
+    matchChatKeywordAlertRules.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMatch = resolve;
+        }) as unknown as unknown[],
+    );
+    getChatKeywordAlertRules.mockReturnValue([rule]);
+    const enabled: MeshProtocol[] = ['meshtastic', 'meshcore'];
+    const { rerender } = render(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={byProtocol(1)}
+        enabledProtocols={enabled}
+      />,
+    );
+    const next = byProtocol(1);
+    next.meshcore.push({ ...msg(2), payload: 'MAYDAY relay' });
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={next}
+        enabledProtocols={enabled}
+      />,
+    );
+    rerender(
+      <InactiveProtocolNotifier
+        activeProtocol="meshtastic"
+        messagesByProtocol={next}
+        enabledProtocols={['meshtastic']}
+      />,
+    );
+    resolveMatch?.([rule]);
+    await Promise.resolve();
+    expect(fireNotification).not.toHaveBeenCalled();
+  });
+
   it('toasts new messages on an enabled inactive protocol', () => {
     const { rerender } = render(
       <InactiveProtocolNotifier activeProtocol="meshtastic" messagesByProtocol={byProtocol(1)} />,
