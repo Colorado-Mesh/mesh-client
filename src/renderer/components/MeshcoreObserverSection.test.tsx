@@ -111,6 +111,8 @@ describe('MeshcoreObserverSection', () => {
     const user = userEvent.setup();
     saveMeshcoreObserverSettings(ON);
     render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    expect(analyzer(/^Colorado Mesh \(Colorado only\)/)).toBeInTheDocument();
+    expect(analyzer(/^EastMesh \(Australia only\)/)).toBeInTheDocument();
     for (const box of screen.getAllByRole('checkbox')) {
       if (!(box as HTMLInputElement).checked) await user.click(box);
     }

@@ -2168,6 +2168,7 @@
       "shares": "Sdílí pakety MeshCore, které vaše rádio zachytí, s analyzátory, které vyberete, spolu s jeho názvem, veřejným klíčem, modelem, firmwarem, nastavením rádia a stavem baterie. Vaše poloha se nepřidává.",
       "analyzers": "Analyzátory",
       "coloradoOnly": "pouze Colorado",
+      "australiaOnly": "pouze Austrálie",
       "statusSetup": "Vyberte oblast a alespoň jeden analyzátor. Do té doby se nic nesdílí.",
       "statusRadio": "Připojte rádio MeshCore a sdílení se spustí samo.",
       "statusKey": "Toto rádio nepředalo aplikaci svůj soukromý klíč, kterým se přihlašujete k analyzátorům. Importujte jeho konfiguraci MeshCore v panelu Rádio. Klíč zůstává v tomto počítači.",
