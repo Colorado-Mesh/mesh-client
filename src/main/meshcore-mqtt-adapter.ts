@@ -459,11 +459,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         }
       }
       this.lastConnected = null;
-      // A session that left a will says goodbye first, or a login renewal would make the
-      // broker announce it as offline.
-      if (this.client.options.will) void endMqttClientGracefully(this.client);
-      else forceEndMqttClient(this.client);
+      // Detach before end: even a synchronous close belongs to the previous socket.
+      // A graceful goodbye prevents the broker announcing the login renewal as offline.
+      const stale = this.client;
       this.client = null;
+      if (stale.options.will) void endMqttClientGracefully(stale);
+      else forceEndMqttClient(stale);
     }
     const isV1Username = /^v1_[0-9a-f]{64}$/i.test(settings.username ?? '');
     const clientId = isV1Username

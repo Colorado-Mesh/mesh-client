@@ -663,7 +663,16 @@ describe('MeshcoreMqttPool observer', () => {
     expect(clients).toHaveLength(3);
     // A late refresh replaces a still-connecting fallback socket.
     vi.advanceTimersByTime(delay);
+    if (delay) {
+      const fallback = clients.at(-1)!;
+      fallback.end.mockImplementationOnce((...args: unknown[]) => {
+        fallback.handlers.get('close')?.();
+        const done = args.find((arg) => typeof arg === 'function') as (() => void) | undefined;
+        done?.();
+      });
+    }
     pool.updateToken(id, 'fresh', expires, LETSMESH);
+    expect(pool.getChatStatus()).toBe('connecting');
     const expected = delay ? 5 : 4;
     expect(clients).toHaveLength(expected);
     const stalled = clients.at(-1)!;
