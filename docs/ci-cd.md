@@ -32,6 +32,7 @@ Mesh-Client uses GitHub Actions for continuous integration and deployment.
 
 Runs on every push, pull request, and merge-queue `merge_group` for `main` (and `workflow_dispatch`). Independent lanes start concurrently; only Flatpak waits for change detection:
 
+- **DCO sign-off:** on pull requests and merge groups, `DCO sign-off` checks every contributed non-merge commit in the range for a valid `Signed-off-by` line; trusted automation commits are skipped. Its result is folded into the required `Build & Test` aggregate check. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Code quality:** format, markdownlint, license allowlist, actionlint (from the `github-actionlint` devDependency), dependency audit, and yamllint
 - **ESLint:** full repository lint, split over four parallel shards (`ESLint (1/4)` to `ESLint (4/4)`). `scripts/ci-eslint-shard.mjs` deals every Git-visible file to exactly one shard and runs ESLint on that list with two workers and an 8 GB heap, using `eslint.ci.config.mjs` to avoid running Prettier again for extensions already covered by the required Code quality job. All type-aware rules and the zero-warning gate remain enabled on every shard. Local development uses the default ESLint config via `pnpm run lint` (single process, raised heap). CI runs the sharded `eslint.ci.config.mjs` pass; release preflight runs `pnpm run lint --concurrency 2 --config eslint.ci.config.mjs` from `scripts/release.sh`. To change the shard count, edit the `shard` list in `ci.yaml`.
 - **Typecheck:** `pnpm run typecheck`
@@ -92,6 +93,8 @@ Runs on every push, pull request, and merge-queue `merge_group` for `main`:
 8. Upload the `vitest-report` artifact (retained 7 days): separate JUnit files for related shards, including empty shards and available reports from failed runs; one merged `junit.xml` for full runs.
 
 The three `Coverage (...)` job names and `Merge coverage` remain stable for the repository ruleset, including when a project or the whole test matrix has no relevant PR work. Superseded runs for the same pull request or ref are cancelled.
+
+Coverage thresholds are enforced on the merged full run (statements, branches, functions, and lines). The Electron entry-point wiring (`src/main/index.ts` and `src/preload/index.ts`) is excluded from that percentage because it runs only inside Electron and is guarded by the static security/contract suites (`src/main/index.contract.test.ts`, `src/main/index.ipc-security.test.ts`, and `src/preload/index.contract.test.ts`); this matches the untestable-entry exclusions in `scripts/coverage-hotspots.mjs`.
 
 Static analysis on PRs is **CodeQL** (security) plus ESLint, Clippy, and pre-commit `check:*` scanners. AI PR review is **CodeRabbit** (see [CodeRabbit](#coderabbit) below). SonarQube Cloud is not used.
 
@@ -216,6 +219,7 @@ Triggered by pushing a version tag (e.g., `v1.2.3`):
    - `windows-latest` → `pnpm run dist:win`
 7. **`ci-upload-release-assets.mjs`** attaches installers / update metadata to the prepare `release_id` (never `POST /releases`) via `gh api --input` path uploads (avoids CodeQL `js/file-access-to-http` from `readFile` → `fetch`). `finalize-github-release` still consolidates if anything external forked drafts.
 8. After `packaging-smoke` passes, **`sign-update-manifest`** runs in the protected **`release-manifest`** environment. It downloads the smoke-tested artifact digests, downloads the draft Electron installers to hash their final bytes and reject any smoke/draft mismatch, signs `update-manifest.json` with the `UPDATE_MANIFEST_SIGNING_KEY` Ed25519 key, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads both to verify exact draft coverage and digests. The key is never exposed to build jobs, PR workflows, or `build.yaml`. See [Signed update manifests](release-process.md#signed-update-manifests).
+9. **`attest-release-assets`** also runs after `packaging-smoke` in its own protected **`release`** environment job. It downloads the draft Electron installers, verifies their exact size and SHA-256 against the smoke-tested digests, mints SLSA build provenance with the pinned `actions/attest` action, verifies the returned statement with `gh attestation verify` against this repository, workflow, tag ref, and source SHA, and attaches `mesh-client-electron-attestation.sigstore.json` to the draft. Only this job receives `artifact-metadata: write`, `attestations: write`, and `id-token: write`; the build matrix and manifest-signing job do not. See [Verify a release](verifying-releases.md).
 
 Linux packaging smoke (`verify-linux-packaging.mjs`) asserts `.deb` **Description** metadata is ASCII-only. See [Release Process](release-process.md).
 

@@ -233,7 +233,7 @@ function collectDigestJsonFiles(rootDir) {
  * Read and merge the smoke-tested artifact digest files produced by each
  * packaging-smoke matrix job in this workflow run.
  */
-function readSmokeArtifactDigests(rootDir) {
+export function readSmokeArtifactDigests(rootDir) {
   if (typeof rootDir !== 'string' || !rootDir) {
     throw new Error('Smoke-tested artifact digest directory is required');
   }

@@ -23,7 +23,7 @@ const coverageThresholds =
         lines: 72,
         functions: 68,
         branches: 64,
-        statements: 70,
+        statements: 80,
       };
 
 /** Pure renderer unit tests — no RTL, no window, no setup stubs */
@@ -393,6 +393,13 @@ export default defineConfig({
       exclude: [
         '**/*.test.{ts,tsx,mjs}',
         '**/*.d.ts',
+        // Electron entry-point wiring is guarded by static contract/security tests
+        // (src/main/index.contract.test.ts, index.ipc-security.test.ts,
+        // src/preload/index.contract.test.ts) and cannot be imported safely in unit
+        // tests. Keep parity with scripts/coverage-hotspots.mjs, which treats these
+        // entry files as untestable rather than ranking them as coverage gaps.
+        'src/main/index.ts',
+        'src/preload/index.ts',
         'src/main/fixtures/**',
         'src/main/translation/vendor/**',
         'src/renderer/lib/nomad/vendor/**',

@@ -290,16 +290,17 @@ Both tag-triggered workflows must complete before the release is fully populated
 1. Go to GitHub → **Releases**
 2. Open the new **draft** for the version tag
 3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. **Publish can still rebind `tag_name` to `untagged-*`** even after a green draft verify — the **Repair published release tag** workflow auto-runs on `release: published` (no approval) and reattaches `vX.Y.Z`. If that job fails or was skipped, dispatch the same workflow manually from `main` (requires `release-repair` environment approval).
-4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before clicking Publish. Without both, the app will refuse to auto-install this release.
+4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before clicking Publish. Without both, the app will refuse to auto-install this release. Also confirm the **Attest release installers** job is green and **`mesh-client-electron-attestation.sigstore.json`** is attached; users can verify downloads as described in [Verify a release](verifying-releases.md).
 5. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
 
-| Platform      | Artifacts                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| macOS         | `.dmg` and `.zip` (x64 and arm64)                                                                                                                |
-| Linux         | `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                                      |
-| Linux Flatpak | `org.coloradomesh.MeshClient-x86_64.flatpak`, `org.coloradomesh.MeshClient-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
-| Windows x64   | `Mesh-client-Setup-{version}.exe`                                                                                                                |
-| Windows arm64 | `Mesh-client-Setup-{version}-arm64.exe` (Windows 11 on ARM — not the x64 installer)                                                              |
+| Platform        | Artifacts                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| macOS           | `.dmg` and `.zip` (x64 and arm64)                                                                                                                |
+| Linux           | `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                                      |
+| Linux Flatpak   | `org.coloradomesh.MeshClient-x86_64.flatpak`, `org.coloradomesh.MeshClient-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
+| Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers                                  |
+| Windows x64     | `Mesh-client-Setup-{version}.exe`                                                                                                                |
+| Windows arm64   | `Mesh-client-Setup-{version}-arm64.exe` (Windows 11 on ARM — not the x64 installer)                                                              |
 
 1. Paste or edit release notes (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
 2. Optionally smoke-test downloads on one platform per family

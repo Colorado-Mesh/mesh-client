@@ -535,7 +535,7 @@ Architecture and API: [docs/reticulum.md](docs/reticulum.md). Games wire parity:
 | **Windows** | Windows 10 version **1809+** or Windows 11 (x64 and arm64 installers) |
 | **Linux**   | x86_64 or aarch64; AppImage, `.deb`, `.rpm`, Flatpak, or Nix flake    |
 
-**Pre-built binaries** for **macOS**, **Linux**, and **Windows** are available in the [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) area. Download the installer or archive for your platform; no Node.js or build tools required.
+**Pre-built binaries** for **macOS**, **Linux**, and **Windows** are available in the [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) area. Download the installer or archive for your platform; no Node.js or build tools required. To check signatures and build provenance, see [Verify a release](docs/verifying-releases.md).
 
 - **Windows (Intel/AMD x64):** `Mesh-client-Setup-{version}.exe`
 - **Windows 11 on ARM (Snapdragon, etc.):** `Mesh-client-Setup-{version}-arm64.exe` — do not use the x64 installer on native ARM hardware.
@@ -741,7 +741,7 @@ For full local setup (shared requirements, npm/tooling install, test harness, an
 
 Documentation uses MkDocs; if you are updating docs, install the MkDocs Python dependency (`pnpm run docs:install`) and run `pnpm run docs:build`.
 
-For coding conventions and PR workflow, see [CONTRIBUTING.md](CONTRIBUTING.md). Project roles and decision-making are documented in [GOVERNANCE.md](GOVERNANCE.md); near-term direction is in [ROADMAP.md](ROADMAP.md); security reporting and expectations are in [SECURITY.md](SECURITY.md).
+For coding conventions and PR workflow, see [CONTRIBUTING.md](CONTRIBUTING.md). Project roles and decision-making are documented in [GOVERNANCE.md](GOVERNANCE.md); near-term direction is in [ROADMAP.md](ROADMAP.md); security reporting, expectations, and the [security assurance case](docs/security-assurance.md) are linked from [SECURITY.md](SECURITY.md).
 
 ---
 

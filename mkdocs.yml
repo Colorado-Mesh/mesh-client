@@ -130,6 +130,7 @@ nav:
       - Localization: localization.md
       - Glossary: glossary.md
   - Support:
+      - Verify a release: verifying-releases.md
       - Troubleshooting: troubleshooting.md
       - MeshCore Troubleshooting: troubleshooting-meshcore.md
       - Reticulum Troubleshooting: troubleshooting-reticulum.md
@@ -145,6 +146,7 @@ nav:
       - UI Style Guide: style-guide.md
       - CI/CD: ci-cd.md
       - Release Process: release-process.md
+      - Security assurance case: security-assurance.md
       - Service Announcements: service-announcements.md
       - Tests & Interoperability: interop.md
       - Meshtastic & MeshCore Parity: meshcore-meshtastic-parity.md

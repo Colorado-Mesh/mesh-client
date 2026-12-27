@@ -201,6 +201,7 @@ describe('CI workflow contracts', () => {
   it('fans CI out behind one aggregate required check', () => {
     for (const job of [
       'changes:',
+      'dco:',
       'quality:',
       'lint:',
       'typecheck:',
@@ -212,13 +213,39 @@ describe('CI workflow contracts', () => {
       expect(ciWorkflow).toContain(`  ${job}`);
     }
     expect(ciWorkflow).toContain(
-      'needs: [changes, quality, lint, typecheck, app-build, flatpak, policy-scanners]',
+      'needs: [changes, dco, quality, lint, typecheck, app-build, flatpak, policy-scanners]',
     );
+    expect(ciWorkflow).toContain('DCO_RESULT: ${{ needs.dco.result }}');
     expect(ciWorkflow).toContain('FLATPAK_RESULT: ${{ needs.flatpak.result }}');
     expect(ciWorkflow).toContain('POLICY_SCANNERS_RESULT: ${{ needs.policy-scanners.result }}');
     expect(ciWorkflow).toContain(
+      '[[ "$DCO_RESULT" == \'success\' || "$DCO_RESULT" == \'skipped\' ]]',
+    );
+    expect(ciWorkflow).toContain(
       '[[ "$FLATPAK_RESULT" == \'success\' || "$FLATPAK_RESULT" == \'skipped\' ]]',
     );
+  });
+
+  it('runs DCO on pull requests and merge groups only', () => {
+    const workflow = load(ciWorkflow);
+    const job = workflow.jobs.dco;
+    expect(job.if).toBe(
+      "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
+    );
+    expect(job.permissions).toEqual({ contents: 'read' });
+    expect(job.steps.find((step) => step.uses?.startsWith('actions/checkout@')).with).toMatchObject(
+      {
+        ref: "${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.event.merge_group.head_sha }}",
+        'fetch-depth': 0,
+        'persist-credentials': false,
+      },
+    );
+    const check = job.steps.find((step) => step.name?.includes('Developer Certificate of Origin'));
+    expect(check.run).toBe('node scripts/check-dco-signoff.mjs');
+    expect(check.env.DCO_BASE_SHA).toContain('github.event.pull_request.base.sha');
+    expect(check.env.DCO_BASE_SHA).toContain('github.event.merge_group.base_sha');
+    expect(check.env.DCO_HEAD_SHA).toContain('github.event.pull_request.head.sha');
+    expect(check.env.DCO_HEAD_SHA).toContain('github.event.merge_group.head_sha');
   });
 
   it('retries the Flatpak tool install when runner mirrors are unreachable', () => {
@@ -289,6 +316,7 @@ describe('CI workflow contracts', () => {
       const success = {
         ...process.env,
         CHANGES_RESULT: 'success',
+        DCO_RESULT: 'skipped',
         QUALITY_RESULT: 'success',
         LINT_RESULT: 'success',
         TYPECHECK_RESULT: 'success',
@@ -305,6 +333,34 @@ describe('CI workflow contracts', () => {
       }
     },
   );
+
+  it('blocks a DCO failure but allows the DCO job to be skipped off pull requests', () => {
+    const gate = ciWorkflow
+      .split('      - name: Verify CI fan-out')[1]
+      .split('        run: |\n')[1];
+    const baseEnv = {
+      ...process.env,
+      CHANGES_RESULT: 'success',
+      QUALITY_RESULT: 'success',
+      LINT_RESULT: 'success',
+      TYPECHECK_RESULT: 'success',
+      BUILD_RESULT: 'success',
+      POLICY_SCANNERS_RESULT: 'success',
+      FLATPAK_RESULT: 'skipped',
+      GITHUB_STEP_SUMMARY: '/dev/null',
+    };
+    for (const [status, expected] of [
+      ['success', 0],
+      ['skipped', 0],
+      ['failure', 1],
+      ['cancelled', 1],
+    ]) {
+      const result = spawnSync('bash', ['-c', gate], {
+        env: { ...baseEnv, DCO_RESULT: status },
+      });
+      expect(result.status).toBe(expected);
+    }
+  });
 
   it('delegates only duplicate formatting rules to the required format check', async () => {
     const local = new ESLint({ cwd: ROOT });
@@ -678,11 +734,11 @@ describe('CI workflow contracts', () => {
   });
 
   it('pins checkout and removes persisted credentials before running repository code', () => {
-    expect(ciWorkflow.match(new RegExp(`actions/checkout@${CHECKOUT_SHA}`, 'g'))).toHaveLength(7);
+    expect(ciWorkflow.match(new RegExp(`actions/checkout@${CHECKOUT_SHA}`, 'g'))).toHaveLength(8);
     expect(testsWorkflow.match(new RegExp(`actions/checkout@${CHECKOUT_SHA}`, 'g'))).toHaveLength(
       4,
     );
-    expect(ciWorkflow.match(/persist-credentials: false/g)).toHaveLength(7);
+    expect(ciWorkflow.match(/persist-credentials: false/g)).toHaveLength(8);
     expect(testsWorkflow.match(/persist-credentials: false/g)).toHaveLength(4);
   });
 });
