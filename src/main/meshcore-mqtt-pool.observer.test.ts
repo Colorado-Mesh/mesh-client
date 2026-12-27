@@ -783,6 +783,16 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getTokenInfo(id)?.token).toBe('fresh');
   });
 
+  it('accepts an in-flight feed login for the original radio after Observer switches radios', () => {
+    const id = rejectCachedWakeLogin('feed');
+    const originalRequest = wakeRequest;
+    pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, originalRequest);
+    expect(pool.getStatus(id)).toBe('connecting');
+    expect(clients.at(-1)!.options.username).toBe(`v1_${KEY}`);
+    expect(clients.at(-1)!.options.will).toBeUndefined();
+  });
+
   it.each(['free slot', 'second wake', 'expired', 'disconnected', 'radio change'])(
     'defers a wake login at the feed cap (%s)',
     async (mode) => {
@@ -810,7 +820,7 @@ describe('MeshcoreMqttPool observer', () => {
       if (mode === 'radio change') pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
       pool.disconnect('extra-0');
       await Promise.resolve();
-      if (mode === 'disconnected' || mode === 'radio change') {
+      if (mode === 'disconnected') {
         expect(wakeRequest).toBe(queued);
         expect(clients).toHaveLength(before);
         return;
@@ -834,6 +844,21 @@ describe('MeshcoreMqttPool observer', () => {
       expect(pool.getStatus(id)).toBe('connecting');
       expect(clients).toHaveLength(before + 1);
       expect(pool.getTokenInfo(id)?.token).toBe('fresh');
+      if (mode === 'radio change') {
+        const manual = clients.at(-1)!;
+        accept(manual);
+        expect(manual.options.will).toBeUndefined();
+        expect(pool.getObserverState().sharedServers).toBeUndefined();
+        const packet = { origin: 'Base', snr: 1, rssi: -90, rawHex: FRAME };
+        pool.publishPacketLog({ ...packet, publicKey: OTHER_KEY });
+        pool.publishPacketLog(packet);
+        expect(sent(manual)).toEqual([]);
+        pool.publishPacketLog({ ...packet, publicKey: KEY });
+        expect(sent(manual).map(([topic]) => topic)).toEqual([`meshcore/SEA/${KEY}/packets`]);
+        expect(pool.getObserverState().packetsShared).toBe(0);
+        pool.setObserver(CONFIG);
+        expect(pool.getObserverState().sharedServers).toEqual([LETSMESH]);
+      }
     },
   );
 
@@ -864,17 +889,22 @@ describe('MeshcoreMqttPool observer', () => {
         pool.handlePowerResume();
       }
       const before = clients.length;
+      const refreshed = vi.fn();
+      pool.on('tokenRefreshNeeded', refreshed);
       vi.advanceTimersByTime(15_000);
       expect(clients).toHaveLength(before);
       const expires = Date.now() + 3_600_000;
       pool.updateToken(id, 'late', expires, LETSMESH, missed);
       expect(clients).toHaveLength(before);
-      if (action === 'disconnect' || action === 'replace' || action === 'radio change') {
+      if (action === 'disconnect' || action === 'replace') {
         expect(wakeRequest).toBe(missed);
         return;
       }
       const retry = wakeRequest;
       expect(retry).not.toBe(missed);
+      expect(refreshed).toHaveBeenCalledWith(
+        expect.objectContaining({ publicKey: KEY, connectionId: id, requestId: retry }),
+      );
       if (action === 'no reply') {
         vi.advanceTimersByTime(60_000);
         expect(wakeRequest).toBe(retry);

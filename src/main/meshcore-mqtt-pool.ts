@@ -422,10 +422,11 @@ export class MeshcoreMqttPool extends EventEmitter {
     // A session's last will names the area it was opened for, so a new area needs a new one.
     const moved = previous !== null && previous.topicPrefix !== next?.topicPrefix;
     for (const [id, entry] of [...this.entries]) {
-      // Turning Observer off leaves manual feeds enabled. A radio change invalidates
-      // the outstanding handoff, including one that started before a brief disconnect.
+      // Manual feeds can recover independently because publishPacketLog checks the
+      // hearing radio's key. Chat has no per-message key, so cancel stale chat logins.
       if (
         next &&
+        entry.role === 'chat' &&
         (entry.refreshRequestId || entry.waitingForSlot) &&
         entry.adapter.isObserverHandoffPending()
       ) {
