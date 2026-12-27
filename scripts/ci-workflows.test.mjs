@@ -233,13 +233,12 @@ describe('CI workflow contracts', () => {
       "github.event_name == 'pull_request' || github.event_name == 'merge_group'",
     );
     expect(job.permissions).toEqual({ contents: 'read' });
-    expect(job.steps.find((step) => step.uses?.startsWith('actions/checkout@')).with).toMatchObject(
-      {
-        ref: "${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.event.merge_group.head_sha }}",
-        'fetch-depth': 0,
-        'persist-credentials': false,
-      },
-    );
+    const checkout = job.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout.with).toMatchObject({
+      'fetch-depth': 0,
+      'persist-credentials': false,
+    });
+    expect(checkout.with.ref).toBeUndefined();
     const check = job.steps.find((step) => step.name?.includes('Developer Certificate of Origin'));
     expect(check.run).toBe('node scripts/check-dco-signoff.mjs');
     expect(check.env.DCO_BASE_SHA).toContain('github.event.pull_request.base.sha');
