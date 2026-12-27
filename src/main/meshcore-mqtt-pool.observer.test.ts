@@ -650,7 +650,9 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState().sharedServers).toBeUndefined();
     expect(pool.getObserverState().retryingServers).toBeUndefined();
     const resumed = startObserver();
+    const request = wakeRequest;
     vi.advanceTimersByTime(65_000);
+    expect(wakeRequest).toBe(request);
     expect(clients).toHaveLength(5);
     expect(statuses(resumed)).toEqual(['online']);
   });
@@ -1001,7 +1003,88 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState().retryingServers).toEqual([LETSMESH]);
   });
 
-  it('gives up a refused refresh once, even before Observer has reopened', () => {
+  it.each(['chat', 'feed'] as const)(
+    'recovers a refused fresh %s login without interrupting Observer during backoff',
+    (role) => {
+      const id = rejectCachedWakeLogin(role);
+      const refused = wakeRequest;
+      const expires = Date.now() + 3_600_000;
+      pool.updateToken(id, 'fresh', expires, LETSMESH, refused);
+      refuseLogin(clients.at(-1)!);
+      const observer = startObserver();
+      pool.updateToken(id, 'duplicate', expires, LETSMESH, refused);
+      pool.updateToken(id, 'unsolicited', expires, LETSMESH);
+      expect(pool.getTokenInfo(id)?.token).toBe('fresh');
+      vi.advanceTimersByTime(14_999);
+      expect(wakeRequest).toBe(refused);
+      expect(pool.getStatus(id)).toBe('error');
+      vi.advanceTimersByTime(1);
+      expect(wakeRequest).not.toBe(refused);
+      expect(observer.end).not.toHaveBeenCalled();
+      pool.updateToken(id, 'retry', expires, LETSMESH, wakeRequest);
+      expect(observer.end).toHaveBeenCalledOnce();
+      accept(clients.at(-1)!);
+      expect(pool.getStatus(id)).toBe('connected');
+      expect(pool.getTokenInfo(id)?.token).toBe('retry');
+      expect(pool.getObserverState().sharedServers).toEqual([LETSMESH]);
+    },
+  );
+
+  it('stops after the last fresh login is refused', () => {
+    const id = rejectCachedWakeLogin('feed');
+    const expires = Date.now() + 3_600_000;
+    pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
+    refuseLogin(clients.at(-1)!);
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getStatus(id)).toBe('error');
+    const refused = wakeRequest;
+    vi.advanceTimersByTime(15_000);
+    expect(wakeRequest).not.toBe(refused);
+    const last = wakeRequest;
+    pool.updateToken(id, 'retry', expires, LETSMESH, last);
+    refuseLogin(clients.at(-1)!);
+    vi.advanceTimersByTime(60_000);
+    expect(pool.getStatus(id)).toBe('error');
+    expect(wakeRequest).toBe(last);
+    expect(clients).toHaveLength(6);
+  });
+
+  it.each(['signing', 'connecting', 'refused'])(
+    'retires a pending chat login when changing radios while %s, even on the next wake',
+    (phase) => {
+      const id = rejectCachedWakeLogin('chat');
+      if (phase !== 'signing') {
+        pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+      }
+      if (phase === 'refused') refuseLogin(clients.at(-1)!);
+      const stale = wakeRequest;
+      const before = clients.length;
+      pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
+      pool.handlePowerSuspend();
+      pool.handlePowerResume();
+      vi.advanceTimersByTime(30_000);
+      expect(wakeRequest).toBe(stale);
+      expect(clients).toHaveLength(before);
+      expect(pool.getConnectionIds()).not.toContain(id);
+    },
+  );
+
+  it.each(['chat', 'feed'] as const)(
+    'cancels a scheduled %s retry on disconnect or replacement',
+    (role) => {
+      const id = rejectCachedWakeLogin(role);
+      pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+      refuseLogin(clients.at(-1)!);
+      const refused = wakeRequest;
+      if (role === 'chat') pool.disconnect(id);
+      else pool.connect(id, settings(MESHMAPPER), { role, publishOnly: true });
+      vi.advanceTimersByTime(15_000);
+      expect(wakeRequest).toBe(refused);
+    },
+  );
+
+  it('keeps Observer connected when the renderer never answers the retry after a refusal', () => {
     const id = rejectCachedWakeLogin('feed');
     const expires = Date.now() + 3_600_000;
     pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);

@@ -43,7 +43,8 @@ interface PoolEntry {
   adapter: MeshcoreMqttAdapterClass;
   role: MeshcoreMqttRole;
   publishOnly: boolean;
-  refreshRequestId?: number;
+  /** A refused JWT backs off without accepting replies until we issue the next request. */
+  refreshRequestId?: number | 'scheduled';
   waitingForSlot?: boolean;
 }
 
@@ -362,6 +363,11 @@ export class MeshcoreMqttPool extends EventEmitter {
   }
 
   private watchWakeRequest(id: string, entry: PoolEntry): void {
+    // A cached rejection can still have a refresh in flight. A fresh rejection
+    // consumed its request already, but the same bounded timer can request another.
+    if (entry.refreshRequestId === undefined && entry.adapter.getSettings()?.tokenExpiresAt) {
+      entry.refreshRequestId = 'scheduled';
+    }
     const requestId = entry.refreshRequestId;
     if (requestId === undefined) return;
     entry.adapter.watchWakeToken(
@@ -424,16 +430,11 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const [id, entry] of [...this.entries]) {
       // Manual feeds can recover independently because publishPacketLog checks the
       // hearing radio's key. Chat has no per-message key, so cancel stale chat logins.
-      if (
-        next &&
-        entry.role === 'chat' &&
-        (entry.refreshRequestId || entry.waitingForSlot) &&
-        entry.adapter.isObserverHandoffPending()
-      ) {
+      if (next && entry.role === 'chat' && entry.adapter.isObserverHandoffPending()) {
         const settings = entry.adapter.getSettings();
         if (!settings || meshcoreMqttPubKey(settings) !== next.publicKey) {
-          delete entry.refreshRequestId;
-          delete entry.waitingForSlot;
+          this.closeEntry(id, entry);
+          continue;
         }
       }
       if (next && !moved && servesObserver(entry, next)) continue;
