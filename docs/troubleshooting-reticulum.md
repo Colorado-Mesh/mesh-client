@@ -118,7 +118,7 @@ Keep Rust current with `pnpm run update` (runs `rustup update` and rebuilds the 
    git -C .rsstack/rsReticulum apply ../../reticulum-sidecar/patches/rsReticulum-packet-tap.patch
    pnpm run reticulum:sidecar:build
    ```
-4. On **newer rsReticulum** checkouts that already include the auto-beacon utun fix upstream, only the packet-tap patch is required — `apply-rsReticulum-auto-beacon-utun.sh` is a no-op.
+4. On **newer rsReticulum** checkouts that already include the upstream auto-beacon fix, `apply-rsReticulum-auto-beacon-utun.sh` is a no-op. The reviewed `auto/mod.rs` layout also requires the `nan0` filter and one-shot echo-timeout logging markers; rerun `./scripts/clone-ratspeak-stack.sh` if an older checkout lacks them.
 
 Quit mesh-client fully, reopen, and click **Start stack** again.
 

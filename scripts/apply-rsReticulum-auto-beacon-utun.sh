@@ -9,8 +9,10 @@ source "${SCRIPT_DIR}/lib/apply-ratspeak-overlay.sh"
 PATCH_FILE="${REPO_ROOT}/reticulum-sidecar/patches/rsReticulum-auto-beacon-utun.patch"
 RNS_DIR="${RS_RETICULUM_DIR:-${REPO_ROOT}/.rsstack/rsReticulum}"
 AUTO_RS="${RNS_DIR}/crates/rns-interface/src/auto/mod.rs"
+AUTO_LAYOUT="split"
 if [[ ! -f "${AUTO_RS}" ]]; then
   AUTO_RS="${RNS_DIR}/crates/rns-interface/src/auto.rs"
+  AUTO_LAYOUT="legacy"
 fi
 
 if [[ ! -d "${RNS_DIR}/.git" ]]; then
@@ -22,6 +24,15 @@ fi
 if [[ ! -f "${PATCH_FILE}" ]]; then
   echo "error: patch not found at ${PATCH_FILE}" >&2
   exit 1
+fi
+
+# Keep older external auto.rs checkouts with the upstream VPN beacon fix compatible;
+# the current patch targets the split auto/mod.rs layout and also needs nan0/echo markers.
+if [[ "${AUTO_LAYOUT}" == "legacy" ]] \
+  && [[ -f "${AUTO_RS}" ]] \
+  && grep -Fq 'beacon_tx_backoff_secs' "${AUTO_RS}"; then
+  echo "auto-beacon utun overlay already present (legacy auto.rs layout) on rsReticulum @ $(git -C "${RNS_DIR}" rev-parse --short HEAD)"
+  exit 0
 fi
 
 # Overlay already applied, or upstream merged the current filter/backoff/echo fixes.
