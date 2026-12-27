@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events';
 
 import type { MQTTSettings, MQTTStatus } from '../renderer/lib/types';
+import { deviceSigningWsPathForHost } from '../shared/meshcoreMqttBrokers';
 import {
   MAX_MESHCORE_MQTT_CONNECTIONS,
   MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS,
@@ -71,12 +72,17 @@ export interface MeshcoreMqttTokenRefreshEvent {
   serverHost: string;
 }
 
+function brokerLogin(settings: MQTTSettings): string {
+  const key = meshcoreMqttPubKey(settings);
+  return key ? `v1_${key}` : (settings.username ?? '');
+}
+
 function sameBroker(a: MQTTSettings | null, b: MQTTSettings): boolean {
   if (!a) return false;
   return (
     a.server.trim().toLowerCase() === b.server.trim().toLowerCase() &&
     a.port === b.port &&
-    (a.username ?? '') === (b.username ?? '') &&
+    brokerLogin(a) === brokerLogin(b) &&
     mqttUsesTls(a) === mqttUsesTls(b) &&
     (a.useWebSocket === true) === (b.useWebSocket === true) &&
     (a.wsPath ?? '/mqtt') === (b.wsPath ?? '/mqtt')
@@ -93,13 +99,23 @@ function sameEndpoint(a: MQTTSettings | null, b: MQTTSettings): boolean {
  * True when a session can speak for the observed radio at one of the chosen analyzers. Whoever
  * opened it does not matter: chat, a feed, or the observer itself.
  */
-function servesObserver(entry: PoolEntry, config: MeshcoreObserverConfig): boolean {
-  const settings = entry.adapter.getSettings();
+function matchesObserver(settings: MQTTSettings | null, config: MeshcoreObserverConfig): boolean {
+  if (!settings || meshcoreMqttPubKey(settings) !== config.publicKey) return false;
+  const host = settings.server.trim().toLowerCase();
+  const path = deviceSigningWsPathForHost(host);
   return (
-    settings !== null &&
-    meshcoreMqttPubKey(settings) === config.publicKey &&
-    config.servers.includes(settings.server.trim().toLowerCase())
+    config.servers.includes(host) &&
+    path !== null &&
+    settings.port === 443 &&
+    settings.useWebSocket === true &&
+    mqttUsesTls(settings) &&
+    !settings.tlsInsecure &&
+    (settings.wsPath ?? '/mqtt') === path
   );
+}
+
+function servesObserver(entry: PoolEntry, config: MeshcoreObserverConfig): boolean {
+  return matchesObserver(entry.adapter.getSettings(), config);
 }
 
 /**
@@ -190,7 +206,7 @@ export class MeshcoreMqttPool extends EventEmitter {
     options: { role: MeshcoreMqttRole; publishOnly?: boolean },
   ): void {
     if (isMeshcoreObserverConnectionId(connectionId)) {
-      if (!this.observerNeedsSession(connectionId, settings)) return;
+      if (!this.observerNeedsSession(settings)) return;
     } else {
       this.yieldObserverSession(settings);
     }
@@ -216,17 +232,18 @@ export class MeshcoreMqttPool extends EventEmitter {
     }
     for (const [id, entry] of this.entries) {
       if (id === connectionId) continue;
-      // The observer only asks for a broker nobody live holds, and gives it up on request.
-      if (isMeshcoreObserverConnectionId(connectionId) || isMeshcoreObserverConnectionId(id)) {
-        continue;
-      }
+      // A terminal peer owns no login. A live connection with certificate checks disabled
+      // still owns its client ID, even though Observer must never share that connection.
+      const involvesObserver =
+        isMeshcoreObserverConnectionId(connectionId) || isMeshcoreObserverConnectionId(id);
+      if (involvesObserver && entry.adapter.getStatus() === 'error') continue;
       const other = entry.adapter.getSettings();
       if (sameBroker(other, settings)) {
         throw new Error(
           `MeshCore MQTT: ${settings.server.trim()}:${settings.port} with this username is already connected.`,
         );
       }
-      if (sameEndpoint(other, settings)) {
+      if (!involvesObserver && sameEndpoint(other, settings)) {
         this.onDuplicateFeedWarning?.(
           `MeshCore MQTT: another connection already targets ${settings.server.trim()}:${settings.port}; packets may be published twice.`,
         );
@@ -442,33 +459,29 @@ export class MeshcoreMqttPool extends EventEmitter {
    * False when the observer is off, the login was prepared for another radio or analyzer, or a
    * session that is up or still retrying already serves this broker.
    */
-  private observerNeedsSession(connectionId: string, settings: MQTTSettings): boolean {
+  private observerNeedsSession(settings: MQTTSettings): boolean {
     const config = this.observer?.config;
     const host = settings.server.trim().toLowerCase();
-    if (!config?.servers.includes(host) || meshcoreMqttPubKey(settings) !== config.publicKey) {
+    if (!config || !matchesObserver(settings, config)) {
       console.debug('[MeshCore MQTT] observer session no longer wanted; skipping connect');
       return false;
     }
-    return !this.hasLiveObserverSession(config, host);
-  }
-
-  private hasLiveObserverSession(config: MeshcoreObserverConfig, host: string): boolean {
     for (const entry of this.entries.values()) {
       if (entry.adapter.getStatus() === 'error' || !servesObserver(entry, config)) continue;
-      if (entry.adapter.getSettings()?.server.trim().toLowerCase() === host) return true;
+      if (entry.adapter.getSettings()?.server.trim().toLowerCase() === host) return false;
     }
-    return false;
+    return true;
   }
 
   /** Chat or a feed wants this broker: hand it over instead of holding two sessions. */
   private yieldObserverSession(settings: MQTTSettings): void {
-    const publicKey = meshcoreMqttPubKey(settings);
-    if (!publicKey) return;
+    const config = this.observer?.config;
+    if (!config || !matchesObserver(settings, config)) return;
     for (const [id, entry] of [...this.entries]) {
       if (!isMeshcoreObserverConnectionId(id)) continue;
       const own = entry.adapter.getSettings();
       if (own?.server.trim().toLowerCase() !== settings.server.trim().toLowerCase()) continue;
-      if (meshcoreMqttPubKey(own) !== publicKey) continue;
+      if (!matchesObserver(own, config)) continue;
       this.endGracefully(entry);
       entry.adapter.removeAllListeners();
       this.entries.delete(id);
@@ -633,25 +646,35 @@ export class MeshcoreMqttPool extends EventEmitter {
   }
 
   handlePowerResume(): void {
-    // A feed cannot publish chat. Give chat its login back before restarting a publish-only
-    // replacement, even when that session appears earlier in the pool.
-    const chat = this.findChatEntry()?.adapter;
-    if (chat?.getStatus() === 'error') {
-      const settings = chat.getSettings();
-      if (settings) this.yieldObserverSession(settings);
-    }
-    for (const [id, entry] of this.entries) {
+    // Restore manual sessions before their temporary observer replacements, independent of
+    // insertion order. A handoff below removes the replacement from the pool.
+    const ids = [...this.entries.keys()].sort(
+      (a, b) =>
+        Number(isMeshcoreObserverConnectionId(a)) - Number(isMeshcoreObserverConnectionId(b)),
+    );
+    for (const id of ids) {
+      const entry = this.entries.get(id);
+      if (!entry) continue;
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
       if (entry.adapter.getStatus() === 'error') {
-        // A replacement may already be using this radio's login. Resuming both would kick it.
         const config = this.observer?.config;
-        const host = entry.adapter.getSettings()?.server.trim().toLowerCase();
+        const settings = entry.adapter.getSettings();
+        if (!settings) continue;
+        // A dedicated observer cannot publish chat or a manual feed's separate area.
+        if (
+          !isMeshcoreObserverConnectionId(id) &&
+          (entry.role === 'chat' || entry.adapter.isPacketLoggerEnabled())
+        ) {
+          this.yieldObserverSession(settings);
+        }
         if (
           config &&
-          host &&
-          servesObserver(entry, config) &&
-          this.hasLiveObserverSession(config, host)
+          [...this.entries.values()].some(
+            (peer) =>
+              peer.adapter.getStatus() !== 'error' &&
+              sameBroker(peer.adapter.getSettings(), settings),
+          )
         ) {
           continue;
         }

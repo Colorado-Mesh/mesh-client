@@ -571,6 +571,108 @@ describe('MeshcoreMqttPool observer', () => {
     },
   );
 
+  it('restores a manual feed on wake so both its area and the observer area get packets', () => {
+    pool.connect(
+      'feed-1',
+      settings(LETSMESH.toUpperCase(), {
+        meshcorePacketLoggerEnabled: true,
+        topicPrefix: 'meshcore/SEA',
+        maxRetries: 1,
+      }),
+      { role: 'feed', publishOnly: true },
+    );
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus('feed-1')).toBe('error');
+    startObserver();
+
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getConnectionIds()).toEqual(['feed-1']);
+    expect(clients).toHaveLength(4);
+    const feed = clients.at(-1)!;
+    accept(feed);
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+    expect(sent(feed).map(([topic]) => topic)).toEqual([
+      `meshcore/DEN/${KEY}/status`,
+      `meshcore/DEN/${KEY}/packets`,
+      `meshcore/SEA/${KEY}/packets`,
+    ]);
+    expect(pool.getObserverState().packetsShared).toBe(1);
+  });
+
+  it.each(['observer first', 'chat first'])(
+    'rejects a competing login without sharing an unverified session (%s)',
+    (order) => {
+      const chat = () => {
+        pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH, { tlsInsecure: true }), {
+          role: 'chat',
+        });
+      };
+      if (order === 'observer first') {
+        startObserver();
+        expect(chat).toThrow(/already connected/);
+      } else {
+        chat();
+        accept(clients[0]);
+        expect(() => startObserver()).toThrow(/already connected/);
+        expect(clients[0].publish).not.toHaveBeenCalled();
+      }
+      expect(pool.getObserverState().sharedServers).toBeUndefined();
+      expect(clients).toHaveLength(1);
+    },
+  );
+
+  it('does not wake a failed unverified login alongside the verified observer', () => {
+    pool.connect(
+      MESHCORE_MQTT_CHAT_CONNECTION_ID,
+      settings(LETSMESH, { tlsInsecure: true, maxRetries: 1 }),
+      { role: 'chat' },
+    );
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getChatStatus()).toBe('error');
+    startObserver();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getChatStatus()).toBe('error');
+    expect(clients).toHaveLength(4);
+    accept(clients.at(-1)!);
+    expect(pool.getObserverState().servers[LETSMESH]).toBe('connected');
+  });
+
+  it.each([
+    ['port', { port: 8443 }],
+    ['transport', { useWebSocket: false }],
+    ['path', { wsPath: '/mqtt' }],
+    ['TLS', { tlsEnabled: false }],
+  ] as const)('never shares with custom chat on the same host with different %s', (_, fields) => {
+    const chatId = MESHCORE_MQTT_CHAT_CONNECTION_ID;
+    const custom = settings(LETSMESH, { ...fields, maxRetries: 1 });
+    const observer = startObserver();
+    pool.connect(chatId, custom, { role: 'chat' });
+    expect(observer.end).not.toHaveBeenCalled();
+    clients.at(-1)!.handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getChatStatus()).toBe('error');
+
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getConnectionIds()).toContain(LETSMESH_ID);
+    const resumed = clients.slice(3);
+    expect(resumed).toHaveLength(2);
+    for (const client of resumed) accept(client);
+    expect(pool.getObserverState().sharedServers).toBeUndefined();
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+    const dedicated = resumed.find((client) => client.options.will);
+    const chat = resumed.find((client) => !client.options.will);
+    expect(chat?.publish).not.toHaveBeenCalled();
+    expect(dedicated?.publish).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps an observer-owned session in retryingServers even when a peer feed is in terminal error', () => {
     pool.setObserver({ ...CONFIG, servers: [LETSMESH] });
     pool.connect('feed-1', settings(LETSMESH, { maxRetries: 1 }), {

@@ -74,7 +74,7 @@ Send the code on `#cm-reach` from a second radio for a direct test. If you send 
 **Behavior:**
 
 - It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
-- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the ten feed connections.
+- If chat or a feed already connects to the chosen analyzer with the same radio key, verified TLS, WebSocket path and port, the observer uses that connection. A manual feed keeps its own area even after the computer wakes. A custom connection to a different endpoint stays separate. A dedicated observer connection counts toward the ten feed connections.
 - An analyzer that refuses the login, repeatedly closes right after connecting, or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
 - If you do not use MQTT chat, you can delete the broker under **Chat connection** and keep only the Observer (or manual feeds).
 - **Disconnect all** on the MQTT card also switches the observer off.
