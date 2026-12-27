@@ -8,6 +8,14 @@
 
 export type MeshcoreMqttConnectionRole = 'chat' | 'feed';
 
+/** A refresh belongs to a single request, even if chat or a feed reuses its connection id. */
+export interface MeshcoreMqttTokenRefreshEvent {
+  connectionId: string;
+  serverHost: string;
+  requestId: number;
+  publicKey?: string;
+}
+
 /** Synthetic connection id for the single chat broker. */
 export const MESHCORE_MQTT_CHAT_CONNECTION_ID = 'chat';
 

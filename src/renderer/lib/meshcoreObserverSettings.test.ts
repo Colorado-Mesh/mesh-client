@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { deviceSigningWsPathForHost } from '@/shared/meshcoreMqttBrokers';
+
 import { DEVICE_SIGNING_MESHCORE_PRESETS } from './meshcoreMqttPresets';
 import {
   isMeshcoreObserverEnabled,
@@ -226,6 +228,7 @@ describe('meshcoreObserverSettings', () => {
     (_id, analyzer) => {
       expect(meshcoreObserverMqttSettings(analyzer, 'meshcore/DEN')).toMatchObject({
         server: analyzer.server,
+        wsPath: deviceSigningWsPathForHost(analyzer.server),
         port: 443,
         useWebSocket: true,
         tlsEnabled: true,

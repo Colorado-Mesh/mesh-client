@@ -3874,7 +3874,14 @@ ipcMain.handle(
       serverHost,
       token,
       expiresAt,
-    }: { connectionId?: string; serverHost?: string; token: string; expiresAt: number },
+      requestId,
+    }: {
+      connectionId?: string;
+      serverHost?: string;
+      token: string;
+      expiresAt: number;
+      requestId?: number;
+    },
   ) => {
     assertIpcSender(event, 'mqtt:updateMeshcoreToken');
     try {
@@ -3894,7 +3901,10 @@ ipcMain.handle(
         throw new Error('mqtt:updateMeshcoreToken: expiresAt must be a finite number');
       }
       console.debug('[IPC] mqtt:updateMeshcoreToken', sanitizeLogMessage(id), expiresAt);
-      meshcoreMqttPool.updateToken(id, token, expiresAt, serverHost);
+      if (requestId !== undefined && (!Number.isSafeInteger(requestId) || requestId <= 0)) {
+        throw new Error('mqtt:updateMeshcoreToken: invalid request id');
+      }
+      meshcoreMqttPool.updateToken(id, token, expiresAt, serverHost, requestId);
     } catch (err) {
       console.error(
         'mcL0094 [IPC] mqtt:updateMeshcoreToken failed:',

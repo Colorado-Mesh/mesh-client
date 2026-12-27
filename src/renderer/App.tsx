@@ -493,7 +493,11 @@ import {
   type LauncherMapModeItem,
   type LauncherSettingItem,
 } from './lib/launcherDestinations';
-import { generateLetsMeshAuthToken, readMeshcoreIdentityAsync } from './lib/letsMeshJwt';
+import {
+  generateLetsMeshAuthToken,
+  meshcoreClientKeyHexFromIdentity,
+  readMeshcoreIdentityAsync,
+} from './lib/letsMeshJwt';
 import { hydrateLoraBlocklists } from './lib/loraBlocklist';
 import { memoryRelief, resolveMemoryProfile } from './lib/memoryProfile';
 import { loadMeshcomCallsignWatchlist } from './lib/meshcom/meshcomCallsignWatchlist';
@@ -5810,27 +5814,31 @@ function AppContent() {
 
   // ─── LetsMesh JWT proactive/reactive refresh ──────────────────────
   useEffect(() => {
-    const off = window.electronAPI.mqtt.onRequestTokenRefresh(({ connectionId, serverHost }) => {
-      const doRefresh = async () => {
-        try {
-          const identity = await readMeshcoreIdentityAsync();
-          if (!identity?.private_key || !identity?.public_key) {
-            console.warn('mcL0348 [App] token refresh requested but no identity available');
-            return;
+    const off = window.electronAPI.mqtt.onRequestTokenRefresh(
+      ({ connectionId, serverHost, requestId, publicKey }) => {
+        const doRefresh = async () => {
+          try {
+            const identity = await readMeshcoreIdentityAsync();
+            if (!identity?.private_key || !identity?.public_key) {
+              console.warn('mcL0348 [App] token refresh requested but no identity available');
+              return;
+            }
+            if (publicKey && meshcoreClientKeyHexFromIdentity(identity) !== publicKey) return;
+            const { token, expiresAt } = await generateLetsMeshAuthToken(identity, serverHost);
+            await window.electronAPI.mqtt.updateMeshcoreToken(
+              connectionId,
+              serverHost,
+              token,
+              expiresAt,
+              requestId,
+            );
+          } catch (e) {
+            console.warn('mcL0349 [App] token refresh failed ' + errLikeToLogString(e));
           }
-          const { token, expiresAt } = await generateLetsMeshAuthToken(identity, serverHost);
-          await window.electronAPI.mqtt.updateMeshcoreToken(
-            connectionId,
-            serverHost,
-            token,
-            expiresAt,
-          );
-        } catch (e) {
-          console.warn('mcL0349 [App] token refresh failed ' + errLikeToLogString(e));
-        }
-      };
-      void doRefresh();
-    });
+        };
+        void doRefresh();
+      },
+    );
     return off;
   }, []);
 

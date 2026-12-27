@@ -2,6 +2,7 @@ import { MAX_MESHCORE_OBSERVER_ANALYZERS } from '@/shared/meshcoreObserver';
 import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 import { MQTT_MAX_RECONNECT_ATTEMPTS } from '@/shared/meshtasticMqttReconnect';
 
+import { unsupportedColoradoMeshIata } from './coloradoMeshIata';
 import { errLikeToLogString } from './errLikeToLogString';
 import {
   CHIMESH_HOST,
@@ -245,7 +246,17 @@ export function turnOffMeshcoreObserver(): void {
   }
 }
 
-/** Enough chosen to start: an area and at least one analyzer. */
+/** Keep the saved choice, but never send a rejected area over a dedicated or shared session. */
+export function eligibleMeshcoreObserverAnalyzers(settings: MeshcoreObserverSettings) {
+  if (!meshcoreObserverReady(settings)) return [];
+  return MESHCORE_OBSERVER_ANALYZERS.filter(
+    ({ id }) =>
+      settings.analyzers.includes(id) &&
+      (id !== 'coloradomesh' || unsupportedColoradoMeshIata(settings.topicPrefix) === null),
+  );
+}
+
+/** The two choices are filled in. An unsupported area has its own warning in the panel. */
 export function meshcoreObserverReady(settings: MeshcoreObserverSettings): boolean {
   return settings.topicPrefix !== '' && settings.analyzers.length > 0;
 }

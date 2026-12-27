@@ -137,7 +137,7 @@ const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 3;
 export class MeshcoreMqttAdapter extends EventEmitter {
   private readonly protocol: 'meshcore' | 'meshcom';
   /** `role:connectionId` label so multi-broker pool retry churn is attributable in logs. */
-  private readonly connectionLabel: string | null;
+  private connectionLabel: string | null;
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
   private clientIdStr = '';
@@ -171,6 +171,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   private pendingReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   /** Short-circuit JWT reconnect backoff after macOS wake. */
   private powerWakeReconnect = false;
+  /** A manual session is trying to reclaim a working Observer login after wake. */
+  private observerHandoffPending = false;
   /** Grace period before expiry to trigger proactive refresh (5 minutes in ms). */
   private static readonly TOKEN_GRACE_PERIOD_MS = 5 * 60 * 1000;
   /** Proactive refresh schedule (50 minutes in ms = 90% of 60-minute token). */
@@ -224,6 +226,61 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     return this.lastSettings;
   }
 
+  /** Only a still-unaccepted or immediately rejected wake login needs a fresh attempt. */
+  isObserverHandoffPending(): boolean {
+    return this.observerHandoffPending;
+  }
+
+  /**
+   * The pool matched a recovered Observer login to the same signed radio and endpoint.
+   * Both roles are publish-only on v1 brokers. Keep the accepted socket's credentials,
+   * refresh deadline and watchdog, but use the manual owner's routing and retry policy.
+   */
+  adoptManualRole(manual: MeshcoreMqttAdapter): void {
+    if (!this.lastSettings || !manual.lastSettings || this.status !== 'connected') {
+      throw new Error('MeshCore MQTT: missing session during Observer handoff');
+    }
+    this.lastSettings = {
+      ...this.lastSettings,
+      topicPrefix: manual.lastSettings.topicPrefix,
+      meshcorePacketLoggerEnabled: manual.isPacketLoggerEnabled(),
+      maxRetries: manual.lastSettings.maxRetries,
+    };
+    this.retryCount = Math.max(this.retryCount, manual.retryCount);
+    this.connectionLabel = manual.connectionLabel;
+    this.publishOnly = manual.publishOnly;
+    this.resolveWill = manual.resolveWill;
+  }
+
+  private get retryLimit(): number {
+    return Math.max(
+      1,
+      Math.min(
+        this.lastSettings?.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS,
+        MQTT_MAX_RECONNECT_ATTEMPTS,
+      ),
+    );
+  }
+
+  /**
+   * A rejected wake login has released its slot, so its normal socket retry is inactive.
+   * Give the renderer another chance to sign without reopening the expired login.
+   */
+  watchWakeToken(isCurrent: () => boolean): void {
+    if (!this.observerHandoffPending || this.status !== 'error') return;
+    this.clearTokenRefreshTimer();
+    this.tokenRefreshTimer = setTimeout(() => {
+      this.tokenRefreshTimer = null;
+      if (!isCurrent() || !this.lastSettings || this.status !== 'error') return;
+      if (this.retryCount >= this.retryLimit) {
+        this.setError('MQTT token refresh timed out. Reconnect to try again.');
+        return;
+      }
+      this.retryCount++;
+      this.emit(MeshcoreMqttAdapter.EVENT_TOKEN_REFRESH_NEEDED, this.lastSettings.server);
+    }, MeshcoreMqttAdapter.PENDING_RECONNECT_TIMEOUT_MS);
+  }
+
   getTokenInfo(serverHost: string): { token: string; expiresAt: number } | null {
     const settings = this.lastSettings;
     if (!settings?.server || settings.server !== serverHost) return null;
@@ -255,7 +312,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.lastSettings.password = token;
     this.lastSettings.tokenExpiresAt = expiresAt;
     this.clearTokenRefreshTimer();
-    if (this.pendingReconnect) {
+    // A wake reply can land between a socket error and its close. Replace that socket
+    // in place, preserving the retry budget and any backoff already scheduled.
+    if (
+      this.pendingReconnect ||
+      (this.observerHandoffPending && this.status === 'disconnected' && !this.reconnectTimer)
+    ) {
       this.pendingReconnect = false;
       if (this.pendingReconnectTimer) {
         clearTimeout(this.pendingReconnectTimer);
@@ -351,7 +413,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
   }
 
-  private setError(message: string): void {
+  private setError(message: string, awaitingWakeToken = false): void {
+    this.observerHandoffPending = awaitingWakeToken;
     this.status = 'error';
     this.linkStats.noteDisconnected();
     this.emit('status', 'error');
@@ -405,6 +468,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.lastTransientError = null;
     this.lastConnected = null;
     this.publishOnly = false;
+    this.observerHandoffPending = false;
     this.resolveWill = null;
     const stale = this.client;
     this.client = null;
@@ -418,7 +482,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
   connect(
     settings: MQTTSettings,
-    options?: { publishOnly?: boolean; will?: () => MeshcoreMqttWill | null },
+    options?: {
+      publishOnly?: boolean;
+      observerHandoff?: boolean;
+      will?: () => MeshcoreMqttWill | null;
+    },
   ): void {
     const topicPrefix = settings.topicPrefix ?? '';
     if (topicPrefix.includes('+') || topicPrefix.includes('#')) {
@@ -428,12 +496,15 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       );
       return;
     }
+    // Reclaiming a slot with a late credential continues the current wake attempt.
+    const priorRetries = options?.observerHandoff ? this.retryCount : 0;
     this.disconnect();
     this.publishOnly = options?.publishOnly === true;
+    this.observerHandoffPending = options?.observerHandoff === true;
     this.resolveWill = options?.will ?? null;
     this.lastSettings = settings;
     this.linkStats.beginSession(mqttUsesTls(settings));
-    this.retryCount = 0;
+    this.retryCount = priorRetries;
     this._doConnect(settings);
   }
 
@@ -446,6 +517,9 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // stability rule here (e.g. proactive JWT reconnect via updateToken) and drop the
       // prior CONNACK timestamp so the successor cannot inherit it.
       if (this.lastConnected != null) {
+        // A late token can replace a still-connecting wake socket. Keep the handoff in
+        // that case, but a renewal of an accepted login is a normal reconnect.
+        this.observerHandoffPending = false;
         const sessionDuration = Date.now() - this.lastConnected;
         if (sessionDuration >= this.stableSessionThresholdMs) {
           this.retryCount = 0;
@@ -453,11 +527,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         }
       }
       this.lastConnected = null;
-      // A session that left a will says goodbye first, or a login renewal would make the
-      // broker announce it as offline.
-      if (this.client.options.will) void endMqttClientGracefully(this.client);
-      else forceEndMqttClient(this.client);
+      // Detach before end: even a synchronous close belongs to the previous socket.
+      // A graceful goodbye prevents the broker announcing the login renewal as offline.
+      const stale = this.client;
       this.client = null;
+      if (stale.options.will) void endMqttClientGracefully(stale);
+      else forceEndMqttClient(stale);
     }
     const isV1Username = /^v1_[0-9a-f]{64}$/i.test(settings.username ?? '');
     const clientId = isV1Username
@@ -534,6 +609,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     // — mqtt.js can still emit after end() — cannot touch lastPacketReceivedAt or consume
     // the new session's first-ping logs.
     const sessionClient = this.client;
+    let loginRejected = false;
     attachMqttLinkStats(sessionClient, this.linkStats, () => this.client === sessionClient);
     sessionClient.on('error', (err: Error & { code?: unknown }) => {
       if (this.client !== sessionClient) return;
@@ -582,6 +658,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         }
         return;
       }
+      // mqtt.js reports MQTT 3.1.1 CONNACK failures as numeric codes. Code 3 means
+      // server unavailable. Socket and DNS errors also keep their normal retry budget.
+      if (err.code === 1 || err.code === 2 || err.code === 4 || err.code === 5) {
+        loginRejected = true;
+      }
       console.error(`mcL0234 ${this.logPrefix} client error`, sanitized);
       this.emit('error', message);
       // Unblock the UI immediately — 'close' may arrive many seconds later.
@@ -600,8 +681,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // Leave this.client set so the session close handler still matches and
       // schedules its bounded retry. Nulling first makes close return early,
       // leaks the ping/watchdog timers, and sticks MQTT until a manual connect.
-      forceEndMqttClient(this.client);
       this.setStatus('disconnected');
+      forceEndMqttClient(sessionClient);
     }, MESHCORE_MQTT_CONNECT_ACK_MS);
     sessionClient.on('connect', () => {
       if (this.client !== sessionClient) return;
@@ -620,6 +701,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       );
       this.clientIdStr = this.client?.options?.clientId ?? '';
       this.lastConnected = Date.now();
+      this.observerHandoffPending = false;
       this.lastPacketReceivedAt = Date.now();
       this.lastTransientError = null;
       this.setStatus('connected');
@@ -795,13 +877,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         return;
       }
 
-      const maxRetries = Math.max(
-        1,
-        Math.min(
-          this.lastSettings!.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS,
-          MQTT_MAX_RECONNECT_ATTEMPTS,
-        ),
-      );
+      const maxRetries = this.retryLimit;
 
       if (this.retryCount >= maxRetries) {
         const detail = `Connection lost after ${maxRetries} reconnect attempt${maxRetries === 1 ? '' : 's'}`;
@@ -813,6 +889,13 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         return;
       }
 
+      // Only an explicit refusal can release the slot early. Once acknowledged,
+      // a wake login follows the same rapid-drop threshold as any other session.
+      if (this.observerHandoffPending && loginRejected && this.resolveWill?.()) {
+        this.clearTokenRefreshTimer();
+        this.setError('MQTT session failed to resume. Observer will reconnect separately.', true);
+        return;
+      }
       this.retryCount++;
 
       const isJwtBroker = !!this.lastSettings?.tokenExpiresAt;
@@ -941,9 +1024,10 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   }
 
   /** Reset watchdog baseline and reconnect after wake when settings remain active. */
-  handlePowerResume(): void {
+  handlePowerResume({ observerHandoff = false }: { observerHandoff?: boolean } = {}): void {
     this.lastPacketReceivedAt = Date.now();
     this.clearConnectionWatchdog();
+    this.clearTokenRefreshTimer();
     if (!this.lastSettings) return;
     console.debug(`${this.logPrefix} power resume — scheduling reconnect`);
     this.retryCount = 0;
@@ -951,6 +1035,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.lastTransientError = null;
     this.lastConnected = null;
     this.powerWakeReconnect = true;
+    this.observerHandoffPending = observerHandoff;
     this.clearReconnectTimer();
     if (this.pendingReconnectTimer) {
       clearTimeout(this.pendingReconnectTimer);
@@ -958,8 +1043,9 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     this.pendingReconnect = false;
     if (this.client) {
-      forceEndMqttClient(this.client);
+      const stale = this.client;
       this.client = null;
+      forceEndMqttClient(stale);
     }
     if (this.status === 'error') {
       this.status = 'disconnected';

@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { touch } from '@/shared/touch';
 
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import * as mqttIdentity from '../lib/meshcoreMqttIdentityExport';
+import * as selfTelemetry from '../lib/meshcoreSelfTelemetryRpc';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
@@ -322,6 +324,50 @@ describe('useMeshcoreRuntime initConn RPC ordering', () => {
       await result.current.disconnect();
     });
     unmount();
+  });
+
+  it('tcp: a telemetry error cannot interrupt a pending MQTT key export', async () => {
+    const key = deferred<boolean>();
+    const exporting = vi
+      .spyOn(mqttIdentity, 'exportAndPersistMeshcoreMqttIdentity')
+      .mockReturnValue(key.promise);
+    const telemetry = vi
+      .spyOn(selfTelemetry, 'runMeshcoreSelfTelemetryRequest')
+      .mockRejectedValue(new Error('unsupported telemetry'));
+    getSelfInfoMock.mockResolvedValue(selfInfoPayload);
+    getContactsMock.mockResolvedValue([]);
+    getChannelsMock.mockResolvedValue([]);
+    const { result, unmount } = renderHook(() => useMeshcoreRuntime());
+    try {
+      let connecting: Promise<void> | undefined;
+      await act(async () => {
+        connecting = result.current.connect('tcp', '192.168.88.29:5050');
+        await Promise.resolve();
+      });
+      await waitFor(
+        () => {
+          expect(exporting).toHaveBeenCalledOnce();
+        },
+        { timeout: 4000 },
+      );
+      const callsWhileExportPending = telemetry.mock.calls.length;
+      await act(async () => {
+        key.resolve(true);
+        await connecting;
+      });
+      expect(callsWhileExportPending).toBe(0);
+      await waitFor(() => {
+        expect(telemetry).toHaveBeenCalledOnce();
+      });
+    } finally {
+      key.resolve(false);
+      await act(async () => {
+        await result.current.disconnect();
+      });
+      unmount();
+      telemetry.mockRestore();
+      exporting.mockRestore();
+    }
   });
 
   it('tcp: getContacts waits for getSelfInfo; getChannels runs after contacts (sequential, not parallel)', async () => {

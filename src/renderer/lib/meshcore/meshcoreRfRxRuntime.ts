@@ -299,18 +299,14 @@ function appendMeshcoreRfSignalTelemetry(
   deps.setSignalTelemetry((prev) => [...prev, sigPoint].slice(-MAX_TELEMETRY_POINTS));
 }
 
-/**
- * Raw packet log: always run the in-house MeshCore parse (LOG_RX is MeshCore RF only). Do not
- * gate on `classifyPayload` — Meshtastic-shaped heuristics can mis-label MeshCore frames.
- */
 function buildMeshcoreRfParseContext(
   rawU8: Uint8Array,
+  parsed: MeshcoreRfParseContext['parsed'],
   pubKeyPrefixMap: Map<string, number>,
   selfPublicKey: Uint8Array | null,
   /** Live session identity; transport codes are saved to its contact row only. */
   identityId: string | null,
 ): MeshcoreRfParseContext {
-  const parsed = parseMeshCoreRfPacket(rawU8);
   if (parsed.ok) {
     const fromNodeId = meshcoreRawPacketResolveFromParsed(parsed, pubKeyPrefixMap, selfPublicKey);
     if (fromNodeId != null && parsed.transportCodes) {
@@ -802,9 +798,9 @@ function recordMeshcoreForeignLoraFingerprint(
     );
 }
 
-/** `frame` is null for a packet that could not be decoded: nothing an analyzer can use. */
+/** Only decoded version-zero RF frames reach this publisher. */
 function publishMeshcoreRfMqttPacketLog(
-  frame: Uint8Array | null,
+  frame: Uint8Array,
   snr: number,
   rssi: number,
   deps: Pick<
@@ -816,7 +812,7 @@ function publishMeshcoreRfMqttPacketLog(
     | 'mqttPacketLogBucket'
   >,
 ): void {
-  if (!frame || !deps.isMqttPublishEligible()) return;
+  if (!deps.isMqttPublishEligible()) return;
   const nowMs = Date.now();
   if (!tryTakeMeshcoreMqttPacketLogToken(deps.mqttPacketLogBucket, nowMs)) return;
   // Until a newly connected radio has introduced itself, this still describes the last one.
@@ -824,7 +820,8 @@ function publishMeshcoreRfMqttPacketLog(
   const self = info && pubkeyToNodeId(info.publicKey) === deps.myNodeNumRef.current ? info : null;
   void window.electronAPI.mqtt
     .publishMeshcorePacketLog({
-      origin: self?.name ?? 'mesh-client',
+      // Match observer status. Companions can return an empty name, which IPC rejects.
+      origin: self?.name.trim() || 'mesh-client',
       ...(self?.publicKey ? { publicKey: bytesToHex(self.publicKey) } : {}),
       snr,
       rssi,
@@ -922,12 +919,7 @@ function applyMeshcoreHeardRepeatFromRfRx(
   });
 }
 
-/**
- * Full RF RX (event 136) handling: device log + signal telemetry, raw packet log with hop/foreign
- * LoRa bridging, and throttled MQTT packet-log publish. Mirrors the original inline
- * `handleRfRx` — including its early return once the foreign-LoRa proximity gate fails, which
- * skips the generic fingerprinting pass and the MQTT publish below it.
- */
+/** Handle a companion LOG_RX (event 136), including overheard copies of our own messages. */
 export function handleMeshcoreRfRx(payload: MeshcoreRfRxPayload, deps: MeshcoreRfRxDeps): void {
   perfSpanSync('rf:meshcore:rfRx', () => {
     handleMeshcoreRfRxInner(payload, deps);
@@ -937,6 +929,12 @@ export function handleMeshcoreRfRx(payload: MeshcoreRfRxPayload, deps: MeshcoreR
 function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfRxDeps): void {
   const { lastSnr: snr, lastRssi: rssi, raw: rawU8 } = payload;
   const now = Date.now();
+  // Range Check orders receipts by arrival. Forward the validated frame before rebuilding
+  // the node map or attributing repeaters. The generic LoRa classifier can mislabel MeshCore.
+  const parsed = rawU8 ? parseMeshCoreRfPacket(rawU8) : null;
+  if (rawU8 && parsed?.ok && rawU8[0] < 0x40) {
+    publishMeshcoreRfMqttPacketLog(rawU8, snr, rssi, deps);
+  }
   const loraPacketClass = rawU8 ? classifyPayload(rawU8) : null;
 
   // `readNodes()` materializes a fresh Map from identity records; snapshot once per RF packet
@@ -955,14 +953,14 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
   appendMeshcoreRfDeviceLog(deps, now, senderInfo, snr, rssi);
   appendMeshcoreRfSignalTelemetry(deps, now, snr, rssi);
 
-  let decodedFrame: Uint8Array | null = null;
   let skipForeignLoraFingerprint = false;
 
-  if (rawU8) {
+  if (rawU8 && parsed) {
     const isDatagram =
       rawU8.length > 0 && meshcoreIsDatagramPayloadType(meshCorePayloadTypeNibble(rawU8[0]));
     const ctx = buildMeshcoreRfParseContext(
       rawU8,
+      parsed,
       deps.pubKeyPrefixMapRef.current,
       meshcoreRfSelfPublicKey(deps),
       deps.meshcoreIdentityIdRef.current,
@@ -1030,8 +1028,6 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
       });
     }
 
-    // Bits 6-7 are the payload version. Firmware sends 0, and main uploads nothing else.
-    if (ctx.parseOk && rawU8[0] < 0x40) decodedFrame = rawU8;
     meshcoreRecordRfNoisePorts(ctx, effectiveFromNodeId, isDatagram, cachedDeps);
 
     const bridgeResult = bridgeMeshcoreRfToForeignLora(
@@ -1049,5 +1045,4 @@ function handleMeshcoreRfRxInner(payload: MeshcoreRfRxPayload, deps: MeshcoreRfR
   if (!skipForeignLoraFingerprint) {
     recordMeshcoreForeignLoraFingerprint(rawU8, loraPacketClass, snr, rssi, cachedDeps);
   }
-  publishMeshcoreRfMqttPacketLog(decodedFrame, snr, rssi, deps);
 }

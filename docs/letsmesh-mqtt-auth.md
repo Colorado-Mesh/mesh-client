@@ -59,7 +59,13 @@ An observer uploads what one radio hears, plus that radio's own status, the way 
 
 **Turn it on:** Connection → MQTT → **Observer**. Pick an **Area IATA** and up to ten analyzers: LetsMesh (US or EU), MeshMapper, Colorado Mesh (Colorado only), Waev, Meshat.se, MeshCore.CA, EastMesh, RF Lab, or Chicagoland Mesh. Nothing is sent until an area and an analyzer are chosen and a MeshCore radio is connected. Colorado Mesh only accepts its 16 Colorado regional airport codes (`ALS`, `ASE`, `CEZ`, `COS`, `DEN`, `DRO`, `EGE`, `FNL`, `GJT`, `GUC`, `HDN`, `LAA`, `MTJ`, `PUB`, `STK`, `TEX`) or `test`; mesh-client warns if another code (such as `WBU`) is selected and offers the nearest Colorado region code.
 
-**What is shared:** every MeshCore packet the radio hears, and the radio's name, public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
+If the area is unsupported, the observer skips Colorado Mesh until you select an accepted area. Other selected analyzers keep using the area you chose.
+
+**Checking with Colorado Mesh Range Check:** On the [Range Check dashboard](https://rangecheck.meshcore.coloradomesh.org), select your observer **before generating a new code**. An observer marked **available** is outside the default targets. A code keeps its original selection. **No map** means the observer has no known coordinates and can still report a receipt.
+
+Send the code on `#cm-reach` from a second radio for a direct test. If you send from the observer radio itself, it must hear a copy over the air, such as a repeater forwarding the message. The send acknowledgement alone does not count. Range Check orders receipts by when they arrive at the server.
+
+**What is shared:** every MeshCore packet the radio hears, and the radio's name (or `mesh-client` if blank), public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
 
 **What it needs:** the radio's private key, because analyzers check a login signed with it ([Manual token](#manual-token) explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.
 
@@ -68,7 +74,7 @@ An observer uploads what one radio hears, plus that radio's own status, the way 
 **Behavior:**
 
 - It starts by itself when a MeshCore radio connects, and after a restart, for as long as the switch is on. Switching it off, disconnecting the radio, or quitting reports `offline`.
-- If chat or a feed already holds a connection to a chosen analyzer with the same login, the observer uses it, and a feed set to another area still gets every packet under its own. Otherwise it opens its own, which counts toward the ten feed connections.
+- If chat or a feed already connects to the chosen analyzer with the same radio key, verified TLS, WebSocket path and port, the observer uses that connection. A manual feed keeps its own area even after the computer wakes. A custom connection to a different endpoint stays separate. A dedicated observer connection counts toward the ten feed connections.
 - An analyzer that refuses the login, repeatedly closes right after connecting, or stays unreachable is shown in the section with **Retry**, and is tried again every 30 minutes.
 - If you do not use MQTT chat, you can delete the broker under **Chat connection** and keep only the Observer (or manual feeds).
 - **Disconnect all** on the MQTT card also switches the observer off.

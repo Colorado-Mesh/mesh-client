@@ -31,12 +31,12 @@ import {
   meshcoreObserverProfileIdFromEvent,
 } from './meshcoreObserverFlags';
 import {
+  eligibleMeshcoreObserverAnalyzers,
   loadMeshcoreObserverSettings,
   MESHCORE_OBSERVER_ANALYZERS,
   type MeshcoreObserverAnalyzer,
   type MeshcoreObserverAnalyzerId,
   meshcoreObserverMqttSettings,
-  meshcoreObserverReady,
 } from './meshcoreObserverSettings';
 import { meshcoreSelfInfoBwToDisplayKhz, meshcoreSelfInfoFreqToDisplayHz } from './meshcoreUtils';
 
@@ -156,7 +156,8 @@ async function runPass(
 ): Promise<void> {
   const settings = loadMeshcoreObserverSettings(profileIdOverride);
   if (!settings.enabled) return rest('off');
-  if (!meshcoreObserverReady(settings)) return rest('setup');
+  const analyzers = eligibleMeshcoreObserverAnalyzers(settings);
+  if (!analyzers.length) return rest('setup');
   const radio = observedRadio(useMeshcoreObserverStore.getState().radio);
   if (!radio) return rest('radio');
   // The login must be signed by the radio that is connected now, not by one used earlier.
@@ -168,7 +169,6 @@ async function runPass(
     return rest('key');
   }
 
-  const analyzers = MESHCORE_OBSERVER_ANALYZERS.filter(({ id }) => settings.analyzers.includes(id));
   mainObserving = true;
   await window.electronAPI.mqtt.setMeshcoreObserver({
     ...radio,
