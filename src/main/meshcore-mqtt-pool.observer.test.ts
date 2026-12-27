@@ -742,18 +742,26 @@ describe('MeshcoreMqttPool observer', () => {
     (role) => {
       const id = rejectCachedWakeLogin(role);
       const temporary = startObserver();
+      const status = vi.fn();
+      const clientId = vi.fn();
+      pool.on('status', status);
+      pool.on('clientId', clientId);
       const expires = Date.now() + 3_600_000;
       pool.updateToken(id, 'wrong', expires, MESHMAPPER, wakeRequest);
       pool.updateToken(id, 'stale', Date.now(), LETSMESH, wakeRequest);
       expect(temporary.end).not.toHaveBeenCalled();
       expect(pool.getTokenInfo(id)?.token).toBe('token');
       pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
-      expect(temporary.end).toHaveBeenCalledOnce();
+      expect(temporary.end).not.toHaveBeenCalled();
       expect(pool.getConnectionIds()).toEqual([id]);
-      expect(pool.getTokenInfo(id)?.token).toBe('fresh');
-      expect(clients).toHaveLength(6);
+      expect(clients).toHaveLength(5);
+      expect(status.mock.calls.map(([event]) => event)).toEqual([
+        { connectionId: id, role, status: 'connected' },
+        { connectionId: LETSMESH_ID, role: 'feed', status: 'disconnected' },
+      ]);
+      expect(clientId).toHaveBeenCalledWith({ connectionId: id, role, clientId: `v1_${KEY}` });
       const manual = clients.at(-1)!;
-      accept(manual);
+      expect(manual).toBe(temporary);
       if (role === 'chat') pool.publishChat({ v: 1, text: 'hello', channelIdx: 0 });
       pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
       expect(sent(manual).map(([topic]) => topic)).toEqual([
@@ -765,6 +773,110 @@ describe('MeshcoreMqttPool observer', () => {
       expect(pool.getObserverState().packetsShared).toBe(1);
     },
   );
+
+  it.each(['chat', 'feed'] as const)(
+    'retains only the adopted %s permissions after switch off',
+    (role) => {
+      const id = rejectCachedWakeLogin(role);
+      const login = settings(LETSMESH, {
+        tokenExpiresAt: Date.now() + 305_000,
+        meshcorePacketLoggerEnabled: true,
+      });
+      pool.connect(LETSMESH_ID, login, { role: 'feed', publishOnly: true });
+      const live = clients.at(-1)!;
+      accept(live);
+      const refresh = vi.fn();
+      pool.on('proactiveTokenRefresh', refresh);
+      pool.updateToken(id, 'renewed', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+      expect(pool.getTokenInfo(id)?.expiresAt).toBe(login.tokenExpiresAt);
+      pool.setObserver(null);
+      pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+      if (role === 'chat') pool.publishChat({ v: 1, text: 'only chat', channelIdx: 0 });
+      expect(sent(live).map(([topic]) => topic)).toEqual([
+        `meshcore/DEN/${KEY}/status`,
+        `meshcore/DEN/${KEY}/status`,
+        `meshcore/SEA/${KEY}/${role === 'chat' ? 'chat' : 'packets'}`,
+      ]);
+      expect(statuses(live)).toEqual(['online', 'offline']);
+      vi.advanceTimersByTime(5_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      const request = refresh.mock.calls[0][0];
+      expect(request).toMatchObject({ connectionId: id, publicKey: KEY });
+      pool.updateToken(id, 'next', Date.now() + 3_600_000, LETSMESH, request.requestId);
+      expect(live.end).toHaveBeenCalledOnce();
+      expect(clients.at(-1)!.options.will).toBeUndefined();
+    },
+  );
+
+  it('renews a live observer request under the new ID and retains the will on reconnect', () => {
+    const id = rejectCachedWakeLogin('feed');
+    const request = wakeRequest;
+    const refresh = vi.fn();
+    pool.on('proactiveTokenRefresh', refresh);
+    pool.connect(LETSMESH_ID, settings(LETSMESH, { tokenExpiresAt: Date.now() + 301_000 }), {
+      role: 'feed',
+      publishOnly: true,
+    });
+    const live = clients.at(-1)!;
+    accept(live);
+    vi.advanceTimersByTime(1_000);
+    const expires = Date.now() + 3_600_000;
+    pool.updateToken(id, 'fresh', expires, LETSMESH, request);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    const [[old], [current]] = refresh.mock.calls;
+    expect(old.connectionId).toBe(LETSMESH_ID);
+    expect(current.connectionId).toBe(id);
+    expect(current.requestId).not.toBe(old.requestId);
+    pool.updateToken(LETSMESH_ID, 'stale', expires, LETSMESH, old.requestId);
+    expect(live.end).not.toHaveBeenCalled();
+    pool.updateToken(id, 'renewed', expires, LETSMESH, current.requestId);
+    expect(live.end).toHaveBeenCalledOnce();
+    expect(clients.at(-1)!.options.will?.topic).toBe(`meshcore/DEN/${KEY}/status`);
+  });
+
+  it('reuses the final feed slot when a late reply matches a connected Observer', () => {
+    const id = rejectCachedWakeLogin('feed');
+    const live = startObserver();
+    for (let i = 0; i < 9; i++) {
+      pool.connect(`extra-${i}`, settings(`other-${i}.example.org`), {
+        role: 'feed',
+        publishOnly: true,
+      });
+    }
+    const before = clients.length;
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+    expect(pool.getStatus(id)).toBe('connected');
+    expect(pool.getConnectionIds()).toHaveLength(10);
+    expect(clients).toHaveLength(before);
+    expect(live.end).not.toHaveBeenCalled();
+  });
+
+  it('does not hand a recovered Colorado Observer to a feed with a rejected area on wake', () => {
+    const host = 'mqtt.meshcore.coloradomesh.org';
+    pool.connect(
+      'old',
+      settings(host, {
+        topicPrefix: 'meshcore/WBU',
+        meshcorePacketLoggerEnabled: true,
+        maxRetries: 1,
+      }),
+      { role: 'feed', publishOnly: true },
+    );
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersToNextTimer();
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus('old')).toBe('error');
+    pool.setObserver({ ...CONFIG, servers: [host] });
+    const observerId = meshcoreObserverConnectionId('coloradomesh');
+    pool.connect(observerId, settings(host), { role: 'feed', publishOnly: true });
+    accept(clients.at(-1)!);
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    accept(clients.at(-1)!);
+    expect(pool.getStatus('old')).toBe('error');
+    expect(pool.getStatus(observerId)).toBe('connected');
+    expect(pool.getObserverState().sharedServers).toBeUndefined();
+  });
 
   it('only the current request can recover a replacement login on the same broker', () => {
     const id = rejectCachedWakeLogin('chat');
@@ -933,8 +1045,8 @@ describe('MeshcoreMqttPool observer', () => {
     expect(wakeRequest).not.toBe(missed);
     expect(temporary.end).not.toHaveBeenCalled();
     pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
-    expect(temporary.end).toHaveBeenCalledOnce();
-    accept(clients.at(-1)!);
+    expect(temporary.end).not.toHaveBeenCalled();
+    expect(clients.at(-1)).toBe(temporary);
     expect(pool.getStatus(id)).toBe('connected');
   });
 
@@ -1022,11 +1134,12 @@ describe('MeshcoreMqttPool observer', () => {
       expect(wakeRequest).not.toBe(refused);
       expect(observer.end).not.toHaveBeenCalled();
       pool.updateToken(id, 'retry', expires, LETSMESH, wakeRequest);
-      expect(observer.end).toHaveBeenCalledOnce();
-      accept(clients.at(-1)!);
+      expect(observer.end).not.toHaveBeenCalled();
+      expect(clients.at(-1)).toBe(observer);
       expect(pool.getStatus(id)).toBe('connected');
-      expect(pool.getTokenInfo(id)?.token).toBe('retry');
       expect(pool.getObserverState().sharedServers).toEqual([LETSMESH]);
+      observer.handlers.get('close')?.();
+      expect(pool.getStatus(id)).toBe('error');
     },
   );
 

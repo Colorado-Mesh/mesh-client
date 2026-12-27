@@ -137,7 +137,7 @@ const MESHCORE_MQTT_RAPID_DROP_ERROR_THRESHOLD = 3;
 export class MeshcoreMqttAdapter extends EventEmitter {
   private readonly protocol: 'meshcore' | 'meshcom';
   /** `role:connectionId` label so multi-broker pool retry churn is attributable in logs. */
-  private readonly connectionLabel: string | null;
+  private connectionLabel: string | null;
   private client: mqtt.MqttClient | null = null;
   private status: MQTTStatus = 'disconnected';
   private clientIdStr = '';
@@ -229,6 +229,27 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   /** Only a still-unaccepted or immediately rejected wake login needs a fresh attempt. */
   isObserverHandoffPending(): boolean {
     return this.observerHandoffPending;
+  }
+
+  /**
+   * The pool matched a recovered Observer login to the same signed radio and endpoint.
+   * Both roles are publish-only on v1 brokers. Keep the accepted socket's credentials,
+   * refresh deadline and watchdog, but use the manual owner's routing and retry policy.
+   */
+  adoptManualRole(manual: MeshcoreMqttAdapter): void {
+    if (!this.lastSettings || !manual.lastSettings || this.status !== 'connected') {
+      throw new Error('MeshCore MQTT: missing session during Observer handoff');
+    }
+    this.lastSettings = {
+      ...this.lastSettings,
+      topicPrefix: manual.lastSettings.topicPrefix,
+      meshcorePacketLoggerEnabled: manual.isPacketLoggerEnabled(),
+      maxRetries: manual.lastSettings.maxRetries,
+    };
+    this.retryCount = Math.max(this.retryCount, manual.retryCount);
+    this.connectionLabel = manual.connectionLabel;
+    this.publishOnly = manual.publishOnly;
+    this.resolveWill = manual.resolveWill;
   }
 
   private get retryLimit(): number {

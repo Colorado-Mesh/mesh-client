@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 
 import type { MQTTSettings, MQTTStatus } from '../renderer/lib/types';
-import { deviceSigningWsPathForHost } from '../shared/meshcoreMqttBrokers';
+import { COLORADO_MESH_HOST, deviceSigningWsPathForHost } from '../shared/meshcoreMqttBrokers';
 import {
   MAX_MESHCORE_MQTT_CONNECTIONS,
   MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS,
@@ -11,6 +11,7 @@ import {
 } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
 import {
+  isColoradoMeshObserverAreaAllowed,
   isMeshcoreObserverConnectionId,
   MESHCORE_OBSERVER_STALE_MS,
   MESHCORE_OBSERVER_STATUS_INTERVAL_MS,
@@ -677,6 +678,61 @@ export class MeshcoreMqttPool extends EventEmitter {
     }
   }
 
+  /** Keep a working v1 socket during wake recovery. A second CONNECT with its
+   * client ID would evict Observer before we knew whether the login succeeded. */
+  private adoptConnectedObserver(id: string, entry: PoolEntry, settings: MQTTSettings): boolean {
+    const config = this.observer?.config;
+    if (!config || !matchesObserver(settings, config)) return false;
+    for (const [observerId, peer] of this.entries) {
+      if (!isMeshcoreObserverConnectionId(observerId)) continue;
+      const live = peer.adapter;
+      const endpoint = live.getSettings();
+      if (
+        live.getStatus() !== 'connected' ||
+        !endpoint ||
+        !matchesObserver(endpoint, config) ||
+        !sameBroker(endpoint, settings, true)
+      )
+        continue;
+
+      live.adoptManualRole(entry.adapter);
+      entry.adapter.removeAllListeners();
+      entry.adapter.disconnect();
+      this.entries.delete(observerId);
+      live.removeAllListeners();
+      entry.adapter = live;
+      const role = entry.role;
+      this.attachForwarders(id, live, role);
+      // Keep the renderer's RF gate open throughout the change of owner.
+      this.emit('status', {
+        connectionId: id,
+        role,
+        status: 'connected',
+      } satisfies MeshcoreMqttStatusEvent);
+      this.emit('clientId', {
+        connectionId: id,
+        role,
+        clientId: live.getClientId(),
+      } satisfies MeshcoreMqttClientIdEvent);
+      this.emit('status', {
+        connectionId: observerId,
+        role: peer.role,
+        status: 'disconnected',
+      } satisfies MeshcoreMqttStatusEvent);
+      // Replies addressed to the retired ID are stale. Renew under the new ID.
+      if (peer.refreshRequestId !== undefined) {
+        this.requestRefresh(id, live, 'proactiveTokenRefresh', endpoint.server);
+      }
+      if (role === 'chat') {
+        queueMicrotask(() => {
+          this.resumeWaitingLogins();
+        });
+      }
+      return true;
+    }
+    return false;
+  }
+
   /** A waiting session owns no slot. Only claim one with a current credential. */
   private resumeManualLogin(id: string, entry: PoolEntry): void {
     const settings = entry.adapter.getSettings();
@@ -685,6 +741,7 @@ export class MeshcoreMqttPool extends EventEmitter {
       this.requestRefresh(id, entry.adapter, 'tokenRefreshNeeded', settings.server);
       return;
     }
+    if (this.adoptConnectedObserver(id, entry, settings)) return;
     this.connect(id, settings, {
       role: entry.role,
       publishOnly: entry.publishOnly,
@@ -791,9 +848,13 @@ export class MeshcoreMqttPool extends EventEmitter {
         const config = this.observer?.config;
         const settings = entry.adapter.getSettings();
         if (!settings) continue;
-        // A dedicated observer cannot publish chat or a manual feed's separate area.
+        // A refused Colorado area must not take the working Observer down with it.
+        const incompatibleArea =
+          settings.server.trim().toLowerCase() === COLORADO_MESH_HOST &&
+          !isColoradoMeshObserverAreaAllowed(settings.topicPrefix);
         if (
           !isMeshcoreObserverConnectionId(id) &&
+          !incompatibleArea &&
           (entry.role === 'chat' || entry.adapter.isPacketLoggerEnabled())
         ) {
           observerHandoff = this.yieldObserverSession(settings);
