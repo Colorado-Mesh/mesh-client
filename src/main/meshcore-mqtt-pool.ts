@@ -641,21 +641,20 @@ export class MeshcoreMqttPool extends EventEmitter {
     const settings = entry.adapter.getSettings();
     if (!settings || (expectedServer !== undefined && expectedServer !== settings.server)) return;
     if (expiresAt <= Date.now()) return;
-    if (requestId !== undefined && entry.adapter.isObserverHandoffPending()) {
-      // The cached login can fail before the renderer finishes signing. Try the fresh
-      // login once through the pool so slot limits and Observer ownership still apply.
-      const status = entry.adapter.getStatus();
-      if (status === 'error' || status === 'disconnected') {
-        // A terminal entry has no socket. Retain its credential and request until connect
-        // accepts the attempt, even if another connection has taken the last slot.
-        if (status === 'error') entry.adapter.updateToken(token, expiresAt, expectedServer);
-        this.connect(
-          connectionId,
-          { ...settings, password: token, tokenExpiresAt: expiresAt },
-          { role: entry.role, publishOnly: entry.publishOnly, observerHandoff: true },
-        );
-        return;
-      }
+    if (
+      requestId !== undefined &&
+      entry.adapter.isObserverHandoffPending() &&
+      entry.adapter.getStatus() === 'error'
+    ) {
+      // Only terminal sessions released their slot to Observer. Retain the fresh login
+      // until the pool can reclaim it. The adapter owns retries for all other states.
+      entry.adapter.updateToken(token, expiresAt, expectedServer);
+      this.connect(
+        connectionId,
+        { ...settings, password: token, tokenExpiresAt: expiresAt },
+        { role: entry.role, publishOnly: entry.publishOnly, observerHandoff: true },
+      );
+      return;
     }
     delete entry.refreshRequestId;
     entry.adapter.updateToken(token, expiresAt, expectedServer);
@@ -753,8 +752,6 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const id of ids) {
       const entry = this.entries.get(id);
       if (!entry) continue;
-      delete entry.refreshRequestId;
-      delete entry.waitingForSlot;
       let observerHandoff = false;
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
@@ -785,6 +782,9 @@ export class MeshcoreMqttPool extends EventEmitter {
         }
         if (!this.hasRoom(id, entry.role)) continue;
       }
+      // A second wake at capacity must not discard a login still waiting for a slot.
+      delete entry.refreshRequestId;
+      delete entry.waitingForSlot;
       entry.adapter.handlePowerResume({ observerHandoff });
     }
   }

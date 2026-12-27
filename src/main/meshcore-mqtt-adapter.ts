@@ -262,7 +262,12 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     this.lastSettings.password = token;
     this.lastSettings.tokenExpiresAt = expiresAt;
     this.clearTokenRefreshTimer();
-    if (this.pendingReconnect) {
+    // A wake reply can land between a socket error and its close. Replace that socket
+    // in place, preserving the retry budget and any backoff already scheduled.
+    if (
+      this.pendingReconnect ||
+      (this.observerHandoffPending && this.status === 'disconnected' && !this.reconnectTimer)
+    ) {
       this.pendingReconnect = false;
       if (this.pendingReconnectTimer) {
         clearTimeout(this.pendingReconnectTimer);
@@ -552,6 +557,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     // the new session's first-ping logs.
     const sessionClient = this.client;
     const observerHandoff = this.observerHandoffPending;
+    let loginRejected = false;
     attachMqttLinkStats(sessionClient, this.linkStats, () => this.client === sessionClient);
     sessionClient.on('error', (err: Error & { code?: unknown }) => {
       if (this.client !== sessionClient) return;
@@ -599,6 +605,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
           this.setStatus('disconnected');
         }
         return;
+      }
+      // mqtt.js reports MQTT 3.1.1 CONNACK failures as numeric codes. Code 3 means
+      // server unavailable. Socket and DNS errors also keep their normal retry budget.
+      if (err.code === 1 || err.code === 2 || err.code === 4 || err.code === 5) {
+        loginRejected = true;
       }
       console.error(`mcL0234 ${this.logPrefix} client error`, sanitized);
       this.emit('error', message);
@@ -768,7 +779,6 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // Consume this session's CONNACK timestamp: a reconnect that closes before its own
       // CONNACK must measure 0s, not the age of a previous session (else it looks stable).
       const connectedAt = this.lastConnected;
-      this.observerHandoffPending = false;
       this.lastConnected = null;
       const sessionDuration = connectedAt ? now - connectedAt : 0;
       const connAckNote = connectedAt ? '' : ', no CONNACK';
@@ -800,11 +810,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // unsupported Area IATA or ACL denial) instead of staying silently in hours-long backoff.
       const isRapidPostConnectDrop =
         connectedAt !== null && sessionDuration < MESHCORE_MQTT_RAPID_DROP_MS;
-      // A rejected wake login must release the slot immediately. The error status lets
-      // the renderer reopen Observer with its own login. Keep normal retries if it is off.
+      // A refusal releases the slot to Observer. A timeout, transport error or bare close
+      // before CONNACK still needs the manual session's bounded reconnects.
       if (
         observerHandoff &&
-        (connectedAt === null || isRapidPostConnectDrop) &&
+        (connectedAt === null ? loginRejected : isRapidPostConnectDrop) &&
         this.resolveWill?.()
       ) {
         // Some analyzers acknowledge a login before rejecting the first publish.
