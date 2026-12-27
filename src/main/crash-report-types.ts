@@ -84,6 +84,17 @@ export interface CrashRuntimeSnapshot {
   rendererMemoryDurable: RendererMemorySampleExport | null;
 }
 
+/** The part of the snapshot only the Electron main bundle can supply. */
+export type CrashRuntimeFacts = Pick<
+  CrashRuntimeSnapshot,
+  | 'appVersion'
+  | 'buildInfo'
+  | 'packaged'
+  | 'osObservation'
+  | 'mainLiveness'
+  | 'rendererMemoryDurable'
+>;
+
 export interface CrashReportBundleInputs {
   ctx: CrashContext;
   runtime: CrashRuntimeSnapshot;
@@ -91,6 +102,8 @@ export interface CrashReportBundleInputs {
   logPath: string;
   crashDumpsDir: string | null;
   unflushedLogLines: string[];
+  /** Lines whose disk write failed; they can be older than what is on disk. */
+  failedLogLines?: string[];
   recentLogEntries: LogEntry[];
   verboseLogging: boolean;
   connectionDebugCapture: ConnectionDebugCaptureStatus;

@@ -642,25 +642,11 @@ let rendererLoadPromise: Promise<void> | null = null;
 let rendererMemoryAutoSampler: ReturnType<typeof createRendererMemoryAutoSampler> | null = null;
 const rendererHeartbeatWatchdog = createRendererHeartbeatWatchdog();
 setCrashReportDiagnosticsProvider({
-  getMainLiveness: () => {
-    const hb = rendererHeartbeatWatchdog.getLivenessSnapshot();
-    return {
-      mainUptimeSec: Math.floor(process.uptime()),
-      lastRendererHeartbeatAgeMs: hb.lastRendererHeartbeatAgeMs,
-      rendererUnresponsiveSeen: hb.rendererUnresponsiveSeen,
-    };
-  },
-  getRendererMemoryDurable: () => {
-    try {
-      return exportRendererMemorySamples(getDatabase());
-    } catch (e: unknown) {
-      console.debug(
-        '[main] crash diagnostics rendererMemoryDurable unavailable:',
-        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-      );
-      return null;
-    }
-  },
+  getMainLiveness: () => ({
+    mainUptimeSec: Math.floor(process.uptime()),
+    ...rendererHeartbeatWatchdog.getLivenessSnapshot(),
+  }),
+  getRendererMemoryDurable: () => exportRendererMemorySamples(getDatabase()),
 });
 let offlineTileCache: TileCache | null = null;
 let customMapSources: CustomMapSourcesService | null = null;

@@ -266,10 +266,10 @@ describe('GATT BLE disconnect handling (source contract)', () => {
     expect(INDEX_SOURCE).toMatch(
       /render-process-gone[\s\S]{0,400}details\.reason === 'clean-exit'[\s\S]{0,120}isQuitting/,
     );
-    const handler = INDEX_SOURCE.slice(
-      INDEX_SOURCE.indexOf("'render-process-gone'"),
-      INDEX_SOURCE.indexOf("'render-process-gone'") + 800,
-    );
+    const start = INDEX_SOURCE.indexOf("'render-process-gone'");
+    const end = INDEX_SOURCE.indexOf("webContents.on('unresponsive'", start);
+    expect(end).toBeGreaterThan(start);
+    const handler = INDEX_SOURCE.slice(start, end);
     expect(handler).not.toContain('showErrorBox');
     expect(handler).toContain('showCrashReportDialog');
     expect(handler).toContain('omitSyntheticStack: true');

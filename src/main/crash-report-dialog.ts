@@ -26,12 +26,10 @@
  * "remember my choice" preference is captured as an explicit button instead of a
  * checkbox.
  */
-import os from 'node:os';
-
 import { app, dialog, shell } from 'electron';
 
 import { getBuildInfo } from '../shared/buildInfo';
-import { redactSensitiveForReport } from './crash-report-redaction';
+import { logCaughtDebug } from './caughtDebugLog';
 import type {
   CrashContext,
   CrashDiagnosticsProvider,
@@ -42,6 +40,7 @@ import { getDatabase } from './database';
 import { loadCrashReportBundle } from './loadCrashReportBundle';
 import {
   getConnectionDebugCaptureStatus,
+  getFailedLogLines,
   getLogPath,
   getRecentLines,
   getUnflushedLogLines,
@@ -56,10 +55,6 @@ export type {
   CrashMainLivenessSnapshot,
   CrashReportBundleResult,
 } from './crash-report-types';
-export { redactSensitiveForReport };
-
-/** Max error message chars shown in the crash notice dialog detail. */
-const MAX_DETAIL_MESSAGE_LENGTH = 500;
 
 /**
  * `app_settings` key persisting a granted "always report" consent.
@@ -82,136 +77,33 @@ export function setCrashReportDiagnosticsProvider(provider: CrashDiagnosticsProv
   diagnosticsProvider = provider;
 }
 
-function getAppVersion(): string {
+/** Read one value for the report. A failure is logged and never stops the crash flow. */
+function attempt<T>(step: string, read: () => T, fallback: T): T {
   try {
-    return app.getVersion();
+    return read();
   } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] getAppVersion:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return 'unknown';
+    logCaughtDebug(`crash-report-dialog ${step}`, e);
+    return fallback;
   }
-}
-
-function isAppPackaged(): boolean {
-  try {
-    return app.isPackaged;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] isAppPackaged:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return false;
-  }
-}
-
-function safeGetAppPath(name: 'userData' | 'crashDumps'): string | null {
-  try {
-    const p = app.getPath(name);
-    return typeof p === 'string' && p.length > 0 ? p : null;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] getPath:',
-      sanitizeLogMessage(name),
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return null;
-  }
-}
-
-function safeGetLogPath(): string {
-  try {
-    return getLogPath();
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] getLogPath:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return '';
-  }
-}
-
-function getPlatformLabel(): string {
-  const labels: Record<string, string> = {
-    darwin: 'macOS',
-    linux: 'Linux',
-    win32: 'Windows',
-  };
-  return labels[process.platform] ?? process.platform;
-}
-
-function errorMessageOf(ctx: CrashContext): string {
-  return ctx.error instanceof Error ? ctx.error.message : ctx.error;
 }
 
 function collectRuntimeSnapshot(): CrashRuntimeSnapshot {
-  let mainLiveness = null;
-  try {
-    mainLiveness = diagnosticsProvider?.getMainLiveness?.() ?? null;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] getMainLiveness:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
-
-  let rendererMemoryDurable = null;
-  try {
-    rendererMemoryDurable = diagnosticsProvider?.getRendererMemoryDurable?.() ?? null;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] getRendererMemoryDurable:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
-
-  const mem = process.memoryUsage();
-  const flatpakId =
-    typeof process.env.FLATPAK_ID === 'string' && process.env.FLATPAK_ID.length > 0
-      ? process.env.FLATPAK_ID
-      : null;
-
-  let cpuCount = 0;
-  try {
-    cpuCount = os.cpus().length;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] os.cpus:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
-
-  return {
-    appVersion: getAppVersion(),
+  return loadCrashReportBundle().collectRuntimeSnapshot({
+    appVersion: attempt('getVersion', () => app.getVersion(), 'unknown'),
     buildInfo: getBuildInfo(),
-    packaged: isAppPackaged(),
-    platform: process.platform,
-    arch: process.arch,
+    packaged: attempt('isPackaged', () => app.isPackaged, false),
     osObservation: resolveOsReleaseObservation(),
-    flatpakId,
-    versions: {
-      electron: process.versions.electron,
-      chrome: process.versions.chrome,
-      node: process.versions.node,
-      v8: process.versions.v8,
-    },
-    uptimeSec: Math.floor(process.uptime()),
-    processMemory: {
-      rss: mem.rss,
-      heapTotal: mem.heapTotal,
-      heapUsed: mem.heapUsed,
-      external: mem.external,
-      arrayBuffers: mem.arrayBuffers,
-    },
-    systemMemory: {
-      totalBytes: os.totalmem(),
-      freeBytes: os.freemem(),
-    },
-    cpuCount,
-    mainLiveness,
-    rendererMemoryDurable,
-  };
+    mainLiveness: attempt(
+      'getMainLiveness',
+      () => diagnosticsProvider?.getMainLiveness?.() ?? null,
+      null,
+    ),
+    rendererMemoryDurable: attempt(
+      'getRendererMemoryDurable',
+      () => diagnosticsProvider?.getRendererMemoryDurable?.() ?? null,
+      null,
+    ),
+  });
 }
 
 /**
@@ -220,69 +112,42 @@ function collectRuntimeSnapshot(): CrashRuntimeSnapshot {
  * prior consent version without log inclusion (`granted`) is stored.
  */
 export function hasStoredCrashReportConsent(): boolean {
-  try {
-    const row = getDatabase()
-      .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
-      .get<{ value: string }>(CRASH_REPORT_CONSENT_SETTING_KEY);
-    return row?.value === CRASH_REPORT_CONSENT_GRANTED_VALUE;
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] hasStoredCrashReportConsent:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return false;
-  }
+  return attempt(
+    'hasStoredCrashReportConsent',
+    () =>
+      getDatabase()
+        .prepareOnce('SELECT value FROM app_settings WHERE key = ?')
+        .get<{ value: string }>(CRASH_REPORT_CONSENT_SETTING_KEY)?.value ===
+      CRASH_REPORT_CONSENT_GRANTED_VALUE,
+    false,
+  );
 }
 
 /** Persist a granted "always report" consent. Best-effort; never throws. */
 function storeCrashReportConsent(): void {
-  try {
-    getDatabase()
-      .prepareOnce('INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)')
-      .run(CRASH_REPORT_CONSENT_SETTING_KEY, CRASH_REPORT_CONSENT_GRANTED_VALUE);
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] storeCrashReportConsent:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
+  attempt(
+    'storeCrashReportConsent',
+    () => {
+      getDatabase()
+        .prepareOnce('INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)')
+        .run(CRASH_REPORT_CONSENT_SETTING_KEY, CRASH_REPORT_CONSENT_GRANTED_VALUE);
+    },
+    undefined,
+  );
 }
 
 /** Human-readable list of exactly what the report and zip will include (for the consent dialog). */
 export function describeReportContents(ctx: CrashContext): string {
-  const platform = getPlatformLabel();
-  const packaged = isAppPackaged() ? 'yes' : 'no (dev)';
-  const osTag = resolveOsReleaseObservation().tag;
-  const buildChannel = getBuildInfo().buildChannel;
-  return [
-    'Reporting opens your web browser on a new GitHub issue and saves a local',
-    'public-safe crash bundle zip (opened in your file manager for drag-and-drop):',
-    '',
-    `• Crash source: ${sanitizeLogMessage(ctx.source)}`,
-    `• Operating system: ${platform} ${osTag} (${process.arch})`,
-    `• App version: ${getAppVersion()} (${buildChannel}, packaged: ${packaged})`,
-    '• Runtime & memory summary (Electron/Node versions, uptime, memory, liveness)',
-    '• Redacted error message, stack trace, and recent log excerpt',
-    '• Local crash bundle zip with redacted logs (mesh-client.log, mesh-client.log.1)',
-    '  and structured crash diagnostics',
-    '',
-    'No database (mesh-client.db), saved passwords, mnemonics, MECP audit logs,',
-    'or raw memory minidumps are included. Home-directory paths, embedded URL',
-    'credentials, long identity/key hashes, MeshCore/MeshCom CLI secrets, and',
-    'obvious secrets are redacted. Nothing is sent automatically — you review,',
-    'attach the zip, and submit the issue yourself.',
-  ].join('\n');
+  return loadCrashReportBundle().describeReportContents(ctx, collectRuntimeSnapshot());
 }
 
+/** Last resort when the full URL cannot be built: no error text, because it may be unredacted. */
 function buildFallbackCrashReportUrl(ctx: CrashContext): string {
-  const cleaned = redactSensitiveForReport(sanitizeLogMessage(errorMessageOf(ctx)))
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+  const source = sanitizeLogMessage(ctx.source).slice(0, 80);
   const params = new URLSearchParams({
     template: 'crash_report.md',
-    title: `[Crash] ${cleaned || sanitizeLogMessage(ctx.source).slice(0, 80)}`,
-    body: `**Crash source:** \`${sanitizeLogMessage(ctx.source)}\`\n\n**Error message:**\n\`\`\`\n${cleaned}\n\`\`\``,
+    title: `[Crash] ${source}`,
+    body: `**Crash source:** \`${source}\``,
   });
   return `https://github.com/Colorado-Mesh/mesh-client/issues/new?${params.toString()}`;
 }
@@ -295,30 +160,23 @@ export function saveCrashReportBundle(
   ctx: CrashContext,
   runtimeSnapshot?: CrashRuntimeSnapshot,
 ): CrashReportBundleResult | null {
-  const userDataDir = safeGetAppPath('userData');
-  if (!userDataDir) {
-    return null;
-  }
-  try {
-    const bundleApi = loadCrashReportBundle();
-    return bundleApi.createCrashReportBundleSync({
-      ctx,
-      runtime: runtimeSnapshot ?? collectRuntimeSnapshot(),
-      userDataDir,
-      logPath: safeGetLogPath(),
-      crashDumpsDir: safeGetAppPath('crashDumps'),
-      unflushedLogLines: getUnflushedLogLines(),
-      recentLogEntries: getRecentLines(),
-      verboseLogging: isVerboseLoggingEnabled(),
-      connectionDebugCapture: getConnectionDebugCaptureStatus(),
-    });
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] saveCrashReportBundle:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return null;
-  }
+  return attempt(
+    'saveCrashReportBundle',
+    () =>
+      loadCrashReportBundle().createCrashReportBundleSync({
+        ctx,
+        runtime: runtimeSnapshot ?? collectRuntimeSnapshot(),
+        userDataDir: app.getPath('userData'),
+        logPath: attempt('getLogPath', getLogPath, ''),
+        crashDumpsDir: attempt('getPath crashDumps', () => app.getPath('crashDumps'), null),
+        unflushedLogLines: getUnflushedLogLines(),
+        failedLogLines: getFailedLogLines(),
+        recentLogEntries: getRecentLines(),
+        verboseLogging: isVerboseLoggingEnabled(),
+        connectionDebugCapture: getConnectionDebugCaptureStatus(),
+      }),
+    null,
+  );
 }
 
 /**
@@ -333,40 +191,50 @@ export function buildCrashReportUrl(
     runtimeSnapshot?: CrashRuntimeSnapshot;
   },
 ): string {
-  try {
-    const bundleApi = loadCrashReportBundle();
-    const runtime = options?.runtimeSnapshot ?? collectRuntimeSnapshot();
-    const recentLogLines =
-      options?.recentLogLines ??
-      bundleApi.extractRecentLogLinesFromMemory(
-        getUnflushedLogLines(),
-        getRecentLines(),
-        safeGetLogPath(),
-      );
-    return bundleApi.buildCrashReportUrlFromPrepared({
-      ctx,
-      runtime,
-      recentLogLines,
-      bundleFileName: options?.bundleFileName ?? null,
-    });
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] buildCrashReportUrl:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return buildFallbackCrashReportUrl(ctx);
-  }
+  return attempt(
+    'buildCrashReportUrl',
+    () => {
+      const bundleApi = loadCrashReportBundle();
+      return bundleApi.buildCrashReportUrlFromPrepared({
+        ctx,
+        runtime: options?.runtimeSnapshot ?? collectRuntimeSnapshot(),
+        recentLogLines:
+          options?.recentLogLines ??
+          bundleApi.extractRecentLogLinesFromMemory(
+            getUnflushedLogLines(),
+            getRecentLines(),
+            attempt('getLogPath', getLogPath, ''),
+            getFailedLogLines(),
+          ),
+        bundleFileName: options?.bundleFileName ?? null,
+      });
+    },
+    buildFallbackCrashReportUrl(ctx),
+  );
 }
 
 function revealCrashBundle(zipPath: string): void {
-  try {
-    shell.showItemInFolder(zipPath);
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] showItemInFolder:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-  }
+  attempt(
+    'showItemInFolder',
+    () => {
+      shell.showItemInFolder(zipPath);
+    },
+    undefined,
+  );
+}
+
+/** The user asked for a file, so say when there is none. */
+function notifyCrashBundleNotSaved(): void {
+  attempt(
+    'showErrorBox',
+    () => {
+      dialog.showErrorBox(
+        'Mesh-Client — Crash Logs Not Saved',
+        'The crash log bundle could not be saved. The disk may be full, or the installation damaged. Use App → Support / Bug reports → Export for GitHub if the app still responds.',
+      );
+    },
+    undefined,
+  );
 }
 
 /**
@@ -386,27 +254,24 @@ export function resetCrashReportCooldownForTests(): void {
  * Returns the user's decision. Any dialog failure is treated as 'cancel'.
  */
 function requestReportConsent(ctx: CrashContext): ConsentDecision {
-  try {
-    const response = dialog.showMessageBoxSync({
-      type: 'question',
-      title: 'Mesh-Client — Send a crash report?',
-      message: 'Report this crash on GitHub?',
-      detail: describeReportContents(ctx),
-      buttons: ['Always allow', 'Allow once', 'Cancel'],
-      defaultId: 1,
-      cancelId: 2,
-      noLink: true,
-    });
-    if (response === 0) return 'always';
-    if (response === 1) return 'once';
-    return 'cancel';
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] requestReportConsent:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return 'cancel';
-  }
+  const response = attempt(
+    'requestReportConsent',
+    () =>
+      dialog.showMessageBoxSync({
+        type: 'question',
+        title: 'Mesh-Client — Send a crash report?',
+        message: 'Report this crash on GitHub?',
+        detail: describeReportContents(ctx),
+        buttons: ['Always allow', 'Allow once', 'Cancel'],
+        defaultId: 1,
+        cancelId: 2,
+        noLink: true,
+      }),
+    2,
+  );
+  if (response === 0) return 'always';
+  if (response === 1) return 'once';
+  return 'cancel';
 }
 
 /**
@@ -430,41 +295,34 @@ export function showCrashReportDialog(ctx: CrashContext): boolean {
   }
   lastCrashDialogAt = now;
 
-  const detail = [
-    `Source: ${sanitizeLogMessage(ctx.source)}`,
-    '',
-    redactSensitiveForReport(sanitizeLogMessage(errorMessageOf(ctx))).slice(
-      0,
-      MAX_DETAIL_MESSAGE_LENGTH,
-    ),
-    '',
-    'Report on GitHub opens a pre-filled issue and saves a redacted crash log bundle',
-    '(opened in your file manager) so you can drag and drop it onto the issue.',
-    'Save Crash Logs… saves the redacted bundle locally without opening GitHub.',
-  ].join('\n');
-
-  let choice: number;
-  try {
-    choice = dialog.showMessageBoxSync({
-      type: 'error',
-      title: 'Mesh-Client — Unexpected Error',
-      message: 'An unexpected error occurred.',
-      detail,
-      buttons: ['Report on GitHub', 'Save Crash Logs…', 'Dismiss'],
-      defaultId: 0,
-      cancelId: 2,
-      noLink: true,
-    });
-  } catch (e: unknown) {
-    console.debug(
-      '[main/crash-report-dialog] showMessageBoxSync:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
-    return false;
-  }
+  // Without the bundle module nothing can be redacted, so leave the error text out and offer no report.
+  const redactedDetail = attempt(
+    'describeCrashNotice',
+    () => loadCrashReportBundle().describeCrashNotice(ctx),
+    null,
+  );
+  const choice = attempt(
+    'showMessageBoxSync',
+    () =>
+      dialog.showMessageBoxSync({
+        type: 'error',
+        title: 'Mesh-Client — Unexpected Error',
+        message: 'An unexpected error occurred.',
+        detail: redactedDetail ?? `Source: ${sanitizeLogMessage(ctx.source)}`,
+        buttons: ['Report on GitHub', 'Save Crash Logs…', 'Dismiss'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      }),
+    2,
+  );
 
   // Dismiss (or unexpected button index).
   if (choice !== 0 && choice !== 1) {
+    return false;
+  }
+  if (redactedDetail === null) {
+    notifyCrashBundleNotSaved();
     return false;
   }
 
@@ -473,6 +331,8 @@ export function showCrashReportDialog(ctx: CrashContext): boolean {
     const bundle = saveCrashReportBundle(ctx);
     if (bundle) {
       revealCrashBundle(bundle.zipPath);
+    } else {
+      notifyCrashBundleNotSaved();
     }
     return false;
   }
@@ -500,10 +360,7 @@ export function showCrashReportDialog(ctx: CrashContext): boolean {
     runtimeSnapshot,
   });
   void shell.openExternal(url).catch((e: unknown) => {
-    console.debug(
-      '[main/crash-report-dialog] openExternal:',
-      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
-    );
+    logCaughtDebug('crash-report-dialog openExternal', e);
   });
   return true;
 }

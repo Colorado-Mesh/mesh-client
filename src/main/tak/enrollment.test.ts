@@ -127,6 +127,38 @@ describe('TAK certificate enrollment over loopback HTTPS', () => {
     expect(new X509Certificate(creds.cert ?? '').subject).toContain('CN=kd0abc');
   });
 
+  it('never logs the account name', async () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const http = vi.fn<TakEnrollmentHttp>((_options, body) =>
+      Promise.resolve(
+        body === undefined
+          ? { status: 200, body: CONFIG_XML }
+          : {
+              status: 200,
+              body: JSON.stringify({
+                signedCert: derBase64(signCsr(body)),
+                ca0: derBase64(pki.ca.cert),
+              }),
+            },
+      ),
+    );
+    await enrollTakClientCertificate(
+      {
+        host: 'tak.example',
+        port: 8446,
+        username: 'Jane Doe',
+        password: 'secret',
+        verifyServer: true,
+      },
+      http,
+    );
+    const logged = debug.mock.calls.flat().join('\n');
+    debug.mockRestore();
+    expect(logged).toContain('tak.example:8446');
+    expect(logged).toContain('1 CA certificate(s)');
+    expect(logged).not.toMatch(/Jane|Doe/);
+  });
+
   it('reports a wrong login in plain language', async () => {
     const { port } = await startEnrollmentServer();
     await expect(

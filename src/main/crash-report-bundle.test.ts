@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { strFromU8, unzipSync } from 'fflate';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildCrashReportUrlFromPrepared,
@@ -75,6 +75,25 @@ function makeRuntime(overrides: Partial<CrashRuntimeSnapshot> = {}): CrashRuntim
   };
 }
 
+function makeInputs(
+  userDataDir: string,
+  overrides: Partial<CrashReportBundleInputs> = {},
+): CrashReportBundleInputs {
+  return {
+    ctx: { source: 'uncaughtException', error: new Error('boom') },
+    runtime: makeRuntime(),
+    userDataDir,
+    logPath: path.join(userDataDir, 'mesh-client.log'),
+    crashDumpsDir: null,
+    unflushedLogLines: [],
+    recentLogEntries: [],
+    verboseLogging: false,
+    connectionDebugCapture: { active: false, startedAtMs: null, untilMs: null, linesCaptured: 0 },
+    capturedAt: new Date('2026-12-08T22:05:00.000Z'),
+    ...overrides,
+  };
+}
+
 function openZip(zipPath: string) {
   const bytes = fs.readFileSync(zipPath);
   const files = unzipSync(new Uint8Array(bytes));
@@ -89,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   if (tempRoot) {
     fs.rmSync(tempRoot, { recursive: true, force: true });
     tempRoot = '';
@@ -119,6 +139,38 @@ describe('extractErrorInfo', () => {
     expect(info.causes[0]?.code).toBe('ENOENT');
   });
 
+  it('redacts credentials that wrap onto the next stack line and keeps the frames', () => {
+    const err = new Error('request failed');
+    err.stack = [
+      'Error: request failed',
+      'Authorization: Bearer',
+      '    eyJwrapped.secret',
+      'Proxy-Authorization:',
+      '    Basic d3JhcHBlZA==',
+      '{ "token":',
+      '    "wrapped token" }',
+      'password=',
+      'wrappedpass',
+      'Invalid token:',
+      '    at parse (/app/index.js:1:1)',
+      '    at run (/app/index.js:2:2)',
+    ].join('\n');
+    const cause = new Error('inner');
+    cause.stack = 'Error: inner\nBearer\n  causesecret\n    at inner (/app/index.js:3:3)';
+    err.cause = cause;
+
+    const info = extractErrorInfo({ source: 'uncaughtException', error: err });
+    for (const secret of ['eyJwrapped', 'd3JhcHBlZA', 'wrapped token', 'wrappedpass']) {
+      expect(info.stack).not.toContain(secret);
+    }
+    const lines = info.stack?.split('\n') ?? [];
+    expect(lines).toHaveLength(12);
+    expect(lines[9]).toBe('Invalid token:');
+    expect(lines.slice(-2)).toEqual(['at parse (/app/index.js:1:1)', 'at run (/app/index.js:2:2)']);
+    expect(info.causes[0]?.stack).not.toContain('causesecret');
+    expect(info.causes[0]?.stack?.split('\n').at(-1)).toBe('at inner (/app/index.js:3:3)');
+  });
+
   it('handles string errors cleanly', () => {
     const info = extractErrorInfo({
       source: 'unhandledRejection',
@@ -141,6 +193,47 @@ describe('mergeDiskAndUnflushedLog', () => {
     const disk = 'line1\nline2\nline3\n';
     const merged = mergeDiskAndUnflushedLog(disk, ['line2\n', 'line3\n', 'line4\n'], 1024);
     expect(merged).toBe('line1\nline2\nline3\nline4\n');
+  });
+
+  it('deduplicates a flushed pre-init batch larger than 64 lines', () => {
+    const batch = Array.from(
+      { length: 1500 },
+      (_, i) =>
+        `2026-12-08T22:00:00.${String(i % 1000).padStart(3, '0')} [info] [main] line ${i}\n`,
+    );
+    const next = '2026-12-08T22:00:05.000 [error] [main] crash\n';
+    const merged = mergeDiskAndUnflushedLog(`prior\n${batch.join('')}`, [...batch, next]);
+    expect(merged).toBe(`prior\n${batch.join('')}${next}`);
+  });
+
+  const at = (sec: number, text: string): string =>
+    `2026-12-08T22:00:0${sec}.000 [error] [main] ${text}\n`;
+
+  it('puts a line whose write failed back in time order, not after the crash line', () => {
+    const merged = mergeDiskAndUnflushedLog(
+      [at(1, 'first'), at(3, 'third'), at(4, 'crash')].join(''),
+      [at(4, 'crash'), at(5, 'in flight')],
+      1024,
+      [at(2, 'write failed'), at(3, 'third')],
+    );
+    expect(merged).toBe(
+      [
+        at(1, 'first'),
+        at(2, 'write failed'),
+        at(3, 'third'),
+        at(4, 'crash'),
+        at(5, 'in flight'),
+      ].join(''),
+    );
+  });
+
+  it('keeps a queued crash line last when the clock stepped back', () => {
+    const disk = [at(7, 'before the step'), at(8, 'before the step')].join('');
+    expect(mergeDiskAndUnflushedLog(disk, [at(1, 'crash')], 1024)).toBe(disk + at(1, 'crash'));
+  });
+
+  it('keeps a repeated identical line that has not reached disk yet', () => {
+    expect(mergeDiskAndUnflushedLog('a\n', ['a\n', 'a\n'], 1024)).toBe('a\na\n');
   });
 
   it('drops partial first line when capping tail bytes', () => {
@@ -421,7 +514,117 @@ describe('createCrashReportBundleSync', () => {
   });
 });
 
+describe('createCrashReportBundleSync edge cases', () => {
+  it.each(['linux', 'darwin', 'win32'] as const)(
+    'removes the partial temp zip and rethrows when the write fails on %s',
+    (platform) => {
+      const userDataDir = path.join(tempRoot, `ud-enospc-${platform}`);
+      const realWrite = fs.writeFileSync.bind(fs);
+      vi.spyOn(fs, 'writeFileSync').mockImplementation((file) => {
+        realWrite(file, 'partial');
+        throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+      });
+
+      expect(() =>
+        createCrashReportBundleSync(
+          makeInputs(userDataDir, { runtime: makeRuntime({ platform }) }),
+        ),
+      ).toThrow('no space left on device');
+      expect(fs.readdirSync(path.join(userDataDir, CRASH_REPORTS_DIR_NAME))).toEqual([]);
+    },
+  );
+
+  it('never prunes the bundle it just saved, even when older ones have later timestamps', () => {
+    const userDataDir = path.join(tempRoot, 'ud-clock');
+    const crashDir = path.join(userDataDir, CRASH_REPORTS_DIR_NAME);
+    fs.mkdirSync(crashDir, { recursive: true });
+    const future = new Date(Date.now() + 86_400_000);
+    for (let i = 0; i < MAX_RETAINED_CRASH_BUNDLES; i += 1) {
+      const full = path.join(crashDir, `${CRASH_BUNDLE_PREFIX}2027-01-${10 + i}.zip`);
+      fs.writeFileSync(full, 'old-zip');
+      fs.utimesSync(full, future, future);
+    }
+
+    const result = createCrashReportBundleSync(makeInputs(userDataDir));
+
+    expect(fs.existsSync(result.zipPath)).toBe(true);
+    expect(fs.readdirSync(crashDir)).toHaveLength(MAX_RETAINED_CRASH_BUNDLES);
+  });
+
+  it('counts severity from the record header, not from message text', () => {
+    const userDataDir = path.join(tempRoot, 'ud-severity');
+    fs.mkdirSync(userDataDir, { recursive: true });
+    const inputs = makeInputs(userDataDir);
+    fs.writeFileSync(
+      inputs.logPath,
+      [
+        '2026-12-08T22:00:00.000 [warn] [main] peer said [error] twice [error] ok',
+        '2026-12-08T22:00:01.000 [error] [main] real [debug] error',
+        '2026-12-08T22:00:02.000 [debug] [main] quoted [warn] text',
+        '',
+      ].join('\n'),
+    );
+
+    const zip = openZip(createCrashReportBundleSync(inputs).zipPath);
+    const report = JSON.parse(zip.text('crash-report.json')) as {
+      logging: Record<string, unknown>;
+    };
+    expect(report.logging).toMatchObject({
+      recentErrorCount: 1,
+      recentWarnCount: 1,
+      logTailDebugInfoLines: 1,
+    });
+  });
+
+  it('includes lines whose disk write failed in the bundled log', () => {
+    const line = '2026-12-08T22:00:00.000 [error] [main] never written token=abc\n';
+    const result = createCrashReportBundleSync(
+      makeInputs(path.join(tempRoot, 'ud-failed'), { failedLogLines: [line] }),
+    );
+    expect(openZip(result.zipPath).text('mesh-client.log')).toBe(
+      line.replace('token=abc', 'token=<redacted>'),
+    );
+  });
+
+  it('removes TAK account names from the current and rotated logs', () => {
+    const userDataDir = path.join(tempRoot, 'ud-tak');
+    fs.mkdirSync(userDataDir, { recursive: true });
+    const inputs = makeInputs(userDataDir);
+    const lines =
+      '2026-12-08T22:00:00.000 [debug] [main] [TakEnroll] Enrolling Jane Doe at tak.example:8446\n' +
+      '2026-12-08T22:00:01.000 [debug] [main] [TakEnroll] Enrolled Jane Doe; 2 CA certificate(s)\n';
+    fs.writeFileSync(inputs.logPath, lines);
+    fs.writeFileSync(`${inputs.logPath}.1`, lines);
+
+    const zip = openZip(createCrashReportBundleSync(inputs).zipPath);
+    expect(zip.names).toContain('mesh-client.log.1');
+    for (const name of zip.names) {
+      expect(zip.text(name)).not.toMatch(/Jane|Doe/);
+    }
+    expect(zip.text('mesh-client.log')).toContain('at tak.example:8446');
+  });
+});
+
 describe('buildCrashReportUrlFromPrepared', () => {
+  it('keeps the zip filename when the body has to be cut to fit the URL', () => {
+    const bundleFileName = 'mesh-client-crash-report-2026-12-08T22-05-00-000Z.zip';
+    const url = buildCrashReportUrlFromPrepared({
+      ctx: {
+        source: 'caught:приложение',
+        error: new Error('接続に失敗しました'.repeat(60)),
+        details: { reason: '接続に失敗しました'.repeat(20) },
+      },
+      runtime: makeRuntime(),
+      recentLogLines: [],
+      bundleFileName,
+    });
+
+    expect(url.length).toBeLessThanOrEqual(2000);
+    const body = new URL(url).searchParams.get('body') ?? '';
+    expect(body).toContain(bundleFileName);
+    expect((body.match(/^```$/gm) ?? []).length % 2).toBe(0);
+  });
+
   it('redacts sensitive values in both title and body and includes logs + bundle name', () => {
     const err = new Error('boom at /Users/alex/key token=secret123');
     const url = buildCrashReportUrlFromPrepared({

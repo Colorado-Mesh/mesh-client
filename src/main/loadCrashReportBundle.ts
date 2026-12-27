@@ -9,7 +9,10 @@ const requireFromHere = createRequire(__filename);
 export type CrashReportBundleApi = Pick<
   typeof CrashReportBundleModule,
   | 'buildCrashReportUrlFromPrepared'
+  | 'collectRuntimeSnapshot'
   | 'createCrashReportBundleSync'
+  | 'describeCrashNotice'
+  | 'describeReportContents'
   | 'extractRecentLogLinesFromMemory'
 >;
 

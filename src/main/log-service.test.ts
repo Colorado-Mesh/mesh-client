@@ -1273,4 +1273,74 @@ describe('getUnflushedLogLines and formatLogEntryLine', () => {
     });
     expect(formatted).toContain('[error] [main] [proto=meshtastic] boom\n');
   });
+
+  it('shows a line queued after init while its append is held, until that append settles', async () => {
+    vi.resetModules();
+    const { appendLine, flushLogBeforeQuit, getUnflushedLogLines, initLogFile } =
+      await import('./log-service');
+    vi.mocked(fs.promises.appendFile).mockResolvedValue(undefined);
+    initLogFile();
+    await flushLogBeforeQuit();
+
+    let releaseAppend = (): void => undefined;
+    vi.mocked(fs.promises.appendFile).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseAppend = resolve;
+        }),
+    );
+    vi.mocked(fs.promises.appendFile).mockClear();
+    appendLine('error', 'main', 'held crash line');
+    await vi.waitFor(() => {
+      expect(fs.promises.appendFile).toHaveBeenCalledTimes(1);
+    });
+    expect(getUnflushedLogLines().join('')).toContain('held crash line');
+
+    releaseAppend();
+    await flushLogBeforeQuit();
+    expect(getUnflushedLogLines()).toEqual([]);
+  });
+
+  it('keeps a bounded record of lines that never reached disk, without writing them again', async () => {
+    vi.resetModules();
+    const {
+      appendLine,
+      clearLogFile,
+      flushLogBeforeQuit,
+      getFailedLogLines,
+      getUnflushedLogLines,
+      initLogFile,
+    } = await import('./log-service');
+    const diskFull = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    vi.mocked(fs.promises.appendFile).mockRejectedValue(diskFull);
+    const appendSync = vi.spyOn(fs, 'appendFileSync').mockImplementation(() => {
+      throw diskFull;
+    });
+
+    appendLine('error', 'main', 'pre-init lost line');
+    initLogFile();
+    appendLine('error', 'main', 'post-init lost line');
+    await flushLogBeforeQuit();
+
+    expect(getFailedLogLines().join('')).toMatch(/pre-init lost line\n.*post-init lost line\n$/);
+
+    expect(getUnflushedLogLines()).toEqual([]);
+
+    // Settled failures must not be queued for another write at quit.
+    vi.mocked(fs.promises.appendFile).mockClear();
+    appendSync.mockClear();
+    await flushLogBeforeQuit();
+    expect(fs.promises.appendFile).not.toHaveBeenCalled();
+    expect(appendSync).not.toHaveBeenCalled();
+
+    for (let i = 0; i < 1600; i += 1) appendLine('error', 'main', `lost ${i}`);
+    await flushLogBeforeQuit();
+    const kept = getFailedLogLines();
+    expect(kept).toHaveLength(1500);
+    expect(kept.at(-1)).toContain('lost 1599');
+
+    clearLogFile();
+    await flushLogBeforeQuit();
+    expect(getFailedLogLines()).toEqual([]);
+  });
 });

@@ -30,6 +30,7 @@ vi.mock('electron', () => ({
   },
   dialog: {
     showMessageBoxSync: vi.fn(() => 2),
+    showErrorBox: vi.fn(),
   },
   shell: {
     openExternal: vi.fn(() => Promise.resolve()),
@@ -82,11 +83,12 @@ import {
   CRASH_REPORT_CONSENT_SETTING_KEY,
   describeReportContents,
   hasStoredCrashReportConsent,
-  redactSensitiveForReport,
   resetCrashReportCooldownForTests,
   setCrashReportDiagnosticsProvider,
   showCrashReportDialog,
 } from './crash-report-dialog';
+import { redactSensitiveForReport } from './crash-report-redaction';
+import * as bundleLoader from './loadCrashReportBundle';
 
 const mockedShowMessageBoxSync = vi.mocked(dialog.showMessageBoxSync);
 const mockedOpenExternal = vi.mocked(shell.openExternal);
@@ -358,6 +360,46 @@ describe('showCrashReportDialog', () => {
     expect(Object.keys(files)).toContain('mesh-client.log');
     expect(strFromU8(files['mesh-client.log'] ?? new Uint8Array())).toContain('/Users/<user>/file');
   });
+
+  it('tells the user when Save Crash Logs… could not write the bundle', () => {
+    queueDialogResponses(1); // Save Crash Logs…
+    // A file where the crash-reports directory belongs makes the save fail.
+    fs.writeFileSync(path.join(mockUserDataDir, 'crash-reports'), 'not a directory');
+
+    expect(showCrashReportDialog({ source: 'uncaughtException', error: new Error('x') })).toBe(
+      false,
+    );
+    expect(mockedShowItemInFolder).not.toHaveBeenCalled();
+    expect(dialog.showErrorBox).toHaveBeenCalledTimes(1);
+
+    // A failing notice must not throw out of the crash handler.
+    resetCrashReportCooldownForTests();
+    queueDialogResponses(1);
+    vi.mocked(dialog.showErrorBox).mockImplementationOnce(() => {
+      throw new Error('no display');
+    });
+    expect(showCrashReportDialog({ source: 'uncaughtException', error: new Error('x') })).toBe(
+      false,
+    );
+  });
+
+  it.each([0, 1])(
+    'shows no error text and sends nothing without the redactor (button %i)',
+    (button) => {
+      const load = vi.spyOn(bundleLoader, 'loadCrashReportBundle').mockImplementation(() => {
+        throw new Error('module missing');
+      });
+      queueDialogResponses(button);
+      const ctx = { source: 'uncaughtException', error: new Error('token=topsecret') };
+
+      expect(showCrashReportDialog(ctx)).toBe(false);
+      expect(JSON.stringify(mockedShowMessageBoxSync.mock.calls)).not.toContain('topsecret');
+      expect(dialog.showErrorBox).toHaveBeenCalledTimes(1);
+      expect(mockedOpenExternal).not.toHaveBeenCalled();
+      expect(buildCrashReportUrl(ctx)).not.toContain('topsecret');
+      load.mockRestore();
+    },
+  );
 
   it('shows a consent step, then saves + reveals the zip and opens GitHub referencing that zip', () => {
     queueDialogResponses(0, 1); // Report on GitHub, then Allow once

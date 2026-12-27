@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { strToU8, zipSync } from 'fflate';
@@ -8,7 +9,7 @@ import { buildInfoForManifest } from '../shared/buildInfo';
 import type { LogEntry } from '../shared/electron-api.types';
 import { formatLogFileTimestamp } from '../shared/formatLogTimestamp';
 import { joinUnderRoot } from '../shared/pathUnderRoot';
-import { redactSensitiveForReport } from './crash-report-redaction';
+import { redactCredentialsInText, redactSensitiveForReport } from './crash-report-redaction';
 import type {
   CrashContext,
   CrashDumpMetadata,
@@ -17,6 +18,7 @@ import type {
   CrashReportBundleInputs,
   CrashReportBundleResult,
   CrashReportUrlOptions,
+  CrashRuntimeFacts,
   CrashRuntimeSnapshot,
 } from './crash-report-types';
 import { sanitizeLogMessage } from './sanitize-log-message';
@@ -44,6 +46,8 @@ export const MAX_RETAINED_CRASH_BUNDLES = 10;
 const LOG_BACKUP_FILENAME = 'mesh-client.log.1';
 const MAX_URL_LENGTH = 2000;
 const MAX_TITLE_MESSAGE_LENGTH = 80;
+/** Max error message chars shown in the crash notice dialog detail. */
+const MAX_DETAIL_MESSAGE_LENGTH = 500;
 const MAX_ERROR_CAUSE_DEPTH = 5;
 const MAX_CRASH_DUMPS_LISTED = 10;
 const MAX_MARKDOWN_LOG_LINES = 100;
@@ -79,11 +83,17 @@ function redactAndSanitizeLine(text: string): string {
   return redactSensitiveForReport(sanitizeLogMessage(text));
 }
 
+/** One record per line: use for log text. For stacks use {@link redactStack}. */
 function redactMultilinePreservingNewlines(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) => redactAndSanitizeLine(line))
     .join('\n');
+}
+
+/** Redact credentials that wrap onto the next line first, then redact line by line. */
+function redactStack(stack: string): string {
+  return redactMultilinePreservingNewlines(redactCredentialsInText(stack));
 }
 
 function formatBuildSummary(runtime: CrashRuntimeSnapshot): string {
@@ -105,6 +115,69 @@ function formatCrashDetailsLine(details: CrashContext['details']): string | null
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
+/** Complete the runtime snapshot with what plain Node can read. */
+export function collectRuntimeSnapshot(facts: CrashRuntimeFacts): CrashRuntimeSnapshot {
+  const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
+  const { electron, chrome, node, v8 } = process.versions;
+  let cpuCount = 0;
+  try {
+    cpuCount = os.cpus().length;
+  } catch (e: unknown) {
+    console.debug(
+      '[main/crash-report-bundle] os.cpus:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+  }
+  return {
+    ...facts,
+    platform: process.platform,
+    arch: process.arch,
+    flatpakId: process.env.FLATPAK_ID || null,
+    versions: { electron, chrome, node, v8 },
+    uptimeSec: Math.floor(process.uptime()),
+    processMemory: { rss, heapTotal, heapUsed, external, arrayBuffers },
+    systemMemory: { totalBytes: os.totalmem(), freeBytes: os.freemem() },
+    cpuCount,
+  };
+}
+
+/** Detail text of the first crash dialog. */
+export function describeCrashNotice(ctx: CrashContext): string {
+  const message = ctx.error instanceof Error ? ctx.error.message : ctx.error;
+  return [
+    `Source: ${sanitizeLogMessage(ctx.source)}`,
+    '',
+    redactAndSanitizeLine(message).slice(0, MAX_DETAIL_MESSAGE_LENGTH),
+    '',
+    'Report on GitHub opens a pre-filled issue and saves a redacted crash log bundle',
+    '(opened in your file manager) so you can drag and drop it onto the issue.',
+    'Save Crash Logs… saves the redacted bundle locally without opening GitHub.',
+  ].join('\n');
+}
+
+/** Exactly what the report and zip will include, for the consent dialog. */
+export function describeReportContents(ctx: CrashContext, runtime: CrashRuntimeSnapshot): string {
+  const packaged = runtime.packaged ? 'yes' : 'no (dev)';
+  return [
+    'Reporting opens your web browser on a new GitHub issue and saves a local',
+    'public-safe crash bundle zip (opened in your file manager for drag-and-drop):',
+    '',
+    `• Crash source: ${sanitizeLogMessage(ctx.source)}`,
+    `• Operating system: ${getPlatformLabel(runtime.platform)} ${runtime.osObservation.tag} (${runtime.arch})`,
+    `• App version: ${runtime.appVersion} (${runtime.buildInfo.buildChannel}, packaged: ${packaged})`,
+    '• Runtime & memory summary (Electron/Node versions, uptime, memory, liveness)',
+    '• Redacted error message, stack trace, and recent log excerpt',
+    '• Local crash bundle zip with redacted logs (mesh-client.log, mesh-client.log.1)',
+    '  and structured crash diagnostics',
+    '',
+    'No database (mesh-client.db), saved passwords, mnemonics, MECP audit logs,',
+    'or raw memory minidumps are included. Home-directory paths, embedded URL',
+    'credentials, long identity/key hashes, MeshCore/MeshCom CLI secrets, and',
+    'obvious secrets are redacted. Nothing is sent automatically — you review,',
+    'attach the zip, and submit the issue yourself.',
+  ].join('\n');
+}
+
 /** Extract sanitized & redacted error fields including optional code and recursive `cause` chain. */
 export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
   const raw = ctx.error;
@@ -123,7 +196,7 @@ export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
   const info: CrashErrorInfo = {
     name: sanitizeLogMessage(raw.name || 'Error'),
     message: redactAndSanitizeLine(raw.message || String(raw)),
-    stack: raw.stack ? redactMultilinePreservingNewlines(raw.stack) : null,
+    stack: raw.stack ? redactStack(raw.stack) : null,
     syntheticStack,
     causes: [],
   };
@@ -158,7 +231,7 @@ export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
             : causeErrno.code;
       }
       if (current.stack) {
-        entry.stack = redactMultilinePreservingNewlines(current.stack);
+        entry.stack = redactStack(current.stack);
       }
       info.causes.push(entry);
       current = causeErrno.cause;
@@ -276,55 +349,63 @@ function capUtf8TailByLine(text: string, maxBytes: number): string {
   return slice.subarray(nl + 1).toString('utf8');
 }
 
+function logLineTimestamp(line: string): string {
+  return /^\d{4}-\d{2}-\d{2}T[\d:.]+/.exec(line)?.[0] ?? '';
+}
+
 /**
- * Merge on-disk `mesh-client.log` tail with lines still queued in `log-service` without
- * duplicating lines that already landed on disk before their promise `.finally()` ran.
+ * Merge the on-disk `mesh-client.log` tail with the lines `log-service` could not confirm as
+ * written. Lines that did reach disk are not repeated. Queued lines go last: they are the newest,
+ * whatever the clock did. A failed line can be old, so it goes in by timestamp instead of
+ * landing after the crash.
  */
 export function mergeDiskAndUnflushedLog(
   diskText: string,
   unflushedLines: readonly string[],
   maxBytes: number = MAX_CRASH_BUNDLE_LOG_BYTES,
+  failedLines: readonly string[] = [],
 ): string {
-  if (unflushedLines.length === 0) {
+  if (unflushedLines.length === 0 && failedLines.length === 0) {
     return capUtf8TailByLine(diskText, maxBytes);
   }
-  if (diskText.length === 0) {
-    return capUtf8TailByLine(unflushedLines.join(''), maxBytes);
+  const diskLines = diskText.split('\n');
+  if (diskLines.at(-1) === '') diskLines.pop();
+
+  // Count copies rather than using a Set, so a repeated line is only skipped as often as it is on disk.
+  const copiesOnDisk = new Map<string, number>();
+  for (const line of diskLines) {
+    copiesOnDisk.set(line, (copiesOnDisk.get(line) ?? 0) + 1);
   }
-  const normalizedDisk = diskText.endsWith('\n') ? diskText : `${diskText}\n`;
-  // Find the longest prefix of `unflushedLines` that already appears at the end of `normalizedDisk`.
-  let overlap = 0;
-  const maxCheck = Math.min(unflushedLines.length, 64);
-  for (let k = maxCheck; k >= 1; k -= 1) {
-    const candidate = unflushedLines.slice(0, k).join('');
-    if (candidate.length > 0 && normalizedDisk.endsWith(candidate)) {
-      overlap = k;
-      break;
+  const notOnDisk = (raw: string): string[] => {
+    const line = raw.trimEnd();
+    const copies = copiesOnDisk.get(line) ?? 0;
+    if (copies === 0) return [line];
+    copiesOnDisk.set(line, copies - 1);
+    return [];
+  };
+  const failed = failedLines.flatMap(notOnDisk);
+  const queued = unflushedLines.flatMap(notOnDisk);
+
+  // Place failed lines from the newest back; disk lines keep their order.
+  const newestFirst: string[] = [];
+  for (const line of failed.reverse()) {
+    const ts = logLineTimestamp(line);
+    while (ts !== '' && logLineTimestamp(diskLines.at(-1) ?? '') > ts) {
+      newestFirst.push(diskLines.pop() ?? '');
     }
+    newestFirst.push(line);
   }
-  const combined =
-    overlap >= unflushedLines.length
-      ? normalizedDisk
-      : normalizedDisk + unflushedLines.slice(overlap).join('');
-  return capUtf8TailByLine(combined, maxBytes);
+  const merged = [...diskLines, ...newestFirst.reverse(), ...queued];
+  return capUtf8TailByLine(`${merged.join('\n')}\n`, maxBytes);
 }
 
-function countDebugInfoLogLines(text: string): number {
-  let count = 0;
-  for (const line of text.split('\n')) {
-    if (line.includes(' [debug] ') || line.includes(' [info] ')) count += 1;
+/** Count records by the level in their header (`<timestamp> [level] …`), not by message text. */
+function countLogLevels(text: string): Record<'error' | 'warn' | 'info' | 'debug', number> {
+  const counts = { error: 0, warn: 0, info: 0, debug: 0 };
+  for (const match of text.matchAll(/^\S+ \[(error|warn|info|debug)\] /gm)) {
+    counts[match[1] as keyof typeof counts] += 1;
   }
-  return count;
-}
-
-function countLevelsInLog(text: string): { errors: number; warns: number } {
-  let errors = 0;
-  let warns = 0;
-  for (const line of text.split('\n')) {
-    if (line.includes(' [error] ')) errors += 1;
-    else if (line.includes(' [warn] ')) warns += 1;
-  }
-  return { errors, warns };
+  return counts;
 }
 
 function compactLogLineForExcerpt(
@@ -472,8 +553,8 @@ ${backupLine}  manifest.json       — App version, buildChannel, and platform m
   README.txt          — This file
 
 Redactions applied:
-  Home-directory paths, embedded URL credentials, Bearer tokens, key/value secrets,
-  MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted.
+  Home-directory paths, embedded URL credentials, Authorization headers, key/value and
+  JSON secrets, TAK account names, MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted.
 ${dumpNote}
 Not included:
   mesh-client.db, saved passwords/mnemonics, Reticulum config/stack state, MECP audit logs,
@@ -586,8 +667,9 @@ function buildCrashBundleFilename(now: Date, dir: string): string {
 
 function writeAtomicSync(destPath: string, data: Uint8Array, platform: NodeJS.Platform): void {
   const tmpPath = `${destPath}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
-  fs.writeFileSync(tmpPath, data, { mode: 0o600 });
   try {
+    // Inside the try: a full disk can leave a partial temp file behind.
+    fs.writeFileSync(tmpPath, data, { mode: 0o600 });
     // OS-specific: win32 renameSync does not overwrite an existing target.
     if (platform === 'win32' && fs.existsSync(destPath)) {
       fs.rmSync(destPath, { force: true });
@@ -606,15 +688,19 @@ function writeAtomicSync(destPath: string, data: Uint8Array, platform: NodeJS.Pl
   }
 }
 
-function pruneOldCrashBundlesSync(
-  dir: string,
-  keepCount: number = MAX_RETAINED_CRASH_BUNDLES,
-): void {
+/** Keep `savedName` plus the newest others, up to {@link MAX_RETAINED_CRASH_BUNDLES} in all. */
+function pruneOldCrashBundlesSync(dir: string, savedName: string): void {
+  // The new bundle holds its own slot: after a clock change, older ones can look newer than it.
+  const keepCount = MAX_RETAINED_CRASH_BUNDLES - 1;
   try {
     const entries = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter(
-        (e) => e.isFile() && e.name.startsWith(CRASH_BUNDLE_PREFIX) && e.name.endsWith('.zip'),
+        (e) =>
+          e.isFile() &&
+          e.name !== savedName &&
+          e.name.startsWith(CRASH_BUNDLE_PREFIX) &&
+          e.name.endsWith('.zip'),
       )
       .map((e) => {
         const full = joinUnderRoot(dir, e.name);
@@ -667,6 +753,7 @@ export function createCrashReportBundleSync(
     rawDiskLog,
     inputs.unflushedLogLines,
     MAX_CRASH_BUNDLE_LOG_BYTES,
+    inputs.failedLogLines,
   );
   if (mergedCurrentLog.length === 0 && inputs.recentLogEntries.length > 0) {
     mergedCurrentLog = capUtf8TailByLine(
@@ -693,9 +780,10 @@ export function createCrashReportBundleSync(
     }
   }
 
+  const levelCounts = countLogLevels(redactedCurrentLog);
+  const backupLevelCounts = countLogLevels(redactedBackupLog);
   const logTailDebugInfoLines =
-    countDebugInfoLogLines(redactedCurrentLog) + countDebugInfoLogLines(redactedBackupLog);
-  const levelCounts = countLevelsInLog(redactedCurrentLog);
+    levelCounts.debug + levelCounts.info + backupLevelCounts.debug + backupLevelCounts.info;
   const nativeCrashDumps = listRecentCrashDumpsSync(inputs.crashDumpsDir);
 
   const crashDir = joinUnderRoot(inputs.userDataDir, CRASH_REPORTS_DIR_NAME);
@@ -772,8 +860,8 @@ export function createCrashReportBundleSync(
       currentLogBytes: Buffer.byteLength(redactedCurrentLog, 'utf8'),
       backupLogBytes: Buffer.byteLength(redactedBackupLog, 'utf8'),
       logTailDebugInfoLines,
-      recentErrorCount: levelCounts.errors,
-      recentWarnCount: levelCounts.warns,
+      recentErrorCount: levelCounts.error,
+      recentWarnCount: levelCounts.warn,
     },
     nativeCrashDumps,
   };
@@ -804,7 +892,7 @@ export function createCrashReportBundleSync(
   assertCrashBundleAllowlist(Object.keys(entries));
   const zipped = zipSync(entries, { level: 6 });
   writeAtomicSync(zipPath, zipped, inputs.runtime.platform);
-  pruneOldCrashBundlesSync(crashDir, MAX_RETAINED_CRASH_BUNDLES);
+  pruneOldCrashBundlesSync(crashDir, fileName);
 
   return {
     zipPath,
@@ -836,9 +924,10 @@ export function extractRecentLogLinesFromMemory(
   unflushedLogLines: readonly string[],
   recentLogEntries: readonly LogEntry[],
   logPath?: string,
+  failedLogLines: readonly string[] = [],
 ): string[] {
   const rawDisk = logPath ? readFileTailSyncOrEmpty(logPath, 64 * 1024).toString('utf8') : '';
-  let merged = mergeDiskAndUnflushedLog(rawDisk, unflushedLogLines, 64 * 1024);
+  let merged = mergeDiskAndUnflushedLog(rawDisk, unflushedLogLines, 64 * 1024, failedLogLines);
   if (merged.length === 0 && recentLogEntries.length > 0) {
     merged = formatRecentLogEntries(recentLogEntries.slice(-MAX_URL_LOG_LINES));
   }
@@ -1078,14 +1167,21 @@ export function buildCrashReportUrlFromPrepared(opts: CrashReportUrlOptions): st
     }
   }
 
-  // Absolute fallback (e.g. unusually long crash source / OS tag): hard-fit under MAX_URL_LENGTH.
-  const notice = '\n\n_(truncated — attach crash bundle zip for full details)_';
-  const fixedLength = encodeUrl('').length;
-  let keep = Math.max(0, Math.min(body.length, MAX_URL_LENGTH - fixedLength - notice.length * 3));
-  let url = encodeUrl(body.slice(0, keep) + notice);
+  // Absolute fallback (e.g. non-ASCII text, which grows up to 9x when URL-encoded): cut the body
+  // but always keep the zip filename, and close a code fence the cut left open.
+  const notice = bundleFileName
+    ? `\n\n_(truncated)_\n\n**Crash bundle:** drag and drop \`${bundleFileName}\` here for full details.`
+    : '\n\n_(truncated — attach crash bundle zip for full details)_';
+  const encodeCut = (keep: number): string => {
+    const head = body.slice(0, keep);
+    const openFence = (head.match(/^```$/gm) ?? []).length % 2 === 1;
+    return encodeUrl(`${head}${openFence ? '\n```' : ''}${notice}`);
+  };
+  let keep = Math.min(body.length, MAX_URL_LENGTH);
+  let url = encodeCut(keep);
   while (url.length > MAX_URL_LENGTH && keep > 0) {
-    keep = Math.max(0, keep - 120);
-    url = encodeUrl(body.slice(0, keep) + notice);
+    keep = Math.max(0, keep - 40);
+    url = encodeCut(keep);
   }
 
   return url;

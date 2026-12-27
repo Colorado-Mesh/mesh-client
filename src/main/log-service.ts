@@ -83,26 +83,18 @@ export const VERBOSE_LOGGING_SETTING_KEY = 'verboseLogging';
 let logFilePath: string | null = null;
 let mainWindowRef: BrowserWindow | null = null;
 const pendingBuffer: string[] = [];
-interface InFlightDiskWrite {
-  id: number;
-  lines: string[];
-}
-let nextInFlightDiskWriteId = 1;
-const inFlightDiskWrites: InFlightDiskWrite[] = [];
+/** Line batches handed to `appendFile` whose write has not settled yet, oldest first. */
+const inFlightDiskWrites = new Set<readonly string[]>();
+/** Newest lines whose write failed: shown in crash reports, never queued for another write. */
+const failedDiskLines: string[] = [];
 let appendChain: Promise<void> = Promise.resolve();
 /** When false, debug/info/log are not persisted or broadcast (warn/error always are). */
 let verboseLoggingEnabled = process.env.MESH_CLIENT_VERBOSE_LOG === '1';
 
-function trackInFlightDiskWrite(lines: string[]): number {
-  const id = nextInFlightDiskWriteId++;
-  inFlightDiskWrites.push({ id, lines });
-  return id;
-}
-
-function releaseInFlightDiskWrite(id: number): void {
-  const idx = inFlightDiskWrites.findIndex((entry) => entry.id === id);
-  if (idx >= 0) {
-    inFlightDiskWrites.splice(idx, 1);
+function recordFailedDiskWrite(lines: readonly string[]): void {
+  failedDiskLines.push(...lines);
+  if (failedDiskLines.length > RECENT_MAX) {
+    failedDiskLines.splice(0, failedDiskLines.length - RECENT_MAX);
   }
 }
 
@@ -233,17 +225,18 @@ function flushPendingBuffer(): void {
   if (pendingBuffer.length === 0) return;
   const lines = pendingBuffer.splice(0, pendingBuffer.length);
   const p = getLogFilePath();
-  const writeId = trackInFlightDiskWrite(lines);
+  inFlightDiskWrites.add(lines);
   appendChain = appendChain
     .then(() =>
       fs.promises
         .appendFile(p, sanitizeLogPayloadForDisk(lines.join('')), 'utf8') // codeql[js/http-to-file-access] -- skip; sanitizeLogPayloadForDisk
         .catch((e: unknown) => {
+          recordFailedDiskWrite(lines);
           debugLogService('[log-service] flushPendingBuffer appendFile failed', e);
         }),
     )
     .finally(() => {
-      releaseInFlightDiskWrite(writeId);
+      inFlightDiskWrites.delete(lines);
     });
 }
 
@@ -259,12 +252,12 @@ export async function flushLogBeforeQuit(): Promise<void> {
  * crash reporting so the crash moment is never missing from bundled logs.
  */
 export function getUnflushedLogLines(): string[] {
-  const out: string[] = [];
-  for (const entry of inFlightDiskWrites) {
-    out.push(...entry.lines);
-  }
-  out.push(...pendingBuffer);
-  return out;
+  return [...[...inFlightDiskWrites].flat(), ...pendingBuffer];
+}
+
+/** Snapshot of the newest log lines whose disk write failed, oldest first (crash reporting). */
+export function getFailedLogLines(): string[] {
+  return failedDiskLines.slice();
 }
 
 function formatLine(
@@ -365,7 +358,8 @@ export function appendLine(
     return;
   }
 
-  const writeId = trackInFlightDiskWrite([line]);
+  const lines = [line];
+  inFlightDiskWrites.add(lines);
   appendChain = appendChain
     .then(() => rotateLogIfNeeded())
     .then(
@@ -381,6 +375,7 @@ export function appendLine(
             encoding: 'utf8',
           });
         } catch (e2) {
+          recordFailedDiskWrite(lines);
           debugLogService('[log-service] appendFileSync retry failed', e2);
         }
       } finally {
@@ -388,7 +383,7 @@ export function appendLine(
       }
     })
     .finally(() => {
-      releaseInFlightDiskWrite(writeId);
+      inFlightDiskWrites.delete(lines);
     });
 
   broadcastLine(ts, level, source, message, resolved);
@@ -472,6 +467,7 @@ export async function exportLogTo(destPath: string): Promise<void> {
 export function clearLogFile(): void {
   recentEntries.length = 0;
   pendingBuffer.length = 0;
+  failedDiskLines.length = 0;
   const p = getLogFilePath();
   appendChain = appendChain
     .then(() => {

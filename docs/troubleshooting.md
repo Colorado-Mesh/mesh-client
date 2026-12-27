@@ -144,7 +144,7 @@ When an unhandled exception, unhandled promise rejection, renderer crash (`rende
 - **Save Crash Logs…** — saves and reveals the same public-safe redacted crash bundle zip locally without opening GitHub (useful when sharing logs privately or on Discord).
 - **Dismiss** — closes the notice without writing a bundle or opening a browser.
 
-Each crash bundle zip is strictly public-safe (`crash-report.md`, `crash-report.json`, redacted `mesh-client.log`, redacted `mesh-client.log.1` when present, `manifest.json`, and `README.txt`). Home-directory paths, embedded URL credentials, Bearer tokens, key/value secrets, MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted. `mesh-client.db`, saved passwords/mnemonics, Reticulum config/stack files, MECP audit logs, and raw `.dmp` minidumps are never included (only `.dmp` filenames, sizes, and timestamps are listed in `crash-report.json`). Up to 10 recent crash zips are retained under `<userData>/crash-reports/`.
+Each crash bundle zip is strictly public-safe (`crash-report.md`, `crash-report.json`, redacted `mesh-client.log`, redacted `mesh-client.log.1` when present, `manifest.json`, and `README.txt`). Home-directory paths, embedded URL credentials, Authorization headers, key/value and JSON secrets, TAK account names, MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted. `mesh-client.db`, saved passwords/mnemonics, Reticulum config/stack files, MECP audit logs, and raw `.dmp` minidumps are never included (only `.dmp` filenames, sizes, and timestamps are listed in `crash-report.json`). Up to 10 recent crash zips are retained under `<userData>/crash-reports/`.
 
 ## System requirements
 

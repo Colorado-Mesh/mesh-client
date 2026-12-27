@@ -166,9 +166,8 @@ export async function enrollTakClientCertificate(
     }
   };
 
-  console.debug(
-    `[TakEnroll] Enrolling ${sanitizeLogMessage(username)} at ${sanitizeLogMessage(host)}:${port}`,
-  );
+  // The account name stays out of the log: logs are attached to public bug reports.
+  console.debug(`[TakEnroll] Enrollment started at ${sanitizeLogMessage(host)}:${port}`);
   const config = await call('GET', '/Marti/api/tls/config');
   if (config.status !== 200) throw httpError(config.status);
 
@@ -199,9 +198,7 @@ export async function enrollTakClientCertificate(
   if (!new X509Certificate(cert).checkPrivateKey(key)) {
     throw new Error('The server returned a certificate for a different key');
   }
-  console.debug(
-    `[TakEnroll] Enrolled ${sanitizeLogMessage(username)}; ${caCerts.length} CA certificate(s)`,
-  );
+  console.debug(`[TakEnroll] Enrollment complete; ${caCerts.length} CA certificate(s)`);
   return {
     ...(caCerts.length > 0 ? { ca: caCerts.join('') } : {}),
     cert,
