@@ -226,6 +226,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     return this.lastSettings;
   }
 
+  /** Only a still-unaccepted or immediately rejected wake login needs a fresh attempt. */
+  isObserverHandoffPending(): boolean {
+    return this.observerHandoffPending;
+  }
+
   getTokenInfo(serverHost: string): { token: string; expiresAt: number } | null {
     const settings = this.lastSettings;
     if (!settings?.server || settings.server !== serverHost) return null;
@@ -546,6 +551,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     // — mqtt.js can still emit after end() — cannot touch lastPacketReceivedAt or consume
     // the new session's first-ping logs.
     const sessionClient = this.client;
+    const observerHandoff = this.observerHandoffPending;
     attachMqttLinkStats(sessionClient, this.linkStats, () => this.client === sessionClient);
     sessionClient.on('error', (err: Error & { code?: unknown }) => {
       if (this.client !== sessionClient) return;
@@ -632,6 +638,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       );
       this.clientIdStr = this.client?.options?.clientId ?? '';
       this.lastConnected = Date.now();
+      this.observerHandoffPending = false;
       this.lastPacketReceivedAt = Date.now();
       this.lastTransientError = null;
       this.setStatus('connected');
@@ -761,7 +768,6 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // Consume this session's CONNACK timestamp: a reconnect that closes before its own
       // CONNACK must measure 0s, not the age of a previous session (else it looks stable).
       const connectedAt = this.lastConnected;
-      const observerHandoff = this.observerHandoffPending;
       this.observerHandoffPending = false;
       this.lastConnected = null;
       const sessionDuration = connectedAt ? now - connectedAt : 0;
@@ -801,6 +807,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         (connectedAt === null || isRapidPostConnectDrop) &&
         this.resolveWill?.()
       ) {
+        // Some analyzers acknowledge a login before rejecting the first publish.
+        this.observerHandoffPending = true;
         this.clearTokenRefreshTimer();
         this.setError('MQTT session failed to resume. Observer will reconnect separately.');
         return;

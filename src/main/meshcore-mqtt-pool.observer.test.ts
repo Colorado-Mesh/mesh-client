@@ -97,6 +97,7 @@ function statuses(client: MockClient): unknown[] {
 describe('MeshcoreMqttPool observer', () => {
   let pool: MeshcoreMqttPool;
   let warnings: string[];
+  let wakeRequest: number;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -105,6 +106,9 @@ describe('MeshcoreMqttPool observer', () => {
     warnings = [];
     pool = new MeshcoreMqttPool();
     pool.on('error', () => undefined);
+    pool.on('tokenRefreshNeeded', ({ requestId }: { requestId: number }) => {
+      wakeRequest = requestId;
+    });
     pool.setClientVersion('mesh-client/6.5.0');
     pool.setDuplicateFeedWarningHandler((message) => warnings.push(message));
   });
@@ -671,7 +675,7 @@ describe('MeshcoreMqttPool observer', () => {
         done?.();
       });
     }
-    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
     expect(pool.getChatStatus()).toBe('connecting');
     const expected = delay ? 5 : 4;
     expect(clients).toHaveLength(expected);
@@ -722,11 +726,11 @@ describe('MeshcoreMqttPool observer', () => {
       const id = rejectCachedWakeLogin(role);
       const temporary = startObserver();
       const expires = Date.now() + 3_600_000;
-      pool.updateToken(id, 'wrong', expires, MESHMAPPER);
-      pool.updateToken(id, 'stale', Date.now(), LETSMESH);
+      pool.updateToken(id, 'wrong', expires, MESHMAPPER, wakeRequest);
+      pool.updateToken(id, 'stale', Date.now(), LETSMESH, wakeRequest);
       expect(temporary.end).not.toHaveBeenCalled();
       expect(pool.getTokenInfo(id)?.token).toBe('token');
-      pool.updateToken(id, 'fresh', expires, LETSMESH);
+      pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
       expect(temporary.end).toHaveBeenCalledOnce();
       expect(pool.getConnectionIds()).toEqual([id]);
       expect(pool.getTokenInfo(id)?.token).toBe('fresh');
@@ -745,15 +749,73 @@ describe('MeshcoreMqttPool observer', () => {
     },
   );
 
+  it('only the current request can recover a replacement login on the same broker', () => {
+    const id = rejectCachedWakeLogin('chat');
+    const stale = wakeRequest;
+    pool.disconnect(id);
+    clients.length = 0;
+    rejectCachedWakeLogin('chat');
+    expect(wakeRequest).not.toBe(stale);
+    const expires = Date.now() + 3_600_000;
+    pool.updateToken(id, 'old', expires, LETSMESH, stale);
+    expect(pool.getTokenInfo(id)?.token).toBe('token');
+    expect(clients).toHaveLength(4);
+    pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
+    expect(clients).toHaveLength(5);
+    accept(clients.at(-1)!);
+    pool.updateToken(id, 'duplicate', expires, LETSMESH, wakeRequest);
+    expect(clients).toHaveLength(5);
+    expect(pool.getTokenInfo(id)?.token).toBe('fresh');
+  });
+
+  it.each(['free slot', 'expired', 'disconnected'])(
+    'defers a wake login at the feed cap (%s)',
+    async (mode) => {
+      const id = rejectCachedWakeLogin('feed');
+      for (let i = 0; i < 10; i++) {
+        pool.connect(`extra-${i}`, settings(`other-${i}.example.org`), {
+          role: 'feed',
+          publishOnly: true,
+        });
+      }
+      const expires = Date.now() + 3_600_000;
+      pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
+      expect(pool.getTokenInfo(id)?.token).toBe('fresh');
+      expect(pool.getStatus(id)).toBe('error');
+      if (mode === 'expired') vi.setSystemTime(expires);
+      if (mode === 'disconnected') pool.disconnect(id);
+      pool.disconnect('extra-0');
+      await Promise.resolve();
+      if (mode !== 'free slot') {
+        expect(clients).toHaveLength(14);
+        return;
+      }
+      expect(pool.getStatus(id)).toBe('connecting');
+      expect(clients).toHaveLength(15);
+    },
+  );
+
+  it('normal backoff survives a late wake reply after a cached login succeeded', () => {
+    const id = beginCachedWakeLogin('feed');
+    const cached = clients.at(-1)!;
+    accept(cached);
+    vi.advanceTimersByTime(10_000);
+    cached.handlers.get('close')?.();
+    pool.updateToken(id, 'late', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+    expect(pool.getStatus(id)).toBe('disconnected');
+    expect(clients).toHaveLength(4);
+    expect(pool.getObserverState().retryingServers).toEqual([LETSMESH]);
+  });
+
   it('gives up a refused refresh once, even before Observer has reopened', () => {
     const id = rejectCachedWakeLogin('feed');
     const expires = Date.now() + 3_600_000;
-    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
     expect(clients).toHaveLength(5);
     clients.at(-1)!.handlers.get('close')?.();
     expect(pool.getStatus(id)).toBe('error');
     const observer = startObserver();
-    pool.updateToken(id, 'again', expires, LETSMESH);
+    pool.updateToken(id, 'again', expires, LETSMESH, wakeRequest);
     for (let i = 0; i < 3; i++) {
       vi.advanceTimersByTime(30_000);
       observer.handlers.get('packetreceive')?.({ cmd: 'pingresp' });
@@ -775,7 +837,7 @@ describe('MeshcoreMqttPool observer', () => {
       }
       if (action === 'radio change') pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
       const before = clients.length;
-      pool.updateToken(id, 'late', Date.now() + 3_600_000, LETSMESH);
+      pool.updateToken(id, 'late', Date.now() + 3_600_000, LETSMESH, wakeRequest);
       expect(clients).toHaveLength(before);
     },
   );
@@ -783,7 +845,7 @@ describe('MeshcoreMqttPool observer', () => {
   it('restores only the manual feed when Observer is disabled before a late refresh', () => {
     const id = rejectCachedWakeLogin('feed');
     pool.setObserver(null);
-    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH);
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
     expect(clients).toHaveLength(5);
     const manual = clients.at(-1)!;
     accept(manual);
@@ -797,7 +859,7 @@ describe('MeshcoreMqttPool observer', () => {
     const cached = clients.at(-1)!;
     cached.handlers.get('error')?.(new Error('Connection refused'));
     pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
-    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH);
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
     expect(clients).toHaveLength(4);
   });
 
@@ -806,7 +868,7 @@ describe('MeshcoreMqttPool observer', () => {
     const expires = Date.now() + 3_600_000;
     const cached = clients.at(-1)!;
     cached.handlers.get('error')?.(new Error('Connection refused'));
-    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    pool.updateToken(id, 'fresh', expires, LETSMESH, wakeRequest);
     cached.handlers.get('close')?.();
     expect(clients).toHaveLength(5);
     accept(clients.at(-1)!);

@@ -63,7 +63,10 @@ import type {
 import type { IncidentSnapshot } from './incidentTypes';
 import type { LiveMapWindowApi } from './liveMapWindow';
 import type { MapOverlayImportResult } from './mapOverlays/types';
-import type { MeshcoreMqttConnectionRole } from './meshcoreMqttConnections';
+import type {
+  MeshcoreMqttConnectionRole,
+  MeshcoreMqttTokenRefreshEvent,
+} from './meshcoreMqttConnections';
 import type { MeshcoreObserverConfig, MeshcoreObserverState } from './meshcoreObserver';
 import type { MeshProtocol } from './meshProtocol';
 import type { MeshtasticWaypointInput } from './meshtasticMqttWaypoint';
@@ -1653,10 +1656,9 @@ export interface ElectronAPI {
       serverHost: string,
       token: string,
       expiresAt: number,
+      requestId?: number,
     ) => Promise<void>;
-    onRequestTokenRefresh: (
-      cb: (payload: { connectionId: string; serverHost: string }) => void,
-    ) => () => void;
+    onRequestTokenRefresh: (cb: (payload: MeshcoreMqttTokenRefreshEvent) => void) => () => void;
   };
 
   // ─── BLE coexistence (multi-protocol peripheral registry + scan mutex) ─────

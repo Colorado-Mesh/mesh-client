@@ -91,6 +91,7 @@ import type {
 } from '../shared/liveMapWindow';
 import type { MapOverlayImportResult } from '../shared/mapOverlays/types';
 import type { MeshBeaconMessageMeta } from '../shared/meshBeaconMessage';
+import type { MeshcoreMqttTokenRefreshEvent } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreObserverConfig, MeshcoreObserverState } from '../shared/meshcoreObserver';
 import type { MeshtasticWaypointInput } from '../shared/meshtasticMqttWaypoint';
 import type { MqttLinkStatsSnapshot } from '../shared/mqttLinkStats';
@@ -1427,17 +1428,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
       serverHost: string,
       token: string,
       expiresAt: number,
+      requestId?: number,
     ): Promise<void> =>
       ipcRenderer.invoke('mqtt:updateMeshcoreToken', {
         connectionId,
         serverHost,
         token,
         expiresAt,
+        requestId,
       }),
-    onRequestTokenRefresh: (
-      cb: (payload: { connectionId: string; serverHost: string }) => void,
-    ): (() => void) => {
-      const handler = (_: unknown, payload: { connectionId: string; serverHost: string }) => {
+    onRequestTokenRefresh: (cb: (payload: MeshcoreMqttTokenRefreshEvent) => void): (() => void) => {
+      const handler = (_: unknown, payload: MeshcoreMqttTokenRefreshEvent) => {
         cb(payload);
       };
       ipcRenderer.on('mqtt:requestTokenRefresh', handler);

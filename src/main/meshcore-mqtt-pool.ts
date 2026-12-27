@@ -7,6 +7,7 @@ import {
   MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS,
   MESHCORE_MQTT_CHAT_CONNECTION_ID,
   type MeshcoreMqttConnectionRole,
+  type MeshcoreMqttTokenRefreshEvent,
 } from '../shared/meshcoreMqttConnections';
 import type { MeshcoreMqttChatEnvelopeV1 } from '../shared/meshcoreMqttEnvelope';
 import {
@@ -42,7 +43,8 @@ interface PoolEntry {
   adapter: MeshcoreMqttAdapterClass;
   role: MeshcoreMqttRole;
   publishOnly: boolean;
-  awaitingWakeToken?: boolean;
+  refreshRequestId?: number;
+  waitingForSlot?: boolean;
 }
 
 export interface MeshcoreMqttStatusEvent {
@@ -68,10 +70,7 @@ export interface MeshcoreMqttClientIdEvent extends MeshcoreMqttTextEvent {
   clientId: string;
 }
 
-export interface MeshcoreMqttTokenRefreshEvent {
-  connectionId: string;
-  serverHost: string;
-}
+export type { MeshcoreMqttTokenRefreshEvent };
 
 function brokerLogin(settings: MQTTSettings, involvesObserver: boolean): string {
   // Ordinary custom brokers can distinguish usernames by case, even v1-shaped ones.
@@ -163,6 +162,7 @@ interface ObserverRun {
  */
 export class MeshcoreMqttPool extends EventEmitter {
   private readonly entries = new Map<string, PoolEntry>();
+  private nextRefreshId = 0;
   /** Called when two enabled feeds would publish identical data to the same broker/topic. */
   private onDuplicateFeedWarning?: (message: string) => void;
   private observer: ObserverRun | null = null;
@@ -202,6 +202,13 @@ export class MeshcoreMqttPool extends EventEmitter {
     return count;
   }
 
+  private hasRoom(id: string, role: MeshcoreMqttRole): boolean {
+    return (
+      this.activeSessionCount(id) < MAX_MESHCORE_MQTT_CONNECTIONS &&
+      (role !== 'feed' || this.activeFeedCount(id) < MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS)
+    );
+  }
+
   connect(
     connectionId: string,
     settings: MQTTSettings,
@@ -215,6 +222,15 @@ export class MeshcoreMqttPool extends EventEmitter {
     const existing = this.entries.get(connectionId);
     // Replacing a live session or reconnecting a terminal-error entry both consume a slot.
     const addsActiveSession = !existing || existing.adapter.getStatus() === 'error';
+    if (
+      options.observerHandoff &&
+      existing &&
+      addsActiveSession &&
+      !this.hasRoom(connectionId, options.role)
+    ) {
+      existing.waitingForSlot = true;
+      return;
+    }
     if (
       addsActiveSession &&
       this.activeSessionCount(connectionId) >= MAX_MESHCORE_MQTT_CONNECTIONS
@@ -272,7 +288,8 @@ export class MeshcoreMqttPool extends EventEmitter {
     }
     entry.role = options.role;
     entry.publishOnly = publishOnly;
-    entry.awaitingWakeToken = false;
+    delete entry.refreshRequestId;
+    delete entry.waitingForSlot;
     entry.adapter.connect(settings, {
       publishOnly,
       observerHandoff: options.observerHandoff,
@@ -289,6 +306,12 @@ export class MeshcoreMqttPool extends EventEmitter {
     adapter.on('status', (status: MQTTStatus) => {
       this.emit('status', { ...base, status } satisfies MeshcoreMqttStatusEvent);
       if (status === 'connected') this.announceObserver(connectionId);
+      if (status === 'error' || status === 'disconnected') {
+        // A disconnect emits its status just before the entry is removed.
+        queueMicrotask(() => {
+          this.resumeWaitingLogins();
+        });
+      }
     });
     adapter.on('error', (error: string) => {
       this.emit('error', { ...base, error } satisfies MeshcoreMqttErrorEvent);
@@ -303,17 +326,27 @@ export class MeshcoreMqttPool extends EventEmitter {
       // Publish-only feeds never emit chat; the chat adapter is the single ingest source.
       this.emit('chatMessage', message);
     });
-    adapter.on(MeshcoreMqttAdapterClass.EVENT_PROACTIVE_TOKEN_REFRESH, (serverHost: string) => {
-      this.emit('proactiveTokenRefresh', {
+    const requestRefresh = (
+      event: 'proactiveTokenRefresh' | 'tokenRefreshNeeded',
+      serverHost: string,
+    ) => {
+      const entry = this.entries.get(connectionId);
+      const settings = adapter.getSettings();
+      if (entry?.adapter !== adapter || !settings) return;
+      const publicKey = meshcoreMqttPubKey(settings);
+      entry.refreshRequestId = ++this.nextRefreshId;
+      this.emit(event, {
         connectionId,
         serverHost,
+        requestId: entry.refreshRequestId,
+        ...(publicKey ? { publicKey } : {}),
       } satisfies MeshcoreMqttTokenRefreshEvent);
+    };
+    adapter.on(MeshcoreMqttAdapterClass.EVENT_PROACTIVE_TOKEN_REFRESH, (serverHost: string) => {
+      requestRefresh('proactiveTokenRefresh', serverHost);
     });
     adapter.on(MeshcoreMqttAdapterClass.EVENT_TOKEN_REFRESH_NEEDED, (serverHost: string) => {
-      this.emit('tokenRefreshNeeded', {
-        connectionId,
-        serverHost,
-      } satisfies MeshcoreMqttTokenRefreshEvent);
+      requestRefresh('tokenRefreshNeeded', serverHost);
     });
   }
 
@@ -372,10 +405,11 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const [id, entry] of [...this.entries]) {
       // Turning Observer off leaves manual feeds enabled. A radio change invalidates
       // the outstanding handoff, including one that started before a brief disconnect.
-      if (next && entry.awaitingWakeToken) {
+      if (next && entry.refreshRequestId && entry.adapter.isObserverHandoffPending()) {
         const settings = entry.adapter.getSettings();
         if (!settings || meshcoreMqttPubKey(settings) !== next.publicKey) {
-          entry.awaitingWakeToken = false;
+          delete entry.refreshRequestId;
+          delete entry.waitingForSlot;
         }
       }
       if (next && !moved && servesObserver(entry, next)) continue;
@@ -600,18 +634,21 @@ export class MeshcoreMqttPool extends EventEmitter {
     token: string,
     expiresAt: number,
     expectedServer?: string,
+    requestId?: number,
   ): void {
     const entry = this.entries.get(connectionId);
-    if (!entry) return;
-    if (entry.awaitingWakeToken) {
-      const settings = entry.adapter.getSettings();
-      if (!settings || (expectedServer !== undefined && expectedServer !== settings.server)) return;
-      if (expiresAt <= Date.now()) return;
-      entry.awaitingWakeToken = false;
+    if (!entry || entry.refreshRequestId !== requestId) return;
+    const settings = entry.adapter.getSettings();
+    if (!settings || (expectedServer !== undefined && expectedServer !== settings.server)) return;
+    if (expiresAt <= Date.now()) return;
+    if (requestId !== undefined && entry.adapter.isObserverHandoffPending()) {
       // The cached login can fail before the renderer finishes signing. Try the fresh
       // login once through the pool so slot limits and Observer ownership still apply.
       const status = entry.adapter.getStatus();
       if (status === 'error' || status === 'disconnected') {
+        // A terminal entry has no socket. Retain its credential and request until connect
+        // accepts the attempt, even if another connection has taken the last slot.
+        if (status === 'error') entry.adapter.updateToken(token, expiresAt, expectedServer);
         this.connect(
           connectionId,
           { ...settings, password: token, tokenExpiresAt: expiresAt },
@@ -620,7 +657,34 @@ export class MeshcoreMqttPool extends EventEmitter {
         return;
       }
     }
+    delete entry.refreshRequestId;
     entry.adapter.updateToken(token, expiresAt, expectedServer);
+  }
+
+  /** Only the rejected handoff with a fresh response can wait for capacity. */
+  private resumeWaitingLogins(): void {
+    for (const [id, entry] of this.entries) {
+      if (!entry.waitingForSlot || !this.hasRoom(id, entry.role)) continue;
+      delete entry.waitingForSlot;
+      const info = this.getTokenInfo(id);
+      if (!info || !entry.refreshRequestId || info.expiresAt <= Date.now()) continue;
+      try {
+        this.updateToken(
+          id,
+          info.token,
+          info.expiresAt,
+          entry.adapter.getSettings()?.server,
+          entry.refreshRequestId,
+        );
+      } catch (error: unknown) {
+        console.debug('[MeshCore MQTT] could not resume the waiting login');
+        this.emit('error', {
+          connectionId: id,
+          role: entry.role,
+          error: sanitizeLogMessage(error instanceof Error ? error.message : String(error)),
+        } satisfies MeshcoreMqttErrorEvent);
+      }
+    }
   }
 
   publishChat(envelope: MeshcoreMqttChatEnvelopeV1): void {
@@ -689,7 +753,8 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const id of ids) {
       const entry = this.entries.get(id);
       if (!entry) continue;
-      entry.awaitingWakeToken = false;
+      delete entry.refreshRequestId;
+      delete entry.waitingForSlot;
       let observerHandoff = false;
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
@@ -718,12 +783,7 @@ export class MeshcoreMqttPool extends EventEmitter {
         ) {
           continue;
         }
-        const canResume =
-          this.activeSessionCount(id) < MAX_MESHCORE_MQTT_CONNECTIONS &&
-          (entry.role !== 'feed' ||
-            this.activeFeedCount(id) < MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS);
-        if (!canResume) continue;
-        entry.awaitingWakeToken = observerHandoff && !!settings.tokenExpiresAt;
+        if (!this.hasRoom(id, entry.role)) continue;
       }
       entry.adapter.handlePowerResume({ observerHandoff });
     }
