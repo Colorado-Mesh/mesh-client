@@ -256,6 +256,25 @@ describe('handleMeshcoreRfRx', () => {
     });
   });
 
+  it.each(['', '   ', '  Base  '])('uses the observer origin for radio name %j', (name) => {
+    const { deps } = makeDeps({
+      isMqttPublishEligible: () => true,
+      myNodeNumRef: ref(pubkeyToNodeId(RADIO_KEY)),
+      selfInfoRef: ref({ name, publicKey: RADIO_KEY } as MeshCoreSelfInfo),
+    });
+    const publish = vi.mocked(window.electronAPI.mqtt.publishMeshcorePacketLog);
+    publish.mockClear();
+
+    handleMeshcoreRfRx({ lastSnr: 3, lastRssi: -70, raw: MESHCORE_FRAME }, deps);
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        origin: name.trim() ? 'Base' : 'mesh-client',
+        publicKey: bytesToHex(RADIO_KEY),
+      }),
+    );
+  });
+
   it.each([
     ['is still connecting', 0],
     ['has connected', pubkeyToNodeId(OTHER_RADIO_KEY)],

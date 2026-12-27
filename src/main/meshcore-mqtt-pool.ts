@@ -375,7 +375,17 @@ export class MeshcoreMqttPool extends EventEmitter {
       this.beatObserver();
     }, MESHCORE_OBSERVER_STATUS_INTERVAL_MS);
     for (const [id, entry] of this.entries) {
+      if (!servesObserver(entry, next)) continue;
       const alreadyKnown = previous !== null && servesObserver(entry, previous);
+      // A shared connection survives renderer reload. Replay its status on adoption so the
+      // new renderer's RF publish gate opens without waiting for a broker reconnect.
+      if (!alreadyKnown && entry.adapter.getStatus() === 'connected') {
+        this.emit('status', {
+          connectionId: id,
+          role: entry.role,
+          status: 'connected',
+        } satisfies MeshcoreMqttStatusEvent);
+      }
       if (!alreadyKnown || observerDetailsChanged(previous, next)) this.announceObserver(id);
     }
   }
@@ -439,11 +449,15 @@ export class MeshcoreMqttPool extends EventEmitter {
       console.debug('[MeshCore MQTT] observer session no longer wanted; skipping connect');
       return false;
     }
+    return !this.hasLiveObserverSession(config, host);
+  }
+
+  private hasLiveObserverSession(config: MeshcoreObserverConfig, host: string): boolean {
     for (const entry of this.entries.values()) {
       if (entry.adapter.getStatus() === 'error' || !servesObserver(entry, config)) continue;
-      if (entry.adapter.getSettings()?.server.trim().toLowerCase() === host) return false;
+      if (entry.adapter.getSettings()?.server.trim().toLowerCase() === host) return true;
     }
-    return true;
+    return false;
   }
 
   /** Chat or a feed wants this broker: hand it over instead of holding two sessions. */
@@ -466,19 +480,17 @@ export class MeshcoreMqttPool extends EventEmitter {
     const retryingServers: string[] = [];
     for (const host of observer?.config.servers ?? []) {
       const servingEntries = [...this.entries.entries()].filter(
-        ([, entry]) =>
+        ([id, entry]) =>
           observer &&
           servesObserver(entry, observer.config) &&
+          // A failed manual feed or chat owns no session. Only the observer's own terminal
+          // error should make it wait for Retry or the 30-minute timer.
+          (entry.adapter.getStatus() !== 'error' || isMeshcoreObserverConnectionId(id)) &&
           entry.adapter.getSettings()?.server.trim().toLowerCase() === host,
       );
       const serving = servingEntries.map(([, entry]) => entry.adapter.getStatus());
       servers[host] = STATUS_ORDER.find((status) => serving.includes(status)) ?? 'disconnected';
-      if (
-        servingEntries.some(
-          ([id, entry]) =>
-            !isMeshcoreObserverConnectionId(id) && entry.adapter.getStatus() !== 'error',
-        )
-      ) {
+      if (servingEntries.some(([id]) => !isMeshcoreObserverConnectionId(id))) {
         sharedServers.push(host);
       }
       if (
@@ -623,6 +635,17 @@ export class MeshcoreMqttPool extends EventEmitter {
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
       if (entry.adapter.getStatus() === 'error') {
+        // A replacement may already be using this radio's login. Resuming both would kick it.
+        const config = this.observer?.config;
+        const host = entry.adapter.getSettings()?.server.trim().toLowerCase();
+        if (
+          config &&
+          host &&
+          servesObserver(entry, config) &&
+          this.hasLiveObserverSession(config, host)
+        ) {
+          continue;
+        }
         const canResume =
           this.activeSessionCount(id) < MAX_MESHCORE_MQTT_CONNECTIONS &&
           (entry.role !== 'feed' ||

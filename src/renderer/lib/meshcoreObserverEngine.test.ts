@@ -203,6 +203,47 @@ describe('meshcoreObserverEngine', () => {
     );
   });
 
+  it.each(['linux', 'darwin', 'win32'])(
+    'keeps unsupported areas off Colorado sessions and resumes on an allowed area (%s)',
+    async (platform) => {
+      vi.spyOn(window.electronAPI, 'getPlatform').mockReturnValue(platform);
+      const colorado = 'mqtt.meshcore.coloradomesh.org';
+      radio(RADIO);
+      saveMeshcoreObserverSettings({
+        ...CHOSEN,
+        topicPrefix: 'meshcore/WBU',
+        analyzers: ['coloradomesh'],
+      });
+      await reconcileMeshcoreObserver();
+      expect(phase()).toBe('setup');
+      expect(setObserver()).not.toHaveBeenCalled();
+      expect(identity.token).not.toHaveBeenCalled();
+
+      saveMeshcoreObserverSettings({
+        ...CHOSEN,
+        topicPrefix: 'meshcore/WBU',
+        analyzers: ['coloradomesh', 'meshmapper'],
+      });
+      await reconcileMeshcoreObserver();
+      expect(lastConfig()?.servers).toEqual([MESHMAPPER]);
+      expect(connect().mock.calls.map(([s]) => s.server)).toEqual([MESHMAPPER]);
+
+      saveMeshcoreObserverSettings({ ...CHOSEN, analyzers: ['coloradomesh'] });
+      await reconcileMeshcoreObserver();
+      expect(lastConfig()?.servers).toEqual([colorado]);
+      expect(connect().mock.calls.at(-1)?.[0].server).toBe(colorado);
+
+      saveMeshcoreObserverSettings({
+        ...CHOSEN,
+        topicPrefix: 'meshcore/WBU',
+        analyzers: ['coloradomesh'],
+      });
+      await reconcileMeshcoreObserver();
+      expect(lastConfig()).toBeNull();
+      expect(phase()).toBe('setup');
+    },
+  );
+
   it('never sends a location, even when the radio advertises one', async () => {
     saveMeshcoreObserverSettings(CHOSEN);
     radio({

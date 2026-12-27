@@ -4438,8 +4438,6 @@ export function useMeshcoreRuntime() {
             setWaitingMessagesCount((n) => (n > 0 ? n : 1));
           }
         }
-        // After drain: kick telemetry without blocking post-init companion RPCs (autoadd/time sync).
-        void runPostConnectSelfTelemetryIfReady();
 
         let connectedCompanionProtocolVersion: number | null = null;
         const skipTcpSocketWork = isMeshcoreTcpBurstDeadBridge({
@@ -4630,6 +4628,10 @@ export function useMeshcoreRuntime() {
           }
           assertInitConnStillLive();
           maybeAutoLaunchMeshcoreMqttAfterIdentity();
+
+          // meshcore.js treats any Err as an export failure, including a rejection of self
+          // telemetry. Start telemetry only after export settles, without holding up connect.
+          void runPostConnectSelfTelemetryIfReady();
 
           // After deviceQuery so the radio's real table size is known; after init RPCs so the
           // offload's removeContact loop does not race the setup sequence.

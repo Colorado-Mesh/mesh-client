@@ -223,6 +223,25 @@ describe('MeshcoreObserverSection', () => {
     expect(screen.queryByText(/WBU is rejected by the broker/i)).toBeNull();
   });
 
+  it('hides stale Colorado status and Retry when the area no longer qualifies', async () => {
+    const colorado = 'mqtt.meshcore.coloradomesh.org';
+    saveMeshcoreObserverSettings({
+      ...ON,
+      topicPrefix: 'meshcore/WBU',
+      analyzers: ['coloradomesh', 'meshmapper'],
+    });
+    mainAnswers({ servers: { [colorado]: 'disconnected', 'mqtt.meshmapper.net': 'connected' } });
+    render(<MeshcoreObserverSection active chatTopicPrefix="meshcore" />);
+    phase('running');
+    expect(await screen.findByText('Sharing with 1 of 2 analyzers.')).toBeInTheDocument();
+    expect(screen.queryByText('Reconnecting')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'MeshMapper' }));
+    expect(screen.getByText(/WBU is rejected by the broker/i)).toBeInTheDocument();
+    expect(screen.queryByText(/pick an area|sharing with|sharing what/i)).toBeNull();
+  });
+
   it('shows why an analyzer failed and tries again on request', async () => {
     const user = userEvent.setup();
     saveMeshcoreObserverSettings(ON);

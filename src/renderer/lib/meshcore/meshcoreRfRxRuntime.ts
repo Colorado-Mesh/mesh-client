@@ -824,7 +824,8 @@ function publishMeshcoreRfMqttPacketLog(
   const self = info && pubkeyToNodeId(info.publicKey) === deps.myNodeNumRef.current ? info : null;
   void window.electronAPI.mqtt
     .publishMeshcorePacketLog({
-      origin: self?.name ?? 'mesh-client',
+      // Match observer status. Companions can return an empty name, which IPC rejects.
+      origin: self?.name.trim() || 'mesh-client',
       ...(self?.publicKey ? { publicKey: bytesToHex(self.publicKey) } : {}),
       snr,
       rssi,

@@ -784,7 +784,7 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     );
   });
 
-  it('awaits proactive MsgWaiting drain before post-init side effects and telemetry', () => {
+  it('drains MsgWaiting before init RPCs and finishes MQTT export before self telemetry', () => {
     const initConnBody = extractUseCallbackBody(RUNTIME_SOURCE, 'initConn');
     expect(initConnBody).toContain('runPostConnectSelfTelemetryIfReady');
     expect(initConnBody).toMatch(
@@ -795,9 +795,10 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(drainIdx).toBeGreaterThan(-1);
     expect(sideEffectsIdx).toBeGreaterThan(-1);
     expect(drainIdx).toBeLessThan(sideEffectsIdx);
+    const exportIdx = initConnBody.indexOf('exportAndPersistMeshcoreMqttIdentity(');
+    expect(exportIdx).toBeGreaterThan(sideEffectsIdx);
     const telemetryIdx = initConnBody.indexOf('void runPostConnectSelfTelemetryIfReady()');
-    expect(telemetryIdx).toBeGreaterThan(drainIdx);
-    expect(telemetryIdx).toBeLessThan(sideEffectsIdx);
+    expect(telemetryIdx).toBeGreaterThan(exportIdx);
     const followUpIdx = initConnBody.indexOf('post-init follow-up getWaitingMessages failed');
     expect(followUpIdx).toBeGreaterThan(sideEffectsIdx);
   });

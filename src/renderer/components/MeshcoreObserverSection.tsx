@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { unsupportedColoradoMeshIata } from '@/renderer/lib/coloradoMeshIata';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatRelativeOrIsoDate } from '@/renderer/lib/formatRelativeOrIsoDate';
 import { asAppTranslationKey } from '@/renderer/lib/i18nKeys';
@@ -15,6 +14,7 @@ import {
   meshcoreObserverProfileIdFromEvent,
 } from '@/renderer/lib/meshcoreObserverFlags';
 import {
+  eligibleMeshcoreObserverAnalyzers,
   loadMeshcoreObserverSettings,
   MESHCORE_OBSERVER_ANALYZERS,
   type MeshcoreObserverAnalyzer,
@@ -63,7 +63,8 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
   const phase = useMeshcoreObserverStore((s) => s.phase);
   const failures = useMeshcoreObserverStore((s) => s.failures);
   const connectionStatuses = useMeshcoreMqttFeedStatusStore((s) => s.statuses);
-  const running = settings.enabled && phase === 'running';
+  const eligible = eligibleMeshcoreObserverAnalyzers(settings);
+  const running = settings.enabled && eligible.length > 0 && phase === 'running';
   const live = running ? polled : null;
 
   useEffect(() => {
@@ -149,15 +150,16 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
 
   const serverStatus = (analyzer: MeshcoreObserverAnalyzer): MQTTStatus | undefined =>
     live?.servers[analyzer.server];
-  const chosen = MESHCORE_OBSERVER_ANALYZERS.filter(({ id }) => settings.analyzers.includes(id));
-  const connectedCount = chosen.filter((analyzer) => serverStatus(analyzer) === 'connected').length;
+  const connectedCount = eligible.filter(
+    (analyzer) => serverStatus(analyzer) === 'connected',
+  ).length;
   const anyConnected = connectedCount > 0;
-  const allConnected = chosen.length > 0 && connectedCount === chosen.length;
+  const allConnected = anyConnected && connectedCount === settings.analyzers.length;
   const isSharedServer = (analyzer: MeshcoreObserverAnalyzer): boolean =>
     live?.sharedServers?.includes(analyzer.server) === true;
   const canRetry =
     running &&
-    chosen.some((analyzer) => {
+    eligible.some((analyzer) => {
       const status = serverStatus(analyzer);
       return (
         failures[analyzer.id] !== undefined ||
@@ -170,6 +172,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
     if (!meshcoreObserverReady(settings)) {
       return t('connectionPanel.meshcoreObserver.statusSetup');
     }
+    if (!eligible.length) return null;
     switch (phase) {
       case 'radio':
         return t('connectionPanel.meshcoreObserver.statusRadio');
@@ -180,7 +183,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
         if (anyConnected) {
           return t('connectionPanel.meshcoreObserver.statusSharingPartial', {
             connected: connectedCount,
-            total: chosen.length,
+            total: settings.analyzers.length,
           });
         }
         return t('connectionPanel.meshcoreObserver.statusConnecting');
@@ -191,12 +194,11 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
 
   const renderAnalyzer = (analyzer: MeshcoreObserverAnalyzer) => {
     const checked = settings.analyzers.includes(analyzer.id);
-    const failure = running && checked ? failures[analyzer.id] : undefined;
-    const status = failure ? 'error' : checked ? serverStatus(analyzer) : undefined;
+    const canShare = eligible.includes(analyzer);
+    const failure = running && canShare ? failures[analyzer.id] : undefined;
+    const status = failure ? 'error' : canShare ? serverStatus(analyzer) : undefined;
     const showColoradoIataWarning =
-      analyzer.id === 'coloradomesh' &&
-      checked &&
-      unsupportedColoradoMeshIata(settings.topicPrefix) !== null;
+      analyzer.id === 'coloradomesh' && checked && settings.topicPrefix !== '' && !canShare;
     const failureId = `${idBase}-${analyzer.id}-failure`;
     const coloradoWarningId = `${idBase}-${analyzer.id}-iata-warning`;
     const describedBy =

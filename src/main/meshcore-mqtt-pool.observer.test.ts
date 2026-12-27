@@ -247,6 +247,29 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState().packetsShared).toBe(1);
   });
 
+  it.each(['chat', 'feed'] as const)(
+    'restores packet forwarding after a reload reuses a live %s session',
+    (role) => {
+      const connectionId = role === 'chat' ? MESHCORE_MQTT_CHAT_CONNECTION_ID : 'feed-1';
+      pool.connect(connectionId, settings(LETSMESH), { role, publishOnly: role === 'feed' });
+      accept(clients[0]);
+      pool.connect('other', settings(MESHMAPPER), { role: 'feed', publishOnly: true });
+      accept(clients[1]);
+      pool.setObserver(CONFIG);
+      pool.setObserver(null); // did-navigate clears the observer but leaves shared sessions up.
+
+      const status = vi.fn();
+      pool.on('status', status);
+      pool.setObserver(CONFIG);
+      pool.setObserver(CONFIG); // An ordinary renewal should not replay events.
+
+      expect(status).toHaveBeenCalledExactlyOnceWith({ connectionId, role, status: 'connected' });
+      expect(clients).toHaveLength(2);
+      expect(statuses(clients[0])).toEqual(['online', 'offline', 'online']);
+      expect(statuses(clients[1])).toEqual([]);
+    },
+  );
+
   it('gives the broker up when chat wants it', () => {
     const own = startObserver();
     pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, settings(LETSMESH), { role: 'chat' });
@@ -526,7 +549,10 @@ describe('MeshcoreMqttPool observer', () => {
     clients[0].handlers.get('close')?.();
     vi.advanceTimersByTime(5_000);
     clients.at(-1)!.handlers.get('close')?.();
-    expect(pool.getObserverState().servers[LETSMESH]).toBe('error');
+    expect(pool.getStatus('feed-1')).toBe('error');
+    // The observer must see a free broker immediately, not wait for its own error retry timer.
+    expect(pool.getObserverState().servers[LETSMESH]).toBe('disconnected');
+    expect(pool.getObserverState().retryingServers).toBeUndefined();
 
     // Open an observer-owned session alongside the terminal peer, then drop it into backoff.
     pool.connect(LETSMESH_ID, settings(LETSMESH, { maxRetries: 5 }), {
@@ -542,5 +568,9 @@ describe('MeshcoreMqttPool observer', () => {
       retryingServers: [LETSMESH],
     });
     expect(pool.getObserverState().sharedServers).toBeUndefined();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getStatus('feed-1')).toBe('error');
+    expect(clients).toHaveLength(4);
   });
 });
