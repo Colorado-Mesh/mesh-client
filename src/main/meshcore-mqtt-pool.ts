@@ -72,17 +72,18 @@ export interface MeshcoreMqttTokenRefreshEvent {
   serverHost: string;
 }
 
-function brokerLogin(settings: MQTTSettings): string {
-  const key = meshcoreMqttPubKey(settings);
+function brokerLogin(settings: MQTTSettings, involvesObserver: boolean): string {
+  // Ordinary custom brokers can distinguish usernames by case, even v1-shaped ones.
+  const key = involvesObserver && meshcoreMqttPubKey(settings);
   return key ? `v1_${key}` : (settings.username ?? '');
 }
 
-function sameBroker(a: MQTTSettings | null, b: MQTTSettings): boolean {
+function sameBroker(a: MQTTSettings | null, b: MQTTSettings, involvesObserver: boolean): boolean {
   if (!a) return false;
   return (
     a.server.trim().toLowerCase() === b.server.trim().toLowerCase() &&
     a.port === b.port &&
-    brokerLogin(a) === brokerLogin(b) &&
+    brokerLogin(a, involvesObserver) === brokerLogin(b, involvesObserver) &&
     mqttUsesTls(a) === mqttUsesTls(b) &&
     (a.useWebSocket === true) === (b.useWebSocket === true) &&
     (a.wsPath ?? '/mqtt') === (b.wsPath ?? '/mqtt')
@@ -238,7 +239,7 @@ export class MeshcoreMqttPool extends EventEmitter {
         isMeshcoreObserverConnectionId(connectionId) || isMeshcoreObserverConnectionId(id);
       if (involvesObserver && entry.adapter.getStatus() === 'error') continue;
       const other = entry.adapter.getSettings();
-      if (sameBroker(other, settings)) {
+      if (sameBroker(other, settings, involvesObserver)) {
         throw new Error(
           `MeshCore MQTT: ${settings.server.trim()}:${settings.port} with this username is already connected.`,
         );
@@ -473,19 +474,22 @@ export class MeshcoreMqttPool extends EventEmitter {
     return true;
   }
 
-  /** Chat or a feed wants this broker: hand it over instead of holding two sessions. */
-  private yieldObserverSession(settings: MQTTSettings): void {
+  /** Hand the broker to chat or a feed. Return whether a live observer gave up its login. */
+  private yieldObserverSession(settings: MQTTSettings): boolean {
     const config = this.observer?.config;
-    if (!config || !matchesObserver(settings, config)) return;
+    if (!config || !matchesObserver(settings, config)) return false;
+    let yielded = false;
     for (const [id, entry] of [...this.entries]) {
       if (!isMeshcoreObserverConnectionId(id)) continue;
       const own = entry.adapter.getSettings();
       if (own?.server.trim().toLowerCase() !== settings.server.trim().toLowerCase()) continue;
       if (!matchesObserver(own, config)) continue;
+      yielded ||= entry.adapter.getStatus() !== 'error';
       this.endGracefully(entry);
       entry.adapter.removeAllListeners();
       this.entries.delete(id);
     }
+    return yielded;
   }
 
   getObserverState(): MeshcoreObserverState {
@@ -655,6 +659,7 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const id of ids) {
       const entry = this.entries.get(id);
       if (!entry) continue;
+      let observerHandoff = false;
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
       if (entry.adapter.getStatus() === 'error') {
@@ -666,14 +671,18 @@ export class MeshcoreMqttPool extends EventEmitter {
           !isMeshcoreObserverConnectionId(id) &&
           (entry.role === 'chat' || entry.adapter.isPacketLoggerEnabled())
         ) {
-          this.yieldObserverSession(settings);
+          observerHandoff = this.yieldObserverSession(settings);
         }
         if (
           config &&
-          [...this.entries.values()].some(
-            (peer) =>
+          [...this.entries].some(
+            ([peerId, peer]) =>
               peer.adapter.getStatus() !== 'error' &&
-              sameBroker(peer.adapter.getSettings(), settings),
+              sameBroker(
+                peer.adapter.getSettings(),
+                settings,
+                isMeshcoreObserverConnectionId(id) || isMeshcoreObserverConnectionId(peerId),
+              ),
           )
         ) {
           continue;
@@ -684,7 +693,7 @@ export class MeshcoreMqttPool extends EventEmitter {
             this.activeFeedCount(id) < MAX_MESHCORE_MQTT_ENABLED_PUBLISH_FEEDS);
         if (!canResume) continue;
       }
-      entry.adapter.handlePowerResume();
+      entry.adapter.handlePowerResume({ observerHandoff });
     }
   }
 

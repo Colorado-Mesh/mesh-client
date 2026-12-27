@@ -602,6 +602,102 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState().packetsShared).toBe(1);
   });
 
+  it.each([false, true])('keeps custom logins case sensitive (observer enabled: %s)', (enabled) => {
+    if (enabled) startObserver();
+    const custom = settings('custom.example.org');
+    const lower = { ...custom, username: custom.username.toLowerCase() };
+    pool.connect(MESHCORE_MQTT_CHAT_CONNECTION_ID, custom, { role: 'chat' });
+    pool.connect('feed-1', lower, { role: 'feed', publishOnly: true });
+    expect(clients.slice(-2).map((client) => client.options.clientId)).toEqual([
+      custom.username,
+      lower.username,
+    ]);
+    expect(() => {
+      pool.connect('feed-2', lower, { role: 'feed', publishOnly: true });
+    }).toThrow(/already connected/);
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(pool.getStatus('feed-1')).toBe('connecting');
+    expect(pool.getChatStatus()).toBe('connecting');
+  });
+
+  it.each(['chat', 'feed'] as const)('releases a rejected %s wake handoff immediately', (role) => {
+    const id = role === 'chat' ? MESHCORE_MQTT_CHAT_CONNECTION_ID : 'feed-1';
+    pool.connect(id, settings(LETSMESH, { maxRetries: 1, meshcorePacketLoggerEnabled: true }), {
+      role,
+      publishOnly: role === 'feed',
+    });
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus(id)).toBe('error');
+    startObserver();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    const refused = clients.at(-1)!;
+    if (role === 'feed') accept(refused); // Some brokers reject just after CONNACK.
+    refused.handlers.get('close')?.();
+    expect(pool.getStatus(id)).toBe('error');
+    expect(pool.getObserverState().sharedServers).toBeUndefined();
+    expect(pool.getObserverState().retryingServers).toBeUndefined();
+    const resumed = startObserver();
+    vi.advanceTimersByTime(65_000);
+    expect(clients).toHaveLength(5);
+    expect(statuses(resumed)).toEqual(['online']);
+  });
+
+  it.each([0, 5_000])('releases a timed-out wake login after a %dms token refresh', (delay) => {
+    const id = MESHCORE_MQTT_CHAT_CONNECTION_ID;
+    const expires = Date.now() + 3_600_000;
+    pool.connect(id, settings(LETSMESH, { maxRetries: 1, tokenExpiresAt: expires }), {
+      role: 'chat',
+    });
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(82_000);
+    expect(clients).toHaveLength(2);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getChatStatus()).toBe('error');
+    startObserver();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    expect(clients).toHaveLength(3);
+    // A late refresh replaces a still-connecting fallback socket.
+    vi.advanceTimersByTime(delay);
+    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    const expected = delay ? 5 : 4;
+    expect(clients).toHaveLength(expected);
+    const stalled = clients.at(-1)!;
+    stalled.end.mockImplementationOnce(() => {
+      stalled.handlers.get('close')?.();
+    });
+    vi.advanceTimersByTime(65_000);
+    expect(pool.getChatStatus()).toBe('error');
+    expect(pool.getObserverState().sharedServers).toBeUndefined();
+    expect(clients).toHaveLength(expected);
+  });
+
+  it.each(['stable', 'disabled'])('keeps manual retries after a %s handoff', (mode) => {
+    const id = MESHCORE_MQTT_CHAT_CONNECTION_ID;
+    pool.connect(id, settings(LETSMESH, { maxRetries: 1 }), { role: 'chat' });
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    startObserver();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    const manual = clients.at(-1)!;
+    if (mode === 'stable') {
+      accept(manual);
+      vi.advanceTimersByTime(60_000);
+    } else {
+      pool.setObserver(null);
+    }
+    manual.handlers.get('close')?.();
+    vi.advanceTimersByTime(5_000);
+    expect(pool.getStatus(id)).toBe('connecting');
+    expect(clients).toHaveLength(5);
+  });
+
   it.each(['observer first', 'chat first'])(
     'rejects a competing login without sharing an unverified session (%s)',
     (order) => {
