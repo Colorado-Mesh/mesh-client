@@ -59,6 +59,6 @@ Do **not** duplicate AGENTS.md in always-on IDE rule files (`.cursor/rules`, Cla
 
 ---
 
-By contributing, you agree to license your contributions under the [GPL-3.0-or-later License](LICENSE). Please sign off commits (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
+By contributing, you agree to license your contributions under the [GPL-3.0-or-later License](LICENSE). Please sign off commits (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/). CI checks every contributed non-merge commit and fails the PR if it lacks a valid `Signed-off-by` line; fix with `git commit --amend -s` or `git rebase --signoff <base>`. Automation must sign off too; bot-like author metadata is not an exemption.
 
 Thank you for helping improve Mesh-Client!

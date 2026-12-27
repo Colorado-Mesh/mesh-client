@@ -59,6 +59,32 @@ jobs:
               - '.github/workflows/ci.yaml'
               - '.github/workflows/flatpak.yaml'
 
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout contribution
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify Developer Certificate of Origin sign-offs
+        env:
+          DCO_BASE_SHA: >-
+            ${{ github.event_name == 'pull_request'
+            && github.event.pull_request.base.sha
+            || github.event.merge_group.base_sha }}
+          DCO_HEAD_SHA: >-
+            ${{ github.event_name == 'pull_request'
+            && github.event.pull_request.head.sha
+            || github.event.merge_group.head_sha }}
+        run: node scripts/check-dco-signoff.mjs
+
   quality:
     name: Code quality
     runs-on: ubuntu-latest
@@ -253,11 +279,12 @@ jobs:
 
   build:
     name: Build & Test
-    needs: [changes, quality, lint, typecheck, app-build, flatpak, policy-scanners]
+    needs: [changes, dco, quality, lint, typecheck, app-build, flatpak, policy-scanners]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     env:
       CHANGES_RESULT: ${{ needs.changes.result }}
+      DCO_RESULT: ${{ needs.dco.result }}
       QUALITY_RESULT: ${{ needs.quality.result }}
       LINT_RESULT: ${{ needs.lint.result }}
       TYPECHECK_RESULT: ${{ needs.typecheck.result }}
@@ -275,11 +302,14 @@ jobs:
           done
           flatpak_ok=false
           [[ "$FLATPAK_RESULT" == 'success' || "$FLATPAK_RESULT" == 'skipped' ]] && flatpak_ok=true
+          dco_ok=false
+          [[ "$DCO_RESULT" == 'success' || "$DCO_RESULT" == 'skipped' ]] && dco_ok=true
 
           {
             echo '## CI fan-out'
             echo
             echo "- Changes: $CHANGES_RESULT"
+            echo "- DCO sign-off: $DCO_RESULT"
             echo "- Code quality: $QUALITY_RESULT"
             echo "- ESLint: $LINT_RESULT"
             echo "- Typecheck: $TYPECHECK_RESULT"
@@ -288,4 +318,4 @@ jobs:
             echo "- Policy scanners: $POLICY_SCANNERS_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          [[ "$required_ok" == true && "$flatpak_ok" == true ]]
+          [[ "$required_ok" == true && "$flatpak_ok" == true && "$dco_ok" == true ]]

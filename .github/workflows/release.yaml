@@ -627,6 +627,91 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  attest-release-assets:
+    name: Attest release installers
+    needs: [release, prepare-github-release, finalize-github-release, packaging-smoke]
+    if: >-
+      ${{ !cancelled()
+      && needs.release.result == 'success'
+      && needs.prepare-github-release.result == 'success'
+      && needs.finalize-github-release.result == 'success'
+      && needs.packaging-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Protected phase: only this job may mint GitHub build-provenance attestations.
+    environment: release
+    permissions:
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout code
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download smoke-tested artifact digests
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: mesh-client-smoke-digests-*
+          path: smoke-digests
+
+      - name: Download draft Electron installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.prepare-github-release.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-attestation/files
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir release-attestation/files \
+            --pattern '*.exe' \
+            --pattern '*.dmg' \
+            --pattern '*-mac.zip' \
+            --pattern '*.AppImage' \
+            --pattern '*.deb' \
+            --pattern '*.rpm'
+
+      - name: Prepare smoke-verified attestation subjects
+        run: >-
+          node scripts/release-provenance.mjs prepare
+          --files-dir release-attestation/files
+          --smoke-digests smoke-digests
+          --output-dir release-attestation
+
+      - name: Attest smoke-tested release installers
+        id: provenance
+        # actions/attest v4.2.2 — no predicate inputs selects SLSA build provenance mode
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: release-attestation/files/*
+
+      - name: Verify release provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTESTATION_BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: >-
+          node scripts/release-provenance.mjs verify
+          --files-dir release-attestation/files
+          --subjects release-attestation/subjects.json
+          --bundle "$ATTESTATION_BUNDLE_PATH"
+          --output release-attestation/mesh-client-electron-attestation.sigstore.json
+          --source-sha "$GITHUB_SHA"
+          --source-ref "$GITHUB_REF"
+          --repository "$GITHUB_REPOSITORY"
+
+      - name: Attach release provenance bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare-github-release.outputs.release_id }}
+        run: >-
+          node scripts/ci-upload-release-assets.mjs
+          release-attestation/mesh-client-electron-attestation.sigstore.json
+
   sign-update-manifest:
     name: Sign release update manifest
     needs: [release, prepare-github-release, finalize-github-release, packaging-smoke]

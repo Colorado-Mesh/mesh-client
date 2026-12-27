@@ -94,6 +94,57 @@ describe('privileged workflow boundaries', () => {
     expect(read('.github/workflows/build.yaml')).not.toContain('UPDATE_MANIFEST_SIGNING_KEY');
   });
 
+  it('isolates GitHub build provenance to a protected post-smoke job', () => {
+    const workflow = loadWorkflow('release');
+    const source = read('.github/workflows/release.yaml');
+    const attest = workflow.jobs['attest-release-assets'];
+    expect(attest).toBeTruthy();
+    expect(attest.environment).toBe('release');
+    expect(attest.permissions).toEqual({
+      'artifact-metadata': 'write',
+      attestations: 'write',
+      contents: 'write',
+      'id-token': 'write',
+    });
+    expect(attest.needs).toEqual(
+      expect.arrayContaining([
+        'release',
+        'prepare-github-release',
+        'finalize-github-release',
+        'packaging-smoke',
+      ]),
+    );
+    expect(String(attest.if)).toContain("needs.packaging-smoke.result == 'success'");
+    const steps = attest.steps;
+    const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout.with['persist-credentials']).toBe(false);
+    expect(
+      steps.some(
+        (step) =>
+          step.uses?.startsWith('actions/download-artifact@') &&
+          step.with?.pattern === 'mesh-client-smoke-digests-*',
+      ),
+    ).toBe(true);
+    expect(
+      steps.some(
+        (step) =>
+          step.uses === 'actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6' &&
+          step.with?.['subject-path'] === 'release-attestation/files/*',
+      ),
+    ).toBe(true);
+    expect(steps.some((step) => step.run?.includes('release-provenance.mjs prepare'))).toBe(true);
+    expect(steps.some((step) => step.run?.includes('release-provenance.mjs verify'))).toBe(true);
+    expect(steps.some((step) => step.run?.includes('ci-upload-release-assets.mjs'))).toBe(true);
+    expect(workflow.jobs.release.permissions).not.toHaveProperty('id-token');
+    expect(workflow.jobs.release.permissions).not.toHaveProperty('attestations');
+    expect(workflow.jobs['sign-update-manifest'].permissions).not.toHaveProperty('id-token');
+    expect(workflow.jobs['sign-update-manifest'].permissions).not.toHaveProperty('attestations');
+    expect(read('.github/workflows/build.yaml')).not.toContain('actions/attest');
+    expect(source.match(/id-token: write/g)).toHaveLength(1);
+    expect(source.match(/attestations: write/g)).toHaveLength(1);
+    expect(source.match(/artifact-metadata: write/g)).toHaveLength(1);
+  });
+
   it('binds release cutting to its trusted main environment', () => {
     const cut = loadWorkflow('cut-release');
     expect(cut.jobs.release.if).toBe("github.ref == 'refs/heads/main'");
@@ -156,6 +207,7 @@ describe('privileged workflow boundaries', () => {
     expect(source).toContain('dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8');
     const createPr = licenses.jobs.update.steps.find((step) => step.name === 'Create pull request');
     expect(createPr.with.token).toBe('${{ secrets.LICENSE_PR_TOKEN }}');
+    expect(createPr.with.signoff).toBe(true);
     expect(createPr.with['add-paths'].trim()).toBe('docs/third-party-licenses.md');
     expect(stepNames).toContain('Require LICENSE_PR_TOKEN for unattended merge');
     expect(stepNames).toContain('Admin-merge license documentation PR');

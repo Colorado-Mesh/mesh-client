@@ -26,5 +26,5 @@
 ## Checklist
 
 - [ ] PR scope is tight and commit messages follow Conventional Commits
-- [ ] Commits are signed off (`git commit -s`) per the [Developer Certificate of Origin](https://developercertificate.org/) and licensed under GPL-3.0-or-later
+- [ ] Every contributed commit is signed off (`git commit -s`, required by the DCO CI check) per the [Developer Certificate of Origin](https://developercertificate.org/) and licensed under GPL-3.0-or-later
 - [ ] AI assistance was reviewed line by line and is noted briefly if used
