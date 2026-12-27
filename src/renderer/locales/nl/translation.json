@@ -2140,6 +2140,7 @@
       "shares": "Deelt de MeshCore-pakketten die uw radio hoort met de analysediensten die u kiest, samen met de naam, openbare sleutel, model, firmware, radio-instellingen en batterij van de radio. Uw locatie wordt niet toegevoegd.",
       "analyzers": "Analysediensten",
       "coloradoOnly": "alleen Colorado",
+      "australiaOnly": "alleen Australië",
       "statusSetup": "Kies een gebied en minstens één analysedienst. Tot dan wordt er niets gedeeld.",
       "statusRadio": "Verbind een MeshCore-radio en het delen begint vanzelf.",
       "statusKey": "Deze radio heeft de app zijn privésleutel niet gegeven, waarmee u bij de analysediensten wordt aangemeld. Importeer de MeshCore-configuratie in het Radio-paneel. De sleutel blijft op deze computer.",

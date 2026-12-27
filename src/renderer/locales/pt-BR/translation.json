@@ -2140,6 +2140,7 @@
       "shares": "Compartilha os pacotes MeshCore que seu rádio ouve com os analisadores que você escolher, junto com nome, chave pública, modelo, firmware, configurações de rádio e bateria. Sua localização não é adicionada.",
       "analyzers": "Analisadores",
       "coloradoOnly": "somente Colorado",
+      "australiaOnly": "somente Austrália",
       "statusSetup": "Escolha uma área e pelo menos um analisador. Nada é compartilhado até lá.",
       "statusRadio": "Conecte um rádio MeshCore e o compartilhamento começa sozinho.",
       "statusKey": "Este rádio não forneceu ao aplicativo a chave privada, usada para entrar nos analisadores. Importe a configuração do MeshCore no painel Rádio. A chave permanece neste computador.",

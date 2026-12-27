@@ -121,7 +121,7 @@ export function MeshcoreObserverSection({ active, chatTopicPrefix }: MeshcoreObs
       case 'meshcoreca':
         return t('connectionPanel.meshcorePreset.meshcoreca');
       case 'eastmesh':
-        return t('connectionPanel.meshcorePreset.eastmesh');
+        return `${t('connectionPanel.meshcorePreset.eastmesh')} (${t('connectionPanel.meshcoreObserver.australiaOnly')})`;
       case 'rflab':
         return t('connectionPanel.meshcorePreset.rflab');
       case 'chimesh':
