@@ -363,7 +363,8 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
   }
 
-  private setError(message: string): void {
+  private setError(message: string, awaitingWakeToken = false): void {
+    this.observerHandoffPending = awaitingWakeToken;
     this.status = 'error';
     this.linkStats.noteDisconnected();
     this.emit('status', 'error');
@@ -445,13 +446,15 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       );
       return;
     }
+    // Reclaiming a slot with a late credential continues the current wake attempt.
+    const priorRetries = options?.observerHandoff ? this.retryCount : 0;
     this.disconnect();
     this.publishOnly = options?.publishOnly === true;
     this.observerHandoffPending = options?.observerHandoff === true;
     this.resolveWill = options?.will ?? null;
     this.lastSettings = settings;
     this.linkStats.beginSession(mqttUsesTls(settings));
-    this.retryCount = 0;
+    this.retryCount = priorRetries;
     this._doConnect(settings);
   }
 
@@ -556,7 +559,6 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     // — mqtt.js can still emit after end() — cannot touch lastPacketReceivedAt or consume
     // the new session's first-ping logs.
     const sessionClient = this.client;
-    const observerHandoff = this.observerHandoffPending;
     let loginRejected = false;
     attachMqttLinkStats(sessionClient, this.linkStats, () => this.client === sessionClient);
     sessionClient.on('error', (err: Error & { code?: unknown }) => {
@@ -810,19 +812,6 @@ export class MeshcoreMqttAdapter extends EventEmitter {
       // unsupported Area IATA or ACL denial) instead of staying silently in hours-long backoff.
       const isRapidPostConnectDrop =
         connectedAt !== null && sessionDuration < MESHCORE_MQTT_RAPID_DROP_MS;
-      // A refusal releases the slot to Observer. A timeout, transport error or bare close
-      // before CONNACK still needs the manual session's bounded reconnects.
-      if (
-        observerHandoff &&
-        (connectedAt === null ? loginRejected : isRapidPostConnectDrop) &&
-        this.resolveWill?.()
-      ) {
-        // Some analyzers acknowledge a login before rejecting the first publish.
-        this.observerHandoffPending = true;
-        this.clearTokenRefreshTimer();
-        this.setError('MQTT session failed to resume. Observer will reconnect separately.');
-        return;
-      }
       if (isRapidPostConnectDrop) {
         this.rapidPostConnectDrops += 1;
       } else {
@@ -856,6 +845,13 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         return;
       }
 
+      // Only an explicit refusal can release the slot early. Once acknowledged,
+      // a wake login follows the same rapid-drop threshold as any other session.
+      if (this.observerHandoffPending && loginRejected && this.resolveWill?.()) {
+        this.clearTokenRefreshTimer();
+        this.setError('MQTT session failed to resume. Observer will reconnect separately.', true);
+        return;
+      }
       this.retryCount++;
 
       const isJwtBroker = !!this.lastSettings?.tokenExpiresAt;

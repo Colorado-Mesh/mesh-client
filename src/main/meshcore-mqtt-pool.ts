@@ -304,6 +304,10 @@ export class MeshcoreMqttPool extends EventEmitter {
   ): void {
     const base: MeshcoreMqttTextEvent = { connectionId, role };
     adapter.on('status', (status: MQTTStatus) => {
+      if (status === 'error' && !adapter.isObserverHandoffPending()) {
+        const entry = this.entries.get(connectionId);
+        if (entry?.adapter === adapter) delete entry.refreshRequestId;
+      }
       this.emit('status', { ...base, status } satisfies MeshcoreMqttStatusEvent);
       if (status === 'connected') this.announceObserver(connectionId);
       if (status === 'error' || status === 'disconnected') {
@@ -326,28 +330,31 @@ export class MeshcoreMqttPool extends EventEmitter {
       // Publish-only feeds never emit chat; the chat adapter is the single ingest source.
       this.emit('chatMessage', message);
     });
-    const requestRefresh = (
-      event: 'proactiveTokenRefresh' | 'tokenRefreshNeeded',
-      serverHost: string,
-    ) => {
-      const entry = this.entries.get(connectionId);
-      const settings = adapter.getSettings();
-      if (entry?.adapter !== adapter || !settings) return;
-      const publicKey = meshcoreMqttPubKey(settings);
-      entry.refreshRequestId = ++this.nextRefreshId;
-      this.emit(event, {
-        connectionId,
-        serverHost,
-        requestId: entry.refreshRequestId,
-        ...(publicKey ? { publicKey } : {}),
-      } satisfies MeshcoreMqttTokenRefreshEvent);
-    };
     adapter.on(MeshcoreMqttAdapterClass.EVENT_PROACTIVE_TOKEN_REFRESH, (serverHost: string) => {
-      requestRefresh('proactiveTokenRefresh', serverHost);
+      this.requestRefresh(connectionId, adapter, 'proactiveTokenRefresh', serverHost);
     });
     adapter.on(MeshcoreMqttAdapterClass.EVENT_TOKEN_REFRESH_NEEDED, (serverHost: string) => {
-      requestRefresh('tokenRefreshNeeded', serverHost);
+      this.requestRefresh(connectionId, adapter, 'tokenRefreshNeeded', serverHost);
     });
+  }
+
+  private requestRefresh(
+    connectionId: string,
+    adapter: MeshcoreMqttAdapterClass,
+    event: 'proactiveTokenRefresh' | 'tokenRefreshNeeded',
+    serverHost: string,
+  ): void {
+    const entry = this.entries.get(connectionId);
+    const settings = adapter.getSettings();
+    if (entry?.adapter !== adapter || !settings) return;
+    const publicKey = meshcoreMqttPubKey(settings);
+    entry.refreshRequestId = ++this.nextRefreshId;
+    this.emit(event, {
+      connectionId,
+      serverHost,
+      requestId: entry.refreshRequestId,
+      ...(publicKey ? { publicKey } : {}),
+    } satisfies MeshcoreMqttTokenRefreshEvent);
   }
 
   disconnect(connectionId?: string): void {
@@ -405,7 +412,11 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const [id, entry] of [...this.entries]) {
       // Turning Observer off leaves manual feeds enabled. A radio change invalidates
       // the outstanding handoff, including one that started before a brief disconnect.
-      if (next && entry.refreshRequestId && entry.adapter.isObserverHandoffPending()) {
+      if (
+        next &&
+        (entry.refreshRequestId || entry.waitingForSlot) &&
+        entry.adapter.isObserverHandoffPending()
+      ) {
         const settings = entry.adapter.getSettings();
         if (!settings || meshcoreMqttPubKey(settings) !== next.publicKey) {
           delete entry.refreshRequestId;
@@ -637,27 +648,34 @@ export class MeshcoreMqttPool extends EventEmitter {
     requestId?: number,
   ): void {
     const entry = this.entries.get(connectionId);
-    if (!entry || entry.refreshRequestId !== requestId) return;
+    if (!entry || entry.waitingForSlot || entry.refreshRequestId !== requestId) return;
     const settings = entry.adapter.getSettings();
     if (!settings || (expectedServer !== undefined && expectedServer !== settings.server)) return;
     if (expiresAt <= Date.now()) return;
+    delete entry.refreshRequestId;
+    entry.adapter.updateToken(token, expiresAt, expectedServer);
     if (
       requestId !== undefined &&
       entry.adapter.isObserverHandoffPending() &&
       entry.adapter.getStatus() === 'error'
     ) {
-      // Only terminal sessions released their slot to Observer. Retain the fresh login
-      // until the pool can reclaim it. The adapter owns retries for all other states.
-      entry.adapter.updateToken(token, expiresAt, expectedServer);
-      this.connect(
-        connectionId,
-        { ...settings, password: token, tokenExpiresAt: expiresAt },
-        { role: entry.role, publishOnly: entry.publishOnly, observerHandoff: true },
-      );
+      this.resumeManualLogin(connectionId, entry);
+    }
+  }
+
+  /** A waiting session owns no slot. Only claim one with a current credential. */
+  private resumeManualLogin(id: string, entry: PoolEntry): void {
+    const settings = entry.adapter.getSettings();
+    if (!settings?.tokenExpiresAt || !settings.password) return;
+    if (settings.tokenExpiresAt <= Date.now()) {
+      this.requestRefresh(id, entry.adapter, 'tokenRefreshNeeded', settings.server);
       return;
     }
-    delete entry.refreshRequestId;
-    entry.adapter.updateToken(token, expiresAt, expectedServer);
+    this.connect(id, settings, {
+      role: entry.role,
+      publishOnly: entry.publishOnly,
+      observerHandoff: true,
+    });
   }
 
   /** Only the rejected handoff with a fresh response can wait for capacity. */
@@ -665,16 +683,8 @@ export class MeshcoreMqttPool extends EventEmitter {
     for (const [id, entry] of this.entries) {
       if (!entry.waitingForSlot || !this.hasRoom(id, entry.role)) continue;
       delete entry.waitingForSlot;
-      const info = this.getTokenInfo(id);
-      if (!info || !entry.refreshRequestId || info.expiresAt <= Date.now()) continue;
       try {
-        this.updateToken(
-          id,
-          info.token,
-          info.expiresAt,
-          entry.adapter.getSettings()?.server,
-          entry.refreshRequestId,
-        );
+        this.resumeManualLogin(id, entry);
       } catch (error: unknown) {
         console.debug('[MeshCore MQTT] could not resume the waiting login');
         this.emit('error', {
