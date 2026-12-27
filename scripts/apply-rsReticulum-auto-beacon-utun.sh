@@ -8,7 +8,10 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${SCRIPT_DIR}/lib/apply-ratspeak-overlay.sh"
 PATCH_FILE="${REPO_ROOT}/reticulum-sidecar/patches/rsReticulum-auto-beacon-utun.patch"
 RNS_DIR="${RS_RETICULUM_DIR:-${REPO_ROOT}/.rsstack/rsReticulum}"
-AUTO_RS="${RNS_DIR}/crates/rns-interface/src/auto.rs"
+AUTO_RS="${RNS_DIR}/crates/rns-interface/src/auto/mod.rs"
+if [[ ! -f "${AUTO_RS}" ]]; then
+  AUTO_RS="${RNS_DIR}/crates/rns-interface/src/auto.rs"
+fi
 
 if [[ ! -d "${RNS_DIR}/.git" ]]; then
   echo "error: rsReticulum not found at ${RNS_DIR}" >&2
@@ -21,7 +24,7 @@ if [[ ! -f "${PATCH_FILE}" ]]; then
   exit 1
 fi
 
-# Upstream merged utun skip + beacon backoff (e.g. f5f04f9+).
+# Overlay already applied, or upstream merged the utun skip + beacon backoff.
 if [[ -f "${AUTO_RS}" ]] && grep -q 'beacon_tx_backoff_secs' "${AUTO_RS}"; then
   echo "auto-beacon utun overlay already present on rsReticulum @ $(git -C "${RNS_DIR}" rev-parse --short HEAD)"
   exit 0

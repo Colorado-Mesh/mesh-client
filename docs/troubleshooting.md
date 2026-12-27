@@ -1046,7 +1046,7 @@ Reticulum-specific problems moved to [Reticulum troubleshooting](troubleshooting
 - [Reticulum RRC/LXMF requires live rns-stack right after start](troubleshooting-reticulum.md#reticulum-rrclxmf-requires-live-rns-stack-right-after-start)
 - [Reticulum Cancel then Connect stuck on START_ABORTED](troubleshooting-reticulum.md#reticulum-cancel-then-connect-stuck-on-start_aborted)
 - [Reticulum sidecar cargo build fails (`register_packet_tap` / `RETICULUM_CARGO_BUILD_FAILED`)](troubleshooting-reticulum.md#reticulum-sidecar-cargo-build-fails-register_packet_tap--reticulum_cargo_build_failed)
-- [Reticulum AutoInterface log spam on macOS (VPN utun / ENOBUFS)](troubleshooting-reticulum.md#reticulum-autointerface-log-spam-on-macos-vpn-utun--enobufs)
+- [Reticulum AutoInterface log spam on macOS (VPN utun / ENOBUFS / nan0)](troubleshooting-reticulum.md#reticulum-autointerface-log-spam-on-macos-vpn-utun--enobufs)
 - [Reticulum local DMs hang with AutoInterface + private TCP hub](troubleshooting-reticulum.md#reticulum-local-dms-hang-with-autointerface--private-tcp-hub)
 - [Reticulum public hub TCP blocked (fast-flapping client)](troubleshooting-reticulum.md#reticulum-public-hub-tcp-blocked-fast-flapping-client)
 - [Reticulum DM shows "Stored at propagation node" but the reply never arrives (PN island / preferred mismatch)](troubleshooting-reticulum.md#reticulum-dm-shows-stored-at-propagation-node-but-the-reply-never-arrives-pn-island--preferred-mismatch)
